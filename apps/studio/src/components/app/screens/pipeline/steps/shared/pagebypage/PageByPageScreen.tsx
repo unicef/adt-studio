@@ -51,6 +51,8 @@ export interface PageByPageDef<T extends string = string> {
   extra?: ReactNode
   /** False when the list's keys are not pages (Quizzes): a page link (`?page=`) is then only dropped. */
   pageLinks?: boolean
+  /** A click in the page list briefly highlights the item it scrolls to (Quizzes B2, board card 11). */
+  flashOnGo?: boolean
 }
 
 export interface PageByPageApi {
@@ -76,7 +78,7 @@ export function PageByPageScreen<T extends string>({
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const keys = useMemo(() => (def.entries ?? []).map((entry) => entry.key), [def.entries])
-  const spy = useScrollSpy(scroller, keys)
+  const spy = useScrollSpy(scroller, keys, { flash: def.flashOnGo })
   const go = spy.go
   // A page link (a failed page, a link from another screen) scrolls to that page; the address then drops it.
   usePageLink(def.entries ? keys : null, go, def.pageLinks !== false)

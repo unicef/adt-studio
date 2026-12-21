@@ -14,7 +14,32 @@ function anchorsIn(scroller: HTMLElement): HTMLElement[] {
  * smooth-scrolls to a page's header (instant under reduced motion) and marks it right away; the mark doesn't
  * travel through the pages in between.
  */
-export function useScrollSpy(scroller: RefObject<HTMLElement | null>, keys: readonly string[]) {
+/** How long a `flash` target keeps its highlight (Quizzes B2, board card 11). */
+export const FLASH_MS = 1200
+
+/** Marks the anchor for `FLASH_MS` once the scroll has arrived (`[data-flash]` in globals.css draws it). */
+function flashOnArrival(el: HTMLElement, anchor: HTMLElement, instant: boolean) {
+  const start = () => {
+    anchor.removeAttribute("data-flash")
+    // A fresh attribute restarts the animation when the same row is clicked again.
+    void anchor.offsetWidth
+    anchor.setAttribute("data-flash", "")
+    window.setTimeout(() => anchor.removeAttribute("data-flash"), FLASH_MS)
+  }
+  if (instant) return start()
+  let done = false
+  const finish = () => {
+    if (done) return
+    done = true
+    el.removeEventListener("scrollend", finish)
+    start()
+  }
+  el.addEventListener("scrollend", finish)
+  // Browsers without scrollend, or a scroll that ends up not moving.
+  window.setTimeout(finish, 700)
+}
+
+export function useScrollSpy(scroller: RefObject<HTMLElement | null>, keys: readonly string[], { flash = false }: { flash?: boolean } = {}) {
   const [active, setActive] = useState<string | null>(keys[0] ?? null)
   const target = useRef<string | null>(null)
   const signature = keys.join("|")
@@ -74,8 +99,9 @@ export function useScrollSpy(scroller: RefObject<HTMLElement | null>, keys: read
       target.current = instant ? null : key
       setActive(key)
       el.scrollTo({ top, behavior: instant ? "auto" : "smooth" })
+      if (flash && !options.instant) flashOnArrival(el, anchor, instant)
     },
-    [scroller],
+    [scroller, flash],
   )
 
   return { active, go }

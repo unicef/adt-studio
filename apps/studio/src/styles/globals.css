@@ -1584,3 +1584,18 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   70% { opacity: 1; }
   100% { opacity: 0.25; }
 }
+
+/* Quizzes B2 (board card 11): the item a page-list click scrolled to flashes once in the stage colour. */
+@keyframes page-flash {
+  0%, 35% { box-shadow: 0 0 0 2px var(--chrome-hex, var(--ring)), 0 0 0 7px color-mix(in oklab, var(--chrome-hex, var(--ring)) 18%, transparent); }
+  100% { box-shadow: 0 0 0 2px transparent, 0 0 0 7px transparent; }
+}
+[data-flash] {
+  animation: page-flash 1200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-flash] {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--chrome-hex, var(--ring));
+  }
+}

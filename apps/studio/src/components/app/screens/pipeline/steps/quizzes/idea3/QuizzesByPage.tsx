@@ -192,6 +192,7 @@ export function QuizzesByPage({
             outcome={{ pages: stepProps.pages, retry: surface.retry, onOpenPage: () => {} }}
           />
         ),
+        flashOnGo: true,
         entries,
         listTitle: <Trans>Quizzes by page</Trans>,
         listCount: loading ? undefined : total,
