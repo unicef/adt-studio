@@ -80,6 +80,7 @@ export interface CapturedLiquidSources {
   readonly versioned: boolean
   readonly basePromptModelId: string
   readonly absentFiles: readonly string[]
+  readonly uninstalledFiles: readonly string[]
   readonly absentDirectories: readonly string[]
   readonly roots: readonly string[]
   /**
@@ -133,7 +134,7 @@ interface PromptFs {
   /** Legacy disk resolution ignores prospective flat files that do not exist. */
   installed?(file: string): boolean
   readPointer?(file: string): string
-  legacyDisk?: boolean
+  contains?(root: string, file: string): boolean
   isOverride(file: string): boolean
   dirExists(dir: string): boolean
   listVersions(dir: string): string[]
@@ -216,7 +217,8 @@ function enoent(file: string): Error {
 
 function diskPromptFs(overrides: Readonly<Record<string, string>>): PromptFs {
   return {
-    legacyDisk: true,
+    contains: (root, file) => containsPath(root, file) && (!fs.existsSync(file) || !fs.existsSync(root)
+      || containsPath(fs.realpathSync(root), fs.realpathSync(file))),
     installed: (file) => fs.existsSync(file),
     readPointer: (file) => fs.readFileSync(file, "utf-8"),
     read: (file) => overrides[file] ?? fs.readFileSync(file, "utf-8"),
@@ -229,8 +231,8 @@ function diskPromptFs(overrides: Readonly<Record<string, string>>): PromptFs {
 
 /**
  * A disk reader that remembers each answer, so a capture reads every file it
- * needs exactly once and later serves precisely what it saw, absences
- * included. Probing a file reads it: there is no window between the two.
+ * needs once and later serves what it observed, absences included.
+ * Filesystem-wide atomicity is not claimed.
  */
 /** Capture boundaries follow canonical paths; disk engines retain their legacy reader. */
 function capturePathGuard(roots: readonly string[]) {
@@ -282,13 +284,8 @@ function recordingPromptFs(overrides: Readonly<Record<string, string>>, roots: r
   }
   const pfs: PromptFs = {
     installed(file) {
-      if (!installed.has(file)) {
-        guard(file)
-        const present = fs.existsSync(file)
-        installed.set(file, present)
-        if (!present && !Object.hasOwn(overrides, file)) absent.add(file)
-      }
-      if (!installed.get(file)) absent.add(file)
+      // Non-overrides reuse the same observed answer as include probes.
+      if (!installed.has(file)) installed.set(file, exists(file))
       return installed.get(file)! && exists(file)
     },
     exists,
@@ -314,11 +311,12 @@ function recordingPromptFs(overrides: Readonly<Record<string, string>>, roots: r
   return { pfs, files, dirs, listings, absent, installed }
 }
 
-function capturedPromptFs(captured: Pick<CapturedLiquidSources, "files" | "selectedVersions" | "versionListings" | "overrides" | "installedOverrides" | "absentFiles" | "absentDirectories" | "scope" | "versioned">): PromptFs {
+function capturedPromptFs(captured: Pick<CapturedLiquidSources, "files" | "selectedVersions" | "versionListings" | "overrides" | "installedOverrides" | "absentFiles" | "absentDirectories" | "scope" | "versioned" | "uninstalledFiles">): PromptFs {
   const overrides = new Set(captured.overrides)
   const installed = new Set(captured.installedOverrides)
   const absent = new Set(captured.absentFiles)
   const absentDirs = new Set(captured.absentDirectories)
+  const uninstalled = new Set(captured.uninstalledFiles)
   const exists = (file: string) => {
     if (captured.files.has(file)) return true
     if (absent.has(file)) return false
@@ -329,7 +327,7 @@ function capturedPromptFs(captured: Pick<CapturedLiquidSources, "files" | "selec
     return false
   }
   return {
-    installed: (file) => overrides.has(file) && !installed.has(file) ? false : exists(file),
+    installed: (file) => uninstalled.has(file) || (overrides.has(file) && !installed.has(file)) ? false : exists(file),
     read(file) {
       const source = captured.files.get(file)
       if (source === undefined) throw enoent(file)
@@ -342,7 +340,11 @@ function capturedPromptFs(captured: Pick<CapturedLiquidSources, "files" | "selec
       if (captured.scope === "namespace" || absentDirs.has(dir)) return false
       throw Object.assign(new Error(`Directory lookup was not captured: ${dir}`), { code: "CAPTURE_MISS" })
     },
-    listVersions: (dir) => [...(captured.versionListings.get(dir) ?? [])],
+    listVersions: (dir) => {
+      const listing = captured.versionListings.get(dir)
+      if (!listing) throw Object.assign(new Error(`Version listing was not captured: ${dir}`), { code: "CAPTURE_MISS" })
+      return [...listing]
+    },
   }
 }
 
@@ -417,6 +419,7 @@ interface RawCapture {
   overrides: string[]
   absentFiles: string[]
   absentDirectories: string[]
+  uninstalledFiles: string[]
 }
 
 /**
@@ -526,7 +529,7 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
       if (reference.name !== undefined) probe(resolveLiquidPath(dir, reference.name))
     }
   }
-  return { files, selectedVersions, versionListings, overrides: Object.keys(overrides), absentFiles: [...absentFiles], absentDirectories: [] }
+  return { files, selectedVersions, versionListings, overrides: Object.keys(overrides), absentFiles: [...absentFiles], absentDirectories: [], uninstalledFiles: [] }
 }
 
 interface RequestDependencies { request: LiquidSourceRequest; modelId: string | null; dependencies: PromptDependencies }
@@ -589,7 +592,7 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
       for (const file of used) {
         if (path.basename(file) === PROMPT_DRAFT_FILE && isVersionDir(path.dirname(file))) selectedVersions.set(path.dirname(file), file)
       }
-      raw = { files: recording.files, selectedVersions, versionListings: recording.listings, overrides: used, absentFiles: [...recording.absent], absentDirectories: [...recording.dirs].filter(([, present]) => !present).map(([dir]) => dir) }
+      raw = { files: recording.files, selectedVersions, versionListings: recording.listings, overrides: used, absentFiles: [...recording.absent], absentDirectories: [...recording.dirs].filter(([, present]) => !present).map(([dir]) => dir), uninstalledFiles: [...recording.installed].filter(([, present]) => !present).map(([file]) => file) }
     }
   }
   const scope = raw ? "closure" as const : "namespace" as const
@@ -598,7 +601,7 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   const files = sealedMap(raw.files)
   const selectedVersions = sealedMap(raw.selectedVersions)
   const versionListings = sealedMap([...raw.versionListings].map(([dir, listing]): [string, readonly string[]] => [dir, Object.freeze([...listing])]))
-  const base = { scope, versioned, basePromptModelId, absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories), installedOverrides, kind: "captured-liquid-sources" as const, roots: Object.freeze(roots), files, selectedVersions, versionListings, overrides: Object.freeze([...raw.overrides]) }
+  const base = { scope, versioned, basePromptModelId, uninstalledFiles: Object.freeze(raw.uninstalledFiles), absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories), installedOverrides, kind: "captured-liquid-sources" as const, roots: Object.freeze(roots), files, selectedVersions, versionListings, overrides: Object.freeze([...raw.overrides]) }
   // A namespace capture re-read the roots: describe the requests as it sees them.
   if (scope === "namespace" && options.requests) {
     resolved = requestDependencies(roots, capturedPromptFs(base), options.requests, versioned, basePromptModelId)
@@ -612,6 +615,7 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   })))
   const digest = createHash("sha256").update(JSON.stringify({
     scope, versioned, basePromptModelId,
+    overrides: raw.overrides.filter((file) => !selectedFiles.has(file)).map((file) => [logicalName(roots, selectedFiles, file), installedOverrides.includes(file)]).sort(),
     sources: logicalSourceEntries(roots, raw.files, raw.selectedVersions),
     requests: requests.map((request) => [request.name, request.modelId, request.resolved, request.missing]),
   })).digest("hex")
@@ -630,6 +634,7 @@ export function capturePromptSources(
 
 /** Captured sources as `[logical name, source]`, independent of version file names. */
 export function capturedSourceEntries(captured: CapturedLiquidSources): Array<[string, string]> {
+  if (!isCapturedLiquidSources(captured)) throw new TypeError("Expected factory-issued capture")
   return logicalSourceEntries(captured.roots, captured.files, captured.selectedVersions)
 }
 
@@ -639,13 +644,14 @@ function liquidFs(pfs: PromptFs) {
     readFile: async (file: string) => pfs.read(file), readFileSync: (file: string) => pfs.read(file),
     resolve: (dir: string, file: string, _ext: string) => resolveLiquidPath(dir, file),
     dirname: path.dirname, sep: path.sep,
-    ...(!pfs.legacyDisk ? { contains: async (root: string, file: string) => containsPath(root, file) } : {}),
+    contains: async (root: string, file: string) => (pfs.contains ?? containsPath)(root, file),
     containsSync: containsPath,
   }
 }
 
 /** liquidjs `fs` option that serves a capture and nothing else. */
 export function capturedLiquidFs(captured: CapturedLiquidSources) {
+  if (!isCapturedLiquidSources(captured)) throw new TypeError("Expected factory-issued capture")
   return liquidFs(capturedPromptFs(captured))
 }
 

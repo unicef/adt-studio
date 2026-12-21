@@ -36,3 +36,15 @@ it.each([
   fs.writeFileSync(path.join(partialRoot, "partial.liquid"), "changed")
   expect(saved.fingerprint("render", options)).not.toBe(before)
 })
+
+it.each(["../outside", "escape"])("keeps async overlay includes inside roots: %s", async target => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "overlay-boundary-")); dirs.push(root)
+  const prompts = path.join(root, "prompts"); fs.mkdirSync(prompts)
+  fs.writeFileSync(path.join(root, "outside.liquid"), "outside")
+  fs.symlinkSync(path.join(root, "outside.liquid"), path.join(prompts, "escape.liquid"))
+  const main = path.join(prompts, "main.liquid")
+  const source = `{% include '${target}' %}`
+  fs.writeFileSync(main, source)
+  await expect(createPromptEngine(prompts).renderText("main", {})).rejects.toThrow()
+  await expect(createPromptEngine(prompts, { sourceOverrides: { [main]: source } }).renderText("main", {})).rejects.toThrow()
+})

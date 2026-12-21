@@ -516,3 +516,16 @@ it("uses captured base-model semantics and rejects conflicting options", async (
   expect(() => createPromptEngine(sources, { basePromptModelId: "different" })).toThrow("conflict")
   expect(() => createPromptEngine(sources, { sourceOverrides: {} })).toThrow("conflict")
 })
+
+it.each([false, true])("keeps uninstalled overrides usable by includes regardless of request order (%s)", async includeFirst => {
+  write(path.join(shared, "main.liquid"), "shared")
+  write(path.join(book, "caller.liquid"), "{% include 'main' %}")
+  const sourceOverrides = { [path.join(book, "main.liquid")]: "override" }
+  const requests = [{ name: "main" }, { name: "caller" }]
+  if (includeFirst) requests.reverse()
+  const sources = capturePromptSources([book, shared], { sourceOverrides, requests })
+  const captured = createPromptEngine(sources)
+  expect(await captured.renderText("main", {})).toBe("shared")
+  expect(await captured.renderText("caller", {})).toBe(await createPromptEngine([book, shared], { sourceOverrides }).renderText("caller", {}))
+  expect(await captured.renderText("caller", {})).toBe("override")
+})
