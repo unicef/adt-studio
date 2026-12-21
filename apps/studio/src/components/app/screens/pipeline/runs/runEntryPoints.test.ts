@@ -15,6 +15,8 @@ const GATE = "components/app/screens/pipeline/runs/ProtectedRunConsent.tsx"
 const ALLOWED_CLASSIC_STARTERS: Record<string, string> = {
   useRunEasyRead: "queues easy-read → easy-read only",
   useExtractRerun: "queues extract → extract only (develop's resume / retry / replace)",
+  SourceGenerationNotice:
+    "re-runs only its own stage (toc, quizzes or glossary) through develop's useStageRunConfirmation for that stage — the same consent the gate asks for toc; quizzes and glossary hold no protected work",
 }
 const CLASSIC_STARTERS = ["useRunEasyRead", "useExtractRerun","LandingPageShell", "SourceGenerationNotice", "SectioningView", "OutputReview", "ReviewActions"]
 
