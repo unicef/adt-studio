@@ -63,7 +63,9 @@ export function PageGroup({
           <span className="flex-1" />
           {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
         </div>
-        <span aria-hidden data-pbp-shadow="" className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-border opacity-0 shadow-[0_6px_12px_-6px_rgb(0_0_0/0.18)]" />
+        {/* White band with a hairline at rest (board card 10, user 21 Dec: "white with a hairline", not a grey stripe). */}
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-border" />
+        <span aria-hidden data-pbp-shadow="" className="pointer-events-none absolute inset-x-0 -bottom-px h-px opacity-0 shadow-[0_6px_12px_-6px_rgb(0_0_0/0.18)]" />
       </header>
       {children}
     </section>
