@@ -36,6 +36,7 @@ ADR 024 belongs to merged [SPEC-0001 / PR #879](https://github.com/unicef/adt-st
 
 <!-- ADR-025–027 are claimed by the open #884/#886/#887 stack; ADR-028 follows. -->
 28. [Per-element authored fields with no catalog home live in their own versioned node](#028-per-element-authored-fields-with-no-catalog-home-live-in-their-own-versioned-node)
+29. [UI Strings Are Translated From Context in the Author's Session, Not by CI (proposed)](#029-ui-strings-are-translated-from-context-in-the-authors-session-not-by-ci)
 
 ---
 
@@ -1162,6 +1163,57 @@ authoritative store for that input; it is not a generated output, so it does not
 
 ---
 
+## 029: UI Strings Are Translated From Context in the Author's Session, Not by CI
+
+**Status**: proposed
+
+**Date**: 2026-11-11
+
+**Spec**: [SPEC-0025](specs/SPEC-0025-context-based-ui-translation.md)
+
+**Issues**: #937, #900
+
+### Context
+
+Studio has five target locales after #1317. The CI fallback sends bare strings to a
+model and can push the result to a PR. Even after clean extraction (#1386), strict
+compilation accepts renamed placeholders, visible escapes and the wrong sense of
+“Light”. The pt-BR review (#920) showed why render sites and screen space matter.
+
+### Decision
+
+Authors use one agent-independent guide to translate from render sites. A second
+agent reviews every changed translation on every PR. CI enforces clean extraction,
+completeness and deterministic catalog checks. The shared feature map guides
+developer-approved browser checks of the actual localized text against English.
+
+### Consequences
+
+- Ship glossary, rules, fixes and lint first. Once the local guide and tools are
+  available, retire the CI translator, model credentials and branch write access.
+- Keep user journeys current in the same PR as a feature change. Other workflows
+  can reuse the map and the visual checker independently of translation.
+- Studio registers supported catalogs automatically. CI checks runtime coverage,
+  Lingui-rendered quantities and Unicode-aware terminology rules.
+- Screen checks reuse localhost in fresh browser contexts. Disclose normal Studio
+  startup and library maintenance. Prefer simulated writes. A scripted persistent
+  local change requires a warning and specific approval. Each disposable book gets
+  a distinct label and project ID. Verify active state through the feature map.
+- One audit PR records per-locale evidence at the final reviewed revision.
+  Human reviewers assess evidence and exceptions.
+- Independent review costs time on every translation change. Human approval
+  remains required. Native feedback is welcome.
+
+### Alternatives Considered
+
+| Approach | Rough cost and trade-off |
+|----------|--------------------------|
+| Add glossary and origins to the CI translator | Hundreds of lines plus recurring model calls. CI still lacks screen state and retains credentials and write access. |
+| Require native review | Five language reviews per change. The team lacks native fr and sq reviewers. |
+| Stage the local workflow (chosen) | Five implementation PRs of roughly 350–1,000 changed lines each, then one audit PR covering four locales. Mechanical protection ships first. |
+
+---
+
 ## Decision Log Summary
 
 | # | Decision | Chosen | Over |
@@ -1192,6 +1244,7 @@ authoritative store for that input; it is not a generated output, so it does not
 | 024 (proposed) | Downstream freshness | Catalog-based input signatures and scoped regeneration with existing caching | Whole-stage clearing, universal section flags, general dependency graph |
 | 025 (proposed) | Sectioning generation preferences and publication | Scoped versioned reset; ordinary per-page publication; shared ownership and coverage | Persisted mode gates, automatic replacement, all-run buffering |
 | 028 | Per-element authored fields with no catalog home | Dedicated versioned artifact, never a catalog output | Store in the derived text catalog |
+| 029 (proposed) | UI translation | In the author's session, from context, checked on screen; CI only validates | CI auto-translation, native-speaker gate |
 
 ---
 

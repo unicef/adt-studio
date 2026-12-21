@@ -34,6 +34,11 @@ for every PR. Resolve an uncertain lane at triage before implementation.
 6. **Respect invariants mechanically.** Read docs/INVARIANTS.md before touching entities, IDs, staleness or layering; run `pnpm lint:invariants` (planned; see docs/INVARIANTS.md).
 7. **Update the map you used.** A doc found wrong during the session is fixed in the same PR.
 8. **Experiments stay in the experiment lane.** A branch that outgrew its issue becomes a finding + spec, not a bigger PR.
+9. **Keep the feature map current.** For every user-facing change, check the affected
+   workflows. If a PR adds, changes or removes a feature, add, update or remove its
+   map entries in the same PR. Cover entry points, prerequisites, user actions,
+   observable results and side effects. Update any other workflows that rely on
+   the changed behavior. Until the map exists, document those changes in the PR body.
 
 ## Context map — read before you start
 
@@ -45,7 +50,7 @@ for every PR. Resolve an uncertain lane at triage before implementation.
 | a prompt under prompts/     | docs/PROMPTS.md (planned; prompt contracts), the prompt validator                   |
 | the reader (adt-runtime)    | docs/ARCHITECTURE.md#runtime (planned), docs/SECURITY_MODEL.md (planned)            |
 | exports or publishing       | docs/PRODUCT.md#registry (planned), docs/specs/SPEC-0006-publishing (planned)       |
-| anything user-facing        | docs/UX_GOALS.md, docs/PRODUCT.md#critical-path (planned)                            |
+| anything user-facing        | docs/UX_GOALS.md, relevant feature map entries (when available), docs/PRODUCT.md#critical-path (planned) |
 | a stage run, a status or read endpoint, save, preview, export, or a new safeguard | docs/UX_GOALS.md               |
 | deleting or pruning branches | docs/BRANCH_HYGIENE.md                                                             |
 
