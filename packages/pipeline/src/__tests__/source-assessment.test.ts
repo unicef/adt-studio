@@ -1084,6 +1084,102 @@ describe("assessSource: figure-geometry rules", () => {
     expect(finding(legacy, "layered-artwork")?.params).not.toHaveProperty("softMask")
     expect(legacy.summary.incomplete).toContainEqual({ kind: "layered-artwork", reason: "no-signals", pageIds: ["pg001", "pg002"] })
   })
+
+  describe("raster-tiles: groups of any size and order", () => {
+    const tiles = (images: AssessmentImage[]) => finding(assessSource(input([page(1, { images })])), "raster-tiles")
+    const id = (n: number) => `pg001_im${String(n).padStart(3, "0")}`
+    /** `rows` by `columns` tiles of `size` points, `gap` apart, numbered row by row; `skip` leaves cells out. */
+    const gridOf = (rows: number, columns: number, size: number, { gap = 0, skip = [] as number[] } = {}) =>
+      Array.from({ length: rows * columns }, (_, index) => index)
+        .filter((index) => !skip.includes(index))
+        .map((index) => placed(id(index + 1), 20 + (index % columns) * (size + gap), 100 + Math.floor(index / columns) * (size + gap), size, size))
+
+    it("AC-19: a grid with a missing tile is not a rectangle, however many tiles it has", () => {
+      // The allowance for the seams must not add up to a whole tile.
+      expect(tiles(gridOf(2, 3, 30, { skip: [2] }))).toBeUndefined()
+      expect(tiles(gridOf(2, 5, 30, { skip: [4] }))).toBeUndefined()
+      expect(tiles(gridOf(2, 8, 45, { skip: [7] }))).toBeUndefined()
+      expect(tiles(gridOf(2, 18, 30, { skip: [17] }))).toBeUndefined()
+      // A hole in the middle is not a rectangle either.
+      expect(tiles(gridOf(3, 3, 30, { skip: [4] }))).toBeUndefined()
+    })
+
+    it("AC-19: a complete grid is reported with the widest gap between every pair of tiles", () => {
+      expect(tiles(gridOf(2, 5, 30))).toMatchObject({ params: { tiles: 10, groups: 1 } })
+      expect(tiles(gridOf(2, 5, 30, { gap: SOURCE_THRESHOLDS.tileGapPoints }))).toMatchObject({ params: { tiles: 10, groups: 1 } })
+      expect(tiles(gridOf(2, 18, 30, { gap: SOURCE_THRESHOLDS.tileGapPoints }))).toMatchObject({ params: { tiles: 36, groups: 1 } })
+    })
+
+    it("AC-19: groups tiles whose ids do not follow their positions", () => {
+      // A row of three whose middle tile has the highest id, as the paint order can give it.
+      const row = [placed(id(1), 100, 100, 100, 100), placed(id(3), 200, 100, 100, 100), placed(id(2), 300, 100, 100, 100)]
+      expect(tiles(row)).toMatchObject({ params: { tiles: 3, groups: 1 }, evidence: [1, 2, 3].map((n) => ({ pageId: "pg001", imageId: id(n) })) })
+    })
+
+    it("AC-19: a neighbour of another height or width does not join the tiles", () => {
+      const grid = gridOf(2, 2, 100)
+      // Twice as tall, against the right side: with the grid it would fill a rectangle.
+      const taller = placed(id(5), 220, 100, 100, 200)
+      // Twice as wide, under the grid.
+      const wider = placed(id(6), 20, 300, 200, 100)
+      expect(tiles([...grid, taller])).toMatchObject({ params: { tiles: 4, groups: 1 } })
+      expect(tiles([...grid, wider])).toMatchObject({ params: { tiles: 4, groups: 1 } })
+    })
+
+    it("keeps at most 50 images of evidence and still counts every tile", () => {
+      const result = assessSource(input([page(1, { images: gridOf(6, 10, 30) })]))
+      expect(SourceAssessment.parse(result)).toEqual(result)
+      const found = finding(result, "raster-tiles")
+      expect(found).toMatchObject({ params: { tiles: 60, groups: 1 } })
+      expect(found?.evidence).toHaveLength(50)
+    })
+  })
+
+  describe("figure-geometry rules: edges of the input", () => {
+    it("AC-3: a raster placed with no area is never an overlay", () => {
+      const nothing = placed(OVERLAY, 150, 150, 0, 0)
+      const result = assessSource(input([page(1, { images: [body(), nothing] })]))
+      expect(finding(result, "raster-overlay-split")).toBeUndefined()
+    })
+
+    it("AC-3: the plate test measures the part of the body that is on the page", () => {
+      // Twice the page's area, but only half the page shows it: a picture, not a plate.
+      const bleeding = placed(BODY, 300, 0, 1200, 800)
+      const inside = placed(OVERLAY, 350, 100, 100, 100)
+      expect(finding(assessSource(input([page(1, { images: [bleeding, inside] })])), "raster-overlay-split")).toMatchObject({ params: { pairs: 1 } })
+      // The same size placed over the whole page is a plate, which whole-page-figure reports.
+      const plate = placed(BODY, -300, 0, 1200, 800)
+      expect(finding(assessSource(input([page(1, { images: [plate, inside] })])), "raster-overlay-split")).toBeUndefined()
+    })
+
+    it("AC-29: the cap counts rasters that extraction could not place", () => {
+      const unplaced = (index: number): AssessmentImage => ({ ...placed(`pg001_un${String(index).padStart(3, "0")}`, 0, 0, 10, 10), bounds: null })
+      const withUnplaced = (count: number) =>
+        assessSource(input([page(1, { images: [body(), overlay(), ...Array.from({ length: count }, (_, index) => unplaced(index))] })]))
+      expect(withUnplaced(198).summary.incomplete).toEqual([])
+      expect(withUnplaced(199).summary.incomplete).toContainEqual({ kind: "raster-overlay-split", reason: "budget", pageIds: ["pg001"] })
+    })
+
+    it("AC-4: a raster under two vector figures is counted once", () => {
+      const first: AssessmentImage = { ...placed("pg001_im010", 100, 100, 300, 300), renderMethod: "vector" }
+      const second: AssessmentImage = { ...placed("pg001_im011", 100, 100, 300, 300), renderMethod: "vector" }
+      const under = placed("pg001_im001", 150, 150, 100, 100)
+      const result = assessSource(input([page(1, { images: [under, first, second], figures: [figure(first.imageId, 0), figure(second.imageId, 1)] })]))
+      expect(finding(result, "figure-render-holes")).toMatchObject({ params: { figures: 2, rasters: 1 } })
+    })
+
+    it("measures low-resolution-raster across the width of the placement", () => {
+      const low = (image: AssessmentImage) => finding(assessSource(input([page(1, { images: [image] })])), "low-resolution-raster")
+      // Two inches square: 75 dpi across and 300 dpi along is low; the other way round is not.
+      expect(low(placed(BODY, 100, 100, 144, 144, { nativeWidth: 150, nativeHeight: 600 }))).toMatchObject({ params: { count: 1, minDpi: 75 } })
+      expect(low(placed(BODY, 100, 100, 144, 144, { nativeWidth: 600, nativeHeight: 150 }))).toBeUndefined()
+    })
+
+    it("does not count a clipped vector image as layered artwork", () => {
+      const vector: AssessmentImage = { ...placed(BODY, 100, 100, 300, 300, { clipped: true }), renderMethod: "vector" }
+      expect(finding(assessSource(input([page(1, { images: [vector] })])), "layered-artwork")).toBeUndefined()
+    })
+  })
 })
 
 describe("freshness", () => {

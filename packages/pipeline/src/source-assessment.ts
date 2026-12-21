@@ -836,21 +836,43 @@ function abut(a: PlacedRaster, b: PlacedRaster): boolean {
 }
 
 /** The box around the tiles. */
-function tilesBox(tiles: PlacedRaster[]): { width: number; height: number } {
-  const left = Math.min(...tiles.map((tile) => tile.bounds.x))
-  const top = Math.min(...tiles.map((tile) => tile.bounds.y))
-  const width = Math.max(...tiles.map((tile) => tile.bounds.x + tile.bounds.width)) - left
-  const height = Math.max(...tiles.map((tile) => tile.bounds.y + tile.bounds.height)) - top
-  return { width, height }
+function tilesBox(tiles: PlacedRaster[]): AssessmentBounds {
+  const x = Math.min(...tiles.map((tile) => tile.bounds.x))
+  const y = Math.min(...tiles.map((tile) => tile.bounds.y))
+  const width = Math.max(...tiles.map((tile) => tile.bounds.x + tile.bounds.width)) - x
+  const height = Math.max(...tiles.map((tile) => tile.bounds.y + tile.bounds.height)) - y
+  return { x, y, width, height }
 }
 
-/** Whether the tiles fill their bounding box, but for the gaps between them. */
+/**
+ * Whether the tiles fill their bounding box, but for the gaps between them.
+ * Every tile is grown by the widest gap two tiles may have, which closes the seams,
+ * and the box is shrunk by as much, which forgives an edge that is that uneven.
+ * Any part of the box still uncovered is a hole. Comparing areas instead would add
+ * an allowance per seam, and in a large group the seams add up to a whole tile.
+ */
 function unionIsRectangle(tiles: PlacedRaster[]): boolean {
-  const { width, height } = tilesBox(tiles)
-  const covered = tiles.reduce((sum, tile) => sum + area(tile.bounds), 0)
-  // Every seam between two tiles may be a gap, or an overlap, as long as the box's longer side.
-  const slack = SOURCE_THRESHOLDS.tileGapPoints * Math.max(width, height) * (tiles.length - 1)
-  return Math.abs(width * height - covered) <= slack
+  const gap = SOURCE_THRESHOLDS.tileGapPoints
+  const box = tilesBox(tiles)
+  const [left, right, top, bottom] = [box.x + gap, box.x + box.width - gap, box.y + gap, box.y + box.height - gap]
+  // A box no wider than its own margin has no inside to leave uncovered.
+  if (right <= left || bottom <= top) return true
+  const grown = tiles.map(({ bounds }) => ({
+    left: bounds.x - gap, right: bounds.x + bounds.width + gap, top: bounds.y - gap, bottom: bounds.y + bounds.height + gap,
+  }))
+  // Between two neighbouring tile edges the same tiles span the whole column, so one sweep
+  // down the column says whether they cover it.
+  const edges = [...new Set([left, right, ...grown.flatMap((tile) => [tile.left, tile.right]).filter((x) => x > left && x < right)])].sort((a, b) => a - b)
+  for (let column = 0; column + 1 < edges.length; column++) {
+    const [from, to] = [edges[column] as number, edges[column + 1] as number]
+    let covered = top
+    for (const tile of grown.filter((tile) => tile.left <= from && tile.right >= to).sort((a, b) => a.top - b.top)) {
+      if (tile.top > covered) break
+      covered = Math.max(covered, tile.bottom)
+    }
+    if (covered < bottom) return false
+  }
+  return true
 }
 
 const rasterTiles = pairwiseRule("raster-tiles", (page) => {
