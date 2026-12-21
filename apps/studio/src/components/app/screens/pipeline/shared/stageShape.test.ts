@@ -111,4 +111,15 @@ describe("stageShape", () => {
           if (lastSeen) expect(shape(slug, { state, lastSeen, output: lastSeen }), `${slug} ${state} ${lastSeen}`).toBe(before)
         }
   })
+
+  // Board card 10 (user 21 Dec): `adt.stage-output.*` is a cache only. Once the live output is known, the remembered
+  // visit never decides what shows, so stale memory can't keep a landing over new results or results over nothing.
+  it("lets the live output win over the remembered last visit, for every stage and state", () => {
+    for (const slug of SLUGS)
+      for (const state of STATES)
+        for (const output of ["results", "empty"] as const) {
+          const live = shape(slug, { state, output })
+          for (const lastSeen of SEEN) expect(shape(slug, { state, output, lastSeen }), `${slug} ${state} ${output} ${lastSeen}`).toBe(live)
+        }
+  })
 })
