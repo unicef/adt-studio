@@ -939,7 +939,7 @@ it("RAC-18: explicit scoped Sectioning replacement cannot attach an old enabled 
   expect(fs.readFileSync(path.join(dir, "images/p2_page.png")).equals(pixels)).toBe(true)
 })
 
-it.each([false, true])("ordinary Sectioning persists unreadable-page warnings; unrelated new work=%s", async newWork => {
+it.each([false, true])("AC-39: ordinary Sectioning persists unreadable-page warnings, typed when the step completes; unrelated new work=%s", async newWork => {
   const s = store()
   s.putNodeData("page-sectioning", "p2", null)
   if (newWork) {
@@ -954,9 +954,27 @@ it.each([false, true])("ordinary Sectioning persists unreadable-page warnings; u
   const result = await run({ toStage: "sectioning" })
   expect(result.status).toBe("completed")
   stop()
-  expect(messages).toContain("SECTIONING_INPUT_UNREADABLE: p2; total=1")
   const savedStatus = await (await app.request(`/books/${label}/step-status`)).json()
-  expect(savedStatus.stepMessages["page-sectioning"]).toBe("SECTIONING_INPUT_UNREADABLE: p2; total=1")
+  if (newWork) {
+    // The step completed: a typed warning, and a message that still contains the released text.
+    const rendered = "Completed with unreadable sectioning input. SECTIONING_INPUT_UNREADABLE: p2; total=1"
+    expect(messages).toContain(rendered)
+    expect(savedStatus.steps["page-sectioning"]).toBe("done")
+    expect(savedStatus.stepWarnings["page-sectioning"]).toEqual([{ kind: "sectioning-unreadable", pageIds: ["p2"], total: 1 }])
+    expect(savedStatus.stepWarningSources["page-sectioning"]).toBe("recorded")
+    const stored = store()
+    try {
+      expect(stored.getStepRuns().find((row) => row.step === "page-sectioning")?.message).toBe(rendered)
+    } finally {
+      stored.close()
+    }
+  } else {
+    // The step was skipped: no warnings, and the free text stays in stepMessages.
+    expect(messages).toContain("SECTIONING_INPUT_UNREADABLE: p2; total=1")
+    expect(savedStatus.steps["page-sectioning"]).toBe("skipped")
+    expect(savedStatus.stepMessages["page-sectioning"]).toBe("SECTIONING_INPUT_UNREADABLE: p2; total=1")
+    expect(savedStatus.stepWarnings?.["page-sectioning"]).toBeUndefined()
+  }
   expect(history("page-sectioning", "p2")).toEqual(before)
   expect(history("page-sectioning", "p7")).toEqual(neighbor)
   expect(history("page-sectioning", "p9")).toHaveLength(newWork ? 1 : 0)
@@ -968,6 +986,37 @@ it.each([false, true])("ordinary Sectioning persists unreadable-page warnings; u
   expect((await run({ toStage: "sectioning" })).status).toBe("completed")
   const refreshed = await (await app.request(`/books/${label}/step-status`)).json()
   expect(refreshed.stepMessages?.["page-sectioning"]).toBeUndefined()
+})
+it("AC-39: a Sectioning step with unreadable input and skipped pages carries both warnings", async () => {
+  const s = store()
+  s.putNodeData("page-sectioning", "p2", null)
+  for (const [pageId, pageNumber] of [["p9", 9], ["p10", 10]] as const) {
+    s.putExtractedPage({ pageId, pageNumber, text: "New source", images: [], pageImage: { imageId: `${pageId}_page`, buffer: Buffer.from(`pixels ${pageId}`), format: "png", hash: `new-${pageId}`, width: 4, height: 6 } })
+    s.putNodeData("image-filtering", pageId, { images: [] })
+  }
+  s.close()
+  sectionPage.mockImplementation(async ({ pageId }: { pageId: string }) => {
+    if (pageId === "p10") throw new Error("model call failed")
+    return tree(pageId)
+  })
+  const completions: Array<{ message?: string; warnings?: unknown }> = []
+  const stop = bus.addListener(label, event => {
+    if (event.type === "decision-required") void send("stages/decision", { decisionId: event.decisionId, action: "skip" })
+    if (event.type === "progress" && event.data.type === "step-complete" && event.data.step === "page-sectioning") completions.push(event.data)
+  })
+  const result = await run({ toStage: "sectioning", pageErrorPolicy: "ask" })
+  stop()
+  expect(result).toEqual({ status: "completed" })
+  const both = [
+    { kind: "pages-skipped", count: 1, pageIds: ["p10"] },
+    { kind: "sectioning-unreadable", pageIds: ["p2"], total: 1 },
+  ]
+  const rendered = "Completed with 1 page(s) skipped: p10; unreadable sectioning input. SECTIONING_INPUT_UNREADABLE: p2; total=1"
+  // The live event and the stored step agree on the warnings and on their English rendering.
+  expect(completions).toEqual([expect.objectContaining({ warnings: both, message: rendered })])
+  const status = await (await app.request(`/books/${label}/step-status`)).json()
+  expect(status.stepWarnings["page-sectioning"]).toEqual(both)
+  expect(status.stepWarningSources["page-sectioning"]).toBe("recorded")
 })
 it.each(["{invalid", "{}"])("invalid required part window is localized and never broadened: %s", async content => {
   const file = path.join(dir, "part.json")

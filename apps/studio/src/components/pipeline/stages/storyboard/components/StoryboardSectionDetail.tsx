@@ -96,7 +96,9 @@ import {
   useSetEditableActivityPresentation,
 } from "@/hooks/use-editable-activities"
 import { toast } from "sonner"
-import { Puzzle, ListChecks, MessagesSquare } from "lucide-react"
+import { Puzzle, ListChecks, MessagesSquare, SkipForward } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { StyleEditorPanel } from "./style-editor"
 import { FitScaleIndicator } from "./FitScaleIndicator"
 import { ViewportToggle } from "./style-editor/ViewportToggle"
@@ -110,6 +112,8 @@ import { AddImageDialog } from "./AddImageDialog"
 import { ReplaceFromBookDialog } from "./ReplaceFromBookDialog"
 import { SegmentPreviewDialog, type SegmentRegion } from "./SegmentPreviewDialog"
 import { AiEditHistoryDrawer } from "./AiEditHistoryDrawer"
+import { AiEditNotice } from "./AiEditNotice"
+import { useAiEditOutcomes } from "./use-ai-edit-outcomes"
 import { LayoutMirrorDialog } from "./LayoutMirrorDialog"
 import { GenerateActivityDialog } from "./GenerateActivityDialog"
 import { Input } from "@/components/ui/input"
@@ -425,7 +429,7 @@ export function StoryboardSectionDetail({
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const hasAgentProvider = useBookAgentAvailability(bookLabel)
   const { headerSlotEl } = useStepHeader()
-  const { stageState } = useBookRun()
+  const { stageState, skippedPageIds, skipPages, resumePages } = useBookRun()
   const storyboardRunning = stageState("storyboard") === "running" || stageState("storyboard") === "queued"
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   // Resolved reflowable base font (gated server-side; null for fixed-layout /
@@ -770,6 +774,18 @@ export function StoryboardSectionDetail({
   const [showAiHistory, setShowAiHistory] = useState(false)
   const [layoutMirrorOpen, setLayoutMirrorOpen] = useState(false)
   const [generateActivityOpen, setGenerateActivityOpen] = useState(false)
+  const {
+    notice: aiEditNotice,
+    dismissNotice: dismissAiEditNotice,
+    trackSubmission: trackAiEditSubmission,
+    reportResult: reportAiEditResult,
+  } = useAiEditOutcomes({
+    tasks: bookTasks,
+    pageId,
+    sectionIndex,
+    onFailed: setAiError,
+    setInstruction: setAiInstruction,
+  })
 
   // Derive AI editing state from active tasks
   const aiEditing = useMemo(
@@ -1153,6 +1169,9 @@ export function StoryboardSectionDetail({
       await queryClient.invalidateQueries({ queryKey: ["editable-activities", bookLabel, pageId] })
       invalidateStoryboardDependents(queryClient, bookLabel)
       onNavigateSection?.(result.clonedSectionIndex)
+      // Container/text ids are fresh; image leaves keep their ids, so their
+      // authored element audio still resolves in the clone.
+      toast.info(t`Section duplicated. Its images keep their authored element audio.`)
     } catch (err) {
       setAiError(err instanceof Error ? err.message : t`Clone failed`)
     } finally {
@@ -2290,6 +2309,7 @@ export function StoryboardSectionDetail({
     async (file: File) => {
     if (restoringRef.current) return
       setAddImageDialogOpen(false)
+      setAiError(null)
       try {
         const result = await api.uploadNewImage(bookLabel, pageId, file)
         addImageToSection(result.imageId, { w: result.width, h: result.height })
@@ -2351,9 +2371,11 @@ export function StoryboardSectionDetail({
     if (restoringRef.current) return
     if (!aiInstruction.trim() || !hasStructuredTextProvider || hasActiveTask || storyboardRunning || savingRef.current || !draftIsSaved()) return
     setAiError(null)
+    dismissAiEditNotice()
 
     const currentHtml = getRenderedSectionByIndex(page.rendering, sectionIndex)?.html
     const instruction = aiInstruction.trim()
+    const target = { pageId, sectionIndex, instruction }
     setAiInstruction("")
 
     api.aiEditSection(
@@ -2365,7 +2387,13 @@ export function StoryboardSectionDetail({
       currentHtml,
       sectioningBaseVersion.current ?? page.versions.sectioning ?? 0,
       renderingBaseVersion.current ?? page.versions.rendering ?? 0,
-    ).catch((err) => {
+    ).then((response) => {
+      if (response.status === "submitted") {
+        trackAiEditSubmission(response.taskId, target)
+      } else {
+        reportAiEditResult(response, target)
+      }
+    }).catch((err) => {
       if (latestDraftRef.current.scope !== draftScope) return
       setAiInstruction(value => value || instruction)
       setAiError(err instanceof Error ? err.message : t`AI edit failed`)
@@ -2424,8 +2452,11 @@ export function StoryboardSectionDetail({
 
     const leafPath = section ? findNodePath(section.nodes, dataId) : null
     const leaf = leafPath ? leafPath[leafPath.length - 1] : null
+    // A node in a pruned section is hidden whatever its own flag says; the
+    // audio inspector must not offer a save the server will reject.
+    const sectionPruned = section?.isPruned ?? false
     // A node under a pruned container is hidden whatever its own flag says.
-    const ancestorPruned = leafPath?.slice(0, -1).some((n) => n.isPruned) ?? false
+    const ancestorPruned = sectionPruned || (leafPath?.slice(0, -1).some((n) => n.isPruned) ?? false)
     const isImage =
       tag === "img" ||
       leaf?.role === "image" ||
@@ -2863,13 +2894,28 @@ export function StoryboardSectionDetail({
   return (
     <EditorBusyBoundary busy={restoring}>
     {headerSlotEl && createPortal(headerControls, headerSlotEl)}
-    <div className="h-full flex overflow-hidden">
-    <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-      {/* Error bar below header */}
-      {aiError && (
-        <div className="px-4 py-1.5 border-b shrink-0 text-xs bg-muted/30">
-          <p className="text-[10px] text-destructive">{aiError}</p>
+    <div className="h-full flex flex-col overflow-hidden">
+    {/* Error bar below header, above the slide-out panels */}
+    {aiError && (
+      <Alert variant="destructive" className="shrink-0 rounded-none border-x-0 border-t-0">
+        <AlertTriangle className="h-4 w-4" />
+        <div className="flex items-start gap-3">
+          <AlertDescription className="flex-1 whitespace-pre-wrap break-words">{aiError}</AlertDescription>
+          <button
+            type="button"
+            onClick={() => setAiError(null)}
+            className="shrink-0 rounded p-0.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+            aria-label={t`Dismiss`}
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
+      </Alert>
+    )}
+    <div className="flex-1 min-h-0 flex overflow-hidden">
+    <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+      {aiEditNotice && (
+        <AiEditNotice notice={aiEditNotice} onDismiss={dismissAiEditNotice} />
       )}
 
       {/* Agent completion banner */}
@@ -2920,6 +2966,22 @@ export function StoryboardSectionDetail({
             pageId={pageId}
             sectionIndex={sectionIndex}
           />
+        </div>
+      )}
+
+      {renderedSection?.html && !section?.isPruned && skippedPageIds.has(pageId) && (
+        <div role="status" className="mx-4 mt-2 flex shrink-0 items-center justify-between gap-3 rounded-md border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-900">
+          <span>{t`This page was skipped in its last run. Its previous rendering is kept until it renders again.`}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 shrink-0"
+            onClick={() => resumePages([pageId])}
+            disabled={!storyboardRunning && (hasActiveTask || !hasStructuredTextProvider)}
+          >
+            {storyboardRunning ? <Play className="mr-2 h-3.5 w-3.5" /> : <RotateCcw className="mr-2 h-3.5 w-3.5" />}
+            {storyboardRunning ? t`Resume this page` : t`Retry this page`}
+          </Button>
         </div>
       )}
 
@@ -3107,8 +3169,45 @@ export function StoryboardSectionDetail({
               </div>
             )}
           </>
+        ) : !section?.isPruned && skippedPageIds.has(pageId) ? (
+          <div className="flex h-full w-full flex-col">
+            <StageEmptyState
+              icon={SkipForward}
+              color="violet"
+              title={t`Page skipped`}
+              subtitle={
+                storyboardRunning
+                  ? t`This page will not be rendered in this run`
+                  : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`
+              }
+              cta={
+                storyboardRunning ? (
+                  <Button variant="outline" size="sm" onClick={() => resumePages([pageId])}>
+                    <Play className="mr-2 h-4 w-4" />
+                    {t`Resume this page`}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => resumePages([pageId])}
+                    disabled={hasActiveTask || !hasStructuredTextProvider}
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    {t`Retry this page`}
+                  </Button>
+                )
+              }
+            />
+          </div>
         ) : storyboardRunning && !section?.isPruned ? (
-          <LoadingState stageSlug="storyboard" label={t`Rendering this section...`} />
+          <div className="flex h-full w-full flex-col items-center pb-8">
+            <LoadingState stageSlug="storyboard" label={t`Rendering this section...`} />
+            <Button variant="outline" size="sm" onClick={() => skipPages([pageId])}>
+              <SkipForward className="mr-2 h-4 w-4" />
+              {t`Skip this page`}
+            </Button>
+          </div>
         ) : (
           <StageEmptyState
             icon={LayoutGrid}
@@ -3489,7 +3588,9 @@ export function StoryboardSectionDetail({
         deviceView={deviceView}
         isFixedLayout={isFixedLayout}
         bookLabel={bookLabel}
+        pageId={pageId}
       />
+    </div>
     </div>
 
     {/* Hidden file input for image replace */}

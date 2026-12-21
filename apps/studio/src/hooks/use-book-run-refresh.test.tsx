@@ -10,15 +10,17 @@ vi.mock("@/api/client", () => ({ BASE_URL: "", api: { getStepStatus: vi.fn(), ge
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }))
 vi.mock("./use-api-key", () => ({ useApiKey: () => ({ ownCredentials: {} }) }))
 vi.mock("./use-page-mutations", () => ({ invalidateStoryboardDependents: vi.fn() }))
-vi.mock("@/components/a11y/LiveRegionAnnouncer", () => ({ useAnnouncer: () => ({ announce: vi.fn() }) }))
+const announce = vi.hoisted(() => vi.fn())
+vi.mock("@/components/a11y/LiveRegionAnnouncer", () => ({ useAnnouncer: () => ({ announce }) }))
 vi.mock("@/lib/completion-sound", () => ({ playCompletionSound: vi.fn(), playErrorSound: vi.fn() }))
 vi.mock("sonner", () => ({ toast: { info: vi.fn(), error: vi.fn() } }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "") }))
-vi.mock("@lingui/core", () => ({ i18n: { _: () => "event" } }))
+vi.mock("@lingui/core", () => ({ i18n: { _: (message: string) => message } }))
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (stage: string) => stage, getStageRunningLabelI18n: (stage: string) => stage }))
 const { useBookRunStatus } = await import("./use-book-run")
 const { api } = await import("@/api/client")
 const { useOutputReviewRun } = await import("./use-output-review-run")
+const { playCompletionSound } = await import("@/lib/completion-sound")
 
 // Invoke listeners directly so handler exceptions fail the test instead of
 // disappearing into jsdom's EventTarget exception reporting.
@@ -275,6 +277,21 @@ it('first settled receipt recovers a run that completed during initial reads bef
  }finally{hook.unmount();stop();client.clear()}
 })
 
+it.each([
+  [{ status: "applied", verification: { applied: true } }, "AI edit complete", 1],
+  [{ status: "unsupported", reason: "Needs a new photo" }, "AI editing can't do this", 0],
+  [{ status: "applied", verification: { applied: false, reason: "Title unchanged" } }, "This AI edit may not have been fully applied", 0],
+])("announces an AI edit from its result status (%o)", async (result, message, sounds) => {
+  const { close } = setup()
+  try {
+    await act(async () => Events.current.emit("task", { type: "task-complete", taskId: "t1", kind: "ai-edit", pageId: "p1", result }))
+    expect(announce).toHaveBeenCalledWith(message)
+    expect(playCompletionSound).toHaveBeenCalledTimes(sounds)
+  } finally {
+    close()
+  }
+})
+
 it.each([false, true])("coalesces a publication burst and delivers its final page without starving slow reads (slow=%s)", async slow => {
   vi.useFakeTimers()
   const { client, close } = setup({ settle: false })
@@ -377,4 +394,37 @@ it("SSE progress leaves an explicit confirmation read alive while cancelling sta
     expect(await confirmation).toEqual({ value: 11 })
     expect(wasAborted).toBe(false)
   } finally { close() }
+})
+
+it("exposes a finished step's typed warnings, from a refetch and from the live event alike", async () => {
+  const { client, hook, close } = setup()
+  try {
+    const warning = { kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "boom" }] }
+    const state = client.getQueryData<{ steps: Record<string, string> }>(["books", "book", "step-status"])!
+    await act(async () => {
+      client.setQueryData(["books", "book", "step-status"], { ...state, steps: { ...state.steps, "image-cropping": "done", "image-segmentation": "running" }, stepMessages: { "image-cropping": "13 headings", "image-segmentation": "3/12" }, stepWarnings: { "image-cropping": [warning], "image-segmentation": [warning] }, stepWarningSources: { "image-cropping": "recorded", glossary: "legacy" } })
+    })
+    await waitFor(() => expect(hook.result.current.stepWarnings("image-cropping")).toEqual([warning]))
+    // A running step has progress but no warnings, even when the status still lists
+    // some for it; a done step without warnings has none.
+    expect(hook.result.current.stepWarnings("image-segmentation")).toEqual([])
+    expect(hook.result.current.stepWarnings("glossary")).toEqual([])
+    expect(hook.result.current.stepWarningSource("image-cropping")).toBe("recorded")
+    expect(hook.result.current.stepWarningSource("image-segmentation")).toBeUndefined()
+
+    // Live: step-start clears the step's warnings, step-complete carries the new ones.
+    await act(async () => Events.current.emit("progress", { type: "step-start", step: "image-cropping" }))
+    await waitFor(() => expect(hook.result.current.stepWarnings("image-cropping")).toEqual([]))
+    expect(hook.result.current.stepWarningSource("image-cropping")).toBeUndefined()
+    const skipped = { kind: "pages-skipped", count: 2 }
+    await act(async () => Events.current.emit("progress", { type: "step-complete", step: "image-cropping", message: "Completed with 2 page(s) skipped.", warnings: [skipped] }))
+    await waitFor(() => expect(hook.result.current.stepWarnings("image-cropping")).toEqual([skipped]))
+    // The live event is this app's own completion.
+    expect(hook.result.current.stepWarningSource("image-cropping")).toBe("recorded")
+    // An element this app cannot parse stays visible as unrecognized, next to the known ones.
+    await act(async () => Events.current.emit("progress", { type: "step-complete", step: "image-cropping", warnings: [skipped, { kind: "from-a-newer-app" }] }))
+    await waitFor(() => expect(hook.result.current.stepWarnings("image-cropping")).toEqual([skipped, { kind: "unrecognized", count: 1 }]))
+  } finally {
+    close()
+  }
 })

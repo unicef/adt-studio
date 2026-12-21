@@ -1,4 +1,5 @@
 export { SectionSyncStatus, SectionSyncResult, SectioningSynchronization } from "./sectioning-sync.js"
+export { InferenceOptions, ProviderContinuation, ReasoningEffort, SolReasoningEffort, LunaReasoningEffort, OpenAiResponse } from "./llm-inference.js"
 export { AuthoredContent, AuthoredSaveGuard, AuthoredReplacement, AuthoredRunOptions } from "./content-authorship.js"
 
 export {
@@ -154,6 +155,8 @@ export {
   PageErrorAction,
   PendingDecision,
   DecisionBody,
+  SkipPagesBody,
+  PageSkips,
 } from "./page-error.js"
 
 export {
@@ -184,6 +187,7 @@ export {
   SpeechGenerationModelId,
   DefaultModelConfig,
   SpecializedModelDefaultsConfig,
+  SetupAssistantModelConfig,
   StepConfig,
   QuizGenerationConfig,
   EasyReadConfig,
@@ -292,6 +296,39 @@ export {
 export { ExtractionWarning } from "./extraction-warning.js"
 export { PackagingWarning } from "./packaging-warning.js"
 export { PackagingStatus } from "./packaging-status.js"
+export {
+  StepWarning,
+  StepWarnings,
+  STEP_WARNING_KINDS,
+  DERIVED_STEP_WARNING_KINDS,
+  type StepWarningKind,
+  UnrecognizedStepWarning,
+  StepWarningView,
+  StoredStepWarnings,
+  StepWarningSource,
+  LEGACY_SKIP_MESSAGE,
+  LEGACY_UNREADABLE_SECTIONING_MESSAGE,
+} from "./step-warning.js"
+
+export {
+  MIN_TEXT_LAYER_CHARS,
+  TextProfile,
+  SourceFindingKind,
+  SOURCE_FINDING_KINDS,
+  SourceParam,
+  SourceSeverity,
+  SOURCE_SEVERITY_ORDER,
+  SourceReadiness,
+  SourceRecommendation,
+  SourcePageSignals,
+  SourcePageType,
+  SourceEvidenceRef,
+  SourceFinding,
+  SourcePageRollup,
+  SourceAssessment,
+  SourceAssessmentStepWarning,
+  SourceAssessmentOutdatedStepWarning,
+} from "./source-assessment.js"
 
 export {
   FIXED_LAYOUT_MAX_SCALE,
@@ -302,6 +339,7 @@ export {
   StoryboardSave,
   StoryboardSaveResult,
   webRenderingLLMSchema,
+  htmlEditLLMSchema,
   activityAnswersLLMSchema,
   visualReviewLLMSchema,
   editVerifyLLMSchema,
@@ -312,6 +350,20 @@ export {
   ImageCaptioningOutput,
   imageCaptioningLLMSchema,
 } from "./image-captioning.js"
+
+export {
+  ELEMENT_AUDIO_NODE,
+  ElementAudioEntry,
+  ElementAudioManifest,
+  ElementAudioOutput,
+  elementAudioTextId,
+  parseElementAudioTextId,
+  isElementAudioTextId,
+  isElementAudioNodeId,
+  type AuthoredElementAudioIds,
+  EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
+  isAuthoredElementAudioId,
+} from "./element-audio.js"
 
 export {
   EDITABLE_ACTIVITY_NODE,
@@ -708,6 +760,21 @@ export {
 } from "./accessibility-audit-ipc.js"
 
 export {
+  previewBridgePageSchema,
+  previewBridgePageMessageSchema,
+  previewBridgeHighlightClearedMessageSchema,
+  previewBridgeReaderMessageSchema,
+  PREVIEW_HIGHLIGHT_SEVERITIES,
+  previewBridgeHighlightMessageSchema,
+  previewBridgeNavigateMessageSchema,
+  previewBridgeStudioMessageSchema,
+  type PreviewBridgePage,
+  type PreviewBridgeReaderMessage,
+  type PreviewHighlightSeverity,
+  type PreviewBridgeStudioMessage,
+} from "./preview-bridge.js"
+
+export {
   PROVIDER_ID_PATTERN,
   MODEL_PART_PATTERN,
   LEGACY_UNPREFIXED_PROVIDER_ID,
@@ -764,10 +831,36 @@ export {
 } from "./ai-provider.js"
 export { GOOGLE_IMAGE_MODELS, GoogleImageModelId, DEFAULT_GOOGLE_IMAGE_MODEL, GoogleImageResponse } from "./google-image.js"
 export { imageFileExtension, ImageAspectRatio, GeneratedImagePayload, ValidatedGeneratedImage } from "./image.js"
+export {
+  STEP_TASK_MODEL_TARGETS,
+  type StepTaskModelTarget,
+  TaskModelKind,
+  TaskModelEntry,
+  TaskModelsResponse,
+  UpdateTaskModelRequest,
+  UpdateDefaultReasoningEffortRequest,
+  resolveInheritedTaskModel,
+  taskConfigPath,
+  taskModelApplies,
+  withApplicableTaskModels,
+  SHIPPED_TASK_MODEL_IDS,
+  type InheritedModelSource,
+} from "./task-models.js"
+
+export {
+  REASONING_EFFORT_ORDER,
+  SELECTABLE_REASONING_EFFORTS,
+  ReasoningEffortSupport,
+  findReasoningEffortSupport,
+  fitReasoningEffort,
+} from "./reasoning-effort.js"
 
 export { OutputSource, OutputReference, OutputInputEvidence, OutputReview, OutputMetadata, OutputKind, OutputIdentity, OutputWarning, OutputLocation, OutputStatus, OutputSelection, OutputReviewRequest, OutputSummary, OutputScopeSummary, OutputSummaries, OutputStageSummaryResponse, BookWriterOwner, BookWriterReservation } from "./output-freshness.js"
 
 export { CATALOG_OUTPUT_NODES } from "./pipeline-effects.js"
+export { EXTRACT_OWNED_NODES, EXTRACT_CONTENT_TOKEN_NODES, EXTRACT_RETAINED_CONFIG_NODES, LEGACY_OUTPUT_BASELINE_NODE } from "./pipeline-effects.js"
+export { ExtractRerunAction, ExtractRerunBlockedReason, ExtractRerunRequest, ExtractRerunStatus, ExtractRerunDiscards } from "./extraction-rerun.js"
+export { ExtractContentToken } from "./extraction-rerun.js"
 
 export { OutputReplacement, OutputRunScope } from "./output-freshness.js"
 
@@ -793,3 +886,41 @@ export * from "./history-recovery.js"
 export { PackageOwnershipReceipt, DerivedWebpubFiles } from "./package-ownership.js"
 
 export { type TextDirection, getTextDirection } from "./text-direction.js"
+
+export {
+  SetupBookFactId,
+  SetupSettingId,
+  SetupSettings,
+  SetupSettingPick,
+  SetupDecided,
+  SetupFact,
+  SetupPageRange,
+  SetupQuestionAnswer,
+  SetupReadings,
+  SetupRecommendation,
+  setupFactsKey,
+  SETUP_FACT_OPTIONS,
+  SetupFactValue,
+  SETUP_PAGE_TYPES,
+  type SetupPageType,
+  SETUP_TEXT_PLACEMENTS,
+  type SetupTextPlacement,
+  SETUP_RULE_IDS,
+  SetupRuleId,
+  SETUP_RECOMMENDATION_ERROR_CODES,
+  type SetupRecommendationErrorCode,
+  SetupRecommendationWarning,
+} from "./setup-recommendation.js"
+
+export {
+  SETUP_CHAT_LAYOUT_IDS,
+  SetupChatLayoutId,
+  SETUP_CHAT_QUESTION_LIMIT,
+  SETUP_CHAT_CALL_LIMIT,
+  SETUP_CHAT_CALLS_PER_QUESTION,
+  SETUP_CHAT_HISTORY_LIMIT,
+  SETUP_CHAT_QUESTION_MAX,
+  SETUP_CHAT_REPLY_MAX,
+  SetupChatInput,
+  SetupChatAnswer,
+} from "./setup-chat.js"

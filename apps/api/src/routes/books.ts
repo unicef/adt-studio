@@ -1,9 +1,10 @@
 import { createHistoryRecoveryRoutes } from "./history-recovery.js"
 import { readSectioningLifecycle, recoverSectioningTransition } from "@adt/storage"
 import { BookConfigError, effectiveSectioningMode, publishedAdtDirectory } from "@adt/pipeline"
-import { getStageClearNodes, getStageClearOrder } from "@adt/types"
+import { getStageClearNodes, getStageClearOrder, type SetupRecommendationWarning } from "@adt/types"
 import { bookWriterMiddleware } from "../middleware/book-writer.js"
 import fs from "node:fs"
+import { attachSetupRecommendation } from "./setup-recommendation.js"
 import { createHash } from "node:crypto"
 import { readRetainedPackageOwnership } from "../services/retained-package-reader.js"
 import { readPreviewAsset } from "../services/preview-asset-validator.js"
@@ -23,6 +24,7 @@ import {
   SpeechGenerationModelId,
   AdtActivityImportDecision,
   AppConfig,
+  withApplicableTaskModels,
   type BookConfigSaveReceipt,
   type AiModality,
 } from "@adt/types"
@@ -34,7 +36,7 @@ import {
 } from "@adt/llm"
 import { CURRENT_VERSION_ORDER, openBookDb, createBookStorage } from "@adt/storage"
 import { countPdfPages, renderPdfCover } from "@adt/pdf"
-import { normalizeLocale, getBaseLanguage, loadBookConfig, loadConfig, deepMerge, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
+import { normalizeLocale, getBaseLanguage, loadBookConfig, loadConfigAsWritten, deepMerge, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
 import {
   listBooksAsync,
   getBook,
@@ -284,9 +286,9 @@ export function createBookRoutes(
       ? (JSON.parse(configJson as string) as Record<string, unknown>)
       : undefined
 
+    let book: ReturnType<typeof createBook>
     try {
-      const book = createBook(label, pdfBuffer, booksDir, configOverrides)
-      return c.json(book, 201)
+      book = createBook(label, pdfBuffer, booksDir, configOverrides)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       if (message.includes("already exists")) {
@@ -294,6 +296,24 @@ export function createBookRoutes(
       }
       throw new HTTPException(400, { message })
     }
+    // Auto mode (issue #333): keep the recommendation and its AI log with the
+    // book. The book already exists here, so a failure only adds a warning.
+    const setupRecommendationId = formData.get("setupRecommendationId")
+    if (typeof setupRecommendationId === "string" && setupRecommendationId) {
+      let setupRecommendationWarning: SetupRecommendationWarning | null = null
+      try {
+        const attached = attachSetupRecommendation(setupRecommendationId, { label: book.label, booksDir }, {
+          config: configOverrides,
+          pdf: pdfBuffer,
+        })
+        if (attached === "expired") setupRecommendationWarning = { reason: "expired", message: "The setup recommendation expired, so it was not saved with the book." }
+        if (attached === "other-pdf") setupRecommendationWarning = { reason: "other-pdf", message: "The setup recommendation was made for a different PDF, so it was not saved with the book." }
+      } catch (err) {
+        setupRecommendationWarning = { reason: "failed", message: `The setup recommendation was not saved with the book: ${err instanceof Error ? err.message : String(err)}` }
+      }
+      if (setupRecommendationWarning) return c.json({ ...book, setupRecommendationWarning }, 201)
+    }
+    return c.json(book, 201)
   })
 
   app.post("/books/preview-import", archiveImportBodyLimit, async (c) => {
@@ -321,14 +341,14 @@ export function createBookRoutes(
     // A project backup carries its database at the root. Decide that from the
     // entry names alone, so ADT bundle limits never apply to a backup.
     if (isProjectBackupArchive(zipBuffer)) {
-      return c.json(previewImport(zipBuffer))
+      return c.json(previewImport(zipBuffer, configPath))
     }
     try {
       const guideTemplate = readAdtAgentGuideTemplate(webAssetsDir) ?? undefined
       return c.json(previewAdtRecoveryImport(zipBuffer, guideTemplate, zip.name))
     } catch (error) {
       if (error instanceof AdtBundleNotDetectedError) {
-        return c.json(previewImport(zipBuffer))
+        return c.json(previewImport(zipBuffer, configPath))
       }
       if (error instanceof AdtBundleReadError || error instanceof AdtImportError) {
         // The archive is refused either way; the details only let the screen
@@ -519,7 +539,7 @@ export function createBookRoutes(
       // turn a successful disk write into an error response. Use the same
       // preset merge/validation as the run and debug readers, not a UI merge.
       const merged = body.includeEffectiveConfig
-        ? AppConfig.parse(deepMerge(loadConfig(configPath), config))
+        ? withApplicableTaskModels(AppConfig.parse(deepMerge(loadConfigAsWritten(configPath), config)))
         : undefined
       updateBookConfig(label, booksDir, config, configPath)
       const updated = getBookConfig(label, booksDir)

@@ -4,8 +4,9 @@ import path from "node:path"
 import { spawn, spawnSync, type ChildProcess } from "node:child_process"
 import { once } from "node:events"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { openBookDb, cleanupInterruptedSteps, readBookSchemaVersion } from "../db.js"
-import { ownsBookWriter, withBookWriter } from "../book-writer.js"
+import { openBookDb, openBookDbReadOnly, cleanupInterruptedSteps, readBookSchemaVersion } from "../db.js"
+import { BookBusyError, ownsBookWriter, withBookWriter } from "../book-writer.js"
+import { BOOK_RECOVERY_PENDING_FILE } from "@adt/types"
 
 let root: string, dir: string, file: string
 const children: ChildProcess[] = []
@@ -227,4 +228,28 @@ it("admits an ordinary reader with one durable owner publication including its d
     console.info(JSON.stringify({ readerOpenCloseMs: performance.now() - started, metadataSyncs: sync.mock.calls.length }))
     sync.mockRestore()
   }
+})
+
+it("opens a book read-only through the coordinated boundary, without initializing or writing", () => {
+  // A book written before a later additive column exists must still open.
+  const legacy = openBookDb(file)
+  legacy.exec("CREATE TABLE step_runs_old AS SELECT step, status FROM step_runs")
+  legacy.close()
+  const before = fs.readFileSync(file)
+  const db = openBookDbReadOnly(file)
+  try {
+    expect(db.all("SELECT step, status FROM step_runs_old")).toEqual([{ step: "extract", status: "running" }])
+    expect(() => db.run("DELETE FROM step_runs")).toThrow()
+    // The read-only connection holds the shared process lease like any other open.
+    expect(competingWriter().stdout).toBe("BOOK_BUSY")
+  } finally { db.close() }
+  expect(fs.readFileSync(file).equals(before)).toBe(true)
+  expect(competingWriter().stdout).toBe("admitted")
+})
+
+it("refuses a read-only open of a missing file and of an unvalidated recovery copy", () => {
+  expect(() => openBookDbReadOnly(path.join(dir, "missing.db"))).toThrow()
+  expect(fs.existsSync(path.join(dir, "missing.db"))).toBe(false)
+  fs.writeFileSync(path.join(dir, BOOK_RECOVERY_PENDING_FILE), "{}")
+  expect(() => openBookDbReadOnly(file)).toThrow(BookBusyError)
 })

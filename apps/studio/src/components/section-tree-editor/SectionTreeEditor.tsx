@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type ComponentType } from "react"
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu"
 import { useLingui } from "@lingui/react/macro"
+import { toast } from "@/components/ui/sonner"
 import {
   ChevronDown,
   FilePlus,
@@ -32,7 +33,16 @@ import {
 import { cn } from "@/lib/utils"
 import { TreeNode, type DragState, type DropIntent } from "./TreeNode"
 
+export interface SectionDrag extends DragState {
+  sectionId: string
+}
+
 export interface SectionTreeEditorProps {
+  pageDrag?: {
+    source: SectionDrag | null
+    setSource: (source: SectionDrag | null) => void
+    moveToSection: (source: SectionDrag, sectionId: string, target: DropIntent) => void
+  }
   section: PageSectioningSection
   onChange: (next: PageSectioningSection) => void
   bookLabel: string
@@ -84,6 +94,7 @@ function defaultIdFactory(): string {
 
 export function SectionTreeEditor({
   section,
+  pageDrag,
   onChange,
   bookLabel,
   textRoles,
@@ -100,7 +111,12 @@ export function SectionTreeEditor({
   sectionMergeItems,
 }: SectionTreeEditorProps) {
   const { t } = useLingui()
-  const [drag, setDrag] = useState<DragState | null>(null)
+  const [localDrag, setLocalDrag] = useState<DragState | null>(null)
+  const drag = disabled ? null : pageDrag ? pageDrag.source : localDrag
+  const setDrag = (next: DragState | null) => {
+    if (pageDrag) pageDrag.setSource(next && { ...next, sectionId: section.sectionId })
+    else setLocalDrag(next)
+  }
 
   const applyNodes = useCallback(
     (nextNodes: ContentNodeData[]) => {
@@ -180,13 +196,21 @@ export function SectionTreeEditor({
         return id
       }
       applyNodes(duplicateNode(section.nodes, nodeId, wrappedFactory))
+      // A duplicate gets new node ids, so it cannot inherit an authored script.
+      // Only warn when the copied subtree actually contains an image.
+      const containsImage = (candidate: ContentNodeData | null | undefined): boolean =>
+        !!candidate &&
+        (candidate.role === "image" || (candidate.children ?? []).some(containsImage))
+      if (containsImage(node)) {
+        toast.info(t`Element duplicated. Authored element audio is not copied to the new element.`)
+      }
       if (node?.role && node.role !== "image" && firstNewId) {
         onLeafDuplicated?.(nodeId, firstNewId)
       } else {
         onStructuralChange?.()
       }
     },
-    [section.nodes, applyNodes, idFactory, onLeafDuplicated, onStructuralChange]
+    [section.nodes, applyNodes, idFactory, onLeafDuplicated, onStructuralChange, t]
   )
 
   const handleNest = useCallback(
@@ -283,33 +307,35 @@ export function SectionTreeEditor({
     [section.nodes, applyNodes, idFactory, onStructuralChange]
   )
 
-  const handleDrop = useCallback(
-    (sourceNodeId: string, target: DropIntent) => {
-      try {
-        // Disallow dropping a node inside its own subtree.
-        if (target.parentNodeId) {
-          const ancestor = findNode(section.nodes, sourceNodeId)
-          if (ancestor && containsNode(ancestor, target.parentNodeId)) {
-            return
-          }
-        }
-        const next = moveNode(section.nodes, sourceNodeId, {
-          parentNodeId: target.parentNodeId,
-          index: target.index,
-        })
-        if (next !== section.nodes) {
-          applyNodes(next)
-          onStructuralChange?.()
-        }
-      } finally {
-        // Moving a node can replace its source DOM element before native
-        // dragend fires. Clear the visual drag state here as well so the
-        // moved node is not left looking excluded.
-        setDrag(null)
+  function handleDrop(sourceNodeId: string, target: DropIntent) {
+    try {
+      if (drag?.nodeId !== sourceNodeId) return
+      if (pageDrag?.source && pageDrag.source.sectionId !== section.sectionId) {
+        pageDrag.moveToSection(pageDrag.source, section.sectionId, target)
+        return
       }
-    },
-    [section.nodes, applyNodes, onStructuralChange]
-  )
+      // Disallow dropping a node inside its own subtree.
+      if (target.parentNodeId) {
+        const ancestor = findNode(section.nodes, sourceNodeId)
+        if (ancestor && containsNode(ancestor, target.parentNodeId)) {
+          return
+        }
+      }
+      const next = moveNode(section.nodes, sourceNodeId, {
+        parentNodeId: target.parentNodeId,
+        index: target.index,
+      })
+      if (next !== section.nodes) {
+        applyNodes(next)
+        onStructuralChange?.()
+      }
+    } finally {
+      // Moving a node can replace its source DOM element before native
+      // dragend fires. Clear the visual drag state here as well so the
+      // moved node is not left looking excluded.
+      setDrag(null)
+    }
+  }
 
   const defaultTextRole = useMemo(
     () => (textRoles ? Object.keys(textRoles)[0] : null) ?? "text",
@@ -333,7 +359,7 @@ export function SectionTreeEditor({
         canHostContainer
       />
       {section.nodes.map((node, i) => (
-        <div key={node.nodeId}>
+        <div key={node.nodeId} data-node-id={node.nodeId}>
           <TreeNode
             node={node}
             parentNodeId={null}

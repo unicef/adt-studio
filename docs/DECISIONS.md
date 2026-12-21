@@ -104,7 +104,7 @@ Use Hono as the HTTP server framework for the API.
 
 ### Reasoning
 
-- **Tiny footprint (~14KB)**: Critical for desktop builds — we want the API to add minimal overhead when bundled into the Electron main process.
+- **Tiny footprint (~14KB)**: Critical for desktop builds — we want the API to add minimal overhead when bundled into the API server that the Electron app runs in a utility process.
 - **TypeScript-first**: Typed routes, typed middleware, typed context — no `@types/express` needed.
 - **Faster benchmarks**: Outperforms Express on request throughput.
 - **Edge-portable**: Runs on Node.js, Deno, Bun, Cloudflare Workers — future-proof if we ever move the API.
@@ -230,7 +230,7 @@ TanStack eliminates this by providing a unified ecosystem where type safety flow
 
 ### Decision
 
-Use Electron (driven by [electron-vite](https://electron-vite.org/) for development and [electron-builder](https://www.electron.build/) for packaging) as the desktop runtime. The API server is bundled by esbuild and started in-process by the Electron main process, which then loads the Studio SPA in the renderer.
+Use Electron (driven by [electron-vite](https://electron-vite.org/) for development and [electron-builder](https://www.electron.build/) for packaging) as the desktop runtime. The API server is bundled by esbuild and started in a utility process by the Electron main process, which then loads the Studio SPA in the renderer.
 
 ### Context
 
@@ -239,7 +239,7 @@ The project initially adopted Tauri v2 with a Node.js sidecar binary compiled vi
 - **Rust toolchain dependency**: Every contributor (and every CI job) had to install `rustup`, plus per-OS native build tools (Visual Studio C++ on Windows, Xcode CLT on macOS, `libwebkit2gtk` and friends on Linux). This conflicted with the project principle of minimizing contributor friction.
 - **Webview inconsistencies**: Tauri uses the host OS's system webview (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux). Behavior diverged enough — especially around large iframes used by the storyboard preview, screenshot capture, and PDF rendering — that platform-specific workarounds began to creep into the SPA.
 - **Sidecar packaging complexity**: Compiling the Node.js API into a standalone binary, copying it plus WASM assets into a Tauri-recognized sidecar slot, and invoking it from Rust added build steps that were brittle and slow to iterate on.
-- **Same-language backend**: The Electron main process runs Node.js, the same runtime as the rest of the stack. This eliminates the Rust glue and lets the API run as an in-process import rather than a spawned binary.
+- **Same-language backend**: The Electron main process runs Node.js, the same runtime as the rest of the stack. This eliminates the Rust glue and lets the main process start the API's esbuild bundle with `utilityProcess.fork` instead of a compiled standalone binary.
 - **Mature ecosystem**: Electron's tooling (electron-vite, electron-builder, code signing for Windows/macOS, auto-update, native dialogs) is well-trodden and matches existing patterns in the codebase.
 
 ### Trade-offs Accepted
@@ -259,7 +259,7 @@ The Chromium-bundled binary size is acceptable for an installable desktop app, a
 
 - **Renderer** — the Studio SPA, served by Vite in dev and from `out/renderer/` in production via electron-vite.
 - **Preload** — exposes a narrow `window.electronAPI` bridge with `contextIsolation` enabled. The renderer reads the API base URL and platform helpers from this bridge.
-- **Main** — boots the API server in-process by importing the bundled `api-server.mjs`, picks a free local port, then opens windows pointing at the appropriate URLs.
+- **Main** — starts the bundled `api-server.mjs` in an Electron utility process on a free local port, then opens windows pointing at the appropriate URLs.
 - **API bundle** — produced by `apps/api/scripts/bundle-electron-server.mjs` (esbuild) plus `install-server-runtime.mjs` for runtime-only deps that can't be statically bundled (jsdom, playwright, tailwindcss, postcss, esbuild).
 - **Packaging** — handled by `apps/desktop/electron-builder.js`, with NSIS (Windows), DMG (macOS), and AppImage (Linux) targets and `extraResources` for `prompts/`, `templates/`, `config.yaml`, `config/`, and `assets/`.
 
@@ -1081,6 +1081,22 @@ unverified output. This adopts review option (b), avoids a new persistent cache,
 and retains full validation on book access and guarded Preview/export routes.
 Recovered copies retain project/history identity as continuations; project ZIPs
 retain audit and quarantined lock evidence, including recorded host/PID fields.
+
+The November 23 Extract re-run amendment (#1214, approved in #1215 on
+2026-11-26) adds one deletion exception to entity versioning. Retry and
+Replace of an extraction delete Extract's own nodes, their history and
+Extract's image files, and that
+history cannot be restored. It applies only to an Extract-only book: one that
+holds no Sectioning or later output, current or historical, no downstream attempt
+record, media, part ledger or imported source. The request must name the
+extraction and carry a content token, so an edit or upload made after the
+confirmation was shown refuses it. Studio confirms Replace with a dialog that
+names what is discarded and that it cannot be restored. A part keeps the
+pipeline identity its coordinator merges against, or Retry is refused before
+anything is discarded. The alternative before the amendment, a new book from the
+same PDF, kept none of that history either. Resume deletes nothing. Every book
+with downstream work keeps the refusal above; re-extraction under downstream
+work remains with SPEC-0010.
 
 ### Alternatives Considered
 

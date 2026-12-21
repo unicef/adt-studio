@@ -90,7 +90,6 @@ export function buildCaptionConfig(appConfig: AppConfig): CaptionConfig {
     promptName: appConfig.image_captioning?.prompt ?? "image_captioning",
     modelId:
       appConfig.image_captioning?.model ??
-      appConfig.page_sectioning?.model ??
       appConfig.default_model ??
       "openai:gpt-4.1",
     maxRetries:

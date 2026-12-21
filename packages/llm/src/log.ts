@@ -29,6 +29,11 @@ export interface LlmLogEntry {
    */
   skippedReason?: string
   /**
+   * The call was cancelled (the run was stopped or the request dropped). Logged because the
+   * provider may already have billed it; counted as a call, never as a failure.
+   */
+  cancelled?: true
+  /**
    * Resolved provider request parameters, recorded so a run is inspectable
    * after the fact ("which settings produced this output?").
    *
