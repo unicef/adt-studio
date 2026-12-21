@@ -1,5 +1,4 @@
 import { z } from "zod"
-import { sanitizeModelIdForPath } from "./model-id.js"
 
 /**
  * SPEC-0011 slice B1 (#1366): durable prompt-override storage schemas.
@@ -9,8 +8,11 @@ import { sanitizeModelIdForPath } from "./model-id.js"
  */
 export const PROMPT_STORE_FORMAT_VERSION = 1 as const
 
-/** UTF-16 length cap; the store also enforces well-formed UTF-8. */
+/** UTF-16 length cap. Content must also be well-formed (no lone surrogate). */
 export const PROMPT_TEMPLATE_MAX_LENGTH = 1_000_000
+
+/** Upper bound on the candidates of one unresolved compatibility snapshot. */
+export const PROMPT_SNAPSHOT_MAX_ENTRIES = 64
 
 const SHA256_HEX = /^[a-f0-9]{64}$/
 const UUID = z.string().uuid()
@@ -36,32 +38,37 @@ export type PromptRootId = z.infer<typeof PromptRootId>
 export const PromptRevision = z.string().regex(/^pr1-[a-f0-9]{64}$/)
 export type PromptRevision = z.infer<typeof PromptRevision>
 
-export const PromptTemplateContent = z.string().min(1).max(PROMPT_TEMPLATE_MAX_LENGTH)
-export type PromptTemplateContent = z.infer<typeof PromptTemplateContent>
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
 
-const PromptModelId = z
+export const PromptTemplateContent = z
   .string()
   .min(1)
-  .max(256)
-  .refine((value) => value === value.trim().toLowerCase(), "model id must be canonical lower case")
+  .max(PROMPT_TEMPLATE_MAX_LENGTH)
+  .refine((value) => !LONE_SURROGATE.test(value), "prompt content must be well-formed text")
+export type PromptTemplateContent = z.infer<typeof PromptTemplateContent>
 
-/** Generic template, or the exact-model variant keyed by its canonical model id. */
-export const PromptCandidate = z
-  .discriminatedUnion("kind", [
-    z.object({ kind: z.literal("generic") }).strict(),
-    z
-      .object({
-        kind: z.literal("model"),
-        modelId: PromptModelId,
-        modelKey: z.string().max(128).regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/),
-      })
-      .strict(),
-  ])
-  .refine((value) => value.kind === "generic" || sanitizeModelIdForPath(value.modelId) === value.modelKey, {
-    message: "modelKey must be the path-safe form of modelId",
-    path: ["modelKey"],
-  })
+/**
+ * The exact model id of a variant. It is an identity, so it is never trimmed,
+ * lower-cased or otherwise normalized here: ids that differ only by case are
+ * different candidates (model ids are case-sensitive, see `model-id.ts`). The
+ * owning adapter supplies the canonical qualified id; this only bounds its shape.
+ */
+export const PromptModelId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,256}$/)
+export type PromptModelId = z.infer<typeof PromptModelId>
+
+/** Generic template, or the exact-model variant identified by its exact model id. */
+export const PromptCandidate = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("generic") }).strict(),
+  z.object({ kind: z.literal("model"), modelId: PromptModelId }).strict(),
+])
 export type PromptCandidate = z.infer<typeof PromptCandidate>
+
+/** Exact, case-preserving identity of a candidate. Two candidates are the same only if this is equal. */
+export const promptCandidateId = (candidate: PromptCandidate): string =>
+  candidate.kind === "generic" ? "generic" : `model:${candidate.modelId}`
+
+const distinctCandidates = (entries: Array<{ candidate: PromptCandidate }>): boolean =>
+  new Set(entries.map((entry) => promptCandidateId(entry.candidate))).size === entries.length
 
 /** State is per book family, and per `(family, candidate)` for globals. */
 export const PromptNamespaceTarget = z.discriminatedUnion("scope", [
@@ -77,6 +84,11 @@ export const PromptShippedBase = z.discriminatedUnion("status", [
 ])
 export type PromptShippedBase = z.infer<typeof PromptShippedBase>
 
+/**
+ * `create-variant` is the explicit Create-prompt-files action: it only
+ * materializes a global model target that has no namespace yet, and never
+ * replaces a selection. Everything else is `save`.
+ */
 export const PromptSaveIntent = z.enum(["save", "create-variant"])
 export type PromptSaveIntent = z.infer<typeof PromptSaveIntent>
 
@@ -125,38 +137,43 @@ const selectionBase = {
   createdAt: z.string().datetime(),
 }
 
+export const PromptVersionSelection = z
+  .object({
+    ...selectionBase,
+    kind: z.literal("version"),
+    cause: z.enum(["save", "create-variant", "restore"]),
+    versionId: UUID,
+  })
+  .strict()
+export const PromptInheritSelection = z
+  .object({ ...selectionBase, kind: z.literal("inherit"), cause: z.literal("reset") })
+  .strict()
+export const PromptShippedDefaultSelection = z
+  .object({ ...selectionBase, kind: z.literal("shipped-default"), cause: z.literal("reset") })
+  .strict()
+export const PromptUnresolvedSelection = z
+  .object({
+    ...selectionBase,
+    kind: z.literal("unresolved"),
+    cause: z.literal("migration-unresolved"),
+    snapshot: z
+      .array(PromptUnresolvedSnapshotEntry)
+      .min(1)
+      .max(PROMPT_SNAPSHOT_MAX_ENTRIES)
+      .refine(distinctCandidates, "snapshot candidates must be distinct"),
+  })
+  .strict()
+
 /**
  * Immutable selection record. `inherit` is the book Use default, `shipped-default`
  * the global one. `unresolved` carries the compatibility snapshot of effective
  * per-model selections that readers use instead of latest-history discovery.
  */
 export const PromptSelectionRecord = z.discriminatedUnion("kind", [
-  z
-    .object({
-      ...selectionBase,
-      kind: z.literal("version"),
-      cause: z.enum(["save", "create-variant", "restore"]),
-      versionId: UUID,
-    })
-    .strict(),
-  z.object({ ...selectionBase, kind: z.literal("inherit"), cause: z.literal("reset") }).strict(),
-  z.object({ ...selectionBase, kind: z.literal("shipped-default"), cause: z.literal("reset") }).strict(),
-  z
-    .object({
-      ...selectionBase,
-      kind: z.literal("unresolved"),
-      cause: z.literal("migration-unresolved"),
-      snapshot: z
-        .array(PromptUnresolvedSnapshotEntry)
-        .min(1)
-        .refine(
-          (entries) =>
-            new Set(entries.map((e) => (e.candidate.kind === "model" ? e.candidate.modelKey : ""))).size ===
-            entries.length,
-          "snapshot candidates must be distinct",
-        ),
-    })
-    .strict(),
+  PromptVersionSelection,
+  PromptInheritSelection,
+  PromptShippedDefaultSelection,
+  PromptUnresolvedSelection,
 ])
 export type PromptSelectionRecord = z.infer<typeof PromptSelectionRecord>
 
@@ -175,32 +192,146 @@ const SelectedVersion = z.object({ metadata: PromptVersionMetadata, content: Pro
 /**
  * What a gate-free read of one namespace reports. `legacy` means no committed
  * namespace exists; the legacy projection itself belongs to C.
+ *
+ * Only consistent combinations parse: a materialized state never carries an
+ * unresolved record, `selected` is present exactly when the record selects a
+ * version (and is that version), the generation is the record's, and an
+ * unresolved state lists exactly the versions of its record's snapshot, in order.
  */
-export const PromptNamespaceState = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("legacy"), revision: PromptRevision }).strict(),
-  z
-    .object({
-      state: z.literal("materialized"),
-      revision: PromptRevision,
-      generation: z.number().int().positive(),
-      selection: PromptSelectionRecord,
-      /** Null for an inherit / shipped-default selection. */
-      selected: SelectedVersion.nullable(),
-    })
-    .strict(),
-  z
-    .object({
-      state: z.literal("unresolved"),
-      revision: PromptRevision,
-      generation: z.number().int().positive(),
-      selection: PromptSelectionRecord,
-      snapshot: z.array(SelectedVersion.extend({ candidate: PromptCandidate }).strict()).min(1),
-    })
-    .strict(),
-])
+export const PromptNamespaceState = z
+  .discriminatedUnion("state", [
+    z.object({ state: z.literal("legacy"), revision: PromptRevision }).strict(),
+    z
+      .object({
+        state: z.literal("materialized"),
+        revision: PromptRevision,
+        generation: z.number().int().positive(),
+        selection: z.discriminatedUnion("kind", [
+          PromptVersionSelection,
+          PromptInheritSelection,
+          PromptShippedDefaultSelection,
+        ]),
+        /** Null for an inherit / shipped-default selection. */
+        selected: SelectedVersion.nullable(),
+      })
+      .strict(),
+    z
+      .object({
+        state: z.literal("unresolved"),
+        revision: PromptRevision,
+        generation: z.number().int().positive(),
+        selection: PromptUnresolvedSelection,
+        snapshot: z
+          .array(SelectedVersion.extend({ candidate: PromptCandidate }).strict())
+          .min(1)
+          .max(PROMPT_SNAPSHOT_MAX_ENTRIES),
+      })
+      .strict(),
+  ])
+  .superRefine((value, ctx) => {
+    if (value.state === "legacy") return
+    const issue = (message: string, key: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [key] })
+    if (value.generation !== value.selection.generation) issue("generation must be the selection record's", "generation")
+    if (value.state === "materialized") {
+      const selection = value.selection
+      const consistent =
+        selection.kind === "version" ? value.selected?.metadata.versionId === selection.versionId : value.selected === null
+      if (!consistent) issue("selected version must match the selection record", "selected")
+      return
+    }
+    const recorded = value.selection.snapshot
+    const consistent =
+      recorded.length === value.snapshot.length &&
+      recorded.every((entry, index) => {
+        const read = value.snapshot[index]!
+        return (
+          entry.versionId === read.metadata.versionId &&
+          promptCandidateId(entry.candidate) === promptCandidateId(read.candidate)
+        )
+      })
+    if (!consistent) issue("snapshot must match the selection record", "snapshot")
+  })
 export type PromptNamespaceState = z.infer<typeof PromptNamespaceState>
 
-/** `PROMPT_REVISION_REQUIRED` maps to HTTP 428 and `PROMPT_CONFLICT` to 409 when D adds routes. */
+/**
+ * A writable override root as resolved by the deployment adapter: the directory
+ * (which must already exist) and the adapter-supplied identity of that root.
+ */
+export const PromptStoreRoot = z.object({ rootDir: z.string().min(1).max(4096), rootId: PromptRootId }).strict()
+export type PromptStoreRoot = z.infer<typeof PromptStoreRoot>
+
+/** A root plus the caller's acknowledgement that it holds an external per-root serialization. */
+export const PromptStoreWriteContext = PromptStoreRoot.extend({
+  externallySerialized: z.literal(true),
+  /** Adapter verified source history is retained before first managed publication.
+   * This is an acknowledgement, not migration: D must retain every legacy version
+   * and supply the captured legacy revision before calling these primitives. */
+  legacyRetentionVerified: z.literal(true),
+}).strict()
+export type PromptStoreWriteContext = z.infer<typeof PromptStoreWriteContext>
+
+const revisionInput = {
+  /** Revision the client loaded. Missing is refused, never treated as "latest". */
+  expectedRevision: PromptRevision,
+  /**
+   * SHA-256 of the inputs outside this namespace that the owning adapter binds
+   * into the revision: the captured legacy inputs while no namespace exists, and
+   * the inherited effective content otherwise. Computed by the adapter from the
+   * files at mutation time; never a value echoed back from a client.
+   */
+  boundInputsDigest: PromptSha256,
+}
+
+export const SavePromptInput = z
+  .object({
+    ...revisionInput,
+    content: PromptTemplateContent,
+    intent: PromptSaveIntent,
+    savedModel: PromptSavedModel,
+    shippedBase: PromptShippedBase,
+    /**
+     * SHA-256 of the bytes currently in effect for this target, as the owning
+     * adapter resolves them at mutation time: the legacy projection (including a
+     * legacy override of this very target) while no namespace exists, and the
+     * inherited or shipped text after Use default. Null only when nothing is in
+     * effect. Required, so an ordinary Save can never be judged a no-op against
+     * the wrong text. Ignored while a version is selected in the namespace: the
+     * store's own selected bytes are authoritative then.
+     */
+    currentEffectiveContentSha256: PromptSha256.nullable(),
+  })
+  .strict()
+export type SavePromptInput = z.infer<typeof SavePromptInput>
+
+export const RestorePromptInput = z.object({ ...revisionInput, versionId: UUID }).strict()
+export type RestorePromptInput = z.infer<typeof RestorePromptInput>
+
+export const ResetPromptInput = z.object(revisionInput).strict()
+export type ResetPromptInput = z.infer<typeof ResetPromptInput>
+
+export const UnresolvedSnapshotInput = z
+  .object({
+    ...revisionInput,
+    entries: z
+      .array(z.object({ candidate: PromptCandidate, content: PromptTemplateContent, savedModel: PromptSavedModel }).strict())
+      .min(1)
+      .max(PROMPT_SNAPSHOT_MAX_ENTRIES)
+      .refine(distinctCandidates, "snapshot candidates must be distinct"),
+  })
+  .strict()
+export type UnresolvedSnapshotInput = z.infer<typeof UnresolvedSnapshotInput>
+
+/** `noop` means nothing was written and `state` is the unchanged current state. */
+export const PromptMutationResult = z
+  .object({ outcome: z.enum(["published", "noop"]), state: PromptNamespaceState })
+  .strict()
+export type PromptMutationResult = z.infer<typeof PromptMutationResult>
+
+/**
+ * `PROMPT_REVISION_REQUIRED` maps to HTTP 428 and `PROMPT_CONFLICT` to 409 when D adds routes.
+ * `PROMPT_VARIANT_EXISTS`: create-variant on a target that already has a namespace
+ * whose selected bytes differ; nothing is overwritten.
+ */
 export const PromptStoreErrorCode = z.enum([
   "PROMPT_REVISION_REQUIRED",
   "PROMPT_CONFLICT",
@@ -209,5 +340,6 @@ export const PromptStoreErrorCode = z.enum([
   "PROMPT_STORE_CORRUPT",
   "PROMPT_VERSION_NOT_FOUND",
   "PROMPT_CANDIDATE_COLLISION",
+  "PROMPT_VARIANT_EXISTS",
 ])
 export type PromptStoreErrorCode = z.infer<typeof PromptStoreErrorCode>

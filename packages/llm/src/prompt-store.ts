@@ -4,9 +4,11 @@
  * INACTIVE. Nothing in production imports this module and it is deliberately not
  * exported from the package index. C (#1367) adds readers, D (#1368) activates
  * mutations. It lives in `@adt/llm` so pipeline, API and CLI can all reach it
- * without importing an API service; roots arrive as parameters.
+ * without importing an API service; roots arrive as parameters. Every exported
+ * input, root and result shape is a Zod schema in `@adt/types`; each call parses
+ * its whole input against it before touching the filesystem.
  *
- * Two contracts every caller must hold until later slices replace them:
+ * Four contracts every caller must hold until later slices replace them:
  *
  * 1. PUBLICATION IS NOT CONCURRENCY-SAFE. Every mutation re-reads the revision,
  *    then publishes, with nothing between the two but this process's synchronous
@@ -18,6 +20,10 @@
  *    here. Reads take no gate and need none: they only follow the pointer to
  *    immutable files.
  *
+ * Before publication, the adapter must verify retention of all legacy history
+ * and acknowledge it with `legacyRetentionVerified: true`. B1 does not migrate
+ * that history; D must supply this guarantee before activating any caller.
+ *
  * 2. ROOT IDENTITY COMES FROM THE OWNING ADAPTER. `rootId` is mixed into every
  *    revision and never stored in, or derived from, the root's files or physical
  *    path. A copied root (recovered global copy, duplicated or imported book)
@@ -25,6 +31,25 @@
  *    supplies the same identity for both, and this module cannot tell them
  *    apart. C/D must supply a distinct identity for each activated root so a
  *    root switch invalidates loaded editor revisions.
+ *
+ * 3. DIGESTS ARE TRUSTED ADAPTER INPUT. `boundInputsDigest` feeds both the
+ *    current revision and its comparison with `expectedRevision`, and
+ *    `currentEffectiveContentSha256` decides whether a Save is a no-op. This
+ *    module cannot check either against anything. The adapter MUST compute both
+ *    from the files it resolves at mutation time, inside its serialization. A
+ *    digest echoed back from the client makes the legacy revision binding and the
+ *    no-op check verify nothing. Only `expectedRevision` comes from the client.
+ *
+ * 4. A THROWN MUTATION CAN STILL HAVE COMMITTED. These refusals are raised before
+ *    anything is written and mean "not committed": `PROMPT_REVISION_REQUIRED`,
+ *    `PROMPT_CONFLICT`, `PROMPT_INVALID_INPUT`, `PROMPT_VERSION_NOT_FOUND`,
+ *    `PROMPT_VARIANT_EXISTS`. Every other error has an UNKNOWN outcome: a raw
+ *    filesystem error (including Windows `EPERM`/`EBUSY` on the pointer rename),
+ *    `PROMPT_STORE_CORRUPT`, `PROMPT_PATH_UNSAFE` or `PROMPT_CANDIDATE_COLLISION`
+ *    can surface after the commit rename, from the directory sync or the
+ *    read-back. The caller must re-read the namespace before reporting failure
+ *    or retrying, and retry only with the re-read revision; an identical Save is
+ *    then a no-op, so the retry cannot duplicate a version.
  *
  * Layout below a writable override root (book `<book>/prompts`, or the global
  * override root), one namespace per book family or per global candidate:
@@ -35,11 +60,19 @@
  *   .prompt-store/<namespace>/versions/<id>.liquid    immutable bytes
  *   .prompt-store/<namespace>/versions/<id>.json      immutable metadata
  *
+ * `<namespace>` is `<family>` for a book family or the global generic candidate,
+ * and `<family>__<sha256 of the exact model id>` for a global model variant. The
+ * hash keeps the name path-safe and identical on case-insensitive filesystems
+ * without folding model ids that differ only by case or punctuation into one
+ * namespace. The marker records the exact target, and every read compares it
+ * with the requested target, so a namespace is never served to another identity.
+ *
  * A namespace is committed only by renaming a fully prepared `.staging-*`
  * directory into place, so its marker and first selection appear together. Only
- * the record named by `current.json` is ever current: version and selection
- * files written by a failed publication stay unreferenced and are never chosen
- * because they sort latest.
+ * the record named by `current.json` is ever current, and history is only what
+ * the chain of selection records behind it references. Version and selection
+ * files written by an interrupted or failed publication stay unreferenced: they
+ * are never selected, listed or restorable, whatever they contain.
  */
 import crypto from "node:crypto"
 import fs from "node:fs"
@@ -47,22 +80,27 @@ import path from "node:path"
 import type { z } from "zod"
 import {
   PROMPT_STORE_FORMAT_VERSION,
-  PromptCandidate,
+  PromptMutationResult,
   PromptNamespaceMarker,
   PromptNamespaceState,
   PromptNamespaceTarget,
   PromptRevision,
-  PromptRootId,
-  PromptSavedModel,
-  PromptSaveIntent,
   PromptSelectionPointer,
   PromptSelectionRecord,
   PromptSha256,
-  PromptShippedBase,
   PromptStoreErrorCode,
-  PromptTemplateContent,
+  PromptStoreRoot,
+  PromptStoreWriteContext,
   PromptVersionMetadata,
   PromptVersionOrigin,
+  PromptSavedModel,
+  PromptShippedBase,
+  PromptUnresolvedSnapshotEntry,
+  ResetPromptInput,
+  RestorePromptInput,
+  SavePromptInput,
+  UnresolvedSnapshotInput,
+  promptCandidateId,
 } from "@adt/types"
 
 export const PROMPT_STORE_DIR = ".prompt-store"
@@ -72,58 +110,11 @@ const VERSIONS_DIR = "versions"
 const SELECTIONS_DIR = "selections"
 const STAGING_PREFIX = ".staging-"
 
-export interface PromptStoreRoot {
-  /** Writable override root resolved by the deployment adapter. Must already exist. */
-  rootDir: string
-  /** Adapter-supplied identity of that root; see contract 2 above. */
-  rootId: string
-}
-
-export interface PromptStoreWriteContext extends PromptStoreRoot {
-  /** The caller holds an external per-root serialization; see contract 1 above. */
-  externallySerialized: true
-  /** Test-only fault injection: runs after immutable files exist, before the commit. */
-  beforeCommit?: () => void
-}
-
-interface RevisionInput {
-  /** Revision the client loaded. Missing is refused, never treated as "latest". */
-  expectedRevision: string | null | undefined
-  /**
-   * SHA-256 of the inputs outside this namespace that the owning adapter binds
-   * into the revision: the captured legacy inputs while no namespace exists, and
-   * the inherited effective content otherwise. C defines how it is computed.
-   */
-  boundInputsDigest: string
-}
-
-export interface SavePromptInput extends RevisionInput {
-  content: string
-  intent: PromptSaveIntent
-  savedModel: PromptSavedModel
-  shippedBase: PromptShippedBase
-  /** Digest of the text currently inherited by this target, when nothing is selected in it. */
-  inheritedContentSha256?: string | null
-}
-
-export interface RestorePromptInput extends RevisionInput {
-  versionId: string
-}
-
-export interface UnresolvedSnapshotInput extends RevisionInput {
-  entries: Array<{ candidate: PromptCandidate; content: string; savedModel: PromptSavedModel }>
-}
-
-export interface PromptMutationResult {
-  outcome: "published" | "noop"
-  state: PromptNamespaceState
-}
-
 export class PromptStoreError extends Error {
   constructor(
     readonly code: PromptStoreErrorCode,
     message: string,
-    /** The current readable state, on `PROMPT_CONFLICT`. */
+    /** The current readable state, on `PROMPT_CONFLICT` and `PROMPT_VARIANT_EXISTS`. */
     readonly current?: PromptNamespaceState,
   ) {
     super(message)
@@ -137,7 +128,7 @@ type NewVersion = { content: string; origin: PromptVersionOrigin; savedModel: Pr
 type SelectionDraft =
   | { kind: "version"; cause: "save" | "create-variant" | "restore"; versionId: string }
   | { kind: "inherit" | "shipped-default"; cause: "reset" }
-  | { kind: "unresolved"; cause: "migration-unresolved"; snapshot: Array<{ candidate: PromptCandidate; versionId: string }> }
+  | { kind: "unresolved"; cause: "migration-unresolved"; snapshot: PromptUnresolvedSnapshotEntry[] }
 
 interface Resolved {
   rootReal: string
@@ -159,37 +150,31 @@ function parse<S extends z.ZodTypeAny>(schema: S, value: unknown, label: string)
 
 const sha256 = (data: string | Buffer): string => crypto.createHash("sha256").update(data).digest("hex")
 
-function namespaceKey(target: PromptNamespaceTarget): string {
+/**
+ * Directory name of a target's namespace. Collision-safe: a model variant is
+ * keyed by the SHA-256 of its exact id, never by a lossy path-safe rendering.
+ */
+export function promptNamespaceKey(target: PromptNamespaceTarget): string {
   if (target.scope === "book" || target.candidate.kind === "generic") return target.family
-  return `${target.family}__${target.candidate.modelKey}`
+  return `${target.family}__${sha256(Buffer.from(target.candidate.modelId, "utf8"))}`
 }
 
-const candidateId = (candidate: PromptCandidate): string =>
-  candidate.kind === "generic" ? "generic" : `model:${candidate.modelId}`
+/** Exact identity of a target; model ids are compared byte for byte. */
+const targetId = (target: PromptNamespaceTarget): string =>
+  target.scope === "book" ? `book/${target.family}` : `global/${target.family}/${promptCandidateId(target.candidate)}`
 
-/** Two model ids that share a path-safe key are the same storage candidate. */
-const candidateKey = (candidate: PromptCandidate): string => (candidate.kind === "generic" ? "" : candidate.modelKey)
-
-const targetId =(target: PromptNamespaceTarget): string =>
-  target.scope === "book" ? `book/${target.family}` : `global/${target.family}/${candidateId(target.candidate)}`
-
-function resolve(root: PromptStoreRoot, target: unknown, boundInputsDigest: unknown): Resolved {
+function resolve(root: unknown, target: unknown, boundInputsDigest: unknown): Resolved {
+  const { rootDir, rootId } = parse(PromptStoreRoot, root, "prompt store root")
   const parsedTarget = parse(PromptNamespaceTarget, target, "prompt target")
-  const rootId = parse(PromptRootId, root.rootId, "prompt root identity")
+  const digest = parse(PromptSha256, boundInputsDigest, "bound inputs digest")
   let rootReal: string
   try {
-    rootReal = fs.realpathSync(root.rootDir)
+    rootReal = fs.realpathSync(rootDir)
     if (!fs.statSync(rootReal).isDirectory()) throw new Error("not a directory")
   } catch {
     return fail("PROMPT_INVALID_INPUT", "Prompt override root is not an existing directory")
   }
-  return {
-    rootReal,
-    rootId,
-    target: parsedTarget,
-    key: namespaceKey(parsedTarget),
-    boundInputsDigest: parse(PromptSha256, boundInputsDigest, "bound inputs digest"),
-  }
+  return { rootReal, rootId, target: parsedTarget, key: promptNamespaceKey(parsedTarget), boundInputsDigest: digest }
 }
 
 /**
@@ -246,6 +231,15 @@ function readVersion(r: Resolved, versionId: string): Version {
   return { metadata, content: bytes.toString("utf8") }
 }
 
+const readSelection = (r: Resolved, selectionId: string): PromptSelectionRecord =>
+  readJson(r.rootReal, [PROMPT_STORE_DIR, r.key, SELECTIONS_DIR, `${selectionId}.json`], PromptSelectionRecord)
+
+/** A global namespace holds one candidate, so its snapshot is exactly that candidate. */
+function snapshotFitsTarget(target: PromptNamespaceTarget, candidates: Array<{ candidate: PromptUnresolvedSnapshotEntry["candidate"] }>): boolean {
+  if (target.scope === "book") return true
+  return candidates.length === 1 && promptCandidateId(candidates[0]!.candidate) === promptCandidateId(target.candidate)
+}
+
 /** Missing namespace → null (legacy). Present but incomplete or inconsistent → error, never legacy. */
 function loadCommitted(r: Resolved): Committed | null {
   const ns = [PROMPT_STORE_DIR, r.key]
@@ -257,10 +251,15 @@ function loadCommitted(r: Resolved): Committed | null {
     fail("PROMPT_CANDIDATE_COLLISION", `Prompt namespace ${r.key} belongs to ${targetId(marker.target)}`)
   }
   const pointer = readJson(r.rootReal, [...ns, POINTER_FILE], PromptSelectionPointer)
-  const record = readJson(r.rootReal, [...ns, SELECTIONS_DIR, `${pointer.selectionId}.json`], PromptSelectionRecord)
+  const record = readSelection(r, pointer.selectionId)
   const foreignKind = r.target.scope === "book" ? "shipped-default" : "inherit"
-  if (record.selectionId !== pointer.selectionId || record.generation !== pointer.generation || record.kind === foreignKind) {
-    fail("PROMPT_STORE_CORRUPT", `Prompt selection does not match its pointer: ${r.key}`)
+  if (
+    record.selectionId !== pointer.selectionId ||
+    record.generation !== pointer.generation ||
+    record.kind === foreignKind ||
+    (record.kind === "unresolved" && !snapshotFitsTarget(r.target, record.snapshot))
+  ) {
+    fail("PROMPT_STORE_CORRUPT", `Prompt selection does not match its pointer or target: ${r.key}`)
   }
   return { pointer, record }
 }
@@ -274,14 +273,52 @@ function revisionOf(r: Resolved, committed: Committed | null): PromptRevision {
 
 function stateOf(r: Resolved, committed: Committed | null): PromptNamespaceState {
   const revision = revisionOf(r, committed)
-  if (!committed) return { state: "legacy", revision }
-  const { record, pointer } = committed
-  if (record.kind === "unresolved") {
+  let state: PromptNamespaceState
+  if (!committed) {
+    state = { state: "legacy", revision }
+  } else if (committed.record.kind === "unresolved") {
+    const record = committed.record
     const snapshot = record.snapshot.map((entry) => ({ candidate: entry.candidate, ...readVersion(r, entry.versionId) }))
-    return { state: "unresolved", revision, generation: pointer.generation, selection: record, snapshot }
+    state = { state: "unresolved", revision, generation: committed.pointer.generation, selection: record, snapshot }
+  } else {
+    const record = committed.record
+    const selected = record.kind === "version" ? readVersion(r, record.versionId) : null
+    state = { state: "materialized", revision, generation: committed.pointer.generation, selection: record, selected }
   }
-  const selected = record.kind === "version" ? readVersion(r, record.versionId) : null
-  return { state: "materialized", revision, generation: pointer.generation, selection: record, selected }
+  // The exported state schema is the contract C and D read: never hand out a state it rejects.
+  const checked = PromptNamespaceState.safeParse(state)
+  if (!checked.success) return fail("PROMPT_STORE_CORRUPT", `Prompt namespace state is inconsistent: ${r.key}`)
+  return checked.data
+}
+
+/**
+ * Version ids of the committed history, oldest first, found only by following
+ * `previousSelectionId` back from the current record. Files that no committed
+ * selection references (an interrupted or failed publication, a stray file)
+ * are never opened, so they cannot break or enter the history.
+ */
+function committedVersionIds(r: Resolved, committed: Committed): string[] {
+  const chain: PromptSelectionRecord[] = []
+  let record = committed.record
+  for (;;) {
+    chain.push(record)
+    if (record.previousSelectionId === null) {
+      if (record.generation !== 1) fail("PROMPT_STORE_CORRUPT", `Prompt selection history is broken: ${r.key}`)
+      break
+    }
+    const previous = readSelection(r, record.previousSelectionId)
+    // The generation strictly decreases, so a cycle cannot loop.
+    if (previous.selectionId !== record.previousSelectionId || previous.generation !== record.generation - 1) {
+      fail("PROMPT_STORE_CORRUPT", `Prompt selection history is broken: ${r.key}`)
+    }
+    record = previous
+  }
+  const ids = new Set<string>()
+  for (const entry of chain.reverse()) {
+    if (entry.kind === "version") ids.add(entry.versionId)
+    else if (entry.kind === "unresolved") for (const item of entry.snapshot) ids.add(item.versionId)
+  }
+  return [...ids]
 }
 
 /**
@@ -294,16 +331,16 @@ export function readPromptNamespace(root: PromptStoreRoot, target: unknown, boun
   return stateOf(r, loadCommitted(r))
 }
 
-/** Every retained version of a namespace, oldest first. Only for an explicit Versions request. */
+/**
+ * Every version a committed selection of this namespace has referenced, in the
+ * order it first entered the history. Only for an explicit Versions request: it
+ * reads the whole selection chain and verifies each listed version's bytes.
+ */
 export function listPromptVersions(root: PromptStoreRoot, target: unknown): PromptVersionMetadata[] {
   const r = resolve(root, target, "0".repeat(64))
-  if (!loadCommitted(r)) return []
-  const dir = requireDir(r.rootReal, [PROMPT_STORE_DIR, r.key, VERSIONS_DIR])
-  return fs
-    .readdirSync(dir)
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => readVersion(r, name.slice(0, -".json".length)).metadata)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.versionId.localeCompare(b.versionId))
+  const committed = loadCommitted(r)
+  if (!committed) return []
+  return committedVersionIds(r, committed).map((versionId) => readVersion(r, versionId).metadata)
 }
 
 function writeExclusive(file: string, data: string | Buffer): void {
@@ -349,10 +386,10 @@ function writeVersion(versionsDir: string, version: NewVersion, createdAt: strin
 /**
  * Writes immutable versions and one selection record, then commits: a directory
  * rename for a first namespace, an atomic pointer replacement otherwise. Success
- * is reported only after the result reads back through the normal reader.
+ * is reported only after the result reads back through the normal reader. An
+ * error raised from the commit rename onwards has an unknown outcome (contract 4).
  */
 function publish(
-  ctx: PromptStoreWriteContext,
   r: Resolved,
   committed: Committed | null,
   versions: NewVersion[],
@@ -400,13 +437,11 @@ function publish(
   if (committed) {
     const pending = path.join(workDir, `${POINTER_FILE}.${record.selectionId}.tmp`)
     writeExclusive(pending, json(pointer))
-    ctx.beforeCommit?.()
     fs.renameSync(pending, path.join(workDir, POINTER_FILE))
     syncDir(workDir)
   } else {
     writeExclusive(path.join(workDir, POINTER_FILE), json(pointer))
     syncDir(workDir)
-    ctx.beforeCommit?.()
     // Re-checked immediately before the rename; only the caller's serialization
     // keeps another writer from committing this namespace in between.
     if (inspect(r.rootReal, ns) !== "missing") fail("PROMPT_STORE_CORRUPT", `Prompt namespace appeared during publication: ${r.key}`)
@@ -421,92 +456,110 @@ function publish(
   return { outcome: "published", state }
 }
 
-/** Strict precondition: missing revision → 428-class, stale revision → 409-class with current state. */
-function begin(ctx: PromptStoreWriteContext, target: unknown, input: RevisionInput) {
-  if (ctx.externallySerialized !== true) fail("PROMPT_INVALID_INPUT", "Prompt mutations require an externally serialized caller")
-  const r = resolve(ctx, target, input.boundInputsDigest)
-  if (input.expectedRevision === undefined || input.expectedRevision === null || input.expectedRevision === "") {
+/**
+ * Validates the whole call before any filesystem access, then enforces the
+ * strict precondition: missing revision → 428-class, stale revision → 409-class
+ * with the current state.
+ */
+function begin<S extends z.ZodType<{ expectedRevision: string; boundInputsDigest: string }, z.ZodTypeDef, unknown>>(
+  ctx: unknown,
+  target: unknown,
+  rawInput: unknown,
+  schema: S,
+) {
+  const { rootDir, rootId } = parse(PromptStoreWriteContext, ctx, "prompt store write context (an externally serialized caller is required)")
+  if (typeof rawInput !== "object" || rawInput === null) fail("PROMPT_INVALID_INPUT", "Invalid prompt mutation input")
+  const expected = (rawInput as { expectedRevision?: unknown }).expectedRevision
+  if (expected === undefined || expected === null || expected === "") {
     fail("PROMPT_REVISION_REQUIRED", "A loaded prompt revision is required")
   }
-  const expected = parse(PromptRevision, input.expectedRevision, "prompt revision")
+  const input: z.infer<S> = parse(schema, rawInput, "prompt mutation input")
+  const r = resolve({ rootDir, rootId }, target, input.boundInputsDigest)
   const committed = loadCommitted(r)
   const state = stateOf(r, committed)
-  if (state.revision !== expected) {
+  if (state.revision !== input.expectedRevision) {
     throw new PromptStoreError("PROMPT_CONFLICT", "The prompt changed since it was loaded", state)
   }
-  return { r, committed, state }
-}
-
-function parseContent(value: unknown): string {
-  const content = parse(PromptTemplateContent, value, "prompt content")
-  if (Buffer.from(content, "utf8").toString("utf8") !== content) fail("PROMPT_INVALID_INPUT", "Prompt content is not well-formed text")
-  return content
+  return { r, committed, state, input }
 }
 
 /**
- * Save or explicit create-variant. An ordinary Save that changes neither the
- * effective bytes nor the selection state is a no-op. `create-variant`
- * materializes a missing target even when its bytes equal the inherited text.
+ * Save or explicit create-variant.
+ *
+ * `save`: a no-op when the bytes equal the selected version, or, with nothing
+ * selected, the adapter-supplied current effective content. Saving an
+ * unresolved family always publishes, since that resolves it.
+ *
+ * `create-variant`: only for a global model target with no namespace, which it
+ * materializes even when the bytes equal the inherited text. The adapter must
+ * also have established that no legacy file exists for that variant (bound in
+ * the legacy revision). On an existing namespace it never publishes: identical
+ * selected bytes are a no-op (a retry), anything else is `PROMPT_VARIANT_EXISTS`
+ * carrying the current state, so a retry cannot replace an edit.
  */
-export function savePromptVersion(ctx: PromptStoreWriteContext, target: unknown, input: SavePromptInput): PromptMutationResult {
-  const { r, committed, state } = begin(ctx, target, input)
-  const content = parseContent(input.content)
-  const intent = parse(PromptSaveIntent, input.intent, "save intent")
-  const savedModel = parse(PromptSavedModel, input.savedModel, "saved model")
-  const shippedBase = parse(PromptShippedBase, input.shippedBase, "shipped base")
-  const inherited = parse(PromptSha256.nullish(), input.inheritedContentSha256, "inherited content digest")
+export function savePromptVersion(ctx: PromptStoreWriteContext, target: unknown, rawInput: SavePromptInput): PromptMutationResult {
+  const { r, committed, state, input } = begin(ctx, target, rawInput, SavePromptInput)
+  const digest = sha256(Buffer.from(input.content, "utf8"))
+  const selected = state.state === "materialized" ? state.selected : null
 
-  const digest = sha256(Buffer.from(content, "utf8"))
-  if (state.state === "materialized" && state.selected) {
-    if (state.selected.metadata.contentSha256 === digest) return { outcome: "noop", state }
-  } else if (state.state !== "unresolved" && intent === "save" && inherited === digest) {
+  if (input.intent === "create-variant") {
+    if (r.target.scope !== "global" || r.target.candidate.kind !== "model") {
+      fail("PROMPT_INVALID_INPUT", "Only a global model variant can be created")
+    }
+    if (committed) {
+      if (selected?.metadata.contentSha256 === digest) return { outcome: "noop", state }
+      throw new PromptStoreError("PROMPT_VARIANT_EXISTS", "This prompt variant already exists; it was not overwritten", state)
+    }
+  } else if (selected) {
+    if (selected.metadata.contentSha256 === digest) return { outcome: "noop", state }
+  } else if (state.state !== "unresolved" && input.currentEffectiveContentSha256 === digest) {
     return { outcome: "noop", state }
   }
-  return publish(ctx, r, committed, [{ content, origin: intent, savedModel, shippedBase }], ([versionId]) => ({
-    kind: "version",
-    cause: intent,
-    versionId: versionId!,
-  }))
+
+  const version: NewVersion = { content: input.content, origin: input.intent, savedModel: input.savedModel, shippedBase: input.shippedBase }
+  return publish(r, committed, [version], ([versionId]) => ({ kind: "version", cause: input.intent, versionId: versionId! }))
 }
 
-/** Selects a retained version through a new selection record; the version is never rewritten. */
-export function restorePromptVersion(ctx: PromptStoreWriteContext, target: unknown, input: RestorePromptInput): PromptMutationResult {
-  const { r, committed } = begin(ctx, target, input)
-  const versionId = parse(PromptVersionMetadata.shape.versionId, input.versionId, "prompt version")
-  if (!committed || inspect(r.rootReal, [PROMPT_STORE_DIR, r.key, VERSIONS_DIR, `${versionId}.json`]) !== "file") {
+/**
+ * Selects a version from the committed history through a new selection record;
+ * the version is never rewritten. Restoring the already selected version still
+ * publishes a new generation. An unreferenced version file is not restorable.
+ */
+export function restorePromptVersion(ctx: PromptStoreWriteContext, target: unknown, rawInput: RestorePromptInput): PromptMutationResult {
+  const { r, committed, input } = begin(ctx, target, rawInput, RestorePromptInput)
+  const { versionId } = input
+  if (!committed || !committedVersionIds(r, committed).includes(versionId)) {
     fail("PROMPT_VERSION_NOT_FOUND", `Prompt version not found: ${versionId}`)
   }
   readVersion(r, versionId)
-  return publish(ctx, r, committed, [], () => ({ kind: "version", cause: "restore", versionId }))
+  return publish(r, committed, [], () => ({ kind: "version", cause: "restore", versionId }))
 }
 
 /** Use default: book → inherit, global → shipped default. Every saved version is retained. */
-export function resetPromptSelection(ctx: PromptStoreWriteContext, target: unknown, input: RevisionInput): PromptMutationResult {
-  const { r, committed, state } = begin(ctx, target, input)
+export function resetPromptSelection(ctx: PromptStoreWriteContext, target: unknown, rawInput: ResetPromptInput): PromptMutationResult {
+  const { r, committed, state } = begin(ctx, target, rawInput, ResetPromptInput)
   const kind = r.target.scope === "book" ? "inherit" : "shipped-default"
   if (state.state === "materialized" && state.selection.kind === kind) return { outcome: "noop", state }
-  return publish(ctx, r, committed, [], () => ({ kind, cause: "reset" }))
+  return publish(r, committed, [], () => ({ kind, cause: "reset" }))
 }
 
 /**
  * First publication of a family whose legacy copies have no single winner: retains
  * an immutable snapshot of the effective per-model selections. Legacy provenance
- * is recorded as unknown. Save, Restore or Use default resolves it later.
+ * is recorded as unknown. Save, Restore or Use default resolves it later. A book
+ * family may snapshot several distinct candidates; a global namespace holds one
+ * candidate, so its snapshot must be exactly that candidate.
  */
 export function publishUnresolvedSnapshot(
   ctx: PromptStoreWriteContext,
   target: unknown,
-  input: UnresolvedSnapshotInput,
+  rawInput: UnresolvedSnapshotInput,
 ): PromptMutationResult {
-  const { r, committed } = begin(ctx, target, input)
+  const { r, committed, input } = begin(ctx, target, rawInput, UnresolvedSnapshotInput)
   if (committed) fail("PROMPT_INVALID_INPUT", "An unresolved snapshot can only be the first publication of a namespace")
-  const entries = input.entries.map((entry) => ({
-    candidate: parse(PromptCandidate, entry.candidate, "snapshot candidate"),
-    content: parseContent(entry.content),
-    savedModel: parse(PromptSavedModel, entry.savedModel, "saved model"),
-  }))
-  if (entries.length === 0 || new Set(entries.map((e) => candidateKey(e.candidate))).size !== entries.length) {
-    fail("PROMPT_INVALID_INPUT", "Snapshot entries must name distinct candidates")
+  const { entries } = input
+  if (!snapshotFitsTarget(r.target, entries)) {
+    fail("PROMPT_INVALID_INPUT", "A global snapshot must hold exactly the target's own candidate")
   }
   const versions = entries.map((entry): NewVersion => ({
     content: entry.content,
@@ -514,7 +567,7 @@ export function publishUnresolvedSnapshot(
     savedModel: entry.savedModel,
     shippedBase: { status: "unknown" },
   }))
-  return publish(ctx, r, null, versions, (versionIds) => ({
+  return publish(r, null, versions, (versionIds) => ({
     kind: "unresolved",
     cause: "migration-unresolved",
     snapshot: entries.map((entry, index) => ({ candidate: entry.candidate, versionId: versionIds[index]! })),
