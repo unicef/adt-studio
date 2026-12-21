@@ -13,7 +13,7 @@ export function OnboardingProgress({
         <div
           key={i}
           className={cn(
-            "h-1.5 rounded-full transition-all duration-300",
+            "h-1.5 rounded-full motion-safe:transition-all motion-safe:duration-300",
             i === current
               ? "w-8 bg-[var(--ob-accent)]"
               : i < current

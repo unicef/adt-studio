@@ -19,7 +19,7 @@ export function AssistantScene(_props: OnboardingStepProps) {
   return (
     <AssistantPicker
       labelId={titleId}
-      className={cn("animate-onboarding-fade-in h-full w-full px-10 pb-5 pt-12", TOKENS)}
+      className={cn("motion-safe:animate-onboarding-fade-in h-full w-full px-10 pb-5 pt-12", TOKENS)}
       heading={
         <>
           <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ob-accent-strong)]">
