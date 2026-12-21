@@ -153,8 +153,8 @@ export function ResultsStatusRow({
   if (stageOutcome.outcome && !(loading && (stageOutcome.outcome.kind === "stopped" || stageOutcome.outcome.kind === "nothing")))
     return (
       <OutcomeNotice
-        // The notice row has no Details (results figma round 10): the title and body say what happened.
-        outcome={look === "notice" ? { ...stageOutcome.outcome, details: null } : stageOutcome.outcome}
+        // The notice row keeps Details (board card 13, user 21 Dec): the raw error and Copy, behind a button.
+        outcome={stageOutcome.outcome}
         shape="row"
         hex={hex}
         others={stageOutcome.others}
