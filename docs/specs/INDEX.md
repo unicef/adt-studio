@@ -47,7 +47,7 @@ exception supplies no human approval or release permission. Same draft PRs
 Alexey approved #1312 at `9a6fad58` and accepted its full-draft format; new product
 corrections require re-review. Elias's 12 December comments are conditional direction,
 not final GitHub approval. The [13 December Settings answer](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421)
-settles plain Save and conditional Save & leave, with the authorized layout-safety
+settles plain Save and conditional Save & leave, with the conditionally authorized layout-safety
 exception. The revised contract also separates resolved run inputs from live
 publication guards. All 35 SB criteria remain unchecked; renewed technical and
 product review of this revision remains required.

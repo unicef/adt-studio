@@ -113,8 +113,7 @@ restores, and what happens to the edited version, are unchanged.
 
 If every page will be regenerated, Save & Re-run saves and runs with no dialog,
 as today. If any page would be kept, the same Re-run dialog opens first. Cancel
-saves nothing and runs nothing, and the unsaved settings stay on screen. The
-13 December follow-up below supersedes the initial “Plain Save is unchanged” line.
+saves nothing and runs nothing, and the unsaved settings stay on screen.
 
 Replaces, in the 6 December reply (C1): “The existing Save & Re-run button stays
 as it is.” The rest of C1 is unchanged: a plain Save followed later by a section
@@ -237,7 +236,8 @@ to remove Save for unrelated settings. Cancel writes nothing and zero-work Re-ru
 remains disabled.
 
 Editorial coherence changes distinguish historical provenance from missing-work
-eligibility and replace the obsolete five-locale count. Technical reconciliation
+eligibility and replace the obsolete five-locale count; the cross-document change
+list also names the revised SB-AC-5 receipt clause. Technical reconciliation
 in the amendment covers imported/manual blanks, per-version classification,
 Settings receipts, frozen resources and full-window no-content guards. These are
 specified proposals, not further words attributed to Elias. “Every page” in the
