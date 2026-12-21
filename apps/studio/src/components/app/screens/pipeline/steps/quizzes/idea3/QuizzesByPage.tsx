@@ -185,7 +185,7 @@ export function QuizzesByPage({
         notice: (
           <>
           {/* E3 (board card 12): develop's "Generated before your latest edits" with Re-run / Keep existing content. */}
-          <SourceGenerationNotice bookLabel={label} stage="quizzes" className="" />
+          <SourceGenerationNotice bookLabel={label} stage="quizzes" follow={false} look="band" />
           <ResultsStatusRow
             look="notice"
             loading={loading}

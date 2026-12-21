@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, statSync } from "node:fs"
-import { join, relative } from "node:path"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { dirname, join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
 
 /**
@@ -31,6 +31,46 @@ function sources(dir: string): string[] {
 const files = NEW_UI.flatMap(sources)
   .filter((path) => !path.includes("/routes/") || /routes\/(_app\.pipeline|books\.)/.test(path) || path.endsWith("_app.tsx"))
   .map((path) => ({ path: relative(SRC, path), text: readFileSync(path, "utf8") }))
+
+/** The module a specifier points at inside src, or null (a package, an asset). */
+function resolveModule(from: string, specifier: string): string | null {
+  const base = specifier.startsWith("@/") ? join(SRC, specifier.slice(2)) : specifier.startsWith(".") ? join(SRC, dirname(from), specifier) : null
+  if (!base) return null
+  const hit = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((end) => base + end).find((path) => existsSync(path) && statSync(path).isFile())
+  return hit && /\.tsx?$/.test(hit) ? relative(SRC, hit) : null
+}
+
+/** Develop's modules the new screens load, however deep: a run or a link inside one of them happens on the new screen. */
+function sharedModules() {
+  const seeds = files.filter((file) => file.path.startsWith("components/app/") || file.path.startsWith("routes/_app"))
+  const seen = new Map(seeds.map((file) => [file.path, file.text]))
+  const queue = [...seen.keys()]
+  for (let path = queue.shift(); path; path = queue.shift()) {
+    for (const [, specifier] of (seen.get(path) ?? "").matchAll(/(?:from\s*|import\s*\(\s*|import\s+)["']([^"']+)["']/g)) {
+      const next = resolveModule(path, specifier)
+      if (!next || seen.has(next)) continue
+      seen.set(next, readFileSync(join(SRC, next), "utf8"))
+      queue.push(next)
+    }
+  }
+  const own = new Set(files.map((file) => file.path))
+  return [...seen].filter(([path]) => !own.has(path)).map(([path, text]) => ({ path, text }))
+}
+
+const shared = sharedModules()
+
+/** Shared modules that name a classic /books/… route, and why the new screens never follow it. */
+const CLASSIC_ROUTE_REASONS: Record<string, string> = {
+  "hooks/use-book-run.ts": "follows only when a caller asks (viewAfter / viewAfterStart), which the tests below forbid",
+  "hooks/use-stage-settings-bar.tsx": "uses useSettingsReturn when the new settings provide it, and saves in place inside the dialog",
+  "lib/history-recovery-route.ts": "picks the new route while the path is under /pipeline/",
+  "components/pipeline/stages/quizzes/AddQuizDialog.tsx": "navigates only without onCreated; checked below",
+  "components/pipeline/stages/languages/components/SpeechPromptsEditor.tsx": "registers no save-and-run bar inside the settings dialog",
+  "components/pipeline/stages/languages/components/CoreTtsProfilesEditor.tsx": "registers no save-and-run bar inside the settings dialog",
+  "components/pipeline/stages/languages/components/VoiceMappingsEditor.tsx": "registers no save-and-run bar inside the settings dialog",
+  "components/pipeline/stages/storyboard/FontSettings.tsx": "opens the new Storyboard from the settings dialog, the classic one only outside it",
+  "components/pipeline/stages/storyboard/components/style-editor/sections/FontFamilyControl.tsx": "the new canvas uses only its FontPreviewAssets; checked below",
+}
 
 describe("new pipeline run entry points", () => {
   it("scans the new UI", () => {
@@ -75,6 +115,34 @@ describe("new pipeline run entry points", () => {
       .filter((file) => /\.start\(\s*\)|\.startReplace\(|follow:\s*true|viewAfter(?:Start)?:\s*true/.test(file.text))
       .map((file) => file.path)
     expect(following).toEqual([])
+  })
+
+  it("loads no shared component that always follows its run to the classic route", () => {
+    expect(shared.some((file) => file.path === "components/pipeline/components/SourceGenerationNotice.tsx")).toBe(true)
+    expect(shared.filter((file) => /viewAfter(?:Start)?:\s*true/.test(file.text)).map((file) => file.path)).toEqual([])
+  })
+
+  it("mounts every shared component that can follow its run with follow={false}", () => {
+    const names = shared
+      .filter((file) => /viewAfter(?:Start)?:\s*follow\b/.test(file.text))
+      .flatMap((file) => [...file.text.matchAll(/export function ([A-Z]\w*)\([^)]*\bfollow = true/g)].map(([, name]) => name))
+    expect(names).toContain("SourceGenerationNotice")
+    const following = files.flatMap((file) =>
+      names.flatMap((name) =>
+        [...file.text.matchAll(new RegExp(`<${name}\\b[^>]*>`, "g"))].filter(([tag]) => !/follow=\{false\}/.test(tag)).map(() => `${file.path}: ${name}`),
+      ),
+    )
+    expect(following).toEqual([])
+  })
+
+  it("loads no shared component with an unexplained link to a classic /books/… screen", () => {
+    const linking = shared.filter((file) => /\bto[:=]\s*\{?["'`]\/books\//.test(file.text)).map((file) => file.path)
+    expect(linking.filter((path) => !(path in CLASSIC_ROUTE_REASONS))).toEqual([])
+    // The reasons that rest on how the new screens use the component.
+    const dialogs = files.flatMap((file) => [...file.text.matchAll(/<AddQuizDialog\b[\s\S]*?\/>/g)].map(([tag]) => tag))
+    expect(dialogs.length).toBeGreaterThan(0)
+    expect(dialogs.filter((tag) => !/onCreated=/.test(tag))).toEqual([])
+    expect(files.filter((file) => /<FontFamilyControl\b/.test(file.text)).map((file) => file.path)).toEqual([])
   })
 
   it("starts Sectioning at Sectioning whenever the book has pages, as develop does (not only assembled ones)", () => {

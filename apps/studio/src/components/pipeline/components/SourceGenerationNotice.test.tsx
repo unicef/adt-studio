@@ -138,3 +138,13 @@ it("does not use cached empty TOC protection after a cancelled read, and confirm
   fireEvent.click(within(dialog).getByRole("button", { name: "Re-run" }))
   await waitFor(() => expect(state.queue).toHaveBeenCalledExactlyOnceWith({ fromStage: "toc", toStage: "toc", apiKey: "test-key", viewAfter: true, replaceManual: true, protectedReplacements: [{ node: "toc-generation", itemId: "book", version: 11 }] }))
 })
+
+it("stays on the screen with follow={false}; the band puts Keep before Re-run", async () => {
+  render(<QueryClientProvider client={client}><SourceGenerationNotice bookLabel="book" stage="toc" follow={false} look="band" /></QueryClientProvider>)
+  const names = screen.getAllByRole("button").map((button) => button.textContent)
+  expect(names).toEqual(["Keep existing content", "Re-run"])
+  await waitFor(() => expect((screen.getByRole("button", { name: "Re-run" }) as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(screen.getByRole("button", { name: "Re-run" }))
+  await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+  expect(state.queue.mock.calls[0]?.[0]).toMatchObject({ fromStage: "toc", toStage: "toc", viewAfter: false })
+})

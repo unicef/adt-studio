@@ -166,7 +166,7 @@ export function GlossaryB({
       notice={
         <>
           {/* Develop's "Generated before your latest edits" (as on Contents and Quizzes, board card 12). */}
-          <SourceGenerationNotice bookLabel={label} stage="glossary" className="" />
+          <SourceGenerationNotice bookLabel={label} stage="glossary" follow={false} look="band" />
           <ResultsStatusRow
             look="notice"
             loading={loading}

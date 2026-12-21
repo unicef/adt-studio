@@ -243,7 +243,7 @@ export function ContentsA({
       notice={
         <>
           {/* E2 (board card 12): develop's "Generated before your latest edits" with Re-run / Keep existing content. */}
-          <SourceGenerationNotice bookLabel={label} stage="toc" className="" />
+          <SourceGenerationNotice bookLabel={label} stage="toc" follow={false} look="band" />
           <ResultsStatusRow look="notice" loading={loading} label={label} slug={plugin.slug} hex={plugin.hex} outcome={{ pages, retry: surface.retry, onOpenPage: () => {} }} />
         </>
       }
