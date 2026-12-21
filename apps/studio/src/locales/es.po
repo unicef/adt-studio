@@ -14126,6 +14126,9 @@ msgstr "el medianil"
 msgid "The ideal choice for novels, focused on a clean and continuous reading experience."
 msgstr "La elección ideal para novelas, enfocada en una experiencia de lectura limpia y continua."
 
+msgid "The image's dimensions could not be read. Upload a valid PNG or JPEG image."
+msgstr "No se pudieron leer las dimensiones de la imagen. Sube una imagen PNG o JPEG válida."
+
 msgid "The import didn’t finish"
 msgstr "La importación no terminó"
 
@@ -14822,6 +14825,9 @@ msgstr "Esta imagen es decorativa. Los lectores de pantalla la omitirán y no se
 
 msgid "This image is marked decorative — click to un-mark"
 msgstr "Esta imagen está marcada como decorativa — haz clic para desmarcar"
+
+msgid "This image type is not supported. Upload a PNG or JPEG image."
+msgstr "Este tipo de imagen no es compatible. Sube una imagen PNG o JPEG."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Esta es una vista previa de las opciones que has seleccionado para tu libro, cada opción afecta la vista previa de una manera diferente."
