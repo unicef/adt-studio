@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/popover"
 import { Button } from "@/components/ui/button"
 import type { AvailableRelease } from "@/hooks/use-update-status"
-import { formatVersion, previewPullRequestNumber } from "../release-banner-utils"
+import { compareTagCores, formatVersion, previewPullRequestNumber } from "../release-banner-utils"
 import { showsDirection } from "./beta-version-utils"
 
 interface BetaReleaseInstallButtonProps {
@@ -17,18 +17,6 @@ interface BetaReleaseInstallButtonProps {
   preparing: boolean
   checking: boolean
   onInstall: () => void
-}
-
-/** Compares the X.Y.Z of two versions, ignoring any prerelease; 0 when either can't be read. */
-function compareCore(a: string, b: string): number {
-  const core = (version: string) => /^v?(\d+)\.(\d+)\.(\d+)/.exec(version.trim())?.slice(1).map(Number)
-  const left = core(a)
-  const right = core(b)
-  if (!left || !right) return 0
-  for (let index = 0; index < 3; index++) {
-    if (left[index] !== right[index]) return left[index] - right[index]
-  }
-  return 0
 }
 
 export function BetaReleaseInstallButton({
@@ -53,7 +41,7 @@ export function BetaReleaseInstallButton({
    *  beta of its X.Y.Z, so against a beta (or another PR's preview) "downgrade" says nothing —
    *  unless the preview really is built on an older X.Y.Z, where the books warning still applies. */
   const sameTrack = showsDirection(release, currentVersion)
-  const olderCore = compareCore(release.version, currentVersion ?? "") < 0
+  const olderCore = (compareTagCores(release.version, currentVersion ?? "") ?? 0) < 0
   const downgrade = release.direction === "downgrade" && (sameTrack || olderCore)
   const previewPr = previewPullRequestNumber(release.version)
   const otherPreview = previewPr != null && !sameTrack

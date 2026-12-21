@@ -262,6 +262,9 @@ describe("release catalog version handling", () => {
     const catalog = createBetaReleaseCatalog(
       [
         release("v0.7.4"),
+        release("v0.7.4-beta-other.1"),
+        release("v0.7.4-beta-pr-867.x"),
+        release("v0.7.4-beta.4.extra"),
         release("v0.7.4-beta.1"),
         release("v0.7.4-beta.5"),
         release("v0.7.4-beta.3"),

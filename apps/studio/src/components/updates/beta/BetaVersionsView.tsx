@@ -62,7 +62,7 @@ export function BetaVersionsView({
   const loading = versionsQuery.isLoading;
   const preparing = installMutation.isPending;
   const detectedVersion =
-    status.phase === "available" ? status.version : undefined;
+    status.phase === "available" && status.offered !== false ? status.version : undefined;
 
   useEffect(() => {
     if (

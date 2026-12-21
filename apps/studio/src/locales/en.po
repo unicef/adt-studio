@@ -865,6 +865,9 @@ msgstr "{providerKey, select, other {Your {name} key was rejected}}"
 msgid "{readyVersion} is downloaded and installs when you quit ADT Studio."
 msgstr "{readyVersion} is downloaded and installs when you quit ADT Studio."
 
+msgid "{readyVersion} is downloaded. Return here to install it."
+msgstr "{readyVersion} is downloaded. Return here to install it."
+
 msgid "{regionCount} {regionCount, plural, one {region} other {regions}}"
 msgstr "{regionCount} {regionCount, plural, one {region} other {regions}}"
 
@@ -2817,9 +2820,6 @@ msgstr "Beta release library"
 msgid "Beta releases"
 msgstr "Beta releases"
 
-#~ msgid "Beta versions"
-#~ msgstr "Beta versions"
-
 msgid "Beta<0/>Build"
 msgstr "Beta<0/>Build"
 
@@ -3399,9 +3399,6 @@ msgstr "Checklist item"
 
 msgid "choice"
 msgstr "choice"
-
-#~ msgid "Choose a beta release to install."
-#~ msgstr "Choose a beta release to install."
 
 msgid "Choose a different model for each text task."
 msgstr "Choose a different model for each text task."
@@ -7036,6 +7033,9 @@ msgstr "Install an older beta?"
 msgid "Install it in Settings → Sharing to get the latest reader and code screen on your links."
 msgstr "Install it in Settings → Sharing to get the latest reader and code screen on your links."
 
+msgid "Install later"
+msgstr "Install later"
+
 msgid "Install now"
 msgstr "Install now"
 
@@ -7056,6 +7056,9 @@ msgstr "Install update"
 
 msgid "Installed"
 msgstr "Installed"
+
+msgid "Installing"
+msgstr "Installing"
 
 msgid "Installing the service"
 msgstr "Installing the service"
@@ -7197,9 +7200,6 @@ msgstr "It was cancelled for safety. Try again — it usually takes a few second
 
 msgid "It was created from a different PDF or settings, so it can't be merged here."
 msgstr "It was created from a different PDF or settings, so it can't be merged here."
-
-msgid "It will arrive in the next beta."
-msgstr "It will arrive in the next beta."
 
 msgid "It won't get new builds. Switch back to the latest beta to keep getting updates."
 msgstr "It won't get new builds. Switch back to the latest beta to keep getting updates."
@@ -8682,6 +8682,9 @@ msgstr "No audio for this page"
 
 msgid "No automatic suggestion is shown because the proposed fix did not pass validation."
 msgstr "No automatic suggestion is shown because the proposed fix did not pass validation."
+
+msgid "No beta containing this PR has been confirmed yet."
+msgstr "No beta containing this PR has been confirmed yet."
 
 msgid "No beta versions are available."
 msgstr "No beta versions are available."
@@ -10626,9 +10629,6 @@ msgstr "Preview build of PR #{prNumber} from {branch}"
 msgid "Preview builds"
 msgstr "Preview builds"
 
-#~ msgid "Preview builds don't get update notices. This page tells you when the PR merges or closes."
-#~ msgstr "Preview builds don't get update notices. This page tells you when the PR merges or closes."
-
 msgid "Preview each real publishing loader without changing this book."
 msgstr "Preview each real publishing loader without changing this book."
 
@@ -12247,14 +12247,8 @@ msgstr "Search by title"
 msgid "Search by title or author…"
 msgstr "Search by title or author…"
 
-#~ msgid "Search by title, version, contributor, or PR…"
-#~ msgstr "Search by title, version, contributor, or PR…"
-
 msgid "Search by title, version, contributor, PR, or branch…"
 msgstr "Search by title, version, contributor, PR, or branch…"
-
-#~ msgid "Search by title, version, or description…"
-#~ msgstr "Search by title, version, or description…"
 
 msgid "Search captions or image IDs…"
 msgstr "Search captions or image IDs…"
@@ -14911,9 +14905,6 @@ msgstr "This image is marked decorative — click to un-mark"
 msgid "This image type is not supported. Upload a PNG or JPEG image."
 msgstr "This image type is not supported. Upload a PNG or JPEG image."
 
-#~ msgid "This is a preview of PR #{previewPr}. Preview builds don't get update notices; Versions tells you when the PR merges or closes."
-#~ msgstr "This is a preview of PR #{previewPr}. Preview builds don't get update notices; Versions tells you when the PR merges or closes."
-
 msgid "This is a preview of PR #{previewPr}. You'll get new builds of this PR as updates, and Versions tells you when the PR merges or closes."
 msgstr "This is a preview of PR #{previewPr}. You'll get new builds of this PR as updates, and Versions tells you when the PR merges or closes."
 
@@ -15378,9 +15369,6 @@ msgstr "Try again, or set it up yourself. Your PDF stays here."
 
 msgid "Try another title, version, contributor, PR, or branch."
 msgstr "Try another title, version, contributor, PR, or branch."
-
-#~ msgid "Try another title, version, or description."
-#~ msgstr "Try another title, version, or description."
 
 msgid "Try another word, or look in All."
 msgstr "Try another word, or look in All."
@@ -15987,12 +15975,6 @@ msgstr "Versions"
 
 msgid "versions beta release downgrade rollback install changelog"
 msgstr "versions beta release downgrade rollback install changelog"
-
-#~ msgid "video"
-#~ msgstr "video"
-
-#~ msgid "videos"
-#~ msgstr "videos"
 
 msgid "Videos"
 msgstr "Videos"

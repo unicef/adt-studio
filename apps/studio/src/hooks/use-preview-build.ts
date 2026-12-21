@@ -46,15 +46,16 @@ export function isPreviewBuildSettled(status: PreviewBuildStatus | null | undefi
   return status?.state === "closed" || (status?.state === "merged" && Boolean(status.shippedIn))
 }
 
-export function usePreviewBuild() {
+export function usePreviewBuild({ poll = false } = {}) {
   const version = useAppVersion()
   const query = useQuery({
     queryKey: ["desktop-updates", "preview-build", version],
     queryFn: async () => (await window.api?.updates?.previewBuild()) ?? null,
     enabled: version != null && previewPullRequestNumber(version) != null,
     staleTime: 5 * 60 * 1000,
-    refetchInterval: (query) => (isPreviewBuildSettled(query.state.data) ? false : 30 * 60 * 1000),
-    retry: 1,
+    // Only the app-level provider polls. Sidebar and Settings share its query.
+    refetchInterval: (query) => (poll && !isPreviewBuildSettled(query.state.data) ? 30 * 60 * 1000 : false),
+    retry: false,
     refetchOnWindowFocus: false,
   })
   const seenKey = useSyncExternalStore(subscribe, () => seen)

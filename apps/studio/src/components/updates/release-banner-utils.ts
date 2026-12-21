@@ -1,4 +1,5 @@
-export type ReleaseChannel = "stable" | "beta"
+export { getReleaseChannel, isBetaBuild, type ReleaseChannel } from "@/lib/release-channel"
+export { previewPullRequestNumber, compareTagCores } from "../../../../../scripts/release-tag.mjs"
 export const RELEASE_BANNER_ASPECT = "aspect-[3/2]"
 
 export const TRUSTED_ASSET_PREFIXES = [
@@ -47,26 +48,6 @@ export function parseReleaseCover(notes?: string): ReleaseCover {
   }
 
   return { light, dark }
-}
-
-export function getReleaseChannel(version: string): ReleaseChannel {
-  return version.toLowerCase().includes("-beta") ? "beta" : "stable"
-}
-
-let betaBuild: boolean | undefined
-
-export function isBetaBuild(): boolean {
-  if (betaBuild === undefined) {
-    const version = typeof window === "undefined" ? undefined : window.api?.version
-    betaBuild = version != null && getReleaseChannel(version) === "beta"
-  }
-  return betaBuild
-}
-
-/** The PR a staging build was made from: `X.Y.Z-beta-pr-N`, or `X.Y.Z-beta-pr-N.M` for its rebuilds. */
-export function previewPullRequestNumber(version: string): number | undefined {
-  const match = /-beta-pr-(\d+)(?:\.\d+)?$/i.exec(version.trim())
-  return match ? Number(match[1]) : undefined
 }
 
 export function formatVersion(version: string, fallback = "—"): string {

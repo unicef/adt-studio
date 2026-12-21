@@ -1,18 +1,17 @@
-import { MAX_PULL_REQUESTS } from "@root/scripts/release-source-notes.mjs";
-import { parseReleaseTag } from "@root/scripts/release-version.mjs";
+import { previewPullRequestNumber } from "@root/scripts/release-tag.mjs";
 import {
   compareReleaseVersions,
   fetchBetaReleaseCatalog,
   fetchGitHubReleaseByVersion,
   GITHUB_HEADERS,
   isNumberedBeta,
-  stagingLineOf,
   type BetaRelease,
 } from "./release-catalog";
 
+export { previewPullRequestNumber };
+
 const PULLS_URL = "https://api.github.com/repos/unicef/adt-studio/pulls";
 const PR_LINK_URL = "https://github.com/unicef/adt-studio/pull";
-const BETA_BRANCH = "develop";
 
 export interface PullRequest {
   state: "open" | "merged" | "closed";
@@ -35,47 +34,19 @@ export interface PreviewBuildStatus {
   removed?: boolean;
 }
 
-export function previewPullRequestNumber(version: string): number | undefined {
-  const tag = parseReleaseTag(version)?.prerelease?.[0];
-  const match = typeof tag === "string" ? /^beta-pr-(\d+)$/.exec(tag) : null;
-  return match ? Number(match[1]) : undefined;
-}
-
 export function parsePullRequest(value: unknown): PullRequest {
   const pr = (typeof value === "object" && value ? value : {}) as Record<
     string,
     unknown
   >;
   const user = pr.user as { login?: unknown } | undefined;
-  const base = pr.base as { ref?: unknown } | undefined;
   const mergedAt = typeof pr.merged_at === "string" ? pr.merged_at : undefined;
-  const reachedBeta = mergedAt != null && base?.ref === BETA_BRANCH;
   return {
-    state: reachedBeta
-      ? "merged"
-      : !mergedAt && pr.state === "closed"
-        ? "closed"
-        : "open",
-    mergedAt: reachedBeta ? mergedAt : undefined,
+    state: mergedAt ? "merged" : pr.state === "closed" ? "closed" : "open",
+    mergedAt,
     title: typeof pr.title === "string" ? pr.title : undefined,
     author: typeof user?.login === "string" ? user.login : undefined,
   };
-}
-
-function shipsPullRequest(
-  release: BetaRelease,
-  number: number,
-  mergedAt: number,
-): boolean {
-  const prs = release.source?.prs ?? [];
-  if (prs.some((pr) => pr.number === number)) return true;
-  const listMayBeIncomplete =
-    prs.length === 0 || prs.length >= MAX_PULL_REQUESTS;
-  return (
-    listMayBeIncomplete &&
-    release.releaseDate != null &&
-    Date.parse(release.releaseDate) > mergedAt
-  );
 }
 
 /**
@@ -83,9 +54,9 @@ function shipsPullRequest(
  * catalog is only the first page of GitHub releases, so "not listed" is not
  * proof the build is gone — see `ownReleaseGone`.
  */
-function stagingLineListed(version: string, catalog: readonly BetaRelease[]): boolean {
+function stagingLineListed(number: number, catalog: readonly BetaRelease[]): boolean {
   return catalog.some(
-    (release) => stagingLineOf(release.version) === stagingLineOf(version),
+    (release) => previewPullRequestNumber(release.version) === number,
   );
 }
 
@@ -105,7 +76,6 @@ export function resolvePreviewBuildStatus(
   const numbered = catalog
     .filter((release) => isNumberedBeta(release.version))
     .sort((left, right) => compareReleaseVersions(left.version, right.version));
-  const mergedAt = Date.parse(pullRequest.mergedAt ?? "");
 
   return {
     version,
@@ -118,14 +88,14 @@ export function resolvePreviewBuildStatus(
     state: pullRequest.state,
     shippedIn:
       pullRequest.state === "merged"
-        ? numbered.find((release) => shipsPullRequest(release, number, mergedAt))
+        ? numbered.find((release) => release.source?.prs.some((pr) => pr.number === number))
             ?.version
         : undefined,
     latestBeta: numbered.at(-1)?.version,
     removed:
       pullRequest.state === "open" &&
       ownReleaseGone &&
-      !stagingLineListed(version, catalog),
+      !stagingLineListed(number, catalog),
   };
 }
 
@@ -146,11 +116,13 @@ export async function getPreviewBuildStatus(
   const number = previewPullRequestNumber(version);
   if (number == null) return null;
   const [catalog, pullRequest] = await Promise.all([
-    fetchBetaReleaseCatalog(version),
+    fetchBetaReleaseCatalog(version).catch(() => undefined),
     fetchPullRequest(number),
   ]);
+  // Without a catalog we cannot infer removal or recommend a switch.
+  if (!catalog) return resolvePreviewBuildStatus(version, pullRequest, []);
   const ownReleaseGone =
-    pullRequest.state === "open" && !stagingLineListed(version, catalog)
+    pullRequest.state === "open" && !stagingLineListed(number, catalog)
       ? await fetchGitHubReleaseByVersion(
           version,
           fetch,

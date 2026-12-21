@@ -22,7 +22,7 @@ export function PreviewBuildBanner({
 }) {
   const { icon: Icon, title, body } = previewBuildMessage(status)
   const { title: prTitle, author } = status.pullRequest
-  const target = status.latestBeta
+  const target = status.state === "merged" ? status.shippedIn : status.latestBeta
   const [box, tone] = TONE[status.removed ? "closed" : status.state]
 
   return (

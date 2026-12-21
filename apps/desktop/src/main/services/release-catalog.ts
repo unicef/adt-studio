@@ -1,3 +1,4 @@
+import { compareTagCores, previewPullRequestNumber } from "@root/scripts/release-tag.mjs";
 import {
   betaNumberOf,
   compareReleaseVersions as compareParsedReleaseVersions,
@@ -77,19 +78,7 @@ export function isBetaReleaseVersion(value: string): boolean {
 
 export function isNumberedBeta(value: string): boolean {
   const parsed = parseReleaseTag(value);
-  return parsed !== null && betaNumberOf(parsed) !== null;
-}
-
-/**
- * The staging line a version belongs to — its first pre-release identifier,
- * e.g. `beta-pr-803` for `0.9.1-beta-pr-803.2` — or undefined for anything that
- * is not a staging (preview) build.
- */
-export function stagingLineOf(value: string): string | undefined {
-  const first = parseReleaseTag(value)?.prerelease?.[0];
-  return typeof first === "string" && first.startsWith("beta-")
-    ? first
-    : undefined;
+  return parsed?.prerelease?.length === 2 && betaNumberOf(parsed) !== null;
 }
 
 /**
@@ -103,10 +92,10 @@ export function isOfferedRelease(
   currentVersion: string,
 ): boolean {
   if (!isBetaReleaseVersion(currentVersion)) return true;
-  const currentLine = stagingLineOf(currentVersion);
+  const currentLine = previewPullRequestNumber(currentVersion);
   if (currentLine) {
     return (
-      stagingLineOf(version) === currentLine &&
+      previewPullRequestNumber(version) === currentLine &&
       compareReleaseVersions(version, currentVersion) > 0
     );
   }
@@ -125,18 +114,6 @@ export function compareReleaseVersions(left: string, right: string): number {
   return compareParsedReleaseVersions(a, b);
 }
 
-function sameCore(left: string, right: string): boolean {
-  const a = parseReleaseTag(left);
-  const b = parseReleaseTag(right);
-  return (
-    a !== null &&
-    b !== null &&
-    a.major === b.major &&
-    a.minor === b.minor &&
-    a.patch === b.patch
-  );
-}
-
 /**
  * Version order puts a preview below every numbered beta of its X.Y.Z, but a
  * preview is built from develop *after* the latest beta, so for a preview build
@@ -150,8 +127,8 @@ function directionFromPreview(
   currentVersion: string,
   releases: readonly GitHubRelease[],
 ): ReleaseDirection | undefined {
-  if (!stagingLineOf(currentVersion)) return undefined;
-  if (!isNumberedBeta(version) || !sameCore(version, currentVersion)) {
+  if (!previewPullRequestNumber(currentVersion)) return undefined;
+  if (!isNumberedBeta(version) || compareTagCores(version, currentVersion) !== 0) {
     return undefined;
   }
   const current = releases.find(
@@ -167,7 +144,7 @@ function directionFromPreview(
     .map((candidate) => candidate.tagName.replace(/^v/, ""))
     .filter(
       (candidate) =>
-        isNumberedBeta(candidate) && sameCore(candidate, currentVersion),
+        isNumberedBeta(candidate) && compareTagCores(candidate, currentVersion) === 0,
     )
     .sort(compareReleaseVersions)
     .at(-1);
@@ -183,7 +160,10 @@ export function createBetaReleaseCatalog(
 
   return releases
     .flatMap((release): BetaRelease[] => {
-      if (release.draft || !isBetaReleaseVersion(release.tagName)) return [];
+      if (release.draft) return [];
+      if (!isNumberedBeta(release.tagName) && previewPullRequestNumber(release.tagName) == null) {
+        return [];
+      }
       const updaterChannel = findUpdaterChannel(release.assets, platform);
       if (!updaterChannel) return [];
       const version = release.tagName.replace(/^v/, "");
@@ -312,6 +292,7 @@ async function fetchGitHubReleases(force: boolean): Promise<GitHubRelease[]> {
 async function requestGitHubReleases(now: number): Promise<GitHubRelease[]> {
   const response = await fetch(RELEASES_URL, {
     headers: GITHUB_HEADERS,
+    signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
     throw new Error(`GitHub releases request failed (${response.status})`);

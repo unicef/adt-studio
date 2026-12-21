@@ -38,7 +38,7 @@ export function previewBuildMessage(status: PreviewBuildStatus): PreviewBuildMes
     return {
       icon: GitMerge,
       title: <Trans>PR #{pr} was merged</Trans>,
-      body: <Trans>It will arrive in the next beta.</Trans>,
+      body: <Trans>No beta containing this PR has been confirmed yet.</Trans>,
     }
   }
   if (status.removed) {

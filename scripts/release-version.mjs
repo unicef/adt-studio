@@ -1,26 +1,7 @@
 import { execFileSync } from "node:child_process";
 
-export const RELEASE_VERSION_PATTERN =
-  /^[vV]?(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)(?:-(?<prerelease>(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+(?<buildmetadata>[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
-
-export function parseReleaseTag(value) {
-  const match = value.trim().match(RELEASE_VERSION_PATTERN);
-  if (!match) return null;
-  const major = Number(match.groups.major);
-  const minor = Number(match.groups.minor);
-  const patch = Number(match.groups.patch);
-  const prerelease =
-    match.groups.prerelease == null
-      ? null
-      : match.groups.prerelease
-          .split(".")
-          .map((id) => (/^\d+$/.test(id) ? Number(id) : id));
-  const numbers = [major, minor, patch, ...(prerelease ?? [])].filter(
-    (part) => typeof part === "number",
-  );
-  if (!numbers.every(Number.isSafeInteger)) return null;
-  return { major, minor, patch, prerelease };
-}
+import { compareCore, parseReleaseTag } from "./release-tag.mjs";
+export { compareCore, parseReleaseTag, RELEASE_VERSION_PATTERN } from "./release-tag.mjs";
 
 export function isBetaVersion(version) {
   const first = version.prerelease?.[0];
@@ -76,14 +57,6 @@ function compareIdentifier(left, right) {
   if (leftNumeric) return -1;
   if (rightNumeric) return 1;
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-export function compareCore(left, right) {
-  return (
-    left.major - right.major ||
-    left.minor - right.minor ||
-    left.patch - right.patch
-  );
 }
 
 export function formatCore(version) {

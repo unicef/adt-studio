@@ -867,6 +867,9 @@ msgstr "{providerKey, select, other {Votre clé {name} a été refusée}}"
 msgid "{readyVersion} is downloaded and installs when you quit ADT Studio."
 msgstr "{readyVersion} est téléchargée et s'installera quand vous quitterez ADT Studio."
 
+msgid "{readyVersion} is downloaded. Return here to install it."
+msgstr "La version {readyVersion} est téléchargée. Revenez ici pour l’installer."
+
 msgid "{regionCount} {regionCount, plural, one {region} other {regions}}"
 msgstr "{regionCount} {regionCount, plural, one {région} other {régions}}"
 
@@ -2819,9 +2822,6 @@ msgstr "Bibliothèque des versions bêta"
 msgid "Beta releases"
 msgstr "Versions bêta"
 
-#~ msgid "Beta versions"
-#~ msgstr "Versions bêta"
-
 msgid "Beta<0/>Build"
 msgstr "Build<0/>bêta"
 
@@ -3401,9 +3401,6 @@ msgstr "Élément de liste de contrôle"
 
 msgid "choice"
 msgstr "choix"
-
-#~ msgid "Choose a beta release to install."
-#~ msgstr "Choisissez une version bêta à installer."
 
 msgid "Choose a different model for each text task."
 msgstr "Choisissez un modèle différent pour chaque tâche de texte."
@@ -7038,6 +7035,9 @@ msgstr "Installer une ancienne version bêta ?"
 msgid "Install it in Settings → Sharing to get the latest reader and code screen on your links."
 msgstr "Installez-la dans Réglages → Partage pour avoir le lecteur et l’écran de code les plus récents sur vos liens."
 
+msgid "Install later"
+msgstr "Installer plus tard"
+
 msgid "Install now"
 msgstr "Installer maintenant"
 
@@ -7058,6 +7058,9 @@ msgstr "Installer la mise à jour"
 
 msgid "Installed"
 msgstr "Installée"
+
+msgid "Installing"
+msgstr "Installation en cours"
 
 msgid "Installing the service"
 msgstr "Installation du service"
@@ -7199,9 +7202,6 @@ msgstr "Il a été annulé pour des raisons de sécurité. Réessayez — cela p
 
 msgid "It was created from a different PDF or settings, so it can't be merged here."
 msgstr "Elle a été créée à partir d'un PDF ou de paramètres différents, elle ne peut donc pas être fusionnée ici."
-
-msgid "It will arrive in the next beta."
-msgstr "Il arrivera dans la prochaine version bêta."
 
 msgid "It won't get new builds. Switch back to the latest beta to keep getting updates."
 msgstr "Elle ne recevra plus de nouvelles builds. Revenez à la dernière bêta pour continuer à recevoir les mises à jour."
@@ -8684,6 +8684,9 @@ msgstr "Pas de son pour cette page"
 
 msgid "No automatic suggestion is shown because the proposed fix did not pass validation."
 msgstr "Aucune suggestion automatique n'est affichée, car la correction proposée n'a pas réussi la validation."
+
+msgid "No beta containing this PR has been confirmed yet."
+msgstr "Aucune version bêta contenant cette PR n’est encore confirmée."
 
 msgid "No beta versions are available."
 msgstr "Aucune version bêta n’est disponible."
@@ -10628,9 +10631,6 @@ msgstr "Préversion de la PR #{prNumber} depuis {branch}"
 msgid "Preview builds"
 msgstr "Préversions"
 
-#~ msgid "Preview builds don't get update notices. This page tells you when the PR merges or closes."
-#~ msgstr "Les préversions ne reçoivent pas de notifications de mise à jour. Cette page vous indique quand la PR est fusionnée ou fermée."
-
 msgid "Preview each real publishing loader without changing this book."
 msgstr "Prévisualisez chaque animation de publication sans modifier ce livre."
 
@@ -12249,14 +12249,8 @@ msgstr "Rechercher par titre"
 msgid "Search by title or author…"
 msgstr "Rechercher par titre ou auteur…"
 
-#~ msgid "Search by title, version, contributor, or PR…"
-#~ msgstr "Rechercher par titre, version, contributeur ou PR…"
-
 msgid "Search by title, version, contributor, PR, or branch…"
 msgstr "Rechercher par titre, version, contributeur, PR ou branche…"
-
-#~ msgid "Search by title, version, or description…"
-#~ msgstr "Rechercher par titre, version ou description…"
 
 msgid "Search captions or image IDs…"
 msgstr "Rechercher des légendes ou des ID d'image…"
@@ -14913,9 +14907,6 @@ msgstr "Cette image est marquée comme décorative — cliquez pour désélectio
 msgid "This image type is not supported. Upload a PNG or JPEG image."
 msgstr "Ce type d'image n'est pas pris en charge. Téléversez une image PNG ou JPEG."
 
-#~ msgid "This is a preview of PR #{previewPr}. Preview builds don't get update notices; Versions tells you when the PR merges or closes."
-#~ msgstr "Il s'agit d'une préversion de la PR #{previewPr}. Les préversions ne reçoivent pas de notifications de mise à jour ; Versions vous indique quand la PR est fusionnée ou fermée."
-
 msgid "This is a preview of PR #{previewPr}. You'll get new builds of this PR as updates, and Versions tells you when the PR merges or closes."
 msgstr "Il s'agit d'une préversion de la PR #{previewPr}. Vous recevrez les nouvelles builds de cette PR comme mises à jour, et Versions vous indique quand la PR est fusionnée ou fermée."
 
@@ -15380,9 +15371,6 @@ msgstr "Réessayez, ou configurez-le vous-même. Votre PDF reste ici."
 
 msgid "Try another title, version, contributor, PR, or branch."
 msgstr "Essayez un autre titre, une autre version, un autre contributeur, une autre PR ou une autre branche."
-
-#~ msgid "Try another title, version, or description."
-#~ msgstr "Essayez un autre titre, une autre version ou une autre description."
 
 msgid "Try another word, or look in All."
 msgstr "Essayez un autre mot, ou regardez dans Tout."
@@ -15989,12 +15977,6 @@ msgstr "Versions"
 
 msgid "versions beta release downgrade rollback install changelog"
 msgstr "versions bêta publication rétrograder retour installer journal des modifications"
-
-#~ msgid "video"
-#~ msgstr "vidéo"
-
-#~ msgid "videos"
-#~ msgstr "vidéos"
 
 msgid "Videos"
 msgstr "Vidéos"

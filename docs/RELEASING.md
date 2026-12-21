@@ -526,7 +526,9 @@ from **Settings → Versions** (beta builds only). A staging install is never
 offered a numbered beta or another PR's build; it follows its PR instead: when
 the PR merges, ships in a numbered beta, or closes — or when its preview release
 is removed while the PR is still open — the app says so on launch and in
-Versions, and offers the switch back to the latest numbered beta.
+Versions. For a merged PR, Versions offers a switch only to a numbered beta
+whose release notes list the PR. Publication dates alone cannot confirm inclusion.
+For open or closed unmerged PRs, Versions offers the latest numbered beta.
 
 The version browser accepts numbered beta releases and PR-qualified staging
 builds. Staging artifacts themselves are not listed remotely because they are

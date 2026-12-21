@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createBetaReleaseCatalog,
   type GitHubRelease,
 } from "./release-catalog";
 import {
+  getPreviewBuildStatus,
   parsePullRequest,
   previewPullRequestNumber,
   resolvePreviewBuildStatus,
@@ -100,17 +101,32 @@ describe("resolvePreviewBuildStatus", () => {
     ).toBe("0.7.6-beta.1");
   });
 
-  it("falls back to dates only when a PR list is missing or may be truncated", () => {
+  it("never assumes a missing or truncated PR list proves shipment", () => {
     const full = Array.from({ length: 10 }, (_, index) => 700 + index);
-    expect(status(MERGED, [release("v0.7.5-beta.2", "2026-08-11T08:00:00Z")])?.shippedIn).toBe(
-      "0.7.5-beta.2",
+    for (const prs of [undefined, [], full, [760]]) {
+      expect(status(MERGED, [release("v0.7.5-beta.2", "2026-08-11T08:00:00Z", prs)])?.shippedIn)
+        .toBeUndefined();
+    }
+  });
+});
+
+describe("getPreviewBuildStatus", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps PR status without inferring removal when the catalog fails", async () => {
+    const request = vi.fn(async (url: string) =>
+      url.endsWith("/pulls/771")
+        ? Response.json({ state: "open", title: "Still testing" })
+        : new Response(null, { status: 403 }),
     );
-    expect(
-      status(MERGED, [release("v0.7.5-beta.2", "2026-08-11T08:00:00Z", full)])?.shippedIn,
-    ).toBe("0.7.5-beta.2");
-    expect(
-      status(MERGED, [release("v0.7.5-beta.2", "2026-08-11T08:00:00Z", [760])])?.shippedIn,
-    ).toBeUndefined();
+    vi.stubGlobal("fetch", request);
+    expect(await getPreviewBuildStatus(PREVIEW)).toMatchObject({
+      state: "open",
+      pullRequest: { title: "Still testing" },
+      removed: false,
+      latestBeta: undefined,
+    });
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -129,13 +145,13 @@ describe("parsePullRequest", () => {
     expect(parsePullRequest({ state: "open" }).state).toBe("open");
   });
 
-  it("keeps a PR merged into another branch open, since it has not reached a beta", () => {
+  it("reports a merge into another branch without assuming shipment", () => {
     expect(
       parsePullRequest({
         state: "closed",
         merged_at: "2026-08-11T07:15:23Z",
         base: { ref: "eliezir/parent-feature" },
       }),
-    ).toEqual({ state: "open", mergedAt: undefined, title: undefined, author: undefined });
+    ).toMatchObject({ state: "merged", mergedAt: MERGED.mergedAt });
   });
 });

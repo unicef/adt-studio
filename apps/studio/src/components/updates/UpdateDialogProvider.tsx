@@ -19,7 +19,7 @@ import { UPDATE_VERSIONS_QUERY_KEY } from "@/hooks/use-beta-update-versions"
 import { previewBuildNoticeKey, usePreviewBuild } from "@/hooks/use-preview-build"
 import { useUpdateStatus } from "@/hooks/use-update-status"
 import { isElectron } from "@/lib/utils"
-import { SETTINGS_PATHS } from "@/components/app/screens/settings/nav"
+import { SETTINGS_PATHS } from "@/lib/settings-paths"
 
 interface UpdateDialogContextValue {
   openUpdateDialog: () => void
@@ -47,13 +47,12 @@ export function isPipelineRoute(pathname: string): boolean {
   return match[1] !== "new" && match[1] !== "import"
 }
 
-
 export function UpdateDialogProvider({ children }: { children: ReactNode }) {
   const { status, check, download, cancel, install } = useUpdateStatus()
   const currentVersion = useAppVersion()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const preview = usePreviewBuild()
+  const preview = usePreviewBuild({ poll: true })
   /** Which notice was closed, so a later one (merged → shipped) still shows. */
   const [closedPreviewNotice, setClosedPreviewNotice] = useState<string | null>(null)
   const previewNoticeKey = previewBuildNoticeKey(preview.status)
@@ -74,8 +73,8 @@ export function UpdateDialogProvider({ children }: { children: ReactNode }) {
     (status.phase === "available" ||
       status.phase === "downloading" ||
       status.phase === "downloaded") &&
-    status.offered !== false
-  const userDownload = phase === "downloading" || phase === "downloaded"
+    status.offered !== false &&
+    !(status.phase === "downloaded" && status.deferred)
 
   const cardDetails =
     status.phase === "available" || status.phase === "downloaded"
@@ -103,7 +102,7 @@ export function UpdateDialogProvider({ children }: { children: ReactNode }) {
       isPipelineRoute(state.location.pathname),
   })
   const showToast =
-    (hasPendingUpdate || userDownload) &&
+    hasPendingUpdate &&
     !anyDialogOpen &&
     !hideAmbientCard &&
     dismissedVersion !== pendingVersion

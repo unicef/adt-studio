@@ -12,19 +12,10 @@ import {
 } from "lucide-react"
 import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
-import { isBetaBuild } from "@/components/updates/release-banner-utils"
+import { isBetaBuild } from "@/lib/release-channel"
+import { SETTINGS_PATHS } from "@/lib/settings-paths"
 
-export const SETTINGS_PATHS = {
-  language: "/settings/language",
-  theme: "/settings/theme",
-  notifications: "/settings/notifications",
-  providers: "/settings/providers",
-  models: "/settings/models",
-  prompts: "/settings/prompts",
-  about: "/settings/about",
-  publishing: "/settings/publishing",
-  versions: "/settings/versions",
-} as const
+export { SETTINGS_PATHS }
 
 export type SettingsSection = keyof typeof SETTINGS_PATHS
 

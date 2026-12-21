@@ -19,12 +19,8 @@ export function VersionsSection() {
   const { status, cancel, install, installOnQuit } = useUpdateStatus()
   const preview = usePreviewBuild()
   const [switchTo, setSwitchTo] = useState<{ version: string; key: number }>()
-  /** The downloaded version the author chose to install on quit: the page goes
-   *  back to the list and says so, instead of holding the install panel. */
-  const [deferredVersion, setDeferredVersion] = useState<string>()
-  const deferred =
-    status.phase === "downloaded" && status.version === deferredVersion ? status : undefined
-  const readyVersion = deferred ? formatVersion(deferred.version) : ""
+  const deferred = status.phase === "downloaded" ? status.deferred : undefined
+  const readyVersion = status.phase === "downloaded" ? formatVersion(status.version) : ""
   const installing =
     status.phase === "downloading" ||
     (status.phase === "downloaded" && !deferred) ||
@@ -66,9 +62,11 @@ export function VersionsSection() {
         <div className="mb-3 flex flex-wrap items-center gap-4 rounded-2xl border bg-card px-5 py-4 shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
           <Clock className="size-5 shrink-0 text-muted-foreground" />
           <p className="min-w-0 flex-1 text-sm">
-            <Trans>
-              {readyVersion} is downloaded and installs when you quit ADT Studio.
-            </Trans>
+            {deferred === "on-quit" ? (
+              <Trans>{readyVersion} is downloaded and installs when you quit ADT Studio.</Trans>
+            ) : (
+              <Trans>{readyVersion} is downloaded. Return here to install it.</Trans>
+            )}
           </p>
           <Button size="sm" onClick={() => void install()}>
             <Trans>Install now</Trans>
@@ -84,12 +82,8 @@ export function VersionsSection() {
             onCancel={cancel}
             onInstallNow={install}
             onInstallLater={() => {
-              const version = status.phase === "downloaded" ? status.version : undefined
-              // A failed request leaves the install panel up, so "Install later" can be tried again.
-              void installOnQuit().then(
-                () => setDeferredVersion(version),
-                () => undefined,
-              )
+              // Only a successful status broadcast dismisses the panel.
+              void installOnQuit().catch(() => undefined)
             }}
             onClose={() => void navigate({ to: SETTINGS_PATHS.about })}
           />

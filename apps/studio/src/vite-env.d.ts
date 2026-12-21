@@ -83,8 +83,14 @@ type ElectronUpdateStatus =
       transferred: number
       total: number
     }
-  | { phase: "downloaded"; version: string; releaseNotes?: string; offered?: boolean }
-  | { phase: "installing"; version: string }
+  | {
+      phase: "downloaded"
+      version: string
+      releaseNotes?: string
+      offered?: boolean
+      deferred?: "on-quit" | "manual"
+    }
+  | { phase: "installing"; version: string; offered?: boolean }
   | { phase: "error"; message: string }
 
 interface ElectronAvailableRelease {

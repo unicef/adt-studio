@@ -866,6 +866,9 @@ msgstr "{providerKey, select, other {Ваш ключ {name} відхилено}}
 msgid "{readyVersion} is downloaded and installs when you quit ADT Studio."
 msgstr "{readyVersion} завантажено. Версію буде встановлено під час виходу з ADT Studio."
 
+msgid "{readyVersion} is downloaded. Return here to install it."
+msgstr "{readyVersion} завантажено. Поверніться сюди, щоб установити цю версію."
+
 msgid "{regionCount} {regionCount, plural, one {region} other {regions}}"
 msgstr "{regionCount} {regionCount, plural, one {область} few {області} many {областей} other {області}}"
 
@@ -2818,9 +2821,6 @@ msgstr "Бібліотека бета-випусків"
 msgid "Beta releases"
 msgstr "Бета-версії"
 
-#~ msgid "Beta versions"
-#~ msgstr "Бета-версії"
-
 msgid "Beta<0/>Build"
 msgstr "Бета<0/>збірка"
 
@@ -3400,9 +3400,6 @@ msgstr "Пункт контрольного списку"
 
 msgid "choice"
 msgstr "варіант"
-
-#~ msgid "Choose a beta release to install."
-#~ msgstr "Виберіть бета-випуск, який потрібно встановити."
 
 msgid "Choose a different model for each text task."
 msgstr "Виберіть окрему модель для кожного текстового завдання."
@@ -7037,6 +7034,9 @@ msgstr "Встановити старішу бета-версію?"
 msgid "Install it in Settings → Sharing to get the latest reader and code screen on your links."
 msgstr "Встановіть його в розділі «Налаштування → Спільний доступ», щоб за вашими посиланнями відкривалися найновіші версії програми для читання та екрана введення коду."
 
+msgid "Install later"
+msgstr "Установити пізніше"
+
 msgid "Install now"
 msgstr "Установити зараз"
 
@@ -7057,6 +7057,9 @@ msgstr "Встановити оновлення"
 
 msgid "Installed"
 msgstr "Встановлено"
+
+msgid "Installing"
+msgstr "Установлення"
 
 msgid "Installing the service"
 msgstr "Встановлення служби"
@@ -7198,9 +7201,6 @@ msgstr "Вхід скасовано з міркувань безпеки. Спр
 
 msgid "It was created from a different PDF or settings, so it can't be merged here."
 msgstr "Її створено з іншого PDF або з іншими налаштуваннями, тому об'єднати її тут не можна."
-
-msgid "It will arrive in the next beta."
-msgstr "Зміна з’явиться в наступній бета-версії."
 
 msgid "It won't get new builds. Switch back to the latest beta to keep getting updates."
 msgstr "Нових збірок не буде. Поверніться до останньої бета-версії, щоб і далі отримувати оновлення."
@@ -8683,6 +8683,9 @@ msgstr "Для цієї сторінки немає аудіо"
 
 msgid "No automatic suggestion is shown because the proposed fix did not pass validation."
 msgstr "Автоматичну пропозицію не показано, бо запропоноване виправлення не пройшло перевірку."
+
+msgid "No beta containing this PR has been confirmed yet."
+msgstr "Ще немає підтвердження, що цей PR увійшов до бета-версії."
 
 msgid "No beta versions are available."
 msgstr "Доступних бета-версій немає."
@@ -12248,9 +12251,6 @@ msgstr "Пошук за назвою або автором…"
 msgid "Search by title, version, contributor, PR, or branch…"
 msgstr "Пошук за назвою, версією, автором, PR або гілкою…"
 
-#~ msgid "Search by title, version, or description…"
-#~ msgstr "Пошук за назвою, версією чи описом…"
-
 msgid "Search captions or image IDs…"
 msgstr "Пошук в описах або за ID зображень…"
 
@@ -15370,9 +15370,6 @@ msgstr "Спробуйте ще раз або налаштуйте книгу с
 
 msgid "Try another title, version, contributor, PR, or branch."
 msgstr "Спробуйте іншу назву, версію, автора, PR або гілку."
-
-#~ msgid "Try another title, version, or description."
-#~ msgstr "Спробуйте іншу назву, версію чи опис."
 
 msgid "Try another word, or look in All."
 msgstr "Спробуйте інше слово або пошукайте на вкладці «Усі»."
