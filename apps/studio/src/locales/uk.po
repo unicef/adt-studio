@@ -8003,6 +8003,9 @@ msgstr "Створено поза ADT Studio й залишено без змін
 msgid "Made with AI"
 msgstr "Створено ШІ"
 
+msgid "Make ADT giggle"
+msgstr "Розсмішити ADT"
+
 msgid "Make sure you're uploading a .zip file exported from ADT Studio."
 msgstr "Переконайтеся, що ви завантажуєте файл .zip, експортований з ADT Studio."
 

@@ -87,6 +87,9 @@
   100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1) rotate(90deg); }
 }
 
+/* Roster and paused faces are static. Resuming must not restart the guided entrance. */
+.ap-root .gd-buddy { animation: none; }
+
 /* Idle motion stops after STILL_MS; Pause stops everything at once. */
 .ap-root[data-still] .lb-body { animation: none !important; }
 .ap-root[data-paused] *,
@@ -105,7 +108,7 @@
 .sb-dots { position: absolute; left: 0; top: 50%; display: flex; gap: 5px; transform: translateY(-50%); }
 .sb-dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .35; }
 @media (prefers-reduced-motion: no-preference) {
-  .sb-wrap { animation: sb-pop 420ms cubic-bezier(.2,.9,.3,1.3) both; transform-origin: 45% 120%; }
+  .sb-enter { animation: sb-pop 420ms cubic-bezier(.2,.9,.3,1.3) both; transform-origin: 45% 120%; }
   .sb-word { transition: opacity 140ms ease-out, transform 260ms cubic-bezier(.2,.9,.3,1.5); transform: translateY(5px) scale(.9); }
   .sb-word.sb-on { transform: none; }
   .sb-dots i { animation: sb-dot 900ms ease-in-out infinite; }

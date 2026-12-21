@@ -64,8 +64,9 @@ export function AssistantPicker({
   const { pick, made, choose } = useJustPicked()
   usePreloadPoses()
   const current = prefs.assistant
+  const [paused, setPaused] = useState(false)
   // Keyed on the picks made here alone: a change made elsewhere (another window) swaps the character quietly.
-  const greet = useGreeting(current, made)
+  const greet = useGreeting(current, made, paused)
   const name = (id: AssistantId) => i18n._(CHARACTERS[id].label)
   const accent = CHARACTERS[current].accent
 
@@ -81,7 +82,6 @@ export function AssistantPicker({
     return () => clearTimeout(timer)
   }, [picked, surprised, t])
 
-  const [paused, setPaused] = useState(false)
   const [still, setStill] = useState(false)
   useEffect(() => {
     setStill(false)
@@ -140,13 +140,15 @@ export function AssistantPicker({
       }, at),
     )
   }
+  const cancelRoll = () => {
+    rollTimers.current.forEach(clearTimeout)
+    rollTimers.current = []
+    setRolling(null)
+  }
+
   // A tile picked by hand mid-spin wins over the spin.
   const pickTile = (id: AssistantId) => {
-    if (rollTimers.current.length) {
-      rollTimers.current.forEach(clearTimeout)
-      rollTimers.current = []
-      setRolling(null)
-    }
+    if (rollTimers.current.length) cancelRoll()
     if (id !== current) choose(id)
   }
 
@@ -174,21 +176,11 @@ export function AssistantPicker({
   const [settled, setSettled] = useState(0)
   const pickN = pick?.n ?? 0
   useEffect(() => {
-    if (!pickN) return
+    if (!pickN || pickN === settled || paused) return
     const timer = setTimeout(() => setSettled(pickN), FX_MS)
     return () => clearTimeout(timer)
-  }, [pickN])
+  }, [paused, pickN, settled])
   const fx = pickN && pickN !== settled && !paused ? pickN : 0
-  // Pausing ends the pick's one-off effects (and sparkles) for good, so Play doesn't replay them.
-  const togglePause = () => {
-    if (!paused) {
-      setSettled(pickN)
-      clearTimeout(burstTimer.current)
-      setBurst(0)
-    }
-    setPaused((p) => !p)
-  }
-
   // The previous character poofs away while the new one comes in. Set during render (like the tint),
   // so no frame shows the stage empty.
   const [shownId, setShownId] = useState(current)
@@ -202,6 +194,18 @@ export function AssistantPicker({
     const timer = setTimeout(() => setLeaving(null), POOF_MS + 40)
     return () => clearTimeout(timer)
   }, [leaving])
+
+  const togglePause = () => {
+    // Settle the current pick on either transition, including picks made while paused.
+    setSettled(pickN)
+    if (!paused) {
+      cancelRoll()
+      clearTimeout(burstTimer.current)
+      setBurst(0)
+      setLeaving(null)
+    }
+    setPaused((p) => !p)
+  }
   return (
     <div
       data-paused={paused || undefined}
@@ -214,7 +218,7 @@ export function AssistantPicker({
       <section aria-label={t`ADT's personality`} className="ap-card relative flex w-[45%] min-w-0 flex-col items-center overflow-hidden rounded-2xl px-5 pb-4 pt-4">
         {fx > 0 && <span key={`wipe-${fx}`} aria-hidden className="ap-wipe" />}
         <div className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-center">
-          <SpotBubble key={greet.n} words={greet.words} shown={greet.shown} className="mb-2 max-w-[290px]" />
+          <SpotBubble key={greet.n} words={greet.words} shown={greet.shown} className={cn("mb-2 max-w-[290px]", greet.phase !== "idle" && "sb-enter")} />
           <div className="ap-stage relative">
             {burst > 0 && !paused && (
               <span key={`burst-${burst}`} aria-hidden className="ap-burst">
@@ -228,15 +232,20 @@ export function AssistantPicker({
                 <StillBuddy id={leaving.id} blink={false} className="size-[170px]" />
               </div>
             )}
-            <div key={`in-${made}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
-              {paused ? (
-                <div aria-hidden className="grid size-[170px] place-items-center">
+            <button
+              type="button"
+              aria-label={t`Make ADT giggle`}
+              onClick={greet.poke}
+              className="relative z-[1] block cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ap-focus)]"
+            >
+              <span key={`in-${made}`} className={cn("block size-[170px]", fx > 0 && "ap-poof-in")}>
+                {paused ? (
                   <StillBuddy id={current} blink={false} className="size-full" />
-                </div>
-              ) : (
-                <LiveBuddy key={made} id={current} size={170} phase={greet.phase} beat={greet.shown} still={still} onPoke={greet.poke} />
-              )}
-            </div>
+                ) : (
+                  <LiveBuddy id={current} size={170} phase={greet.phase} beat={greet.shown} still={still} />
+                )}
+              </span>
+            </button>
           </div>
         </div>
         <div className="relative mt-2 flex flex-col items-center text-center">
@@ -346,6 +355,9 @@ export function AssistantPicker({
       </div>
       <p aria-live="polite" className="sr-only">
         {said}
+      </p>
+      <p role="status" aria-live="polite" className="sr-only">
+        {greet.reaction}
       </p>
     </div>
   )

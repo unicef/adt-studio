@@ -19,9 +19,9 @@ export type GreetPhase = "arrive" | "talk" | "idle" | "poke"
  * words one at a time (`shown`), then `idle`. It plays on mount and for each new `replay` key (a pick).
  * A new `id` with the same key (changed in another window) swaps the words quietly: no hop, all words
  * shown, idle. Poking says a short giggle line; a new pick or character always says its own greeting
- * again. Reduced motion: all the words at once, straight to idle.
+ * again. Paused or reduced motion: all the words at once, straight to idle.
  */
-export function useGreeting(id: AssistantId, replay: unknown) {
+export function useGreeting(id: AssistantId, replay: unknown, paused = false) {
   const { i18n } = useLingui()
   const hello = i18n._(CHARACTERS[id].greeting)
   const [state, setState] = useState({ text: hello, shown: 0, phase: "arrive" as GreetPhase, n: 0 })
@@ -32,16 +32,21 @@ export function useGreeting(id: AssistantId, replay: unknown) {
     setSeen({ id, replay })
     if (poke) setPoke(0)
   }
+  const reaction = poke ? i18n._(GIGGLES[(poke - 1) % GIGGLES.length]) : ""
   /** The replay key and poke the greeting last played for (null before the first). */
   const played = useRef<{ replay: unknown; poke: number } | null>(null)
   useEffect(() => {
-    const text = poke ? i18n._(GIGGLES[(poke - 1) % GIGGLES.length]) : hello
+    const text = reaction || hello
     const words = text.split(" ")
     const last = played.current
-    // Same pick, no new poke (a quiet swap, a language change, or a poke dropped): just the words.
-    if (last && Object.is(last.replay, replay) && (poke === last.poke || poke === 0)) {
+    // Record quiet greetings as played so resuming motion cannot replay them.
+    if (paused || (last && Object.is(last.replay, replay) && (poke === last.poke || poke === 0))) {
       played.current = { replay, poke }
-      setState((s) => (s.text === text ? s : { text, shown: words.length, phase: "idle", n: s.n + 1 }))
+      setState((s) => {
+        if (s.text !== text) return { text, shown: words.length, phase: "idle", n: s.n + 1 }
+        if (s.phase === "idle" && s.shown === words.length) return s
+        return { ...s, shown: words.length, phase: "idle" }
+      })
       return
     }
     played.current = { replay, poke }
@@ -70,8 +75,8 @@ export function useGreeting(id: AssistantId, replay: unknown) {
       // Cut off before the end (Strict Mode's second run, or a change mid-greeting): play it again next time.
       if (!done) played.current = null
     }
-  }, [hello, replay, poke, i18n])
-  return { ...state, words: state.text.split(" "), poke: () => setPoke((p) => p + 1) }
+  }, [hello, replay, poke, reaction, paused])
+  return { ...state, reaction, words: state.text.split(" "), poke: () => setPoke((p) => p + 1) }
 }
 
 /* The pointer, for the eyes to follow. Every live face on screen updates when it moves. */
@@ -92,11 +97,11 @@ if (typeof window !== "undefined") {
  * A character that feels alive: its hello painting with a live face on top. It eases between
  * expressions, blinks every few seconds, looks toward the pointer, and its mouth moves while
  * `phase` is "talk" (one shape per word, `beat`). `still` stops the blinking (the motion time limit).
- * Decoration (aria-hidden): a mouse click goes to `onPoke`, a small extra with nothing new to read.
+ * The picker owns the accessible button for the reaction.
  */
-export function LiveBuddy({ id, size, phase = "idle", beat = 0, still = false, onPoke, className }: { id: AssistantId; size: number; phase?: GreetPhase; beat?: number; still?: boolean; onPoke?: () => void; className?: string }) {
+export function LiveBuddy({ id, size, phase = "idle", beat = 0, still = false, className }: { id: AssistantId; size: number; phase?: GreetPhase; beat?: number; still?: boolean; className?: string }) {
   const svgRef = useRef<SVGSVGElement>(null)
-  const boxRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLSpanElement>(null)
   const faceRef = useFace(svgRef, id)
   const updateRef = useRef<() => void>(() => {})
   const phaseRef = useRef({ phase, beat })
@@ -135,14 +140,16 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, still = false, o
     }
   }, [faceRef, id])
 
+  const previousPhase = useRef(phase)
   useEffect(() => {
     updateRef.current()
     const face = faceRef.current
-    // Settling after a line: one blink.
-    if (phase === "idle" && face && !prefersReducedMotion()) {
+    const finishedTalking = previousPhase.current === "talk" && phase === "idle"
+    previousPhase.current = phase
+    if (finishedTalking && face && !prefersReducedMotion()) {
       const t = setTimeout(() => {
         // The character may have changed meanwhile (another window): leave the old, removed face alone.
-        if (faceRef.current !== face) return
+        if (faceRef.current !== face || stillRef.current || document.hidden || prefersReducedMotion()) return
         face.blink(performance.now())
         animate(face)
       }, 450)
@@ -151,17 +158,16 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, still = false, o
   }, [faceRef, phase, beat])
 
   return (
-    <div
+    <span
       ref={boxRef}
       aria-hidden
-      onClick={onPoke}
       data-phase={phase}
-      className={cn("lb-buddy relative shrink-0 select-none", className)}
+      className={cn("lb-buddy relative block shrink-0 select-none", className)}
       style={{ width: size, height: size }}
     >
-      <div className="lb-body absolute inset-0">
+      <span className="lb-body absolute inset-0">
         <BuddyLayers id={id} svgRef={svgRef} />
-      </div>
-    </div>
+      </span>
+    </span>
   )
 }

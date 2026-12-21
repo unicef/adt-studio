@@ -8004,6 +8004,9 @@ msgstr "Créée en dehors d’ADT Studio et conservée telle quelle."
 msgid "Made with AI"
 msgstr "Réalisé avec l’IA"
 
+msgid "Make ADT giggle"
+msgstr "Faire rire ADT"
+
 msgid "Make sure you're uploading a .zip file exported from ADT Studio."
 msgstr "Assurez-vous de télécharger un fichier .zip exporté depuis ADT Studio."
 

@@ -10,9 +10,11 @@ const fakeFace = () => {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  vi.spyOn(Math, "random").mockReturnValue(0.5)
   vi.stubGlobal("requestAnimationFrame", () => 1)
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -45,6 +47,26 @@ describe("startBlinking", () => {
     expect(older.blink).toHaveBeenCalled()
     stopOlder()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it("skips scheduled blinks while hidden or under reduced motion", () => {
+    const { face, blink } = fakeFace()
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true)
+    const media = vi.fn().mockReturnValue({ matches: false })
+    vi.stubGlobal("matchMedia", media)
+    const stop = startBlinking(face)
+    vi.advanceTimersByTime(6000)
+    expect(blink).not.toHaveBeenCalled()
+
+    hidden.mockReturnValue(false)
+    media.mockReturnValue({ matches: true })
+    vi.advanceTimersByTime(6000)
+    expect(blink).not.toHaveBeenCalled()
+
+    media.mockReturnValue({ matches: false })
+    vi.advanceTimersByTime(6000)
+    expect(blink).toHaveBeenCalled()
+    stop()
   })
 
   it("skips a blink while `when` says no", () => {

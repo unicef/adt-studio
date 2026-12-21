@@ -8002,6 +8002,9 @@ msgstr "Feita fora do ADT Studio e mantida como está."
 msgid "Made with AI"
 msgstr "Feito com IA"
 
+msgid "Make ADT giggle"
+msgstr "Fazer o ADT rir"
+
 msgid "Make sure you're uploading a .zip file exported from ADT Studio."
 msgstr "Certifique-se de enviar um arquivo .zip exportado do ADT Studio."
 
