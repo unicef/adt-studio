@@ -65,11 +65,11 @@ msgstr "‹ › переглянути кожну сторінку"
 msgid "‹ › walk only the pages to check"
 msgstr "‹ › переглянути лише сторінки для перевірки"
 
-msgid "\"[Lab] Hyena and Raven\" → lands on Sectioning"
-msgstr "«[Lab] Hyena and Raven» → переходить до розділу «Поділ на секції»"
+#~ msgid "\"[Lab] Hyena and Raven\" → lands on Sectioning"
+#~ msgstr "«[Lab] Hyena and Raven» → переходить до розділу «Поділ на секції»"
 
-msgid "\"[Lab] Triste fim…\" → storyboard"
-msgstr "«[Lab] Triste fim…» → розкадрування"
+#~ msgid "\"[Lab] Triste fim…\" → storyboard"
+#~ msgstr "«[Lab] Triste fim…» → розкадрування"
 
 #. placeholder {0}: caption.caption
 #. placeholder {0}: label(x.q, x.value)
@@ -4539,8 +4539,8 @@ msgstr "Відповідає на ваші запитання, коли помі
 msgid "Any content type"
 msgstr "Будь-який тип вмісту"
 
-msgid "Any dead end: a back button that sends you somewhere useless?"
-msgstr "Є глухі кути: кнопка «Назад», що веде в нікуди?"
+#~ msgid "Any dead end: a back button that sends you somewhere useless?"
+#~ msgstr "Є глухі кути: кнопка «Назад», що веде в нікуди?"
 
 msgid "Any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, etc.). Use the \"custom:\" prefix when selecting models, e.g. custom:llama3."
 msgstr "Будь-яка кінцева точка, сумісна з OpenAI (vLLM, LM Studio, Together AI тощо). Вибираючи модель, додавайте префікс «custom:», наприклад custom:llama3."
@@ -5087,8 +5087,8 @@ msgstr "До"
 msgid "Before AI"
 msgstr "До ШІ"
 
-msgid "Before extract and sectioning are done, opening a book lands on that foundation stage instead of an empty storyboard."
-msgstr "Поки видобування та поділ на секції не завершено, відкриття книги веде на цей базовий етап замість порожнього розкадрування."
+#~ msgid "Before extract and sectioning are done, opening a book lands on that foundation stage instead of an empty storyboard."
+#~ msgstr "Поки видобування та поділ на секції не завершено, відкриття книги веде на цей базовий етап замість порожнього розкадрування."
 
 msgid "Before reading aloud, numbers, dates and short forms are written out as words. Tell the AI how for each language. Shared by every book."
 msgstr "Перед читанням вголос числа, дати та скорочення записуються словами. Підкажіть ШІ, як це робити для кожної мови. Спільне для всіх книг."
@@ -8004,8 +8004,8 @@ msgstr "Панель: спершу «Розкадрування», кожен к
 msgid "Does it line up with how auto mode hands over (\"the first pages are on their way\")?"
 msgstr "Чи це узгоджується з тим, як автоматичний режим передає керування («перші сторінки вже на підході»)?"
 
-msgid "Does landing on Sectioning feel like the obvious next step, or like being redirected?"
-msgstr "Чи перехід до «Поділу на секції» відчувається як очевидний наступний крок, чи як перенаправлення?"
+#~ msgid "Does landing on Sectioning feel like the obvious next step, or like being redirected?"
+#~ msgstr "Чи перехід до «Поділу на секції» відчувається як очевидний наступний крок, чи як перенаправлення?"
 
 msgid "Does the reader write or mark answers?"
 msgstr "Чи записує або позначає читач відповіді?"
@@ -8797,8 +8797,8 @@ msgstr "Пункти згенеровано за допомогою ШІ. Мож
 msgid "entry"
 msgstr "пункт"
 
-msgid "Entry"
-msgstr "Пункт"
+#~ msgid "Entry"
+#~ msgstr "Пункт"
 
 msgid "entry title"
 msgstr "назва пункту"
@@ -8806,8 +8806,8 @@ msgstr "назва пункту"
 msgid "Entry title"
 msgstr "Назва пункту"
 
-msgid "Entry: books open on the step that is actually next"
-msgstr "Пункт: книги відкриваються на кроці, який справді наступний"
+#~ msgid "Entry: books open on the step that is actually next"
+#~ msgstr "Пункт: книги відкриваються на кроці, який справді наступний"
 
 msgid "EPUB"
 msgstr "EPUB"
@@ -8854,8 +8854,8 @@ msgstr "Орієнтовна вартість"
 msgid "Evaporation"
 msgstr "Випаровування"
 
-msgid "Every book opens on the storyboard, even before it has sections."
-msgstr "Кожна книга відкривається на розкадруванні, навіть до появи секцій."
+#~ msgid "Every book opens on the storyboard, even before it has sections."
+#~ msgstr "Кожна книга відкривається на розкадруванні, навіть до появи секцій."
 
 msgid "Every clip in {languageName} is sent for transcription so each word can be highlighted as it's read. This can take a while."
 msgstr "Кожен кліп мовою «{languageName}» надсилається на транскрибування, щоб кожне слово підсвічувалося під час читання. Це може тривати певний час."
@@ -9969,8 +9969,8 @@ msgstr "Повністю інтерактивне"
 msgid "Gap"
 msgstr "Проміжок"
 
-msgid "Gated"
-msgstr "Із обмеженням"
+#~ msgid "Gated"
+#~ msgstr "Із обмеженням"
 
 msgid "Gathering the evidence"
 msgstr "Збираємо докази"
@@ -12766,8 +12766,8 @@ msgstr "Розгорнута відповідь"
 msgid "Long reading on small screens."
 msgstr "Тривале читання на малих екранах."
 
-msgid "Look at the stage header: the back pill leaves the pipeline, because there is no storyboard yet."
-msgstr "Погляньте на заголовок етапу: кнопка «назад» виходить із конвеєра, бо розкадрування ще немає."
+#~ msgid "Look at the stage header: the back pill leaves the pipeline, because there is no storyboard yet."
+#~ msgstr "Погляньте на заголовок етапу: кнопка «назад» виходить із конвеєра, бо розкадрування ще немає."
 
 msgid "Looking for the latest version…"
 msgstr "Пошук найновішої версії…"
@@ -15688,11 +15688,11 @@ msgstr "OpenAI сприймає їх як голосові нотатки, а Ge
 msgid "OpenAI, Azure, and Gemini text-to-speech."
 msgstr "Синтез мовлення від OpenAI, Azure та Gemini."
 
-msgid "Opening a book mid-setup"
-msgstr "Відкриття книги під час налаштування"
+#~ msgid "Opening a book mid-setup"
+#~ msgstr "Відкриття книги під час налаштування"
 
-msgid "Opening a processed book"
-msgstr "Відкриття опрацьованої книги"
+#~ msgid "Opening a processed book"
+#~ msgstr "Відкриття опрацьованої книги"
 
 msgid "Opening a step closes Export. Your choices are kept."
 msgstr "Відкриття кроку закриває «Експорт». Ваші вибори збережено."
@@ -15709,8 +15709,8 @@ msgstr "Відкриваю PDF…"
 msgid "Opening the quiz…"
 msgstr "Відкриття тесту…"
 
-msgid "Opens extract, then sectioning, and only then the storyboard. Continue goes where its label says."
-msgstr "Спершу відкривається «Видобування», потім «Поділ на секції» і лише тоді розкадрування. «Продовжити» веде туди, що вказано на кнопці."
+#~ msgid "Opens extract, then sectioning, and only then the storyboard. Continue goes where its label says."
+#~ msgstr "Спершу відкривається «Видобування», потім «Поділ на секції» і лише тоді розкадрування. «Продовжити» веде туди, що вказано на кнопці."
 
 msgid "Opens here"
 msgstr "Відкривається тут"
@@ -22059,11 +22059,11 @@ msgstr "Почнеться сам, коли {name} завершиться."
 msgid "Starts by itself when {waitingName} finishes."
 msgstr "Почнеться сам, коли {waitingName} завершиться."
 
-msgid "State \"Opening a book mid-setup\": \"[Lab] Hyena and Raven\" (extract done, no sections) lands on Sectioning, not on \"The storyboard is still empty\"."
-msgstr "Стан «Відкриття книги під час налаштування»: «[Lab] Hyena and Raven» (видобування завершено, секцій немає) відкривається на «Поділі на секції», а не на «Розкадрування ще порожнє»."
+#~ msgid "State \"Opening a book mid-setup\": \"[Lab] Hyena and Raven\" (extract done, no sections) lands on Sectioning, not on \"The storyboard is still empty\"."
+#~ msgstr "Стан «Відкриття книги під час налаштування»: «[Lab] Hyena and Raven» (видобування завершено, секцій немає) відкривається на «Поділі на секції», а не на «Розкадрування ще порожнє»."
 
-msgid "State \"Opening a processed book\": \"[Lab] Triste fim…\" still opens on the storyboard."
-msgstr "Стан «Відкриття опрацьованої книги»: «[Lab] Triste fim…» і далі відкривається на розкадруванні."
+#~ msgid "State \"Opening a processed book\": \"[Lab] Triste fim…\" still opens on the storyboard."
+#~ msgstr "Стан «Відкриття опрацьованої книги»: «[Lab] Triste fim…» і далі відкривається на розкадруванні."
 
 msgid "States review, stage by stage"
 msgstr "Огляд станів, етап за етапом"
@@ -22500,8 +22500,8 @@ msgstr "Перемкніть панель ШІ на «Приховану»: її
 msgid "Switch between the new and the classic pipeline screen."
 msgstr "Перемикайте між новим і класичним екраном конвеєра."
 
-msgid "Switch Entry to Current in the toolbar and open \"[Lab] Hyena and Raven\" again — you get the empty storyboard."
-msgstr "Перемкніть «Вхід» на «Поточний» на панелі інструментів і знову відкрийте «[Lab] Hyena and Raven» — побачите порожнє розкадрування."
+#~ msgid "Switch Entry to Current in the toolbar and open \"[Lab] Hyena and Raven\" again — you get the empty storyboard."
+#~ msgstr "Перемкніть «Вхід» на «Поточний» на панелі інструментів і знову відкрийте «[Lab] Hyena and Raven» — побачите порожнє розкадрування."
 
 msgid "Switch languages in a tap."
 msgstr "Перемикайте мову одним дотиком."

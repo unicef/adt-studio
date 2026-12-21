@@ -98,10 +98,6 @@ const loaderStates: LabState[] = [
 ]
 
 const STATES: Record<string, LabState[]> = {
-  "entry-gated": [
-    { id: "mid-setup", label: msg`Opening a book mid-setup`, hint: msg`"[Lab] Hyena and Raven" → lands on Sectioning`, path: `/pipeline/${FRESH}` },
-    { id: "processed", label: msg`Opening a processed book`, hint: msg`"[Lab] Triste fim…" → storyboard`, path: `/pipeline/${DONE}` },
-  ],
   "landing-action-first": landingStates,
   "landing-compact": landingStates,
   "running-extract": runStates(`/pipeline/${DONE}/extract`, 40000),

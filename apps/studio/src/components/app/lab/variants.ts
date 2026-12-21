@@ -3,7 +3,6 @@ import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 import {
   Bot,
-  DoorOpen,
   PackagePlus,
   MousePointerClick,
   PanelTop,
@@ -30,7 +29,6 @@ export interface VariantOption {
 }
 
 export interface VariantState {
-  entry: "current" | "gated"
   docklayout: "groups" | "flat" | "path"
   dockpin: "off" | "on"
   sbsim: "real" | "building" | "failed" | "outdated" | "setupfail"
@@ -63,15 +61,6 @@ export interface VariantGroup {
 }
 
 export const VARIANT_GROUPS = [
-  {
-    key: "entry",
-    icon: DoorOpen,
-    label: msg`Entry`,
-    options: [
-      { value: "current", label: msg`Current`, hint: msg`Every book opens on the storyboard, even before it has sections.` },
-      { value: "gated", label: msg`Gated`, hint: msg`Opens extract, then sectioning, and only then the storyboard. Continue goes where its label says.` },
-    ],
-  },
   {
     key: "docklayout",
     icon: PanelBottom,
@@ -306,7 +295,6 @@ export const TIERS: { key: VariantTier; label: MessageDescriptor; hint: MessageD
 export const GROUP_META: Record<VariantKey, { tier: VariantTier }> = {
   features: { tier: "layout" },
   ai: { tier: "layout" },
-  entry: { tier: "flow" },
   return: { tier: "flow" },
   docklayout: { tier: "layout" },
   sbsim: { tier: "layout" },
@@ -354,7 +342,6 @@ export function stepOf(pathname: string): { step: LabStep; slug: string } | null
 }
 
 export const DEFAULT_VARIANTS: VariantState = {
-  entry: "current",
   docklayout: "flat",
   sbsim: "real",
   setupsplit: "before",

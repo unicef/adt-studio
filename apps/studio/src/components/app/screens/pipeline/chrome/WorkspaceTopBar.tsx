@@ -3,8 +3,6 @@ import { KeptImage } from "@/components/app/ui/KeptImage"
 import { Link, useRouter, useRouterState } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { CirclePlay } from "lucide-react"
-import { useVariant } from "@/components/app/lab/variants"
-import { APP_PATHS } from "@/components/app/nav"
 import { MacOSTrafficLightSpacer } from "@/components/title-bar"
 import { TitleBarControls } from "@/components/title-bar/title-bar-controls"
 import { DRAG_REGION, NO_DRAG_REGION } from "@/constants"
@@ -41,7 +39,6 @@ const EXPORT_BUTTON = cn(
 export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTopBarProps) {
   const { t } = useLingui()
   const logoSrc = useAppLogo()
-  const entryVariant = useVariant("entry")
   const nav = usePipelineNavigation(label)
   const { stageState, isStatusLoading } = useBookRun()
   const { allPruned } = useAllPagesPruned(label)
@@ -81,7 +78,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
       <div className="flex min-w-0 items-center gap-2.5 self-stretch">
         <MacOSTrafficLightSpacer style={DRAG_REGION} />
         <Link
-          to={entryVariant !== "current" ? "/" : APP_PATHS.library}
+          to="/"
           style={NO_DRAG_REGION}
           title={t`Home`}
           aria-label={t`Home`}

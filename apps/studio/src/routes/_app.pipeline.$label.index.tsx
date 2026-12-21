@@ -5,7 +5,6 @@ import { lastPage } from "@/components/app/screens/pipeline/shared/workspacePref
 import { ensurePages } from "@/components/app/screens/pipeline/shared/ensurePages"
 import { pagesQueryOptions } from "@/hooks/use-pages"
 import { api } from "@/api/client"
-import { getVariant } from "@/components/app/lab/variants"
 import { consumeEntryGateSkip, entryStage } from "@/components/app/screens/pipeline/shared/entryGate"
 
 export const Route = createFileRoute("/_app/pipeline/$label/")({
@@ -13,7 +12,7 @@ export const Route = createFileRoute("/_app/pipeline/$label/")({
   // "close" lands on, so it resolves which page that is: the one the canvas was
   // last showing, else the book's first.
   beforeLoad: async ({ context, params }) => {
-    // A book whose Extract hasn't run opens on Extract's not-run screen; "close" and the dock's Storyboard skip this once.
+    // A book whose Extract or Sectioning hasn't run opens on that step (board card 8); "close" and the dock's Storyboard skip this once.
     if (!consumeEntryGateSkip()) {
       // One source decides where the book opens: the run status (the same data the stages read), awaited
       // before anything is drawn, so a slow server can't send the same book to a different stage each time.
@@ -21,7 +20,7 @@ export const Route = createFileRoute("/_app/pipeline/$label/")({
         queryKey: ["books", params.label, "step-status"],
         queryFn: () => api.getStepStatus(params.label),
       })
-      const foundation = entryStage(status.stages, getVariant("entry"))
+      const foundation = entryStage(status.stages)
       if (foundation) {
         throw redirect({
           to: "/pipeline/$label/$step",

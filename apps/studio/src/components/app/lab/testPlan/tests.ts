@@ -48,7 +48,6 @@ const FRESH = TEST_BOOKS.fresh
 const DONE = TEST_BOOKS.done
 
 export const RECOMMENDED: Partial<Record<VariantKey, string>> = {
-  entry: "gated",
   features: "suggested",
   return: "toast",
   ai: "wired",
@@ -83,7 +82,7 @@ export const LAB_TESTS: LabTest[] = [
     id: "flow-journey",
     section: "flow",
     noPick: true,
-    group: "entry",
+    group: "return",
     title: msg`Flow v2 · The whole setup, as a new book`,
     changes: msg`Picks up where auto mode's "Open the book" hands over: extraction is already running. It streams, moves on to Sectioning, then the storyboard builds page by page and becomes home. Simulated (~75 seconds), on a fresh-looking copy of "[Lab] Triste fim…".`,
     variants: RECOMMENDED,
@@ -109,7 +108,7 @@ export const LAB_TESTS: LabTest[] = [
     id: "flow-today",
     section: "flow",
     noPick: true,
-    group: "entry",
+    group: "return",
     title: msg`Flow v2 · The same moment today`,
     changes: msg`The same simulated setup with every variant on Current, for comparison.`,
     variants: {},
@@ -147,30 +146,6 @@ export const LAB_TESTS: LabTest[] = [
     ],
     compare: msg`Switch Outputs to Current: every output sits in the dock from the start.`,
   },
-
-  {
-    id: "entry-gated",
-    section: "solo",
-    group: "entry",
-    title: msg`Entry: books open on the step that is actually next`,
-    changes: msg`Before extract and sectioning are done, opening a book lands on that foundation stage instead of an empty storyboard.`,
-    variants: { entry: "gated" },
-    path: `/pipeline/${FRESH}`,
-    steps: [
-      msg`State "Opening a book mid-setup": "[Lab] Hyena and Raven" (extract done, no sections) lands on Sectioning, not on "The storyboard is still empty".`,
-      msg`Look at the stage header: the back pill leaves the pipeline, because there is no storyboard yet.`,
-      msg`State "Opening a processed book": "[Lab] Triste fim…" still opens on the storyboard.`,
-    ],
-    lookFor: [
-      msg`Does landing on Sectioning feel like the obvious next step, or like being redirected?`,
-      msg`Any dead end: a back button that sends you somewhere useless?`,
-    ],
-    compare: msg`Switch Entry to Current in the toolbar and open "[Lab] Hyena and Raven" again — you get the empty storyboard.`,
-  },
-
-
-
-
 
   {
     id: "return-toast",

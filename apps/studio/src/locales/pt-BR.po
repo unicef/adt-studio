@@ -64,11 +64,11 @@ msgstr "‹ › percorrem todas as páginas"
 msgid "‹ › walk only the pages to check"
 msgstr "‹ › percorrem só as páginas a conferir"
 
-msgid "\"[Lab] Hyena and Raven\" → lands on Sectioning"
-msgstr "\"[Lab] Hyena and Raven\" → leva ao Seccionamento"
+#~ msgid "\"[Lab] Hyena and Raven\" → lands on Sectioning"
+#~ msgstr "\"[Lab] Hyena and Raven\" → leva ao Seccionamento"
 
-msgid "\"[Lab] Triste fim…\" → storyboard"
-msgstr "\"[Lab] Triste fim…\" → storyboard"
+#~ msgid "\"[Lab] Triste fim…\" → storyboard"
+#~ msgstr "\"[Lab] Triste fim…\" → storyboard"
 
 #. placeholder {0}: caption.caption
 #. placeholder {0}: label(x.q, x.value)
@@ -4538,8 +4538,8 @@ msgstr "Responde às suas perguntas quando o assistente não consegue escolher s
 msgid "Any content type"
 msgstr "Qualquer tipo de conteúdo"
 
-msgid "Any dead end: a back button that sends you somewhere useless?"
-msgstr "Algum beco sem saída: um botão Voltar que leva a um lugar inútil?"
+#~ msgid "Any dead end: a back button that sends you somewhere useless?"
+#~ msgstr "Algum beco sem saída: um botão Voltar que leva a um lugar inútil?"
 
 msgid "Any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, etc.). Use the \"custom:\" prefix when selecting models, e.g. custom:llama3."
 msgstr "Qualquer endpoint compatível com OpenAI (vLLM, LM Studio, Together AI, etc.). Use o prefixo \"custom:\" ao selecionar modelos, por exemplo custom:llama3."
@@ -5086,8 +5086,8 @@ msgstr "Antes"
 msgid "Before AI"
 msgstr "Antes da IA"
 
-msgid "Before extract and sectioning are done, opening a book lands on that foundation stage instead of an empty storyboard."
-msgstr "Antes de a extração e o seccionamento terminarem, abrir um livro leva a essa etapa básica em vez de um storyboard vazio."
+#~ msgid "Before extract and sectioning are done, opening a book lands on that foundation stage instead of an empty storyboard."
+#~ msgstr "Antes de a extração e o seccionamento terminarem, abrir um livro leva a essa etapa básica em vez de um storyboard vazio."
 
 msgid "Before reading aloud, numbers, dates and short forms are written out as words. Tell the AI how for each language. Shared by every book."
 msgstr "Antes da leitura em voz alta, números, datas e abreviações são escritos por extenso. Diga à IA como fazer em cada idioma. Compartilhado por todos os livros."
@@ -8003,8 +8003,8 @@ msgstr "Barra: Storyboard primeiro, cada etapa como bloco, cartões ao passar o 
 msgid "Does it line up with how auto mode hands over (\"the first pages are on their way\")?"
 msgstr "Combina com o jeito como o modo automático passa o bastão (\"as primeiras páginas estão a caminho\")?"
 
-msgid "Does landing on Sectioning feel like the obvious next step, or like being redirected?"
-msgstr "Cair no Seccionamento parece o próximo passo óbvio, ou parece um redirecionamento?"
+#~ msgid "Does landing on Sectioning feel like the obvious next step, or like being redirected?"
+#~ msgstr "Cair no Seccionamento parece o próximo passo óbvio, ou parece um redirecionamento?"
 
 msgid "Does the reader write or mark answers?"
 msgstr "O leitor escreve ou marca respostas?"
@@ -8796,8 +8796,8 @@ msgstr "As entradas foram geradas por IA. Edite um título, altere seu nível de
 msgid "entry"
 msgstr "entrada"
 
-msgid "Entry"
-msgstr "Entrada"
+#~ msgid "Entry"
+#~ msgstr "Entrada"
 
 msgid "entry title"
 msgstr "título da entrada"
@@ -8805,8 +8805,8 @@ msgstr "título da entrada"
 msgid "Entry title"
 msgstr "Título da entrada"
 
-msgid "Entry: books open on the step that is actually next"
-msgstr "Entrada: os livros abrem na etapa que realmente vem a seguir"
+#~ msgid "Entry: books open on the step that is actually next"
+#~ msgstr "Entrada: os livros abrem na etapa que realmente vem a seguir"
 
 msgid "EPUB"
 msgstr "EPUB"
@@ -8853,8 +8853,8 @@ msgstr "Custo estimado"
 msgid "Evaporation"
 msgstr "Evaporação"
 
-msgid "Every book opens on the storyboard, even before it has sections."
-msgstr "Todo livro abre no storyboard, mesmo antes de ter seções."
+#~ msgid "Every book opens on the storyboard, even before it has sections."
+#~ msgstr "Todo livro abre no storyboard, mesmo antes de ter seções."
 
 msgid "Every clip in {languageName} is sent for transcription so each word can be highlighted as it's read. This can take a while."
 msgstr "Cada trecho em {languageName} é enviado para transcrição, para que cada palavra seja destacada enquanto é lida. Isso pode demorar um pouco."
@@ -9968,8 +9968,8 @@ msgstr "Totalmente interativo"
 msgid "Gap"
 msgstr "Espaçamento"
 
-msgid "Gated"
-msgstr "Bloqueado"
+#~ msgid "Gated"
+#~ msgstr "Bloqueado"
 
 msgid "Gathering the evidence"
 msgstr "Reunindo as evidências"
@@ -12765,8 +12765,8 @@ msgstr "Resposta longa"
 msgid "Long reading on small screens."
 msgstr "Leitura longa em telas pequenas."
 
-msgid "Look at the stage header: the back pill leaves the pipeline, because there is no storyboard yet."
-msgstr "Olhe o cabeçalho da etapa: o botão de voltar sai do pipeline, porque ainda não há storyboard."
+#~ msgid "Look at the stage header: the back pill leaves the pipeline, because there is no storyboard yet."
+#~ msgstr "Olhe o cabeçalho da etapa: o botão de voltar sai do pipeline, porque ainda não há storyboard."
 
 msgid "Looking for the latest version…"
 msgstr "Procurando a versão mais recente…"
@@ -15687,11 +15687,11 @@ msgstr "A OpenAI as lê como notas de voz e o Gemini como notas de sotaque. Azur
 msgid "OpenAI, Azure, and Gemini text-to-speech."
 msgstr "Conversão de texto em fala com OpenAI, Azure e Gemini."
 
-msgid "Opening a book mid-setup"
-msgstr "Abrir um livro no meio da configuração"
+#~ msgid "Opening a book mid-setup"
+#~ msgstr "Abrir um livro no meio da configuração"
 
-msgid "Opening a processed book"
-msgstr "Abrir um livro já processado"
+#~ msgid "Opening a processed book"
+#~ msgstr "Abrir um livro já processado"
 
 msgid "Opening a step closes Export. Your choices are kept."
 msgstr "Abrir uma etapa fecha a Exportação. Suas escolhas são mantidas."
@@ -15708,8 +15708,8 @@ msgstr "Abrindo o PDF…"
 msgid "Opening the quiz…"
 msgstr "Abrindo o questionário…"
 
-msgid "Opens extract, then sectioning, and only then the storyboard. Continue goes where its label says."
-msgstr "Abre a Extração, depois o Seccionamento e só então o storyboard. Continuar vai para onde o rótulo diz."
+#~ msgid "Opens extract, then sectioning, and only then the storyboard. Continue goes where its label says."
+#~ msgstr "Abre a Extração, depois o Seccionamento e só então o storyboard. Continuar vai para onde o rótulo diz."
 
 msgid "Opens here"
 msgstr "Abre aqui"
@@ -22058,11 +22058,11 @@ msgstr "Começa sozinha quando {name} terminar."
 msgid "Starts by itself when {waitingName} finishes."
 msgstr "Começa sozinha quando {waitingName} terminar."
 
-msgid "State \"Opening a book mid-setup\": \"[Lab] Hyena and Raven\" (extract done, no sections) lands on Sectioning, not on \"The storyboard is still empty\"."
-msgstr "Estado \"Abrir um livro no meio da configuração\": \"[Lab] Hyena and Raven\" (extração concluída, sem seções) leva ao Seccionamento, não a \"O storyboard ainda está vazio\"."
+#~ msgid "State \"Opening a book mid-setup\": \"[Lab] Hyena and Raven\" (extract done, no sections) lands on Sectioning, not on \"The storyboard is still empty\"."
+#~ msgstr "Estado \"Abrir um livro no meio da configuração\": \"[Lab] Hyena and Raven\" (extração concluída, sem seções) leva ao Seccionamento, não a \"O storyboard ainda está vazio\"."
 
-msgid "State \"Opening a processed book\": \"[Lab] Triste fim…\" still opens on the storyboard."
-msgstr "Estado \"Abrir um livro já processado\": \"[Lab] Triste fim…\" continua abrindo no storyboard."
+#~ msgid "State \"Opening a processed book\": \"[Lab] Triste fim…\" still opens on the storyboard."
+#~ msgstr "Estado \"Abrir um livro já processado\": \"[Lab] Triste fim…\" continua abrindo no storyboard."
 
 msgid "States review, stage by stage"
 msgstr "Revisão dos estados, etapa por etapa"
@@ -22499,8 +22499,8 @@ msgstr "Mude o painel de IA para Oculto: some também no storyboard."
 msgid "Switch between the new and the classic pipeline screen."
 msgstr "Alterne entre a nova tela do pipeline e a clássica."
 
-msgid "Switch Entry to Current in the toolbar and open \"[Lab] Hyena and Raven\" again — you get the empty storyboard."
-msgstr "Mude Entrada para Atual na barra de ferramentas e abra \"[Lab] Hyena and Raven\" de novo — você vê o storyboard vazio."
+#~ msgid "Switch Entry to Current in the toolbar and open \"[Lab] Hyena and Raven\" again — you get the empty storyboard."
+#~ msgstr "Mude Entrada para Atual na barra de ferramentas e abra \"[Lab] Hyena and Raven\" de novo — você vê o storyboard vazio."
 
 msgid "Switch languages in a tap."
 msgstr "Troque de idioma com um toque."

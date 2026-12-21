@@ -66,11 +66,11 @@ msgstr "‹ › kalon nëpër çdo faqe"
 msgid "‹ › walk only the pages to check"
 msgstr "‹ › kalon vetëm nëpër faqet për t'u kontrolluar"
 
-msgid "\"[Lab] Hyena and Raven\" → lands on Sectioning"
-msgstr "\"[Lab] Hyena and Raven\" → shkon te Seksionimi"
+#~ msgid "\"[Lab] Hyena and Raven\" → lands on Sectioning"
+#~ msgstr "\"[Lab] Hyena and Raven\" → shkon te Seksionimi"
 
-msgid "\"[Lab] Triste fim…\" → storyboard"
-msgstr "\"[Lab] Triste fim…\" → storyboard"
+#~ msgid "\"[Lab] Triste fim…\" → storyboard"
+#~ msgstr "\"[Lab] Triste fim…\" → storyboard"
 
 #. placeholder {0}: caption.caption
 #. placeholder {0}: label(x.q, x.value)
@@ -4540,8 +4540,8 @@ msgstr "U përgjigjet pyetjeve tuaja kur asistenti nuk mund ta zgjedhë vetë pa
 msgid "Any content type"
 msgstr "Çdo lloj përmbajtjeje"
 
-msgid "Any dead end: a back button that sends you somewhere useless?"
-msgstr "Ndonjë qorrsokak: një buton kthimi që të çon diku të padobishëm?"
+#~ msgid "Any dead end: a back button that sends you somewhere useless?"
+#~ msgstr "Ndonjë qorrsokak: një buton kthimi që të çon diku të padobishëm?"
 
 msgid "Any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, etc.). Use the \"custom:\" prefix when selecting models, e.g. custom:llama3."
 msgstr "Çdo endpoint i pajtueshëm me OpenAI (vLLM, LM Studio, Together AI, etj.). Përdor prefiksin \"custom:\" kur zgjedh modele, p.sh. custom:llama3."
@@ -5088,8 +5088,8 @@ msgstr "Para"
 msgid "Before AI"
 msgstr "Para AI-së"
 
-msgid "Before extract and sectioning are done, opening a book lands on that foundation stage instead of an empty storyboard."
-msgstr "Para se Nxjerr dhe Seksionim të përfundojnë, hapja e një libri të çon te ajo fazë bazë në vend të një storyboard bosh."
+#~ msgid "Before extract and sectioning are done, opening a book lands on that foundation stage instead of an empty storyboard."
+#~ msgstr "Para se Nxjerr dhe Seksionim të përfundojnë, hapja e një libri të çon te ajo fazë bazë në vend të një storyboard bosh."
 
 msgid "Before reading aloud, numbers, dates and short forms are written out as words. Tell the AI how for each language. Shared by every book."
 msgstr "Para leximit me zë, numrat, datat dhe shkurtimet shkruhen me fjalë. Tregoji AI-së si ta bëjë për çdo gjuhë. E përbashkët për të gjithë librat."
@@ -8005,8 +8005,8 @@ msgstr "Doku: Storyboard i pari, çdo hap si pllakë, karta me kalim të miut, b
 msgid "Does it line up with how auto mode hands over (\"the first pages are on their way\")?"
 msgstr "A përputhet me mënyrën si e dorëzon modaliteti automatik (\"faqet e para janë në rrugë\")?"
 
-msgid "Does landing on Sectioning feel like the obvious next step, or like being redirected?"
-msgstr "A e ndjen zbritjen te Seksionimi si hapin e dukshëm pasardhës, apo si ridrejtim?"
+#~ msgid "Does landing on Sectioning feel like the obvious next step, or like being redirected?"
+#~ msgstr "A e ndjen zbritjen te Seksionimi si hapin e dukshëm pasardhës, apo si ridrejtim?"
 
 msgid "Does the reader write or mark answers?"
 msgstr "A shkruan ose shënon lexuesi përgjigje?"
@@ -8798,8 +8798,8 @@ msgstr "Hyrjet u gjeneruan nga AI. Redaktoni një titull, ndryshoni nivelin e dh
 msgid "entry"
 msgstr "hyrje"
 
-msgid "Entry"
-msgstr "Hyrje"
+#~ msgid "Entry"
+#~ msgstr "Hyrje"
 
 msgid "entry title"
 msgstr "titulli i zërit"
@@ -8807,8 +8807,8 @@ msgstr "titulli i zërit"
 msgid "Entry title"
 msgstr "Titulli i hyrjes"
 
-msgid "Entry: books open on the step that is actually next"
-msgstr "Hyrja: librat hapen te hapi që vjen realisht më pas"
+#~ msgid "Entry: books open on the step that is actually next"
+#~ msgstr "Hyrja: librat hapen te hapi që vjen realisht më pas"
 
 msgid "EPUB"
 msgstr "EPUB"
@@ -8855,8 +8855,8 @@ msgstr "Kosto e vlerësuar"
 msgid "Evaporation"
 msgstr "Avullim"
 
-msgid "Every book opens on the storyboard, even before it has sections."
-msgstr "Çdo libër hapet te storyboard-i, edhe para se të ketë seksione."
+#~ msgid "Every book opens on the storyboard, even before it has sections."
+#~ msgstr "Çdo libër hapet te storyboard-i, edhe para se të ketë seksione."
 
 msgid "Every clip in {languageName} is sent for transcription so each word can be highlighted as it's read. This can take a while."
 msgstr "Çdo klip në {languageName} dërgohet për transkriptim që çdo fjalë të theksohet ndërsa lexohet. Kjo mund të zgjasë pak."
@@ -9970,8 +9970,8 @@ msgstr "Plotësisht interaktiv"
 msgid "Gap"
 msgstr "Hapësirë"
 
-msgid "Gated"
-msgstr "I kyçur"
+#~ msgid "Gated"
+#~ msgstr "I kyçur"
 
 msgid "Gathering the evidence"
 msgstr "Mbledhja e dëshmive"
@@ -12767,8 +12767,8 @@ msgstr "Përgjigje e gjatë"
 msgid "Long reading on small screens."
 msgstr "Lexim i gjatë në ekrane të vogla."
 
-msgid "Look at the stage header: the back pill leaves the pipeline, because there is no storyboard yet."
-msgstr "Shiko kokën e fazës: pilula e kthimit del nga pipeline, sepse nuk ka ende storyboard."
+#~ msgid "Look at the stage header: the back pill leaves the pipeline, because there is no storyboard yet."
+#~ msgstr "Shiko kokën e fazës: pilula e kthimit del nga pipeline, sepse nuk ka ende storyboard."
 
 msgid "Looking for the latest version…"
 msgstr "Duke kërkuar versionin më të fundit…"
@@ -15689,11 +15689,11 @@ msgstr "OpenAI i lexon si shënime zëri dhe Gemini si shënime theksi. Azure dh
 msgid "OpenAI, Azure, and Gemini text-to-speech."
 msgstr "OpenAI, Azure, dhe Gemini tekst në fjalim."
 
-msgid "Opening a book mid-setup"
-msgstr "Hapja e një libri në mes të konfigurimit"
+#~ msgid "Opening a book mid-setup"
+#~ msgstr "Hapja e një libri në mes të konfigurimit"
 
-msgid "Opening a processed book"
-msgstr "Hapja e një libri të përpunuar"
+#~ msgid "Opening a processed book"
+#~ msgstr "Hapja e një libri të përpunuar"
 
 msgid "Opening a step closes Export. Your choices are kept."
 msgstr "Hapja e një hapi mbyll Eksportin. Zgjedhjet e tua mbahen."
@@ -15710,8 +15710,8 @@ msgstr "Po hap PDF-në…"
 msgid "Opening the quiz…"
 msgstr "Po hapet kuizi…"
 
-msgid "Opens extract, then sectioning, and only then the storyboard. Continue goes where its label says."
-msgstr "Hap Nxjerr, pastaj Seksionim dhe vetëm atëherë storyboard-in. Vazhdo të çon aty ku thotë etiketa."
+#~ msgid "Opens extract, then sectioning, and only then the storyboard. Continue goes where its label says."
+#~ msgstr "Hap Nxjerr, pastaj Seksionim dhe vetëm atëherë storyboard-in. Vazhdo të çon aty ku thotë etiketa."
 
 msgid "Opens here"
 msgstr "Hapet këtu"
@@ -22060,11 +22060,11 @@ msgstr "Nis vetë kur të përfundojë {name}."
 msgid "Starts by itself when {waitingName} finishes."
 msgstr "Nis vetë kur të përfundojë {waitingName}."
 
-msgid "State \"Opening a book mid-setup\": \"[Lab] Hyena and Raven\" (extract done, no sections) lands on Sectioning, not on \"The storyboard is still empty\"."
-msgstr "Gjendja \"Hapja e një libri në mes të konfigurimit\": \"[Lab] Hyena and Raven\" (nxjerrja e kryer, pa seksione) zbret te Seksionimi, jo te \"Storyboard është ende bosh\"."
+#~ msgid "State \"Opening a book mid-setup\": \"[Lab] Hyena and Raven\" (extract done, no sections) lands on Sectioning, not on \"The storyboard is still empty\"."
+#~ msgstr "Gjendja \"Hapja e një libri në mes të konfigurimit\": \"[Lab] Hyena and Raven\" (nxjerrja e kryer, pa seksione) zbret te Seksionimi, jo te \"Storyboard është ende bosh\"."
 
-msgid "State \"Opening a processed book\": \"[Lab] Triste fim…\" still opens on the storyboard."
-msgstr "Gjendja \"Hapja e një libri të përpunuar\": \"[Lab] Triste fim…\" hapet prapë te storyboard."
+#~ msgid "State \"Opening a processed book\": \"[Lab] Triste fim…\" still opens on the storyboard."
+#~ msgstr "Gjendja \"Hapja e një libri të përpunuar\": \"[Lab] Triste fim…\" hapet prapë te storyboard."
 
 msgid "States review, stage by stage"
 msgstr "Rishikimi i gjendjeve, fazë pas faze"
@@ -22501,8 +22501,8 @@ msgstr "Kalo panelin AI te I fshehur: zhduket edhe te storyboard."
 msgid "Switch between the new and the classic pipeline screen."
 msgstr "Kalo midis ekranit të re të pipeline-it dhe atij klasik."
 
-msgid "Switch Entry to Current in the toolbar and open \"[Lab] Hyena and Raven\" again — you get the empty storyboard."
-msgstr "Kalo Hyrjen te Aktuale në shiritin e veglave dhe hap përsëri \"[Lab] Hyena and Raven\" — merr storyboard bosh."
+#~ msgid "Switch Entry to Current in the toolbar and open \"[Lab] Hyena and Raven\" again — you get the empty storyboard."
+#~ msgstr "Kalo Hyrjen te Aktuale në shiritin e veglave dhe hap përsëri \"[Lab] Hyena and Raven\" — merr storyboard bosh."
 
 msgid "Switch languages in a tap."
 msgstr "Ndërro gjuhë me një prekje."
