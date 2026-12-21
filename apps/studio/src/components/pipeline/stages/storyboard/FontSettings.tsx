@@ -25,6 +25,7 @@ import { CurrentFontCard } from "./fonts/CurrentFontCard"
 import { AddFontDialog } from "./fonts/AddFontDialog"
 import { AttachedFontsList } from "./fonts/AttachedFontsList"
 import { LevelIntro } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { skipEntryGateOnce } from "@/components/app/screens/pipeline/shared/entryGate"
 import { useLevelHeading, useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 
 const ANALYZE_POLL_MS = 3000
@@ -60,6 +61,12 @@ export function FontSettings({ bookLabel }: { bookLabel: string }) {
       action: {
         label: t`View in storyboard`,
         onClick: () => {
+          // In the new pipeline's settings dialog: its own Storyboard, not the classic view.
+          if (dialog) {
+            skipEntryGateOnce()
+            void navigate({ to: "/pipeline/$label", params: { label: bookLabel } })
+            return
+          }
           void navigate({
             to: "/books/$label/$step",
             params: { label: bookLabel, step: "storyboard" },
