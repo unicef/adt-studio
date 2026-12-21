@@ -2,7 +2,7 @@ import { memo } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { PageSectioningSection } from "@adt/types"
 import { tint } from "@/components/app/screens/pipeline/shared/tint"
-import { SectionTreeEditor } from "@/components/section-tree-editor/SectionTreeEditor"
+import { SectionTreeEditor, type SectionTreeEditorProps } from "@/components/section-tree-editor/SectionTreeEditor"
 import { SectionActionsDropdown } from "@/components/pipeline/stages/storyboard/components/SectionActionsDropdown"
 import {
   Select,
@@ -29,6 +29,7 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
   sectionTypes,
   textRoles,
   containerStructures,
+  pageDrag,
   onChange,
   onMerge,
   onMergeCrossPage,
@@ -51,6 +52,8 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
   sectionTypes?: Record<string, string>
   textRoles?: Record<string, string>
   containerStructures?: Record<string, string>
+  /** Shared by every section on the page, so an element can be dragged into another section (develop #1376). */
+  pageDrag?: SectionTreeEditorProps["pageDrag"]
   onChange: (next: PageSectioningSection) => void
   onMerge: (sectionIndex: number, direction: "prev" | "next") => void
   onMergeCrossPage: (sectionIndex: number, direction: "prev" | "next") => void
@@ -190,6 +193,7 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
       <div className="rounded-lg border bg-muted/20 p-3">
         <SectionTreeEditor
           section={section}
+          pageDrag={pageDrag}
           onChange={onChange}
           bookLabel={label}
           textRoles={textRoles}

@@ -15,6 +15,7 @@ import { usePrefetchAdjacentPages } from "../shared/usePrefetchAdjacentPages"
 import { PageLoadError, PageNoticeGroup } from "../shared/page-detail/PageNotices"
 import { SectioningSectionCard } from "./SectioningSectionCard"
 import { useSectioningEdits } from "./useSectioningEdits"
+import { useSectionDrag } from "./useSectionDrag"
 
 export function SectioningPageDetail({
   label,
@@ -122,6 +123,7 @@ function SectioningEditor({
 
   const edits = useSectioningEdits(label, pageId, page)
   const busy = edits.saving || edits.structuralBusy
+  const pageDrag = useSectionDrag(edits.mergedSections, edits.changeSection)
   const reasoning = page.sectioningTree?.reasoning
 
   return (
@@ -180,6 +182,7 @@ function SectioningEditor({
                 sectionTypes={sectionTypes}
                 textRoles={textRoles}
                 containerStructures={containerStructures}
+                pageDrag={pageDrag}
                 onChange={edits.changeSection}
                 onMerge={edits.mergeSection}
                 onMergeCrossPage={edits.mergeSectionCrossPage}
