@@ -9,6 +9,8 @@ import { isSharedPage } from "../shared/pageMotion"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { CARD_SELECTED, NeedsLookTag } from "../shared/oldgrid/NeedsLookTag"
 import { useChangedSinceMount } from "../shared/oldgrid/useChangedSinceMount"
+import { PictureCheckTag } from "./PictureCheckTag"
+import type { PictureCheck } from "./usePictureCheck"
 
 const CARD_FOCUS = cn(
   "has-[[data-card-open]:focus-visible]:border-[var(--chrome-hex)]",
@@ -21,7 +23,8 @@ export const ExtractPageCard = memo(function ExtractPageCard({
   onOpen,
   aspect = 3 / 4,
   fit = "cover",
-  needsLook = false,
+  needsLook: due = false,
+  pictureCheck = null,
   selected = false,
 }: {
   label: string
@@ -30,12 +33,16 @@ export const ExtractPageCard = memo(function ExtractPageCard({
   aspect?: number
   fit?: "cover" | "contain"
   needsLook?: boolean
+  /** The run's check of this page's pictures. */
+  pictureCheck?: PictureCheck | null
   selected?: boolean
 }) {
   const { t } = useLingui()
   // The same counts as the status line: pictures kept, and left out (OG09).
   const kept = page.keptImageCount ?? page.imageCount
   const leftOut = page.filteredImageCount ?? 0
+  // While the pictures are checked, whether the page needs a look is not decided yet.
+  const needsLook = due && pictureCheck !== "checking"
   // A tag the card opens with is there in its first frame; only one that appears later fades in.
   const tagAppeared = useChangedSinceMount(needsLook)
   return (
@@ -50,7 +57,7 @@ export const ExtractPageCard = memo(function ExtractPageCard({
           style={{ aspectRatio: aspect }}
           fit={fit}
         />
-        {needsLook && <NeedsLookTag animate={tagAppeared} />}
+        {needsLook ? <NeedsLookTag animate={tagAppeared} /> : pictureCheck && <PictureCheckTag key={pictureCheck} check={pictureCheck} />}
       </div>
       <div className="flex flex-col gap-0.5 px-2.5 py-2">
         <div className="flex h-[18px] items-center justify-between gap-2">

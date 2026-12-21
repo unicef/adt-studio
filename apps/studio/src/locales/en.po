@@ -17291,6 +17291,9 @@ msgstr "Pictures are kept together with their labels."
 msgid "Pictures by page"
 msgstr "Pictures by page"
 
+msgid "Pictures checked"
+msgstr "Pictures checked"
+
 msgid "Pictures don't run across facing pages."
 msgstr "Pictures don't run across facing pages."
 

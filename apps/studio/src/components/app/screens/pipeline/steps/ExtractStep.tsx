@@ -41,6 +41,7 @@ import { OldGridStatusLine } from "./shared/oldgrid/OldGridStatusLine"
 import { OldGridToolbar } from "./shared/oldgrid/OldGridToolbar"
 import { useStatusLineMemory } from "./shared/oldgrid/useStatusLineMemory"
 import { rememberLookPages, rememberedLookPages } from "./shared/oldgrid/statusMemory"
+import { usePictureCheck } from "./extract/usePictureCheck"
 import { ExtractPageView } from "./extract/page-view/ExtractPageView"
 import { useCheckScope } from "./shared/page-view/useCheckScope"
 import type { CheckNav } from "./shared/page-view/checkNav"
@@ -170,6 +171,7 @@ export function ExtractStep(props: StepProps) {
   // Retry and resume go through develop's Extract re-run (resume / retry / replace, as step-status offers).
   const retryAction: ProblemRetry = { run: extractRun.run, canRun: extractRun.canRun, reason: extractRun.disabledReason }
   const runRow = useStatusRow(label, plugin.slug, extract)
+  const pictureCheck = usePictureCheck(bookRun.stageState("extract"), runRow.showing === "finished")
 
   // Old grid+: "Needs a look" = left-out pictures still open for review, or a page the last run couldn't finish.
   const needsLook = useMemo(() => new Set([...leftOut.needsLook, ...failedPageIds]), [leftOut.needsLook, failedPageIds])
@@ -436,6 +438,8 @@ export function ExtractStep(props: StepProps) {
               size={cardSize}
               selectedId={cameFrom}
               needsLook={lookKnown ? needsLook : rememberedLook}
+              pictureCheck={pictureCheck}
+              unchecked={bookRun.skippedPageIds}
               planned={filter === "all" && !query ? planned : undefined}
               working={extract.state !== "queued"}
             />

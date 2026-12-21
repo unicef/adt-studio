@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const run = vi.hoisted(() => ({ extract: "running" as string, read: "running" as string, readAt: 1, config: {} as Record<string, unknown> }))
+const run = vi.hoisted(() => ({ extract: "running" as string, read: "running" as string, readAt: 1, config: {} as Record<string, unknown>, steps: {} as Record<string, string>, skipped: new Set<string>(), showing: null as string | null, look: new Set<string>() }))
 const activity = (state: string) => ({ state, isActive: state === "running" || state === "queued", steps: [] })
 
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: (count: number, forms: { one: string; other: string }) => (count === 1 ? forms.one : forms.other).replace("#", String(count)) }))
@@ -15,11 +15,11 @@ vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { ratio: 0.7 
 vi.mock("@/hooks/use-source-pdf-info", () => ({ sourcePdfLayoutQuery: () => ({}), useSourcePdfInfo: () => ({ data: { pageCount: 8 } }) }))
 vi.mock("@/hooks/use-book-config", () => ({ useBookConfig: () => ({ data: { config: run.config } }) }))
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ isPending: false, isError: false, error: null, dataUpdatedAt: run.readAt, refetch: () => {} }) }))
-vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ stepState: () => run.read, stageState: () => "idle" }) }))
+vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ stepState: (step: string) => (step === "extract" ? run.read : (run.steps[step] ?? "idle")), stageState: (stage: string) => (stage === "extract" ? run.extract : "idle"), skippedPageIds: run.skipped }) }))
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (value: string) => value }))
 vi.mock("@/components/app/screens/pipeline/canvas/PageThumb", () => ({ PageThumb: ({ pageId }: { pageId: string }) => <img alt={`picture of ${pageId}`} /> }))
 vi.mock("@/components/app/screens/pipeline/runs/useRunActivity", () => ({ useStageActivity: () => activity(run.extract) }))
-vi.mock("@/components/app/screens/pipeline/runs/view/StatusRow", () => ({ useStatusRow: () => ({ node: null, showing: null }) }))
+vi.mock("@/components/app/screens/pipeline/runs/view/StatusRow", () => ({ useStatusRow: () => ({ node: null, showing: run.showing }) }))
 vi.mock("@/components/app/screens/pipeline/outcome/StageOutcomeRow", () => ({ StageOutcomeRow: () => null }))
 vi.mock("../shared/problems/useStageProblem", () => ({ useStageProblem: () => ({ problem: null }) }))
 vi.mock("../shared/usePageParam", () => ({ usePageParam: () => ({ pageParam: null, openPage: () => {}, closeDetail: () => {} }) }))
@@ -47,9 +47,12 @@ vi.mock("@/components/app/screens/pipeline/runs/useExtractRun", () => ({ useExtr
 vi.mock("../shared/page-view/scopeRail", () => ({ scopeRailEntries: () => [] }))
 vi.mock("./useSpreadReview", () => ({ useSpreadReview: () => ({ eligible: false, confirmCount: 0, toConfirm: [], settled: true, picker: null }) }))
 vi.mock("./prune-review/useFilteredImages", () => ({ pruneTotals: () => ({}), useFilteredImages: () => ({}) }))
-vi.mock("./prune-review/useLeftOutReview", () => ({ useLeftOutVariants: () => ({}), useLeftOutReview: () => ({ needsLook: new Set(), check: { ready: true, checkedPages: new Set() }, aiLayer: null }) }))
+vi.mock("./prune-review/useLeftOutReview", () => ({ useLeftOutVariants: () => ({}), useLeftOutReview: () => ({ needsLook: run.look, check: { ready: true, checkedPages: new Set() }, aiLayer: null }) }))
 vi.mock("./page-view/ExtractPageView", () => ({ ExtractPageView: () => null }))
-vi.mock("./ExtractPageCard", () => ({ ExtractPageCard: ({ page }: { page: { pageNumber: number } }) => <div data-page-card>done {page.pageNumber}</div> }))
+vi.mock("./ExtractPageCard", async (load) => {
+  const { ExtractPageCard } = await load<typeof import("./ExtractPageCard")>()
+  return { ExtractPageCard: (props: Parameters<typeof ExtractPageCard>[0]) => (run.look.size || Object.keys(run.steps).length ? <ExtractPageCard {...props} /> : <div data-page-card>done {props.page.pageNumber}</div>) }
+})
 const { ExtractStep } = await import("../ExtractStep")
 
 const step = (read: string[] = []) => (
@@ -62,7 +65,7 @@ const cards = () =>
     [card.textContent, ...[...card.querySelectorAll("img")].map((image) => /pages\/(\d+)\/thumbnail/.exec(image.src)?.[1])].join(" "),
   )
 
-beforeEach(() => Object.assign(run, { extract: "running", read: "running", readAt: 1, config: { start_page: 3, end_page: 6 } }))
+beforeEach(() => Object.assign(run, { extract: "running", read: "running", readAt: 1, config: { start_page: 3, end_page: 6 }, steps: {}, skipped: new Set(), showing: null, look: new Set() }))
 afterEach(cleanup)
 
 it("shows every page of the book's range from the press on, with its PDF picture and a spinner", () => {
@@ -116,4 +119,71 @@ it("keeps the grid after a good end until the page list is read again", () => {
   run.readAt = Date.now() + 1000
   rerender(step(["pg003", "pg004", "pg005", "pg006"]))
   expect(cards()).toEqual(["done 3", "done 4", "done 5", "done 6"])
+})
+
+const ALL = ["pg003", "pg004", "pg005", "pg006"]
+const pictures = (filtering: string, meaningfulness: string, segmentation: string, cropping: string) =>
+  Object.assign(run, { read: "done", steps: { "image-filtering": filtering, "image-meaningfulness": meaningfulness, "image-segmentation": segmentation, "image-cropping": cropping } })
+/** Each card's corner: what the run says of its pictures, or "Needs a look". */
+const corners = () => [...document.querySelectorAll("[data-page-card]")].map((card) => card.querySelector("[data-picture-check],[data-needs-look-tag]")?.textContent ?? "")
+
+it("says Checking on every card until the last picture check ends, then Pictures checked on all of them together", () => {
+  pictures("running", "idle", "idle", "idle")
+  const { rerender } = render(step(ALL))
+  expect(corners()).toEqual(Array(4).fill("Checking"))
+  pictures("done", "done", "skipped", "running")
+  rerender(step([...ALL]))
+  expect(corners()).toEqual(Array(4).fill("Checking"))
+  // Between two parts nothing runs, and the check is still not over.
+  pictures("done", "done", "idle", "idle")
+  rerender(step([...ALL]))
+  expect(corners()).toEqual(Array(4).fill("Checking"))
+  pictures("done", "done", "skipped", "done")
+  rerender(step([...ALL]))
+  expect(corners()).toEqual(Array(4).fill("Pictures checked"))
+  // The finished row can come a render after the end.
+  run.extract = "done"
+  rerender(step([...ALL]))
+  run.showing = "finished"
+  rerender(step([...ALL]))
+  expect(corners()).toEqual(Array(4).fill("Pictures checked"))
+})
+
+it.each(["error", "idle"])("says nothing of the pictures when their check ends as %s", (state) => {
+  pictures("done", state, "idle", "idle")
+  run.extract = state
+  render(step(ALL))
+  expect(corners()).toEqual(["", "", "", ""])
+})
+
+it("says nothing of the pictures before their check starts, on a book opened later, or with every check switched off", () => {
+  pictures("idle", "idle", "idle", "idle")
+  const { rerender } = render(step(ALL))
+  expect(corners()).toEqual(["", "", "", ""])
+  pictures("skipped", "skipped", "skipped", "skipped")
+  rerender(step([...ALL]))
+  expect(corners()).toEqual(["", "", "", ""])
+  pictures("done", "done", "done", "done")
+  run.extract = "done"
+  rerender(step([...ALL]))
+  expect(corners()).toEqual(["", "", "", ""])
+})
+
+it("never says checked of a skipped page, and Needs a look takes the corner once the check is over", () => {
+  Object.assign(run, { look: new Set(["pg003"]), skipped: new Set(["pg005"]) })
+  pictures("done", "running", "idle", "idle")
+  const { rerender } = render(step(ALL))
+  expect(corners()).toEqual(["Checking", "Checking", "", "Checking"])
+  pictures("done", "done", "done", "done")
+  rerender(step([...ALL]))
+  expect(corners()).toEqual(["Needs a look", "Pictures checked", "", "Pictures checked"])
+})
+
+it("never says checked from the parts of the run before, in a run started from another window", () => {
+  pictures("done", "done", "done", "done")
+  const { rerender } = render(step(ALL))
+  expect(corners()).toEqual(["", "", "", ""])
+  pictures("running", "idle", "idle", "idle")
+  rerender(step([...ALL]))
+  expect(corners()).toEqual(Array(4).fill("Checking"))
 })

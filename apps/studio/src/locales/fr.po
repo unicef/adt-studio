@@ -17293,6 +17293,9 @@ msgstr "Les images sont gardées avec leurs légendes."
 msgid "Pictures by page"
 msgstr "Images par page"
 
+msgid "Pictures checked"
+msgstr "Images vérifiées"
+
 msgid "Pictures don't run across facing pages."
 msgstr "Les images ne s'étendent pas sur deux pages en vis-à-vis."
 

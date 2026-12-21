@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import { Trans } from "@lingui/react/macro"
 import { ExtractPageCard } from "./ExtractPageCard"
+import type { PictureCheck } from "./usePictureCheck"
 import { AspectPending } from "../shared/StepLoadingSkeleton"
 import { WorkingPageCard } from "../shared/oldgrid/WorkingPageCard"
 import { PdfPagePicture } from "../shared/oldgrid/PdfPagePicture"
@@ -23,6 +24,8 @@ export function ExtractPageGrid({
   working = false,
   selectedId = null,
   needsLook,
+  pictureCheck = null,
+  unchecked,
 }: {
   label: string
   pages: readonly PipelinePage[]
@@ -35,6 +38,10 @@ export function ExtractPageGrid({
   working?: boolean
   selectedId?: string | null
   needsLook?: ReadonlySet<string>
+  /** The run's check of the pictures, the same for every page. */
+  pictureCheck?: PictureCheck | null
+  /** Pages the check left out (skipped after an error): never "Pictures checked". */
+  unchecked?: ReadonlySet<string>
 }) {
   // A filter with 1–3 matches: large cards, centred, so the screen is not mostly blank.
   const few = planned.length === 0 && pages.length <= FEW_CARDS
@@ -59,6 +66,7 @@ export function ExtractPageGrid({
               aspect={aspect.ratio}
               fit={aspect.fitOf(card)}
               needsLook={needsLook?.has(card.pageId) ?? false}
+              pictureCheck={unchecked?.has(card.pageId) ? null : pictureCheck}
               selected={selectedId === card.pageId}
             />
           </div>

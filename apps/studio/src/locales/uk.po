@@ -17292,6 +17292,9 @@ msgstr "Зображення залишаються разом зі своїми
 msgid "Pictures by page"
 msgstr "Зображення за сторінками"
 
+msgid "Pictures checked"
+msgstr "Зображення перевірено"
+
 msgid "Pictures don't run across facing pages."
 msgstr "Зображення не переходять на сусідню сторінку розвороту."
 

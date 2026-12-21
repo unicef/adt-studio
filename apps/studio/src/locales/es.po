@@ -17291,6 +17291,9 @@ msgstr "Las imágenes se mantienen junto con sus rótulos."
 msgid "Pictures by page"
 msgstr "Imágenes por página"
 
+msgid "Pictures checked"
+msgstr "Imágenes comprobadas"
+
 msgid "Pictures don't run across facing pages."
 msgstr "Las ilustraciones no pasan de una página a la de enfrente."
 

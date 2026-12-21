@@ -17293,6 +17293,9 @@ msgstr "Figurat mbahen bashkë me etiketat e tyre."
 msgid "Pictures by page"
 msgstr "Figurat sipas faqes"
 
+msgid "Pictures checked"
+msgstr "Figurat u kontrolluan"
+
 msgid "Pictures don't run across facing pages."
 msgstr "Figurat nuk shtrihen në dy faqe përballë."
 
