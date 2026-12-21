@@ -1,45 +1,44 @@
 ---
 id: SPEC-0025
-title: Context-based UI translation with an on-screen fit check
+title: Context-aware UI translation, feature map and visual review
 status: in-review
 owner: "@Eliezir"
 approvers: []
 issues: ["#937"]
-prs: []
+prs: ["#1117"]
 adr: "docs/DECISIONS.md#029-ui-strings-are-translated-from-context-in-the-authors-session-not-by-ci"
 created: 2026-11-11
-updated: 2026-11-13
+updated: 2026-12-21
 ---
 
-<!--
-Proposed in unicef/adt-studio#937 (lane: spec). Reviewing this file's PR IS the spec
-review. `approvers:` stays empty until approval (SPEC_DRIVEN_DEVELOPMENT.md §5).
-Catalog numbers were measured on `develop` at `4bef06d55` by parsing every active `.po`
-entry. The #900 material cited below is in the owner's archived workspace and moves
-into the repo with this spec's implementation.
--->
+# SPEC-0025 · Context-aware UI translation, feature map and visual review
+
+This proposal covers three capabilities. The [implementation stack](#rollout)
+delivers them in reviewable steps after approval. This PR changes documentation only.
+
+| Part | Question | Output |
+|---|---|---|
+| 1 · Context-aware translation | What does each changed string mean? | Reviewed catalogs and a list of affected render sites |
+| 2 · Feature map | How does a user reach each state? | Reusable steps, prerequisites, side effects and visible results |
+| 3 · Visual review | Did the intended text appear and fit? | Approved captures, findings and explicit gaps per locale |
+
+**Example.** A change to “Light” leads from `THEME_OPTIONS` to the Appearance
+card and the settings search index. The same label can appear in Settings search
+and the command palette. The author checks all three entry points. Opening
+`/settings/theme` alone proves nothing about either search result.
 
 ## Problem (with evidence)
 
-Studio's UI strings are translated **key by key**: each English string on its own, with
-no idea where it appears, what it means there, or how much room it has. Four locales are
-translated (`pt-BR`, `es`, `fr`, `sq`, 4,303 active entries each in
-`apps/studio/src/locales/`), and the people adding strings don't speak most of them, so
-nobody can tell when a translation is wrong or no longer fits.
+Studio has 5,407 active entries per catalog at `e2927e60a`, including English and
+five translations (pt-BR, es, fr, sq and uk since #1317). The catalogs omit origins.
+`apps/studio/scripts/translate-missing.ts` sends bare English strings without render
+sites, terminology or space constraints. An agent given only empty entries has the
+same problem. A button and a heading can need different translations.
 
-### How strings get translated today
-
-Every path starts from a list of empty `msgstr` entries: the
-`pnpm --filter @adt/studio translate:missing` script (a JSON array of bare English
-strings, with no glossary, call site or length limit), an agent asked to "translate the
-missing strings" (the catalogs carry no file references, `origins: false`), or, rarely,
-the CI `i18n` job, which runs the same script and pushes the result to the PR branch.
-
-A string translated alone can't tell a button from a heading, a verb from a noun, or
-"Light" the theme from "Light" the review depth. After translating, it is hard to keep
-track of the changes in all four languages, especially since developers don't speak
-most of them. Even when a translation breaks the UI, they can't tell which word is wrong
-or what a shorter replacement would be.
+After #1386 the CI i18n job runs clean extraction and verbose strict compilation.
+On PRs it still allows a failed compile to trigger a check for active gaps, run
+`translate:missing` with a model credential and push the result. Even a successful
+compile can miss all three classes of defect below.
 
 ### What it costs (measured)
 
@@ -51,7 +50,8 @@ or what a shorter replacement would be.
   "Detalhes da revisão" ("details of the review"). Nothing flagged any of them.
 - **Broken mechanics.** The script sends the msgid still escaped (`line.slice(7, -1)`)
   and escapes the answer again (`.replace(/"/g, '\\"')`), so the decoded string carries
-  a stray backslash that shows on screen.
+  a stray backslash that shows on screen. The counts compare ICU argument names
+  per message and decoded backslashes before quotes against the English source.
 
   | Locale | Placeholder renamed (shows blank) | Stray `\` before a quote | Reviewed |
   |---|---|---|---|
@@ -59,105 +59,59 @@ or what a shorter replacement would be.
   | es | **11**, incl. `Run {stageLabel}` → `Ejecutar {0}` | 5 | no |
   | fr | 0 | 6 | no |
   | sq | 0 | 1 | no |
+  | uk | 0 | 0 | pending audit |
 
 - **Fit can only be judged on screen.** Short labels (≤30 characters) already longer
-  than 1.5× the English: pt-BR 432, es 537, fr 564, sq 429. Most of them fit. #900's
-  1280×720 walk of 134 screens in pt-BR found 12 that didn't, each in a specific layout
+  than 1.5× the English (decoded JS string lengths) number 477 in pt-BR, 599 in es,
+  642 in fr, 489 in sq and 637 in uk. Length alone cannot prove a defect.
+  The #900 review at 1280×720 found fit issues on 12 of 134 pt-BR screens
   (`line-clamp-2`, a fixed-width span, a 4-column grid).
 - **The rules that fixed pt-BR aren't in the repo.** #900's glossary, placeholder check
   and truncation harness live in an archived local workspace.
 
-## Goals
+## Scope and options
 
-- Strings are translated **from where they are used** (where the text renders, a note
-  for translators where the English is ambiguous), never from a list of empty keys.
-- One shared glossary says what each product term means, so one concept always gets the
-  same word in every locale.
-- A translated string is checked **on the screen where it appears**, against English,
-  for unexpected line breaks and cut-off or clipped words.
-- The author can get an HTML report of the changed strings and screenshots in every
-  locale.
-- Mechanical errors (placeholders, tags, stray escapes, invalid ICU, forbidden terms)
-  are caught on the author's machine before the PR, and CI fails on them so they can't
-  come back.
-- The PR shows how its translations were made, in a section the skill writes.
-- No key-based translation path remains for the Studio catalogs.
-- The es, fr and sq catalogs are reviewed with the new workflow, as pt-BR was in #920.
+For Studio UI strings, require correct meaning at every use, mechanically valid
+catalogs and evidence of fit. The feature map and browser checks also support bug
+reproduction, accessibility checks and general UI review. The initial map covers
+workflows needed for translation verification. Grow it with product changes.
 
-## Non-goals
+Extending the CI translator with a glossary and origins would take hundreds of lines
+plus recurring model calls. It keeps branch credentials and lacks rendered state.
+We propose local agent review and deterministic CI checks. Allow roughly 500–1,000
+changed lines per tooling PR, with additional documentation and audit work. Split
+larger steps again. These estimates replace the old single 2,000-line tooling PR.
 
-- **Other catalogs.** The desktop shell's (`apps/desktop/src/renderer/src/locales/`,
-  12 strings, no `sq`) and the reader's (`apps/adt-runtime`). An issue for the desktop
-  catalogs is filed with this spec's PR.
-- **Judging translations in CI.** CI keeps today's checks (strings are extracted, the
-  catalogs compile, nothing is left untranslated) and adds only `i18n:lint`'s error
-  checks, which need nothing but the catalogs. Meaning and fit need the running app, so
-  they stay on the author's machine. CI never translates, and no test reads the real
-  catalogs.
-- **Committed test data.** No fixture book and no committed mocks (§4).
-- **A full-app walk.** The screen check is on demand and targeted.
-- **Electron-only layouts, dark mode and RTL.** The screen check drives the web dev
-  server, so `isElectron()` layouts (the 4-column Notifications grid) and the dark theme
-  are checked by hand in `pnpm dev:desktop` when changed. No locale is right-to-left.
-- **Redesigning layouts that are too tight in every locale**: the segmented control,
-  the export descriptions' `line-clamp-2` and the Notifications tiles from #920. Issues
-  for them are filed with this spec's PR.
-- **A native-speaker approval gate.** The team has no native fr or sq speakers. Quality
-  comes from the render sites, the glossary and the screen check.
-- **Machine translation inside the app or of book content.** Only Studio's UI catalogs.
+**Outside scope.** Book content translation, reader and desktop-shell catalogs,
+a full-app CI walk, a native-speaker gate and redesign of layouts already too
+tight in English. PR 1 will find or file follow-ups for the desktop catalogs,
+segmented control, clamped export descriptions and Notifications tiles.
+Electron-only layouts and dark mode need separate manual evidence when affected.
 
-## Proposed design
+## Part 1 · Context-aware translation
 
-### The workflow, end to end
+### 1. Trace changes to their uses
 
-A developer whose change adds or edits strings asks their agent to translate. The
-`translate` skill runs this, following `docs/I18N_TRANSLATION_QUALITY.md`:
+The author’s agent follows `docs/I18N_TRANSLATION_QUALITY.md` via `AGENTS.md` or
+a thin `translate` skill. Any coding agent can read the same Markdown. Human edits
+go through this workflow too. No specific provider or skill loader is required.
 
-1. **List** the entries changed since the PR's base branch, and find each one's call
-   sites.
-2. **Follow each string to where it renders.** A `t` or `<Trans>` call site is the
-   render site. A `msg` or `defineMessage` descriptor (844 uses in 70 files) is defined
-   in one place, often a constant like `THEME_OPTIONS`, and rendered elsewhere; the agent
-   follows it to the component that shows it. When one msgid renders in several places
-   ("Off" has 8 call sites), the translation must work in every one, or the places that
-   need different words get their own `context`. At the render site: is it a button,
-   heading, badge, aria-label, tooltip, toast? What is next to it, and how much room
-   does it have?
-3. **Translate** into every locale by meaning, using the glossary.
-4. **Annotate** ambiguous English with a Lingui `comment`, or a `context` when the same
-   English needs different translations.
-5. **Check** with `extract`, `i18n:lint` and `i18n:screens` on the changed screens,
-   mocking what the author's data doesn't reach (§4), with `--report` when asked. Fix or
-   explain each finding.
-6. **Declare** the work in the PR's Translations section (§9).
-
-Worked example, the theme option "Light". The call site is `THEME_OPTIONS`
-(`apps/studio/src/components/app/screens/settings/options.ts`), a `msg` descriptor
-rendered as a theme card in Settings → Appearance, so the agent knows it is the colour
-scheme, not a weight. The other "Light" in the catalog already has
-`context: "translation review depth"` (`LanguageSettings.tsx`), so the agent gives this
-one `context: "theme"` and translates it as the opposite of "Dark" in each locale:
-pt-BR keeps "Claro", and es, fr and sq change from "Ligero", "Léger" and "I lehtë". The
-screen check opens Settings → Appearance in each locale and compares the theme cards
-with English. Nothing wraps, so the PR lists the screen as checked with no findings.
-
-### 1. Translation starts from where the string renders
-
-The catalogs keep `origins: false`. `pnpm --filter @adt/studio i18n:origins
-"<msgid>" [--context <ctx>]` prints a string's call sites by running `lingui extract` with
-a generated config; it never writes to `src/locales/`. Meaning that has to last goes on
-the string as a Lingui `comment` or `context`, so the next translator gets it from the
-catalog.
-
-`docs/I18N_TRANSLATION_QUALITY.md` is the single source of truth: a translation is done
-when it is right in **meaning**, right in **mechanics** and **fits** where the English
-fits. It also defines the glossary, rules, steps and mock file formats.
-`.claude/skills/translate/SKILL.md` runs the workflow and links to the guide (`.gitignore`
-ignores all of `.claude/` today, so it becomes `.claude/*` with `!.claude/skills/`).
-`AGENTS.md` points to the guide for agents that don't load skills.
-
-**Adding a locale** uses the same workflow in batches by screen area, glossary first.
-`docs/I18N_ADD_LANGUAGE.md` describes it in place of the script.
+1. Run `pnpm --filter @adt/studio extract --clean`. Compare active entries with the
+   PR merge base by message ID and context, including translation-only edits.
+   Inspect changed render sites even when they reuse an existing message.
+2. Keep `origins: false` in committed catalogs. `i18n:origins "<msgid>" [--context <ctx>]`
+   extracts into a temporary directory. Trace descriptors through their consumers
+   to every control, tooltip, toast and accessible label that uses them.
+3. Read adjacent controls and the glossary. Add a Lingui `comment` to explain
+   ambiguous meaning or `context` for distinct senses. Give theme “Light” its
+   own context and preserve the separate review-depth entry.
+4. Discover the source and targets from Studio’s `LOCALES` and Lingui configuration.
+   Require agreement. Translate every target, rerun clean extraction after source
+   edits, then lint and compile. New locales require a glossary column, applicable
+   rules and a complete independent review in the same delivery.
+5. Request independent review of all changed translations (§9). Use the render
+   sites to select map entries and verify the affected states in Part 3. Recheck
+   wording changed after review or a fit finding.
 
 ### 2. One shared glossary
 
@@ -165,16 +119,16 @@ The hard part of a glossary is the same in every language: what the English mean
 this product (Stage vs Step, source vs font, template vs model, activity types, tone).
 So there is one file, `apps/studio/i18n/glossary.md`: one row per product term, with its
 English meaning, what it must not be confused with, and one column per locale for the
-chosen word. pt-BR's column starts from #900's glossary; the others follow each locale's
+chosen word. pt-BR's column starts from #900's glossary. The others follow each locale's
 established UI terminology. Adding a locale adds a column. PR 1 ships it with the core
 terms (Stage vs Step, source vs font, template vs model, the theme "Light", the stage
-names), so the workflow is usable from the first PR; PR 2 adds the rows its review
-finds.
+names), with a reason for each choice. Each locale audit extends it as needed.
 
 `apps/studio/i18n/glossary.rules.json` holds the rules the lint enforces: names kept in
 English, and forbidden terms per locale, scoped by `msgctxt` or an English pattern. A
-forbidden term is added only after it was seen going wrong, not in advance; today that is
-pt-BR *fonte* where the English says "source".
+forbidden term is added only after it was seen going wrong. One example is
+pt-BR *fonte* where the English says "source". PR 1 ships both files, including
+scoped rules for the observed theme mistakes. Review depth remains valid.
 
 ### 3. Mechanical errors are caught before the PR
 
@@ -183,117 +137,169 @@ pt-BR *fonte* where the English says "source".
 declared at the version already in the lockfile), so "valid" means what `lingui compile`
 means. It **errors** across every catalog on what breaks at runtime or on screen, and
 **warns** only on entries changed since `--base` (default `origin/develop`) on what
-deserves a look on screen. AC-3 to AC-7 list the rules. The skill runs it, and the CI
-`i18n` job runs it too, where only errors fail: they are deterministic, need only the
-`.po` files, and `compile --strict` passes with every one of today's bugs (§7).
+deserves a look on screen. AC-3 through AC-7 define the checks.
 
-### 4. The fit is checked on the author's running app
+Compare parsed branches recursively.
+Match select keys and explicit numeric cases directly. For a locale-only plural
+category, compare against the source `other` branch. Allow the locale's own plural
+categories. Preserve argument names, types and rich-text tag structure within each
+corresponding branch, allowing reordered arguments. CI needs only catalogs and
+rules. A missing comparison base disables warnings alone.
 
-`pnpm --filter @adt/studio i18n:screens --url <url> [--url <url> …]` drives the web dev
-server (`pnpm dev`) with Playwright (already in the workspace; Studio adds it at the same
-version) in a fresh profile at 1280×720. It loads each URL once per locale with
-`?lang=<locale>`, which outranks the stored locale (`apps/studio/src/main.tsx`).
+### 4. Retire the CI fallback
 
-- **Detection.** It flags text that wraps, is cut off, clipped or spills out in a locale
-  **but not in English on the same screen**, so long data doesn't flag. It is #900's
-  detector, split into an in-page measurement and a pure classification. Elements are
-  matched to English by structural path or test id; unmatched ones are reported, not
-  flagged.
-- **Wrong page.** A capture whose path differs from the requested one fails and says
-  where it landed, instead of checking the wrong screen.
-- **State behind an action.** `--steps <file>` (click, hover, press, wait) opens dialogs,
-  menus and tooltips before each capture.
-- **Data.** The author's API by default. Where it doesn't reach (a book screen with no
-  book, an error, a slow load, a stage mid-run), `--mock <file>` answers those requests
-  in the browser. Book content is never translated, so any well-formed data renders the
-  UI that is. The agent writes the mocks for the session and can check a body against an
-  `@adt/types` schema; nothing is committed, so nothing goes stale. Mocked captures are
-  marked.
-- **Browser-only state** (a local toggle) may be forced with a temporary, marked edit to
-  a component file, only on a clean working tree. The skill reverts it, and `i18n:lint`
-  fails on a leftover marker.
-- **Not checked.** What none of these reach is declared not checked. The exit code is
-  non-zero when a locale has a finding English doesn't.
+Run `extract --clean` locally and in CI. Fail if the committed catalogs differ
+semantically from clean extraction, including missing entries, stale entries,
+contexts or translator notes. Ignore volatile headers, ordering and formatting.
+Compare before compilation. An obsolete English entry absent from a newer locale
+must never count as an active gap. Explain how to clean and commit stale catalogs.
 
-### 5. An optional HTML report
+Keep #1386’s `compile --strict --verbose` and hardcoded-string lint. In PR 1, lint
+nonempty entries even during fallback, then lint generated output before any push.
+PR 2 removes `continue-on-error`, the active-gap helper, translation, re-verification,
+commit and push, the job’s write permission and model credentials. Preserve release
+credentials. Point failures to the guide. CI never drives the app or judges meaning.
 
-`--report` writes a self-contained HTML page to `apps/studio/.i18n-screens/report/`
-(gitignored) or `--out <dir>`: per screen, English and every locale side by side, crops
-of the findings, and the changed strings with each locale's translation.
+## Part 2 · Feature map
 
-A script writes it, so the report costs no tokens. Tokens go to the agent's own work:
-reading render sites (~1–3k per changed string), writing mocks (~2–5k per mocked screen)
-and viewing images (~1.2k per full screenshot, so ~18k to look at all of 3 screens × 5
-locales, ~1–3k for flagged crops only). Capturing 3 screens takes about a minute (#900
-measured ~4.5 s per screen per locale).
+### 5. Document user journeys once
 
-### 6. The key-based translator is removed
+Maintain an index and per-feature Markdown under `docs/feature-map/`. Each entry
+has a stable feature ID, user goal, all relevant entry points, required data and
+permissions, actions, observable results, side effects and known pitfalls.
+Describe user behavior independently of selectors, translation keys and automation
+libraries. Keep executable bindings in the consuming tool. A map entry grants no
+permission to run an action.
 
-Delete `translate-missing.ts`, its package script, the `ai` and `@ai-sdk/openai`
-devDependencies and `LOCALE_NAMES` (only the script uses them). In the CI `i18n` job,
-remove the warn, auto-translate and re-verify steps, `continue-on-error` and
-`contents: write`, so an empty `msgstr` fails the PR, and add an `i18n:lint` step; its
-other checks stay as they are.
-`TRANSLATE_MODEL` becomes unused (`ci.yml:85` only) and can be deleted; `OPENAI_API_KEY`
-stays for `release.yml`. Docs that describe the script are updated, and "Lingui v5"
-becomes v6.
+| Entry point | Prerequisite and action | Observable proof | Side effects |
+|---|---|---|---|
+| Settings → Appearance | Open the theme section | Light theme card and localized label visible | Selecting a theme changes browser preferences |
+| Settings search | Search for the localized option | Theme result under the intended category | Temporary query |
+| Command palette | Open palette and search | Theme option visible in the palette | Choosing a result can navigate |
 
-### 7. Existing bugs are fixed
+Start with these paths and a book workflow requiring saved stage output. Link
+related entries. Review the map for every user-facing PR. Add, revise or remove
+affected entries and dependent paths in the same PR under `AGENTS.md` rule 9.
+Before the map lands, document affected paths in the PR body. A missing or
+stale entry is a coverage gap. Trace the source and verify the corrected steps
+before counting it. The map does not infer every consumer of a shared string.
 
-The 11 es placeholders, the 12 stray backslashes and the theme "Light", each translated
-from where it renders.
+## Part 3 · Screen visual review
 
-### 8. The tools are tested
+### 6. Plan the run and prepare data
 
-The studio Vitest project and `pnpm typecheck` don't cover `apps/studio/scripts/` today;
-both are extended. Tests use fixture catalogs and a static HTML page, never the real
-catalogs, and the browser test skips without Chromium.
+`pnpm --filter @adt/studio i18n:screens` uses Playwright against the local web
+dev server. A non-translation check can start from a feature ID. For translations,
+group render sites by feature, state and locale. Present a plan **before driving
+the app** with origin, book, prerequisites, actions, expected targets, allowed
+reads, simulated operations, risks and evidence to retain. The developer can
+approve a subset, decline or cancel. Bind approval to that plan and session.
+No approval means no interaction. Mark declines skipped. Block unexpected actions
+and require a revised approval before expanding scope.
 
-### 9. The PR shows what the skill did
+Use bookless screens directly. When a stage is unavailable, automatically provision
+a disposable copy of a small, preprocessed development book after approval. Use
+synthetic or redistributable data, representative saved outputs for every supported
+stage and a versioned manifest with compatibility, checksum and available states.
+Derive stage coverage from `PIPELINE`. Keep the archive outside the product bundle.
+Verify it before import. Use existing project import and compatibility checks
+in a dedicated temporary books directory with a loopback API for that run.
+Give that API temporary configuration and no inherited provider credentials.
+Disable provider execution, including local CLI discovery, and external publishing.
+Never point the author’s API at the temporary directory or overwrite an existing
+book. Missing or incompatible data leaves the affected checks unchecked. Do not
+generate missing stages or silently switch to an author’s book. Clean up only
+run-owned resources. Explicitly approved real-book reads stay scoped to that book.
 
-The PR template gets a **Translations** section. The skill's last step writes it,
-opening with "Translated with the `translate` skill.", then: the strings and locales;
-for each string that is ambiguous or has a `context` or `comment`, the meaning chosen, in
-English ("Light: colour theme, not weight"), so a reviewer who doesn't speak the locale
-can check it; the lint result, the screens checked with findings and fixes,
-mocked captures, what wasn't checked and why, and the report if one was made. Nothing
-enforces it; a PR that changes strings without it is a reason to ask.
+### 7. Enforce safe interactions
+
+Create a fresh browser context per state and locale. Before navigation intercept
+the whole context, including popups. Permit only required assets and reviewed
+read-only operations on the approved origin, method, path, query and book.
+A GET alone does not establish safety. Deny redirects to unapproved destinations,
+service workers, unapproved sockets and external traffic. Exclude routes that can
+start server-side work. Browser interception cannot contain server-side effects.
+
+Run declared clicks, hovers, keypresses and waits. Browser-local preferences expire
+with the context. Mock persistent actions such as Save in the browser. Match method,
+URL and expected body. Support simulated errors, delays, streams and images. Validate
+named response schemas before navigation through a root script. No live settings
+writes, paid runs, deletes or publishing during capture, even after plan approval.
+Provisioning the temporary book is a separate setup step. Never edit or restore
+source files to force UI state. Avoid restoring a shared configuration snapshot.
+
+### 8. Verify before measuring
+
+Capture English and each configured target at 1280×720. Replace `lang` while
+preserving other parameters. After the planned steps, wait a bounded time for the
+expected path, effective document language, declared query values (including `tab`
+and `sectionId`), visible target and actual localized text **inside that target**.
+Resolve interpolations from known fixture values. Check accessible names separately
+for nonvisual strings and record fit as inapplicable. A matching word elsewhere
+on the page cannot validate a hidden dialog.
+
+Compare matching elements by stable handle or structural path against English
+in the same state. Flag new wrapping, clipping, truncation or overflow. Report
+unmatched elements. A missing required match or invalid baseline leaves the
+comparison unchecked. Keep measurement separate from pure classification.
+The agent inspects findings in context and records corrections or explanations.
+
+| Result | Meaning |
+|---|---|
+| Passed | Expected state and text confirmed, no new fit issue |
+| Finding | State confirmed and a new fit defect detected |
+| Unchecked | Blocked operation, unmet prerequisite, timeout, wrong target or invalid baseline |
+| Skipped | Developer excluded or cancelled this item |
+
+Return nonzero for findings and incomplete required coverage. Show all results in
+the CLI. Optional `--report` writes offline HTML with paired screenshots, crops,
+localized strings, mocked states and expected versus actual results. Require it
+for audits. Keep artifacts local and gitignored. Share only sanitized evidence,
+excluding credentials, private book content and request payloads.
+
+### 9. Review and PR evidence
+
+Every PR changing translations, including PR 1 and later corrections, requires
+a second agent independent of the authoring session to check **every changed
+translation** for meaning, grammar, naturalness and glossary consistency against
+the render sites. Record the reviewed revision, scope, findings and dispositions.
+Recheck revised entries. Unresolved objections or unavailable review remain
+outstanding. Human PR approval and re-review requirements still apply.
+
+The Translations section records the actual tools and human contributions, locales,
+strings, intended meanings for ambiguous entries, render sites, lint, compilation,
+independent review and, once available, planned versus verified states, mocks,
+findings, skips, reasons and a sanitized report link if generated. Claim skill use
+only when used. Until PR 7, record manual checks and gaps explicitly.
 
 ## Impact map
 
-- **Removed:** `apps/studio/scripts/translate-missing.ts`, the `translate:missing`
-  script, the `ai` and `@ai-sdk/openai` devDependencies, `LOCALE_NAMES`, 3 CI steps and
-  the job's write permission.
-- **Added:** `apps/studio/i18n/glossary.md`, `apps/studio/i18n/glossary.rules.json`,
-  `apps/studio/scripts/i18n/` (lint, origins, screens, mocks, report, and their tests on
-  fixture data), `apps/studio/scripts/tsconfig.json`, `docs/I18N_TRANSLATION_QUALITY.md`,
-  `.claude/skills/translate/SKILL.md`. ADR 029 lands as `proposed` with this spec's PR.
-- **Changed:**
-  - `.github/workflows/ci.yml` (translate steps and write permission removed,
-    `i18n:lint` step added)
-  - `vitest.config.ts` and the root `tsconfig.json` (cover `apps/studio/scripts/`)
-  - `.gitignore` (track `.claude/skills/`, ignore `apps/studio/.i18n-screens/`)
-  - `apps/studio/package.json`: scripts; `playwright` and `@messageformat/parser` at
-    the versions already in `pnpm-lock.yaml`; `ai` and `@ai-sdk/openai` removed
-  - all 5 catalogs (§7) and the `THEME_OPTIONS` call site
-  - `apps/studio/src/i18n/locales.ts`
-  - `AGENTS.md`, `.github/pull_request_template.md`, `README.md`,
-    `docs/I18N_ADD_LANGUAGE.md`
-- **Invariants:** none touched. No entity, ID, staleness, layering or prompt-contract
-  change; the scripts sit outside the app bundle and import nothing from `packages/*`.
-- **Migration:** none.
-- **Collides with:** every open PR that adds strings meets the hard failure once it
-  rebases, notably #803 and the strings #823 will add.
+- Studio tooling under `apps/studio/scripts/i18n/` uses fixture tests. Add script
+  typechecking, Vitest collection, package commands, Playwright and the ICU parser
+  at workspace versions. Root tooling handles book setup and schema preflight.
+- Update Studio catalogs, theme descriptor, locale setup comments, `AGENTS.md`,
+  README, language guide, PR template, workflow tests and CI. Track only intended
+  skill files under `.claude/`. Ignore local reports and disposable data.
+- Keep #1296’s real-catalog publication regression. #803 has already merged.
+  No entity, storage, pipeline, API or layer contract changes. No migration.
+- Update `.github/workflows/ci.yml`, `scripts/i18n-workflow.test.mjs`, Studio
+  package scripts, the lockfile, `vitest.config.ts`, root TypeScript references
+  and `.gitignore`. The root mock validator uses `@adt/types` outside Studio.
+  Keep `docs/I18N_ADD_LANGUAGE.md` and `.github/pull_request_template.md` current.
 
 ## Acceptance criteria
 
 - [ ] AC-1: `translate-missing.ts`, `translate:missing`, the `ai` and `@ai-sdk/openai`
   devDependencies and `LOCALE_NAMES` are gone, and the CI `i18n` job has no step that
-  translates, commits or pushes, and no `contents: write`.
-- [ ] AC-2: In the CI `i18n` job, `compile --strict` has no `continue-on-error`, so an
-  empty `msgstr` fails the job on a pull request.
-- [ ] AC-3: `i18n:lint` errors on a placeholder or tag that differs from the msgid,
-  including inside plural and select branches, and on a `msgstr` that isn't valid ICU.
+  translates, commits or pushes, no model credentials, no gap helper and no
+  `contents: write`.
+- [ ] AC-2: CI keeps `extract --clean` before `compile --strict --verbose` with no
+  `continue-on-error`. An obsolete English entry absent from uk passes. An empty
+  active uk translation fails and names both locale and message. Unextracted and
+  hardcoded strings still fail.
+- [ ] AC-3: Lint accepts reordered arguments and Ukrainian `few` and `many` alongside
+  English `one` and `other`. It rejects renamed arguments, a placeholder missing in
+  just one branch, changed tags, missing select keys and malformed nested ICU.
 - [ ] AC-4: `i18n:lint` errors on a backslash in the decoded `msgstr` that the msgid
   doesn't have, and accepts a correctly escaped quote.
 - [ ] AC-5: `i18n:lint` errors on a forbidden term only within the rule's `msgctxt` and
@@ -302,93 +308,121 @@ enforces it; a PR that changes strings without it is a reason to ask.
   ≤30 characters longer than 1.5× the English or a `msgstr` identical to a non-name msgid.
 - [ ] AC-7: Without a resolvable base, `i18n:lint` reports that warnings were skipped and
   still runs every error check. Obsolete `#~` entries are ignored.
-- [ ] AC-8: The CI `i18n` job runs `i18n:lint` and fails on its errors, not its
-  warnings; no workflow runs `i18n:screens` or `i18n:origins`; and no test in
-  `pnpm test` reads `apps/studio/src/locales/`.
+- [ ] AC-8: CI runs `i18n:lint` on all active Studio catalogs and fails on errors
+  alone. During fallback, also lint generated translations before any commit or push.
+  No CI job runs the origins or screen commands on the app. Only new translation-tool tests
+  must use fixtures. Keep #1296's `use-book-publication.test.tsx` loading shipped
+  catalogs and verifying localized `BOOK_BUSY` guidance across a live pt-BR → uk switch.
 - [ ] AC-9: The 11 es placeholders, 12 stray-backslash strings and the theme "Light" are
-  fixed; the theme option has its own `context` and translation in every locale.
-- [ ] AC-10: The glossary has a column for pt-BR, es, fr and sq, every term states its
-  English meaning, the rules file validates against its schema, and
-  `i18n:lint` passes on every catalog with them.
+  fixed. The theme option has its own `context` and translation in every locale.
+- [ ] AC-10: PR 1 includes the starter terms in §2, English meanings and choices
+  for pt-BR, es, fr, sq and uk. Schema validation rejects malformed rules. Fixtures
+  enforce protected names and scoped forbidden terms. All catalogs pass lint.
 - [ ] AC-11: `i18n:origins "<msgid>"` prints every call site of the msgid, plurals and
   multi-line entries included, and leaves `src/locales/` unchanged.
 - [ ] AC-12: The detector flags a locale element that wraps, clips or is cut off when the
   matched English element doesn't, doesn't flag one that behaves like English, and
   reports elements with no English match as unmatched.
-- [ ] AC-13: `i18n:screens --url` captures English and every locale at 1280×720, even
-  when the URL already has a `lang`; fails a capture that lands on another path; runs
-  `--steps` before each capture; and exits non-zero on a finding English doesn't have.
-- [ ] AC-14: `i18n:screens --report` writes a self-contained `index.html` (no network
-  requests) with, per screen, side-by-side screenshots, outlined crops of findings,
-  unmatched elements and the changed strings per locale.
+- [ ] AC-13: At 1280×720 capture en and every target locale, replacing any existing
+  `lang`. After steps reject a redirect to another path, wrong effective locale,
+  same-path wrong tab, wrong `sectionId` and missing dialog. Test a valid dialog too.
+  Failed captures and new fit findings return non-zero. Skip comparisons without
+  a verified English baseline.
+- [ ] AC-14: `--report` writes an offline `index.html` with side-by-side screenshots,
+  outlined crops, unmatched elements, changed translations and mocked states.
+  Both CLI and report identify unchecked captures and the failed expectation,
+  including wrong-tab and missing-dialog cases.
 - [ ] AC-15: `vitest.config.ts` collects `apps/studio/scripts/**/*.test.ts`, and the root
   typecheck includes `apps/studio/scripts/tsconfig.json`.
-- [ ] AC-16: The guide and the `translate` skill exist, `AGENTS.md` links the guide, and
-  no doc describes `translate:missing` or says Lingui v5 for Studio.
-- [ ] AC-17: With `--mock`, a request matching an entry gets its status, body, event
-  stream, image or delay; an unmatched request reaches the real API; and a body that
-  fails its named `@adt/types` schema stops the run before any capture. The report marks
-  captures that used mocks.
-- [ ] AC-18: `i18n:lint` errors on an `i18n-screens: temporary` marker under `apps/`,
-  and the skill refuses to force a state while `git status --porcelain` isn't clean.
-- [ ] AC-19: The PR template has a Translations section, and the skill ends by writing
-  it with every item in §9.
-- [ ] AC-20: The es, fr and sq catalogs are reviewed with the skill: every active entry
-  is checked against the glossary, PR 2's Translations section lists the screens walked
-  per locale with the HTML report attached, and each finding is fixed or explained.
+- [ ] AC-16: The guide and skill document the same workflow. AGENTS.md links it.
+  At retirement, active contributor instructions and locale setup comments no
+  longer recommend the old translator. Preserve Lingui v6 guidance.
+- [ ] AC-17: A scripted Save without a mock fails as unchecked with **zero writes**
+  observed by a test API. A matching mock succeeds with zero writes. Test blocked
+  unknown requests and redirects, permitted reads, and mocked status, body, stream,
+  image and delay. Invalid named-schema bodies stop before the first capture.
+  Report which captures used mocks.
+- [ ] AC-18: Run from clean and dirty checkouts. Modify a source file concurrently
+  during capture, then exercise success, failure and interruption. Verify the exact
+  concurrent contents, unrelated edits and index survive each run. No source edits
+  or Git cleanup commands are allowed.
+- [ ] AC-19: The template and guide require §9 evidence for every translation PR.
+  Demonstrate skill and direct-guide paths, a human correction and a changed entry
+  sent back for independent re-review. No submission implies unperformed checks.
+- [ ] AC-20: Audit es, fr, sq and uk separately. For each locale record the base SHA,
+  active total and reviewed count (must match), render-site meaning, glossary
+  consistency and mechanical results. Reconcile entries added during review.
+  Compare every affected screen against English at 1280×720. Record screen coverage,
+  mocked and unchecked states with reasons, and attach a sanitized HTML report.
+  An independent second agent checks **every proposed translation change** against
+  the source, render site and glossary. Record reviewer, revision, coverage,
+  findings, fixes or justified exceptions and recheck changed proposals. Unresolved
+  objections or missing required comparisons keep the audit open. Track completion
+  per locale. Close AC-20 only after all four pass.
+- [ ] AC-21: Clean extraction detects stale committed entries, missing extracted
+  strings and changed context. Metadata-only changes pass. The clean output from
+  the obsolete English/uk fixture compiles. Stale input fails synchronization
+  separately from active translation errors.
+- [ ] AC-22: Adding a fixture locale includes it in lint, translation and review
+  without hand-edited tool lists. Fail on configuration drift, missing catalog
+  or missing glossary column. Require initial review evidence in the PR.
+- [ ] AC-23: The map index resolves unique feature IDs. Validate required fields
+  and references. Demonstrate adding, changing and removing a feature and updating
+  dependent paths under the contributor rule.
+- [ ] AC-24: Follow all three theme paths and a saved-stage path from the map.
+  Record the visible outcomes and side effects. Report stale or missing instructions
+  instead of claiming coverage.
+- [ ] AC-25: Verify the development book against its manifest and stage definitions.
+  Exercise clean import, corrupt or incompatible input, simultaneous sessions and
+  interrupted cleanup. Preserve the original and user books. No provider calls.
+- [ ] AC-26: Before approval or after cancellation, no browser actions run. Partial
+  approval limits reads, books and actions. Scope expansion needs fresh approval.
+  Verify that real settings and browser preferences survive the run.
+- [ ] AC-27: Plan checks for newly configured locales automatically. Detect hidden, untranslated and misplaced changed text even on the
+  correct route. Verify interpolated text, accessible-only labels, skipped states
+  and missing baseline output in CLI and offline report.
 
 ## Test plan
 
-Tests cover the tools' code on fixture data; translations are checked on the author's
-machine and shown in the PR (§9). The detector's classification is pure and unit-tested
-on recorded measurements. The browser test skips without Chromium (as in CI), so PR 1
-records a local run and a manual run against Studio. Tests live in
-`apps/studio/scripts/i18n/`.
+Tag implementation tests by AC per SDD §5a. Use synthetic catalogs, static pages
+and a recording API for tool tests. Record local Chromium runs when CI skips them.
+Use the development book for the integrated walkthrough.
 
-| AC | Level | Test file, or where it's shown |
-|----|-------|------|
-| AC-1, AC-2, AC-8, AC-15 | config | `ci-config.test.ts` (reads `ci.yml`, `package.json`, `vitest.config.ts`, `tsconfig.json`) |
-| AC-3 – AC-7, AC-18 (marker) | unit | `lint.test.ts` |
-| AC-9 | local | PR 1's Translations section (lint and Settings → Appearance) |
-| AC-10 | unit | `glossary.test.ts` |
-| AC-11 | unit | `origins.test.ts` |
-| AC-12 | unit | `detector.test.ts` |
-| AC-13, AC-14, AC-17 | unit + integration (local) | `screens.test.ts`, `mocks.test.ts` |
-| AC-16, AC-19 (template) | unit | `docs.test.ts` |
-| AC-18 (refusal), AC-19 (skill) | local | PR 1's and PR 2's Translations sections |
-| AC-20 | local | PR 2's Translations section and report |
+| Criteria | Proof |
+|---|---|
+| AC-1, AC-2, AC-21 | `scripts/i18n-workflow.test.mjs` retains the Node check and Lingui active/obsolete fixture. Exercise synchronization, fallback removal and verbose diagnostics. |
+| AC-3 – AC-7, AC-10 | `lint.test.ts` and `glossary.test.ts` cover nested branches, tags, escapes, scope, warnings and invalid rules. |
+| AC-8, AC-9, AC-15 | `ci-config.test.ts`, workflow ordering before and after retirement, unchanged publication test, full lint, typecheck and manual theme walkthrough. |
+| AC-11, AC-22 | `origins.test.ts` and `locales.test.ts` check locations, unchanged catalog bytes and new locale discovery. |
+| AC-16, AC-19 | `docs.test.ts` and sample PRs with review records and missing evidence. |
+| AC-23, AC-24 | `feature-map.test.ts` and an independent walkthrough using only map instructions. |
+| AC-25 | `development-book.test.ts` with isolated temporary directories and recorded provider calls. |
+| AC-17, AC-18, AC-26 | `plan.test.ts` and `mocks.test.ts` cover approval, forbidden requests, mock validation and concurrent changes in a disposable checkout. |
+| AC-12 – AC-14, AC-27 | `detector.test.ts`, `screens.test.ts` and `report.test.ts` compare measured fixtures, verify state failures and open the report offline. |
+| AC-20 | One evidence record per locale with counts, screen report and independent review of the final changes. |
 
 ## Rollout
 
-Two PRs. The first is above the ~1000-line review budget (SDD §9), about 2,000 changed
-lines; the owner accepted that, because its parts only make sense together: removing
-the translator without the workflow that replaces it leaves no way to translate.
+Start after approval on `develop`. Each stack layer gets its own issue, review,
+AC evidence and rollback. Review against the immediate parent, land bottom-up,
+then retarget and recheck the next layer. Keep each near 1,000 changed lines.
+Split further if necessary. Revert dependents first. The previous budget exception
+is withdrawn. The numbers below are positions in the stack, not GitHub PR IDs.
 
-1. **Tooling and the switch (AC-1 – AC-19).** Removes the key-based translator and
-   makes empty translations and lint errors fail; adds the lint, origins, the screen
-   check with steps, mocks and report, the starter glossary and rules file, the guide,
-   the skill and the PR template section;
-   fixes §7's bugs, since the lint fails on them; marks ADR 029 accepted. Reverting it
-   restores the old script and CI steps.
-2. **Languages (AC-20).** A review of the es, fr and sq catalogs with the skill,
-   adding glossary rows as it finds them, as #920 did for pt-BR, with the HTML report
-   attached since reviewers don't speak most of the locales. Catalogs don't count toward
-   the budget (SDD §3); the rest is the new glossary rows.
+| Layer | Independently usable delivery | Criteria | Rollback |
+|---|---|---|---|
+| 1 | Glossary, rules, lint, clean sync, fixes and CI gate. Keep fallback for now. | AC-3 – AC-10, AC-15, AC-21 | Remove the new gate and tooling. Keep verified fixes. |
+| 2 | Origins, guide, skill, template, locale discovery and independent review. Retire `translate:missing`, `translate-missing.ts`, `LOCALE_NAMES`, Studio’s `ai` and `@ai-sdk/openai` dev dependencies and `check-translation-gaps.mjs`. Update ADR 029 on acceptance. | AC-1, AC-2, AC-11, AC-16, AC-19, AC-22 | Keep clean compilation and lint. Restore local support if needed. Review any CI permission change separately. |
+| 3 | Feature map format, index, validator, example and contributor guidance | AC-23 | Remove the validator and return to PR descriptions. |
+| 4 | Initial navigation coverage for shared settings labels and book workflows | AC-24 | Withdraw affected entries and flag coverage gaps. |
+| 5 | Verified development book and disposable provisioning command | AC-25 | Remove provisioning and its run-owned copies. |
+| 6 | Plan approval, browser isolation, request controls and simulated states | AC-17, AC-18, AC-26 | Disable browser automation. Keep manual recipes. |
+| 7 | Target verification, detector, report and translation workflow integration | AC-12 – AC-14, AC-27 | Return to manual fit evidence. |
+| 8–11 | One audit each for es, fr, sq and uk. Extend the glossary and run lint across all locales. | AC-20 closes after all four | Revert only the affected audit and reopen its coverage. |
 
-### Risks
+## Risks
 
-- **Contributors without an agent** now translate four locales by hand, or ask a
-  maintainer to. The project's contributors all work with agents today; the guide and
-  glossary are written so a person can follow them too. ADR 029 records the decision.
-- **Translations nobody checked.** CI proves every string has a translation and passes
-  the lint, but not that it means the right thing or fits, so a contributor who skips
-  the skill can still merge a bad one. The missing Translations
-  section is what shows it, and the reviewer asks for it.
-- **A forced state left in the code.** The skill only forces state on a clean tree and
-  reverts it, and the lint fails on a leftover marker.
-- **A mock that renders what the real app never would** can hide or invent a fit
-  problem. Mocked captures are marked in the report and the PR.
-- **Open PRs with empty translations** start failing after PR 1. The PR 1 description
-  lists them, and the failure message points to the guide.
-- **A missed screen.** The Translations section lists what wasn't checked, and the
-  languages PR walks the app as #900 did.
+A stale map or unrealistic mock can hide defects. Record which steps were simulated
+and reconfirm against representative data when possible. CI cannot prove meaning
+or visual fit. Reviewers check the evidence and challenge unexplained gaps.
+Before layer 2, identify open PRs with active gaps and point authors to the guide.

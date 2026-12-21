@@ -1175,37 +1175,37 @@ authoritative store for that input; it is not a generated output, so it does not
 
 ### Context
 
-Studio's four translated locales were filled key by key: by `translate:missing`, by an
-agent handed the empty entries, or by the CI `i18n` job, which ran the same script and
-pushed the result to the PR. None of them saw where a string renders or whether the
-translation fits, and the people adding strings don't speak most of the locales. The
-pt-BR review (#920) rewrote 708 strings and found renamed placeholders, stray escapes
-and mistranslations that the other locales still carry.
+Studio has five target locales after #1317. The CI fallback sends bare strings to a
+model and can push the result to a PR. Even after clean extraction (#1386), strict
+compilation accepts renamed placeholders, visible escapes and the wrong sense of
+“Light”. The pt-BR review (#920) showed why render sites and screen space matter.
 
 ### Decision
 
-The PR author's agent session translates every locale from where each string renders,
-using a shared glossary, and checks the result on screen against English, on the
-author's machine. The PR carries a section the skill writes about that work. CI never
-translates and doesn't judge meaning or fit: it fails when a string is unextracted or
-untranslated, or when `i18n:lint` finds a mechanical error (placeholders, escapes,
-invalid ICU, forbidden terms), since those need only the catalogs. No native-speaker approval gates a merge.
+Authors use one agent-independent guide to translate from render sites. A second
+agent reviews every changed translation on every PR. CI enforces clean extraction,
+completeness and deterministic catalog checks. The shared feature map guides
+developer-approved browser checks of the actual localized text against English.
 
 ### Consequences
 
-- Translations are reviewable in the PR that introduces the string, with the screens it
-  affects.
-- CI no longer needs write access to PR branches for i18n.
-- A contributor without an agent has to translate four locales by hand or ask for help.
-- Quality rests on reading each string where it renders, the glossary and the screen
-  check rather than on native speakers; native feedback is welcome but not required.
+- Ship glossary, rules, fixes and lint first. Once the local guide and tools are
+  available, retire the CI translator, model credentials and branch write access.
+- Keep user journeys current in the same PR as a feature change. Other workflows
+  can reuse the map and the visual checker independently of translation.
+- Screen checks use fresh browser contexts, a disposable development book when
+  needed, approved reads and simulated writes. They never patch source files.
+  Report missing evidence explicitly.
+- Independent review costs time on every translation change. Human approval
+  remains required. Native feedback is welcome.
 
 ### Alternatives Considered
 
-| Approach | Why Not |
-|----------|---------|
-| Keep the CI auto-translator, add the glossary and call sites | Still translates a list of keys and can't see whether the result fits |
-| Require a native-speaker review per locale | The team has no native fr or sq speakers |
+| Approach | Rough cost and trade-off |
+|----------|--------------------------|
+| Add glossary and origins to the CI translator | Hundreds of lines plus recurring model calls. CI still lacks screen state and retains credentials and write access. |
+| Require native review | Five language reviews per change. The team lacks native fr and sq reviewers. |
+| Stage the local workflow (chosen) | Roughly 500–1,000 changed lines per tooling PR plus map maintenance and four locale audits. Mechanical protection ships first. |
 
 ---
 
