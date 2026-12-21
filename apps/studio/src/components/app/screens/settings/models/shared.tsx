@@ -23,6 +23,8 @@ export interface ModelsTableProps {
   tasks: TaskModelDrafts
   floatingSaveId?: string
   onSave?: () => void
+  /** For a narrow window: the prompts sit under the task instead of in their own column. */
+  compact?: boolean
 }
 
 export function UnsupportedModelNotice({

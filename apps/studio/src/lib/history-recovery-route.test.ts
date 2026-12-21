@@ -6,6 +6,7 @@ describe("historyRecoveryRoute", () => {
     expect(historyRecoveryRoute("raven", "/pipeline/raven/glossary")).toEqual({
       to: "/pipeline/$label/settings/$section",
       params: { label: "raven", section: "history" },
+      search: { from: "glossary" },
     })
   })
 

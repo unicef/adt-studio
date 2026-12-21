@@ -2,7 +2,7 @@ import { msg } from "@lingui/core/macro"
 import type { I18n, MessageDescriptor } from "@lingui/core"
 import type { LucideIcon } from "lucide-react"
 import {
-  BOOK_SETTINGS_GROUPS,
+  BOOK_SETTINGS_SECTIONS,
   BOOK_SETTINGS_SECTION_BY_KEY,
   type BookSettingsSection,
 } from "./nav"
@@ -29,8 +29,10 @@ export interface BookSettingsSearchItem {
 
 const SECTION_KEYWORDS: Record<string, MessageDescriptor> = {
   information: msg`title authors publisher language pages identifier metadata cover`,
-  "api-keys": msg`api key credentials provider token openai gemini`,
-  models: msg`model llm image speech default`,
+  "source-pdf": msg`pdf document file original pages`,
+  languages: msg`language translate translation output`,
+  models: msg`model llm image speech default api key credentials provider token openai gemini`,
+  "book-file": msg`export zip archive folder backup history recovery`,
 }
 
 export const BOOK_INFO_ANCHORS = {
@@ -72,22 +74,36 @@ const OPTION_ENTRIES: BookSettingsSearchEntry[] = [
   },
   {
     id: "book-api-keys-credentials",
-    section: "api-keys",
+    section: "models",
     label: msg`Provider credentials`,
     hint: msg`Shared by every book on this machine.`,
   },
+  {
+    id: "book-languages-add",
+    section: "languages",
+    label: msg`Languages to add`,
+    keywords: msg`language translate translation output`,
+  },
+  {
+    id: "book-file-export",
+    section: "book-file",
+    label: msg`Export the project`,
+    keywords: msg`export zip archive backup`,
+  },
+  {
+    id: "book-file-history",
+    section: "book-file",
+    label: msg`History recovery`,
+  },
 ]
 
-const SECTION_ENTRIES: BookSettingsSearchEntry[] = BOOK_SETTINGS_GROUPS.flatMap((group) =>
-  group.sections.map((section) => ({
-    id: `book-settings-section-${section.key}`,
-    section: section.key,
-    label: section.label,
-    hint: group.label,
-    keywords: SECTION_KEYWORDS[section.key],
-    icon: section.icon,
-  })),
-)
+const SECTION_ENTRIES: BookSettingsSearchEntry[] = BOOK_SETTINGS_SECTIONS.map((section) => ({
+  id: `book-settings-section-${section.key}`,
+  section: section.key,
+  label: section.label,
+  keywords: SECTION_KEYWORDS[section.key],
+  icon: section.icon,
+}))
 
 export const BOOK_SETTINGS_SEARCH_ENTRIES: BookSettingsSearchEntry[] = [
   ...SECTION_ENTRIES,

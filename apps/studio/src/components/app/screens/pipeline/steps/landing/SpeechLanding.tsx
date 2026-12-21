@@ -168,7 +168,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
       <>
         <Trans>Set up AI access to create audio.</Trans>
         {!shellShowsAiLink && (
-          <button type="button" onClick={() => nav.openBookSettings("api-keys")} className={REASON_ACTION}>
+          <button type="button" onClick={() => nav.openBookSettings("models")} className={REASON_ACTION}>
             <Trans>Set up AI access</Trans>
           </button>
         )}

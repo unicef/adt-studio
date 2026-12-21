@@ -1,58 +1,23 @@
-import { Brain, BookMarked, History, KeyRound, type LucideIcon } from "lucide-react"
+import { Archive, BookMarked, FileText, Languages, Sparkles, type LucideIcon } from "lucide-react"
 import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 import { SETTINGS_TAB_MESSAGE } from "@/components/pipeline/settings-tabs"
-import type { BookSettingsScope } from "./sections"
-
-export {
-  DEFAULT_BOOK_SETTINGS_SECTION,
-  bookSettingsScope,
-  isBookSettingsSection,
-  storyboardDialogTab,
-  type BookSettingsScope,
-} from "./sections"
+import type { BOOK_SECTION_KEYS } from "./sections"
 
 export interface BookSettingsSection {
-  key: string
+  key: (typeof BOOK_SECTION_KEYS)[number]
   label: MessageDescriptor
   icon: LucideIcon
-  scope: BookSettingsScope
-  /** Shown in the wide column, like Settings → Models (its table needs the width). */
-  wide?: boolean
 }
 
-export interface BookSettingsGroup {
-  key: BookSettingsScope
-  label: MessageDescriptor
-  sections: BookSettingsSection[]
-}
-
-export const BOOK_SETTINGS_GROUPS: BookSettingsGroup[] = [
-  {
-    key: "book",
-    label: msg`Book`,
-    sections: [
-      {
-        key: "information",
-        label: SETTINGS_TAB_MESSAGE.information,
-        icon: BookMarked,
-        scope: "book",
-      },
-      { key: "api-keys", label: SETTINGS_TAB_MESSAGE["api-keys"], icon: KeyRound, scope: "book" },
-      { key: "models", label: SETTINGS_TAB_MESSAGE.models, icon: Brain, scope: "book", wide: true },
-      { key: "history", label: SETTINGS_TAB_MESSAGE.history, icon: History, scope: "book" },
-    ],
-  },
+/** The sections of the Book settings window, in rail order (board card 4). */
+export const BOOK_SETTINGS_SECTIONS: BookSettingsSection[] = [
+  { key: "information", label: SETTINGS_TAB_MESSAGE.information, icon: BookMarked },
+  { key: "source-pdf", label: msg`Source PDF`, icon: FileText },
+  { key: "languages", label: SETTINGS_TAB_MESSAGE.languages, icon: Languages },
+  { key: "models", label: msg`AI access and models`, icon: Sparkles },
+  { key: "book-file", label: msg`Book file`, icon: Archive },
 ]
 
-export const BOOK_SETTINGS_SECTIONS: BookSettingsSection[] = BOOK_SETTINGS_GROUPS.flatMap(
-  (group) => group.sections,
-)
-
-export const BOOK_SETTINGS_SECTION_BY_KEY: Record<string, BookSettingsSection> =
+export const BOOK_SETTINGS_SECTION_BY_KEY: Record<string, BookSettingsSection | undefined> =
   Object.fromEntries(BOOK_SETTINGS_SECTIONS.map((section) => [section.key, section]))
-
-/** The content column's width for a section: the same two widths as the app's Settings. */
-export function bookSettingsWidth(section: Pick<BookSettingsSection, "wide"> | undefined): string {
-  return section?.wide ? "max-w-[1240px]" : "max-w-[860px]"
-}

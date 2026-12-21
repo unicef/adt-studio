@@ -111,7 +111,7 @@ export function BookInfoSection({ label, book }: { label: string; book: BookDeta
         setConfirmOpen(true)
         return
       }
-      void form.handleSubmit()
+      return form.handleSubmit()
     },
     onSaveStay: async () => {
       if (!canSubmit) throw new Error(t`Pick an original language first`)

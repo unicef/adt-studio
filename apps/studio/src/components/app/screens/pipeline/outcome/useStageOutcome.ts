@@ -22,7 +22,6 @@ import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/
 import { useKeptSections } from "@/components/app/screens/pipeline/steps/landing/book-canvas/useKeptSections"
 import { useStageError } from "@/components/app/screens/pipeline/steps/shared/RunErrorNotice"
 import type { ProblemPage, ProblemStage } from "@/components/app/screens/pipeline/steps/shared/problems/useDescribeProblem"
-import { settingsLinkFrom } from "@/components/app/screens/pipeline/book-settings/settingsFrom"
 import { countText } from "@/components/app/screens/pipeline/runs/view/stepCopy"
 import { useRunHeld } from "@/components/app/screens/pipeline/runs/view/useRunHold"
 import type { PageSummaryItem } from "@/api/client"
@@ -110,7 +109,6 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
   const { label, slug, hasOutput, outputEmpty = false, retry, onShowFailed, onOpenPage, failedItems, enabled = true } = options
   const { t, i18n } = useLingui()
   const on = enabled
-  const navigate = useNavigate()
   const nav = usePipelineNavigation(label)
   const { stageState, stepState } = useBookRun()
   // The polled run status is not on the context; read it from the step-status cache (kept fresh by useBookRun).
@@ -194,7 +192,7 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
         action: {
           label: t`Set up AI access`,
           icon: KeyRound,
-          onClick: () => void navigate({ to: "/pipeline/$label/settings/$section", params: { label, section: "api-keys" }, search: settingsLinkFrom(slug) }),
+          onClick: () => nav.openBookSettings("models"),
         },
         then: true,
         need: t`Needs AI access first`,
@@ -227,7 +225,7 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
             : {
                 label: t`Set up AI access`,
                 icon: KeyRound,
-                onClick: () => void navigate({ to: "/pipeline/$label/settings/$section", params: { label, section: "api-keys" }, search: settingsLinkFrom(slug) }),
+                onClick: () => nav.openBookSettings("models"),
               }
           : tryAgain && failure.kind === "partial" && notReached === 0
             ? { ...tryAgain, label: t`${plural(n, { one: "Try the # again", other: "Try the # again" })}` }

@@ -167,6 +167,27 @@ describe("shouldBlockNavigation", () => {
     })
   })
 
+  describe("a window held by a search key over the screen", () => {
+    const over = (section?: string, slug = "quizzes") => step(slug, section ? { "book-settings": section } : {})
+    const blockWindow = (current: NavigationLocation, next: NavigationLocation, hasUnsaved = true) =>
+      shouldBlockNavigation({ current, next, hasUnsaved, ephemeralDirtyTabs: [], overlayKey: "book-settings" })
+
+    it("asks before closing it, showing another section or leaving the screen below", () => {
+      expect(blockWindow(over("information"), over())).toBe(true)
+      expect(blockWindow(over("information"), over("languages"))).toBe(true)
+      expect(blockWindow(over("information"), over("information", "glossary"))).toBe(true)
+    })
+
+    it("does not ask when nothing is unsaved or the window stays as it is", () => {
+      expect(blockWindow(over("information"), over(), false)).toBe(false)
+      expect(blockWindow(over("information"), step("quizzes", { "book-settings": "information", lang: "fr" }))).toBe(false)
+    })
+
+    it("leaves the drafts of the screen below alone when it opens", () => {
+      expect(block(over(), over("information"))).toBe(false)
+    })
+  })
+
   it("keeps the classic UI keyed on its pathname and search tab", () => {
     const classic = (tab: string, pathname = "/books/book/captions/settings"): NavigationLocation => ({
       routeId: "/books/$label/$step/settings",

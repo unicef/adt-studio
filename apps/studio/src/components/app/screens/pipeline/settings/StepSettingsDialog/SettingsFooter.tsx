@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -26,9 +26,12 @@ const SAVED_MS = 2400
 export function SettingsFooter({
   restore,
   onCancel,
+  saveLabel,
 }: {
-  restore: RestoreAction | null
+  /** null disables "Restore defaults"; left out, there is no such button (Book settings). */
+  restore?: RestoreAction | null
   onCancel: () => void
+  saveLabel?: ReactNode
 }) {
   const { t } = useLingui()
   const footer = useFloatingSaveFooter()
@@ -107,15 +110,17 @@ export function SettingsFooter({
 
   return (
     <footer ref={footerRef} className="flex h-[68px] shrink-0 items-center gap-2.5 border-t px-6">
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={() => setConfirming(true)}
-        disabled={!restore || busy}
-        className="h-9 rounded-lg px-3.5 text-[14px] font-medium"
-      >
-        <Trans>Restore defaults</Trans>
-      </Button>
+      {restore !== undefined && (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => setConfirming(true)}
+          disabled={!restore || busy}
+          className="h-9 rounded-lg px-3.5 text-[14px] font-medium"
+        >
+          <Trans>Restore defaults</Trans>
+        </Button>
+      )}
       <div className="min-w-0 flex-1" />
       <p
         role="status"
@@ -145,7 +150,7 @@ export function SettingsFooter({
         className="h-9 min-w-[68px] rounded-lg bg-(--sd-accent) px-3.5 text-[14px] font-medium text-white hover:bg-[color-mix(in_oklab,var(--sd-accent)_88%,black)] disabled:opacity-45"
       >
         {footer.saving ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
-        {failed && footer.dirty ? <Trans>Try again</Trans> : <Trans>Save</Trans>}
+        {failed && footer.dirty ? <Trans>Try again</Trans> : (saveLabel ?? <Trans>Save</Trans>)}
       </Button>
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>

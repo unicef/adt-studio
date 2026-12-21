@@ -1,6 +1,9 @@
 export type BookSettingsScope = "book" | "storyboard"
 
-export const BOOK_SECTION_KEYS = ["information", "api-keys", "models", "history"] as const
+export const BOOK_SECTION_KEYS = ["information", "source-pdf", "languages", "models", "book-file"] as const
+
+/** Sections that moved into another one; old links still open the right place. */
+const MOVED_SECTIONS: Record<string, string> = { "api-keys": "models", history: "book-file" }
 
 /** Sections the hub used to show for the storyboard; each now redirects to its dialog level. */
 export const STORYBOARD_SECTION_KEYS = [
@@ -20,9 +23,15 @@ const SCOPE_BY_SECTION = new Map<string, BookSettingsScope>([
   ...STORYBOARD_SECTION_KEYS.map((key) => [key, "storyboard"] as const),
 ])
 
-/** A section the hub itself shows (the book's own settings). */
+/** A section the Book settings window shows. */
 export function isBookSettingsSection(section: string): boolean {
   return (BOOK_SECTION_KEYS as readonly string[]).includes(section)
+}
+
+/** The section to show for a link's section name: moved ones follow, unknown ones open the first section. */
+export function resolveBookSettingsSection(section: string): string {
+  const key = MOVED_SECTIONS[section] ?? section
+  return isBookSettingsSection(key) ? key : DEFAULT_BOOK_SETTINGS_SECTION
 }
 
 export function bookSettingsScope(section: string): BookSettingsScope {

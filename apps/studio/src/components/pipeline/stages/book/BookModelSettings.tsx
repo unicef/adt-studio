@@ -2,7 +2,7 @@ import { Trans } from "@lingui/react/macro"
 import { ModelsTable } from "@/components/app/screens/settings/models/ModelsTable"
 import { useBookModelSettings } from "./useBookModelSettings"
 
-export function BookModelSettings({ bookLabel }: { bookLabel: string }) {
+export function BookModelSettings({ bookLabel, compact }: { bookLabel: string; compact?: boolean }) {
   const settings = useBookModelSettings(bookLabel)
 
   return (
@@ -18,7 +18,7 @@ export function BookModelSettings({ bookLabel }: { bookLabel: string }) {
           </Trans>
         </p>
       </div>
-      <ModelsTable {...settings} />
+      <ModelsTable {...settings} compact={compact} />
     </div>
   )
 }

@@ -1,6 +1,7 @@
+import { openBookSettingsSurface } from "@/components/app/screens/pipeline/book-settings/bookSettingsSurface"
 import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { useNavigate } from "@tanstack/react-router"
+import { useRouter } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
@@ -51,7 +52,7 @@ export function AiEditPanelWired({
   const canEdit = useBookStructuredTextAvailability(label)
   const { tasks } = useBookTasks(label)
   const inputRef = useRef<HTMLInputElement>(null)
-  const navigate = useNavigate()
+  const router = useRouter()
 
   const visible = (sections ?? []).filter((section) => !section.isPruned)
   const [picked, setPicked] = useState<number | null>(null)
@@ -119,7 +120,7 @@ export function AiEditPanelWired({
       </span>
       <button
         type="button"
-        onClick={() => void navigate({ to: "/pipeline/$label/settings/$section", params: { label, section: "api-keys" } })}
+        onClick={() => openBookSettingsSurface(router, "models")}
         className="shrink-0 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors hover:bg-muted"
       >
         <Trans>Set up AI access</Trans>

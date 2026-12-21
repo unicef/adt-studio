@@ -43,7 +43,7 @@ function toNavigationLocation(location: {
   }
 }
 
-export function UnsavedChangesGuard() {
+export function UnsavedChangesGuard({ overlayKey }: { overlayKey?: string } = {}) {
   const { t, i18n } = useLingui()
   const hasFloatingUnsaved = useHasUnsavedChanges()
   const hasDirtyTab = useHasAnyDirtyTab()
@@ -71,8 +71,9 @@ export function UnsavedChangesGuard() {
         hasUnsaved: hasUnsavedRef.current,
         ephemeralDirtyTabs: ephemeralDirtyRef.current,
         dirtyScopes: dirtyScopesRef.current,
+        overlayKey,
       }),
-    [],
+    [overlayKey],
   )
   const enableBeforeUnload = useCallback(() => hasUnsavedRef.current, [])
 

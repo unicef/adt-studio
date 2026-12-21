@@ -2,9 +2,15 @@ import { STEP_PENDING_MS } from "@/components/app/screens/pipeline/shared/stageS
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { WorkspaceScreen } from "@/components/app/screens/pipeline/WorkspaceScreen"
 import { lastPage } from "@/components/app/screens/pipeline/shared/workspacePrefs"
+import { PREVIEW_PARAM } from "@/components/app/screens/pipeline/preview/surfaces/previewSurface"
+import { BOOK_SETTINGS_PARAM } from "@/components/app/screens/pipeline/book-settings/bookSettingsSurface"
 import { ensurePages } from "@/components/app/screens/pipeline/shared/ensurePages"
 import { pagesQueryOptions } from "@/hooks/use-pages"
 import { consumeEntryGateSkip, entryStage, readEntryStatus } from "@/components/app/screens/pipeline/shared/entryGate"
+
+/** The windows that open over any screen (Preview, Book settings) survive the way to the page or step. */
+const keepOverlays = ((previous: Record<string, unknown>) =>
+  Object.fromEntries([PREVIEW_PARAM, BOOK_SETTINGS_PARAM].flatMap((key) => (typeof previous[key] === "string" ? [[key, previous[key]]] : [])))) as never
 
 export const Route = createFileRoute("/_app/pipeline/$label/")({
   // The workspace always lives on a page route. This is the entry point every
@@ -21,6 +27,7 @@ export const Route = createFileRoute("/_app/pipeline/$label/")({
         throw redirect({
           to: "/pipeline/$label/$step",
           params: { label: params.label, step: foundation },
+          search: keepOverlays,
           replace: true,
         })
       }
@@ -36,8 +43,7 @@ export const Route = createFileRoute("/_app/pipeline/$label/")({
     throw redirect({
       to: "/pipeline/$label/pages/$pageId",
       params: { label: params.label, pageId },
-      search: ((previous: Record<string, unknown>) =>
-        typeof previous.preview === "string" ? { preview: previous.preview } : {}) as never,
+      search: keepOverlays,
       replace: true,
     })
   },

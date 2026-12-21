@@ -25,10 +25,11 @@ export function useFocusSearchShortcut(
         if (target.getAttribute("role") === "textbox") return
       }
 
-      if (document.querySelector('[role="dialog"][data-state="open"]')) return
-
       const input = inputRef.current
       if (!input) return
+      // An open dialog owns the keyboard, unless the search field sits in it (the Book settings window).
+      const dialogs = [...document.querySelectorAll('[role="dialog"][data-state="open"]')]
+      if (dialogs.some((dialog) => !dialog.contains(input))) return
 
       event.preventDefault()
       input.focus()

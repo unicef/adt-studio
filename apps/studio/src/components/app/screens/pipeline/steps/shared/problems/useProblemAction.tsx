@@ -6,14 +6,13 @@ import type { ProblemAction } from "./ProblemNotice"
 import type { DescribedProblem } from "./useDescribeProblem"
 
 export function useProblemAction(label: string) {
-  const navigate = useNavigate()
   const nav = usePipelineNavigation(label)
   return (problem: DescribedProblem, retry?: { run: () => void; canRun: boolean; reason?: string | null }): ProblemAction | undefined => {
     if (problem.fix === "key") {
       return {
         label: <Trans>Set up AI access</Trans>,
         icon: KeyRound,
-        onClick: () => void navigate({ to: "/pipeline/$label/settings/$section", params: { label, section: "api-keys" } }),
+        onClick: () => nav.openBookSettings("models"),
       }
     }
     if (problem.fix === "pdf") return { label: <Trans>Book settings</Trans>, icon: Settings, onClick: nav.openBookInfo }

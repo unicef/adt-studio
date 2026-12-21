@@ -724,6 +724,10 @@ msgstr "{0} · Instruction IA"
 msgid "{0} · AI instruction · {status}"
 msgstr "{0} · Instruction IA · {status}"
 
+#. placeholder {0}: displayLang(normalizeLocale(bookLanguage))
+msgid "{0} · change it in Information."
+msgstr "{0} · modifiable dans Informations."
+
 #. placeholder {0}: dialog?.stepName ?? ""
 msgid "{0} · Detected"
 msgstr "{0} · Détecté"
@@ -2193,6 +2197,9 @@ msgstr "{title} — les lecteurs restent sur la version {fromVersion} jusqu'à c
 msgid "{title} — your readers keep reading until this finishes."
 msgstr "{title} — vos lecteurs continuent de lire jusqu'à ce que cela soit terminé."
 
+msgid "{title} · for this book only"
+msgstr "{title} · pour ce livre uniquement"
+
 msgid "{title} is online."
 msgstr "{title} est en ligne."
 
@@ -2795,6 +2802,9 @@ msgstr "90 jours"
 
 msgid "99+"
 msgstr "99+"
+
+msgid "A .zip with the PDF, every step's output and every version."
+msgstr "Un .zip avec le PDF, le résultat de chaque étape et toutes les versions."
 
 msgid "A · Classic"
 msgstr "A · Classique"
@@ -3974,6 +3984,9 @@ msgstr "IA · autre langue"
 msgid "AI · running"
 msgstr "IA · en cours"
 
+msgid "AI access and models"
+msgstr "Accès à l'IA et modèles"
+
 msgid "AI access set up for this book"
 msgstr "Accès à l'IA configuré pour ce livre"
 
@@ -4579,8 +4592,8 @@ msgstr "Clé API"
 msgid "API Key"
 msgstr "Clé API"
 
-msgid "api key credentials provider token openai gemini"
-msgstr "clé api identifiants fournisseur jeton openai gemini"
+#~ msgid "api key credentials provider token openai gemini"
+#~ msgstr "clé api identifiants fournisseur jeton openai gemini"
 
 msgid "API key required"
 msgstr "Clé API requise"
@@ -4970,8 +4983,8 @@ msgstr "Retour ramène à la page où vous étiez ; une exécution terminée aff
 msgid "Back on the storyboard"
 msgstr "De retour sur le scénarimage"
 
-msgid "Back to {fromStageName}"
-msgstr "Retour à {fromStageName}"
+#~ msgid "Back to {fromStageName}"
+#~ msgstr "Retour à {fromStageName}"
 
 msgid "Back to {stepName} settings"
 msgstr "Retour aux paramètres de {stepName}"
@@ -5009,8 +5022,8 @@ msgstr "Retour à l'aperçu"
 msgid "Back to real data"
 msgstr "Retour aux vraies données"
 
-msgid "Back to storyboard"
-msgstr "Retour au scénarimage"
+#~ msgid "Back to storyboard"
+#~ msgstr "Retour au scénarimage"
 
 msgid "Back to the latest"
 msgstr "Revenir à la dernière"
@@ -5277,6 +5290,9 @@ msgstr "Valeur par défaut du livre"
 
 msgid "Book details"
 msgstr "Détails du livre"
+
+msgid "Book file"
+msgstr "Fichier du livre"
 
 msgid "Book font"
 msgstr "Police du livre"
@@ -6380,6 +6396,9 @@ msgstr "Fermer"
 
 msgid "Close {stepName} settings"
 msgstr "Fermer les paramètres de {stepName}"
+
+msgid "Close book settings"
+msgstr "Fermer les paramètres du livre"
 
 msgid "Close edit panel"
 msgstr "Fermer le panneau de modification"
@@ -9093,6 +9112,9 @@ msgstr "Tout le reste est correct, vous pouvez donc continuer. Affichez-les pour
 msgid "Everything else is fine. Show them to create each one again, or try them all at once."
 msgstr "Tout le reste est correct. Affichez-les pour recréer chacun, ou réessayez-les tous à la fois."
 
+msgid "Everything for this book is in one folder."
+msgstr "Tout ce qui concerne ce livre est dans un seul dossier."
+
 msgid "Everything goes in"
 msgstr "Tout est inclus"
 
@@ -9240,11 +9262,20 @@ msgstr "Exporter le livre emballé et les artefacts associés pour la livraison.
 msgid "Export the part, then merge it into the full book"
 msgstr "Exportez la partie, puis fusionnez-la avec le livre complet"
 
+msgid "Export the project"
+msgstr "Exporter le projet"
+
 msgid "Export the project again from ADT Studio, or choose another ZIP."
 msgstr "Exportez à nouveau le projet depuis ADT Studio ou choisissez un autre ZIP."
 
 msgid "Export WebPub"
 msgstr "Exporter en WebPub"
+
+msgid "export zip archive backup"
+msgstr "exporter zip archive sauvegarde"
+
+msgid "export zip archive folder backup history recovery"
+msgstr "exporter zip archive dossier sauvegarde historique récupération"
 
 msgid "Exported"
 msgstr "Exporté"
@@ -9785,6 +9816,9 @@ msgstr "Replier la liste des pages"
 
 msgid "Folded errors decided. Variants: Banner layout × Banner tone."
 msgstr "Erreurs repliées décidées. Variantes : disposition de la bannière × ton de la bannière."
+
+msgid "Folder"
+msgstr "Dossier"
 
 msgid "Folder actions"
 msgstr "Actions du dossier"
@@ -11630,6 +11664,9 @@ msgstr "Éléments à vérifier : {count}"
 msgid "Its link is on the book's Sharing page."
 msgstr "Son lien se trouve sur la page Partage du livre."
 
+msgid "Its name in your books folder."
+msgstr "Son nom dans votre dossier de livres."
+
 msgid "Its only part is <0>{kind}</0>. Parts of that kind are left out unless you put them back."
 msgstr "Sa seule partie est <0>{kind}</0>. Les parties de ce type sont écartées sauf si vous les remettez."
 
@@ -12073,6 +12110,9 @@ msgstr "Langue à vérifier"
 
 msgid "Language to listen to"
 msgstr "Langue à écouter"
+
+msgid "language translate translation output"
+msgstr "langue traduire traduction sortie"
 
 msgid "Languages"
 msgstr "Langues"
@@ -13274,8 +13314,11 @@ msgstr "Modèle"
 msgid "Model default"
 msgstr "Valeur par défaut du modèle"
 
-msgid "model llm image speech default"
-msgstr "modèle llm image voix par défaut"
+#~ msgid "model llm image speech default"
+#~ msgstr "modèle llm image voix par défaut"
+
+msgid "model llm image speech default api key credentials provider token openai gemini"
+msgstr "modèle llm image voix défaut clé api identifiants fournisseur jeton openai gemini"
 
 msgid "Model overrides"
 msgstr "Remplacements de modèles"
@@ -14770,6 +14813,9 @@ msgstr "Non inclus"
 msgid "Not judged ({count})"
 msgstr "Non jugées ({count})"
 
+msgid "Not known yet. Extract reads it from the PDF."
+msgstr "Pas encore connue. L'étape Extraire la lit dans le PDF."
+
 msgid "Not meaningful"
 msgstr "Pas significative"
 
@@ -15634,6 +15680,9 @@ msgstr "Ouvrir l'image originale pour {place}"
 msgid "Open the page it follows"
 msgstr "Ouvrir la page qu'il suit"
 
+msgid "Open the PDF"
+msgstr "Ouvrir le PDF"
+
 msgid "Open the preview in your web browser"
 msgstr "Ouvrir l'aperçu dans votre navigateur web"
 
@@ -15863,6 +15912,9 @@ msgstr "Les preuves d’origine ou la continuité de l’enregistrement ne peuve
 
 msgid "Original extraction data is missing or unreadable. Existing data is retained. Restore a verified book copy or import the PDF as a new book."
 msgstr "Les données d’extraction d’origine sont manquantes ou illisibles. Les données existantes sont conservées. Restaurez une copie vérifiée du livre ou importez le PDF en tant que nouveau livre."
+
+msgid "Original file"
+msgstr "Fichier d'origine"
 
 msgid "Original image"
 msgstr "Image originale"
@@ -16796,6 +16848,9 @@ msgstr "PDF et paramètres"
 msgid "PDF can't be read: hide the re-run warning, one main action"
 msgstr "PDF illisible : masquer l'avertissement de relance, une seule action principale"
 
+msgid "pdf document file original pages"
+msgstr "pdf document fichier original pages"
+
 msgid "PDF Extraction"
 msgstr "Extraction PDF"
 
@@ -16999,8 +17054,8 @@ msgstr "Choisissez les langues vers lesquelles vous souhaitez traduire. La langu
 msgid "Pick the layout"
 msgstr "Choisir la mise en page"
 
-msgid "Pick the models this book uses instead of the app-wide defaults."
-msgstr "Choisissez les modèles utilisés par ce livre au lieu des valeurs par défaut de l'application."
+#~ msgid "Pick the models this book uses instead of the app-wide defaults."
+#~ msgstr "Choisissez les modèles utilisés par ce livre au lieu des valeurs par défaut de l'application."
 
 #. placeholder {0}: editingEntry.title
 msgid "Pick the page “{0}” opens on."
@@ -18412,6 +18467,9 @@ msgstr "Lecture de la structure du livre…"
 
 msgid "Reading the PDF"
 msgstr "Lecture du PDF"
+
+msgid "Reading the PDF…"
+msgstr "Lecture du PDF…"
 
 msgid "Reading the title and author"
 msgstr "Lecture du titre et de l’auteur"
@@ -23228,6 +23286,9 @@ msgstr "Celle du livre"
 msgid "The book's own language"
 msgstr "La langue du livre"
 
+msgid "The book's own language and the ones added next to it."
+msgstr "La langue du livre et celles ajoutées à côté."
+
 msgid "The book's real state."
 msgstr "L'état réel du livre."
 
@@ -23306,8 +23367,11 @@ msgstr "La copie et le téléchargement incluent aussi le guide actuel, car le g
 msgid "The copy could not be validated. The original book is unchanged. Check that other apps have closed it and that there is enough disk space, then retry."
 msgstr "La copie n’a pas pu être validée. Le livre original est inchangé. Vérifiez qu’il est fermé dans les autres applications et que l’espace disque est suffisant, puis réessayez."
 
-msgid "The credentials ADT Studio uses when it runs AI steps for this book."
-msgstr "Les identifiants utilisés par ADT Studio lors de l'exécution des étapes d'IA de ce livre."
+#~ msgid "The credentials ADT Studio uses when it runs AI steps for this book."
+#~ msgstr "Les identifiants utilisés par ADT Studio lors de l'exécution des étapes d'IA de ce livre."
+
+msgid "The credentials and models ADT Studio uses when it runs AI steps for this book."
+msgstr "Les identifiants et les modèles qu'ADT Studio utilise pour exécuter les étapes d'IA de ce livre."
 
 msgid "The credits page."
 msgstr "La page de crédits."
@@ -23383,6 +23447,9 @@ msgstr "Le fichier peut être endommagé ou incomplet. Essayez de le télécharg
 
 msgid "The file the book was made from"
 msgstr "Le fichier à partir duquel le livre a été fait"
+
+msgid "The file this book was made from. It never changes."
+msgstr "Le fichier à partir duquel ce livre a été créé. Il ne change jamais."
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "Le fichier que vous avez importé et les options que vous avez choisies ne seront pas conservés."
@@ -23730,6 +23797,9 @@ msgstr "Les parties dessinées sur la page là où leur place est connue, chacun
 msgid "The PDF and the choices you made for this book will be lost. Nothing has been converted yet."
 msgstr "Le PDF et les choix faits pour ce livre seront perdus. Rien n'a encore été converti."
 
+msgid "The PDF could not be read."
+msgstr "Impossible de lire le PDF."
+
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "Le PDF ou les paramètres d’extraction ne sont pas valides. Vérifiez le fichier et les paramètres avant de réessayer."
 
@@ -23918,6 +23988,9 @@ msgstr "La même édition dans chaque langue."
 
 msgid "The same language, so nothing is translated."
 msgstr "La même langue, donc rien n'est traduit."
+
+msgid "The same list as the Languages step; changing it here changes it there."
+msgstr "La même liste que l'étape Langues ; la modifier ici la modifie là-bas."
 
 msgid "The same simulated setup with every variant on Current, for comparison."
 msgstr "La même configuration simulée avec chaque variante sur Actuel, pour comparaison."

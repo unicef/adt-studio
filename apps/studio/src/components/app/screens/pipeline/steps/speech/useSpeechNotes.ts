@@ -1,5 +1,6 @@
+import { openBookSettingsSurface } from "@/components/app/screens/pipeline/book-settings/bookSettingsSurface"
 import { useMemo, useState } from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { useRouter } from "@tanstack/react-router"
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { AudioLines, Hash, Type } from "lucide-react"
@@ -36,7 +37,7 @@ export function useSpeechNotes({
   onShowMissing,
 }: SpeechNotesOptions): StepNote[] {
   const { t } = useLingui()
-  const navigate = useNavigate()
+  const router = useRouter()
   const [pageNumbersKept, setPageNumbersKept] = useState(false)
   const pageNumbers = useMemo(() => pageNumberIds(rows), [rows])
 
@@ -83,11 +84,11 @@ export function useSpeechNotes({
         actions: [
           {
             label: t`Set up AI access`,
-            onClick: () => void navigate({ to: "/pipeline/$label/settings/$section", params: { label, section: "api-keys" } }),
+            onClick: () => openBookSettingsSurface(router, "models"),
           },
         ],
       })
     }
     return notes
-  }, [t, navigate, label, settled, counts.missing, pageNumbersKept, pageNumbers, hasTranscriber, wantsTiming, missingTiming, run, locked, lockReason, onMute, onShowMissing])
+  }, [t, router, label, settled, counts.missing, pageNumbersKept, pageNumbers, hasTranscriber, wantsTiming, missingTiming, run, locked, lockReason, onMute, onShowMissing])
 }

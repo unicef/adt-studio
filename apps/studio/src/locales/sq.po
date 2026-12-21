@@ -724,6 +724,10 @@ msgstr "{0} · Udhëzim për AI"
 msgid "{0} · AI instruction · {status}"
 msgstr "{0} · Udhëzim për AI · {status}"
 
+#. placeholder {0}: displayLang(normalizeLocale(bookLanguage))
+msgid "{0} · change it in Information."
+msgstr "{0} · ndryshojeni te Informacioni."
+
 #. placeholder {0}: dialog?.stepName ?? ""
 msgid "{0} · Detected"
 msgstr "{0} · Zbuluar"
@@ -2193,6 +2197,9 @@ msgstr "{title} — lexuesit qëndrojnë në versionin {fromVersion} deri sa kjo
 msgid "{title} — your readers keep reading until this finishes."
 msgstr "{title} — lexuesit tuaj vazhdojnë të lexojnë deri sa kjo të përfundojë."
 
+msgid "{title} · for this book only"
+msgstr "{title} · vetëm për këtë libër"
+
 msgid "{title} is online."
 msgstr "{title} është online."
 
@@ -2795,6 +2802,9 @@ msgstr "90 ditë"
 
 msgid "99+"
 msgstr "99+"
+
+msgid "A .zip with the PDF, every step's output and every version."
+msgstr "Një .zip me PDF-në, rezultatin e çdo hapi dhe çdo version."
 
 msgid "A · Classic"
 msgstr "A · Klasik"
@@ -3974,6 +3984,9 @@ msgstr "AI · gjuhë tjetër"
 msgid "AI · running"
 msgstr "AI · në punë"
 
+msgid "AI access and models"
+msgstr "Qasja në IA dhe modelet"
+
 msgid "AI access set up for this book"
 msgstr "Qasja në AI është konfiguruar për këtë libër"
 
@@ -4579,8 +4592,8 @@ msgstr "Çelësi i API"
 msgid "API Key"
 msgstr "Çelës API"
 
-msgid "api key credentials provider token openai gemini"
-msgstr "çelës api kredenciale ofrues token openai gemini"
+#~ msgid "api key credentials provider token openai gemini"
+#~ msgstr "çelës api kredenciale ofrues token openai gemini"
 
 msgid "API key required"
 msgstr "Kërkohet çelësi API"
@@ -4970,8 +4983,8 @@ msgstr "Mbrapa të kthen te faqja ku ishe; kur mbaron një ekzekutim shfaqet nj�
 msgid "Back on the storyboard"
 msgstr "Përsëri te storyboard"
 
-msgid "Back to {fromStageName}"
-msgstr "Kthehu te {fromStageName}"
+#~ msgid "Back to {fromStageName}"
+#~ msgstr "Kthehu te {fromStageName}"
 
 msgid "Back to {stepName} settings"
 msgstr "Kthehu te cilësimet e {stepName}"
@@ -5009,8 +5022,8 @@ msgstr "Kthehu te pamja paraprake"
 msgid "Back to real data"
 msgstr "Kthehu te të dhënat reale"
 
-msgid "Back to storyboard"
-msgstr "Kthehu te storyboard"
+#~ msgid "Back to storyboard"
+#~ msgstr "Kthehu te storyboard"
 
 msgid "Back to the latest"
 msgstr "Kthehu te e fundit"
@@ -5277,6 +5290,9 @@ msgstr "Parazgjedhja e librit"
 
 msgid "Book details"
 msgstr "Detajet e librit"
+
+msgid "Book file"
+msgstr "Skedari i librit"
 
 msgid "Book font"
 msgstr "Fonti i librit"
@@ -6380,6 +6396,9 @@ msgstr "Mbyll"
 
 msgid "Close {stepName} settings"
 msgstr "Mbyll cilësimet e {stepName}"
+
+msgid "Close book settings"
+msgstr "Mbyll cilësimet e librit"
 
 msgid "Close edit panel"
 msgstr "Mbyll panelin e redaktimit"
@@ -9093,6 +9112,9 @@ msgstr "Gjithçka tjetër është në rregull, ndaj mund të vazhdosh. Shfaqi p�
 msgid "Everything else is fine. Show them to create each one again, or try them all at once."
 msgstr "Gjithçka tjetër është në rregull. Shfaqi për të krijuar secilin përsëri, ose provoji të gjitha njëherësh."
 
+msgid "Everything for this book is in one folder."
+msgstr "Gjithçka për këtë libër është në një dosje."
+
 msgid "Everything goes in"
 msgstr "Gjithçka futet"
 
@@ -9240,11 +9262,20 @@ msgstr "Eksportoni librin e paketuar dhe artefaktet përkatëse për dorëzim."
 msgid "Export the part, then merge it into the full book"
 msgstr "Eksportoni pjesën, pastaj bashkojeni me librin e plotë"
 
+msgid "Export the project"
+msgstr "Eksporto projektin"
+
 msgid "Export the project again from ADT Studio, or choose another ZIP."
 msgstr "Eksportoni sërish projektin nga ADT Studio ose zgjidhni një ZIP tjetër."
 
 msgid "Export WebPub"
 msgstr "Eksporto WebPub"
+
+msgid "export zip archive backup"
+msgstr "eksporto zip arkiv kopje rezervë"
+
+msgid "export zip archive folder backup history recovery"
+msgstr "eksporto zip arkiv dosje kopje rezervë historiku rikuperim"
 
 msgid "Exported"
 msgstr "Eksportuar"
@@ -9785,6 +9816,9 @@ msgstr "Palos listën e faqeve"
 
 msgid "Folded errors decided. Variants: Banner layout × Banner tone."
 msgstr "Gabimet e palosura u vendosën. Variante: Paraqitja e banerit × Toni i banerit."
+
+msgid "Folder"
+msgstr "Dosja"
 
 msgid "Folder actions"
 msgstr "Veprimet e dosjes"
@@ -11630,6 +11664,9 @@ msgstr "Elemente që kërkojnë vëmendje: {count}"
 msgid "Its link is on the book's Sharing page."
 msgstr "Lidhja e tij është te faqja Ndarje e librit."
 
+msgid "Its name in your books folder."
+msgstr "Emri i saj në dosjen tuaj të librave."
+
 msgid "Its only part is <0>{kind}</0>. Parts of that kind are left out unless you put them back."
 msgstr "E vetmja pjesë e saj është <0>{kind}</0>. Pjesët e këtij lloji lihen jashtë përveç nëse i rikthen."
 
@@ -12073,6 +12110,9 @@ msgstr "Gjuha për t'u kontrolluar"
 
 msgid "Language to listen to"
 msgstr "Gjuha për të dëgjuar"
+
+msgid "language translate translation output"
+msgstr "gjuha përkthe përkthim dalje"
 
 msgid "Languages"
 msgstr "Gjuhët"
@@ -13274,8 +13314,11 @@ msgstr "Model"
 msgid "Model default"
 msgstr "E parazgjedhura e modelit"
 
-msgid "model llm image speech default"
-msgstr "model llm imazh zë parazgjedhje"
+#~ msgid "model llm image speech default"
+#~ msgstr "model llm imazh zë parazgjedhje"
+
+msgid "model llm image speech default api key credentials provider token openai gemini"
+msgstr "modeli llm imazh zë parazgjedhur çelës api kredenciale ofrues token openai gemini"
 
 msgid "Model overrides"
 msgstr "Mbivendosjet e modeleve"
@@ -14770,6 +14813,9 @@ msgstr "Nuk përfshihet"
 msgid "Not judged ({count})"
 msgstr "Të pagjykuara ({count})"
 
+msgid "Not known yet. Extract reads it from the PDF."
+msgstr "Ende nuk dihet. Hapi Nxirr e lexon nga PDF-ja."
+
 msgid "Not meaningful"
 msgstr "Pa kuptim"
 
@@ -15634,6 +15680,9 @@ msgstr "Hap imazhin origjinal për {place}"
 msgid "Open the page it follows"
 msgstr "Hap faqen që ndjek"
 
+msgid "Open the PDF"
+msgstr "Hap PDF-në"
+
 msgid "Open the preview in your web browser"
 msgstr "Hap pamjen paraprake në shfletuesin tënd"
 
@@ -15863,6 +15912,9 @@ msgstr "Provat origjinale ose vazhdimësia e regjistrimit nuk mund të verifikoh
 
 msgid "Original extraction data is missing or unreadable. Existing data is retained. Restore a verified book copy or import the PDF as a new book."
 msgstr "Të dhënat origjinale të nxjerrjes mungojnë ose janë të palexueshme. Të dhënat ekzistuese mbahen. Rivendosni një kopje të verifikuar të librit ose importojeni PDF-në si një libër të ri."
+
+msgid "Original file"
+msgstr "Skedari origjinal"
 
 msgid "Original image"
 msgstr "Imazhi origjinal"
@@ -16796,6 +16848,9 @@ msgstr "PDF dhe cilësimet"
 msgid "PDF can't be read: hide the re-run warning, one main action"
 msgstr "PDF nuk mund të lexohet: fshih paralajmërimin e ri-ekzekutimit, një veprim kryesor"
 
+msgid "pdf document file original pages"
+msgstr "pdf dokument skedar origjinal faqe"
+
 msgid "PDF Extraction"
 msgstr "Nxjerrja e PDF"
 
@@ -16999,8 +17054,8 @@ msgstr "Zgjidhni gjuhët në të cilat dëshironi të përktheni. Gjuha origjina
 msgid "Pick the layout"
 msgstr "Zgjidh paraqitjen"
 
-msgid "Pick the models this book uses instead of the app-wide defaults."
-msgstr "Zgjidhni modelet që përdor ky libër në vend të parazgjedhjeve të aplikacionit."
+#~ msgid "Pick the models this book uses instead of the app-wide defaults."
+#~ msgstr "Zgjidhni modelet që përdor ky libër në vend të parazgjedhjeve të aplikacionit."
 
 #. placeholder {0}: editingEntry.title
 msgid "Pick the page “{0}” opens on."
@@ -18412,6 +18467,9 @@ msgstr "Po lexohet struktura e librit…"
 
 msgid "Reading the PDF"
 msgstr "Po lexohet PDF-ja"
+
+msgid "Reading the PDF…"
+msgstr "Po lexohet PDF-ja…"
 
 msgid "Reading the title and author"
 msgstr "Po lexohen titulli dhe autori"
@@ -23228,6 +23286,9 @@ msgstr "E librit"
 msgid "The book's own language"
 msgstr "Gjuha e vetë librit"
 
+msgid "The book's own language and the ones added next to it."
+msgstr "Gjuha e vetë librit dhe ato që i shtohen pranë."
+
 msgid "The book's real state."
 msgstr "Gjendja reale e librit."
 
@@ -23306,8 +23367,11 @@ msgstr "Kopja dhe shkarkimi përfshijnë edhe udhëzuesin aktual, sepse udhëzue
 msgid "The copy could not be validated. The original book is unchanged. Check that other apps have closed it and that there is enough disk space, then retry."
 msgstr "Kopja nuk mund të verifikohej. Libri origjinal është i pandryshuar. Kontrolloni që aplikacionet e tjera ta kenë mbyllur dhe që të ketë hapësirë të mjaftueshme në disk, pastaj provoni përsëri."
 
-msgid "The credentials ADT Studio uses when it runs AI steps for this book."
-msgstr "Kredencialet që ADT Studio përdor kur ekzekuton hapat e IA për këtë libër."
+#~ msgid "The credentials ADT Studio uses when it runs AI steps for this book."
+#~ msgstr "Kredencialet që ADT Studio përdor kur ekzekuton hapat e IA për këtë libër."
+
+msgid "The credentials and models ADT Studio uses when it runs AI steps for this book."
+msgstr "Kredencialet dhe modelet që përdor ADT Studio kur ekzekuton hapat me IA për këtë libër."
 
 msgid "The credits page."
 msgstr "Faqja e krediteve."
@@ -23383,6 +23447,9 @@ msgstr "Skedari mund të jetë i dëmtuar ose i paplotë. Provo ta shkarkosh së
 
 msgid "The file the book was made from"
 msgstr "Skedari nga i cili u krijua libri"
+
+msgid "The file this book was made from. It never changes."
+msgstr "Skedari nga i cili u krijua ky libër. Ai nuk ndryshon kurrë."
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "Skedari që ngarkove dhe opsionet që zgjodhe nuk do të ruhen."
@@ -23730,6 +23797,9 @@ msgstr "Pjesët e vizatuara në faqe aty ku vendi i tyre dihet, secila me një e
 msgid "The PDF and the choices you made for this book will be lost. Nothing has been converted yet."
 msgstr "PDF-ja dhe zgjedhjet që bëtë për këtë libër do të humbasin. Ende nuk është konvertuar asgjë."
 
+msgid "The PDF could not be read."
+msgstr "PDF-ja nuk mund të lexohej."
+
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "PDF-ja ose cilësimet e nxjerrjes janë të pavlefshme. Kontrolloni skedarin dhe cilësimet përpara se të provoni përsëri."
 
@@ -23918,6 +23988,9 @@ msgstr "I njëjti botim në çdo gjuhë."
 
 msgid "The same language, so nothing is translated."
 msgstr "E njëjta gjuhë, prandaj nuk përkthehet asgjë."
+
+msgid "The same list as the Languages step; changing it here changes it there."
+msgstr "E njëjta listë si te hapi Gjuhët; ndryshimi këtu e ndryshon edhe atje."
 
 msgid "The same simulated setup with every variant on Current, for comparison."
 msgstr "I njëjti konfigurim i simuluar me çdo variant te Aktual, për krahasim."

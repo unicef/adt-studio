@@ -723,6 +723,10 @@ msgstr "{0} · вказівка для ШІ"
 msgid "{0} · AI instruction · {status}"
 msgstr "{0} · вказівка для ШІ · {status}"
 
+#. placeholder {0}: displayLang(normalizeLocale(bookLanguage))
+msgid "{0} · change it in Information."
+msgstr "{0} · змініть у розділі «Інформація»."
+
 #. placeholder {0}: dialog?.stepName ?? ""
 msgid "{0} · Detected"
 msgstr "{0} · виявлено"
@@ -2192,6 +2196,9 @@ msgstr "«{title}» — до завершення читачі бачитиму�
 msgid "{title} — your readers keep reading until this finishes."
 msgstr "«{title}» — доки це триває, ваші читачі можуть читати далі."
 
+msgid "{title} · for this book only"
+msgstr "{title} · лише для цієї книги"
+
 msgid "{title} is online."
 msgstr "Книга «{title}» доступна онлайн."
 
@@ -2794,6 +2801,9 @@ msgstr "90 днів"
 
 msgid "99+"
 msgstr "99+"
+
+msgid "A .zip with the PDF, every step's output and every version."
+msgstr "Архів .zip із PDF, результатами кожного кроку та всіма версіями."
 
 msgid "A · Classic"
 msgstr "A · Класичний"
@@ -3973,6 +3983,9 @@ msgstr "ШІ · інша мова"
 msgid "AI · running"
 msgstr "ШІ · виконується"
 
+msgid "AI access and models"
+msgstr "Доступ до ШІ та моделі"
+
 msgid "AI access set up for this book"
 msgstr "Доступ до ШІ налаштовано для цієї книги"
 
@@ -4578,8 +4591,8 @@ msgstr "Ключ API"
 msgid "API Key"
 msgstr "Ключ API"
 
-msgid "api key credentials provider token openai gemini"
-msgstr "ключ api облікові дані постачальник токен openai gemini"
+#~ msgid "api key credentials provider token openai gemini"
+#~ msgstr "ключ api облікові дані постачальник токен openai gemini"
 
 msgid "API key required"
 msgstr "Потрібен ключ API"
@@ -4969,8 +4982,8 @@ msgstr "«Назад» повертає на сторінку, на якій в�
 msgid "Back on the storyboard"
 msgstr "Знову на розкадруванні"
 
-msgid "Back to {fromStageName}"
-msgstr "Назад до «{fromStageName}»"
+#~ msgid "Back to {fromStageName}"
+#~ msgstr "Назад до «{fromStageName}»"
 
 msgid "Back to {stepName} settings"
 msgstr "Назад до налаштувань «{stepName}»"
@@ -5008,8 +5021,8 @@ msgstr "Назад до перегляду"
 msgid "Back to real data"
 msgstr "Назад до реальних даних"
 
-msgid "Back to storyboard"
-msgstr "Назад до розкадрування"
+#~ msgid "Back to storyboard"
+#~ msgstr "Назад до розкадрування"
 
 msgid "Back to the latest"
 msgstr "Назад до найновішого"
@@ -5276,6 +5289,9 @@ msgstr "Типово для книги"
 
 msgid "Book details"
 msgstr "Відомості про книгу"
+
+msgid "Book file"
+msgstr "Файл книги"
 
 msgid "Book font"
 msgstr "Шрифт книги"
@@ -6379,6 +6395,9 @@ msgstr "Закрити"
 
 msgid "Close {stepName} settings"
 msgstr "Закрити налаштування «{stepName}»"
+
+msgid "Close book settings"
+msgstr "Закрити налаштування книги"
 
 msgid "Close edit panel"
 msgstr "Закрити панель редагування"
@@ -9092,6 +9111,9 @@ msgstr "Усе інше в порядку, тож можна продовжув�
 msgid "Everything else is fine. Show them to create each one again, or try them all at once."
 msgstr "Усе інше в порядку. Покажіть їх, щоб створити кожен знову, або спробуйте всі одразу."
 
+msgid "Everything for this book is in one folder."
+msgstr "Усе для цієї книги зберігається в одній папці."
+
 msgid "Everything goes in"
 msgstr "Додається все"
 
@@ -9239,11 +9261,20 @@ msgstr "Експортуйте запаковану книгу та супутн
 msgid "Export the part, then merge it into the full book"
 msgstr "Експортуйте частину, а потім об'єднайте її з повною книгою"
 
+msgid "Export the project"
+msgstr "Експортувати проєкт"
+
 msgid "Export the project again from ADT Studio, or choose another ZIP."
 msgstr "Експортуйте проєкт з ADT Studio ще раз або виберіть інший ZIP."
 
 msgid "Export WebPub"
 msgstr "Експортувати WebPub"
+
+msgid "export zip archive backup"
+msgstr "експорт zip архів резервна копія"
+
+msgid "export zip archive folder backup history recovery"
+msgstr "експорт zip архів папка резервна копія історія відновлення"
 
 msgid "Exported"
 msgstr "Експортовано"
@@ -9784,6 +9815,9 @@ msgstr "Згорнути список сторінок"
 
 msgid "Folded errors decided. Variants: Banner layout × Banner tone."
 msgstr "Згорнуті помилки вирішено. Варіанти: макет банера × тон банера."
+
+msgid "Folder"
+msgstr "Папка"
 
 msgid "Folder actions"
 msgstr "Дії з папкою"
@@ -11629,6 +11663,9 @@ msgstr "Елементів, що потребують уваги: {count}"
 msgid "Its link is on the book's Sharing page."
 msgstr "Посилання — на сторінці «Спільний доступ» цієї книги."
 
+msgid "Its name in your books folder."
+msgstr "Її назва у вашій папці з книгами."
+
 msgid "Its only part is <0>{kind}</0>. Parts of that kind are left out unless you put them back."
 msgstr "Його єдина частина — <0>{kind}</0>. Частини такого виду виключаються, якщо ви їх не повернете."
 
@@ -12072,6 +12109,9 @@ msgstr "Мова для перевірки"
 
 msgid "Language to listen to"
 msgstr "Мова для прослуховування"
+
+msgid "language translate translation output"
+msgstr "мова перекласти переклад вивід"
 
 msgid "Languages"
 msgstr "Мови"
@@ -13273,8 +13313,11 @@ msgstr "Модель"
 msgid "Model default"
 msgstr "Типовий для моделі"
 
-msgid "model llm image speech default"
-msgstr "модель llm зображення мовлення типово"
+#~ msgid "model llm image speech default"
+#~ msgstr "модель llm зображення мовлення типово"
+
+msgid "model llm image speech default api key credentials provider token openai gemini"
+msgstr "модель llm зображення мовлення типова ключ api облікові дані постачальник токен openai gemini"
 
 msgid "Model overrides"
 msgstr "Власні моделі книги"
@@ -14769,6 +14812,9 @@ msgstr "Не включено"
 msgid "Not judged ({count})"
 msgstr "Не оцінено ({count})"
 
+msgid "Not known yet. Extract reads it from the PDF."
+msgstr "Ще невідома. Крок «Витяг» зчитує її з PDF."
+
 msgid "Not meaningful"
 msgstr "Не змістовне"
 
@@ -15633,6 +15679,9 @@ msgstr "Відкрити оригінальне зображення для {pla
 msgid "Open the page it follows"
 msgstr "Відкрити сторінку, яку воно продовжує"
 
+msgid "Open the PDF"
+msgstr "Відкрити PDF"
+
 msgid "Open the preview in your web browser"
 msgstr "Відкрити перегляд у веббраузері"
 
@@ -15862,6 +15911,9 @@ msgstr "Неможливо перевірити початкові дані аб
 
 msgid "Original extraction data is missing or unreadable. Existing data is retained. Restore a verified book copy or import the PDF as a new book."
 msgstr "Початкові дані видобування відсутні або їх не вдається прочитати. Наявні дані збережено. Відновіть перевірену копію книги або імпортуйте PDF як нову книгу."
+
+msgid "Original file"
+msgstr "Оригінальний файл"
 
 msgid "Original image"
 msgstr "Оригінальне зображення"
@@ -16795,6 +16847,9 @@ msgstr "PDF і налаштування"
 msgid "PDF can't be read: hide the re-run warning, one main action"
 msgstr "PDF не вдається прочитати: приховати попередження про повторний запуск, одна головна дія"
 
+msgid "pdf document file original pages"
+msgstr "pdf документ файл оригінал сторінки"
+
 msgid "PDF Extraction"
 msgstr "Видобування з PDF"
 
@@ -16998,8 +17053,8 @@ msgstr "Виберіть мови, якими потрібно переклас�
 msgid "Pick the layout"
 msgstr "Вибрати макет"
 
-msgid "Pick the models this book uses instead of the app-wide defaults."
-msgstr "Виберіть моделі, які ця книга використовує замість типових для всього застосунку."
+#~ msgid "Pick the models this book uses instead of the app-wide defaults."
+#~ msgstr "Виберіть моделі, які ця книга використовує замість типових для всього застосунку."
 
 #. placeholder {0}: editingEntry.title
 msgid "Pick the page “{0}” opens on."
@@ -18411,6 +18466,9 @@ msgstr "Читаємо будову книги…"
 
 msgid "Reading the PDF"
 msgstr "Читаємо PDF"
+
+msgid "Reading the PDF…"
+msgstr "Читання PDF…"
 
 msgid "Reading the title and author"
 msgstr "Читаємо назву й автора"
@@ -23227,6 +23285,9 @@ msgstr "Мова оригіналу"
 msgid "The book's own language"
 msgstr "Мова оригіналу"
 
+msgid "The book's own language and the ones added next to it."
+msgstr "Мова самої книги та мови, додані до неї."
+
 msgid "The book's real state."
 msgstr "Справжній стан книги."
 
@@ -23305,8 +23366,11 @@ msgstr "Скопійований і збережений запит також �
 msgid "The copy could not be validated. The original book is unchanged. Check that other apps have closed it and that there is enough disk space, then retry."
 msgstr "Не вдалося перевірити копію. Оригінальну книгу не змінено. Переконайтеся, що інші застосунки закрили її і що на диску достатньо місця, а потім повторіть спробу."
 
-msgid "The credentials ADT Studio uses when it runs AI steps for this book."
-msgstr "Облікові дані, які ADT Studio використовує, виконуючи кроки ШІ для цієї книги."
+#~ msgid "The credentials ADT Studio uses when it runs AI steps for this book."
+#~ msgstr "Облікові дані, які ADT Studio використовує, виконуючи кроки ШІ для цієї книги."
+
+msgid "The credentials and models ADT Studio uses when it runs AI steps for this book."
+msgstr "Облікові дані та моделі, які ADT Studio використовує для кроків ШІ в цій книзі."
 
 msgid "The credits page."
 msgstr "Сторінка з відомостями про видання."
@@ -23382,6 +23446,9 @@ msgstr "Можливо, файл пошкоджено або він неповн
 
 msgid "The file the book was made from"
 msgstr "Файл, з якого створено книгу"
+
+msgid "The file this book was made from. It never changes."
+msgstr "Файл, з якого створено цю книгу. Він ніколи не змінюється."
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "Файл, який ви додали, і параметри, які ви вибрали, не збережуться."
@@ -23729,6 +23796,9 @@ msgstr "Частини, намальовані на сторінці там, д�
 msgid "The PDF and the choices you made for this book will be lost. Nothing has been converted yet."
 msgstr "PDF і вибрані для цієї книги налаштування буде втрачено. Ще нічого не конвертовано."
 
+msgid "The PDF could not be read."
+msgstr "Не вдалося прочитати PDF."
+
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "PDF або налаштування видобування недійсні. Перевірте файл і налаштування, перш ніж спробувати ще раз."
 
@@ -23917,6 +23987,9 @@ msgstr "Те саме видання кожною мовою."
 
 msgid "The same language, so nothing is translated."
 msgstr "Мова та сама, тож нічого не перекладається."
+
+msgid "The same list as the Languages step; changing it here changes it there."
+msgstr "Той самий список, що й у кроці «Мови»; зміни тут діють і там."
 
 msgid "The same simulated setup with every variant on Current, for comparison."
 msgstr "Те саме змодельоване налаштування з усіма варіантами на «Поточному», для порівняння."

@@ -722,6 +722,10 @@ msgstr "{0} · AI instruction"
 msgid "{0} · AI instruction · {status}"
 msgstr "{0} · AI instruction · {status}"
 
+#. placeholder {0}: displayLang(normalizeLocale(bookLanguage))
+msgid "{0} · change it in Information."
+msgstr "{0} · change it in Information."
+
 #. placeholder {0}: dialog?.stepName ?? ""
 msgid "{0} · Detected"
 msgstr "{0} · Detected"
@@ -2191,6 +2195,9 @@ msgstr "{title} — readers stay on version {fromVersion} until this finishes."
 msgid "{title} — your readers keep reading until this finishes."
 msgstr "{title} — your readers keep reading until this finishes."
 
+msgid "{title} · for this book only"
+msgstr "{title} · for this book only"
+
 msgid "{title} is online."
 msgstr "{title} is online."
 
@@ -2793,6 +2800,9 @@ msgstr "90 days"
 
 msgid "99+"
 msgstr "99+"
+
+msgid "A .zip with the PDF, every step's output and every version."
+msgstr "A .zip with the PDF, every step's output and every version."
 
 msgid "A · Classic"
 msgstr "A · Classic"
@@ -3972,6 +3982,9 @@ msgstr "AI · other language"
 msgid "AI · running"
 msgstr "AI · running"
 
+msgid "AI access and models"
+msgstr "AI access and models"
+
 msgid "AI access set up for this book"
 msgstr "AI access set up for this book"
 
@@ -4577,8 +4590,8 @@ msgstr "API key"
 msgid "API Key"
 msgstr "API Key"
 
-msgid "api key credentials provider token openai gemini"
-msgstr "api key credentials provider token openai gemini"
+#~ msgid "api key credentials provider token openai gemini"
+#~ msgstr "api key credentials provider token openai gemini"
 
 msgid "API key required"
 msgstr "API key required"
@@ -4968,8 +4981,8 @@ msgstr "Back lands on the page you were on; a finished run pops a toast with a w
 msgid "Back on the storyboard"
 msgstr "Back on the storyboard"
 
-msgid "Back to {fromStageName}"
-msgstr "Back to {fromStageName}"
+#~ msgid "Back to {fromStageName}"
+#~ msgstr "Back to {fromStageName}"
 
 msgid "Back to {stepName} settings"
 msgstr "Back to {stepName} settings"
@@ -5007,8 +5020,8 @@ msgstr "Back to preview"
 msgid "Back to real data"
 msgstr "Back to real data"
 
-msgid "Back to storyboard"
-msgstr "Back to storyboard"
+#~ msgid "Back to storyboard"
+#~ msgstr "Back to storyboard"
 
 msgid "Back to the latest"
 msgstr "Back to the latest"
@@ -5275,6 +5288,9 @@ msgstr "Book default"
 
 msgid "Book details"
 msgstr "Book details"
+
+msgid "Book file"
+msgstr "Book file"
 
 msgid "Book font"
 msgstr "Book font"
@@ -6378,6 +6394,9 @@ msgstr "Close"
 
 msgid "Close {stepName} settings"
 msgstr "Close {stepName} settings"
+
+msgid "Close book settings"
+msgstr "Close book settings"
 
 msgid "Close edit panel"
 msgstr "Close edit panel"
@@ -9091,6 +9110,9 @@ msgstr "Everything else is fine, so you can keep going. Show them to see which o
 msgid "Everything else is fine. Show them to create each one again, or try them all at once."
 msgstr "Everything else is fine. Show them to create each one again, or try them all at once."
 
+msgid "Everything for this book is in one folder."
+msgstr "Everything for this book is in one folder."
+
 msgid "Everything goes in"
 msgstr "Everything goes in"
 
@@ -9238,11 +9260,20 @@ msgstr "Export the packaged book and related artifacts for delivery."
 msgid "Export the part, then merge it into the full book"
 msgstr "Export the part, then merge it into the full book"
 
+msgid "Export the project"
+msgstr "Export the project"
+
 msgid "Export the project again from ADT Studio, or choose another ZIP."
 msgstr "Export the project again from ADT Studio, or choose another ZIP."
 
 msgid "Export WebPub"
 msgstr "Export WebPub"
+
+msgid "export zip archive backup"
+msgstr "export zip archive backup"
+
+msgid "export zip archive folder backup history recovery"
+msgstr "export zip archive folder backup history recovery"
 
 msgid "Exported"
 msgstr "Exported"
@@ -9783,6 +9814,9 @@ msgstr "Fold the page list"
 
 msgid "Folded errors decided. Variants: Banner layout × Banner tone."
 msgstr "Folded errors decided. Variants: Banner layout × Banner tone."
+
+msgid "Folder"
+msgstr "Folder"
 
 msgid "Folder actions"
 msgstr "Folder actions"
@@ -11628,6 +11662,9 @@ msgstr "Items needing attention: {count}"
 msgid "Its link is on the book's Sharing page."
 msgstr "Its link is on the book's Sharing page."
 
+msgid "Its name in your books folder."
+msgstr "Its name in your books folder."
+
 msgid "Its only part is <0>{kind}</0>. Parts of that kind are left out unless you put them back."
 msgstr "Its only part is <0>{kind}</0>. Parts of that kind are left out unless you put them back."
 
@@ -12071,6 +12108,9 @@ msgstr "Language to check"
 
 msgid "Language to listen to"
 msgstr "Language to listen to"
+
+msgid "language translate translation output"
+msgstr "language translate translation output"
 
 msgid "Languages"
 msgstr "Languages"
@@ -13272,8 +13312,11 @@ msgstr "Model"
 msgid "Model default"
 msgstr "Model default"
 
-msgid "model llm image speech default"
-msgstr "model llm image speech default"
+#~ msgid "model llm image speech default"
+#~ msgstr "model llm image speech default"
+
+msgid "model llm image speech default api key credentials provider token openai gemini"
+msgstr "model llm image speech default api key credentials provider token openai gemini"
 
 msgid "Model overrides"
 msgstr "Model overrides"
@@ -14768,6 +14811,9 @@ msgstr "Not included"
 msgid "Not judged ({count})"
 msgstr "Not judged ({count})"
 
+msgid "Not known yet. Extract reads it from the PDF."
+msgstr "Not known yet. Extract reads it from the PDF."
+
 msgid "Not meaningful"
 msgstr "Not meaningful"
 
@@ -15632,6 +15678,9 @@ msgstr "Open the original image for {place}"
 msgid "Open the page it follows"
 msgstr "Open the page it follows"
 
+msgid "Open the PDF"
+msgstr "Open the PDF"
+
 msgid "Open the preview in your web browser"
 msgstr "Open the preview in your web browser"
 
@@ -15861,6 +15910,9 @@ msgstr "Original evidence or record continuity cannot be verified"
 
 msgid "Original extraction data is missing or unreadable. Existing data is retained. Restore a verified book copy or import the PDF as a new book."
 msgstr "Original extraction data is missing or unreadable. Existing data is retained. Restore a verified book copy or import the PDF as a new book."
+
+msgid "Original file"
+msgstr "Original file"
 
 msgid "Original image"
 msgstr "Original image"
@@ -16794,6 +16846,9 @@ msgstr "PDF and settings"
 msgid "PDF can't be read: hide the re-run warning, one main action"
 msgstr "PDF can't be read: hide the re-run warning, one main action"
 
+msgid "pdf document file original pages"
+msgstr "pdf document file original pages"
+
 msgid "PDF Extraction"
 msgstr "PDF Extraction"
 
@@ -16997,8 +17052,8 @@ msgstr "Pick the languages you want to translate to. The book's original languag
 msgid "Pick the layout"
 msgstr "Pick the layout"
 
-msgid "Pick the models this book uses instead of the app-wide defaults."
-msgstr "Pick the models this book uses instead of the app-wide defaults."
+#~ msgid "Pick the models this book uses instead of the app-wide defaults."
+#~ msgstr "Pick the models this book uses instead of the app-wide defaults."
 
 #. placeholder {0}: editingEntry.title
 msgid "Pick the page “{0}” opens on."
@@ -18410,6 +18465,9 @@ msgstr "Reading the book's structure…"
 
 msgid "Reading the PDF"
 msgstr "Reading the PDF"
+
+msgid "Reading the PDF…"
+msgstr "Reading the PDF…"
 
 msgid "Reading the title and author"
 msgstr "Reading the title and author"
@@ -23226,6 +23284,9 @@ msgstr "The book's own"
 msgid "The book's own language"
 msgstr "The book's own language"
 
+msgid "The book's own language and the ones added next to it."
+msgstr "The book's own language and the ones added next to it."
+
 msgid "The book's real state."
 msgstr "The book's real state."
 
@@ -23304,8 +23365,11 @@ msgstr "The copy and the download also include the current guide, because this a
 msgid "The copy could not be validated. The original book is unchanged. Check that other apps have closed it and that there is enough disk space, then retry."
 msgstr "The copy could not be validated. The original book is unchanged. Check that other apps have closed it and that there is enough disk space, then retry."
 
-msgid "The credentials ADT Studio uses when it runs AI steps for this book."
-msgstr "The credentials ADT Studio uses when it runs AI steps for this book."
+#~ msgid "The credentials ADT Studio uses when it runs AI steps for this book."
+#~ msgstr "The credentials ADT Studio uses when it runs AI steps for this book."
+
+msgid "The credentials and models ADT Studio uses when it runs AI steps for this book."
+msgstr "The credentials and models ADT Studio uses when it runs AI steps for this book."
 
 msgid "The credits page."
 msgstr "The credits page."
@@ -23381,6 +23445,9 @@ msgstr "The file may be damaged or incomplete. Try downloading it again from the
 
 msgid "The file the book was made from"
 msgstr "The file the book was made from"
+
+msgid "The file this book was made from. It never changes."
+msgstr "The file this book was made from. It never changes."
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "The file you uploaded and the options you picked won't be kept."
@@ -23728,6 +23795,9 @@ msgstr "The parts drawn on the page where their place is known, each with a labe
 msgid "The PDF and the choices you made for this book will be lost. Nothing has been converted yet."
 msgstr "The PDF and the choices you made for this book will be lost. Nothing has been converted yet."
 
+msgid "The PDF could not be read."
+msgstr "The PDF could not be read."
+
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 
@@ -23916,6 +23986,9 @@ msgstr "The same edition in every language."
 
 msgid "The same language, so nothing is translated."
 msgstr "The same language, so nothing is translated."
+
+msgid "The same list as the Languages step; changing it here changes it there."
+msgstr "The same list as the Languages step; changing it here changes it there."
 
 msgid "The same simulated setup with every variant on Current, for comparison."
 msgstr "The same simulated setup with every variant on Current, for comparison."

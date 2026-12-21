@@ -67,6 +67,11 @@ export interface UnsavedNavigationInput {
   /** Tabs whose edits live only in memory until the tab is left. */
   ephemeralDirtyTabs: Iterable<string>
   dirtyScopes?: Iterable<FloatingSaveScope | undefined>
+  /**
+   * The guard of a window that lives in a search key over the current screen (Book settings): closing it or
+   * showing another of its sections leaves its edits, whatever the screen below does.
+   */
+  overlayKey?: string
 }
 
 function searchValue(location: NavigationLocation, key: string): string | undefined {
@@ -81,8 +86,10 @@ export function shouldBlockNavigation({
   hasUnsaved,
   ephemeralDirtyTabs,
   dirtyScopes = [],
+  overlayKey,
 }: UnsavedNavigationInput): boolean {
   if (!hasUnsaved) return false
+  if (overlayKey) return current.pathname !== next.pathname || searchValue(current, overlayKey) !== searchValue(next, overlayKey)
 
   const from = guardLocation(current)
   const to = guardLocation(next)

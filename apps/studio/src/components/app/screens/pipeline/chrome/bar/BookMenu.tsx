@@ -36,8 +36,9 @@ export function BookMenu({ label }: { label: string }) {
   }, [label, coverSrc])
 
   const pick = (action: () => void) => () => {
-    setOpen(false)
+    // First the action: it reads which menu it was opened from.
     action()
+    setOpen(false)
   }
 
   return (
@@ -66,7 +67,7 @@ export function BookMenu({ label }: { label: string }) {
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-1.5">
-        <div className="flex gap-2.5 border-b px-2 pb-2.5 pt-1.5">
+        <button type="button" onClick={pick(nav.openBookInfo)} className="flex w-full gap-2.5 rounded-md px-2 pb-2.5 pt-1.5 text-left transition-colors duration-150 outline-none hover:bg-muted focus-visible:bg-muted">
           {book && (
             <span className="h-11 w-8 shrink-0 overflow-hidden rounded-[4px] shadow-[0_1px_3px_rgb(0_0_0/0.2)] [&>div]:rounded-[4px] [&>div]:border-0">
               <BookCover title={title} author={book.authors.join(", ")} cover={deriveCover(book)} fit="cover" keep />
@@ -81,8 +82,8 @@ export function BookMenu({ label }: { label: string }) {
               </span>
             )}
           </span>
-        </div>
-        <div className="flex flex-col pt-1">
+        </button>
+        <div className="mt-1 flex flex-col border-t pt-1">
           {inMenu && screenSettings && (
             <>
               <button type="button" className={cn(itemClassName, "font-medium")} onClick={pick(screenSettings.onOpen)}>

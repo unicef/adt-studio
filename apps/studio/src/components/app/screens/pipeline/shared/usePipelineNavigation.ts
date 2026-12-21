@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import { getVariant } from "@/components/app/lab/variants"
+import { openBookSettingsSurface } from "@/components/app/screens/pipeline/book-settings/bookSettingsSurface"
 import { DEFAULT_BOOK_SETTINGS_SECTION } from "@/components/app/screens/pipeline/book-settings/sections"
 import { isStepSettingsSlug } from "@/components/app/screens/pipeline/settings/slugs"
 import { defaultDialogTab, isDialogTab } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/stepLevels"
@@ -61,11 +62,7 @@ export function usePipelineNavigation(label: string): PipelineNavigation {
     }
 
     const openBookSettings = (section: string, anchor?: string) => {
-      void navigate({
-        to: "/pipeline/$label/settings/$section",
-        params: { label, section },
-        hash: anchor,
-      })
+      openBookSettingsSurface(router, section, anchor)
     }
 
     // Every step's settings, the storyboard's included, open as a dialog over that step.

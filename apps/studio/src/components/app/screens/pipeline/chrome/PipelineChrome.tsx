@@ -16,6 +16,7 @@ import { DockHandle } from "./DockHandle"
 import { WorkspaceTopBar } from "./WorkspaceTopBar"
 import { BarLocation, type BarLocationData } from "./bar/BarLocation"
 import { ExportWatcherProvider, useExportWatcherSetup } from "@/hooks/use-export-watcher"
+import { BookSettingsHost } from "@/components/app/screens/pipeline/book-settings/BookSettingsDialog"
 import { PreviewHost } from "@/components/app/screens/pipeline/preview/surfaces/PreviewHost"
 
 export interface TopBarTone {
@@ -199,15 +200,10 @@ export function PipelineChrome({ label, children }: { label: string; children: R
         <div {...chrome} data-step-card={(section != null && hasPickedChrome(section)) || undefined} className="shrink-0">
           <WorkspaceTopBar label={label} section={section} stage={tone.stage} slotRefs={slotRefs} />
         </div>
-        {section === "settings" || section === "info" ? (
-          <main id="pipeline-canvas" tabIndex={-1} className="relative min-h-0 flex-1 outline-none">
-            {children}
-          </main>
-        ) : (
-          <div className="relative min-h-0 flex-1">{children}</div>
-        )}
-        {section !== "settings" && <PersistentDock label={label} section={section} />}
+        <div className="relative min-h-0 flex-1">{children}</div>
+        <PersistentDock label={label} section={section} />
         <PreviewHost label={label} />
+        <BookSettingsHost label={label} />
       </div>
     </ExportWatcherProvider>
     </ChromeContext.Provider>

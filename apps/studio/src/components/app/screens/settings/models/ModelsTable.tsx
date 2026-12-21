@@ -26,12 +26,12 @@ import {
 const CELL = "px-4 py-2.5 align-middle max-md:block max-md:px-[18px] max-md:py-1.5"
 const ROW = "transition-colors duration-150 ease-out max-md:block max-md:py-2"
 
-function GroupRow({ id, children }: { id?: string; children: ReactNode }) {
+function GroupRow({ columns, id, children }: { columns: number; id?: string; children: ReactNode }) {
   return (
     <tr id={id} className="scroll-mt-24 max-md:block">
       <th
         scope="colgroup"
-        colSpan={5}
+        colSpan={columns}
         className="border-t bg-muted/30 px-4 py-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground max-md:block max-md:px-[18px]"
       >
         {children}
@@ -42,7 +42,8 @@ function GroupRow({ id, children }: { id?: string; children: ReactNode }) {
 
 export function ModelsTable(props: ModelsTableProps) {
   const { t } = useLingui()
-  const { llm, specialized, tasks } = props
+  const { llm, specialized, tasks, compact = false } = props
+  const columns = compact ? 4 : 5
   useModelsFloatingSave(props)
   const specializedItems = useSpecializedItems(specialized)
   const effortLabel = useEffortLabel()
@@ -157,12 +158,12 @@ export function ModelsTable(props: ModelsTableProps) {
           </p>
         )}
 
-        <table className="w-full table-fixed border-collapse text-left max-md:block">
+        <table className={cn("w-full table-fixed border-collapse text-left max-md:block", compact && "[&_td]:px-3 [&_th]:px-3")}>
           <colgroup>
-            <col className="w-[26%]" />
-            <col />
-            <col className="w-[300px]" />
-            <col className="w-[180px]" />
+            <col className={compact ? undefined : "w-[26%]"} />
+            {!compact && <col />}
+            <col className={compact ? "w-[258px]" : "w-[300px]"} />
+            <col className={compact ? "w-[166px]" : "w-[180px]"} />
             <col className="w-14" />
           </colgroup>
           <thead className="max-md:hidden">
@@ -170,9 +171,11 @@ export function ModelsTable(props: ModelsTableProps) {
               <th scope="col" className="px-4 py-3 font-semibold">
                 <Trans>Task</Trans>
               </th>
-              <th scope="col" className="px-4 py-3 font-semibold">
-                <Trans>Prompts</Trans>
-              </th>
+              {!compact && (
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  <Trans>Prompts</Trans>
+                </th>
+              )}
               <th scope="col" className="px-4 py-3 font-semibold">
                 <Trans>Model</Trans>
               </th>
@@ -217,9 +220,11 @@ export function ModelsTable(props: ModelsTableProps) {
                     </span>
                   </label>
                 </td>
-                <td className={cn(CELL, "text-[12px] tabular-nums text-muted-foreground")}>
-                  <Plural value={inheritCount} one="# task inherits it" other="# tasks inherit it" />
-                </td>
+                {!compact && (
+                  <td className={cn(CELL, "text-[12px] tabular-nums text-muted-foreground")}>
+                    <Plural value={inheritCount} one="# task inherits it" other="# tasks inherit it" />
+                  </td>
+                )}
                 <td className={CELL}>
                   <ModelSelect
                     inputId="app-default-model"
@@ -256,7 +261,7 @@ export function ModelsTable(props: ModelsTableProps) {
             <tbody className="max-md:block" aria-hidden="true">
               {[0, 1, 2, 3].map((index) => (
                 <tr key={index} className="border-t border-border/60 max-md:block">
-                  <td colSpan={5} className="px-4 py-3 max-md:block">
+                  <td colSpan={columns} className="px-4 py-3 max-md:block">
                     <div className="h-8 animate-pulse rounded-lg bg-muted/60 motion-reduce:animate-none" />
                   </td>
                 </tr>
@@ -266,7 +271,7 @@ export function ModelsTable(props: ModelsTableProps) {
 
           {visibleGroups.map((group) => (
             <tbody key={group.stage} className="max-md:block">
-              <GroupRow id={group.stage === tasks.groups[0]?.stage ? SETTINGS_ANCHORS.taskModels : undefined}>
+              <GroupRow columns={columns} id={group.stage === tasks.groups[0]?.stage ? SETTINGS_ANCHORS.taskModels : undefined}>
                 <Highlight text={group.label} query={query} />
               </GroupRow>
               {group.tasks.map((task) => {
@@ -291,10 +296,13 @@ export function ModelsTable(props: ModelsTableProps) {
                           <Highlight text={label} query={query} />
                         </span>
                       </label>
+                      {compact && <PromptNames prompts={task.prompts} query={query} />}
                     </td>
-                    <td className={CELL}>
-                      <PromptNames prompts={task.prompts} query={query} />
-                    </td>
+                    {!compact && (
+                      <td className={CELL}>
+                        <PromptNames prompts={task.prompts} query={query} />
+                      </td>
+                    )}
                     <td className={CELL}>
                       <ModelSelect
                         inputId={inputId}
@@ -346,7 +354,7 @@ export function ModelsTable(props: ModelsTableProps) {
 
           {visibleSpecialized.length > 0 && (
             <tbody className="max-md:block">
-              <GroupRow>
+              <GroupRow columns={columns}>
                 <Highlight text={specializedLabel} query={query} />
               </GroupRow>
               {visibleSpecialized.map((item, index) => (
@@ -376,9 +384,11 @@ export function ModelsTable(props: ModelsTableProps) {
                       {item.info && <InfoTooltip content={item.info} />}
                     </div>
                   </td>
-                  <td className={cn(CELL, "text-[12px] text-muted-foreground")}>
-                    <Highlight text={item.usedBy.join(" · ")} query={query} />
-                  </td>
+                  {!compact && (
+                    <td className={cn(CELL, "text-[12px] text-muted-foreground")}>
+                      <Highlight text={item.usedBy.join(" · ")} query={query} />
+                    </td>
+                  )}
                   <td className={CELL}>
                     <ModelSelect
                       inputId={item.inputId}
@@ -405,7 +415,7 @@ export function ModelsTable(props: ModelsTableProps) {
           {query && shown === 0 && (
             <tbody className="max-md:block">
               <tr className="border-t max-md:block">
-                <td colSpan={5} className="px-4 py-12 text-center max-md:block">
+                <td colSpan={columns} className="px-4 py-12 text-center max-md:block">
                   <p className="text-[13px] font-medium">
                     <Trans>No tasks, prompts or models match “{search}”.</Trans>
                   </p>
