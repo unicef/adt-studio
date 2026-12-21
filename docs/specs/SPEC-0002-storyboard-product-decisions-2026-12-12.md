@@ -112,13 +112,29 @@ restores, and what happens to the edited version, are unchanged.
 
 If every page will be regenerated, Save & Re-run saves and runs with no dialog,
 as today. If any page would be kept, the same Re-run dialog opens first. Cancel
-saves nothing and runs nothing, and the unsaved settings stay on screen. Plain
-Save is unchanged.
+saves nothing and runs nothing, and the unsaved settings stay on screen. The
+13 December follow-up below supersedes the initial “Plain Save is unchanged” line.
 
 Replaces, in the 6 December reply (C1): “The existing Save & Re-run button stays
 as it is.” The rest of C1 is unchanged: a plain Save followed later by a section
 Re-render are separate steps, and cancelling the Re-render leaves the prompt
 saved.
+
+**Follow-up of 13 December — plain Save and Save & leave.**
+[Elias answered the concrete Settings question](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421)
+and recorded it in the second commit of [#1371](https://github.com/unicef/adt-studio/pull/1371):
+
+- Plain **Save** is available on every Storyboard Settings tab, including General
+  and rendering templates. It saves without a run or dialog, in the existing
+  Settings save bar; nothing is added to the Storyboard top bar.
+- When a run would require confirmation, the existing leave guard saves without
+  running, labelled **Save & leave**, never Save & Re-run. Cancel saves nothing;
+  zero-work Re-run stays disabled.
+- **Technical safety caveat explicitly authorized by Elias:** check preview/export
+  while old pages remain in the prior fixed/reflowable layout. If saving the new
+  layout alone is unsafe, keep that setting on Save & Re-run and explain it in
+  the implementation PR. The amendment specifies the source-based exception;
+  it is not permission to remove plain Save for unrelated settings.
 
 ### 7. Old blank pages are not protected
 

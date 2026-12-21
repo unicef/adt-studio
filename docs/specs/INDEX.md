@@ -46,8 +46,11 @@ exception supplies no human approval or release permission. Same draft PRs
 [#1312](https://github.com/unicef/adt-studio/pull/1312) remain the delivery vehicles.
 Alexey approved #1312 at9a6fad58 and accepted its full-draft format; new product
 corrections require re-review. Elias's December12 comments are conditional direction,
-not final GitHub approval. The pending Settings Save-only availability question is
-linked in the amendment. All35SB criteria remain unchecked.
+not final GitHub approval. The [13 December Settings answer](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421)
+settles plain Save and conditional Save & leave, with the authorized layout-safety
+exception. The revised contract also separates resolved run inputs from live
+publication guards. All 35 SB criteria remain unchecked; renewed technical and
+product review of this revision remains required.
 
 Preservation and reuse retain separate ownership/code, but **must reach users in
 the same release**: merge #1310→#1312→#1309→#1313, with no beta between the
