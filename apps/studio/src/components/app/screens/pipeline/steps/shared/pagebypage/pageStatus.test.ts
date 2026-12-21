@@ -16,8 +16,8 @@ describe("pickPageStatus", () => {
 })
 
 describe("missingStatus", () => {
-  it("waits while a run goes and is partial once it stops", () => {
-    expect(missingStatus(true)).toBe("waiting")
+  it("spins while a run goes, as develop does on every page not done yet, and is partial once it stops", () => {
+    expect(missingStatus(true)).toBe("now")
     expect(missingStatus(false)).toBe("partial")
   })
 })

@@ -108,3 +108,8 @@ export function typeAheadIndex(entries: readonly RailEntry[], typed: string, fro
   }
   return -1
 }
+
+/** A page's run mark while Storyboard builds: as develop's storyboard (StoryboardIndex), every page not built yet spins. */
+export function buildingState(page: { hasRendering: boolean; isDiscarded?: boolean }, storyboardRunning: boolean): RailState | undefined {
+  return storyboardRunning && !page.hasRendering && !page.isDiscarded ? "running" : undefined
+}

@@ -17,10 +17,10 @@ export function pickPageStatus(...statuses: (PageStatus | null | undefined | fal
 
 
 /**
- * A page with items that have no result yet (fallback 2b, results figma "Page status"): while a run goes they
- * are still coming, so the page waits (grey ring); once it stops they are missing (amber dot). No per-page
- * "now" until the run reports which page it is on (ledger B10).
+ * A page with items that have no result yet (results figma "Page status"): while a run goes they are still
+ * coming, so the page spins like every page develop's storyboard has not built yet (user, 21 Dec: "spin on
+ * all"); once the run stops they are missing (amber dot).
  */
-export function missingStatus(running: boolean): "waiting" | "partial" {
-  return running ? "waiting" : "partial"
+export function missingStatus(running: boolean): "now" | "partial" {
+  return running ? "now" : "partial"
 }

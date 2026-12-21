@@ -14,7 +14,7 @@ import type { PipelinePage } from "@/components/app/screens/pipeline/shared/useP
 import type { RailTab } from "./PagesRail"
 import { Rail } from "./Rail"
 import type { RailPreview } from "./RailPreviewCard"
-import type { RailEntry, RailState } from "./railModel"
+import { buildingState, type RailEntry, type RailState } from "./railModel"
 import { groupQuizzesByPage } from "./railOrder"
 import { shotWidthFor } from "./railSizes"
 import { storyboardThumb } from "./storyboardThumb"
@@ -47,7 +47,7 @@ function useSimStates(label: string, pages: readonly PipelinePage[]): Map<string
     const from = Math.ceil(pages.length * 0.25)
     pages.forEach((page, index) => {
       if (page.isDiscarded) return
-      if (sbsim === "building" && index >= from) states.set(page.pageId, index === from ? "running" : "waiting")
+      if (sbsim === "building" && index >= from) states.set(page.pageId, "running")
       if (sbsim === "failed" && index % 4 === 2) states.set(page.pageId, "failed")
     })
     return states
@@ -87,12 +87,11 @@ export function StoryboardRail({
 
   const entries = useMemo<RailEntry[]>(() => {
     const byPage = groupQuizzesByPage([...quizzes])
-    const firstUnbuilt = storyboardRunning ? pages.find((page) => !page.hasRendering && !page.isDiscarded)?.pageId : undefined
     const out: RailEntry[] = []
     for (const page of pages) {
       let state: RailState | undefined
       if (rebuild.rebuilding.has(page.pageId)) state = "running"
-      else if (storyboardRunning && !page.hasRendering && !page.isDiscarded) state = page.pageId === firstUnbuilt ? "running" : "waiting"
+      else if (buildingState(page, storyboardRunning)) state = buildingState(page, storyboardRunning)
       else if (failedIds.has(page.pageId)) state = "failed"
       else if (outdatedPageIds.has(page.pageId)) state = "stale"
       state = sim?.get(page.pageId) ?? state

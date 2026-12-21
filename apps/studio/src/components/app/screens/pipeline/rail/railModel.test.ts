@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { filterMatch, matchesNeedle, splitMatch, typeAheadIndex, type RailEntry } from "./railModel"
+import { buildingState, filterMatch, matchesNeedle, splitMatch, typeAheadIndex, type RailEntry } from "./railModel"
 
 const page = (n: number, text = ""): RailEntry => ({ key: `p${n}`, kind: "page", title: `Page ${n}`, pageNumber: n, text })
 
@@ -47,5 +47,13 @@ describe("splitMatch", () => {
   it("splits around the match and skips numbers", () => {
     expect(splitMatch("The raven flew", "raven")).toEqual(["The ", "raven", " flew"])
     expect(splitMatch("Page 12", "12")).toBeNull()
+  })
+})
+
+describe("buildingState (user, 21 Dec: spin on all, as develop)", () => {
+  it("spins on every page not built yet while Storyboard runs, not only the first", () => {
+    const pages = [{ hasRendering: true }, { hasRendering: false }, { hasRendering: false }, { hasRendering: false, isDiscarded: true }]
+    expect(pages.map((page) => buildingState(page, true))).toEqual([undefined, "running", "running", undefined])
+    expect(pages.map((page) => buildingState(page, false))).toEqual([undefined, undefined, undefined, undefined])
   })
 })

@@ -185,7 +185,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
               : group.rows.some((row) => row.state === "missing")
                 ? { status: "partial" as const, statusLabel: t`Some texts have no clip yet` }
                 : group.rows.some((row) => row.state === "waiting")
-                  ? { status: "waiting" as const, statusLabel: t`Waiting for audio` }
+                  ? { status: "now" as const, statusLabel: t`Waiting for audio` }
                   : {}),
             edited: group.rows.some((row) => isEdited(row.id)),
           })),
