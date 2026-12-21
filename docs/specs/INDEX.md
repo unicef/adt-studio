@@ -36,7 +36,7 @@ is separately **in-review**, as recorded in SPEC-0002's `amendments` front matte
 Its GitHub PR remains draft and the amendment is unapproved.
 The original approved status/approvers do not approve this proposal. It records
 [Elias's A1–A4 decisions supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md)
-and [his 12 December decisions on where that status appears in Studio](SPEC-0002-storyboard-product-decisions-2026-12-12.md),
+and [his 12–13 December decisions on Studio controls, blank pages and Settings](SPEC-0002-storyboard-product-decisions-2026-12-12.md),
 with concrete proposed API/storage/delivery rules and unchecked SB-AC-1–12
 (including separately checkable children of 6/8/10). Alexey
 (@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives amendment
@@ -44,8 +44,8 @@ product sign-off. Kemal authorized local corrections while review continues; tha
 exception supplies no human approval or release permission. Same draft PRs
 [#1310](https://github.com/unicef/adt-studio/pull/1310) and
 [#1312](https://github.com/unicef/adt-studio/pull/1312) remain the delivery vehicles.
-Alexey approved #1312 at9a6fad58 and accepted its full-draft format; new product
-corrections require re-review. Elias's December12 comments are conditional direction,
+Alexey approved #1312 at `9a6fad58` and accepted its full-draft format; new product
+corrections require re-review. Elias's 12 December comments are conditional direction,
 not final GitHub approval. The [13 December Settings answer](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421)
 settles plain Save and conditional Save & leave, with the authorized layout-safety
 exception. The revised contract also separates resolved run inputs from live

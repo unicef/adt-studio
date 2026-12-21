@@ -5,8 +5,9 @@ Elias's decisions on the open product sign-off questions for the
 how the protection of old and edited pages appears in Studio, what happens to
 old pages left blank by a merge, the wording, and the release. They were given in
 Elias's working session on 12 December 2026, after a run of the PR #1312 build on
-an existing book. Sentences in quotation marks are Elias's own words; the rest is
-the summary he confirmed in that session.
+an existing book. Sentences in quotation marks are Elias's own words. The decisions and scenario
+table below reproduce his supplied record; the opening coherence note and labelled
+incorporation note are editorial reconciliation, not additional product quotations.
 
 Decisions 1–5 change placement and action feedback; decision 6 changes when
 Settings confirmation occurs. Decision 7 changes effective legacy-blank work/protection
@@ -120,21 +121,22 @@ as it is.” The rest of C1 is unchanged: a plain Save followed later by a secti
 Re-render are separate steps, and cancelling the Re-render leaves the prompt
 saved.
 
-**Follow-up of 13 December — plain Save and Save & leave.**
-[Elias answered the concrete Settings question](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421)
-and recorded it in the second commit of [#1371](https://github.com/unicef/adt-studio/pull/1371):
+**Follow-up of 13 December: plain Save on every Storyboard Settings tab.**
+[Kemal pointed out](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7662322709)
+that the General and rendering-template tabs offer only Save & Re-run, so on an
+old book a changed setting could not be kept without regenerating every page.
+He recommended showing the existing plain Save on every Storyboard Settings
+tab, and letting Save & leave save without a run when the confirmation would
+be needed. Elias approved on 13 December:
 
-- Plain **Save** is available on every Storyboard Settings tab, including General
-  and rendering templates. It saves without a run or dialog, in the existing
-  Settings save bar; nothing is added to the Storyboard top bar.
-- When a run would require confirmation, the existing leave guard saves without
-  running, labelled **Save & leave**, never Save & Re-run. Cancel saves nothing;
-  zero-work Re-run stays disabled.
-- **Technical safety caveat explicitly authorized by Elias:** check preview/export
-  while old pages remain in the prior fixed/reflowable layout. If saving the new
-  layout alone is unsafe, keep that setting on Save & Re-run and explain it in
-  the implementation PR. The amendment specifies the source-based exception;
-  it is not permission to remove plain Save for unrelated settings.
+> “I approve and agree with the button to just save settings without running.”
+
+- Plain Save is on every Storyboard Settings tab. It saves and runs nothing.
+- Leaving with unsaved changes and choosing to save does the same when a run
+  would need the dialog. That button reads “Save & leave”, never
+  “Save & Re-run”.
+- Nothing is added to the Storyboard top bar: the button is in the existing
+  save bar in Settings.
 
 ### 7. Old blank pages are not protected
 
@@ -204,7 +206,7 @@ describe the contract in the amendment and have not been run.
 - **This amendment (#1310)** is updated in the same change: the summary under
   its opening paragraph, the decision ledger, the wording table, the
   existing-book, Revert, Settings and legacy-blank paragraphs, SB-AC-1, 3, 4,
-  6.7, 7, 9, 10.5, 10.6 and 12, the test matrix, the slices and the release
+  5, 6.7, 7, 9, 10.5, 10.6 and 12, the test matrix, the slices and the release
   paragraph. No acceptance-criterion ID was added, removed or renumbered.
 - **SPEC-0001 amendment (#1309)** repeats three rules that now differ and needs
   the matching edit: its `AuthorshipBadge` row naming “Legacy · protected”; the
@@ -216,16 +218,31 @@ describe the contract in the amendment and have not been run.
   classification, so the menu can label it; and the work plan must treat an old
   blank page as missing work only when the page has content to render.
 
-## Incorporation note — 13 December 2026
+## Incorporation note — updated 21 December 2026
 
-This record was supplied by Elias in [#1371](https://github.com/unicef/adt-studio/pull/1371)
-at151c8d69539b9d72be0b8df7256067f9ce7b48be and incorporated with permission, without
-merging that PR. Its quotations are unchanged. The amendment reconciles technical
-provenance/eligibility, Settings receipts and B1 reuse wording; “every page” in the
-scenario table is ordinary eligible work after protection, not forced regeneration
-of B1-current AI. The no-work legacy row assumes nonblank pages.
+This record was supplied by Elias in [#1371](https://github.com/unicef/adt-studio/pull/1371),
+first at `151c8d69539b9d72be0b8df7256067f9ce7b48be` and then with the 13 December
+follow-up at `1ff2982a63d84ddc77ce41d6c47cd642703bae4a`. Both commits’ product intent
+is incorporated with permission, without merging that PR. The follow-up above
+preserves the supplied text and quotation.
 
-One newly identified control-availability question is [pending Elias's answer](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7662322709):
-how to save General/template Settings without regeneration when zero-work confirmation
-is disabled and those tabs currently have no plain Save. No additional Save/navigation
-behavior is approved by this record. The already-decided rules above remain in force.
+The [Settings question](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7662322709)
+was [answered by Elias on 13 December](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421):
+plain Save on every tab and conditional Save & leave are approved product direction,
+not a pending question. His answer explicitly allows retaining Save & Re-run for
+a layout change if saving it alone is unsafe for preview/export. The amendment’s
+source-based layout exception is a technical application of that conditional
+permission and still needs implementation evidence/review; it is not permission
+to remove Save for unrelated settings. Cancel writes nothing and zero-work Re-run
+remains disabled.
+
+Editorial coherence changes distinguish historical provenance from missing-work
+eligibility and replace the obsolete five-locale count. Technical reconciliation
+in the amendment covers imported/manual blanks, per-version classification,
+Settings receipts, frozen resources and full-window no-content guards. These are
+specified proposals, not further words attributed to Elias. “Every page” in the
+scenario table means ordinary eligible work after protection, not forced generation
+of B1-current AI. The no-work legacy row assumes nonblank pages. No persistent
+legacy status is added; the existing merge confirmations still disclose A3’s scoped
+unknown-page consequence alongside the Re-run and section Re-render disclosures.
+The original 6 December record remains unchanged for attribution/history.
