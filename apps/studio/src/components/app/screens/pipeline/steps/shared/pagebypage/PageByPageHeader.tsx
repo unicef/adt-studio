@@ -12,6 +12,7 @@ import { FilterChips, visibleChips, type FilterChipsProps } from "./FilterChips"
 import { HeaderMeter, HeaderProgressLine, useHeaderRun } from "./HeaderMeter"
 import { FOLD, HeaderFoldProvider, useFoldStage } from "./headerFold"
 import { chipsWhileLoading, rememberHeader, rememberedHeader } from "./headerMemory"
+import { StepSettingsButton } from "../StepSettingsButton"
 import { bookOfPath } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
@@ -220,6 +221,7 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
               <TooltipContent side="bottom">{search.placeholder || t`Search`}</TooltipContent>
             </Tooltip>
           ))}
+        <StepSettingsButton look="row" />
         {actions}
         {run ? <HeaderMeter progress={run} compact={fold >= FOLD.main} /> : rerun}
         {after}

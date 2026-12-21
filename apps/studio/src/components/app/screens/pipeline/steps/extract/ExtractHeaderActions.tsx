@@ -4,10 +4,12 @@ import { BASE_URL } from "@/api/client"
 import { cn } from "@/lib/utils"
 import { BookInfoPopover } from "@/components/app/screens/pipeline/chrome/BookInfoPopover"
 import { HEADER_BUTTON, HEADER_BUTTON_LABELLED, HEADER_MENU_OPEN, HeaderButtonTile } from "../shared/headerButton"
+import { StepSettingsButton } from "../shared/StepSettingsButton"
 
 export function ExtractHeaderActions({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-2">
+      <StepSettingsButton look="tile" />
       <BookInfoPopover
         label={label}
         withLabel
