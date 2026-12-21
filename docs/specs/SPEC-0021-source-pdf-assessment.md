@@ -1658,7 +1658,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   mixes orientation or has `/Rotate ≠ 0` (two-size fixture), and `info` when only
   `CropBox ≠ MediaBox` or `TrimBox ≠ CropBox` (a bleed fixture with a TrimBox 9 pt inside the
   CropBox).
-- [ ] AC-8: `spreads-unmarked` is reported iff `spread-suggestions` is non-empty and spread
+- [x] AC-8: `spreads-unmarked` is reported iff `spread-suggestions` is non-empty and spread
   mode is off. The positive example is `Uruguay_Ceibal_1930-el-viaje` extracted in single-page
   mode (one stored suggestion); cuaderno3 is the empty comparison (no suggestion, no finding).
   Spread mode on, and an empty suggestion list, raise no finding.
@@ -1731,7 +1731,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   criticals exist and 0 otherwise, including for a partial assessment with no findings
   (AC-32), embeds the node in `--json`, and falls back to its recomputed profile for a
   book without the node.
-- [ ] AC-18: False-positive and cost bounds: `prac_math_vol2` has zero critical and ≤ 2
+- [x] AC-18: False-positive and cost bounds: `prac_math_vol2` has zero critical and ≤ 2
   warning findings; extract wall time on `prac_math_vol2` and qa784 is within +5 % of the
   pre-spec run on develop at or after 42f25a21c (#884, which added hashing, flushing and
   verification to the step, and contains #1106), with the same `remove_watermarks`
