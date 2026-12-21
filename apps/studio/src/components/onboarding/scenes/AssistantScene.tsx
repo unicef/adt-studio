@@ -7,7 +7,7 @@ import type { OnboardingStepProps } from "../steps"
 
 /** The picker wears the onboarding's colours. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes
-const TOKENS = "[--ap-fg:var(--ob-fg)] [--ap-muted:var(--ob-muted)] [--ap-surface:var(--ob-surface)] [--ap-row:var(--ob-row)] [--ap-bg:var(--ob-bg)] [--ap-border:var(--ob-border)] [--ap-border-strong:var(--ob-border-strong)] [--ap-focus:var(--ob-accent)]"
+const TOKENS = "[--ap-fg:var(--ob-fg)] [--ap-muted:var(--ob-muted)] [--ap-surface:var(--ob-surface)] [--ap-row:var(--ob-row)] [--ap-bg:var(--ob-bg)] [--ap-border:var(--ob-border)] [--ap-border-strong:var(--ob-border-strong)] [--ap-focus-base:var(--ob-accent)]"
 
 /**
  * "Meet ADT": the Settings → Appearance picker. Optional: Continue keeps the classic one. The tiles are

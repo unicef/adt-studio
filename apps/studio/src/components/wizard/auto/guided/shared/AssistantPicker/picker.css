@@ -5,7 +5,8 @@
   .ap-root {
     --ap-fg: var(--foreground); --ap-muted: var(--muted-foreground); --ap-surface: var(--card); --ap-row: var(--muted);
     --ap-bg: var(--background); --ap-border: var(--border); --ap-border-strong: color-mix(in oklab, var(--border), var(--foreground) 18%);
-    --ap-focus: var(--ring);
+    /* Keep focus above 3:1 on tinted previews and while Surprise me is dimmed. */
+    --ap-focus: color-mix(in oklab, var(--ap-focus-base, var(--ring)) 65%, var(--ap-fg));
   }
 }
 .ap-root, .ap-cursor { --ap-frame: color-mix(in oklab, var(--ap-accent) 55%, var(--ap-fg)); }

@@ -35,7 +35,7 @@ const live = (container: HTMLElement) => container.querySelector("[aria-live]")?
 const finish = () => act(() => void vi.runAllTimers())
 
 describe("AssistantPicker", () => {
-  it("keeps focus on Surprise me during the roll, and announces its pick", () => {
+  it("AC-10: keeps focus on Surprise me during the roll, and announces its pick", () => {
     const { container } = render(<AssistantPicker />)
     surpriseMe().focus()
     fireEvent.click(surpriseMe())
@@ -53,7 +53,7 @@ describe("AssistantPicker", () => {
     expect(live(container)).toMatch(/^ADT's personality is now .+\.$/)
   })
 
-  it("doesn't announce a pick made by hand: the radio already reads out as checked", () => {
+  it("AC-10: doesn't announce a pick made by hand: the radio already reads out as checked", () => {
     const { container } = render(<AssistantPicker />)
     fireEvent.click(screen.getByRole("radio", { name: "Pirate" }))
     finish()
@@ -61,7 +61,7 @@ describe("AssistantPicker", () => {
     expect(live(container)).toBe("")
   })
 
-  it("a tile picked mid-roll wins over the roll", () => {
+  it("AC-7: a tile picked mid-roll wins over the roll", () => {
     render(<AssistantPicker />)
     fireEvent.click(surpriseMe())
     act(() => void vi.advanceTimersByTime(100))
@@ -70,7 +70,7 @@ describe("AssistantPicker", () => {
     expect(getAssistantPrefs().assistant).toBe("sensei")
   })
 
-  it("clicking the checked tile mid-roll cancels the draw and keeps the saved choice", () => {
+  it("AC-7: clicking the checked tile mid-roll cancels the draw and keeps the saved choice", () => {
     render(<AssistantPicker />)
     const classic = screen.getByRole<HTMLInputElement>("radio", { name: "Classic" })
     fireEvent.click(surpriseMe())
@@ -86,7 +86,7 @@ describe("AssistantPicker", () => {
     expect(JSON.parse(localStorage.getItem("adt.assistant") ?? "{}").assistant).toBe("classic")
   })
 
-  it("offers a focusable reaction and announces the reply", () => {
+  it("AC-10: offers a focusable reaction and announces the reply", () => {
     render(<AssistantPicker />)
     const react = screen.getByRole("button", { name: "Make ADT giggle" })
     react.focus()
@@ -96,7 +96,7 @@ describe("AssistantPicker", () => {
     expect(getAssistantPrefs().assistant).toBe("classic")
   })
 
-  it("skips the roll and reveals the full greeting with reduced motion", () => {
+  it("AC-8: skips the roll and reveals the full greeting with reduced motion", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }))
     const { container } = render(<AssistantPicker />)
     fireEvent.click(surpriseMe())
@@ -104,7 +104,7 @@ describe("AssistantPicker", () => {
     expect(container.querySelector("[data-rolling], .sb-word:not(.sb-on), .ap-burst")).toBeNull()
   })
 
-  it("Pause cancels the draw and finishes the greeting without replaying either", () => {
+  it("AC-8: Pause cancels the draw and finishes the greeting without replaying either", () => {
     const { container } = render(<AssistantPicker />)
     const pause = screen.getByRole("button", { name: "Pause" })
     const greeting = () => container.querySelector(".sb-wrap")
@@ -135,7 +135,7 @@ describe("AssistantPicker", () => {
     expect(container.querySelector(".ap-burst, .ap-poof-in, .ap-poof-out")).toBeNull()
   })
 
-  it("a pick made while paused is quiet and stays settled when motion resumes", () => {
+  it("AC-8: a pick made while paused is quiet and stays settled when motion resumes", () => {
     const { container } = render(<AssistantPicker />)
     const pause = screen.getByRole("button", { name: "Pause" })
     fireEvent.click(pause)
@@ -149,7 +149,7 @@ describe("AssistantPicker", () => {
     expect(getAssistantPrefs().assistant).toBe("pirate")
   })
 
-  it("Pause during a pick's effects ends them, so Play doesn't replay them", () => {
+  it("AC-8: Pause during a pick's effects ends them, so Play doesn't replay them", () => {
     const { container } = render(<AssistantPicker />)
     fireEvent.click(screen.getByRole("radio", { name: "Emo" }))
     expect(container.querySelector(".ap-wipe")).not.toBeNull()
@@ -160,7 +160,7 @@ describe("AssistantPicker", () => {
     expect(container.querySelector(".ap-stamp")).toBeNull()
   })
 
-  it("unmounting mid-roll cancels it", () => {
+  it("AC-7: unmounting mid-roll cancels it", () => {
     const { unmount } = render(<AssistantPicker />)
     fireEvent.click(surpriseMe())
     act(() => void vi.advanceTimersByTime(100))
@@ -169,7 +169,7 @@ describe("AssistantPicker", () => {
     expect(getAssistantPrefs().assistant).toBe("classic")
   })
 
-  it("describes each character to screen readers", () => {
+  it("AC-10: describes each character to screen readers", () => {
     render(<AssistantPicker />)
     const emo = screen.getByRole("radio", { name: "Emo" })
     const look = document.getElementById(emo.getAttribute("aria-describedby") ?? "")

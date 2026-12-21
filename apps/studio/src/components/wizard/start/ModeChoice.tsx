@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react"
+import { onWizardActivation } from "../auto/guided/shared/live/loop"
 import { flushSync } from "react-dom"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ArrowRight, SlidersHorizontal, Sparkles } from "lucide-react"
@@ -103,7 +104,7 @@ export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () =
 
   return (
     // st-topbar keeps the top bar still when step by step is picked (guided.css).
-    <div className={cn("lc-root flex h-full min-h-0 flex-1 flex-col", !entrance && "[&_[data-st-in]]:animate-none", picked === "manual" && "[&>header]:[view-transition-name:st-topbar]")}>
+    <div onClickCapture={onWizardActivation} className={cn("lc-root flex h-full min-h-0 flex-1 flex-col", !entrance && "[&_[data-st-in]]:animate-none", picked === "manual" && "[&>header]:[view-transition-name:st-topbar]")}>
       <FlowTopBar title={t`Add Book`} contentWidth={(wide ? 880 : 760) * scale} />
       <div ref={scroller} className="flex flex-1 flex-col overflow-y-auto">
         <div className="m-auto flex w-full max-w-[760px] flex-col px-4 py-10 sm:px-6 lg:max-w-[880px]" style={{ zoom: scale } as CSSProperties}>

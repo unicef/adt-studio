@@ -6,7 +6,7 @@ import type { AssistantId } from "@/hooks/use-assistant-prefs"
 import { CHARACTERS } from "../assistants"
 import { EXPR, MOUTHS, PAINTING_PX } from "./face"
 import { BuddyLayers, useFace } from "./BuddyLayers"
-import { animate, startBlinking } from "./loop"
+import { animate, blinkFits, startBlinking } from "./loop"
 import "./live.css"
 
 /** What it says when you poke it. */
@@ -96,18 +96,18 @@ if (typeof window !== "undefined") {
 /**
  * A character that feels alive: its hello painting with a live face on top. It eases between
  * expressions, blinks every few seconds, looks toward the pointer, and its mouth moves while
- * `phase` is "talk" (one shape per word, `beat`). `still` stops the blinking (the motion time limit).
+ * `phase` is "talk" (one shape per word, `beat`). `motionUntil` bounds idle blinking.
  * The picker owns the accessible button for the reaction.
  */
-export function LiveBuddy({ id, size, phase = "idle", beat = 0, still = false, className }: { id: AssistantId; size: number; phase?: GreetPhase; beat?: number; still?: boolean; className?: string }) {
+export function LiveBuddy({ id, size, phase = "idle", beat = 0, motionUntil, className }: { id: AssistantId; size: number; phase?: GreetPhase; beat?: number; motionUntil: number; className?: string }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const boxRef = useRef<HTMLSpanElement>(null)
   const faceRef = useFace(svgRef, id)
   const updateRef = useRef<() => void>(() => {})
   const phaseRef = useRef({ phase, beat })
   phaseRef.current = { phase, beat }
-  const stillRef = useRef(still)
-  stillRef.current = still
+  const deadline = useRef(motionUntil)
+  deadline.current = motionUntil
 
   useEffect(() => {
     const face = faceRef.current
@@ -132,7 +132,7 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, still = false, c
     updateRef.current = update
     following.add(update)
     update()
-    const stopBlinking = startBlinking(face, () => phaseRef.current.phase === "idle" && !stillRef.current)
+    const stopBlinking = startBlinking(face, () => phaseRef.current.phase === "idle" && blinkFits(deadline.current))
     return () => {
       stopBlinking()
       following.delete(update)
@@ -149,7 +149,7 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, still = false, c
     if (finishedTalking && face && !prefersReducedMotion()) {
       const t = setTimeout(() => {
         // The character may have changed meanwhile (another window): leave the old, removed face alone.
-        if (faceRef.current !== face || stillRef.current || document.hidden || prefersReducedMotion()) return
+        if (faceRef.current !== face || !blinkFits(deadline.current) || document.hidden || prefersReducedMotion()) return
         face.blink(performance.now())
         animate(face)
       }, 450)

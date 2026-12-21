@@ -3,7 +3,7 @@ import { cn, prefersReducedMotion } from "@/lib/utils"
 import type { AssistantId } from "@/hooks/use-assistant-prefs"
 import { EXPR, LIVE, PAINTING_PX } from "./face"
 import { BuddyLayers, useFace } from "./BuddyLayers"
-import { animate, startBlinking } from "./loop"
+import { animate, registerIdleFace, restartIdleBlink } from "./loop"
 
 /** What the character is doing: each mood is an expression on the same live face. */
 export type BuddyMood = "hello" | "reading" | "thinking" | "celebrate"
@@ -26,7 +26,7 @@ const AVATARS = Symbol("avatars")
  * between moods (no eye-follow); holds still under reduced motion. `head` crops to the hat and face for
  * small avatars. Fills its box; decoration only.
  */
-export function StillBuddy({ id, mood = "hello", head = false, talking, blink = true, className, style }: { id: AssistantId; mood?: BuddyMood; head?: boolean; /** Sets `data-talking`, for a talking bob in CSS. */ talking?: boolean; /** Blink now and then (off where many sit together, like the picker roster). */ blink?: boolean; className?: string; style?: CSSProperties }) {
+export function StillBuddy({ id, mood = "hello", head = false, talking, replyReady, blink = true, className, style }: { id: AssistantId; mood?: BuddyMood; head?: boolean; replyReady?: boolean; /** Sets `data-talking`, for a talking bob in CSS. */ talking?: boolean; /** Blink now and then (off where many sit together, like the picker roster). */ blink?: boolean; className?: string; style?: CSSProperties }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const faceRef = useFace(svgRef, id)
   /** The face the last mood was drawn on: a new face draws its first mood at once. */
@@ -37,8 +37,13 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, blink = 
   useEffect(() => {
     const face = faceRef.current
     if (!blink || !face) return
-    return startBlinking(face, undefined, head ? AVATARS : undefined)
+    return registerIdleFace(face, head ? AVATARS : undefined)
   }, [faceRef, id, blink, head])
+
+  // Guided speech and delayed Look replies reuse an already mounted avatar.
+  useEffect(() => {
+    if ((talking || replyReady) && faceRef.current) restartIdleBlink(faceRef.current)
+  }, [faceRef, talking, replyReady])
 
   // The first mood is drawn at once; later ones ease in (or snap, under reduced motion).
   useEffect(() => {
@@ -47,7 +52,10 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, blink = 
     const snap = drawnOn.current !== face || prefersReducedMotion()
     drawnOn.current = face
     face.set(MOOD_EXPR[mood], snap)
-    if (!snap) animate(face)
+    if (!snap) {
+      animate(face)
+      restartIdleBlink(face)
+    }
   }, [faceRef, id, mood])
 
   const { x, y, top } = LIVE[id].hello

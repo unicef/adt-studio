@@ -7,7 +7,7 @@ import { SETUP_CHAT_HISTORY_LIMIT, SETUP_CHAT_QUESTION_LIMIT, SETUP_CHAT_QUESTIO
 import { api, ApiError } from "@/api/client"
 import { cn } from "@/lib/utils"
 import type { Answers, LookTurn } from "../../../shared/useAnswers"
-import { USER_BUBBLE, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
+import { Says, USER_BUBBLE, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
 
 type Input = Parameters<typeof api.askSetupChat>[1]
 
@@ -106,14 +106,13 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
 
 type LookChat = ReturnType<typeof useLookChat>
 
-export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, assistant }: {
+export function LookChatTurns({ index, chat, name, selected, onSelect, allowed }: {
   index: number
-  chat: LookChat
+  chat: Pick<LookChat, "turns" | "busy" | "limitReached" | "submit">
   name: (id: string) => string
   selected: string
   onSelect: (id: string) => void
   allowed: string[]
-  assistant: (content: React.ReactNode) => React.ReactNode
 }) {
   const { t } = useLingui()
   return chat.turns.map((turn, order) => {
@@ -125,31 +124,33 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
           <span className="sr-only">{t`You asked:`} </span>
           {turn.question}
         </p>
-        {assistant(turn.response ? (
-          <>
-            <p dir="auto" className="whitespace-pre-wrap break-words">{turn.response.reply}</p>
-            {/* Only the latest reply suggesting a layout gets its "Use …" button. */}
-            {suggestion && allowed.includes(suggestion) && !chat.turns.slice(order + 1).some((later) => later.response?.suggestion === suggestion) && (
-              <button type="button" aria-pressed={selected === suggestion} onClick={() => onSelect(suggestion)}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
-                {selected === suggestion && <Check aria-hidden className="size-4 shrink-0" />}
-                <span><Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(suggestion)}</Trans></span>
-              </button>
-            )}
-            {!chat.limitReached && order === chat.turns.length - 1 && (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {turn.response.followUps.map((question, chip) => (
-                  <button key={chip} type="button" dir="auto" disabled={chat.busy} onClick={() => chat.submit(question)}
-                    className="max-w-full break-words rounded-full border px-3 py-1 text-left text-sm hover:bg-muted disabled:opacity-60">
-                    {question}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        ) : (
-          <WizardTyping />
-        ))}
+        <Says replyReady={!!turn.response}>
+          {turn.response ? (
+            <>
+              <p dir="auto" className="whitespace-pre-wrap break-words">{turn.response.reply}</p>
+              {/* Only the latest reply suggesting a layout gets its "Use …" button. */}
+              {suggestion && allowed.includes(suggestion) && !chat.turns.slice(order + 1).some((later) => later.response?.suggestion === suggestion) && (
+                <button type="button" aria-pressed={selected === suggestion} onClick={() => onSelect(suggestion)}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
+                  {selected === suggestion && <Check aria-hidden className="size-4 shrink-0" />}
+                  <span><Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(suggestion)}</Trans></span>
+                </button>
+              )}
+              {!chat.limitReached && order === chat.turns.length - 1 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {turn.response.followUps.map((question, chip) => (
+                    <button key={chip} type="button" dir="auto" disabled={chat.busy} onClick={() => chat.submit(question)}
+                      className="max-w-full break-words rounded-full border px-3 py-1 text-left text-sm hover:bg-muted disabled:opacity-60">
+                      {question}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <WizardTyping />
+          )}
+        </Says>
       </div>
     )
   })

@@ -2,6 +2,14 @@
 
 Each character's pictures live in `apps/studio/public/add-book/assistants/<id>/` (webp). They are gpt-image-2 edits on flat green, keyed out to transparent. No text, letters or numbers anywhere.
 
+## Before drawing or revising a character
+
+Start the drawing brief with what the character is doing. Describe the pose, props and expression in each scene. Give the character a recognizable interest or activity. Check the first sketch with these questions before making the full set of images.
+
+- **What makes the character recognizable?** For Sensei, consider how the title, clothing, beard and expression work together. Avoid exaggerated facial features or gestures that turn a cultural reference into a caricature.
+- **Where does the humor come from?** For Pirate, build the joke around the treasure hunt. Keep the eye patch and peg leg consistent across poses and out of the punchline.
+- **Does the action work in every pose?** For Hooper, show how the player sits in the sports wheelchair, reaches for the ball and handles the book. Preserve the chair’s proportions and wheel placement across the full-body scenes.
+
 ## Poses are a painting plus a live face
 
 The hello, reading, thinking and celebration poses and the small avatar share a base painting (`assistants/<id>/hello-face.webp`), with a live SVG face drawn on top (`live/face.ts`); each pose is an expression. When hair or a hat sits over the face (only Emo's fringe today), `hello-front.webp` is that painting with the page cut out, drawn above the face, and the character sets `front: true`. Only the scenes with props below are pictures.
@@ -9,6 +17,8 @@ The hello, reading, thinking and celebration poses and the small avatar share a 
 ## Build
 
 Every character shares one build: a chunky open hardcover book about as wide as it is tall, with big blank cream pages filling most of the front, and the hat sitting on the book's top edge. No visible legs: two short round feet (or tiny boots, sneakers, a short peg) tucked under the book. Two short arms with round mitten hands, one waving. Outfit details stay on the cover's lower part or border, so the page stays clear for the face. Classic, Scientist, Emo and Rocker are the reference. To fix a character's size, redraw its body; don't scale it, which only shrinks the face.
+
+For a seated character, use the bottom of the wheels as the ground line wherever the measurements below refer to feet. Keep the face at the shared scale.
 
 ## Hello paintings
 
@@ -32,7 +42,7 @@ Scenes are fitted to shared canvases so every character shows at the same size o
 
 ## Picker colours
 
-Each character's accent is in `CHARACTERS` (`assistants.ts`), with its name, look, vibe, greeting and scan ray. The frame and name plate mix 55% accent with 45% foreground in Oklab. Check the selection indicator against adjacent colours for at least 3:1 contrast in both themes and verify the name remains readable.
+Each character's accent is in `CHARACTERS` (`assistants.ts`), with its name, look, vibe, greeting and scan ray. The frame and name plate mix 55% accent with 45% foreground in Oklab. Check the selection frame and keyboard focus rings against adjacent colours for at least 3:1 contrast in both themes. Include the preview and Pause against the new character’s tint, and Surprise me during a draw. Verify the name remains readable and the selected tile remains identifiable in grayscale.
 
 ## Add a character
 
@@ -71,7 +81,7 @@ Add an entry under the same ID in `LIVE` in [face.ts](../live/face.ts). Start wi
 
 [LiveBuddy.tsx](../live/LiveBuddy.tsx) drives the picker. The greeting moves from arrival through talking to idle. Each revealed word advances the mouth pose. Pointer movement adjusts the gaze and clicking the preview triggers a short giggle. [StillBuddy.tsx](../live/StillBuddy.tsx) maps Add Book moods to expressions and crops the small chat head. Try thinking and celebrating as well as the initial expression.
 
-[loop.ts](../live/loop.ts) advances faces while they move. The latest mounted chat avatar can blink at rest. The group shares a timer. Earlier chat avatars stay still while the latest one is present. Roster thumbnails disable blinking. System reduced motion and hidden documents suppress scheduled blinks. Reuse these handlers for new characters.
+[loop.ts](../live/loop.ts) advances faces while they move. A pose or the latest chat avatar may blink once within five seconds of appearing, a new message, a pose change or a control activation. The shared chat timer then stops. Typing, scrolling and pointer movement leave it stopped. Earlier chat avatars stay still while the latest one is present. Roster thumbnails disable blinking. System reduced motion and hidden documents suppress scheduled blinks. Reuse these handlers for new characters.
 
 ### 5. Translate and validate
 
@@ -87,3 +97,11 @@ pnpm exec vitest run apps/studio/src/hooks/use-assistant-prefs.test.ts apps/stud
 - Check the 900 × 620 onboarding window and the 440 px tall Settings picker. A tenth tile creates an implicit fourth row in the current grid. Verify every row and focus ring is visible, including with long translated labels. Check keyboard selection, descriptions, greeting fit and contrast in both themes. Reload and confirm the saved choice.
 - Try Surprise me, a manual choice during the draw, Pause during the greeting, and reduced motion. Check that the greeting is readable and the selection is stable after resuming.
 - In Add Book, inspect the three Upload scenes, the reading ray and the small chat avatar. Check for missing assets, clipped hats, misplaced eyes and foreground seams. Confirm that changing characters preserves the same guidance.
+
+### 6. Review representation before finalizing the lineup
+
+Show product and design the picker preview, small avatar and all four illustrated scenes together. Include the live SVG expressions, especially the giggle. Check whether cropping, eye movement or a change of expression alters how the character comes across.
+
+Have a reviewer familiar with each supported locale read the name, screen-reader description, caption and greeting alongside the artwork. Check for unintended changes in meaning, gender or tone. For Hooper, for example, check that the local name evokes basketball and that the greeting focuses on the game.
+
+Record the artwork decision for each character and the wording decision for each locale in the implementation PR. Include who reviewed it, any requested changes and the result of checking the revisions. Resolve concerns before finalizing the lineup, as required by [SPEC-0032](../../../../../../../../../docs/specs/SPEC-0032-assistant-personality.md) AC-14.

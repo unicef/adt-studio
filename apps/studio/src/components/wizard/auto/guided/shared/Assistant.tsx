@@ -15,12 +15,12 @@ const NAME = msg`ADT`
  * and the ring breathes while it thinks. Decoration only; still with reduced motion. Where there
  * is room, `AssistantPose` shows the whole character.
  */
-export function Assistant({ mood = "idle", size = 36, className }: { mood?: AssistantMood; size?: number; className?: string }) {
+export function Assistant({ mood = "idle", size = 36, className, replyReady }: { mood?: AssistantMood; replyReady?: boolean; size?: number; className?: string }) {
   const id = useAssistantId()
   return (
     <span aria-hidden data-mood={mood} className={cn("gd-ai relative inline-grid shrink-0 place-items-center", className)} style={{ "--ai": `${size}px` } as CSSProperties}>
       <span className="gd-ai-ring" />
-      <StillBuddy id={id} head talking={mood === "talking"} className="gd-pose relative h-full w-full" />
+      <StillBuddy id={id} head replyReady={replyReady} talking={mood === "talking"} className="gd-pose relative h-full w-full" />
     </span>
   )
 }

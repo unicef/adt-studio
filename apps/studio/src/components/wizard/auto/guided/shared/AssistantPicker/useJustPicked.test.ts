@@ -5,7 +5,7 @@ import { setAssistantPrefs } from "@/hooks/use-assistant-prefs"
 import { settlePick, useJustPicked, type Pick } from "./useJustPicked"
 
 describe("the pick a reaction plays for", () => {
-  it("drops the pick once the saved assistant changes elsewhere, so coming back never replays the cheer", () => {
+  it("AC-3: drops the pick once the saved assistant changes elsewhere, so coming back never replays the cheer", () => {
     const pick: Pick = { id: "emo", n: 1 }
     expect(settlePick(pick, "emo")).toBe(pick)
     expect(settlePick(null, "emo")).toBeNull()
@@ -19,7 +19,7 @@ describe("the pick a reaction plays for", () => {
 afterEach(() => act(() => setAssistantPrefs({ assistant: "classic" })))
 
 describe("useJustPicked", () => {
-  it("keeps the pick count when the pick is dropped, so a change made elsewhere replays nothing", () => {
+  it("AC-3: keeps the pick count when the pick is dropped, so a change made elsewhere replays nothing", () => {
     const { result } = renderHook(() => useJustPicked())
     expect(result.current.made).toBe(0)
     let n = 0

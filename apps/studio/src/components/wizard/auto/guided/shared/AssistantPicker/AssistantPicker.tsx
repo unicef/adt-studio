@@ -4,6 +4,7 @@ import { Dices, Pause, Play } from "lucide-react"
 import { cn, prefersReducedMotion } from "@/lib/utils"
 import { ASSISTANT_IDS, useAssistantPrefs, type AssistantId } from "@/hooks/use-assistant-prefs"
 import { CHARACTERS } from "../assistants"
+import { IDLE_MOTION_MS } from "../live/loop"
 import { StillBuddy } from "../live/StillBuddy"
 import { LiveBuddy, useGreeting } from "../live/LiveBuddy"
 import { SpotBubble } from "./SpotBubble"
@@ -13,8 +14,6 @@ import "./picker.css"
 
 /** How long after the last pick the live region speaks. */
 const ANNOUNCE_MS = 600
-/** The card's idle motion (the character breathing) stops this long after a pick. */
-const STILL_MS = 5000
 /** "Surprise me": tiles visited, first step (ms), and how much each step slows. */
 const ROLL_STEPS = 10
 const ROLL_FIRST_MS = 40
@@ -45,7 +44,7 @@ function cursorPath(w: number, h: number) {
  * keys move and pick). Used by the onboarding's "Meet ADT" step and Settings → Appearance.
  *
  * The polite live region speaks only for Surprise me's pick (a radio picked by hand already reads out
- * as checked), ANNOUNCE_MS after it lands. Looping motion stops after STILL_MS; Pause stops it at once.
+ * as checked), ANNOUNCE_MS after it lands. Looping motion stops after IDLE_MOTION_MS; Pause stops it at once.
  */
 export function AssistantPicker({
   heading,
@@ -82,10 +81,10 @@ export function AssistantPicker({
     return () => clearTimeout(timer)
   }, [picked, surprised, t])
 
-  const [still, setStill] = useState(false)
-  useEffect(() => {
-    setStill(false)
-    const timer = setTimeout(() => setStill(true), STILL_MS)
+  const [motionUntil, setMotionUntil] = useState(0)
+  useLayoutEffect(() => {
+    setMotionUntil(performance.now() + IDLE_MOTION_MS)
+    const timer = setTimeout(() => setMotionUntil(0), IDLE_MOTION_MS)
     return () => clearTimeout(timer)
   }, [current, pick?.n, greet.n])
 
@@ -209,7 +208,7 @@ export function AssistantPicker({
   return (
     <div
       data-paused={paused || undefined}
-      data-still={still || undefined}
+      data-still={!motionUntil || undefined}
       data-rolling={rolling ? true : undefined}
       style={{ "--ap-accent": accent, "--ap-under": fx > 0 ? tint.under : accent } as CSSProperties}
       className={cn("ap-root flex items-stretch gap-6", className)}
@@ -242,7 +241,7 @@ export function AssistantPicker({
                 {paused ? (
                   <StillBuddy id={current} blink={false} className="size-full" />
                 ) : (
-                  <LiveBuddy id={current} size={170} phase={greet.phase} beat={greet.shown} still={still} />
+                  <LiveBuddy id={current} size={170} phase={greet.phase} beat={greet.shown} motionUntil={motionUntil} />
                 )}
               </span>
             </button>

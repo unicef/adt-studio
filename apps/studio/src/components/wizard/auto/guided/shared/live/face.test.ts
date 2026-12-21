@@ -5,7 +5,7 @@ import { Face, LIVE, type LiveChar } from "./face"
 const svgOf = () => document.createElementNS("http://www.w3.org/2000/svg", "svg")
 
 describe("Face options", () => {
-  it("draws dark glasses over closed eyes", () => {
+  it("AC-12: draws dark glasses over closed eyes", () => {
     const svg = svgOf()
     const tint = "rgba(29,26,25,.95)"
     const ch: LiveChar = { ...LIVE.rocker, eyesClosed: true, specs: { kind: "round", color: "#c9a24a", tint } }
@@ -15,7 +15,7 @@ describe("Face options", () => {
     expect(lenses.every((l) => l.getAttribute("stroke") === "#c9a24a")).toBe(true)
   })
 
-  it("adds the wire glasses only when the character has specs", () => {
+  it("AC-12: adds the wire glasses only when the character has specs", () => {
     const plain = svgOf()
     new Face(plain, LIVE.rocker)
     const withSpecs = svgOf()
@@ -25,7 +25,7 @@ describe("Face options", () => {
     expect(plain.querySelectorAll("[stroke='#c9a24a']")).toHaveLength(0)
   })
 
-  it("moves the Sensei's beard and moustache down with his lowered mouth", () => {
+  it("AC-12: moves the Sensei's beard and moustache down with his lowered mouth", () => {
     const svg = svgOf()
     new Face(svg, LIVE.sensei)
     const moved = [...svg.querySelectorAll("g")].filter((g) => g.getAttribute("transform") === "translate(0 18)")

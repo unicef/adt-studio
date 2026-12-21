@@ -27,50 +27,71 @@ export function stopAnimating(face: Face) {
   moving.delete(face)
 }
 
-interface Blinker {
-  face: Face
-  /** Whether it may blink right now. */
-  when: () => boolean
-}
-interface BlinkGroup {
-  members: Blinker[]
-  timer: ReturnType<typeof setTimeout> | undefined
-}
-const groups = new Map<string | symbol, BlinkGroup>()
-
-function schedule(group: BlinkGroup) {
-  group.timer = setTimeout(
-    () => {
-      const newest = group.members.at(-1)
-      if (newest && !document.hidden && !prefersReducedMotion() && newest.when()) {
-        newest.face.blink(performance.now())
-        animate(newest.face)
-      }
-      if (group.members.length) schedule(group)
-    },
-    2600 + Math.random() * 3300,
-  )
+function blinkIfVisible(face: Face) {
+  if (document.hidden || prefersReducedMotion()) return
+  face.blink(performance.now())
+  animate(face)
 }
 
-/**
- * Blinks a face every few seconds (never under reduced motion or in a hidden window) while `when()`
- * allows. Faces in the same `group` share one timer and only the newest of them blinks: the chat's
- * avatars, where only the latest message's moves. Returns the stop function.
- */
-export function startBlinking(face: Face, when: () => boolean = () => true, group: string | symbol = Symbol()): () => void {
-  let g = groups.get(group)
-  if (!g) {
-    g = { members: [], timer: undefined }
-    groups.set(group, g)
+/** The picker controls its own motion window, including Pause and greeting changes. */
+export function startBlinking(face: Face, when: () => boolean) {
+  let timer: ReturnType<typeof setTimeout>
+  function schedule() {
+    timer = setTimeout(() => {
+      if (when()) blinkIfVisible(face)
+      schedule()
+    }, 2600 + Math.random() * 3300)
   }
-  const member = { face, when }
-  g.members.push(member)
-  if (g.members.length === 1) schedule(g)
-  const own = g
+  schedule()
+  return () => clearTimeout(timer)
+}
+
+interface BlinkGroup {
+  members: Face[]
+  timer?: ReturnType<typeof setTimeout>
+}
+const groups = new Map<symbol, BlinkGroup>()
+
+export const IDLE_MOTION_MS = 5000
+
+/** Allow a double blink (480 ms) and a frame to restore the open eyes. */
+export function blinkFits(deadline: number) {
+  return performance.now() + 500 <= deadline
+}
+
+/** One blink per interaction, including when the timer fires late. */
+function scheduleIdleBlink(group: BlinkGroup) {
+  clearTimeout(group.timer)
+  const deadline = performance.now() + IDLE_MOTION_MS
+  group.timer = setTimeout(() => {
+    const face = group.members.at(-1)
+    if (face && blinkFits(deadline)) blinkIfVisible(face)
+  }, 2600 + Math.random() * 1400)
+}
+
+/** A native click also covers keyboard activation. Reading, typing and scrolling stay quiet. */
+export function onWizardActivation({ target }: { target: EventTarget }) {
+  if (target instanceof Element && target.closest('button, [role="button"], [role="radio"], input[type="radio"], input[type="checkbox"]')) {
+    groups.forEach(scheduleIdleBlink)
+  }
+}
+
+/** Add Book poses blink independently. Chat shares one timer across all its messages. */
+export function registerIdleFace(face: Face, key = Symbol()) {
+  const group: BlinkGroup = groups.get(key) ?? { members: [] }
+  groups.set(key, group)
+  group.members.push(face)
+  scheduleIdleBlink(group)
   return () => {
-    own.members = own.members.filter((m) => m !== member)
-    if (own.members.length) return
-    clearTimeout(own.timer)
-    groups.delete(group)
+    if (group.members.at(-1) === face) clearTimeout(group.timer)
+    group.members = group.members.filter((member) => member !== face)
+    if (group.members.length) return
+    groups.delete(key)
+  }
+}
+
+export function restartIdleBlink(face: Face) {
+  for (const group of groups.values()) {
+    if (group.members.at(-1) === face) scheduleIdleBlink(group)
   }
 }
