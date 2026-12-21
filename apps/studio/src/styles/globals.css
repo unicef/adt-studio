@@ -933,6 +933,17 @@ body:has([data-ai-panel="open"]) [data-sonner-toaster][data-x-position="right"] 
   transition: right 300ms ease-out;
 }
 
+/* Dock 8 px above the content's bottom edge (board card 10, user 21 Dec). The panel sits 8 px from the window;
+   the white step card (light theme) and the not-run card sit 11 px inside it, so 8 + 11 + 8 = 27 px there.
+   Storyboard and the dark theme have no card: 8 px above the panel's edge. */
+[data-pipeline-dock] {
+  --dock-bottom: 16px;
+}
+html:not(.dark) body:has([data-step-card]) [data-pipeline-dock],
+body:has([data-landing-root], [data-landing-card]) [data-pipeline-dock] {
+  --dock-bottom: 27px;
+}
+
 body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bottom"] {
   bottom: calc(var(--offset-bottom) + 72px);
   transition:

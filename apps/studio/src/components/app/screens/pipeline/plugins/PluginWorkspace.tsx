@@ -83,6 +83,7 @@ export function PluginWorkspace({
           <div data-chrome="center" className="flex min-h-0 flex-1 flex-col" style={{ viewTransitionName: "step-center" }}>
           <ScrollArea
             horizontal
+            data-step-card={card ? "" : undefined}
             className={cn("min-h-0 min-w-0 flex-1", card && STEP_CARD)}
             viewportClassName={cn(
               "flex px-6 [&>div]:mx-auto",
