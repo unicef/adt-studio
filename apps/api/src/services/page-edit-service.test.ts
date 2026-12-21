@@ -287,6 +287,88 @@ describe("page-edit-service", () => {
     })
   })
 
+  // #1230: the editor saved and showed a book's template, and re-rendering ignored it.
+  describe("reRenderPage with a template strategy", () => {
+    const pageId = `${label}_p1`
+    const repoTemplatesDir = path.resolve(import.meta.dirname, "../../../../templates")
+    let promptsDir: string
+
+    beforeEach(() => {
+      writeSectioningLifecycle(path.join(tmpDir, label), "dynamic", true)
+      // The global templates folder is the sibling of the prompts folder.
+      promptsDir = path.join(tmpDir, "prompts")
+      fs.mkdirSync(promptsDir)
+      fs.cpSync(repoTemplatesDir, path.join(tmpDir, "templates"), { recursive: true })
+      fs.writeFileSync(
+        path.join(tmpDir, label, "config.yaml"),
+        "default_render_strategy: two_column_story\n",
+      )
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        storage.putNodeData("page-sectioning", pageId, {
+          reasoning: "ok",
+          sections: [
+            {
+              sectionId: `${pageId}_sec001`,
+              sectionType: "content",
+              backgroundColor: "#fff",
+              textColor: "#000",
+              pageNumber: 1,
+              isPruned: false,
+              nodes: [
+                {
+                  nodeId: `${pageId}_gp001`,
+                  isPruned: false,
+                  structure: "paragraph",
+                  children: [
+                    { nodeId: `${pageId}_gp001_tx001`, isPruned: false, role: "text", text: "Hello world" },
+                  ],
+                },
+              ],
+            },
+          ],
+        })
+      } finally {
+        storage.close()
+      }
+    })
+
+    const reRender = async () => {
+      const result = await reRenderPage({
+        label,
+        pageId,
+        booksDir: tmpDir,
+        promptsDir,
+        configPath: path.resolve(repoTemplatesDir, "../config.yaml"),
+        apiKey: "test-key",
+      })
+      return (result.rendering as { sections: Array<{ html: string }> }).sections[0].html
+    }
+
+    it("renders with the global template when the book has no override", async () => {
+      const html = await reRender()
+
+      expect(html).toContain(`data-id="${pageId}_gp001_tx001"`)
+      expect(html).not.toContain("book-override-marker")
+    })
+
+    it("renders with the template saved for the book", async () => {
+      const bookTemplatesDir = path.join(tmpDir, label, "templates")
+      fs.mkdirSync(bookTemplatesDir)
+      const globalSource = fs.readFileSync(path.join(repoTemplatesDir, "two_column_story.liquid"), "utf-8")
+      fs.writeFileSync(
+        path.join(bookTemplatesDir, "two_column_story.liquid"),
+        globalSource.replace('class="w-full"', 'class="w-full book-override-marker"'),
+      )
+
+      const html = await reRender()
+
+      expect(html).toContain("book-override-marker")
+      expect(html).toContain(`data-id="${pageId}_gp001_tx001"`)
+      expect(llmMocks.generateObject).not.toHaveBeenCalled()
+    })
+  })
+
   describe("findInventedImages", () => {
     const original = `<section><img data-id="a" src="/api/books/b/images/a" /><img data-id="b" src="/api/books/b/images/b" /></section>`
 

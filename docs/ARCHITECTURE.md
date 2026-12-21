@@ -307,6 +307,7 @@ books/
     ├── config.yaml         Per-book config overrides (merges onto global config.yaml)
     ├── setup-recommendation.json  Add Book assistant's recommendation and the config it applied (books made with it)
     ├── .debug-images/      Hash-named images the LLM log shows: visual-review screenshots, the assistant's page images
+    ├── templates/          Per-book layout template overrides (`<name>.liquid`); rendering uses one before the global template of the same name
     └── images/
         ├── pg001_page.png  Full-page render (2x scale, ~144 DPI)
         ├── pg001_img001.png Extracted image
