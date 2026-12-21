@@ -60,6 +60,21 @@ describe("pnpm pipeline assess-source (SPEC-0021 PR 6)", () => {
     expect(versions("book").map((version) => version.trigger)).toEqual(["reassess", "reassess"])
   })
 
+  it("AC-18: a complex page is reported as information, and the line still says the book was not fully assessed", () => {
+    seed("book", (db) => {
+      db.putExtractedPage(page("pg001", 1)); db.putExtractedPage(page("pg002", 2))
+      db.putNodeData("extraction-debug", "pg001", { pageId: "pg001", totalVectorShapes: 2000, totalImageShapes: 0, groups: [] })
+    })
+
+    const { code, out } = run("--label", "book")
+    expect(code).toBe(0)
+    const [written] = versions("book")
+    expect(written.findings.find((item) => item.kind === "shape-flood")).toMatchObject({ severity: "info", pageIds: ["pg001"], params: { shapes: 2000, rasters: 0 } })
+    // Complexity alone does not lower readiness, and it does not turn partial coverage into complete.
+    expect(written.summary).toMatchObject({ readiness: "ready", coverage: "partial", incompletePages: 2 })
+    expect(out).toContain("readiness ready · problems: 0 critical, 0 warning, 1 info · Not fully assessed on 2 page(s)")
+  })
+
   it("AC-35: an imported ADT book is never assessed", () => {
     seed("imported", (db) => db.putExtractedPage(page("pg001", 1)))
     fs.writeFileSync(path.join(root, "imported", ADT_IMPORT_CURRENT_FILE), JSON.stringify({ revisionId: "r1" }))
