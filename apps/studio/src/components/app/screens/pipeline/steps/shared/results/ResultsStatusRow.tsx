@@ -20,7 +20,7 @@ const PRIMARY =
   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
 
 /** Notes (scanned pages, spreads, …) open in a popover from the status row; nothing is inserted above the list. */
-function NotesButton({ notes, hex }: { notes: StepNote[]; hex: string }) {
+export function NotesButton({ notes, hex }: { notes: StepNote[]; hex: string }) {
   if (notes.length === 0) return null
   const attention = notes.some((note) => note.attention)
   return (

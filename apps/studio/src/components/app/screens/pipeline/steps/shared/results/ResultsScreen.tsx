@@ -5,7 +5,8 @@ import { PluginRailEmpty } from "@/components/app/screens/pipeline/plugins/Plugi
 import { StepShell } from "../StepShell"
 import type { StepProps } from "../types"
 import { ResultsFrame } from "./ResultsFrame"
-import { ResultsHeader } from "./ResultsHeader"
+import { PageByPageHeader } from "../pagebypage/PageByPageHeader"
+import { NotesButton } from "./ResultsStatusRow"
 import { ResultsStatusRow } from "./ResultsStatusRow"
 import { ResultsToolbar, ToolbarCount } from "./ResultsToolbar"
 import { ResultList } from "./ResultList"
@@ -33,22 +34,41 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
     requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-results-pane] input, [data-results-pane] textarea, [data-results-pane] button")?.focus())
   }, [])
 
-  const header = <ResultsHeader slug={plugin.slug} title={def.title} count={def.count} help={def.help} search={def.search} actions={def.actions} />
+  // The one-row page-by-page header (board card 10, user 21 Dec: the new chrome on Accessibility check too).
+  const notes = def.status.notes ?? []
+  const header = (
+    <PageByPageHeader
+      slug={plugin.slug}
+      title={def.title}
+      count={def.count}
+      chips={def.chips}
+      help={def.help}
+      search={def.search}
+      actions={
+        <>
+          {notes.length > 0 && <NotesButton notes={notes} hex={def.hex} />}
+          {def.actions}
+        </>
+      }
+      rerun={def.rerun}
+    />
+  )
   const status = (
     <ResultsStatusRow
+      look="notice"
+      loading={items === null}
       label={label}
       slug={plugin.slug}
       hex={def.hex}
       activity={def.status.activity}
-      finished={def.status.finished}
-      notes={def.status.notes}
       oldVersion={def.status.oldVersion}
       outcome={def.status.outcome}
       line={def.status.line}
       streams={def.status.streams}
     />
   )
-  const toolbar = (
+  // Only when it has something besides the count (the scope switch, a Type menu): the header holds the rest.
+  const toolbar = (def.toolbarLeft || def.toolbarRight) && (
     <ResultsToolbar
       left={def.toolbarLeft}
       right={
@@ -100,7 +120,7 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
       rail={<PluginRailEmpty hex={plugin.hex} title={getStageLabelI18n(plugin.slug)} pageCount={pages.length} sectionCount={frame.sectionCount} />}
     >
       <SaveStatusProvider>
-        <ResultsFrame hex={def.hex} header={header} status={status} toolbar={toolbar}>
+        <ResultsFrame oneRow hex={def.hex} header={header} status={status} toolbar={toolbar || undefined}>
           {content}
         </ResultsFrame>
       </SaveStatusProvider>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { ExternalLink, FileText } from "lucide-react"
+import { ExternalLink, FileText, RotateCcw } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import type { AccessibilityAssessmentOutput } from "@adt/types"
@@ -9,7 +9,6 @@ import { getAccessibilityCategoryLabel, type AccessibilityCategoryKey, type Freq
 import { useAxeRuleTranslator } from "@/lib/axe-rule-locale"
 import { ReviewerValidationSummaryTab } from "@/components/validation/ReviewerValidationSummaryTab"
 import type { RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
-import { StepFilterTabs, type StepFilterOption } from "../../shared/StepFilterTabs"
 import type { StepProps } from "../../shared/types"
 import { NoMatches } from "../../shared/list/NoMatches"
 import type { StepNote } from "../../shared/notes/NoteRow"
@@ -18,6 +17,8 @@ import { RowItem, ROW_EM } from "../../shared/results/ItemCard"
 import { ScopeSwitch } from "../../shared/results/ResultsToolbar"
 import type { StageResultsDef } from "../../shared/results/types"
 import { OptionMenu } from "../../shared/pagebypage/OptionMenu"
+import type { FilterChip } from "../../shared/pagebypage/FilterChips"
+import { HeaderButton } from "../../shared/pagebypage/headerFold"
 import { FindingPages, type FindingPage } from "../FindingPages"
 import { buildAccessibilityReport, matchesKind, NO_FILTERS, resolveFindingPages, sectionPageIds, type FindingKind, type PageRef } from "../report"
 import { SeverityDot, SeverityLabel } from "../severity"
@@ -140,10 +141,10 @@ export function AccessibilityResults({ stepProps, assessment, loading, activity,
   const countOf = (value: FindingKind) => searched.filter((finding) => matchesKind(finding, value)).length
   const byHand = scope === "by-hand" && reviewerEnabled
 
-  const kindTabs: StepFilterOption<FindingKind>[] = [
-    { value: "all", label: t`All`, count: searched.length },
+  // The severity filters as header chips (no "All" chip: none active shows everything).
+  const kindChips: FilterChip<Exclude<FindingKind, "all">>[] = [
     { value: "review", label: t`To check`, count: countOf("review") },
-    ...(countOf("critical") > 0 ? [{ value: "critical" as const, label: t`Critical`, count: countOf("critical") }] : []),
+    { value: "critical", label: t`Critical`, count: countOf("critical") },
     { value: "serious", label: t`Serious`, count: countOf("serious") },
     { value: "moderate", label: t`Moderate`, count: countOf("moderate") },
     { value: "minor", label: t`Minor`, count: countOf("minor") },
@@ -166,19 +167,18 @@ export function AccessibilityResults({ stepProps, assessment, loading, activity,
       body: t`We package the book and run automatic accessibility checks on every page. Problems are things to fix; items to check are ones the checker couldn't decide on, so look at those yourself. Fix problems in the stage they come from, then check again.`,
     },
     search: byHand ? undefined : { value: search, onChange: setSearch, placeholder: t`Search findings…`, matches: needle ? { shown: shown.length, total: findings.length } : undefined },
+    chips: byHand ? undefined : { options: loading ? kindChips.map((chip) => ({ ...chip, count: undefined })) : kindChips, value: kind === "all" ? null : kind, onChange: (next) => setKind((next as FindingKind | null) ?? "all"), ariaLabel: t`Show by severity` },
+    rerun: (
+      <HeaderButton main icon={RotateCcw} tip={t`Check again`} onClick={onCheck} disabled={!canCheck}>
+        <Trans>Check again</Trans>
+      </HeaderButton>
+    ),
     status: {
       activity,
-      finished: {
-        fact: issueCount > 0 ? t`${plural(issueCount, { one: "# thing to fix", other: "# things to fix" })}` : t`Nothing to fix`,
-        hint: t`Open a finding to see the pages.`,
-        again: { label: <Trans>Check again</Trans>, run: onCheck, disabled: !canCheck },
-      },
       notes,
       outcome: { pages, activity, error: error ?? undefined, failed: error ? true : undefined, retry: { run: onCheck, canRun: canCheck } },
     },
-    toolbarLeft: (
-      <>
-        {reviewerEnabled && (
+    toolbarLeft: reviewerEnabled ? (
           <ScopeSwitch
             options={[
               { value: "automatic" as const, label: t`Automatic`, count: findings.length },
@@ -188,10 +188,7 @@ export function AccessibilityResults({ stepProps, assessment, loading, activity,
             onChange={setScope}
             ariaLabel={t`Which checks`}
           />
-        )}
-        {!byHand && <StepFilterTabs options={kindTabs} value={kind} onChange={setKind} ariaLabel={t`Show by severity`} accent={plugin.hex} />}
-      </>
-    ),
+    ) : undefined,
     toolbarRight: !byHand && categories.length > 1 ? <OptionMenu label={<Trans>Type</Trans>} options={typeOptions} value={type} onChange={setType} ariaLabel={t`Kind of problem`} /> : undefined,
     toolbarCount: byHand ? undefined : t`${shown.length} of ${findings.length}`,
     items: loading || !report ? null : byHand ? [] : shown,

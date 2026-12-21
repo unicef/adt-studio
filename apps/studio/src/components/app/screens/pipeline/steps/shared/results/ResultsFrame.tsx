@@ -19,7 +19,7 @@ export function ResultsFrame({
   hex: string
   header: ReactNode
   status: ReactNode
-  /** Not used by the one-row look. */
+  /** In the one-row look it sits under the notice, and only when given (Accessibility check's scope and Type). */
   toolbar?: ReactNode
   children: ReactNode
   /**
@@ -52,8 +52,9 @@ export function ResultsFrame({
     >
       <div className="min-w-0">{header}</div>
       {oneRow ? (
-        <div data-results-notice="" className="min-w-0 pt-2 empty:hidden">
+        <div data-results-notice="" className="flex min-w-0 flex-col gap-2 pt-2 empty:hidden">
           {status}
+          {toolbar}
         </div>
       ) : (
         <>
