@@ -1555,8 +1555,8 @@ msgstr "{inProgress, plural, one {# në progres} other {# në progres}}"
 msgid "{issueCount, plural, one {# problem} other {# problems}} · {reviewCount, plural, one {# to check} other {# to check}}"
 msgstr "{issueCount, plural, one {# problem} other {# probleme}} · {reviewCount, plural, one {# për t'u kontrolluar} other {# për t'u kontrolluar}}"
 
-msgid "{issueCount, plural, one {# thing to fix} other {# things to fix}}"
-msgstr "{issueCount, plural, one {# gjë për t'u rregulluar} other {# gjëra për t'u rregulluar}}"
+#~ msgid "{issueCount, plural, one {# thing to fix} other {# things to fix}}"
+#~ msgstr "{issueCount, plural, one {# gjë për t'u rregulluar} other {# gjëra për t'u rregulluar}}"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "{issueCount} {issueCount, plural, one {problem për t’u rregulluar} other {probleme për t’u rregulluar}} para importimit"
@@ -15050,8 +15050,8 @@ msgstr "Asgjë për të bërë para Seksionimit."
 msgid "Nothing to edit yet"
 msgstr "Ende s'ka asgjë për të redaktuar"
 
-msgid "Nothing to fix"
-msgstr "Asgjë për t'u rregulluar"
+#~ msgid "Nothing to fix"
+#~ msgstr "Asgjë për t'u rregulluar"
 
 msgid "Nothing to open here"
 msgstr "Asgjë për të hapur këtu"
@@ -15438,8 +15438,8 @@ msgstr "Hap {upstreamLabel}"
 msgid "Open a book and go to Sharing. You'll get a link to send to readers, and everything they comment on comes back here."
 msgstr "Hapni një libër dhe shkoni te Ndarja. Do të merrni një lidhje për t'u dërguar lexuesve, dhe gjithçka që ata komentojnë kthehet këtu."
 
-msgid "Open a finding to see the pages."
-msgstr "Hap një gjetje për të parë faqet."
+#~ msgid "Open a finding to see the pages."
+#~ msgstr "Hap një gjetje për të parë faqet."
 
 msgid "Open a page in Preview to show its page-specific accessibility findings here."
 msgstr "Hapni një faqe në Pamjen Paraprake për të shfaqur këtu gjetjet e aksesueshmërisë specifike të faqes."

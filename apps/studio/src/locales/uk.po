@@ -1554,8 +1554,8 @@ msgstr "{inProgress, plural, one {# у роботі} few {# у роботі} man
 msgid "{issueCount, plural, one {# problem} other {# problems}} · {reviewCount, plural, one {# to check} other {# to check}}"
 msgstr "{issueCount, plural, one {# проблема} few {# проблеми} many {# проблем} other {# проблеми}} · {reviewCount, plural, one {# для перевірки} few {# для перевірки} many {# для перевірки} other {# для перевірки}}"
 
-msgid "{issueCount, plural, one {# thing to fix} other {# things to fix}}"
-msgstr "{issueCount, plural, one {# проблема для виправлення} few {# проблеми для виправлення} many {# проблем для виправлення} other {# проблеми для виправлення}}"
+#~ msgid "{issueCount, plural, one {# thing to fix} other {# things to fix}}"
+#~ msgstr "{issueCount, plural, one {# проблема для виправлення} few {# проблеми для виправлення} many {# проблем для виправлення} other {# проблеми для виправлення}}"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "Перед імпортом треба виправити {issueCount} {issueCount, plural, one {проблему} few {проблеми} many {проблем} other {проблеми}}"
@@ -15049,8 +15049,8 @@ msgstr "Перед «Поділом на секції» робити нічог�
 msgid "Nothing to edit yet"
 msgstr "Поки що нічого редагувати"
 
-msgid "Nothing to fix"
-msgstr "Нічого виправляти"
+#~ msgid "Nothing to fix"
+#~ msgstr "Нічого виправляти"
 
 msgid "Nothing to open here"
 msgstr "Тут нічого відкривати"
@@ -15437,8 +15437,8 @@ msgstr "Відкрити {upstreamLabel}"
 msgid "Open a book and go to Sharing. You'll get a link to send to readers, and everything they comment on comes back here."
 msgstr "Відкрийте книгу й перейдіть до етапу «Спільний доступ». Ви отримаєте посилання, яке можна надіслати читачам, а всі їхні коментарі надходитимуть сюди."
 
-msgid "Open a finding to see the pages."
-msgstr "Відкрийте зауваження, щоб побачити сторінки."
+#~ msgid "Open a finding to see the pages."
+#~ msgstr "Відкрийте зауваження, щоб побачити сторінки."
 
 msgid "Open a page in Preview to show its page-specific accessibility findings here."
 msgstr "Відкрийте сторінку на етапі «Перегляд», щоб побачити тут зауваження щодо її доступності."

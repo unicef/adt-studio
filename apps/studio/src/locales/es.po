@@ -1553,8 +1553,8 @@ msgstr "{inProgress, plural, one {# en progreso} other {# en progreso}}"
 msgid "{issueCount, plural, one {# problem} other {# problems}} · {reviewCount, plural, one {# to check} other {# to check}}"
 msgstr "{issueCount, plural, one {# problema} other {# problemas}} · {reviewCount, plural, one {# por revisar} other {# por revisar}}"
 
-msgid "{issueCount, plural, one {# thing to fix} other {# things to fix}}"
-msgstr "{issueCount, plural, one {# cosa por corregir} other {# cosas por corregir}}"
+#~ msgid "{issueCount, plural, one {# thing to fix} other {# things to fix}}"
+#~ msgstr "{issueCount, plural, one {# cosa por corregir} other {# cosas por corregir}}"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "{issueCount} {issueCount, plural, one {problema que corregir} other {problemas que corregir}} antes de importar"
@@ -15048,8 +15048,8 @@ msgstr "Nada que hacer antes de Seccionamiento."
 msgid "Nothing to edit yet"
 msgstr "Todavía no hay nada que editar"
 
-msgid "Nothing to fix"
-msgstr "Nada que corregir"
+#~ msgid "Nothing to fix"
+#~ msgstr "Nada que corregir"
 
 msgid "Nothing to open here"
 msgstr "No hay nada que abrir aquí"
@@ -15436,8 +15436,8 @@ msgstr "Abrir {upstreamLabel}"
 msgid "Open a book and go to Sharing. You'll get a link to send to readers, and everything they comment on comes back here."
 msgstr "Abre un libro y ve a Compartir. Obtendrás un enlace para enviar a los lectores, y todo lo que comenten vuelve aquí."
 
-msgid "Open a finding to see the pages."
-msgstr "Abre un hallazgo para ver las páginas."
+#~ msgid "Open a finding to see the pages."
+#~ msgstr "Abre un hallazgo para ver las páginas."
 
 msgid "Open a page in Preview to show its page-specific accessibility findings here."
 msgstr "Abra una página en la Vista previa para mostrar aquí sus hallazgos de accesibilidad específicos."
