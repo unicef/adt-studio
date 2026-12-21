@@ -219,7 +219,8 @@ export function StageSidebar({
     const visibleContent = hideMissing ? catalog?.stagesWithoutMissing[step.slug] : content
     const { updates = 0, reviews = 0, warnings = 0, missing = 0 } = visibleContent ?? {}
     const sourceNeedsUpdate = sourceUpdateStages.includes(step.slug)
-    const attentionLabel = sourceNeedsUpdate ? i18n._(msg`Generated before your latest edits`) : updates || reviews || warnings || missing
+    const hasReviewButton = Boolean(updates || reviews || warnings || missing)
+    const attentionLabel = sourceNeedsUpdate ? i18n._(msg`Generated before your latest edits`) : hasReviewButton
       ? i18n._(msg`Updates: ${updates}. Needs review: ${reviews}. Warnings: ${warnings}. Missing: ${missing}.`)
       : undefined
     const storyboardIncomplete = step.slug === "storyboard" && storyboardCoverage?.complete === false
@@ -358,15 +359,17 @@ export function StageSidebar({
                 >
                   <TriangleAlert className="w-2 h-2 text-white" aria-hidden="true" />
                 </span>
-              ) : (sourceNeedsUpdate || railCollapsed) && attentionLabel ? (
-                // The review button beside the label is clipped while the rail
-                // is collapsed; mirror its attention on the icon until hover
-                // expands the rail and reveals the button.
+              ) : attentionLabel && (railCollapsed || !hasReviewButton) ? (
+                // Mirror a clipped review button, but keep a source-only warning
+                // visible in every rail state: it has no review button.
                 <span
                   role="img"
                   aria-label={attentionLabel}
                   title={attentionLabel}
-                  className="absolute -top-1 -right-1 z-20 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-600 ring-2 ring-background"
+                  className={cn(
+                    "absolute -top-1 -right-1 z-20 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-600 ring-2 ring-background",
+                    hasReviewButton && "group-hover/rail:invisible",
+                  )}
                 >
                   <TriangleAlert className="w-2 h-2 text-white" aria-hidden="true" />
                 </span>

@@ -325,11 +325,32 @@ describe("StageSidebar", () => {
     const badge = screen.getByRole("img", { name: "Updates: 1. Needs review: 0. Warnings: 0. Missing: 0." })
     expect(badge.className).toContain("bg-amber-600")
     expect(screen.getByTitle("Language").contains(badge)).toBe(true)
+    expect(badge.classList.contains("group-hover/rail:invisible")).toBe(true)
     // Expanded rail: the review button beside the label is visible instead.
     matchRouteMock.mockReturnValue(true)
     view.rerender(<StageSidebar bookLabel="demo-book" activeStep="sectioning" />)
     expect(screen.queryByRole("img", { name: /Updates:/ })).toBeNull()
     expect(screen.getByRole("button", { name: /Review Language outputs.*Updates: 1/ })).toBeTruthy()
+  })
+
+  it("keeps the source-update warning unless a visible review button replaces it", async () => {
+    sourceUpdateStages.push("glossary")
+    matchRouteMock.mockReturnValue(false)
+    stageStateMock.mockReturnValue("done")
+    const { StageSidebar } = await import("./components/StageSidebar")
+    const view = render(<StageSidebar bookLabel="demo-book" activeStep="sectioning" />)
+    const badge = () => screen.queryByRole("img", { name: "Generated before your latest edits" })
+    expect(badge()?.classList.contains("group-hover/rail:invisible")).toBe(false)
+    expect(screen.queryByRole("button", { name: /Review Glossary outputs/ })).toBeNull()
+
+    outputsMock.mockReturnValue({ data: { summaries: { stages: { glossary: { applicable: 4, current: false, updates: 1, warnings: 0, missing: 0 } } } } })
+    view.rerender(<StageSidebar bookLabel="demo-book" activeStep="sectioning" />)
+    expect(badge()?.classList.contains("group-hover/rail:invisible")).toBe(true)
+    matchRouteMock.mockReturnValue(true)
+    view.rerender(<StageSidebar bookLabel="demo-book" activeStep="sectioning" />)
+    expect(badge()).toBeNull()
+    expect(screen.getByRole("button", { name: /Review Glossary outputs/ })).toBeTruthy()
+    expect(screen.getByTitle("Glossary").getAttribute("aria-label")).toContain("needs update")
   })
 
   it("keeps the review icon legible on the active stage's colored row", async () => {
