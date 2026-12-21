@@ -1,3 +1,4 @@
+import { headingLevelForRole, isHeadingRole } from "./book-outline.js"
 import type { ContentNodeData } from "./page-sectioning.js"
 
 // Immutable operations on ContentNodeData[] trees used by the section editor.
@@ -149,8 +150,30 @@ export function setLeafRole(
 ): ContentNodeData[] {
   return mapNode(nodes, nodeId, (node) => {
     if (!node.role || node.role === "image") return node
-    return { ...node, role }
+    return withHeadingLevelForRole({ ...node, role })
   })
+}
+
+/**
+ * Keep `headingLevel` consistent with the leaf's role (#1090).
+ *
+ * Renderers pick the tag from the role, while the typography validator reads
+ * `headingLevel` first, so a level left over from the previous role fails the
+ * page. A non-heading role carries no level; a role with a fixed level
+ * (`chapter_title`, `section_heading`, `subheading`) takes that level when the
+ * leaf already had one; the generic `heading` role keeps whatever it had.
+ * The book-outline link (`outlineEntryId`, `headingStyleClusterId`) is left
+ * untouched: the Outline audit reports a link that no longer matches.
+ */
+function withHeadingLevelForRole(node: ContentNodeData): ContentNodeData {
+  if (node.headingLevel === undefined) return node
+  if (!isHeadingRole(node.role)) {
+    const { headingLevel: _dropped, ...rest } = node
+    return rest
+  }
+  const roleLevel = headingLevelForRole(node.role)
+  if (roleLevel === null || roleLevel === node.headingLevel) return node
+  return { ...node, headingLevel: roleLevel }
 }
 
 export function setContainerStructure(
