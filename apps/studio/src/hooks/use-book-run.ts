@@ -261,6 +261,10 @@ export function useBookRunStatus(label: string): BookRunContextValue {
   // Serialized run queue — chains API calls so they arrive in click order
   const runChainRef = useRef<Promise<void>>(Promise.resolve())
 
+  // Stages whose run was asked for here and not answered yet, one entry per request. While the server is busy it can
+  // answer a status read (without the run) before it takes the request: that must not undo the "queued" on screen.
+  const [starting, setStarting] = useState<readonly string[]>([])
+
   // Cancellation UI state. Held in a ref too so the always-on SSE effect (keyed
   // on [label, queryClient]) can read/clear it without re-subscribing.
   const [isCancelling, setIsCancelling] = useState(false)
@@ -404,7 +408,9 @@ export function useBookRunStatus(label: string): BookRunContextValue {
           const now = Date.now()
           if (now - lastPageInvalidateRef.current > 2000) {
             lastPageInvalidateRef.current = now
-            queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
+            // Never drop a read already on its way: while Extract reads the PDF the server can take longer than
+            // this interval to answer, and restarting the read each time would keep the new pages away to the end.
+            queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] }, { cancelRefetch: false })
           }
         }
         // Progressively refresh the TTS list during speech generation — GET
@@ -844,6 +850,8 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       // A retry or replace (RAC-22/23) extracts again, like a first extraction.
       const resume = fromStage === "extract" && toStage === "extract" && options.extraction?.action === "resume"
 
+      setStarting((current) => [...current, fromStage])
+
       // Optimistically mark target stage(s) as queued and clear downstream
       const stagesToClear = new Set<StageName>(resume ? ["extract"] : options.restorePageIds ? STAGE_ORDER.slice(STAGE_ORDER.indexOf(fromStage as StageName), STAGE_ORDER.indexOf(toStage as StageName) + 1) : getStageClearOrder(fromStage as StageName))
       queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) => {
@@ -993,7 +1001,12 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         } finally {
           // Refetch to reconcile — the backend either cleared step_runs or
           // never touched them.
-          void refreshRunStatus(queryClient, label)
+          void refreshRunStatus(queryClient, label).finally(() =>
+            setStarting((current) => {
+              const index = current.indexOf(fromStage)
+              return index < 0 ? current : current.filter((_, at) => at !== index)
+            }),
+          )
         }
       })
     },
@@ -1010,9 +1023,10 @@ export function useBookRunStatus(label: string): BookRunContextValue {
 
   const stageState = useCallback(
     (stage: string): StageState => {
-      return (data?.stages[stage] as StageState) ?? "idle"
+      const state = (data?.stages[stage] as StageState) ?? "idle"
+      return state !== "running" && starting.includes(stage) ? "queued" : state
     },
-    [data]
+    [data, starting]
   )
 
   const stepStateAccessor = useCallback(
@@ -1076,7 +1090,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     [data?.stepWarningLegacyParts, data?.steps]
   )
 
-  const isRunning = data?.runStatus === "running" || data?.runStatus === "cancelling" || Object.values(data?.stages ?? {}).some(
+  const isRunning = starting.length > 0 || data?.runStatus === "running" || data?.runStatus === "cancelling" || Object.values(data?.stages ?? {}).some(
     (s) => s === "running" || s === "queued"
   )
 

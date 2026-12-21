@@ -121,3 +121,33 @@ it("AC-25: queuing a stage clears the warnings of the steps it resets, and keeps
   expect(status.stepWarningLegacyParts).toEqual({ "image-cropping": 2 })
   await waitFor(() => expect(mocked.run).toHaveBeenCalledTimes(1))
 })
+
+it("keeps a stage queued from the press until the server answers, whatever a status read says meanwhile", async () => {
+  let accept!: () => void
+  mocked.run.mockReset().mockImplementation(() => new Promise<void>((resolve) => { accept = resolve }))
+  const hook = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  act(() => hook.result.current.queueRun({ fromStage: "sectioning", toStage: "sectioning", apiKey: "" }))
+  await waitFor(() => expect(mocked.run).toHaveBeenCalledTimes(1))
+  // A read the busy server answered before it took the request.
+  act(() => { client.setQueryData(["books", "retained", "step-status"], { stages: { sectioning: "idle" }, steps: {}, error: null }) })
+  expect(hook.result.current.stageState("sectioning")).toBe("queued")
+  mocked.status.mockResolvedValue({ stages: { sectioning: "running" }, steps: {}, error: null, runStatus: "running" })
+  await act(async () => accept())
+  await waitFor(() => expect(hook.result.current.stageState("sectioning")).toBe("running"))
+  mocked.status.mockResolvedValue({ stages: { sectioning: "idle" }, steps: {}, error: null, runStatus: "cancelled" })
+  await act(async () => { await client.refetchQueries({ queryKey: ["books", "retained", "step-status"] }) })
+  await waitFor(() => expect(hook.result.current.stageState("sectioning")).toBe("idle"))
+})
+
+it("lets a page list read on its way finish while Extract reports progress", async () => {
+  const listeners = new Map<string, (event: { data: string }) => void>()
+  vi.stubGlobal("EventSource", class {
+    addEventListener(name: string, handler: (event: { data: string }) => void) { listeners.set(name, handler) }
+    close() {}
+  })
+  const invalidate = vi.spyOn(client, "invalidateQueries")
+  renderHook(() => useBookRunStatus("retained"), { wrapper })
+  await waitFor(() => expect(listeners.has("progress")).toBe(true))
+  act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-progress", step: "extract", message: "page 1/8", page: 1, totalPages: 8 }) }))
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["books", "retained", "pages"] }, { cancelRefetch: false })
+})
