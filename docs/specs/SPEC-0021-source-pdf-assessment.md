@@ -5,10 +5,10 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness)
 adr: ""
 created: 2026-10-27
-updated: 2026-12-07
+updated: 2026-12-09
 ---
 
 **After the `extract` step, every book gets one persisted, deterministic, LLM-free
@@ -442,7 +442,10 @@ export const SourceAssessment = z.object({
     readiness: SourceReadiness,
     pageCount: z.number().int(), pagesWithText: z.number().int(), pagesWithFindings: z.number().int(),
     counts: z.object({ info: z.number().int(), warning: z.number().int(), critical: z.number().int() }),
-    textProfile: z.enum(["image-only", "weak", "text-rich"]),   // ≥ 0.8 / ≥ 0.3 empty, as in extract-report
+    // ≥ 0.8 / ≥ 0.3 empty: the thresholds of extract-report, on visible characters. Invisible
+    // glyphs are subtracted only where the extractor recorded `signals`; without them every
+    // character counts, and that does not mean the text was verified as visible.
+    textProfile: z.enum(["image-only", "weak", "text-rich"]),
     // Kinds that could not be fully evaluated, never read as "no findings": a pass that hit
     // its work budget (`reason: "budget"`, §Work budget), or kinds whose input is missing
     // (`reason: "no-signals"`): signal-fed kinds on pages whose `signals` are null, and
@@ -498,7 +501,10 @@ pass the image-and-no-text test (a scanned book); `mixed` when a whole-page rast
 ≥ `MIN_TEXT_LAYER_CHARS` visible chars on top (a baked-in picture-book page); `digital`
 otherwise. A full-bleed photo or chapter-opener page in a digital textbook therefore stays
 `digital`. Without `signals` the visible-char test uses `textChars`, and `blank` is never
-assigned (a blank page reads as `digital`, which can only under-report `mixed-page-types`).
+assigned: a blank page reads as `digital`. `mixed-page-types` leaves a page that may be blank
+(no `signals`, no text, no raster and no image shape) out of its digital count, so an empty
+page does not make a scanned book read as mixed. This exclusion can omit genuine digital pages
+whose ink was not measured; missing-signal coverage remains reported as incomplete.
 
 Rejected mapping: `image_filters.min_side` for pages with many tiny rasters. The deterministic
 filter already prunes them before any model call (`image-filtering.ts:31-35`), so the saving
@@ -1500,6 +1506,14 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - [ ] AC-2: `text-layer-empty` grades the corpus as: qa784 critical with
   `textProfile: image-only` (100/100 empty); cuaderno4 critical (31/38); Uruguay_Ceibal
   info (5/25); `prac_math_vol2` no finding.
+  - Open for Uruguay_Ceibal: the source PDF behind 5/25 is not identified, and the expected
+    count stays 5/25 until it is compared. The local copy
+    (`Uruguay_Ceibal_1930-el-viaje.pdf`, 224 pages, 9,944,614 bytes, SHA-256
+    `e2dab073d9f9da8a56d984a1f62a4c2cd4f35bd55c6255e03a0e2fb7b1c3efbe`), extracted for pages
+    1 to 25 with figure extraction and segmentation off, on book schema 14 and without
+    `signals`, gives 8/25 (`warning`): pages 1, 2, 3, 5, 8, 12, 16 and 18. Pages 1, 3 and 5
+    hold 19 non-whitespace characters each, one under `MIN_TEXT_LAYER_CHARS`; the other five
+    hold 0 to 2.
 - [ ] AC-3: `raster-overlay-split` is reported on ≥ 25 cuaderno4 pages with evidence
   `[body, overlay]`, severity `warning` and recommendation `{ setting:
   figure_extraction_mode, value: auto }` under `figure_extraction_mode: off`; under `auto` a
@@ -1513,8 +1527,16 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   ≥ 85 % of the page, `info` below that, absent at 0 (synthetic bounds; the #901 image-only
   PNLD book when available).
 - [ ] AC-6: `duplicate-images` is reported with `params.duplicates` and `params.extracted`
-  when ≥ 10 % of extracted images share a hash across pages (qa784: 288 / 1,049) and is absent
+  when ≥ 10 % of extracted images share a hash across pages (qa784: 219 / 1,049) and is absent
   below 10 %.
+  - The 219 is this rule's count (decision 26). `extract-report` counts 288 copies in the
+    same book (§Evidence): 268 across pages and 20 repeats within a page, with no minimum
+    number of pages and with figure images included. Measured on `qa784.pdf` (30,492,774
+    bytes, SHA-256 `590c00db1b7584bf2df054b0789c1e91320ebd8603af6ab8ce79c207ca8d209b`),
+    pages 1 to 100, extracted with figure extraction `all` and segmentation on, on book
+    schema 14 and without `signals`; assessed with `pnpm pipeline assess-source` and read with
+    `pnpm pipeline extract-report --json`. The figure fixes the example's wording; it does
+    not tick this criterion.
 - [ ] AC-7: `page-geometry` is `warning` when any page deviates > 2 % from the modal size,
   mixes orientation or has `/Rotate ≠ 0` (two-size fixture), and `info` when only
   `CropBox ≠ MediaBox` or `TrimBox ≠ CropBox` (a bleed fixture with a TrimBox 9 pt inside the
@@ -1562,7 +1584,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `{ version: null, assessment: null, freshness: null }` for a book without one, and
   `PageSummary.sourceFindings` equals the node's per-page rollup; after the spreads re-apply
   route runs, a new node version exists and its untouched pages keep their previous `signals`.
-- [ ] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
+- [x] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
   deep-equal output, and
   `packages/pipeline/src/source-assessment.ts` imports nothing from `@adt/llm`.
 - [ ] AC-14: The Source quality panel renders one row per finding with translated title,
