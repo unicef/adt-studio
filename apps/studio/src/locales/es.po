@@ -20546,6 +20546,9 @@ msgstr "El seccionado parte de las páginas de PDF extraídas"
 msgid "Sectioning this page"
 msgstr "Seccionando esta pÃ¡gina"
 
+msgid "Sectioning…"
+msgstr "Seccionando…"
+
 msgid "sections"
 msgstr "secciones"
 

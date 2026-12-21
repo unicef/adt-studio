@@ -1,6 +1,10 @@
 import { SectioningPageCard } from "./SectioningPageCard"
 import { AspectPending } from "../shared/StepLoadingSkeleton"
+import { Trans } from "@lingui/react/macro"
+import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { PendingPageCard } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
+import { WorkingPageCard } from "../shared/oldgrid/WorkingPageCard"
+import { usePartWords } from "./page/partWords"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { isLandscapeRatio, type PageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { cardGridStyle, type CardSize } from "../shared/oldgrid/cardSize"
@@ -18,6 +22,7 @@ export function SectioningPageGrid({
   size,
   hex,
   pending = false,
+  working = false,
   pendingCount = 0,
   selectedId = null,
   needsLook,
@@ -29,12 +34,16 @@ export function SectioningPageGrid({
   aspect: PageAspect
   size: CardSize
   hex: string
+  /** Sectioning, or Extract before it, is queued or running: a page without parts is still to come. */
   pending?: boolean
+  /** Sectioning itself runs (else the pages to come wait). */
+  working?: boolean
   pendingCount?: number
   selectedId?: string | null
   needsLook?: ReadonlySet<string>
   reasonOf?: (pageId: string) => string | null
 }) {
+  const words = usePartWords()
   // Filter, search and S / M / L: the cards glide to their new place (FLIP), leaving ones fade out.
   const flip = useGridFlip<HTMLDivElement>([pages.map((page) => page.pageId).join(","), size, aspect.known])
   if (!aspect.known) return <AspectPending />
@@ -43,17 +52,9 @@ export function SectioningPageGrid({
     <div ref={flip} className="relative isolate" style={cardGridStyle(size, isLandscapeRatio(aspect.ratio))}>
       {pages.map((page) =>
         pending && page.sectionCount === 0 ? (
-          <PendingPageCard
-            key={`pending-${page.pageId}`}
-            index={page.pageNumber - 1}
-            hex={hex}
-            label={label}
-            pageId={page.pageId}
-            pageNumber={page.pageNumber}
-            textPreview
-            aspect={aspect.ratio}
-            fit={aspect.fitOf(page)}
-          />
+          <WorkingPageCard key={`pending-${page.pageId}`} title={words.page(page)} work={working ? <Trans>Sectioning…</Trans> : <Trans>Waiting</Trans>} working={working} aspect={aspect.ratio}>
+            <PageThumb label={label} pageId={page.pageId} sectionIndex={null} className="w-full rounded-none border-0" style={{ aspectRatio: aspect.ratio }} fit={aspect.fitOf(page)} />
+          </WorkingPageCard>
         ) : (
           <div key={page.pageId} data-flip-key={page.pageId} className={pending ? "animate-in fade-in zoom-in-95 duration-300 motion-reduce:animate-none" : undefined}>
             <SectioningPageCard

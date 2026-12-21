@@ -20548,6 +20548,9 @@ msgstr "Le découpage en sections part des pages PDF extraites"
 msgid "Sectioning this page"
 msgstr "Sectionnement de cette page"
 
+msgid "Sectioning…"
+msgstr "Sectionnement…"
+
 msgid "sections"
 msgstr "sections"
 

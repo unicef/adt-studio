@@ -20547,6 +20547,9 @@ msgstr "Етап «Поділ на секції» починається з ви
 msgid "Sectioning this page"
 msgstr "Поділ цієї сторінки на секції"
 
+msgid "Sectioning…"
+msgstr "Поділ на секції…"
+
 msgid "sections"
 msgstr "секції"
 

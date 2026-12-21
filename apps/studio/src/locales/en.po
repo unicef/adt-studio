@@ -20546,6 +20546,9 @@ msgstr "Sectioning starts from extracted PDF pages"
 msgid "Sectioning this page"
 msgstr "Sectioning this page"
 
+msgid "Sectioning…"
+msgstr "Sectioning…"
+
 msgid "sections"
 msgstr "sections"
 

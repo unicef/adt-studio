@@ -6,6 +6,7 @@ import { plural } from "@lingui/core/macro"
 import { usePages } from "@/hooks/use-pages"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { useStageProblem } from "./shared/problems/useStageProblem"
+import { useRunGrid } from "@/components/app/screens/pipeline/runs/view/useRunGrid"
 import { useStatusRow } from "@/components/app/screens/pipeline/runs/view/StatusRow"
 import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
@@ -13,7 +14,7 @@ import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunA
 import { useSectioningRun } from "@/components/app/screens/pipeline/runs/useSectioningRun"
 import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerunConfirm"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView } from "./shared/StepShell"
 import { StepRail } from "./shared/ui"
 import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { usePageNav } from "./shared/usePageNav"
@@ -116,18 +117,15 @@ export function SectioningStep(props: StepProps) {
   })
   const notes = useSectioningNotes({ pages, sectioning, busy, onOpenPage: openPage })
   const pendingCount = extract.isActive ? Math.max(0, (progressCounts(extract)?.total ?? 0) - pages.length) : 0
-  // A run shows the live landing until its first page has parts, then the grid fills in page by page.
-  const runPick = useRunViewPick("sectioning", sectioning.isActive && sectionedCount > 0)
-  const phaseView =
-    ((sectioning.isActive && sectionedCount === 0) || runPick.held)
-      ? emptyView
-      : busy
-        ? null
-        : loading
-          ? loadingView
-          : sectionedCount === 0
-            ? emptyView
-            : null
+  // A run shows the grid from the press on, every page with its spinner (card 6).
+  const runGrid = useRunGrid({
+    active: sectioning.isActive,
+    done: sectioning.state === "done",
+    hasOutput: sectionedCount > 0,
+    readAt: pagesQuery.dataUpdatedAt,
+    readFailed: pagesQuery.isError,
+  })
+  const phaseView = busy || runGrid ? null : loading ? loadingView : sectionedCount === 0 ? emptyView : null
 
   // Old grid+: "Needs a look" = every part left out of the book, no parts found, or a page the last run couldn't finish.
   const failedPageIds = useMemo(
@@ -389,7 +387,8 @@ export function SectioningStep(props: StepProps) {
               aspect={pageAspect}
               size={cardSize}
               hex={plugin.hex}
-              pending={busy}
+              pending={busy || runGrid}
+              working={sectioning.state === "running" || (runGrid && !sectioning.isActive)}
               pendingCount={filter === "all" && !query ? pendingCount : 0}
               selectedId={cameFrom}
               needsLook={needsLook}

@@ -20548,6 +20548,9 @@ msgstr "Ndarja në seksione fillon nga faqet e nxjerra të PDF-së"
 msgid "Sectioning this page"
 msgstr "Po seksionohet kjo faqe"
 
+msgid "Sectioning…"
+msgstr "Po seksionohet…"
+
 msgid "sections"
 msgstr "seksione"
 
