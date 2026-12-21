@@ -312,9 +312,18 @@ class HeldReviewResources {
       fs.writeFileSync(staged, content)
       const directives = previewSourceDirectives(staged, layout.runtimeDir, this.bundlePath)
       const result = await compileTailwindCss(`${directives}\n${this.entryCss}`, { from, base: layout.baseDir })
-      const real = (file: string) => realpathOrNull(file) ?? file
-      const read = new Set(result.dependencies.map(real))
       const problems: string[] = []
+      const real = (file: string): string => {
+        try {
+          return realpathOrNull(file) ?? file
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code
+          if (!code) throw error
+          problems.push(`resource path ${path.basename(file)} could not be inspected (${code})`)
+          return file
+        }
+      }
+      const read = new Set(result.dependencies.map(real))
       if (this.scansContent && !read.has(staged)) problems.push("the staged page content was not read")
       for (const copy of this.copies) {
         if (copy.stylesheet && !read.has(copy.path)) problems.push(`declared stylesheet ${path.basename(copy.path)} was not read`)
