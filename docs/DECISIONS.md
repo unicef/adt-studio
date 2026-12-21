@@ -1193,9 +1193,13 @@ developer-approved browser checks of the actual localized text against English.
   available, retire the CI translator, model credentials and branch write access.
 - Keep user journeys current in the same PR as a feature change. Other workflows
   can reuse the map and the visual checker independently of translation.
-- Screen checks use fresh browser contexts, a disposable development book when
-  needed, approved reads and simulated writes. They never patch source files.
-  Report missing evidence explicitly.
+- Studio registers supported catalogs automatically. CI checks runtime coverage
+  and preserves displayed quantities across locale-specific plural forms.
+- Screen checks reuse localhost in fresh browser contexts. Prefer simulated
+  writes. A persistent local change requires a warning and specific approval.
+  Verify the active state through the map and report missing evidence explicitly.
+- One audit PR records per-locale evidence at the final reviewed revision.
+  Human reviewers assess evidence and exceptions.
 - Independent review costs time on every translation change. Human approval
   remains required. Native feedback is welcome.
 

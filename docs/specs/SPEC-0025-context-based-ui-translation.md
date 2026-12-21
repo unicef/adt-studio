@@ -106,8 +106,13 @@ go through this workflow too. No specific provider or skill loader is required.
    ambiguous meaning or `context` for distinct senses. Give theme “Light” its
    own context and preserve the separate review-depth entry.
 4. Discover the source and targets from Studio’s `LOCALES` and Lingui configuration.
-   Require agreement. Translate every target, rerun clean extraction after source
-   edits, then lint and compile. New locales require a glossary column, applicable
+   Studio replaces the hand-maintained imports and registration table in
+   `apps/studio/src/main.tsx` with build-time discovery of catalogs keyed by
+   locale. Register every supported catalog before activation. Use the same loader
+   in development and production. CI checks exact agreement between `LOCALES`,
+   Lingui config, catalog files, runtime registration and glossary columns.
+   Translate every target, rerun clean extraction after source edits, then lint
+   and compile. New locales require a glossary column, applicable
    rules and a complete independent review in the same delivery.
 5. Request independent review of all changed translations (§9). Use the render
    sites to select map entries and verify the affected states in Part 3. Recheck
@@ -139,12 +144,24 @@ means. It **errors** across every catalog on what breaks at runtime or on screen
 **warns** only on entries changed since `--base` (default `origin/develop`) on what
 deserves a look on screen. AC-3 through AC-7 define the checks.
 
-Compare parsed branches recursively.
-Match select keys and explicit numeric cases directly. For a locale-only plural
-category, compare against the source `other` branch. Allow the locale's own plural
-categories. Preserve argument names, types and rich-text tag structure within each
-corresponding branch, allowing reordered arguments. CI needs only catalogs and
-rules. A missing comparison base disables warnings alone.
+Compare parsed messages recursively. Preserve select keys, source numeric cases,
+plural offsets, typed arguments and rich-text tags. Reordering is valid. For
+plurals, compare what each language renders **for the same input**. Resolve exact
+numeric matches first, then each locale’s cardinal or ordinal rules with the
+offset applied, then `other`. A target-only `=1` is valid. Map it to the branch
+English selects for 1. Do not assume matching category names cover the same values.
+
+Track the displayed quantity along each path, including enclosing arguments.
+The plural selector alone displays nothing. An unescaped `#` displays the nearest
+plural’s value minus its offset. At zero offset, moving `{count}` outside the
+plural to `#` inside each applicable branch can preserve the quantity. Check
+nested scopes and escaped literals. Reject definite loss or a changed offset.
+When equivalence is uncertain, warn on changed entries and require the independent
+reviewer to record a decision. A missing Git base skips only diff-based warnings.
+
+For example, English uses “a button” for 1 and “# buttons” for 21. Ukrainian
+uses `=1` for “кнопка” and `one` for “21 кнопка”. Both are valid. Include exact
+case values and representative inputs for each reachable path in the fixtures.
 
 ### 4. Retire the CI fallback
 
@@ -156,8 +173,8 @@ must never count as an active gap. Explain how to clean and commit stale catalog
 
 Keep #1386’s `compile --strict --verbose` and hardcoded-string lint. In PR 1, lint
 nonempty entries even during fallback, then lint generated output before any push.
-PR 2 removes `continue-on-error`, the active-gap helper (`check-translation-gaps.mjs`), translation, re-verification,
-commit and push, the job’s write permission and model credentials. Preserve release
+PR 2 removes `continue-on-error`, the active-gap helper (`check-translation-gaps.mjs`),
+translation, re-verification, commit and push, the job’s write permission and model credentials. Preserve release
 credentials. Point failures to the guide. CI never drives the app or judges meaning.
 
 ## Part 2 · Feature map
@@ -167,6 +184,9 @@ credentials. Point failures to the guide. CI never drives the app or judges mean
 Maintain an index and per-feature Markdown under `docs/feature-map/`. Each entry
 has a stable feature ID, user goal, all relevant entry points, required data and
 permissions, actions, observable results, side effects and known pitfalls.
+For each state, specify observable proof of the active book, section, tab or
+dialog as applicable. For example, the selected Storyboard section must identify
+the expected section even if two sections contain the same translated button.
 Describe user behavior independently of selectors, translation keys and automation
 libraries. Keep executable bindings in the consuming tool. A map entry grants no
 permission to run an action.
@@ -197,36 +217,42 @@ approve a subset, decline or cancel. Bind approval to that plan and session.
 No approval means no interaction. Mark declines skipped. Block unexpected actions
 and require a revised approval before expanding scope.
 
-Use bookless screens directly. When a stage is unavailable, automatically provision
-a disposable copy of a small, preprocessed development book after approval. Use
-synthetic or redistributable data, representative saved outputs for every supported
-stage and a versioned manifest with compatibility, checksum and available states.
-Derive stage coverage from `PIPELINE`. Keep the archive outside the product bundle.
-Verify it before import. Use existing project import and compatibility checks
-in a dedicated temporary books directory with a loopback API for that run.
-Give that API temporary configuration and no inherited provider credentials.
-Disable provider execution, including local CLI discovery, and external publishing.
-Never point the author’s API at the temporary directory or overwrite an existing
-book. Missing or incompatible data leaves the affected checks unchecked. Do not
-generate missing stages or silently switch to an author’s book. Clean up only
-run-owned resources. Explicitly approved real-book reads stay scoped to that book.
+Reuse the developer’s running localhost server. Confirm the intended frontend
+and API destination before navigation. If starting the server, disable automatic
+browser opening. A separate Studio instance is optional. Allow ordinary development
+reads such as the library and event stream within the approved plan. Disclose
+incidental access and keep private data out of shared evidence. Mock these reads
+only when necessary for privacy or reproducibility.
+
+When a stage is unavailable, provision a disposable copy of a small, preprocessed
+development book after setup approval. Use synthetic or redistributable data,
+representative saved outputs for every supported stage and a versioned manifest
+with compatibility, checksum and available states. Derive coverage from `PIPELINE`.
+Keep the archive outside the product bundle. Verify it before using the existing
+project import and compatibility checks. Give each run a unique book identity.
+Never overwrite existing data. Clean up only resources created by that run.
+Missing or incompatible data leaves checks unchecked. Do not generate stages or
+silently switch to an author’s book.
 
 ### 7. Enforce safe interactions
 
-Create a fresh browser context per state and locale. Before navigation intercept
-the whole context, including popups. Permit only required assets and reviewed
-read-only operations on the approved origin, method, path, query and book.
-A GET alone does not establish safety. Deny redirects to unapproved destinations,
-service workers, unapproved sockets and external traffic. Exclude routes that can
-start server-side work. Browser interception cannot contain server-side effects.
+Start each state and locale in a fresh Playwright context. Install interception
+before navigation, including popups. Use the approved operation, destination,
+method, path, query, book and expected body to match requests. Inspect the effect
+of a route even for GET. Deny unexpected redirects, service workers, unapproved
+sockets and external traffic. Browser interception cannot undo backend side effects.
 
-Run declared clicks, hovers, keypresses and waits. Browser-local preferences expire
-with the context. Mock persistent actions such as Save in the browser. Match method,
-URL and expected body. Support simulated errors, delays, streams and images. Validate
-named response schemas before navigation through a root script. No live settings
-writes, paid runs, deletes or publishing during capture, even after plan approval.
-Provisioning the temporary book is a separate setup step. Never edit or restore
-source files to force UI state. Avoid restoring a shared configuration snapshot.
+| Action | Policy |
+|---|---|
+| Routine reads, navigation and disposable preferences | Allow within the approved plan. Browser preferences expire with the context. |
+| Save or other state needed only for a screenshot | Prefer a mock. Support errors, delays, streams and images. Validate named schemas before navigation. |
+| Necessary non-destructive change to a development book or local setting | Warn first. Identify the exact resource, change, persistence and backup recommendation. Offer simulation, skip or cancel. A real change requires separate, explicit approval for that one operation. |
+| Changes to author books, deletion, generation, paid calls, publishing or unknown operations | Block during capture. Report the unmet check. General plan approval cannot authorize these actions. |
+
+An unapproved write never reaches the API. A changed request or retry needs fresh
+approval. Record any actual persistent change in the report, including after a
+partial run. No automatic backup or rollback is promised. Never patch source
+files, reset the checkout or restore shared settings over concurrent edits.
 
 ### 8. Verify before measuring
 
@@ -234,9 +260,12 @@ Capture English and each configured target at 1280×720. Replace `lang` while
 preserving other parameters. After the planned steps, wait a bounded time for the
 expected path, effective document language, declared query values (including `tab`
 and `sectionId`), visible target and actual localized text **inside that target**.
-Resolve interpolations from known fixture values. Check accessible names separately
-for nonvisual strings and record fit as inapplicable. A matching word elsewhere
-on the page cannot validate a hidden dialog.
+Check the map’s observable indicators independently of URL and text. A comment
+can select a different Storyboard section than `sectionId`, and local selection
+can change without navigation. If the active state is wrong or unverifiable,
+mark the capture unchecked. Resolve interpolations from known fixture values.
+Check accessible names separately for nonvisual strings and record fit as
+inapplicable. A matching word elsewhere cannot validate a hidden dialog.
 
 Compare matching elements by stable handle or structural path against English
 in the same state. Flag new wrapping, clipping, truncation or overflow. Report
@@ -269,7 +298,7 @@ outstanding. Human PR approval and re-review requirements still apply.
 The Translations section records the actual tools and human contributions, locales,
 strings, intended meanings for ambiguous entries, render sites, lint, compilation,
 independent review and, once available, planned versus verified states, mocks,
-findings, skips, reasons and a sanitized report link if generated. Claim skill use
+approved persistent changes, findings, skips, reasons and a sanitized report link if generated. Claim skill use
 only when used. Until PR 5, record manual checks and gaps explicitly.
 
 ## Impact map
@@ -277,7 +306,7 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
 - Studio tooling under `apps/studio/scripts/i18n/` uses fixture tests. Add script
   typechecking, Vitest collection, package commands, Playwright and the ICU parser
   at workspace versions. Root tooling handles book setup and schema preflight.
-- Update Studio catalogs, theme descriptor, locale setup comments, `AGENTS.md`,
+- Update Studio catalogs, runtime loader, theme descriptor, locale setup comments, `AGENTS.md`,
   README, language guide, PR template, workflow tests and CI. Track only intended
   skill files under `.claude/`. Ignore local reports and disposable data.
 - Keep #1296’s real-catalog publication regression. #803 has already merged.
@@ -300,6 +329,9 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
 - [ ] AC-3: Lint accepts reordered arguments and Ukrainian `few` and `many` alongside
   English `one` and `other`. It rejects renamed arguments, a placeholder missing in
   just one branch, changed tags, missing select keys and malformed nested ICU.
+  Exercise 1, 2, 5 and 21 with Ukrainian `=1` and `one`. Accept equivalent
+  quantity placement. Fail on lost `#`, changed offsets or substitution from the
+  wrong nested plural. Test an ambiguous case that requires reviewer judgment.
 - [ ] AC-4: `i18n:lint` errors on a backslash in the decoded `msgstr` that the msgid
   doesn't have, and accepts a correctly escaped quote.
 - [ ] AC-5: `i18n:lint` errors on a forbidden term only within the rule's `msgctxt` and
@@ -326,6 +358,8 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
 - [ ] AC-13: At 1280×720 capture en and every target locale, replacing any existing
   `lang`. After steps reject a redirect to another path, wrong effective locale,
   same-path wrong tab, wrong `sectionId` and missing dialog. Test a valid dialog too.
+  Reject the wrong active tab or section even with the expected URL and localized
+  text. Missing state indicators also leave the capture unchecked.
   Failed captures and new fit findings return non-zero. Skip comparisons without
   a verified English baseline.
 - [ ] AC-14: `--report` writes an offline `index.html` with side-by-side screenshots,
@@ -337,11 +371,11 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
 - [ ] AC-16: The guide and skill document the same workflow. AGENTS.md links it.
   At retirement, active contributor instructions and locale setup comments no
   longer recommend the old translator. Preserve Lingui v6 guidance.
-- [ ] AC-17: A scripted Save without a mock fails as unchecked with **zero writes**
+- [ ] AC-17: A Save without a mock or specific approval fails with **zero writes**
   observed by a test API. A matching mock succeeds with zero writes. Test blocked
   unknown requests and redirects, permitted reads, and mocked status, body, stream,
   image and delay. Invalid named-schema bodies stop before the first capture.
-  Report which captures used mocks.
+  Distinguish simulated operations from approved persistent changes in reports.
 - [ ] AC-18: Run from clean and dirty checkouts. Modify a source file concurrently
   during capture, then exercise success, failure and interruption. Verify the exact
   concurrent contents, unrelated edits and index survive each run. No source edits
@@ -349,9 +383,13 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
 - [ ] AC-19: The template and guide require §9 evidence for every translation PR.
   Demonstrate skill and direct-guide paths, a human correction and a changed entry
   sent back for independent re-review. No submission implies unperformed checks.
-- [ ] AC-20: Audit es, fr, sq and uk in one PR. For each locale record the base SHA,
-  active total and reviewed count (must match), render-site meaning, glossary
-  consistency and mechanical results. Reconcile entries added during review.
+- [ ] AC-20: Audit es, fr, sq and uk in one PR. For each locale record the initial
+  base SHA, final audited revision, active and reviewed counts (must match),
+  render-site meaning, glossary consistency and mechanical results. Reconcile
+  against current `develop` and the final PR tree. Recheck additions, changed
+  translations, source messages, contexts, glossary rules and affected render
+  sites, even when counts match. Drop removed entries. A later relevant change
+  reopens only affected evidence. Record SHAs in the PR report outside the commit.
   Compare every affected screen against English at 1280×720. Record screen coverage,
   mocked and unchecked states with reasons, and attach a sanitized HTML report.
   An independent second agent checks **every proposed translation change** against
@@ -363,12 +401,14 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
   strings and changed context. Metadata-only changes pass. The clean output from
   the obsolete English/uk fixture compiles. Stale input fails synchronization
   separately from active translation errors.
-- [ ] AC-22: Adding a fixture locale includes it in lint, translation and review
-  without hand-edited tool lists. Fail on configuration drift, missing catalog
-  or missing glossary column. Require initial review evidence in the PR.
+- [ ] AC-22: A new fixture locale participates in lint, translation, review and
+  runtime registration without editing loader lists. Activate it and render a
+  known translation in development and a production build. Fail CI on missing,
+  extra or unregistered catalogs, configuration drift or missing glossary columns.
+  Require initial independent review evidence in the PR.
 - [ ] AC-23: The map index resolves unique feature IDs. Validate required fields
-  and references. Demonstrate adding, changing and removing a feature and updating
-  dependent paths under the contributor rule.
+  and references, including required active-state indicators. Demonstrate adding,
+  changing and removing a feature and updating dependent paths in the same PR.
 - [ ] AC-24: Follow all three theme paths and a saved-stage path from the map.
   Record the visible outcomes and side effects. Report stale or missing instructions
   instead of claiming coverage.
@@ -377,10 +417,14 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
   interrupted cleanup. Preserve the original and user books. No provider calls.
 - [ ] AC-26: Before approval or after cancellation, no browser actions run. Partial
   approval limits reads, books and actions. Scope expansion needs fresh approval.
-  Verify that real settings and browser preferences survive the run.
-- [ ] AC-27: Plan checks for newly configured locales automatically. Detect hidden, untranslated and misplaced changed text even on the
-  correct route. Verify interpolated text, accessible-only labels, skipped states
-  and missing baseline output in CLI and offline report.
+  Test approved library and event reads on localhost, wrong API destination,
+  declined writes and one explicitly approved local change. Verify the warning,
+  reject altered payloads and replays, preserve all unrelated settings and user
+  books, and confirm that a blocked paid operation never reaches its handler.
+- [ ] AC-27: Plan checks for newly configured locales automatically. Detect hidden,
+  untranslated and misplaced changed text even on the correct route. Verify
+  interpolated text, accessible-only labels, skipped states and missing baseline
+  output in the CLI and offline report.
 
 ## Test plan
 
@@ -391,15 +435,15 @@ Use the development book for the integrated walkthrough.
 | Criteria | Proof |
 |---|---|
 | AC-1, AC-2, AC-21 | `scripts/i18n-workflow.test.mjs` retains the Node check and Lingui active/obsolete fixture. Exercise synchronization, fallback removal and verbose diagnostics. |
-| AC-3 – AC-7, AC-10 | `lint.test.ts` and `glossary.test.ts` cover nested branches, tags, escapes, scope, warnings and invalid rules. |
+| AC-3 – AC-7, AC-10 | `lint.test.ts` and `glossary.test.ts` cover plural paths, counts, offsets, nested branches, tags, escapes, scope, warnings and invalid rules. |
 | AC-8, AC-9, AC-15 | `ci-config.test.ts`, workflow ordering before and after retirement, unchanged publication test, full lint, typecheck and manual theme walkthrough. |
-| AC-11, AC-22 | `origins.test.ts` and `locales.test.ts` check locations, unchanged catalog bytes and new locale discovery. |
+| AC-11, AC-22 | `origins.test.ts` and `locales.test.ts` check origins and catalog bytes. A Vite fixture proves automatic registration and catches an omitted runtime catalog in dev and build. |
 | AC-16, AC-19 | `docs.test.ts` and sample PRs with review records and missing evidence. |
 | AC-23, AC-24 | `feature-map.test.ts` and an independent walkthrough using only map instructions. |
 | AC-25 | `development-book.test.ts` with isolated temporary directories and recorded provider calls. |
 | AC-17, AC-18, AC-26 | `plan.test.ts` and `mocks.test.ts` cover approval, forbidden requests, mock validation and concurrent changes in a disposable checkout. |
 | AC-12 – AC-14, AC-27 | `detector.test.ts`, `screens.test.ts` and `report.test.ts` compare measured fixtures, verify state failures and open the report offline. |
-| AC-20 | One audit PR with a separate record per locale covering counts, screen report and independent review of the final changes. |
+| AC-20 | One PR with per-locale evidence. Change an existing translation and its render site without changing counts. Verify reconciliation and independent re-review at the final SHA. |
 
 ## Rollout
 
@@ -412,9 +456,9 @@ diff against the SDD §9 review budget before requesting review.
 | Layer | Delivery | Estimated changed lines | Criteria | Rollback |
 |---|---|---|---|---|
 | 1 | **Mechanical checks.** Glossary, rules, clean sync, lint, CI gate and existing fixes. Keep the fallback. | 600–900 plus catalogs | AC-3 – AC-10, AC-15, AC-21 | Remove the new gate and tooling. Keep verified fixes. |
-| 2 | **Translation workflow.** Origins, locale discovery, guide, skill, template and independent review. Retire the fallback and update ADR 029 on acceptance. | 600–900 | AC-1, AC-2, AC-11, AC-16, AC-19, AC-22 | Keep clean compilation and lint. Restore local support if needed. Review CI permissions separately. |
+| 2 | **Translation workflow.** Origins, automatic locale registration, guide, skill, template and independent review. Retire the fallback and update ADR 029 on acceptance. | 600–900 | AC-1, AC-2, AC-11, AC-16, AC-19, AC-22 | Keep clean compilation and lint. Restore local support if needed. Review CI permissions separately. |
 | 3 | **Feature map.** Ship the format, index, validation and contributor guidance with working settings and book journeys. | 350–650 | AC-23, AC-24 | Remove the map and validator. Return to PR descriptions. |
-| 4 | **Safe browser sessions.** Provision the disposable book, enforce the approved plan and demonstrate a permitted read, simulated Save and blocked write. | 800–1,000 | AC-17, AC-18, AC-25, AC-26 | Disable automation and remove only run-owned data. Retain manual recipes. |
+| 4 | **Safe browser sessions.** Reuse localhost, provision the development book and test approved reads, simulated Save, explicit local changes and blocked writes. | 800–1,000 | AC-17, AC-18, AC-25, AC-26 | Disable automation and remove only run-owned data. Retain manual recipes. |
 | 5 | **Visual review.** Verify the target and locale, detect fit issues and produce the report through the translation workflow. | 700–1,000 | AC-12 – AC-14, AC-27 | Return to manual fit evidence. |
 | 6 | **Combined audit.** Review es, fr, sq and uk in one PR. Group changes and evidence by locale, extend the glossary and lint all catalogs. | Depends on findings | AC-20 closes after all four pass | Revert affected locale changes, recheck shared rules and reopen that coverage. |
 
@@ -424,9 +468,11 @@ with access controls so an unsafe browser runner never ships. If that layer grow
 past the budget, extract the standalone book provisioner first and keep all browser
 safeguards together. Layer 5 can then focus on the quality of the evidence.
 
-For layer 6, report catalog churn separately from handwritten rules and review
-notes. Use a per-locale summary and reviewable batches within the single PR.
-The number of entries inspected is not an estimate of changed lines.
+Layer 6 stays one PR with one report per locale. Separate catalog churn from
+handwritten rules and summarize the actual diff for reviewers. Independent agents
+inspect every translation change. Human reviewers assess coverage, glossary
+decisions, exceptions and visual evidence without a required line-by-line
+translation pass. SDD §9 human approval and green CI still apply.
 
 ## Risks
 
