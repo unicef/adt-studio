@@ -5,6 +5,7 @@ import { PageGroup } from "../../shared/pagebypage/PageGroup"
 import { useNearViewport } from "../../shared/pagebypage/useNearViewport"
 import type { TranslationSave } from "../useTranslationSave"
 import { isUntranslated, type TranslateRow } from "../translateState"
+import type { ReviewMarks } from "../../shared/review/useStageReview"
 import { TranslationCard, TranslationCardSkeleton } from "./TranslationCard"
 
 export const TEXT_LIST = "flex flex-col gap-2.5"
@@ -23,7 +24,9 @@ const ROW_ESTIMATE = 110
 
 /** One page's texts in the picked language, one row each; the rows render when the group comes near the view. */
 export const LanguagesPageGroup = memo(function LanguagesPageGroup({
+  label,
   group,
+  review,
   language,
   editedIds,
   save,
@@ -32,7 +35,9 @@ export const LanguagesPageGroup = memo(function LanguagesPageGroup({
   onSave,
   translateMissing,
 }: {
+  label: string
   group: LanguagesGroup
+  review: ReviewMarks
   language: string
   editedIds: ReadonlySet<string>
   save: TranslationSave
@@ -57,7 +62,11 @@ export const LanguagesPageGroup = memo(function LanguagesPageGroup({
               return (
                 <TranslationCard
                   key={row.id}
+                  label={label}
                   row={row}
+                  outputs={review.byId.get(row.id)}
+                  attention={review.attention.has(row.id)}
+                  writing={review.writing.has(row.id)}
                   index={group.numberOf.get(row.id) ?? 0}
                   count={group.total}
                   language={language}

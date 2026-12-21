@@ -1258,6 +1258,12 @@ msgstr "{count, plural, one {# bloque} other {# bloques}}"
 msgid "{count, plural, one {# clip couldn't be created} other {# clips couldn't be created}}"
 msgstr "{count, plural, one {No se pudo crear # clip} other {No se pudieron crear # clips}}"
 
+msgid "{count, plural, one {# clip is marked current. Nothing was regenerated.} other {# clips are marked current. Nothing was regenerated.}}"
+msgstr "{count, plural, one {# clip marcado como actual. No se regeneró nada.} other {# clips marcados como actuales. No se regeneró nada.}}"
+
+msgid "{count, plural, one {# clip was made.} other {# clips were made.}}"
+msgstr "{count, plural, one {# clip se creó.} other {# clips se crearon.}}"
+
 msgid "{count, plural, one {# clip} other {# clips}}"
 msgstr "{count, plural, one {# clip} other {# clips}}"
 
@@ -1317,11 +1323,30 @@ msgstr "{count, plural, one {# pregunta} other {# preguntas}}"
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# etapa en ejecución} other {# etapas en ejecución o en espera}} — mostrar progreso"
 
+msgid "{count, plural, one {# text is marked current. Nothing was regenerated.} other {# texts are marked current. Nothing was regenerated.}}"
+msgstr "{count, plural, one {# texto marcado como actual. No se regeneró nada.} other {# textos marcados como actuales. No se regeneró nada.}}"
+
+msgid "{count, plural, one {# text was translated.} other {# texts were translated.}}"
+msgstr "{count, plural, one {# texto se tradujo.} other {# textos se tradujeron.}}"
+
+msgid "{count, plural, one {# text was written.} other {# texts were written.}}"
+msgstr "{count, plural, one {# texto se escribió.} other {# textos se escribieron.}}"
+
+msgid "{count, plural, one {# text} other {# texts}}"
+msgstr "{count, plural, one {# texto} other {# textos}}"
+
 msgid "{count, plural, one {# time} other {# times}}"
 msgstr "{count, plural, one {# vez} other {# veces}}"
 
 msgid "{count, plural, one {# to check} other {# to check}}"
 msgstr "{count, plural, one {# por revisar} other {# por revisar}}"
+
+msgid "{count, plural, one {# translation is marked current. Nothing was regenerated.} other {# translations are marked current. Nothing was regenerated.}}"
+msgstr "{count, plural, one {# traducción marcada como actual. No se regeneró nada.} other {# traducciones marcadas como actuales. No se regeneró nada.}}"
+
+#. placeholder {0}: languageName(language, i18n.locale)
+msgid "{count, plural, one {# translation} other {# translations}} · {0}"
+msgstr "{count, plural, one {# traducción} other {# traducciones}} · {0}"
 
 msgid "{count, plural, one {# type} other {# types}}"
 msgstr "{count, plural, one {# tipo} other {# tipos}}"
@@ -1356,14 +1381,23 @@ msgstr "{count, plural, one {un cuadro de texto} other {# cuadros de texto}}"
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {un campo de texto} other {# campos de texto}}"
 
+msgid "{count, plural, one {Making # clip…} other {Making # clips…}}"
+msgstr "{count, plural, one {Creando # clip…} other {Creando # clips…}}"
+
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, one {Solo se convierte esa página.} other {Solo se convierten esas # páginas.}}"
 
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {la primera versión que compartiste} other {# versiones compartidas}}"
 
+msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
+msgstr "{count, plural, one {Traduciendo # texto…} other {Traduciendo # textos…}}"
+
 msgid "{count, plural, one {Updating # description…} other {Updating # descriptions…}}"
 msgstr "{count, plural, one {Actualizando # descripción…} other {Actualizando # descripciones…}}"
+
+msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
+msgstr "{count, plural, one {Escribiendo # texto…} other {Escribiendo # textos…}}"
 
 msgid "{count} · {length}"
 msgstr "{count} · {length}"
@@ -2225,8 +2259,17 @@ msgstr "{title} está actualizado. El enlace ahora muestra tu última versión."
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} para alternar"
 
+msgid "{toReview, plural, one {# clip may need attention} other {# clips may need attention}}"
+msgstr "{toReview, plural, one {# clip puede requerir atención} other {# clips pueden requerir atención}}"
+
 msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
 msgstr "{toReview, plural, one {# descripción puede requerir atención} other {# descripciones pueden requerir atención}}"
+
+msgid "{toReview, plural, one {# text may need attention} other {# texts may need attention}}"
+msgstr "{toReview, plural, one {# texto puede requerir atención} other {# textos pueden requerir atención}}"
+
+msgid "{toReview, plural, one {# translation may need attention} other {# translations may need attention}}"
+msgstr "{toReview, plural, one {# traducción puede requerir atención} other {# traducciones pueden requerir atención}}"
 
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# comentario pendiente} other {# comentarios pendientes}}"
@@ -24991,6 +25034,9 @@ msgstr "Tiempo que el enlace lleva abierto"
 msgid "Timestamps"
 msgstr "Marcas de tiempo"
 
+msgid "Timing out of sync"
+msgstr "Tiempo desincronizado"
+
 msgid "Timing the words"
 msgstr "Sincronizando las palabras"
 
@@ -25247,6 +25293,9 @@ msgstr "Traduciendo"
 
 msgid "Translating images"
 msgstr "Traduciendo imágenes"
+
+msgid "Translating it…"
+msgstr "Traduciéndolo…"
 
 msgid "Translating page text"
 msgstr "Traduciendo el texto de las páginas"
@@ -27086,6 +27135,9 @@ msgstr "Escribiendo una definición…"
 msgid "Writing a new description…"
 msgstr "Escribiendo una descripción nueva…"
 
+msgid "Writing a new version…"
+msgstr "Escribiendo una versión nueva…"
+
 msgid "Writing a summary of the book"
 msgstr "Escribiendo un resumen del libro"
 
@@ -27452,8 +27504,17 @@ msgstr "Tu contenido sigue cambiando"
 msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
 msgstr "Tu cambio en la página {editedPage} se conservó: mantenlo o reemplázalo por una descripción nueva."
 
+msgid "Your edits were kept: keep them, or replace them with new audio."
+msgstr "Tus cambios se conservaron: mantenlos o reemplázalos por audio nuevo."
+
 msgid "Your edits were kept: keep them, or replace them with new descriptions."
 msgstr "Tus cambios se conservaron: mantenlos o reemplázalos por descripciones nuevas."
+
+msgid "Your edits were kept: keep them, or replace them with new texts."
+msgstr "Tus cambios se conservaron: mantenlos o reemplázalos por textos nuevos."
+
+msgid "Your edits were kept: keep them, or replace them with new translations."
+msgstr "Tus cambios se conservaron: mantenlos o reemplázalos por traducciones nuevas."
 
 msgid "Your font has been applied to captions."
 msgstr "Tu fuente se ha aplicado a los subtítulos."

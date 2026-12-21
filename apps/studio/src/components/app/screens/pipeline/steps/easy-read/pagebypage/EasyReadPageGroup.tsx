@@ -6,6 +6,7 @@ import { usePage } from "@/hooks/use-pages"
 import { PageGroup } from "../../shared/pagebypage/PageGroup"
 import { PageThumb } from "../../shared/pagebypage/PageThumb"
 import { useNearViewport } from "../../shared/pagebypage/useNearViewport"
+import type { ReviewMarks } from "../../shared/review/useStageReview"
 import { EasyReadTextCard, TextCardSkeleton } from "./EasyReadTextCard"
 import { roleTag, rolesOf } from "./textRoles"
 
@@ -28,6 +29,7 @@ const CARD_ESTIMATE = 112
 export const EasyReadPageGroup = memo(function EasyReadPageGroup({
   label,
   page,
+  review,
   locked,
   lockedReason,
   lastKey,
@@ -40,6 +42,7 @@ export const EasyReadPageGroup = memo(function EasyReadPageGroup({
 }: {
   label: string
   page: EasyReadGroupPage
+  review: ReviewMarks
   locked: boolean
   lockedReason: string
   lastKey: string | null
@@ -71,7 +74,11 @@ export const EasyReadPageGroup = memo(function EasyReadPageGroup({
             {page.entries.map((entry) => (
               <EasyReadTextCard
                 key={entry.easyReadId}
+                label={label}
                 entry={entry}
+                outputs={review.byId.get(entry.easyReadId)}
+                attention={review.attention.has(entry.easyReadId)}
+                writing={review.writing.has(entry.easyReadId)}
                 index={page.numberOf.get(entry.easyReadId) ?? 0}
                 count={page.total}
                 tag={roleTag(roles.get(entry.sourceId))}

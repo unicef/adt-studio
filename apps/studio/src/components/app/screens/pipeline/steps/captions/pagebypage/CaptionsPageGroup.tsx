@@ -164,7 +164,7 @@ function LoadedGroup({ label, hex, page: summary, count, filter, query, locked, 
               index={numberOf.get(entry.imageId) ?? 0}
               count={total}
               locked={locked}
-              output={review.byId.get(entry.imageId)}
+              outputs={review.byId.get(entry.imageId)}
               attention={review.attention.has(entry.imageId)}
               writing={review.writing.has(entry.imageId)}
               lockedReason={t`Wait for ${getStageLabelI18n("captions")} to finish.`}

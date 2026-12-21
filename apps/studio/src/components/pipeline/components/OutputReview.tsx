@@ -37,17 +37,19 @@ function missingShown(data: { outputs: OutputStatus[]; missingStages?: StageName
   return !!data?.missingStages?.includes(OUTPUT_KIND_TO_STAGE[output.identity.kind])
 }
 
-export function OutputReview({ bookLabel, id, kinds, language, voiceSlot, dirty = false, compact = false, edited = false, description, showMissing = true }: {
+export function OutputReview({ bookLabel, id, kinds, language, voiceSlot, dirty = false, compact = false, edited = false, description, showMissing = true, outOfSyncLabel }: {
   bookLabel: string; id: string; kinds: OutputKind[]; language?: string; voiceSlot?: string; dirty?: boolean; compact?: boolean; edited?: boolean; description?: string; showMissing?: boolean
+  /** The compact mark's words when several outputs share a row ("Timing out of sync"). */
+  outOfSyncLabel?: string
 }) {
   const { data } = useOutputs(bookLabel)
   const outputs = data?.outputs.filter((output) => ((showMissing && missingShown(data, output)) || !output.missing) && output.identity.id === id && kinds.includes(output.identity.kind) &&
     (!language || !output.identity.language || output.identity.language === language) && (!voiceSlot || !output.identity.voiceSlot || output.identity.voiceSlot === voiceSlot)) ?? []
-  return <div className={compact ? "flex flex-wrap items-center gap-1" : "space-y-1"}>{outputs.map((output) => <OutputReviewItem key={JSON.stringify(output.identity)} bookLabel={bookLabel} output={output} outputs={data?.outputs ?? []} dirty={dirty} compact={compact} edited={edited} description={description} />)}</div>
+  return <div className={compact ? "flex flex-wrap items-center gap-1" : "space-y-1"}>{outputs.map((output) => <OutputReviewItem key={JSON.stringify(output.identity)} bookLabel={bookLabel} output={output} outputs={data?.outputs ?? []} dirty={dirty} compact={compact} edited={edited} description={description} outOfSyncLabel={outOfSyncLabel} />)}</div>
 }
 
-function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = false, disclosure = false, detail = false, compact = false, inline = false, edited = false, description }: {
-  bookLabel: string; output: OutputStatus; outputs: OutputStatus[]; reviewTargets?: OutputStatus[]; dirty?: boolean; disclosure?: boolean; detail?: boolean; compact?: boolean; inline?: boolean; edited?: boolean; description?: string
+function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = false, disclosure = false, detail = false, compact = false, inline = false, edited = false, description, outOfSyncLabel }: {
+  bookLabel: string; output: OutputStatus; outputs: OutputStatus[]; reviewTargets?: OutputStatus[]; dirty?: boolean; disclosure?: boolean; detail?: boolean; compact?: boolean; inline?: boolean; edited?: boolean; description?: string; outOfSyncLabel?: string
 }) {
   const { t } = useLingui()
   const { apiKey } = useApiKey()
@@ -130,7 +132,7 @@ function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = f
 
   const optionalAudio = output.identity.kind === "audio" && output.missing
   const outOfSync = output.updateNeeded || warnings.some((warning) => warning.reason === "source-changed" || warning.reason === "preparation-outdated")
-  const indicator = edited ? t`Unsaved edit` : output.manual ? t`Edited manually` : optionalAudio ? t`No audio` : outOfSync ? t`Out of sync` : output.missing ? t`Missing` : t`Needs review`
+  const indicator = edited ? t`Unsaved edit` : output.manual ? t`Edited manually` : optionalAudio ? t`No audio` : outOfSync ? (outOfSyncLabel ?? t`Out of sync`) : output.missing ? t`Missing` : t`Needs review`
   const needsAttention = !edited && !optionalAudio && (outOfSync || warnings.length > 0)
   const manualEdit = edited || output.manual
   return <Popover onOpenChange={() => { setReplace(false); setShowSource(false) }}>

@@ -225,7 +225,7 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
             outcome={{ pages, retry: surface.retry, onShowFailed: () => changeFilter("failed"), onOpenPage: () => {} }}
           />
         ),
-        banner: loading ? null : <ReviewBand review={review} copy={reviewCopy} only={only} onOnly={setOnlyReview} />,
+        banner: loading ? null : <ReviewBand review={review} copy={reviewCopy} only={only} onOnly={review.marks.attention.size > 0 ? setOnlyReview : undefined} />,
         entries,
         listCount: shown.length,
         listLegendLabels: { partial: t`Not all described`, failed: t`Couldn't describe` },

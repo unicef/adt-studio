@@ -11,6 +11,7 @@ import { placeTag } from "../../translate/pagebypage/placeTag"
 import type { SpeechRow } from "../speechRows"
 import type { ClipAbility } from "../SpeechClipRow"
 import type { ClipError } from "../useSpeechAudio"
+import type { ReviewMarks } from "../../shared/review/useStageReview"
 import { ClipCard, ClipCardSkeleton, IDLE_PLAY, type ClipCardActions, type ClipPlay } from "./ClipCard"
 import type { SpeechSaveRow } from "./useSpeechTextSave"
 
@@ -50,12 +51,14 @@ export const ReadAloudPageGroup = memo(function ReadAloudPageGroup({
   label,
   group,
   context,
+  review,
   play,
   save,
 }: {
   label: string
   group: ReadAloudGroup
   context: ClipContext
+  review: ReviewMarks
   play: { id: string; state: ClipPlay } | null
   save: { id: string; row: SpeechSaveRow } | null
 }) {
@@ -78,7 +81,11 @@ export const ReadAloudPageGroup = memo(function ReadAloudPageGroup({
               return (
                 <ClipCard
                   key={row.id}
+                  label={label}
                   row={row}
+                  outputs={review.byId.get(row.id)}
+                  attention={review.attention.has(row.id)}
+                  writing={review.writing.has(row.id)}
                   index={group.numberOf.get(row.id) ?? 0}
                   count={group.total}
                   tag={tag ? i18n._(tag) : null}

@@ -98,7 +98,7 @@ export const CaptionCard = memo(function CaptionCard({
   index,
   count,
   locked,
-  output,
+  outputs,
   attention,
   writing,
   lockedReason,
@@ -118,7 +118,7 @@ export const CaptionCard = memo(function CaptionCard({
   count: number
   locked: boolean
   /** The description in develop's output review (its marks and Keep / Regenerate). */
-  output?: OutputStatus
+  outputs?: readonly OutputStatus[]
   /** It may need attention: amber border. */
   attention: boolean
   /** The running update writes this description again. */
@@ -184,7 +184,7 @@ export const CaptionCard = memo(function CaptionCard({
             · {name}
           </span>
           <span className="flex-1" />
-          <ReviewPill label={label} output={output} edited={entry.source === "manual"} />
+          <ReviewPill label={label} outputs={outputs} edited={entry.source === "manual"} />
         </div>
         {decorative ? (
           <div className="flex flex-col gap-1">

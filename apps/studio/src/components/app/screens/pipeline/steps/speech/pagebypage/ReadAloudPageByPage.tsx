@@ -24,6 +24,9 @@ import type { SpeechBusyIds } from "../SpeechClipList"
 import { matchesClip, type SpeechRow } from "../speechRows"
 import { languageName } from "../languageName"
 import type { useSpeechModel } from "../useSpeechModel"
+import { ReviewBand, type ReviewCopy } from "../../shared/review/ReviewBand"
+import { useReviewFilter } from "../../shared/review/useReviewFilter"
+import { useStageReview } from "../../shared/review/useStageReview"
 import type { ClipCardActions } from "./ClipCard"
 import { ReadAloudGroupsSkeleton, ReadAloudPageGroup, type ClipContext, type ReadAloudGroup } from "./ReadAloudPageGroup"
 import { useClipPlayer } from "./useClipPlayer"
@@ -32,6 +35,8 @@ import { useSpeechTextSave } from "./useSpeechTextSave"
 type ReadAloudFilter = "all" | "adjusted" | "skipped" | "edited" | "missing" | "failed"
 
 const OTHER = "other"
+/** A clip's card has what the voice says, the recording and its word timing. */
+const CARD_KINDS = ["preparation", "audio", "timestamps"] as const
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- file input accept list
 const AUDIO_ACCEPT = ".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg"
@@ -160,11 +165,18 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
     return list
   }, [rows, pages, label])
 
+  const review = useStageReview(label, "speech", { language, voiceSlot: slot, kinds: CARD_KINDS })
+  const { attention } = review.marks
+  const listed = useMemo(() => new Set(rows.map((row) => row.id)), [rows])
+  const reviewFilter = useReviewFilter(review, listed)
+  const onlyIds = reviewFilter.ids
+
   const matches = useCallback(
     (row: SpeechRow) =>
+      (!onlyIds || onlyIds.has(row.id)) &&
       matchesFilter(row, activeFilter) &&
       (!query || row.text.toLocaleLowerCase().includes(query) || (speechById.get(row.id)?.speechText ?? "").toLocaleLowerCase().includes(query)),
-    [matchesFilter, activeFilter, query, speechById],
+    [matchesFilter, activeFilter, query, speechById, onlyIds],
   )
   const shown = useMemo(() => groups.map((group) => ({ ...group, rows: group.rows.filter(matches) })).filter((group) => group.rows.length > 0), [groups, matches])
   const shownClips = useMemo(() => shown.reduce((sum, group) => sum + group.rows.length, 0), [shown])
@@ -173,23 +185,31 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
     () =>
       loading
         ? null
-        : shown.map((group) => ({
-            key: group.key,
-            title: group.pageNumber === null ? <Trans>Not on a page</Trans> : <Trans>Page {group.pageNumber}</Trans>,
-            sub: t`${plural(group.rows.length, { one: "# clip", other: "# clips" })}`,
-            thumb: group.pageNumber === null ? <PlainPage /> : <PageThumb label={label} pageId={group.key} hasPicture={group.hasPicture} />,
-            goLabel: group.pageNumber === null ? t`Go to the clips not on a page` : t`Go to page ${group.pageNumber}`,
-            short: group.pageNumber === null ? "—" : String(group.pageNumber),
-            ...(group.rows.some((row) => row.state === "failed")
-              ? { status: "failed" as const, statusLabel: t`Some clips couldn't be recorded` }
-              : group.rows.some((row) => row.state === "missing")
-                ? { status: "partial" as const, statusLabel: t`Some texts have no clip yet` }
-                : group.rows.some((row) => row.state === "waiting")
-                  ? { status: "now" as const, statusLabel: t`Waiting for audio` }
-                  : {}),
-            edited: group.rows.some((row) => isEdited(row.id)),
-          })),
-    [loading, shown, label, isEdited, t],
+        : shown.map((group) => {
+            const has = (state: SpeechRow["state"]) => group.rows.some((row) => row.state === state)
+            const toReview = group.rows.filter((row) => attention.has(row.id)).length
+            const noClip = has("missing") ? t`Some texts have no clip yet` : null
+            const needsReview = t`${plural(toReview, { one: "# clip may need attention", other: "# clips may need attention" })}`
+            return {
+              key: group.key,
+              title: group.pageNumber === null ? <Trans>Not on a page</Trans> : <Trans>Page {group.pageNumber}</Trans>,
+              sub: t`${plural(group.rows.length, { one: "# clip", other: "# clips" })}`,
+              thumb: group.pageNumber === null ? <PlainPage /> : <PageThumb label={label} pageId={group.key} hasPicture={group.hasPicture} />,
+              goLabel: group.pageNumber === null ? t`Go to the clips not on a page` : t`Go to page ${group.pageNumber}`,
+              short: group.pageNumber === null ? "—" : String(group.pageNumber),
+              ...(has("failed")
+                ? { status: "failed" as const, statusLabel: t`Some clips couldn't be recorded` }
+                : toReview > 0
+                  ? { status: "review" as const, statusLabel: noClip ? `${needsReview} · ${noClip}` : needsReview }
+                  : noClip
+                    ? { status: "partial" as const, statusLabel: noClip }
+                    : has("waiting")
+                      ? { status: "now" as const, statusLabel: t`Waiting for audio` }
+                      : {}),
+              edited: group.rows.some((row) => isEdited(row.id)),
+            }
+          }),
+    [loading, shown, label, isEdited, attention, t],
   )
 
   // --- What the cards share (stable while a clip plays) ---
@@ -308,6 +328,16 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
     </>
   )
 
+  const reviewCopy: ReviewCopy = {
+    count: (count) => t`${plural(count, { one: "# clip", other: "# clips" })}`,
+    updating: (count) => t`${plural(count, { one: "Making # clip…", other: "Making # clips…" })}`,
+    updated: (count) => t`${plural(count, { one: "# clip was made.", other: "# clips were made." })}`,
+    kept: (count) => t`${plural(count, { one: "# clip is marked current. Nothing was regenerated.", other: "# clips are marked current. Nothing was regenerated." })}`,
+    editsKept: () => (review.plan.replace.length > 0 ? t`Your edits were kept: keep them, or replace them with new audio.` : null),
+  }
+  // While the step runs, texts with no clip yet are on their way, not a problem.
+  const showBand = !loading && (!ability.locked || review.updating || attention.size > 0)
+
   let body: ReactNode
   if (loading) body = <ReadAloudGroupsSkeleton />
   else if (shown.length === 0)
@@ -316,7 +346,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         query={search}
         noun={t`clips`}
         total={rows.length}
-        filtered={activeFilter !== "all"}
+        filtered={activeFilter !== "all" || reviewFilter.only}
         reason={
           activeFilter === "adjusted"
             ? t`The voice reads every text as written.`
@@ -329,6 +359,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         onClear={() => {
           setSearch("")
           setFilter("all")
+          reviewFilter.clear()
         }}
       />
     )
@@ -339,6 +370,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         label={label}
         group={group}
         context={context}
+        review={review.marks}
         play={playFor(group.key)}
         save={lastSave && saveGroup === group.key ? { id: lastSave[0], row: lastSave[1] } : null}
       />
@@ -387,6 +419,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
             outcome={{ pages, retry: { run: again.run, canRun: again.canRun, reason: again.reason }, onShowFailed: () => setFilter("failed"), failedItems: counts.failed }}
           />
         ),
+        banner: showBand ? <ReviewBand review={review} copy={reviewCopy} only={reviewFilter.only} onOnly={reviewFilter.setOnly} /> : null,
         entries,
         listCount: shown.length,
         listLegendLabels: { partial: t`No audio yet`, failed: t`Audio failed` },

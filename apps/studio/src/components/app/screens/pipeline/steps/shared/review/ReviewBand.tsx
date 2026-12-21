@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react"
 import { AlertCircle, CircleCheck, Loader2 } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { identityKey } from "@/components/pipeline/components/output-review/review-plan"
-import { reviewStatus } from "@/components/pipeline/components/output-review/review-status"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { StageReview } from "./useStageReview"
@@ -25,10 +24,10 @@ const GREEN = "border-emerald-200 bg-emerald-50 dark:border-emerald-500/40 dark:
  * Output review above a step's results (board card 12, S1–S5): develop's Keep, Update and Replace for the
  * items that may need attention. Nothing to review and nothing just done: no band.
  */
-export function ReviewBand({ review, copy, only, onOnly }: { review: StageReview; copy: ReviewCopy; only: boolean; onOnly: (only: boolean) => void }) {
+export function ReviewBand({ review, copy, only, onOnly }: { review: StageReview; copy: ReviewCopy; only: boolean; /** Not set: no item on the screen to narrow to. */ onOnly?: (only: boolean) => void }) {
   const { t } = useLingui()
   const [confirming, setConfirming] = useState(false)
-  const { affected, plan, updating, done, disabled } = review
+  const { issues: affected, plan, updating, done, disabled } = review
   const error = review.error && (
     <p role="alert" className="text-red-700 dark:text-red-400">
       <Trans>Some items could not be updated. The list has been refreshed; completed changes are kept.</Trans> {review.error.message}
@@ -36,7 +35,7 @@ export function ReviewBand({ review, copy, only, onOnly }: { review: StageReview
   )
 
   if (updating) {
-    const waiting = affected.length - review.writing
+    const waiting = affected.size - review.writing
     return (
       <Band tone={AMBER} icon={<Loader2 aria-hidden className="size-5 text-amber-600 motion-safe:animate-spin" />} title={copy.updating(review.writing)}>
         {waiting > 0 && (
@@ -52,7 +51,7 @@ export function ReviewBand({ review, copy, only, onOnly }: { review: StageReview
     )
   }
 
-  if (affected.length === 0) {
+  if (affected.size === 0) {
     if (!done && !error) return null
     if (!done) return <div className={cn(SHELL, AMBER)}>{error}</div>
     const kept = done.action === "keep"
@@ -67,7 +66,7 @@ export function ReviewBand({ review, copy, only, onOnly }: { review: StageReview
     )
   }
 
-  const countOf = (status: ReturnType<typeof reviewStatus>) => affected.filter((output) => reviewStatus(output) === status).length
+  const countOf = (status: string) => [...affected.values()].filter((issue) => issue === status).length
   const issues = [
     { key: "update", label: t`Out of sync`, count: countOf("update") },
     { key: "review", label: t`Needs review`, count: countOf("review") },
@@ -79,7 +78,7 @@ export function ReviewBand({ review, copy, only, onOnly }: { review: StageReview
   const updated = done && done.action !== "keep" ? copy.updated(done.count) : null
   return (
     <Band tone={AMBER} icon={<AlertCircle aria-hidden className="size-5 fill-amber-500 text-amber-500 [&>:not(circle)]:stroke-white" />} title={t`May need attention`}>
-      <span className="text-[13px] text-muted-foreground">{copy.count(affected.length)}</span>
+      <span className="text-[13px] text-muted-foreground">{copy.count(affected.size)}</span>
       <span className="mr-4 flex items-center gap-1">
         {issues.map((issue) => (
           <span key={issue.key} className="rounded-full bg-white px-2 py-0.5 text-[12px] font-medium text-amber-800 dark:bg-transparent dark:text-amber-300">
@@ -87,9 +86,11 @@ export function ReviewBand({ review, copy, only, onOnly }: { review: StageReview
           </span>
         ))}
       </span>
-      <Button size="sm" variant="ghost" className="h-8 text-xs" aria-pressed={only} onClick={() => onOnly(!only)}>
-        {only ? <Trans>Show all</Trans> : <Trans>Review items</Trans>}
-      </Button>
+      {onOnly && (
+        <Button size="sm" variant="ghost" className="h-8 text-xs" aria-pressed={only} onClick={() => onOnly(!only)}>
+          {only ? <Trans>Show all</Trans> : <Trans>Review items</Trans>}
+        </Button>
+      )}
       {plan.keep.length > 0 && (
         <Button size="sm" variant="outline" className="h-8 text-xs" disabled={disabled} onClick={() => review.run("keep")}>
           <Trans>Keep all existing content</Trans>

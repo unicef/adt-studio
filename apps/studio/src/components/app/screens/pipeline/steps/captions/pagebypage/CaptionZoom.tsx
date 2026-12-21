@@ -182,7 +182,7 @@ export function CaptionZoom({
               · {name}
             </span>
             <span className="flex-1" />
-            {entry && <ReviewPill label={label} output={review.byId.get(entry.imageId)} edited={entry.source === "manual"} />}
+            {entry && <ReviewPill label={label} outputs={review.byId.get(entry.imageId)} edited={entry.source === "manual"} />}
           </div>
           <span className="text-[12.5px] font-medium text-muted-foreground">
             <Trans>Description</Trans>

@@ -1,13 +1,15 @@
 import { memo } from "react"
 import { CircleAlert, Ellipsis, Pause, Play, RefreshCw, Type, Upload, VolumeX, WandSparkles } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
+import type { OutputStatus } from "@adt/types"
 import type { CoreTtsCatalogEntry, WordTimestampEntry } from "@/api/client"
 import { cn } from "@/lib/utils"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { formatTime } from "@/components/pipeline/stages/languages/components/WaveformPlayer"
 import { AutoSaveText } from "../../shared/pagebypage/AutoSaveText"
 import { clipName } from "../../shared/pagebypage/itemNames"
-import { GROWING_BOX, KindTag } from "../../easy-read/pagebypage/EasyReadTextCard"
+import { ReviewPill } from "../../shared/review/ReviewPill"
+import { ATTENTION_BORDER, GROWING_BOX, KindTag } from "../../easy-read/pagebypage/EasyReadTextCard"
 import type { SpeechRow } from "../speechRows"
 import type { ClipAbility } from "../SpeechClipRow"
 import type { ClipError } from "../useSpeechAudio"
@@ -53,7 +55,11 @@ const ROW = "grid grid-cols-1 gap-x-6 gap-y-3 rounded-xl border px-4 @[720px]/pb
  * gets a progress line above the text (the row grows by that line). A skipped clip folds to one muted line.
  */
 export const ClipCard = memo(function ClipCard({
+  label,
   row,
+  outputs,
+  attention,
+  writing,
   index,
   count,
   tag,
@@ -69,7 +75,14 @@ export const ClipCard = memo(function ClipCard({
   saveState,
   actions,
 }: {
+  label: string
   row: SpeechRow
+  /** The clip's speech text, audio and word timing in develop's output review (its marks and Keep / Regenerate). */
+  outputs?: readonly OutputStatus[]
+  /** It may need attention: amber border. */
+  attention: boolean
+  /** The running update writes it again. */
+  writing: boolean
   index: number
   count: number
   tag: string | null
@@ -101,7 +114,9 @@ export const ClipCard = memo(function ClipCard({
   const failure = row.failure ? labels.failure(row.failure) : null
   const stateText = labels.state(row.state)
 
-  const note = changed ? <ChangeNote edited={edited} changes={changes} /> : edited ? <span className="truncate">{t`Edited by you`}</span> : null
+  const note = writing ? (
+    <span role="status" className="text-amber-800 dark:text-amber-300">{t`Updating…`}</span>
+  ) : changed ? <ChangeNote edited={edited} changes={changes} /> : edited ? <span className="truncate">{t`Edited by you`}</span> : null
   const skip = (
     <SkipButton
       skipped={skipped}
@@ -140,6 +155,7 @@ export const ClipCard = memo(function ClipCard({
       className={cn(
         ROW,
         "group/clip bg-card pt-3 pb-1.5 transition-[border-color] duration-200 ease-out motion-reduce:transition-none",
+        attention && ATTENTION_BORDER,
         play.active && "border-[color:var(--chrome-hex)]",
       )}
     >
@@ -224,6 +240,7 @@ export const ClipCard = memo(function ClipCard({
           <span className="truncate text-[13px] font-medium text-foreground">
             <Trans>What the voice says</Trans>
           </span>
+          <ReviewPill label={label} outputs={outputs} onlyAttention />
           <span className="flex-1" />
           {skip}
         </div>

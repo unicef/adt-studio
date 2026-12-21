@@ -17,6 +17,9 @@ import { usePageByPageHelp } from "../../shared/pagebypage/help"
 import { useReportSave } from "../../shared/results/SaveTick"
 import { useEasyRead } from "../../shared/queries"
 import type { EasyReadEdits } from "../useEasyReadEdits"
+import { ReviewBand, type ReviewCopy } from "../../shared/review/ReviewBand"
+import { useReviewFilter } from "../../shared/review/useReviewFilter"
+import { useStageReview } from "../../shared/review/useStageReview"
 import { EasyReadGroupsSkeleton } from "./EasyReadSkeleton"
 import { EasyReadPageGroup, type EasyReadGroupPage } from "./EasyReadPageGroup"
 
@@ -80,16 +83,22 @@ export function EasyReadPageByPage({
     return { list, total, edited }
   }, [edits.blocks, pages])
 
+  const review = useStageReview(label, "easy-read")
+  const { attention } = review.marks
+  const listed = useMemo(() => new Set(book.list.flatMap((page) => page.entries.map((entry) => entry.easyReadId))), [book.list])
+  const reviewFilter = useReviewFilter(review, listed)
+  const onlyIds = reviewFilter.ids
+
   const shown = useMemo<EasyReadGroupPage[]>(
     () =>
       book.list
         .map((page) => ({
           ...page,
           total: page.entries.length,
-          entries: page.entries.filter((entry) => (filter === "all" || entry.source === "manual") && (!query || matchesQuery([entry.originalText, entry.text], query))),
+          entries: page.entries.filter((entry) => (!onlyIds || onlyIds.has(entry.easyReadId)) && (filter === "all" || entry.source === "manual") && (!query || matchesQuery([entry.originalText, entry.text], query))),
         }))
         .filter((page) => page.entries.length > 0),
-    [book.list, filter, query],
+    [book.list, filter, query, onlyIds],
   )
   const isFailed = surface.marks.isFailed
   const shownTexts = useMemo(() => shown.reduce((sum, page) => sum + page.entries.length, 0), [shown])
@@ -98,17 +107,23 @@ export function EasyReadPageByPage({
     () =>
       loading
         ? null
-        : shown.map((page) => ({
-            key: page.pageId,
-            title: <Trans>Page {page.pageNumber}</Trans>,
-            sub: t`${plural(page.entries.length, { one: "# text", other: "# texts" })}`,
-            thumb: <PageThumb label={label} pageId={page.pageId} hasPicture={page.hasPicture} />,
-            short: String(page.pageNumber),
-            goLabel: t`Go to page ${page.pageNumber}`,
-            ...(isFailed(page.pageId) ? { status: "failed" as const, statusLabel: t`Couldn't write this page` } : {}),
-            edited: page.entries.some((entry) => entry.source === "manual"),
-          })),
-    [loading, shown, label, isFailed, t],
+        : shown.map((page) => {
+            const toReview = page.entries.filter((entry) => attention.has(entry.easyReadId)).length
+            return {
+              key: page.pageId,
+              title: <Trans>Page {page.pageNumber}</Trans>,
+              sub: t`${plural(page.entries.length, { one: "# text", other: "# texts" })}`,
+              thumb: <PageThumb label={label} pageId={page.pageId} hasPicture={page.hasPicture} />,
+              short: String(page.pageNumber),
+              goLabel: t`Go to page ${page.pageNumber}`,
+              ...(isFailed(page.pageId) ? { status: "failed" as const, statusLabel: t`Couldn't write this page` }
+                : toReview > 0
+                  ? { status: "review" as const, statusLabel: t`${plural(toReview, { one: "# text may need attention", other: "# texts may need attention" })}` }
+                  : {}),
+              edited: page.entries.some((entry) => entry.source === "manual"),
+            }
+          }),
+    [loading, shown, label, isFailed, attention, t],
   )
 
   const { updateEntry, lastChange } = edits
@@ -130,6 +145,13 @@ export function EasyReadPageByPage({
   const retrySave = useCallback(() => void saveEdits(), [saveEdits])
   const lockedReason = t`Wait for ${getStageLabelI18n("easy-read")} to finish.`
 
+  const reviewCopy: ReviewCopy = {
+    count: (count) => t`${plural(count, { one: "# text", other: "# texts" })}`,
+    updating: (count) => t`${plural(count, { one: "Writing # text…", other: "Writing # texts…" })}`,
+    updated: (count) => t`${plural(count, { one: "# text was written.", other: "# texts were written." })}`,
+    kept: (count) => t`${plural(count, { one: "# text is marked current. Nothing was regenerated.", other: "# texts are marked current. Nothing was regenerated." })}`,
+    editsKept: () => (review.plan.replace.length > 0 ? t`Your edits were kept: keep them, or replace them with new texts.` : null),
+  }
 
   let body: ReactNode
   if (loading) body = <EasyReadGroupsSkeleton />
@@ -139,11 +161,12 @@ export function EasyReadPageByPage({
         query={search}
         noun={t`texts`}
         total={book.total}
-        filtered={filter !== "all"}
+        filtered={filter !== "all" || reviewFilter.only}
         reason={filter === "edited" ? t`You haven't edited any Easy Read text yet.` : undefined}
         onClear={() => {
           setSearch("")
           setFilter("all")
+          reviewFilter.clear()
         }}
       />
     )
@@ -153,6 +176,7 @@ export function EasyReadPageByPage({
         key={page.pageId}
         label={label}
         page={page}
+        review={review.marks}
         locked={surface.locked || live}
         lockedReason={lockedReason}
         lastKey={lastKey}
@@ -194,6 +218,7 @@ export function EasyReadPageByPage({
           ),
           after: versionPicker,
           notice: <ResultsStatusRow look="notice" loading={loading} label={label} slug={plugin.slug} hex={plugin.hex} streams={live} outcome={{ pages, retry: surface.retry }} />,
+          banner: loading ? null : <ReviewBand review={review} copy={reviewCopy} only={reviewFilter.only} onOnly={reviewFilter.setOnly} />,
           entries,
           listCount: shown.length,
           listLegendLabels: { failed: t`Couldn't write` },

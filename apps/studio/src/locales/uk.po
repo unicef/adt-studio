@@ -1259,6 +1259,12 @@ msgstr "{count, plural, one {# блок} few {# блоки} many {# блоків
 msgid "{count, plural, one {# clip couldn't be created} other {# clips couldn't be created}}"
 msgstr "{count, plural, one {# кліп не вдалося створити} few {# кліпи не вдалося створити} many {# кліпів не вдалося створити} other {# кліпи не вдалося створити}}"
 
+msgid "{count, plural, one {# clip is marked current. Nothing was regenerated.} other {# clips are marked current. Nothing was regenerated.}}"
+msgstr "{count, plural, one {# кліп позначено актуальним. Нічого не згенеровано заново.} few {# кліпи позначено актуальними. Нічого не згенеровано заново.} many {# кліпів позначено актуальними. Нічого не згенеровано заново.} other {# кліпу позначено актуальними. Нічого не згенеровано заново.}}"
+
+msgid "{count, plural, one {# clip was made.} other {# clips were made.}}"
+msgstr "{count, plural, one {Створено # кліп.} few {Створено # кліпи.} many {Створено # кліпів.} other {Створено # кліпу.}}"
+
 msgid "{count, plural, one {# clip} other {# clips}}"
 msgstr "{count, plural, one {# кліп} few {# кліпи} many {# кліпів} other {# кліпи}}"
 
@@ -1318,11 +1324,30 @@ msgstr "{count, plural, one {# запитання} few {# запитання} ma
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# етап виконується} few {# етапи виконуються або чекають} many {# етапів виконуються або чекають} other {# етапи виконуються або чекають}} — показати перебіг"
 
+msgid "{count, plural, one {# text is marked current. Nothing was regenerated.} other {# texts are marked current. Nothing was regenerated.}}"
+msgstr "{count, plural, one {# текст позначено актуальним. Нічого не згенеровано заново.} few {# тексти позначено актуальними. Нічого не згенеровано заново.} many {# текстів позначено актуальними. Нічого не згенеровано заново.} other {# тексту позначено актуальними. Нічого не згенеровано заново.}}"
+
+msgid "{count, plural, one {# text was translated.} other {# texts were translated.}}"
+msgstr "{count, plural, one {Перекладено # текст.} few {Перекладено # тексти.} many {Перекладено # текстів.} other {Перекладено # тексту.}}"
+
+msgid "{count, plural, one {# text was written.} other {# texts were written.}}"
+msgstr "{count, plural, one {Написано # текст.} few {Написано # тексти.} many {Написано # текстів.} other {Написано # тексту.}}"
+
+msgid "{count, plural, one {# text} other {# texts}}"
+msgstr "{count, plural, one {# текст} few {# тексти} many {# текстів} other {# тексту}}"
+
 msgid "{count, plural, one {# time} other {# times}}"
 msgstr "{count, plural, one {# раз} few {# рази} many {# разів} other {# рази}}"
 
 msgid "{count, plural, one {# to check} other {# to check}}"
 msgstr "{count, plural, one {# для перевірки} few {# для перевірки} many {# для перевірки} other {# для перевірки}}"
+
+msgid "{count, plural, one {# translation is marked current. Nothing was regenerated.} other {# translations are marked current. Nothing was regenerated.}}"
+msgstr "{count, plural, one {# переклад позначено актуальним. Нічого не згенеровано заново.} few {# переклади позначено актуальними. Нічого не згенеровано заново.} many {# перекладів позначено актуальними. Нічого не згенеровано заново.} other {# перекладу позначено актуальними. Нічого не згенеровано заново.}}"
+
+#. placeholder {0}: languageName(language, i18n.locale)
+msgid "{count, plural, one {# translation} other {# translations}} · {0}"
+msgstr "{count, plural, one {# переклад} few {# переклади} many {# перекладів} other {# перекладу}} · {0}"
 
 msgid "{count, plural, one {# type} other {# types}}"
 msgstr "{count, plural, one {# тип} few {# типи} many {# типів} other {# типи}}"
@@ -1357,14 +1382,23 @@ msgstr "{count, plural, =1 {багаторядкове поле} one {# бага
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, =1 {текстове поле} one {# текстове поле} few {# текстові поля} many {# текстових полів} other {# текстового поля}}"
 
+msgid "{count, plural, one {Making # clip…} other {Making # clips…}}"
+msgstr "{count, plural, one {Створення: # кліп…} few {Створення: # кліпи…} many {Створення: # кліпів…} other {Створення: # кліпу…}}"
+
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, =1 {Буде конвертовано лише цю сторінку.} one {Буде конвертовано лише # сторінку.} few {Буде конвертовано лише ці # сторінки.} many {Буде конвертовано лише ці # сторінок.} other {Буде конвертовано лише ці # сторінки.}}"
 
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, =1 {це перша версія, якою ви поділилися} one {ви поділилися # версією} few {ви поділилися # версіями} many {ви поділилися # версіями} other {ви поділилися # версії}}"
 
+msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
+msgstr "{count, plural, one {Переклад: # текст…} few {Переклад: # тексти…} many {Переклад: # текстів…} other {Переклад: # тексту…}}"
+
 msgid "{count, plural, one {Updating # description…} other {Updating # descriptions…}}"
 msgstr "{count, plural, one {Оновлення # опису…} few {Оновлення # описів…} many {Оновлення # описів…} other {Оновлення # опису…}}"
+
+msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
+msgstr "{count, plural, one {Написання: # текст…} few {Написання: # тексти…} many {Написання: # текстів…} other {Написання: # тексту…}}"
 
 msgid "{count} · {length}"
 msgstr "{count} · {length}"
@@ -2226,8 +2260,17 @@ msgstr "Книгу «{title}» оновлено. Тепер за посилан�
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} — відкрити/закрити"
 
+msgid "{toReview, plural, one {# clip may need attention} other {# clips may need attention}}"
+msgstr "{toReview, plural, one {# кліп може потребувати уваги} few {# кліпи можуть потребувати уваги} many {# кліпів можуть потребувати уваги} other {# кліпу може потребувати уваги}}"
+
 msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
 msgstr "{toReview, plural, one {# опис може потребувати уваги} few {# описи можуть потребувати уваги} many {# описів можуть потребувати уваги} other {# опису може потребувати уваги}}"
+
+msgid "{toReview, plural, one {# text may need attention} other {# texts may need attention}}"
+msgstr "{toReview, plural, one {# текст може потребувати уваги} few {# тексти можуть потребувати уваги} many {# текстів можуть потребувати уваги} other {# тексту може потребувати уваги}}"
+
+msgid "{toReview, plural, one {# translation may need attention} other {# translations may need attention}}"
+msgstr "{toReview, plural, one {# переклад може потребувати уваги} few {# переклади можуть потребувати уваги} many {# перекладів можуть потребувати уваги} other {# перекладу може потребувати уваги}}"
 
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# коментар чекає} few {# коментарі чекають} many {# коментарів чекає} other {# коментаря чекає}}"
@@ -24992,6 +25035,9 @@ msgstr "Скільки часу посилання вже працює"
 msgid "Timestamps"
 msgstr "Часові мітки"
 
+msgid "Timing out of sync"
+msgstr "Часові мітки застаріли"
+
 msgid "Timing the words"
 msgstr "Визначення часу слів"
 
@@ -25248,6 +25294,9 @@ msgstr "Переклад"
 
 msgid "Translating images"
 msgstr "Переклад зображень"
+
+msgid "Translating it…"
+msgstr "Перекладається…"
 
 msgid "Translating page text"
 msgstr "Переклад тексту сторінок"
@@ -27087,6 +27136,9 @@ msgstr "Пишемо визначення…"
 msgid "Writing a new description…"
 msgstr "Створюється новий опис…"
 
+msgid "Writing a new version…"
+msgstr "Пишеться нова версія…"
+
 msgid "Writing a summary of the book"
 msgstr "Пишемо короткий виклад книги"
 
@@ -27453,8 +27505,17 @@ msgstr "Ваш вміст ще змінюється"
 msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
 msgstr "Вашу правку на сторінці {editedPage} збережено: залиште її або замініть новим описом."
 
+msgid "Your edits were kept: keep them, or replace them with new audio."
+msgstr "Ваші правки збережено: залиште їх або замініть новим аудіо."
+
 msgid "Your edits were kept: keep them, or replace them with new descriptions."
 msgstr "Ваші правки збережено: залиште їх або замініть новими описами."
+
+msgid "Your edits were kept: keep them, or replace them with new texts."
+msgstr "Ваші правки збережено: залиште їх або замініть новими текстами."
+
+msgid "Your edits were kept: keep them, or replace them with new translations."
+msgstr "Ваші правки збережено: залиште їх або замініть новими перекладами."
 
 msgid "Your font has been applied to captions."
 msgstr "Ваш шрифт застосовано до підписів."

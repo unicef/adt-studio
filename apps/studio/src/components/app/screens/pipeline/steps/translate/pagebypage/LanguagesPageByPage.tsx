@@ -25,12 +25,17 @@ import { OptionMenu } from "../../shared/pagebypage/OptionMenu"
 import { buildRows, isBaseLanguage, isUntranslated, type TranslateRow } from "../translateState"
 import type { useTranslateData } from "../useTranslateData"
 import { useTranslationSave } from "../useTranslationSave"
+import { ReviewBand, type ReviewCopy } from "../../shared/review/ReviewBand"
+import { useReviewFilter } from "../../shared/review/useReviewFilter"
+import { useStageReview } from "../../shared/review/useStageReview"
 import { LanguagesPageGroup, type LanguagesGroup } from "./LanguagesPageGroup"
 import { LanguagesGroupsSkeleton } from "./LanguagesSkeleton"
 
 type LanguagesFilter = "all" | "untranslated" | "edited"
 
 const OTHER = "other"
+/** Translated pictures are the stage's too, but they have no card here. */
+const CARD_KINDS = ["translation"] as const
 
 /**
  * Languages, page by page (results figma 10792:4036, round 9): the language being checked in a picker after
@@ -101,11 +106,18 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
     return list
   }, [rows, pages, label])
 
+  const review = useStageReview(label, "translate", { language, kinds: CARD_KINDS })
+  const { attention } = review.marks
+  const listed = useMemo(() => new Set(rows.map((row) => row.id)), [rows])
+  const reviewFilter = useReviewFilter(review, listed)
+  const onlyIds = reviewFilter.ids
+
   const matches = useCallback(
     (row: TranslateRow) =>
+      (!onlyIds || onlyIds.has(row.id)) &&
       (filter === "all" || (filter === "untranslated" ? isUntranslated(row) : editedIds.has(row.id))) &&
       (!query || row.source.toLocaleLowerCase().includes(query) || row.target.toLocaleLowerCase().includes(query)),
-    [filter, query, editedIds],
+    [filter, query, editedIds, onlyIds],
   )
   const shown = useMemo(() => groups.map((group) => ({ ...group, rows: group.rows.filter(matches) })).filter((group) => group.rows.length > 0), [groups, matches])
   const shownTexts = useMemo(() => shown.reduce((sum, group) => sum + group.rows.length, 0), [shown])
@@ -114,19 +126,27 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
     () =>
       loading || !catalog
         ? null
-        : shown.map((group) => ({
-            key: group.key,
-            title: group.pageNumber === null ? <Trans>Not on a page</Trans> : <Trans>Page {group.pageNumber}</Trans>,
-            sub: t`${plural(group.rows.length, { one: "# text", other: "# texts" })}`,
-            thumb: group.pageNumber === null ? <PlainPage /> : <PageThumb label={label} pageId={group.key} hasPicture={group.hasPicture} />,
-            goLabel: group.pageNumber === null ? t`Go to the texts not on a page` : t`Go to page ${group.pageNumber}`,
-            short: group.pageNumber === null ? "—" : String(group.pageNumber),
-            ...(group.rows.some(isUntranslated)
-              ? { status: missingStatus(locked), statusLabel: locked ? t`Waiting for translations` : t`Some texts aren't translated yet` }
-              : {}),
-            edited: group.rows.some((row) => editedIds.has(row.id)),
-          })),
-    [loading, catalog, shown, label, editedIds, locked, t],
+        : shown.map((group) => {
+            const toReview = group.rows.filter((row) => attention.has(row.id)).length
+            const untranslated = group.rows.some(isUntranslated) ? (locked ? t`Waiting for translations` : t`Some texts aren't translated yet`) : null
+            const needsReview = t`${plural(toReview, { one: "# translation may need attention", other: "# translations may need attention" })}`
+            return {
+              key: group.key,
+              title: group.pageNumber === null ? <Trans>Not on a page</Trans> : <Trans>Page {group.pageNumber}</Trans>,
+              sub: t`${plural(group.rows.length, { one: "# text", other: "# texts" })}`,
+              thumb: group.pageNumber === null ? <PlainPage /> : <PageThumb label={label} pageId={group.key} hasPicture={group.hasPicture} />,
+              goLabel: group.pageNumber === null ? t`Go to the texts not on a page` : t`Go to page ${group.pageNumber}`,
+              short: group.pageNumber === null ? "—" : String(group.pageNumber),
+              // One mark per page: "may need attention" wins, and the tooltip gives both reasons.
+              ...(toReview > 0
+                ? { status: "review" as const, statusLabel: untranslated ? `${needsReview} · ${untranslated}` : needsReview }
+                : untranslated
+                  ? { status: missingStatus(locked), statusLabel: untranslated }
+                  : {}),
+              edited: group.rows.some((row) => editedIds.has(row.id)),
+            }
+          }),
+    [loading, catalog, shown, label, editedIds, attention, locked, t],
   )
 
   const onSave = useCallback((row: TranslateRow, text: string) => save.save(row.id, text, row.target), [save])
@@ -154,6 +174,16 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const versionDiff = useMemo(() => translationVersionDiff(t, new Map((catalog?.entries ?? []).map((entry) => [entry.id, entry.text]))), [catalog, t])
   const version = catalog?.translations[language]?.version ?? null
 
+  const reviewCopy: ReviewCopy = {
+    count: (count) => t`${plural(count, { one: "# translation", other: "# translations" })} · ${languageName(language, i18n.locale)}`,
+    updating: (count) => t`${plural(count, { one: "Translating # text…", other: "Translating # texts…" })}`,
+    updated: (count) => t`${plural(count, { one: "# text was translated.", other: "# texts were translated." })}`,
+    kept: (count) => t`${plural(count, { one: "# translation is marked current. Nothing was regenerated.", other: "# translations are marked current. Nothing was regenerated." })}`,
+    editsKept: () => (review.plan.replace.length > 0 ? t`Your edits were kept: keep them, or replace them with new translations.` : null),
+  }
+  // While the step runs, texts with no translation yet are on their way, not a problem.
+  const showBand = ready && !!language && (!locked || review.updating || attention.size > 0)
+
   let body: ReactNode
   if (loading || !catalog) body = <LanguagesGroupsSkeleton />
   else if (shown.length === 0)
@@ -162,11 +192,12 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
         query={search}
         noun={t`texts`}
         total={total}
-        filtered={filter !== "all"}
+        filtered={filter !== "all" || reviewFilter.only}
         reason={filter === "untranslated" ? t`Every text is translated.` : filter === "edited" ? t`You haven't changed any translation yet.` : undefined}
         onClear={() => {
           setSearch("")
           setFilter("all")
+          reviewFilter.clear()
         }}
       />
     )
@@ -174,7 +205,9 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
     body = shown.map((group) => (
       <LanguagesPageGroup
         key={`${language}:${group.key}`}
+        label={label}
         group={group}
+        review={review.marks}
         language={language}
         editedIds={editedIds}
         save={save}
@@ -249,6 +282,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
             outcome={{ pages, retry: { run: confirm.request, canRun: confirm.canRun, reason: confirm.disabledReason } }}
           />
         ),
+        banner: showBand ? <ReviewBand review={review} copy={reviewCopy} only={reviewFilter.only} onOnly={reviewFilter.setOnly} /> : null,
         entries,
         listCount: shown.length,
         listLegendLabels: { partial: t`Not all translated` },
