@@ -6,8 +6,8 @@ The governing text is SPEC-0011 at commit `6b78db760819ca06313362f625a6c7984c1d9
 not present in this checkout, which is based on `develop` at `5ea3588d7`.
 
 **Status: implemented and executed locally on one platform.** The results below are for
-the uncommitted working tree on top of `40cd3ae02` (the review fixes described in
-"Review fixes"), macOS (Darwin 25.6.0), Node v22.23.2. Nothing here is an acceptance
+code head `d2c45aa7e1e3127c55720d4fbbb2a2204e9f4697`, except the
+945-test run noted below, macOS (Darwin 25.6.0), Node v22.23.2. Nothing here is an acceptance
 claim for any AC: B1 is inactive and several ACs need B2, C or D to be meaningful.
 
 ## Commands run and results
@@ -16,7 +16,7 @@ claim for any AC: B1 is inactive and several ACs need B2, C or D to be meaningfu
 |---|---|
 | `pnpm typecheck` (`tsc --build`) | passed |
 | `pnpm exec vitest run --project packages packages/llm/src/__tests__/prompt-store.test.ts` | 1 file, 22 tests passed |
-| `pnpm exec vitest run --project packages packages/types packages/llm` | 57 files, 945 tests passed |
+| `pnpm exec vitest run --project packages packages/types packages/llm` | 57 files, 945 tests passed on the correction working tree before the final legacy-retention acknowledgement; not rerun at d2c45aa7e |
 | `tsc --noEmit` over `prompt-store.ts` and `prompt-store.test.ts` with a temporary tsconfig (deleted afterwards) | passed |
 
 Not run: `pnpm build` beyond `tsc --build`, `pnpm lint`, the full `pnpm test`, any
@@ -65,6 +65,19 @@ selection file, and a root that is a file or missing.
 Deliberately unchanged: restoring the already selected version still publishes a new
 generation and revision (required ABA semantics; now asserted).
 
+Additional independent review outcomes: mutation inputs and the effective-content
+no-op were fixed as above. The strict test-helper type errors are fixed and the
+source/test file pass strict typechecking. Every mutation now requires
+`legacyRetentionVerified: true`; false is rejected in the invalid-input regression.
+This acknowledges D's obligation to retain legacy history before first managed
+publication, and does not implement migration itself.
+
+The first-namespace race remains `PROMPT_STORE_CORRUPT`: concurrent publication
+violates B1's external-serialization precondition; B2 owns admission and race error
+semantics. Book/global scope mismatch remains a candidate collision, which rejects
+mixing two scopes in one root. The types index retains its existing export-star
+convention. These are explicit dispositions, not completed B2 acceptance.
+
 Review items not addressed: a store written in a newer format still reads as
 `PROMPT_STORE_CORRUPT` rather than "unsupported format"; the "namespace appeared during
 publication" branch has no test.
@@ -87,6 +100,9 @@ publication" branch has no test.
 - **No concurrency safety.** A mutation re-reads the revision and then publishes. Only
   the caller's serialization separates the two. Mutations require
   `externallySerialized: true`; this is an acknowledgement, not a lock.
+- **Legacy retention is acknowledged, not implemented.** The adapter must establish
+  source-history retention before passing `legacyRetentionVerified: true`. D owns
+  that migration proof; the flag is not proof by itself.
 - **Root identity is supplied, not stored.** `rootId` enters every revision and is never
   written to the root or derived from its path. A byte copy presented under the same
   identity accepts the source's revisions (asserted by a test as the documented limit).
@@ -109,8 +125,8 @@ publication" branch has no test.
   `namespace.json`. Names reach 162 characters for a 96-character family.
 - **Durability is `fsync` of files and directories on POSIX**; directory sync is skipped
   on Windows. No power-loss test exists.
-- **Diff size**: about 1,690 lines for the branch including this document (store 571,
-  schemas 339, tests 641), above the 1,000-line budget. The tests were kept whole
+- **Diff size**: over 1,700 lines for the branch including this document (store 575,
+  schemas 345, tests 642), above the 1,000-line budget. The tests were kept whole
   rather than trimmed to fit.
 
 ## B2 obligations (process, concurrency, recovery)
