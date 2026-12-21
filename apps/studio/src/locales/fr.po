@@ -9078,7 +9078,7 @@ msgid "Every section in the Storyboard is pruned, so there's nothing to package 
 msgstr "Chaque section du Scénarimage est écartée, il n'y a donc rien à empaqueter ni à vérifier. Restaurez au moins une section pour continuer."
 
 msgid "Every section on this page is excluded from the render, so the page never reaches the reader. Bring it back from the sectioning step."
-msgstr "Toutes les sections de cette page sont exclues du rendu, la page n'atteint donc jamais le lecteur. Restaurez-la depuis l'Ã©tape de Sectionnement."
+msgstr "Toutes les sections de cette page sont exclues du rendu, la page n'atteint donc jamais le lecteur. Restaurez-la depuis l'étape de Sectionnement."
 
 msgid "Every shared version keeps its files"
 msgstr "Chaque version partagée conserve ses fichiers"
@@ -10666,7 +10666,7 @@ msgid "Hide the AI panel"
 msgstr "Masquer le panneau IA"
 
 msgid "Hide the controls"
-msgstr "Masquer les contrÃ´les"
+msgstr "Masquer les contrôles"
 
 msgid "Hide the left panel"
 msgstr "Masquer le panneau de gauche"
@@ -14641,7 +14641,7 @@ msgid "No text on this page"
 msgstr "Pas de texte sur cette page"
 
 msgid "No text or images were extracted from this page, so there is nothing to section. Blank and decorative pages stay out of the book."
-msgstr "Aucun texte ni image n'a Ã©tÃ© extrait de cette page, il n'y a donc rien Ã  dÃ©couper. Les pages blanches et dÃ©coratives restent en dehors du livre."
+msgstr "Aucun texte ni image n'a été extrait de cette page, il n'y a donc rien à découper. Les pages blanches et décoratives restent en dehors du livre."
 
 msgid "No text or pictures found"
 msgstr "Aucun texte ni image trouvé"
@@ -16289,7 +16289,7 @@ msgstr "Page {0} ({1}) : Sectionnement v{2}, Scénarimage v{3}, arborescence de 
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} (discarded)"
-msgstr "Page {0} (Ã©cartÃ©e)"
+msgstr "Page {0} (écartée)"
 
 #. placeholder {0}: String(pageNumber)
 msgid "Page {0} captions"
@@ -16309,11 +16309,11 @@ msgstr "La page {0} est vide"
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} is discarded"
-msgstr "La page {0} est Ã©cartÃ©e"
+msgstr "La page {0} est écartée"
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} is in the queue. Its sections show up here as soon as the step reaches it."
-msgstr "La page {0} est dans la file d'attente. Ses sections apparaissent ici dÃ¨s que l'Ã©tape l'atteint."
+msgstr "La page {0} est dans la file d'attente. Ses sections apparaissent ici dès que l'étape l'atteint."
 
 #. placeholder {0}: stale.page.pageNumber
 msgid "Page {0} is out of date"
@@ -19489,7 +19489,7 @@ msgid "Review rounds"
 msgstr "Tours de révision"
 
 msgid "Review sectioning"
-msgstr "VÃ©rifier le Sectionnement"
+msgstr "Vérifier le Sectionnement"
 
 msgid "Review source"
 msgstr "Vérifier la source"
@@ -21338,7 +21338,7 @@ msgstr "Afficher {name}"
 #~ msgstr "Afficher la page construite"
 
 msgid "Show the controls"
-msgstr "Afficher les contrÃ´les"
+msgstr "Afficher les contrôles"
 
 msgid "Show the dock"
 msgstr "Afficher la barre"
@@ -23805,7 +23805,7 @@ msgid "The page before and an example after, with the rest of the book as a grid
 msgstr "La page d'avant et un exemple d'après, avec le reste du livre sous forme de grille."
 
 msgid "The page has content, but sectioning did not split it into sections. Run the step again to give it another pass."
-msgstr "La page a du contenu, mais le Sectionnement ne l'a pas divisÃ©e en sections. Relancez l'Ã©tape pour un nouveau passage."
+msgstr "La page a du contenu, mais le Sectionnement ne l'a pas divisée en sections. Relancez l'étape pour un nouveau passage."
 
 msgid "The page has more than one #content element."
 msgstr "La page contient plus d’un élément #content."
@@ -24166,7 +24166,7 @@ msgstr "Le storyboard est encore vide"
 
 #. placeholder {0}: page.pageNumber
 msgid "The storyboard is turning page {0} into the page the reader sees. It shows up here as soon as it is built."
-msgstr "Le Storyboard transforme la page {0} en la page que voit le lecteur. Elle apparaÃ®t ici dÃ¨s qu'elle est prÃªte."
+msgstr "Le Storyboard transforme la page {0} en la page que voit le lecteur. Elle apparaît ici dès qu'elle est prête."
 
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "Le storyboard doit être complété avant de générer {stageName}. Exécutez d'abord l'étape du storyboard."
@@ -24785,7 +24785,7 @@ msgid "This page has activities you edited, so Undo is not offered for this chan
 msgstr "Cette page a des activités que vous avez modifiées, Annuler n'est donc pas proposé pour cette modification."
 
 msgid "This page has an interactive activity"
-msgstr "Cette page contient une activitÃ© interactive"
+msgstr "Cette page contient une activité interactive"
 
 msgid "This page has no captioned images"
 msgstr "Cette page n'a pas d'images légendées"

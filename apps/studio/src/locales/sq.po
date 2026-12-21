@@ -5654,7 +5654,7 @@ msgid "Building the web pages exactly as they look right now."
 msgstr "Ndërtimi i faqeve të internetit saktësisht siç duken tani."
 
 msgid "Building this page"
-msgstr "Po ndÃ«rtohet kjo faqe"
+msgstr "Po ndërtohet kjo faqe"
 
 msgid "Building…"
 msgstr "Po ndërtohet…"
@@ -9078,7 +9078,7 @@ msgid "Every section in the Storyboard is pruned, so there's nothing to package 
 msgstr "Çdo seksion në Storyboard është prerë, ndaj nuk ka asgjë për të paketuar ose kontrolluar. Rikthe të paktën një seksion për të vazhduar."
 
 msgid "Every section on this page is excluded from the render, so the page never reaches the reader. Bring it back from the sectioning step."
-msgstr "TÃ« gjitha seksionet e kÃ«saj faqeje janÃ« pÃ«rjashtuar nga renderimi, ndaj faqja nuk arrin kurrÃ« te lexuesi. Rikthejeni atÃ« nga hapi i Seksionimit."
+msgstr "Të gjitha seksionet e kësaj faqeje janë përjashtuar nga renderimi, ndaj faqja nuk arrin kurrë te lexuesi. Rikthejeni atë nga hapi i Seksionimit."
 
 msgid "Every shared version keeps its files"
 msgstr "Çdo version i ndarë i ruan skedarët e vet"
@@ -14641,7 +14641,7 @@ msgid "No text on this page"
 msgstr "Nuk ka tekst në këtë faqe"
 
 msgid "No text or images were extracted from this page, so there is nothing to section. Blank and decorative pages stay out of the book."
-msgstr "Nga kjo faqe nuk u nxor asnjÃ« tekst apo imazh, ndaj nuk ka Ã§farÃ« tÃ« ndahet nÃ« seksione. Faqet bosh dhe dekorative mbeten jashtÃ« librit."
+msgstr "Nga kjo faqe nuk u nxor asnjë tekst apo imazh, ndaj nuk ka çfarë të ndahet në seksione. Faqet bosh dhe dekorative mbeten jashtë librit."
 
 msgid "No text or pictures found"
 msgstr "Nuk u gjet tekst apo figurë"
@@ -16305,15 +16305,15 @@ msgstr "Faqja {0} ende nuk ka seksione"
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} is blank"
-msgstr "Faqja {0} Ã«shtÃ« bosh"
+msgstr "Faqja {0} është bosh"
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} is discarded"
-msgstr "Faqja {0} Ã«shtÃ« hequr"
+msgstr "Faqja {0} është hequr"
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} is in the queue. Its sections show up here as soon as the step reaches it."
-msgstr "Faqja {0} Ã«shtÃ« nÃ« radhÃ«. Seksionet e saj shfaqen kÃ«tu sapo hapi tÃ« arrijÃ« tek ajo."
+msgstr "Faqja {0} është në radhë. Seksionet e saj shfaqen këtu sapo hapi të arrijë tek ajo."
 
 #. placeholder {0}: stale.page.pageNumber
 msgid "Page {0} is out of date"
@@ -16321,7 +16321,7 @@ msgstr "Faqja {0} është e vjetruar"
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} is still being built"
-msgstr "Faqja {0} Ã«shtÃ« ende duke u ndÃ«rtuar"
+msgstr "Faqja {0} është ende duke u ndërtuar"
 
 #. placeholder {0}: activeIndex + 1
 #. placeholder {0}: current.pageNumber
@@ -19731,7 +19731,7 @@ msgid "Run Sectioning"
 msgstr "Ekzekuto Seksionimin"
 
 msgid "Run sectioning again"
-msgstr "Ekzekuto Seksionimin sÃ«rish"
+msgstr "Ekzekuto Seksionimin sërish"
 
 msgid "Run Sectioning again"
 msgstr "Ekzekuto Seksionimin përsëri"
@@ -23805,7 +23805,7 @@ msgid "The page before and an example after, with the rest of the book as a grid
 msgstr "Faqja para dhe një shembull pas, me pjesën tjetër të librit si rrjet."
 
 msgid "The page has content, but sectioning did not split it into sections. Run the step again to give it another pass."
-msgstr "Faqja ka pÃ«rmbajtje, por Seksionimi nuk e ndau atÃ« nÃ« seksione. Ekzekutoje hapin sÃ«rish pÃ«r njÃ« kalim tjetÃ«r."
+msgstr "Faqja ka përmbajtje, por Seksionimi nuk e ndau atë në seksione. Ekzekutoje hapin sërish për një kalim tjetër."
 
 msgid "The page has more than one #content element."
 msgstr "Faqja ka më shumë se një element #content."
@@ -24166,7 +24166,7 @@ msgstr "Storyboard-i është ende bosh"
 
 #. placeholder {0}: page.pageNumber
 msgid "The storyboard is turning page {0} into the page the reader sees. It shows up here as soon as it is built."
-msgstr "Storyboard-i po e kthen faqen {0} nÃ« faqen qÃ« sheh lexuesi. Ajo shfaqet kÃ«tu sapo tÃ« jetÃ« gati."
+msgstr "Storyboard-i po e kthen faqen {0} në faqen që sheh lexuesi. Ajo shfaqet këtu sapo të jetë gati."
 
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "Storyboard duhet të plotësohet para gjenerimit të {stageName}. Ekzekuto fazën Storyboard fillimisht."
@@ -24785,7 +24785,7 @@ msgid "This page has activities you edited, so Undo is not offered for this chan
 msgstr "Kjo faqe ka aktivitete që redaktove, ndaj Zhbëj nuk ofrohet për këtë ndryshim."
 
 msgid "This page has an interactive activity"
-msgstr "Kjo faqe ka njÃ« aktivitet interaktiv"
+msgstr "Kjo faqe ka një aktivitet interaktiv"
 
 msgid "This page has no captioned images"
 msgstr "Kjo faqe nuk ka imazhe me tituj"
