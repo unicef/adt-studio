@@ -163,15 +163,15 @@ describe("assessSource: the skeleton", () => {
   })
 
   it("grades readiness from the worst finding and rolls findings up by page", () => {
-    // 3 of 10 pages are empty: a warning. One page also floods with shapes.
+    // 3 of 10 pages are empty: a warning. One page also floods with shapes: information only.
     const book = input(pages(10, (n) => (n <= 3
       ? emptyPage(n, n === 1 ? { counters: { vectorShapes: SOURCE_THRESHOLDS.shapeFloodVectorShapes + 1, imageShapes: 0 } } : {})
       : page(n))))
     const result = assessSource(book)
 
     expect(result.summary.readiness).toBe("degraded")
-    // Each empty page has ink on it: an info finding of its own.
-    expect(result.summary.counts).toEqual({ info: 3, warning: 2, critical: 0 })
+    // Each empty page has ink on it: an info finding of its own. The shape flood is information too.
+    expect(result.summary.counts).toEqual({ info: 4, warning: 1, critical: 0 })
     expect(result.summary.pagesWithFindings).toBe(3)
     expect(result.findings.map((item) => item.id)).toEqual([
       "text-layer-empty", "ink-without-text:pg001", "ink-without-text:pg002", "ink-without-text:pg003", "shape-flood:pg001",
@@ -185,14 +185,47 @@ describe("assessSource: the skeleton", () => {
   })
 
   it("gives a page the severity of its worst finding", () => {
-    // Page 1 has no text (info for one page in ten) and a flood of shapes (warning).
-    const flooded = (n: number) => (n === 1 ? emptyPage(n, { counters: { vectorShapes: SOURCE_THRESHOLDS.shapeFloodVectorShapes + 1, imageShapes: 0 } }) : page(n))
+    // 3 of 10 pages have no text (a warning); page 1 also floods with shapes (information).
+    const flooded = (n: number) => (n <= 3
+      ? emptyPage(n, n === 1 ? { counters: { vectorShapes: SOURCE_THRESHOLDS.shapeFloodVectorShapes + 1, imageShapes: 0 } } : {})
+      : page(n))
     const result = assessSource(input(pages(10, flooded)))
-    expect(finding(result, "text-layer-empty")).toMatchObject({ severity: "info", pageIds: [pageId(1)] })
-    expect(finding(result, "shape-flood")).toMatchObject({ severity: "warning", pageIds: [pageId(1)] })
+    expect(finding(result, "text-layer-empty")).toMatchObject({ severity: "warning", pageIds: [pageId(1), pageId(2), pageId(3)] })
+    expect(finding(result, "shape-flood")).toMatchObject({ severity: "info", pageIds: [pageId(1)] })
     // Later rules may add kinds to this page; its severity is the worst of them all.
     expect(result.pages[0].kinds).toEqual(expect.arrayContaining(["text-layer-empty", "shape-flood"]))
     expect(result.pages[0].severity).toBe("warning")
+  })
+
+  describe("shape-flood is information: page complexity alone does not lower readiness", () => {
+    const FLOOD = { counters: { vectorShapes: SOURCE_THRESHOLDS.shapeFloodVectorShapes + 1, imageShapes: 0 } }
+
+    it("AC-18: a book whose only finding is shape-flood stays ready", () => {
+      const result = assessSource(input(pages(10, (n) => page(n, n === 1 ? FLOOD : {}))))
+      expect(result.findings.map((item) => item.id)).toEqual(["shape-flood:pg001"])
+      expect(result.summary.readiness).toBe("ready")
+      expect(result.summary.counts).toEqual({ info: 1, warning: 0, critical: 0 })
+      expect(result.summary.coverage).toBe("complete")
+      expect(result.pages[0]).toMatchObject({ kinds: ["shape-flood"], severity: "info" })
+    })
+
+    it("AC-18: a real warning beside shape-flood still lowers readiness, and both are reported", () => {
+      const result = assessSource(input(pages(10, (n) => (n <= 3 ? emptyPage(n, n === 1 ? FLOOD : {}) : page(n)))))
+      expect(result.summary.readiness).toBe("degraded")
+      // Later rules add information findings to the empty pages; the one warning is the text layer's.
+      expect(result.summary.counts).toMatchObject({ warning: 1, critical: 0 })
+      expect(finding(result, "text-layer-empty")).toMatchObject({ severity: "warning" })
+      expect(finding(result, "shape-flood")).toMatchObject({ severity: "info", params: { shapes: SOURCE_THRESHOLDS.shapeFloodVectorShapes + 1, rasters: 0 } })
+    })
+
+    it("AC-18: shape-flood does not hide an assessment that could not finish", () => {
+      const result = assessSource(input(pages(4, (n) => page(n, { signals: null, ...(n === 1 ? FLOOD : {}) }))))
+      expect(finding(result, "shape-flood")).toMatchObject({ severity: "info", pageIds: [pageId(1)] })
+      expect(result.summary.coverage).toBe("partial")
+      expect(result.summary.incompletePages).toBe(4)
+      expect(result.summary.incomplete.length).toBeGreaterThan(0)
+      expect(result.pages[0].unevaluated.length).toBeGreaterThan(0)
+    })
   })
 
   it("reports a check it could not finish as incomplete, never as no findings", () => {
@@ -572,7 +605,7 @@ describe("assessSource: figure and document rules", () => {
 
     expect(finding(flood(1500, 60), "shape-flood")).toBeUndefined()
     expect(finding(flood(1501, 0), "shape-flood")).toMatchObject({
-      id: "shape-flood:pg002", severity: "warning", pageIds: ["pg002"], params: { shapes: 1501, rasters: 0 },
+      id: "shape-flood:pg002", severity: "info", pageIds: ["pg002"], params: { shapes: 1501, rasters: 0 },
       evidence: [{ pageId: "pg002" }], recommendation: { type: "action", action: "none" },
     })
     expect(finding(flood(0, 61), "shape-flood")).toMatchObject({ params: { shapes: 0, rasters: 61 } })
@@ -1148,7 +1181,7 @@ describe("assessSource: signal-fed and document rules", () => {
       { name: "a stamp removed from images only", kind: "watermark-detected", fires: input(stamped({ textSignatures: 0, cleanedImages: 1 }), removalOn), expect: { severity: "info", params: { removedText: 0, removedImage: 2 } }, quiet: book(...stamped({ textSignatures: 0, cleanedImages: 1 })) },
       { name: "more than 300 pages", kind: "book-scale", fires: book(...pages(301, (n) => page(n))), expect: { severity: "warning", params: { pages: 301 } }, quiet: book(...pages(300, (n) => page(n))) },
       { name: "more than 500 megapixels", kind: "book-scale", fires: book(megapixels(22400)), expect: { params: { megapixels: 501.8 } }, quiet: book(megapixels(22360)) },
-      { name: "more than 1,500 vector shapes", kind: "shape-flood", fires: book(page(1, { counters: { vectorShapes: 1501, imageShapes: 0 } })), expect: { severity: "warning" }, quiet: book(page(1, { counters: { vectorShapes: 1500, imageShapes: 60 } })) },
+      { name: "more than 1,500 vector shapes", kind: "shape-flood", fires: book(page(1, { counters: { vectorShapes: 1501, imageShapes: 0 } })), expect: { severity: "info" }, quiet: book(page(1, { counters: { vectorShapes: 1500, imageShapes: 60 } })) },
       { name: "more than 60 rasters", kind: "shape-flood", fires: book(page(1, { counters: { vectorShapes: 0, imageShapes: 61 } })), expect: { params: { rasters: 61 } }, quiet: book(page(1, { counters: { vectorShapes: 0, imageShapes: 60 } })) },
     ]
     for (const row of table) {

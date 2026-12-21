@@ -602,7 +602,7 @@ const shapeFlood: SourceRule = {
       page.counters.vectorShapes > SOURCE_THRESHOLDS.shapeFloodVectorShapes || page.counters.imageShapes > SOURCE_THRESHOLDS.shapeFloodRasters)
     return {
       findings: flooded.map(({ page }): SourceFinding => ({
-        id: `shape-flood:${page.pageId}`, kind: "shape-flood", severity: "warning",
+        id: `shape-flood:${page.pageId}`, kind: "shape-flood", severity: "info",
         pageIds: [page.pageId],
         params: { shapes: page.counters.vectorShapes, rasters: page.counters.imageShapes },
         evidence: [{ pageId: page.pageId }],
