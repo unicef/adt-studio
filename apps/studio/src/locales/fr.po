@@ -1260,6 +1260,15 @@ msgstr "{count, plural, one {# extrait n'a pas pu être créé} other {# extrait
 msgid "{count, plural, one {# clip} other {# clips}}"
 msgstr "{count, plural, one {# extrait} other {# extraits}}"
 
+msgid "{count, plural, one {# description is marked current. Nothing was regenerated.} other {# descriptions are marked current. Nothing was regenerated.}}"
+msgstr "{count, plural, one {# description est marquée à jour. Rien n'a été régénéré.} other {# descriptions sont marquées à jour. Rien n'a été régénéré.}}"
+
+msgid "{count, plural, one {# description was updated.} other {# descriptions were updated.}}"
+msgstr "{count, plural, one {# description a été mise à jour.} other {# descriptions ont été mises à jour.}}"
+
+msgid "{count, plural, one {# description} other {# descriptions}}"
+msgstr "{count, plural, one {# description} other {# descriptions}}"
+
 msgid "{count, plural, one {# entry} other {# entries}}"
 msgstr "{count, plural, one {# entrée} other {# entrées}}"
 
@@ -1351,6 +1360,9 @@ msgstr "{count, plural, one {Seule cette page est convertie.} other {Seules ces 
 
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {la première version que vous avez partagée} other {# versions partagées}}"
+
+msgid "{count, plural, one {Updating # description…} other {Updating # descriptions…}}"
+msgstr "{count, plural, one {Mise à jour de # description…} other {Mise à jour de # descriptions…}}"
 
 msgid "{count} · {length}"
 msgstr "{count} · {length}"
@@ -2209,6 +2221,9 @@ msgstr "{title} est mis à jour. Le lien montre maintenant votre dernière versi
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} pour basculer"
 
+msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
+msgstr "{toReview, plural, one {# description peut nécessiter votre attention} other {# descriptions peuvent nécessiter votre attention}}"
+
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# commentaire en attente} other {# commentaires en attente}}"
 
@@ -2299,6 +2314,9 @@ msgstr "{usedCount} sur {0}"
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# commentaire en attente} other {# commentaires en attente}}"
+
+msgid "{waiting} still to review"
+msgstr "{waiting} encore à vérifier"
 
 msgid "{warnCount, plural, one {# page recovered from images} other {# pages recovered from images}}"
 msgstr "{warnCount, plural, one {# page récupérée à partir d'images} other {# pages récupérées à partir d'images}}"
@@ -11957,6 +11975,9 @@ msgstr "Laissé tel quel"
 msgid "Kept as text, in reading order"
 msgstr "Conservé comme texte, dans l'ordre de lecture"
 
+msgid "Kept as they are"
+msgstr "Conservées telles quelles"
+
 msgid "Kept by a safety check"
 msgstr "Conservé par une vérification de sécurité"
 
@@ -18730,6 +18751,9 @@ msgstr "Régénérer"
 
 msgid "Regenerate and replace {count} protected items? This replaces the edits listed below and updates their affected outputs."
 msgstr "Régénérer et remplacer {count} éléments protégés ? Cette action remplace les modifications ci-dessous et met à jour les contenus dérivés concernés."
+
+#~ msgid "Regenerate and replace {replacing} protected items? This replaces the edits listed below and updates their affected outputs."
+#~ msgstr ""
 
 msgid "Regenerate and replace edits"
 msgstr "Régénérer et remplacer les modifications"
@@ -27034,6 +27058,9 @@ msgstr "Rédige l'activité."
 msgid "Writing a definition…"
 msgstr "Rédaction d'une définition…"
 
+msgid "Writing a new description…"
+msgstr "Rédaction d'une nouvelle description…"
+
 msgid "Writing a summary of the book"
 msgstr "Rédaction d’un résumé du livre"
 
@@ -27396,6 +27423,12 @@ msgstr "Votre contenu est conservé. Relancez cette étape pour le mettre à jou
 
 msgid "Your content is still changing"
 msgstr "Votre contenu change encore"
+
+msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
+msgstr "Votre modification à la page {editedPage} a été conservée : gardez-la ou remplacez-la par une nouvelle description."
+
+msgid "Your edits were kept: keep them, or replace them with new descriptions."
+msgstr "Vos modifications ont été conservées : gardez-les ou remplacez-les par de nouvelles descriptions."
 
 msgid "Your font has been applied to captions."
 msgstr "Votre police a été appliquée aux légendes."

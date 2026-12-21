@@ -1,3 +1,4 @@
+import { useStageNeedsReview } from "@/components/app/screens/pipeline/steps/shared/review/useStageNeedsReview"
 import { cn } from "@/lib/utils";
 import { DOCK_GROUP_ORDER } from "@/components/app/screens/pipeline/shared/plugins";
 import { usePipelineState, type DockItem } from "@/components/app/screens/pipeline/shared/usePipelineState";
@@ -67,6 +68,8 @@ export function PluginDockPills({
   const dockPin = useVariant("dockpin") === "on";
   const flow = useContentFlow(bookLabel ?? "");
   const flowCopy = useFlowCopy();
+  const descriptionsNeedReview = useStageNeedsReview(bookLabel ?? "", "captions");
+  const attention = [...(flow.outOfDate ? ["translate"] : []), ...(descriptionsNeedReview ? ["captions"] : [])];
   const { next, skip } = useNextSuggestion(bookLabel ?? "");
   const notices: Partial<Record<string, string>> = flow.unfinished.length > 0
     ? { translate: flowCopy.waitFor(flow.unfinished), speech: flowCopy.waitFor(flow.unfinished) }
@@ -99,7 +102,7 @@ export function PluginDockPills({
         pinned={dockPin}
         next={next}
         notices={notices}
-        attention={flow.outOfDate ? ["translate"] : []}
+        attention={attention}
         onSkipNext={skip}
         book={bookLabel ?? ""}
         groups={tabGroups}

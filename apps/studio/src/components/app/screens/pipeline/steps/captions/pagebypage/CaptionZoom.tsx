@@ -7,7 +7,8 @@ import type { PipelinePage } from "@/components/app/screens/pipeline/shared/useP
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { cn } from "@/lib/utils"
 import { AutoSaveText } from "../../shared/pagebypage/AutoSaveText"
-import { EditedTag } from "../../shared/pagebypage/EditedTag"
+import { ReviewPill } from "../../shared/review/ReviewPill"
+import type { ReviewMarks } from "../../shared/review/useStageReview"
 import { useReportSave } from "../../shared/results/SaveTick"
 import { useCaptionsPageData } from "../page/useCaptionsPageData"
 import { captionCountFor, type CaptionFilter } from "../useCaptionStats"
@@ -40,6 +41,7 @@ export function CaptionZoom({
   filter,
   query,
   locked,
+  review,
   onMove,
   onClose,
 }: {
@@ -51,6 +53,7 @@ export function CaptionZoom({
   filter: CaptionFilter
   query: string
   locked: boolean
+  review: ReviewMarks
   onMove: (target: ZoomTarget) => void
   onClose: () => void
 }) {
@@ -179,7 +182,7 @@ export function CaptionZoom({
               · {name}
             </span>
             <span className="flex-1" />
-            {entry?.source === "manual" && <EditedTag />}
+            {entry && <ReviewPill label={label} output={review.byId.get(entry.imageId)} edited={entry.source === "manual"} />}
           </div>
           <span className="text-[12.5px] font-medium text-muted-foreground">
             <Trans>Description</Trans>

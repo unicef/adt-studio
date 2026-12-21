@@ -1,59 +1,26 @@
-import { useOutputReviewRun } from "@/hooks/use-output-review-run"
 import { useEffect, useState, type ReactNode } from "react"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { RefreshCw } from "lucide-react"
 import type { OutputStatus } from "@adt/types"
-import { api } from "@/api/client"
-import { useApiKey } from "@/hooks/use-api-key"
-import { useBookRun } from "@/hooks/use-book-run"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { useFloatingSaveDirtyEntries } from "../floating-save"
 import { getStageLabelI18n } from "../../pipeline-i18n"
-import { buildReviewPlan, identityKey, reviewGuard, reviewRunOptions, outputLocationCount } from "./review-plan"
+import { identityKey, outputLocationCount } from "./review-plan"
+import { useReviewActions } from "./useReviewActions"
 
 export function ReviewActions({ bookLabel, outputs, catalog, filtered, heading, detailsButton, scopeKey }: {
   bookLabel: string; outputs: OutputStatus[]; catalog: OutputStatus[]; filtered: boolean
   heading: ReactNode; detailsButton: ReactNode; scopeKey: string
 }) {
   const { t } = useLingui()
-  const { apiKey } = useApiKey()
-  const client = useQueryClient()
-  const dirty = useFloatingSaveDirtyEntries().length > 0
-  const { isRunning } = useBookRun()
   const [confirmReplace, setConfirmReplace] = useState(false)
   // Changing filters closes replacement confirmation without remounting the
   // focused filter controls or losing the pending state of a bulk action.
   useEffect(() => setConfirmReplace(false), [scopeKey])
-  const { updating, accepted } = useOutputReviewRun(bookLabel)
-  const plan = buildReviewPlan(outputs, catalog)
+  const { plan, mutation, updating, dirty, isRunning, disabled } = useReviewActions(bookLabel, outputs, catalog, () => setConfirmReplace(false))
   const sources = plan.sourceStages.map(getStageLabelI18n).join(", ")
   const sharedEasyRead = [...plan.update, ...plan.replacement].some((output) => output.identity.kind === "easy-read" && outputLocationCount(output) > 1)
   const usesContext = [...plan.update, ...plan.replacement].some((output) => ["easy-read", "preparation", "audio", "caption"].includes(output.identity.kind))
-  const mutation = useMutation({
-    mutationKey: ["books", bookLabel, "output-review"],
-    mutationFn: async (action: "keep" | "update" | "replace") => {
-      if (dirty || isRunning) return
-      if (action === "keep") {
-        for (const output of plan.keep) {
-          await api.reviewOutput(bookLabel, { ...reviewGuard(output), action: output.protected ? "keep" : "checked" })
-        }
-        return
-      }
-      const targets = action === "replace" ? plan.replacement : plan.update
-      if (!targets.length) return
-      const run = await api.runStages(bookLabel, apiKey, reviewRunOptions(targets, action === "replace"))
-      await accepted(run.id)
-    },
-    onSuccess: () => setConfirmReplace(false),
-    // Generation admission has not published anything yet. The run boundary
-    // refreshes outputs; acceptance and rejected/partial actions refresh now.
-    onSettled: (_data, error, action) => {
-      if (error || action === "keep") return client.invalidateQueries({ queryKey: ["books", bookLabel] })
-    },
-  })
-  const disabled = dirty || isRunning || mutation.isPending
   const count = plan.replace.length
   return <div className="space-y-1.5 px-3 py-2 text-xs">
     <div className="flex flex-wrap items-center gap-2">

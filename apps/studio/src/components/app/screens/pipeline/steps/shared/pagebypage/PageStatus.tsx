@@ -16,6 +16,7 @@ export function PageStatusMark({ status, label, className }: { status: PageStatu
           <TriangleAlert className="size-3.5 fill-[#f59e0b] text-white dark:text-zinc-900" strokeWidth={2.5} />
         </span>
       )
+    case "review":
     case "partial":
       return (
         <span {...a11y} className={cn("grid size-4 place-items-center", className)}>

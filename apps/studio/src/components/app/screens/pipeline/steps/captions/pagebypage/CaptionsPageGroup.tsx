@@ -12,6 +12,7 @@ import { CaptionsVersionPicker } from "../CaptionsVersionPicker"
 import { useCaptionsPageData } from "../page/useCaptionsPageData"
 import type { CaptionFilter } from "../useCaptionStats"
 import { CaptionCard, CaptionCardSkeleton } from "./CaptionCard"
+import type { ReviewMarks } from "../../shared/review/useStageReview"
 import { visibleCaptions } from "./captionMatch"
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
@@ -26,6 +27,9 @@ interface GroupProps {
   filter: CaptionFilter
   query: string
   locked: boolean
+  review: ReviewMarks
+  /** Show only the pictures that may need attention. */
+  onlyReview: boolean
   onZoom: (pageId: string, imageId: string) => void
 }
 
@@ -67,7 +71,7 @@ export const CaptionsPageGroup = memo(function CaptionsPageGroup(props: GroupPro
   )
 })
 
-function LoadedGroup({ label, hex, page: summary, count, filter, query, locked, onZoom, sub }: GroupProps & { sub: string }) {
+function LoadedGroup({ label, hex, page: summary, count, filter, query, locked, review, onlyReview, onZoom, sub }: GroupProps & { sub: string }) {
   const { t } = useLingui()
   const data = useCaptionsPageData(label, summary.pageId, null, null, locked, hex)
   const { page, edits } = data
@@ -100,13 +104,14 @@ function LoadedGroup({ label, hex, page: summary, count, filter, query, locked, 
 
   // A picture shown in a tab stays until the tab changes, so describing it in "To describe" doesn't make
   // the card vanish under the cursor.
-  const shownIn = useRef<{ filter: CaptionFilter; query: string; ids: Set<string> }>({ filter, query, ids: new Set() })
-  if (shownIn.current.filter !== filter || shownIn.current.query !== query) shownIn.current = { filter, query, ids: new Set() }
+  const shownIn = useRef<{ filter: CaptionFilter; query: string; onlyReview: boolean; ids: Set<string> }>({ filter, query, onlyReview, ids: new Set() })
+  if (shownIn.current.filter !== filter || shownIn.current.query !== query || shownIn.current.onlyReview !== onlyReview)
+    shownIn.current = { filter, query, onlyReview, ids: new Set() }
   const visible = useMemo(() => {
     const matching = new Set(visibleCaptions(edits.items, filter, query).map((entry) => entry.imageId))
     const kept = shownIn.current.ids
-    return edits.items.filter((entry) => matching.has(entry.imageId) || kept.has(entry.imageId))
-  }, [edits.items, filter, query])
+    return edits.items.filter((entry) => (matching.has(entry.imageId) && (!onlyReview || review.attention.has(entry.imageId))) || kept.has(entry.imageId))
+  }, [edits.items, filter, query, onlyReview, review])
   useEffect(() => {
     for (const entry of visible) shownIn.current.ids.add(entry.imageId)
   }, [visible])
@@ -159,6 +164,9 @@ function LoadedGroup({ label, hex, page: summary, count, filter, query, locked, 
               index={numberOf.get(entry.imageId) ?? 0}
               count={total}
               locked={locked}
+              output={review.byId.get(entry.imageId)}
+              attention={review.attention.has(entry.imageId)}
+              writing={review.writing.has(entry.imageId)}
               lockedReason={t`Wait for ${getStageLabelI18n("captions")} to finish.`}
               saved={lastKey === entry.imageId && (!!lastChange || savingNow)}
               saving={lastKey === entry.imageId && savingNow}

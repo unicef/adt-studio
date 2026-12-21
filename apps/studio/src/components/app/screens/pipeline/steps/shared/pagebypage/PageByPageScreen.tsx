@@ -31,6 +31,8 @@ export interface PageByPageDef<T extends string = string> {
   menu?: ActionMenuEntry[]
   /** The notice row (`ResultsStatusRow look="notice"`): renders only after a failed run, without AI access or on an old version. */
   notice?: ReactNode
+  /** Above the groups, beside the page list (the output review band); stays while the column scrolls. */
+  banner?: ReactNode
   /** Page list rows (null while loading). Their keys are the groups' `data-page-anchor`s. */
   entries: readonly PageListEntry[] | null
   listCount?: ReactNode
@@ -121,7 +123,9 @@ export function PageByPageScreen<T extends string>({
         <div className="min-h-0">
           <PageList entries={def.entries} active={active} onGo={onGo} count={def.listCount} legendLabels={def.listLegendLabels} ariaLabel={def.listLabel} title={def.listTitle} folded={folded} onFold={onFold} />
         </div>
-        <div className="relative min-h-0 min-w-0">
+        <div className="flex min-h-0 min-w-0 flex-col">
+          {def.banner}
+          <div className="relative min-h-0 flex-1">
           <div
             ref={scroller}
             data-pbp-scroller=""
@@ -131,6 +135,7 @@ export function PageByPageScreen<T extends string>({
             <div className="pb-[40vh]">{def.children}</div>
           </div>
           {zoomed && <div className="absolute inset-0">{def.overlay}</div>}
+          </div>
         </div>
       </div>
     </OneRowShell>

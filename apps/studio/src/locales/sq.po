@@ -1260,6 +1260,15 @@ msgstr "{count, plural, one {# klip nuk mund të krijohej} other {# klipe nuk mu
 msgid "{count, plural, one {# clip} other {# clips}}"
 msgstr "{count, plural, one {# klip} other {# klipe}}"
 
+msgid "{count, plural, one {# description is marked current. Nothing was regenerated.} other {# descriptions are marked current. Nothing was regenerated.}}"
+msgstr "{count, plural, one {# përshkrim u shënua si aktual. Asgjë nuk u rigjenerua.} other {# përshkrime u shënuan si aktuale. Asgjë nuk u rigjenerua.}}"
+
+msgid "{count, plural, one {# description was updated.} other {# descriptions were updated.}}"
+msgstr "{count, plural, one {# përshkrim u përditësua.} other {# përshkrime u përditësuan.}}"
+
+msgid "{count, plural, one {# description} other {# descriptions}}"
+msgstr "{count, plural, one {# përshkrim} other {# përshkrime}}"
+
 msgid "{count, plural, one {# entry} other {# entries}}"
 msgstr "{count, plural, one {# hyrje} other {# hyrje}}"
 
@@ -1351,6 +1360,9 @@ msgstr "{count, plural, one {Konvertohet vetëm ajo faqe.} other {Konvertohen ve
 
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {versioni i parë që keni ndarë} other {# versione të ndara}}"
+
+msgid "{count, plural, one {Updating # description…} other {Updating # descriptions…}}"
+msgstr "{count, plural, one {Po përditësohet # përshkrim…} other {Po përditësohen # përshkrime…}}"
 
 msgid "{count} · {length}"
 msgstr "{count} · {length}"
@@ -2209,6 +2221,9 @@ msgstr "{title} është përditësuar. Lidhja tani tregon versionin tuaj më të
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} për të ndërruar"
 
+msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
+msgstr "{toReview, plural, one {# përshkrim mund të kërkojë vëmendje} other {# përshkrime mund të kërkojnë vëmendje}}"
+
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# koment në pritje} other {# komente në pritje}}"
 
@@ -2299,6 +2314,9 @@ msgstr "{usedCount} nga {0}"
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# koment në pritje} other {# komente në pritje}}"
+
+msgid "{waiting} still to review"
+msgstr "{waiting} ende për t'u shqyrtuar"
 
 msgid "{warnCount, plural, one {# page recovered from images} other {# pages recovered from images}}"
 msgstr "{warnCount, plural, one {# faqe e rikuperuar nga imazhet} other {# faqe të rikuperuara nga imazhet}}"
@@ -11957,6 +11975,9 @@ msgstr "Lënë siç është"
 msgid "Kept as text, in reading order"
 msgstr "Mbajtur si tekst, sipas rendit të leximit"
 
+msgid "Kept as they are"
+msgstr "U mbajtën siç janë"
+
 msgid "Kept by a safety check"
 msgstr "Mbajtur nga një kontroll sigurie"
 
@@ -18730,6 +18751,9 @@ msgstr "Rigenero"
 
 msgid "Regenerate and replace {count} protected items? This replaces the edits listed below and updates their affected outputs."
 msgstr "Të rigjenerohen dhe të zëvendësohen {count} elemente të mbrojtura? Kjo zëvendëson redaktimet e renditura më poshtë dhe përditëson rezultatet e tyre të prekura."
+
+#~ msgid "Regenerate and replace {replacing} protected items? This replaces the edits listed below and updates their affected outputs."
+#~ msgstr ""
 
 msgid "Regenerate and replace edits"
 msgstr "Rigjenero dhe zëvendëso redaktimet"
@@ -27034,6 +27058,9 @@ msgstr "Shkruan aktivitetin."
 msgid "Writing a definition…"
 msgstr "Po shkruhet një përkufizim…"
 
+msgid "Writing a new description…"
+msgstr "Po shkruhet një përshkrim i ri…"
+
 msgid "Writing a summary of the book"
 msgstr "Po shkruhet një përmbledhje e librit"
 
@@ -27396,6 +27423,12 @@ msgstr "Përmbajtja juaj ruhet. Ekzekutojeni sërish këtë fazë për ta përdi
 
 msgid "Your content is still changing"
 msgstr "Përmbajtja jote është ende duke ndryshuar"
+
+msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
+msgstr "Ndryshimi juaj në faqen {editedPage} u ruajt: mbajeni ose zëvendësojeni me një përshkrim të ri."
+
+msgid "Your edits were kept: keep them, or replace them with new descriptions."
+msgstr "Ndryshimet tuaja u ruajtën: mbajini ose zëvendësojini me përshkrime të reja."
 
 msgid "Your font has been applied to captions."
 msgstr "Fonti juaj u zbatua te përshkrimet."

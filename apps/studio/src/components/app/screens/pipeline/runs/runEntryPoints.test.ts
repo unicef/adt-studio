@@ -17,8 +17,10 @@ const ALLOWED_CLASSIC_STARTERS: Record<string, string> = {
   useExtractRerun: "queues extract → extract only (develop's resume / retry / replace)",
   SourceGenerationNotice:
     "re-runs only its own stage (toc, quizzes or glossary) through develop's useStageRunConfirmation for that stage — the same consent the gate asks for toc; quizzes and glossary hold no protected work",
+  OutputReview: "one output's Keep / Regenerate: a run scoped to that output and its linked sources (captions, translations, audio…), never Sectioning or Contents",
+  useReviewActions: "Keep / Update / Replace for a stage's listed outputs, scoped to those outputs; replacing edits asks first",
 }
-const CLASSIC_STARTERS = ["useRunEasyRead", "useExtractRerun","LandingPageShell", "SourceGenerationNotice", "SectioningView", "OutputReview", "ReviewActions"]
+const CLASSIC_STARTERS = ["useRunEasyRead", "useExtractRerun","LandingPageShell", "SourceGenerationNotice", "SectioningView", "OutputReview", "ReviewActions", "useReviewActions"]
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

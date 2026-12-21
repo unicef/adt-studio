@@ -69,7 +69,7 @@ export const PageList = memo(function PageList({
     if (!entries) return null
     const shown = legendStatuses(entries)
     if (shown.length === 0) return null
-    const defaults: PageLegendLabels = { waiting: t`Waiting`, now: t`Working on it` }
+    const defaults: PageLegendLabels = { review: t`May need attention`, waiting: t`Waiting`, now: t`Working on it` }
     return (
       <>
         {shown.map((status) =>

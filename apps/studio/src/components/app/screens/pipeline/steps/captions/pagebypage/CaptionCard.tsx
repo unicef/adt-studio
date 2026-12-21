@@ -1,12 +1,13 @@
 import { memo, useState } from "react"
 import { EyeOff, Maximize2 } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
+import type { OutputStatus } from "@adt/types"
 import { BASE_URL } from "@/api/client"
 import type { CaptionEntry } from "@/components/pipeline/stages/captions/lib/types"
 import { cn } from "@/lib/utils"
 import { KeptImage } from "@/components/app/ui/KeptImage"
 import { AutoSaveText } from "../../shared/pagebypage/AutoSaveText"
-import { EditedTag } from "../../shared/pagebypage/EditedTag"
+import { ReviewPill } from "../../shared/review/ReviewPill"
 import { useOptionalStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 
 /** Card height parts (fixed, so the skeleton and the loaded card match and nothing moves). */
@@ -97,6 +98,9 @@ export const CaptionCard = memo(function CaptionCard({
   index,
   count,
   locked,
+  output,
+  attention,
+  writing,
   lockedReason,
   saved,
   saving,
@@ -113,6 +117,12 @@ export const CaptionCard = memo(function CaptionCard({
   index: number
   count: number
   locked: boolean
+  /** The description in develop's output review (its marks and Keep / Regenerate). */
+  output?: OutputStatus
+  /** It may need attention: amber border. */
+  attention: boolean
+  /** The running update writes this description again. */
+  writing: boolean
   lockedReason?: string
   saved: boolean
   saving: boolean
@@ -132,7 +142,7 @@ export const CaptionCard = memo(function CaptionCard({
   const pictureCount = count
   const name = t`Picture ${pictureIndex} of ${pictureCount}`
   return (
-    <article data-caption-card={entry.imageId} aria-label={t`Page ${pageNumber} · ${name}`} className="group/card flex flex-col overflow-hidden rounded-xl border bg-card">
+    <article data-caption-card={entry.imageId} aria-label={t`Page ${pageNumber} · ${name}`} className={cn("group/card flex flex-col overflow-hidden rounded-xl border bg-card", attention && "border-amber-300 dark:border-amber-500/60")}>
       <div className={cn("relative", CARD_PICTURE)}>
         {broken ? (
           <div className="flex size-full items-center justify-center bg-muted text-[12px] text-muted-foreground">
@@ -174,7 +184,7 @@ export const CaptionCard = memo(function CaptionCard({
             · {name}
           </span>
           <span className="flex-1" />
-          {entry.source === "manual" && <EditedTag />}
+          <ReviewPill label={label} output={output} edited={entry.source === "manual"} />
         </div>
         {decorative ? (
           <div className="flex flex-col gap-1">
@@ -210,6 +220,7 @@ export const CaptionCard = memo(function CaptionCard({
             onRetry={onRetry}
             onUndo={onUndo}
             heightClass={CARD_BOX}
+            note={writing ? <span role="status" className="text-amber-800 dark:text-amber-300">{t`Writing a new description…`}</span> : undefined}
             tone={entry.caption.trim() === "" ? "missing" : "default"}
           />
         )}

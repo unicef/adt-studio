@@ -26,6 +26,12 @@ export function useHasSavedOutputs(bookLabel: string, stage: StageName) {
     output.identity.kind !== "preparation" && (output.usable || output.protected)) ?? false
 }
 
+/** A stage's outputs that review looks at (what CatalogSummary and the new screens' band list). */
+export function stageOutputs(data: { outputs: OutputStatus[]; missingStages?: StageName[] } | undefined, stage: StageName) {
+  return (data?.outputs ?? []).filter((output) => !output.excluded && OUTPUT_KIND_TO_STAGE[output.identity.kind] === stage &&
+    (stage !== "translate" || output.identity.kind !== "preparation") && (missingShown(data, output) || !output.missing))
+}
+
 /** Missing output is attention only after its stage's first attempt. */
 function missingShown(data: { outputs: OutputStatus[]; missingStages?: StageName[] } | undefined, output: OutputStatus) {
   return !!data?.missingStages?.includes(OUTPUT_KIND_TO_STAGE[output.identity.kind])
