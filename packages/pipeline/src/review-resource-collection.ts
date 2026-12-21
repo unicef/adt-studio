@@ -81,7 +81,7 @@ function statOrNull(file: string): fs.Stats | null {
   }
 }
 
-const itemKey = (role: ScreenshotResourceRole, name: string): string => `${role}\u0000${name}`
+export const itemKey = (role: ScreenshotResourceRole, name: string): string => `${role}\u0000${name}`
 
 interface SheetContext {
   kind: "entry" | "asset-sheet" | "package"
