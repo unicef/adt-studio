@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
+import { useBookRun } from "@/hooks/use-book-run"
 import { usePages } from "@/hooks/use-pages"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { useStageProblem } from "./shared/problems/useStageProblem"
@@ -49,8 +50,12 @@ import { useStatusLineMemory } from "./shared/oldgrid/useStatusLineMemory"
 type SectioningFilter = "all" | "look" | "left-out" | "activities" | "scanned"
 const FILTERS: readonly SectioningFilter[] = ["all", "look", "left-out", "activities", "scanned"]
 
+/** The run replaces this page and has not saved its new parts yet. A page it skipped keeps the old ones. */
+const isStillToRedo = (page: StepProps["pages"][number], before: ReadonlyMap<string, number>, skipped: ReadonlySet<string>) =>
+  page.sectioningVersion != null && before.get(page.pageId) === page.sectioningVersion && !skipped.has(page.pageId)
+
 export function SectioningStep(props: StepProps) {
-  const { label, plugin, pages } = props
+  const { label, plugin, pages: savedPages } = props
   const { t } = useLingui()
   const sectioning = useStageActivity("sectioning")
   const extract = useStageActivity("extract")
@@ -59,7 +64,15 @@ export function SectioningStep(props: StepProps) {
   const pagesQuery = usePages(label)
   // A page click opens the full page view (user, 3 Dec); Back returns to the grid where you left it.
   const { pageParam, openPage, closeDetail } = usePageParam(label, plugin.slug, { viewTransition: true })
-  const openPageId = pageParam && pages.some((page) => page.pageId === pageParam) ? pageParam : null
+  const openPageId = pageParam && savedPages.some((page) => page.pageId === pageParam) ? pageParam : null
+  // A run that replaces pages hides the old parts of each one until it is redone (card 6). Nothing is deleted, a page is
+  // hidden only when the version it started with is known, and a page already open keeps showing what is saved.
+  const { sectioningBeforeRun, skippedPageIds } = useBookRun()
+  const toRedo = useMemo(
+    () => new Set(openPageId ? [] : savedPages.filter((page) => isStillToRedo(page, sectioningBeforeRun, skippedPageIds)).map((page) => page.pageId)),
+    [openPageId, savedPages, sectioningBeforeRun, skippedPageIds],
+  )
+  const pages = useMemo(() => (toRedo.size === 0 ? savedPages : savedPages.map((page) => (toRedo.has(page.pageId) ? { ...page, sectionCount: 0, sections: [], prunedSections: [] } : page))), [savedPages, toRedo])
   const pageView = useVariant("sectionpage")
   const words = usePartWords()
   // The filter lives in the URL (`?filter=look`, design G7): a reload or a link keeps "to check".
@@ -96,7 +109,7 @@ export function SectioningStep(props: StepProps) {
     error: pagesQuery.error,
   })
 
-  const busy = sectioning.isActive || extract.isActive
+  const busy = sectioning.isActive || extract.isActive || toRedo.size > 0
   const loadingView = useStepLoadingView(props)
   const emptyView = useStepEmptyView({
     ...props,
@@ -387,7 +400,7 @@ export function SectioningStep(props: StepProps) {
               aspect={pageAspect}
               size={cardSize}
               pending={busy || runGrid}
-              working={sectioning.state === "running" || (runGrid && !sectioning.isActive)}
+              working={sectioning.state === "running" || ((runGrid || toRedo.size > 0) && !sectioning.isActive)}
               planned={filter === "all" && !query ? planned : undefined}
               selectedId={cameFrom}
               needsLook={needsLook}

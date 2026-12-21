@@ -157,9 +157,15 @@ export interface BookRunContextValue {
   /** Resolve the head pending decision. */
   resolveDecision(decisionId: string, action: "skip" | "stop", applyToAll?: boolean): void
   skippedPageIds: ReadonlySet<string>
+  /** Pages the Sectioning run started in this window replaces, with the version each had at the press: a page that
+   *  still has it is not redone yet. Empty when that is not known (a reload, a run started elsewhere), and as soon as
+   *  the run fails or is cancelled. */
+  sectioningBeforeRun: ReadonlyMap<string, number>
   skipPages(pageIds: string[]): void
   resumePages(pageIds: string[]): void
 }
+
+const NO_VERSIONS: ReadonlyMap<string, number> = new Map()
 
 const BookRunContext = createContext<BookRunContextValue | null>(null)
 export const BookRunProvider = BookRunContext.Provider
@@ -264,6 +270,8 @@ export function useBookRunStatus(label: string): BookRunContextValue {
   // Stages whose run was asked for here and not answered yet, one entry per request. While the server is busy it can
   // answer a status read (without the run) before it takes the request: that must not undo the "queued" on screen.
   const [starting, setStarting] = useState<readonly string[]>([])
+
+  const [replacedSectioning, setReplacedSectioning] = useState(NO_VERSIONS)
 
   // Cancellation UI state. Held in a ref too so the always-on SSE effect (keyed
   // on [label, queryClient]) can read/clear it without re-subscribing.
@@ -851,6 +859,10 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       const resume = fromStage === "extract" && toStage === "extract" && options.extraction?.action === "resume"
 
       setStarting((current) => [...current, fromStage])
+      if (fromStage === "sectioning") {
+        const replaced = options.replaceManual ? (options.protectedReplacements ?? []).filter((record) => record.node === "page-sectioning") : []
+        setReplacedSectioning(new Map(replaced.map((record) => [record.itemId, record.version])))
+      }
 
       // Optimistically mark target stage(s) as queued and clear downstream
       const stagesToClear = new Set<StageName>(resume ? ["extract"] : options.restorePageIds ? STAGE_ORDER.slice(STAGE_ORDER.indexOf(fromStage as StageName), STAGE_ORDER.indexOf(toStage as StageName) + 1) : getStageClearOrder(fromStage as StageName))
@@ -995,6 +1007,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             },
           )
           announceRef.current(i18n._(msg`${getStageLabelI18n(fromStage)} did not start`), "assertive")
+          if (fromStage === "sectioning") setReplacedSectioning(NO_VERSIONS)
           // The optimistic wipe above emptied the page caches for a run that
           // never happened — bring the real pages back.
           queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
@@ -1156,6 +1169,25 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     [label, queryClient, queueRun, apiKey]
   )
 
+  // Forgotten when the run ends, so a later run started elsewhere is not judged by these versions. After a good end the
+  // page list is read first: until then its last pages still have their old version. A page that fails reads as "error"
+  // while the run asks whether to skip it: that run is not over.
+  const sectioningState = stageState("sectioning")
+  const sectioningEnded = sectioningState === "error" ? data?.runStatus !== "running" && data?.runStatus !== "cancelling" : sectioningState !== "queued" && sectioningState !== "running"
+  useEffect(() => {
+    if (!sectioningEnded || replacedSectioning.size === 0) return
+    let current = true
+    const forget = () => {
+      if (current) setReplacedSectioning(NO_VERSIONS)
+    }
+    if (sectioningState === "done") void queryClient.invalidateQueries({ queryKey: ["books", label, "pages"], exact: true }).finally(forget)
+    else forget()
+    return () => {
+      current = false
+    }
+  }, [sectioningEnded, sectioningState, replacedSectioning, queryClient, label])
+  const sectioningBeforeRun = sectioningState === "error" || sectioningState === "idle" ? NO_VERSIONS : replacedSectioning
+
   const polledSkippedPages = data?.skippedPages
   const skippedPageIds = useMemo(() => new Set(polledSkippedPages ?? []), [polledSkippedPages])
 
@@ -1222,6 +1254,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     pendingDecisions,
     resolveDecision,
     skippedPageIds,
+    sectioningBeforeRun,
     skipPages,
     resumePages,
   }

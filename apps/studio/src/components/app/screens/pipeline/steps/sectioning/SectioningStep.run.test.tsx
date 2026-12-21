@@ -8,6 +8,10 @@ const run = vi.hoisted(() => ({
   extract: "done" as string,
   readAt: 1,
   planned: [] as { pageId: string; pageNumber: number; pdfPages: number[] }[],
+  before: new Map<string, number>(),
+  skipped: new Set<string>(),
+  open: null as string | null,
+  checksBusy: false,
 }))
 const activity = (state: string) => ({ state, isActive: state === "running" || state === "queued", steps: [] })
 
@@ -18,7 +22,7 @@ vi.mock("@lingui/react/macro", () => ({
 }))
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {}, useSearch: () => ({}) }))
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ isPending: false, isError: false, error: null, dataUpdatedAt: run.readAt, refetch: () => {} }) }))
-vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({}) }))
+vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ sectioningBeforeRun: run.before, skippedPageIds: run.skipped }) }))
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (value: string) => value }))
 vi.mock("@/components/app/lab/variants", () => ({ useVariant: () => "a" }))
 vi.mock("@/components/app/screens/pipeline/canvas/PageThumb", () => ({ PageThumb: ({ pageId }: { pageId: string }) => <img alt={`picture of ${pageId}`} /> }))
@@ -31,7 +35,7 @@ vi.mock("../shared/oldgrid/usePlannedPages", () => ({ usePlannedPages: () => ({ 
 vi.mock("@/components/app/screens/pipeline/outcome/StageOutcomeRow", () => ({ StageOutcomeRow: () => null }))
 vi.mock("@/components/app/screens/pipeline/shared/usePageAspect", () => ({ isLandscapeRatio: () => false, isSpreadPageId: () => false, usePageAspect: () => ({ known: true, ratio: 0.75, fitOf: () => "cover" }) }))
 vi.mock("../shared/problems/useStageProblem", () => ({ useStageProblem: () => ({ problem: null }) }))
-vi.mock("../shared/usePageParam", () => ({ usePageParam: () => ({ pageParam: null, openPage: () => {}, closeDetail: () => {} }) }))
+vi.mock("../shared/usePageParam", () => ({ usePageParam: () => ({ pageParam: run.open, openPage: () => {}, closeDetail: () => {} }) }))
 vi.mock("../shared/usePageNav", () => ({ usePageNav: () => ({ selected: null }) }))
 vi.mock("../shared/page-view/useCheckScope", () => ({ useCheckScope: () => ({ list: [] }) }))
 vi.mock("../shared/historyRecoveryView", () => ({ historyRecoveryView: () => null }))
@@ -53,7 +57,7 @@ vi.mock("../shared/oldgrid/useGridFlip", () => ({ useGridFlip: () => null }))
 vi.mock("../extract/ExtractHeaderActions", () => ({ ExtractHeaderActions: () => null }))
 vi.mock("./SectioningPageDetail", () => ({ SectioningPageDetail: () => null }))
 vi.mock("./page/SectioningPageView", () => ({ SectioningPageView: () => null }))
-vi.mock("./page/usePartChecks", () => ({ usePartChecks: () => ({ needsLook: new Set(), checkedPages: new Set(), reasonOf: () => null }) }))
+vi.mock("./page/usePartChecks", () => ({ usePartChecks: ({ busy }: { busy: boolean }) => (run.checksBusy = busy, { needsLook: new Set(), checkedPages: new Set(), reasonOf: () => null }) }))
 vi.mock("./page/partWords", () => ({ usePartWords: () => ({ page: (page: { pageNumber: number }) => `Page ${page.pageNumber}` }) }))
 vi.mock("./SectioningPageCard", () => ({ kindLine: () => "", SectioningPageCard: ({ page }: { page: { pageNumber: number } }) => <div>done {page.pageNumber}</div> }))
 vi.mock("./SectioningWaitStrip", () => ({ SectioningWaitStrip: () => null }))
@@ -61,10 +65,10 @@ vi.mock("./useSectioningNotes", () => ({ useSectioningNotes: () => [] }))
 const { SectioningStep } = await import("../SectioningStep")
 
 const pages = (counts: number[]) => counts.map((sectionCount, index) => ({ pageId: `pg00${index + 1}`, pageNumber: index + 1, sectionCount, sections: [], prunedSections: [], textPreview: "" }))
-const step = (counts: number[]) => <SectioningStep {...({ label: "book", plugin: { slug: "sectioning", hex: "#0891b2" }, pages: pages(counts), frame: {} } as unknown as Parameters<typeof SectioningStep>[0])} />
+const step = (counts: number[], versions: number[] = []) => <SectioningStep {...({ label: "book", plugin: { slug: "sectioning", hex: "#0891b2" }, pages: pages(counts).map((page, index) => ({ ...page, sectioningVersion: versions[index] ?? null })), frame: {} } as unknown as Parameters<typeof SectioningStep>[0])} />
 const working = () => [...document.querySelectorAll("[data-working-card]")].map((card) => `${card.getAttribute("data-working-card")}: ${card.textContent}`)
 
-beforeEach(() => Object.assign(run, { sectioning: "running", extract: "done", readAt: 1, planned: [] }))
+beforeEach(() => Object.assign(run, { sectioning: "running", extract: "done", readAt: 1, planned: [], before: new Map(), skipped: new Set(), open: null }))
 afterEach(cleanup)
 
 it("goes straight to the grid: every page without parts has its picture, its number and a spinner", () => {
@@ -103,4 +107,44 @@ it("keeps the grid after a good end until the page list is read again, then show
   run.readAt = Date.now() + 1000
   rerender(step([1]))
   expect(screen.getByText("done 1")).toBeTruthy()
+})
+
+const done = () => [...document.body.querySelectorAll("div")].filter((node) => node.children.length === 0 && /^done \d$/.test(node.textContent ?? "")).map((node) => node.textContent)
+const before = () => new Map([["pg001", 3], ["pg002", 1]])
+
+it("hides the old parts of a page being replaced until its new ones are saved, and leaves the others alone", () => {
+  run.before = before()
+  run.sectioning = "queued"
+  const { rerender } = render(step([2, 2, 2], [3, 1, 5]))
+  expect(working()).toEqual(["waiting: Page 1Waiting", "waiting: Page 2Waiting"])
+  expect(done()).toEqual(["done 3"])
+  run.sectioning = "running"
+  rerender(step([2, 1, 2], [3, 2, 5]))
+  expect(working()).toEqual(["working: Page 1Sectioning…"])
+  expect(done()).toEqual(["done 2", "done 3"])
+})
+
+it("shows the saved parts when the versions the run started with are not known", () => {
+  render(step([2, 2], [3, 1]))
+  expect(working()).toEqual([])
+  expect(done()).toEqual(["done 1", "done 2"])
+})
+
+it("brings back a page the run skipped", () => {
+  Object.assign(run, { before: before(), skipped: new Set(["pg002"]) })
+  render(step([2, 2], [3, 1]))
+  expect(done()).toEqual(["done 2"])
+  expect(working()).toHaveLength(1)
+})
+
+it("keeps the last pages waiting after a good end until their new parts are read, never as pages without parts", () => {
+  run.before = before()
+  const { rerender } = render(step([2, 2], [3, 1]))
+  run.sectioning = "done"
+  rerender(step([2, 2], [3, 1]))
+  expect(screen.queryByText("landing")).toBeNull()
+  expect(working()).toEqual(["working: Page 1Sectioning…", "working: Page 2Sectioning…"])
+  expect(run.checksBusy).toBe(true)
+  rerender(step([1, 1], [4, 2]))
+  expect(done()).toEqual(["done 1", "done 2"])
 })
