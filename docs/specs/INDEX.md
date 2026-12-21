@@ -51,7 +51,8 @@ producer content/resolutions, retarget reuse, rerun CI and request reapproval.
 Plain Save/no-run Save & leave are approved through #1204; frozen consumed-resource
 and complete dynamic-dependency evidence remain required for reuse. [Shipped-update
 cause/offer handling](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817140451)
-is a separate post-D amendment including #1313; receiving baselines remain F/#1369
+is a separate post-D amendment also covering recipes delivered by #1313; #1313
+keeps the immediate order. Receiving baselines remain F/#1369
 and attention collapse remains separate UI. [Upgrade/release composition](https://github.com/unicef/adt-studio/pull/887#issuecomment-7856171732)
 is decided with external rescue/release-note obligations, not a pending product gate.
 The [design review](../verification/spec-0001-1205-design-review.md) records the dated

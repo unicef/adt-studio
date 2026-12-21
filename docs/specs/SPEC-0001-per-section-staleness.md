@@ -633,6 +633,13 @@ dialog, selection control, “Try fresh” button, “Update selected” button,
 label or post-Save prompt. #1204 owns its new preservation lines, default-off
 replacement boxes and Storyboard revert affordance; do not duplicate that work.
 
+**UX impact:** ordinary runs should reduce paid work and preserve reviewed output
+(AC-17/20/25/28); frozen resources must avoid history-dependent reads and spurious
+run failures (AC-18/22d). Save stays free, confirmation/counts stay truthful, and
+inherited controls must be usable in every supported locale (AC-27). Live source
+conflicts still preserve newer work (AC-22). Runtime timing, existing-book and
+browser evidence belong to implementation; this documentation revision claims none.
+
 | Existing surface at the inspected base | Behavior in this amendment |
 |---|---|
 | `StoryboardLandingPage` → `LandingPageShell`: **Run Storyboard**, **Re-run**; #1204 integrates Storyboard protection into the shared confirmation | Ordinary same-layout work considers pages in the existing active window, applies #1204's effective protection/work eligibility first, then renders only eligible missing/outdated pages. #1204 explicit replacement/layout-switch consent remains authoritative. Its zero-work sentence introduced by #1310 and any work count use exactly this eligible set. |
@@ -734,6 +741,9 @@ analysis. If proof is unavailable, retain supported generation with a conservati
 no-reuse outcome; never fabricate current page/sibling evidence. This does not
 weaken #1204's live source/output/owner/layout/consent checks. Resources not safely
 captured and actually consumed must still satisfy their live acceptance guards.
+The captured-resource rule also applies to fresh actions; saving a prompt cannot
+silently change what that attempt consumes. It does not extend replacement consent:
+a fresh action still refuses stale or revoked authority under #1204's revision rules.
 An ordinary current-output shortcut, including diagnostic-only skip acknowledgement,
 still requires admission, an existing selected output matching its own receipt's
 output digest, and valid current input evidence; completion of an
@@ -840,7 +850,8 @@ carried by this newly validated complete-page receipt; it is not a blind referen
 to another rendering version. If prior complete evidence or any owner/input/output
 comparison fails, do not certify those siblings. Carry earlier fresh-owner receipts
 only when their owner, consumed inputs and output still match. Thus fresh A on a
-fully current page leaves the next ordinary whole-page run at zero calls, while
+fully current page, with complete proof for A's newly consumed dependencies,
+leaves the next ordinary whole-page run at zero calls, while
 an incomplete/stale page still completes its unproven owners as below.
 
 **Mixed page evidence must retain a fresh section.** If section A was successfully
@@ -854,7 +865,11 @@ truthful owner coverage. This retention is required by B3 even when page-level
 freshness is false. A genuine later change to A's consumed inputs (including shared
 context it actually used) can make unprotected A eligible again; B's missing
 evidence alone cannot. This adds neither selection UI nor a broad section-cache
-feature. Typed-instruction A instead makes the page protected under #1204.
+feature. Owner retention requires complete dependency proof for A's consumed
+inputs, including any fresh-only review prompt. Without it, no owner receipt is
+certified and eligible A follows ordinary exact-request/accepted-overlay lookup;
+B's absence alone still cannot invalidate proven A. Typed-instruction A instead
+makes the page protected under #1204.
 
 The required owner-level evidence is bounded to accepted fresh-section results:
 stable owner/output identity, its consumed-input recipe and accepted final result.
@@ -1024,7 +1039,7 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-20a"></a>**AC-20a** Existing supported section Re-render makes fresh render/answer/review calls with empty instructions. **Planned check:** Actual route/client recording transport.
 - [ ] <a id="ac-20b"></a>**AC-20b** Repeated instructions still make a fresh attempt. **Planned check:** Repeat the identical explicit request.
 - [ ] <a id="ac-20c"></a>**AC-20c** Successful section publication changes only its stable target; sibling content/answers/identity remain. **Planned check:** Publisher and route sibling assertions.
-- [ ] <a id="ac-20d"></a>**AC-20d** Accepted current fresh A incurs zero calls and retains its result while ordinary missing/outdated B completes, including after a sibling prune/delete. **Planned check:** Mixed-owner route/runner fixture; truthful remaining membership.
+- [ ] <a id="ac-20d"></a>**AC-20d** Accepted current fresh A with complete dependency proof incurs zero calls and retains its result while ordinary missing/outdated B completes, including after a sibling prune/delete. **Planned check:** Mixed-owner route/runner fixture; truthful remaining membership.
 - [ ] <a id="ac-20e"></a>**AC-20e** Relevant A input changes permit ordinary regeneration when A is unprotected. **Planned check:** Change consumed source/prompt/model/settings.
 - [ ] <a id="ac-20f"></a>**AC-20f** Supported Regenerate alias uses the same explicit fresh action and consent. **Planned check:** Existing activity UI → API path.
 - [ ] <a id="ac-20g"></a>**AC-20g** Automatic same-page merge uses ordinary cache policy. **Planned check:** Merge continuation route/client.
@@ -1034,7 +1049,7 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-20k"></a>**AC-20k** Fixed/positioned unsupported section or instruction requests retain refusal. **Planned check:** API boundary fixture.
 - [ ] <a id="ac-20l"></a>**AC-20l** Template rendering stays deterministic without artificial model calls. **Planned check:** Template route and no-op receipt test.
 - [ ] <a id="ac-20m"></a>**AC-20m** Custom-activity Re-render remains disabled/refused. **Planned check:** Existing UI guard and API fixture.
-- [ ] <a id="ac-20n"></a>**AC-20n** Fresh A on a fully current page carries proven unchanged siblings into the new version's receipt; the next ordinary whole-page run makes zero calls. **Planned check:** Changed target HTML/new output version, unchanged sibling input/output/owners, next-run zero calls and history restore selecting its own receipt. This restores the original AC-20 base case separately from mixed evidence in AC-20d.
+- [ ] <a id="ac-20n"></a>**AC-20n** Fresh A with complete consumed-dependency proof on a fully current page carries proven unchanged siblings into the new version's receipt; the next ordinary whole-page run makes zero calls. **Planned check:** Changed target HTML/new output version, unchanged sibling input/output/owners, next-run zero calls and history restore selecting its own receipt. This restores the original AC-20 base case separately from mixed evidence in AC-20d.
 - [ ] <a id="ac-21"></a>**AC-21** Consume and regress #1204's typed-origin/effective-classification interface: accepted typed instructions set page manual protection even for identical HTML and after later settings changes; automatic-only instructions do not. Empty instructions preserve classification; failure/cancel never confers acceptance. **Planned check:** #1204 interface regression through fresh/reuse handler/API paths, separating typed origin from automatic edit-diff without a second classifier; generated baseline survives for revert, repeated identical manual result avoids duplicate content. (B4/A2)
 - [ ] <a id="ac-22"></a>**AC-22** Umbrella retained for existing references; complete only when every AC-22 child below is verified.
 - [ ] <a id="ac-22a"></a>**AC-22a** Stale book/window capture is rejected before publication. **Planned check:** Admission/start/publication race.
@@ -1063,7 +1078,7 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-27h"></a>**AC-27h** Checkbox choices use the same server-derived eligible work IDs and consent as execution, including pending effective Settings inputs and #1204's no-content exclusion. **Planned check:** Deliberate snapshot/Settings/count route; mixed current/protected/pruned pages, duplicate-ID union and stale preview refusal.
 - [ ] <a id="ac-27i"></a>**AC-27i** This amendment adds no consumer control/copy beyond the inherited #1204 manual thumbnail marker, version menu, zero-work lines and approved Settings Save/confirmation behavior. No Storyboard top-bar/legacy status, post-Save prompt, unsupported action or general #1254 rollback is added. **Planned check:** UI/diff/surface audit, six locales and 1440px supported Re-render control.
 - [ ] <a id="ac-27j"></a>**AC-27j** Speech does not implicitly start Translate. **Planned check:** Existing dependency regression.
-- [ ] <a id="ac-28"></a>**AC-28** Repeat-run fixtures show unchanged pages retain exact output/versions with zero calls; render/refinement/answer retry counts, cache disposition and cost remain inspectable. Parallel-section, sampling and stopping defaults remain unchanged. **Planned check:** #1085/#837-shaped fixtures and protocol below, source/diff inspection for deferred changes. (B1/B3/B5/B8)
+- [ ] <a id="ac-28"></a>**AC-28** Repeat-run fixtures show unchanged current pages retain exact output/versions with zero calls; render/refinement/answer retry counts, cache disposition and cost remain inspectable. Parallel-section, sampling and stopping defaults remain unchanged. **Planned check:** #1085/#837-shaped fixtures and protocol below; report unprovable-dependency pages separately as work, and inspect source/diff for deferred changes. (B1/B3/B5/B8)
 
 Extend `apps/api/src/services/storyboard-publication.test.ts`, actual rerender/run
 route tests, `packages/llm` client/cache tests and Studio section/settings tests.
@@ -1078,7 +1093,9 @@ runtime/hardware and effective prompts/models/settings. Use the #1085 11-page
 pg027 split and #837 95-page refinement shapes: accepted baseline, two unchanged
 ordinary repeats, one source edit, repeat again, then two existing section
 Re-render attempts with identical instructions. Repeat with request cache cleared
-but output retained. Include retry-dependent output, a structurally invalid review,
+but output retained. Separate the proven-current zero-call fixtures from
+unprovable-dependency work; the latter may call providers with an empty request
+cache and cannot claim B1 currentness. Include retry-dependent output, a structurally invalid review,
 manual/unknown neighbors and multi-section activities. Report considered/reused/
 computed/published pages, versions, calls, cache hits, retries, review iterations,
 tokens/cost, cancelled spent calls, elapsed time and output hashes separately.
@@ -1102,7 +1119,8 @@ After the Storyboard work, remaining #1204 (#736/#747/#649) precedes broader B2/
 then a separate SPEC-0001 amendment after SPEC-0011 D. Until then, changed effective
 shipped prompts/default models can make otherwise reusable generated output
 outdated and incur work on an explicitly requested run; manual protection remains.
-The later amendment includes #1313's prompt/model-aware recipes. It must distinguish
+The later amendment's shipped-update handling also covers recipes delivered by
+#1313; #1313 itself keeps the immediate order. That amendment must distinguish
 accepted-current status from explicit adoption via existing Re-run, without false
 request-cache keys or a new fresh button. Historical handling is
 [conservative](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817281984):

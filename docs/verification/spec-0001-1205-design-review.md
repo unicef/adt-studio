@@ -219,3 +219,12 @@ denials. Its frozen-resource/current-proof, dependency completeness, answered-P1
 and later-scope findings were reconciled in this revision. It was read-only
 specification consultation, not application review, executed acceptance or human
 approval; a separate frozen-text check follows the documentation commit.
+
+The frozen-text consultation at `2f9c7fce` used actual `claude-fable-5-2`, session
+`680c58af-ca09-48cf-9656-0c8d6e601b8f`, successfully with no permission denials.
+It closed the planning findings and requested complete-dependency qualifiers on
+fresh-owner/measurement promises and clearer later-policy timing. The follow-up
+applies those qualifiers, clarifies that fresh attempts also consume captured
+resources without extending replacement consent, and maps the UX impact to existing
+ACs. A bounded delta recheck and documentation QA accompany the publication handoff;
+none of these consultations substitutes for human sign-off or application tests.
