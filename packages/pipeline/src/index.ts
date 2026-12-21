@@ -605,6 +605,26 @@ export { assertReflowableSectioning, hasFixedLayoutSectioning } from "./render-s
 export { renderedContentIds, renderedTextIds, sourceTextIds, sourceContentIds, findIntroducedBlankContentId, findIntroducedDerivedIdCollision, findIntroducedImageAudioCollision } from "./content-ids.js"
 export { effectiveSectioningMode, sectioningInvalidationSteps, assertSectioningReplacementSafe, prepareSectioningRun, completeSectioning } from "./sectioning-lifecycle.js"
 export { decideExtractRerun, readExtractRerunStatus, type ExtractRerunInput, type ExtractionRecordState } from "./extraction-rerun.js"
+export {
+  SOURCE_RULES_VERSION,
+  SOURCE_THRESHOLDS,
+  assessSource,
+  pageEvidenceHashes,
+  scriptHistogram,
+  sourceAssessmentFreshness,
+  type AssessmentBounds,
+  type AssessmentFigure,
+  type AssessmentImage,
+  type AssessmentTextBlock,
+  type PageAssessmentInput,
+  type PageEvidenceHash,
+  type SourceAssessmentFreshness,
+  type SourceAssessmentInput,
+  type SourcePageFacts,
+  type SourceRule,
+  type SourceRuleContext,
+  type SourceRuleResult,
+} from "./source-assessment.js"
 export { SectioningSafetyError } from "./sectioning-errors.js"
 export { requiredPartRange, activeSectioningPages, partScopedPages } from "./sectioning-window.js"
 export { admitSectioningRun } from "./sectioning-admission.js"
