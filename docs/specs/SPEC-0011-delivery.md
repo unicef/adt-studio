@@ -78,7 +78,7 @@ AC-15's Windows quit/crash/relaunch check belongs to slice D (#1368), **before t
 slice merges into develop**. **Executor: Guillermo Bergengruen
 (@gbergengruen)**.
 Delivery owner: @ksokolovic. Review and staging-build coordination: @rechkunov.
-Guillermo confirmed Windows 11 build 26200 and expected steps 1–5 within two working days of staging artifacts. Alexey subsequently added step 6. The final handoff must explicitly include expanded step 6 and performance timings; the initial availability statement is not evidence those checks have run. @rechkunov coordinates scheduling and records any
+Guillermo confirmed Windows 11 build 26200 and expected steps 1–5 within two working days of staging artifacts. Alexey subsequently added step 6. The final handoff distinguishes steps 1–5/6a and AC-19 counts/timings for D merge from step 6b on D+S for release; Guillermo is the named Windows executor for both, with expanded scope/scheduling explicitly confirmed at artifact handoff; the initial availability statement is not evidence those checks have run. @rechkunov coordinates scheduling and records any
 explicitly agreed reassignment; an unavailable executor never becomes a passed
 or silently waived check.
 
@@ -102,7 +102,7 @@ commit, Windows version, executor and observed results in #1368:
 
 6b. **D release gate with S:** Repeat both upgrade legs on the combined D+S candidate with saved Models/Speech choices; verify UI values and actual resolved runtime settings under S-1–5. This does not require S to be in D’s individual PR, but the combined result is required before their release.
 
-Supply cached real-book stage/status timings (five-run medians, before/after on macOS and Windows), plus AC-19 deterministic operation counts. Settings criteria S-1–5 are mandatory for D's release. If installer-only rescue ships first, run and record its own real upgrade test before that release, including verified retained raw files even though the app continues using shipped values until D.
+For the D merge gate, supply cached real-book stage/status timings (five-run medians, before/after on macOS and Windows), plus AC-19 deterministic operation counts. Settings criteria S-1–5 are mandatory for D's release. If installer-only rescue ships first, run and record its own real upgrade test before that release, including verified retained raw files even though the app continues using shipped values until D.
 
 Use disposable book/root copies and stubbed provider transport where needed;
 Windows acceptance requires the packaged app's behavior, not just a Linux/macOS
