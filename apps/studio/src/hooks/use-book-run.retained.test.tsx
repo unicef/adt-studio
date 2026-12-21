@@ -129,7 +129,11 @@ it("keeps a stage queued from the press until the server answers, whatever a sta
   act(() => hook.result.current.queueRun({ fromStage: "sectioning", toStage: "sectioning", apiKey: "" }))
   await waitFor(() => expect(mocked.run).toHaveBeenCalledTimes(1))
   // A read the busy server answered before it took the request.
-  act(() => { client.setQueryData(["books", "retained", "step-status"], { stages: { sectioning: "idle" }, steps: {}, error: null }) })
+  await act(async () => {
+    client.setQueryData(["books", "retained", "step-status"], { stages: { sectioning: "idle" }, steps: {}, error: null })
+    // The query tells its readers a tick later.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
   expect(hook.result.current.stageState("sectioning")).toBe("queued")
   mocked.status.mockResolvedValue({ stages: { sectioning: "running" }, steps: {}, error: null, runStatus: "running" })
   await act(async () => accept())
