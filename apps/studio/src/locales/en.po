@@ -2831,8 +2831,8 @@ msgstr "A · Extras button"
 msgid "A · Original"
 msgstr "A · Original"
 
-msgid "A · Slide"
-msgstr "A · Slide"
+#~ msgid "A · Slide"
+#~ msgstr "A · Slide"
 
 msgid "A \"How it works\" note in the notes strip; once dismissed it stays away. (All stages)"
 msgstr "A \"How it works\" note in the notes strip; once dismissed it stays away. (All stages)"
@@ -3110,8 +3110,8 @@ msgstr "A separator page between sections."
 msgid "A sharing update is ready"
 msgstr "A sharing update is ready"
 
-msgid "A short cross-fade of the content; the page list appears at once."
-msgstr "A short cross-fade of the content; the page list appears at once."
+#~ msgid "A short cross-fade of the content; the page list appears at once."
+#~ msgstr "A short cross-fade of the content; the page list appears at once."
 
 msgid "A short summary appears here once Extract has run."
 msgstr "A short summary appears here once Extract has run."
@@ -4313,8 +4313,8 @@ msgstr "All of them can be edited in Studio’s activity editor"
 msgid "All pages"
 msgstr "All pages"
 
-msgid "All pages ↔ page view motion"
-msgstr "All pages ↔ page view motion"
+#~ msgid "All pages ↔ page view motion"
+#~ msgstr "All pages ↔ page view motion"
 
 msgid "All pages are pruned"
 msgstr "All pages are pruned"
@@ -4966,8 +4966,8 @@ msgstr "B · Book island"
 msgid "B · Folder"
 msgstr "B · Folder"
 
-msgid "B · Page grows"
-msgstr "B · Page grows"
+#~ msgid "B · Page grows"
+#~ msgstr "B · Page grows"
 
 msgid "B · Soft"
 msgstr "B · Soft"
@@ -18750,9 +18750,6 @@ msgstr "Regenerate"
 msgid "Regenerate and replace {count} protected items? This replaces the edits listed below and updates their affected outputs."
 msgstr "Regenerate and replace {count} protected items? This replaces the edits listed below and updates their affected outputs."
 
-#~ msgid "Regenerate and replace {replacing} protected items? This replaces the edits listed below and updates their affected outputs."
-#~ msgstr "Regenerate and replace {replacing} protected items? This replaces the edits listed below and updates their affected outputs."
-
 msgid "Regenerate and replace edits"
 msgstr "Regenerate and replace edits"
 
@@ -23750,8 +23747,8 @@ msgstr "The page is missing its main section."
 msgid "The page layout needs your pick."
 msgstr "The page layout needs your pick."
 
-msgid "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
-msgstr "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
+#~ msgid "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
+#~ msgstr "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
 
 msgid "The page loads a file from the internet."
 msgstr "The page loads a file from the internet."
@@ -23780,8 +23777,8 @@ msgstr "The page uses a file that isn’t in the archive."
 msgid "The page uses an unsupported external script."
 msgstr "The page uses an unsupported external script."
 
-msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
-msgstr "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
+#~ msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
+#~ msgstr "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
 
 msgid "The page’s element ids no longer match the page lists in manifest.json and content/pages.json."
 msgstr "The page’s element ids no longer match the page lists in manifest.json and content/pages.json."

@@ -4,7 +4,7 @@ import { pageQueryOptions } from "@/hooks/use-pages"
 import { pageViewThumbnailUrl } from "@/components/app/screens/pipeline/shared/page-thumbnail/pageThumbnail"
 import { decodePicture } from "./pageMotion"
 
-/** Warms what the page view draws first (the page's detail query and its picture), for B's open in `pageMotion`. */
+/** Warms what the page view draws first (the page's detail query and its picture), for the open in `pageMotion`. */
 export function usePreparePage(label: string) {
   const queryClient = useQueryClient()
   return useCallback(

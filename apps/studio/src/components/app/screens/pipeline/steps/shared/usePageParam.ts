@@ -34,20 +34,20 @@ export function usePageParam(label: string, slug: string, { viewTransition = tru
 
   const detailOpen = pageParam !== null
   // A page panel (Old grid+ panel / split) slides in over the grid that stays: no view transition.
-  // Lab `pagemotion` (see pageMotion.ts): under A / B moving from page to page animates too, and B's open and back
-  // start their own transition so the shared picture can arrive first.
+  // Where the page grows out of its card (see pageMotion.ts), page to page animates too, and open and back start
+  // their own transition so the shared picture can arrive first.
   const openPage = useCallback(
     (pageId: string) => {
       const motion = mark(pageParam, pageId)
-      if (motion === "b" && !detailOpen && viewTransition) return sharedOpen(pageId, () => prepare(pageId), () => go(pageId, false, true))
-      void go(pageId, false, viewTransition && (!detailOpen || motion !== "today"))
+      if (motion && !detailOpen && viewTransition) return sharedOpen(pageId, () => prepare(pageId), () => go(pageId, false, true))
+      void go(pageId, false, viewTransition && (!detailOpen || motion))
     },
     [go, detailOpen, viewTransition, mark, pageParam, prepare],
   )
-  const stepPage = useCallback((pageId: string) => void go(pageId, true, mark(pageParam, pageId) !== "today"), [go, mark, pageParam])
+  const stepPage = useCallback((pageId: string) => void go(pageId, true, mark(pageParam, pageId)), [go, mark, pageParam])
   const closeDetail = useCallback(() => {
     const motion = mark(pageParam, null)
-    if (motion === "b" && pageParam && viewTransition) return sharedBack(pageParam, () => go(null, false, true))
+    if (motion && pageParam && viewTransition) return sharedBack(pageParam, () => go(null, false, true))
     void go(null, false, viewTransition)
   }, [go, viewTransition, mark, pageParam])
 

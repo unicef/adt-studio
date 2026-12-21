@@ -1,53 +1,38 @@
 /**
- * All pages ↔ page view motion (lab `pagemotion`, Extract and Sectioning). Both variants are drawn by the View Transitions the
- * page param already starts (`usePageParam`); this module only tells the CSS in globals.css which one to play:
+ * All pages ↔ page view motion (board card 5, B; Extract and Sectioning): the clicked page grows into place and
+ * shrinks back into its card. It is drawn by the View Transitions the page param already starts (`usePageParam`);
+ * this module only tells the CSS in globals.css which move is under way:
  *
- * - `<html data-page-motion="a" | "b">`: the variant (absent = today's short cross-fade).
- * - `<html data-page-motion-dir="open" | "back" | "next" | "prev">`: the move under way.
- * - B's shared element: the clicked card's picture and the page in the page view carry one name,
- *   `SHARED_PAGE_NAME`, so the browser grows the one into the other. The old element is named inline right before
- *   the navigation; the new one carries the name from its first render (`isSharedPage`), which only works if it
- *   is on screen when the transition captures it (a named element that turns up later stays hidden until the end).
- *   So B's open first warms the page (its detail and picture, `usePreparePage`), and gives up on the shared
- *   picture if that takes too long: the card then just fades, as in A. Page to page has no shared picture.
+ * - `<html data-page-motion-dir="open" | "back" | "next" | "prev">` (absent: the short cross-fade of the other stages).
+ * - The clicked card's picture and the page in the page view carry one name, `SHARED_PAGE_NAME`, so the browser
+ *   grows the one into the other. The old element is named inline right before the navigation; the new one carries
+ *   the name from its first render (`isSharedPage`), which only works if it is on screen when the transition
+ *   captures it (a named element that turns up later stays hidden until the end). So the open first warms the page
+ *   (its detail and picture, `usePreparePage`), and gives up on the shared picture if that takes too long: the card
+ *   then just fades. Page to page has no shared picture.
+ * - With reduced motion nothing slides or grows: globals.css fades the new content in (120 ms).
  */
 import { useCallback, useEffect } from "react"
-import { useVariant } from "@/components/app/lab/variants"
 import { rememberReadyPicture } from "@/components/app/screens/pipeline/shared/page-thumbnail/pageThumbnail"
 
-export type PageMotion = "today" | "a" | "b"
 export type PageMotionDir = "open" | "back" | "next" | "prev"
 
 export const SHARED_PAGE_NAME = "page-shot"
 
-/** The page view's content: under A / B it moves on its own while the card around it stays. */
+/** The page view's content: it moves on its own while the card around it stays. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS class, not UI text
 export const PAGE_CONTENT_CLASS = "[view-transition-name:page-content]"
 
-/** Sets the variant and the direction on <html> right before the navigation that starts the transition. */
-export function markPageMotion(motion: PageMotion, dir: PageMotionDir): void {
-  if (typeof document === "undefined") return
-  const root = document.documentElement
-  if (motion === "today") {
-    delete root.dataset.pageMotion
-    delete root.dataset.pageMotionDir
-    return
-  }
-  root.dataset.pageMotion = motion
-  root.dataset.pageMotionDir = dir
-}
-
-/** Clears the marks when the motion is switched back to today's or the step goes away. */
+/** Clears the mark when the step goes away. */
 export function clearPageMotion(): void {
   if (typeof document === "undefined") return
-  delete document.documentElement.dataset.pageMotion
   delete document.documentElement.dataset.pageMotionDir
 }
 
-/** Stages whose page view moves with the lab `pagemotion` variants (the others keep today's cross-fade). */
+/** Stages whose page view grows out of its card (the others keep the short cross-fade). */
 const PAGE_MOTION_SLUGS: ReadonlySet<string> = new Set(["extract", "sectioning"])
 
-/** Whether this stage's all pages ↔ page view move follows the lab `pagemotion` variants. */
+/** Whether this stage's all pages ↔ page view move grows the page. */
 export function hasPageMotion(slug: string): boolean {
   return PAGE_MOTION_SLUGS.has(slug)
 }
@@ -67,37 +52,32 @@ export function motionDir(from: string | null, to: string | null, pages: readonl
   return a != null && b != null && b < a ? "prev" : "next"
 }
 
-/**
- * The stage's page motion. `mark(from, to)` sets the marks for the move and says whether a page-to-page move
- * should run a view transition (only under A / B; today it swaps at once).
- */
+/** The stage's page motion. `mark(from, to)` marks the move right before its navigation and says whether it animates. */
 export function usePageMotion(slug: string, pages: readonly NumberedPage[]) {
-  const variant = useVariant("pagemotion")
-  const motion: PageMotion = hasPageMotion(slug) ? variant : "today"
   useEffect(() => clearPageMotion, [])
   const mark = useCallback(
-    (from: string | null, to: string | null): PageMotion => {
-      if (!hasPageMotion(slug)) return "today"
-      markPageMotion(motion, motionDir(from, to, pages))
-      return motion
+    (from: string | null, to: string | null): boolean => {
+      if (!hasPageMotion(slug)) return false
+      document.documentElement.dataset.pageMotionDir = motionDir(from, to, pages)
+      return true
     },
-    [slug, motion, pages],
+    [slug, pages],
   )
-  return { motion, mark }
+  return { mark }
 }
 
-/** How long B's open waits for the page's detail and picture before it moves without the shared picture. */
+/** How long the open waits for the page's detail and picture before it moves without the shared picture. */
 const SHARED_WAIT_MS = 300
 
 /** The page whose picture is shared by the move under way (the card's and the page view's), or null. */
 let sharedPageId: string | null = null
 
 /**
- * Whether this page's picture (grid card or page view) carries the shared name now, during B's open and back only.
+ * Whether this page's picture (grid card or page view) carries the shared name now, during an open and a back only.
  * Read while rendering: set it as `data-shared-shot`, which globals.css turns into the name.
  */
 export function isSharedPage(pageId: string): boolean {
-  return sharedPageId === pageId && typeof document !== "undefined" && document.documentElement.dataset.pageMotion === "b"
+  return sharedPageId === pageId && typeof document !== "undefined"
 }
 
 /** Names one element inline (the old state is captured from the DOM as it is now). */
@@ -120,7 +100,7 @@ export function decodePicture(src: string): Promise<void> {
 }
 
 /**
- * B's open: warm what the page view draws first (`prepare`: its detail query and picture), at most
+ * The open: warm what the page view draws first (`prepare`: its detail query and picture), at most
  * `SHARED_WAIT_MS`, so it renders at once and its picture is there when the transition captures it. Then the
  * card's picture is named and the navigation starts the transition.
  */
@@ -135,7 +115,7 @@ export function sharedOpen(pageId: string, prepare: () => Promise<unknown>, navi
   })
 }
 
-/** B's back: the page's picture is named; the grid's card for it (cached, so drawn at once) takes the name. */
+/** The back: the page's picture is named; the grid's card for it (cached, so drawn at once) takes the name. */
 export function sharedBack(pageId: string, navigate: () => unknown): void {
   nameOnly(document.querySelector<HTMLElement>("[data-page-shot-host] > *"))
   sharedPageId = pageId

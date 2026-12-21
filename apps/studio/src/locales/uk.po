@@ -2832,8 +2832,8 @@ msgstr "A · Кнопка «Додатки»"
 msgid "A · Original"
 msgstr "A · Оригінал"
 
-msgid "A · Slide"
-msgstr "A · Слайд"
+#~ msgid "A · Slide"
+#~ msgstr "A · Слайд"
 
 msgid "A \"How it works\" note in the notes strip; once dismissed it stays away. (All stages)"
 msgstr "Примітка «Як це працює» у смузі приміток; після закриття більше не з'являється. (Усі етапи)"
@@ -3111,8 +3111,8 @@ msgstr "Сторінка-розділювач між розділами книг
 msgid "A sharing update is ready"
 msgstr "Оновлення спільного доступу готове"
 
-msgid "A short cross-fade of the content; the page list appears at once."
-msgstr "Короткий плавний перехід вмісту; список сторінок з'являється одразу."
+#~ msgid "A short cross-fade of the content; the page list appears at once."
+#~ msgstr "Короткий плавний перехід вмісту; список сторінок з'являється одразу."
 
 msgid "A short summary appears here once Extract has run."
 msgstr "Короткий підсумок з'явиться тут після запуску «Видобування»."
@@ -4314,8 +4314,8 @@ msgstr "Усі можна редагувати в редакторі завда�
 msgid "All pages"
 msgstr "Усі сторінки"
 
-msgid "All pages ↔ page view motion"
-msgstr "Усі сторінки ↔ рух перегляду сторінки"
+#~ msgid "All pages ↔ page view motion"
+#~ msgstr "Усі сторінки ↔ рух перегляду сторінки"
 
 msgid "All pages are pruned"
 msgstr "Усі сторінки вилучено"
@@ -4967,8 +4967,8 @@ msgstr "B · Острівець книги"
 msgid "B · Folder"
 msgstr "B · Тека"
 
-msgid "B · Page grows"
-msgstr "B · Сторінка зростає"
+#~ msgid "B · Page grows"
+#~ msgstr "B · Сторінка зростає"
 
 msgid "B · Soft"
 msgstr "B · М'який"
@@ -18751,9 +18751,6 @@ msgstr "Згенерувати знову"
 msgid "Regenerate and replace {count} protected items? This replaces the edits listed below and updates their affected outputs."
 msgstr "Згенерувати знову й замінити захищені елементи ({count})? Це замінить перелічені нижче правки й оновить результати, яких це стосується."
 
-#~ msgid "Regenerate and replace {replacing} protected items? This replaces the edits listed below and updates their affected outputs."
-#~ msgstr ""
-
 msgid "Regenerate and replace edits"
 msgstr "Згенерувати знову й замінити правки"
 
@@ -23751,8 +23748,8 @@ msgstr "На сторінці немає головної секції."
 msgid "The page layout needs your pick."
 msgstr "Потрібно вибрати макет сторінок."
 
-msgid "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
-msgstr "Список сторінок виїжджає, а край картки зсувається, поки вміст плавно змінюється (280 мс)."
+#~ msgid "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
+#~ msgstr "Список сторінок виїжджає, а край картки зсувається, поки вміст плавно змінюється (280 мс)."
 
 msgid "The page loads a file from the internet."
 msgstr "Сторінка завантажує файл з інтернету."
@@ -23781,8 +23778,8 @@ msgstr "Сторінка використовує файл, якого нема�
 msgid "The page uses an unsupported external script."
 msgstr "Сторінка використовує зовнішній скрипт, який не підтримується."
 
-msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
-msgstr "Сторінка, на яку ви клацаєте, збільшується на місці, а решта згасає навколо (360 мс відкриття, 300 мс назад)."
+#~ msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
+#~ msgstr "Сторінка, на яку ви клацаєте, збільшується на місці, а решта згасає навколо (360 мс відкриття, 300 мс назад)."
 
 msgid "The page’s element ids no longer match the page lists in manifest.json and content/pages.json."
 msgstr "ID елементів сторінки більше не збігаються зі списками сторінок у manifest.json і content/pages.json."

@@ -2833,8 +2833,8 @@ msgstr "A · Butoni i ekstrave"
 msgid "A · Original"
 msgstr "A · Origjinal"
 
-msgid "A · Slide"
-msgstr "A · Rrëshqitje"
+#~ msgid "A · Slide"
+#~ msgstr "A · Rrëshqitje"
 
 msgid "A \"How it works\" note in the notes strip; once dismissed it stays away. (All stages)"
 msgstr "Një shënim „Si funksionon“ në shiritin e shënimeve; pasi mbyllet, nuk shfaqet më. (Të gjitha fazat)"
@@ -3112,8 +3112,8 @@ msgstr "Një faqe ndarëse midis seksioneve."
 msgid "A sharing update is ready"
 msgstr "Një përditësim i ndarjes është gati"
 
-msgid "A short cross-fade of the content; the page list appears at once."
-msgstr "Një kalim i shkurtër i përmbajtjes; lista e faqeve shfaqet menjëherë."
+#~ msgid "A short cross-fade of the content; the page list appears at once."
+#~ msgstr "Një kalim i shkurtër i përmbajtjes; lista e faqeve shfaqet menjëherë."
 
 msgid "A short summary appears here once Extract has run."
 msgstr "Një përmbledhje e shkurtër shfaqet këtu pasi të ekzekutohet Nxjerr."
@@ -4315,8 +4315,8 @@ msgstr "Të gjitha mund të redaktohen në redaktorin e aktiviteteve të Studio-
 msgid "All pages"
 msgstr "Të gjitha faqet"
 
-msgid "All pages ↔ page view motion"
-msgstr "Lëvizja mes të gjitha faqeve dhe pamjes së faqes"
+#~ msgid "All pages ↔ page view motion"
+#~ msgstr "Lëvizja mes të gjitha faqeve dhe pamjes së faqes"
 
 msgid "All pages are pruned"
 msgstr "Të gjitha faqet janë prerë"
@@ -4968,8 +4968,8 @@ msgstr "B · Ishulli i librit"
 msgid "B · Folder"
 msgstr "B · Dosje"
 
-msgid "B · Page grows"
-msgstr "B · Faqja zmadhohet"
+#~ msgid "B · Page grows"
+#~ msgstr "B · Faqja zmadhohet"
 
 msgid "B · Soft"
 msgstr "B · I butë"
@@ -18752,9 +18752,6 @@ msgstr "Rigenero"
 msgid "Regenerate and replace {count} protected items? This replaces the edits listed below and updates their affected outputs."
 msgstr "Të rigjenerohen dhe të zëvendësohen {count} elemente të mbrojtura? Kjo zëvendëson redaktimet e renditura më poshtë dhe përditëson rezultatet e tyre të prekura."
 
-#~ msgid "Regenerate and replace {replacing} protected items? This replaces the edits listed below and updates their affected outputs."
-#~ msgstr ""
-
 msgid "Regenerate and replace edits"
 msgstr "Rigjenero dhe zëvendëso redaktimet"
 
@@ -23752,8 +23749,8 @@ msgstr "Faqes i mungon seksioni kryesor."
 msgid "The page layout needs your pick."
 msgstr "Paraqitja e faqeve ka nevojë për zgjedhjen tuaj."
 
-msgid "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
-msgstr "Lista e faqeve rrëshqet brenda dhe buza e kartës lëviz ndërsa përmbajtja kalon (280 ms)."
+#~ msgid "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
+#~ msgstr "Lista e faqeve rrëshqet brenda dhe buza e kartës lëviz ndërsa përmbajtja kalon (280 ms)."
 
 msgid "The page loads a file from the internet."
 msgstr "Faqja ngarkon një skedar nga interneti."
@@ -23782,8 +23779,8 @@ msgstr "Faqja përdor një skedar që nuk është në arkiv."
 msgid "The page uses an unsupported external script."
 msgstr "Faqja përdor një skript të jashtëm të pambështetur."
 
-msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
-msgstr "Faqja që klikoni zmadhohet në vend dhe pjesa tjetër zbehet përreth (360 ms hapja, 300 ms kthimi)."
+#~ msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
+#~ msgstr "Faqja që klikoni zmadhohet në vend dhe pjesa tjetër zbehet përreth (360 ms hapja, 300 ms kthimi)."
 
 msgid "The page’s element ids no longer match the page lists in manifest.json and content/pages.json."
 msgstr "Id-të e elementeve të faqes nuk përputhen më me listat e faqeve në manifest.json dhe content/pages.json."

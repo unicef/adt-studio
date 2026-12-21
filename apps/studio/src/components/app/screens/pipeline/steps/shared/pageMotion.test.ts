@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
-// The lab bar pulls in translated labels; these tests only need the pure helpers.
-vi.mock("@/components/app/lab/variants", () => ({ useVariant: () => "today" }))
 import { hasPageMotion, motionDir } from "./pageMotion"
 import { hasPickedChrome, LANDING_CARD, STEP_CARD, STEP_CARD_SURFACE } from "./stepCard"
 

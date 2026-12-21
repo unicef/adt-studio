@@ -1202,9 +1202,9 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   }
 }
 
-/* All pages ↔ page view motion, lab `pagemotion` (Extract; see steps/shared/pageMotion.ts). The marks on <html>
-   are set right before the navigation: data-page-motion = a | b, data-page-motion-dir = open | back | next | prev.
-   Without them (lab "Today") the step-center rules above play. */
+/* All pages ↔ page view: the clicked page grows into place (Extract and Sectioning; see steps/shared/pageMotion.ts).
+   <html data-page-motion-dir="open | back | next | prev"> is set right before the navigation; without it the
+   step-center rules above play. Reduced motion: a plain fade (below). */
 @keyframes page-motion-fade-in {
   from {
     opacity: 0;
@@ -1250,65 +1250,62 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   }
 }
 
-/* A · slide and resize (280 ms): the list slides in, the card edge moves, the content cross-fades. Old and new
-   fade over the same window with plus-lighter, so the panel and the card stay solid and only the content changes. */
-:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(step-center),
-:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(step-rail) {
-  animation-duration: 280ms;
-  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
-}
-:root[data-page-motion]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(step-center),
-:root[data-page-motion]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(step-center) {
-  mix-blend-mode: plus-lighter;
-}
-:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(step-center) {
-  animation: page-motion-fade-out 280ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(step-center) {
-  animation: page-motion-fade-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-:root[data-page-motion="a"][data-page-motion-dir="open"]::view-transition-new(step-rail) {
-  animation: page-motion-rail-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-:root[data-page-motion="a"][data-page-motion-dir="back"]::view-transition-old(step-rail) {
-  animation: page-motion-rail-out 280ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-
-/* B's shared picture: the card's (grid) or the page's (page view), named while the move runs (pageMotion.ts). */
+/* The shared picture: the card's (grid) or the page's (page view), named while the move runs (pageMotion.ts). */
 [data-page-shot][data-shared-shot],
 [data-page-shot-host][data-shared-shot] > * {
   view-transition-name: page-shot;
 }
 
-/* B · the clicked page grows into place (360 ms open, 300 ms back); the rest fades around it. List and card edge
-   move as in A. The picture boxes fade in last. */
-:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-group(step-center),
-:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-group(step-rail) {
+/* 360 ms open, 300 ms back. The page view's content is its own picture (page-content), so step-center is an empty
+   card on that side. The grid fades over that card and is gone before the content arrives (the other way round on
+   the way back): the two are never seen through each other. */
+:root[data-page-motion-dir="open"]::view-transition-group(step-center),
+:root[data-page-motion-dir="open"]::view-transition-group(step-rail) {
   animation-duration: 360ms;
   animation-timing-function: cubic-bezier(0.3, 0, 0, 1);
 }
-:root[data-page-motion="b"][data-page-motion-dir="back"]::view-transition-group(step-center),
-:root[data-page-motion="b"][data-page-motion-dir="back"]::view-transition-group(step-rail),
-:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(page-shot) {
-  /* Above the page view's content, which is new on open and would otherwise be drawn over it. */
-  z-index: 1;
+:root[data-page-motion-dir="back"]::view-transition-group(step-center),
+:root[data-page-motion-dir="back"]::view-transition-group(step-rail),
+:root:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(page-shot) {
   animation-duration: 300ms;
   animation-timing-function: cubic-bezier(0.3, 0, 0, 1);
 }
-:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(step-center) {
-  animation: page-motion-fade-out 300ms cubic-bezier(0.3, 0, 0, 1) both;
+/* Above the page view's content, which is new on open and would otherwise be drawn over it; the dock stays on top. */
+:root:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(page-shot) {
+  z-index: 1;
 }
-:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(step-center) {
-  animation: page-motion-fade-in 300ms cubic-bezier(0.3, 0, 0, 1) both;
+:root:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(step-dock) {
+  z-index: 2;
 }
-:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-new(step-rail) {
+:root[data-page-motion-dir="open"]::view-transition-old(step-center) {
+  z-index: 1;
+  animation: page-motion-fade-out 110ms ease-out both;
+}
+:root[data-page-motion-dir="open"]::view-transition-new(step-center),
+:root[data-page-motion-dir="back"]::view-transition-old(step-center) {
+  animation: none;
+  opacity: 1;
+  /* The empty card fills the moving box, so its right edge never shows inside it. */
+  width: 100%;
+  object-fit: fill;
+}
+:root[data-page-motion-dir="open"]::view-transition-new(page-content) {
+  animation: page-motion-fade-in 190ms ease-out 110ms both;
+}
+:root[data-page-motion-dir="back"]::view-transition-old(page-content) {
+  animation: page-motion-fade-out 90ms ease-out both;
+}
+:root[data-page-motion-dir="back"]::view-transition-new(step-center) {
+  animation: page-motion-fade-in 190ms ease-out 90ms both;
+}
+:root[data-page-motion-dir="open"]::view-transition-new(step-rail) {
   animation: page-motion-rail-in 360ms cubic-bezier(0.3, 0, 0, 1) both;
 }
-:root[data-page-motion="b"][data-page-motion-dir="back"]::view-transition-old(step-rail) {
+:root[data-page-motion-dir="back"]::view-transition-old(step-rail) {
   animation: page-motion-rail-out 300ms cubic-bezier(0.3, 0, 0, 1) both;
 }
-:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(page-shot),
-:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(page-shot) {
+:root:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(page-shot),
+:root:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(page-shot) {
   animation-duration: 300ms;
   /* The card's picture and the page differ in shape: each stays whole inside the moving box. */
   height: 100%;
@@ -1316,79 +1313,64 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
 }
 /* On open the page's own picture is not drawn yet when the transition captures it (a new <img> loads after a frame,
    even from cache), so the card's picture grows whole to the page's place and the page fades in over it at the end. */
-:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-old(page-shot) {
+:root[data-page-motion-dir="open"]::view-transition-old(page-shot) {
   animation: none;
   opacity: 1;
   /* The card shows the page centred in a wider box: cropping that box to the page's shape leaves the page. */
   object-fit: cover;
 }
-:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-new(page-shot) {
+:root[data-page-motion-dir="open"]::view-transition-new(page-shot) {
   animation: page-motion-fade-in 80ms ease-out 220ms both;
 }
-:root[data-page-motion="b"][data-page-motion-dir="open"] [data-page-boxes] {
+:root[data-page-motion-dir="open"] [data-page-boxes] {
   animation: page-motion-fade-in 80ms ease-out 280ms both;
 }
 
-/* The page view's content (page-content) is named under A and B, so the card around it is the same picture before
-   and after and stays put. Opening and going back, it fades with the rest of the content. */
-:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(page-content) {
-  animation: page-motion-fade-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(page-content) {
-  animation: page-motion-fade-out 280ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(page-content) {
-  animation: page-motion-fade-in 300ms cubic-bezier(0.3, 0, 0, 1) both;
-}
-:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(page-content) {
-  animation: page-motion-fade-out 300ms cubic-bezier(0.3, 0, 0, 1) both;
-}
-
-/* Next / previous inside the page view (A and B, 220 ms): the old page shifts 12 px away and fades, the new one
-   comes in 12 px from the other side; the card stays. In B the page keeps its shared name and moves the same way. */
-:root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-group(page-content),
-:root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-group(page-shot) {
+/* Next / previous inside the page view (220 ms): the old page shifts 12 px away and fades, the new one
+   comes in 12 px from the other side; the card stays. The page keeps its shared name and moves the same way. */
+:root:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-group(page-content),
+:root:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-group(page-shot) {
   animation: none;
 }
-:root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-group(step-rail) {
+:root:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-group(step-rail) {
   animation-duration: 220ms;
 }
-:root[data-page-motion][data-page-motion-dir="next"]::view-transition-old(page-content),
-:root[data-page-motion][data-page-motion-dir="next"]::view-transition-old(page-shot) {
+:root[data-page-motion-dir="next"]::view-transition-old(page-content),
+:root[data-page-motion-dir="next"]::view-transition-old(page-shot) {
   animation: page-motion-shift-out-left 100ms ease-out both;
 }
-:root[data-page-motion][data-page-motion-dir="next"]::view-transition-new(page-content),
-:root[data-page-motion][data-page-motion-dir="next"]::view-transition-new(page-shot) {
+:root[data-page-motion-dir="next"]::view-transition-new(page-content),
+:root[data-page-motion-dir="next"]::view-transition-new(page-shot) {
   animation: page-motion-shift-in-right 120ms ease-out 100ms both;
 }
-:root[data-page-motion][data-page-motion-dir="prev"]::view-transition-old(page-content),
-:root[data-page-motion][data-page-motion-dir="prev"]::view-transition-old(page-shot) {
+:root[data-page-motion-dir="prev"]::view-transition-old(page-content),
+:root[data-page-motion-dir="prev"]::view-transition-old(page-shot) {
   animation: page-motion-shift-out-right 100ms ease-out both;
 }
-:root[data-page-motion][data-page-motion-dir="prev"]::view-transition-new(page-content),
-:root[data-page-motion][data-page-motion-dir="prev"]::view-transition-new(page-shot) {
+:root[data-page-motion-dir="prev"]::view-transition-new(page-content),
+:root[data-page-motion-dir="prev"]::view-transition-new(page-shot) {
   animation: page-motion-shift-in-left 120ms ease-out 100ms both;
 }
 
-/* Reduced motion, both variants: no slide, no growing picture; a 120 ms cross-fade (100 ms page to page). */
+/* Reduced motion: nothing slides or grows. The old screen goes at once and the new content fades in over the empty
+   card (120 ms), so the two are never seen on top of each other. */
 @media (prefers-reduced-motion: reduce) {
-  :root[data-page-motion]::view-transition-group(*) {
+  :root[data-page-motion-dir]::view-transition-group(*),
+  :root[data-page-motion-dir]::view-transition-old(*),
+  :root[data-page-motion-dir]::view-transition-new(*),
+  :root[data-page-motion-dir] [data-page-boxes] {
     animation: none !important;
   }
-  :root[data-page-motion]::view-transition-old(*) {
-    animation: page-motion-fade-out 120ms linear both !important;
+  :root[data-page-motion-dir]::view-transition-old(*) {
+    opacity: 0 !important;
   }
-  :root[data-page-motion]::view-transition-new(*) {
+  :root[data-page-motion-dir="back"]::view-transition-old(step-center) {
+    opacity: 1 !important;
+  }
+  :root[data-page-motion-dir]::view-transition-new(page-content),
+  :root[data-page-motion-dir]::view-transition-new(page-shot),
+  :root[data-page-motion-dir="back"]::view-transition-new(step-center) {
     animation: page-motion-fade-in 120ms linear both !important;
-  }
-  :root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-old(*) {
-    animation-duration: 100ms !important;
-  }
-  :root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-new(*) {
-    animation-duration: 100ms !important;
-  }
-  :root[data-page-motion] [data-page-boxes] {
-    animation: none !important;
   }
 }
 [data-chrome-panels="arc"] :is([data-chrome="rail"], [data-chrome="ai"]) {

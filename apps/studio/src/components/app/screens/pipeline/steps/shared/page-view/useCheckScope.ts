@@ -52,13 +52,12 @@ export function useCheckScope({
           replace,
           viewTransition,
         })
-      // Lab `pagemotion` A / B: a page move animates (opening from the grid, the rail, entering the scope);
-      // B's open from the grid grows the clicked card (see pageMotion.ts).
+      // A page move animates (the rail, entering the scope); an open from the grid grows the clicked card (pageMotion.ts).
       const moves = next.page !== undefined && next.page !== pageId
-      const motion = moves ? mark(pageId, next.page ?? null) : "today"
+      const motion = moves && mark(pageId, next.page ?? null)
       const target = next.page
-      if (motion === "b" && pageId === null && target) return sharedOpen(target, () => prepare(target), () => nav(true))
-      void nav(motion !== "today")
+      if (motion && pageId === null && target) return sharedOpen(target, () => prepare(target), () => nav(true))
+      void nav(motion)
     },
     [navigate, label, slug, mark, pageId, prepare],
   )

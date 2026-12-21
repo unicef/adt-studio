@@ -2833,8 +2833,8 @@ msgstr "A · Bouton Extras"
 msgid "A · Original"
 msgstr "A · Original"
 
-msgid "A · Slide"
-msgstr "A · Glissement"
+#~ msgid "A · Slide"
+#~ msgstr "A · Glissement"
 
 msgid "A \"How it works\" note in the notes strip; once dismissed it stays away. (All stages)"
 msgstr "Une note « Comment ça marche » dans le bandeau de notes ; une fois fermée, elle ne revient pas. (Toutes les étapes)"
@@ -3112,8 +3112,8 @@ msgstr "Une page de séparation entre les sections."
 msgid "A sharing update is ready"
 msgstr "Une mise à jour du partage est prête"
 
-msgid "A short cross-fade of the content; the page list appears at once."
-msgstr "Un court fondu enchaîné du contenu ; la liste des pages apparaît d’un coup."
+#~ msgid "A short cross-fade of the content; the page list appears at once."
+#~ msgstr "Un court fondu enchaîné du contenu ; la liste des pages apparaît d’un coup."
 
 msgid "A short summary appears here once Extract has run."
 msgstr "Un court résumé apparaît ici une fois Extraire exécuté."
@@ -4315,8 +4315,8 @@ msgstr "Toutes peuvent être modifiées dans l’éditeur d’activités de Stud
 msgid "All pages"
 msgstr "Toutes les pages"
 
-msgid "All pages ↔ page view motion"
-msgstr "Mouvement entre toutes les pages et la vue de page"
+#~ msgid "All pages ↔ page view motion"
+#~ msgstr "Mouvement entre toutes les pages et la vue de page"
 
 msgid "All pages are pruned"
 msgstr "Toutes les pages sont élaguées"
@@ -4968,8 +4968,8 @@ msgstr "B · Îlot du livre"
 msgid "B · Folder"
 msgstr "B · Dossier"
 
-msgid "B · Page grows"
-msgstr "B · La page s’agrandit"
+#~ msgid "B · Page grows"
+#~ msgstr "B · La page s’agrandit"
 
 msgid "B · Soft"
 msgstr "B · Doux"
@@ -18752,9 +18752,6 @@ msgstr "Régénérer"
 msgid "Regenerate and replace {count} protected items? This replaces the edits listed below and updates their affected outputs."
 msgstr "Régénérer et remplacer {count} éléments protégés ? Cette action remplace les modifications ci-dessous et met à jour les contenus dérivés concernés."
 
-#~ msgid "Regenerate and replace {replacing} protected items? This replaces the edits listed below and updates their affected outputs."
-#~ msgstr ""
-
 msgid "Regenerate and replace edits"
 msgstr "Régénérer et remplacer les modifications"
 
@@ -23752,8 +23749,8 @@ msgstr "Il manque la section principale de la page."
 msgid "The page layout needs your pick."
 msgstr "La mise en page doit être choisie."
 
-msgid "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
-msgstr "La liste des pages glisse et le bord de la carte se déplace pendant le fondu du contenu (280 ms)."
+#~ msgid "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
+#~ msgstr "La liste des pages glisse et le bord de la carte se déplace pendant le fondu du contenu (280 ms)."
 
 msgid "The page loads a file from the internet."
 msgstr "La page charge un fichier depuis Internet."
@@ -23782,8 +23779,8 @@ msgstr "La page utilise un fichier absent de l’archive."
 msgid "The page uses an unsupported external script."
 msgstr "La page utilise un script externe non pris en charge."
 
-msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
-msgstr "La page cliquée s’agrandit jusqu’à sa place et le reste s’estompe autour (360 ms à l’ouverture, 300 ms au retour)."
+#~ msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
+#~ msgstr "La page cliquée s’agrandit jusqu’à sa place et le reste s’estompe autour (360 ms à l’ouverture, 300 ms au retour)."
 
 msgid "The page’s element ids no longer match the page lists in manifest.json and content/pages.json."
 msgstr "Les ids des éléments de la page ne correspondent plus aux listes de pages de manifest.json et content/pages.json."

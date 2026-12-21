@@ -25,7 +25,6 @@ import { usePageCheck, type CheckSource } from "./usePageCheck"
 import { widthOf, type SkeletonProps, type PageViewProps } from "./types"
 import { PageColumns } from "./PageColumns"
 import { PageColumnsSkeleton } from "./PageColumnsSkeleton"
-import { useVariant } from "@/components/app/lab/variants"
 import { PAGE_CONTENT_CLASS } from "../../shared/pageMotion"
 
 /**
@@ -124,14 +123,13 @@ export function ExtractPageView({
       }
     : null
 
-  const motion = useVariant("pagemotion")
   return (
     <StepBody
       title={<Trans>Page {page?.pageNumber ?? pageNumber}</Trans>}
       width="edge"
       fill
-      // Lab `pagemotion` A / B: the page's content moves on its own while the card stays (see pageMotion.ts).
-      className={motion !== "today" ? PAGE_CONTENT_CLASS : undefined}
+      // The page's content moves on its own while the card stays (see pageMotion.ts).
+      className={PAGE_CONTENT_CLASS}
       titleExtra={pageProblem ? <PageProblemChip problem={pageProblem} hex={hex} stageName={getStageLabelI18n("extract")} onAllPages={nav.onClose} /> : undefined}
       actions={<PageScopeNav nav={nav} compact={width === "compact"} />}
     >

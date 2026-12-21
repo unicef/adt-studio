@@ -40,7 +40,7 @@ export const ExtractPageCard = memo(function ExtractPageCard({
   const tagAppeared = useChangedSinceMount(needsLook)
   return (
     <div data-page-card={page.pageId} className={cn("relative flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left", PAGE_CARD_INTERACTIVE, CARD_FOCUS, selected && CARD_SELECTED)}>
-      {/* Lab `pagemotion` B: the picture the page view grows out of (and back into). */}
+      {/* The picture the page view grows out of (and back into). */}
       <div data-page-shot={page.pageId} data-shared-shot={isSharedPage(page.pageId) || undefined} className="relative overflow-hidden border-b">
         <PageThumb
           label={label}

@@ -27,7 +27,7 @@ export function PageCanvas({
   pageNumber: number
   overlay?: ReactNode
   className?: string
-  /** Lab `pagemotion` B: the page the grid's card grows into (and back out of). */
+  /** The page the grid's card grows into (and back out of). */
   pageId?: string
 }) {
   return (

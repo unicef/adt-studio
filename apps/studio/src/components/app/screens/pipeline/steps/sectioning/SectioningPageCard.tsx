@@ -71,7 +71,7 @@ export const SectioningPageCard = memo(function SectioningPageCard({
       aria-label={label2}
       className={cn("relative flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left", PAGE_CARD_INTERACTIVE, selected && CARD_SELECTED)}
     >
-      {/* Lab `pagemotion` B: the picture the page view grows out of (and back into). */}
+      {/* The picture the page view grows out of (and back into). */}
       <div data-page-shot={page.pageId} data-shared-shot={isSharedPage(page.pageId) || undefined}>
         <PageThumb
           label={label}

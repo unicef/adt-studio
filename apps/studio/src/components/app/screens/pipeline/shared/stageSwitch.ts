@@ -52,6 +52,8 @@ export function switchStage(go: () => Promise<unknown> | void, { from, to }: { f
   }
   const root = document.documentElement
   root.dataset.stageSwitch = ""
+  // A page opened or closed before (steps/shared/pageMotion.ts) must not lend its motion to this move.
+  delete root.dataset.pageMotionDir
   const start = performance.now()
   const transition = document.startViewTransition(async () => {
     await Promise.race([Promise.resolve(go()).catch(() => undefined), wait(HOLD_MS)])
