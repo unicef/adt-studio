@@ -204,12 +204,12 @@ describe("AccessibilityOverviewTab", () => {
     expect(screen.queryByText("Add alt text")).toBeNull()
   })
 
-  it("opens an affected page in Preview from its eye button", async () => {
+  it("opens an affected page in Preview with Shift+click", async () => {
     const { AccessibilityOverviewTab } = await import("./AccessibilityValidationTabs")
     render(<AccessibilityOverviewTab label="demo-book" />)
 
     fireEvent.click(screen.getByRole("button", { name: /Critical/i }))
-    fireEvent.click(screen.getByRole("button", { name: "View Page 1 in Preview" }))
+    fireEvent.click(screen.getByRole("button", { name: /^Page 1/i }), { shiftKey: true })
 
     expect(navigateMock).toHaveBeenCalledWith({
       to: "/books/$label/$step",

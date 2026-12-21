@@ -8846,6 +8846,9 @@ msgstr "Hije"
 msgid "Shared"
 msgstr "E ndarë"
 
+msgid "Shift+click to view in Preview"
+msgstr "Shift+klik për ta parë në Pamjen paraprake"
+
 msgid "Ship"
 msgstr "Dërgo"
 
@@ -10748,8 +10751,8 @@ msgstr "Video"
 msgid "View"
 msgstr "Shiko"
 
-msgid "View {pageLabel} in Preview"
-msgstr "Shiko {pageLabel} në Pamjen paraprake"
+#~ msgid "View {pageLabel} in Preview"
+#~ msgstr "Shiko {pageLabel} në Pamjen paraprake"
 
 msgid "View details"
 msgstr "Shiko detajet"

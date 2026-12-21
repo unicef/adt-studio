@@ -8846,6 +8846,9 @@ msgstr "Ombre"
 msgid "Shared"
 msgstr "Partagé"
 
+msgid "Shift+click to view in Preview"
+msgstr "Maj+clic pour voir dans l’Aperçu"
+
 msgid "Ship"
 msgstr "Livrer"
 
@@ -10748,8 +10751,8 @@ msgstr "Vidéos"
 msgid "View"
 msgstr "Voir"
 
-msgid "View {pageLabel} in Preview"
-msgstr "Voir {pageLabel} dans l’Aperçu"
+#~ msgid "View {pageLabel} in Preview"
+#~ msgstr "Voir {pageLabel} dans l’Aperçu"
 
 msgid "View details"
 msgstr "Voir les détails"

@@ -3,7 +3,7 @@ import type { I18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { AccessibilityCategoryKey, AccessibilityFindingPageSummary, AccessibilitySeverity } from "@/lib/accessibility-summary"
-import { ArrowRight, ExternalLink, Eye } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 import { useNavigate } from "@tanstack/react-router"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -177,31 +177,20 @@ function FindingPageLinks({
       <div className="flex flex-wrap gap-2">
         {visiblePages.map((page) => {
           const pageLabel = formatFindingPageLabel(i18n, page)
-          const previewLabel = t`View ${pageLabel} in Preview`
           return (
-            <div key={page.sectionId} className="inline-flex">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 rounded-r-none px-2.5 text-[11px]"
-                onClick={() => onOpenPage(page)}
-                title={t`Open ${pageLabel} in ${fixStageLabel}`}
-              >
-                {pageLabel}
-                {page.count > 1 ? <span className="ml-1 text-muted-foreground">({page.count})</span> : null}
-                <ArrowRight className="ml-1.5 h-3 w-3" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 w-7 rounded-l-none border-l-0 p-0"
-                onClick={() => onPreviewPage(page)}
-                title={previewLabel}
-                aria-label={previewLabel}
-              >
-                <Eye className="h-3 w-3" />
-              </Button>
-            </div>
+            <Button
+              key={page.sectionId}
+              variant="outline"
+              size="sm"
+              className="h-7 px-2.5 text-[11px]"
+              // Preview stays one gesture away without a second control per
+              // page: Shift+click (or Shift+Enter) opens the page in Preview.
+              onClick={(event) => (event.shiftKey ? onPreviewPage(page) : onOpenPage(page))}
+              title={`${t`Open ${pageLabel} in ${fixStageLabel}`} · ${t`Shift+click to view in Preview`}`}
+            >
+              {pageLabel}
+              {page.count > 1 ? <span className="ml-1 text-muted-foreground">({page.count})</span> : null}
+            </Button>
           )
         })}
         {pages.length > 6 ? (
