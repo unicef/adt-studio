@@ -1123,13 +1123,13 @@ Prompt versions currently share locations with bundled resources, and callers ca
 
 ### Decision
 
-Keep bundled prompts read-only. Save immutable prompt versions in book-local or writable global override roots, and publish conflict-checked versioned selections for Save, Reset and Restore. Preserve model-specific-first resolution over book, global and bundled candidates and use the same resolver in editor/API/agent/CLI paths.
+Keep bundled prompts read-only. Save immutable prompt versions in book-local or writable global override roots, and publish conflict-checked versioned selections for Save, Reset and Restore. An active book-family edit wins across models; otherwise resolve exact-model global/bundled candidates then generic fallback. Book Use default inherits applicable globals, global Use default returns shipped text, and both retain history. Use the same resolver in editor/API/agent/CLI paths.
 
 ### Consequences
 
 Clients must supply selection revisions and preserve drafts on conflict. Migration and writer contention must not prevent startup, valid committed reads or stage/CLI runs from coherent committed inputs. Global recovery is exposed in Settings → Prompts. Recover proven-dead ownership without time-based lock theft and provide preservation-first recovery for ambiguous ownership. Reset retains history; failed pointer publication cannot activate orphan versions. Migration and deployment roots must be explicit, while template lookup remains tied to bundled resources. No prompt database or new permission system is introduced.
 
-This ADR remains proposed: @rechkunov agreed with D1–D4 subject to additions in [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054), and final re-review is pending. No implementation acceptance criterion is satisfied by publishing it. The spec owns the acceptance/test mapping and approval questions. Existing invariant-registry checks remain as documented; new enforcement belongs to the implementing change.
+This ADR remains proposed: @rechkunov agreed with D1–D4 subject to additions in [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054), and final re-review is pending. No implementation acceptance criterion is satisfied by publishing it. The spec owns the revised 19-criterion acceptance map. Product questions Q1–Q4 are answered; the revised contract still needs technical re-review. Windows real-machine steps 1–6 gate D merge; separately scoped Models/Speech persistence ships in D’s release. Installer-only rescue may ship first with its own upgrade evidence. Existing invariant-registry checks remain as documented; new enforcement belongs to the implementing change.
 
 ### Alternatives Considered
 

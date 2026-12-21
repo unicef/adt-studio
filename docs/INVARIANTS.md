@@ -29,7 +29,7 @@ Each spec that establishes an invariant adds its checker in the same change.
 
 [SPEC-0011](specs/SPEC-0011-prompt-persistence.md) proposes read-only bundled prompts,
 immutable writable overrides/selections, required revisions, recoverable writer
-ownership and shared model-first resolution. Its [test plan](specs/SPEC-0011-prompt-persistence.md#test-plan)
-identifies AC-2–10/12–17, including child-symlink and bounded-CLI regressions.
+ownership and shared book-edit-first/model-aware inheritance. Its [test plan](specs/SPEC-0011-prompt-persistence.md#test-plan)
+identifies AC-2–10/12–17/19, including child-symlink, bounded-CLI, selection-revision consent and bounded prompt-I/O regressions.
 These checkers land with the linked implementation slices; this spec-only proposal
 adds no enforcement and does not change the status of existing invariants.
