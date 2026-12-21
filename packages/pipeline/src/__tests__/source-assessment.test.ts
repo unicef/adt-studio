@@ -1061,6 +1061,21 @@ describe("assessSource: signal-fed and document rules", () => {
     expect(SourceAssessmentStepWarning.parse(warning)).toEqual(warning)
   })
 
+  it("AC-18: shape-flood alone raises no step warning, and never hides a warning or partial coverage", () => {
+    const FLOOD = { counters: { vectorShapes: SOURCE_THRESHOLDS.shapeFloodVectorShapes + 1, imageShapes: 0 } }
+    // Only a complex page: nothing to warn about at the Extract step.
+    const complex = assessSource(input(pages(10, (n) => page(n, n === 1 ? FLOOD : {}))))
+    expect(finding(complex, "shape-flood")).toMatchObject({ severity: "info" })
+    expect(sourceAssessmentWarning(complex)).toBeUndefined()
+    // Beside a real warning, the step warning is the warning's.
+    const degraded = assessSource(input(pages(10, (n) => (n <= 3 ? emptyPage(n, n === 1 ? FLOOD : {}) : page(n)))))
+    expect(sourceAssessmentWarning(degraded)).toMatchObject({ kind: "source-assessment", warning: 1, critical: 0, incompletePages: 0 })
+    // Not everything looked at: the step still says so.
+    const partial = assessSource(input(pages(4, (n) => page(n, { signals: n === 1 ? null : SIGNALS, ...(n === 1 ? FLOOD : {}) }))))
+    expect(finding(partial, "shape-flood")).toMatchObject({ severity: "info" })
+    expect(sourceAssessmentWarning(partial)).toMatchObject({ kind: "source-assessment", warning: 0, critical: 0, incompletePages: 1 })
+  })
+
   it("the step warning counts kinds of problem: one per kind, severity and recommendation, not one per page", () => {
     // The same overlay pair on three pages is three findings, but one problem to act on.
     const split = (n: number) => page(n, { images: [placed(`pg00${n}_im001`, 100, 100, 300, 300), placed(`pg00${n}_im002`, 150, 150, 100, 100)] })

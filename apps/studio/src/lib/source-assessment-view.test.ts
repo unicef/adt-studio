@@ -56,6 +56,20 @@ describe("sourceProblems", () => {
 })
 
 describe("sourceSidebarMark", () => {
+  it("AC-18: a book whose only finding is shape-flood (information) gets no mark, but partial coverage still shows", () => {
+    const flood = [problem("shape-flood", "info", ["pg001"])]
+    const counts = { info: 1, warning: 0, critical: 0 }
+    // A complex page alone is nothing to check.
+    expect(sourceSidebarMark(read({ assessment: assessment({ counts }, flood) }))).toBeNull()
+    // Not fully assessed: the mark says so, with no problem counted.
+    expect(sourceSidebarMark(read({ assessment: assessment({ counts, coverage: "partial", incompletePages: 4 }, flood) })))
+      .toEqual({ count: 0, partialPages: 4, pagesChanged: false })
+    // Beside a real warning, the warning is the one problem counted.
+    const withWarning = [...flood, problem("raster-overlay-split", "warning", ["pg002"])]
+    expect(sourceSidebarMark(read({ assessment: assessment({ counts: { info: 1, warning: 1, critical: 0 } }, withWarning) })))
+      .toEqual({ count: 1, partialPages: null, pagesChanged: false })
+  })
+
   it("AC-15: counts the problems to check (warnings and criticals), not the info ones, and each problem once", () => {
     // Three findings, but the warning is one problem on two pages: as many as the panel's rows.
     expect(sourceSidebarMark(read())).toEqual({ count: 2, partialPages: null, pagesChanged: false })
