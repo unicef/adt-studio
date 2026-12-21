@@ -4,8 +4,7 @@ import { WorkspaceScreen } from "@/components/app/screens/pipeline/WorkspaceScre
 import { lastPage } from "@/components/app/screens/pipeline/shared/workspacePrefs"
 import { ensurePages } from "@/components/app/screens/pipeline/shared/ensurePages"
 import { pagesQueryOptions } from "@/hooks/use-pages"
-import { api } from "@/api/client"
-import { consumeEntryGateSkip, entryStage } from "@/components/app/screens/pipeline/shared/entryGate"
+import { consumeEntryGateSkip, entryStage, readEntryStatus } from "@/components/app/screens/pipeline/shared/entryGate"
 
 export const Route = createFileRoute("/_app/pipeline/$label/")({
   // The workspace always lives on a page route. This is the entry point every
@@ -16,10 +15,7 @@ export const Route = createFileRoute("/_app/pipeline/$label/")({
     if (!consumeEntryGateSkip()) {
       // One source decides where the book opens: the run status (the same data the stages read), awaited
       // before anything is drawn, so a slow server can't send the same book to a different stage each time.
-      const status = await context.queryClient.ensureQueryData({
-        queryKey: ["books", params.label, "step-status"],
-        queryFn: () => api.getStepStatus(params.label),
-      })
+      const status = await readEntryStatus(context.queryClient, params.label)
       const foundation = entryStage(status.stages)
       if (foundation) {
         throw redirect({
