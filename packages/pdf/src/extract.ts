@@ -54,6 +54,7 @@ import {
   type WatermarkSignature,
 } from "./watermarks.js";
 import { loadPdfImage } from "./mupdf-image-refs.js";
+import { combineSpreadPixels, scanPagePixmap, type PagePixels, type ScannablePixmap } from "./pixmap-signals.js";
 import {
   describeRasterWatermark,
   detectRasterWatermark,
@@ -133,6 +134,12 @@ export interface ExtractedPage {
    * not persisted per page.
    */
   fontStats?: { serifChars: number; sansChars: number };
+  /**
+   * Pixel signals read from the page render while it was still a pixmap: the
+   * ink fraction and the edge samples spread detection needs (SPEC-0021). Null
+   * when the scan could not run. Transient: not persisted per page.
+   */
+  pagePixels?: PagePixels | null;
 }
 
 export type ImageFormat = "png" | "jpeg";
@@ -942,23 +949,40 @@ function filterWatermarkParagraphs<
  * stamp ops dropped and the stamp baked into page images undone. `cleaned`
  * lists the images that were cleaned on the way. A failed filtered render
  * falls back to the standard one.
+ *
+ * `pixels` are the signals scanned from the render that was kept, while it
+ * was still a pixmap, so they describe the page as extracted (after any
+ * watermark removal). They are null when the scan could not run; the scan
+ * never changes or fails the render.
  */
 function renderPageForExtraction(
   page: AnyPage,
   scale: number,
   opts: PageExtractOptions,
-): { png: Buffer; cleaned: CleanedRaster[] } {
+): { png: Buffer; cleaned: CleanedRaster[]; pixels: PagePixels | null } {
   const { watermarks, rasterWatermark } = opts;
+  let pixels: PagePixels | null = null;
+  const scan = (pixmap: ScannablePixmap): void => {
+    pixels = scanPagePixmap(pixmap);
+  };
+  // A filtered render scans last, just before it encodes, and every later
+  // attempt scans again (`scan` always assigns), so the signals returned
+  // always belong to the render returned, also after a failed attempt.
   if (rasterWatermark) {
-    const result = renderPageWithoutRasterWatermark(page, scale, rasterWatermark, watermarks ?? []);
-    if (result) return result;
+    const result = renderPageWithoutRasterWatermark(page, scale, rasterWatermark, watermarks ?? [], scan);
+    if (result) return { ...result, pixels };
   }
   const textFiltered = watermarks && watermarks.length > 0
-    ? renderPageWithoutWatermarks(page, scale, watermarks)
+    ? renderPageWithoutWatermarks(page, scale, watermarks, scan)
     : null;
-  const png = textFiltered
-    ?? Buffer.from(page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false).asPNG());
-  return { png, cleaned: [] };
+  if (textFiltered) return { png: textFiltered, cleaned: [], pixels };
+  const pixmap = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false);
+  try {
+    scan(pixmap);
+    return { png: Buffer.from(pixmap.asPNG()), cleaned: [], pixels };
+  } finally {
+    pixmap.destroy();
+  }
 }
 
 /**
@@ -1014,7 +1038,7 @@ async function extractPage(doc: MupdfDocument, pageIndex: number, opts: PageExtr
   // into page images, so figure crops and the stored page image are clean; a
   // failed filtered render falls back.
   const hasWatermarks = watermarks !== undefined && watermarks.length > 0;
-  const { png: pagePngBuf, cleaned: cleanedRasters } = renderPageForExtraction(page, 2, opts);
+  const { png: pagePngBuf, cleaned: cleanedRasters, pixels: pagePixels } = renderPageForExtraction(page, 2, opts);
 
   const pageImage: ExtractedImage = {
     imageId: `${pageId}_page`,
@@ -1134,6 +1158,7 @@ async function extractPage(doc: MupdfDocument, pageIndex: number, opts: PageExtr
     positionedText,
     extractionDebug,
     fontStats,
+    pagePixels,
   };
 }
 
@@ -2008,6 +2033,7 @@ async function extractSpreadPage(
     positionedText,
     extractionDebug,
     fontStats,
+    pagePixels: combineSpreadPixels(leftRender.pixels, rightRender.pixels),
   };
 }
 

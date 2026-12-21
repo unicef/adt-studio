@@ -23423,6 +23423,9 @@ msgstr "le pli central"
 msgid "The ideal choice for novels, focused on a clean and continuous reading experience."
 msgstr "Le choix idéal pour les romans, axé sur une expérience de lecture fluide et continue."
 
+msgid "The image's dimensions could not be read. Upload a valid PNG or JPEG image."
+msgstr "Impossible de lire les dimensions de l'image. Téléversez une image PNG ou JPEG valide."
+
 msgid "The import didn’t finish"
 msgstr "L’import n’a pas abouti"
 
@@ -24493,6 +24496,9 @@ msgstr "Cette image est décorative. Les lecteurs d'écran l'ignoreront et aucun
 
 msgid "This image is marked decorative — click to un-mark"
 msgstr "Cette image est marquée comme décorative — cliquez pour désélectionner"
+
+msgid "This image type is not supported. Upload a PNG or JPEG image."
+msgstr "Ce type d'image n'est pas pris en charge. Téléversez une image PNG ou JPEG."
 
 msgid "This image wasn't translated for this language. Readers see the original."
 msgstr "Cette image n'a pas été traduite pour cette langue. Les lecteurs voient l'originale."

@@ -23423,6 +23423,9 @@ msgstr "palosja qendrore"
 msgid "The ideal choice for novels, focused on a clean and continuous reading experience."
 msgstr "Zgjedhja ideale për romane, e fokusuar në një përvojë leximi të pastër dhe të vazhdueshme."
 
+msgid "The image's dimensions could not be read. Upload a valid PNG or JPEG image."
+msgstr "Nuk u lexuan dot përmasat e imazhit. Ngarko një imazh të vlefshëm PNG ose JPEG."
+
 msgid "The import didn’t finish"
 msgstr "Importimi nuk përfundoi"
 
@@ -24493,6 +24496,9 @@ msgstr "Ky imazh është dekorativ. Lexuesit e ekranit do ta anashkalojnë dhe n
 
 msgid "This image is marked decorative — click to un-mark"
 msgstr "Ky imazh është shënuar si dekorativ — kliko për ta hequr shënimin"
+
+msgid "This image type is not supported. Upload a PNG or JPEG image."
+msgstr "Ky lloj imazhi nuk mbështetet. Ngarko një imazh PNG ose JPEG."
 
 msgid "This image wasn't translated for this language. Readers see the original."
 msgstr "Ky imazh nuk u përkthye për këtë gjuhë. Lexuesit shohin origjinalin."

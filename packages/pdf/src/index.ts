@@ -19,3 +19,4 @@ export { pageLayoutBlocks } from "./page-layout.js";
 export type { ImageThumbnail } from "./image-thumbnail.js";
 export { profileBookAsync, renderBookPagesAsync } from "./book-profile.js";
 export type { BookProfile, BookPageProfile, BookPageEdges, PageRenderSet } from "./book-profile.js";
+export type { PagePixels } from "./pixmap-signals.js";
