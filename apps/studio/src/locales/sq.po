@@ -16296,6 +16296,9 @@ msgstr "Me një kod"
 msgid "With the assistant"
 msgstr "Me asistentin"
 
+msgid "With the current application configuration, Storyboard screenshot reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
+msgstr "Me konfigurimin aktual të aplikacionit, rishikimet e pamjeve të ekranit të Storyboard nuk mund të ripërdoren sepse kodi i personalizuar i aplikacionit nuk ka identitet të deklaruar. Renderimi mbetet i disponueshëm."
+
 msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 msgstr "Me ato cilësime. Pastaj e hapni, nisni konvertimin nga faqja e librit dhe e rishikoni në redaktues."
 
