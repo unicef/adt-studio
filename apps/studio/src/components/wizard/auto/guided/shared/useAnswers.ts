@@ -1,9 +1,16 @@
 import { useMemo, useState } from "react"
-import type { SetupBookFactId, SetupFact, SetupRecommendation, SetupSettingId } from "@adt/types"
+import type { SetupBookFactId, SetupChatAnswer, SetupFact, SetupRecommendation, SetupSettingId } from "@adt/types"
+import type { ChatAnswer } from "../check/screens/LookDecision/decide"
 import { askedFacts, fitPreset, genreFor, proposedAnswers, settingsChangedBy, settingsFor, type FactAnswers } from "../../engine/answers"
 
 export type Source = "ai" | "asked" | "changed"
-export type SettingValue = string | boolean
+type LookChatState = { answers: ChatAnswer[]; choosing: boolean }
+const EMPTY_LOOK_CHAT: LookChatState = { answers: [], choosing: false }
+const NO_TURNS: LookTurn[] = []
+export type LookTurn = { question: string; position: number; response?: SetupChatAnswer }
+type SettingValue = string | boolean
+/** `asked` only grows: questions cleared off screen (an answer edited) still count toward the limit. */
+type LookState = { recommendationId: string; confirmed: string | null; chat: LookChatState; turns: LookTurn[]; asked: number }
 
 /**
  * What the user has said about one engine answer: answers to the questions it
@@ -12,6 +19,7 @@ export type SettingValue = string | boolean
  */
 export function useAnswers(rec: SetupRecommendation | null) {
   const [answers, setAnswers] = useState<Partial<FactAnswers>>({})
+  const [look, setLook] = useState<LookState | null>(null)
   const [skipped, setSkipped] = useState<SetupBookFactId[]>([])
   const [overrides, setOverrides] = useState<Partial<Record<SetupSettingId, SettingValue>>>({})
 
@@ -22,7 +30,10 @@ export function useAnswers(rec: SetupRecommendation | null) {
     const current: FactAnswers = { ...proposed, ...answers }
     const pending = asked.find((f) => !(f.id in answers)) ?? null
     const fromAnswers = settingsFor(rec, current)
-    const effective = fitPreset({ ...fromAnswers, ...Object.fromEntries(Object.entries(overrides).map(([id, value]) => [id, { value, rule: "user" }])) })
+    // The split is asked only for a School book, so a pick made there doesn't follow the book into another kind.
+    const { sectioningMode: _, ...rest } = overrides
+    const kept = (overrides.preset ?? fromAnswers.preset?.value) === "textbook" ? overrides : rest
+    const effective = fitPreset({ ...fromAnswers, ...Object.fromEntries(Object.entries(kept).map(([id, value]) => [id, { value, rule: "user" }])) })
     const source = (id: SetupSettingId): Source => {
       if (effective[id]?.value !== fromAnswers[id]?.value) return "changed"
       if (fromAnswers[id]?.value !== rec.settings[id]?.value) return "asked"
@@ -30,6 +41,14 @@ export function useAnswers(rec: SetupRecommendation | null) {
     }
     return { asked, proposed, current, pending, fromAnswers, effective, source }
   }, [rec, answers, overrides])
+
+  // The one staleness rule: what was kept for another reading reads as empty, and a change to it starts afresh.
+  const forRec = look && look.recommendationId === rec?.id ? look : null
+  const updateLook = (change: (current: LookState) => LookState) => {
+    if (!rec) return
+    const id = rec.id
+    setLook((previous) => change(previous && previous.recommendationId === id ? previous : { recommendationId: id, confirmed: null, chat: EMPTY_LOOK_CHAT, turns: NO_TURNS, asked: 0 }))
+  }
 
   /** A newer answer wins over a hand change to the settings it moves. */
   const answer = (fact: SetupBookFactId, value: string) => {
@@ -42,6 +61,15 @@ export function useAnswers(rec: SetupRecommendation | null) {
 
   return {
     derived,
+    confirmedRenderStrategy: forRec?.confirmed != null && forRec.confirmed === derived?.effective.renderStrategy?.value ? forRec.confirmed : null,
+    confirmRenderStrategy: (strategy: string) => updateLook((current) => ({ ...current, confirmed: strategy })),
+    lookChat: forRec?.chat ?? EMPTY_LOOK_CHAT,
+    setLookChat: (chat: LookChatState) => updateLook((current) => ({ ...current, chat })),
+    lookTurns: forRec?.turns ?? NO_TURNS,
+    lookQuestionsAsked: forRec?.asked ?? 0,
+    /** `asked`: +1 per question sent, minus those that got no answer; they don't count toward the limit. */
+    updateLookTurns: (update: (turns: LookTurn[]) => LookTurn[], { asked = 0 }: { asked?: number } = {}) =>
+      updateLook((current) => ({ ...current, turns: update(current.turns), asked: Math.max(0, current.asked + asked) })),
     answers,
     skipped,
     overrides,
@@ -72,6 +100,7 @@ export function useAnswers(rec: SetupRecommendation | null) {
       })
     },
     reset: () => {
+      setLook(null)
       setAnswers({})
       setSkipped([])
       setOverrides({})

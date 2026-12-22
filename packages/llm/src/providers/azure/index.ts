@@ -77,6 +77,7 @@ export const azureManifest: ProviderManifest = {
     es: "Voces neuronales mediante la API REST de Azure Speech. El nombre de la voz incluye el idioma (p. ej. pt-BR-FranciscaNeural); no admite indicaciones de estilo.",
     fr: "Voix neuronales via l'API REST Azure Speech. Le nom de la voix porte la langue (par ex. pt-BR-FranciscaNeural) ; le pilotage du style n'est pas pris en charge.",
     sq: "Zëra neuralë përmes API-t REST të Azure Speech. Emri i zërit përmban gjuhën (p.sh. pt-BR-FranciscaNeural); udhëzimet e stilit nuk mbështeten.",
+    uk: "Нейронні голоси через REST API Azure Speech. Назва голосу містить мову (наприклад, pt-BR-FranciscaNeural); керування стилем не підтримується.",
   },
   docsUrl:
     "https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech",

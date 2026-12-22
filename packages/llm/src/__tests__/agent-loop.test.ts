@@ -22,6 +22,7 @@ const label: LocalizedText = {
   es: "Clave de API",
   fr: "Clé d'API",
   sq: "Kyçi API",
+  uk: "Ключ API",
 }
 
 function makeManifest(agent: AgentCapabilities): ProviderManifest {
@@ -127,6 +128,23 @@ describe("runAgentLoop", () => {
     expect(result.text).toBe("done")
     expect(result.stepCount).toBe(1)
     expect(result.finishReason).toBe("stop")
+  })
+
+  it("drops a reasoning effort the provider has no setting for", async () => {
+    const { registry, requests } = makeRegistry([textTurn("done")])
+
+    const result = await runAgentLoop({
+      modelId: "fake:fake-1",
+      system: "sys",
+      prompt: "go",
+      tools: {},
+      registry,
+      logLevel: "silent",
+      reasoningEffort: "high",
+    })
+
+    expect(result.text).toBe("done")
+    expect(requests[0].providerOptions).toBeUndefined()
   })
 
   it("executes tool calls and feeds results back into the transcript", async () => {

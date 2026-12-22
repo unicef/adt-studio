@@ -36,6 +36,8 @@ ADR 024 belongs to merged [SPEC-0001 / PR #879](https://github.com/unicef/adt-st
 
 <!-- ADR-025–027 are claimed by the open #884/#886/#887 stack; ADR-028 follows. -->
 28. [Per-element authored fields with no catalog home live in their own versioned node](#028-per-element-authored-fields-with-no-catalog-home-live-in-their-own-versioned-node)
+<!-- ADR-029 is claimed by the open #1117; ADR-030 follows. -->
+30. [Preserve Selected TTS Output on Failure](#030-preserve-selected-tts-output-on-failure)
 
 ---
 
@@ -104,7 +106,7 @@ Use Hono as the HTTP server framework for the API.
 
 ### Reasoning
 
-- **Tiny footprint (~14KB)**: Critical for desktop builds — we want the API to add minimal overhead when bundled into the Electron main process.
+- **Tiny footprint (~14KB)**: Critical for desktop builds — we want the API to add minimal overhead when bundled into the API server that the Electron app runs in a utility process.
 - **TypeScript-first**: Typed routes, typed middleware, typed context — no `@types/express` needed.
 - **Faster benchmarks**: Outperforms Express on request throughput.
 - **Edge-portable**: Runs on Node.js, Deno, Bun, Cloudflare Workers — future-proof if we ever move the API.
@@ -230,7 +232,7 @@ TanStack eliminates this by providing a unified ecosystem where type safety flow
 
 ### Decision
 
-Use Electron (driven by [electron-vite](https://electron-vite.org/) for development and [electron-builder](https://www.electron.build/) for packaging) as the desktop runtime. The API server is bundled by esbuild and started in-process by the Electron main process, which then loads the Studio SPA in the renderer.
+Use Electron (driven by [electron-vite](https://electron-vite.org/) for development and [electron-builder](https://www.electron.build/) for packaging) as the desktop runtime. The API server is bundled by esbuild and started in a utility process by the Electron main process, which then loads the Studio SPA in the renderer.
 
 ### Context
 
@@ -239,7 +241,7 @@ The project initially adopted Tauri v2 with a Node.js sidecar binary compiled vi
 - **Rust toolchain dependency**: Every contributor (and every CI job) had to install `rustup`, plus per-OS native build tools (Visual Studio C++ on Windows, Xcode CLT on macOS, `libwebkit2gtk` and friends on Linux). This conflicted with the project principle of minimizing contributor friction.
 - **Webview inconsistencies**: Tauri uses the host OS's system webview (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux). Behavior diverged enough — especially around large iframes used by the storyboard preview, screenshot capture, and PDF rendering — that platform-specific workarounds began to creep into the SPA.
 - **Sidecar packaging complexity**: Compiling the Node.js API into a standalone binary, copying it plus WASM assets into a Tauri-recognized sidecar slot, and invoking it from Rust added build steps that were brittle and slow to iterate on.
-- **Same-language backend**: The Electron main process runs Node.js, the same runtime as the rest of the stack. This eliminates the Rust glue and lets the API run as an in-process import rather than a spawned binary.
+- **Same-language backend**: The Electron main process runs Node.js, the same runtime as the rest of the stack. This eliminates the Rust glue and lets the main process start the API's esbuild bundle with `utilityProcess.fork` instead of a compiled standalone binary.
 - **Mature ecosystem**: Electron's tooling (electron-vite, electron-builder, code signing for Windows/macOS, auto-update, native dialogs) is well-trodden and matches existing patterns in the codebase.
 
 ### Trade-offs Accepted
@@ -259,7 +261,7 @@ The Chromium-bundled binary size is acceptable for an installable desktop app, a
 
 - **Renderer** — the Studio SPA, served by Vite in dev and from `out/renderer/` in production via electron-vite.
 - **Preload** — exposes a narrow `window.electronAPI` bridge with `contextIsolation` enabled. The renderer reads the API base URL and platform helpers from this bridge.
-- **Main** — boots the API server in-process by importing the bundled `api-server.mjs`, picks a free local port, then opens windows pointing at the appropriate URLs.
+- **Main** — starts the bundled `api-server.mjs` in an Electron utility process on a free local port, then opens windows pointing at the appropriate URLs.
 - **API bundle** — produced by `apps/api/scripts/bundle-electron-server.mjs` (esbuild) plus `install-server-runtime.mjs` for runtime-only deps that can't be statically bundled (jsdom, playwright, tailwindcss, postcss, esbuild).
 - **Packaging** — handled by `apps/desktop/electron-builder.js`, with NSIS (Windows), DMG (macOS), and AppImage (Linux) targets and `extraResources` for `prompts/`, `templates/`, `config.yaml`, `config/`, and `assets/`.
 
@@ -1341,6 +1343,42 @@ authoritative store for that input; it is not a generated output, so it does not
 
 ---
 
+## 030: Preserve Selected TTS Output on Failure
+
+**Status**: accepted
+**Date**: 2026-10-12
+**Spec**: [SPEC-0018](specs/SPEC-0018-gemini-tts-resilience.md)
+**Issues**: #846
+
+### Context
+
+A TTS provider can fail deterministically or return unusable audio.  Substituting a
+different configured provider, model, or voice makes a failed request look successful but
+changes the narrator the user selected and obscures the cause.  Empty audio can likewise
+overwrite a usable recording unless failure handling is explicit.
+
+### Decision
+
+On TTS synthesis failure, ADT preserves the selected provider, model, and voice and
+reports the failure; it does not silently substitute another provider, model, or voice.
+Previously valid audio remains unchanged unless the user explicitly starts a successful
+replacement generation.
+
+### Consequences
+
+Users may need to adjust settings or retry after a provider failure, but their selected
+output and provenance remain trustworthy.  Future TTS implementations must make any
+intentional provider/model/voice change explicit and user-visible.
+
+### Alternatives Considered
+
+| Approach | Why Not |
+|---|---|
+| Cross-provider or model fallback | Produces different narration without user consent and hides actionable provider behavior. |
+| Overwrite failed output with a placeholder | Risks replacing usable audio and falsely signals successful generation. |
+
+---
+
 ## Decision Log Summary
 
 | # | Decision | Chosen | Over |
@@ -1371,6 +1409,7 @@ authoritative store for that input; it is not a generated output, so it does not
 | 024 (proposed; #1205 Storyboard draft) | Freshness and regeneration | Catalog input signatures; supplied Storyboard reuse/fresh decisions under concrete amendment review | Whole-stage clearing, universal stale flags, retry answers aliased under another request |
 | 025 (proposed) | Sectioning generation preferences and publication | Scoped versioned reset; ordinary per-page publication; shared ownership and coverage | Persisted mode gates, automatic replacement, all-run buffering |
 | 028 | Per-element authored fields with no catalog home | Dedicated versioned artifact, never a catalog output | Store in the derived text catalog |
+| 030 | TTS failure output | Preserve selected provider/model/voice; report failure | Silent fallback or placeholder replacement |
 
 ---
 
