@@ -19,7 +19,7 @@ export interface ExtraZipEntry {
 }
 
 export interface ZipStreamOptions {
-  /** Top-level directory names to skip (e.g. "adt", "webpub"). */
+  /** Directory paths to skip, relative to the zipped directory (e.g. "adt", ".cache/reader-runtime"). */
   excludeDirs?: ReadonlySet<string>
   /** In-memory entries appended after the on-disk files. Override on-disk
    *  files with the same path by listing them in `excludeFiles`. */
@@ -38,7 +38,7 @@ export function collectFilePaths(dir: string, prefix = "", excludeDirs?: Readonl
   for (const entry of entries) {
     const zipPath = prefix ? `${prefix}/${entry.name}` : entry.name
     if (entry.isDirectory()) {
-      if (excludeDirs && !prefix && excludeDirs.has(entry.name)) continue
+      if (excludeDirs?.has(zipPath)) continue
       result.push(...collectFilePaths(path.join(dir, entry.name), zipPath, excludeDirs))
     } else if (entry.isFile()) {
       result.push(zipPath)

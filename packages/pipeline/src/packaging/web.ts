@@ -52,7 +52,7 @@ import {
   googleFontsCss2Url,
   primaryFontFamily,
 } from "@adt/types"
-import { reflowableFontChain, bookBodyFont, bookFontFamilyChain } from "@adt/types"
+import { reflowableFontChain, bookBodyFont, bookFontFamilyChain, ReaderUiConfig } from "@adt/types"
 import { bundleGoogleFontsIntoCss } from "../google-fonts-bundle.js"
 import { currentBookImageSrc } from "../book-image-url.js"
 
@@ -67,6 +67,7 @@ function isElementAudioCatalogId(
 
 import {
   bundleBookFontsIntoCss,
+  bundleReaderFontIntoCss,
   readBookFontRegistry,
   resolveFontsCacheDir,
 } from "../fonts-bundle.js"
@@ -103,6 +104,10 @@ import { orderTocEntries } from "../toc-reading-order.js"
 import { normalizeSectionRoles, promoteFirstHeadingToH1 } from "../html-semantics.js"
 import { escapeHtml, escapeAttr, escapeInlineScriptJson, stripXmlInvalid } from "../html-escape.js"
 import { buildTailwindCss } from "../tailwind.js"
+import { globalReaderSourceDir, readerRuntimeDir, runtimeSourceFingerprint } from "../reader-runtime/base-source.js"
+import { compileReaderRuntime, COMPILED_READER_FILES } from "../reader-runtime/compile.js"
+import { readerOverlayHash, resolveReaderOverlay, type ReaderOverlayFile } from "../reader-runtime/overlay.js"
+import { READER_GLOBALS_CSS } from "../reader-runtime/stylesheet.js"
 
 export interface PackageAdtWebOptions {
   signal?: AbortSignal
@@ -240,7 +245,8 @@ export function buildRuntimeTimecodeMap(
 // Regenerate bundles with round-trip metadata and staged imported presentation.
 // v20 (#907): HTML is written as literal UTF-8 instead of numeric entities.
 // v21: empty attributes written as name="" (#1109), textarea text no longer re-escaped (#1108).
-const PACKAGING_FORMAT_VERSION = 21
+// v22: the runtime carries component source tags and compiles reader source overrides (SPEC-0031).
+const PACKAGING_FORMAT_VERSION = 22
 
 export interface ComputePackagingInputHashOptions {
   storage: Storage
@@ -292,6 +298,16 @@ export function computePackagingInputHash(options: ComputePackagingInputHashOpti
     bundleVersion: options.bundleVersion ?? "1",
     applyBodyBackground: options.applyBodyBackground ?? false,
   }))
+
+  const readerOverlay = resolveReaderOverlay(options.storage, globalReaderSourceDir(path.dirname(options.bookDir)))
+  if (readerOverlay.files.length > 0) {
+    const runtimeDir = readerRuntimeDir(options.webAssetsDir)
+    hash.update(JSON.stringify({
+      readerSource: readerOverlayHash(readerOverlay.files),
+      layers: readerOverlay.files.map(({ path: file, layer, version }) => [file, layer, version]),
+      runtime: runtimeDir ? runtimeSourceFingerprint(runtimeDir) : null,
+    }))
+  }
 
   // 3. Book config (affects rendering, accessibility, etc.)
   hash.update(JSON.stringify(options.config))
@@ -1235,6 +1251,11 @@ async function buildWebPackage(
     }
   }
 
+  const readerOverlay = resolveReaderOverlay(storage, globalReaderSourceDir(path.dirname(bookDir)))
+  if (readerOverlay.files.length > 0) {
+    configJson.readerSource = readerOverlay.files.map(({ path: file, layer, version }) => ({ path: file, layer, version }))
+  }
+
   // Write config.json (overwrites the template one from assets)
   writeJson(path.join(assetsDir, "config.json"), configJson)
 
@@ -1244,13 +1265,18 @@ async function buildWebPackage(
   progress.emit({ type: "step-progress", step, message: "Building JS bundle..." })
   options.signal?.throwIfAborted()
   await buildJsBundle(webAssetsDir, assetsDir)
+  if (readerOverlay.files.length > 0) {
+    progress.emit({ type: "step-progress", step, message: "Compiling customized reader..." })
+    await installCustomReaderBundle(readerOverlay.files, webAssetsDir, path.join(bookDir, ".cache"), assetsDir)
+  }
   options.signal?.throwIfAborted()
 
   // ------------------------------------------------------------------
   // Build Tailwind CSS
   // ------------------------------------------------------------------
   progress.emit({ type: "step-progress", step, message: "Building Tailwind CSS..." })
-  await buildTailwindCss(adtDir, webAssetsDir, typographyCss)
+  const readerGlobalsCss = readerOverlay.files.find((file) => file.path === READER_GLOBALS_CSS)?.content
+  await buildTailwindCss(adtDir, webAssetsDir, typographyCss, readerGlobalsCss)
   options.signal?.throwIfAborted()
 
   // ------------------------------------------------------------------
@@ -1293,6 +1319,12 @@ async function buildWebPackage(
   options.signal?.throwIfAborted()
   if (bundledFonts.length > 0) {
     progress.emit({ type: "step-progress", step, message: `Bundled fonts: ${bundledFonts.join(", ")}` })
+  }
+  const readerFont = readerGoogleFont(readerOverlay.files)
+  if (readerFont && ![...bundledBookFonts, ...bundledFonts].includes(readerFont)) {
+    await bundleReaderFontIntoCss(adtDir, readerFont, fontsCacheDir)
+    options.signal?.throwIfAborted()
+    progress.emit({ type: "step-progress", step, message: `Bundled reader font: ${readerFont}` })
   }
 
   // Round-trip metadata is written after every supported projection is final,
@@ -1531,13 +1563,19 @@ function fixedLayoutWebFit(dockReserveFallbackPx: number): { headStyle: string; 
         var ref = parseFloat(c.getAttribute("data-fl-reference-width"));
         var refW = ref > 0 ? ref : W;
         var FALLBACK = ${dockReserveFallbackPx};
+        function px(name) {
+          return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+        }
         function dock() {
-          var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-height"));
-          return v > 0 ? v : FALLBACK;
+          var v = px("--dock-height");
+          return v >= 0 ? v : FALLBACK;
+        }
+        function insets() {
+          return (px("--adt-inset-left") || 0) + (px("--adt-inset-right") || 0);
         }
         function fit() {
           var DOCK = dock();
-          var byW = window.innerWidth / refW;
+          var byW = Math.max(1, window.innerWidth - insets()) / refW;
           var byH = (window.innerHeight - DOCK) / H;
           var s = Math.min(${FIXED_LAYOUT_MAX_SCALE}, byW, byH > 0 ? byH : byW);
           c.style.position = "absolute";
@@ -2620,6 +2658,35 @@ function convertLatexInFragment(html: string): string {
 // ---------------------------------------------------------------------------
 // JS bundle build (base.js → base.bundle.min.js via esbuild)
 // ---------------------------------------------------------------------------
+
+function readerGoogleFont(files: ReaderOverlayFile[]): string | null {
+  const content = files.find((file) => file.path === "reader-ui.json")?.content
+  if (!content) return null
+  try {
+    const parsed = ReaderUiConfig.safeParse(JSON.parse(content))
+    return parsed.success ? (parsed.data.google_font ?? null) : null
+  } catch {
+    return null
+  }
+}
+
+async function installCustomReaderBundle(
+  files: ReaderOverlayFile[],
+  webAssetsDir: string,
+  cacheDir: string,
+  outputAssetsDir: string,
+): Promise<void> {
+  const runtimeDir = readerRuntimeDir(webAssetsDir)
+  if (!runtimeDir) throw new Error("This book has a customized reader, but the reader source is not available in this installation.")
+  const result = await compileReaderRuntime({ runtimeDir, files, cacheDir })
+  if (!result.ok) {
+    const details = result.errors.map((error) => `${error.path}:${error.line}:${error.column} ${error.message}`).join("\n")
+    throw new Error(`The customized reader does not compile:\n${details}`)
+  }
+  for (const file of COMPILED_READER_FILES) {
+    fs.copyFileSync(path.join(result.dir, file), path.join(outputAssetsDir, file))
+  }
+}
 
 async function buildJsBundle(
   webAssetsDir: string,

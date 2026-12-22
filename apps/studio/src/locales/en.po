@@ -659,6 +659,9 @@ msgstr "{elapsed}s"
 msgid "{failed, plural, one {The last update didn't finish for # book — trying again is safe.} other {The last update didn't finish for # books — trying again is safe.}}"
 msgstr "{failed, plural, one {The last update didn't finish for # book — trying again is safe.} other {The last update didn't finish for # books — trying again is safe.}}"
 
+msgid "{fgLabel} on {bgLabel}: contrast {value}:1 (WCAG AA needs 4.5:1)"
+msgstr "{fgLabel} on {bgLabel}: contrast {value}:1 (WCAG AA needs 4.5:1)"
+
 msgid "{first} and {second}"
 msgstr "{first} and {second}"
 
@@ -697,6 +700,9 @@ msgstr "{label} desktop size"
 
 msgid "{label} mobile size"
 msgstr "{label} mobile size"
+
+msgid "{label} value"
+msgstr "{label} value"
 
 msgid "{label}: {said}"
 msgstr "{label}: {said}"
@@ -1284,6 +1290,9 @@ msgstr "A comment you pick opens here, next to its page."
 
 msgid "A drop zone has no accessible name"
 msgstr "A drop zone has no accessible name"
+
+msgid "A feature only appears when the book has content for it."
+msgstr "A feature only appears when the book has content for it."
 
 msgid "A few maps, charts or diagrams."
 msgstr "A few maps, charts or diagrams."
@@ -2648,6 +2657,9 @@ msgstr "Auto-dismiss"
 msgid "Auto-fill from book context"
 msgstr "Auto-fill from book context"
 
+msgid "Auto-hide menus"
+msgstr "Auto-hide menus"
+
 msgid "Auto-scroll"
 msgstr "Auto-scroll"
 
@@ -2656,6 +2668,9 @@ msgstr "Automatically adapts the layout based on each page's content using AI."
 
 msgid "Automatically create quizzes across the whole book at a set frequency."
 msgstr "Automatically create quizzes across the whole book at a set frequency."
+
+msgid "Autoplay"
+msgstr "Autoplay"
 
 msgid "Avg Duration"
 msgstr "Avg Duration"
@@ -2678,6 +2693,9 @@ msgstr "Back"
 msgid "Back Cover"
 msgstr "Back Cover"
 
+msgid "Back to all options"
+msgstr "Back to all options"
+
 msgid "Back to beta versions"
 msgstr "Back to beta versions"
 
@@ -2699,11 +2717,17 @@ msgstr "Back to preview"
 msgid "Back to Speech overview"
 msgstr "Back to Speech overview"
 
+msgid "Back to the default reader"
+msgstr "Back to the default reader"
+
 msgid "Back to the summary"
 msgstr "Back to the summary"
 
 msgid "Back up or transfer the full project including the database, PDF, and all pipeline outputs."
 msgstr "Back up or transfer the full project including the database, PDF, and all pipeline outputs."
+
+msgid "background"
+msgstr "background"
 
 msgid "Background"
 msgstr "Background"
@@ -2826,6 +2850,9 @@ msgstr "Big pictures on most pages, with words on them."
 msgid "Bit Rate"
 msgstr "Bit Rate"
 
+msgid "Black, white and yellow for low vision."
+msgstr "Black, white and yellow for low vision."
+
 msgid "Blank reference"
 msgstr "Blank reference"
 
@@ -2946,6 +2973,12 @@ msgstr "Books you've split"
 msgid "Boosts similarity to the original speaker, at some cost in latency."
 msgstr "Boosts similarity to the original speaker, at some cost in latency."
 
+msgid "border"
+msgstr "border"
+
+msgid "Border"
+msgstr "Border"
+
 msgid "Borders"
 msgstr "Borders"
 
@@ -2960,6 +2993,9 @@ msgstr "Both pages lose their rendering. Without an API key they cannot be re-re
 
 msgid "Both times I read the book, I came to this answer."
 msgstr "Both times I read the book, I came to this answer."
+
+msgid "Bottom"
+msgstr "Bottom"
 
 msgid "Bottom center"
 msgstr "Bottom center"
@@ -2979,6 +3015,9 @@ msgstr "Branch"
 msgid "Branch out"
 msgstr "Branch out"
 
+msgid "Brand"
+msgstr "Brand"
+
 msgid "Brazilian PNLD digital work (.zip) with HTML5 content, content.opf and toc.ncx metadata, for submission to the FNDE VALIDE reader."
 msgstr "Brazilian PNLD digital work (.zip) with HTML5 content, content.opf and toc.ncx metadata, for submission to the FNDE VALIDE reader."
 
@@ -2987,6 +3026,9 @@ msgstr "Breakpoint override"
 
 msgid "Brewing a fresh batch of HTML..."
 msgstr "Brewing a fresh batch of HTML..."
+
+msgid "Bright and rounded, for younger readers."
+msgstr "Bright and rounded, for younger readers."
 
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Bring in a project, a book part, or an ADT Web export."
@@ -3051,8 +3093,20 @@ msgstr "Bundling the pages, images and audio into one file to send."
 msgid "But the team kept walking up the mountain."
 msgstr "But the team kept walking up the mountain."
 
+msgid "button"
+msgstr "button"
+
 msgid "Button"
 msgstr "Button"
+
+msgid "Button order"
+msgstr "Button order"
+
+msgid "Button order and where they sit. You can also drag them on the preview."
+msgstr "Button order and where they sit. You can also drag them on the preview."
+
+msgid "Buttons"
+msgstr "Buttons"
 
 msgid "By"
 msgstr "By"
@@ -3092,6 +3146,9 @@ msgstr "Callout"
 
 msgid "Calls"
 msgstr "Calls"
+
+msgid "Calm blues with crisp edges."
+msgstr "Calm blues with crisp edges."
 
 msgid "Can I change it later?"
 msgstr "Can I change it later?"
@@ -3193,6 +3250,12 @@ msgstr "Captions support accessibility."
 msgid "Captions were generated by AI. Click any caption to edit it, or mark an image as decorative when no caption is needed. Click any image to zoom. Changes are saved as a new version, so you can always roll back."
 msgstr "Captions were generated by AI. Click any caption to edit it, or mark an image as decorative when no caption is needed. Click any image to zoom. Changes are saved as a new version, so you can always roll back."
 
+msgid "Card"
+msgstr "Card"
+
+msgid "Card text"
+msgstr "Card text"
+
 msgid "carousel"
 msgstr "carousel"
 
@@ -3234,6 +3297,9 @@ msgstr "Change Sectioning mode?"
 
 msgid "Change the book language?"
 msgstr "Change the book language?"
+
+msgid "Change the main colours."
+msgstr "Change the main colours."
 
 msgid "Change the PDF?"
 msgstr "Change the PDF?"
@@ -3580,6 +3646,9 @@ msgstr "Close"
 msgid "Close edit panel"
 msgstr "Close edit panel"
 
+msgid "Close options"
+msgstr "Close options"
+
 msgid "Close style editor"
 msgstr "Close style editor"
 
@@ -3631,11 +3700,20 @@ msgstr "Collapse validation"
 msgid "Collects all translatable text into a single catalog."
 msgstr "Collects all translatable text into a single catalog."
 
+msgid "color"
+msgstr "color"
+
 msgid "Color"
 msgstr "Color"
 
 msgid "color-contrast"
 msgstr "color-contrast"
+
+msgid "colour"
+msgstr "colour"
+
+msgid "Colours"
+msgstr "Colours"
 
 msgid "Column"
 msgstr "Column"
@@ -3700,6 +3778,12 @@ msgstr "Compare versions"
 
 msgid "Compared with fallback prompt."
 msgstr "Compared with fallback prompt."
+
+msgid "Compiling Reader..."
+msgstr "Compiling Reader..."
+
+msgid "Compiling..."
+msgstr "Compiling..."
 
 msgid "Complete missing cells in a table."
 msgstr "Complete missing cells in a table."
@@ -4076,6 +4160,12 @@ msgstr "Coral reefs cover less than 1% of the ocean floor, yet they support roug
 msgid "Core Pipeline"
 msgstr "Core Pipeline"
 
+msgid "corner"
+msgstr "corner"
+
+msgid "Corner radius"
+msgstr "Corner radius"
+
 msgid "Correct"
 msgstr "Correct"
 
@@ -4362,6 +4452,9 @@ msgstr "Custom"
 msgid "Custom activity"
 msgstr "Custom activity"
 
+msgid "Custom design for this book"
+msgstr "Custom design for this book"
+
 msgid "Custom Instructions"
 msgstr "Custom Instructions"
 
@@ -4379,6 +4472,9 @@ msgstr "Custom section {index}"
 
 msgid "Custom stylesheet"
 msgstr "Custom stylesheet"
+
+msgid "Customize how the reader looks and preview it."
+msgstr "Customize how the reader looks and preview it."
 
 msgid "Cut a region out of any page"
 msgstr "Cut a region out of any page"
@@ -4424,6 +4520,9 @@ msgstr "Decrease indent"
 
 msgid "Decrease interval"
 msgstr "Decrease interval"
+
+msgid "Deep teal with warm paper tones."
+msgstr "Deep teal with warm paper tones."
 
 msgid "DeepSeek-V3 & R1 reasoning."
 msgstr "DeepSeek-V3 & R1 reasoning."
@@ -4629,6 +4728,9 @@ msgstr "Dense text, tables, glossaries. Best for technical material and document
 msgid "Deny"
 msgstr "Deny"
 
+msgid "Describe images"
+msgstr "Describe images"
+
 msgid "Describe the activity"
 msgstr "Describe the activity"
 
@@ -4797,6 +4899,24 @@ msgstr "Divide the book into equal windows, then export each to hand out."
 msgid "Do pictures run across two pages?"
 msgstr "Do pictures run across two pages?"
 
+msgid "dock"
+msgstr "dock"
+
+msgid "Dock and panel surface"
+msgstr "Dock and panel surface"
+
+msgid "Dock and panel text"
+msgstr "Dock and panel text"
+
+msgid "Dock and panels"
+msgstr "Dock and panels"
+
+msgid "Dock position"
+msgstr "Dock position"
+
+msgid "Dock size"
+msgstr "Dock size"
+
 msgid "Does the reader write or mark answers?"
 msgstr "Does the reader write or mark answers?"
 
@@ -4857,6 +4977,12 @@ msgstr "Drag an edge or corner to resize (aspect ratio locked). Drag inside to m
 msgid "Drag it anywhere in this window, or browse your files."
 msgstr "Drag it anywhere in this window, or browse your files."
 
+msgid "Drag onto the preview to move it."
+msgstr "Drag onto the preview to move it."
+
+msgid "Drag to change the order of the toolbar buttons. Buttons without content in this book stay hidden."
+msgstr "Drag to change the order of the toolbar buttons. Buttons without content in this book stay hidden."
+
 msgid "Drag to move"
 msgstr "Drag to move"
 
@@ -4865,6 +4991,12 @@ msgstr "Drag to move boxes, drag edges/corners to resize"
 
 msgid "Drag vertices to reshape. Click midpoints (+) to add points. Right-click a vertex to remove it."
 msgstr "Drag vertices to reshape. Click midpoints (+) to add points. Right-click a vertex to remove it."
+
+msgid "drawer"
+msgstr "drawer"
+
+msgid "Drawer side"
+msgstr "Drawer side"
 
 msgid "Drawn from"
 msgstr "Drawn from"
@@ -5069,6 +5201,9 @@ msgstr "Easy-read"
 
 msgid "Ecosystem"
 msgstr "Ecosystem"
+
+msgid "Edge"
+msgstr "Edge"
 
 msgid "Edit"
 msgstr "Edit"
@@ -5312,6 +5447,9 @@ msgstr "EPUB Export"
 
 msgid "EPUB, PNLD, and WebPub are read-only distribution formats. Re-import the ADT Web ZIP or a Project backup instead."
 msgstr "EPUB, PNLD, and WebPub are read-only distribution formats. Re-import the ADT Web ZIP or a Project backup instead."
+
+msgid "error"
+msgstr "error"
 
 msgid "Error"
 msgstr "Error"
@@ -5711,6 +5849,9 @@ msgstr "Falls back to"
 msgid "Fast, consistent results with no AI cost"
 msgstr "Fast, consistent results with no AI cost"
 
+msgid "feature"
+msgstr "feature"
+
 msgid "Features"
 msgstr "Features"
 
@@ -5725,6 +5866,9 @@ msgstr "Feedback generation failed"
 
 msgid "Fetching the details of your new setup."
 msgstr "Fetching the details of your new setup."
+
+msgid "Fewer colours"
+msgstr "Fewer colours"
 
 msgid "figure"
 msgstr "figure"
@@ -5888,14 +6032,26 @@ msgstr "Flat Vector"
 msgid "Flexible"
 msgstr "Flexible"
 
+msgid "Floating"
+msgstr "Floating"
+
 msgid "Fluency"
 msgstr "Fluency"
 
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "FNDE-ready HTML5 package (.zip)"
 
+msgid "focus"
+msgstr "focus"
+
+msgid "Focus ring"
+msgstr "Focus ring"
+
 msgid "Folder actions"
 msgstr "Folder actions"
+
+msgid "font"
+msgstr "font"
 
 msgid "Font"
 msgstr "Font"
@@ -5905,6 +6061,9 @@ msgstr "Font Analysis"
 
 msgid "Font Assignment"
 msgstr "Font Assignment"
+
+msgid "Font, text and icon size, and corners."
+msgstr "Font, text and icon size, and corners."
 
 msgid "Fonts"
 msgstr "Fonts"
@@ -5926,6 +6085,9 @@ msgstr "for"
 #. placeholder {1}: recommendedOption.label
 msgid "For {0}, we recommend {1}."
 msgstr "For {0}, we recommend {1}."
+
+msgid "Forest"
+msgstr "Forest"
 
 msgid "Foreword"
 msgstr "Foreword"
@@ -6007,6 +6169,9 @@ msgstr "from the PDF"
 
 msgid "Front Cover"
 msgstr "Front Cover"
+
+msgid "Full"
+msgstr "Full"
 
 msgid "Full ADT bundle — HTML pages, images, audio, quizzes, and the compiled web app."
 msgstr "Full ADT bundle — HTML pages, images, audio, quizzes, and the compiled web app."
@@ -6358,6 +6523,9 @@ msgstr "Group each page's text and images into typed sections with a structured 
 msgid "Group items into categories."
 msgstr "Group items into categories."
 
+msgid "Grouped"
+msgstr "Grouped"
+
 msgid "Groups image regions into discrete illustrations on each page."
 msgstr "Groups image regions into discrete illustrations on each page."
 
@@ -6434,6 +6602,9 @@ msgstr "Hidden because its group is hidden"
 msgid "Hidden from screen readers, no caption needed."
 msgstr "Hidden from screen readers, no caption needed."
 
+msgid "hide"
+msgstr "hide"
+
 msgid "Hide"
 msgstr "Hide"
 
@@ -6464,6 +6635,9 @@ msgstr "Hide what the AI wrote"
 msgid "High"
 msgstr "High"
 
+msgid "High contrast"
+msgstr "High contrast"
+
 msgid "High-fidelity, expressive voices with fine-grained cloning support."
 msgstr "High-fidelity, expressive voices with fine-grained cloning support."
 
@@ -6472,6 +6646,9 @@ msgstr "Higher keeps tone consistent across sentences. Lower widens emotional ra
 
 msgid "Higher values filter out simple or blank images."
 msgstr "Higher values filter out simple or blank images."
+
+msgid "Highlight (hover, active)"
+msgstr "Highlight (hover, active)"
 
 msgid "Highlight words"
 msgstr "Highlight words"
@@ -6523,6 +6700,9 @@ msgstr "Hosted books"
 
 msgid "Hosting"
 msgstr "Hosting"
+
+msgid "hover"
+msgstr "hover"
 
 msgid "Hover a card to find it in the page and click to pin it — or click anything in the page to edit it here."
 msgstr "Hover a card to find it in the page and click to pin it — or click anything in the page to edit it here."
@@ -6667,6 +6847,18 @@ msgstr "I'm reading some pages to suggest the best settings. This takes a few se
 
 msgid "I've read your book."
 msgstr "I've read your book."
+
+msgid "icon"
+msgstr "icon"
+
+msgid "Icon"
+msgstr "Icon"
+
+msgid "Icon + label"
+msgstr "Icon + label"
+
+msgid "Icon size"
+msgstr "Icon size"
 
 msgid "Identify the key idea"
 msgstr "Identify the key idea"
@@ -6984,6 +7176,9 @@ msgstr "Initial Page"
 
 msgid "Input"
 msgstr "Input"
+
+msgid "Input border"
+msgstr "Input border"
 
 msgid "Input Tokens"
 msgstr "Input Tokens"
@@ -7402,6 +7597,9 @@ msgstr "L{0}"
 msgid "L{level}"
 msgstr "L{level}"
 
+msgid "label"
+msgstr "label"
+
 msgid "Label"
 msgstr "Label"
 
@@ -7472,6 +7670,9 @@ msgstr "LaTeX converted"
 msgid "Launch the app with"
 msgstr "Launch the app with"
 
+msgid "layout"
+msgstr "layout"
+
 msgid "Layout"
 msgstr "Layout"
 
@@ -7483,6 +7684,9 @@ msgstr "Layout mirrored onto this section"
 
 msgid "Leading"
 msgstr "Leading"
+
+msgid "Leafy greens, soft corners."
+msgstr "Leafy greens, soft corners."
 
 msgid "Learn by doing."
 msgstr "Learn by doing."
@@ -7516,6 +7720,9 @@ msgstr "Leave unset to keep ElevenLabs' own pacing. Extreme values reduce qualit
 
 msgid "Leave without finishing?"
 msgstr "Leave without finishing?"
+
+msgid "Left"
+msgstr "Left"
 
 #. placeholder {0}: thread.version
 msgid "Left on version {0}"
@@ -7593,6 +7800,9 @@ msgstr "Lila wandered between the tall pines, her flashlight catching glimmers o
 
 msgid "lines"
 msgstr "lines"
+
+msgid "Lines and focus"
+msgstr "Lines and focus"
 
 msgid "Língua Portuguesa - 3° Ano"
 msgstr "Língua Portuguesa - 3° Ano"
@@ -7776,6 +7986,9 @@ msgstr "Loading quiz..."
 
 msgid "Loading quizzes..."
 msgstr "Loading quizzes..."
+
+msgid "Loading reader..."
+msgstr "Loading reader..."
 
 msgid "Loading reviewer checklist…"
 msgstr "Loading reviewer checklist…"
@@ -8081,6 +8294,9 @@ msgstr "Medical references"
 msgid "Medium"
 msgstr "Medium"
 
+msgid "menu"
+msgstr "menu"
+
 msgid "Merge"
 msgstr "Merge"
 
@@ -8331,6 +8547,9 @@ msgstr "More ({hidden})"
 msgid "More actions for {0}"
 msgstr "More actions for {0}"
 
+msgid "More colours"
+msgstr "More colours"
+
 msgid "More info"
 msgstr "More info"
 
@@ -8391,8 +8610,17 @@ msgstr "Mostly words"
 msgid "motion animation accessibility"
 msgstr "motion animation accessibility"
 
+msgid "Move {label} down"
+msgstr "Move {label} down"
+
+msgid "Move {label} up"
+msgstr "Move {label} up"
+
 msgid "Move down"
 msgstr "Move down"
+
+msgid "Move this panel"
+msgstr "Move this panel"
 
 msgid "Move up"
 msgstr "Move up"
@@ -8423,6 +8651,9 @@ msgstr "Muted"
 
 msgid "Muted by a content type switch in the Speech settings"
 msgstr "Muted by a content type switch in the Speech settings"
+
+msgid "Muted text"
+msgstr "Muted text"
 
 msgid "Muted via its source text entry"
 msgstr "Muted via its source text entry"
@@ -8520,6 +8751,9 @@ msgstr "needs update"
 
 msgid "Needs your attention"
 msgstr "Needs your attention"
+
+msgid "Neutral"
+msgstr "Neutral"
 
 msgid "Never"
 msgstr "Never"
@@ -8776,6 +9010,9 @@ msgstr "No fonts attached yet."
 msgid "No fonts found"
 msgstr "No fonts found"
 
+msgid "No fonts match “{query}”."
+msgstr "No fonts match “{query}”."
+
 msgid "No fonts match your search."
 msgstr "No fonts match your search."
 
@@ -8988,6 +9225,9 @@ msgstr "No segmentation needed for this image"
 
 msgid "No settings match “{query}”"
 msgstr "No settings match “{query}”"
+
+msgid "No settings match “{query}”."
+msgstr "No settings match “{query}”."
 
 #. placeholder {0}: query.search
 msgid "No shared book matches “{0}”."
@@ -9311,6 +9551,9 @@ msgstr "Number of refinement iterations performed after the initial sectioning p
 msgid "OAuth 2.0"
 msgstr "OAuth 2.0"
 
+msgid "Ocean"
+msgstr "Ocean"
+
 msgid "of"
 msgstr "of"
 
@@ -9358,6 +9601,15 @@ msgstr "On a picture"
 
 msgid "On import"
 msgstr "On import"
+
+msgid "On phones a side rail falls back to a bottom bar."
+msgstr "On phones a side rail falls back to a bottom bar."
+
+msgid "On phones buttons always show the icon only."
+msgstr "On phones buttons always show the icon only."
+
+msgid "On phones panels always open as a bottom sheet."
+msgstr "On phones panels always open as a bottom sheet."
 
 msgid "On the marked spot"
 msgstr "On the marked spot"
@@ -9709,6 +9961,9 @@ msgstr "Optional. Terms added here are pinned to the glossary so they always app
 msgid "Optionally translate burned-in text inside images (signs, labels, callouts). Select the images to localize — leaving the list empty keeps images in the source language."
 msgstr "Optionally translate burned-in text inside images (signs, labels, callouts). Select the images to localize — leaving the list empty keeps images in the source language."
 
+msgid "Options"
+msgstr "Options"
+
 msgid "Options — checked options are the correct answers"
 msgstr "Options — checked options are the correct answers"
 
@@ -9819,6 +10074,9 @@ msgstr "Outputs will appear here as you generate them."
 
 msgid "Overall page note"
 msgstr "Overall page note"
+
+msgid "Overlay"
+msgstr "Overlay"
 
 msgid "Override the models and reasoning effort for this book, task by task. Empty fields inherit Settings → Models; a value set here wins over it, even when the global setting changes later."
 msgstr "Override the models and reasoning effort for this book, task by task. Empty fields inherit Settings → Models; a value set here wins over it, even when the global setting changes later."
@@ -10167,6 +10425,18 @@ msgstr "Pages, edits and generated features"
 msgid "Pair related items from two groups."
 msgstr "Pair related items from two groups."
 
+msgid "palette"
+msgstr "palette"
+
+msgid "panel"
+msgstr "panel"
+
+msgid "Panels"
+msgstr "Panels"
+
+msgid "Panels (contents, glossary, language, settings)"
+msgstr "Panels (contents, glossary, language, settings)"
+
 msgid "Paper Collage"
 msgstr "Paper Collage"
 
@@ -10310,6 +10580,9 @@ msgstr "Photosynthesis"
 msgid "photosynthetic, photosynthesizing"
 msgstr "photosynthetic, photosynthesizing"
 
+msgid "Pick a colour for {label}"
+msgstr "Pick a colour for {label}"
+
 msgid "Pick a comment to answer it"
 msgstr "Pick a comment to answer it"
 
@@ -10327,6 +10600,12 @@ msgstr "Pick a provider to connect — or skip and add one later."
 
 msgid "Pick a range if you only need some of them."
 msgstr "Pick a range if you only need some of them."
+
+msgid "Pick a ready-made look."
+msgstr "Pick a ready-made look."
+
+msgid "Pick a size or type your own, e.g. 17px. For the menus and panels; the book pages keep their own size."
+msgstr "Pick a size or type your own, e.g. 17px. For the menus and panels; the book pages keep their own size."
 
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
@@ -10462,6 +10741,9 @@ msgstr "Play a sound"
 msgid "Play video"
 msgstr "Play video"
 
+msgid "Playful"
+msgstr "Playful"
+
 msgid "Please wait for the current operation to finish"
 msgstr "Please wait for the current operation to finish"
 
@@ -10489,11 +10771,17 @@ msgstr "Pop-up definitions"
 msgid "Pop-ups where supported, plus browsable glossary pages in the book."
 msgstr "Pop-ups where supported, plus browsable glossary pages in the book."
 
+msgid "Popover"
+msgstr "Popover"
+
 msgid "Popular"
 msgstr "Popular"
 
 msgid "Portuguese (BR)"
 msgstr "Portuguese (BR)"
+
+msgid "position"
+msgstr "position"
 
 msgid "Position"
 msgstr "Position"
@@ -10777,6 +11065,9 @@ msgstr "Pull text, images, and structure from any PDF."
 msgid "Pulls the book's metadata — title, author, language — from the PDF."
 msgstr "Pulls the book's metadata — title, author, language — from the PDF."
 
+msgid "Push"
+msgstr "Push"
+
 msgid "Put a private copy online. Readers open it in their browser — nothing to install."
 msgstr "Put a private copy online. Readers open it in their browser — nothing to install."
 
@@ -10896,6 +11187,9 @@ msgstr "Quizzes were generated by AI from your book's pages. Click any question,
 msgid "Quote"
 msgstr "Quote"
 
+msgid "radius"
+msgstr "radius"
+
 msgid "Radius"
 msgstr "Radius"
 
@@ -10980,6 +11274,9 @@ msgstr "Read-aloud"
 msgid "Read-Aloud Content"
 msgstr "Read-Aloud Content"
 
+msgid "Read-aloud highlight"
+msgstr "Read-aloud highlight"
+
 msgid "Read-only"
 msgstr "Read-only"
 
@@ -10989,8 +11286,23 @@ msgstr "Readable versions included in this checkpoint"
 msgid "Reader"
 msgstr "Reader"
 
+msgid "Reader can change"
+msgstr "Reader can change"
+
+msgid "Reader design is not available in this version"
+msgstr "Reader design is not available in this version"
+
 msgid "Reader Highlighting"
 msgstr "Reader Highlighting"
+
+msgid "Reader options"
+msgstr "Reader options"
+
+msgid "Reader preview"
+msgstr "Reader preview"
+
+msgid "Reader tools"
+msgstr "Reader tools"
 
 msgid "Reader View"
 msgstr "Reader View"
@@ -11009,6 +11321,9 @@ msgstr "Readers"
 
 msgid "Readers already see your latest edits."
 msgstr "Readers already see your latest edits."
+
+msgid "Readers always see this size."
+msgstr "Readers always see this size."
 
 msgid "Readers appear here once they open the link and give a name."
 msgstr "Readers appear here once they open the link and give a name."
@@ -11062,6 +11377,9 @@ msgstr "Readers see the cover and open the book straight away."
 
 msgid "Readers see the cover and type the code before the book opens."
 msgstr "Readers see the cover and type the code before the book opens."
+
+msgid "Readers start with this size and can still change it in Settings."
+msgstr "Readers start with this size and can still change it in Settings."
 
 msgid "Readers switch between the original and simplified text with the Easy Read toggle."
 msgstr "Readers switch between the original and simplified text with the Easy Read toggle."
@@ -11304,6 +11622,9 @@ msgstr "Release to read the archive"
 msgid "Reload app"
 msgstr "Reload app"
 
+msgid "Reload the preview"
+msgstr "Reload the preview"
+
 msgid "Remove"
 msgstr "Remove"
 
@@ -11524,6 +11845,9 @@ msgstr "Required Fields"
 msgid "Reset"
 msgstr "Reset"
 
+msgid "Reset {label} to the default"
+msgstr "Reset {label} to the default"
+
 msgid "Reset default"
 msgstr "Reset default"
 
@@ -11532,6 +11856,9 @@ msgstr "Reset fonts"
 
 msgid "Reset fonts to default?"
 msgstr "Reset fonts to default?"
+
+msgid "Reset to default"
+msgstr "Reset to default"
 
 msgid "Reset to defaults"
 msgstr "Reset to defaults"
@@ -11818,6 +12145,9 @@ msgstr "Rewrites text before it is read aloud. The text on the page does not cha
 
 msgid "Rewriting the story of this section..."
 msgstr "Rewriting the story of this section..."
+
+msgid "Right"
+msgstr "Right"
 
 msgid "Right after import"
 msgstr "Right after import"
@@ -12136,6 +12466,9 @@ msgstr "School books are split into sections by the AI."
 msgid "School books, novels, guides, and picture books with one picture per page."
 msgstr "School books, novels, guides, and picture books with one picture per page."
 
+msgid "School notebook"
+msgstr "School notebook"
+
 msgid "School textbooks and workbooks"
 msgstr "School textbooks and workbooks"
 
@@ -12217,6 +12550,9 @@ msgstr "Search for a country"
 msgid "Search for a language"
 msgstr "Search for a language"
 
+msgid "Search Google Fonts"
+msgstr "Search Google Fonts"
+
 msgid "Search headings, IDs, or style clusters..."
 msgstr "Search headings, IDs, or style clusters..."
 
@@ -12243,6 +12579,9 @@ msgstr "Search sections..."
 
 msgid "Search settings"
 msgstr "Search settings"
+
+msgid "Search settings, e.g. background"
+msgstr "Search settings, e.g. background"
 
 msgid "Search settings…"
 msgstr "Search settings…"
@@ -12652,6 +12991,9 @@ msgstr "Sets the spelling and the voices."
 msgid "Sets the spelling and the voices. The book isn't translated."
 msgstr "Sets the spelling and the voices. The book isn't translated."
 
+msgid "setting"
+msgstr "setting"
+
 msgid "Setting up"
 msgstr "Setting up"
 
@@ -12689,6 +13031,9 @@ msgstr "Settings made for picture books and tales."
 msgid "Settings made for reports, articles and guides."
 msgstr "Settings made for reports, articles and guides."
 
+msgid "Settings readers may adjust themselves."
+msgstr "Settings readers may adjust themselves."
+
 msgid "Settings were saved. Review replacement again using the updated configuration and page window."
 msgstr "Settings were saved. Review replacement again using the updated configuration and page window."
 
@@ -12709,6 +13054,9 @@ msgstr "Several people converting this book?"
 
 msgid "Shadow"
 msgstr "Shadow"
+
+msgid "Shape and type"
+msgstr "Shape and type"
 
 msgid "Share again"
 msgstr "Share again"
@@ -12857,6 +13205,9 @@ msgstr "Show only entries missing audio"
 msgid "Show only the terms you added manually"
 msgstr "Show only the terms you added manually"
 
+msgid "Show or hide tools like the glossary."
+msgstr "Show or hide tools like the glossary."
+
 msgid "Show page {page} larger"
 msgstr "Show page {page} larger"
 
@@ -12868,6 +13219,9 @@ msgstr "Show reviewer comments, and only the pages that have them"
 
 msgid "Show reviewer validation"
 msgstr "Show reviewer validation"
+
+msgid "Show sizes"
+msgstr "Show sizes"
 
 msgid "Show unchanged"
 msgstr "Show unchanged"
@@ -12884,8 +13238,17 @@ msgstr "Showing only terms you added — click to show all"
 msgid "Shown after page {afterNumber}"
 msgstr "Shown after page {afterNumber}"
 
+msgid "Shown in the reader"
+msgstr "Shown in the reader"
+
+msgid "Side drawer"
+msgstr "Side drawer"
+
 msgid "Side-by-side image and narrative."
 msgstr "Side-by-side image and narrative."
+
+msgid "sidebar"
+msgstr "sidebar"
 
 msgid "Sign"
 msgstr "Sign"
@@ -12992,6 +13355,9 @@ msgstr "Single quiz"
 
 msgid "Single value"
 msgstr "Single value"
+
+msgid "size"
+msgstr "size"
 
 msgid "Size"
 msgstr "Size"
@@ -13636,6 +14002,9 @@ msgstr "Summary Prompt"
 msgid "Sun"
 msgstr "Sun"
 
+msgid "surface"
+msgstr "surface"
+
 msgid "Switch languages in a tap."
 msgstr "Switch languages in a tap."
 
@@ -13659,6 +14028,9 @@ msgstr "Synthesizes narration audio for each page."
 
 msgid "System"
 msgstr "System"
+
+msgid "System default"
+msgstr "System default"
 
 msgid "System Prompt"
 msgstr "System Prompt"
@@ -13798,6 +14170,9 @@ msgstr "Terms, character names, or phrases the judge should preserve or prefer."
 msgid "Test notification"
 msgstr "Test notification"
 
+msgid "text"
+msgstr "text"
+
 msgid "Text"
 msgstr "Text"
 
@@ -13809,6 +14184,9 @@ msgstr "Text & Single Image"
 
 msgid "Text alternatives"
 msgstr "Text alternatives"
+
+msgid "Text and icons"
+msgstr "Text and icons"
 
 msgid "Text Catalog"
 msgstr "Text Catalog"
@@ -13825,6 +14203,15 @@ msgstr "Text normalization"
 
 msgid "Text Normalization"
 msgstr "Text Normalization"
+
+msgid "Text on highlight"
+msgstr "Text on highlight"
+
+msgid "Text on primary"
+msgstr "Text on primary"
+
+msgid "Text on secondary"
+msgstr "Text on secondary"
 
 msgid "Text Only"
 msgstr "Text Only"
@@ -13844,6 +14231,9 @@ msgstr "Text recovered from the page image — this page has no embedded text la
 msgid "Text roles the LLM may assign to text in the content tree. Pruned roles are classified but excluded from rendering."
 msgstr "Text roles the LLM may assign to text in the content tree. Pruned roles are classified but excluded from rendering."
 
+msgid "Text size"
+msgstr "Text size"
+
 msgid "Text sizes"
 msgstr "Text sizes"
 
@@ -13852,6 +14242,9 @@ msgstr "Text sizes apply immediately here — re-export to include them in a dow
 
 msgid "Text sizes saved."
 msgstr "Text sizes saved."
+
+msgid "Text to speech"
+msgstr "Text to speech"
 
 msgid "Text Types"
 msgstr "Text Types"
@@ -14404,14 +14797,24 @@ msgstr "The quick brown fox jumps over the lazy dog 0123456789"
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "The quick brown fox jumps over the lazy dog."
 
+msgid "The reader does not compile. The preview shows the last version that did."
+msgstr "The reader does not compile. The preview shows the last version that did."
+
 msgid "The reader experience"
 msgstr "The reader experience"
+
+#. placeholder {0}: preview.crash
+msgid "The reader interface stopped working: {0}"
+msgstr "The reader interface stopped working: {0}"
 
 msgid "The reader only reads, or colours and draws."
 msgstr "The reader only reads, or colours and draws."
 
 msgid "The reader only reads."
 msgstr "The reader only reads."
+
+msgid "The reader's standard greys, black and white."
+msgstr "The reader's standard greys, black and white."
 
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
@@ -14439,6 +14842,9 @@ msgstr "The same language, so nothing is translated."
 
 msgid "The saved content changed. Your draft is retained. Refresh and review the current versions before retrying."
 msgstr "The saved content changed. Your draft is retained. Refresh and review the current versions before retrying."
+
+msgid "The saved reader design is not valid, so the defaults are shown. Saving replaces it."
+msgstr "The saved reader design is not valid, so the defaults are shown. Saving replaces it."
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "The saved translation review is stale. Run Review again for the visible translations."
@@ -14569,8 +14975,14 @@ msgstr "Their activity type is accepted. Confirm each page to import it as it is
 msgid "Their activity type is missing or unclear, or they fail the accessibility checks for their type. ADT Studio asks about them once these problems are fixed. The repair request includes them, so your AI assistant can fix both at once."
 msgstr "Their activity type is missing or unclear, or they fail the accessibility checks for their type. ADT Studio asks about them once these problems are fixed. The repair request includes them, so your AI assistant can fix both at once."
 
+msgid "theme"
+msgstr "theme"
+
 msgid "Theme"
 msgstr "Theme"
+
+msgid "Theme (light or dark)"
+msgstr "Theme (light or dark)"
 
 msgid "theme appearance dark light colors interface"
 msgstr "theme appearance dark light colors interface"
@@ -14695,6 +15107,9 @@ msgstr "This book has changed since this screen loaded, so the run was not start
 msgid "This book has no images to caption"
 msgstr "This book has no images to caption"
 
+msgid "This book has no pages to preview yet."
+msgstr "This book has no pages to preview yet."
+
 msgid "This book has no pages. Make sure the extraction and storyboard stages produced content before generating {stageName}."
 msgstr "This book has no pages. Make sure the extraction and storyboard stages produced content before generating {stageName}."
 
@@ -14793,6 +15208,9 @@ msgstr "This computer will forget its Cloudflare connection, so you won't be abl
 msgid "This connection isn't available yet."
 msgstr "This connection isn't available yet."
 
+msgid "This design was changed somewhere else since you opened it. Reload the page to see that version, then make your changes again."
+msgstr "This design was changed somewhere else since you opened it. Reload the page to see that version, then make your changes again."
+
 msgid "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 msgstr "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 
@@ -14828,6 +15246,9 @@ msgstr "This image is marked decorative — click to un-mark"
 
 msgid "This image type is not supported. Upload a PNG or JPEG image."
 msgstr "This image type is not supported. Upload a PNG or JPEG image."
+
+msgid "This installation of ADT Studio cannot change the reader yet. Books use the default reader. A book whose reader was designed in another installation cannot be exported here."
+msgstr "This installation of ADT Studio cannot change the reader yet. Books use the default reader. A book whose reader was designed in another installation cannot be exported here."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
@@ -15164,6 +15585,21 @@ msgstr "Too large"
 msgid "Too small"
 msgstr "Too small"
 
+msgid "toolbar"
+msgstr "toolbar"
+
+msgid "Toolbar"
+msgstr "Toolbar"
+
+msgid "Toolbar and panels"
+msgstr "Toolbar and panels"
+
+msgid "Tools"
+msgstr "Tools"
+
+msgid "Top"
+msgstr "Top"
+
 msgid "Top center"
 msgstr "Top center"
 
@@ -15320,6 +15756,9 @@ msgstr "Turn any textbook into an accessible edition — every step of the pipel
 
 msgid "Turn this on to show the Validation review card in Preview and the Reviewer Validation tab in the Validation step."
 msgstr "Turn this on to show the Validation review card in Preview and the Reviewer Validation tab in the Validation step."
+
+msgid "Turned off, the setting leaves the reader's Settings panel and keeps its default."
+msgstr "Turned off, the setting leaves the reader's Settings panel and keeps its default."
 
 msgid "Turning normalization on with {elevenLabsModel} requires an ElevenLabs Enterprise plan. Use \"Off\", or switch to eleven_multilingual_v2 — it normalizes numbers better anyway."
 msgstr "Turning normalization on with {elevenLabsModel} requires an ElevenLabs Enterprise plan. Use \"Off\", or switch to eleven_multilingual_v2 — it normalizes numbers better anyway."
@@ -15705,6 +16144,9 @@ msgstr "Use {0} instead"
 msgid "Use 4 to 12 characters, with no spaces."
 msgstr "Use 4 to 12 characters, with no spaces."
 
+msgid "Use a value from {min} to {max}{unit}."
+msgstr "Use a value from {min} to {max}{unit}."
+
 msgid "Use adjacent text as context"
 msgstr "Use adjacent text as context"
 
@@ -15744,6 +16186,9 @@ msgstr "Use Spread for printed books with facing-page layouts (covers stay solo,
 
 msgid "Use the + between pages to place the quiz"
 msgstr "Use the + between pages to place the quiz"
+
+msgid "Use the default"
+msgstr "Use the default"
 
 msgid "Use the default LLM"
 msgstr "Use the default LLM"
@@ -15810,6 +16255,9 @@ msgstr "Using fallback"
 
 msgid "Using the {sourceName} API key. Enter a key here only to use a different one."
 msgstr "Using the {sourceName} API key. Enter a key here only to use a different one."
+
+msgid "Using the default reader"
+msgstr "Using the default reader"
 
 msgid "usually 1 to 5 minutes"
 msgstr "usually 1 to 5 minutes"
@@ -16132,6 +16580,9 @@ msgstr "What is this book mostly?"
 msgid "What language is the book in?"
 msgstr "What language is the book in?"
 
+msgid "What readers can change"
+msgstr "What readers can change"
+
 msgid "What readers leave on a shared book lands here"
 msgstr "What readers leave on a shared book lands here"
 
@@ -16185,6 +16636,9 @@ msgstr "When enabled, the selected images below are regenerated for every output
 
 msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 msgstr "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
+
+msgid "When open"
+msgstr "When open"
 
 msgid "When readers leave a comment, it lands here first."
 msgstr "When readers leave a comment, it lands here first."

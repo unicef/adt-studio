@@ -23,11 +23,14 @@ export function bookWriterMiddleware(booksDir: string): MiddlewareHandler {
     if (c.req.method === "POST" && suffix === "/recover-copy") return next()
     // These POSTs are preview reads. Math transforms supplied HTML; CSS reads
     // through shared database admission and compiles temporary/in-memory output,
-    // just like its GET counterpart. Neither grants the caller writer authority.
-    // Keep committed pages readable while another page is still rendering.
+    // just like its GET counterpart. The reader compile reads the saved reader
+    // source and fills the derived build cache only. None grants the caller
+    // writer authority. Keep committed pages readable while another page is
+    // still rendering.
     if (c.req.method === "POST" && [
       "/adt-preview/convert-math",
       "/adt-preview/content/tailwind_output.css",
+      "/reader-source/compile",
     ].includes(suffix)) return next()
     // Match #886: admission must not recreate a book after its deletion.
     if (suffix.startsWith("/stages") || suffix.startsWith("/tasks")) return next()

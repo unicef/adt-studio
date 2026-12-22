@@ -660,6 +660,9 @@ msgstr "{elapsed} с"
 msgid "{failed, plural, one {The last update didn't finish for # book — trying again is safe.} other {The last update didn't finish for # books — trying again is safe.}}"
 msgstr "{failed, plural, one {Останнє оновлення не завершилося для # книги — можна безпечно спробувати ще раз.} few {Останнє оновлення не завершилося для # книг — можна безпечно спробувати ще раз.} many {Останнє оновлення не завершилося для # книг — можна безпечно спробувати ще раз.} other {Останнє оновлення не завершилося для # книги — можна безпечно спробувати ще раз.}}"
 
+msgid "{fgLabel} on {bgLabel}: contrast {value}:1 (WCAG AA needs 4.5:1)"
+msgstr "{fgLabel} на {bgLabel}: контраст {value}:1 (для WCAG AA потрібно 4.5:1)"
+
 msgid "{first} and {second}"
 msgstr "{first} і {second}"
 
@@ -698,6 +701,9 @@ msgstr "{label}: розмір на комп'ютері"
 
 msgid "{label} mobile size"
 msgstr "{label}: розмір на телефоні"
+
+msgid "{label} value"
+msgstr "Значення {label}"
 
 msgid "{label}: {said}"
 msgstr "{label}: {said}"
@@ -1285,6 +1291,9 @@ msgstr "Вибраний коментар відкриється тут, пор�
 
 msgid "A drop zone has no accessible name"
 msgstr "Зона перетягування не має доступної назви"
+
+msgid "A feature only appears when the book has content for it."
+msgstr "Функція з’являється, лише якщо в книзі є відповідний вміст."
 
 msgid "A few maps, charts or diagrams."
 msgstr "Кілька карт, діаграм чи схем."
@@ -2649,6 +2658,9 @@ msgstr "Автоприховування"
 msgid "Auto-fill from book context"
 msgstr "Заповнити автоматично за контекстом книги"
 
+msgid "Auto-hide menus"
+msgstr "Автоматично ховати меню"
+
 msgid "Auto-scroll"
 msgstr "Автопрокручування"
 
@@ -2657,6 +2669,9 @@ msgstr "Автоматично адаптує макет до вмісту ко�
 
 msgid "Automatically create quizzes across the whole book at a set frequency."
 msgstr "Автоматично створюйте тести по всій книзі із заданою частотою."
+
+msgid "Autoplay"
+msgstr "Автовідтворення"
 
 msgid "Avg Duration"
 msgstr "Середня тривалість"
@@ -2679,6 +2694,9 @@ msgstr "Назад"
 msgid "Back Cover"
 msgstr "Задня обкладинка"
 
+msgid "Back to all options"
+msgstr "Назад до всіх параметрів"
+
 msgid "Back to beta versions"
 msgstr "Назад до бета-версій"
 
@@ -2700,11 +2718,17 @@ msgstr "Назад до перегляду"
 msgid "Back to Speech overview"
 msgstr "Назад до огляду озвучення"
 
+msgid "Back to the default reader"
+msgstr "Повернутися до типової програми для читання"
+
 msgid "Back to the summary"
 msgstr "Назад до підсумку"
 
 msgid "Back up or transfer the full project including the database, PDF, and all pipeline outputs."
 msgstr "Резервна копія або перенесення проєкту: база даних, PDF і всі результати конвеєра."
+
+msgid "background"
+msgstr "фон"
 
 msgid "Background"
 msgstr "Тло"
@@ -2827,6 +2851,9 @@ msgstr "Великі зображення на більшості сторіно
 msgid "Bit Rate"
 msgstr "Бітрейт"
 
+msgid "Black, white and yellow for low vision."
+msgstr "Чорний, білий і жовтий для людей зі слабким зором."
+
 msgid "Blank reference"
 msgstr "Ідентифікатор пропуску"
 
@@ -2947,6 +2974,12 @@ msgstr "Книги, які ви розділили"
 msgid "Boosts similarity to the original speaker, at some cost in latency."
 msgstr "Підвищує схожість з оригінальним диктором, але трохи збільшує затримку."
 
+msgid "border"
+msgstr "рамка"
+
+msgid "Border"
+msgstr "Рамка"
+
 msgid "Borders"
 msgstr "Рамки"
 
@@ -2961,6 +2994,9 @@ msgstr "Обидві сторінки втратять верстку. Без к
 
 msgid "Both times I read the book, I came to this answer."
 msgstr "Обидва мої прочитання книги привели до цієї відповіді."
+
+msgid "Bottom"
+msgstr "Знизу"
 
 msgid "Bottom center"
 msgstr "Унизу по центру"
@@ -2980,6 +3016,9 @@ msgstr "Гілка"
 msgid "Branch out"
 msgstr "Додатково"
 
+msgid "Brand"
+msgstr "Фірмовий"
+
 msgid "Brazilian PNLD digital work (.zip) with HTML5 content, content.opf and toc.ncx metadata, for submission to the FNDE VALIDE reader."
 msgstr "Цифрове видання для бразильської програми PNLD (.zip) із вмістом HTML5 та метаданими content.opf і toc.ncx — для подання в програму для читання VALIDE від FNDE."
 
@@ -2988,6 +3027,9 @@ msgstr "Окреме значення для цього екрана"
 
 msgid "Brewing a fresh batch of HTML..."
 msgstr "Заварюємо свіжу порцію HTML..."
+
+msgid "Bright and rounded, for younger readers."
+msgstr "Яскравий і заокруглений, для молодших читачів."
 
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Імпортуйте проєкт, частину книги або експорт ADT Web."
@@ -3052,8 +3094,20 @@ msgstr "Пакування сторінок, зображень та аудіо 
 msgid "But the team kept walking up the mountain."
 msgstr "Але команда й далі підіймалася на гору."
 
+msgid "button"
+msgstr "кнопка"
+
 msgid "Button"
 msgstr "Кнопка"
+
+msgid "Button order"
+msgstr "Порядок кнопок"
+
+msgid "Button order and where they sit. You can also drag them on the preview."
+msgstr "Порядок кнопок і їх розташування. Їх також можна перетягувати в попередньому перегляді."
+
+msgid "Buttons"
+msgstr "Кнопки"
 
 msgid "By"
 msgstr "Автор:"
@@ -3093,6 +3147,9 @@ msgstr "Врізка"
 
 msgid "Calls"
 msgstr "Виклики"
+
+msgid "Calm blues with crisp edges."
+msgstr "Спокійні сині відтінки з чіткими краями."
 
 msgid "Can I change it later?"
 msgstr "Чи можна змінити це пізніше?"
@@ -3194,6 +3251,12 @@ msgstr "Описи зображень підвищують доступніст�
 msgid "Captions were generated by AI. Click any caption to edit it, or mark an image as decorative when no caption is needed. Click any image to zoom. Changes are saved as a new version, so you can always roll back."
 msgstr "Описи згенеровано ШІ. Клацніть будь-який опис, щоб відредагувати його, або позначте зображення як декоративне, якщо опис не потрібен. Клацніть зображення, щоб збільшити його. Зміни зберігаються як нова версія, тож завжди можна повернутися до попередньої."
 
+msgid "Card"
+msgstr "Картка"
+
+msgid "Card text"
+msgstr "Текст картки"
+
 msgid "carousel"
 msgstr "карусель"
 
@@ -3235,6 +3298,9 @@ msgstr "Змінити режим поділу на секції?"
 
 msgid "Change the book language?"
 msgstr "Змінити мову книги?"
+
+msgid "Change the main colours."
+msgstr "Змініть основні кольори."
 
 msgid "Change the PDF?"
 msgstr "Замінити PDF?"
@@ -3581,6 +3647,9 @@ msgstr "Закрити"
 msgid "Close edit panel"
 msgstr "Закрити панель редагування"
 
+msgid "Close options"
+msgstr "Закрити параметри"
+
 msgid "Close style editor"
 msgstr "Закрити редактор стилів"
 
@@ -3632,11 +3701,20 @@ msgstr "Згорнути перевірку"
 msgid "Collects all translatable text into a single catalog."
 msgstr "Збирає весь текст, який можна перекласти, в один каталог."
 
+msgid "color"
+msgstr "колір"
+
 msgid "Color"
 msgstr "Колір"
 
 msgid "color-contrast"
 msgstr "color-contrast"
+
+msgid "colour"
+msgstr "колір"
+
+msgid "Colours"
+msgstr "Кольори"
 
 msgid "Column"
 msgstr "Колонка"
@@ -3701,6 +3779,12 @@ msgstr "Порівняти версії"
 
 msgid "Compared with fallback prompt."
 msgstr "Порівняно з типовим промптом."
+
+msgid "Compiling Reader..."
+msgstr "Компіляція програми для читання..."
+
+msgid "Compiling..."
+msgstr "Компіляція..."
 
 msgid "Complete missing cells in a table."
 msgstr "Заповнити порожні клітинки таблиці."
@@ -4077,6 +4161,12 @@ msgstr "Коралові рифи займають менш ніж 1% океан
 msgid "Core Pipeline"
 msgstr "Основний конвеєр"
 
+msgid "corner"
+msgstr "кут"
+
+msgid "Corner radius"
+msgstr "Радіус кутів"
+
 msgid "Correct"
 msgstr "Правильно"
 
@@ -4363,6 +4453,9 @@ msgstr "Власний"
 msgid "Custom activity"
 msgstr "Власне завдання"
 
+msgid "Custom design for this book"
+msgstr "Власний дизайн для цієї книги"
+
 msgid "Custom Instructions"
 msgstr "Власні інструкції"
 
@@ -4380,6 +4473,9 @@ msgstr "Власна секція {index}"
 
 msgid "Custom stylesheet"
 msgstr "Власна таблиця стилів"
+
+msgid "Customize how the reader looks and preview it."
+msgstr "Налаштуйте вигляд програми для читання й перегляньте результат."
 
 msgid "Cut a region out of any page"
 msgstr "Вирізати область із будь-якої сторінки"
@@ -4425,6 +4521,9 @@ msgstr "Зменшити відступ"
 
 msgid "Decrease interval"
 msgstr "Зменшити інтервал"
+
+msgid "Deep teal with warm paper tones."
+msgstr "Глибокий бірюзовий із теплими паперовими відтінками."
 
 msgid "DeepSeek-V3 & R1 reasoning."
 msgstr "DeepSeek-V3 і модель міркувань R1."
@@ -4630,6 +4729,9 @@ msgstr "Щільний текст, таблиці, глосарії. Найкр�
 msgid "Deny"
 msgstr "Deny"
 
+msgid "Describe images"
+msgstr "Опис зображень"
+
 msgid "Describe the activity"
 msgstr "Опишіть завдання"
 
@@ -4798,6 +4900,24 @@ msgstr "Розділіть книгу на рівні діапазони, а п�
 msgid "Do pictures run across two pages?"
 msgstr "Чи є зображення на дві сторінки?"
 
+msgid "dock"
+msgstr "док"
+
+msgid "Dock and panel surface"
+msgstr "Тло дока й панелей"
+
+msgid "Dock and panel text"
+msgstr "Текст дока й панелей"
+
+msgid "Dock and panels"
+msgstr "Док і панелі"
+
+msgid "Dock position"
+msgstr "Розташування дока"
+
+msgid "Dock size"
+msgstr "Розмір дока"
+
 msgid "Does the reader write or mark answers?"
 msgstr "Чи записує або позначає читач відповіді?"
 
@@ -4858,6 +4978,12 @@ msgstr "Перетягніть край або кут, щоб змінити р�
 msgid "Drag it anywhere in this window, or browse your files."
 msgstr "Перетягніть його будь-куди в це вікно або виберіть файл на комп'ютері."
 
+msgid "Drag onto the preview to move it."
+msgstr "Перетягніть на попередній перегляд, щоб перемістити."
+
+msgid "Drag to change the order of the toolbar buttons. Buttons without content in this book stay hidden."
+msgstr "Перетягуйте, щоб змінити порядок кнопок панелі інструментів. Кнопки без вмісту в цій книзі залишаються прихованими."
+
 msgid "Drag to move"
 msgstr "Перетягніть, щоб перемістити"
 
@@ -4866,6 +4992,12 @@ msgstr "Перетягуйте рамки, щоб перемістити їх; �
 
 msgid "Drag vertices to reshape. Click midpoints (+) to add points. Right-click a vertex to remove it."
 msgstr "Перетягуйте вершини, щоб змінити форму. Клацайте середини сторін (+), щоб додавати точки. Клацніть вершину правою кнопкою миші, щоб прибрати її."
+
+msgid "drawer"
+msgstr "висувна панель"
+
+msgid "Drawer side"
+msgstr "Бік висувної панелі"
 
 msgid "Drawn from"
 msgstr "Сторінки-джерела"
@@ -5070,6 +5202,9 @@ msgstr "Легке читання"
 
 msgid "Ecosystem"
 msgstr "Екосистема"
+
+msgid "Edge"
+msgstr "Край екрана"
 
 msgid "Edit"
 msgstr "Редагувати"
@@ -5313,6 +5448,9 @@ msgstr "Експорт EPUB"
 
 msgid "EPUB, PNLD, and WebPub are read-only distribution formats. Re-import the ADT Web ZIP or a Project backup instead."
 msgstr "EPUB, PNLD і WebPub — формати для розповсюдження, доступні лише для читання. Натомість імпортуйте ZIP-файл ADT Web або резервну копію проєкту."
+
+msgid "error"
+msgstr "помилка"
 
 msgid "Error"
 msgstr "Помилка"
@@ -5712,6 +5850,9 @@ msgstr "Без нього діє"
 msgid "Fast, consistent results with no AI cost"
 msgstr "Швидкі й стабільні результати без витрат на ШІ"
 
+msgid "feature"
+msgstr "функція"
+
 msgid "Features"
 msgstr "Функції"
 
@@ -5726,6 +5867,9 @@ msgstr "Не вдалося згенерувати відгуки"
 
 msgid "Fetching the details of your new setup."
 msgstr "Отримуємо відомості про ваші нові налаштування."
+
+msgid "Fewer colours"
+msgstr "Менше кольорів"
 
 msgid "figure"
 msgstr "рисунок"
@@ -5889,14 +6033,26 @@ msgstr "Плоска векторна графіка"
 msgid "Flexible"
 msgstr "Гнучка"
 
+msgid "Floating"
+msgstr "Плаваюча"
+
 msgid "Fluency"
 msgstr "Природність"
 
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Пакет HTML5 для FNDE (.zip)"
 
+msgid "focus"
+msgstr "фокус"
+
+msgid "Focus ring"
+msgstr "Рамка фокуса"
+
 msgid "Folder actions"
 msgstr "Дії з папкою"
+
+msgid "font"
+msgstr "шрифт"
 
 msgid "Font"
 msgstr "Шрифт"
@@ -5906,6 +6062,9 @@ msgstr "Аналіз шрифтів"
 
 msgid "Font Assignment"
 msgstr "Призначення шрифтів"
+
+msgid "Font, text and icon size, and corners."
+msgstr "Шрифт, розмір тексту й значків, кути."
 
 msgid "Fonts"
 msgstr "Шрифти"
@@ -5927,6 +6086,9 @@ msgstr "для"
 #. placeholder {1}: recommendedOption.label
 msgid "For {0}, we recommend {1}."
 msgstr "Для набору «{0}» рекомендуємо варіант «{1}»."
+
+msgid "Forest"
+msgstr "Ліс"
 
 msgid "Foreword"
 msgstr "Передмова"
@@ -6008,6 +6170,9 @@ msgstr "із PDF"
 
 msgid "Front Cover"
 msgstr "Передня обкладинка"
+
+msgid "Full"
+msgstr "Повна"
 
 msgid "Full ADT bundle — HTML pages, images, audio, quizzes, and the compiled web app."
 msgstr "Повний пакет ADT: сторінки HTML, зображення, аудіо, тести й вебзастосунок."
@@ -6359,6 +6524,9 @@ msgstr "Згрупуйте текст і зображення кожної ст�
 msgid "Group items into categories."
 msgstr "Розподілити елементи за категоріями."
 
+msgid "Grouped"
+msgstr "Згруповані"
+
 msgid "Groups image regions into discrete illustrations on each page."
 msgstr "Групує області зображень на кожній сторінці в окремі ілюстрації."
 
@@ -6435,6 +6603,9 @@ msgstr "Приховано, бо приховано його групу"
 msgid "Hidden from screen readers, no caption needed."
 msgstr "Приховано від програм зчитування з екрана, опис не потрібен."
 
+msgid "hide"
+msgstr "приховати"
+
 msgid "Hide"
 msgstr "Приховати"
 
@@ -6465,6 +6636,9 @@ msgstr "Приховати те, що написав ШІ"
 msgid "High"
 msgstr "Високий"
 
+msgid "High contrast"
+msgstr "Висока контрастність"
+
 msgid "High-fidelity, expressive voices with fine-grained cloning support."
 msgstr "Виразні голоси високої якості з підтримкою точного клонування голосу."
 
@@ -6473,6 +6647,9 @@ msgstr "Вищі значення зберігають рівний тон ві�
 
 msgid "Higher values filter out simple or blank images."
 msgstr "Вищі значення відсіюють прості або порожні зображення."
+
+msgid "Highlight (hover, active)"
+msgstr "Виділення (наведення, активний стан)"
 
 msgid "Highlight words"
 msgstr "Підсвічувати слова"
@@ -6524,6 +6701,9 @@ msgstr "Розміщені книги"
 
 msgid "Hosting"
 msgstr "Хостинг"
+
+msgid "hover"
+msgstr "наведення"
 
 msgid "Hover a card to find it in the page and click to pin it — or click anything in the page to edit it here."
 msgstr "Наведіть курсор на картку, щоб знайти її на сторінці, і клацніть, щоб закріпити, — або клацніть будь-який елемент на сторінці, щоб відредагувати його тут."
@@ -6668,6 +6848,18 @@ msgstr "Я читаю кілька сторінок, щоб запропонув
 
 msgid "I've read your book."
 msgstr "Вашу книгу прочитано."
+
+msgid "icon"
+msgstr "значок"
+
+msgid "Icon"
+msgstr "Значок"
+
+msgid "Icon + label"
+msgstr "Значок + підпис"
+
+msgid "Icon size"
+msgstr "Розмір значків"
 
 msgid "Identify the key idea"
 msgstr "Визначте головну думку"
@@ -6985,6 +7177,9 @@ msgstr "Початкова сторінка"
 
 msgid "Input"
 msgstr "Поле введення"
+
+msgid "Input border"
+msgstr "Рамка поля введення"
 
 msgid "Input Tokens"
 msgstr "Токени на вході"
@@ -7403,6 +7598,9 @@ msgstr "Р{0}"
 msgid "L{level}"
 msgstr "Р{level}"
 
+msgid "label"
+msgstr "підпис"
+
 msgid "Label"
 msgstr "Позначка"
 
@@ -7473,6 +7671,9 @@ msgstr "LaTeX перетворено"
 msgid "Launch the app with"
 msgstr "Запустіть застосунок зі змінною середовища"
 
+msgid "layout"
+msgstr "макет"
+
 msgid "Layout"
 msgstr "Макет"
 
@@ -7484,6 +7685,9 @@ msgstr "Макет скопійовано до цієї секції"
 
 msgid "Leading"
 msgstr "Міжряддя"
+
+msgid "Leafy greens, soft corners."
+msgstr "Зелені відтінки листя, м’які кути."
 
 msgid "Learn by doing."
 msgstr "Навчання на практиці."
@@ -7517,6 +7721,9 @@ msgstr "Не задавайте значення, щоб залишити вла
 
 msgid "Leave without finishing?"
 msgstr "Вийти, не завершивши?"
+
+msgid "Left"
+msgstr "Ліворуч"
 
 #. placeholder {0}: thread.version
 msgid "Left on version {0}"
@@ -7594,6 +7801,9 @@ msgstr "Ліла блукала між високими соснами, а її 
 
 msgid "lines"
 msgstr "ряд."
+
+msgid "Lines and focus"
+msgstr "Лінії та фокус"
 
 msgid "Língua Portuguesa - 3° Ano"
 msgstr "Língua Portuguesa - 3° Ano"
@@ -7777,6 +7987,9 @@ msgstr "Завантаження тесту..."
 
 msgid "Loading quizzes..."
 msgstr "Завантаження тестів..."
+
+msgid "Loading reader..."
+msgstr "Завантаження програми для читання..."
 
 msgid "Loading reviewer checklist…"
 msgstr "Завантаження контрольного списку рецензента…"
@@ -8082,6 +8295,9 @@ msgstr "Медичні довідники"
 msgid "Medium"
 msgstr "Середній"
 
+msgid "menu"
+msgstr "меню"
+
 msgid "Merge"
 msgstr "Об'єднати"
 
@@ -8332,6 +8548,9 @@ msgstr "Ще ({hidden})"
 msgid "More actions for {0}"
 msgstr "Інші дії для книги «{0}»"
 
+msgid "More colours"
+msgstr "Більше кольорів"
+
 msgid "More info"
 msgstr "Докладніше"
 
@@ -8392,8 +8611,17 @@ msgstr "Переважно текст"
 msgid "motion animation accessibility"
 msgstr "рух анімація доступність"
 
+msgid "Move {label} down"
+msgstr "Перемістити {label} нижче"
+
+msgid "Move {label} up"
+msgstr "Перемістити {label} вище"
+
 msgid "Move down"
 msgstr "Перемістити вниз"
+
+msgid "Move this panel"
+msgstr "Перемістити цю панель"
 
 msgid "Move up"
 msgstr "Перемістити вгору"
@@ -8424,6 +8652,9 @@ msgstr "Без озвучення"
 
 msgid "Muted by a content type switch in the Speech settings"
 msgstr "Озвучення вимкнено перемикачем типу вмісту в налаштуваннях етапу «Озвучення»"
+
+msgid "Muted text"
+msgstr "Приглушений текст"
 
 msgid "Muted via its source text entry"
 msgstr "Озвучення вимкнено в записі оригінального тексту"
@@ -8521,6 +8752,9 @@ msgstr "потребує оновлення"
 
 msgid "Needs your attention"
 msgstr "Потребує вашої уваги"
+
+msgid "Neutral"
+msgstr "Нейтральна"
 
 msgid "Never"
 msgstr "Безстроково"
@@ -8777,6 +9011,9 @@ msgstr "Шрифтів ще не додано."
 msgid "No fonts found"
 msgstr "Шрифтів не знайдено"
 
+msgid "No fonts match “{query}”."
+msgstr "Немає шрифтів, що відповідають «{query}»."
+
 msgid "No fonts match your search."
 msgstr "За вашим запитом шрифтів не знайдено."
 
@@ -8989,6 +9226,9 @@ msgstr "Це зображення не потребує сегментації"
 
 msgid "No settings match “{query}”"
 msgstr "За запитом «{query}» налаштувань не знайдено"
+
+msgid "No settings match “{query}”."
+msgstr "Немає налаштувань, що відповідають «{query}»."
 
 #. placeholder {0}: query.search
 msgid "No shared book matches “{0}”."
@@ -9312,6 +9552,9 @@ msgstr "Кількість ітерацій уточнення, що викон�
 msgid "OAuth 2.0"
 msgstr "OAuth 2.0"
 
+msgid "Ocean"
+msgstr "Океан"
+
 msgid "of"
 msgstr "із"
 
@@ -9359,6 +9602,15 @@ msgstr "Щодо зображення"
 
 msgid "On import"
 msgstr "Під час імпорту"
+
+msgid "On phones a side rail falls back to a bottom bar."
+msgstr "На телефонах бічна панель замінюється нижньою."
+
+msgid "On phones buttons always show the icon only."
+msgstr "На телефонах кнопки завжди показують лише значок."
+
+msgid "On phones panels always open as a bottom sheet."
+msgstr "На телефонах панелі завжди відкриваються знизу екрана."
 
 msgid "On the marked spot"
 msgstr "Щодо позначеного місця"
@@ -9710,6 +9962,9 @@ msgstr "Необов'язково. Додані тут терміни закрі
 msgid "Optionally translate burned-in text inside images (signs, labels, callouts). Select the images to localize — leaving the list empty keeps images in the source language."
 msgstr "За потреби перекладіть текст, вбудований у зображення (вивіски, написи, виноски). Виберіть зображення для перекладу — якщо залишити список порожнім, зображення залишаться мовою оригіналу."
 
+msgid "Options"
+msgstr "Параметри"
+
 msgid "Options — checked options are the correct answers"
 msgstr "Варіанти — позначені варіанти є правильними відповідями"
 
@@ -9820,6 +10075,9 @@ msgstr "Результати з'являтимуться тут, щойно ви
 
 msgid "Overall page note"
 msgstr "Загальна примітка до сторінки"
+
+msgid "Overlay"
+msgstr "Поверх вмісту"
 
 msgid "Override the models and reasoning effort for this book, task by task. Empty fields inherit Settings → Models; a value set here wins over it, even when the global setting changes later."
 msgstr "Задайте для цієї книги інші моделі й рівень міркувань, окремо для кожного завдання. Порожні поля успадковують значення з «Налаштування → Моделі»; значення, задане тут, має перевагу, навіть якщо загальне налаштування згодом зміниться."
@@ -10168,6 +10426,18 @@ msgstr "Сторінки, правки та згенеровані функці�
 msgid "Pair related items from two groups."
 msgstr "Поєднати пов'язані елементи з двох груп."
 
+msgid "palette"
+msgstr "палітра"
+
+msgid "panel"
+msgstr "панель"
+
+msgid "Panels"
+msgstr "Панелі"
+
+msgid "Panels (contents, glossary, language, settings)"
+msgstr "Панелі (зміст, глосарій, мова, налаштування)"
+
 msgid "Paper Collage"
 msgstr "Паперовий колаж"
 
@@ -10311,6 +10581,9 @@ msgstr "Фотосинтез"
 msgid "photosynthetic, photosynthesizing"
 msgstr "фотосинтетичний, фотосинтезувальний"
 
+msgid "Pick a colour for {label}"
+msgstr "Виберіть колір для {label}"
+
 msgid "Pick a comment to answer it"
 msgstr "Виберіть коментар, щоб відповісти на нього"
 
@@ -10328,6 +10601,12 @@ msgstr "Виберіть постачальника для підключенн�
 
 msgid "Pick a range if you only need some of them."
 msgstr "Виберіть діапазон, якщо потрібні лише деякі з них."
+
+msgid "Pick a ready-made look."
+msgstr "Виберіть готовий вигляд."
+
+msgid "Pick a size or type your own, e.g. 17px. For the menus and panels; the book pages keep their own size."
+msgstr "Виберіть розмір або введіть власний, наприклад 17px. Це для меню й панелей; сторінки книги зберігають власний розмір."
 
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Виберіть секцію-джерело. Її макет буде застосовано до цієї секції, а вміст і data-id цієї секції збережуться."
@@ -10463,6 +10742,9 @@ msgstr "Відтворювати звук"
 msgid "Play video"
 msgstr "Відтворити відео"
 
+msgid "Playful"
+msgstr "Грайлива"
+
 msgid "Please wait for the current operation to finish"
 msgstr "Зачекайте, доки завершиться поточна операція"
 
@@ -10490,11 +10772,17 @@ msgstr "Спливні визначення"
 msgid "Pop-ups where supported, plus browsable glossary pages in the book."
 msgstr "Спливні визначення там, де вони підтримуються, а також сторінки глосарію в самій книзі."
 
+msgid "Popover"
+msgstr "Спливне вікно"
+
 msgid "Popular"
 msgstr "Популярні"
 
 msgid "Portuguese (BR)"
 msgstr "Португальська (Бразилія)"
+
+msgid "position"
+msgstr "розташування"
 
 msgid "Position"
 msgstr "Розташування"
@@ -10778,6 +11066,9 @@ msgstr "Видобування тексту, зображень і структ�
 msgid "Pulls the book's metadata — title, author, language — from the PDF."
 msgstr "Отримує з PDF метадані книги — назву, автора, мову."
 
+msgid "Push"
+msgstr "Зсув вмісту"
+
 msgid "Put a private copy online. Readers open it in their browser — nothing to install."
 msgstr "Розмістіть приватну копію онлайн. Читачі відкривають її у браузері — нічого встановлювати не потрібно."
 
@@ -10897,6 +11188,9 @@ msgstr "Ці тести згенерував ШІ на основі сторін
 msgid "Quote"
 msgstr "Цитата"
 
+msgid "radius"
+msgstr "радіус"
+
 msgid "Radius"
 msgstr "Радіус"
 
@@ -10981,6 +11275,9 @@ msgstr "Читання вголос"
 msgid "Read-Aloud Content"
 msgstr "Вміст для читання вголос"
 
+msgid "Read-aloud highlight"
+msgstr "Виділення під час читання вголос"
+
 msgid "Read-only"
 msgstr "Лише для читання"
 
@@ -10990,8 +11287,23 @@ msgstr "Доступні для читання версії, що ввійдут
 msgid "Reader"
 msgstr "Читач"
 
+msgid "Reader can change"
+msgstr "Читач може змінювати"
+
+msgid "Reader design is not available in this version"
+msgstr "Дизайн програми для читання недоступний у цій версії"
+
 msgid "Reader Highlighting"
 msgstr "Підсвічування тексту"
+
+msgid "Reader options"
+msgstr "Параметри програми для читання"
+
+msgid "Reader preview"
+msgstr "Попередній перегляд програми для читання"
+
+msgid "Reader tools"
+msgstr "Інструменти для читання"
 
 msgid "Reader View"
 msgstr "Вигляд для читача"
@@ -11010,6 +11322,9 @@ msgstr "Читачі"
 
 msgid "Readers already see your latest edits."
 msgstr "Читачі вже бачать ваші останні правки."
+
+msgid "Readers always see this size."
+msgstr "Читачі завжди бачать цей розмір."
 
 msgid "Readers appear here once they open the link and give a name."
 msgstr "Читачі з'являться тут, щойно відкриють посилання та вкажуть ім'я."
@@ -11063,6 +11378,9 @@ msgstr "Читачі бачать обкладинку й одразу відк�
 
 msgid "Readers see the cover and type the code before the book opens."
 msgstr "Читачі бачать обкладинку й вводять код, перш ніж книга відкриється."
+
+msgid "Readers start with this size and can still change it in Settings."
+msgstr "Читачі починають із цим розміром і можуть змінити його в налаштуваннях."
 
 msgid "Readers switch between the original and simplified text with the Easy Read toggle."
 msgstr "Читачі перемикаються між оригінальним і спрощеним текстом за допомогою перемикача «Легке читання»."
@@ -11305,6 +11623,9 @@ msgstr "Відпустіть, щоб прочитати архів"
 msgid "Reload app"
 msgstr "Перезавантажити застосунок"
 
+msgid "Reload the preview"
+msgstr "Перезавантажити попередній перегляд"
+
 msgid "Remove"
 msgstr "Прибрати"
 
@@ -11525,6 +11846,9 @@ msgstr "Обов'язкові поля"
 msgid "Reset"
 msgstr "Скинути"
 
+msgid "Reset {label} to the default"
+msgstr "Скинути {label} до типового значення"
+
 msgid "Reset default"
 msgstr "Скинути до типових"
 
@@ -11533,6 +11857,9 @@ msgstr "Скинути шрифти"
 
 msgid "Reset fonts to default?"
 msgstr "Скинути шрифти до типових?"
+
+msgid "Reset to default"
+msgstr "Скинути до типових"
 
 msgid "Reset to defaults"
 msgstr "Скинути до типових значень"
@@ -11819,6 +12146,9 @@ msgstr "Переписує текст перед читанням уголос. 
 
 msgid "Rewriting the story of this section..."
 msgstr "Переписуємо історію цієї секції..."
+
+msgid "Right"
+msgstr "Праворуч"
 
 msgid "Right after import"
 msgstr "Одразу після імпорту"
@@ -12137,6 +12467,9 @@ msgstr "Навчальні книги ШІ ділить на секції."
 msgid "School books, novels, guides, and picture books with one picture per page."
 msgstr "Навчальні книги, романи, посібники, а також книжки-картинки з одним зображенням на сторінку."
 
+msgid "School notebook"
+msgstr "Шкільний зошит"
+
 msgid "School textbooks and workbooks"
 msgstr "Шкільні підручники та робочі зошити"
 
@@ -12218,6 +12551,9 @@ msgstr "Пошук країни"
 msgid "Search for a language"
 msgstr "Пошук мови"
 
+msgid "Search Google Fonts"
+msgstr "Пошук у Google Fonts"
+
 msgid "Search headings, IDs, or style clusters..."
 msgstr "Пошук заголовків, ID або кластерів стилю..."
 
@@ -12244,6 +12580,9 @@ msgstr "Пошук секцій..."
 
 msgid "Search settings"
 msgstr "Пошук налаштувань"
+
+msgid "Search settings, e.g. background"
+msgstr "Пошук налаштувань, наприклад фон"
 
 msgid "Search settings…"
 msgstr "Пошук налаштувань…"
@@ -12653,6 +12992,9 @@ msgstr "Визначає правопис і голоси."
 msgid "Sets the spelling and the voices. The book isn't translated."
 msgstr "Визначає правопис і голоси. Книга не перекладається."
 
+msgid "setting"
+msgstr "налаштування"
+
 msgid "Setting up"
 msgstr "Налаштування"
 
@@ -12690,6 +13032,9 @@ msgstr "Налаштування для книжок-картинок і каз�
 msgid "Settings made for reports, articles and guides."
 msgstr "Налаштування для звітів, статей і посібників."
 
+msgid "Settings readers may adjust themselves."
+msgstr "Налаштування, які читачі можуть змінювати самі."
+
 msgid "Settings were saved. Review replacement again using the updated configuration and page window."
 msgstr "Налаштування збережено. Перевірте заміну ще раз з урахуванням оновленої конфігурації та діапазону сторінок."
 
@@ -12710,6 +13055,9 @@ msgstr "Цю книгу конвертуватимуть кілька людей
 
 msgid "Shadow"
 msgstr "Тінь"
+
+msgid "Shape and type"
+msgstr "Форма й шрифт"
 
 msgid "Share again"
 msgstr "Поділитися знову"
@@ -12858,6 +13206,9 @@ msgstr "Показати лише записи без аудіо"
 msgid "Show only the terms you added manually"
 msgstr "Показати лише терміни, які ви додали вручну"
 
+msgid "Show or hide tools like the glossary."
+msgstr "Показуйте або приховуйте інструменти, як-от глосарій."
+
 msgid "Show page {page} larger"
 msgstr "Збільшити сторінку {page}"
 
@@ -12869,6 +13220,9 @@ msgstr "Показати коментарі рецензентів і лише �
 
 msgid "Show reviewer validation"
 msgstr "Показати перевірку рецензентом"
+
+msgid "Show sizes"
+msgstr "Показати розміри"
 
 msgid "Show unchanged"
 msgstr "Показати незмінене"
@@ -12885,8 +13239,17 @@ msgstr "Показано лише додані вами терміни — кл�
 msgid "Shown after page {afterNumber}"
 msgstr "Показується після сторінки {afterNumber}"
 
+msgid "Shown in the reader"
+msgstr "Показується в програмі для читання"
+
+msgid "Side drawer"
+msgstr "Бічна висувна панель"
+
 msgid "Side-by-side image and narrative."
 msgstr "Зображення й розповідь поруч."
+
+msgid "sidebar"
+msgstr "бічна панель"
 
 msgid "Sign"
 msgstr "Жестова мова"
@@ -12993,6 +13356,9 @@ msgstr "Окремий тест"
 
 msgid "Single value"
 msgstr "Одне значення"
+
+msgid "size"
+msgstr "розмір"
 
 msgid "Size"
 msgstr "Розмір"
@@ -13637,6 +14003,9 @@ msgstr "Промпт короткого викладу"
 msgid "Sun"
 msgstr "Сонце"
 
+msgid "surface"
+msgstr "поверхня"
+
 msgid "Switch languages in a tap."
 msgstr "Перемикайте мову одним дотиком."
 
@@ -13660,6 +14029,9 @@ msgstr "Синтезує озвучення кожної сторінки."
 
 msgid "System"
 msgstr "Системна"
+
+msgid "System default"
+msgstr "Системний типовий"
 
 msgid "System Prompt"
 msgstr "Системний промпт"
@@ -13799,6 +14171,9 @@ msgstr "Терміни, імена персонажів або фрази, як�
 msgid "Test notification"
 msgstr "Тестове сповіщення"
 
+msgid "text"
+msgstr "текст"
+
 msgid "Text"
 msgstr "Текст"
 
@@ -13810,6 +14185,9 @@ msgstr "Текст і одне зображення"
 
 msgid "Text alternatives"
 msgstr "Текстові альтернативи"
+
+msgid "Text and icons"
+msgstr "Текст і значки"
 
 msgid "Text Catalog"
 msgstr "Каталог текстів"
@@ -13826,6 +14204,15 @@ msgstr "Нормалізація тексту"
 
 msgid "Text Normalization"
 msgstr "Нормалізація тексту"
+
+msgid "Text on highlight"
+msgstr "Текст на виділенні"
+
+msgid "Text on primary"
+msgstr "Текст на основному"
+
+msgid "Text on secondary"
+msgstr "Текст на додатковому"
 
 msgid "Text Only"
 msgstr "Лише текст"
@@ -13845,6 +14232,9 @@ msgstr "Текст відновлено із зображення сторінк
 msgid "Text roles the LLM may assign to text in the content tree. Pruned roles are classified but excluded from rendering."
 msgstr "Ролі, які LLM може призначати тексту в дереві вмісту. Вилучені ролі класифікуються, але не потрапляють у верстку."
 
+msgid "Text size"
+msgstr "Розмір тексту"
+
 msgid "Text sizes"
 msgstr "Розміри тексту"
 
@@ -13853,6 +14243,9 @@ msgstr "Тут розміри тексту застосовуються одра
 
 msgid "Text sizes saved."
 msgstr "Розміри тексту збережено."
+
+msgid "Text to speech"
+msgstr "Синтез мовлення"
 
 msgid "Text Types"
 msgstr "Типи тексту"
@@ -14405,14 +14798,24 @@ msgstr "Чуєш їх, доцю, га? Кумедна ж ти, прощайся 
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "Швидка руда лисиця стрибає через ледачого пса."
 
+msgid "The reader does not compile. The preview shows the last version that did."
+msgstr "Програма для читання не компілюється. Попередній перегляд показує останню версію, яка скомпілювалася."
+
 msgid "The reader experience"
 msgstr "Можливості для читача"
+
+#. placeholder {0}: preview.crash
+msgid "The reader interface stopped working: {0}"
+msgstr "Інтерфейс програми для читання перестав працювати: {0}"
 
 msgid "The reader only reads, or colours and draws."
 msgstr "Читач лише читає або розфарбовує і малює."
 
 msgid "The reader only reads."
 msgstr "Читач лише читає."
+
+msgid "The reader's standard greys, black and white."
+msgstr "Стандартні сірі, чорний і білий кольори програми для читання."
 
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "Запит на відновлення недійсний. Перевірте книгу ще раз і явно підтвердьте версії, яких це стосується."
@@ -14440,6 +14843,9 @@ msgstr "Мова та сама, тож нічого не перекладаєт�
 
 msgid "The saved content changed. Your draft is retained. Refresh and review the current versions before retrying."
 msgstr "Збережений вміст змінився. Вашу чернетку збережено. Оновіть дані й перегляньте поточні версії, перш ніж повторювати спробу."
+
+msgid "The saved reader design is not valid, so the defaults are shown. Saving replaces it."
+msgstr "Збережений дизайн програми для читання недійсний, тому показано типові значення. Збереження замінить його."
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "Збережена перевірка перекладу застаріла. Знову запустіть перевірку видимих перекладів."
@@ -14570,8 +14976,14 @@ msgstr "Їхній тип завдання прийнято. Підтвердь�
 msgid "Their activity type is missing or unclear, or they fail the accessibility checks for their type. ADT Studio asks about them once these problems are fixed. The repair request includes them, so your AI assistant can fix both at once."
 msgstr "Тип завдання в них не вказано або він нечіткий, або ж вони не проходять перевірки доступності для свого типу. ADT Studio запитає про них, коли ці проблеми буде виправлено. Їх уже включено до запиту на виправлення, тож ваш ШІ-помічник може виправити все одразу."
 
+msgid "theme"
+msgstr "тема"
+
 msgid "Theme"
 msgstr "Тема"
+
+msgid "Theme (light or dark)"
+msgstr "Тема (світла чи темна)"
 
 msgid "theme appearance dark light colors interface"
 msgstr "тема вигляд темна світла кольори інтерфейс"
@@ -14696,6 +15108,9 @@ msgstr "Після відкриття цього екрана книга змі�
 msgid "This book has no images to caption"
 msgstr "У цій книзі немає зображень, які потрібно описати"
 
+msgid "This book has no pages to preview yet."
+msgstr "У цій книзі ще немає сторінок для попереднього перегляду."
+
 msgid "This book has no pages. Make sure the extraction and storyboard stages produced content before generating {stageName}."
 msgstr "У цій книзі немає сторінок. Переконайтеся, що етапи «Видобування» та «Розкадрування» створили вміст, перш ніж запускати етап «{stageName}»."
 
@@ -14794,6 +15209,9 @@ msgstr "Цей комп'ютер забуде підключення до Cloudf
 msgid "This connection isn't available yet."
 msgstr "Це підключення ще недоступне."
 
+msgid "This design was changed somewhere else since you opened it. Reload the page to see that version, then make your changes again."
+msgstr "Цей дизайн змінили деінде після того, як ви його відкрили. Перезавантажте сторінку, щоб побачити ту версію, а потім внесіть зміни ще раз."
+
 msgid "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 msgstr "Цей текст для легкого читання спільний для кількох секцій. Якщо його зберегти, оновляться всі секції, що на нього посилаються, зокрема й ті, що поза поточним фільтром."
 
@@ -14829,6 +15247,9 @@ msgstr "Це зображення позначено як декоративне
 
 msgid "This image type is not supported. Upload a PNG or JPEG image."
 msgstr "Цей тип зображення не підтримується. Завантажте зображення PNG або JPEG."
+
+msgid "This installation of ADT Studio cannot change the reader yet. Books use the default reader. A book whose reader was designed in another installation cannot be exported here."
+msgstr "Ця інсталяція ADT Studio поки не може змінювати програму для читання. Книги використовують типову програму для читання. Книгу, програму для читання якої оформлено в іншій інсталяції, тут не можна експортувати."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Це попередній перегляд параметрів, які ви вибрали для книги. Кожен параметр по-своєму впливає на перегляд."
@@ -15165,6 +15586,21 @@ msgstr "Завелике"
 msgid "Too small"
 msgstr "Замале"
 
+msgid "toolbar"
+msgstr "панель інструментів"
+
+msgid "Toolbar"
+msgstr "Панель інструментів"
+
+msgid "Toolbar and panels"
+msgstr "Панель інструментів і панелі"
+
+msgid "Tools"
+msgstr "Інструменти"
+
+msgid "Top"
+msgstr "Угорі"
+
 msgid "Top center"
 msgstr "Угорі по центру"
 
@@ -15321,6 +15757,9 @@ msgstr "Перетворіть будь-який підручник на дос�
 
 msgid "Turn this on to show the Validation review card in Preview and the Reviewer Validation tab in the Validation step."
 msgstr "Увімкніть, щоб показувати картку «Перевірка» на етапі «Перегляд» і вкладку «Перевірка рецензентом» на етапі «Перевірка»."
+
+msgid "Turned off, the setting leaves the reader's Settings panel and keeps its default."
+msgstr "Якщо вимкнено, налаштування зникає з панелі «Налаштування» програми для читання й зберігає типове значення."
 
 msgid "Turning normalization on with {elevenLabsModel} requires an ElevenLabs Enterprise plan. Use \"Off\", or switch to eleven_multilingual_v2 — it normalizes numbers better anyway."
 msgstr "Щоб увімкнути нормалізацію з моделлю {elevenLabsModel}, потрібен план ElevenLabs Enterprise. Виберіть «Вимкнено» або перейдіть на eleven_multilingual_v2 — вона й так краще нормалізує числа."
@@ -15706,6 +16145,9 @@ msgstr "Використати натомість {0}"
 msgid "Use 4 to 12 characters, with no spaces."
 msgstr "Використовуйте від 4 до 12 символів без пробілів."
 
+msgid "Use a value from {min} to {max}{unit}."
+msgstr "Використовуйте значення від {min} до {max}{unit}."
+
 msgid "Use adjacent text as context"
 msgstr "Використовувати сусідній текст як контекст"
 
@@ -15745,6 +16187,9 @@ msgstr "Вибирайте «Розворот» для друкованих кн
 
 msgid "Use the + between pages to place the quiz"
 msgstr "Натисніть + між сторінками, щоб розмістити тест"
+
+msgid "Use the default"
+msgstr "Використовувати типове"
 
 msgid "Use the default LLM"
 msgstr "Використовувати типову LLM"
@@ -15811,6 +16256,9 @@ msgstr "Типовий промпт"
 
 msgid "Using the {sourceName} API key. Enter a key here only to use a different one."
 msgstr "Використовується ключ API постачальника {sourceName}. Введіть ключ тут, лише якщо хочете використовувати інший."
+
+msgid "Using the default reader"
+msgstr "Використовується типова програма для читання"
 
 msgid "usually 1 to 5 minutes"
 msgstr "зазвичай від 1 до 5 хвилин"
@@ -16133,6 +16581,9 @@ msgstr "Що це переважно за книга?"
 msgid "What language is the book in?"
 msgstr "Якою мовою написано книгу?"
 
+msgid "What readers can change"
+msgstr "Що можуть змінювати читачі"
+
 msgid "What readers leave on a shared book lands here"
 msgstr "Сюди потрапляє все, що читачі залишають у книзі, якою ви поділилися"
 
@@ -16186,6 +16637,9 @@ msgstr "Якщо ввімкнено, на етапі «Мова» вибрані
 
 msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 msgstr "Якщо ввімкнено, часові мітки слів обчислюються автоматично під час генерування озвучення, щоб програма для читання могла підсвічувати слова, коли вони звучать. Якщо вимкнено, часові мітки можна обчислити вручну на екрані «Озвучення»."
+
+msgid "When open"
+msgstr "Коли відкрито"
 
 msgid "When readers leave a comment, it lands here first."
 msgstr "Коли читачі залишають коментар, він спершу з'являється тут."

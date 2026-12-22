@@ -2,7 +2,10 @@
  * App config atoms — backed by `assets/config.json` fetched on boot.
  * The shape mirrors what the legacy runtime stashed on `window.appConfig`.
  */
+import { atom } from "jotai"
+import type { ReaderCustomizableSetting, ReaderUi } from "@adt/types/reader-ui"
 import { ephemeralAtom } from "@/shared/state/persist"
+import { readerUiAtom } from "@/shared/state/ui.atoms"
 
 export interface AppFeatures {
   signLanguage?: boolean
@@ -76,6 +79,11 @@ export interface AppConfig {
   analytics?: AppAnalytics
   defaultSettings?: DefaultSettings
   lockedSettings?: LockableSetting[]
+  /**
+   * Reader chrome design from the versioned `src/reader-ui.json` (Studio Reader step:
+   * colours, radius, font, dock + panel layout). See `@adt/types/reader-ui`.
+   */
+  readerUi?: ReaderUi
 }
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -85,9 +93,25 @@ const DEFAULT_CONFIG: AppConfig = {
 
 export const appConfigAtom = ephemeralAtom<AppConfig>(DEFAULT_CONFIG)
 
+/** The book's features minus the ones the author hid in the Reader step. */
+export const appFeaturesAtom = atom<AppFeatures>((get) => {
+  const features = get(appConfigAtom).features
+  const hidden = get(readerUiAtom)?.features?.hidden ?? []
+  if (hidden.length === 0) return features
+  return { ...features, ...Object.fromEntries(hidden.map((key) => [key, false])) }
+})
+
+/** Settings the author locked in the Reader step: Settings shows no control for them. */
+export const readerLockedSettingsAtom = atom<ReadonlySet<ReaderCustomizableSetting>>(
+  (get) => new Set(get(readerUiAtom)?.features?.locked ?? []),
+)
+
 export function isSettingLocked(
   config: AppConfig,
   key: LockableSetting,
 ): boolean {
+  // A book whose author designed the reader layout ships that layout only.
+  if (key === "dockLayout" && config.readerUi?.layout) return true
+  if (config.readerUi?.features?.locked?.some((setting) => setting === key)) return true
   return config.lockedSettings?.includes(key) === true
 }

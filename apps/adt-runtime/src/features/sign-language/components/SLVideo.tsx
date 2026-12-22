@@ -1,7 +1,7 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { X } from "lucide-react"
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
-import { appConfigAtom } from "@/shared/state/config.atoms"
+import { appFeaturesAtom } from "@/shared/state/config.atoms"
 import { signLanguageModeAtom, slVideoPositionAtom } from "@/shared/state/ui.atoms"
 import { currentLanguageAtom } from "@/features/language/state/language.atoms"
 import { currentPageSignLanguageVideoAtom } from "@/features/sign-language/state/sign-language.atoms"
@@ -16,7 +16,7 @@ interface Position {
 }
 
 export function SLVideo() {
-  const features = useAtomValue(appConfigAtom).features
+  const features = useAtomValue(appFeaturesAtom)
   const slMode = useAtomValue(signLanguageModeAtom)
   const setSlMode = useSetAtom(signLanguageModeAtom)
   const videoFilename = useAtomValue(currentPageSignLanguageVideoAtom)

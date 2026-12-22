@@ -3,6 +3,8 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import type { Root } from "postcss"
+import { parseReaderStylesheet } from "./reader-runtime/stylesheet.js"
 
 /**
  * Tailwind v4 resolves `@import "tailwindcss"` relative to the postcss `from`
@@ -17,6 +19,7 @@ export async function buildTailwindCss(
   adtDir: string,
   webAssetsDir: string,
   typographyCss?: string,
+  readerGlobalsCss?: string,
 ): Promise<void> {
   const outputPath = path.join(adtDir, "content", "tailwind_output.css")
   // The .adt-* rules live in @layer components, so they default the role sizes
@@ -26,7 +29,7 @@ export async function buildTailwindCss(
   // Use a pre-built stylesheet if webAssetsDir has one. No current build
   // generates it: Electron and Docker both compile the CSS per book below.
   const preBuilt = path.join(webAssetsDir, "tailwind_output.css")
-  if (fs.existsSync(preBuilt)) {
+  if (readerGlobalsCss === undefined && fs.existsSync(preBuilt)) {
     fs.copyFileSync(preBuilt, outputPath)
     if (suffix) fs.appendFileSync(outputPath, suffix)
     return
@@ -53,7 +56,7 @@ export async function buildTailwindCss(
   ].join("\n")
 
   const result = await postcss([tailwindcss({ base: adtDir })]).process(
-    `${sourceDirectives}\n${inputCss}`,
+    await tailwindInput(sourceDirectives, inputCss, readerGlobalsCss),
     { from: TAILWIND_VIRTUAL_FROM },
   )
 
@@ -65,6 +68,14 @@ export function toPosix(p: string): string {
   return p.replace(/\\/g, "/")
 }
 
+async function tailwindInput(sourceDirectives: string, baseCss: string, readerGlobalsCss: string | undefined): Promise<string | Root> {
+  if (readerGlobalsCss === undefined) return `${sourceDirectives}\n${baseCss}`
+  const postcss = (await import("postcss")).default
+  const root = await parseReaderStylesheet(readerGlobalsCss)
+  root.prepend(postcss.parse(sourceDirectives).nodes)
+  return root
+}
+
 /**
  * Build Tailwind CSS for preview and return the CSS string.
  * Scans the given content HTML plus all web asset files for used classes.
@@ -73,6 +84,7 @@ export async function buildPreviewTailwindCss(
   contentHtml: string,
   webAssetsDir: string,
   typographyCss?: string,
+  reader?: { inputCss?: string; bundlePath: string },
 ): Promise<string> {
   const postcss = (await import("postcss")).default
   const tailwindcss = (await import("@tailwindcss/postcss")).default
@@ -94,12 +106,12 @@ export async function buildPreviewTailwindCss(
   const sourceDirectives = [
     `@source "${toPosix(tempHtml)}";`,
     `@source "${toPosix(path.resolve(webAssetsDir, "../../apps/adt-runtime/src"))}";`,
-    `@source "${toPosix(path.join(webAssetsDir, "base.bundle.min.js"))}";`,
+    `@source "${toPosix(reader?.bundlePath ?? path.join(webAssetsDir, "base.bundle.min.js"))}";`,
   ].join("\n")
 
   try {
     const result = await postcss([tailwindcss({ base: webAssetsDir })]).process(
-      `${sourceDirectives}\n${inputCss}`,
+      await tailwindInput(sourceDirectives, inputCss, reader?.inputCss),
       { from: TAILWIND_VIRTUAL_FROM },
     )
     // .adt-* size rules ship in @layer components — text-* utilities keep priority.

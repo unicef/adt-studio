@@ -403,6 +403,31 @@ export async function bundleBookFontsIntoCss(
   return bundled
 }
 
+/** Bundle the Google font chosen for the reader interface (reader-ui.json `google_font`) into assets/fonts.css. */
+export async function bundleReaderFontIntoCss(
+  adtDir: string,
+  family: string,
+  cacheDir: string,
+  fetchers?: FontsCacheFetchers,
+): Promise<boolean> {
+  const cssPath = path.join(adtDir, "assets", "fonts.css")
+  if (!fs.existsSync(cssPath)) return false
+  const { cached, failed } = await ensureGoogleFontsCached([family], cacheDir, fetchers)
+  if (failed.length > 0) {
+    throw new Error(`The reader font ${family} could not be downloaded: ${failed[0].error}`)
+  }
+  const entry = cached[0]
+  if (!entry) return false
+  const outFontsDir = path.join(adtDir, "assets", "fonts")
+  fs.mkdirSync(outFontsDir, { recursive: true })
+  const rules = entry.faces.map((face) => {
+    fs.copyFileSync(path.join(entry.dir, face.file), path.join(outFontsDir, face.file))
+    return fontFaceRule(family, face, face.file)
+  })
+  fs.appendFileSync(cssPath, `\n\n/* Reader interface font */\n${rules.join("\n")}\n`)
+  return true
+}
+
 function resolveFontFiles(
   font: BookFont,
   opts: BundleBookFontsOptions,

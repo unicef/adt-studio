@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@adt/types": "workspace:*",
+    "@atlaskit/pragmatic-drag-and-drop": "^1.8.1",
     "@lingui/conf": "^6.4.0",
     "@lingui/core": "^6.4.0",
     "@lingui/format-po": "^6.4.0",

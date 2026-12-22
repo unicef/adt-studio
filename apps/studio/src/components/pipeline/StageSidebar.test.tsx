@@ -180,6 +180,11 @@ vi.mock("@/hooks/use-sign-language-videos", () => ({
   useSignLanguageVideos: () => ({ data: { videos: [] } }),
 }))
 
+const readerCustomizedMock = vi.fn(() => false)
+vi.mock("./stages/reader/hooks/use-reader-customized", () => ({
+  useReaderCustomized: () => readerCustomizedMock(),
+}))
+
 vi.mock("@/hooks/use-stage-missing-counts", () => ({
   useStageMissingCounts: () => ({ translate: 0, speech: 0 }),
 }))
@@ -245,6 +250,19 @@ describe("StageSidebar — sharing row", () => {
     expect(screen.queryByTitle(/comments? waiting for you/)).toBeNull()
     const row = screen.getByTitle("Sharing")
     expect(row.querySelector(".bg-indigo-600")).toBeNull()
+  })
+})
+
+describe("StageSidebar — reader row", () => {
+  it("fills the disc once the book has its own reader design", async () => {
+    const { StageSidebar } = await import("./components/StageSidebar")
+    const view = render(<StageSidebar bookLabel="my-book" activeStep="book" />)
+    expect(screen.getByTitle("Reader").querySelector(".bg-purple-600")).toBeNull()
+
+    readerCustomizedMock.mockReturnValue(true)
+    view.rerender(<StageSidebar bookLabel="my-book" activeStep="book" />)
+    expect(screen.getByTitle("Reader").querySelector(".bg-purple-600")).not.toBeNull()
+    readerCustomizedMock.mockReturnValue(false)
   })
 })
 
