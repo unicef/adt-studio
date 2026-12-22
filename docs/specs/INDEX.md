@@ -11,7 +11,7 @@ already holds its number — check both before taking one
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
 | SPEC-0001 | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1 |
-| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1   |
+| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: approved |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
 | SPEC-0005 | Acceptance harness over the acceptance set                      | draft  | TBD         | Block 1   |
@@ -26,8 +26,31 @@ already holds its number — check both before taking one
 
 SPEC-0002 was approved by @elasticsounds on 2026-11-01 within its agreed scope and
 explicit deferrals; see its [approval and follow-up record](SPEC-0002-manual-edit-preservation.md#approval-and-follow-up--2026-11-01).
-PR #880 still requires independent non-author human approval, green CI and the
-existing #884-before-#880 merge order. This is not release verification.
+Live checkpoint on 2026-12-06: PR #880 merged on 2026-11-02 and PR #884 merged on
+2026-11-23. Earlier pending-review and #884-before-#880 ordering statements are
+historical, not the current PR state or evidence that their order was followed.
+This is not release verification.
+
+The [#1204 Storyboard rerun amendment](SPEC-0002-manual-edit-preservation.md#storyboard-rerun-amendment--draft-2026-12-06)
+is separately **approved**, as recorded in its `amendments` front matter.
+[Alexey’s technical approval](https://github.com/unicef/adt-studio/pull/1310#pullrequestreview-6446164248)
+covers `85c7d311c`; [Elias accepted the edited attribution/summary](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7923989171)
+and [gave product sign-off](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664)
+with the single translated layout-switch cost disclosure now included. Both Settings
+decisions and the scoped layout-save exception are accepted. These approvals are
+separate from the original SPEC-0002 approval; their exact reviewed head and
+follow-up are recorded in the amendment, without claiming approval of a later commit.
+
+All 35 SB implementation criteria remain unchecked. #1310 remains the documentation
+PR and #1312 the separate draft implementation; this status records a contract,
+not app completion or release certification. Final-head CI and applicable non-author
+review still govern the serialized merge. #1310 lands before #1309, retaining the
+union of AGENTS/INDEX changes; approval metadata does not activate implementation.
+
+Preservation and reuse retain separate ownership/code, but **must reach users in
+the same release**: merge #1310→#1312→#1309→#1313, with no beta between the
+implementations. Confirm the release hold before #1312 merges. No release verification
+or issue closure follows from this documentation revision.
 
 SPEC-0001 product clarifications were ratified in October 16 review Note 7; its
 status remains `in-review` pending integration approval and final historical-book
