@@ -578,10 +578,10 @@ This supersedes the unpublished 2 December amendment proposal, including its
 AC-17–38 and S1–S9 plan. Original AC-1–16 and the delivered catalog contract above
 are unchanged. The immediate contract is **Storyboard B1/B3/B4/B5**; the later-work
 ledger below preserves the rest of [#1205](https://github.com/unicef/adt-studio/issues/1205).
-This is a documentation-only amendment in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309),
+This is a documentation-only amendment in [PR #1309](https://github.com/unicef/adt-studio/pull/1309),
 not implementation or acceptance evidence. Its `approved` amendment metadata
 records the human decisions below as the pre-merge lifecycle update; the GitHub PR
-remains draft until the merge coordinator advances it. No implementation criterion
+is ready for review. No implementation criterion
 is closed, and final-head technical reapproval and green CI remain required.
 
 ### A1. Decision source, review and delivery order
