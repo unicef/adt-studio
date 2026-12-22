@@ -47,6 +47,11 @@ import {
   resolveSpeechVoice,
   generateSpeechFile,
   generatePageSpeechFiles,
+  runSpeechWorkItem,
+  GEMINI_TTS_MAX_RETRIES,
+  geminiNoAudioRetryDelayMs,
+  geminiTtsRetryDecision,
+  type SpeechProviderRequestControls,
   batchRequestEntries,
   dedupeBatchEntries,
   speechPageId,
@@ -902,6 +907,8 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
         targetProvider: string
         targetModel: string
         targetVoice: string
+        /** Counts and bounds the provider requests of this work item. */
+        controls?: SpeechProviderRequestControls
       }) => {
         const pageId = speechPageId(textEntry.id, status.pageIds, authoredElementAudioIds)
         const pageBatch = isBatchableSpeechEntry(pageId, options.targetProvider, normalizedLanguage, config.speech)
@@ -919,6 +926,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
             signal: c.req.raw.signal, whisperApiKey: openaiApiKey,
             ttsSynthesizer: createGeminiTTSSynthesizer({ apiKey: geminiApiKey }),
             onWhisperLog: (log) => storage.appendLlmLog(log),
+            ...options.controls,
           })
           // The whole page is required context, but only the requested output
           // enters the manifest. Neighboring manual/generated files survive.
@@ -1004,6 +1012,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
           // Voice-tuning overrides. Shared helper so this path hashes the same
           // cache key as stage-runner.ts and pipeline-dag.ts.
           ...elevenLabsVoiceSettingsFromConfig(config.speech),
+          ...options.controls,
         })
         return entry && itemFallback ? { ...entry, pageBatchFallback: "single-item" as const } : entry
       }
@@ -1028,6 +1037,37 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
         targetModel: string
         targetVoice: string
       }): Promise<Awaited<ReturnType<typeof synthesizeEntry>>> => {
+        if (options.targetProvider === "gemini") {
+          // One work item, one bounded round (SPEC-0018): the same
+          // classification and budget as the Speech step, and no gate. Every
+          // request is for the selected entry, with the selected provider,
+          // model and voice; a page recording already cached costs none.
+          const signal = c.req.raw.signal
+          const result = await runSpeechWorkItem({
+            maxRetries: GEMINI_TTS_MAX_RETRIES,
+            signal,
+            classify: (err, attemptNumber) => geminiTtsRetryDecision(err, attemptNumber, { whisper: true }),
+            noAudioRetryDelayMs: geminiNoAudioRetryDelayMs,
+            sleep: (ms) =>
+              new Promise<void>((resolve) => {
+                const timer = setTimeout(done, ms)
+                function done() {
+                  clearTimeout(timer)
+                  signal.removeEventListener("abort", done)
+                  resolve()
+                }
+                signal.addEventListener("abort", done, { once: true })
+              }),
+            onRetry: ({ err, attemptNumber, delayMs }) =>
+              console.warn(
+                `[tts] ${safeLabel}: Gemini TTS failed for ${textEntry.id}; retry ${attemptNumber + 1}/${GEMINI_TTS_MAX_RETRIES + 1} in ${delayMs}ms: ${err instanceof Error ? err.message : String(err)}`
+              ),
+            attempt: (controls) => synthesizeEntry({ ...options, controls }),
+          })
+          synthesisAttempts = result.requests
+          if (result.status !== "done") throw result.error
+          return result.value
+        }
         for (let attemptCount = 1; ; attemptCount++) {
           synthesisAttempts++
           try {

@@ -306,6 +306,101 @@ it("AC-6: regenerating an entry the page recording has no audio for narrates tha
   ])
 })
 
+// SPEC-0018 AC-11. The gap repair is one work item: every request it makes is
+// for the selected entry, and the page's other entries are left as they are.
+const pageAudio = () => Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;rate=24000", data: Buffer.alloc(96000).toString("base64") } }] } }] })
+const synthesisCalls = () => transport.mock.calls.filter(([url]) => String(url).includes(":generateContent"))
+/** A page run whose recording has no audio for the first entry. `repair`
+ *  answers the synthesis requests that follow it, in order. */
+async function runWithGap(repair: Array<() => Response>) {
+  let synthesis = 0
+  transport.mockImplementation(async (url) => {
+    if (String(url).includes(":generateContent")) {
+      const answer = synthesis++ === 0 ? pageAudio : (repair[synthesis - 2] ?? pageAudio)
+      return answer()
+    }
+    // The recording holds the second sentence only.
+    if (String(url).includes("/audio/transcriptions")) return Response.json({ text: "Neighbor", duration: 2, words: [{ word: "Neighbor", start: 0, end: 1.9 }] })
+    throw new Error(`Unexpected provider URL: ${url}`)
+  })
+  await createStageRunner().run(label, { booksDir: root, promptsDir, configPath: configPath(), fromStage: "speech", toStage: "speech",
+    credentials: { gemini: { apiKey: "fixture" }, openai: { apiKey: "fixture" } } }, { emit: () => {} })
+  expect(synthesisCalls()).toHaveLength(1)
+  expect(audio()!.data.failed?.map((item) => item.textId)).toEqual(["pg001_t001"])
+}
+const neighbourFile = () => {
+  const entry = audio()!.data.entries.find((item) => item.textId === "pg001_t002")!
+  return { entry, bytes: fs.readFileSync(path.join(root, label, "audio", "en", entry.fileName)) }
+}
+
+it("AC-11: repairs a gap with one single-entry call", async () => {
+  await runWithGap([])
+  const before = neighbourFile()
+
+  const response = await generate({ alignment: true })
+
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(synthesisCalls()).toHaveLength(2)
+  const body = JSON.parse(String(synthesisCalls()[1][1]?.body))
+  expect(String(synthesisCalls()[1][0])).toContain("gemini-2.5-flash-preview-tts")
+  expect(body.contents[0].parts[0].text).toBe("Hello")
+  expect(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Kore")
+  expect(audio()!.data.entries.find((entry) => entry.textId === "pg001_t001")).toMatchObject({ pageBatchFallback: "single-item", voice: "Kore" })
+  // The neighbour's file, metadata and provenance are untouched.
+  expect(neighbourFile().entry).toEqual(before.entry)
+  expect(neighbourFile().bytes.equals(before.bytes)).toBe(true)
+})
+
+it("AC-11: a repair retried after a 503 calls only the selected entry", async () => {
+  await runWithGap([
+    () => new Response(JSON.stringify({ error: { message: "The model is overloaded." } }), { status: 503 }),
+  ])
+
+  const response = await generate({ alignment: true })
+
+  expect(response.status, await response.clone().text()).toBe(200)
+  // The page request, the 503 and its retry: three in all, two for the repair.
+  expect(synthesisCalls()).toHaveLength(3)
+  for (const [, init] of synthesisCalls().slice(1)) {
+    expect(JSON.parse(String(init?.body)).contents[0].parts[0].text).toBe("Hello")
+  }
+  expect(audio()!.data.failed ?? []).toEqual([])
+})
+
+it("AC-11: a failed repair leaves neighbours unchanged", async () => {
+  await runWithGap([() => Response.json({ candidates: [{ finishReason: "SAFETY" }] })])
+  const before = { output: audio()!, neighbour: neighbourFile() }
+
+  const response = await generate({ alignment: true })
+
+  expect(response.status).toBe(502)
+  expect(await response.text()).toMatch(/finishReason=SAFETY/)
+  // A refusal of this content is final: one request, for this entry.
+  expect(synthesisCalls()).toHaveLength(2)
+  // Nothing was published: same version, same entries, same failure record.
+  expect(audio()).toEqual(before.output)
+  expect(neighbourFile().bytes.equals(before.neighbour.bytes)).toBe(true)
+})
+
+it("AC-11: a later run keeps the repaired entry", async () => {
+  await runWithGap([])
+  expect((await generate({ alignment: true })).status).toBe(200)
+  const repaired = audio()!.data.entries.find((entry) => entry.textId === "pg001_t001")!
+  const calls = synthesisCalls().length
+
+  await createStageRunner().run(label, { booksDir: root, promptsDir, configPath: configPath(), fromStage: "speech", toStage: "speech",
+    credentials: { gemini: { apiKey: "fixture" }, openai: { apiKey: "fixture" } } }, { emit: () => {} })
+
+  // No request, and the entry is still the single-entry repair, not a slice of
+  // the cached page recording.
+  expect(synthesisCalls()).toHaveLength(calls)
+  expect(audio()!.data.entries.find((entry) => entry.textId === "pg001_t001")).toMatchObject({
+    fileName: repaired.fileName,
+    pageBatchFallback: "single-item",
+  })
+  expect(audio()!.data.failed ?? []).toEqual([])
+})
+
 const runSpeech = () => createStageRunner().run(label, { booksDir: root, promptsDir, configPath: configPath(), fromStage: "speech", toStage: "speech",
   credentials: { gemini: { apiKey: "fixture" }, openai: { apiKey: "fixture" } } }, { emit: () => {} })
 const readSpeech = async () => (await (await createTTSRoutes(root, configPath(), undefined, promptsDir).request(`/books/${label}/tts`)).json()) as TTSReadResponse

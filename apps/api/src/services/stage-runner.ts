@@ -33,7 +33,6 @@ import {
   getDefaultProviderRegistry,
   renderLiquidTemplate,
   resolveProviderCredentials,
-  GeminiNoAudioError,
 } from "@adt/llm"
 import type { LlmLogEntry, AdaptiveRateLimiter } from "@adt/llm"
 import {
@@ -126,8 +125,11 @@ import {
   SpeechGateStoppedError,
   SpeechProbeGates,
   runSpeechWorkItem,
+  GEMINI_TTS_MAX_RETRIES,
+  geminiNoAudioRetryDelayMs,
+  geminiTtsRetryDecision,
+  isGeminiTtsRateLimitMessage,
   type SpeechProviderRequestControls,
-  type SpeechRetryDecision,
   isPageBatchableSpeech,
   isBatchableSpeechEntry,
   generateWordTimestamps,
@@ -208,17 +210,6 @@ import type {
 } from "./stage-service.js"
 
 const DEFAULT_METADATA_PAGES = 3
-// Per-item retry budget for a 429/quota response. Higher than a plain fixed
-// limiter would need, because the adaptive limiter starts optimistically high
-// and takes a few back-off steps to converge on the account's real quota.
-const GEMINI_TTS_MAX_RATE_LIMIT_RETRIES = 4
-const GEMINI_TTS_DEFAULT_RETRY_DELAY_MS = 6_000
-const GEMINI_TTS_MAX_RETRY_DELAY_MS = 20_000
-// Backoff for transient server errors (500/empty audio). These clear quickly
-// and aren't a rate signal, so they get a shorter delay than a 429 and do not
-// throttle the shared limiter.
-const GEMINI_TTS_TRANSIENT_RETRY_DELAY_MS = 1_500
-
 // ElevenLabs concurrency cap and retry policy live in @adt/pipeline
 // (ELEVENLABS_TTS_MAX_CONCURRENCY, classifyElevenLabsTtsError, …) so the
 // CLI/`runFullPipeline` DAG executor applies exactly the same limits.
@@ -463,39 +454,6 @@ function textCatalogsEqual(
     }
   }
   return true
-}
-
-function isGeminiTtsRateLimitMessage(message: string): boolean {
-  return /\(429\)|quota exceeded|rate limit|too many requests/i.test(message)
-}
-
-// Transient Gemini server-side failures that typically clear on a plain retry
-// (Google's own 500 message says "Please retry"). Unlike a 429 these are not a
-// rate signal, so they must not penalize the adaptive limiter.
-//
-// "did not include audio" is deliberately NOT here: a 200 that carries no audio
-// is classified from its structured fields (classifyGeminiNoAudio) and follows
-// the rules of the bounded round (runSpeechWorkItem), not this pattern.
-function isGeminiTtsTransientError(message: string): boolean {
-  return /\(50\d\)|internal error|overloaded|unavailable|try again/i.test(message)
-}
-
-/** A 200 response that carried no audio, typed or re-thrown through another
- *  layer as plain text. The typed error carries its class; an untyped one has
- *  none and is treated as unknown. */
-function isGeminiNoAudioFailure(err: unknown, message: string): boolean {
-  return err instanceof GeminiNoAudioError || /did not include audio/i.test(message)
-}
-
-function parseGeminiRetryDelayMs(message: string): number | null {
-  const match = message.match(/retry in ([\d.]+)s/i)
-  if (!match) return null
-
-  const seconds = Number.parseFloat(match[1])
-  if (!Number.isFinite(seconds) || seconds < 0) return null
-
-  const baseMs = Math.ceil(seconds * 1000)
-  return Math.min(baseMs > 0 ? baseMs + 250 : 0, GEMINI_TTS_MAX_RETRY_DELAY_MS)
 }
 
 /** Resolves early (never rejects) when the signal aborts, so retry backoffs
@@ -3731,43 +3689,6 @@ async function runSpeechStep(
     // entries whose request was sent and failed; the two are never merged.
     const notAttemptedItems: string[] = []
 
-    // Which Gemini failures are retried within a work item's budget: a
-    // temporary 429 or 408, a retryable 5xx and a transport failure. A no-audio
-    // answer re-thrown as plain text has lost its class and is unknown, so it
-    // is retried too. Anything else (credentials, a missing model) fails at
-    // once. `whisper` adds the alignment pass of a page request, which is
-    // another service: retried, without touching the Gemini rate limiter.
-    const geminiRetryDecision = (
-      err: unknown,
-      attemptNumber: number,
-      whisper: boolean,
-    ): SpeechRetryDecision => {
-      const msg = toErrorMessage(err)
-      const transientDelayMs = Math.min(
-        GEMINI_TTS_TRANSIENT_RETRY_DELAY_MS * attemptNumber,
-        GEMINI_TTS_MAX_RETRY_DELAY_MS
-      )
-      if (isGeminiNoAudioFailure(err, msg)) return { retry: true, delayMs: transientDelayMs }
-      if (isGeminiTtsRateLimitMessage(msg)) {
-        return {
-          retry: true,
-          delayMs:
-            parseGeminiRetryDelayMs(msg) ??
-            Math.min(GEMINI_TTS_DEFAULT_RETRY_DELAY_MS * attemptNumber, GEMINI_TTS_MAX_RETRY_DELAY_MS),
-        }
-      }
-      if (
-        isGeminiTtsTransientError(msg) ||
-        /\(408\)/.test(msg) ||
-        classifyTtsError(msg) === "transient" ||
-        (whisper && /Whisper transcription failed \((?:429|5\d\d)\)/.test(msg))
-      ) {
-        return { retry: true, delayMs: transientDelayMs }
-      }
-      return { retry: false }
-    }
-    const geminiNoAudioRetryDelayMs = (attemptNumber: number): number =>
-      Math.min(GEMINI_TTS_TRANSIENT_RETRY_DELAY_MS * attemptNumber, GEMINI_TTS_MAX_RETRY_DELAY_MS)
     // Halve the shared rate and pause all workers for the retry window, so one
     // 429 throttles the whole batch instead of every item discovering the
     // limit independently. A no-audio answer and a server hiccup are not a
@@ -3775,10 +3696,10 @@ async function runSpeechStep(
     const onGeminiRetry = (what: string) =>
       (info: { err: unknown; attemptNumber: number; delayMs: number }): void => {
         const msg = toErrorMessage(info.err)
-        const rateLimited = !isGeminiNoAudioFailure(info.err, msg) && isGeminiTtsRateLimitMessage(msg)
+        const rateLimited = !/did not include audio/i.test(msg) && isGeminiTtsRateLimitMessage(msg)
         if (rateLimited) geminiTtsRateLimiter?.penalize(info.delayMs)
         console.warn(
-          `[stage-run] ${label}: Gemini TTS ${rateLimited ? "rate limited" : "retryable failure"} for ${what}; retry ${info.attemptNumber + 1}/${GEMINI_TTS_MAX_RATE_LIMIT_RETRIES + 1} in ${info.delayMs}ms: ${msg}`
+          `[stage-run] ${label}: Gemini TTS ${rateLimited ? "rate limited" : "retryable failure"} for ${what}; retry ${info.attemptNumber + 1}/${GEMINI_TTS_MAX_RETRIES + 1} in ${info.delayMs}ms: ${msg}`
         )
       }
 
@@ -3869,11 +3790,11 @@ async function runSpeechStep(
             progress.emit({ type: "llm-log", step: "tts", itemId: group.pageKey, promptName: logEntry.promptName, modelId: logEntry.modelId, cacheHit: o.cacheHit, durationMs: logEntry.durationMs })
           }
           const result = await runSpeechWorkItem({
-            maxRetries: GEMINI_TTS_MAX_RATE_LIMIT_RETRIES,
+            maxRetries: GEMINI_TTS_MAX_RETRIES,
             signal: options.signal,
             gate: geminiGateFor(providerModel),
             sleep,
-            classify: (err, attemptNumber) => geminiRetryDecision(err, attemptNumber, true),
+            classify: (err, attemptNumber) => geminiTtsRetryDecision(err, attemptNumber, { whisper: true }),
             noAudioRetryDelayMs: geminiNoAudioRetryDelayMs,
             onRetry: onGeminiRetry(`${group.pageKey} (${group.language})`),
             attempt: (controls: SpeechProviderRequestControls) =>
@@ -4082,11 +4003,11 @@ async function runSpeechStep(
         if (provider === "gemini") {
           // One bounded round, behind the gate of this item's configuration.
           const result = await runSpeechWorkItem({
-            maxRetries: GEMINI_TTS_MAX_RATE_LIMIT_RETRIES,
+            maxRetries: GEMINI_TTS_MAX_RETRIES,
             signal: options.signal,
             gate: geminiGateFor(providerModel),
             sleep,
-            classify: (err, attemptNumber) => geminiRetryDecision(err, attemptNumber, false),
+            classify: geminiTtsRetryDecision,
             noAudioRetryDelayMs: geminiNoAudioRetryDelayMs,
             onRetry: onGeminiRetry(`${item.textId} (${item.language})`),
             attempt: generate,

@@ -433,7 +433,7 @@ describe("POST /books/:label/tts/generate-one", () => {
     seedBook(label)
 
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER", index: 0 }] }), {
+      new Response(JSON.stringify({ candidates: [{ finishReason: "SAFETY", index: 0 }] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       })
@@ -457,7 +457,7 @@ describe("POST /books/:label/tts/generate-one", () => {
     expect(geminiCalls).toHaveLength(1)
     expect(String(geminiCalls[0][0])).toContain("gemini-2.5-flash-preview-tts")
     // And the reason Gemini gave is carried through, not swallowed.
-    expect(await res.text()).toMatch(/finishReason=OTHER/)
+    expect(await res.text()).toMatch(/finishReason=SAFETY/)
   })
 
   // Issue #846, second half of the same principle: the ADT used to re-narrate a
@@ -473,7 +473,7 @@ describe("POST /books/:label/tts/generate-one", () => {
     )
 
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
+      new Response(JSON.stringify({ candidates: [{ finishReason: "SAFETY" }] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       })
@@ -495,7 +495,7 @@ describe("POST /books/:label/tts/generate-one", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(String(fetchMock.mock.calls[0][0])).toContain("gemini-2.5-flash-preview-tts")
     // And the user is told what Gemini actually said.
-    expect(await res.text()).toMatch(/finishReason=OTHER/)
+    expect(await res.text()).toMatch(/finishReason=SAFETY/)
 
     // The step error names the provider by its display name. It used to say
     // "Gemini" for every provider, sending users to the wrong API key.
@@ -514,7 +514,7 @@ describe("POST /books/:label/tts/generate-one", () => {
     seedBook(label)
 
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
+      new Response(JSON.stringify({ candidates: [{ finishReason: "SAFETY" }] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       })

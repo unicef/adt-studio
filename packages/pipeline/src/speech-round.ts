@@ -1,6 +1,6 @@
 import { isGeminiTtsRiskyTemperature } from "@adt/types"
 import { GeminiNoAudioError } from "@adt/llm"
-import type { SpeechProviderRequestControls } from "./speech.js"
+import { classifyTtsError, type SpeechProviderRequestControls } from "./speech.js"
 
 /**
  * The probe gate and the bounded round of SPEC-0018 (Probe gate, Requests and
@@ -251,4 +251,82 @@ export async function runSpeechWorkItem<T>(
   } finally {
     gate?.finish(token, qualifyingReason)
   }
+}
+
+// ---------------------------------------------------------------------------
+// Which Gemini failures a round retries
+// ---------------------------------------------------------------------------
+
+/** `N` for a Gemini work item: at most `N + 1` outbound requests. Higher than
+ *  a fixed rate limiter would need: the adaptive limiter starts optimistically
+ *  high and takes a few back-off steps to converge on the account's quota. */
+export const GEMINI_TTS_MAX_RETRIES = 4
+const GEMINI_TTS_DEFAULT_RETRY_DELAY_MS = 6_000
+const GEMINI_TTS_MAX_RETRY_DELAY_MS = 20_000
+// Backoff for server errors and unknown no-audio answers. These clear quickly
+// and are not a rate signal, so they get a shorter delay than a 429.
+const GEMINI_TTS_TRANSIENT_RETRY_DELAY_MS = 1_500
+
+export function isGeminiTtsRateLimitMessage(message: string): boolean {
+  return /\(429\)|quota exceeded|rate limit|too many requests/i.test(message)
+}
+
+// Server-side failures that typically clear on a plain retry (Google's own 500
+// message says "Please retry"). "did not include audio" is deliberately not
+// here: a 200 that carries no audio is classified from its structured fields.
+function isGeminiTtsTransientMessage(message: string): boolean {
+  return /\(50\d\)|\(408\)|internal error|overloaded|unavailable|try again/i.test(message)
+}
+
+/** The wait the provider asked for ("retry in 12.5s"), capped. */
+export function parseGeminiRetryDelayMs(message: string): number | null {
+  const match = message.match(/retry in ([\d.]+)s/i)
+  if (!match) return null
+
+  const seconds = Number.parseFloat(match[1])
+  if (!Number.isFinite(seconds) || seconds < 0) return null
+
+  const baseMs = Math.ceil(seconds * 1000)
+  return Math.min(baseMs > 0 ? baseMs + 250 : 0, GEMINI_TTS_MAX_RETRY_DELAY_MS)
+}
+
+/** Delay before the retry of an unknown no-audio answer. */
+export function geminiNoAudioRetryDelayMs(attemptNumber: number): number {
+  return Math.min(GEMINI_TTS_TRANSIENT_RETRY_DELAY_MS * attemptNumber, GEMINI_TTS_MAX_RETRY_DELAY_MS)
+}
+
+/**
+ * Whether a Gemini failure that is not a typed no-audio answer is retried
+ * within the work item's budget: a temporary 429 or 408, a retryable 5xx and a
+ * transport failure are. A no-audio answer re-thrown as plain text has lost its
+ * class and is unknown, so it is retried too. Anything else (credentials, a
+ * missing or unsupported model) fails at once.
+ *
+ * `whisper` adds the alignment pass of a page request. It is another service:
+ * a caller with a Gemini rate limiter must not penalize it for that failure.
+ */
+export function geminiTtsRetryDecision(
+  err: unknown,
+  attemptNumber: number,
+  options: { whisper?: boolean } = {},
+): SpeechRetryDecision {
+  const message = err instanceof Error ? err.message : String(err)
+  const transientDelayMs = geminiNoAudioRetryDelayMs(attemptNumber)
+  if (/did not include audio/i.test(message)) return { retry: true, delayMs: transientDelayMs }
+  if (isGeminiTtsRateLimitMessage(message)) {
+    return {
+      retry: true,
+      delayMs:
+        parseGeminiRetryDelayMs(message) ??
+        Math.min(GEMINI_TTS_DEFAULT_RETRY_DELAY_MS * attemptNumber, GEMINI_TTS_MAX_RETRY_DELAY_MS),
+    }
+  }
+  if (
+    isGeminiTtsTransientMessage(message) ||
+    classifyTtsError(message) === "transient" ||
+    (options.whisper === true && /Whisper transcription failed \((?:429|5\d\d)\)/.test(message))
+  ) {
+    return { retry: true, delayMs: transientDelayMs }
+  }
+  return { retry: false }
 }
