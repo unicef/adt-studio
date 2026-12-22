@@ -286,6 +286,7 @@ function readerSnapshot() {
     passMs: (window.__adtPasses ?? [])[0] ?? Math.max(0, ...performance.getEntriesByName("adt-text-scale:page").map((entry) => entry.duration)),
     laterPassMs: Math.max(0, ...(window.__adtPasses ?? []).slice(1)),
     laterPasses: Math.max(0, (window.__adtPasses ?? []).length - 1),
+    laterPassesMs: (window.__adtPasses ?? []).slice(1),
     elements: document.body.querySelectorAll("*").length,
   }
 }
@@ -381,7 +382,7 @@ async function measurePageWithReader(context, book, file, record) {
       for (const scale of scales) {
         const now = await load(Math.round(scale * 100))
         const used = Number(now.scale || "1")
-        const out = { chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, cut: 0, unmatched: 0, missedSamples: [], cutSamples: [], passMs: now.passMs, laterPassMs: now.laterPassMs, laterPasses: now.laterPasses, elements: now.elements }
+        const out = { chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, cut: 0, unmatched: 0, missedSamples: [], cutSamples: [], passMs: now.passMs, laterPassMs: now.laterPassMs, laterPasses: now.laterPasses, laterPassesMs: now.laterPassesMs, elements: now.elements }
         for (const t of now.texts) {
           if (t.skip) continue
           out.chars += t.length
@@ -429,7 +430,7 @@ for (const book of books) {
     if (fit) {
       // Reach and speed are reported for the full pass, with the fit step.
       total.chars += result.chars; total.scaled += result.scaled; total.capped += result.capped; total.svg += result.svg; total.missed += result.missed
-      if (result.passMs !== undefined) { total.passMs += result.passMs; total.passes += 1; total.elements += result.elements; total.maxPassMs = Math.max(total.maxPassMs, result.passMs); total.laterPasses += result.laterPasses ?? 0; total.maxLaterPassMs = Math.max(total.maxLaterPassMs, result.laterPassMs ?? 0); const timed = (total.bootPasses[`${book.label}/${file}`] ??= { elements: 0, ms: [] }); timed.elements = Math.max(timed.elements, result.elements); timed.ms.push(Math.round(result.passMs * 10) / 10) }
+      if (result.passMs !== undefined) { total.passMs += result.passMs; total.passes += 1; total.elements += result.elements; total.maxPassMs = Math.max(total.maxPassMs, result.passMs); total.laterPasses += result.laterPasses ?? 0; total.maxLaterPassMs = Math.max(total.maxLaterPassMs, result.laterPassMs ?? 0); const timed = (total.bootPasses[`${book.label}/${file}`] ??= { elements: 0, ms: [] }); timed.elements = Math.max(timed.elements, result.elements); timed.ms.push(Math.round(result.passMs * 10) / 10); (total.loads ??= []).push({ page: `${book.label}/${file}`, width, size: scale, elements: result.elements, bootMs: Math.round(result.passMs * 10) / 10, laterMs: (result.laterPassesMs ?? []).map((ms) => Math.round(ms * 10) / 10) }) }
       stats.chars += result.chars; stats.scaled += result.scaled; stats.missed += result.missed; stats.svg += result.svg
       for (const sample of result.missedSamples) if (total.missedSamples.length < 12) total.missedSamples.push(`${book.label}/${file} @${width} ×${scale}: ${sample}`)
       if (scale === scales[0] && base.sideways) total.sidewaysAt100[width] += 1

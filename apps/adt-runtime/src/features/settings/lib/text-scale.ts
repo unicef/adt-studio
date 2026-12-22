@@ -208,7 +208,8 @@ export function createTextScale(
   /** The page's width at 100 %. */
   let widthAt100 = 0
   let viewportAtLastPass = 0
-  let fontsAtLastPass = ""
+  /** The fonts a pass over the whole page has measured with. */
+  const measuredFonts = new Set<string>()
   const done = { straightened: 0, grown: 0 }
 
   let fitStyle: HTMLStyleElement | null = null
@@ -379,7 +380,7 @@ export function createTextScale(
         widthAt100 = metrics.pageWidth()
         viewportAtLastPass = metrics.viewportWidth()
         // This pass measures with every font that has arrived: none of them is news later.
-        fontsAtLastPass = loadedFonts()
+        for (const font of loadedFonts()) measuredFonts.add(font)
       }
 
       for (const { el, size, lineHeight, fit: box } of reads) {
@@ -491,25 +492,24 @@ export function createTextScale(
     }, RESIZE_SETTLE_MS)
   }
 
-  /** The fonts that have arrived, as one string. */
-  const loadedFonts = (): string => {
+  /** The fonts that have arrived. */
+  const loadedFonts = (): string[] => {
     const names: string[] = []
     doc.fonts?.forEach((face) => {
       if (face.status === "loaded") names.push(`${face.family}|${face.weight}|${face.style}|${face.unicodeRange}`)
     })
-    return names.sort().join(",")
+    return names
   }
 
   /**
    * A web font that arrives after the pass changes how wide the text is: what the
    * fit step measured with the fallback font no longer holds. The event alone is
-   * not news: WebKit reports it after every layout, the pass's own included.
+   * not news: WebKit reports it after every layout, the pass's own included, and
+   * takes a loaded font off its list for a moment and puts it back. Only a font no
+   * pass has measured with starts one.
    */
   const onFontsLoaded = (): void => {
-    const now = loadedFonts()
-    if (now === fontsAtLastPass) return
-    fontsAtLastPass = now
-    if (active) pass(null)
+    if (active && loadedFonts().some((font) => !measuredFonts.has(font))) pass(null)
   }
 
   const start = (): void => {
@@ -558,6 +558,7 @@ export function createTextScale(
     tilted.clear()
     slanted.clear()
     hiders.clear()
+    measuredFonts.clear()
     used = 100
   }
 

@@ -339,6 +339,13 @@ describe("the pass", () => {
       fonts.dispatchEvent(new Event("loadingdone"))
       expect(reads).toBe(0)
 
+      // WebKit takes a loaded font off its list for a moment and puts it back: neither is an arrival.
+      faces[0].status = "loading"
+      fonts.dispatchEvent(new Event("loadingdone"))
+      faces[0].status = "loaded"
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+
       // The same after a narrower viewport was measured.
       faces.push({ family: "Body", weight: "700", style: "normal", status: "loaded" })
       scale.refresh()

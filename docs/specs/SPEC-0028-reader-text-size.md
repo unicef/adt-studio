@@ -385,9 +385,10 @@ resort are evaluated again. The pass itself runs:
 - when the browser reports that fonts have finished loading (`document.fonts`,
   `loadingdone`) and a font has arrived since the last time, on the whole page. The
   event alone starts nothing: WebKit reports it after every layout, the pass's own
-  included. "The last time" is the last pass over the whole page, whatever started it:
-  a font that a page turn or a resize already measured starts no pass when it is
-  reported. A book's fonts are declared `font-display: swap`,
+  included. What counts is a font that no pass over the whole page has measured with yet,
+  whatever started that pass: a font that a page turn or a resize already measured
+  starts none when it is reported, and neither does a font that the browser takes off
+  its list of loaded fonts for a moment and puts back (WebKit does). A book's fonts are declared `font-display: swap`,
   so over `http://` the first pass can run while the text is still drawn in the
   fallback font, and the fit step's measurements hold only for the font they were
   taken with. In the acceptance run one page was shown at 175 % instead of 200 % in
