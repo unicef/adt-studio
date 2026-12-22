@@ -1,14 +1,14 @@
 ---
 id: SPEC-0018
 title: Gemini TTS failure recovery and transparent audio outcomes
-status: in-review
+status: approved
 owner: "@gbergengruen"
-approvers: []
+approvers: ["@ksokolovic"] # spec-only approval at 476f30ebd, 2026-12-22 (#958); not implementation acceptance of #849
 issues: ["#846"]
-prs: []
+prs: ["#958"] # the spec PR; #849 is the draft implementation, not yet accepted
 adr: "[030: Preserve selected TTS output on failure](../DECISIONS.md#030-preserve-selected-tts-output-on-failure)"
 created: 2026-10-12
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## Problem (with evidence)
