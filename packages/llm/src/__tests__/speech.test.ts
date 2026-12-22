@@ -4,6 +4,9 @@ import {
   createElevenLabsTTSSynthesizer,
   createGeminiTTSSynthesizer,
   createTTSSynthesizer,
+  buildGeminiSpeechPrompt,
+  classifyGeminiNoAudio,
+  GEMINI_PERMANENT_FINISH_REASONS,
   GeminiNoAudioError,
   transcribeWithWhisper,
 } from "../speech.js"
@@ -365,29 +368,60 @@ describe("createGeminiTTSSynthesizer", () => {
     })
   })
 
-  it("AC-2: a temperature between the known-risk range and the usable floor is not blamed and keeps the short-text retry", async () => {
+  it("AC-10: short text repair counts as one attempt", async () => {
+    // An unknown no-audio answer (OTHER outside the known-risk configuration)
+    // may be repaired, and the repair is a counted request of the same budget.
     fetchMock.mockImplementation(async () =>
       new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       })
     )
+    const beforeRequest = vi.fn()
 
-    const attempt = createGeminiTTSSynthesizer({ apiKey: "gm-test" }).synthesize({
-      model: "gemini-2.5-flash-preview-tts",
-      voice: "Puck",
-      input: "Hola",
-      responseFormat: "wav",
-      temperature: 0.45,
-    })
-    await expect(attempt).rejects.toThrow(/did not include audio data/)
-    await expect(attempt).rejects.not.toThrow(/temperature/)
+    const error = await createGeminiTTSSynthesizer({ apiKey: "gm-test" })
+      .synthesize({
+        model: "gemini-2.5-flash-preview-tts",
+        voice: "Puck",
+        input: "Hola",
+        responseFormat: "wav",
+        temperature: 0.45,
+        beforeRequest,
+      })
+      .then(() => null, (err: unknown) => err)
 
-    // The short-text punctuation retry is still tried: nothing says it cannot help here.
+    expect(error).toBeInstanceOf(GeminiNoAudioError)
+    expect((error as GeminiNoAudioError).failureClass).toBe("unknown")
+    expect((error as Error).message).not.toMatch(/temperature/)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(beforeRequest).toHaveBeenCalledTimes(2)
+    expect((error as GeminiNoAudioError).requestCount).toBe(2)
   })
 
-  it("AC-2: does not retry short text when the configured temperature makes Gemini TTS deterministically fail", async () => {
+  it("AC-10: the short text repair is not sent when the budget has one request left", async () => {
+    fetchMock.mockImplementation(async () =>
+      new Response(JSON.stringify({ candidates: [{ finishReason: "STOP" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+
+    const error = await createGeminiTTSSynthesizer({ apiKey: "gm-test" })
+      .synthesize({
+        model: "gemini-2.5-flash-preview-tts",
+        voice: "Puck",
+        input: "Hola",
+        responseFormat: "wav",
+        maxRequests: 1,
+      })
+      .then(() => null, (err: unknown) => err)
+
+    expect((error as GeminiNoAudioError).failureClass).toBe("unknown")
+    expect((error as GeminiNoAudioError).requestCount).toBe(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("AC-10: no punctuation repair after a qualifying failure", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
         status: 200,
@@ -395,16 +429,98 @@ describe("createGeminiTTSSynthesizer", () => {
       })
     )
 
-    await expect(
-      createGeminiTTSSynthesizer({ apiKey: "gm-test" }).synthesize({
+    const error = await createGeminiTTSSynthesizer({ apiKey: "gm-test" })
+      .synthesize({
         model: "gemini-2.5-flash-preview-tts",
         voice: "Puck",
         input: "Hola",
         responseFormat: "wav",
         temperature: 0,
       })
-    ).rejects.toThrow(/temperature 0 is at or below 0\.4, .* Raise speech\.temperature to 0\.5 or above/)
+      .then(() => null, (err: unknown) => err)
 
+    expect((error as GeminiNoAudioError).failureClass).toBe("qualifying")
+    expect((error as Error).message).toMatch(
+      /temperature 0 is at or below 0\.4, .* Raise speech\.temperature to 0\.5 or above/
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("AC-10: no punctuation repair after a content-specific failure", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ promptFeedback: { blockReason: "SAFETY" } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+
+    const error = await createGeminiTTSSynthesizer({ apiKey: "gm-test" })
+      .synthesize({
+        model: "gemini-2.5-flash-preview-tts",
+        voice: "Puck",
+        input: "Hola",
+        responseFormat: "wav",
+        temperature: 0,
+      })
+      .then(() => null, (err: unknown) => err)
+
+    expect((error as GeminiNoAudioError).failureClass).toBe("content-specific")
+    // The refusal is about this text; the temperature advice would mislead.
+    expect((error as Error).message).not.toMatch(/Raise speech\.temperature/)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("AC-10: a qualifying answer to the repair request ends the round with its class", async () => {
+    // First answer unknown (no reason), the repair's answer is OTHER in the
+    // known-risk configuration: the error carries the class of the last answer.
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ candidates: [{}] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+
+    const error = await createGeminiTTSSynthesizer({ apiKey: "gm-test" })
+      .synthesize({
+        model: "gemini-2.5-flash-preview-tts",
+        voice: "Puck",
+        input: "Hola",
+        responseFormat: "wav",
+        temperature: 0.4,
+      })
+      .then(() => null, (err: unknown) => err)
+
+    expect((error as GeminiNoAudioError).failureClass).toBe("qualifying")
+    expect((error as GeminiNoAudioError).requestCount).toBe(2)
+  })
+
+  it("AC-3: saves audio returned at 0.4", async () => {
+    const pcmBytes = new Uint8Array([1, 2, 3, 4])
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [{ finishReason: "STOP", content: { parts: [{ inlineData: { mimeType: "audio/L16;rate=24000", data: Buffer.from(pcmBytes).toString("base64") } }] } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    )
+
+    const result = await createGeminiTTSSynthesizer({ apiKey: "gm-test" }).synthesize({
+      model: "gemini-2.5-flash-preview-tts",
+      voice: "Puck",
+      input: "Hola mundo entero",
+      responseFormat: "wav",
+      temperature: 0.4,
+    })
+
+    expect(result.byteLength).toBe(44 + pcmBytes.byteLength)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -607,8 +723,33 @@ describe("createGeminiTTSSynthesizer", () => {
       )
 
     expect(error).toBeInstanceOf(GeminiNoAudioError)
-    expect((error as GeminiNoAudioError).kind).toBe("blocked")
-    expect((error as GeminiNoAudioError).finishReason).toBe("SAFETY")
+    expect((error as GeminiNoAudioError).failureClass).toBe("content-specific")
+    expect((error as GeminiNoAudioError).finishReasons).toEqual(["SAFETY"])
+  })
+
+  it("AC-1: reports Gemini no-audio context safely", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+
+    const error = (await createGeminiTTSSynthesizer({ apiKey: "gm-secret-key" })
+      .synthesize({
+        model: "gemini-2.5-flash-preview-tts",
+        voice: "Puck",
+        input: "Una frase completa que no debe aparecer entera en el error.",
+        instructions: "Notas privadas de pronunciacion",
+        responseFormat: "wav",
+        temperature: 0,
+      })
+      .then(() => null, (err: unknown) => err)) as GeminiNoAudioError
+
+    expect(error.message).toContain("finishReason=OTHER")
+    expect(error.message).not.toContain("gm-secret-key")
+    expect(error.message).not.toContain("Una frase completa")
+    expect(error.message).not.toContain("Notas privadas")
   })
 
   it("embeds instructions as a Director's Chair prompt when provided", async () => {
@@ -727,6 +868,119 @@ describe("createGeminiTTSSynthesizer", () => {
       "Read the text under #### TRANSCRIPT aloud. Do not read the notes above it, and do not change the words.\n\n" +
         "### PERFORMANCE\nKosovo accent.\n\n#### TRANSCRIPT\nPo."
     )
+  })
+})
+
+describe("classifyGeminiNoAudio", () => {
+  const other = { finishReason: "OTHER" }
+
+  it("keeps the permanent finish reasons as one closed list", () => {
+    expect([...GEMINI_PERMANENT_FINISH_REASONS].sort()).toEqual(
+      ["BLOCKLIST", "LANGUAGE", "PROHIBITED_CONTENT", "RECITATION", "SAFETY", "SPII"]
+    )
+  })
+
+  it("AC-2: OTHER in the known-risk configuration qualifies", () => {
+    expect(classifyGeminiNoAudio({ candidates: [other] }, true).failureClass).toBe("qualifying")
+  })
+
+  it("AC-3: OTHER outside the known-risk configuration is unknown", () => {
+    expect(classifyGeminiNoAudio({ candidates: [other] }, false).failureClass).toBe("unknown")
+  })
+
+  it("AC-3: a block reason outranks OTHER", () => {
+    const result = classifyGeminiNoAudio(
+      { promptFeedback: { blockReason: "SAFETY" }, candidates: [other] },
+      true
+    )
+    expect(result.failureClass).toBe("content-specific")
+    expect(result.blockReason).toBe("SAFETY")
+  })
+
+  it("AC-3: an unfamiliar block reason is still a block, and an unspecified one is not", () => {
+    expect(
+      classifyGeminiNoAudio({ promptFeedback: { blockReason: "SOMETHING_NEW" } }, true).failureClass
+    ).toBe("content-specific")
+    expect(
+      classifyGeminiNoAudio(
+        { promptFeedback: { blockReason: "BLOCK_REASON_UNSPECIFIED" }, candidates: [other] },
+        true
+      ).failureClass
+    ).toBe("qualifying")
+  })
+
+  it("AC-3: every recognized permanent finish reason is content-specific", () => {
+    for (const finishReason of GEMINI_PERMANENT_FINISH_REASONS) {
+      expect(classifyGeminiNoAudio({ candidates: [{ finishReason }] }, true).failureClass).toBe(
+        "content-specific"
+      )
+    }
+  })
+
+  it("AC-3: a response with no reason does not stop the run", () => {
+    expect(classifyGeminiNoAudio({}, true).failureClass).toBe("unknown")
+    expect(classifyGeminiNoAudio({ candidates: [] }, true).failureClass).toBe("unknown")
+    expect(classifyGeminiNoAudio({ candidates: [{}] }, true).failureClass).toBe("unknown")
+  })
+
+  it("AC-3: an unfamiliar finish reason is unknown, not a refusal", () => {
+    for (const finishReason of ["IMAGE_SAFETY", "FINISH_REASON_UNSPECIFIED", "MAX_TOKENS", "A_REASON_ADDED_LATER"]) {
+      expect(classifyGeminiNoAudio({ candidates: [{ finishReason }] }, true).failureClass).toBe("unknown")
+    }
+  })
+
+  it("AC-3: STOP without audio is unknown", () => {
+    expect(classifyGeminiNoAudio({ candidates: [{ finishReason: "STOP" }] }, true).failureClass).toBe("unknown")
+  })
+
+  it("AC-3: text returned instead of audio is unknown", () => {
+    expect(
+      classifyGeminiNoAudio(
+        { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "I cannot do that." }] } }] },
+        true
+      ).failureClass
+    ).toBe("unknown")
+  })
+
+  it("AC-3: mixed candidates follow the row order", () => {
+    // A recognized permanent reason wins over OTHER, in either order.
+    expect(
+      classifyGeminiNoAudio({ candidates: [other, { finishReason: "RECITATION" }] }, true).failureClass
+    ).toBe("content-specific")
+    expect(
+      classifyGeminiNoAudio({ candidates: [{ finishReason: "SPII" }, other] }, true).failureClass
+    ).toBe("content-specific")
+    // OTHER wins over STOP and over an unfamiliar reason, in either order.
+    expect(
+      classifyGeminiNoAudio({ candidates: [{ finishReason: "STOP" }, other] }, true).failureClass
+    ).toBe("qualifying")
+    expect(
+      classifyGeminiNoAudio({ candidates: [other, { finishReason: "A_REASON_ADDED_LATER" }] }, true).failureClass
+    ).toBe("qualifying")
+    // Without the known-risk configuration the same answers are unknown.
+    expect(
+      classifyGeminiNoAudio({ candidates: [{ finishReason: "STOP" }, other] }, false).failureClass
+    ).toBe("unknown")
+  })
+
+  it("reports every candidate's finish reason", () => {
+    expect(
+      classifyGeminiNoAudio({ candidates: [other, { finishReason: "STOP" }, {}] }, true).finishReasons
+    ).toEqual(["OTHER", "STOP"])
+  })
+})
+
+describe("buildGeminiSpeechPrompt", () => {
+  it("AC-12: opens an instructed prompt with the preamble", () => {
+    const prompt = buildGeminiSpeechPrompt("Hola mundo", "Voz calma")
+    expect(prompt.startsWith("Read the text under #### TRANSCRIPT aloud.")).toBe(true)
+    expect(prompt).toContain("### PERFORMANCE\nVoz calma")
+    expect(prompt.endsWith("#### TRANSCRIPT\nHola mundo")).toBe(true)
+  })
+
+  it("AC-12: a prompt without instructions stays the bare transcript", () => {
+    expect(buildGeminiSpeechPrompt("Hola mundo")).toBe("Hola mundo")
+    expect(buildGeminiSpeechPrompt("Hola mundo", "   ")).toBe("Hola mundo")
   })
 })
 

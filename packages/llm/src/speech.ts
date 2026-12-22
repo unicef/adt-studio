@@ -51,6 +51,21 @@ export interface SynthesizeSpeechOptions extends ElevenLabsVoiceSettingsOverride
   elevenLabsApplyTextNormalization?: "auto" | "on" | "off"
   /** Aborts the in-flight HTTP request (run cancellation). */
   signal?: AbortSignal
+  /**
+   * Called before every outbound request the synthesizer makes, including one
+   * it makes on its own (Gemini's short-text punctuation repair). The caller
+   * counts and logs requests here and may gate them: a rejection is thrown to
+   * the caller and no request is sent (SPEC-0018, Requests and retries).
+   * Gemini only.
+   */
+  beforeRequest?: () => void | Promise<void>
+  /**
+   * How many outbound requests this call may make. The caller owns one budget
+   * for a work item and passes what is left of it, so a request made inside
+   * the synthesizer is never an extra one. Defaults to 2 (one request and the
+   * short-text repair). Gemini only.
+   */
+  maxRequests?: number
 }
 
 /** The wire shape of ElevenLabs' `voice_settings` request field. */
@@ -226,7 +241,7 @@ interface GeminiSafetyRating {
   blocked?: boolean
 }
 
-interface GeminiGenerateContentPayload {
+export interface GeminiGenerateContentPayload {
   error?: { message?: string } | string
   /** Present when the *prompt* was rejected outright; `candidates` is then
    *  absent entirely, which is why a summary built only from candidates used
@@ -250,26 +265,38 @@ interface GeminiGenerateContentPayload {
   }>
 }
 
-/** Why a 200 response carried no audio. `blocked` is a hard content refusal
- *  that will never clear on retry; the others are Gemini declining to
- *  synthesize (typically the low-temperature bug above). None of them are
- *  worth retrying, which is what separates them from a 429 or a 5xx. */
-export type GeminiNoAudioKind = "blocked" | "text-returned" | "empty"
+/**
+ * The class of a 200 response that carried no audio (SPEC-0018, Qualifying
+ * failure):
+ *
+ * - `content-specific`: the provider refused this content. Never retried.
+ * - `qualifying`: `finishReason: OTHER` in the known-risk configuration. Never
+ *   retried; on the probe of a run it also stops the remaining work.
+ * - `unknown`: anything else. Retried within the work item's budget.
+ */
+export type GeminiNoAudioClass = "content-specific" | "qualifying" | "unknown"
+
+export interface GeminiNoAudioDetails {
+  failureClass: GeminiNoAudioClass
+  blockReason?: string
+  /** The finish reason of every candidate that gave one, in response order. */
+  finishReasons: string[]
+}
 
 export class GeminiNoAudioError extends Error {
-  readonly kind: GeminiNoAudioKind
+  readonly failureClass: GeminiNoAudioClass
   readonly blockReason?: string
-  readonly finishReason?: string
+  readonly finishReasons: string[]
+  /** Outbound requests this call made before giving up. */
+  readonly requestCount: number
 
-  constructor(
-    message: string,
-    details: { kind: GeminiNoAudioKind; blockReason?: string; finishReason?: string }
-  ) {
+  constructor(message: string, details: GeminiNoAudioDetails & { requestCount?: number }) {
     super(message)
     this.name = "GeminiNoAudioError"
-    this.kind = details.kind
+    this.failureClass = details.failureClass
     this.blockReason = details.blockReason
-    this.finishReason = details.finishReason
+    this.finishReasons = details.finishReasons
+    this.requestCount = details.requestCount ?? 1
   }
 }
 
@@ -457,29 +484,54 @@ function summarizeGeminiResponse(
   return details.slice(0, 6).join("; ")
 }
 
-/** Hard content refusals never clear on retry; everything else here is Gemini
- *  declining to synthesize, which retrying also won't fix. */
-const HARD_BLOCK_REASONS = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST"])
+/**
+ * The candidate finish reasons with which the provider says it refused this
+ * content. The list is closed on purpose (SPEC-0018): a finish reason outside
+ * it is never treated as a refusal, whatever its name, so a value the provider
+ * adds later keeps the bounded retries of an unknown failure until this list
+ * is changed deliberately.
+ */
+export const GEMINI_PERMANENT_FINISH_REASONS: ReadonlySet<string> = new Set([
+  "SAFETY",
+  "PROHIBITED_CONTENT",
+  "BLOCKLIST",
+  "RECITATION",
+  "SPII",
+  "LANGUAGE",
+])
 
-function classifyGeminiNoAudio(
-  payload: GeminiGenerateContentPayload
-): { kind: GeminiNoAudioKind; blockReason?: string; finishReason?: string } {
-  const blockReason = payload.promptFeedback?.blockReason
-  const finishReason = payload.candidates?.find((c) => c.finishReason)?.finishReason
+/**
+ * Classify a no-audio response from its structured fields only, as a whole:
+ *
+ * 1. a block reason other than `BLOCK_REASON_UNSPECIFIED`, or any candidate
+ *    with a recognized permanent finish reason, is content-specific. A block
+ *    reason is a block whatever its value: the provider defines the field as
+ *    "the prompt was blocked";
+ * 2. otherwise any candidate with `OTHER`, in the known-risk configuration, is
+ *    qualifying;
+ * 3. otherwise it is unknown: no candidates, no reason, `STOP`, an unfamiliar
+ *    reason, text instead of audio, or `OTHER` outside the known-risk
+ *    configuration.
+ */
+export function classifyGeminiNoAudio(
+  payload: GeminiGenerateContentPayload,
+  knownRisk: boolean
+): GeminiNoAudioDetails {
+  const rawBlockReason = payload.promptFeedback?.blockReason
+  const blockReason = rawBlockReason || undefined
+  const finishReasons = (payload.candidates ?? [])
+    .map((candidate) => candidate.finishReason)
+    .filter((reason): reason is string => typeof reason === "string" && reason.length > 0)
 
-  const blocked =
-    (blockReason !== undefined && HARD_BLOCK_REASONS.has(blockReason)) ||
-    (finishReason !== undefined && HARD_BLOCK_REASONS.has(finishReason))
+  const blocked = blockReason !== undefined && blockReason !== "BLOCK_REASON_UNSPECIFIED"
+  const refused = finishReasons.some((reason) => GEMINI_PERMANENT_FINISH_REASONS.has(reason))
 
-  const hasText = (payload.candidates ?? []).some((candidate) =>
-    (candidate.content?.parts ?? []).some((part) => part.text?.trim())
-  )
+  const failureClass: GeminiNoAudioClass =
+    blocked || refused ? "content-specific"
+      : knownRisk && finishReasons.includes("OTHER") ? "qualifying"
+        : "unknown"
 
-  return {
-    kind: blocked ? "blocked" : hasText ? "text-returned" : "empty",
-    blockReason,
-    finishReason,
-  }
+  return { failureClass, blockReason, finishReasons }
 }
 
 function buildGeminiShortTextRetryInput(input: string): string | null {
@@ -521,7 +573,7 @@ const GEMINI_SYNTHESIS_PREAMBLE =
  * aloud — only the text below it is read. Returns the transcript unchanged when
  * there are no instructions, preserving the bare-text behaviour.
  */
-function buildGeminiSpeechPrompt(transcript: string, instructions?: string): string {
+export function buildGeminiSpeechPrompt(transcript: string, instructions?: string): string {
   const performance = instructions?.trim()
   // No instructions means no notes to be confused by, so the bare transcript
   // stays bare — it is already unambiguous, and adding a preamble there would
@@ -714,7 +766,12 @@ export function createGeminiTTSSynthesizer(
       }
 
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(options.model)}:generateContent`
+      const maxRequests = Math.max(options.maxRequests ?? 2, 1)
+      let requestCount = 0
       const synthesizeInput = async (transcript: string): Promise<GeminiGenerateContentPayload> => {
+        // The hook runs first: when it refuses, nothing is sent or counted.
+        await options.beforeRequest?.()
+        requestCount++
         const response = await fetch(url, {
           method: "POST",
           headers: {
@@ -774,34 +831,36 @@ export function createGeminiTTSSynthesizer(
 
       let payload = await synthesizeInput(options.input)
       let audioData = extractGeminiAudioData(payload)
-
-      // A low Gemini temperature is a known deterministic no-audio condition.
-      // Do not spend a second request on the short-text punctuation workaround
-      // in that case: changing punctuation cannot make this setting usable.
-      const canRetryShortText = !riskyTemperature
-      if (!audioData && canRetryShortText) {
+      // Every answer is classified before any repair. Only an unknown failure
+      // is repaired: a refusal of this content and the known-risk `OTHER` are
+      // final, and changing the punctuation cannot change either. The repair
+      // is a request of the caller's budget, never one on top of it.
+      let failure = audioData ? null : classifyGeminiNoAudio(payload, riskyTemperature)
+      if (failure?.failureClass === "unknown" && requestCount < maxRequests) {
         const retryInput = buildGeminiShortTextRetryInput(options.input)
         if (retryInput) {
           payload = await synthesizeInput(retryInput)
           audioData = extractGeminiAudioData(payload)
+          failure = audioData ? null : classifyGeminiNoAudio(payload, riskyTemperature)
         }
       }
 
-      if (!audioData) {
+      if (!audioData || failure) {
+        const details = failure ?? classifyGeminiNoAudio(payload, riskyTemperature)
         const responseSummary = summarizeGeminiResponse(payload)
         // Keep this prefix byte-identical: stage-runner and the tts routes
         // still regex it as a fallback for errors raised outside this path.
         const parts = ["Gemini TTS response did not include audio data"]
         if (responseSummary) parts.push(`Response summary: ${responseSummary}`)
-        // The single most actionable thing we can say. Below the floor this
-        // failure is deterministic, so without naming it the user just sees
-        // an unexplained refusal and retries into the same wall.
-        if (riskyTemperature) {
+        // Name the setting only for the failure it is known to cause. A refusal
+        // of this content, or an answer with no reason, is not explained by the
+        // temperature, and saying so would send the user to the wrong control.
+        if (details.failureClass === "qualifying") {
           parts.push(
             `The configured temperature ${options.temperature} is at or below ${GEMINI_TTS_MAX_FAILING_TEMPERATURE}, where Gemini's TTS models are reported to return no audio. Raise speech.temperature to ${GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it unset.`
           )
         }
-        throw new GeminiNoAudioError(parts.join(". "), classifyGeminiNoAudio(payload))
+        throw new GeminiNoAudioError(parts.join(". "), { ...details, requestCount })
       }
 
       const pcmBytes = new Uint8Array(Buffer.from(audioData, "base64"))

@@ -36,6 +36,7 @@ import type {
 import {
   buildElevenLabsOutputFormat,
   buildAzureOutputFormat,
+  buildGeminiSpeechPrompt,
   resolveElevenLabsVoiceSettings,
   transcribeWithWhisper,
 } from "@adt/llm"
@@ -793,6 +794,45 @@ export function computeSpeechCacheKey(data: {
 }
 
 /**
+ * The file name of a cached recording (SPEC-0018, Synthesis preamble).
+ *
+ * The input signature of an entry is also its freshness signature, and a change
+ * of prompt wording alone must not mark published audio stale (SPEC-0001 owns
+ * staleness). So the signature stays as it is and the cache gets a key of its
+ * own, which also covers the full prompt text as sent: a recording made with an
+ * earlier wording of the prompt is never returned for the current one.
+ *
+ * Only a Gemini request with performance instructions has prompt text beyond
+ * its transcript. For every other request the key is the signature, so their
+ * caches stay valid.
+ */
+export function speechRecordingCacheKey(
+  signature: string,
+  request: { provider?: string; transcript: string; instructions?: string },
+): string {
+  if (request.provider !== "gemini") return signature
+  const prompt = buildGeminiSpeechPrompt(request.transcript, request.instructions)
+  if (prompt === request.transcript) return signature
+  return crypto.createHash("sha256").update(JSON.stringify({ signature, prompt })).digest("hex")
+}
+
+/**
+ * What a caller may observe and bound of the provider requests a synthesis
+ * makes (SPEC-0018, Requests and retries and Probe gate).
+ */
+export interface SpeechProviderRequestControls {
+  /** Runs before every outbound provider request. A rejection is thrown to the
+   *  caller and the request is not sent. Never runs for a cache hit or for an
+   *  entry with nothing to say. */
+  beforeProviderRequest?: () => void | Promise<void>
+  /** Runs when a provider request returned audio. */
+  onProviderAudio?: () => void
+  /** Outbound requests this call may make (what is left of the caller's
+   *  budget). */
+  maxProviderRequests?: number
+}
+
+/**
  * Map the `elevenlabs_*` voice-tuning fields of a book's `SpeechConfig` onto
  * the camelCase option names used by `generateSpeechFile` and
  * `computeSpeechCacheKey`.
@@ -978,7 +1018,7 @@ function assertWithinBase(base: string, target: string, name: string): void {
 // Speech file generation
 // ---------------------------------------------------------------------------
 
-export interface GenerateSpeechFileOptions extends ElevenLabsVoiceSettingsOverrides {
+export interface GenerateSpeechFileOptions extends ElevenLabsVoiceSettingsOverrides, SpeechProviderRequestControls {
   sampleRate?: number
   bitRate?: string
   textId: string
@@ -1057,6 +1097,9 @@ export async function generateSpeechFile(
     elevenLabsUseSpeakerBoost,
     elevenLabsSpeed,
     signal,
+    beforeProviderRequest,
+    onProviderAudio,
+    maxProviderRequests,
   } = options
   const slot: VoiceSlot = voiceSlot ?? "primary"
 
@@ -1108,7 +1151,8 @@ export async function generateSpeechFile(
 
   // Check cache
   const cacheRoot = path.resolve(cacheDir, "tts")
-  const cachePath = path.resolve(cacheRoot, `${hash}.${safeFormat}`)
+  const cacheKey = speechRecordingCacheKey(hash, { provider, transcript: sanitized, instructions })
+  const cachePath = path.resolve(cacheRoot, `${cacheKey}.${safeFormat}`)
   assertWithinBase(cacheRoot, cachePath, "cache file")
   if (fs.existsSync(cachePath)) {
     signal?.throwIfAborted()
@@ -1145,7 +1189,10 @@ export async function generateSpeechFile(
     elevenLabsApplyTextNormalization,
     ...elevenLabsVoiceSettings,
     signal,
+    beforeRequest: beforeProviderRequest,
+    maxRequests: maxProviderRequests,
   })
+  onProviderAudio?.()
 
   const buffer = Buffer.from(audioBytes)
 
@@ -1219,6 +1266,9 @@ export interface GeneratePageSpeechFilesOptions {
   geminiSeed?: number
   signal?: AbortSignal
   onWhisperLog?: (entry: LlmLogEntry) => void
+  beforeProviderRequest?: SpeechProviderRequestControls["beforeProviderRequest"]
+  onProviderAudio?: SpeechProviderRequestControls["onProviderAudio"]
+  maxProviderRequests?: SpeechProviderRequestControls["maxProviderRequests"]
 }
 
 /**
@@ -1250,6 +1300,7 @@ export async function generatePageSpeechFiles(
     entries, language, model, voice, instructions, format, bookDir, cacheDir,
     ttsSynthesizer, whisperApiKey, rateLimiter, provider, voiceSlot, voiceLabel,
     geminiTemperature, geminiSeed, signal, onWhisperLog,
+    beforeProviderRequest, onProviderAudio, maxProviderRequests,
   } = options
   const slot: VoiceSlot = voiceSlot ?? "primary"
 
@@ -1282,7 +1333,8 @@ export async function generatePageSpeechFiles(
   assertWithinBase(audioRoot, audioDir, "audio directory")
 
   const pageCacheRoot = path.resolve(cacheDir, "tts-page")
-  const pageCachePath = path.resolve(pageCacheRoot, `${pageHash}.${safeFormat}`)
+  const pageCacheKey = speechRecordingCacheKey(pageHash, { provider, transcript, instructions })
+  const pageCachePath = path.resolve(pageCacheRoot, `${pageCacheKey}.${safeFormat}`)
   assertWithinBase(pageCacheRoot, pageCachePath, "page cache file")
 
   // 1) One synthesis request for the whole page (cached).
@@ -1303,7 +1355,10 @@ export async function generatePageSpeechFiles(
       temperature: geminiTemperature,
       seed: geminiSeed,
       signal,
+      beforeRequest: beforeProviderRequest,
+      maxRequests: maxProviderRequests,
     })
+    onProviderAudio?.()
     pageBytes = Buffer.from(audioBytes)
     fs.mkdirSync(pageCacheRoot, { recursive: true })
     fs.writeFileSync(pageCachePath, pageBytes)

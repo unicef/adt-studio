@@ -305,6 +305,8 @@ export {
   loadVoicesConfig,
   loadSpeechInstructions,
   computeSpeechCacheKey,
+  speechRecordingCacheKey,
+  type SpeechProviderRequestControls,
   findAdjacentSpeechText,
   buildTtsLogEntry,
   buildWordTimestampsLogEntry,

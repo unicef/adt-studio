@@ -6,6 +6,7 @@ import { dedupeBatchEntries,
   batchRequestEntries,
   supportsPageBatchedSpeech,
 } from "../speech-batch.js"
+import { speechRecordingCacheKey } from "../speech.js"
 
 const W = (word: string, start: number, end: number) => ({ word, start, end })
 
@@ -327,5 +328,39 @@ describe("batchRequestEntries", () => {
     const withRepeat = [page[0], page[0], page[1], page[2]]
     expect(batchRequestEntries(withRepeat, "a")).toEqual(page)
     expect(batchRequestEntries(withRepeat, "b", 120)).toEqual(batchRequestEntries(page, "b", 120))
+  })
+})
+
+describe("speechRecordingCacheKey", () => {
+  const signature = "a".repeat(64)
+
+  it("AC-12: the prompt text is part of the cache key", () => {
+    const instructed = speechRecordingCacheKey(signature, {
+      provider: "gemini",
+      transcript: "Hola mundo",
+      instructions: "Voz calma",
+    })
+    // A recording cached under the earlier prompt was stored under the bare
+    // signature, so the new prompt can never read it back.
+    expect(instructed).not.toBe(signature)
+    expect(instructed).toMatch(/^[0-9a-f]{64}$/)
+    // The key follows the prompt text, not only its presence.
+    expect(
+      speechRecordingCacheKey(signature, { provider: "gemini", transcript: "Hola mundo", instructions: "Voz alegre" })
+    ).not.toBe(instructed)
+    expect(
+      speechRecordingCacheKey(signature, { provider: "gemini", transcript: "Hola mundo", instructions: "Voz calma" })
+    ).toBe(instructed)
+  })
+
+  it("AC-12: a request whose prompt is its bare transcript keeps the signature as its key", () => {
+    expect(speechRecordingCacheKey(signature, { provider: "gemini", transcript: "Hola mundo" })).toBe(signature)
+    expect(
+      speechRecordingCacheKey(signature, { provider: "gemini", transcript: "Hola mundo", instructions: "  " })
+    ).toBe(signature)
+    // Another provider sends its instructions in a field of their own.
+    expect(
+      speechRecordingCacheKey(signature, { provider: "openai", transcript: "Hola mundo", instructions: "Voz calma" })
+    ).toBe(signature)
   })
 })

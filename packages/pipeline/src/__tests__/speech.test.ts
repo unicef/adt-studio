@@ -687,6 +687,61 @@ describe("generateSpeechFile", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   })
 
+  it("AC-12: a recording cached under the earlier prompt is not returned for the new one", async () => {
+    const options = {
+      textId: "p001_t001", text: "Hola mundo", language: "es",
+      model: "gemini-2.5-flash-preview-tts", voice: "Kore", instructions: "Voz calma", format: "wav",
+      bookDir, cacheDir, ttsSynthesizer: mockSynthesizer, provider: "gemini",
+    }
+    const first = await generateSpeechFile(options)
+    expect(mockSynthesize).toHaveBeenCalledTimes(1)
+    // Before the prompt text was part of the key, a recording was stored under
+    // the bare input signature. Put one there: it must not be served.
+    const signature = first!.speechInputSignature!
+    const cacheRoot = path.join(cacheDir, "tts")
+    for (const file of fs.readdirSync(cacheRoot)) fs.rmSync(path.join(cacheRoot, file))
+    fs.writeFileSync(path.join(cacheRoot, `${signature}.wav`), "audio-from-the-earlier-prompt")
+
+    const second = await generateSpeechFile(options)
+
+    expect(mockSynthesize).toHaveBeenCalledTimes(2)
+    expect(second!.cached).toBe(false)
+    // The freshness signature is unchanged: published audio is not made stale.
+    expect(second!.speechInputSignature).toBe(signature)
+    // The current prompt's own recording is reused.
+    const third = await generateSpeechFile(options)
+    expect(third!.cached).toBe(true)
+    expect(mockSynthesize).toHaveBeenCalledTimes(2)
+  })
+
+  it("AC-12: a Gemini entry without instructions keeps its cached recording", async () => {
+    const options = {
+      textId: "p001_t001", text: "Hola mundo", language: "es",
+      model: "gemini-2.5-flash-preview-tts", voice: "Kore", instructions: "", format: "wav",
+      bookDir, cacheDir, ttsSynthesizer: mockSynthesizer, provider: "gemini",
+    }
+    const first = await generateSpeechFile(options)
+    expect(fs.readdirSync(path.join(cacheDir, "tts"))).toEqual([`${first!.speechInputSignature}.wav`])
+  })
+
+  it("AC-10: the provider request controls reach the synthesizer and never run for a cache hit", async () => {
+    const beforeProviderRequest = vi.fn()
+    const onProviderAudio = vi.fn()
+    const options = {
+      textId: "p001_t001", text: "Hola mundo", language: "es",
+      model: "gemini-2.5-flash-preview-tts", voice: "Kore", instructions: "", format: "wav",
+      bookDir, cacheDir, ttsSynthesizer: mockSynthesizer, provider: "gemini",
+      beforeProviderRequest, onProviderAudio, maxProviderRequests: 3,
+    }
+    await generateSpeechFile(options)
+    expect(mockSynthesize.mock.calls[0][0]).toMatchObject({ beforeRequest: beforeProviderRequest, maxRequests: 3 })
+    expect(onProviderAudio).toHaveBeenCalledTimes(1)
+
+    await generateSpeechFile(options)
+    expect(mockSynthesize).toHaveBeenCalledTimes(1)
+    expect(onProviderAudio).toHaveBeenCalledTimes(1)
+  })
+
   it("preserves earlier audio across changed generation, cache reuse and late cancellation", async () => {
     const options = {
       textId: "p001_t001", text: "Original", language: "en",
