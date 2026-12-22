@@ -36,6 +36,8 @@ ADR 024 belongs to merged [SPEC-0001 / PR #879](https://github.com/unicef/adt-st
 
 <!-- ADR-025–027 are claimed by the open #884/#886/#887 stack; ADR-028 follows. -->
 28. [Per-element authored fields with no catalog home live in their own versioned node](#028-per-element-authored-fields-with-no-catalog-home-live-in-their-own-versioned-node)
+<!-- ADR-029 is claimed by the open #1117; ADR-030 follows. -->
+30. [Preserve Selected TTS Output on Failure](#030-preserve-selected-tts-output-on-failure)
 
 ---
 
@@ -1162,6 +1164,42 @@ authoritative store for that input; it is not a generated output, so it does not
 
 ---
 
+## 030: Preserve Selected TTS Output on Failure
+
+**Status**: accepted
+**Date**: 2026-10-12
+**Spec**: [SPEC-0018](specs/SPEC-0018-gemini-tts-resilience.md)
+**Issues**: #846
+
+### Context
+
+A TTS provider can fail deterministically or return unusable audio.  Substituting a
+different configured provider, model, or voice makes a failed request look successful but
+changes the narrator the user selected and obscures the cause.  Empty audio can likewise
+overwrite a usable recording unless failure handling is explicit.
+
+### Decision
+
+On TTS synthesis failure, ADT preserves the selected provider, model, and voice and
+reports the failure; it does not silently substitute another provider, model, or voice.
+Previously valid audio remains unchanged unless the user explicitly starts a successful
+replacement generation.
+
+### Consequences
+
+Users may need to adjust settings or retry after a provider failure, but their selected
+output and provenance remain trustworthy.  Future TTS implementations must make any
+intentional provider/model/voice change explicit and user-visible.
+
+### Alternatives Considered
+
+| Approach | Why Not |
+|---|---|
+| Cross-provider or model fallback | Produces different narration without user consent and hides actionable provider behavior. |
+| Overwrite failed output with a placeholder | Risks replacing usable audio and falsely signals successful generation. |
+
+---
+
 ## Decision Log Summary
 
 | # | Decision | Chosen | Over |
@@ -1192,6 +1230,7 @@ authoritative store for that input; it is not a generated output, so it does not
 | 024 (proposed) | Downstream freshness | Catalog-based input signatures and scoped regeneration with existing caching | Whole-stage clearing, universal section flags, general dependency graph |
 | 025 (proposed) | Sectioning generation preferences and publication | Scoped versioned reset; ordinary per-page publication; shared ownership and coverage | Persisted mode gates, automatic replacement, all-run buffering |
 | 028 | Per-element authored fields with no catalog home | Dedicated versioned artifact, never a catalog output | Store in the derived text catalog |
+| 030 | TTS failure output | Preserve selected provider/model/voice; report failure | Silent fallback or placeholder replacement |
 
 ---
 

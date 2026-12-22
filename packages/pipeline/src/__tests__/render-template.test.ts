@@ -2,6 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
 import { describe, expect, it, beforeEach, afterEach } from "vitest"
+import { captureLiquidSources } from "@adt/llm"
 import type { ContentNodeData, PageSectioningSection } from "@adt/types"
 import { createTemplateEngine, renderSectionTemplate } from "../render-template.js"
 import {
@@ -747,4 +748,26 @@ describe("buildRenderContext image availability", () => {
     // Every emitted ref carries real bytes — never an undefined payload.
     expect(ctx.image_refs.every((r) => Boolean(r.image_base64))).toBe(true)
   })
+})
+
+
+it("renders captured templates after the original directory is removed", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "template-capture-"))
+  try {
+    fs.writeFileSync(path.join(dir, "main.liquid"), "Hello {% include 'part.html' %}")
+    fs.writeFileSync(path.join(dir, "part.html"), "{{ name }}")
+    const captured = captureLiquidSources(dir, { versioned: false, requests: [{ name: "main" }] })
+    const expected = await createTemplateEngine(dir).render("main", { name: "reader" })
+    fs.rmSync(dir, { recursive: true, force: true })
+    expect(await createTemplateEngine(captured).render("main", { name: "reader" })).toBe(expected)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+it("rejects a versioned prompt capture in the template engine", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "template-capture-mode-"))
+  try {
+    fs.writeFileSync(path.join(dir, "main.liquid"), "main")
+    const captured = captureLiquidSources(dir, { versioned: true, requests: [{ name: "main" }] })
+    expect(() => createTemplateEngine(captured)).toThrow("Template engine requires a non-versioned capture")
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
