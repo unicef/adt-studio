@@ -318,6 +318,38 @@ describe("the pass", () => {
     }
   })
 
+  it("AC-6: a font already measured by another pass of the whole page starts none when it is reported", () => {
+    const faces = [{ family: "Body", weight: "400", style: "normal", status: "loading" }]
+    const fonts = Object.assign(new EventTarget(), { forEach: (visit: (face: (typeof faces)[number]) => void) => faces.forEach(visit) })
+    Object.defineProperty(document, "fonts", { value: fonts, configurable: true })
+    try {
+      let reads = 0
+      const { scale } = start(`<div id="content"><p>a</p></div>`, (f) => {
+        f.pageWidth = () => {
+          reads += 1
+          return 1366
+        }
+      })
+      scale.apply(200)
+
+      // The font arrives, and a page turn measures the page with it before the browser reports it.
+      faces[0].status = "loaded"
+      scale.refresh()
+      reads = 0
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+
+      // The same after a narrower viewport was measured.
+      faces.push({ family: "Body", weight: "700", style: "normal", status: "loaded" })
+      scale.refresh()
+      reads = 0
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+    } finally {
+      delete (document as unknown as { fonts?: unknown }).fonts
+    }
+  })
+
   it("AC-6: the pass's own writes do not start another pass", async () => {
     const { f, scale } = start(`<div id="content"><p id="p">a</p></div>`)
     const read = vi.spyOn(f.metrics, "style")
@@ -445,6 +477,60 @@ describe("the fit step", () => {
     scale.apply(125)
     expect($("#slanted").style.getPropertyValue("transform")).toBe("")
     expect(scale.usedSize).toBe(100)
+    expect(scale.corrections).toEqual({ straightened: 0, grown: 0 })
+  })
+
+  it("AC-9: straightening inside the page leaves boxes alone whose transform hides, moves or resizes them", () => {
+    const { scale } = start(
+      `<div id="content"><div id="slanted">a</div><div id="hidden">b</div><div id="collapsed">c</div>
+       <div id="moved">d</div><div id="flipped">e</div><div id="small">f</div><div id="turned">g</div></div>`,
+      (f) => {
+        f.viewport = 320
+        f.css($("#slanted"), { transform: "matrix(1, 0, -0.2, 1, 0, 0)", scale: "0.9" })
+        // Hidden by a scale of nothing, in either spelling.
+        f.css($("#hidden"), { scale: "0" })
+        f.boxes.set($("#hidden"), { left: 100, right: 100, height: 0 })
+        f.css($("#collapsed"), { transform: "matrix(0, 0, 0, 0, 0, 0)" })
+        f.boxes.set($("#collapsed"), { left: 100, right: 100, height: 0 })
+        // Slanted, and also moved into its place.
+        f.css($("#moved"), { transform: "matrix(1, 0, -0.2, 1, -40, 0)" })
+        // Turned out of the plane.
+        f.css($("#flipped"), { transform: "matrix3d(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1)" })
+        f.css($("#small"), { transform: "matrix(0.5, 0, 0, 0.5, 0, 0)" })
+        f.css($("#turned"), { rotate: "x 90deg" })
+        // Wider only while the slanted box is slanted.
+        f.pageWidth = (s) => (s > 1 && $("#slanted").style.getPropertyValue("transform") !== "none" ? 326 : 320)
+      },
+    )
+    const written = vi.spyOn(CSSStyleDeclaration.prototype, "setProperty")
+    scale.apply(125)
+
+    const askedOf = (id: string) =>
+      written.mock.calls
+        .filter(([, value], call) => value === "none" && written.mock.contexts[call] === $(id).style)
+        .map(([property]) => property)
+    // Only the property that slants the box: its own scale stays.
+    expect(askedOf("#slanted")).toEqual(["transform"])
+    for (const id of ["#hidden", "#collapsed", "#moved", "#flipped", "#small", "#turned"]) {
+      expect(askedOf(id), id).toEqual([])
+    }
+    expect(scale.usedSize).toBe(125)
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0 })
+  })
+
+  it("AC-9: a box turned in the plane with `rotate` is straightened inside the page by that property alone", () => {
+    const { scale } = start(`<div id="content"><div id="turned">a</div></div>`, (f) => {
+      f.viewport = 320
+      f.css($("#turned"), { rotate: "-3deg", transform: "matrix(0.5, 0, 0, 0.5, 0, 0)" })
+      f.pageWidth = (s) => (s > 1 ? 326 : 320)
+    })
+    const written = vi.spyOn(CSSStyleDeclaration.prototype, "setProperty")
+    // The page stays wider, so the trial is taken back; what it tried is the point here.
+    scale.apply(125)
+    const tried = written.mock.calls
+      .filter(([, value], call) => value === "none" && written.mock.contexts[call] === $("#turned").style)
+      .map(([property]) => property)
+    expect(tried).toEqual(["rotate"])
     expect(scale.corrections).toEqual({ straightened: 0, grown: 0 })
   })
 

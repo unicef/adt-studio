@@ -155,6 +155,33 @@ function coveredElements(root: Element): Styled[] {
 }
 
 const px = (value: string): number => Number.parseFloat(value)
+
+/**
+ * The properties that only slant or turn a box in the plane, from its computed
+ * values. Empty when nothing does, and also when taking them off could show or
+ * move something: a transform that moves the box, flattens it to nothing or
+ * turns it out of the plane, or a scale of nothing.
+ */
+export function slantProperties(transform: string, rotate: string, scale: string): string[] {
+  const set = (value: string): boolean => value !== "" && value !== "none"
+  const found: string[] = []
+  if (set(transform)) {
+    const matrix = transform.match(/^matrix\(([^)]+)\)$/)
+    if (!matrix) return []
+    const [a, b, c, d, e, f] = matrix[1].split(",").map(Number)
+    if (![a, b, c, d, e, f].every(Number.isFinite)) return []
+    if (Math.abs(e) > 0.01 || Math.abs(f) > 0.01) return []
+    if (Math.abs(a * d - b * c) < 1e-6) return []
+    if (b !== 0 || c !== 0) found.push("transform")
+  }
+  if (set(rotate)) {
+    // One angle turns in the plane; an axis in front of it does not.
+    if (!/^-?[\d.]+(e-?\d+)?(deg|grad|rad|turn)$/.test(rotate.trim())) return []
+    found.push("rotate")
+  }
+  if (set(scale) && scale.trim().split(/\s+/).some((part) => !(Math.abs(Number.parseFloat(part)) > 0))) return []
+  return found
+}
 const round = (value: number): number => Math.round(value * 1000) / 1000
 
 export function createTextScale(
@@ -174,6 +201,8 @@ export function createTextScale(
   const corrected: Ledger = new Map()
   /** Boxes in `#content` that are tilted or scaled at 100 %. */
   const tilted = new Set<Styled>()
+  /** Of those, the ones that are only slanted or turned in the plane, with the properties that do it. */
+  const slanted = new Map<Styled, string[]>()
   /** Boxes in `#content` that hide their overflow and are tall enough at 100 %, with that height. */
   const hiders = new Map<Styled, number>()
   /** The page's width at 100 %. */
@@ -244,27 +273,33 @@ export function createTextScale(
     if (!isWider()) return
     // A tilted or scaled box that sticks out of the page is drawn straight.
     const viewport = metrics.viewportWidth()
+    const straight = new Set<Styled>()
     for (const el of tilted) {
       if (!el.isConnected) continue
       const box = metrics.box(el)
       if (box.left >= -1 && box.right <= viewport + 1) continue
       for (const property of TILT_PROPERTIES) write(corrected, el, property, "none")
+      straight.add(el)
       done.straightened += 1
     }
-    // A tilted box can count as overflow while it stays on the page itself (a slanted
-    // box around a counter-slanted one). The rest are drawn straight too, and stay
-    // that way only when it is what makes the page fit.
+    // A slanted box can count as overflow while it stays on the page itself (a slanted
+    // box around a counter-slanted one). The boxes that are only slanted or turned in
+    // the plane, and draw something, lose that slant too, and stay that way only when
+    // it is what makes the page fit. A transform that hides, moves or resizes a box is
+    // not touched here: taking it off would show or move content.
     if (isWider()) {
-      const tried: Styled[] = []
-      for (const el of tilted) {
-        if (!el.isConnected || corrected.get(el)?.has("transform")) continue
-        for (const property of TILT_PROPERTIES) write(corrected, el, property, "none")
-        tried.push(el)
+      const tried: Array<[Styled, string[]]> = []
+      for (const [el, properties] of slanted) {
+        if (!el.isConnected || straight.has(el)) continue
+        const box = metrics.box(el)
+        if (box.right - box.left < 1 || box.height < 1) continue
+        for (const property of properties) write(corrected, el, property, "none")
+        tried.push([el, properties])
       }
       if (tried.length > 0 && !isWider()) done.straightened += tried.length
       else {
-        for (const el of tried) {
-          for (const property of TILT_PROPERTIES) lift(corrected, el, property)
+        for (const [el, properties] of tried) {
+          for (const property of properties) lift(corrected, el, property)
           if (corrected.get(el)?.size === 0) corrected.delete(el)
           if (el.getAttribute("style") === "") el.removeAttribute("style")
         }
@@ -298,11 +333,13 @@ export function createTextScale(
       if (full) {
         for (const el of Array.from(base.keys())) erase(base, el)
         tilted.clear()
+        slanted.clear()
         hiders.clear()
       } else {
         for (const el of elements) {
           erase(base, el)
           tilted.delete(el)
+          slanted.delete(el)
           hiders.delete(el)
         }
         for (const el of Array.from(base.keys())) if (!el.isConnected) base.delete(el)
@@ -341,6 +378,8 @@ export function createTextScale(
       if (full) {
         widthAt100 = metrics.pageWidth()
         viewportAtLastPass = metrics.viewportWidth()
+        // This pass measures with every font that has arrived: none of them is news later.
+        fontsAtLastPass = loadedFonts()
       }
 
       for (const { el, size, lineHeight, fit: box } of reads) {
@@ -381,6 +420,7 @@ export function createTextScale(
       shrink: style("flex-shrink"),
       margins: (px(style("margin-left")) || 0) + (px(style("margin-right")) || 0),
       tilted: [style("transform"), style("rotate"), style("scale")].some((value) => value !== "" && value !== "none"),
+      slant: slantProperties(style("transform"), style("rotate"), style("scale")),
       // Only a box that holds its content at 100 % is one that may have to grow.
       height: hides && metrics.scrollHeight(el) <= metrics.clientHeight(el) + 2 ? metrics.box(el).height : null,
     }
@@ -402,6 +442,7 @@ export function createTextScale(
     if (box.whiteSpace === "nowrap" && !box.visuallyHidden) write(base, el, "white-space", "normal")
     if (box.flexItem && box.shrink === "0" && el.textContent?.trim()) write(base, el, "flex-shrink", "1")
     if (box.tilted) tilted.add(el)
+    if (box.slant.length > 0) slanted.set(el, box.slant)
     if (box.height !== null) hiders.set(el, box.height)
   }
 
@@ -492,7 +533,6 @@ export function createTextScale(
       attributeOldValue: true,
     })
     win.addEventListener("resize", onResize)
-    fontsAtLastPass = loadedFonts()
     doc.fonts?.addEventListener("loadingdone", onFontsLoaded)
   }
 
@@ -516,6 +556,7 @@ export function createTextScale(
       fitStyle = null
     })
     tilted.clear()
+    slanted.clear()
     hiders.clear()
     used = 100
   }

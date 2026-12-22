@@ -8,7 +8,7 @@ issues: ["#1212"]
 prs: ["#1379"] # #1379 is rollout PR 1 (the pass and the setting)
 adr: ""
 created: 2026-12-02
-updated: 2026-12-16
+updated: 2026-12-22
 ---
 
 > **Revised 2026-12-14.** The first version (2026-12-02) scaled text by rewriting the
@@ -323,10 +323,15 @@ After layout the pass makes two corrections that depend on what it measures:
 
 - A tilted or scaled box (`transform`, `rotate`, `scale`) that now sticks out of the
   page is drawn straight. If the page is still wider than at 100 %, the remaining
-  tilted or scaled boxes are drawn straight as well, and stay so only when that makes
-  the page fit; otherwise they keep their tilt. A browser can count a slanted box as
+  boxes that are only slanted or turned lose that slant as well, and stay so only when
+  that makes the page fit; otherwise they keep it. A browser can count a slanted box as
   overflow while the box itself stays on the page, and the size should not be given
-  up for that.
+  up for that. This second step takes off nothing that could show or move content. A
+  box takes part only when it draws something (at least 1 px each way) and its
+  transform does nothing but slant or turn it in the plane: a `transform` that moves
+  it, flattens it to nothing or turns it out of the plane, a `rotate` around an axis,
+  or a `scale` of 0 leaves the box out. Only the property that slants or turns is set
+  to `none` (`transform`, `rotate`); the box's `scale` stays.
 - A box that hides its overflow and is now too short for its content grows downward:
   its height becomes automatic, with its old height as the minimum.
 
@@ -380,7 +385,9 @@ resort are evaluated again. The pass itself runs:
 - when the browser reports that fonts have finished loading (`document.fonts`,
   `loadingdone`) and a font has arrived since the last time, on the whole page. The
   event alone starts nothing: WebKit reports it after every layout, the pass's own
-  included. A book's fonts are declared `font-display: swap`,
+  included. "The last time" is the last pass over the whole page, whatever started it:
+  a font that a page turn or a resize already measured starts no pass when it is
+  reported. A book's fonts are declared `font-display: swap`,
   so over `http://` the first pass can run while the text is still drawn in the
   fallback font, and the fit step's measurements hold only for the font they were
   taken with. In the acceptance run one page was shown at 175 % instead of 200 % in
@@ -583,8 +590,9 @@ reader, because the test DOM does not lay out)
       outside `#content` gets none of these.
 - [x] AC-9: Given injected measurements: a tilted box that sticks out of the page gets
       `transform`, `rotate` and `scale` of `none`, and one that fits keeps them, unless
-      the page is still wider and straightening the ones that fit is what makes it
-      fit; a box
+      the page is still wider and taking the slant off the ones that fit is what makes
+      it fit, which is tried only on boxes that are slanted or turned in the plane and
+      nothing else, never on one whose transform hides, moves or resizes it; a box
       that hides its overflow and is too short gets an automatic height with its old
       height as minimum; a page still wider than at 100 % is set to the next smaller
       size until it fits, while the stored choice and `data-text-size` are unchanged; a
@@ -671,10 +679,10 @@ versions, and the numbers are recorded in the PR)
 | AC-3 | unit | same | `AC-3: a child of a capped heading reaches its own size` |
 | AC-4 | unit | same | `AC-4: 100 % undoes the pass and restores inline sizes` |
 | AC-5 | unit | same | `AC-5: a change between sizes writes only the variable` |
-| AC-6 | unit | same | `AC-6: new, changed and resized elements are measured at 100 %`, `AC-6: an element added later inherits an absolute line height as it does at 100 %`, `AC-6: the page is measured again when a web font has loaded, and only then` |
+| AC-6 | unit | same | `AC-6: new, changed and resized elements are measured at 100 %`, `AC-6: an element added later inherits an absolute line height as it does at 100 %`, `AC-6: the page is measured again when a web font has loaded, and only then`, `AC-6: a font already measured by another pass of the whole page starts none when it is reported` |
 | AC-7 | unit | `text-scale.test.ts` (new) | `AC-7: a change of size dispatches one resize, which does not start another pass` |
 | AC-8 | unit | `text-scale.test.ts` (new) | `AC-8: lets content boxes shrink to their container` |
-| AC-9 | unit | same | `AC-9: straightens a tilted box that sticks out, and leaves one that fits`, `AC-9: straightens a tilted box inside the page when that alone keeps the chosen size`, `AC-9: a tilted box inside the page keeps its tilt when straightening it does not make the page fit`, `AC-9: a box that hides its overflow and is too short grows downward`, `AC-9: a page still wider than at 100 % is shown at the next smaller size that fits`, `AC-9: a page already wider than the viewport is compared with its own width at 100 %` |
+| AC-9 | unit | same | `AC-9: straightens a tilted box that sticks out, and leaves one that fits`, `AC-9: straightens a tilted box inside the page when that alone keeps the chosen size`, `AC-9: a tilted box inside the page keeps its tilt when straightening it does not make the page fit`, `AC-9: straightening inside the page leaves boxes alone whose transform hides, moves or resizes them`, `AC-9: a box turned in the plane with \`rotate\` is straightened inside the page by that property alone`, `AC-9: a box that hides its overflow and is too short grows downward`, `AC-9: a page still wider than at 100 % is shown at the next smaller size that fits`, `AC-9: a page already wider than the viewport is compared with its own width at 100 %` |
 | AC-10 | unit | same, and `apps/adt-runtime/src/features/settings/hooks/useTextSizeSync.test.ts` (new) | `AC-10: the size is an attribute and a variable on <html>, gone at 100`, `AC-10: the page follows the choice, and is measured again after a page turn` |
 | AC-11 | unit | `apps/adt-runtime/src/shared/state/persist.test.ts` | `AC-11: a preview stores the text size per book and does not report it` |
 | AC-12, AC-13 | unit | `apps/adt-runtime/src/features/settings/hooks/useTextSizeSync.test.ts` (new) | `AC-12: a stored value outside the five sizes is read as 100`, `AC-13: nothing is scaled in a fixed-layout book, whatever is stored` |

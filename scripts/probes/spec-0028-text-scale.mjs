@@ -97,6 +97,21 @@ function inPage({ action, scale, fit }) {
     still.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; }"
     document.head.append(still)
     const started = performance.now()
+    // The properties that only slant or turn a box in the plane; none when its transform also hides, moves or flips it.
+    const slant = (transform, rotate, scale) => {
+      const found = []
+      if (transform !== "none") {
+        const m = transform.match(/^matrix\(([^)]+)\)$/)?.[1].split(",").map(Number)
+        if (!m || Math.abs(m[4]) > 0.01 || Math.abs(m[5]) > 0.01 || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-6) return []
+        if (m[1] !== 0 || m[2] !== 0) found.push("transform")
+      }
+      if (rotate !== "none") {
+        if (!/^-?[\d.]+(e-?\d+)?(deg|grad|rad|turn)$/.test(rotate.trim())) return []
+        found.push("rotate")
+      }
+      if (scale !== "none" && scale.trim().split(/\s+/).some((part) => !(Math.abs(parseFloat(part)) > 0))) return []
+      return found
+    }
     const elements = [document.body, ...document.body.querySelectorAll("*")].filter((el) => !el.closest("svg, [data-text-scale-skip]") && !/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|BR|IMG|PICTURE|VIDEO|AUDIO|CANVAS|IFRAME)$/.test(el.tagName))
     // Read everything first, then write: one layout.
     const read = elements.map((el) => {
@@ -108,9 +123,11 @@ function inPage({ action, scale, fit }) {
         minWidth: cs.minWidth, maxWidth: cs.maxWidth, whiteSpace: cs.whiteSpace, position: cs.position, display: cs.display, shrink: cs.flexShrink,
         margins: parseFloat(cs.marginLeft) + parseFloat(cs.marginRight), hides: /hidden|clip/.test(cs.overflowY),
         tilted: cs.transform !== "none" || (cs.rotate ?? "none") !== "none" || (cs.scale ?? "none") !== "none",
+        slant: slant(cs.transform, cs.rotate ?? "none", cs.scale ?? "none"),
       }
     })
     window.__tilted = []
+    window.__slanted = []
     window.__hiders = []
     elements.forEach((el, i) => {
       const r = read[i]
@@ -128,6 +145,7 @@ function inPage({ action, scale, fit }) {
       if (r.whiteSpace === "nowrap" && r.position !== "absolute") el.style.setProperty("white-space", "normal", "important")
       if (r.item && r.shrink === "0" && el.textContent.trim()) el.style.setProperty("flex-shrink", "1", "important")
       if (r.tilted) window.__tilted.push(el)
+      if (r.slant.length) window.__slanted.push([el, r.slant])
       if (r.hides && el.scrollHeight <= el.clientHeight + 2) window.__hiders.push([el, el.getBoundingClientRect().height])
     })
     if (fit) {
@@ -160,13 +178,17 @@ function inPage({ action, scale, fit }) {
       for (const property of ["transform", "rotate", "scale"]) el.style.setProperty(property, "none", "important")
       window.__straightened = (window.__straightened ?? 0) + 1
     }
-    // Still wider: the rest of the tilted boxes too, kept only when that makes the page fit.
+    // Still wider: the boxes that are only slanted or turned in the plane, and draw something, lose that
+    // too, kept only when that makes the page fit. A transform that hides, moves or resizes a box stays.
     if (wider()) {
-      const tried = window.__tilted.filter((el) => el.style.getPropertyValue("transform") !== "none")
-      const before = tried.map((el) => ["transform", "rotate", "scale"].map((property) => [property, el.style.getPropertyValue(property), el.style.getPropertyPriority(property)]))
-      for (const el of tried) for (const property of ["transform", "rotate", "scale"]) el.style.setProperty(property, "none", "important")
+      const tried = window.__slanted.filter(([el]) => {
+        const box = el.getBoundingClientRect()
+        return el.style.getPropertyValue("transform") !== "none" && box.width >= 1 && box.height >= 1
+      })
+      const before = tried.map(([el, properties]) => properties.map((property) => [property, el.style.getPropertyValue(property), el.style.getPropertyPriority(property)]))
+      for (const [el, properties] of tried) for (const property of properties) el.style.setProperty(property, "none", "important")
       if (tried.length && !wider()) window.__straightened = (window.__straightened ?? 0) + tried.length
-      else tried.forEach((el, i) => { for (const [property, value, priority] of before[i]) { if (value) el.style.setProperty(property, value, priority); else el.style.removeProperty(property) } })
+      else tried.forEach(([el], i) => { for (const [property, value, priority] of before[i]) { if (value) el.style.setProperty(property, value, priority); else el.style.removeProperty(property) } })
     }
     // Last resort: the next smaller size, until the page fits. Reported, then undone for the check below.
     let used = scale
