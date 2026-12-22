@@ -10,7 +10,7 @@ already holds its number — check both before taking one
 
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
-| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment approved (pre-merge record, draft #1309) |
+| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment approved (pre-merge record, PR #1309) |
 | [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: approved |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
@@ -60,7 +60,7 @@ status remains `in-review` pending integration approval and final historical-boo
 acceptance. Development verification is not release verification.
 PR #879 is merged; those statements preserve its recorded acceptance limits.
 The [#1205 Storyboard amendment](SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
-has **approved** pre-merge amendment metadata in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309).
+has **approved** pre-merge amendment metadata in [PR #1309](https://github.com/unicef/adt-studio/pull/1309).
 Alexey [approved the technical contract at `8373dd89a`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6446543770);
 Elias [gave product sign-off on that revision](https://github.com/unicef/adt-studio/pull/1309#issuecomment-7927149713).
 The final recording/conflict-resolution head still needs Alexey's reapproval and
