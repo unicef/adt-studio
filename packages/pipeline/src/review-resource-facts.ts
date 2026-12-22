@@ -142,4 +142,3 @@ export function scanRootArgument(text: string): string | null {
 }
 
 export const GLOB_SEGMENT = /[*?{}[\]!]/
-

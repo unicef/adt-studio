@@ -38,4 +38,3 @@ describe("projectReviewDescriptor", () => {
     expect(incomplete).toMatchObject({ complete: false, digest: null, gaps: ["unknown"] })
   })
 })
-
