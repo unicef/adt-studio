@@ -14148,6 +14148,9 @@ msgstr "a medianiz"
 msgid "The ideal choice for novels, focused on a clean and continuous reading experience."
 msgstr "A escolha ideal para romances, focada em uma experiência de leitura limpa e contínua."
 
+msgid "The image's dimensions could not be read. Upload a valid PNG or JPEG image."
+msgstr "Não foi possível ler as dimensões da imagem. Envie uma imagem PNG ou JPEG válida."
+
 msgid "The import didn’t finish"
 msgstr "A importação não terminou"
 
@@ -14844,6 +14847,9 @@ msgstr "Esta imagem é decorativa. Leitores de tela vão ignorá-la, e ela não 
 
 msgid "This image is marked decorative — click to un-mark"
 msgstr "Esta imagem está marcada como decorativa — clique para desmarcar"
+
+msgid "This image type is not supported. Upload a PNG or JPEG image."
+msgstr "Este tipo de imagem não é compatível. Envie uma imagem PNG ou JPEG."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Esta é uma prévia das opções que você selecionou para o seu livro. Cada opção afeta a prévia de um jeito diferente."

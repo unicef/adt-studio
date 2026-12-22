@@ -53,6 +53,17 @@ export {
 
 export {
   createPromptEngine,
+  capturePromptSources,
+  captureLiquidSources,
+  capturedLiquidFs,
+  capturedSourceEntries,
+  isCapturedLiquidSources,
+  resolvePromptDependencies,
+  type CapturedLiquidSources,
+  type CapturedPromptSources,
+  type CapturedLiquidRequest,
+  type LiquidSourceRequest,
+  type PromptDependencies,
   renderLiquidTemplate,
   resolvePromptModelId,
   promptModelFolderName,

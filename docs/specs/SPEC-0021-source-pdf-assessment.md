@@ -5,10 +5,10 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules)
 adr: ""
 created: 2026-10-27
-updated: 2026-12-07
+updated: 2026-12-09
 ---
 
 **After the `extract` step, every book gets one persisted, deterministic, LLM-free
@@ -350,8 +350,8 @@ export const SourceFindingKind = z.enum([
   "hidden-text-layer",       // invisible glyphs (render mode 3, reported via the device's ignoreText) ≥ 50 % of the page's glyphs
   "mixed-page-types",        // the book has both digital and scanned pages (SourcePageRollup.pageType)
   // figures
-  "raster-overlay-split",    // raster B ≥ 80 % inside raster A, area(B) ≤ 50 % area(A), A < 85 % of page
-  "raster-tiles",            // ≥ 2 rasters whose bounds abut within 1 pt and whose union is a rectangle
+  "raster-overlay-split",    // raster B ≥ 80 % inside raster A, area(B) ≤ 50 % area(A), A < 85 % of page, A at least 20 pt on its shorter side
+  "raster-tiles",            // ≥ 2 rasters whose bounds abut within 1 pt and whose union is a rectangle at least 20 pt on its shorter side
   "raster-occluded",         // later-painted opaque fills or rasters (not text) outside the raster's figure and overlay pair cover ≥ 10 % of its clipped bounds
   "figure-render-holes",     // vector-rendered figure whose bounds overlap ≥ 50 % of a raster placement it does not contain (OQ8)
   "whole-page-figure",       // raster bounds ≥ 85 % of the page area
@@ -442,7 +442,10 @@ export const SourceAssessment = z.object({
     readiness: SourceReadiness,
     pageCount: z.number().int(), pagesWithText: z.number().int(), pagesWithFindings: z.number().int(),
     counts: z.object({ info: z.number().int(), warning: z.number().int(), critical: z.number().int() }),
-    textProfile: z.enum(["image-only", "weak", "text-rich"]),   // ≥ 0.8 / ≥ 0.3 empty, as in extract-report
+    // ≥ 0.8 / ≥ 0.3 empty: the thresholds of extract-report, on visible characters. Invisible
+    // glyphs are subtracted only where the extractor recorded `signals`; without them every
+    // character counts, and that does not mean the text was verified as visible.
+    textProfile: z.enum(["image-only", "weak", "text-rich"]),
     // Kinds that could not be fully evaluated, never read as "no findings": a pass that hit
     // its work budget (`reason: "budget"`, §Work budget), or kinds whose input is missing
     // (`reason: "no-signals"`): signal-fed kinds on pages whose `signals` are null, and
@@ -473,8 +476,8 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `script-mismatch` (book) | warning | setting `editing_language`, **no value** |
 | `hidden-text-layer` (page; needs `signals`) | warning when the page also has a whole-page raster (an OCR layer under a scan: the text is OCR output and is read aloud); info otherwise (invisible text on a digital page). `text-layer-empty` counts *visible* chars, `max(0, textChars − invisibleGlyphs)` (glyphs approximate chars; an OCR layer has one glyph per char), so an OCR'd scan is graded as a scan | action `get-text-pdf` |
 | `mixed-page-types` (book, `pageIds` = scanned pages, `params.digital`, `params.scanned`) | warning when both counts are ≥ 1 and the minority is ≥ 5 % of pages; info otherwise; never raised from a `scanned` page type that rests only on the image-and-no-text test (§Page type) | action `get-text-pdf` (for the listed pages) |
-| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque A (lower `streamSeqno`, A has no soft mask, `blendMode` Normal, `opacity` 1); pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
-| `raster-tiles` (page, evidence = the tiles, `params.tiles`) | requires equal native ppi (± 2 %) across the tiles and a shared edge length, so two different photos that happen to line up do not qualify; covered tiles skipped as for overlays; warning (each tile is exported, captioned and pruned on its own) | same as `raster-overlay-split` |
+| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); pairs whose A is thinner than 20 pt on the page are skipped (a print colour bar or gradient band is decoration, not a split picture: on a print-ready book such strips made 95 of 96 pages critical, while a thin piece over a real picture, such as a mascot's cap, is still reported; 2026-12-14 manual test). The 20 pt limit is a heuristic for v1 and it also leaves out a genuine small illustration: a real picture whose A is thinner than 20 pt and is split is not reported; every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque A (lower `streamSeqno`, A has no soft mask, `blendMode` Normal, `opacity` 1); pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
+| `raster-tiles` (page, evidence = the tiles, `params.tiles`) | requires equal native ppi (± 2 %) across the tiles and a shared edge length, so two different photos that happen to line up do not qualify; covered tiles skipped as for overlays; a group whose union is thinner than 20 pt is skipped (a print colour bar or gradient band drawn as abutting pieces: on the same print-ready book, such strips made 95 of 96 pages a warning; a picture cut into thin bands is still reported, because its union is not thin; 2026-12-14 manual test). As for overlays, the limit is a heuristic for v1 and also leaves out a genuine small illustration: tiles whose union is thinner than 20 pt are not reported, whatever they show; warning (each tile is exported, captioned and pruned on its own) | same as `raster-overlay-split` |
 | `raster-occluded` (page, evidence = the raster, `params.coveredRatio`, `params.byKind`) | info until E10 freezes the rule (the raw raster may hold content the reader never sees: labels under answer boxes, white-out corrections, old language versions). Occluders are opaque fills and rasters only — text never occludes, so labels and body text over a photo do not count; rasters ≥ 85 % of the page (plates) are never the occluded raster; members of a `raster-overlay-split` pair or of the raster's own figure group are excluded; each occluder's box is intersected with its active clip | action `figure-cleanup` |
 | `figure-render-holes` (page, evidence figure + uncovered rasters; uncovered overlap ≥ 50 % of a raster, OQ8) | warning | same as `raster-overlay-split` |
 | `whole-page-figure` (book, `params.liveTextOverlap` = pages where ≥ 20 visible chars sit on the raster) | warning when ≥ 25 % of pages, info otherwise | background plates (no live text on top): setting `image_filters.segmentation: true` when segmentation is off; art with live text on top (picture books) or segmentation already on: action `figure-cleanup` |
@@ -487,7 +490,8 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `pdf-encrypted` | info (restricted permissions) | `none` |
 | `optional-content` (book, `params.layers`, `params.off`, `params.names`) | warning: only the default-visible configuration is rendered and extracted, so an alternate language layer is silently dropped and a print-only layer may be kept | `none` (the message lists `params.names`; choosing a layer is a follow-up, OQ9) |
 | `pdf-container` (book, `params.form`, `params.portfolio`, `params.attachments`) | critical for a portfolio or a dynamic XFA form (`/NeedsRendering true`: the pages are a "please wait" placeholder); warning for static XFA; info for attachments only | action `get-text-pdf` (re-export the book itself) |
-| `book-scale` (book), `shape-flood` (page) | warning | `none` |
+| `book-scale` (book) | warning | `none` |
+| `shape-flood` (page, `params.shapes`, `params.rasters`) | info: the page is complex (more than 1,500 vector shapes or more than 60 rasters). The rule measures complexity, not an extraction defect and not a budget overrun, so alone it does not lower readiness. A pass that ran out of its budget is reported in `summary.incomplete` whatever this finding says | `none` |
 | `needs-convert-colorspace` (book, `params.cmyk`, `params.separation`, …) | from `signals.rasters[].colorClass`; info | `none` |
 
 **Page type.** Each rollup carries `pageType`, the classification the taxonomy asks for before
@@ -498,7 +502,10 @@ pass the image-and-no-text test (a scanned book); `mixed` when a whole-page rast
 ≥ `MIN_TEXT_LAYER_CHARS` visible chars on top (a baked-in picture-book page); `digital`
 otherwise. A full-bleed photo or chapter-opener page in a digital textbook therefore stays
 `digital`. Without `signals` the visible-char test uses `textChars`, and `blank` is never
-assigned (a blank page reads as `digital`, which can only under-report `mixed-page-types`).
+assigned: a blank page reads as `digital`. `mixed-page-types` leaves a page that may be blank
+(no `signals`, no text, no raster and no image shape) out of its digital count, so an empty
+page does not make a scanned book read as mixed. This exclusion can omit genuine digital pages
+whose ink was not measured; missing-signal coverage remains reported as incomplete.
 
 Rejected mapping: `image_filters.min_side` for pages with many tiny rasters. The deterministic
 filter already prunes them before any model call (`image-filtering.ts:31-35`), so the saving
@@ -639,7 +646,7 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   box intersected with the op's active clip, are marked on a coverage grid over its bounds
   (§Work budget); ≥ 10 % coverage lands in `signals.occludedRasters`. Text ops carry no colour
   or alpha in the recorder (`page-stream-recorder.ts:254-270`) and are not occluders. The pass
-  has a fixed work budget; `shape-flood` only warns and bounds nothing.
+  has a fixed work budget; `shape-flood` only reports the complexity and bounds nothing.
 - **Dictionary reads, microseconds**: `/Rotate` and MediaBox vs CropBox vs TrimBox from the page
   (`getBounds("MediaBox"|"CropBox"|"TrimBox")`), the `/Annots` count; colour-space class and
   `/ImageMask` / `/SMask` presence for every raster (into `signals.rasters`) by calling
@@ -729,8 +736,8 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
 
 ### Work budget
 
-The page's op count is unbounded: `shape-flood` warns at 1,500 shapes or 60 rasters but caps
-nothing. A pass that compares rasters with ops or with each other can therefore grow as
+The page's op count is unbounded: `shape-flood` reports a page above 1,500 shapes or 60
+rasters, as information, but caps nothing. A pass that compares rasters with ops or with each other can therefore grow as
 rasters × ops. Each such pass gets a fixed budget, and an exceeded budget is reported, never
 silently read as "no findings".
 
@@ -1500,6 +1507,14 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - [ ] AC-2: `text-layer-empty` grades the corpus as: qa784 critical with
   `textProfile: image-only` (100/100 empty); cuaderno4 critical (31/38); Uruguay_Ceibal
   info (5/25); `prac_math_vol2` no finding.
+  - Open for Uruguay_Ceibal: the source PDF behind 5/25 is not identified, and the expected
+    count stays 5/25 until it is compared. The local copy
+    (`Uruguay_Ceibal_1930-el-viaje.pdf`, 224 pages, 9,944,614 bytes, SHA-256
+    `e2dab073d9f9da8a56d984a1f62a4c2cd4f35bd55c6255e03a0e2fb7b1c3efbe`), extracted for pages
+    1 to 25 with figure extraction and segmentation off, on book schema 14 and without
+    `signals`, gives 8/25 (`warning`): pages 1, 2, 3, 5, 8, 12, 16 and 18. Pages 1, 3 and 5
+    hold 19 non-whitespace characters each, one under `MIN_TEXT_LAYER_CHARS`; the other five
+    hold 0 to 2.
 - [ ] AC-3: `raster-overlay-split` is reported on ≥ 25 cuaderno4 pages with evidence
   `[body, overlay]`, severity `warning` and recommendation `{ setting:
   figure_extraction_mode, value: auto }` under `figure_extraction_mode: off`; under `auto` a
@@ -1513,14 +1528,24 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   ≥ 85 % of the page, `info` below that, absent at 0 (synthetic bounds; the #901 image-only
   PNLD book when available).
 - [ ] AC-6: `duplicate-images` is reported with `params.duplicates` and `params.extracted`
-  when ≥ 10 % of extracted images share a hash across pages (qa784: 288 / 1,049) and is absent
+  when ≥ 10 % of extracted images share a hash across pages (qa784: 219 / 1,049) and is absent
   below 10 %.
+  - The 219 is this rule's count (decision 26). `extract-report` counts 288 copies in the
+    same book (§Evidence): 268 across pages and 20 repeats within a page, with no minimum
+    number of pages and with figure images included. Measured on `qa784.pdf` (30,492,774
+    bytes, SHA-256 `590c00db1b7584bf2df054b0789c1e91320ebd8603af6ab8ce79c207ca8d209b`),
+    pages 1 to 100, extracted with figure extraction `all` and segmentation on, on book
+    schema 14 and without `signals`; assessed with `pnpm pipeline assess-source` and read with
+    `pnpm pipeline extract-report --json`. The figure fixes the example's wording; it does
+    not tick this criterion.
 - [ ] AC-7: `page-geometry` is `warning` when any page deviates > 2 % from the modal size,
   mixes orientation or has `/Rotate ≠ 0` (two-size fixture), and `info` when only
   `CropBox ≠ MediaBox` or `TrimBox ≠ CropBox` (a bleed fixture with a TrimBox 9 pt inside the
   CropBox).
 - [ ] AC-8: `spreads-unmarked` is reported iff `spread-suggestions` is non-empty and spread
-  mode is off (cuaderno3 extracted in single-page mode).
+  mode is off. The positive example is `Uruguay_Ceibal_1930-el-viaje` extracted in single-page
+  mode (one stored suggestion); cuaderno3 is the empty comparison (no suggestion, no finding).
+  Spread mode on, and an empty suggestion list, raise no finding.
 - [ ] AC-9: `image-decode-failed` counts the content-dropping sites only; a fixture with one
   corrupt image XObject yields `params.images = 1` and extraction still completes; an
   unsupported orientation increments `signals.orientationNotApplied` and raises no finding.
@@ -1562,7 +1587,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `{ version: null, assessment: null, freshness: null }` for a book without one, and
   `PageSummary.sourceFindings` equals the node's per-page rollup; after the spreads re-apply
   route runs, a new node version exists and its untouched pages keep their previous `signals`.
-- [ ] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
+- [x] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
   deep-equal output, and
   `packages/pipeline/src/source-assessment.ts` imports nothing from `@adt/llm`.
 - [ ] AC-14: The Source quality panel renders one row per finding with translated title,
@@ -1585,9 +1610,11 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   value in both runs, because the wizard turns removal on by default and image-watermark
   learning then dominates an image-only book's time (same machine, three runs each
   through the API, measured from the `extract` row's `step_runs.started_at / completed_at`;
-  the CLI does not record the step's start). Spread suggestions on cuaderno3 are deep-equal
-  before and after the pixmap pass.
-- [ ] AC-19: `raster-tiles` is reported for a synthetic page whose figure is four abutting
+  the CLI does not record the step's start). Spread suggestions on cuaderno3 (empty) and
+  on `Uruguay_Ceibal_1930-el-viaje` (non-empty) are deep-equal before and after the pixmap
+  pass; the PDF hashes, page ranges, settings, compared commits and the suggestions
+  themselves are recorded with the result.
+- [x] AC-19: `raster-tiles` is reported for a synthetic page whose figure is four abutting
   tiles (2 × 2, gaps ≤ 1 pt, equal native ppi) with all four in evidence, `warning`; two
   rasters side by side whose union is not a rectangle, and two abutting rasters with native
   ppi 150 and 300, produce no finding.
@@ -1620,8 +1647,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   for text-layer signatures while `remove_watermarks` is off; with removal on, info with
   `params.removedText` and `params.removedImage` from a debug record that holds text signatures
   and `cleanedImageStrengths`, which `SourceFinding.parse` accepts; with removal on and nothing
-  removed, no finding), `book-scale` (300 pages / 500 Mpx) and
-  `shape-flood` (1,500 shapes / 60 rasters).
+  removed, no finding), `book-scale` (300 pages / 500 Mpx; warning) and
+  `shape-flood` (1,500 shapes / 60 rasters; info). A book whose only finding is `shape-flood`
+  stays `ready`; beside a warning the book is `degraded` and both are reported; and the
+  finding never clears `summary.incomplete` or turns partial coverage into complete.
 - [ ] AC-25: A step that completes with warnings persists them typed, except the derived
   `source-assessment` warning, which is never persisted. `GET step-status` returns them under
   `stepWarnings` for the done step, with `stepWarningSources` set to `"recorded"`. The live

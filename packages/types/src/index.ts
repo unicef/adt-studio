@@ -928,3 +928,6 @@ export {
   SetupChatInput,
   SetupChatAnswer,
 } from "./setup-chat.js"
+
+export * from "./screenshot-resources.js"
+export * from "./review-descriptor.js"

@@ -40,7 +40,7 @@ for every PR. Resolve an uncertain lane at triage before implementation.
 | If the task touches…        | Read first                                                                          |
 |-----------------------------|-------------------------------------------------------------------------------------|
 | an entity, save, regenerate | docs/ARCHITECTURE.md#book-directory-structure (an `#entities` section is planned), docs/INVARIANTS.md |
-| staleness, re-render, cache | docs/specs/SPEC-0001-per-section-staleness.md (in review — arrives with PR #879)     |
+| staleness, re-render, cache | docs/specs/SPEC-0001-per-section-staleness.md (merged via #879; retain its documented acceptance limits); docs/specs/SPEC-0002-manual-edit-preservation.md (original contract and Storyboard amendment; see docs/specs/INDEX.md for lifecycle) |
 | sectioning, reading order   | docs/specs/SPEC-0003-sectioning-modes.md (approved), #834                            |
 | a prompt under prompts/     | docs/PROMPTS.md (planned; prompt contracts), the prompt validator                   |
 | the reader (adt-runtime)    | docs/ARCHITECTURE.md#runtime (planned), docs/SECURITY_MODEL.md (planned)            |
@@ -165,7 +165,7 @@ its own `pnpm --filter @adt/runtime typecheck`.
 
 ### Desktop Development
 
-Prerequisites: Node.js 20+ and pnpm. No Rust, no platform native toolchains required for app code (electron-builder pulls platform-specific signing/packaging tools as needed).
+Prerequisites: Node.js 22.19 or later on the 22 line, or 24.2 or later, and pnpm. No Rust, no platform native toolchains required for app code (electron-builder pulls platform-specific signing/packaging tools as needed).
 
 ```bash
 # Dev mode — electron-vite drives main/preload/renderer with HMR
