@@ -595,7 +595,7 @@ describe("source-scoped review builds", () => {
     expect(css).toContain(".p-4")
   })
 
-  
+
 
   it("preserves the typed preparation failure when cleanup also fails", async () => {
     compiler.rewrite = () => '@import "review-package-that-does-not-exist";'
@@ -628,7 +628,7 @@ describe("source-scoped review builds", () => {
     expect(await documentFor(await prepare(workspace))).toContain(".p-4")
   })
 
-  
+
 
   it.each(["missing-parent", "exact-staging", "symlink"])("rejects staging/source overlap before compile: %s", async mode => {
     let sourceDir = path.dirname(workspace.contentStagingDir)
@@ -740,7 +740,7 @@ describe("shipped web assets", () => {
   const source = defaultReviewResourceSource(REAL_WEB_ASSETS_DIR)
   const runtimeDir = source.runtimeSourceDir
 
-  
+
 
   it("materialize to the same identity and compile only from the held copies", async () => {
     const expected = readStoryboardReviewDescriptor(source, BUDGET)

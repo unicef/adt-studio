@@ -87,7 +87,7 @@ describe("review resource activation qualification", () => {
     })).rejects.toMatchObject({ reason: "incomplete" })
   })
 
-  
+
   it.each(["EACCES", "ELOOP", "EIO"].flatMap(code =>
     ["dependencies", "dirDependencies"].map(kind => ({ code, kind: kind as "dependencies" | "dirDependencies" }))
   ))("types actual-build $kind inspection failures ($code)", async ({ code, kind }) => {
