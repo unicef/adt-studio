@@ -581,6 +581,15 @@ export { readOutputCatalog, captionInputSignature } from "./output-catalog.js"
 
 export { assertOutputPublication } from "./output-freshness.js"
 
+export {
+  SpeechGateStoppedError,
+  SpeechProbeGate,
+  SpeechProbeGates,
+  runSpeechWorkItem,
+  type SpeechRetryDecision,
+  type SpeechWorkItemOptions,
+  type SpeechWorkItemResult,
+} from "./speech-round.js"
 export { computePageSpeechInputSignature, speechPageId, isBatchableSpeechEntry, isPageBatchableSpeech } from "./speech.js"
 
 export { timestampInputSignature } from "./output-catalog.js"
