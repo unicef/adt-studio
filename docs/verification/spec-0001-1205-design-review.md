@@ -265,9 +265,15 @@ Actual read-only Claude Code Fable 5.2 review of `2ed3d7b8c` used
 `claude-fable-5-2`, session `b54d5a4c-1c63-4ea1-a64f-c6d092f9922d`, and completed
 successfully with no permission denials. It found no blocker. The follow-up pins
 approval to the reviewed head, separates resource identity from exact-request
-cache keys, makes ZIP qualification/removal explicit, preserves shared-builder
-Studio preview behavior and clarifies the inherited disclosure and provider-derived
+cache keys, makes ZIP qualification/removal explicit, requires shared-builder changes to
+preserve Studio preview and clarifies the inherited disclosure and provider-derived
 proof wording. The consultation inspected the changed docs and source excerpts;
 it did not verify live GitHub or run application tests. The owner separately
 verified review URL/head and current-base mergeability; final-head human review,
 hosted CI and application acceptance remain separate.
+
+The focused correction recheck at `c6256b70a` used actual `claude-fable-5-2`,
+session `6a3980df-67eb-4050-b000-91c58a09d785`, completed successfully with no
+permission denials, and found no remaining blocker. It read the correction patch
+and affected text, not a second full source audit. This final evidence-only tail
+also clarifies that Studio preview preservation is required, not already tested.
