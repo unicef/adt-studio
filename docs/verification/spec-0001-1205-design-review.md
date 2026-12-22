@@ -238,7 +238,7 @@ pre-merge procedure; original #879 metadata and acceptance limits remain separat
 All 47 amendment criteria remain unchecked. The final recording and develop-conflict
 resolution needs exact-head non-author reapproval and green CI before merge.
 
-A2/AC-27a inherit the [approved #1310 layout-switch exception and dialog disclosure](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664).
+A2/AC-27a inherit the [approved #1310 layout-switch exception and product-requested disclosure](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664).
 #1310 owns wording and source-checked downstream scope; this revision adds no
 independent UI control or generator policy. Its integration must preserve both
 specs' AGENTS/INDEX entries without merging either implementation.
@@ -249,7 +249,7 @@ The [four-source recommendation](https://github.com/unicef/adt-studio/pull/1313#
 removes implicit base scanning only with explicit content HTML/runtime/bundle/map
 coverage, configured-source compatibility and real-page checkout/packaged parity.
 These are required checks, not claims of activation or complete provider-derived
-reuse. Supported ZIP-resource handling must also be qualified or removed explicitly;
+reuse. The existing ZIP-resource branch must also be qualified or removed explicitly;
 export CSS generation remains separate.
 
 Read-only source inspection at develop `e2927e60a9175fc40d787f22f11782431fa024b9`
@@ -260,3 +260,14 @@ branch, selected by the desktop resource paths. At published consumer `2fb978d8`
 but not the base source map or the entire implicit base inventory. Reviewer empty-
 content measurements are their observations; this docs pass ran no rendering,
 browser, packaging or provider tests. No application code or cache policy changes.
+
+Actual read-only Claude Code Fable 5.2 review of `2ed3d7b8c` used
+`claude-fable-5-2`, session `b54d5a4c-1c63-4ea1-a64f-c6d092f9922d`, and completed
+successfully with no permission denials. It found no blocker. The follow-up pins
+approval to the reviewed head, separates resource identity from exact-request
+cache keys, makes ZIP qualification/removal explicit, preserves shared-builder
+Studio preview behavior and clarifies the inherited disclosure and provider-derived
+proof wording. The consultation inspected the changed docs and source excerpts;
+it did not verify live GitHub or run application tests. The owner separately
+verified review URL/head and current-base mergeability; final-head human review,
+hosted CI and application acceptance remain separate.

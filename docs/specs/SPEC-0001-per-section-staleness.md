@@ -23,7 +23,7 @@ amendments:
 ## Decision under review
 
 **Current amendment:** [#1205 Storyboard reuse and fresh section Re-render](#1205-storyboard-amendment)
-has technical and product approval recorded for [PR #1309](https://github.com/unicef/adt-studio/pull/1309);
+has technical and product approval recorded at `8373dd89a` for [PR #1309](https://github.com/unicef/adt-studio/pull/1309);
 its final recording/conflict-resolution head still requires non-author reapproval and green CI before merge.
 Its lifecycle and named reviewers are recorded in [INDEX](INDEX.md).
 The historical #879 metadata and acceptance limits below remain separate.
@@ -668,14 +668,14 @@ An unchecked replacement group is not an unguarded Save or blanket consent.
 later trial after an acknowledged plain prompt Save still keeps that saved prompt.
 Plain Save is available on all Settings tabs; when leaving saves without running,
 the action says **Save & leave**, never **Save & Re-run**. Consume #1310's
-[approved actual-layout-switch exception and disclosure](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664):
+[approved actual-layout-switch exception and product-requested disclosure](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664):
 fixed↔reflowable switching uses Save & Re-run; plain Save and Save & leave are
 unavailable for that actual switch, with the producer-owned reason. Saved layout
 currently selects Preview/export interpretation, so saving it without replacing
 incompatible output is unsafe. The existing switch dialog also inherits #1310's
-single-line disclosure of page-text translation, Easy Read and speech work and
-retained image captions, in every supported locale. #1310 owns the exact wording
-and source-checked generator scope; #1205 neither invents another line nor claims
+single-line downstream-cost disclosure, requested for page-text translations,
+Easy Read and speech with image captions kept, in every supported locale. Final
+named outputs and exact wording follow #1310's source check; #1205 neither invents another line nor claims
 that downstream generation has run. This is not general #1254 rollback.
 
 Consume #1310's zero-work copy: **“No pages will be regenerated with these
@@ -760,13 +760,16 @@ source map. Identity must cover those resources' bytes and presence/absence;
 cannot be silently lost. Additional declared `@source` and imports must remain
 accounted for; four explicit sources are not a universal dependency inventory.
 Activation requires actual-page/browser parity in both checkout and packaged
-resource layouts, including configured sources and any supported ZIP resource
-path (or its explicit removal). Empty-content class counts are not that proof.
-This clarification changes neither export CSS generation nor ADR-024/cache
-identity. It records required acceptance, not that the materializer or current
+resource layouts, including configured sources. Any change to a shared builder
+must also preserve Studio preview. The existing `ADT_RESOURCES_ZIP` extraction
+branch must be removed or brought explicitly inside the application-resource
+identity and parity boundary; calling it dormant does not qualify it. Empty-content
+class counts are not that proof. This clarification changes neither export CSS
+generation nor ADR-024 exact-request cache keys or accepted-cache semantics. It records required acceptance, not that the materializer or current
 runtime has passed it.
 
-Dynamic includes require complete evidence for the dependencies actually consumed.
+Dynamic includes, including provider-derived prompt dependencies, require complete
+evidence for the dependencies actually consumed.
 Do not recursively hash historical versions or certify reuse from partial static
 analysis. If proof is unavailable, retain supported generation with a conservative
 no-reuse outcome; never fabricate current page/sibling evidence. This does not
@@ -1086,7 +1089,7 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-22a"></a>**AC-22a** Stale book/window capture is rejected before publication. **Planned check:** Admission/start/publication race.
 - [ ] <a id="ac-22b"></a>**AC-22b** Changed stable owners/reorder/split/merge/delete reject delayed work without index rebinding. **Planned check:** Identity race fixtures.
 - [ ] <a id="ac-22c"></a>**AC-22c** Selected source/output version changes preserve newer output and drafts. **Planned check:** Delayed publication/version race.
-- [ ] <a id="ac-22d"></a>**AC-22d** Publication records the frozen resources actually consumed; later prompt saves/history growth do not abort admitted ordinary work. Non-frozen relevant input changes still refuse delayed output. **Planned check:** Book/global unrelated-Captions and used-prompt Save races through prepare/render/review/acceptance, 0/300 unselected-history read counts, next-run new-byte visibility, and retained live input/consent guards. Never certify reuse from incomplete dynamic/provider-derived dependencies; separately verify A3's application identity, declared scan sources and actual-page source/packaged parity without claiming a frozen JavaScript module graph.
+- [ ] <a id="ac-22d"></a>**AC-22d** Publication records the frozen resources actually consumed; later prompt saves/history growth do not abort admitted ordinary work. Non-frozen relevant input changes still refuse delayed output. **Planned check:** Book/global unrelated-Captions and used-prompt Save races through prepare/render/review/acceptance, 0/300 unselected-history read counts, next-run new-byte visibility, and retained live input/consent guards. Never certify reuse from incomplete dynamic/provider-derived dependencies; separately verify A3's application identity, declared scan sources and actual-page/browser checkout and packaged parity without claiming a frozen JavaScript module graph.
 - [ ] <a id="ac-22e"></a>**AC-22e** Stale consent or operation identity cannot replace output. **Planned check:** Producer receipt regression.
 - [ ] <a id="ac-22f"></a>**AC-22f** Output/tree/recipe and staged fresh or already-governed cache acceptance share the guarded same-layout page or complete layout-window transaction; ungoverned ordinary file caching remains immediate. **Planned check:** SQLite rollback/reopen boundaries and concurrent fresh/ordinary exact-key CAS.
 - [ ] <a id="ac-22g"></a>**AC-22g** Partial success cannot certify untouched owners or missing page coverage. **Planned check:** Mixed-evidence and completed-attempt counterexamples.
