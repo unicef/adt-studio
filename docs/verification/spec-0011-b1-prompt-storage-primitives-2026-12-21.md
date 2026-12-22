@@ -1,9 +1,39 @@
 # SPEC-0011 B1 — prompt storage primitives: evidence and residuals (2026-12-21)
 
 Local evidence for the bounded B1 unit of [#1366](https://github.com/unicef/adt-studio/issues/1366).
-The governing text is SPEC-0011 at commit `6b78db760819ca06313362f625a6c7984c1d9f85`
-(persistence, transition, delivery and acceptance-map documents). Those documents are
-not present in this checkout, which is based on `develop` at `5ea3588d7`.
+The governing contract is the four SPEC-0011 documents merged by [#887](https://github.com/unicef/adt-studio/pull/887)
+at `9a39d989eca1b9ecec023ddc4c0ddf58fe0161dc`, including
+[the final technical clarification](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6465484149).
+That review approved head `f6ac8f60be14557fad925f14d2f0d14b97562443`.
+The current candidate is based on `develop` at
+`7f24a3e939a328adbb9fa275ab89d42bf93a7545`. It composes only the owned commits
+`40cd3ae02`, `d2c45aa7e`, `4ee9530cb` and `38fab2817`; their source is unchanged.
+
+## Current candidate validation (2026-12-22)
+
+Tested head: `e369707321ed7c45a56fd3ecc6d3a3fc445e9fe6`, macOS (Darwin 25.6.0),
+Node v22.23.2. Later documentation-only changes do not change the tested source.
+
+| Command | Result |
+|---|---|
+| `pnpm exec tsc --build packages/types packages/llm` | passed |
+| `pnpm exec vitest run --project packages packages/llm/src/__tests__/prompt-store.test.ts` | 1 file, 22 tests passed |
+| `pnpm exec vitest run --project packages packages/types packages/llm` | 60 files, 1,015 tests passed |
+| `pnpm typecheck` | passed |
+| `pnpm exec tsc --project .b1-strict-check.json --noEmit` (temporary strict source/test config, removed after use) | passed |
+
+The temporary config extends the repository TypeScript settings, includes only
+`prompt-store.ts` and its test, and disables emit/composite/declarations. No new
+platform, multi-process, production activation, full-build, full-suite, lint or
+hosted-CI acceptance is claimed. The previous independent reviews below apply to
+the historical code head; current-base independent review remains a publication gate.
+
+This is partial, dormant implementation. B1 does not complete any acceptance
+criterion or close #1366. Its write flags remain truthful caller preconditions,
+not implemented serialization or legacy-retention proof. No global sequence
+authority or shared cross-process writer fence is provided.
+
+## Historical validation (2026-12-21)
 
 **Status: implemented and executed locally on one platform.** The results below are for
 code head `d2c45aa7e1e3127c55720d4fbbb2a2204e9f4697`, macOS (Darwin 25.6.0), Node v22.23.2. Nothing here is an acceptance
@@ -162,6 +192,16 @@ publication" branch has no test.
   (including the decision that a family is unresolved), records shipped-base identity
   from a trusted manifest, and owns the HTTP-level M6 regression for the legacy
   `.versions/<name>` symlink.
+- **C/D consent equivalence** is not supplied by B1's unresolved snapshot. That
+  snapshot retains candidate identities, newly assigned immutable version IDs
+  and bytes; it does not retain the original consent's per-consumer/model source
+  coverage or model/config snapshot. C/D must compare the original captured
+  selected source and bytes for every consumer/model of the destructive operation
+  under the same model/config snapshot. Only proved equivalent materialization
+  may translate consent; missing coverage or changed sources, bytes or snapshot
+  require fresh consent. A new B1 revision alone neither proves equivalence nor
+  mandates reconfirmation. Managed Save/Restore/Use default, including A→B→A,
+  still invalidates the old consent.
 - The layout name `.prompt-store` and the namespace key (`<family>`, or
   `<family>__<sha256 of the exact model id>`, exported as `promptNamespaceKey`) are B1
   choices that C readers must agree with before any write is activated.
