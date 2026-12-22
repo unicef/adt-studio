@@ -277,3 +277,10 @@ session `6a3980df-67eb-4050-b000-91c58a09d785`, completed successfully with no
 permission denials, and found no remaining blocker. It read the correction patch
 and affected text, not a second full source audit. This final evidence-only tail
 also clarifies that Studio preview preservation is required, not already tested.
+
+The current 22 December landing sequence separates the approved specs
+(#1310 → #1309) from implementations (#1312 → #1313). A1 labels the earlier
+12 December combined order as historical; A7/INDEX use the current sequence.
+Preservation still lands before reuse, with the same-release/no-beta requirement,
+post-preservation develop merge/retarget/reapproval and separate ownership intact.
+This recording change does not merge or approve either implementation.

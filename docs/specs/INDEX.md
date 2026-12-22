@@ -48,8 +48,9 @@ Draft implementation [#1313](https://github.com/unicef/adt-studio/pull/1313) is 
 with no application changes in #1309. Alexey accepted the full draft and approved
 its exact `2fb978d8` head; future revisions need renewed review. Immediate scope
 remains B1/B3/B4/B5; broad B2/B6/B7 stay later, with B6 requiring its own amendment.
-The required order is #1310 → #1312 → #1309 → #1313, same release and no beta between
-implementations. After preservation lands, merge develop without rebase, verify
+The current landing sequence permits approved specs #1310 → #1309 first;
+implementations remain #1312 → #1313 in the same release with no beta between them.
+A1 retains the earlier 12 December sequence as historical. After preservation lands, merge develop without rebase, verify
 producer content/resolutions, retarget reuse, rerun CI and request reapproval.
 Plain Save/no-run Save & leave are approved through #1204; frozen consumed-resource
 and complete dynamic-dependency evidence remain required for reuse. [Shipped-update

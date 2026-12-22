@@ -613,9 +613,12 @@ this amendment's Storyboard B1/B3/B4/B5. Preparation and review can run in paral
 **#1204 has no reverse code dependency on #1205.** #1205 consumes its server-derived
 provenance/work eligibility, typed-origin, consent and revert interface; local and
 stacked draft integration can precede preservation landing, but reuse lands after it.
-It does not implement a second classifier. The required merge order is
-**#1310 → #1312 → #1309 → #1313**, with both implementations in the **same release
-and no beta between their landings**. Remaining #1204 work
+It does not implement a second classifier. The 12 December delivery sequence was
+**#1310 → #1312 → #1309 → #1313**. The current 22 December landing sequence separates
+specification approval from implementation: approved specs **#1310 → #1309** may
+land first; implementations still land **#1312 → #1313**, in the **same release
+with no beta between their landings**. Landing this spec does not authorize or
+merge either implementation. Remaining #1204 work
 (#736/#747/#649) precedes broader B2/B6/B7. Source alignment remains the independent
 #1206 / SPEC-0012 stream; no old #888 stack is a prerequisite.
 
@@ -1208,9 +1211,11 @@ lands, merge then-current develop into reuse, verify landed producer content and
 all resolution/consumer deltas, retarget #1313 to develop, rerun hosted CI and
 obtain Alexey's reapproval. **Never merge reuse into preservation.**
 
-Land **#1310 → #1312 → #1309 → #1313**, in the same release with **no intervening
-beta**. Preserve separate implementations/ownership; the release requirement is
-not a reverse code dependency. Hold release if reuse cannot land safely.
+Under the current landing sequence in A1, approved specs **#1310 → #1309** may
+land before the implementations. Land implementations **#1312 → #1313** in the
+same release with **no intervening beta**. Preserve separate implementations and
+ownership; the release requirement is not a reverse code dependency. Hold release
+if reuse cannot land safely.
 Refresh shared-path inputs from #956 and #964; do not revive their old branches or
 #888's retry alias. #1206 / SPEC-0012 remains separate.
 
