@@ -8,12 +8,12 @@ issues: ["#735", "#131", "#733", "#736", "#619", "#626", "#1205", "#1085", "#837
 prs: ["#879"]
 adr: "docs/DECISIONS.md#adr-024"
 created: 2026-09-10
-updated: 2026-12-21
+updated: 2026-12-22
 amendments:
   - issue: "#1205"
-    status: in-review
+    status: approved
     prs: ["#1309"]
-    approvers: []
+    approvers: ["@rechkunov", "@elasticsounds"]
     technical_reviewer: "@rechkunov"
     product_reviewer: "@elasticsounds"
     implementation: in-review
@@ -23,7 +23,8 @@ amendments:
 ## Decision under review
 
 **Current amendment:** [#1205 Storyboard reuse and fresh section Re-render](#1205-storyboard-amendment)
-is in review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309).
+has technical and product approval recorded for [PR #1309](https://github.com/unicef/adt-studio/pull/1309);
+its final recording/conflict-resolution head still requires non-author reapproval and green CI before merge.
 Its lifecycle and named reviewers are recorded in [INDEX](INDEX.md).
 The historical #879 metadata and acceptance limits below remain separate.
 
@@ -571,15 +572,17 @@ revision and result when each is exercised; this spec does not assert those priv
 copies are available locally or that their pending acceptance has passed.
 
 <a id="1205-storyboard-amendment"></a>
-## #1205 Storyboard amendment — 6 December, revised 21 December 2026
+## #1205 Storyboard amendment — 6 December, revised 22 December 2026
 
 This supersedes the unpublished 2 December amendment proposal, including its
 AC-17–38 and S1–S9 plan. Original AC-1–16 and the delivered catalog contract above
 are unchanged. The immediate contract is **Storyboard B1/B3/B4/B5**; the later-work
 ledger below preserves the rest of [#1205](https://github.com/unicef/adt-studio/issues/1205).
 This is a documentation-only amendment in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309),
-not implementation or acceptance evidence. Its lifecycle status is `in-review`;
-the GitHub PR remains draft and requires the named human reviews.
+not implementation or acceptance evidence. Its `approved` amendment metadata
+records the human decisions below as the pre-merge lifecycle update; the GitHub PR
+remains draft until the merge coordinator advances it. No implementation criterion
+is closed, and final-head technical reapproval and green CI remain required.
 
 ### A1. Decision source, review and delivery order
 
@@ -597,10 +600,13 @@ also apply through that shared contract. The
 [dynamic-dependency finding](https://github.com/unicef/adt-studio/pull/887#issuecomment-7811656829)
 requires complete consumed-input proof; a directory/history hash is not that proof.
 
-Alexey [approved #1309 at `89295b75`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6213480293).
-Elias conditionally approved the direction on 12 December and will formally approve
-after the three matching edits. Those prior decisions do not approve this revised
-head: renewed technical review and product sign-off remain required.
+Alexey [approved the technical contract at `8373dd89a`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6446543770);
+Elias [gave product sign-off on the same revision](https://github.com/unicef/adt-studio/pull/1309#issuecomment-7927149713)
+on 21 December, confirming the three matching edits and 13 December Save rules.
+The [layout-switch disclosure requested on #1310](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664)
+is inherited here through that producer-owned dialog. This approval-recording and
+resource-boundary clarification still needs Alexey's exact-head reapproval and
+green CI; it does not certify application activation or release acceptance.
 
 Delivery order is #1201 / PR #1286, then **#1204 Storyboard preservation A1–A4**, then
 this amendment's Storyboard B1/B3/B4/B5. Preparation and review can run in parallel.
@@ -661,13 +667,16 @@ An unchecked replacement group is not an unguarded Save or blanket consent.
 #1205 adds no separate consent protocol or general #1254 rollback. Cancelling a
 later trial after an acknowledged plain prompt Save still keeps that saved prompt.
 Plain Save is available on all Settings tabs; when leaving saves without running,
-the action says **Save & leave**, never **Save & Re-run**. #1204 owns verifying
-that changing fixed/reflowable settings without generating leaves Preview/export
-safe; if unsafe, that layout setting alone stays on Save & Re-run and the
-implementation PR records why. A safe saved-but-unapplied layout change is not
-current under the new layout; its next run still uses #1204's real switch contract.
-This is a bounded engineering check, not an
-unanswered product decision or general #1254 rollback.
+the action says **Save & leave**, never **Save & Re-run**. Consume #1310's
+[approved actual-layout-switch exception and disclosure](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664):
+fixed↔reflowable switching uses Save & Re-run; plain Save and Save & leave are
+unavailable for that actual switch, with the producer-owned reason. Saved layout
+currently selects Preview/export interpretation, so saving it without replacing
+incompatible output is unsafe. The existing switch dialog also inherits #1310's
+single-line disclosure of page-text translation, Easy Read and speech work and
+retained image captions, in every supported locale. #1310 owns the exact wording
+and source-checked generator scope; #1205 neither invents another line nor claims
+that downstream generation has run. This is not general #1254 rollback.
 
 Consume #1310's zero-work copy: **“No pages will be regenerated with these
 choices.”**, then **“Tick a box above to regenerate those pages.”** in the
@@ -734,6 +743,28 @@ prompt does not change or abort an admitted ordinary run; record the bytes that
 run consumed, then compare the newer saved inputs honestly on the next requested
 run. No Save or upgrade automatically generates. The shared resolver must observe
 app, CLI and manual-file changes at the next admission; no long-lived stale cache.
+
+**Application code and review resources.** Installed Tailwind stylesheets and their
+imports, plugins/configuration and nested modules are process application code:
+identify the application/resource build used, rather than claiming an arbitrary
+JavaScript module graph is frozen per run. Existing supported execution remains;
+modifying installed application code in place while its process runs is outside
+this guarantee. Book/user inputs remain captured as above. This boundary follows
+the [application-code review](https://github.com/unicef/adt-studio/pull/1313#issuecomment-7923435583),
+not a new Settings capability or permission to fall back to live book inputs.
+
+The bounded Storyboard review-materializer direction is Tailwind `source(none)`
+with explicit held content HTML, runtime source when present, base bundle and base
+source map. Identity must cover those resources' bytes and presence/absence;
+[implicit base scanning and packaged source-map classes](https://github.com/unicef/adt-studio/pull/1313#issuecomment-7925790018)
+cannot be silently lost. Additional declared `@source` and imports must remain
+accounted for; four explicit sources are not a universal dependency inventory.
+Activation requires actual-page/browser parity in both checkout and packaged
+resource layouts, including configured sources and any supported ZIP resource
+path (or its explicit removal). Empty-content class counts are not that proof.
+This clarification changes neither export CSS generation nor ADR-024/cache
+identity. It records required acceptance, not that the materializer or current
+runtime has passed it.
 
 Dynamic includes require complete evidence for the dependencies actually consumed.
 Do not recursively hash historical versions or certify reuse from partial static
@@ -1055,7 +1086,7 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-22a"></a>**AC-22a** Stale book/window capture is rejected before publication. **Planned check:** Admission/start/publication race.
 - [ ] <a id="ac-22b"></a>**AC-22b** Changed stable owners/reorder/split/merge/delete reject delayed work without index rebinding. **Planned check:** Identity race fixtures.
 - [ ] <a id="ac-22c"></a>**AC-22c** Selected source/output version changes preserve newer output and drafts. **Planned check:** Delayed publication/version race.
-- [ ] <a id="ac-22d"></a>**AC-22d** Publication records the frozen resources actually consumed; later prompt saves/history growth do not abort admitted ordinary work. Non-frozen relevant input changes still refuse delayed output. **Planned check:** Book/global unrelated-Captions and used-prompt Save races through prepare/render/review/acceptance, 0/300 unselected-history read counts, next-run new-byte visibility, and retained live input/consent guards. Never certify reuse from incomplete dynamic dependencies.
+- [ ] <a id="ac-22d"></a>**AC-22d** Publication records the frozen resources actually consumed; later prompt saves/history growth do not abort admitted ordinary work. Non-frozen relevant input changes still refuse delayed output. **Planned check:** Book/global unrelated-Captions and used-prompt Save races through prepare/render/review/acceptance, 0/300 unselected-history read counts, next-run new-byte visibility, and retained live input/consent guards. Never certify reuse from incomplete dynamic/provider-derived dependencies; separately verify A3's application identity, declared scan sources and actual-page source/packaged parity without claiming a frozen JavaScript module graph.
 - [ ] <a id="ac-22e"></a>**AC-22e** Stale consent or operation identity cannot replace output. **Planned check:** Producer receipt regression.
 - [ ] <a id="ac-22f"></a>**AC-22f** Output/tree/recipe and staged fresh or already-governed cache acceptance share the guarded same-layout page or complete layout-window transaction; ungoverned ordinary file caching remains immediate. **Planned check:** SQLite rollback/reopen boundaries and concurrent fresh/ordinary exact-key CAS.
 - [ ] <a id="ac-22g"></a>**AC-22g** Partial success cannot certify untouched owners or missing page coverage. **Planned check:** Mixed-evidence and completed-attempt counterexamples.
@@ -1068,7 +1099,7 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-25"></a>**AC-25** Current/kept pages retain existing refinement result/status; invalid refinements never publish, valid last-revision behavior stays, no repeat review costs or new label. **Planned check:** Render/review integration including invalid first/later revision, screenshot failure, answer failure and valid-unapproved result. (B5/B8)
 - [ ] <a id="ac-26"></a>**AC-26** Required work returning identical publishable content does not duplicate content versions or invalidate packaging; evidence/classification transitions remain honest and versioned where needed. **Planned check:** Publication tests including HTML, answers/scripts/tree, changed recipe and generated→manual transition; next ordinary repeat writes nothing. (B1/B4)
 - [ ] <a id="ac-27"></a>**AC-27** Umbrella retained for existing references; complete only when every AC-27 child below is verified.
-- [ ] <a id="ac-27a"></a>**AC-27a** Inherit #1204's plain Settings Save and no-run Save & leave when confirmation would be needed: persist only, with truthful labels and no generation/run dialog, subject to the documented layout-safety boundary. **Planned check:** General/prompt/template routes and Settings hosts; inspect Preview/export safety for a layout-only Save and the producer-owned exception if needed.
+- [ ] <a id="ac-27a"></a>**AC-27a** Inherit #1204's plain Settings Save and no-run Save & leave when confirmation would be needed: persist only, with truthful labels and no generation/run dialog, subject to the documented layout-safety boundary. **Planned check:** General/prompt/template routes and Settings hosts; verify the producer-owned actual-layout-switch refusal before saves and inherited disclosure, alongside same-layout Save availability.
 - [ ] <a id="ac-27b"></a>**AC-27b** Cancelling a later trial keeps the acknowledged saved prompt. **Planned check:** Save then cancel fixture.
 - [ ] <a id="ac-27c"></a>**AC-27c** Same-layout Save & Re-run confirms before any Save when protected pages would be kept. Cancel persists nothing, queues nothing and keeps the draft; Confirm saves captured inputs then queues only the acknowledged bound run. No protected page/no switch retains save-then-queue without a dialog, including B1 current-only reuse. **Planned check:** General/prompt/template draft and mixed protected/current/ordinary-work Settings fixtures; no Save/provider call on Cancel.
 - [ ] <a id="ac-27d"></a>**AC-27d** Actual layout-switch Cancel preserves persisted settings/content and unsaved draft. **Planned check:** #1204 Settings regression.

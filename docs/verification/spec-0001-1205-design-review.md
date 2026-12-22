@@ -228,3 +228,35 @@ applies those qualifiers, clarifies that fresh attempts also consume captured
 resources without extending replacement consent, and maps the UX impact to existing
 ACs. A bounded delta recheck and documentation QA accompany the publication handoff;
 none of these consultations substitutes for human sign-off or application tests.
+
+## 22 December approval record and bounded resource clarification
+
+Alexey [approved `8373dd89a`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6446543770)
+and Elias [signed off on that revision](https://github.com/unicef/adt-studio/pull/1309#issuecomment-7927149713)
+on 21 December. The amendment metadata records those decisions under the SDD
+pre-merge procedure; original #879 metadata and acceptance limits remain separate.
+All 47 amendment criteria remain unchecked. The final recording and develop-conflict
+resolution needs exact-head non-author reapproval and green CI before merge.
+
+A2/AC-27a inherit the [approved #1310 layout-switch exception and dialog disclosure](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664).
+#1310 owns wording and source-checked downstream scope; this revision adds no
+independent UI control or generator policy. Its integration must preserve both
+specs' AGENTS/INDEX entries without merging either implementation.
+
+A3/AC-22d distinguish captured book/user inputs from identified process application
+code, following [Alexey's boundary](https://github.com/unicef/adt-studio/pull/1313#issuecomment-7923435583).
+The [four-source recommendation](https://github.com/unicef/adt-studio/pull/1313#issuecomment-7925790018)
+removes implicit base scanning only with explicit content HTML/runtime/bundle/map
+coverage, configured-source compatibility and real-page checkout/packaged parity.
+These are required checks, not claims of activation or complete provider-derived
+reuse. Supported ZIP-resource handling must also be qualified or removed explicitly;
+export CSS generation remains separate.
+
+Read-only source inspection at develop `e2927e60a9175fc40d787f22f11782431fa024b9`
+confirmed `packages/pipeline/src/tailwind.ts` combines three explicit sources with
+implicit `webAssetsDir` scanning. `apps/api/src/app.ts` retains a ZIP extraction
+branch, selected by the desktop resource paths. At published consumer `2fb978d8`,
+`fingerprintStoryboardReviewAssets` includes runtime source and the base bundle,
+but not the base source map or the entire implicit base inventory. Reviewer empty-
+content measurements are their observations; this docs pass ran no rendering,
+browser, packaging or provider tests. No application code or cache policy changes.
