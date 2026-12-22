@@ -1,6 +1,6 @@
 /**
  * Source-scoped resources for Storyboard visual review
- * (`storyboard-review-explicit-sources-v1`).
+ * (`storyboard-review-explicit-sources-v2`).
  *
  * Two readers share one declaration of what a review is compiled from:
  *
@@ -15,7 +15,7 @@
  *
  * The declaration is literal, not discovered by a compiler: the entry
  * stylesheet, the stylesheets it imports (package manifests included), the
- * runtime source tree, the base bundle, the two inlined fonts and whatever
+ * runtime source tree, the base bundle and source map, the two inlined fonts and whatever
  * the stylesheet names with `@source`. Tailwind's implicit scan of the base
  * directory is switched off for these builds (`source(none)`), so nothing
  * outside the declaration can contribute a class. What cannot be declared
@@ -50,7 +50,6 @@ import {
   registerScreenshotReviewResources,
   type ScreenshotReviewResources,
 } from "./screenshot-resources.js"
-import { SCREENSHOT_SHELL_SCAN_SOURCE } from "./screenshot-html.js"
 
 import { deepFreeze, projectReviewDescriptor } from "./review-resource-facts.js"
 import { ReviewResourceCollection, itemKey, isInside, realpathOrNull, type Rewrite, type SnapshotLayout } from "./review-resource-collection.js"
@@ -160,6 +159,7 @@ class HeldReviewResources {
   readonly layout: SnapshotLayout
   readonly copies: FrozenCopy[] = []
   readonly entryCss: string
+  readonly bundleMapPath: string
   readonly bundlePath: string
   readonly scansContent: boolean
   readonly requiredSources: string[]
@@ -170,6 +170,7 @@ class HeldReviewResources {
     const layout = this.layout
     this.scansContent = collection.scansContent
     this.requiredSources = collection.requiredSources.map(source => source(layout))
+    this.bundleMapPath = path.join(layout.assetsDir, ...(collection.bundleMapName ?? "base.bundle.min.js.map").split("/"))
     this.entryCss = applyRewrites(collection.entryCss, collection.entryRewrites, layout)
     this.bundlePath = path.join(layout.assetsDir, ...(collection.bundleName ?? "base.bundle.min.js").split("/"))
     try {
@@ -310,7 +311,7 @@ class HeldReviewResources {
     const from = path.join(layout.cssDir, "_review_input.css")
     try {
       fs.writeFileSync(staged, content)
-      const directives = previewSourceDirectives(staged, layout.runtimeDir, this.bundlePath)
+      const directives = previewSourceDirectives(staged, layout.runtimeDir, this.bundlePath, this.bundleMapPath)
       const result = await compileTailwindCss(`${directives}\n${this.entryCss}`, { from, base: layout.baseDir })
       const problems: string[] = []
       const real = (file: string): string => {
@@ -406,9 +407,8 @@ class SourceScopedReviewResources implements ScreenshotReviewResources {
 
   async buildTailwindCss(contentHtml: string, typographyCss?: string): Promise<string> {
     this.assertFrozen()
-    // The shell's own classes are scanned with every page: they are in no
-    // section, and nothing is found by accident with the implicit scan off.
-    const build = await this.#held.compile(`${contentHtml}\n${SCREENSHOT_SHELL_SCAN_SOURCE}\n`)
+    // Scan exactly the caller's held HTML and the declared held resources.
+    const build = await this.#held.compile(contentHtml)
     this.assertFrozen()
     if (build.problems.length > 0) {
       throw new ScreenshotResourcesNotFrozenError(`the build ${summarize(build.problems)}`, build.problems)
@@ -486,7 +486,7 @@ export async function prepareStoryboardReviewResources(
   try {
     let probe: { css: string; problems: string[] }
     try {
-      probe = await held.compile(`${PROBE_HTML}\n${SCREENSHOT_SHELL_SCAN_SOURCE}\n`)
+      probe = await held.compile(PROBE_HTML)
     } catch (error) {
       throw new ReviewResourcesUnavailableError("uncertified",
         `the held resources do not compile: ${error instanceof Error ? error.message : String(error)}`)
