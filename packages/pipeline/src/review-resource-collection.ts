@@ -239,7 +239,7 @@ export class ReviewResourceCollection {
     }
     this.#resourceLocations.set(key, real)
     const read = real ? this.#readFile(real, label, needText) : null
-    if (real && !read && !this.#exhausted && statOrNull(real)) this.gaps.push(`${label} could not be read`)
+    if (real && !read && !this.#exhausted) this.gaps.push(`${label} could not be read`)
     this.items.set(key, {
       role,
       name,
@@ -752,4 +752,3 @@ export function readStoryboardReviewDescriptor(source: ReviewResourceSource, bud
   const collection = new ReviewResourceCollection(ReviewResourceSource.parse(source), normalizeBudget(budget), false)
   return projectReviewDescriptor(collection.facts())
 }
-
