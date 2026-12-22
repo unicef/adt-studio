@@ -8,9 +8,9 @@ let root: string
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); if (root) fs.rmSync(root, { recursive: true, force: true }) })
 it.each(["", "electron"])("the actual API serves configured assets despite a stale resource ZIP (host=%s)", async host => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-assets-host-"))
-  const assets = path.join(root, "assets")
+  const assets = path.join(root, "assets", "adt")
   const books = path.join(root, "books")
-  fs.mkdirSync(assets)
+  fs.mkdirSync(assets, { recursive: true })
   fs.writeFileSync(path.join(assets, "base.bundle.min.js"), "/* intended assets */")
   const archive = path.join(root, "stale.zip")
   fs.writeFileSync(archive, zipSync({ "base.bundle.min.js": strToU8("/* obsolete override */") }))

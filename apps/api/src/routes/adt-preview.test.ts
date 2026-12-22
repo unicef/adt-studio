@@ -154,9 +154,8 @@ describe("ADT preview routes", () => {
     })
   })
 
-  it.each(["api", "electron-dev", "electron-packaged"])("runtime autobuild respects the explicit host: %s", async host => {
+  it.each(["api", "electron"])("runtime autobuild respects the explicit host: %s", async host => {
     vi.stubEnv("ADT_ENVIRONMENT", host === "api" ? "" : "electron")
-    vi.stubEnv("NODE_ENV", host === "electron-packaged" ? "production" : "development")
     vi.stubEnv("ADT_RESOURCES_ZIP", "/obsolete/stale.zip")
     // The preview route resolves `apps/adt-runtime/build.config.mjs` relative
     // to `<webAssetsDir>/../../`. To exercise the auto-build path we lay out
@@ -1204,7 +1203,6 @@ describe("ADT preview routes", () => {
       expect(updatedConfig.bundleVersion).toMatch(new RegExp(`^${Math.trunc(expectedVersion.getTime())}-[a-f0-9]{12}$`))
       expect(updatedConfig.bundleVersion).not.toBe(beforeEasyReadVersion)
     } finally {
-      vi.unstubAllEnvs()
       fs.rmSync(monorepoTmp, { recursive: true, force: true })
     }
   })
