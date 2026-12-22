@@ -449,6 +449,14 @@ export function LlmLogsTab({ label, isRunning }: LlmLogsTabProps) {
         </div>
       </div>
 
+      {data?.currentStoryboardReviewReuse?.scope === "current-process" &&
+        data.currentStoryboardReviewReuse.capability.reusable === false &&
+        data.currentStoryboardReviewReuse.capability.reason === "custom-application-code-without-identity" && (
+          <p className="px-4 py-2 text-xs text-muted-foreground">
+            <Trans>With the current application configuration, Storyboard screenshot reviews cannot be reused because custom application code has no declared identity. Rendering remains available.</Trans>
+          </p>
+        )}
+
       <div>
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-muted/50 backdrop-blur-sm z-10">

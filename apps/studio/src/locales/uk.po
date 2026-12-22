@@ -16295,6 +16295,9 @@ msgstr "За кодом"
 msgid "With the assistant"
 msgstr "З помічником"
 
+msgid "With the current application configuration, Storyboard screenshot reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
+msgstr "За поточної конфігурації застосунку перевірки знімків екрана Storyboard не можна використовувати повторно, оскільки власний код застосунку не має задекларованої ідентичності. Рендеринг залишається доступним."
+
 msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 msgstr "З цими налаштуваннями. Потім ви відкриваєте її, запускаєте конвертування зі сторінки книги й переглядаєте результат у редакторі."
 

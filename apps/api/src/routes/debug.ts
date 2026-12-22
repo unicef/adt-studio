@@ -1,3 +1,4 @@
+import { CurrentStoryboardReviewReuse } from "@adt/types"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
@@ -36,8 +37,11 @@ function parseLogsQuery(query: Record<string, string>) {
 export function createDebugRoutes(
   booksDir: string,
   promptsDir: string,
-  configPath?: string
+  configPath?: string,
+  currentStoryboardReviewReuse?: CurrentStoryboardReviewReuse
 ): Hono {
+  // Optional only for dormant callers; absence projects no claim. Parse once, not per request.
+  const reviewReuse = currentStoryboardReviewReuse === undefined ? undefined : CurrentStoryboardReviewReuse.parse(currentStoryboardReviewReuse)
   const app = new Hono()
 
   // GET /books/:label/debug/llm-logs — paginated log query
@@ -84,7 +88,7 @@ export function createDebugRoutes(
         data: JSON.parse(row.data),
       }))
 
-      return c.json({ logs, total })
+      return c.json({ logs, total, ...(reviewReuse ? { currentStoryboardReviewReuse: reviewReuse } : {}) })
     } finally {
       db.close()
     }
