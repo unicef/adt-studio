@@ -199,7 +199,8 @@ of a row or a grid share the width differently when the text beside them is larg
 image grew from 127 to 196 px. Goals, D2 and AC-19 now say this.
 
 One pass took 10 ms on average and 114 ms at most in the second run, with four pages
-loading at once; the first run had 15 ms and 536 ms. AC-23 is therefore still open.
+loading at once; the first run had 15 ms and 536 ms. AC-23 was therefore still open then; it was
+shown on 2026-12-22 with one page loading at a time (the numbers are in the PR).
 
 ## Goals
 
@@ -655,7 +656,7 @@ versions, and the numbers are recorded in the PR)
 - [x] AC-22: On load with a stored size, from disk and over `http://`, the page content
       is never shown at 100 % first, checked frame by frame. (Not required when the
       book's configuration takes more than 2 seconds to arrive: §Design 3.)
-- [ ] AC-23: On the corpus, one pass at boot takes under 50 ms on the page with the
+- [x] AC-23: On the corpus, one pass at boot takes under 50 ms on the page with the
       most elements, in each of the three browsers, measured with one page loading at a
       time on an otherwise idle machine. The reader records the time of its last pass
       over the page as a User Timing measure, which the probe reads.
@@ -755,7 +756,7 @@ setting when it is exported again. #1213 can start after PR 1.
 | 6. A changed class reaches the elements under it; a drag changes `style` every frame; a phone's address bar changes the height | The triggers are stated more exactly (§Design 3, AC-6). |
 | 7. Nothing said what happens in an embedded section preview | It is never scaled (Non-goals, §Design 4, D12, AC-13). |
 | 8. The control's glyphs are smaller than the interface text at 200 % | Accepted and stated (§Design 5). |
-| 9. One pass took up to 536 ms with five pages loading at once | AC-23 says how the time is measured. The 50 ms bar is unchanged and still to be shown. |
+| 9. One pass took up to 536 ms with five pages loading at once | AC-23 says how the time is measured. The 50 ms bar is unchanged; it was shown on 2026-12-22, one page loading at a time. |
 
 ## What changed after the re-review (#1285, 2026-12-15)
 
