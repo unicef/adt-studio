@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { describe, it, expect, beforeEach, afterEach } from "vitest"
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
 import { createAdtPreviewRoutes } from "./adt-preview.js"
 
@@ -154,7 +154,10 @@ describe("ADT preview routes", () => {
     })
   })
 
-  it("auto-builds base.bundle.min.js by invoking apps/adt-runtime/build.config.mjs when stale", async () => {
+  it.each(["api", "electron-dev", "electron-packaged"])("runtime autobuild respects the explicit host: %s", async host => {
+    vi.stubEnv("ADT_ENVIRONMENT", host === "api" ? "" : "electron")
+    vi.stubEnv("NODE_ENV", host === "electron-packaged" ? "production" : "development")
+    vi.stubEnv("ADT_RESOURCES_ZIP", "/obsolete/stale.zip")
     // The preview route resolves `apps/adt-runtime/build.config.mjs` relative
     // to `<webAssetsDir>/../../`. To exercise the auto-build path we lay out
     // a fake monorepo root that mirrors that resolution.
@@ -184,11 +187,16 @@ describe("ADT preview routes", () => {
       const app = createAdtPreviewRoutes(tmpDir, fakeWebAssets, path.resolve(process.cwd(), "config.yaml"))
       const res = await app.request(`/books/${label}/adt-preview/assets/base.bundle.min.js`)
 
-      expect(res.status).toBe(200)
       const bundlePath = path.join(fakeWebAssets, "base.bundle.min.js")
-      expect(fs.existsSync(bundlePath)).toBe(true)
-      expect(fs.readFileSync(bundlePath, "utf-8")).toContain("auto-built")
+      if (host === "api") {
+        expect(res.status).toBe(200)
+        expect(fs.readFileSync(bundlePath, "utf-8")).toContain("auto-built")
+      } else {
+        expect(res.status).toBe(404)
+        expect(fs.existsSync(bundlePath)).toBe(false)
+      }
     } finally {
+      vi.unstubAllEnvs()
       fs.rmSync(monorepoTmp, { recursive: true, force: true })
     }
   })
@@ -1196,6 +1204,7 @@ describe("ADT preview routes", () => {
       expect(updatedConfig.bundleVersion).toMatch(new RegExp(`^${Math.trunc(expectedVersion.getTime())}-[a-f0-9]{12}$`))
       expect(updatedConfig.bundleVersion).not.toBe(beforeEasyReadVersion)
     } finally {
+      vi.unstubAllEnvs()
       fs.rmSync(monorepoTmp, { recursive: true, force: true })
     }
   })

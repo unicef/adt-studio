@@ -15,7 +15,6 @@ export interface ApiServerPaths {
   booksDir: string;
   promptsDir: string;
   configPath: string;
-  adtResourcesZip: string;
   webAssetsDir: string;
 }
 
@@ -42,7 +41,6 @@ export function resolvePaths(): ApiServerPaths {
       booksDir,
       promptsDir: join(root, "prompts"),
       configPath: join(root, "config.yaml"),
-      adtResourcesZip: join(root, "assets", "adt-resources.zip"),
       webAssetsDir: join(root, "assets", "adt"),
     };
   }
@@ -53,7 +51,6 @@ export function resolvePaths(): ApiServerPaths {
     booksDir,
     promptsDir: join(root, "prompts"),
     configPath: join(root, "config.yaml"),
-    adtResourcesZip: join(root, "assets", "adt-resources.zip"),
     webAssetsDir: join(root, "assets", "adt"),
   };
 }
