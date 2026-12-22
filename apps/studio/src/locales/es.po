@@ -231,8 +231,8 @@ msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Revisar # comentario} other {Revisar # comentarios}}"
 
 #. placeholder {0}: failedAudioMap.size
-msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
-msgstr "{0, plural, one {No se pudo generar la voz de # texto en la última ejecución.} other {No se pudo generar la voz de # textos en la última ejecución.}}"
+#~ msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+#~ msgstr "{0, plural, one {No se pudo generar la voz de # texto en la última ejecución.} other {No se pudo generar la voz de # textos en la última ejecución.}}"
 
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
@@ -783,6 +783,9 @@ msgstr "{name}: {setTo}"
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} marcados"
 
+msgid "{notAttemptedAudioCount, plural, one {# text was not attempted: no further request was sent after the first one returned no audio.} other {# texts were not attempted: no further request was sent after the first one returned no audio.}}"
+msgstr "{notAttemptedAudioCount, plural, one {# texto no se intentó: no se envió ninguna otra solicitud después de que la primera no devolviera audio.} other {# textos no se intentaron: no se envió ninguna otra solicitud después de que la primera no devolviera audio.}}"
+
 msgid "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 msgstr "{numPages, plural, one {# página, dividida en partes} other {# páginas, divididas en partes}}"
 
@@ -888,6 +891,9 @@ msgstr "{SEND_KEY} Enter para enviar · los lectores lo verán cuando el enlace 
 
 msgid "{SEND_KEY} Enter to send · the reader sees it on their copy"
 msgstr "{SEND_KEY} Enter para enviar · el lector lo ve en su copia"
+
+msgid "{sentFailedAudioCount, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+msgstr "{sentFailedAudioCount, plural, one {No se pudo generar la voz de # texto en la última ejecución.} other {No se pudo generar la voz de # textos en la última ejecución.}}"
 
 msgid "{set} of {total}"
 msgstr "{set} de {total}"
@@ -9117,6 +9123,9 @@ msgstr "No responde"
 msgid "Not answering right now"
 msgstr "No respondiendo en este momento"
 
+msgid "Not attempted"
+msgstr "No intentado"
+
 msgid "Not available on this server"
 msgstr "No disponible en este servidor"
 
@@ -15600,6 +15609,9 @@ msgstr "Actualizar clave"
 
 msgid "Update link"
 msgstr "Actualizar enlace"
+
+msgid "Update not attempted"
+msgstr "Actualización no intentada"
 
 msgid "Update ready to install"
 msgstr "Actualización lista para instalar"

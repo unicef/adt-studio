@@ -232,8 +232,8 @@ msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Переглянути # коментар} few {Переглянути # коментарі} many {Переглянути # коментарів} other {Переглянути # коментаря}}"
 
 #. placeholder {0}: failedAudioMap.size
-msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
-msgstr "{0, plural, one {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.} few {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} many {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} other {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.}}"
+#~ msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+#~ msgstr "{0, plural, one {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.} few {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} many {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} other {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.}}"
 
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
@@ -784,6 +784,9 @@ msgstr "{name}: {setTo}"
 msgid "{needsChanges} flagged"
 msgstr "Із зауваженнями: {needsChanges}"
 
+msgid "{notAttemptedAudioCount, plural, one {# text was not attempted: no further request was sent after the first one returned no audio.} other {# texts were not attempted: no further request was sent after the first one returned no audio.}}"
+msgstr "{notAttemptedAudioCount, plural, one {# текст не було надіслано на озвучення: після того як перший запит не повернув аудіо, інші запити не надсилалися.} few {# тексти не було надіслано на озвучення: після того як перший запит не повернув аудіо, інші запити не надсилалися.} many {# текстів не було надіслано на озвучення: після того як перший запит не повернув аудіо, інші запити не надсилалися.} other {# тексту не було надіслано на озвучення: після того як перший запит не повернув аудіо, інші запити не надсилалися.}}"
+
 msgid "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 msgstr "{numPages, plural, one {# сторінка, розділена на частини} few {# сторінки, розділені на частини} many {# сторінок, розділених на частини} other {# сторінки, розділеної на частини}}"
 
@@ -889,6 +892,9 @@ msgstr "{SEND_KEY} Enter — надіслати · читачі побачать
 
 msgid "{SEND_KEY} Enter to send · the reader sees it on their copy"
 msgstr "{SEND_KEY} Enter — надіслати · читач побачить відповідь у своїй копії"
+
+msgid "{sentFailedAudioCount, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+msgstr "{sentFailedAudioCount, plural, one {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.} few {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} many {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} other {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.}}"
 
 msgid "{set} of {total}"
 msgstr "{set} із {total}"
@@ -9118,6 +9124,9 @@ msgstr "Не відповідає"
 msgid "Not answering right now"
 msgstr "Зараз не відповідає"
 
+msgid "Not attempted"
+msgstr "Спроби не було"
+
 msgid "Not available on this server"
 msgstr "Недоступно на цьому сервері"
 
@@ -15601,6 +15610,9 @@ msgstr "Оновити ключ"
 
 msgid "Update link"
 msgstr "Оновити посилання"
+
+msgid "Update not attempted"
+msgstr "Спроби оновлення не було"
 
 msgid "Update ready to install"
 msgstr "Оновлення готове до встановлення"

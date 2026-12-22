@@ -287,20 +287,52 @@ it("AC-2: a failed run says so at the top, with the reason, and marks a text tha
     entries: [{ textId: "pg001_text", fileName: "fr.mp3", voice: "Narrator", voiceSlot: "primary" }],
     failed: [
       { textId: "pg001_text", error: reason, voiceSlot: "primary" },
-      { textId: "pg002_text", error: `Not attempted: an earlier Gemini request in this run returned no audio. ${reason}`, voiceSlot: "primary" },
+      { textId: "pg002_text", error: `Not attempted: an earlier Gemini request in this run returned no audio. ${reason}`, voiceSlot: "primary", notAttempted: true },
       { textId: "pg003_text", error: "Another narrator's failure", voiceSlot: "secondary" },
     ],
   } } }
   vi.mocked(api.getWordTimestamps).mockResolvedValue({ entries: {}, generatedAt: "old" })
   renderLanguages("speech")
   const notice = await screen.findByTestId("speech-failures-notice")
-  expect(notice.textContent).toContain("Speech could not be generated for 2 texts in the last run.")
+  // The text whose request failed and the text that was never sent are counted apart.
+  expect(notice.textContent).toContain("Speech could not be generated for 1 text in the last run.")
+  expect(notice.textContent).toContain("1 text was not attempted: no further request was sent after the first one returned no audio.")
   expect(notice.textContent).toContain(reason)
-  expect(notice.textContent).not.toContain("Not attempted")
+  expect(notice.textContent).not.toContain("Not attempted:")
   expect(notice.textContent).not.toContain("Another narrator")
   expect(notice.textContent).toContain("Texts that already had audio keep their earlier recording.")
   const badge = screen.getByText("Update failed")
   expect(badge.getAttribute("title")).toBe(reason)
+  expect(screen.queryByText("Failed")).toBeNull()
+})
+
+it("AC-2: a run stopped by its first request shows the failed text and the unsent texts apart", async () => {
+  const reason = "Gemini TTS response did not include audio data. Response summary: finishReason=OTHER."
+  speechRouting.tts = { languages: { fr: {
+    entries: [],
+    failed: [
+      { textId: "pg001_text", error: reason, voiceSlot: "primary" },
+      { textId: "pg002_text", error: `Not attempted: an earlier Gemini request in this run returned no audio. ${reason}`, voiceSlot: "primary", notAttempted: true },
+      { textId: "pg003_text", error: `Not attempted: an earlier Gemini request in this run returned no audio. ${reason}`, voiceSlot: "primary", notAttempted: true },
+    ],
+  } } }
+  renderLanguages("speech")
+  const notice = await screen.findByTestId("speech-failures-notice")
+  expect(notice.textContent).toContain("Speech could not be generated for 1 text in the last run.")
+  expect(notice.textContent).toContain("2 texts were not attempted: no further request was sent after the first one returned no audio.")
+  expect(notice.textContent).toContain(reason)
+})
+
+it("AC-2: a notice with only unsent texts does not call them failed", async () => {
+  speechRouting.tts = { languages: { fr: {
+    entries: [],
+    failed: [{ textId: "pg001_text", error: "Not attempted: an earlier Gemini request in this run returned no audio. finishReason=OTHER", voiceSlot: "primary", notAttempted: true }],
+  } } }
+  renderLanguages("speech")
+  const notice = await screen.findByTestId("speech-failures-notice")
+  expect(notice.textContent).not.toContain("Speech could not be generated")
+  expect(notice.textContent).toContain("1 text was not attempted")
+  expect(screen.getByText("Not attempted")).toBeTruthy()
   expect(screen.queryByText("Failed")).toBeNull()
 })
 

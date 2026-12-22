@@ -233,8 +233,8 @@ msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Shqyrto # koment} other {Shqyrto # komente}}"
 
 #. placeholder {0}: failedAudioMap.size
-msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
-msgstr "{0, plural, one {Të folurit nuk u gjenerua dot për # tekst në ekzekutimin e fundit.} other {Të folurit nuk u gjenerua dot për # tekste në ekzekutimin e fundit.}}"
+#~ msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+#~ msgstr "{0, plural, one {Të folurit nuk u gjenerua dot për # tekst në ekzekutimin e fundit.} other {Të folurit nuk u gjenerua dot për # tekste në ekzekutimin e fundit.}}"
 
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
@@ -785,6 +785,9 @@ msgstr "{name}: {setTo}"
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} të shënuara"
 
+msgid "{notAttemptedAudioCount, plural, one {# text was not attempted: no further request was sent after the first one returned no audio.} other {# texts were not attempted: no further request was sent after the first one returned no audio.}}"
+msgstr "{notAttemptedAudioCount, plural, one {# tekst nuk u provua: nuk u dërgua asnjë kërkesë tjetër pasi e para nuk ktheu audio.} other {# tekste nuk u provuan: nuk u dërgua asnjë kërkesë tjetër pasi e para nuk ktheu audio.}}"
+
 msgid "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 msgstr "{numPages, plural, one {# faqe, e ndarë në pjesë} other {# faqe, të ndara në pjesë}}"
 
@@ -890,6 +893,9 @@ msgstr "{SEND_KEY} Enter për ta dërguar · lexuesit e shohin kur lidhja të je
 
 msgid "{SEND_KEY} Enter to send · the reader sees it on their copy"
 msgstr "{SEND_KEY} Enter për ta dërguar · lexuesi e sheh në kopjen e vet"
+
+msgid "{sentFailedAudioCount, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+msgstr "{sentFailedAudioCount, plural, one {Të folurit nuk u gjenerua dot për # tekst në ekzekutimin e fundit.} other {Të folurit nuk u gjenerua dot për # tekste në ekzekutimin e fundit.}}"
 
 msgid "{set} of {total}"
 msgstr "{set} nga {total}"
@@ -9119,6 +9125,9 @@ msgstr "Nuk përgjigjet"
 msgid "Not answering right now"
 msgstr "Nuk po përgjigjet tani"
 
+msgid "Not attempted"
+msgstr "Nuk u provua"
+
 msgid "Not available on this server"
 msgstr "Jo i disponueshëm në këtë server"
 
@@ -15602,6 +15611,9 @@ msgstr "Përditëso çelësin"
 
 msgid "Update link"
 msgstr "Përditëso lidhjen"
+
+msgid "Update not attempted"
+msgstr "Përditësimi nuk u provua"
 
 msgid "Update ready to install"
 msgstr "Përditësimi është gati për instalim"

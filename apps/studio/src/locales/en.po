@@ -231,8 +231,8 @@ msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Review # comment} other {Review # comments}}"
 
 #. placeholder {0}: failedAudioMap.size
-msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
-msgstr "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+#~ msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+#~ msgstr "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
 
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
@@ -783,6 +783,9 @@ msgstr "{name}: {setTo}"
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} flagged"
 
+msgid "{notAttemptedAudioCount, plural, one {# text was not attempted: no further request was sent after the first one returned no audio.} other {# texts were not attempted: no further request was sent after the first one returned no audio.}}"
+msgstr "{notAttemptedAudioCount, plural, one {# text was not attempted: no further request was sent after the first one returned no audio.} other {# texts were not attempted: no further request was sent after the first one returned no audio.}}"
+
 msgid "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 msgstr "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 
@@ -888,6 +891,9 @@ msgstr "{SEND_KEY} Enter to send · readers see it once the link is back on"
 
 msgid "{SEND_KEY} Enter to send · the reader sees it on their copy"
 msgstr "{SEND_KEY} Enter to send · the reader sees it on their copy"
+
+msgid "{sentFailedAudioCount, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+msgstr "{sentFailedAudioCount, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
 
 msgid "{set} of {total}"
 msgstr "{set} of {total}"
@@ -9117,6 +9123,9 @@ msgstr "Not answering"
 msgid "Not answering right now"
 msgstr "Not answering right now"
 
+msgid "Not attempted"
+msgstr "Not attempted"
+
 msgid "Not available on this server"
 msgstr "Not available on this server"
 
@@ -15600,6 +15609,9 @@ msgstr "Update key"
 
 msgid "Update link"
 msgstr "Update link"
+
+msgid "Update not attempted"
+msgstr "Update not attempted"
 
 msgid "Update ready to install"
 msgstr "Update ready to install"

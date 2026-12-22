@@ -1222,18 +1222,24 @@ export function LanguageView({
   // Per-item generation failures for the selected language (from the last run,
   // or streamed live while a run is in progress)
   const failedAudioMap = new Map<string, string>();
+  // Texts the last run never sent: it stopped sending requests after the first
+  // one returned no audio (SPEC-0018). They are counted and labelled apart from
+  // the texts whose own request failed.
+  const notAttemptedAudioIds = new Set<string>();
   if (ttsData && audioLang) {
     for (const f of ttsData.languages[audioLang]?.failed ?? []) {
       if ((f.voiceSlot ?? "primary") !== selectedVoiceSlot) continue;
       failedAudioMap.set(f.textId, f.error);
+      if (f.notAttempted) notAttemptedAudioIds.add(f.textId);
     }
   }
+  const notAttemptedAudioCount = notAttemptedAudioIds.size;
+  const sentFailedAudioCount = failedAudioMap.size - notAttemptedAudioCount;
   // What the notice above the list says about those failures. The reason is
-  // the first one a request actually returned: once a run stops early, every
-  // other entry repeats it behind "Not attempted".
-  const failedAudioErrors = [...failedAudioMap.values()];
+  // the first one a request actually returned: every unsent text repeats it.
   const failedAudioReason =
-    failedAudioErrors.find((error) => !error.startsWith("Not attempted")) ?? failedAudioErrors[0];
+    [...failedAudioMap].find(([id]) => !notAttemptedAudioIds.has(id))?.[1] ??
+    [...failedAudioMap.values()][0];
   const failedAudioKeptEarlier = [...failedAudioMap.keys()].some((id) => audioMap.has(id));
   // Per-item word-highlighting (timestamp) failures for the selected language.
   // These entries have audio but no per-word timings — commonly an empty slice
@@ -2109,13 +2115,27 @@ export function LanguageView({
           {isSpeechStage && !isRunning && failedAudioMap.size > 0 && (
             <Alert variant="destructive" className="rounded-md" data-testid="speech-failures-notice">
               <AlertDescription className="text-xs space-y-1">
-                <p className="font-medium">
-                  {plural(failedAudioMap.size, {
-                    one: "Speech could not be generated for # text in the last run.",
-                    other: "Speech could not be generated for # texts in the last run.",
-                  })}
+                {sentFailedAudioCount > 0 && (
+                  <p className="font-medium">
+                    {plural(sentFailedAudioCount, {
+                      one: "Speech could not be generated for # text in the last run.",
+                      other: "Speech could not be generated for # texts in the last run.",
+                    })}
+                  </p>
+                )}
+                {notAttemptedAudioCount > 0 && (
+                  <p className="font-medium">
+                    {plural(notAttemptedAudioCount, {
+                      one: "# text was not attempted: no further request was sent after the first one returned no audio.",
+                      other: "# texts were not attempted: no further request was sent after the first one returned no audio.",
+                    })}
+                  </p>
+                )}
+                <p className="whitespace-pre-wrap break-words">
+                  {sentFailedAudioCount > 0
+                    ? failedAudioReason
+                    : failedAudioReason?.replace(/^Not attempted: an earlier Gemini request in this run returned no audio\. /, "")}
                 </p>
-                <p className="whitespace-pre-wrap break-words">{failedAudioReason}</p>
                 {failedAudioKeptEarlier && (
                   <p>{t`Texts that already had audio keep their earlier recording.`}</p>
                 )}
@@ -2628,6 +2648,7 @@ export function LanguageView({
                 // The last run failed for this text, and the recording that
                 // plays is the one from before it.
                 const audioUpdateFailure = audio ? entryAudioFailure : undefined;
+                const audioNotAttempted = notAttemptedAudioIds.has(entry.id);
                 const audioMissing =
                   isSpeechStage &&
                   !isAnswer &&
@@ -2653,7 +2674,7 @@ export function LanguageView({
                         title={audioFailure}
                         className="ml-1.5 text-[9px] font-medium text-red-700 bg-red-100 rounded px-1 py-0.5 cursor-help"
                       >
-                        {t`Failed`}
+                        {audioNotAttempted ? t`Not attempted` : t`Failed`}
                       </span>
                     )}
                     {audioUpdateFailure && (
@@ -2661,7 +2682,7 @@ export function LanguageView({
                         title={audioUpdateFailure}
                         className="ml-1.5 text-[9px] font-medium text-red-700 bg-red-100 rounded px-1 py-0.5 cursor-help"
                       >
-                        {t`Update failed`}
+                        {audioNotAttempted ? t`Update not attempted` : t`Update failed`}
                       </span>
                     )}
                     {audioMissing && (
