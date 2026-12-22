@@ -8,9 +8,9 @@ issues: ["#736", "#144", "#1204"]
 prs: ["#880"]
 amendments:
   - issue: "#1204"
-    status: in-review
+    status: approved
     prs: ["#1310"]
-    approvers: []
+    approvers: ["@rechkunov", "@elasticsounds"]
     technical_reviewer: "@rechkunov"
     product_reviewer: "@elasticsounds"
     implementation: published-draft
@@ -36,11 +36,12 @@ qualifications. PR [#880](https://github.com/unicef/adt-studio/pull/880) merged 
 requirements, not the current PR state or evidence that their order was followed.
 SPEC-0003's approved ordinary Sectioning and publication rules now apply.
 
-The [Storyboard amendment](#storyboard-rerun-amendment--draft-2026-12-06) is a
-**draft proposal**, separately tracked in front matter and INDEX. The original
-approver list does not approve it. It proposes the #144 residual now owned by
-[#1204](https://github.com/unicef/adt-studio/issues/1204); no application behavior
-or acceptance completion is delivered by this documentation change.
+At this 6 December checkpoint, the [Storyboard amendment](#storyboard-rerun-amendment--draft-2026-12-06)
+was a draft proposal for the #144 residual now owned by
+[#1204](https://github.com/unicef/adt-studio/issues/1204). Its separate 21 December
+approvals are recorded below and in INDEX; the original approver list does not
+supply them. No application behavior or acceptance completion is delivered by
+this documentation change.
 
 ## Approval and follow-up — 2026-11-01
 
@@ -450,7 +451,7 @@ starting with #144: authorship/replacement affect invariants 2, 3, 5, 8 and 9.
 Apply ADR-024 protection/freshness separation and ADR-025 publication; no
 history-deletion exception. [Supplied A1–A4 decisions](SPEC-0002-storyboard-product-decisions-2026-12-06.md)
 supersede conflicting older recommendations. [INDEX](INDEX.md) records reviewers
-and lifecycle; original approval does not approve this amendment. The local-development
+and lifecycle; the separate approvals below cover this amendment, not the original approval. The local-development
 exception and review gates are recorded there; application publication/promotion
 still require the reviewed contract and the delivery gate below.
 
@@ -490,31 +491,36 @@ the 6 December record, the 12 December record governs:
 Elsewhere in this amendment “badge” means the thumbnail marker of a `manual`
 page, and “removes the badge” means that marker is no longer shown.
 
-### Current review checkpoint — 21 December 2026
+### Approval and disclosure follow-up — 21 December 2026
 
-This revision adopts Elias's three-file [#1371 proposal](https://github.com/unicef/adt-studio/pull/1371)
+This revision incorporates Elias’s [#1371 proposal](https://github.com/unicef/adt-studio/pull/1371)
 at `1ff2982a63d84ddc77ce41d6c47cd642703bae4a`, including both Settings decisions,
-with his permission to take the changes
-without merging that PR. Canonical conditional product direction is in
-[#1310](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7660519713) and
-[#1312](https://github.com/unicef/adt-studio/pull/1312#issuecomment-7660520253).
-It does not itself supply final GitHub approval. Alexey approved #1312 at
-`9a6fad58cc385fed2d194c12eba86b6142f6fccc`; new corrections require re-review.
-Kemal authorized local development of this revision while amendment review continues;
-that exception supplies no technical/product approval or release permission.
+with permission to take its changes without merging that PR.
 
-The full draft #1312 format was accepted by Alexey; the earlier slice/promotion
-mechanism below is a historical review guide, not a requirement to replace that PR.
-Keep local correction commits bounded and all acceptance checkboxes unchanged until
-implementation evidence and normal human review close them. Merge develop additively;
-never rebase reviewed history. Preserve #1205 source ownership and the same-release hold.
+- [Alexey approved the technical contract](https://github.com/unicef/adt-studio/pull/1310#pullrequestreview-6446164248)
+  at `85c7d311c63f67bcc7cc47afa93baf65bf275156` against develop `e2927e60a`.
+- [Elias accepted both rewritten opening sentences](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7923989171)
+  in the 12 December decision record; they do not need reverting.
+- [Elias gave product sign-off on that revision](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664),
+  including the exact layout-save exception/reason, with the single layout-switch
+  cost disclosure now included below. It is one added line in the existing dialog,
+  translated in all supported locales; no new screen or confirmation.
 
-**Settings decision answered:** [Elias approved plain Save on every tab and
-conditional Save & leave](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421).
-Cancel still saves nothing and zero-work Re-run stays disabled. His explicit
-preview/export caveat permits retaining Save & Re-run for an actual layout
-transition; the source-based exception and its checks are specified below.
-This is settled product direction, not final approval of the revised contract.
+Front matter and INDEX record this approved contract. These links identify the
+reviewed revision and the requested follow-up; they do not claim that a later
+commit has a new GitHub approval. All 35 implementation criteria stay unchecked.
+Local/model review, hosted CI, human review of the final merge candidate and
+implementation/release acceptance remain separate. Original-spec approval
+and its historical deferrals are unchanged.
+
+Keep #1310/#1312 and their review history. Alexey accepted the full-draft #1312
+format; the earlier slice/promotion mechanism below is historical guidance, not
+a requirement to replace that PR. Preserve additive develop history and the
+#1310 → #1312 → #1309 → #1313 order, with no beta between implementations.
+The [13 December Save answer](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421)
+remains: plain Save on every tab, truthful conditional Save & leave, write-free
+Cancel and disabled zero-work Re-run. The layout-safety exception in §D is now
+explicitly accepted; this documentation update does not complete application work.
 
 ### Evidence and delivered boundary
 
@@ -564,7 +570,7 @@ in **every supported locale (en, pt-BR, es, fr, sq and uk on `develop` today)**,
 implementation PR. Existing strings reuse their catalog entries. No locale or
 application changes ship in this documentation PR.
 
-**Auxiliary copy for Elias’s normal sign-off:** in this table, the non-Elias
+**Auxiliary copy and approval record:** in this table, the non-Elias
 additions/adaptations are the rerun title/description/group headings; zero-work
 sentence; Re-render tooltip; Revert description and unsafe-baseline message;
 same-page merge variants; history/sibling sentences; supported and unsupported
@@ -575,7 +581,8 @@ manual-page list and unknown-count lines; and the three new auxiliary strings
 and **“This saved Storyboard version cannot be safely restored with this page’s current sections and layout.”**
 Their placement/behavior is defined below; none is an Elias quotation. The new
 layout-exception reason in §D, **“To change this book’s layout, use Save & Re-run.”**,
-is additional technical wording for review, not part of Elias’s earlier copy acceptance.
+was additional technical wording beyond the 12 December copy acceptance; Elias
+explicitly accepted it in the 21 December sign-off linked above.
 The exact Elias checkbox/section-warning/cross-page-merge quotations are labeled;
 existing **“Edited manually”**, button and loading/error strings are reused.
 Added in the 12 December session: **“Tick a box above to regenerate those pages.”**,
@@ -601,7 +608,7 @@ the layout-switch sentence and the three lines that said “no rendering”.
 | Existing `VersionPicker` error toast for unsafe manual/unknown/generated history | **“This saved Storyboard version cannot be safely restored with this page’s current sections and layout.”** under `STORYBOARD_RESTORE_UNSAFE`; this is auxiliary copy, distinct from the Revert action’s unavailable message |
 | Same merge dialog, existing “cannot be undone” sentence | Replace the overbroad text with **“Are you sure you want to {mergeAction}?”** followed by the existing structural consequence, scoped authorship disclosure and history sentence. Retained version history is not a promise of one-click atomic undo of both pages |
 | [`SectioningOverview`](../../apps/studio/src/components/pipeline/stages/storyboard/components/SectioningOverview.tsx) `onConfirmMerge` → `onConfirmAction` / `confirmDialog` → local `ConfirmDialog` (**“Cancel”** / **“Continue”**) | Apply the same exact same-page/cross-page disclosures, history sentence and “Are you sure you want to {mergeAction}?” replacement above. This is its existing merge confirmation, with no new title/dialog. Bind both participants and fail closed on unavailable protection data; the generic delete confirmation is outside this copy change. Overview currently merges and invalidates queries without automatically rerendering: same-page uses the supported/unsupported recovery copy above; cross-page uses **“Both pages will be emptied. Run Storyboard to render them again. Previous versions stay in history.”** Do not promise an automatic render this caller does not request |
-| Existing whole-stage rerun dialog on an actual fixed/reflowable switch | No checkboxes. **“Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds.”** **“Pages edited manually: {pageNumbers}”** when any, with ranges as above; **“Pages made before edits were tracked: {count}”** (including zero). Keep **“Cancel”** / **“Re-run”**. The same button confirms the entire required replacement window |
+| Existing whole-stage rerun dialog on an actual fixed/reflowable switch | No checkboxes. **“Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds.”** **“Pages edited manually: {pageNumbers}”** when any, with ranges as above; **“Pages made before edits were tracked: {count}”** (including zero). Add Elias’s single disclosure line: **“Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept.”** Translate it in every supported locale and keep it in this existing dialog, with no new screen or confirmation. Keep **“Cancel”** / **“Re-run”**. The same button confirms the entire required replacement window |
 | Existing Sectioning replacement dialog | **“Replace these pages and reset their Storyboard”** and its existing manual-edit disclosure stay unchanged. This amendment adds no second consent popup to that action |
 | Existing settings **Save & Re-run**, [`StoryboardSettings`](../../apps/studio/src/components/pipeline/stages/storyboard/StoryboardSettings.tsx) → [`useStageSettingsBar`](../../apps/studio/src/hooks/use-stage-settings-bar.tsx) | **Save & Re-run behaves exactly like Re-run.** Before saving, read the same protection snapshot the stage Re-run reads, for the pending settings. If no page is protection-kept (both work-projection groups are empty) and there is no layout switch, keep today’s save-then-queue flow with no dialog. B1-current AI and proved no-content blanks do not trigger confirmation. If any page would be protection-kept, or on an actual layout switch, wire and render the existing rerun dialog **before saving**: the same groups, boxes, zero-work sentences and unavailable Re-run as above, or the A4 copy for a switch. Cancel saves nothing, runs nothing and keeps the unsaved draft on screen. Confirm saves the captured settings and queues the bound run with the choices made in the dialog. Plain **“Save”** is offered on every Storyboard Settings tab, saves without running and opens no dialog. The existing leave guard uses **“Save & leave”** and saves without running when a run would need confirmation; no stacked dialog. Apply the narrow layout-safety exception in §D to both paths before any write. This is the narrow adaptation of the existing dialog, not current delivered behavior or a general #1254 refusal/atomicity redesign |
 
@@ -1112,6 +1119,28 @@ succeeds and all guards match may one transaction replace the entire window,
 including positioned-tree deactivation for reflowable output. Missing/failed/
 skipped/cancelled/stale pages, partial targeting or a commit failure keep the whole
 old window. No previous output means first generation, still incremental.
+The existing layout-switch dialog also carries the single translated cost line
+from the wording table. This is disclosure before the same consent button, not
+an instruction to delete or automatically regenerate downstream data. New page-text
+IDs can be Missing in translations, Easy Read and speech after successful switching;
+earlier versions stay in history. Retained image captions are not reset by the switch.
+
+**Source reconciliation for that line** (develop `e2927e60a`, code inspection,
+not a performed switch): fixed rendering uses positioned `textId` values
+([`fixed-layout-rendering.ts`](../../packages/pipeline/src/fixed-layout-rendering.ts));
+semantic rendering uses Sectioning node IDs. [`text-catalog.ts`](../../packages/pipeline/src/text-catalog.ts)
+and [`output-catalog.ts`](../../packages/pipeline/src/output-catalog.ts) derive page-text
+outputs by those IDs. Saved quiz questions/options use quiz-owned IDs, and glossary
+terms/definitions use glossary-owned IDs; the same catalog builder retains those
+separate entries. They are not added to the page-text regeneration warning.
+Stored TOC entries and titles are retained: [`toc-generation.ts`](../../packages/pipeline/src/toc-generation.ts)
+records section/chapter references and [`packaging/web.ts`](../../packages/pipeline/src/packaging/web.ts)
+resolves navigation against current sections, retaining unmatched headings without a
+link. Their references/freshness may need existing reconciliation after a switch;
+TOC is not a separate entry family in this page-text catalog, so it is not named as
+requiring the same translation/Easy Read/speech regeneration. This does not promise
+that every downstream item stays current or authorize rewriting a stored TOC.
+
 The original 6 December source map described missing Storyboard wiring. The
 published preservation implementation now routes landing/page reruns through
 `useStageRunConfirmation`, renders Settings confirmation content, and previews
@@ -1192,9 +1221,9 @@ Cancel at the layout-switch confirmation changes nothing; cancellation after an
 already-confirmed run starts retains prior output under the publication rules
 above. A separately completed explicit prompt Save remains saved when a later
 rerender choice is cancelled (C1). That is distinct from the unsaved switch draft.
-This narrow A4 wiring/ordering is proposed for the normal technical/product
-sign-off, not a newly reopened product question or a change to #1254's
-refusal/atomicity policy.
+This A4 wiring/ordering and layout-save exception are covered by the recorded
+technical/product approvals; implementation evidence remains required. They do
+not change #1254’s refusal/atomicity policy.
 
 **No pre-generation deactivation for ordinary Storyboard reruns or their whole-
 page replacement choices.** Sectioning's separately confirmed reset stays exactly
@@ -1425,7 +1454,7 @@ tag implementing tests `SB-AC-n:`. Recorded product direction is not a test resu
 
 - [ ] **SB-AC-10.1:** Same-layout successful HTML/tree pairs become immediately readable before progress announces publication.
 - [ ] **SB-AC-10.2:** Later failure, Skip, cancellation, stale result or crash retains unpublished old pairs and already committed successes.
-- [ ] **SB-AC-10.3:** An actual layout switch uses the existing rerun dialog with no boxes and complete active-window disclosure/consent.
+- [ ] **SB-AC-10.3:** An actual layout switch uses the existing rerun dialog with no boxes and complete active-window disclosure/consent, including the single translated page-text regeneration/image-caption retention line specified above; no additional confirmation or screen.
 - [ ] **SB-AC-10.4:** Layout-switch publication is atomic: any required-page failure or commit/guard failure retains the whole old window and its pairs.
 - [ ] **SB-AC-10.5:** Settings Save & Re-run displays the rerun dialog before any pending settings/prompt/template/content save whenever a page would be kept or the layout actually switches; Cancel persists nothing, queues nothing and keeps the draft.
 - [ ] **SB-AC-10.6:** Save & Re-run with no kept page and no layout switch remains save then queue without a dialog or general #1254 rollback promise; with a kept page it offers the same groups, boxes and zero-work rule as the stage Re-run. Plain Save is available on every Storyboard Settings tab and saves without running or a dialog; when confirmation would be needed the leave guard saves without running and reads Save & leave. The conditionally authorized layout exception in §D applies to both: a new unsafe layout transition requires Save & Re-run, checked before any aggregate draft write.
@@ -1458,7 +1487,7 @@ retained history, physical assets and reader output independently.
 | Storyboard `SectionEditPanel` / `StoryboardSectionDetail`, shared confirmation, page-list marker and header tests | SB-AC-1/4/5/6/10/12 | Exact labels; page ranges; Re-run unavailable at zero work and available after a tick; thumbnail marker on manual pages only; header controls unchanged on manual, legacy and generated pages; one existing Re-render box/button; no stacked modal; book A→B→A, reopen, actual switch confirm-before-save with Settings dialog rendered, Save & Re-run without a dialog when no page is kept and with the dialog rendered before save when one is (Cancel saves nothing), plain Save on General/template tabs with protected pages, truthful prepared Save & leave, aggregate layout-draft refusal before any writes, delayed label/draft/book races, both-direction preview/export safety, ClassicActivityPanel Regenerate, SectioningOverview unprune retained/missing/intentional-empty and owner/absence races, draft races, manual versus legacy groups, no user-facing version numbers |
 | Revert/VersionPicker/guarded restore and immutable-media tests | SB-AC-7/11 | Highest earlier eligible AI version, later AI versions ignored, absent baseline/legacy (action not shown), edited/generated/unlabelled version rows, generated/manual/unknown history restores, merge placeholders excluded, safe source-stale restore versus contradictory owner/layout/tree, absent versus unsafe baseline copy, busy/current-version races and successor drafts, cache cleanup |
 | Same/cross-page merge route and UI tests; Sectioning structural/ID tests | SB-AC-5/8/9/12 | Manual and unknown on either/both participants, only merged sections on same page, sibling IDs/answers, stale/unreadable second-page protection, supported/custom/fixed same-page recovery copy, all three merge confirmations, provider failure/cancel after structural commit, restart, exact disclosure, versioned empty reason excluded from both groups and counted as work, legacy blank page filled when it has included content and untouched with no version when fully pruned, forged/legacy empty marker, no-op Save of a merge placeholder, no PDF source refill |
-| `storyboard-publication.test.ts`, Sectioning lifecycle and package/preview coverage tests | SB-AC-9/10/11 | First page visible while next slow; transaction rollback/crash/reopen/late result; both layout directions and part windows; all-window failure retention; no ordinary reset; merge exception separate from Sectioning reset; historical/current selected null regenerates by default without extra proof, restored null versus non-null empty/unknown protection; retained media and prior package |
+| `storyboard-publication.test.ts`, Sectioning lifecycle and package/preview coverage tests | SB-AC-9/10/11 | First page visible while next slow; both layout directions disclose the page-text cost before consent, retain earlier output versions/image captions, and do not falsely list quiz/glossary/TOC as the same catalog-ID regeneration; transaction rollback/crash/reopen/late result; both layout directions and part windows; all-window failure retention; no ordinary reset; merge exception separate from Sectioning reset; historical/current selected null regenerates by default without extra proof, restored null versus non-null empty/unknown protection; retained media and prior package |
 | Resolved-input snapshot and publication regression tests | SB-AC-5/10/11 | Related/unrelated book/global Captions saves during held rendering and Resume; next admission sees relevant edits; common-store Save/Restore A→B→A invalidates old consent but identical bytes can reuse cache (identify the shared selector-revision seam first; keep this subcase unverified while it is absent); preserve live manual/source/window/layout/Skip guards. Reproduce Guillermo’s control/book/global fixture and count only one post-capture `assertPageAdmission`: unrelated Captions Liquid reads must remain 0 with `.current` fixed on `0.liquid` and 0/300 unselected versions, not reported 1/301. Count actual resource reads/entries/bytes across 1/20 pages and 1/3 languages, no post-capture resource/history scans; timing and Windows results remain separate evidence |
 | Six-locale (en/pt-BR/es/fr/sq/uk) extract/compile/lint plus existing Studio walkthrough | SB-AC-4/6/7/8/10/12 | Actual existing controls, quoted/adapted copy, no new screens/dialog types, thumbnail-marker states after each action, top bar unchanged and unwrapped at a narrow window, imported book, zero work and layout switch |
 

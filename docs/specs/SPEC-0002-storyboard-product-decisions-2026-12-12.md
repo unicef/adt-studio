@@ -16,8 +16,8 @@ Decision 8 settles the wording and decision 9 the release.
 Where this record differs from the
 [6 December record](SPEC-0002-storyboard-product-decisions-2026-12-06.md), this
 record governs. With it, every product question raised on the amendment has an
-answer. It is not a GitHub approval: Elias gives the sign-off on the pull
-request once the amendment carries these decisions.
+answer. This supplied record was not itself a GitHub approval; the subsequent
+21 December confirmation and product sign-off are recorded below.
 
 ## What prompted the changes
 
@@ -246,3 +246,18 @@ of B1-current AI. The no-work legacy row assumes nonblank pages. No persistent
 legacy status is added; the existing merge confirmations still disclose A3’s scoped
 unknown-page consequence alongside the Re-run and section Re-render disclosures.
 The original 6 December record remains unchanged for attribution/history.
+
+## Confirmation and product sign-off — 21 December 2026
+
+[Elias accepted the rewritten attribution and decision-summary sentences](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7923989171).
+His [product sign-off at `85c7d311c`](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664)
+accepts the incorporated decisions and the layout exception, including the reason
+“To change this book’s layout, use Save & Re-run.” It adds one translated line to
+the existing layout-switch dialog, without another screen or confirmation:
+
+> “Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept.”
+
+The amendment’s source reconciliation checks quizzes, glossary and TOC separately;
+it does not expand the list without the same catalog-ID consequence. Earlier
+versions remain in history. Elias reported reading the code rather than running a
+switch; this records product direction, not runtime/translation acceptance.

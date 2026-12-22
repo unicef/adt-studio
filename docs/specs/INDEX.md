@@ -11,7 +11,7 @@ already holds its number — check both before taking one
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
 | SPEC-0001 | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1 |
-| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: in-review |
+| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: approved |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
 | SPEC-0005 | Acceptance harness over the acceptance set                      | draft  | TBD         | Block 1   |
@@ -32,25 +32,20 @@ historical, not the current PR state or evidence that their order was followed.
 This is not release verification.
 
 The [#1204 Storyboard rerun amendment](SPEC-0002-manual-edit-preservation.md#storyboard-rerun-amendment--draft-2026-12-06)
-is separately **in-review**, as recorded in SPEC-0002's `amendments` front matter.
-Its GitHub PR remains draft and the amendment is unapproved.
-The original approved status/approvers do not approve this proposal. It records
-[Elias's A1–A4 decisions supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md)
-and [his 12–13 December decisions on Studio controls, blank pages and Settings](SPEC-0002-storyboard-product-decisions-2026-12-12.md),
-with concrete proposed API/storage/delivery rules and unchecked SB-AC-1–12
-(including separately checkable children of 6/8/10). Alexey
-(@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives amendment
-product sign-off. Kemal authorized local corrections while review continues; that
-exception supplies no human approval or release permission. Same draft PRs
-[#1310](https://github.com/unicef/adt-studio/pull/1310) and
-[#1312](https://github.com/unicef/adt-studio/pull/1312) remain the delivery vehicles.
-Alexey approved #1312 at `9a6fad58` and accepted its full-draft format; new product
-corrections require re-review. Elias's 12 December comments are conditional direction,
-not final GitHub approval. The [13 December Settings answer](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421)
-settles plain Save and conditional Save & leave, with the conditionally authorized layout-safety
-exception. The revised contract also separates resolved run inputs from live
-publication guards. All 35 SB criteria remain unchecked; renewed technical and
-product review of this revision remains required.
+is separately **approved**, as recorded in its `amendments` front matter.
+[Alexey’s technical approval](https://github.com/unicef/adt-studio/pull/1310#pullrequestreview-6446164248)
+covers `85c7d311c`; [Elias accepted the edited attribution/summary](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7923989171)
+and [gave product sign-off](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664)
+with the single translated layout-switch cost disclosure now included. Both Settings
+decisions and the scoped layout-save exception are accepted. These approvals are
+separate from the original SPEC-0002 approval; their exact reviewed head and
+follow-up are recorded in the amendment, without claiming approval of a later commit.
+
+All 35 SB implementation criteria remain unchecked. #1310 remains the documentation
+PR and #1312 the separate draft implementation; this status records a contract,
+not app completion or release certification. Final-head CI and applicable non-author
+review still govern the serialized merge. #1310 lands before #1309, retaining the
+union of AGENTS/INDEX changes; approval metadata does not activate implementation.
 
 Preservation and reuse retain separate ownership/code, but **must reach users in
 the same release**: merge #1310→#1312→#1309→#1313, with no beta between the
