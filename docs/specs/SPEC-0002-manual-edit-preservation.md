@@ -587,7 +587,7 @@ explicitly accepted it in the 21 December sign-off linked above.
 The exact Elias checkbox/section-warning/cross-page-merge quotations and the
 21 December layout-switch cost line are labeled; the latter is his supplied
 quotation added after the 12 December wording acceptance.
-existing **“Edited manually”**, button and loading/error strings are reused.
+Existing **“Edited manually”**, button and loading/error strings are reused.
 Added in the 12 December session: **“Tick a box above to regenerate those pages.”**,
 **“Revert to last generated version”** and the version labels **“edited”** /
 **“generated”**. On 12 December Elias accepted the then-current table wording,
