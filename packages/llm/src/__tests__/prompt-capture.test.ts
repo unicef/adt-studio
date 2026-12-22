@@ -624,3 +624,53 @@ it("reuses an observed directory absence instead of probing it again", async () 
   expect(captured.absentDirectories).toContain(dir)
   expect(await createPromptEngine(captured).renderText("main", {}, { modelId: MODEL })).toBe("shared")
 })
+
+it("captures relative includes beside a nested model partial", async () => {
+  write(path.join(shared, MODEL_FOLDER, "main.liquid"), "{% include 'nested/outer' %}")
+  write(path.join(shared, MODEL_FOLDER, "nested/outer.liquid"), "{% include './partial' %}")
+  write(path.join(shared, MODEL_FOLDER, "nested/partial.liquid"), "beside")
+  write(path.join(shared, MODEL_FOLDER, "partial.liquid"), "wrong-root")
+  const options = { modelId: MODEL }
+  const capture = capturePromptSources(shared, { requests: [{ name: "main", ...options }] })
+  expect(await createPromptEngine(shared).renderText("main", {}, options)).toBe("beside")
+  expect(await createPromptEngine(capture).renderText("main", {}, options)).toBe("beside")
+})
+
+it("records a missing pointer target before namespace latest-file fallback", async () => {
+  saveVersion("main", "one", "latest")
+  write(path.join(book, ".versions/main/.current"), "missing.liquid")
+  const capture = capturePromptSources(book)
+  expect(capture.absentFiles).toContain(path.join(book, ".versions/main/missing.liquid"))
+  expect(await createPromptEngine(capture).renderText("main", {})).toBe(await createPromptEngine(book).renderText("main", {}))
+})
+
+it("binds requested identities even when namespace source bytes are identical", () => {
+  write(path.join(shared, "one.liquid"), "{% include target %}")
+  write(path.join(shared, "two.liquid"), "{% include target %}")
+  const one = capturePromptSources(shared, { requests: [{ name: "one" }] })
+  const two = capturePromptSources(shared, { requests: [{ name: "two" }] })
+  expect(capturedSourceEntries(one)).toEqual(capturedSourceEntries(two))
+  expect(one.digest).not.toBe(two.digest)
+})
+
+it("binds flat override installation when namespace bytes stay equal", () => {
+  fs.mkdirSync(book, { recursive: true })
+  write(path.join(shared, "main.liquid"), "shared")
+  const file = path.join(book, "main.liquid")
+  const sourceOverrides = { [file]: "override" }
+  const absent = capturePromptSources([book, shared], { sourceOverrides })
+  write(file, "override")
+  const installed = capturePromptSources([book, shared], { sourceOverrides })
+  expect(capturedSourceEntries(absent)).toEqual(capturedSourceEntries(installed))
+  expect(absent.requests).toEqual(installed.requests)
+  expect(absent.digest).not.toBe(installed.digest)
+  expect(createPromptEngine(absent).resolvePrompt("main").filePath).toBe(path.join(shared, "main.liquid"))
+  expect(createPromptEngine(installed).resolvePrompt("main").filePath).toBe(file)
+})
+
+it("reports an outside-root literal include as missing without reading it", () => {
+  write(path.join(shared, "main.liquid"), "{% include '../../outside' %}")
+  const capture = capturePromptSources(shared, { requests: [{ name: "main" }] })
+  expect(capture.requests[0].missing).toEqual(["../../outside"])
+  expect(capturedSourceEntries(capture)).toEqual([["0:main.liquid", "{% include '../../outside' %}"]])
+})
