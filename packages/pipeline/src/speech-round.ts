@@ -161,7 +161,7 @@ export interface SpeechWorkItemOptions<T> {
    * a temporary 429 or 408, a retryable 5xx and a transport failure are;
    * exhausted quota, invalid credentials and a missing model are not.
    */
-  classify: (err: unknown) => SpeechRetryDecision
+  classify: (err: unknown, attemptNumber: number) => SpeechRetryDecision
   /** Waits before a retry. Must return early when the signal aborts. */
   sleep: (ms: number, signal?: AbortSignal) => Promise<void>
   /** Delay before the retry of an unknown no-audio answer. */
@@ -233,7 +233,7 @@ export async function runSpeechWorkItem<T>(
           }
           delayMs = options.noAudioRetryDelayMs?.(attemptNumber) ?? 0
         } else {
-          const decision = options.classify(err)
+          const decision = options.classify(err, attemptNumber)
           if (!decision.retry) return { status: "failed", error: err, requests }
           delayMs = decision.delayMs
         }

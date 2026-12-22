@@ -413,6 +413,13 @@ export const SpeechFailedEntry = z.object({
   /** Which voice slot failed. Missing/undefined means primary, mirroring
    *  {@link SpeechFileEntry.voiceSlot}. */
   voiceSlot: VoiceSlot.optional(),
+  /**
+   * True when the entry was never sent: the run stopped sending requests of
+   * its configuration after the probe's qualifying failure (SPEC-0018, Probe
+   * gate). `error` then carries the probe's reason. Such an entry is counted
+   * and shown apart from the entries whose own request failed.
+   */
+  notAttempted: z.boolean().optional(),
 })
 export type SpeechFailedEntry = z.infer<typeof SpeechFailedEntry>
 

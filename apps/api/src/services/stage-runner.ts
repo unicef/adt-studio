@@ -123,6 +123,11 @@ import {
   findAdjacentSpeechText,
   generateSpeechFile,
   generatePageSpeechFiles,
+  SpeechGateStoppedError,
+  SpeechProbeGates,
+  runSpeechWorkItem,
+  type SpeechProviderRequestControls,
+  type SpeechRetryDecision,
   isPageBatchableSpeech,
   isBatchableSpeechEntry,
   generateWordTimestamps,
@@ -165,7 +170,6 @@ import {
   chunkBatchEntries,
   dedupeBatchEntries,
 } from "@adt/pipeline"
-import { isGeminiTtsRiskyTemperature } from "@adt/types"
 import type { BookOutlineConfig, PageSectioningConfig, TranslationConfig, ProviderRouting, MeaningfulnessConfig, CroppingConfig, SegmentationConfig, VisualRefinementDeps } from "@adt/pipeline"
 import type { ElevenLabsVoiceSettingsOverrides } from "@adt/llm"
 import { loadStyleguideContent } from "./styleguide.js"
@@ -469,21 +473,17 @@ function isGeminiTtsRateLimitMessage(message: string): boolean {
 // (Google's own 500 message says "Please retry"). Unlike a 429 these are not a
 // rate signal, so they must not penalize the adaptive limiter.
 //
-// "did not include audio" is deliberately NOT here. A 200 that carries no
-// audio is Gemini declining to synthesize, and it declines the same way every
-// time — most often because temperature is below the floor Gemini's TTS models
-// need (GEMINI_TTS_MIN_USABLE_TEMPERATURE). Retrying an identical request four
-// more times costs four more calls, and those calls are slow: the upstream
-// report has failures taking ~148s against ~21s for a success, and issue #846's
-// own failing run logged 128s. So we fail fast and tell the user what to change.
+// "did not include audio" is deliberately NOT here: a 200 that carries no audio
+// is classified from its structured fields (classifyGeminiNoAudio) and follows
+// the rules of the bounded round (runSpeechWorkItem), not this pattern.
 function isGeminiTtsTransientError(message: string): boolean {
   return /\(50\d\)|internal error|overloaded|unavailable|try again/i.test(message)
 }
 
-/** A 200 response that carried no audio. Deterministic — never retried. */
+/** A 200 response that carried no audio, typed or re-thrown through another
+ *  layer as plain text. The typed error carries its class; an untyped one has
+ *  none and is treated as unknown. */
 function isGeminiNoAudioFailure(err: unknown, message: string): boolean {
-  // Prefer the typed error; the regex still catches no-audio errors raised
-  // outside the Gemini synthesizer (e.g. re-thrown through another layer).
   return err instanceof GeminiNoAudioError || /did not include audio/i.test(message)
 }
 
@@ -597,44 +597,6 @@ export async function processWithConcurrency<T>(
     if (isCancellation(err, [controls?.runSignal])) throw new RunCancelledError()
     throw err
   }
-}
-
-/**
- * Run `items[probeIndex]` alone, then everything else at `concurrency`.
- *
- * For a step that can abort the rest of its run once one item proves the run
- * cannot succeed. `processWithConcurrency` spaces its opening wave only
- * `LAUNCH_RAMP_MS` apart, so at the default concurrency of 32 the whole first
- * wave is in flight within a few seconds — long before a slow failure lands.
- * Gemini takes ~95-155s to refuse a request at an unusable temperature (issue
- * #846), so an abort learned from the first failure arrives far too late to
- * stop the wave it exists to prevent: the book pays for ~32 slow refusals
- * before a single item is skipped.
- *
- * Proving the settings with one request first closes that window. It costs an
- * extra round trip, so callers apply it only when the abort is actually
- * reachable — a healthy run is never serialized.
- *
- * `probeIndex < 0` (no item can trip the abort) falls through to the plain
- * concurrent path.
- */
-export async function runProbeThenRest<T>(
-  items: T[],
-  concurrency: number,
-  fn: (item: T) => Promise<void>,
-  probeIndex: number,
-  controls?: ConcurrencyControls
-): Promise<void> {
-  if (items.length <= 1 || probeIndex < 0 || probeIndex >= items.length) {
-    return processWithConcurrency(items, concurrency, fn, controls)
-  }
-  await processWithConcurrency([items[probeIndex]], concurrency, fn, controls)
-  await processWithConcurrency(
-    items.filter((_, index) => index !== probeIndex),
-    concurrency,
-    fn,
-    controls
-  )
 }
 
 function emitSpeechStepProgress(
@@ -3749,34 +3711,76 @@ async function runSpeechStep(
     const failedItems: string[] = []
     const geminiFailedItems: string[] = []
 
-    // A Gemini no-audio failure caused by something that applies to EVERY
-    // request in this run — currently only a temperature below the floor its
-    // TTS models need. Once one request has proven it, the rest would each
-    // spend another ~2.4 minutes (Gemini is slow to refuse) rediscovering the
-    // same thing, so they are failed with the reason instead of re-sent.
-    //
-    // Deliberately NOT tripped by every no-audio failure: a content-specific
-    // refusal on one sentence says nothing about the others, and aborting the
-    // run over it would turn one bad sentence into a book with no audio. So the
-    // trip needs BOTH halves — a setting that applies to every request, and a
-    // refusal that isn't about this one request's text.
-    const geminiTemperatureBelowFloor = isGeminiTtsRiskyTemperature(config.speech?.temperature)
-    let geminiSystemicFailure: string | null = null
-    const notePossiblySystemicFailure = (err: unknown, msg: string): void => {
-      if (!geminiTemperatureBelowFloor || geminiSystemicFailure) return
-      if (!isGeminiNoAudioFailure(err, msg)) return
-      // A hard content refusal (SAFETY/PROHIBITED_CONTENT/BLOCKLIST) is about
-      // the text of this one request. Having a low temperature configured at
-      // the same time does not make it systemic, and treating it as systemic
-      // would cost the book every remaining item over one blocked sentence.
-      if (err instanceof GeminiNoAudioError && err.kind === "blocked") return
-      geminiSystemicFailure = msg
-      console.warn(
-        `[stage-run] ${label}: Gemini returned no audio with speech.temperature=${config.speech?.temperature}; skipping the remaining Gemini items in this run rather than repeating a request that cannot succeed`,
+    // SPEC-0018, Probe gate. A run has one gate for each resolved Gemini model
+    // and sampling settings that are the known-risk configuration (Gemini 2.5
+    // TTS at a temperature of 0.4 or below). While a gate is closed its work
+    // runs one item at a time; the first item that calls the provider is the
+    // probe. Only a qualifying failure of the probe (`finishReason: OTHER`, no
+    // block and no recognized refusal) stops the remaining work of that
+    // configuration. Every other failure fails its own entry and nothing else,
+    // and so does a qualifying failure after a request returned audio.
+    const speechGates = new SpeechProbeGates()
+    const geminiGateFor = (model: string) =>
+      speechGates.for({
+        provider: "gemini",
+        model,
+        temperature: config.speech?.temperature,
+        seed: config.speech?.seed,
+      })
+    // Entries never sent because a gate stopped. Reported apart from the
+    // entries whose request was sent and failed; the two are never merged.
+    const notAttemptedItems: string[] = []
+
+    // Which Gemini failures are retried within a work item's budget: a
+    // temporary 429 or 408, a retryable 5xx and a transport failure. A no-audio
+    // answer re-thrown as plain text has lost its class and is unknown, so it
+    // is retried too. Anything else (credentials, a missing model) fails at
+    // once. `whisper` adds the alignment pass of a page request, which is
+    // another service: retried, without touching the Gemini rate limiter.
+    const geminiRetryDecision = (
+      err: unknown,
+      attemptNumber: number,
+      whisper: boolean,
+    ): SpeechRetryDecision => {
+      const msg = toErrorMessage(err)
+      const transientDelayMs = Math.min(
+        GEMINI_TTS_TRANSIENT_RETRY_DELAY_MS * attemptNumber,
+        GEMINI_TTS_MAX_RETRY_DELAY_MS
       )
+      if (isGeminiNoAudioFailure(err, msg)) return { retry: true, delayMs: transientDelayMs }
+      if (isGeminiTtsRateLimitMessage(msg)) {
+        return {
+          retry: true,
+          delayMs:
+            parseGeminiRetryDelayMs(msg) ??
+            Math.min(GEMINI_TTS_DEFAULT_RETRY_DELAY_MS * attemptNumber, GEMINI_TTS_MAX_RETRY_DELAY_MS),
+        }
+      }
+      if (
+        isGeminiTtsTransientError(msg) ||
+        /\(408\)/.test(msg) ||
+        classifyTtsError(msg) === "transient" ||
+        (whisper && /Whisper transcription failed \((?:429|5\d\d)\)/.test(msg))
+      ) {
+        return { retry: true, delayMs: transientDelayMs }
+      }
+      return { retry: false }
     }
-    const skippedForSystemicFailure = (): string =>
-      `Not attempted: an earlier Gemini request in this run returned no audio. ${geminiSystemicFailure}`
+    const geminiNoAudioRetryDelayMs = (attemptNumber: number): number =>
+      Math.min(GEMINI_TTS_TRANSIENT_RETRY_DELAY_MS * attemptNumber, GEMINI_TTS_MAX_RETRY_DELAY_MS)
+    // Halve the shared rate and pause all workers for the retry window, so one
+    // 429 throttles the whole batch instead of every item discovering the
+    // limit independently. A no-audio answer and a server hiccup are not a
+    // rate signal and leave the limiter alone.
+    const onGeminiRetry = (what: string) =>
+      (info: { err: unknown; attemptNumber: number; delayMs: number }): void => {
+        const msg = toErrorMessage(info.err)
+        const rateLimited = !isGeminiNoAudioFailure(info.err, msg) && isGeminiTtsRateLimitMessage(msg)
+        if (rateLimited) geminiTtsRateLimiter?.penalize(info.delayMs)
+        console.warn(
+          `[stage-run] ${label}: Gemini TTS ${rateLimited ? "rate limited" : "retryable failure"} for ${what}; retry ${info.attemptNumber + 1}/${GEMINI_TTS_MAX_RATE_LIMIT_RETRIES + 1} in ${info.delayMs}ms: ${msg}`
+        )
+      }
 
     // Keep page-batched and per-entry failures equally visible to the live
     // pipeline UI. Both paths persist failed entries, but the progress event is
@@ -3792,18 +3796,23 @@ async function runSpeechStep(
     const failPageGroup = (
       group: PageGroup,
       reason: string,
-      options: { announce?: boolean } = {},
+      options: { announce?: boolean; notAttempted?: boolean } = {},
     ): void => {
       // Only the entries this run was asked to produce have failed. The
       // others were sent for context and keep the audio they have.
       for (const e of group.entries) {
         if (!group.publishIds.has(e.id)) continue
-        failedItems.push(`${e.id}: ${reason}`)
         failedByLang.get(group.language)?.push({
           textId: e.id,
           error: reason,
           voiceSlot: group.voiceSlot,
+          ...(options.notAttempted ? { notAttempted: true } : {}),
         })
+        if (options.notAttempted) {
+          notAttemptedItems.push(`${e.id}: ${reason}`)
+          continue
+        }
+        failedItems.push(`${e.id}: ${reason}`)
         geminiFailedItems.push(`${e.id}: ${reason}`)
       }
       // The request and its failure are page-scoped even though its affected
@@ -3811,8 +3820,8 @@ async function runSpeechStep(
       // failed pages, so emit one event rather than calling a 15-entry page
       // fifteen failed pages.
       //
-      // `announce: false` is for work skipped after a systemic failure: the
-      // reason was already reported once by the request that proved it, and
+      // `announce: false` is for work a stopped gate never sent: the reason
+      // was already reported once by the probe, and
       // every extra step-error costs a toast, an assertive screen-reader
       // announcement and a TTS refetch on the client.
       if (options.announce !== false) emitTtsFailure(group.pageKey, reason)
@@ -3825,12 +3834,10 @@ async function runSpeechStep(
     if (pageGroups.size > 0) {
       const groups = [...pageGroups.values()]
       console.log(`[stage-run] ${label}: page-batched TTS — ${groups.length} page group(s), ${batchedEntryCount} entries`)
-      // Page groups are Gemini-only by construction, so when the temperature is
-      // below the floor any of them can prove the run unusable — probe with the
-      // first rather than letting the whole opening wave pay for the same
-      // answer. `-1` when the abort is unreachable keeps healthy runs fully
-      // concurrent.
-      await runProbeThenRest(
+      // Page groups are Gemini-only by construction. Each asks the gate of its
+      // own model before any request, so a known-risk configuration is probed
+      // by one work item while every other configuration stays concurrent.
+      await processWithConcurrency(
         groups,
         effectiveConcurrency,
         async (group: PageGroup) => {
@@ -3861,20 +3868,16 @@ async function runSpeechStep(
             storage.appendLlmLog(logEntry)
             progress.emit({ type: "llm-log", step: "tts", itemId: group.pageKey, promptName: logEntry.promptName, modelId: logEntry.modelId, cacheHit: o.cacheHit, durationMs: logEntry.durationMs })
           }
-          if (geminiSystemicFailure) {
-            const reason = skippedForSystemicFailure()
-            failPageGroup(group, reason, { announce: false })
-            emitPageLog({ success: false, cacheHit: false, attempt: 0, error: reason })
-            completedItems += group.entries.length
-            emitSpeechStepProgress(progress, completedItems, totalItems, failedItems.length, reusedItems)
-            return
-          }
-
-          let attempt = 0
-          while (true) {
-            attempt++
-            try {
-              const { entries, unaligned } = await generatePageSpeechFiles({
+          const result = await runSpeechWorkItem({
+            maxRetries: GEMINI_TTS_MAX_RATE_LIMIT_RETRIES,
+            signal: options.signal,
+            gate: geminiGateFor(providerModel),
+            sleep,
+            classify: (err, attemptNumber) => geminiRetryDecision(err, attemptNumber, true),
+            noAudioRetryDelayMs: geminiNoAudioRetryDelayMs,
+            onRetry: onGeminiRetry(`${group.pageKey} (${group.language})`),
+            attempt: (controls: SpeechProviderRequestControls) =>
+              generatePageSpeechFiles({
                 entries: group.entries,
                 language: group.language,
                 model: providerModel,
@@ -3893,103 +3896,99 @@ async function runSpeechStep(
                 geminiSeed: config.speech?.seed,
                 signal: options.signal,
                 onWhisperLog: appendWordTimestampsLog(storage, progress),
+                ...controls,
+              }),
+          }).catch((err: unknown) => {
+            // Only a cancellation leaves the round as a rejection.
+            if (isCancellation(err, [options.signal])) {
+              throw err instanceof RunCancelledError ? err : new RunCancelledError()
+            }
+            throw err
+          })
+
+          if (result.status === "not-attempted") {
+            // Never sent: the probe of this configuration ended on a qualifying
+            // failure. Recorded apart from the failed entries.
+            const reason = result.error.message
+            failPageGroup(group, reason, { announce: false, notAttempted: true })
+            emitPageLog({ success: false, cacheHit: false, attempt: 0, error: reason })
+          } else if (result.status === "failed") {
+            const msg = toErrorMessage(result.error)
+            console.error(`[stage-run] ${label}: page-batched TTS failed for ${group.pageKey} (${group.language}): ${msg}`)
+            emitPageLog({ success: false, cacheHit: false, attempt: result.requests, error: msg })
+            failPageGroup(group, msg)
+          } else {
+            // Recording what the request returned can fail too (a slice that
+            // is not on disk, for one). That fails this page, not the run.
+            try {
+              const { entries, unaligned } = result.value
+            for (const e of entries) if (group.publishIds.has(e.textId)) storeGenerated(group.language, e)
+            // Entries whose audio couldn't be located are reported, not
+            // silently re-synthesized: substituting audio behind the user's
+            // back would hide an upstream problem they need to know about.
+            // They show up as per-entry failures so the user can decide.
+            // Only for entries this run was asked to produce: an entry that is
+            // on the page for context keeps the audio it has.
+            const unalignedHere = unaligned.filter((u) => group.publishIds.has(u.textId))
+            for (const u of unalignedHere) {
+              console.warn(
+                `[stage-run] ${label}: no audio for ${u.textId} (${group.language}) in page ${group.pageKey}: ${u.reason}`,
+              )
+              failedItems.push(`${u.textId}: ${u.reason}`)
+              failedByLang.get(group.language)?.push({
+                textId: u.textId,
+                error: u.reason,
+                voiceSlot: group.voiceSlot,
               })
-              for (const e of entries) if (group.publishIds.has(e.textId)) storeGenerated(group.language, e)
-              // Entries whose audio couldn't be located are reported, not
-              // silently re-synthesized: substituting audio behind the user's
-              // back would hide an upstream problem they need to know about.
-              // They show up as per-entry failures so the user can decide.
-              // Only for entries this run was asked to produce: an entry that is
-              // on the page for context keeps the audio it has.
-              const unalignedHere = unaligned.filter((u) => group.publishIds.has(u.textId))
-              for (const u of unalignedHere) {
-                console.warn(
-                  `[stage-run] ${label}: no audio for ${u.textId} (${group.language}) in page ${group.pageKey}: ${u.reason}`,
-                )
-                failedItems.push(`${u.textId}: ${u.reason}`)
-                failedByLang.get(group.language)?.push({
-                  textId: u.textId,
-                  error: u.reason,
-                  voiceSlot: group.voiceSlot,
-                })
-                // Also a Gemini gap the user can fill one entry at a time, even
-                // though the request itself succeeded. Without this a run whose
-                // only failure is bad slicing finishes with no pointer to the
-                // Speech view — the one place these can be regenerated.
-                geminiFailedItems.push(`${u.textId}: ${u.reason}`)
-              }
-              const unalignedReason =
-                unalignedHere.length === 0
-                  ? null
-                  : unalignedHere.length === 1
-                    ? unalignedHere[0].reason
-                    : `${unalignedHere.length} entries could not be split reliably: ${unalignedHere.map((u) => u.textId).join(", ")}`
-              if (unalignedReason) emitTtsFailure(group.pageKey, unalignedReason)
-              // A page served from cache makes no request — don't reward the
-              // limiter for it (mirrors the per-entry `!entry.cached` guard).
-              const pageCached = entries.length > 0 && entries.every((e) => e.cached)
-              if (entries.length > 0 && !pageCached) geminiTtsRateLimiter?.reward()
-              emitPageLog({
-                // Gemini answered, so the *call* worked — but a page that
-                // yielded no usable audio at all is a failed page from the only
-                // perspective that matters here, and the log must not show it
-                // green. A page with some usable entries stays a success and
-                // carries the unaligned ones as its error detail.
-                success: entries.length > 0 || unaligned.length === 0,
-                cacheHit: pageCached,
-                attempt,
-                ...(unalignedReason ? { error: unalignedReason } : {}),
-                // No entries AND nothing unaligned means every text in the
-                // group was unspeakable, so generatePageSpeechFiles returned
-                // early without calling the provider (speech.ts,
-                // `usable.length === 0`). A page that produced only unaligned
-                // entries did call the provider and is a failure, not a skip.
-                ...(entries.length === 0 && unaligned.length === 0
-                  ? { skippedReason: NO_SPEAKABLE_TEXT_REASON }
-                  : {}),
-              })
-              break
+              // Also a Gemini gap the user can fill one entry at a time, even
+              // though the request itself succeeded. Without this a run whose
+              // only failure is bad slicing finishes with no pointer to the
+              // Speech view — the one place these can be regenerated.
+              geminiFailedItems.push(`${u.textId}: ${u.reason}`)
+            }
+            const unalignedReason =
+              unalignedHere.length === 0
+                ? null
+                : unalignedHere.length === 1
+                  ? unalignedHere[0].reason
+                  : `${unalignedHere.length} entries could not be split reliably: ${unalignedHere.map((u) => u.textId).join(", ")}`
+            if (unalignedReason) emitTtsFailure(group.pageKey, unalignedReason)
+            // A page served from cache makes no request — don't reward the
+            // limiter for it (mirrors the per-entry `!entry.cached` guard).
+            const pageCached = entries.length > 0 && entries.every((e) => e.cached)
+            if (entries.length > 0 && !pageCached) geminiTtsRateLimiter?.reward()
+            emitPageLog({
+              // Gemini answered, so the *call* worked — but a page that
+              // yielded no usable audio at all is a failed page from the only
+              // perspective that matters here, and the log must not show it
+              // green. A page with some usable entries stays a success and
+              // carries the unaligned ones as its error detail.
+              success: entries.length > 0 || unaligned.length === 0,
+              cacheHit: pageCached,
+              attempt: result.requests,
+              ...(unalignedReason ? { error: unalignedReason } : {}),
+              // No entries AND nothing unaligned means every text in the
+              // group was unspeakable, so generatePageSpeechFiles returned
+              // early without calling the provider (speech.ts,
+              // `usable.length === 0`). A page that produced only unaligned
+              // entries did call the provider and is a failure, not a skip.
+              ...(entries.length === 0 && unaligned.length === 0
+                ? { skippedReason: NO_SPEAKABLE_TEXT_REASON }
+                : {}),
+            })
             } catch (err) {
               if (isCancellation(err, [options.signal])) {
                 throw err instanceof RunCancelledError ? err : new RunCancelledError()
               }
               const msg = toErrorMessage(err)
-              const noAudio = isGeminiNoAudioFailure(err, msg)
-              const rateLimited = !noAudio && isGeminiTtsRateLimitMessage(msg)
-              // generatePageSpeechFiles also calls OpenAI Whisper (alignment); a
-              // transient Whisper error (429/5xx) is retryable too, but it must NOT
-              // penalize the Gemini limiter (different service). Retrying prevents a
-              // transient hiccup from failing the whole page and — via
-              // geminiFailedItems — skipping word-timestamps for the entire book.
-              const whisperTransient = /Whisper transcription failed \((?:429|5\d\d)\)/.test(msg)
-              const transient =
-                !noAudio &&
-                ((!rateLimited && isGeminiTtsTransientError(msg)) || whisperTransient)
-              if (
-                (rateLimited || transient) &&
-                !options.signal?.aborted &&
-                attempt <= GEMINI_TTS_MAX_RATE_LIMIT_RETRIES
-              ) {
-                const retryDelayMs = rateLimited
-                  ? (parseGeminiRetryDelayMs(msg) ?? Math.min(GEMINI_TTS_DEFAULT_RETRY_DELAY_MS * attempt, GEMINI_TTS_MAX_RETRY_DELAY_MS))
-                  : Math.min(GEMINI_TTS_TRANSIENT_RETRY_DELAY_MS * attempt, GEMINI_TTS_MAX_RETRY_DELAY_MS)
-                if (rateLimited) geminiTtsRateLimiter?.penalize(retryDelayMs)
-                console.warn(`[stage-run] ${label}: page-batched TTS ${rateLimited ? "rate limited" : "transient error"} for ${group.pageKey} (${group.language}); retry ${attempt + 1}/${GEMINI_TTS_MAX_RATE_LIMIT_RETRIES + 1} in ${retryDelayMs}ms`)
-                await sleep(retryDelayMs, options.signal)
-                if (options.signal?.aborted) throw new RunCancelledError()
-                continue
-              }
               console.error(`[stage-run] ${label}: page-batched TTS failed for ${group.pageKey} (${group.language}): ${msg}`)
-              emitPageLog({ success: false, cacheHit: false, attempt, error: msg })
-              notePossiblySystemicFailure(err, msg)
+              emitPageLog({ success: false, cacheHit: false, attempt: result.requests, error: msg })
               failPageGroup(group, msg)
-              break
             }
           }
           completedItems += group.entries.length
           emitSpeechStepProgress(progress, completedItems, totalItems, failedItems.length, reusedItems)
         },
-        geminiTemperatureBelowFloor ? 0 : -1,
         { runSignal: options.signal }
       )
     }
@@ -4017,11 +4016,8 @@ async function runSpeechStep(
     const processTtsWorkItem = async (item: TTSWorkItem) => {
       const startMs = Date.now()
       const provider = item.provider
-      // Skipped, not re-sent: an earlier request already proved these settings
-      // cannot produce audio, and each retry costs another slow call. Routed
-      // through the normal catch below so it is recorded and reported exactly
-      // like any other per-item failure.
-      const skipForSystemicFailure = provider === "gemini" && geminiSystemicFailure !== null
+      // Set when a stopped gate never let this item send its request.
+      let notAttempted = false
       const providerModel = item.model
       const outputFormat = resolveSpeechFormat(provider, config.speech?.format)
       const voice = item.voice
@@ -4051,20 +4047,13 @@ async function runSpeechStep(
           : undefined
       let attemptCount = 0
 
-      if (!skipForSystemicFailure) {
-        console.log(`[stage-run] ${label}: TTS ${item.textId} (${item.voiceSlot}) → provider=${provider} voice=${voice} model=${providerModel} format=${outputFormat}`)
-      }
+      console.log(`[stage-run] ${label}: TTS ${item.textId} (${item.voiceSlot}) → provider=${provider} voice=${voice} model=${providerModel} format=${outputFormat}`)
 
       try {
-        if (skipForSystemicFailure) throw new Error(skippedForSystemicFailure())
-
         const ttsSynthesizer = getSynthesizer(provider)
         let entry: SpeechFileEntry | null
-
-        while (true) {
-          attemptCount++
-          try {
-            entry = await generateSpeechFile({
+        const generate = (controls: SpeechProviderRequestControls = {}) =>
+            generateSpeechFile({
           sampleRate: config.speech?.sample_rate, bitRate: config.speech?.bit_rate,
               textId: item.textId,
               text: item.text,
@@ -4087,12 +4076,36 @@ async function runSpeechStep(
               elevenLabsApplyTextNormalization: config.speech?.elevenlabs_apply_text_normalization,
               ...elevenLabsVoiceSettings,
               signal: options.signal,
+              ...controls,
             })
-            // A real (non-cached) success means the current rate held —
-            // let the limiter probe back toward the ceiling.
-            if (provider === "gemini" && entry && !entry.cached) {
-              geminiTtsRateLimiter?.reward()
-            }
+
+        if (provider === "gemini") {
+          // One bounded round, behind the gate of this item's configuration.
+          const result = await runSpeechWorkItem({
+            maxRetries: GEMINI_TTS_MAX_RATE_LIMIT_RETRIES,
+            signal: options.signal,
+            gate: geminiGateFor(providerModel),
+            sleep,
+            classify: (err, attemptNumber) => geminiRetryDecision(err, attemptNumber, false),
+            noAudioRetryDelayMs: geminiNoAudioRetryDelayMs,
+            onRetry: onGeminiRetry(`${item.textId} (${item.language})`),
+            attempt: generate,
+          })
+          attemptCount = result.requests
+          if (result.status === "not-attempted") {
+            notAttempted = true
+            throw result.error
+          }
+          if (result.status === "failed") throw result.error
+          entry = result.value
+          // A real (non-cached) success means the current rate held —
+          // let the limiter probe back toward the ceiling.
+          if (entry && !entry.cached) geminiTtsRateLimiter?.reward()
+        } else
+        while (true) {
+          attemptCount++
+          try {
+            entry = await generate()
             break
           } catch (err) {
             const msg = toErrorMessage(err)
@@ -4141,50 +4154,6 @@ async function runSpeechStep(
               throw err
             }
 
-            const noAudio = provider === "gemini" && isGeminiNoAudioFailure(err, msg)
-            const rateLimited =
-              provider === "gemini" && !noAudio && isGeminiTtsRateLimitMessage(msg)
-            const transient =
-              provider === "gemini" &&
-              !noAudio &&
-              !rateLimited &&
-              isGeminiTtsTransientError(msg)
-            if (
-              (rateLimited || transient) &&
-              !options.signal?.aborted &&
-              attemptCount <= GEMINI_TTS_MAX_RATE_LIMIT_RETRIES
-            ) {
-              if (rateLimited) {
-                const retryDelayMs =
-                  parseGeminiRetryDelayMs(msg) ??
-                  Math.min(
-                    GEMINI_TTS_DEFAULT_RETRY_DELAY_MS * attemptCount,
-                    GEMINI_TTS_MAX_RETRY_DELAY_MS
-                  )
-                // Halve the shared rate and pause all workers for the retry
-                // window, so one 429 throttles the whole batch instead of every
-                // item discovering the limit independently.
-                geminiTtsRateLimiter?.penalize(retryDelayMs)
-                console.warn(
-                  `[stage-run] ${label}: Gemini TTS rate limited for ${item.textId} (${item.language}); backing off to ${geminiTtsRateLimiter?.currentRpm() ?? "?"} req/min, retrying ${attemptCount + 1}/${GEMINI_TTS_MAX_RATE_LIMIT_RETRIES + 1} in ${retryDelayMs}ms`
-                )
-                await sleep(retryDelayMs, options.signal)
-                if (options.signal?.aborted) throw new RunCancelledError()
-                continue
-              }
-              // Transient server error (500/empty audio): retry without
-              // penalizing the limiter — it's a Gemini hiccup, not a rate issue.
-              const retryDelayMs = Math.min(
-                GEMINI_TTS_TRANSIENT_RETRY_DELAY_MS * attemptCount,
-                GEMINI_TTS_MAX_RETRY_DELAY_MS
-              )
-              console.warn(
-                `[stage-run] ${label}: Gemini TTS transient error for ${item.textId} (${item.language}); retrying ${attemptCount + 1}/${GEMINI_TTS_MAX_RATE_LIMIT_RETRIES + 1} in ${retryDelayMs}ms: ${msg}`
-              )
-              await sleep(retryDelayMs, options.signal)
-              if (options.signal?.aborted) throw new RunCancelledError()
-              continue
-            }
             throw err
           }
         }
@@ -4230,12 +4199,18 @@ async function runSpeechStep(
         }
         const msg = toErrorMessage(err)
         const durationMs = Date.now() - startMs
-        if (provider === "gemini") notePossiblySystemicFailure(err, msg)
-        console.error(`[stage-run] ${label}: TTS failed for ${item.textId} (${item.language}): ${msg}`)
-        failedItems.push(`${item.textId}: ${msg}`)
-        failedByLang.get(item.language)?.push({ textId: item.textId, error: msg, voiceSlot: item.voiceSlot })
-        if (provider === "gemini") {
-          geminiFailedItems.push(`${item.textId}: ${msg}`)
+        failedByLang.get(item.language)?.push({
+          textId: item.textId,
+          error: msg,
+          voiceSlot: item.voiceSlot,
+          ...(notAttempted ? { notAttempted: true } : {}),
+        })
+        if (notAttempted) {
+          notAttemptedItems.push(`${item.textId}: ${msg}`)
+        } else {
+          console.error(`[stage-run] ${label}: TTS failed for ${item.textId} (${item.language}): ${msg}`)
+          failedItems.push(`${item.textId}: ${msg}`)
+          if (provider === "gemini") geminiFailedItems.push(`${item.textId}: ${msg}`)
         }
 
         const logEntry = buildTtsLogEntry({
@@ -4267,41 +4242,33 @@ async function runSpeechStep(
         // lived only in the debug log. Every provider now reports through the
         // same helper as page-batched failures.
         //
-        // The exception is work skipped after a systemic failure: that reason
-        // was already announced by the request that proved it, and repeating it
-        // per entry would fire hundreds of toasts and refetches for one cause.
-        // The skip is still recorded in `failed` and in the progress summary.
-        if (!skipForSystemicFailure) emitTtsFailure(item.textId, msg)
+        // The exception is work a stopped gate never sent: that reason was
+        // already announced by the probe, and repeating it per entry would fire
+        // hundreds of toasts and refetches for one cause. The entry is still
+        // recorded in `failed`, marked as not attempted.
+        if (!notAttempted) emitTtsFailure(item.textId, msg)
       }
 
       completedItems++
       emitSpeechStepProgress(progress, completedItems, totalItems, failedItems.length, reusedItems)
     }
 
-    // Same probe as the page-batched pre-pass, for the books that never reach
-    // it: a Gemini book with `batch_by_page` off does all its synthesis here.
-    // The probe has to be a *Gemini* item — this list is mixed, and an OpenAI
-    // item can never prove anything about Gemini's settings. When the pre-pass
-    // already ran, it has set the flag and these items skip without a call.
-    const geminiProbeIndex = geminiTemperatureBelowFloor
-      ? otherWorkItems.findIndex((item) => item.provider === "gemini")
-      : -1
-
     await Promise.all([
       processWithConcurrency(elevenLabsWorkItems, elevenLabsConcurrency, processTtsWorkItem, {
         runSignal: options.signal,
       }),
-      runProbeThenRest(
-        otherWorkItems,
-        effectiveConcurrency,
-        processTtsWorkItem,
-        geminiProbeIndex,
-        { runSignal: options.signal }
-      ),
+      processWithConcurrency(otherWorkItems, effectiveConcurrency, processTtsWorkItem, {
+        runSignal: options.signal,
+      }),
     ])
 
     if (failedItems.length > 0) {
       console.error(`[stage-run] ${label}: ${failedItems.length} TTS item(s) failed:\n${failedItems.join("\n")}`)
+    }
+    if (notAttemptedItems.length > 0) {
+      console.warn(
+        `[stage-run] ${label}: ${notAttemptedItems.length} TTS item(s) were not attempted: Gemini returned no audio (finishReason OTHER) for the first request sent with speech.temperature=${config.speech?.temperature}, so no further request with these settings was sent`
+      )
     }
 
     const publish = (timestamps?: Map<string, WordTimestampOutput>) => storage.transaction(() => {
@@ -4364,18 +4331,26 @@ async function runSpeechStep(
 
     })
 
-    if (geminiFailedItems.length > 0) {
+    if (geminiFailedItems.length > 0 || notAttemptedItems.length > 0) {
       // Not published here: the one publication below, after word timestamps,
       // carries the gaps too. Publishing twice in a run trips its own guard
       // against output that changed during generation.
-      const summary = `${geminiFailedItems.length} Gemini TTS item(s) failed. Missing Gemini audio can be generated one by one from the Speech view.`
+      // The two counts are stated apart: a failed item's own request was
+      // refused, a not-attempted item was never sent.
+      const summary = [
+        ...(geminiFailedItems.length > 0 ? [`${geminiFailedItems.length} Gemini TTS item(s) failed.`] : []),
+        ...(notAttemptedItems.length > 0
+          ? [`${notAttemptedItems.length} Gemini TTS item(s) were not attempted after the first request returned no audio.`]
+          : []),
+        "Missing Gemini audio can be generated one by one from the Speech view.",
+      ].join(" ")
       // Complete the step with gaps rather than erroring. The failed items are
       // persisted per-language in the TTS output (`failed`) and surfaced in the
       // Speech/Language view for one-by-one regeneration, so a stray transient
       // failure shouldn't leave the whole stage incomplete and block the export.
       progress.emit({ type: "step-progress", step: "tts", message: summary })
       console.warn(
-        `[stage-run] ${label}: speech completed with ${geminiFailedItems.length} Gemini TTS gap(s)`
+        `[stage-run] ${label}: speech completed with ${geminiFailedItems.length + notAttemptedItems.length} Gemini TTS gap(s)`
       )
       // Deliberately fall through to word-timestamps. This used to `return`,
       // which skipped highlighting for the ENTIRE book because one entry

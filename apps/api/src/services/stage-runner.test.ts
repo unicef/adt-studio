@@ -2188,12 +2188,50 @@ speech:
     }
   })
 
-  // Issue #846: a 200 carrying no audio is Gemini declining to synthesize, and
-  // it declines identically every time — most often because temperature is
-  // below the floor its TTS models need. Retrying it four more times bought
-  // nothing and cost four more calls, each slow (the reporter's failing run
-  // logged 128s), which is where their token-spend complaint came from.
-  it("AC-2: does not retry a Gemini no-audio response, which never clears", async () => {
+  // SPEC-0018: the probe gate and the bounded round, on the per-entry path.
+  //
+  // `generateSpeechFile` is mocked in this file, so the stand-in below does
+  // what the real one does around a provider request: it asks the run's
+  // controls first (the gate sits there), and reports audio when it has some.
+  //
+  // The answers are DELAYED on purpose. `processWithConcurrency` launches its
+  // opening wave `LAUNCH_RAMP_MS` (100ms) apart, so an immediate answer is
+  // serialized by the ramp alone and a test would pass without any gate. A
+  // real refusal takes 95-155s, far longer than the wave takes to launch.
+  const SLOW_MS = 400
+  const slow = () => new Promise((resolve) => setTimeout(resolve, SLOW_MS))
+  const noAudioError = (failureClass: "content-specific" | "qualifying" | "unknown", summary: string) =>
+    new GeminiNoAudioError(
+      `Gemini TTS response did not include audio data. Response summary: ${summary}`,
+      { failureClass, finishReasons: [] }
+    )
+  const geminiRequests = (answer: (requestNumber: number, textId: string) => Promise<unknown> | unknown) => {
+    const sent: string[] = []
+    const state = { sent, inFlight: 0, maxInFlight: 0 }
+    generateSpeechFileMock.mockImplementation(async (options: {
+      textId: string
+      beforeProviderRequest?: () => Promise<void> | void
+      onProviderAudio?: () => void
+    }) => {
+      await options.beforeProviderRequest?.()
+      sent.push(options.textId)
+      state.inFlight++
+      state.maxInFlight = Math.max(state.maxInFlight, state.inFlight)
+      try {
+        await answer(sent.length, options.textId)
+      } finally {
+        state.inFlight--
+      }
+      options.onProviderAudio?.()
+      return undefined
+    })
+    return state
+  }
+  const threeEntries = [
+    { id: "pg001_t002", text: "Second sentence" },
+    { id: "pg001_t003", text: "Third sentence" },
+  ]
+  const runGeminiSpeech = async (label: string, speechYaml: string, extraEntries = threeEntries) => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
@@ -2208,25 +2246,16 @@ structure_types:
   paragraph: Paragraph
 speech:
   default_provider: gemini
-  temperature: 0
-  providers:
+${speechYaml}  providers:
     gemini:
       languages:
         - en
 `
     )
-    seedTextAndSpeechBook(booksDir, "gemini-tts-no-audio")
-
-    generateSpeechFileMock.mockRejectedValue(
-      new Error(
-        "Gemini TTS response did not include audio data. Response summary: finishReason=OTHER"
-      )
-    )
-
+    seedTextAndSpeechBook(booksDir, label, extraEntries)
     const events: ProgressEvent[] = []
-    const runner = createStageRunner()
-    await runner.run(
-      "gemini-tts-no-audio",
+    await createStageRunner().run(
+      label,
       {
         booksDir,
         credentials: { openai: { apiKey: "sk-test" }, gemini: { apiKey: "gm-test" } },
@@ -2237,106 +2266,101 @@ speech:
       },
       { emit: (event) => events.push(event) }
     )
+    const storage = createBookStorage(label, booksDir)
+    try {
+      const output = storage.getLatestNodeData("tts", "en")?.data as
+        | { failed?: Array<{ textId: string; error: string; notAttempted?: boolean }> }
+        | undefined
+      return {
+        events,
+        failed: output?.failed ?? [],
+        stepErrors: events.filter((event) => event.type === "step-error" && event.step === "tts"),
+        messages: events
+          .filter((event) => event.type === "step-progress" && event.step === "tts")
+          .map((event) => (event as { message?: string }).message ?? ""),
+      }
+    } finally {
+      storage.close()
+    }
+  }
 
-    // Exactly one attempt per item — no retry storm.
-    expect(generateSpeechFileMock).toHaveBeenCalledTimes(1)
-    // And the reason reaches the user rather than dying in the debug log.
-    const ttsErrors = events.filter(
-      (event) => event.type === "step-error" && event.step === "tts"
-    )
-    expect(ttsErrors.length).toBeGreaterThan(0)
-    expect(JSON.stringify(ttsErrors)).toMatch(/finishReason=OTHER/)
+  it("AC-2: probes before concurrent low-temperature Gemini work (AC-9: gates the per-entry path)", async () => {
+    const seenWhileProbing: number[] = []
+    const requests = geminiRequests(async (requestNumber) => {
+      await slow()
+      // What was in flight when the probe's answer arrived.
+      if (requestNumber === 1) seenWhileProbing.push(requests.sent.length, requests.inFlight)
+    })
+
+    const run = await runGeminiSpeech("gemini-tts-probe", "  temperature: 0.4\n")
+
+    // The probe was alone for the whole of its slow answer...
+    expect(seenWhileProbing).toEqual([1, 1])
+    // ...and once it returned audio the rest ran together.
+    expect(requests.sent).toHaveLength(3)
+    expect(requests.maxInFlight).toBe(2)
+    expect(run.failed).toEqual([])
+  })
+
+  it("AC-9: without the known-risk configuration nothing is gated", async () => {
+    const requests = geminiRequests(slow)
+
+    await runGeminiSpeech("gemini-tts-no-gate", "  temperature: 0.5\n")
+
+    expect(requests.sent).toHaveLength(3)
+    expect(requests.maxInFlight).toBe(3)
   })
 
   // Gemini takes ~2.4 minutes to refuse a request at too low a temperature
   // (issue #846's own run logged 142794ms). Every item would independently pay
-  // that to learn the same thing, so once one has proven it, the rest are
-  // failed with the reason instead of re-sent.
-  //
-  // The rejection here is DELAYED on purpose. `processWithConcurrency` launches
-  // its opening wave `LAUNCH_RAMP_MS` (100ms) apart at a default concurrency of
-  // 32, so a mock that rejects immediately is serialized by the ramp alone and
-  // this test would pass without the abort doing any work at all. Gemini's real
-  // refusal takes ~95-155s — far longer than the wave takes to launch — so the
-  // delay has to outlive the ramp for the assertion below to mean anything.
-  it("AC-2: stops re-sending Gemini items once a no-audio failure proves the temperature is too low", async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
-    const booksDir = path.join(tmpDir, "books")
-    const promptsDir = path.join(tmpDir, "prompts")
-    const configPath = path.join(tmpDir, "config.yaml")
-    fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
-    fs.writeFileSync(
-      configPath,
-      `role_types:
-  section_text: Main body text
-structure_types:
-  paragraph: Paragraph
-speech:
-  default_provider: gemini
-  temperature: 0
-  providers:
-    gemini:
-      languages:
-        - en
-`
-    )
-    seedTextAndSpeechBook(booksDir, "gemini-tts-systemic", [
-      { id: "pg001_t002", text: "Second sentence" },
-      { id: "pg001_t003", text: "Third sentence" },
-    ])
-
-    // 400ms > 3 × the 100ms launch ramp, so without a serial probe all three
-    // entries are in flight before the first one fails.
-    generateSpeechFileMock.mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400))
-      throw new Error(
-        "Gemini TTS response did not include audio data. Response summary: finishReason=OTHER. The configured temperature 0 is at or below 0.4, where Gemini's TTS models are reported to return no audio."
+  // that to learn the same thing, so once the probe has qualified, the rest are
+  // recorded as not attempted, with the probe's reason, instead of being sent.
+  it("AC-2: reports failed and not-attempted entries apart", async () => {
+    const requests = geminiRequests(async () => {
+      await slow()
+      throw noAudioError(
+        "qualifying",
+        "finishReason=OTHER. The configured temperature 0 is at or below 0.4, where Gemini's TTS models are reported to return no audio."
       )
     })
 
-    const events: ProgressEvent[] = []
-    const runner = createStageRunner()
-    await runner.run(
-      "gemini-tts-systemic",
-      {
-        booksDir,
-        credentials: { openai: { apiKey: "sk-test" }, gemini: { apiKey: "gm-test" } },
-        promptsDir,
-        configPath,
-        fromStage: "translate",
-        toStage: "speech",
-      },
-      { emit: (event) => events.push(event) }
-    )
+    const run = await runGeminiSpeech("gemini-tts-qualifying", "  temperature: 0\n")
 
-    // Three entries, but only the first reaches the provider.
-    expect(generateSpeechFileMock).toHaveBeenCalledTimes(1)
+    // Three entries, one request: no retry, and nothing sent after the stop.
+    expect(requests.sent).toHaveLength(1)
 
-    // One live error, not one per skipped item. The cause is already stated by
-    // the failure that proved it; re-announcing it for every remaining entry
-    // would fire a toast, an assertive screen-reader announcement and a TTS
-    // refetch per entry — hundreds of them on a real book, for one root cause.
-    const ttsStepErrors = events.filter(
-      (event) => event.type === "step-error" && event.step === "tts"
-    )
-    expect(ttsStepErrors).toHaveLength(1)
+    // One live error, not one per unsent entry. The cause is stated by the
+    // probe; re-announcing it for every remaining entry would fire a toast, an
+    // assertive screen-reader announcement and a TTS refetch per entry.
+    expect(run.stepErrors).toHaveLength(1)
+    expect(JSON.stringify(run.stepErrors)).toMatch(/finishReason=OTHER/)
 
-    // The other two are still reported — skipped is not the same as silently
-    // fine, and the user needs to see they have no audio.
-    const storage = createBookStorage("gemini-tts-systemic", booksDir)
-    try {
-      const output = storage.getLatestNodeData("tts", "en")?.data as
-        | { failed?: Array<{ textId: string; error: string }> }
-        | undefined
-      expect(output?.failed).toHaveLength(3)
-      const skipped = output!.failed!.filter((f) => /Not attempted/.test(f.error))
-      expect(skipped).toHaveLength(2)
-      // ...and each carries the reason, not just "skipped".
-      expect(skipped.every((f) => /temperature 0 is at or below 0\.4/.test(f.error))).toBe(true)
-    } finally {
-      storage.close()
-    }
+    // The entry that was sent failed; the two that were not are recorded apart,
+    // each with the probe's reason.
+    expect(run.failed).toHaveLength(3)
+    const sent = run.failed.filter((f) => !f.notAttempted)
+    const unsent = run.failed.filter((f) => f.notAttempted)
+    expect(sent.map((f) => f.textId)).toEqual([requests.sent[0]])
+    expect(unsent).toHaveLength(2)
+    expect(unsent.every((f) => /^Not attempted/.test(f.error) && /temperature 0 is at or below 0\.4/.test(f.error))).toBe(true)
+
+    // The run's summary states the two counts separately.
+    expect(run.messages).toContainEqual(expect.stringContaining("1 Gemini TTS item(s) failed."))
+    expect(run.messages).toContainEqual(expect.stringContaining("2 Gemini TTS item(s) were not attempted"))
+  })
+
+  it("AC-10: a qualifying answer on a retry ends the round and stops the run", async () => {
+    const requests = geminiRequests(async (requestNumber) => {
+      if (requestNumber === 1) throw new Error("Gemini TTS request failed (503): The model is overloaded.")
+      throw noAudioError("qualifying", "finishReason=OTHER")
+    })
+
+    const run = await runGeminiSpeech("gemini-tts-retry-qualifies", "  temperature: 0\n")
+
+    // The probe: a 503, then its retry qualifies. Nothing else is sent.
+    expect(requests.sent).toHaveLength(2)
+    expect(new Set(requests.sent).size).toBe(1)
+    expect(run.failed.filter((f) => f.notAttempted)).toHaveLength(2)
   })
 
   // A failure belongs to the request that failed. Once the setting that caused
@@ -2406,126 +2430,65 @@ ${temperature === undefined ? "" : `  temperature: ${temperature}\n`}  providers
   })
 
   // A refusal about one sentence's content says nothing about the others, so
-  // it must fail only that sentence — the abort above is scoped to a cause
-  // that provably applies to every request.
-  it("AC-3: keeps synthesizing when a no-audio failure is not caused by the temperature", async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
-    const booksDir = path.join(tmpDir, "books")
-    const promptsDir = path.join(tmpDir, "prompts")
-    const configPath = path.join(tmpDir, "config.yaml")
-    fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
-    fs.writeFileSync(
-      configPath,
-      `role_types:
-  section_text: Main body text
-structure_types:
-  paragraph: Paragraph
-speech:
-  default_provider: gemini
-  providers:
-    gemini:
-      languages:
-        - en
-`
-    )
-    seedTextAndSpeechBook(booksDir, "gemini-tts-content-block", [
-      { id: "pg001_t002", text: "Second sentence" },
-      { id: "pg001_t003", text: "Third sentence" },
-    ])
+  // it fails only that sentence, also when the low-temperature warning applies:
+  // the stop is read from the refusal, not from the setting.
+  it("AC-3: continues after a content-specific failure", async () => {
+    const requests = geminiRequests(async (requestNumber) => {
+      await slow()
+      if (requestNumber === 1) throw noAudioError("content-specific", "finishReason=SAFETY")
+    })
 
-    generateSpeechFileMock.mockRejectedValueOnce(
-      new Error(
-        "Gemini TTS response did not include audio data. Response summary: finishReason=SAFETY"
-      )
-    )
+    const run = await runGeminiSpeech("gemini-tts-content-block", "  temperature: 0\n")
 
-    const events: ProgressEvent[] = []
-    const runner = createStageRunner()
-    await runner.run(
-      "gemini-tts-content-block",
-      {
-        booksDir,
-        credentials: { openai: { apiKey: "sk-test" }, gemini: { apiKey: "gm-test" } },
-        promptsDir,
-        configPath,
-        fromStage: "translate",
-        toStage: "speech",
-      },
-      { emit: (event) => events.push(event) }
-    )
-
-    // All three attempted: one bad sentence must not cost the other two.
-    expect(generateSpeechFileMock).toHaveBeenCalledTimes(3)
+    // All three sent, each once: the refusal is not retried, and the next
+    // entry became the probe (AC-9: a blocked probe passes the probe on).
+    expect(requests.sent).toHaveLength(3)
+    expect(new Set(requests.sent).size).toBe(3)
+    expect(run.failed.map((f) => f.textId)).toEqual([requests.sent[0]])
+    expect(run.failed.some((f) => f.notAttempted)).toBe(false)
   })
 
-  // The run-wide abort is justified by a cause that provably applies to every
-  // request. A hard content refusal is the opposite: it is about one sentence.
-  // Having a low temperature configured at the same time does not make it
-  // systemic, so the abort must read the refusal, not just the setting —
-  // otherwise one blocked sentence silently costs the book all its audio.
-  it("AC-3: keeps synthesizing after a content block even when the temperature is below the floor", async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
-    const booksDir = path.join(tmpDir, "books")
-    const promptsDir = path.join(tmpDir, "prompts")
-    const configPath = path.join(tmpDir, "config.yaml")
-    fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
-    fs.writeFileSync(
-      configPath,
-      `role_types:
-  section_text: Main body text
-structure_types:
-  paragraph: Paragraph
-speech:
-  default_provider: gemini
-  temperature: 0
-  providers:
-    gemini:
-      languages:
-        - en
-`
-    )
-    seedTextAndSpeechBook(booksDir, "gemini-tts-blocked-low-temp", [
-      { id: "pg001_t002", text: "Second sentence" },
-      { id: "pg001_t003", text: "Third sentence" },
-    ])
+  it("AC-3: a response with no reason does not stop the run", async () => {
+    const requests = geminiRequests(async (requestNumber) => {
+      if (requestNumber === 1) throw noAudioError("unknown", "candidates=0")
+    })
 
-    generateSpeechFileMock.mockRejectedValueOnce(
-      new GeminiNoAudioError(
-        "Gemini TTS response did not include audio data. Response summary: finishReason=SAFETY",
-        { kind: "blocked", finishReason: "SAFETY" }
-      )
-    )
+    const run = await runGeminiSpeech("gemini-tts-no-reason", "  temperature: 0\n")
 
-    const events: ProgressEvent[] = []
-    const runner = createStageRunner()
-    await runner.run(
-      "gemini-tts-blocked-low-temp",
-      {
-        booksDir,
-        credentials: { openai: { apiKey: "sk-test" }, gemini: { apiKey: "gm-test" } },
-        promptsDir,
-        configPath,
-        fromStage: "translate",
-        toStage: "speech",
-      },
-      { emit: (event) => events.push(event) }
-    )
-
-    expect(generateSpeechFileMock).toHaveBeenCalledTimes(3)
-    // And nothing was recorded as "Not attempted".
-    const storage = createBookStorage("gemini-tts-blocked-low-temp", booksDir)
-    try {
-      const output = storage.getLatestNodeData("tts", "en")?.data as
-        | { failed?: Array<{ textId: string; error: string }> }
-        | undefined
-      expect(output?.failed?.some((f) => /Not attempted/.test(f.error))).toBeFalsy()
-    } finally {
-      storage.close()
-    }
+    // The unknown answer was retried for its own entry, and the others ran.
+    expect(requests.sent).toHaveLength(4)
+    expect(requests.sent[1]).toBe(requests.sent[0])
+    expect(run.failed).toEqual([])
   })
 
+  it("AC-3: a no-audio answer outside the known-risk configuration is retried and stops nothing", async () => {
+    // The same text the provider adapter raises, re-thrown without its class.
+    const requests = geminiRequests(async (requestNumber) => {
+      if (requestNumber === 1) {
+        throw new Error("Gemini TTS response did not include audio data. Response summary: finishReason=OTHER")
+      }
+    })
+
+    const run = await runGeminiSpeech("gemini-tts-untyped", "")
+
+    expect(requests.sent).toHaveLength(4)
+    expect(run.failed).toEqual([])
+  })
+
+  it("AC-3: a later OTHER after a successful probe fails only its entry", async () => {
+    const requests = geminiRequests(async (requestNumber) => {
+      await slow()
+      if (requestNumber === 2) throw noAudioError("qualifying", "finishReason=OTHER")
+    })
+
+    const run = await runGeminiSpeech("gemini-tts-later-other", "  temperature: 0.4\n")
+
+    // Audio was produced with these settings in this run, so the later
+    // qualifying answer fails its own entry and the run goes on.
+    expect(requests.sent).toHaveLength(3)
+    expect(run.failed.map((f) => f.textId)).toEqual([requests.sent[1]])
+    expect(run.failed.some((f) => f.notAttempted)).toBe(false)
+  })
 
   describe("OpenAI TTS transport failures (#1067)", () => {
     const spies: Array<{ mockRestore: () => void }> = []
@@ -2789,8 +2752,10 @@ speech:
       { id: "pg001_t002", text: "Second sentence" },
       { id: "pg001_t003", text: "Third sentence" },
     ])
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
+    // A refusal of this content: final on its first answer. (A bare `OTHER`
+    // outside the known-risk configuration is unknown and would be retried.)
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify({ candidates: [{ finishReason: "SAFETY" }] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       })
@@ -2823,8 +2788,45 @@ speech:
     expect(ttsErrors).toContainEqual(expect.objectContaining({
       type: "step-error",
       step: "tts",
-      error: expect.stringContaining("finishReason=OTHER"),
+      error: expect.stringContaining("finishReason=SAFETY"),
     }))
+  })
+
+  it("AC-9: gates the page-batched path", async () => {
+    // Three entries, each longer than the cap, so the page travels as three
+    // requests of one configuration.
+    const long = (word: string) => Array.from({ length: 30 }, () => word).join(" ")
+    const fetched: number[] = []
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
+      fetched.push(Date.now())
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      return new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    let run: Awaited<ReturnType<typeof runGeminiSpeech>>
+    try {
+      run = await runGeminiSpeech(
+        "gemini-batched-gate",
+        "  batch_by_page: true\n  batch_max_chars: 120\n  temperature: 0\n",
+        [
+          { id: "pg001_t002", text: long("second") },
+          { id: "pg001_t003", text: long("third") },
+        ]
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    // One request, by the probe. The other chunks were never sent.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(run.failed.filter((f) => !f.notAttempted).length).toBeGreaterThan(0)
+    expect(run.failed.filter((f) => f.notAttempted).length).toBeGreaterThan(0)
+    expect(run.stepErrors).toHaveLength(1)
+    expect(run.messages).toContainEqual(expect.stringContaining("were not attempted"))
   })
 
   // SPEC-0018 AC-4. A page request carries the whole page, but a run may be
@@ -2858,8 +2860,10 @@ speech:
       { id: "pg001_t002", text: "Second sentence" },
       { id: "pg001_t003", text: "Third sentence" },
     ])
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
+    // A refusal of this content: final on its first answer. (A bare `OTHER`
+    // outside the known-risk configuration is unknown and would be retried.)
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify({ candidates: [{ finishReason: "SAFETY" }] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       })
