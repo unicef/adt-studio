@@ -153,6 +153,27 @@ describe("zero reset from the sidebar summary", () => {
     expect(store.isStageAttentionCollapsed("book-b", "captions")).toBe(true)
   })
 
+  // Each kind of item the stage page shows keeps the choice on its own. After a
+  // prompt edit every item of a stage can be "Needs review" and nothing else.
+  it.each(["updates", "reviews", "warnings", "missing"] as const)("keeps a stage whose only items are %s, and resets it once they are gone", async (count) => {
+    const store = await restart()
+    collapse(store, ["translate", "captions"])
+    const only = scope({ [count]: 3, current: false })
+    const data = (translate: OutputScopeSummary) => summary({
+      stages: { translate, captions: scope() },
+      // Missing output is left out of this view, as the server does.
+      stagesWithoutMissing: { translate: count === "missing" ? scope() : translate, captions: scope() },
+      missingStages: ["translate", "captions"],
+    })
+    const view = renderHook((query: ReturnType<typeof settled>) => store.useResetStageAttentionCollapseAtZero("book-a", query, false), { initialProps: settled(data(only)) })
+    expect(store.isStageAttentionCollapsed("book-a", "translate")).toBe(true)
+    // The same read did reset the stage that is at zero.
+    expect(store.isStageAttentionCollapsed("book-a", "captions")).toBe(false)
+
+    view.rerender(settled(data(scope())))
+    expect(store.isStageAttentionCollapsed("book-a", "translate")).toBe(false)
+  })
+
   it("counts Missing output only after the stage's first attempt, like the stage page", async () => {
     const store = await restart()
     collapse(store, ["captions", "translate"])

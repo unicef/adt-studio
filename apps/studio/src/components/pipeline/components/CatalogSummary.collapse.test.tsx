@@ -240,6 +240,36 @@ it("forgets a Speech choice when Speech was never attempted and its Missing outp
   await waitFor(() => expect(names("a-speech")).toEqual(expect.arrayContaining(["Update all", "Collapse"])))
 })
 
+it("keeps the choice while a conflict is the stage's only remaining item", async () => {
+  const app = await restart()
+  const queryClient = client({ "book-a": undefined })
+  const conflict = { id: "a-fr-1", texts: ["Bonjour", "Salut"], pageIds: ["pg001"], sectionIds: [] }
+  const set = (outputs: OutputStatus[], conflicts: Array<typeof conflict>) => act(() => { queryClient.setQueryData(outputsKey("book-a"), { ...payload(outputs), conflicts }) })
+  const collapsed = () => app.store.isStageAttentionCollapsed("book-a", "translate")
+
+  set([stale("translation", "a-fr-1"), healthy("caption", "a-img")], [conflict])
+  render(within(queryClient, <>
+    <div data-testid="a-translate"><app.CatalogSummary bookLabel="book-a" stage="translate" collapsible /></div>
+    <div data-testid="a-captions"><app.CatalogSummary bookLabel="book-a" stage="captions" collapsible /></div>
+  </>))
+  click("a-translate", "Collapse")
+  expect(box("a-translate").textContent).toContain("Items needing attention: 2")
+
+  // The stale item is resolved; the conflict is still shown and still counted.
+  set([healthy("translation", "a-fr-1"), healthy("caption", "a-img")], [conflict])
+  await waitFor(() => expect(box("a-translate").textContent).toContain("Items needing attention: 1"))
+  await act(async () => {})
+  expect(collapsed()).toBe(true)
+  expect(names("a-translate")).toEqual(["Review"])
+  // Another stage's conflict is not this stage's item.
+  expect(box("a-captions").textContent).toBe("")
+
+  // The conflict is resolved too: a real zero.
+  set([healthy("translation", "a-fr-1"), healthy("caption", "a-img")], [])
+  await waitFor(() => expect(box("a-translate").textContent).toBe(""))
+  await waitFor(() => expect(collapsed()).toBe(false))
+})
+
 it("resets only where the stage page opted in", async () => {
   const app = await restart()
   app.store.setStageAttentionCollapsed("book-a", "translate", true)
