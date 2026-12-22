@@ -633,6 +633,7 @@ it("captures relative includes beside a nested model partial", async () => {
   const options = { modelId: MODEL }
   const capture = capturePromptSources(shared, { requests: [{ name: "main", ...options }] })
   expect(await createPromptEngine(shared).renderText("main", {}, options)).toBe("beside")
+  expect(capture.files.get(path.join(shared, MODEL_FOLDER, "nested/partial.liquid"))).toBe("beside")
   expect(await createPromptEngine(capture).renderText("main", {}, options)).toBe("beside")
 })
 
@@ -641,6 +642,7 @@ it("records a missing pointer target before namespace latest-file fallback", asy
   write(path.join(book, ".versions/main/.current"), "missing.liquid")
   const capture = capturePromptSources(book)
   expect(capture.absentFiles).toContain(path.join(book, ".versions/main/missing.liquid"))
+  expect(await createPromptEngine(capture).renderText("main", {})).toBe("latest")
   expect(await createPromptEngine(capture).renderText("main", {})).toBe(await createPromptEngine(book).renderText("main", {}))
 })
 
@@ -668,9 +670,15 @@ it("binds flat override installation when namespace bytes stay equal", () => {
   expect(createPromptEngine(installed).resolvePrompt("main").filePath).toBe(file)
 })
 
-it("reports an outside-root literal include as missing without reading it", () => {
-  write(path.join(shared, "main.liquid"), "{% include '../../outside' %}")
-  const capture = capturePromptSources(shared, { requests: [{ name: "main" }] })
+it("reports an existing outside-root literal include as missing without reading it", () => {
+  const prompts = path.join(root, "nested", "prompts")
+  const outside = path.join(root, "outside.liquid")
+  write(path.join(prompts, "main.liquid"), "{% include '../../outside' %}")
+  write(outside, "outside-sentinel")
+  const read = vi.spyOn(fs, "readFileSync")
+  const capture = capturePromptSources(prompts, { requests: [{ name: "main" }] })
   expect(capture.requests[0].missing).toEqual(["../../outside"])
   expect(capturedSourceEntries(capture)).toEqual([["0:main.liquid", "{% include '../../outside' %}"]])
+  expect(capture.absentFiles).not.toContain(outside)
+  expect(read).not.toHaveBeenCalledWith(outside, "utf-8")
 })

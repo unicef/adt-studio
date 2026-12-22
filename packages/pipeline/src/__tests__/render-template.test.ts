@@ -767,7 +767,7 @@ it("rejects a versioned prompt capture in the template engine", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "template-capture-mode-"))
   try {
     fs.writeFileSync(path.join(dir, "main.liquid"), "main")
-    const captured = captureLiquidSources(dir, { requests: [{ name: "main" }] })
+    const captured = captureLiquidSources(dir, { versioned: true, requests: [{ name: "main" }] })
     expect(() => createTemplateEngine(captured)).toThrow("Template engine requires a non-versioned capture")
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
