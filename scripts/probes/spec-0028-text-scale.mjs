@@ -17,6 +17,10 @@
  *     [--widths 1366,768,390,320] [--scales 1.25,1.5,1.75,2] [--json out.json] [--limit pages-per-book]
  * Read-only: it never writes into a book.
  *
+ * In `--reader` mode it also reports the pages where text is drawn over other text at a size
+ * and not at 100 % (AC-19): two text nodes of the page content count when a line of one
+ * covers at least a fifth of a line of the other.
+ *
  * With `--reader` nothing is injected: the pages are loaded with the reader they ship, once
  * at 100 % and once per size (the size is put in the reader's own storage), and the two
  * states are compared. Use it on books exported with a reader that has the setting.
@@ -262,6 +266,8 @@ function readerSnapshot() {
     return false
   }
   const texts = []
+  // The drawn line boxes of each text node of the page content, for the overlap check (AC-19).
+  const lines = []
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let node; (node = walker.nextNode()); ) {
     const length = node.textContent.trim().length
@@ -270,11 +276,36 @@ function readerSnapshot() {
     const cs = getComputedStyle(el)
     if (!el.getClientRects().length || cs.visibility === "hidden") continue
     const inContent = !!el.closest("#content")
+    if (inContent && !el.closest("svg") && !el.closest("[data-text-scale-skip]") && Number(cs.opacity) !== 0) {
+      const range = document.createRange(); range.selectNodeContents(node)
+      const what = `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)} "${node.textContent.trim().slice(0, 24)}"`
+      const nodeKey = keyOf(node)
+      for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) lines.push({ key: nodeKey, what, left: r.left, right: r.right, top: r.top, bottom: r.bottom })
+    }
     texts.push({ key: keyOf(node), length, size: parseFloat(cs.fontSize), lineHeight: cs.lineHeight, inContent, inSvg: !!el.closest("svg"), skip: !!el.closest("[data-text-scale-skip]"), cut: inContent && cutOff(node, el), what: `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)} "${node.textContent.trim().slice(0, 24)}"` })
+  }
+  // Two text nodes overlap when a line of one covers at least a fifth of a line of the other
+  // (of the smaller of the two boxes). Lines of one node are not compared with each other:
+  // a tight line height makes them touch at every size.
+  const overlaps = new Map()
+  lines.sort((a, b) => a.top - b.top)
+  for (let i = 0; i < lines.length; i++) {
+    const a = lines[i]
+    for (let j = i + 1; j < lines.length && lines[j].top < a.bottom; j++) {
+      const b = lines[j]
+      if (a.key === b.key) continue
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      if (w <= 2 || h <= 2) continue
+      const smaller = Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top))
+      if (w * h < 0.2 * smaller) continue
+      const pair = a.key < b.key ? `${a.key}|${b.key}` : `${b.key}|${a.key}`
+      if (!overlaps.has(pair)) overlaps.set(pair, `${a.what} over ${b.what}`)
+    }
   }
   const inline = (property, value) => [...document.querySelectorAll("#content [style]")].filter((el) => el.style.getPropertyValue(property) === value && el.style.getPropertyPriority(property) === "important").length
   return {
     texts,
+    overlaps: [...overlaps].slice(0, 500),
     images: [...document.querySelectorAll("#content img")].map((img) => { const r = img.getBoundingClientRect(); return [keyOf(img), Math.round(r.width), Math.round(r.height)] }),
     pageWidth: root.scrollWidth, viewport: innerWidth,
     attr: root.getAttribute("data-text-size"), scale: root.style.getPropertyValue("--adt-text-scale"),
@@ -293,8 +324,8 @@ function readerSnapshot() {
 
 const browser = await playwright[engine].launch()
 const key = (width, scale, fit) => `${width}|${scale}|${fit ? "fit" : "raw"}`
-const count = () => ({ wider: {}, straightened: {}, grown: {}, steppedDown: {}, cutPages: {}, cutChars: {} })
-const total = { pages: 0, fixture: { pages: 0, lineHeight: 0, relative: 0, samples: [] }, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, laterPasses: 0, maxLaterPassMs: 0, bootPasses: {}, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
+const count = () => ({ wider: {}, straightened: {}, grown: {}, steppedDown: {}, cutPages: {}, cutChars: {}, overlapPages: {}, overlapPairs: {} })
+const total = { pages: 0, fixture: { pages: 0, lineHeight: 0, relative: 0, samples: [] }, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, laterPasses: 0, maxLaterPassMs: 0, bootPasses: {}, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], overlapSamples: [], overlapList: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
 const perBook = []
 const ready = (page) => page.waitForFunction(() => { const c = document.getElementById("content"); return !c || !c.classList.contains("opacity-0") }, null, { timeout: 4000 }).catch(() => {})
 
@@ -378,6 +409,7 @@ async function measurePageWithReader(context, book, file, record) {
       const base = await load(100)
       const baseText = new Map(base.texts.map((t) => [t.key, t]))
       const baseImages = new Map(base.images.map(([key, w, h]) => [key, `${w}x${h}`]))
+      const baseOverlaps = new Set(base.overlaps.map(([pair]) => pair))
       const cap = width < 640 ? 48 : 72
       for (const scale of scales) {
         const now = await load(Math.round(scale * 100))
@@ -394,6 +426,10 @@ async function measurePageWithReader(context, book, file, record) {
           else { out.missed += t.length; if (out.missedSamples.length < 3) out.missedSamples.push(`${t.what} ${before.size}→${t.size}`) }
           if (t.inContent && !t.inSvg && !before.cut && t.cut) { out.cut += t.length; if (out.cutSamples.length < 2) out.cutSamples.push(t.what) }
         }
+        // Text over other text at this size and not at 100 % (AC-19), in pairs of text nodes.
+        const newOverlaps = now.overlaps.filter(([pair]) => !baseOverlaps.has(pair))
+        out.overlap = newOverlaps.length
+        out.overlapSamples = newOverlaps.slice(0, 2).map(([, what]) => what)
         out.wider = now.pageWidth > Math.max(now.viewport, base.pageWidth) + 1
         out.steppedDown = used !== scale
         out.used = used
@@ -423,7 +459,7 @@ async function measurePageWithReader(context, book, file, record) {
 
 for (const book of books) {
   const context = await browser.newContext({ viewport: { width: widths[0], height: 800 } })
-  const stats = { label: book.label, pages: book.pages.length, kinds: book.kinds, buildVersion: book.buildVersion, buildHash: book.buildHash, chars: 0, scaled: 0, missed: 0, svg: 0, wider: {}, cut: {} }
+  const stats = { label: book.label, pages: book.pages.length, kinds: book.kinds, buildVersion: book.buildVersion, buildHash: book.buildHash, chars: 0, scaled: 0, missed: 0, svg: 0, wider: {}, cut: {}, overlap: {} }
   const add = (table, k) => { table[k] = (table[k] ?? 0) + 1 }
   const record = (width, scale, fit, base, result, file) => {
     const k = key(width, scale, fit)
@@ -450,6 +486,11 @@ for (const book of books) {
       if (result.straightened || result.grown) total.correctionSamples.push(`${book.label}/${file} @${width} ×${scale}: straightened ${result.straightened}, grown ${result.grown}`)
     }
     if (result.wider) { add(total.wider, k); (stats.wider[k] ??= []).push(file); if (fit && total.widerSamples.length < 20) total.widerSamples.push(`${book.label}/${file} @${width} ×${scale}`) }
+    if (result.overlap) {
+      add(total.overlapPages, k); total.overlapPairs[k] = (total.overlapPairs[k] ?? 0) + result.overlap; (stats.overlap[k] ??= []).push(file)
+      total.overlapList.push({ page: `${book.label}/${file}`, width, size: scale, pairs: result.overlap, samples: result.overlapSamples })
+      for (const sample of result.overlapSamples) if (total.overlapSamples.length < 40) total.overlapSamples.push(`${book.label}/${file} @${width} ×${scale}: ${sample}`)
+    }
     if (result.cut) {
       add(total.cutPages, k); total.cutChars[k] = (total.cutChars[k] ?? 0) + result.cut; (stats.cut[k] ??= []).push(file)
       for (const sample of result.cutSamples) if (fit && total.cutSamples.length < 40) total.cutSamples.push(`${book.label}/${file} @${width} ×${scale}: ${sample}`)
@@ -502,10 +543,18 @@ row(() => "".padEnd(11), (w, s) => `${total.straightened[key(w, s, true)] ?? 0} 
 console.log(`\npages whose content has text cut off by a box that hides its overflow, and not at 100 % (without the fit step / with it):`)
 console.log(head)
 row(() => "".padEnd(11), (w, s) => `${total.cutPages[key(w, s, false)] ?? 0} / ${total.cutPages[key(w, s, true)] ?? 0}`)
+if (readerMode) {
+  console.log(`\npages whose content has text over other text, and not at 100 % (pages / pairs of texts):`)
+  console.log(head)
+  row(() => "".padEnd(11), (w, s) => `${total.overlapPages[key(w, s, true)] ?? 0} / ${total.overlapPairs[key(w, s, true)] ?? 0}`)
+  const overlapping = new Set(total.overlapList.map((item) => item.page))
+  console.log(`distinct pages with such text at any size or width: ${overlapping.size}${overlapping.size ? `\n  ${[...overlapping].slice(0, 60).join("\n  ")}` : ""}`)
+}
 if (total.steppedSamples.length) console.log(`\nshown at a smaller size:\n  ${total.steppedSamples.join("\n  ")}`)
 if (total.correctionSamples.length) console.log(`\ncorrections (first 30):\n  ${total.correctionSamples.slice(0, 30).join("\n  ")}`)
 console.log(notMeasured.length ? `\nnot measured:\n  ${notMeasured.join("\n  ")}` : "\nnot measured: nothing; every page listed in each book's pages.json was measured")
 if (total.missedSamples.length) console.log(`\nmissed text, samples:\n  ${total.missedSamples.join("\n  ")}`)
 if (total.widerSamples.length) console.log(`\nstill wider with the fit step:\n  ${total.widerSamples.join("\n  ")}`)
 if (total.cutSamples.length) console.log(`\ncut-off text with the fit step, samples:\n  ${total.cutSamples.join("\n  ")}`)
+if (total.overlapSamples.length) console.log(`\ntext over other text, samples:\n  ${total.overlapSamples.join("\n  ")}`)
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ engine, widths, scales, total, perBook, notMeasured }, null, 2))
