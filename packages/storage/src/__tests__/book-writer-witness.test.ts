@@ -107,7 +107,7 @@ it("rechecks the physical owner token without consuming or replacing its evidenc
     const held = captureCurrentBookWriter(dir)
     const lock = path.join(dir, ".book-writer.json")
     const original = fs.readFileSync(lock)
-    const changed = JSON.stringify({ ...JSON.parse(original.toString()), token: "foreign-owner" })
+    const changed = JSON.stringify({ ...JSON.parse(original.toString()), token: "00000000-0000-4000-8000-000000000000" })
     try {
       fs.writeFileSync(lock, changed)
       expect(() => held.assertActive()).toThrow(BookBusyError)
