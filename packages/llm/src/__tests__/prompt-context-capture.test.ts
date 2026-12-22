@@ -76,6 +76,26 @@ describe("capturePromptContexts", () => {
     expect(capture.complete).toBe(false)
   })
 
+  it.each([false, true])("keeps the original failure policy when continueOnEvaluationError starts as %s", async (initial) => {
+    write(path.join(shared, "main.liquid"), "{% include target %}")
+    write(path.join(shared, "bad.liquid"), "{% unknown_tag %}")
+    const options = {
+      requests: [{ name: "main" }],
+      evaluations: [{ name: "main", context: { target: "bad" } }],
+      continueOnEvaluationError: initial,
+    }
+    const pending = capturePromptContexts(roots(), options)
+    options.continueOnEvaluationError = !initial
+    if (!initial) {
+      await expect(pending).rejects.toThrow()
+    } else {
+      const capture = await pending
+      expect(capture.evaluations[0].outcome).toBe("failed")
+      await expect(createContextBoundPromptEngine(capture).renderText("main", { target: "bad" }))
+        .rejects.toMatchObject({ code: "CONTEXT_NOT_PREPARED" })
+    }
+  })
+
   it("validates consumed bytes and observed absences before admission without changing held execution", async () => {
     saveVersion("main", SELECTED, "{% include which %}")
     write(path.join(shared, "part.liquid"), "original")

@@ -1059,6 +1059,7 @@ export async function capturePromptContexts(
 ): Promise<CapturedPromptContexts> {
   if (typeof rootsInput !== "string" && !Array.isArray(rootsInput)) throw new TypeError("Expected prompt roots: a context capture always reads them itself")
   const signal = options.signal
+  const continueOnEvaluationError = options.continueOnEvaluationError === true
   signal?.throwIfAborted()
   const roots = (typeof rootsInput === "string" ? [rootsInput] : [...rootsInput]).map((root) => path.resolve(root))
   const overrides = Object.fromEntries(Object.entries(options.sourceOverrides ?? {}).filter(([file]) => path.basename(file) !== PROMPT_CURRENT_VERSION_FILE).map(([file, source]) => [path.resolve(file), source]))
@@ -1157,7 +1158,7 @@ export async function capturePromptContexts(
     } catch (error) {
       signal?.throwIfAborted()
       const missing = missingLookup(error)
-      if (!missing && !options.continueOnEvaluationError) throw error
+      if (!missing && !continueOnEvaluationError) throw error
       evaluationErrors.set(evidence.length, error)
       result = missing ?? { outcome: "failed", missing: null }
     }
