@@ -756,6 +756,35 @@ this guarantee. Book/user inputs remain captured as above. This boundary follows
 the [application-code review](https://github.com/unicef/adt-studio/pull/1313#issuecomment-7923435583),
 not a new Settings capability or permission to fall back to live book inputs.
 
+Compiler source declarations and custom-code classification are fixed at process
+startup. Stateful JavaScript output or declarations that change through external
+state are outside this guarantee; an undeclared late input is refused with a
+diagnostic. For the shipped declarative configuration, captured bytes establish
+identity in a checkout too. Build provenance and an optional supplied custom
+identity supplement, never replace, the byte fingerprint. Custom configurations
+without a supplied identity still render and undergo review, but their review
+results are not reusable. Explain this once per process in the log and in
+inspectable page inputs. Changing the identity prevents reuse under the old one;
+identity never overrides incomplete input evidence. An ordinary current-page
+shortcut must not suppress review required by this no-reuse capability; ordinary
+generation does not thereby become fresh, and exact-request caching is unchanged.
+
+As agreed in the [22 December compiler-boundary review](https://github.com/unicef/adt-studio/pull/1313#issuecomment-7958102576),
+fixed config `content` sources outside the exact application roots are excluded
+before scanning and are not read by an admitted operation. The [explicit roots and diagnostic projection](https://github.com/unicef/adt-studio/pull/1313#issuecomment-7968511616)
+use canonical `webAssetsDir` and, when present, exact `runtimeSourceDir`; ancestor,
+package-resolution and plugin/module-parent directories do not widen them.
+Rendering and review continue from held inputs, but this configuration's review
+results are never reusable, even with a supplied identity. Identify each excluded
+declaration by its actual logical entry-stylesheet path and original compiler-source
+ordinal; redact the outside target and do not invent config-file attribution.
+The diagnostic must explain the output difference: the held page's own classes
+are still scanned, while rules for classes found only in excluded files and theme
+variables such as `--tracking-widest` can be absent. This is deliberately not
+equivalent CSS to the legacy scan. Inside-root config sources remain captured.
+This exception concerns fixed config `content`, not a blanket exclusion of
+stylesheet `@source` declarations or imports.
+
 The bounded Storyboard review-materializer direction is Tailwind `source(none)`
 with explicit held content HTML, runtime source when present, base bundle and base
 source map. Identity must cover those resources' bytes and presence/absence;
@@ -763,7 +792,8 @@ source map. Identity must cover those resources' bytes and presence/absence;
 cannot be silently lost. Additional declared `@source` and imports must remain
 accounted for; four explicit sources are not a universal dependency inventory.
 Activation requires actual-page/browser parity in both checkout and packaged
-resource layouts, including configured sources. Any change to a shared builder
+resource layouts for retained sources, with the stated config-source exclusion
+and its output difference verified separately. Any change to a shared builder
 must also preserve Studio preview. The existing `ADT_RESOURCES_ZIP` extraction
 branch must be removed or brought explicitly inside the application-resource
 identity and parity boundary; calling it dormant does not qualify it. Empty-content
@@ -1092,7 +1122,7 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-22a"></a>**AC-22a** Stale book/window capture is rejected before publication. **Planned check:** Admission/start/publication race.
 - [ ] <a id="ac-22b"></a>**AC-22b** Changed stable owners/reorder/split/merge/delete reject delayed work without index rebinding. **Planned check:** Identity race fixtures.
 - [ ] <a id="ac-22c"></a>**AC-22c** Selected source/output version changes preserve newer output and drafts. **Planned check:** Delayed publication/version race.
-- [ ] <a id="ac-22d"></a>**AC-22d** Publication records the frozen resources actually consumed; later prompt saves/history growth do not abort admitted ordinary work. Non-frozen relevant input changes still refuse delayed output. **Planned check:** Book/global unrelated-Captions and used-prompt Save races through prepare/render/review/acceptance, 0/300 unselected-history read counts, next-run new-byte visibility, and retained live input/consent guards. Never certify reuse from incomplete dynamic/provider-derived dependencies; separately verify A3's application identity, declared scan sources and actual-page/browser checkout and packaged parity without claiming a frozen JavaScript module graph.
+- [ ] <a id="ac-22d"></a>**AC-22d** Publication records the frozen resources actually consumed; later prompt saves/history growth do not abort admitted ordinary work. Non-frozen relevant input changes still refuse delayed output. **Planned check:** Book/global unrelated-Captions and used-prompt Save races through prepare/render/review/acceptance, 0/300 unselected-history read counts, next-run new-byte visibility, and retained live input/consent guards. Never certify reuse from incomplete dynamic/provider-derived dependencies; separately verify A3's application identity, retained scan sources and actual-page/browser checkout and packaged parity without claiming a frozen JavaScript module graph. Verify custom no-identity rendering/review, changed-identity invalidation, late-declaration refusal, inside-root capture, and fixed outside-root config `content` exclusion with zero admitted-operation reads, no review reuse even with supplied identity, and the specified redacted diagnostic/output difference. No current-page shortcut may bypass that required review.
 - [ ] <a id="ac-22e"></a>**AC-22e** Stale consent or operation identity cannot replace output. **Planned check:** Producer receipt regression.
 - [ ] <a id="ac-22f"></a>**AC-22f** Output/tree/recipe and staged fresh or already-governed cache acceptance share the guarded same-layout page or complete layout-window transaction; ungoverned ordinary file caching remains immediate. **Planned check:** SQLite rollback/reopen boundaries and concurrent fresh/ordinary exact-key CAS.
 - [ ] <a id="ac-22g"></a>**AC-22g** Partial success cannot certify untouched owners or missing page coverage. **Planned check:** Mixed-evidence and completed-attempt counterexamples.
