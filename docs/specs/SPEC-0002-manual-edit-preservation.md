@@ -558,8 +558,9 @@ workstream; this amendment adds no timecode authorship policy.
 
 The supplied reply settles the four original product questions. Technical review
 must check merge invalidation evidence, generated-version restore eligibility and
-all existing UI/API entry points. Auxiliary copy below is concrete draft wording
-for review; exact Elias quotations are identified. Reviewer gates remain in [INDEX](INDEX.md); this ledger is not approval.
+all existing UI/API entry points. Auxiliary wording and exact Elias quotations
+are identified below; their acceptance is recorded in the approval section above.
+Implementation and final merge-candidate review gates remain in [INDEX](INDEX.md).
 
 ### Existing controls and exact wording
 
@@ -574,7 +575,7 @@ application changes ship in this documentation PR.
 additions/adaptations are the rerun title/description/group headings; zero-work
 sentence; Re-render tooltip; Revert description and unsafe-baseline message;
 same-page merge variants; history/sibling sentences; supported and unsupported
-recovery lines; replacement for “cannot be undone”; and layout-switch disclosure,
+recovery lines; replacement for “cannot be undone”; and the original layout-rebuild disclosure,
 manual-page list and unknown-count lines; and the three new auxiliary strings
 **“This page is empty and will be re-rendered automatically.”**,
 **“This page is empty. Run Storyboard to render it again. Previous versions stay in history.”**,
@@ -583,12 +584,14 @@ Their placement/behavior is defined below; none is an Elias quotation. The new
 layout-exception reason in §D, **“To change this book’s layout, use Save & Re-run.”**,
 was additional technical wording beyond the 12 December copy acceptance; Elias
 explicitly accepted it in the 21 December sign-off linked above.
-The exact Elias checkbox/section-warning/cross-page-merge quotations are labeled;
+The exact Elias checkbox/section-warning/cross-page-merge quotations and the
+21 December layout-switch cost line are labeled; the latter is his supplied
+quotation added after the 12 December wording acceptance.
 existing **“Edited manually”**, button and loading/error strings are reused.
 Added in the 12 December session: **“Tick a box above to regenerate those pages.”**,
 **“Revert to last generated version”** and the version labels **“edited”** /
-**“generated”**. On 12 December Elias accepted the wording of this table as it
-now stands, after five plain-language changes that are applied here: the
+**“generated”**. On 12 December Elias accepted the then-current table wording,
+after five plain-language changes that are retained here: the
 no-provider merge line, the fixed-layout merge line, the Revert description,
 the layout-switch sentence and the three lines that said “no rendering”.
 
@@ -1132,7 +1135,9 @@ semantic rendering uses Sectioning node IDs. [`text-catalog.ts`](../../packages/
 and [`output-catalog.ts`](../../packages/pipeline/src/output-catalog.ts) derive page-text
 outputs by those IDs. Saved quiz questions/options use quiz-owned IDs, and glossary
 terms/definitions use glossary-owned IDs; the same catalog builder retains those
-separate entries. They are not added to the page-text regeneration warning.
+separate entries. Their source freshness can still change with rendered content,
+but their IDs do not acquire the same page-text Missing consequence; they are not
+added to that regeneration warning.
 Stored TOC entries and titles are retained: [`toc-generation.ts`](../../packages/pipeline/src/toc-generation.ts)
 records section/chapter references and [`packaging/web.ts`](../../packages/pipeline/src/packaging/web.ts)
 resolves navigation against current sections, retaining unmatched headings without a
