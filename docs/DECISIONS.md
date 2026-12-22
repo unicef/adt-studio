@@ -35,7 +35,7 @@ ADR 024 belongs to merged [SPEC-0001 / PR #879](https://github.com/unicef/adt-st
 25. [Sectioning generation preferences, scoped reset and per-page publication](#025-sectioning-mode-changes-preserve-content-and-gate-rendering)
 
 <!-- ADR-026 is reserved by #886. -->
-27. [Prompt overrides use writable roots and versioned selections (proposed)](#027-prompt-overrides-use-writable-roots-and-versioned-selections)
+27. [Prompt overrides use writable roots and versioned selections (accepted)](#027-prompt-overrides-use-writable-roots-and-versioned-selections)
 28. [Per-element authored fields with no catalog home live in their own versioned node](#028-per-element-authored-fields-with-no-catalog-home-live-in-their-own-versioned-node)
 
 ---
@@ -1112,7 +1112,7 @@ work remains with SPEC-0010.
 
 ## 027: Prompt overrides use writable roots and versioned selections
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-09-22
 **Spec**: [SPEC-0011](specs/SPEC-0011-prompt-persistence.md)
 **Issues**: #629
@@ -1129,7 +1129,7 @@ Keep bundled prompts read-only. Save immutable prompt versions in book-local or 
 
 Clients must supply selection revisions and preserve drafts on conflict. Migration and writer contention must not prevent startup, valid committed reads or stage/CLI runs from coherent committed inputs. Global recovery is exposed in Settings → Prompts. Recover proven-dead ownership without time-based lock theft and provide preservation-first recovery for ambiguous ownership. Reset retains history; failed pointer publication cannot activate orphan versions. Migration and deployment roots must be explicit, while template lookup remains tied to bundled resources. No prompt database or new permission system is introduced.
 
-This ADR remains proposed: @rechkunov agreed with D1–D4 subject to additions in [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054), and final re-review is pending. No implementation acceptance criterion is satisfied by publishing it. The spec owns the revised 19-criterion acceptance map. Product questions Q1–Q4 are answered; the revised contract still needs technical re-review. Windows real-machine steps 1–5/6a gate D merge; combined D+S step 6b gates release with separately scoped Models/Speech persistence. Installer-only rescue may ship first with its own upgrade evidence. Existing invariant-registry checks remain as documented; new enforcement belongs to the implementing change.
+Accepted with [technical approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6445677276) and [product approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6449051737) at `6b78db760`. No implementation acceptance is implied. The spec owns 19 criteria and the recorded clarifications. Packaged Windows steps 1–5/6a gate D merge (Sandbox/VM acceptable); before release require real-PC/in-app-update evidence and combined D+S step 6b. Installer-only rescue needs its own upgrade evidence. Concrete layout remains provisional; checkers land with implementation.
 
 ### Alternatives Considered
 
@@ -1225,7 +1225,7 @@ authoritative store for that input; it is not a generated output, so it does not
 | 023 | Visual QA + debug screenshots | Screenshot-based refinement + file-backed debug images | Structural-only validation, DB BLOB storage |
 | 024 (proposed) | Downstream freshness | Catalog-based input signatures and scoped regeneration with existing caching | Whole-stage clearing, universal section flags, general dependency graph |
 | 025 (proposed) | Sectioning generation preferences and publication | Scoped versioned reset; ordinary per-page publication; shared ownership and coverage | Persisted mode gates, automatic replacement, all-run buffering |
-| 027 (proposed) | Prompt persistence | Writable book/global roots, immutable selections and revision-checked mutations; recoverable writer ownership | Bundled-directory writes, destructive Reset, database replacement |
+| 027 (accepted) | Prompt persistence | Writable book/global roots, immutable selections and revision-checked mutations; recoverable writer ownership | Bundled-directory writes, destructive Reset, database replacement |
 | 028 | Per-element authored fields with no catalog home | Dedicated versioned artifact, never a catalog output | Store in the derived text catalog |
 
 ---

@@ -1,9 +1,6 @@
 # SPEC-0011 delivery record
 
-Updated 2026-12-21. Owner: @ksokolovic. Review and coordination requested from
-@rechkunov. This record accompanies the
-[spec-only #887](https://github.com/unicef/adt-studio/pull/887); D1–D4 have conditional agreement in [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054),
-with final re-review of the revised contract pending. Q1–Q4 are now answered; see the [transition contract](SPEC-0011-transition.md). No application acceptance criterion is closed by this PR.
+Owner: @ksokolovic. Review/coordination: @rechkunov. [Technical approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6445677276) and [product approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6449051737) were given on 21 December for `6b78db760`. This spec-only recording revision incorporates their clarifications and separately identifies later additions awaiting technical reapproval in the specification’s decision record. No application acceptance criterion is closed.
 
 ## Preserved implementation and attribution
 
@@ -34,12 +31,12 @@ October merge `0d0da755`: it also brings in the obsolete SPEC-0010 stack.
 ## Landing sequence and evidence ownership
 
 Implementation preparation uses the revised contract on current `develop`, with focused
-PRs and non-author review. Local B/C work may proceed during spec re-review; production activation and merge still require the applicable approvals. A source commit is a lead to inspect, not an instruction
+PRs and non-author review. Local B/C work may proceed while this recording revision receives technical reapproval; production activation and merge still require the applicable approvals. A source commit is a lead to inspect, not an instruction
 to overwrite the current file. All implementation/evidence remains pending.
 
 | Slice | Tracked work | Reusable source / completion gate |
 |---|---|---|
-| A: spec decisions | #887 | SPEC-0011, ADR 027, INDEX, proposed checkers; D1–D4 reviewed by @rechkunov |
+| A: spec decisions | #887 | Approved SPEC-0011, ADR 027 and INDEX; future checker coverage only, no checkers added here |
 | B: primitives and recovery | [#1366](https://github.com/unicef/adt-studio/issues/1366) | `929d73f2b`, `7b00c8ba3`, `81f12d80e`; publication/recovery tested without enabling production writes |
 | C: readers and roots | [#1367](https://github.com/unicef/adt-studio/issues/1367) | `929d73f2b`, current `develop` callers; resolver and fingerprint/consent parity before writer activation |
 | D: migration and mutations | [#1368](https://github.com/unicef/adt-studio/issues/1368) | `eee707bc4`, `52ab2ce81`, `929d73f2b`, `8f5e3ade0`; migration plus strict revisions and essential client/recovery behavior together |
@@ -68,8 +65,8 @@ the exact tested head, current CI, platform scope, reviewer and unresolved limit
 | S-1–5 | Separate durable Models/Speech slice, required in D release |
 
 Close #629 only after D + E demonstrate its user-facing acceptance as refined by the subsequent minimal-UI decisions.
-Closing #644 retires duplicate work; merging #887 approves the spec. Neither
-event establishes feature delivery. SPEC-0011 stays in progress until every AC
+Closing #644 retires duplicate work; merging #887 lands the approved spec. Neither
+event establishes feature delivery. Implementation delivery stays in progress until every AC
 has evidence; `verified` belongs to release acceptance.
 
 ## Windows acceptance ownership and handoff
@@ -78,9 +75,11 @@ AC-15's Windows quit/crash/relaunch check belongs to slice D (#1368), **before t
 slice merges into develop**. **Executor: Guillermo Bergengruen
 (@gbergengruen)**.
 Delivery owner: @ksokolovic. Review and staging-build coordination: @rechkunov.
-Guillermo confirmed Windows 11 build 26200 and expected steps 1–5 within two working days of staging artifacts. Alexey subsequently added step 6. The final handoff distinguishes steps 1–5/6a and AC-19 counts/timings for D merge from step 6b on D+S for release; Guillermo is the named Windows executor for both, with expanded scope/scheduling explicitly confirmed at artifact handoff; the initial availability statement is not evidence those checks have run. @rechkunov coordinates scheduling and records any
+Guillermo confirmed all expanded Windows work; the two-working-day estimate covers steps 1–5 only, not 6a/6b or timings. Agree the remaining schedule at artifact handoff. His baseline used Sandbox guest build 26100 on Windows 11 host build 26200. Alexey subsequently added step 6. The final handoff distinguishes steps 1–5/6a and AC-19 counts/timings for D merge from step 6b on D+S for release; Guillermo is the named Windows executor for both, with expanded scope confirmed in his review and remaining scheduling agreed at artifact handoff; the initial availability statement is not evidence those checks have run. @rechkunov coordinates scheduling and records any
 explicitly agreed reassignment; an unavailable executor never becomes a passed
 or silently waived check.
+
+Sandbox or VM execution of the packaged candidate qualifies for the D merge gate. Before release, require one real Windows PC run including the in-app update button. @ksokolovic supplies the deterministic packaged writer-gate helper for steps 2–3; @rechkunov coordinates the matching stable-identity/higher-version candidate artifacts for 6a. Proposed artifact supplier: @rechkunov, to confirm at technical reapproval; record the confirmed supplier and both handoffs in #1368 before scheduling the run.
 
 The executor uses a Windows staging build of the actual D candidate, following
 the staging-build approach used by #796, and records the build/artifact URL,
@@ -98,7 +97,9 @@ commit, Windows version, executor and observed results in #1368:
    Verify the known-live/same-host unverifiable-live PID refusal and useful retry guidance.
 5. Verify no live/paused writer is stolen, no old cleanup deletes a new lock, and
    all previously selected versions remain available. Record failures explicitly.
-6a. **D prompt merge gate:** Start with an actual installed previous release, save global and book prompts, then upgrade through both silent `--updated /S` and interactive paths. Separately upgrade candidate → same source SHA with higher `APP_VERSION`. Verify UTF-8 text in editor/API, selected history, actual logged/sent prompt, and preserved selected prompt versions. Match stable installer identity so this replaces the old installation; record version, app ID/GUID, install path and artifact identity. A beta installed alongside stable does not pass. If an intervening pre-D rescue release ships, preserve snapshots across it and verify their D consumption; do not confuse temporary pre-D fallback with permanent loss.
+6a. **D prompt merge gate (per-user default and custom folders):** Start with an actual installed previous release, save global and book prompts, then upgrade through both silent `--updated /S` and interactive paths. Separately upgrade candidate → same source SHA with higher `APP_VERSION`. Verify UTF-8 text in editor/API, selected history, actual logged/sent prompt, and preserved selected prompt versions. Match stable installer identity so this replaces the old installation; record version, app ID/GUID, install path and artifact identity. A beta installed alongside stable does not pass. If an intervening pre-D rescue release ships, preserve snapshots across it and verify their D consumption; do not confuse temporary pre-D fallback with permanent loss.
+
+Include the all-users check in D merge evidence: verify the released build’s global Save refusal first (the product-approved “nothing to rescue” baseline), then test D global Save as a normal user. Record any counterexample; no unsupported loss is silently accepted.
 
 6b. **D release gate with S:** Repeat both upgrade legs on the combined D+S candidate with saved Models/Speech choices; verify UI values and actual resolved runtime settings under S-1–5. This does not require S to be in D’s individual PR, but the combined result is required before their release.
 
@@ -136,11 +137,11 @@ copy or its model-selection semantics is not silently included here.
 
 ## Remaining review and implementation gates
 
-Product decisions are incorporated in the [51-item map](SPEC-0011-acceptance-map.md), including the answers to all four consolidated questions. Obtain Alexey's technical re-review and Elias's final approval of this coherent revision, then record actual approvals in spec/INDEX/ADR. Old-head approval and CI do not approve the changed contract. No repeat product question is needed for settled choices.
+Product decisions are incorporated in the [51-item map](SPEC-0011-acceptance-map.md), including the answers to all four consolidated questions. Alexey and Elias approved the coherent revision at `6b78db760`; approvals are recorded in spec/INDEX/ADR. Their recording clarifications are incorporated here; later technical additions are identified in the specification’s approval-scope record and require exact-head technical reapproval. Implementation changes still require their own review and CI. No repeat product question is needed for settled choices.
 
 The minimal dependency graph is R0 → R → D upgrade candidate, without requiring D implementation before R ships; B (inactive primitives) → C (compatible readers/capture) → D (activation plus essential clients/recovery), with S (Models/Speech storage) parallel but mandatory in D's release; E (presentation/history acceptance) and F (receiver baseline/freshness completion) follow their actual runtime dependencies. C does not activate the changed precedence on its own. The separate shipped-update SPEC-0001 amendment follows D/S; #1375 marker UI remains separate. R0’s manifest must be frozen with D-compatible consumer fixtures before R's first release. If D merges first, @ksokolovic owns a release hold until S is merged and combined 6b/S-1–5 passes, with @rechkunov coordinating evidence. No implementation slice merges merely because #887 lands.
 
-The [transition contract](SPEC-0011-transition.md) records the reviewed-design targets for collision-safe rescue and Settings. The installer owner must confirm the concrete physical root/serialization; those are technical coordination items, not unanswered Elias product gates. Create bounded trackers for S and the later freshness amendment after duplicate search, and supersede operative acceptance in #1366/#1367/#1368/#1369/#629 while preserving historical reports. This document does not claim those external updates are done.
+The [transition contract](SPEC-0011-transition.md) records the proposed concrete interface targets for collision-safe rescue and Settings. The installer owner must confirm the concrete physical root/serialization; those are technical coordination items, not unanswered Elias product gates. Create bounded trackers for S and the later freshness amendment after duplicate search, and supersede operative acceptance in #1366/#1367/#1368/#1369/#629 while preserving historical reports. This document does not claim those external updates are done.
 
 Carry [the 13 December technical review](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6316378476)
 into C/E: derive task inheritance and associated prompts from `STEP_TASK_MODEL_TARGETS`,
@@ -192,4 +193,10 @@ attached to their old commits and must be replaced by current slice evidence.
 
 The released Windows baseline demonstrating lost global prompts/default-model/Speech settings is diagnostic evidence, not candidate acceptance. Idle force-kill is not kill-during-write. The platform ledger must distinguish real-PC packaged run, actual updater-button path, silent/manual installer, all-users installation and macOS; do not infer one from another. Initial macOS loss is accepted only with documented backup/release guidance; post-D upgrades retain edits.
 
-#1370 graceful shutdown stays non-blocking; #1374 automation owned separately cannot replace the real-machine gate. Old-template required-input failures belong to #1015/#1359. Only #1304 item 2 model/effort alignment belongs to C. Collapse UI and #958/#849 speech behavior remain separate. #1312/#1313 own frozen Storyboard receipts/recipes and must coordinate selection-revision consent with C/D.
+#1370 graceful shutdown stays non-blocking; #1374 automation owned separately cannot replace the packaged Sandbox/VM merge gate or real-PC/in-app-update pre-release gate. Old-template required-input failures belong to #1015/#1359. Only #1304 item 2 model/effort alignment belongs to C. Collapse UI and #958/#849 speech behavior remain separate. #1312/#1313 own frozen Storyboard receipts/recipes and must coordinate selection-revision consent with C/D.
+
+## Recording-revision acceptance additions
+
+AC-12/13/L01 includes consent surviving only a proved equivalent migration (same family choice and bytes), and refusal after managed Save/Restore/Use default including A→B→A. AC-19 adds the dynamic-include 1/20 edited-family fixture: state and measure the bound for this case, reporting selected-source inventory/probe cost separately for Alexey’s judgment; history independence alone does not establish it. Deterministic counts remain required and five-run macOS/Windows timings support Alexey’s judgment; expanded Windows timing dates are agreed at artifact handoff.
+
+D’s mixed-version fixture uses a released stable build and D beta against one shared books folder. An enforced incompatibility or scoped conflict must prevent silent legacy Save loss; the engineering mechanism remains to be reviewed before activation. Docker disclosure/backup and persistent S overlay, Linux AppImage/deb unverified status, and out-of-scope global render templates are explicit in the transition contract. No platform test is claimed by this recording revision.

@@ -1,25 +1,31 @@
 ---
 id: SPEC-0011
 title: Explicit prompt scope and durable prompt persistence
-status: in-review
+status: approved
 owner: "@ksokolovic"
-approvers: []
+approvers: ["@rechkunov", "@elasticsounds"]
 decision_review:
   reviewer: "@rechkunov"
-  date: 2026-12-12
-  source: "https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054"
+  date: 2026-12-21
+  source: "https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6445677276"
   decisions: [D1, D2, D3, D4]
-  outcome: agreed-subject-to-additions
-  final_approval: pending-re-review
+  outcome: approved
+  final_approval: recorded
+  approved_head: "6b78db760819ca06313362f625a6c7984c1d9f85"
+product_review:
+  reviewer: "@elasticsounds"
+  date: 2026-12-21
+  source: "https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6449051737"
+  outcome: approved
 windows_acceptance_executor: "@gbergengruen"
 issues: ["#629"]
 prs: ["#887"]
 adr: "docs/DECISIONS.md#027-prompt-overrides-use-writable-roots-and-versioned-selections"
 created: 2026-09-22
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
-## Decision under review
+## Approved decision
 
 The book prompt editor preserves one active user edit across model changes and uses a minimal contextual edit/default control. Saved overrides are immutable, versioned files in a writable book or global override directory; bundled application prompts remain read-only. Save, reset and version selection have one conflict-safe persistence contract, and every production caller resolves the same effective template.
 
@@ -102,7 +108,9 @@ Validate names, model/candidate identity, book labels, content and version selec
 
 ### Durable publication, reset and history
 
-A durable format/state marker is **per book family**, and per canonical `(logical family, exact model key or generic)` candidate for globals, not a whole-root initialization flag. The first committed new-format family namespace publishes its marker and selection state together; temporary preparation directories are not committed namespaces. A family with no committed namespace uses legacy projection, while a present namespace with a missing/corrupt marker or state-specific payload is an error. Saving one family never marks unrelated families initialized. Each book family has a state `legacy`, `materialized` (selected version or explicit inherit), or `unresolved`; global state is per candidate. State, root identity and monotonic selection generation participate in revisions. Before a namespace exists, a legacy revision binds the captured legacy inputs and absence of that namespace; the first managed Save/Restore/Use default publishes a new namespace generation and invalidates legacy consent. Managed A→B→A mutations are detectable; unrecorded external historical ABA cannot be reconstructed from equal bytes and is not claimed detected. A materialized state requires a valid selected-version or inherit payload. An unresolved state instead requires a validated immutable compatibility snapshot of the effective per-model selections; readers use that snapshot, not fresh latest-history discovery. Missing/corrupt state-specific payloads are errors, never reinterpreted as legacy. An unresolved family is a scoped migration conflict, not an activated family edit; explicit Save/Restore/Use default resolves it. The cross-model guarantee applies to materialized selections. These state semantics are settled before B schemas/tests; C implements the read projection and D activates it.
+A durable format/state marker is **per book family**, and per canonical `(logical family, exact model key or generic)` candidate for globals, not a whole-root initialization flag. The first committed new-format family namespace publishes its marker and selection state together; temporary preparation directories are not committed namespaces. A family with no committed namespace uses legacy projection, while a present namespace with a missing/corrupt marker or state-specific payload is an error. Saving one family never marks unrelated families initialized. Each book family has a state `legacy`, `materialized` (selected version or explicit inherit), or `unresolved`; global state is per candidate. State, root identity and monotonic selection generation participate in revisions. Before a namespace exists, a legacy revision binds the captured legacy inputs and absence of that namespace; the first managed Save/Restore/Use default publishes a new namespace generation and invalidates legacy consent. Pure equivalent migration follows the narrowly defined consent translation below. Managed A→B→A mutations are detectable; unrecorded external historical ABA cannot be reconstructed from equal bytes and is not claimed detected. A materialized state requires a valid selected-version or inherit payload. An unresolved state instead requires a validated immutable compatibility snapshot of the effective per-model selections; readers use that snapshot, not fresh latest-history discovery. Missing/corrupt state-specific payloads are errors, never reinterpreted as legacy. An unresolved family is a scoped migration conflict, not an activated family edit; explicit Save/Restore/Use default resolves it. The cross-model guarantee applies to materialized selections. These state semantics are settled before B schemas/tests; C implements the read projection and D activates it.
+
+**Consent across first materialization:** a migration alone may translate legacy consent to the resulting namespace only when it proves the same logical family choice and exactly the same effective bytes as the legacy projection the user confirmed, with no intervening managed selection change. A structural namespace/revision change alone must not force an otherwise identical first Retry/Replace to fail once. A changed winner/content, unknown equivalence, or managed Save/Restore/Use default still requires fresh consent; matching bytes alone cannot excuse those user actions. This translation changes only the prompt namespace revision check; all existing dependency and replacement guards still apply, including when migration retains an unresolved compatibility snapshot. Test both the equivalent-migration and managed A→B→A cases through the admission/API boundary.
 
 Create a new immutable version with exclusive creation, then atomically publish the selection pointer in the same directory. Report success only after the durable version and selection are readable through the normal resolver. Failure before pointer publication leaves the old selection active. Unselected orphan version files must not become current just because they sort latest.
 
@@ -174,7 +182,7 @@ Docker defaults must place global overrides on persistent writable storage; docu
 | PR #644 | Superseded; preserve attribution and carry all four reviewed gaps into the implementation tests. Closure does not close #629. |
 | SPEC-0001 | Prompt-content changes are consumed as freshness inputs; this spec does not build a second invalidation engine. |
 
-The proposed decision is recorded in [ADR 027](../DECISIONS.md#027-prompt-overrides-use-writable-roots-and-versioned-selections). Human ratification remains pending. Historical implementation evidence is linked from the [delivery record](SPEC-0011-delivery.md); this spec-only PR makes no current implementation or release acceptance claim.
+The approved decision is recorded in [ADR 027](../DECISIONS.md#027-prompt-overrides-use-writable-roots-and-versioned-selections). Technical and product approvals are recorded below; implementation acceptance remains pending. Historical implementation evidence is linked from the [delivery record](SPEC-0011-delivery.md); this spec-only PR makes no current implementation or release acceptance claim.
 
 ## Acceptance criteria
 
@@ -192,12 +200,12 @@ The proposed decision is recorded in [ADR 027](../DECISIONS.md#027-prompt-overri
 - [ ] AC-12 API, stage, targeted edit, agent, image and regular/bounded CLI use the same captured effective inputs with source/selection/shipped-or-unknown provenance; destructive consent binds selection revision including Save/Restore A→B→A independently of cache identity.
 - [ ] AC-13 User effective template/include changes affect actual consumers and caches without generation on Save or mislabeling in-flight work. P04 reactivated edits are assessed explicitly; later shipped-only accepted-current policy is separately amended after D.
 - [ ] AC-14 Idempotent migration retains all source history, deterministic legacy winners and ambiguous copies, handles collisions/newer targets, and is tested from a real installed-release upgrade with the accepted initial macOS limitation explicit; ordinary reads never migrate.
-- [ ] AC-15 Desktop/Docker work with read-only bundles and persistent volumes. Guillermo runs Windows steps 1–5 and 6a on the actual D candidate, recording artifacts/head and prompt results for steps 1–6a in #1368 BEFORE D merges into develop. Installer rescue shipping earlier requires its own upgrade evidence before that release. Separate Settings criteria S-1–5 and step 6b pass on the combined D+S candidate before D’s release.
+- [ ] AC-15 Desktop/Docker work with read-only bundles and persistent volumes. Guillermo runs Windows steps 1–5 and 6a on the actual D candidate (Windows Sandbox or a VM is acceptable for this merge gate), recording artifacts/head and prompt results for steps 1–6a in #1368 BEFORE D merges into develop. Installer rescue shipping earlier requires its own upgrade evidence before that release. Before release, require one real Windows PC run including the in-app update button, plus Settings criteria S-1–5 and step 6b on the combined D+S candidate. Step 6a covers per-user default/custom folders; the D merge evidence also includes an all-users global Save check, preceded by a released-build global Save baseline check.
 - [ ] AC-16 Changing override roots leaves bundled render-template lookup intact.
 - [ ] AC-17 Archive/import and merged-back parts retain book edits/history and actual sent-prompt provenance; sender-current evidence allows a receiving-host baseline, sender-stale remains stale, unknown/conflicting evidence is conservative, and later user edits still invalidate consumers.
 - [ ] AC-18 All new editor/errors are translated in all supported locales from `apps/studio/src/i18n/locales.ts` (currently `en`, `pt-BR`, `es`, `fr`, `sq`, `uk`); no new dependencies are added.
 
-- [ ] AC-19 Prompt I/O is bounded by captured relevant inputs, not page/language/history count; startup/Library do zero per-book work. Deterministic counts and cached real-book five-run medians on macOS/Windows are supplied for Alexey’s judgment.
+- [ ] AC-19 Prompt I/O is bounded by captured relevant inputs, not page/language/history count; startup/Library do zero per-book work. Include a dynamic include in a book edit with 1/20 edited families: state and measure the bound for that case, reporting selected-source inventory/probe operations separately for Alexey’s judgment; history independence alone does not establish the bound. Deterministic counts and cached real-book five-run medians on macOS/Windows are supplied for Alexey’s judgment.
 
 ## Test plan
 
@@ -221,6 +229,9 @@ Named regressions are mandatory, not replaced by resolver unit tests:
 - New Save/Restore APIs change selection A → B → A between consent and execution; reject stale destructive consent while allowing content cache reuse and ordinary admitted runs to finish safely.
 - Counts: 1/20 pages, 1/3 languages, 0/300 history; status ≤ develop, no status locks/migration/history; startup/Library zero per-book prompt operations. Cache-hit real-book stage/status five-run medians on macOS and Windows include environment, base/head and relevant operations. Publish proof in the implementation PR for Alexey’s judgment.
 - Legacy generic book file equal to shipped generic text plus a shipped Sol variant: retain unknown provenance, choose book text after activation and classify actual changes under P04. Check whether old releases created such files automatically before C activation; record any resulting compatibility impact for technical review.
+- Dynamic include in a saved book prompt with 1 versus 20 edited families and 0/300 history: count file operations and report any selected-source inventory/probing cost separately. State the measured bound for this case, including scaling with edited-family count, for Alexey’s judgment; history independence alone does not establish it.
+- Equivalent legacy materialization preserves consent only with the same family choice and bytes; Save/Restore/Use default still invalidates it, including A→B→A.
+- Pre-D stable opens the same book folder after D materializes a family and saves a prompt: D must prevent that unsafe write through enforced compatibility, or detect/preserve the legacy change and expose a scoped conflict, never silently ignore it. Include stable and D beta on one machine and one shared books folder.
 - Mid-run unrelated Captions Save and Global prompts Save do not invalidate a captured safe Storyboard run; repeat with 300 versions. #1312 owns removing broad directory receipts before its merge; #1313 uses that same resolved snapshot. These are separate implementation owners.
 
 The [51-item coverage map](SPEC-0011-acceptance-map.md) retains every product/review obligation and its owning slice. The [transition contract](SPEC-0011-transition.md) adds concrete installer/Settings boundaries and tests.
@@ -231,30 +242,30 @@ Historical green CI and the API-target Docker build do not certify these current
 
 The [delivery record](SPEC-0011-delivery.md) owns the exact source preservation, issue/PR mapping and review checklist. Review budget: about 1,000 changed lines per PR; measure the actual diff and split coherent behavior or obtain a reasoned exception rather than separating essential tests.
 
-1. **A — this PR:** review SPEC-0011/ADR 027; record actual approval in the spec and INDEX only after it is given.
+1. **A — this PR:** SPEC-0011/ADR 027 approvals are recorded; merge and implementation acceptance remain separate.
 2. **B — primitives/recovery ([#1366](https://github.com/unicef/adt-studio/issues/1366)):** schemas, immutable publication and safe ownership/recovery, tested but not yet enabled in production.
 3. **C — reader/root parity ([#1367](https://github.com/unicef/adt-studio/issues/1367)):** all consumers and existing fingerprint/consent readers understand the new format; preserve legacy reads and bundled template lookup. Do not activate new-format writes before every matching reader is ready.
 4. **D — migration/mutations ([#1368](https://github.com/unicef/adt-studio/issues/1368)):** activate writable roots and controlled migration; enforce loaded revisions with all client revision plumbing, essential draft/error behavior and translated recovery UX in the same slice. Never release strict 428 enforcement without compatible clients.
 5. **E — editor completion:** minimal contextual edit/default controls, history and navigation acceptance, all supported locales. D + E close #629 only after its user-facing acceptance, refined by the later minimal-UI decisions, passes.
-6. **F — freshness/portability completion ([#1369](https://github.com/unicef/adt-studio/issues/1369)):** finish AC-13 and AC-17 using current shared APIs. A temporary warning-only remainder needs a named issue/owner and cannot silently certify output freshness. Keep SPEC-0011 in progress until all ACs are evidenced.
+6. **F — freshness/portability completion ([#1369](https://github.com/unicef/adt-studio/issues/1369)):** finish AC-13 and AC-17 using current shared APIs. A temporary warning-only remainder needs a named issue/owner and cannot silently certify output freshness. Keep implementation delivery in progress until all ACs are evidenced; specification approval is separate.
 
 R0/R are a separate installer track: freeze the shared rescue schema/fixtures (R0), implement pre-uninstall rescue (R), then include R in D's actual upgrade candidate. R may ship before D with its own evidence. S is separate durable Models/Speech storage with S-1–5 acceptance. These are named in the delivery table; issue drafts remain unpublished. A release containing D is held until S is merged and combined step 6b passes; @ksokolovic owns that release hold with @rechkunov coordinating evidence. This does not prevent local implementation or technical review.
 
 Each implementation PR updates the spec/INDEX and its AC evidence. #887 merging means the specification landed, not that the feature shipped. #644 is closed unmerged with attribution and preserved source recorded; leave #629 open until D/E acceptance. No application merges are authorized by specification approval alone.
 
-Rollback retains migrated roots, immutable versions/selections and legacy sources. A binary unable to read new selections needs an explicit compatibility path; preserve readable committed content and disable unsafe edits rather than deleting data or restoring destructive Reset. Root configuration remains an operational setting, not another user-selectable persistence mode.
+D must enforce the [mixed-version compatibility requirement](SPEC-0011-transition.md#mixed-version-book-compatibility) before activating materialization; a released old binary cannot be assumed to understand new selections. Rollback retains migrated roots, immutable versions/selections and legacy sources. A binary unable to read new selections needs an explicit compatibility path; preserve readable committed content and disable unsafe edits rather than deleting data or restoring destructive Reset. Root configuration remains an operational setting, not another user-selectable persistence mode.
 
-## Decision record and final re-review
+## Decision record and approval scope
 
-In [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054), **@rechkunov agreed with D1–D4 subject to the listed additions**. This revision records that decision accurately in the front matter and adds the behavior below. The review was `COMMENTED`, not `APPROVED`; `status: in-review`, `approvers: []` and ADR 027's proposed status remain until final human re-review. The earlier 16 December date was a proposed review target, not a missed approval or automatic acceptance.
+[Alexey’s technical approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6445677276) and [Elias’s product approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6449051737) approve `6b78db760` on 21 December. This recording revision incorporates their two technical clarifications and three platform decisions. It also records the subsequent mixed-version requirement/fixture, released-build all-users baseline, and Linux/global-template dispositions requested by Guillermo and Alexey; these additions await technical reapproval on this revision and are not attributed to the approval of `6b78db760`. The concrete Settings path and artifact supplier remain proposals. Specification approval does not establish runtime delivery, installer acceptance or approval of future implementation commits. The [earlier conditional review](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054) remains historical evidence.
 
 | Decision | Agreed direction and added contract | Final state |
 |---|---|---|
-| D1: scopes, precedence and model feedback | Two persisted scopes and active book-family edit precedence; selected model is the effective task model with configured task inheritance before default fallback, including shared reviewer prompts; task/default divergence fixtures in AC-3/4. | Product direction settled; revised contract awaits technical re-review |
-| D2: mutation/client compatibility | Required target revisions for every write, including Create prompt files; explicit variant creation is not an inherited-identical no-op; independently atomic copy loop retains and reports partial results. | Product direction settled; revised contract awaits technical re-review |
-| D3: shared-root recovery and migration | Proof-based dead-owner recovery; global recovery in Settings → Prompts; stage/CLI runs proceed from coherent valid committed inputs despite a stranded prompt lock, without weakening book admission/publication. | Product direction settled; revised contract awaits technical re-review |
-| D4: bounded delivery and platform acceptance | B/C remain minimal preparation for D, where the live Save failure is fixed; Windows executor is Guillermo Bergengruen (@gbergengruen); @rechkunov coordinates review and the staging-build handoff; no unverified platform is called accepted. | Product direction settled; revised contract awaits technical re-review |
+| D1: scopes, precedence and model feedback | Two persisted scopes and active book-family edit precedence; selected model is the effective task model with configured task inheritance before default fallback, including shared reviewer prompts; task/default divergence fixtures in AC-3/4. | Approved specification; implementation/evidence pending |
+| D2: mutation/client compatibility | Required target revisions for every write, including Create prompt files; explicit variant creation is not an inherited-identical no-op; independently atomic copy loop retains and reports partial results. | Approved specification; implementation/evidence pending |
+| D3: shared-root recovery and migration | Proof-based dead-owner recovery; global recovery in Settings → Prompts; stage/CLI runs proceed from coherent valid committed inputs despite a stranded prompt lock, without weakening book admission/publication. | Approved specification; implementation/evidence pending |
+| D4: bounded delivery and platform acceptance | B/C remain minimal preparation for D, where the live Save failure is fixed; Windows executor is Guillermo Bergengruen (@gbergengruen); @rechkunov coordinates review and the staging-build handoff; no unverified platform is called accepted. | Approved specification; implementation/evidence pending |
 
 Owner @ksokolovic supplies revisions; @rechkunov coordinates final review and any additional product/platform reviewer. Delivery ownership does not constitute non-author approval.
 
-The 13–18 December product decisions supersede the original model-first book behavior and label-heavy UI. Sources: [book edits](https://github.com/unicef/adt-studio/pull/887#issuecomment-7678051143), [imports](https://github.com/unicef/adt-studio/pull/887#issuecomment-7678102955), [UI](https://github.com/unicef/adt-studio/pull/887#issuecomment-7678961680), [performance](https://github.com/unicef/adt-studio/pull/887#issuecomment-7679052663), [Windows merge gate](https://github.com/unicef/adt-studio/pull/887#issuecomment-7679477263), [small points](https://github.com/unicef/adt-studio/pull/887#issuecomment-7679617372), and the later [shipped-update request](https://github.com/unicef/adt-studio/pull/887#issuecomment-7681438439). Subsequent [Q1](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817140451), [Q2](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817281984), [Q3](https://github.com/unicef/adt-studio/pull/887#issuecomment-7824460604) and [Q4](https://github.com/unicef/adt-studio/pull/887#issuecomment-7856171732) are answered; none remains a product-question blocker. Final approval of this revised document and runtime acceptance remain separate.
+The 13–18 December product decisions supersede the original model-first book behavior and label-heavy UI. Sources: [book edits](https://github.com/unicef/adt-studio/pull/887#issuecomment-7678051143), [imports](https://github.com/unicef/adt-studio/pull/887#issuecomment-7678102955), [UI](https://github.com/unicef/adt-studio/pull/887#issuecomment-7678961680), [performance](https://github.com/unicef/adt-studio/pull/887#issuecomment-7679052663), [Windows merge gate](https://github.com/unicef/adt-studio/pull/887#issuecomment-7679477263), [small points](https://github.com/unicef/adt-studio/pull/887#issuecomment-7679617372), and the later [shipped-update request](https://github.com/unicef/adt-studio/pull/887#issuecomment-7681438439). Subsequent [Q1](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817140451), [Q2](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817281984), [Q3](https://github.com/unicef/adt-studio/pull/887#issuecomment-7824460604) and [Q4](https://github.com/unicef/adt-studio/pull/887#issuecomment-7856171732) are answered; none remains a product-question blocker. Specification approval is recorded; runtime acceptance remains separate.
