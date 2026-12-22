@@ -680,5 +680,6 @@ it("reports an existing outside-root literal include as missing without reading 
   expect(capture.requests[0].missing).toEqual(["../../outside"])
   expect(capturedSourceEntries(capture)).toEqual([["0:main.liquid", "{% include '../../outside' %}"]])
   expect(capture.absentFiles).not.toContain(outside)
-  expect(read).not.toHaveBeenCalledWith(outside, "utf-8")
+  expect(read.mock.calls.some(([file]) => String(file) === path.join(prompts, "main.liquid"))).toBe(true)
+  expect(read.mock.calls.some(([file]) => String(file) === outside)).toBe(false)
 })
