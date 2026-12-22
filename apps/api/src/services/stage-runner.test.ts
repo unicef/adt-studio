@@ -2349,6 +2349,61 @@ ${speechYaml}  providers:
     expect(run.messages).toContainEqual(expect.stringContaining("2 Gemini TTS item(s) were not attempted"))
   })
 
+  it("AC-9: an empty first item does not open the gate", async () => {
+    // The first entry has nothing to say (or is served from a cache): it
+    // completes without a provider request, so it is not the probe.
+    const sent: string[] = []
+    generateSpeechFileMock.mockImplementation(async (options: {
+      textId: string
+      beforeProviderRequest?: () => Promise<void> | void
+    }) => {
+      if (options.textId === "pg001_t001") return undefined
+      await options.beforeProviderRequest?.()
+      sent.push(options.textId)
+      await slow()
+      throw noAudioError("qualifying", "finishReason=OTHER")
+    })
+
+    const run = await runGeminiSpeech("gemini-tts-empty-first", "  temperature: 0\n")
+
+    // The next entry that called the provider was the probe, and it stopped the run.
+    expect(sent).toHaveLength(1)
+    expect(run.failed.filter((f) => !f.notAttempted).map((f) => f.textId)).toEqual(sent)
+    expect(run.failed.filter((f) => f.notAttempted)).toHaveLength(1)
+    expect(run.failed.some((f) => f.textId === "pg001_t001")).toBe(false)
+  })
+
+  it("AC-9: leaves another provider and a secondary voice of another model concurrent", async () => {
+    // Primary narrator: Gemini in the known-risk configuration. Secondary
+    // narrator: OpenAI. The OpenAI requests are not gated: they are all sent
+    // while the Gemini probe is still waiting, and after it stopped its key.
+    const sent: Array<{ provider: string; textId: string }> = []
+    let openAiSentWhileProbing = -1
+    generateSpeechFileMock.mockImplementation(async (options: {
+      textId: string
+      provider: string
+      beforeProviderRequest?: () => Promise<void> | void
+    }) => {
+      await options.beforeProviderRequest?.()
+      sent.push({ provider: options.provider, textId: options.textId })
+      if (options.provider !== "gemini") return undefined
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      openAiSentWhileProbing = sent.filter((item) => item.provider === "openai").length
+      throw noAudioError("qualifying", "finishReason=OTHER")
+    })
+
+    const run = await runGeminiSpeech(
+      "gemini-tts-other-provider",
+      "  temperature: 0\n  secondary_voices:\n    en:\n      provider: openai\n      voice: alloy\n"
+    )
+
+    expect(sent.filter((item) => item.provider === "gemini")).toHaveLength(1)
+    expect(sent.filter((item) => item.provider === "openai")).toHaveLength(3)
+    expect(openAiSentWhileProbing).toBe(3)
+    // Only Gemini's unsent entries are not attempted.
+    expect(run.failed.filter((f) => f.notAttempted)).toHaveLength(2)
+  })
+
   it("AC-10: a qualifying answer on a retry ends the round and stops the run", async () => {
     const requests = geminiRequests(async (requestNumber) => {
       if (requestNumber === 1) throw new Error("Gemini TTS request failed (503): The model is overloaded.")
