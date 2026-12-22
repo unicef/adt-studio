@@ -1,4 +1,5 @@
 import { Liquid } from "liquidjs"
+import { capturedLiquidFs, isCapturedLiquidSources, type CapturedLiquidSources } from "@adt/llm"
 import { isHeadingRole, type SectionRendering } from "@adt/types"
 import { validateSectionHtml } from "./validate-html.js"
 import { validateTypographyHierarchy } from "./validate-typography-hierarchy.js"
@@ -208,11 +209,16 @@ export interface TemplateEngine {
  * Create a template engine that renders Liquid templates from a directory.
  * Plain Liquid — no custom tags (unlike the prompt engine).
  */
-export function createTemplateEngine(templatesDir: string): TemplateEngine {
+export function createTemplateEngine(templatesDir: string | CapturedLiquidSources): TemplateEngine {
+  // A capture is served as it was read; the engine never reaches the disk.
+  const captured = isCapturedLiquidSources(templatesDir) ? templatesDir : undefined
+  if (!captured && typeof templatesDir !== "string") throw new TypeError("Expected template root or a factory-issued capture")
+  if (captured?.versioned) throw new TypeError("Template engine requires a non-versioned capture")
   const liquid = new Liquid({
-    root: [templatesDir],
+    root: captured ? [...captured.roots] : [templatesDir as string],
     extname: ".liquid",
     strictVariables: false,
+    ...(captured ? { fs: capturedLiquidFs(captured) } : {}),
   })
 
   return {
