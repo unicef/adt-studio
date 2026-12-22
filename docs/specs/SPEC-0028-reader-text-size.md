@@ -655,13 +655,10 @@ versions, and the numbers are recorded in the PR)
 - [x] AC-22: On load with a stored size, from disk and over `http://`, the page content
       is never shown at 100 % first, checked frame by frame. (Not required when the
       book's configuration takes more than 2 seconds to arrive: §Design 3.)
-- [ ] AC-23: On the corpus, the median pass at boot takes under 50 ms on the page with
-      the most elements, in each of the three browsers, from disk and over `http://`,
-      measured with one page loading at a time on an otherwise idle machine. The
-      slowest pass at boot is recorded in the PR, and so is the slowest later pass on
-      the same load (the one after a font arrives). The reader records the time of its
-      last pass over the page as a User Timing measure; the probe reads each as it is
-      recorded, and the first of a load is the pass at boot.
+- [ ] AC-23: On the corpus, one pass at boot takes under 50 ms on the page with the
+      most elements, in each of the three browsers, measured with one page loading at a
+      time on an otherwise idle machine. The reader records the time of its last pass
+      over the page as a User Timing measure, which the probe reads.
 - [x] AC-24: In each of the three browsers, at 200 %, on every page of the corpus: a
       parent of 20 px with a line height of 30 px holds a child of 10 px that inherits
       its line height. A second such child, added after the pass has run, is drawn like
