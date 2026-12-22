@@ -103,7 +103,8 @@ export interface Storage {
   /** SPEC-0003 RAC-22/23, reset step 4: delete what Extract produced. One
    * transaction removes the Extract-owned node versions, every page and image
    * row and the Extract steps' run records; the files in `images/` and
-   * `.debug-images/` are deleted after it commits. Fonts, typography, the LLM
+   * `.debug-images/` (except the Add Book assistant's page images named by its
+   * kept LLM log rows) are deleted after it commits. Fonts, typography, the LLM
    * log and every file outside those two folders are kept. The caller holds the
    * writer lease and has already marked the extraction record as failed. */
   resetExtractData?(): void
