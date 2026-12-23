@@ -7,7 +7,7 @@ at `9a39d989eca1b9ecec023ddc4c0ddf58fe0161dc`, including
 That review approved head `f6ac8f60be14557fad925f14d2f0d14b97562443`.
 The original candidate composed the owned commits `40cd3ae02`, `d2c45aa7e`,
 `4ee9530cb` and `38fab2817` on `develop` at `7f24a3e9`. The current same-PR
-follow-up merges `develop` at `f3548b9232026db93b21b5e9f00fba428575d804`
+follow-up merges `develop` at `22e3f72a81b3e32245fddffb649b989671b11002`
 additively; it changes only the family schema, regression tests and evidence/map.
 
 ## PR #1413 review follow-up (2026-12-23)
@@ -46,9 +46,14 @@ the review is COMMENTED and explicitly requests a fix before approval. It is not
 implementation approval. The added regressions remain with their owning unit.
 
 The INDEX combines B1's in-progress/evidence clause with the approval-record clause
-from the still-open [#1411](https://github.com/unicef/adt-studio/pull/1411) head
-`614e9a25609413ca9fd2777d459a28dc11b9e9a7`; no other #1411 spec changes were copied
-and no merge of that PR is claimed. Dormant/B2/C/D limits below remain unchanged.
+from [#1411](https://github.com/unicef/adt-studio/pull/1411), now merged in develop.
+The additive integration at `22e3f72a81b3e32245fddffb649b989671b11002` retains all
+merged #1411 specification clauses and the B1 evidence section; the only conflict
+was the INDEX row. The store, schemas and tests are unchanged from `be467bc52`.
+The reconciled worktree passed the 26 focused tests, affected TypeScript build,
+root `pnpm typecheck` and diff check again. Other merged #1411 contract documents
+match develop exactly; persistence differs only by B1's status and evidence note.
+Dormant/B2/C/D limits below remain unchanged.
 
 ## Previous candidate validation (2026-12-22)
 
