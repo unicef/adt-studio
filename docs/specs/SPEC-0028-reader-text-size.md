@@ -326,7 +326,7 @@ above 100 the pass also writes the following, on page content only (inside
   width in the same proportion as the long text beside it, ends up a few pixels wide,
   and its glyph is drawn over that text (measured on 21 of 487 corpus pages).
 
-After layout the pass makes two corrections that depend on what it measures:
+After layout the pass makes three corrections that depend on what it measures:
 
 - A tilted or scaled box (`transform`, `rotate`, `scale`) that now sticks out of the
   page is drawn straight. If the page is still wider than at 100 %, the remaining
@@ -341,6 +341,14 @@ After layout the pass makes two corrections that depend on what it measures:
   to `none` (`transform`, `rotate`); the box's `scale` stays.
 - A box that hides its overflow and is now too short for its content grows downward:
   its height becomes automatic, with its old height as the minimum.
+- An item of a row that holds text which can wrap and is left with almost no width gets
+  a line of its own (`flex-basis: 100%` on the item, `flex-wrap: wrap` on the row). An
+  item that takes "the space left" (a flex basis of 0) beside one that grows with its
+  text is given none of the row once it may be narrower than its text: on
+  `cuaderno3/pg024_sec001` at 768 px and 175 % an instruction was 0 px wide and ran one
+  letter per line. "Almost no width" is less than half its width at 100 % and less than
+  4 times its font size. An item of a column, of a grid, or one with nothing to wrap is
+  not touched.
 
 If the page is still wider than at 100 %, the reader uses the next smaller size on that
 page, and the next, until it is not. This spec uses two terms for that. The **chosen
@@ -676,6 +684,12 @@ versions, and the numbers are recorded in the PR)
       20 px text, holding an image `3em` wide, has at 200 % a margin of 80 px, a padding
       of 40 px and an image 120 px wide: font-relative lengths follow the text, and
       nothing of the feature is written on the image.
+- [x] AC-26: Given injected measurements, inside `#content`: an item of a flex row that
+      holds text which can wrap, and that at the chosen size is narrower than half its
+      width at 100 % and than 4 times its font size, gets `flex-basis: 100%` and its
+      row gets `flex-wrap: wrap`; both are taken back at a size that does not need
+      them. An item that is narrower but keeps half its width, one as narrow as at
+      100 %, and an item of a column get neither.
 
 ## Test plan
 
@@ -696,6 +710,7 @@ versions, and the numbers are recorded in the PR)
 | AC-14 | component | `apps/adt-runtime/src/features/settings/components/TextSizeRow.test.tsx` (new) | `AC-14: is a radio group with one tab stop and arrow keys` |
 | AC-15 | component | `apps/adt-runtime/src/features/settings/components/SettingsTab.test.tsx` (new) | `AC-15: the text-size row keeps the Accessibility section visible` |
 | AC-16 | unit | reader locale test (new) | `AC-16: every locale has the text-size strings` |
+| AC-26 | unit | `text-scale.test.ts` | `AC-26: gives a row item squeezed to nothing a line of its own`; AC-8 also has `AC-8: leaves a row item with nothing to wrap at its own width` |
 | AC-17 – AC-25 | measured | acceptance run with the probe, recorded in the PR that closes them | — |
 
 The unit tests cover the pass's rules with injected sizes. What a browser really draws

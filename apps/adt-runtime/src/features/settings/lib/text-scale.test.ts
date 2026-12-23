@@ -15,6 +15,8 @@ import {
  * would: an element carrying the pass's declaration is drawn at that
  * declaration's value for the current scale, any other at its own size.
  */
+type Box = { left: number; right: number; height: number }
+
 interface Fake {
   metrics: TextScaleMetrics
   /** Computed values per element; `font-size` here is the size at 100 %. */
@@ -22,7 +24,8 @@ interface Fake {
   viewport: number
   /** The page's width, as a function of the scale it is drawn at. */
   pageWidth: (scale: number) => number
-  boxes: Map<Element, { left: number; right: number; height: number }>
+  /** A box, or a box as a function of the scale it is drawn at. */
+  boxes: Map<Element, Box | ((scale: number) => Box)>
   /** `[scrollHeight, clientHeight]` as a function of the scale. */
   heights: Map<Element, (scale: number) => [number, number]>
 }
@@ -32,7 +35,7 @@ const DEFAULTS: Record<string, string> = {
   "max-width": "none", "white-space": "normal", position: "static", clip: "auto",
   "clip-path": "none", "flex-shrink": "1", "margin-left": "0px", "margin-right": "0px",
   "overflow-y": "visible", transform: "none", rotate: "none", scale: "none",
-  "writing-mode": "horizontal-tb",
+  "writing-mode": "horizontal-tb", "flex-direction": "row",
 }
 
 function fake(): Fake {
@@ -55,7 +58,10 @@ function fake(): Fake {
       },
       viewportWidth: () => state.viewport,
       pageWidth: () => state.pageWidth(scale()),
-      box: (el) => state.boxes.get(el) ?? { left: 0, right: 100, height: 20 },
+      box: (el) => {
+        const box = state.boxes.get(el)
+        return typeof box === "function" ? box(scale()) : box ?? { left: 0, right: 100, height: 20 }
+      },
       scrollHeight: (el) => state.heights.get(el)?.(scale())[0] ?? 20,
       clientHeight: (el) => state.heights.get(el)?.(scale())[1] ?? 20,
     },
@@ -462,6 +468,47 @@ describe("the fit step", () => {
     for (const id of ["#pinned", "#word", "#text"]) expect(written(id, "min-width"), id).toBe("0")
   })
 
+  it("AC-26: gives a row item squeezed to nothing a line of its own", () => {
+    // An instruction that takes "the space left" beside a box that grows: the box takes the whole
+    // row and the instruction is left one letter wide.
+    const wide = (px: number) => ({ left: 0, right: px, height: 20 })
+    const { scale } = start(
+      `<div id="content">
+         <div id="row"><p id="squeezed">Complete the boxes with words</p><div id="box">a box of words</div></div>
+         <div id="row2"><p id="narrower">Complete the boxes with words</p><p id="small">a narrow column</p></div>
+         <div id="stack"><p id="stacked">Complete the boxes with words</p></div>
+       </div>`,
+      (f) => {
+        for (const id of ["#row", "#row2", "#stack"]) f.css($(id), { display: "flex" })
+        f.css($("#stack"), { "flex-direction": "column" })
+        f.boxes.set($("#squeezed"), (s) => wide(s >= 1.75 ? 0 : 144))
+        // Less room than at 100 %, yet enough to read in.
+        f.boxes.set($("#narrower"), (s) => wide(s > 1 ? 150 : 400))
+        // As narrow as at 100 %: the page made it so.
+        f.boxes.set($("#small"), () => wide(60))
+        f.boxes.set($("#stacked"), (s) => wide(s > 1 ? 0 : 144))
+      },
+    )
+    const written = (id: string, property: string) => $(id).style.getPropertyValue(property)
+
+    scale.apply(150)
+    expect(written("#squeezed", "flex-basis")).toBe("")
+    expect(written("#row", "flex-wrap")).toBe("")
+
+    scale.apply(200)
+    expect(written("#squeezed", "flex-basis")).toBe("100%")
+    expect(written("#row", "flex-wrap")).toBe("wrap")
+    for (const id of ["#narrower", "#small", "#stacked", "#box"]) expect(written(id, "flex-basis"), id).toBe("")
+    for (const id of ["#row2", "#stack"]) expect(written(id, "flex-wrap"), id).toBe("")
+    expect(scale.corrections.ownLine).toBe(1)
+
+    // The correction belongs to the size that needed it.
+    scale.apply(125)
+    expect(written("#squeezed", "flex-basis")).toBe("")
+    expect(written("#row", "flex-wrap")).toBe("")
+    expect(scale.corrections.ownLine).toBe(0)
+  })
+
   it("AC-9: straightens a tilted box that sticks out, and leaves one that fits", () => {
     const { scale } = start(
       `<div id="content"><div id="out">a</div><div id="in">b</div></div>`,
@@ -482,7 +529,7 @@ describe("the fit step", () => {
     expect($("#out").style.getPropertyValue("transform")).toBe("none")
     expect($("#in").style.getPropertyValue("transform")).toBe("")
     expect(scale.usedSize).toBe(200)
-    expect(scale.corrections).toEqual({ straightened: 1, grown: 0 })
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0 })
     scale.apply(100)
     expect($("#out").hasAttribute("style")).toBe(false)
   })
@@ -498,7 +545,7 @@ describe("the fit step", () => {
     scale.apply(125)
     expect($("#slanted").style.getPropertyValue("transform")).toBe("none")
     expect(scale.usedSize).toBe(125)
-    expect(scale.corrections).toEqual({ straightened: 1, grown: 0 })
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0 })
     scale.apply(100)
     expect($("#slanted").hasAttribute("style")).toBe(false)
   })
@@ -513,7 +560,7 @@ describe("the fit step", () => {
     scale.apply(125)
     expect($("#slanted").style.getPropertyValue("transform")).toBe("")
     expect(scale.usedSize).toBe(100)
-    expect(scale.corrections).toEqual({ straightened: 0, grown: 0 })
+    expect(scale.corrections).toEqual({ straightened: 0, grown: 0, ownLine: 0 })
   })
 
   it("AC-9: straightening inside the page leaves boxes alone whose transform hides, moves or resizes them", () => {
@@ -551,7 +598,7 @@ describe("the fit step", () => {
       expect(askedOf(id), id).toEqual([])
     }
     expect(scale.usedSize).toBe(125)
-    expect(scale.corrections).toEqual({ straightened: 1, grown: 0 })
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0 })
   })
 
   it("AC-9: a box turned in the plane with `rotate` is straightened inside the page by that property alone", () => {
@@ -567,7 +614,7 @@ describe("the fit step", () => {
       .filter(([, value], call) => value === "none" && written.mock.contexts[call] === $("#turned").style)
       .map(([property]) => property)
     expect(tried).toEqual(["rotate"])
-    expect(scale.corrections).toEqual({ straightened: 0, grown: 0 })
+    expect(scale.corrections).toEqual({ straightened: 0, grown: 0, ownLine: 0 })
   })
 
   it("AC-9: a box that hides its overflow and is too short grows downward", () => {

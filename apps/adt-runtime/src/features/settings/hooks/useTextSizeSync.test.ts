@@ -19,7 +19,7 @@ function watchedScale() {
       return size
     },
     usedSize: 100 as TextSize,
-    corrections: { straightened: 0, grown: 0 },
+    corrections: { straightened: 0, grown: 0, ownLine: 0 },
   } satisfies TextScale
   setTextScaleForTests(scale)
   return scale

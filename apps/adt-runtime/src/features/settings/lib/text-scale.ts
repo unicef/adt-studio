@@ -34,6 +34,8 @@ const NARROW_VIEWPORT_PX = 640
 const RESIZE_SETTLE_MS = 150
 /** The longest text without a space that is taken for a marker ("✱", "2.", "(a)", "10.") and not for a word. */
 const MARKER_LENGTH = 4
+/** A row item narrower than this many times its font size, and than half its width at 100 %, has been squeezed out. */
+const SQUEEZED_EMS = 4
 
 /** Not text: media, embedded content and elements that never draw anything. */
 const SKIPPED_TAGS = new Set([
@@ -90,7 +92,7 @@ export interface TextScale {
   /** The size this page is drawn at: lower than `size` only when the page did not fit. */
   readonly usedSize: TextSize
   /** What the fit step's measured corrections did on this page. */
-  readonly corrections: { straightened: number; grown: number }
+  readonly corrections: { straightened: number; grown: number; ownLine: number }
 }
 
 type Styled = HTMLElement | MathMLElement
@@ -207,12 +209,14 @@ export function createTextScale(
   const slanted = new Map<Styled, string[]>()
   /** Boxes in `#content` that hide their overflow and are tall enough at 100 %, with that height. */
   const hiders = new Map<Styled, number>()
+  /** Items of a row in `#content` that hold text that can wrap, with their width and font size at 100 %. */
+  const squeezable = new Map<Styled, { width: number; size: number }>()
   /** The page's width at 100 %. */
   let widthAt100 = 0
   let viewportAtLastPass = 0
   /** The fonts a pass over the whole page has measured with. */
   const measuredFonts = new Set<string>()
-  const done = { straightened: 0, grown: 0 }
+  const done = { straightened: 0, grown: 0, ownLine: 0 }
 
   let fitStyle: HTMLStyleElement | null = null
   let stillStyle: HTMLStyleElement | null = null
@@ -255,6 +259,7 @@ export function createTextScale(
     for (const el of Array.from(corrected.keys())) erase(corrected, el)
     done.straightened = 0
     done.grown = 0
+    done.ownLine = 0
   }
 
   /** The measured half of the fit step. Needs layout at the chosen size. */
@@ -262,6 +267,17 @@ export function createTextScale(
     resetCorrections()
     used = chosen
     setScale(chosen)
+    // A row item left with almost no width gets a line of its own. An item that takes "the space
+    // left" (a flex basis of 0) beside one that grows with its text is given none of the row.
+    for (const [el, at100] of squeezable) {
+      if (!el.isConnected || !el.parentElement) continue
+      const box = metrics.box(el)
+      const width = box.right - box.left
+      if (width >= at100.width / 2 || width >= SQUEEZED_EMS * at100.size * (chosen / 100)) continue
+      write(corrected, el, "flex-basis", "100%")
+      write(corrected, el.parentElement as Styled, "flex-wrap", "wrap")
+      done.ownLine += 1
+    }
     // A box that hides its overflow and is now too short grows downward.
     for (const [el, height] of hiders) {
       if (!el.isConnected || metrics.scrollHeight(el) <= metrics.clientHeight(el) + 2) continue
@@ -338,12 +354,14 @@ export function createTextScale(
         tilted.clear()
         slanted.clear()
         hiders.clear()
+        squeezable.clear()
       } else {
         for (const el of elements) {
           erase(base, el)
           tilted.delete(el)
           slanted.delete(el)
           hiders.delete(el)
+          squeezable.delete(el)
         }
         for (const el of Array.from(base.keys())) if (!el.isConnected) base.delete(el)
       }
@@ -407,7 +425,10 @@ export function createTextScale(
 
   /** What the fit step needs to know about an element of the page content. */
   const readFit = (el: Styled, style: (property: string) => string) => {
-    const parentDisplay = el.parentElement ? metrics.style(el.parentElement)("display") : ""
+    const parentStyle = el.parentElement ? metrics.style(el.parentElement) : null
+    const parentDisplay = parentStyle ? parentStyle("display") : ""
+    const inRow = /flex/.test(parentDisplay) && !/^column/.test(parentStyle ? parentStyle("flex-direction") : "")
+    const ownBox = inRow ? metrics.box(el) : null
     const overflowY = style("overflow-y")
     const hides = overflowY === "hidden" || overflowY === "clip"
     const position = style("position")
@@ -421,6 +442,8 @@ export function createTextScale(
       // Text for screen readers only: clipped to nothing, and it must stay on one line.
       visuallyHidden: position === "absolute" && (style("clip") !== "auto" || style("clip-path") !== "none"),
       shrink: style("flex-shrink"),
+      // Its width and font size at 100 %, to tell later whether the row left it any room.
+      row: ownBox ? { width: ownBox.right - ownBox.left, size: px(style("font-size")) } : null,
       // Written downward, a box's width is the height of its lines: there is nothing to wrap into.
       vertical: /^(vertical|sideways)/.test(style("writing-mode")),
       margins: (px(style("margin-left")) || 0) + (px(style("margin-right")) || 0),
@@ -456,6 +479,7 @@ export function createTextScale(
     if (box.tilted) tilted.add(el)
     if (box.slant.length > 0) slanted.set(el, box.slant)
     if (box.height !== null) hiders.set(el, box.height)
+    if (box.row && box.row.size > 0 && text && !unwrappable) squeezable.set(el, box.row)
   }
 
   /** Sort what the observer saw into elements to measure now and elements to measure next frame. */
@@ -569,6 +593,7 @@ export function createTextScale(
     tilted.clear()
     slanted.clear()
     hiders.clear()
+    squeezable.clear()
     measuredFonts.clear()
     used = 100
   }
