@@ -15,6 +15,29 @@ beforeEach(() => { cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "accepted-se
 afterEach(() => fs.rmSync(cacheDir, { recursive: true, force: true }))
 const session = (policy: "ordinary" | "fresh" = "ordinary") => createAcceptedCacheSession({ policy, cacheDir, accepted: { read: id => durable.get(id) } })
 
+it("owns constructor policy, directory and reader binding despite caller option mutation", () => {
+  const original = entry({ original: true })
+  const reader = { value: original, read() { return this.value } }
+  const options = { policy: "fresh" as "ordinary" | "fresh", cacheDir, accepted: reader }
+  const run = createAcceptedCacheSession(options)
+  options.policy = "ordinary"
+  options.cacheDir = path.join(cacheDir, "changed")
+  options.accepted = { value: entry({ replacement: true }), read() { throw new Error("Replacement reader called") } }
+  reader.read = () => { throw new Error("Mutated reader called") }
+  expect(run.cache.policy).toBe("fresh")
+  expect(run.cache.read(key)).toBeNull()
+  run.cache.write(key, { fresh: true })
+  expect(run.snapshot()[0]).toMatchObject({ expected: acceptedCacheSignature(original), entry: { state: "accepted", value: { fresh: true } } })
+  expect(fs.readdirSync(cacheDir)).toEqual([])
+
+  const ordinaryOptions = { policy: "ordinary" as const, cacheDir, accepted: { read: () => undefined } }
+  const ordinary = createAcceptedCacheSession(ordinaryOptions)
+  ordinaryOptions.cacheDir = path.join(cacheDir, "changed")
+  ordinary.cache.write(key, { ordinary: true })
+  expect(readCache(cacheDir, key)).toEqual({ ordinary: true })
+  expect(fs.existsSync(ordinaryOptions.cacheDir)).toBe(false)
+})
+
 it("ordinary ungoverned responses remain file-cached when the owning attempt is discarded", () => {
   const run = session()
   expect(run.cache.read(key)).toBeNull()

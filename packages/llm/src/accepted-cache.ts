@@ -48,6 +48,8 @@ export function createAcceptedCacheSession(options: {
   cacheDir: string
   accepted: AcceptedCacheReader
 }) {
+  const { policy, cacheDir, accepted } = options
+  const readAccepted = accepted.read.bind(accepted)
   const operationId = randomUUID()
   const pending = new Map<string, AcceptedLLMCacheEntry>()
   const expected = new Map<string, string | null>()
@@ -61,23 +63,23 @@ export function createAcceptedCacheSession(options: {
   }
   const blocked = (): AcceptedLLMCacheEntry => ({ version: 1, operationId, state: "superseded" })
   const observe = (key: string) => {
-    const stored = options.accepted.read(key)
+    const stored = readAccepted(key)
     if (!expected.has(key)) expected.set(key, acceptedCacheSignature(stored))
     return stored
   }
   const cache: LLMCacheAccess = {
     operationId,
-    policy: options.policy,
+    policy,
     disposition: key => dispositions.get(key),
     requiresAcceptance(key) {
       assertOpen()
       assertKey(key)
-      return options.policy === "fresh" || pending.has(key) || observe(key) !== undefined
+      return policy === "fresh" || pending.has(key) || observe(key) !== undefined
     },
     read<T>(key: string): T | null {
       assertOpen()
       assertKey(key)
-      if (options.policy === "fresh") {
+      if (policy === "fresh") {
         observe(key)
         // Every consulted original/legacy key is superseded only if the owner
         // accepts this operation. A later exact success replaces this marker.
@@ -96,7 +98,7 @@ export function createAcceptedCacheSession(options: {
         dispositions.set(key, candidate ? "staged-hit" : "overlay-hit")
         return structuredClone(parsed.data.value) as T
       }
-      const value = readCache<T>(options.cacheDir, key)
+      const value = readCache<T>(cacheDir, key)
       dispositions.set(key, value === null ? "raw-miss" : "raw-hit")
       return value
     },
@@ -107,8 +109,8 @@ export function createAcceptedCacheSession(options: {
       // started governing this key. Preserve the original expected signature so
       // its newly accepted value cannot be overwritten by our older operation.
       const stored = observe(key)
-      if (options.policy === "ordinary" && stored === undefined && !pending.has(key)) {
-        writeCache(options.cacheDir, key, value)
+      if (policy === "ordinary" && stored === undefined && !pending.has(key)) {
+        writeCache(cacheDir, key, value)
         dispositions.set(key, "raw-write")
         return
       }
@@ -122,8 +124,8 @@ export function createAcceptedCacheSession(options: {
       assertOpen()
       assertKey(key)
       const stored = observe(key)
-      if (options.policy === "ordinary" && stored === undefined && !pending.has(key)) {
-        bustCache(options.cacheDir, key)
+      if (policy === "ordinary" && stored === undefined && !pending.has(key)) {
+        bustCache(cacheDir, key)
         dispositions.set(key, "raw-invalidation")
         return
       }
