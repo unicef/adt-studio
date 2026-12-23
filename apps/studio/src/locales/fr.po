@@ -16296,8 +16296,8 @@ msgstr "Avec un code"
 msgid "With the assistant"
 msgstr "Avec l'assistant"
 
-msgid "With the current application configuration, Storyboard screenshot reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
-msgstr "Avec la configuration actuelle de l’application, les évaluations des captures d’écran du Storyboard ne peuvent pas être réutilisées, car le code personnalisé de l’application n’a pas d’identité déclarée. Le rendu reste disponible."
+msgid "With the current application configuration, Storyboard visual reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
+msgstr "Avec la configuration actuelle de l’application, les révisions visuelles du Storyboard ne peuvent pas être réutilisées, car le code personnalisé de l’application n’a pas d’identité déclarée. Le rendu reste disponible."
 
 msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 msgstr "Avec ces réglages. Ensuite, vous l'ouvrez, lancez la conversion depuis la page du livre et le relisez dans l'éditeur."

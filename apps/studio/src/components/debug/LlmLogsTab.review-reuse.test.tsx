@@ -7,7 +7,7 @@ vi.mock("@/hooks/use-debug", () => ({ useLlmLogs: (...args: unknown[]) => { stat
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>, useLingui: () => ({ t: (s: TemplateStringsArray) => s.join(""), i18n: { _: (m: { id: string }) => m.id } }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s.join("") }) }))
 import { LlmLogsTab } from "./LlmLogsTab"
-const note = "With the current application configuration, Storyboard screenshot reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
+const note = "With the current application configuration, Storyboard visual reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
 const conservative = { scope: "current-process", capability: { reusable: false, reason: "custom-application-code-without-identity" } }
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 it.each([false, true])("shows current-process limitation with logs=%s and keeps it when filtering", withLogs => {
