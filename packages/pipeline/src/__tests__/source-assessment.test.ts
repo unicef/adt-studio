@@ -759,6 +759,31 @@ describe("assessSource: figure-geometry rules", () => {
       expect(pair(body(), placed(OVERLAY, -200, 150, 100, 100))).toBeUndefined()
     })
 
+    it("takes a clip as empty only when its box has no width or no height", () => {
+      const clippedBy = (d: string) => ({ clipped: true, clipBounds: clipPathBounds(d) })
+      // Proof that nothing shows: every point of the path lies on one horizontal or
+      // vertical line, or on one point. Whatever the path fills lies inside its box,
+      // and that box has no area.
+      for (const d of ["M160 160L160 160Z", "M160 150L160 250L160 200Z", "M150 160L250 160Z", "M150 160C180 160 220 160 250 160Z"]) {
+        expect(pair(body(), overlay(clippedBy(d))), d).toBeUndefined()
+        expect(pair(body(clippedBy(d)), overlay()), d).toBeUndefined()
+      }
+      // Not proof: a diagonal line encloses nothing, but its box has area. The rule
+      // does not work out what a path fills, so this raster keeps its box and its pair.
+      expect(clipPathBounds("M150 150L250 250Z")).toEqual({ x: 150, y: 150, width: 100, height: 100 })
+      expect(pair(body(), overlay(clippedBy("M150 150L250 250Z")))).toMatchObject(warning)
+      // The same for a path that crosses itself (a bow tie): its two halves cancel in
+      // a signed area, and it still fills both of them.
+      const bowTie = "M150 150L250 250L250 150L150 250Z"
+      expect(pair(body(), overlay(clippedBy(bowTie)))).toMatchObject(warning)
+      expect(pair(body(clippedBy("M100 100L400 400L400 100L100 400Z")), overlay())).toMatchObject(warning)
+      // And for a sliver: thin is not empty.
+      expect(pair(body(), overlay(clippedBy("M150 150L250 150L250 150.2L150 150.2Z")))).toMatchObject(warning)
+      // A path that cannot be read is not an empty clip: the raster keeps its placement.
+      expect(clipPathBounds("M150 150H250")).toBeNull()
+      expect(pair(body(), overlay(clippedBy("M150 150H250")))).toMatchObject(warning)
+    })
+
     it("counts only the part of a raster that is on the page", () => {
       // 50 of the overlay's 150 points are on the page, and all of them are on the body.
       const edge = placed(BODY, 0, 100, 300, 300)

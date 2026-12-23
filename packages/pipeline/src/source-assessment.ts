@@ -672,7 +672,13 @@ export function clipPathBounds(d: string): AssessmentBounds | null {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
 }
 
-/** A clip box that can be measured: finite, with no negative side. One without area is a clip that shows nothing. */
+/**
+ * A clip box that can be measured: finite, with no negative side. One without
+ * width or without height is an empty clip: whatever a path fills lies inside its
+ * box. That is the only proof of an empty clip the rule accepts. It does not work
+ * out what a path fills, so a diagonal line, a path that crosses itself and a
+ * sliver with a positive area keep their box.
+ */
 function usableClipBounds(raster: AssessmentImage): AssessmentBounds | null {
   const clip = raster.clipped ? raster.clipBounds : null
   if (!clip || ![clip.x, clip.y, clip.width, clip.height].every(Number.isFinite)) return null
