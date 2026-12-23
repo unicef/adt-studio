@@ -296,6 +296,8 @@ export interface ReviewApplicationDiscovery {
   readonly sources: readonly ReviewApplicationSource[]
   /** Why the application stylesheet did not compile. Null when it did. */
   readonly error: string | null
+  /** Safe filesystem codes from declared-source inspection, not option errors. */
+  readonly sourceInspectionErrors?: readonly string[]
 }
 
 export const modulePathKey = (base: string, id: string): string => `${path.resolve(base)}\u0000${id}`

@@ -1216,3 +1216,46 @@ describe("context compiler bridge boundaries", () => {
     await expect(prepareWith(workspace, context, before)).rejects.toMatchObject({ reason: "incomplete" })
   })
 })
+
+describe("uninspectable declared source at process initialization", () => {
+  it("keeps a real self-symlink source failure as incomplete render evidence instead of failing startup", async () => {
+    const loop = path.join(workspace.webAssetsDir, "uninspectable")
+    fs.symlinkSync("uninspectable", loop)
+    fs.writeFileSync(workspace.files.config, `module.exports = { content: [${JSON.stringify(`${loop}/**/*.html`)}] }`)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${workspace.files.config}";`)
+    const scans = scannerInputs.length
+    const context = await start(workspace, { suppliedIdentity: "application-build-1" })
+    expect(scannerInputs.length).toBe(scans)
+    expect(reviewApplicationInternals(context).discovery.sourceInspectionErrors).toEqual(["ELOOP"])
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor).toMatchObject({ complete: false, digest: null })
+    expect(descriptor.gaps).toContain("declared application source cannot be inspected (ELOOP)")
+    expect(JSON.stringify(descriptor)).not.toContain(workspace.root)
+    expect(JSON.stringify(descriptor)).not.toContain("uninspectable/")
+    const compiles = compiler.runs
+    const error = await failure(() => prepareWith(workspace, context, descriptor))
+    expect(error).toMatchObject({ reason: "expected-incomplete", gaps: ["declared application source cannot be inspected (ELOOP)"] })
+    expect((error as Error).message).not.toContain(workspace.root)
+    expect(compiler.runs).toBe(compiles)
+    expect(scannerInputs.length).toBe(scans)
+    expect(fs.existsSync(workspace.contentStagingDir)).toBe(false)
+  })
+})
+
+
+it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("keeps native EACCES source discovery as incomplete evidence", async () => {
+  const blocked = path.join(workspace.webAssetsDir, "blocked")
+  fs.mkdirSync(blocked)
+  fs.chmodSync(blocked, 0)
+  try {
+    fs.writeFileSync(workspace.files.config, `module.exports = { content: [${JSON.stringify(`${blocked}/hidden/**/*.html`)}] }`)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${workspace.files.config}";`)
+    const scans = scannerInputs.length
+    const context = await start(workspace)
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor).toMatchObject({ complete: false, digest: null })
+    expect(descriptor.gaps).toContain("declared application source cannot be inspected (EACCES)")
+    await expect(prepareWith(workspace, context, descriptor)).rejects.toMatchObject({ reason: "expected-incomplete" })
+    expect(scannerInputs.length).toBe(scans)
+  } finally { fs.chmodSync(blocked, 0o700) }
+})

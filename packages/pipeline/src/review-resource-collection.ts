@@ -226,7 +226,11 @@ export class ReviewResourceCollection {
       // that succeeded. Without it nothing can be called complete, and the
       // compiler's own message is the diagnostic.
       if (application.discovery.error !== null) {
-        this.gaps.push("the application stylesheet did not compile at startup")
+        if (application.discovery.sourceInspectionErrors?.length) {
+          for (const code of application.discovery.sourceInspectionErrors) {
+            this.gaps.push(`declared application source cannot be inspected (${code})`)
+          }
+        } else this.gaps.push("the application stylesheet did not compile at startup")
       }
     }
     this.#realAssets = null
@@ -1011,7 +1015,7 @@ export async function createReviewApplicationContext(
   const stylesheet = await classifyReviewStylesheets(texts, closureGaps)
   // The entry text is what the closure read (or the default for an absent
   // entry); it is compiled from where the live preview compiles it.
-  const discovery: ReviewApplicationDiscovery | undefined = stylesheet.kind === "declarative" ? undefined
+  let discovery: ReviewApplicationDiscovery | undefined = stylesheet.kind === "declarative" ? undefined
     : texts.length === 0 ? { modulePaths: new Map(), sources: [], error: "the stylesheet closure could not be read" }
       : await discoverReviewApplication(texts[0], path.resolve(source.packageResolutionBase))
   const remainingStylesheetSources = new Map(stylesheetSources)
@@ -1032,7 +1036,16 @@ export async function createReviewApplicationContext(
     fixedApplicationSources.push(found)
     const { target, remainder } = splitSourcePattern(found.pattern)
     const canonical = canonicalReviewLocation(target)
-    if (typeof canonical !== "string") throw new ReviewApplicationContextError("invalid-options", "a declared application source cannot be inspected")
+    if (typeof canonical !== "string") {
+      // A filesystem failure is incomplete render evidence, not malformed
+      // process options. Keep it so API startup remains available, but no
+      // descriptor/preparation can certify this unobserved declaration.
+      const code = /^[A-Z][A-Z0-9_]*$/.test(canonical.code) ? canonical.code : "unknown"
+      discovery = Object.freeze({ ...discovery!, error: "a declared application source could not be inspected",
+        sourceInspectionErrors: Object.freeze([...new Set([...(discovery?.sourceInspectionErrors ?? []), code])]),
+      })
+      continue
+    }
     // Resolve existing prefixes, including links; wildcard tails cannot grant
     // an ancestor or traverse out of the exact admitted subtree.
     const inside = roots.some(root => canonical === root || isInside(root, canonical)) &&
