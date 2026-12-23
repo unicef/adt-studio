@@ -178,6 +178,46 @@ describe("Debug routes", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   })
 
+  it("projects immutable current-process diagnostics without relabeling or writing log history", async () => {
+    const before = await (await app.request(`/api/books/${label}/debug/llm-logs`)).json()
+    expect(before).not.toHaveProperty("currentStoryboardReviewReuse")
+    const diagnostic = { scope: "current-process" as const, capability: { reusable: false as const,
+      reason: "custom-application-code-without-identity" as const } }
+    const projected = new Hono().route("/api", createDebugRoutes(tmpDir, path.join(tmpDir, "prompts"), undefined, diagnostic))
+    for (const query of ["", `?itemId=${label}_p1`, "?itemId=missing"]) {
+      const original = await (await app.request(`/api/books/${label}/debug/llm-logs${query}`)).json()
+      const response = await (await projected.request(`/api/books/${label}/debug/llm-logs${query}`)).json()
+      expect(response).toEqual({ ...original, currentStoryboardReviewReuse: diagnostic })
+    }
+    expect(await (await app.request(`/api/books/${label}/debug/llm-logs`)).json()).toEqual(before)
+    expect(() => createDebugRoutes(tmpDir, "prompts", undefined, { ...diagnostic, secret: "not allowed" } as never)).toThrow()
+    const originalProjection = structuredClone(diagnostic)
+    Object.assign(diagnostic.capability, { reason: "mutated-after-construction" })
+    expect((await (await projected.request(`/api/books/${label}/debug/llm-logs`)).json()).currentStoryboardReviewReuse).toEqual(originalProjection)
+
+    for (const identityKind of ["shipped-bytes", "supplied-custom"] as const) {
+      const capability = { scope: "current-process" as const, capability: { reusable: true as const, identityKind } }
+      const identified = new Hono().route("/api", createDebugRoutes(tmpDir, "prompts", undefined, capability))
+      expect((await (await identified.request(`/api/books/${label}/debug/llm-logs`)).json()).currentStoryboardReviewReuse).toEqual(capability)
+    }
+  })
+
+  it("projects redacted outside declarations on empty filtered logs without changing history", async () => {
+    const diagnostic = { scope: "current-process" as const, capability: {
+      reusable: false as const, reason: "declared-sources-outside-application" as const,
+      excludedDeclarations: [{ entryStylesheet: "web-assets/styles/custom.css", sourceOrdinal: 3 }],
+      outputDifference: "unused-class-rules-and-theme-variables-omitted" as const,
+    } }
+    const original = await (await app.request(`/api/books/${label}/debug/llm-logs?itemId=missing`)).json()
+    const projected = new Hono().route("/api", createDebugRoutes(tmpDir, "prompts", undefined, diagnostic))
+    const expected = structuredClone(diagnostic)
+    diagnostic.capability.excludedDeclarations[0].entryStylesheet = "/private/secret.css"
+    expect(await (await projected.request(`/api/books/${label}/debug/llm-logs?itemId=missing`)).json())
+      .toEqual({ ...original, currentStoryboardReviewReuse: expected })
+    expect(await (await app.request(`/api/books/${label}/debug/llm-logs?itemId=missing`)).json()).toEqual(original)
+    expect(() => createDebugRoutes(tmpDir, "prompts", undefined, diagnostic)).toThrow()
+  })
+
   describe("GET /api/books/:label/debug/llm-logs", () => {
     it("returns paginated logs with total count", async () => {
       const res = await app.request(`/api/books/${label}/debug/llm-logs`)
