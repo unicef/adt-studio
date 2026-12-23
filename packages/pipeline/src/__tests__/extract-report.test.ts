@@ -334,6 +334,12 @@ describe("the source section (SPEC-0021 PR 6)", () => {
   }
   /** Appends a version assessing the stored pages; `signals` per page id, `null` for none. */
   function assess(db: Storage, options: { signals?: (pageId: string) => SourcePageSignals | null; trigger?: SourceAssessment["trigger"]; pdf?: Partial<SourceAssessment["source"]>; settings?: Partial<typeof SETTINGS> } = {}): SourceAssessment {
+    // An Extract run stores each page's placement record as a node of its own; without it a page has no size.
+    for (const stored of db.getPages()) {
+      if (!db.getLatestNodeData("positioned-text", stored.pageId)) {
+        db.putNodeData("positioned-text", stored.pageId, { drawItems: [], pageWidth: 600, pageHeight: 800, renderWidth: 1200, renderHeight: 1600 })
+      }
+    }
     const signals = new Map(db.getPages().flatMap((stored) => {
       const value = options.signals ? options.signals(stored.pageId) : SIGNALS
       return value ? [[stored.pageId, value] as const] : []
