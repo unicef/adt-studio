@@ -166,7 +166,7 @@ later as poor output, or as pruned images with an opaque free-text reason.
 
 | Signal | Evidence (local corpus under `books/`, measured 2026-10-27) | Where it is lost today |
 |---|---|---|
-| No text layer | Pages with ≥ 20 non-whitespace chars: qa784 0/100, cuaderno5 0/100, cuaderno4 7/38, cuaderno3 22/25, Uruguay_Ceibal 20/25, momo 9/10; PNLD `prac_math_vol2` 40/40. | The only warning, `text-layer-missing` (PR #513, `apps/api/src/services/extraction-warning.ts`), needs Sectioning's vision text (≥ 24 chars), so it appears one stage later, is computed on read, is never persisted and never reaches the CLI. |
+| No text layer | Pages with ≥ 20 non-whitespace chars: qa784 0/100, cuaderno5 0/100, cuaderno4 7/38, cuaderno3 22/25, Uruguay_Ceibal 17/25 (measured 2026-12-23; the October figure was 20/25 and is superseded, see AC-2), momo 9/10; PNLD `prac_math_vol2` 40/40. | The only warning, `text-layer-missing` (PR #513, `apps/api/src/services/extraction-warning.ts`), needs Sectioning's vision text (≥ 24 chars), so it appears one stage later, is computed on read, is never persisted and never reaches the CLI. |
 | Figure split across stacked rasters | cuaderno4 owl (cover, `pg001`): body raster `pg001_im001` 252×236 pt and an overlay strip `pg001_im002` 110×34 pt 100 % inside it, holding the eyebrows, cap top and eye rims. With `figure_extraction_mode: off`, rasters never enter grouping (`packages/pipeline/src/pdf-extraction.ts:31-34` → `packages/pdf/src/extract.ts:1066` passes `rasterPlacements = undefined`), so both are exported separately and the meaningfulness model prunes the strip: *"only a narrow cropped fragment showing the top of the same character's head and eyebrows"*. 32 of the 35 pages with rasters hold such a pair (66 pairs); `pg006` has four owls, each losing one or two overlays. cuaderno3 `pg009_im001` contains three overlays. | Nothing records that two rasters overlap. The prune reason is free text. In `auto`/`all` the pair would be grouped by `shouldAttachToRasterPlacement` (`extract.ts:3231`) and page-cropped as one figure, so the loss depends on a setting the user cannot judge. |
 | Vector render with holes | cuaderno4 `pg012_im012`: a 52-shape vector group whose box covers the swallow photo and two binder-clip rasters it does not include → SVG render with blank holes, pruned by the model ("major missing areas"); the arrows that belong to the figure are lost. | The render decision (`extract.ts:4140-4152`) never checks raster placements in `off` mode. |
 | Whole-page screenshot as figure; crops cutting figures | #901, image-only PNLD book: 21/40 pages used a whole-page raster as the figure; crops cut through figures; an ISBN digit was misread. | Manual audit only. |
@@ -184,7 +184,7 @@ layered, can obtain a better source or change one setting before paying for the 
 - G1. After `extract` completes, one persisted `source-assessment` node per book: readiness
   grade, counts by severity, typed findings with page and image evidence, per-page rollups.
 - G2. Findings are data (`kind` + `params` + evidence refs) so Studio renders and translates
-  them in all six locales; the API and the CLI print English.
+  them in all supported locales (currently six); the API and the CLI print English.
 - G3. The Extract stage shows a Source quality panel, page badges, a sidebar count and the
   amber "Completed with a warning" pill (a typed `source-assessment` step warning, §Step
   warnings) when warnings exist or coverage is partial (§Work budget).
@@ -1376,9 +1376,11 @@ Adding a kind is a change to this contract and goes through this spec.
   lists them once SPEC-0013 lands. For `pages-unchanged` it shows up to five page ids and "and N more",
   each with a translated "the model call failed" line. Once SPEC-0017 lands, its classified,
   localized wording replaces that line. For `pages-unchanged` and `summary-missing`, the
-  provider's `error` text sits behind the technical-details disclosure SPEC-0017 defines, not
-  in the summary line. The contract keeps `error` as data, and how it is shown follows
-  SPEC-0017. Stage cards show the first warning. Studio does not show a finished
+  provider's `error` text is not in the summary line. Until SPEC-0017 lands it is shown
+  unchanged on a line of its own under a translated "Technical details" label; that is
+  interim. SPEC-0017 defines the technical-details disclosure that replaces the line, and
+  this spec does not build one. The contract keeps `error` as data, and how it is shown
+  follows SPEC-0017. Stage cards show the first warning. Studio does not show a finished
   step's free-text `message` (for example `"13 headings"`), as on develop before #1013;
   `step-notes.ts` and its prefix test are not added.
 - **Unreadable sectioning input (#884).** Since #884 `page-sectioning` can finish with the
@@ -1620,17 +1622,23 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   exists for that run, parses with `SourceAssessment`, and `pages.length === pageCount`
   (`tests/fixtures/raven.pdf`). The node is not listed in `extraction.json`, and its
   `assessedExtraction` equals the manifest's `attemptId`.
-- [ ] AC-2: `text-layer-empty` grades the corpus as: qa784 critical with
+- [x] AC-2: `text-layer-empty` grades the corpus as: qa784 critical with
   `textProfile: image-only` (100/100 empty); cuaderno4 critical (31/38); Uruguay_Ceibal
-  info (5/25); `prac_math_vol2` no finding.
-  - Open for Uruguay_Ceibal: the source PDF behind 5/25 is not identified, and the expected
-    count stays 5/25 until it is compared. The local copy
+  `warning` (8/25, which is 32 %, over the 30 % line of a weak text layer);
+  `prac_math_vol2` no finding.
+  - Amended 2026-12-23, accepted by the spec approver on
+    [#1016](https://github.com/unicef/adt-studio/issues/1016#issuecomment-8000879382). The
+    expectation for Uruguay_Ceibal was `info` (5/25), an October measurement that is kept
+    here as superseded history. The current result is for the local copy
     (`Uruguay_Ceibal_1930-el-viaje.pdf`, 224 pages, 9,944,614 bytes, SHA-256
-    `e2dab073d9f9da8a56d984a1f62a4c2cd4f35bd55c6255e03a0e2fb7b1c3efbe`), extracted for pages
-    1 to 25 with figure extraction and segmentation off, on book schema 14 and without
-    `signals`, gives 8/25 (`warning`): pages 1, 2, 3, 5, 8, 12, 16 and 18. Pages 1, 3 and 5
-    hold 19 non-whitespace characters each, one under `MIN_TEXT_LAYER_CHARS`; the other five
-    hold 0 to 2.
+    `e2dab073d9f9da8a56d984a1f62a4c2cd4f35bd55c6255e03a0e2fb7b1c3efbe`), pages 1 to 25,
+    figure extraction and segmentation off: pages 1, 2, 3, 5, 8, 12, 16 and 18 are under
+    `MIN_TEXT_LAYER_CHARS`. Pages 1, 3 and 5 hold only a site address, 19 non-whitespace
+    characters (21 with its two line breaks); the other five hold 0 to 2.
+  - A plausible explanation of the older figure, not a proof: counting the raw length of
+    the stored text, whitespace included, gives exactly 5/25. How the October figure was
+    measured, and from which copy of the PDF, is not known. No rule or threshold changes.
+  - The per-page counts and the tested commit are in `docs/verification/spec-0021.md`.
 - [x] AC-3: `raster-overlay-split` is reported on ≥ 25 cuaderno4 pages with evidence
   `[body, overlay]`, severity `warning` and recommendation `{ setting:
   figure_extraction_mode, value: auto }` under `figure_extraction_mode: off`; under `auto` a
@@ -1795,12 +1803,20 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   new version and the event does not. Starting, skipping or failing the step again clears the
   warnings. A step this app completes without warnings has an empty envelope and no
   `stepWarnings` entry.
-- [ ] AC-26: Studio renders every `StepWarning` kind through Lingui in all six locales. A done
+- [x] AC-26: Studio renders every `StepWarning` kind through Lingui in all supported locales
+  (currently six: en, es, fr, pt-BR, sq, uk). A done
   pill is amber exactly when its step has warnings, and its popover header agrees. A finished
   step's free-text `message` is not shown. With the Studio locale set to `es`, a
   `pages-unchanged` warning reads in Spanish apart from the page ids and the provider error
-  text behind the disclosure. A step whose warnings are only `unrecognized` is amber, and its
-  popover shows the "can't show" line.
+  text, which is shown unchanged under a translated "Technical details" label until
+  SPEC-0017's disclosure replaces that line. A step whose warnings are only `unrecognized` is
+  amber, and its popover shows the "can't show" line.
+  - Amended 2026-12-23, accepted by the spec approver on
+    [#1016](https://github.com/unicef/adt-studio/issues/1016#issuecomment-8000879382): the
+    inline line is interim, and the disclosure is SPEC-0017's work, outstanding and not
+    implemented here. The tick rests on rendering evidence with a replaced `step-status`
+    answer (`docs/verification/spec-0021.md`). It does not cover how a provider error is
+    produced, persisted or served.
 - [x] AC-27: Compatibility, as semantic round trips through an older writer. The older
   writer's statements are copied verbatim from develop's `markStepStarted`,
   `markStepCompleted`, `markStepSkipped` and `recordStepError` into the test.
@@ -2275,7 +2291,7 @@ persisted, like `source-assessment`.
 | "Save & Re-run" as one server operation (#1254) | Related, not a prerequisite | Today Studio checks, saves and then sends the run. If the server later saves the settings and admits the run in one operation, the `PUT config` hook runs inside it; decision 34 holds either way |
 | SPEC-0010 safe reruns (#886, in review) | Related, no longer a prerequisite: #884 landed the admission this spec needed | The node stays out of the manifest inventory, and verified reuse writes nothing. If SPEC-0010 later admits reruns of a book with downstream work through the API, its outcomes replace the `prepareSectioningRun` refusal |
 | SPEC-0013 page-failure recovery (#889, in review) | Owner of skipped-page records; AC-30's OutputReview half depends on it | `pages-skipped` is a count that links to SPEC-0013's per-page recovery records and OutputReview; it never replaces them (AC-30) |
-| SPEC-0017 connectivity handling (#950, in review) | Owner of error disclosure | Provider error text in `pages-unchanged` and `summary-missing` is shown through its technical-details disclosure; its classified wording replaces the generic line once it lands |
+| SPEC-0017 connectivity handling (#950, in review) | Owner of error disclosure | Provider error text in `pages-unchanged` and `summary-missing` is shown through its technical-details disclosure once it lands (outstanding; until then Studio shows the text on a labelled line, see AC-26); its classified wording replaces the generic line once it lands |
 | SPEC-0020 figure cleanup (#993, in review) | Recommendation target; shares `ExtractPageDetail` | `figure-cleanup` opens its entry point; an accepted cleanup writes no assessment version (§Lifecycle); R-h is a proposed extension that needs its owner's agreement |
 | SPEC-0016 AI setup recommender (#932) | Future consumer | None today: its first slice is pre-Create; consuming the node later is an integration, not a dependency |
 | #1011 identical images judged once (#1010) | Merged (725632947) | `duplicate-images` recommends `none` because #1011 already judges exact duplicates once. Its membership is built from extraction-time evidence and is independent of `planHashDedup`'s pruning-dependent count (decision 26) |
