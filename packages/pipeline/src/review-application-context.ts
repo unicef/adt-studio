@@ -363,3 +363,163 @@ export async function discoverReviewApplication(entryCss: string, base: string):
     })
   }
 }
+
+/* ---------------------------------------------------------------- context */
+
+/** What a context holds privately. Package-internal. */
+export interface ReviewApplicationInternals {
+  readonly context: ReviewApplicationContext
+  /** The source the context was created for, as written (absolute). */
+  readonly source: ReviewResourceSource
+  readonly classification: ReviewApplicationClassification
+  readonly stylesheet: ReviewStylesheetClassification
+  readonly identity: ReviewApplicationIdentity
+  /**
+   * The compiler capability: a held build under this context may execute the
+   * application code its stylesheet names. False for a shipped-compatible
+   * context, whose builds load no code at all.
+   */
+  readonly applicationCode: boolean
+  /** What the startup compile found. Empty for a shipped-compatible context,
+   * which is never compiled at startup. */
+  readonly discovery: ReviewApplicationDiscovery
+  /**
+   * Class sources the application code declares beyond the stylesheets' own
+   * `@source` rules (a config's `content`). Each reader captures them like any
+   * declared source, and a held build scans the copies instead.
+   */
+  readonly applicationSources: readonly ReviewApplicationSource[]
+  /** Run the compiler over inputs the caller prepared. */
+  compile(input: string, options: { from: string; base: string; heldSourceRoots: readonly string[] }): Promise<TailwindCompileResult>
+}
+
+class ProcessReviewApplicationContext implements ReviewApplicationContext {
+  constructor(
+    readonly reuse: ReviewReuseCapability,
+    readonly suppliedIdentity: string | null,
+    readonly buildProvenance: string | null,
+  ) {
+    Object.freeze(this)
+  }
+}
+Object.freeze(ProcessReviewApplicationContext.prototype)
+
+/** Contexts of this process, by object identity: nothing can pose as one. */
+const internalsOf = new WeakMap<object, ReviewApplicationInternals & { canonical: SourceScope; applicationLocations: readonly { given: string; canonical: string }[] }>()
+
+/** Package-internal: not exported from the package index. The factory in
+ * `storyboard-review-resources.ts` is the only caller. */
+export function registerReviewApplicationContext(init: {
+  source: ReviewResourceSource
+  associationScope: SourceScope
+  stylesheet: ReviewStylesheetClassification
+  identity: ReviewApplicationIdentity
+  discovery?: ReviewApplicationDiscovery
+  applicationSources?: readonly ReviewApplicationSource[]
+  applicationLocations?: readonly { given: string; canonical: string }[]
+  fixedApplicationSources?: readonly ReviewApplicationSource[]
+  excludedDeclarations?: ReadonlyArray<{ entryStylesheet: string; sourceOrdinal: number }>
+}): ReviewApplicationContext {
+  const source = deepFreeze(ReviewResourceSource.parse({
+    ...init.source,
+    webAssetsDir: path.resolve(init.source.webAssetsDir),
+    runtimeSourceDir: path.resolve(init.source.runtimeSourceDir),
+    baseBundlePath: path.resolve(init.source.baseBundlePath),
+    baseBundleMapPath: path.resolve(init.source.baseBundleMapPath),
+    entryCssPath: path.resolve(init.source.entryCssPath),
+    inlineFontPaths: init.source.inlineFontPaths.map(file => path.resolve(file)),
+    packageResolutionBase: path.resolve(init.source.packageResolutionBase),
+  }))
+  const identity = deepFreeze(ReviewApplicationIdentity.parse(init.identity))
+  const declarative = init.stylesheet.kind === "declarative"
+  const classification: ReviewApplicationClassification = declarative ? "shipped-compatible"
+    : identity.suppliedIdentity !== null ? "identified-custom" : "unidentified-custom"
+  const reuse = deepFreeze(ReviewReuseCapability.parse(
+    init.excludedDeclarations?.length ? {
+      reusable: false, reason: "declared-sources-outside-application",
+      excludedDeclarations: init.excludedDeclarations,
+      outputDifference: "unused-class-rules-and-theme-variables-omitted",
+    } : classification === "shipped-compatible" ? { reusable: true, identityKind: "shipped-bytes" }
+      : classification === "identified-custom" ? { reusable: true, identityKind: "supplied-custom" }
+        : { reusable: false, reason: "custom-application-code-without-identity" }))
+  const context = new ProcessReviewApplicationContext(reuse, identity.suppliedIdentity, identity.buildProvenance)
+  internalsOf.set(context, Object.freeze({
+    context,
+    source,
+    classification,
+    stylesheet: init.stylesheet,
+    identity,
+    applicationCode: !declarative,
+    discovery: init.discovery ?? NO_DISCOVERY,
+    applicationSources: Object.freeze([...(init.applicationSources ?? [])]),
+    // Looked up at call time, so the compiler is the module's current one.
+    compile: (input: string, options: { from: string; base: string; heldSourceRoots: readonly string[] }) => compileTailwindCss(input,
+      !declarative ? { ...options, heldSources: { roots: options.heldSourceRoots,
+        generatedNegations: (init.applicationSources ?? []).filter(source => !source.negated)
+          .map(source => ({ pattern: source.pattern, negated: true })),
+        required: init.fixedApplicationSources ?? [],
+      } } : options),
+    canonical: init.associationScope,
+    applicationLocations: Object.freeze([...(init.applicationLocations ?? [])].map(location => Object.freeze({ ...location }))),
+  }))
+  return context
+}
+
+/** The private half of a context of this process. Throws for anything else. */
+export function reviewApplicationInternals(context: ReviewApplicationContext): ReviewApplicationInternals {
+  if (context === undefined || context === null) {
+    throw new ReviewApplicationContextError("missing",
+      "no context was passed; create one at startup with createReviewApplicationContext and pass it explicitly")
+  }
+  const internals = typeof context === "object" ? internalsOf.get(context) : undefined
+  if (!internals) {
+    throw new ReviewApplicationContextError("not-a-context", "the value was not created by createReviewApplicationContext in this process")
+  }
+  return internals
+}
+
+/**
+ * Check that `source` is the one `context` was created for and return the
+ * source to read.
+ *
+ * The check is made on every call against the places the context's source
+ * really named at startup. Writing the same paths is not enough: a link that
+ * was pointed somewhere else since then is a different source, and is
+ * rejected like any other. Reads always use the resolved source locations
+ * observed at initialization, rather than following the caller's aliases
+ * a second time after their scope check.
+ *
+ * A location that could not be inspected, now or at startup, is never taken
+ * to match. It is not a caller error either, so it is returned as `gaps` for
+ * the reader to record: the evidence is then incomplete.
+ */
+export function boundReviewSource(
+  context: ReviewApplicationContext,
+  source: ReviewResourceSource,
+): { internals: ReviewApplicationInternals; source: ReviewResourceSource; gaps: string[] } {
+  const internals = reviewApplicationInternals(context)
+  const held = internalsOf.get(context)!
+  const parsed = ReviewResourceSource.parse(source)
+  const { differing, uninspectable } = compareScopes(scopeOf(parsed), held.canonical)
+  if (differing.length > 0) {
+    throw new ReviewApplicationContextError("foreign-source",
+      `the source does not name the places the context was created for (${differing.join(", ")} differ${differing.length === 1 ? "s" : ""})`)
+  }
+  const applicationGaps: string[] = []
+  for (const location of held.applicationLocations) {
+    const now = canonicalReviewLocation(location.given)
+    if (typeof now !== "string") applicationGaps.push(`declared application source cannot be inspected (${now.code})`)
+    else if (now !== location.canonical) applicationGaps.push("a declared application source changed its resolved location")
+  }
+  return {
+    internals,
+    source: internals.source,
+    gaps: [...applicationGaps, ...uninspectable.map(code => `resource path could not be inspected (${code})`)],
+  }
+}
+
+/** Whether two sources name the same web assets directory. Unknown is no. */
+export function sameWebAssetsDir(a: string, b: string): boolean {
+  const [first, second] = [canonicalReviewLocation(a), canonicalReviewLocation(b)]
+  return typeof first === "string" && first === second
+}

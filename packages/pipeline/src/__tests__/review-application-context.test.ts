@@ -497,6 +497,254 @@ describe("context and source association", () => {
   })
 })
 
+describe("identity and reuse", () => {
+  const legacyDigest = (descriptor: ReviewDescriptor): string => createHash("sha256").update(JSON.stringify({
+    definition: STORYBOARD_REVIEW_SCOPE_DEFINITION,
+    entries: descriptor.entries.map(entry => [entry.role, entry.name, entry.sha256, entry.bytes]),
+    namespaces: descriptor.namespaces.map(namespace => [namespace.name, namespace.entries]),
+    toolchain: descriptor.toolchain,
+  })).digest("hex")
+
+  it("keeps the shipped identity the held bytes alone, source map or its absence included", async () => {
+    const context = await start(workspace)
+    const withoutMap = describeWith(workspace, context)
+    expect(withoutMap.reviewReuse).toEqual(SHIPPED)
+    expect(withoutMap.entries.find(entry => entry.name === "base.bundle.min.js.map")).toMatchObject({ sha256: null, bytes: 0 })
+    expect(withoutMap.digest).toBe(legacyDigest(withoutMap))
+
+    fs.writeFileSync(workspace.source.baseBundleMapPath, '{"sourcesContent":[]}')
+    const withMap = describeWith(workspace, context)
+    expect(withMap.digest).toBe(legacyDigest(withMap))
+    expect(withMap.digest).not.toBe(withoutMap.digest)
+    fs.unlinkSync(workspace.source.baseBundleMapPath)
+    expect(describeWith(workspace, context).digest).toBe(withoutMap.digest)
+  })
+
+  it("adds provenance to the identity without replacing a single held byte", async () => {
+    const plain = describeWith(workspace, await start(workspace))
+    const built = await start(workspace, { buildProvenance: "build-2026.12.22+abc" })
+    expect(built).toEqual({ reuse: SHIPPED, suppliedIdentity: null, buildProvenance: "build-2026.12.22+abc" })
+    const withProvenance = describeWith(workspace, built)
+    expect(withProvenance.entries).toEqual(plain.entries)
+    expect(withProvenance.namespaces).toEqual(plain.namespaces)
+    expect(withProvenance.reviewReuse).toEqual(SHIPPED)
+    expect(withProvenance.digest).not.toBe(plain.digest)
+    expect(describeWith(workspace, await start(workspace, { buildProvenance: "build-other" })).digest).not.toBe(withProvenance.digest)
+
+    // The same provenance over different bytes is a different identity.
+    fs.writeFileSync(workspace.files.bundle, 'const a = "line-through";\n')
+    expect(describeWith(workspace, built).digest).not.toBe(withProvenance.digest)
+  })
+
+  it("refuses missing required bytes whatever identity or provenance is supplied", async () => {
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${workspace.files.plugin}";\n@import "review-not-installed";\n`)
+    const context = await start(workspace, { suppliedIdentity: "acme-config-1", buildProvenance: "build-1" })
+    expect(context.reuse).toEqual({ reusable: true, identityKind: "supplied-custom" })
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor).toMatchObject({ complete: false, digest: null })
+    expect(descriptor.gaps.join("\n")).toMatch(/is not installed/)
+    await expect(prepareWith(workspace, context, descriptor)).rejects.toMatchObject({ reason: "expected-incomplete" })
+    const claimed = ReviewDescriptor.parse({ ...descriptor, complete: true, digest: "a".repeat(64), gaps: [] })
+    await expect(prepareWith(workspace, context, claimed)).rejects.toMatchObject({ reason: "foreign-context" })
+    expect(compiler.runs).toBe(0)
+    expect(pluginRuns()).toBe(0)
+  })
+
+  it("refuses a required file that cannot be captured, under a custom context as under any other", async () => {
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${workspace.files.plugin}";\n`)
+    const context = await start(workspace, { suppliedIdentity: "acme-config-1", buildProvenance: "build-1" })
+    const whole = describeWith(workspace, context)
+    expect(whole.complete).toBe(true)
+    fs.symlinkSync(workspace.files.bundle, path.join(workspace.runtimeDir, "linked.js"))
+    await expect(prepareWith(workspace, context, whole)).rejects.toMatchObject({ reason: "incomplete" })
+    expect(describeWith(workspace, context)).toMatchObject({ complete: false, digest: null })
+    expect(compiler.runs).toBe(0)
+  })
+
+  it("renders an unidentified custom plugin and config from held inputs, and does not call it reusable", async () => {
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${workspace.files.plugin}";\n@config "${workspace.files.config}";\n`)
+    const live = await buildPreviewTailwindCss(PAGE, workspace.webAssetsDir)
+    expect(live).toContain("173px")
+    expect(live).toContain("181px")
+
+    const context = await start(workspace)
+    expect(reviewApplicationInternals(context).classification).toBe("unidentified-custom")
+    const descriptor = describeWith(workspace, context)
+    // Complete bytes and a digest; reuse is a separate answer.
+    expect(descriptor).toMatchObject({ complete: true, gaps: [], reviewReuse: NOT_REUSABLE })
+    expect(descriptor.digest).toMatch(/^[a-f0-9]{64}$/)
+    // Application code is run, not captured: it is no entry of the evidence.
+    expect(descriptor.entries.map(entry => entry.name).join("\n")).not.toMatch(/plugin\.cjs|nested\.cjs|tailwind\.config/)
+
+    const prepared = await prepareWith(workspace, context, descriptor)
+    expect(prepared.descriptor).toEqual(descriptor)
+    expect(prepared.descriptor.reviewReuse).toEqual(NOT_REUSABLE)
+    const css = await prepared.resources.buildTailwindCss(PAGE)
+    expect(css).toContain("173px")
+    expect(css).toContain("181px")
+    expect(css).toContain(".p-4")
+    expect(pluginRuns()).toBeGreaterThan(0)
+
+    // A second eligible run is in the same position: still nothing to reuse on.
+    expect(describeWith(workspace, context).reviewReuse).toEqual(NOT_REUSABLE)
+    expect(ReviewReuseCapability.parse(prepared.descriptor.reviewReuse)).toEqual(NOT_REUSABLE)
+  })
+
+  it("reaches a plugin through a nested stylesheet's relative location, with another package beside it", async () => {
+    const pkg = path.join(workspace.root, "node_modules", "review-extra-css")
+    fs.mkdirSync(pkg, { recursive: true })
+    fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ name: "review-extra-css", version: "1.0.0", style: "extra.css" }))
+    fs.writeFileSync(path.join(pkg, "extra.css"), ".extra-proof { padding: 191px; }\n")
+    const tailwindIndex = path.join(previewPackageResolutionBase(), "..", "node_modules", "tailwindcss", "index.css")
+    fs.mkdirSync(path.join(workspace.webAssetsDir, "nested"))
+    fs.copyFileSync(workspace.files.plugin, path.join(workspace.webAssetsDir, "nested", "plugin.js"))
+    fs.copyFileSync(workspace.files.nested, path.join(workspace.webAssetsDir, "nested", "nested.cjs"))
+    // Written without its extension, so the compiler's own rules find plugin.js.
+    fs.writeFileSync(path.join(workspace.webAssetsDir, "nested", "custom.css"), '@import "review-extra-css";\n@plugin "./plugin";\n')
+    fs.writeFileSync(workspace.files.stylesheet,
+      `@import "${fs.realpathSync(tailwindIndex)}";\n@import "${path.join(workspace.webAssetsDir, "nested", "custom.css")}";\n`)
+    const live = await buildPreviewTailwindCss(PAGE, workspace.webAssetsDir)
+    expect(live).toContain("173px")
+    expect(live).toContain("191px")
+
+    const context = await start(workspace)
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor.gaps).toEqual([])
+    expect(descriptor.entries.filter(entry => entry.role === "package").map(entry => entry.name)).toEqual(
+      ["review-extra-css/extra.css", "review-extra-css/package.json"])
+    const css = await (await prepareWith(workspace, context, descriptor)).resources.buildTailwindCss(PAGE)
+    expect(css).toContain("173px")
+    expect(css).toContain("191px")
+  })
+
+  it("permits reuse only under the supplied identity, and never carries evidence across identities", async () => {
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${workspace.files.plugin}";\n`)
+    const unidentified = await start(workspace)
+    const one = await start(workspace, { suppliedIdentity: "acme-config-1" })
+    const two = await start(workspace, { suppliedIdentity: "acme-config-2" })
+    expect(reviewApplicationInternals(one).classification).toBe("identified-custom")
+    expect(one).toEqual({ reuse: { reusable: true, identityKind: "supplied-custom" }, suppliedIdentity: "acme-config-1", buildProvenance: null })
+
+    const [none, first, second] = [unidentified, one, two].map(context => describeWith(workspace, context))
+    expect(first.entries).toEqual(none.entries)
+    expect(new Set([none.digest, first.digest, second.digest]).size).toBe(3)
+    expect(first.reviewReuse).toEqual({ reusable: true, identityKind: "supplied-custom" })
+    expect(none.reviewReuse).toEqual(NOT_REUSABLE)
+    // The same value again is the same identity: that is what reuse rests on.
+    expect(describeWith(workspace, await start(workspace, { suppliedIdentity: "acme-config-1" })).digest).toBe(first.digest)
+
+    // Evidence under one identity is not accepted under another, whether the
+    // descriptor is the object that was read or a copy rebuilt from data.
+    await expect(prepareWith(workspace, two, first)).rejects.toMatchObject({ reason: "foreign-context" })
+    await expect(prepareWith(workspace, two, ReviewDescriptor.parse({ ...first }))).rejects.toMatchObject({ reason: "foreign-context" })
+    await expect(prepareWith(workspace, one, ReviewDescriptor.parse({ ...none }))).rejects.toMatchObject({ reason: "foreign-context" })
+    expect(compiler.runs).toBe(0)
+
+    const prepared = await prepareWith(workspace, one, first)
+    expect(prepared.descriptor.digest).toBe(first.digest)
+    expect(await prepared.resources.buildTailwindCss(PAGE)).toContain("173px")
+  })
+
+  it.each([
+    ["an escaped at-rule name", '@pl\\75gin "./missing.cjs";\n'],
+    ["an upper-case directive", '@PLUGIN "/nowhere/missing.cjs";\n'],
+    ["an at-rule nobody knows", "@frobnicate x;\n"],
+  ])("renders %s with conservative reuse instead of refusing", async (_name, css) => {
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}${css}`)
+    const context = await start(workspace)
+    expect(context.reuse).toEqual(NOT_REUSABLE)
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor).toMatchObject({ complete: true, gaps: [], reviewReuse: NOT_REUSABLE })
+    const css2 = await (await prepareWith(workspace, context, descriptor)).resources.buildTailwindCss(PAGE)
+    expect(css2).toContain(".p-4")
+    expect(css2).not.toContain("173px")
+  })
+
+  it("retains startup compilation failure without projecting local paths", async () => {
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${path.join(workspace.appDir, "absent.cjs")}";\n`)
+    // Startup is not made unavailable by a custom stylesheet's own error.
+    const context = await start(workspace, { suppliedIdentity: "acme-config-1" })
+    expect(reviewApplicationInternals(context).discovery.error).toMatch(/absent\.cjs/)
+
+    // The raw diagnostic stays private; projected evidence contains no paths.
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor).toMatchObject({ complete: false, digest: null })
+    expect(descriptor.gaps).toContain("the application stylesheet did not compile at startup")
+    expect(reviewApplicationInternals(context).discovery.error).toMatch(/absent\.cjs/)
+    expect(JSON.stringify(descriptor)).not.toContain(workspace.root)
+    expect(JSON.stringify(descriptor)).not.toContain(previewPackageResolutionBase())
+    const error = await failure(() => prepareWith(workspace, context, descriptor))
+    expect(error).toMatchObject({ reason: "expected-incomplete" })
+    expect((error as Error).message).toMatch(/did not compile at startup/)
+    expect(compiler.runs).toBe(0)
+  })
+
+  it("does not pretend malformed CSS renders", async () => {
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${workspace.files.plugin}";\n.broken {\n`)
+    const context = await start(workspace)
+    expect(context.reuse).toEqual(NOT_REUSABLE)
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor).toMatchObject({ complete: false, digest: null })
+    expect(descriptor.gaps.join("\n")).toMatch(/did not compile at startup/)
+    await expect(prepareWith(workspace, context, descriptor)).rejects.toMatchObject({ reason: "expected-incomplete" })
+  })
+
+  it("loads a package-named plugin from the file the compiler itself resolves, as the live preview does", async () => {
+    // Installed where the entry stylesheet's packages are resolved from. Its
+    // exports give a different file to `import` than to `require`; the
+    // compiler asks for `import` first, which a guess would not reproduce.
+    const base = path.join(workspace.root, "resolution")
+    const pkg = path.join(base, "node_modules", "@acme", "review-plugin")
+    fs.mkdirSync(path.join(pkg, "lib"), { recursive: true })
+    fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({
+      name: "@acme/review-plugin", version: "1.0.0",
+      exports: { ".": { import: "./lib/plugin.mjs", require: "./lib/plugin.cjs" } },
+    }))
+    fs.writeFileSync(path.join(pkg, "lib", "nested.cjs"), 'module.exports = { padding: "167px" }\n')
+    fs.writeFileSync(path.join(pkg, "lib", "plugin.mjs"), [
+      'import { createRequire } from "node:module"',
+      'const nested = createRequire(import.meta.url)("./nested.cjs")',
+      'export default ({ addUtilities }) => addUtilities({ ".package-proof": { padding: nested.padding } })',
+      "",
+    ].join("\n"))
+    fs.writeFileSync(path.join(pkg, "lib", "plugin.cjs"), 'module.exports = ({ addUtilities }) => addUtilities({ ".package-proof": { padding: "169px" } })\n')
+    const tailwindIndex = fs.realpathSync(path.join(previewPackageResolutionBase(), "..", "node_modules", "tailwindcss", "index.css"))
+    fs.writeFileSync(workspace.files.stylesheet, `@import "${tailwindIndex}";\n@plugin "@acme/review-plugin";\n`)
+    const source = { ...workspace.source, packageResolutionBase: base }
+    const page = '<p class="package-proof p-4">x</p>'
+
+    // What the compiler does with this stylesheet from that base, unheld.
+    const direct = await compileTailwindCss(`@source inline("package-proof");\n${fs.readFileSync(workspace.files.stylesheet, "utf8")}`,
+      { from: path.join(base, "_direct.css"), base: path.join(workspace.root, "empty") })
+    expect(direct.css).toContain("167px")
+    compiler.runs = 0
+
+    const context = await createReviewApplicationContext({ webAssetsDir: workspace.webAssetsDir, source })
+    expect([...reviewApplicationInternals(context).discovery.modulePaths.values()]).toEqual([fs.realpathSync(path.join(pkg, "lib", "plugin.mjs"))])
+    const descriptor = readStoryboardReviewDescriptor(source, BUDGET, context)
+    expect(descriptor).toMatchObject({ complete: true, gaps: [], reviewReuse: NOT_REUSABLE })
+    expect(descriptor.entries.map(entry => entry.name).join("\n")).not.toMatch(/review-plugin/)
+    expect(compiler.runs).toBe(0)
+
+    const prepared = await prepareStoryboardReviewResources(source, descriptor,
+      { contentStagingDir: workspace.contentStagingDir, applicationContext: context })
+    handles.push(prepared)
+    const css = await prepared.resources.buildTailwindCss(page)
+    expect(css).toContain("167px")
+    expect(css).not.toContain("169px")
+    expect(css).toContain(".p-4")
+  })
+
+  it("has no digest for a package plugin the compiler did not load at startup", async () => {
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${workspace.files.plugin}";\n`)
+    const context = await start(workspace)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${workspace.files.plugin}";\n@plugin "added-after-startup";\n`)
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor).toMatchObject({ complete: false, digest: null })
+    expect(descriptor.gaps).toEqual([expect.stringMatching(/@plugin "added-after-startup" names an application module the compiler did not load at startup/)])
+  })
+})
+
 describe("source binding across observation", () => {
   it("does not follow an alias retargeted after the scope check", async () => {
     const other = createWorkspace(tempRoot("review-context-race-other-"))

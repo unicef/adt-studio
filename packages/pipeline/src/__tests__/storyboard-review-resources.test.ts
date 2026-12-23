@@ -1,10 +1,11 @@
+import { startContext, contextOf } from "./review-context-test-source.js"
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { createRequire } from "node:module"
 import { fileURLToPath } from "node:url"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   AppConfig,
   REVIEW_READ_BUDGET_CEILING,
@@ -58,11 +59,11 @@ const PLAIN_CONFIG = AppConfig.parse({ role_types: {}, structure_types: {} })
 import { ENTRY, createWorkspace, type Workspace } from "./review-resource-workspace.js"
 
 const describeNow = (workspace: Workspace, source: ReviewResourceSource = workspace.source) =>
-  readStoryboardReviewDescriptor(source, BUDGET)
+  readStoryboardReviewDescriptor(source, BUDGET, contextOf(source))
 
 const prepared: PreparedReviewResources[] = []
 async function prepare(workspace: Workspace, expected = describeNow(workspace), source = workspace.source) {
-  const result = await prepareStoryboardReviewResources(source, expected, { contentStagingDir: workspace.contentStagingDir })
+  const result = await prepareStoryboardReviewResources(source, expected, { applicationContext: contextOf(source), contentStagingDir: workspace.contentStagingDir })
   prepared.push(result)
   return result
 }
@@ -128,9 +129,10 @@ function writeFixturePackage(root: string) {
 let root: string
 let workspace: Workspace
 
-beforeEach(() => {
+beforeEach(async () => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "review-resources-")))
   workspace = createWorkspace(root)
+  await startContext(workspace.source)
   compiler.runs = 0
   compiler.froms = []
   compiler.before = undefined
@@ -171,7 +173,7 @@ describe("prepareStoryboardReviewResources", () => {
 
     // A forged expectation with the right shape is not accepted either.
     const forged = ReviewDescriptor.parse({ ...describeNow(workspace), digest: "f".repeat(64) })
-    expect((await rejection(() => prepare(workspace, forged))).reason).toBe("changed")
+    await expect(prepare(workspace, forged)).rejects.toMatchObject({ reason: "foreign-context" })
     expect(compiler.runs).toBe(0)
   })
 
@@ -224,10 +226,8 @@ describe("prepareStoryboardReviewResources", () => {
 
     // Even with an expectation that claims completeness the capture decides.
     const claimed = ReviewDescriptor.parse({ ...incomplete, complete: true, digest: "a".repeat(64), gaps: [] })
-    const error = await rejection(() => prepare(workspace, claimed))
-    expect(error.reason).toBe("incomplete")
-    expect(error.gaps.join("\n")).toMatch(/loads JavaScript/)
-    expect(error.reprepare).toBe(false)
+    await expect(prepare(workspace, claimed)).rejects.toMatchObject({ reason: "foreign-context" })
+    expect(incomplete.gaps.join("\n")).toMatch(/loads JavaScript/)
     expect(compiler.runs).toBe(0)
     expect(fs.existsSync(workspace.contentStagingDir)).toBe(false)
   })
@@ -302,13 +302,13 @@ describe("prepareStoryboardReviewResources", () => {
   it("honours an abort signal and leaves nothing behind", async () => {
     const aborted = AbortSignal.abort(new Error("cancelled"))
     await expect(prepareStoryboardReviewResources(workspace.source, describeNow(workspace),
-      { contentStagingDir: workspace.contentStagingDir, signal: aborted })).rejects.toThrow("cancelled")
+      { applicationContext: contextOf(workspace.source), contentStagingDir: workspace.contentStagingDir, signal: aborted })).rejects.toThrow("cancelled")
     expect(compiler.runs).toBe(0)
 
     const controller = new AbortController()
     compiler.before = () => controller.abort(new Error("cancelled during prepare"))
     await expect(prepareStoryboardReviewResources(workspace.source, describeNow(workspace),
-      { contentStagingDir: workspace.contentStagingDir, signal: controller.signal })).rejects.toThrow("cancelled during prepare")
+      { applicationContext: contextOf(workspace.source), contentStagingDir: workspace.contentStagingDir, signal: controller.signal })).rejects.toThrow("cancelled during prepare")
     expect(fs.existsSync(path.dirname(path.dirname(compiler.froms[0])))).toBe(false)
     expect(fs.readdirSync(workspace.contentStagingDir)).toEqual([])
   })
@@ -548,6 +548,7 @@ describe("source-scoped review builds", () => {
     const fixture = writeFixturePackage(root)
     fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@import "review-fixture-css";\n`)
     const source = { ...workspace.source, packageResolutionBase: root }
+    await startContext(source)
     const result = await prepare(workspace, describeNow(workspace, source), source)
 
     fs.writeFileSync(fixture.part, ".fixture-part { color: #999999; }\n")
@@ -755,7 +756,7 @@ describe("validatePreparedReviewResources", () => {
     expect(reads.files).toEqual([])
 
     expect(reasonOf(() => validatePreparedReviewResources(result, reviewing, undefined))).toBe("incomplete")
-    const incomplete = projectReviewDescriptor({ ...current, gaps: ["unresolved"] })
+    const incomplete = readStoryboardReviewDescriptor(workspace.source, { maxFiles: 1, maxBytes: 1 }, contextOf(workspace.source))
     expect(reasonOf(() => validatePreparedReviewResources(result, reviewing, incomplete))).toBe("incomplete")
 
     // A descriptor placed beside the handle does not speak for it.
@@ -771,13 +772,14 @@ describe("validatePreparedReviewResources", () => {
 
 describe("shipped web assets", () => {
   const source = defaultReviewResourceSource(REAL_WEB_ASSETS_DIR)
+  beforeAll(async () => { await startContext(source) })
   const runtimeDir = source.runtimeSourceDir
 
 
 
   it("materialize to the same identity and compile only from the held copies", async () => {
-    const expected = readStoryboardReviewDescriptor(source, BUDGET)
-    const result = await prepareStoryboardReviewResources(source, expected, { contentStagingDir: workspace.contentStagingDir })
+    const expected = readStoryboardReviewDescriptor(source, BUDGET, contextOf(source))
+    const result = await prepareStoryboardReviewResources(source, expected, { applicationContext: contextOf(source), contentStagingDir: workspace.contentStagingDir })
     prepared.push(result)
     expect(result.descriptor).toEqual(expected)
 

@@ -1,9 +1,10 @@
+import { startContext, contextOf } from "./review-context-test-source.js"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { createRequire } from "node:module"
 import { fileURLToPath } from "node:url"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   REVIEW_READ_BUDGET_CEILING,
   ReviewDescriptor,
@@ -38,7 +39,7 @@ const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url))
 const REAL_WEB_ASSETS_DIR = path.join(REPO_ROOT, "assets", "adt")
 const BUDGET = REVIEW_READ_BUDGET_CEILING
 const describeNow = (workspace: Workspace, source: ReviewResourceSource = workspace.source) =>
-  readStoryboardReviewDescriptor(source, BUDGET)
+  readStoryboardReviewDescriptor(source, BUDGET, contextOf(source))
 
 function readsDuring<T>(roots: readonly string[], run: () => T): { result: T; files: string[]; bytes: number } {
   const files: string[] = []
@@ -82,9 +83,10 @@ function writeFixturePackage(root: string) {
 let root: string
 let workspace: Workspace
 
-beforeEach(() => {
+beforeEach(async () => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "review-resources-")))
   workspace = createWorkspace(root)
+  await startContext(workspace.source)
   compiler.runs = 0
   compiler.froms = []
   compiler.before = undefined
@@ -127,7 +129,7 @@ describe("readStoryboardReviewDescriptor", () => {
     const writes = writers.map(name => vi.spyOn(fs, name))
     const listings = vi.spyOn(fs, "readdirSync")
     try {
-      const result: unknown = readStoryboardReviewDescriptor(workspace.source, BUDGET)
+      const result: unknown = readStoryboardReviewDescriptor(workspace.source, BUDGET, contextOf(workspace.source))
 
       expect(result).not.toBeInstanceOf(Promise)
       expect(compiler.runs).toBe(0)
@@ -153,11 +155,12 @@ describe("readStoryboardReviewDescriptor", () => {
     expect(bytes).toBe(declared.reduce((sum, entry) => sum + entry.bytes, 0))
   })
 
-  it("gives the same digest wherever the same bytes are installed", () => {
+  it("gives the same digest wherever the same bytes are installed", async () => {
     const first = describeNow(workspace)
     const elsewhere = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "review-resources-moved-")))
     try {
       const moved = createWorkspace(elsewhere)
+      await startContext(moved.source)
       expect(describeNow(moved)).toEqual(first)
     } finally {
       fs.rmSync(elsewhere, { recursive: true, force: true })
@@ -200,11 +203,12 @@ describe("readStoryboardReviewDescriptor", () => {
     expect(describeNow(workspace).digest).toBe(before)
   })
 
-  it("covers the package stylesheet closure, manifest included", () => {
+  it("covers the package stylesheet closure, manifest included", async () => {
     linkInstalledPackage(root, "tailwindcss")
     const fixture = writeFixturePackage(root)
     fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@import "review-fixture-css";\n`)
     const source = { ...workspace.source, packageResolutionBase: root }
+    await startContext(source)
 
     const descriptor = describeNow(workspace, source)
     expect(descriptor.gaps).toEqual([])
@@ -238,10 +242,10 @@ describe("readStoryboardReviewDescriptor", () => {
   })
 
   it("has no digest when the budget is too small or a member cannot be declared", () => {
-    const small = readStoryboardReviewDescriptor(workspace.source, { maxFiles: 3, maxBytes: BUDGET.maxBytes })
+    const small = readStoryboardReviewDescriptor(workspace.source, { maxFiles: 3, maxBytes: BUDGET.maxBytes }, contextOf(workspace.source))
     expect(small.digest).toBeNull()
     expect(small.gaps.join("\n")).toMatch(/read budget of 3 files/)
-    const tiny = readStoryboardReviewDescriptor(workspace.source, { maxFiles: BUDGET.maxFiles, maxBytes: 16 })
+    const tiny = readStoryboardReviewDescriptor(workspace.source, { maxFiles: BUDGET.maxFiles, maxBytes: 16 }, contextOf(workspace.source))
     expect(tiny.digest).toBeNull()
 
     fs.symlinkSync(workspace.files.stray, path.join(workspace.runtimeDir, "linked.txt"))
@@ -251,8 +255,8 @@ describe("readStoryboardReviewDescriptor", () => {
   })
 
   it("treats a budget above the ceiling as the ceiling and rejects a malformed one", () => {
-    expect(readStoryboardReviewDescriptor(workspace.source, { maxFiles: 10 ** 9, maxBytes: 10 ** 15 }).complete).toBe(true)
-    expect(() => readStoryboardReviewDescriptor(workspace.source, { maxFiles: 0, maxBytes: 1 })).toThrow()
+    expect(readStoryboardReviewDescriptor(workspace.source, { maxFiles: 10 ** 9, maxBytes: 10 ** 15 }, contextOf(workspace.source)).complete).toBe(true)
+    expect(() => readStoryboardReviewDescriptor(workspace.source, { maxFiles: 0, maxBytes: 1 }, contextOf(workspace.source))).toThrow()
   })
 
 })
@@ -268,7 +272,7 @@ describe("source-scoped review builds", () => {
   it("bounds traversal of empty directories as well as file reads", () => {
     fs.writeFileSync(workspace.files.stylesheet, ".proof { color: red; }")
     for (let i = 0; i < 101; i++) fs.mkdirSync(path.join(workspace.runtimeDir, `empty-${i}`))
-    const descriptor = readStoryboardReviewDescriptor(workspace.source, { maxFiles: 100, maxBytes: BUDGET.maxBytes })
+    const descriptor = readStoryboardReviewDescriptor(workspace.source, { maxFiles: 100, maxBytes: BUDGET.maxBytes }, contextOf(workspace.source))
     expect(descriptor.complete).toBe(false)
     expect(descriptor.gaps.join(" ")).toMatch(/directory.*budget/)
   })
@@ -276,10 +280,11 @@ describe("source-scoped review builds", () => {
 })
 describe("shipped web assets", () => {
   const source = defaultReviewResourceSource(REAL_WEB_ASSETS_DIR)
+  beforeAll(async () => { await startContext(source) })
   const runtimeDir = source.runtimeSourceDir
 
   it("are described completely with one bounded read per declared file", () => {
-    const { result: descriptor, files, bytes } = readsDuring([REAL_WEB_ASSETS_DIR, runtimeDir], () => readStoryboardReviewDescriptor(source, BUDGET))
+    const { result: descriptor, files, bytes } = readsDuring([REAL_WEB_ASSETS_DIR, runtimeDir], () => readStoryboardReviewDescriptor(source, BUDGET, contextOf(source)))
 
     expect(descriptor.gaps).toEqual([])
     expect(descriptor.complete).toBe(true)

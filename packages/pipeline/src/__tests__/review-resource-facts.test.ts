@@ -22,6 +22,7 @@ describe("projectReviewDescriptor", () => {
       namespaces: [{ name: "runtime-source", entries: ["z.ts", "a.ts"] }],
       toolchain: { tailwindcss: "4.0.0", postcss: "8.0.0" },
       gaps: [],
+      reviewReuse: { reusable: true as const, identityKind: "shipped-bytes" as const },
     }
     const first = projectReviewDescriptor(facts)
     const reordered = projectReviewDescriptor({
