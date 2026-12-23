@@ -5,11 +5,52 @@ The governing contract is the four SPEC-0011 documents merged by [#887](https://
 at `9a39d989eca1b9ecec023ddc4c0ddf58fe0161dc`, including
 [the final technical clarification](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6465484149).
 That review approved head `f6ac8f60be14557fad925f14d2f0d14b97562443`.
-The current candidate is based on `develop` at
-`7f24a3e939a328adbb9fa275ab89d42bf93a7545`. It composes only the owned commits
-`40cd3ae02`, `d2c45aa7e`, `4ee9530cb` and `38fab2817`; their source is unchanged.
+The original candidate composed the owned commits `40cd3ae02`, `d2c45aa7e`,
+`4ee9530cb` and `38fab2817` on `develop` at `7f24a3e9`. The current same-PR
+follow-up merges `develop` at `f3548b9232026db93b21b5e9f00fba428575d804`
+additively; it changes only the family schema, regression tests and evidence/map.
 
-## Current candidate validation (2026-12-22)
+## PR #1413 review follow-up (2026-12-23)
+
+[Technical review 6471601109](https://github.com/unicef/adt-studio/pull/1413#pullrequestreview-6471601109)
+requested support for shipped include partials and three regression tests. The
+family schema now allows exactly one optional leading underscore while keeping
+`__` reserved. AC-10 covers Save/read for all six named shipped partials and
+refuses `_`, `__render_node` and `_render__node`.
+
+Tested code head: `4361e1bfe7c295d11736ecd5869d7fabe6b43e65`, macOS Darwin 25.6.0,
+Node v22.23.2. Later changes are documentation only.
+
+| Check | Result |
+|---|---|
+| `pnpm exec tsc --build packages/types packages/llm` | passed |
+| focused `prompt-store.test.ts` | 1 file, 26 tests passed |
+| types/llm package suite | 62 files, 1,053 tests passed |
+| `pnpm typecheck` | passed |
+| strict source/test temporary-config typecheck | passed; temporary config removed |
+| `git diff --check` | passed |
+| Cycle-guard mutant: remove predecessor generation comparison | new test fails promptly at its six-read sentinel, without hanging |
+| Selected-content mutant: remove digest comparison | same-length-corruption test fails |
+| Exclusive-create mutant: change `wx` to `w` | forced existing-version UUID collision test fails |
+| Family-name mutant: restore original no-leading-underscore regex | six-partial acceptance test fails |
+
+Each mutation ran alone with a 20-second process timeout. All source was restored
+in `finally` blocks and schemas rebuilt before the successful normal checks.
+The cycle test caps selection-file reads, so losing the implementation guard
+cannot hang the test runner. Collision coverage asserts the entire prior tree,
+selected state and retained history stay unchanged.
+
+The reviewer accepted the reasoned size exception for the coherent schema/store/test
+unit in review 6471601109. That acceptance concerns review size and dormant scope;
+the review is COMMENTED and explicitly requests a fix before approval. It is not
+implementation approval. The added regressions remain with their owning unit.
+
+The INDEX combines B1's in-progress/evidence clause with the approval-record clause
+from the still-open [#1411](https://github.com/unicef/adt-studio/pull/1411) head
+`614e9a25609413ca9fd2777d459a28dc11b9e9a7`; no other #1411 spec changes were copied
+and no merge of that PR is claimed. Dormant/B2/C/D limits below remain unchanged.
+
+## Previous candidate validation (2026-12-22)
 
 Tested head: `e369707321ed7c45a56fd3ecc6d3a3fc445e9fe6`, macOS (Darwin 25.6.0),
 Node v22.23.2. Later documentation-only changes do not change the tested source.
@@ -63,7 +104,7 @@ superseded by that run and by the table above.
 |---|---|
 | `packages/types/src/prompt-storage.ts` | Zod schemas and inferred types, exported from the `@adt/types` index: target, candidate, exact model id, root identity, revision, version metadata, namespace marker, selection records and pointer, read state, shipped-base provenance, error codes, and the store's root, write-context, mutation-input and mutation-result shapes. |
 | `packages/llm/src/prompt-store.ts` | Filesystem primitives: gate-free read, committed-history listing, Save / create-variant, Restore, Use default, unresolved snapshot publication. Only the error class and internal helpers are local types. |
-| `packages/llm/src/__tests__/prompt-store.test.ts` | 22 tests on real temporary directories, tagged `AC-n:` where they map to one. Faults are injected with `vi.spyOn(fs, "renameSync")`. |
+| `packages/llm/src/__tests__/prompt-store.test.ts` | 26 tests on real temporary directories, tagged `AC-n:` where they map to one. Faults are injected through filesystem spies and a forced version UUID collision. |
 
 The module is inactive: it is not exported from `packages/llm/src/index.ts`, nothing in
 production imports it (checked by search over `packages/*/src` and `apps/*/src`), and no
@@ -209,11 +250,12 @@ publication" branch has no test.
 ## Publication review notes
 
 Independent Fable 5.1 and Opus 5.5 rechecks found no remaining concrete code blocker
-at `d2c45aa7e`; subsequent changes are evidence-only. Human review remains required.
+at `d2c45aa7e`. The later #1413 review fixes are recorded above; historical review
+does not approve those fixes. Human re-review remains required.
 
-Request a review-size exception for this inactive, coherent schema/publication/test
-unit (over 1,700 lines), retaining its regression tests. Publication coordination
-must resolve that request; no exception is assumed granted.
+The reasoned review-size exception for this inactive, coherent schema/publication/test
+unit was accepted in review 6471601109; essential regression tests are retained.
+That size disposition does not waive code review or the separate activation gates.
 
 D must add an atomic first-materialization primitive that retains legacy history
 while selecting the winner or inherit. B1 only offers unresolved-snapshot then
