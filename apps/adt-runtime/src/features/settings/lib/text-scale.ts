@@ -32,6 +32,8 @@ const CAP_PX = 72
 const NARROW_CAP_PX = 48
 const NARROW_VIEWPORT_PX = 640
 const RESIZE_SETTLE_MS = 150
+/** The longest text without a space that is taken for a marker ("✱", "2.", "(a)", "10.") and not for a word. */
+const MARKER_LENGTH = 4
 
 /** Not text: media, embedded content and elements that never draw anything. */
 const SKIPPED_TAGS = new Set([
@@ -419,6 +421,8 @@ export function createTextScale(
       // Text for screen readers only: clipped to nothing, and it must stay on one line.
       visuallyHidden: position === "absolute" && (style("clip") !== "auto" || style("clip-path") !== "none"),
       shrink: style("flex-shrink"),
+      // Written downward, a box's width is the height of its lines: there is nothing to wrap into.
+      vertical: /^(vertical|sideways)/.test(style("writing-mode")),
       margins: (px(style("margin-left")) || 0) + (px(style("margin-right")) || 0),
       tilted: [style("transform"), style("rotate"), style("scale")].some((value) => value !== "" && value !== "none"),
       slant: slantProperties(style("transform"), style("rotate"), style("scale")),
@@ -432,8 +436,15 @@ export function createTextScale(
     const tag = el.tagName
     const type = (el as HTMLInputElement).type
     const field = (tag === "INPUT" && type !== "checkbox" && type !== "radio") || tag === "SELECT" || tag === "TEXTAREA"
+    // A list marker, an option's number, a label written downward: a row item with nothing to wrap
+    // keeps its width. Made shrinkable, it loses width in the same proportion as the long text
+    // beside it, and its glyph is drawn over that text.
+    const text = el.textContent?.trim() ?? ""
+    const unwrappable = box.item && text !== "" && (box.vertical || (!/\s/.test(text) && Array.from(text).length <= MARKER_LENGTH))
     // A box may get narrower than its text …
-    if (box.item && box.minWidth === "auto") write(base, el, "min-width", "0")
+    if (box.item && box.minWidth === "auto") {
+      if (!unwrappable) write(base, el, "min-width", "0")
+    }
     else if (box.minWidth.endsWith("px") && px(box.minWidth) > 0) write(base, el, "min-width", `min(${box.minWidth}, 100%)`)
     // … and never wider than its container.
     if (box.item || field || tag === "TABLE" || /^inline-(block|flex|grid)$/.test(box.display)) {
@@ -441,7 +452,7 @@ export function createTextScale(
       write(base, el, "max-width", box.maxWidth === "none" || box.maxWidth === "" ? room : `min(${box.maxWidth}, ${room})`)
     }
     if (box.whiteSpace === "nowrap" && !box.visuallyHidden) write(base, el, "white-space", "normal")
-    if (box.flexItem && box.shrink === "0" && el.textContent?.trim()) write(base, el, "flex-shrink", "1")
+    if (box.flexItem && box.shrink === "0" && text && !unwrappable) write(base, el, "flex-shrink", "1")
     if (box.tilted) tilted.add(el)
     if (box.slant.length > 0) slanted.set(el, box.slant)
     if (box.height !== null) hiders.set(el, box.height)

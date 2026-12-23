@@ -319,6 +319,12 @@ above 100 the pass also writes the following, on page content only (inside
 - Text held on one line (`white-space: nowrap`) may wrap, unless it is visually
   hidden.
 - An item of a row that may not shrink and holds text may shrink.
+- A row item with nothing to wrap is left out of the two rules about shrinking (it keeps
+  `min-width: auto` and its `flex-shrink`): one written downward (a vertical
+  `writing-mode`), or one whose text has no space and at most 4 characters — a list
+  marker ("✱", "-", "2.") or an option's number. Made shrinkable, such an item loses
+  width in the same proportion as the long text beside it, ends up a few pixels wide,
+  and its glyph is drawn over that text (measured on 21 of 487 corpus pages).
 
 After layout the pass makes two corrections that depend on what it measures:
 
@@ -588,7 +594,9 @@ reader, because the test DOM does not lay out)
       `min(<value>, 100%)`; such an item, a text field, a select, a table and an inline
       box get a `max-width` of 100 % less their side margins, joined with a maximum
       they had; an element with `white-space: nowrap` that is not visually hidden gets
-      `normal`; a flex item with `flex-shrink: 0` that holds text gets `1`. An element
+      `normal`; a flex item with `flex-shrink: 0` that holds text gets `1`. A row item
+      with nothing to wrap (a vertical `writing-mode`, or text of at most 4 characters
+      without a space) gets neither `min-width: 0` nor `flex-shrink: 1`. An element
       outside `#content` gets none of these.
 - [x] AC-9: Given injected measurements: a tilted box that sticks out of the page gets
       `transform`, `rotate` and `scale` of `none`, and one that fits keeps them, unless

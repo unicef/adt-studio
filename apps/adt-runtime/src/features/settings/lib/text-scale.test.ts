@@ -32,6 +32,7 @@ const DEFAULTS: Record<string, string> = {
   "max-width": "none", "white-space": "normal", position: "static", clip: "auto",
   "clip-path": "none", "flex-shrink": "1", "margin-left": "0px", "margin-right": "0px",
   "overflow-y": "visible", transform: "none", rotate: "none", scale: "none",
+  "writing-mode": "horizontal-tb",
 }
 
 function fake(): Fake {
@@ -152,7 +153,7 @@ describe("the pass", () => {
   it("AC-4: 100 % undoes the pass and restores inline sizes", () => {
     const { scale } = start(
       `<div id="content"><p id="own" style="font-size: 18px; color: red;">a</p><p id="plain">b</p>
-       <div id="row"><span id="item">c</span></div></div>`,
+       <div id="row"><span id="item">c and d</span></div></div>`,
       (f) => {
         f.css($("#own"), { "font-size": "18px" })
         f.css($("#row"), { display: "flex" })
@@ -393,7 +394,7 @@ describe("the fit step", () => {
   it("AC-8: lets content boxes shrink to their container", () => {
     const { scale } = start(
       `<div id="content">
-         <div id="row"><span id="item">text</span><span id="fixed">text</span><span id="pinned">label</span><span id="empty"></span></div>
+         <div id="row"><span id="item">some text</span><span id="fixed">some text</span><span id="pinned">label</span><span id="empty"></span></div>
          <input id="field"><input id="check" type="checkbox"><select id="select"></select><table id="table"></table>
          <span id="chip">chip</span><p id="oneline">one line</p><span id="sr">for screen readers</span>
          <div id="wide">w</div>
@@ -431,6 +432,34 @@ describe("the fit step", () => {
       expect(written("#outside", property), property).toBe("")
     }
     expect(written("#outside", "font-size")).not.toBe("")
+  })
+
+  it("AC-8: leaves a row item with nothing to wrap at its own width", () => {
+    // A list marker, an option's number or a label written downward has no width to give. Made
+    // shrinkable, it loses width in the same proportion as the long text beside it and its glyph is
+    // drawn over that text.
+    const { scale } = start(
+      `<div id="content">
+         <div id="row"><span id="marker">✱</span><span id="number"><b>2.</b></span><span id="pinned">10.a)</span><span id="word">internacionalización</span><span id="down">plural</span><span id="text">a long sentence</span></div>
+       </div>`,
+      (f) => {
+        f.css($("#row"), { display: "flex" })
+        f.css($("#number"), { "flex-shrink": "0" })
+        f.css($("#pinned"), { "flex-shrink": "0" })
+        f.css($("#down"), { "writing-mode": "vertical-rl", "flex-shrink": "0" })
+      },
+    )
+    scale.apply(200)
+    const written = (id: string, property: string) => $(id).style.getPropertyValue(property)
+
+    for (const id of ["#marker", "#number", "#down"]) {
+      expect(written(id, "min-width"), id).toBe("")
+      expect(written(id, "flex-shrink"), id).toBe("")
+      expect(written(id, "max-width"), id).toBe("100%")
+    }
+    // Longer than a marker, or with a place to wrap: it may shrink as before.
+    expect(written("#pinned", "flex-shrink")).toBe("1")
+    for (const id of ["#pinned", "#word", "#text"]) expect(written(id, "min-width"), id).toBe("0")
   })
 
   it("AC-9: straightens a tilted box that sticks out, and leaves one that fits", () => {

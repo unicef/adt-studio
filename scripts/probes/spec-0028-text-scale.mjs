@@ -124,7 +124,7 @@ function inPage({ action, scale, fit }) {
       return {
         size: parseFloat(cs.fontSize), lineHeight: parseFloat(cs.lineHeight), inContent,
         item: inContent && /flex|grid/.test(getComputedStyle(el.parentElement).display),
-        minWidth: cs.minWidth, maxWidth: cs.maxWidth, whiteSpace: cs.whiteSpace, position: cs.position, display: cs.display, shrink: cs.flexShrink,
+        minWidth: cs.minWidth, maxWidth: cs.maxWidth, whiteSpace: cs.whiteSpace, position: cs.position, display: cs.display, shrink: cs.flexShrink, vertical: /^(vertical|sideways)/.test(cs.writingMode),
         margins: parseFloat(cs.marginLeft) + parseFloat(cs.marginRight), hides: /hidden|clip/.test(cs.overflowY),
         tilted: cs.transform !== "none" || (cs.rotate ?? "none") !== "none" || (cs.scale ?? "none") !== "none",
         slant: slant(cs.transform, cs.rotate ?? "none", cs.scale ?? "none"),
@@ -142,12 +142,14 @@ function inPage({ action, scale, fit }) {
       if (!fit || !r.inContent) return
       // The fit step: a box may get narrower than its text, never wider than its container.
       const control = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !/^(checkbox|radio)$/.test(el.type)
-      if (r.item && r.minWidth === "auto") el.style.setProperty("min-width", "0", "important")
+      const text = el.textContent.trim()
+      const unwrappable = r.item && text !== "" && (r.vertical || (!/\s/.test(text) && Array.from(text).length <= 4))
+      if (r.item && r.minWidth === "auto") { if (!unwrappable) el.style.setProperty("min-width", "0", "important") }
       else if (r.minWidth.endsWith("px") && parseFloat(r.minWidth) > 0) el.style.setProperty("min-width", `min(${r.minWidth}, 100%)`, "important")
       const room = r.margins > 0 ? `calc(100% - ${r.margins}px)` : "100%"
       if (r.item || control || el.tagName === "TABLE" || /^inline-(block|flex|grid)$/.test(r.display)) el.style.setProperty("max-width", r.maxWidth === "none" ? room : `min(${r.maxWidth}, ${room})`, "important")
       if (r.whiteSpace === "nowrap" && r.position !== "absolute") el.style.setProperty("white-space", "normal", "important")
-      if (r.item && r.shrink === "0" && el.textContent.trim()) el.style.setProperty("flex-shrink", "1", "important")
+      if (r.item && r.shrink === "0" && text && !unwrappable) el.style.setProperty("flex-shrink", "1", "important")
       if (r.tilted) window.__tilted.push(el)
       if (r.slant.length) window.__slanted.push([el, r.slant])
       if (r.hides && el.scrollHeight <= el.clientHeight + 2) window.__hiders.push([el, el.getBoundingClientRect().height])
