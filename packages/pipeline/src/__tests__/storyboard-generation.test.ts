@@ -16,6 +16,35 @@ const resolve = buildRenderStrategyResolver({ role_types: {}, structure_types: {
 const resources = () => ({ prompt: inputSignature("prompt bytes"), model: inputSignature("resolved model/backend/parameters") })
 const recipe = (value = input()) => buildStoryboardGenerationRecipe(value, resolve, resources)
 
+it("uncertified owners override previously valid page and fresh-owner evidence", () => {
+  const rendering = output(), currentRecipe = recipe()
+  const a = acceptStoryboardGeneration({ recipe: currentRecipe, rendering, renderingVersion: 1, freshSectionId: "s1" })
+  const evidence = acceptStoryboardGeneration({ recipe: currentRecipe, rendering, renderingVersion: 1,
+    previous: { rendering, renderingVersion: 1, evidence: a } })
+  expect(evidence.page).toBeDefined()
+  const inspect = { recipe: currentRecipe, rendering, renderingVersion: 1, evidence }
+  expect(inspectStoryboardGeneration(inspect)).toEqual({ current: true, retainedSectionIds: ["s1"] })
+  expect(inspectStoryboardGeneration({ ...inspect, uncertifiedSectionIds: ["s1"] }))
+    .toEqual({ current: false, retainedSectionIds: [] })
+})
+
+it("uncertified fresh acceptance omits target/page receipts while retaining a certified neighbor", () => {
+  const rendering = output(), currentRecipe = recipe()
+  const a = acceptStoryboardGeneration({ recipe: currentRecipe, rendering, renderingVersion: 1, freshSectionId: "s1" })
+  const prior = acceptStoryboardGeneration({ recipe: currentRecipe, rendering, renderingVersion: 1,
+    previous: { rendering, renderingVersion: 1, evidence: a } })
+  const options = { recipe: currentRecipe, rendering, renderingVersion: 2, freshSectionId: "s2",
+    previous: { rendering, renderingVersion: 1, evidence: prior } }
+  const certified = acceptStoryboardGeneration(options)
+  expect(certified.page).toBeDefined()
+  expect(certified.freshSections.map(owner => owner.sectionId)).toEqual(["s1", "s2"])
+  const refused = acceptStoryboardGeneration({ ...options, uncertifiedSectionIds: ["s2"] })
+  expect(refused.page).toBeUndefined()
+  expect(refused.freshSections).toEqual(prior.freshSections)
+  expect(inspectStoryboardGeneration({ recipe: currentRecipe, rendering, renderingVersion: 2,
+    evidence: refused, uncertifiedSectionIds: ["s2"] })).toEqual({ current: false, retainedSectionIds: ["s1"] })
+})
+
 describe("Storyboard consumed-input receipts", () => {
   it("AC-18: fixed layout uses positioned content, used assets and shared scale without LLM inputs", () => {
     const section = sectionFixedLayoutPage({ pageId: "p1", pageNumber: 1, viewport: { width: 100, height: 100 },
