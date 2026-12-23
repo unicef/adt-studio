@@ -7366,8 +7366,8 @@ msgstr "Items marked as needing changes for this reviewer session."
 msgid "Items needing attention: {count}"
 msgstr "Items needing attention: {count}"
 
-msgid "Its figures may be extracted slowly or incompletely."
-msgstr "Its figures may be extracted slowly or incompletely."
+msgid "Its figures may take longer to extract."
+msgstr "Its figures may take longer to extract."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Its link is on the book's Sharing page."
