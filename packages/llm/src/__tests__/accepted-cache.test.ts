@@ -1,0 +1,88 @@
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, beforeEach, expect, it } from "vitest"
+import { AcceptedLLMCacheEntry, AcceptedLLMCacheWrite } from "@adt/types"
+import { acceptedCacheSignature, createAcceptedCacheSession, reconcileImportedAcceptedCache } from "../accepted-cache.js"
+import { readCache, writeCache } from "../cache.js"
+
+const key = "a".repeat(64)
+const operationId = "00000000-0000-4000-8000-000000000001"
+const entry = (value: unknown) => ({ version: 1 as const, operationId, state: "accepted" as const, value })
+let cacheDir: string
+let durable: Map<string, unknown>
+beforeEach(() => { cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "accepted-session-")); durable = new Map() })
+afterEach(() => fs.rmSync(cacheDir, { recursive: true, force: true }))
+const session = (policy: "ordinary" | "fresh" = "ordinary") => createAcceptedCacheSession({ policy, cacheDir, accepted: { read: id => durable.get(id) } })
+
+it("ordinary ungoverned responses remain file-cached when the owning attempt is discarded", () => {
+  const run = session()
+  expect(run.cache.read(key)).toBeNull()
+  run.cache.write(key, { answer: 1 })
+  expect(run.cache.disposition(key)).toBe("raw-write")
+  expect(run.snapshot()).toEqual([])
+  run.discard()
+  expect(readCache(cacheDir, key)).toEqual({ answer: 1 })
+})
+
+it("fresh candidates bypass old files and stay private until the owner publishes their snapshot", () => {
+  writeCache(cacheDir, key, { old: true })
+  const run = session("fresh")
+  expect(run.cache.read(key)).toBeNull()
+  run.cache.write(key, { fresh: true })
+  expect(readCache(cacheDir, key)).toEqual({ old: true })
+  const writes = run.snapshot().map(value => AcceptedLLMCacheWrite.parse(value))
+  expect(writes).toEqual([{ key, expected: null, entry: { version: 1, operationId: run.cache.operationId, state: "accepted", value: { fresh: true } } }])
+  expect(() => run.cache.write(key, {})).toThrow("closed")
+  durable.set(key, writes[0].entry)
+  expect(session().cache.read(key)).toEqual({ fresh: true })
+})
+
+it.each([null, { malformed: true }, { version: 1, operationId, state: "superseded" }])("authoritative %j masks an old file", record => {
+  writeCache(cacheDir, key, { stale: true }); durable.set(key, record)
+  const run = session()
+  expect(run.cache.requiresAcceptance(key)).toBe(true)
+  expect(run.cache.read(key)).toBeNull()
+  expect(run.cache.disposition(key)).toBe("overlay-miss")
+})
+
+it("records the first observed absence when another operation starts governing a key during transport", () => {
+  const run = session()
+  expect(run.cache.read(key)).toBeNull()
+  durable.set(key, entry({ other: true }))
+  run.cache.write(key, { ours: true })
+  expect(run.snapshot()[0]).toMatchObject({ key, expected: null, entry: { state: "accepted", value: { ours: true } } })
+  expect(readCache(cacheDir, key)).toBeNull()
+  expect(durable.get(key)).toEqual(entry({ other: true }))
+})
+
+it("holds candidate values and repeat snapshots independently without writing the durable reader", () => {
+  durable.set(key, entry({ answer: 1 }))
+  const run = session(); const read = run.cache.read<{ answer: number }>(key)!
+  read.answer = 9
+  expect(run.cache.read(key)).toEqual({ answer: 1 })
+  run.cache.invalidate(key)
+  const first = run.snapshot()
+  expect(first[0].expected).toBe(acceptedCacheSignature(entry({ answer: 1 })))
+  first[0].entry.operationId = "changed"
+  expect(run.snapshot()[0].entry.operationId).toBe(run.cache.operationId)
+  run.discard()
+  expect(() => run.cache.read(key)).toThrow("closed")
+  expect(durable.get(key)).toEqual(entry({ answer: 1 }))
+})
+
+it("reconciles equal imported values but masks conflicting or corrupt imported authority", () => {
+  expect(reconcileImportedAcceptedCache(undefined, entry(1), operationId)).toEqual(entry(1))
+  expect(reconcileImportedAcceptedCache(entry(1), entry(1), operationId)).toEqual(entry(1))
+  for (const incoming of [entry(2), null, { broken: true }]) {
+    expect(reconcileImportedAcceptedCache(entry(1), incoming, operationId)).toEqual({ version: 1, operationId, state: "superseded" })
+  }
+})
+
+it("rejects invalid durable writes and invalid cache keys before touching files", () => {
+  expect(AcceptedLLMCacheEntry.safeParse(entry(undefined)).success).toBe(false)
+  expect(AcceptedLLMCacheWrite.safeParse({ key: "../escape", expected: null, entry: entry(1) }).success).toBe(false)
+  const run = session()
+  expect(() => run.cache.read("../escape")).toThrow("Invalid LLM cache key")
+  expect(fs.readdirSync(cacheDir)).toEqual([])
+})
