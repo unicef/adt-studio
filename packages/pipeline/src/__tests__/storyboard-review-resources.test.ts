@@ -67,10 +67,11 @@ async function prepare(workspace: Workspace, expected = describeNow(workspace), 
   return result
 }
 
-// Direct dormant materializer harness. Renderer transport is tested downstream.
+// Direct helper harness: compile pre-shell section HTML, as live preview does.
+// Actual renderer normalization/image rewriting is tested downstream.
 const documentFor = async (prepared: PreparedReviewResources, extra: { sectionHtml?: string; contentClassName?: string } = {}) => {
   const block = `<div id="content" class="${extra.contentClassName ?? ""}">${extra.sectionHtml ?? SECTION}</div>`
-  const css = await prepared.resources.buildTailwindCss(block)
+  const css = await prepared.resources.buildTailwindCss(extra.sectionHtml ?? SECTION)
   return `<style>${css}</style><style>${prepared.resources.fontCss()}</style>${block}`
 }
 
@@ -284,7 +285,7 @@ describe("prepareStoryboardReviewResources", () => {
 })
 
 describe("source-scoped review builds", () => {
-  it("keeps the wrapper-only class that naive source narrowing loses", async () => {
+  it("scans supplied section HTML and declared sources without adding wrapper candidates", async () => {
     // Live preview finds the class by accident, in a file nothing names.
     const live = await buildPreviewTailwindCss(SECTION, workspace.webAssetsDir)
     expect(live).toContain("137px")
@@ -302,20 +303,22 @@ describe("source-scoped review builds", () => {
     expect(naive.css).not.toContain("137px")
     expect(naive.css).not.toContain(".min-h-screen")
 
-    // The review build names the wrapper, the shell and the hydrated input.
+    // The wrapper remains markup; only section HTML and declared sources contribute.
     const result = await prepare(workspace)
     const document = await documentFor(result, {
-      sectionHtml: '<section data-section-id="s1"><p data-id="t1" class="p-4">One [[blank:item-1:answer]]</p></section>',
+      sectionHtml: '<section data-section-id="s1"><p data-id="t1" class="p-[139px]">One [[blank:item-1:answer]]</p></section>',
       contentClassName: "p-[137px]",
     })
     expect(document).toContain('<div id="content" class="p-[137px]">')
-    expect(document).toContain("137px")
+    const css = document.match(/<style>([\s\S]*?)<\/style>/)![1]
+    expect(css).toContain(String.raw`.p-\[139px\]`)
+    expect(css).not.toContain(String.raw`.p-\[137px\]`)
     for (const shell of [".min-h-screen", ".items-center", ".justify-center", ".w-full", ".border-gray-400", ".bg-transparent", ".border-b-2"]) {
-      expect(document).toContain(shell)
+      expect(css).not.toContain(shell)
     }
     // What only the implicit scan found, and the document does not use, is gone.
     expect(document).not.toContain("91px")
-    // Every class of the shell markup is one the scan source carries.
+    // Legacy shell inventory remains a version pin, not an injected scan source.
     for (const name of ["min-h-screen", "flex", "items-center", "justify-center", "w-full", "fitb-inline-input"]) {
       expect(SCREENSHOT_SHELL_SCAN_SOURCE).toContain(name)
     }
@@ -481,7 +484,7 @@ describe("source-scoped review builds", () => {
     ])
     expect(descriptor.entries.filter(entry => entry.role === "stylesheet").map(entry => entry.name)).toEqual(["extra.css", "tailwind_css.css"])
     expect(descriptor.entries.filter(entry => entry.role === "asset").map(entry => entry.name)).toEqual(
-      ["base.bundle.min.js", "candidate.txt", "later", "snippets/deep/two.txt", "snippets/one.html"])
+      ["base.bundle.min.js", "base.bundle.min.js.map", "candidate.txt", "later", "snippets/deep/two.txt", "snippets/one.html"])
 
     const result = await prepare(workspace, descriptor)
     const document = await documentFor(result)
@@ -768,7 +771,11 @@ describe("shipped web assets", () => {
       spy.mockRestore()
     }
     expect(live).toEqual([])
-    for (const used of ["#123abc", "137px", ".min-h-screen", ".border-gray-400", "grid-template-columns", "Merriweather"]) expect(document).toContain(used)
+    const css = document.match(/<style>([\s\S]*?)<\/style>/)![1]
+    expect(css).not.toContain(String.raw`.p-\[137px\]`)
+    // Shell utilities here come from held declared runtime/bundle/map sources.
+    for (const used of ["#123abc", ".min-h-screen", ".border-gray-400", "grid-template-columns"]) expect(css).toContain(used)
+    expect(document).toContain("Merriweather")
     // The animation package's stylesheet was part of the held closure.
     expect(document).toMatch(/fade-in|--tw-enter-opacity/)
   })

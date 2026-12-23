@@ -108,7 +108,7 @@ describe("readStoryboardReviewDescriptor", () => {
     expect(ReviewDescriptor.safeParse(descriptor).success).toBe(true)
     const names = (role: string) => descriptor.entries.filter(entry => entry.role === role).map(entry => entry.name)
     expect(names("stylesheet")).toEqual(["tailwind_css.css"])
-    expect(names("asset")).toEqual(["base.bundle.min.js"])
+    expect(names("asset")).toEqual(["base.bundle.min.js", "base.bundle.min.js.map"])
     expect(names("font")).toEqual(["italic", "regular"])
     expect(names("runtime-source")).toEqual(["ui/chrome.tsx"])
     expect(names("package")).toEqual(["tailwindcss/index.css", "tailwindcss/package.json"])
@@ -289,10 +289,10 @@ describe("shipped web assets", () => {
     expect(files.length).toBe(present.length)
     expect(bytes).toBe(present.reduce((sum, entry) => sum + entry.bytes, 0))
     expect(files.length).toBeLessThan(BUDGET.maxFiles)
-    // Nothing but the entry stylesheet, the bundle and the two fonts is read
+    // Only the entry stylesheet, bundle, optional source map and two fonts are read
     // from the web assets directory: no translations, sounds, icons or symbols.
     const fromAssets = files.filter(file => file.startsWith(`${REAL_WEB_ASSETS_DIR}${path.sep}`)).map(file => path.relative(REAL_WEB_ASSETS_DIR, file))
-    expect(fromAssets.every(name => ["tailwind_css.css", "base.bundle.min.js", path.join("fonts", "Merriweather-VariableFont.woff2"),
+    expect(fromAssets.every(name => ["tailwind_css.css", "base.bundle.min.js", "base.bundle.min.js.map", path.join("fonts", "Merriweather-VariableFont.woff2"),
       path.join("fonts", "Merriweather-Italic-VariableFont.woff2")].includes(name))).toBe(true)
     expect(descriptor.entries.filter(entry => entry.role === "package").map(entry => entry.name)).toEqual([
       "tailwindcss/index.css", "tailwindcss/package.json", "tw-animate-css/dist/tw-animate.css", "tw-animate-css/package.json",
