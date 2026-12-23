@@ -160,14 +160,14 @@ export function previewRuntimeSourceDir(webAssetsDir: string): string {
   return path.resolve(webAssetsDir, "../../apps/adt-runtime/src")
 }
 
-/** `@source` lines for a preview build: the page content, then the runtime's
- *  sources and its compiled bundle. Shared by the live and frozen builds so both
- *  hand Tailwind the same directives for equivalent locations. */
-export function previewSourceDirectives(contentHtmlPath: string, runtimeSourceDir: string, baseBundlePath: string): string {
+/** Explicit sources for a held review build: page HTML, runtime source,
+ *  compiled bundle and optional map. The legacy live preview remains separate. */
+export function previewSourceDirectives(contentHtmlPath: string, runtimeSourceDir: string, baseBundlePath: string, baseBundleMapPath?: string): string {
   return [
     `@source "${toPosix(contentHtmlPath)}";`,
     `@source "${toPosix(runtimeSourceDir)}";`,
     `@source "${toPosix(baseBundlePath)}";`,
+    ...(baseBundleMapPath ? [`@source "${toPosix(baseBundleMapPath)}";`] : []),
   ].join("\n")
 }
 
