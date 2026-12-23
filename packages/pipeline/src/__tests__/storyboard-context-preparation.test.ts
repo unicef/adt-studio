@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, writeSectioningLifecycle } from "@adt/storage"
 import { isCapturedPromptContexts } from "@adt/llm"
 import { readStoryboardProtection } from "../storyboard-admission.js"
-import { prepareStoryboardContextEvidence, preparedStoryboardPageInput, releasePreparedStoryboardPageInput, preparedStoryboardPageFailure } from "../storyboard-context-preparation.js"
+import { prepareStoryboardOperationEvidence, validatePreparedStoryboardOperation, prepareStoryboardContextEvidence, preparedStoryboardPageInput, releasePreparedStoryboardPageInput, preparedStoryboardPageFailure } from "../storyboard-context-preparation.js"
 import { buildRenderSectionInputs, buildRenderStrategyResolver } from "../web-rendering.js"
 import { buildLlmRenderPromptContext } from "../llm-render-context.js"
 import { createStoryboardPromptEngine } from "../storyboard-captured-inputs.js"
@@ -34,7 +34,9 @@ afterEach(() => { vi.restoreAllMocks(); storage.close(); fs.rmSync(root, { recur
 const prepare = () => prepareStoryboardContextEvidence(storage, "book", root, configPath, undefined, { intent: { kind: "stage" } })
 
 it("renders the exact prepared initial context from held historical bytes without refreshing its receipt", async () => {
-  const admission = await prepare()
+  const admission = await prepareStoryboardOperationEvidence(storage, "book", root, configPath, undefined, { mode: "stage" })
+  validatePreparedStoryboardOperation(admission)
+  expect(() => validatePreparedStoryboardOperation(admission)).toThrow("must be prepared again")
   expect(isCapturedPromptContexts(admission.captured.prompts)).toBe(true)
   expect(admission.snapshot.contextClosures).toHaveLength(1)
   const receipt = JSON.stringify(admission.snapshot)
