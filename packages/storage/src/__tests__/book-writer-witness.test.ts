@@ -6,6 +6,7 @@ import {
   BookBusyError,
   captureCurrentBookWriter,
   retainBookDatabase,
+  ownsBookWriter,
   withBookWriter,
 } from "../book-writer.js"
 
@@ -118,5 +119,43 @@ it("rechecks the physical owner token without consuming or replacing its evidenc
     expect(() => held.assertActive()).not.toThrow()
   })
   expect(fs.readFileSync(untouched, "utf8")).toBe("manual work")
+  expect(fs.existsSync(path.join(dir, ".book-writer.json"))).toBe(false)
+})
+
+it("refuses an outer witness in a leftover continuation of a settled nested scope", async () => {
+  const dir = book()
+  await withBookWriter(dir, async () => {
+    const outer = captureCurrentBookWriter(dir)
+    let resume!: () => void
+    let continuation!: Promise<void>
+    await withBookWriter(dir, async () => {
+      continuation = new Promise<void>(resolve => { resume = resolve }).then(() => {
+        expect(ownsBookWriter(dir)).toBe(false)
+        expect(() => outer.assertActive()).toThrow(BookBusyError)
+      })
+    })
+    expect(() => outer.assertActive()).not.toThrow()
+    resume()
+    await continuation
+    expect(() => outer.assertActive()).not.toThrow()
+  })
+})
+
+it("refuses a moved canonical book even when its old path still reaches the lease", () => {
+  const dir = book()
+  const moved = `${dir}-moved`
+  withBookWriter(dir, () => {
+    const held = captureCurrentBookWriter(dir)
+    fs.renameSync(dir, moved)
+    try {
+      fs.symlinkSync(moved, dir, "dir")
+      expect(fs.existsSync(path.join(dir, ".book-writer.json"))).toBe(true)
+      expect(() => held.assertActive()).toThrow(BookBusyError)
+    } finally {
+      if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(dir)
+      fs.renameSync(moved, dir)
+    }
+    expect(() => held.assertActive()).not.toThrow()
+  })
   expect(fs.existsSync(path.join(dir, ".book-writer.json"))).toBe(false)
 })
