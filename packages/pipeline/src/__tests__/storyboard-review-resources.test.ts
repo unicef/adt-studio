@@ -299,6 +299,23 @@ describe("prepareStoryboardReviewResources", () => {
     expect(error.gaps).toEqual(["declared stylesheet required.css was not read"])
   })
 
+  it("refuses certification when the required source map was not read", async () => {
+    fs.writeFileSync(workspace.source.baseBundleMapPath, JSON.stringify({
+      sourcesContent: ['<p class="p-[271px]">map-only candidate</p>'],
+    }))
+    const positive = await prepare(workspace)
+    expect(await positive.resources.buildTailwindCss("<p>Page</p>")).toMatch(/padding:\s*271px/)
+
+    compiler.rewrite = input => {
+      const mapSource = /@source "[^"]*base\.bundle\.min\.js\.map";/g
+      expect(input.match(mapSource)).toHaveLength(1)
+      return input.replace(mapSource, "")
+    }
+    const error = await rejection(() => prepare(workspace))
+    expect(error.reason).toBe("uncertified")
+    expect(error.gaps).toEqual(["declared scan source base.bundle.min.js.map was not reported"])
+  })
+
   it("honours an abort signal and leaves nothing behind", async () => {
     const aborted = AbortSignal.abort(new Error("cancelled"))
     await expect(prepareStoryboardReviewResources(workspace.source, describeNow(workspace),
