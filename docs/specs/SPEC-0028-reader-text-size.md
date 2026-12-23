@@ -337,8 +337,15 @@ After layout the pass makes three corrections that depend on what it measures:
   box takes part only when it draws something (at least 1 px each way) and its
   transform does nothing but slant or turn it in the plane: a `transform` that moves
   it, flattens it to nothing or turns it out of the plane, a `rotate` around an axis,
-  or a `scale` of 0 leaves the box out. Only the property that slants or turns is set
-  to `none` (`transform`, `rotate`); the box's `scale` stays.
+  or a `scale` of 0 leaves the box out. So does a `transform` that slants or turns the
+  box and also resizes it (`scale(0.5) rotate(10deg)`): setting it to `none` would undo
+  the resizing too. A `transform` counts as a slant or a turn alone when it keeps the
+  box's area and does not mirror it (a determinant of 1), and either its first side
+  keeps its length (a turn, with or without a slant along that side) or it is a slant
+  along one axis (1 on both places of the diagonal). A `transform` that only resizes
+  (`scale(0.5)`) is left as it is and does not keep the box's own `rotate` from being
+  taken off. Only the property that slants or turns is set to `none` (`transform`,
+  `rotate`); the box's `scale` stays.
 - A box that hides its overflow and is now too short for its content grows downward:
   its height becomes automatic, with its old height as the minimum.
 - An item of a row that holds text which can wrap and is left with almost no width gets
@@ -403,7 +410,12 @@ resort are evaluated again. The pass itself runs:
   included. What counts is a font that no pass over the whole page has measured with yet,
   whatever started that pass: a font that a page turn or a resize already measured
   starts none when it is reported, and neither does a font that the browser takes off
-  its list of loaded fonts for a moment and puts back (WebKit does). A book's fonts are declared `font-display: swap`,
+  its list of loaded fonts for a moment and puts back (WebKit does). Two font faces can
+  have the same family, weight, style and range and be different fonts, so the reader
+  counts the loaded faces of each such kind: more of a kind than the most a pass has
+  measured with is a new font. A face that comes back brings the count to what it was.
+  (A face that takes the place of another of its kind in one step, the count unchanged,
+  is not seen.) A book's fonts are declared `font-display: swap`,
   so over `http://` the first pass can run while the text is still drawn in the
   fallback font, and the fit step's measurements hold only for the font they were
   taken with. In the acceptance run one page was shown at 175 % instead of 200 % in

@@ -176,7 +176,17 @@ export function slantProperties(transform: string, rotate: string, scale: string
     if (![a, b, c, d, e, f].every(Number.isFinite)) return []
     if (Math.abs(e) > 0.01 || Math.abs(f) > 0.01) return []
     if (Math.abs(a * d - b * c) < 1e-6) return []
-    if (b !== 0 || c !== 0) found.push("transform")
+    // A slant or a turn keeps the box's size: the area is unchanged and not mirrored, and the
+    // box's first side keeps its length (a turn, with or without a slant along that side), or both
+    // sides keep their place on the diagonal (a slant along one axis). Anything else also resizes
+    // the box — `scale(0.5) rotate(10deg)` — and taking the transform off would undo that too.
+    const near = (value: number, target: number): boolean => Math.abs(value - target) < 1e-3
+    // A transform that neither slants nor turns (a plain scale) is not ours to take off.
+    if (!near(b, 0) || !near(c, 0)) {
+      if (!near(a * d - b * c, 1)) return []
+      if (!near(a * a + b * b, 1) && !(near(a, 1) && near(d, 1))) return []
+      found.push("transform")
+    }
   }
   if (set(rotate)) {
     // One angle turns in the plane; an axis in front of it does not.
@@ -215,7 +225,7 @@ export function createTextScale(
   let widthAt100 = 0
   let viewportAtLastPass = 0
   /** The fonts a pass over the whole page has measured with. */
-  const measuredFonts = new Set<string>()
+  const measuredFonts = new Map<string, number>()
   const done = { straightened: 0, grown: 0, ownLine: 0 }
 
   let fitStyle: HTMLStyleElement | null = null
@@ -400,7 +410,7 @@ export function createTextScale(
         widthAt100 = metrics.pageWidth()
         viewportAtLastPass = metrics.viewportWidth()
         // This pass measures with every font that has arrived: none of them is news later.
-        for (const font of loadedFonts()) measuredFonts.add(font)
+        for (const [font, faces] of loadedFonts()) measuredFonts.set(font, Math.max(faces, measuredFonts.get(font) ?? 0))
       }
 
       for (const { el, size, lineHeight, fit: box } of reads) {
@@ -527,13 +537,18 @@ export function createTextScale(
     }, RESIZE_SETTLE_MS)
   }
 
-  /** The fonts that have arrived. */
-  const loadedFonts = (): string[] => {
-    const names: string[] = []
+  /**
+   * The fonts that have arrived: how many loaded faces there are of each family, weight, style
+   * and range. Two faces can share all four and be different fonts, so they are counted.
+   */
+  const loadedFonts = (): Map<string, number> => {
+    const faces = new Map<string, number>()
     doc.fonts?.forEach((face) => {
-      if (face.status === "loaded") names.push(`${face.family}|${face.weight}|${face.style}|${face.unicodeRange}`)
+      if (face.status !== "loaded") return
+      const key = `${face.family}|${face.weight}|${face.style}|${face.unicodeRange}`
+      faces.set(key, (faces.get(key) ?? 0) + 1)
     })
-    return names
+    return faces
   }
 
   /**
@@ -541,10 +556,14 @@ export function createTextScale(
    * fit step measured with the fallback font no longer holds. The event alone is
    * not news: WebKit reports it after every layout, the pass's own included, and
    * takes a loaded font off its list for a moment and puts it back. Only a font no
-   * pass has measured with starts one.
+   * pass has measured with starts one: more loaded faces of a kind than the most a
+   * pass has seen. A face that comes back brings the count to what it was.
    */
   const onFontsLoaded = (): void => {
-    if (active && loadedFonts().some((font) => !measuredFonts.has(font))) pass(null)
+    if (!active) return
+    for (const [font, faces] of loadedFonts()) {
+      if (faces > (measuredFonts.get(font) ?? 0)) return pass(null)
+    }
   }
 
   const start = (): void => {

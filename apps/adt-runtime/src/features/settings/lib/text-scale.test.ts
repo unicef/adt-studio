@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest"
-import {
+import { slantProperties,
   createTextScale,
   normalizeTextSize,
   TEXT_SCALE_VAR,
@@ -325,6 +325,42 @@ describe("the pass", () => {
     }
   })
 
+  it("AC-6: a second font face with the descriptors of a measured one is a new font", () => {
+    // Two faces can share family, weight, style and range and still be different fonts.
+    const faces = [{ family: "Body", weight: "400", style: "normal", status: "loaded" }]
+    const fonts = Object.assign(new EventTarget(), { forEach: (visit: (face: (typeof faces)[number]) => void) => faces.forEach(visit) })
+    Object.defineProperty(document, "fonts", { value: fonts, configurable: true })
+    try {
+      let reads = 0
+      const { scale } = start(`<div id="content"><p>a</p></div>`, (f) => {
+        f.pageWidth = () => {
+          reads += 1
+          return 1366
+        }
+      })
+      scale.apply(200)
+
+      reads = 0
+      faces.push({ family: "Body", weight: "400", style: "normal", status: "loaded" })
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBeGreaterThan(0)
+
+      // Both reported again: nothing new.
+      reads = 0
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+
+      // WebKit takes one off its list for a moment and puts it back: not an arrival.
+      const [taken] = faces.splice(1, 1)
+      fonts.dispatchEvent(new Event("loadingdone"))
+      faces.push(taken)
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+    } finally {
+      delete (document as unknown as { fonts?: unknown }).fonts
+    }
+  })
+
   it("AC-6: a font already measured by another pass of the whole page starts none when it is reported", () => {
     const faces = [{ family: "Body", weight: "400", style: "normal", status: "loading" }]
     const fonts = Object.assign(new EventTarget(), { forEach: (visit: (face: (typeof faces)[number]) => void) => faces.forEach(visit) })
@@ -566,7 +602,8 @@ describe("the fit step", () => {
   it("AC-9: straightening inside the page leaves boxes alone whose transform hides, moves or resizes them", () => {
     const { scale } = start(
       `<div id="content"><div id="slanted">a</div><div id="hidden">b</div><div id="collapsed">c</div>
-       <div id="moved">d</div><div id="flipped">e</div><div id="small">f</div><div id="turned">g</div></div>`,
+       <div id="moved">d</div><div id="flipped">e</div><div id="small">f</div><div id="turned">g</div>
+       <div id="shrunk">h</div><div id="stretched">i</div></div>`,
       (f) => {
         f.viewport = 320
         f.css($("#slanted"), { transform: "matrix(1, 0, -0.2, 1, 0, 0)", scale: "0.9" })
@@ -581,6 +618,10 @@ describe("the fit step", () => {
         f.css($("#flipped"), { transform: "matrix3d(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1)" })
         f.css($("#small"), { transform: "matrix(0.5, 0, 0, 0.5, 0, 0)" })
         f.css($("#turned"), { rotate: "x 90deg" })
+        // Turned and also resized, `scale(0.5) rotate(10deg)`: taking the transform off would double the box.
+        f.css($("#shrunk"), { transform: "matrix(0.492404, 0.0868241, -0.0868241, 0.492404, 0, 0)" })
+        // `scale(2, 0.5) rotate(10deg)`: the same area, another shape.
+        f.css($("#stretched"), { transform: "matrix(1.96962, 0.0868241, -0.347296, 0.492404, 0, 0)" })
         // Wider only while the slanted box is slanted.
         f.pageWidth = (s) => (s > 1 && $("#slanted").style.getPropertyValue("transform") !== "none" ? 326 : 320)
       },
@@ -594,11 +635,28 @@ describe("the fit step", () => {
         .map(([property]) => property)
     // Only the property that slants the box: its own scale stays.
     expect(askedOf("#slanted")).toEqual(["transform"])
-    for (const id of ["#hidden", "#collapsed", "#moved", "#flipped", "#small", "#turned"]) {
+    for (const id of ["#hidden", "#collapsed", "#moved", "#flipped", "#small", "#turned", "#shrunk", "#stretched"]) {
       expect(askedOf(id), id).toEqual([])
     }
     expect(scale.usedSize).toBe(125)
     expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0 })
+  })
+
+  it("AC-9: only a transform that slants or turns without resizing counts as a slant", () => {
+    const slant = (transform: string) => slantProperties(transform, "none", "none")
+    // rotate(10deg), rotate(-3deg), skewX(-11.3deg), skewY(5deg), rotate(10deg) skewX(10deg)
+    expect(slant("matrix(0.984808, 0.173648, -0.173648, 0.984808, 0, 0)")).toEqual(["transform"])
+    expect(slant("matrix(0.99863, -0.052336, 0.052336, 0.99863, 0, 0)")).toEqual(["transform"])
+    expect(slant("matrix(1, 0, -0.2, 1, 0, 0)")).toEqual(["transform"])
+    expect(slant("matrix(1, 0.0874887, 0, 1, 0, 0)")).toEqual(["transform"])
+    expect(slant("matrix(0.984808, 0.173648, 0, 1.01543, 0, 0)")).toEqual(["transform"])
+    // scale(0.5) rotate(10deg), scale(1.2) rotate(-3deg), scale(2, 0.5) rotate(10deg),
+    // rotate(10deg) scaleX(-1), skew(10deg, 10deg)
+    expect(slant("matrix(0.492404, 0.0868241, -0.0868241, 0.492404, 0, 0)")).toEqual([])
+    expect(slant("matrix(1.19836, -0.0628032, 0.0628032, 1.19836, 0, 0)")).toEqual([])
+    expect(slant("matrix(1.96962, 0.0868241, -0.347296, 0.492404, 0, 0)")).toEqual([])
+    expect(slant("matrix(-0.984808, -0.173648, -0.173648, 0.984808, 0, 0)")).toEqual([])
+    expect(slant("matrix(1, 0.176327, 0.176327, 1, 0, 0)")).toEqual([])
   })
 
   it("AC-9: a box turned in the plane with `rotate` is straightened inside the page by that property alone", () => {

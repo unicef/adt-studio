@@ -107,7 +107,13 @@ function inPage({ action, scale, fit }) {
       if (transform !== "none") {
         const m = transform.match(/^matrix\(([^)]+)\)$/)?.[1].split(",").map(Number)
         if (!m || Math.abs(m[4]) > 0.01 || Math.abs(m[5]) > 0.01 || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-6) return []
-        if (m[1] !== 0 || m[2] !== 0) found.push("transform")
+        // A slant or a turn alone keeps the box's size; one that also resizes it is left out.
+        const near = (value, target) => Math.abs(value - target) < 1e-3
+        if (!near(m[1], 0) || !near(m[2], 0)) {
+          if (!near(m[0] * m[3] - m[1] * m[2], 1)) return []
+          if (!near(m[0] * m[0] + m[1] * m[1], 1) && !(near(m[0], 1) && near(m[3], 1))) return []
+          found.push("transform")
+        }
       }
       if (rotate !== "none") {
         if (!/^-?[\d.]+(e-?\d+)?(deg|grad|rad|turn)$/.test(rotate.trim())) return []
