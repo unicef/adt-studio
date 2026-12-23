@@ -75,7 +75,7 @@ describe("server Storyboard provenance", () => {
 })
 
 import type { StoryboardPageProtection, StoryboardProtectionSnapshot, StoryboardConsent } from "@adt/types"
-import { assertStoryboardSnapshotConsent, planStoryboardWork } from "../storyboard-preservation.js"
+import { assertStoryboardSnapshotConsent, planStoryboardWork, projectStoryboardWork } from "../storyboard-preservation.js"
 
 const receipt = "a".repeat(64)
 const protectedPage = (pageId: string, classification: StoryboardPageProtection["classification"], exists = true): StoryboardPageProtection => ({ pageId, pageNumber: Number(pageId.slice(2)), exists, classification, sourceVersion: 1, renderingVersion: exists ? 1 : 0, treeVersion: 0, activityVersion: 0, sectionIds: [`${pageId}_sec001`], receipt, contentReceipt: receipt })
@@ -143,4 +143,22 @@ it("SB-AC-6.6; SB-AC-9: initializes admitted missing section output as AI withou
       expect(stampStoryboardRendering(before, page(), { kind, scope: "section", userInstruction: "My deliberate edit" }).source).toBe("manual")
     }
   }
+})
+
+
+it("layout count includes every admitted page before consent even when AI recipe work is false", () => {
+  expect(projectStoryboardWork({ ...snapshot(), layoutSwitch: true }, () => false).workCount).toBe(5)
+})
+it("missing no-content pages enter neither ordinary nor layout work counts", () => {
+  const state = snapshot()
+  state.pages.push({ ...protectedPage("pg006", "unknown", false), legacyBlank: "no-content" })
+  const ordinary = projectStoryboardWork(state)
+  expect(ordinary.work.map(page => page.pageId)).toEqual(["pg003", "pg004", "pg005"])
+  expect(ordinary.replacementWork.unknown).toEqual([{ pageId: "pg002" }])
+  const layout = projectStoryboardWork({ ...state, layoutSwitch: true }, () => false)
+  expect(layout.workCount).toBe(5)
+  expect(layout.work.some(page => page.pageId === "pg006")).toBe(false)
+})
+it("publisher-proven missing legacy blank permits automatic section AI authorship", () => {
+  expect(stampStoryboardRendering({ sections: [] }, page(), { kind: "automatic", scope: "section" }, true).source).toBe("ai")
 })
