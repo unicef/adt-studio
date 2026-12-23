@@ -10,7 +10,7 @@ already holds its number — check both before taking one
 
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
-| SPEC-0001 | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1 |
+| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment approved (pre-merge record, PR #1309) |
 | [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: approved |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
@@ -50,13 +50,44 @@ review still govern the serialized merge. #1310 lands before #1309, retaining th
 union of AGENTS/INDEX changes; approval metadata does not activate implementation.
 
 Preservation and reuse retain separate ownership/code, but **must reach users in
-the same release**: merge #1310→#1312→#1309→#1313, with no beta between the
-implementations. Confirm the release hold before #1312 merges. No release verification
-or issue closure follows from this documentation revision.
+the same release**, with no beta between the implementation landings. The earlier
+12 December combined sequence (#1310→#1312→#1309→#1313) is historical; the current
+landing sequence below permits approved specs #1310→#1309 first, followed by
+implementations #1312→#1313. Confirm the release hold before #1312 merges. No release
+verification or issue closure follows from this documentation revision.
 
 SPEC-0001 product clarifications were ratified in October 16 review Note 7; its
 status remains `in-review` pending integration approval and final historical-book
 acceptance. Development verification is not release verification.
+PR #879 is merged; those statements preserve its recorded acceptance limits.
+The [#1205 Storyboard amendment](SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
+has **approved** pre-merge amendment metadata in [PR #1309](https://github.com/unicef/adt-studio/pull/1309).
+Alexey [approved the technical contract at `8373dd89a`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6446543770);
+Elias [gave product sign-off on that revision](https://github.com/unicef/adt-studio/pull/1309#issuecomment-7927149713).
+The final recording/conflict-resolution head still needs Alexey's reapproval and
+green CI before merge. The amendment records both approvers while all 47 AC-17–28
+parent/child criteria remain unchecked. Original metadata/AC-1–16 remain separate.
+The [layout-switch disclosure](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7927110664)
+is inherited from #1310; A3's application-resource boundary records required
+acceptance, not proof that scanner parity or provider-derived reuse has passed.
+
+Draft implementation [#1313](https://github.com/unicef/adt-studio/pull/1313) is in review,
+with no application changes in #1309. Alexey accepted the full draft and approved
+its exact `2fb978d8` head; future revisions need renewed review. Immediate scope
+remains B1/B3/B4/B5; broad B2/B6/B7 stay later, with B6 requiring its own amendment.
+The current landing sequence permits approved specs #1310 → #1309 first;
+implementations remain #1312 → #1313 in the same release with no beta between them.
+A1 retains the earlier 12 December sequence as historical. After preservation lands, merge develop without rebase, verify
+producer content/resolutions, retarget reuse, rerun CI and request reapproval.
+Plain Save/no-run Save & leave are approved through #1204; frozen consumed-resource
+and complete dynamic-dependency evidence remain required for reuse. [Shipped-update
+cause/offer handling](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817140451)
+is a separate post-D amendment also covering recipes delivered by #1313; #1313
+keeps the immediate order. Receiving baselines remain F/#1369
+and attention collapse remains separate UI. [Upgrade/release composition](https://github.com/unicef/adt-studio/pull/887#issuecomment-7856171732)
+is decided with external rescue/release-note obligations, not a pending product gate.
+The [design review](../verification/spec-0001-1205-design-review.md) records the dated
+source/review history; original acceptance and release limits remain unchanged.
 The [October 22 corrective evidence](../verification/spec-0001-oct22-timing-corrections.md)
 records legacy timing/editor fixes and clarifies which acceptance checks remain pending.
 The [develop integration evidence](../verification/spec-0001-develop-integration-2026-10-22.md)

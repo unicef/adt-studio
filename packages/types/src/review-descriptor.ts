@@ -6,10 +6,11 @@ const Digest = z.string().regex(/^[a-f0-9]{64}$/)
 /**
  * The one way a Storyboard visual review compiles its stylesheet: Tailwind's
  * implicit scan of the base directory is off, and class names come only from
- * sources that are named — the rendered page, the screenshot shell, the
- * runtime sources, the base bundle and the stylesheet's own `@source` lines.
+ * sources that are named — the caller's held HTML, the runtime sources, the
+ * base bundle and source map, and the stylesheet's own `@source` lines.
+ * No extra screenshot-shell class candidates are injected.
  */
-export const STORYBOARD_REVIEW_SCOPE_DEFINITION = "storyboard-review-explicit-sources-v1"
+export const STORYBOARD_REVIEW_SCOPE_DEFINITION = "storyboard-review-explicit-sources-v2"
 
 /** The read ceiling of one descriptor or one materialization. A caller may ask
  * for less, never for more. */
@@ -23,6 +24,7 @@ export const ReviewResourceSource = z.object({
   webAssetsDir: z.string().min(1),
   runtimeSourceDir: z.string().min(1),
   baseBundlePath: z.string().min(1),
+  baseBundleMapPath: z.string().min(1),
   entryCssPath: z.string().min(1),
   /** The fonts inlined into the screenshot document: regular, then italic. */
   inlineFontPaths: z.array(z.string().min(1)).readonly(),

@@ -24,8 +24,9 @@ export interface ScreenshotReviewResources {
   /**
    * Set only by a handle that compiles with Tailwind's implicit base-directory
    * scan off (`storyboard-review-resources.ts`). Its builds see class names
-   * only in the content they are handed. Future renderer integration must
-   * supply the complete content wrapper, including its class names.
+   * in the held HTML and declared resource sources. Renderer integration must
+   * pass the same HTML as live preview before adding the screenshot shell;
+   * this handle does not inject additional shell class candidates.
    */
   readonly sourceScope?: string
   /** Throws `ScreenshotResourcesNotFrozenError` unless `frozen`. Reads nothing. */

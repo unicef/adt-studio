@@ -10,6 +10,7 @@ export function defaultReviewResourceSource(webAssetsDir: string): ReviewResourc
     webAssetsDir,
     runtimeSourceDir: previewRuntimeSourceDir(webAssetsDir),
     baseBundlePath: path.join(webAssetsDir, "base.bundle.min.js"),
+    baseBundleMapPath: path.join(webAssetsDir, "base.bundle.min.js.map"),
     entryCssPath: path.join(webAssetsDir, "tailwind_css.css"),
     inlineFontPaths: [
       path.join(webAssetsDir, "fonts", "Merriweather-VariableFont.woff2"),
@@ -111,6 +112,7 @@ export class ReviewResourceCollection {
   entryCss = DEFAULT_TAILWIND_INPUT_CSS
   entryKey: string | null = null
   bundleName: string | null = null
+  bundleMapName: string | null = null
   /** Some stylesheet of the closure emits utilities, so content is scanned. */
   scansContent = false
   readonly webAssetsDir: string
@@ -337,6 +339,13 @@ export class ReviewResourceCollection {
       this.bundleName = bundle.name
       this.#declare("asset", bundle.name, bundle.real, "base bundle")
       if (bundle.real) this.requiredSources.push(layout => path.join(layout.assetsDir, bundle.name))
+    }
+
+    const bundleMap = this.#assetFile(this.source.baseBundleMapPath, "base bundle source map")
+    if (bundleMap) {
+      this.bundleMapName = bundleMap.name
+      this.#declare("asset", bundleMap.name, bundleMap.real, "base bundle source map")
+      if (bundleMap.real) this.requiredSources.push(layout => path.join(layout.assetsDir, bundleMap.name))
     }
 
     const slots = ["regular", "italic"] as const
