@@ -280,7 +280,19 @@ function readerSnapshot() {
       const range = document.createRange(); range.selectNodeContents(node)
       const what = `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)} "${node.textContent.trim().slice(0, 24)}"`
       const nodeKey = keyOf(node)
-      for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) lines.push({ key: nodeKey, what, left: r.left, right: r.right, top: r.top, bottom: r.bottom })
+      // Only the part of a line that is drawn counts: a box that clips its content (hidden overflow, a
+      // clip path) hides the rest. Text kept for screen readers alone sits in a clipped 1 px box and is
+      // not drawn at all.
+      const clips = []
+      for (let box = el; box && box !== document.body; box = box.parentElement) {
+        const style = getComputedStyle(box)
+        if (style.display !== "inline" && (style.overflowX !== "visible" || style.overflowY !== "visible" || style.clipPath !== "none")) clips.push(box.getBoundingClientRect())
+      }
+      for (const r of range.getClientRects()) {
+        let left = r.left, right = r.right, top = r.top, bottom = r.bottom
+        for (const c of clips) { left = Math.max(left, c.left); right = Math.min(right, c.right); top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom) }
+        if (right - left > 1 && bottom - top > 1) lines.push({ key: nodeKey, what, left, right, top, bottom })
+      }
     }
     texts.push({ key: keyOf(node), length, size: parseFloat(cs.fontSize), lineHeight: cs.lineHeight, inContent, inSvg: !!el.closest("svg"), skip: !!el.closest("[data-text-scale-skip]"), cut: inContent && cutOff(node, el), what: `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)} "${node.textContent.trim().slice(0, 24)}"` })
   }
