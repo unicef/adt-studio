@@ -491,6 +491,38 @@ describe("capturePromptContexts", () => {
     ])
   })
 
+  it("refuses currentness after a first book Save creates an observed absent version directory", async () => {
+    write(path.join(shared, "main.liquid"), "shared main")
+    const captured = await capturePromptContexts(roots(), { requests: [{ name: "main" }], evaluations: [{ name: "main", context: {} }] })
+    expect(captured.lookups.filter(lookup => lookup.kind === "directory")).toContainEqual({
+      kind: "directory", target: "0:.versions/main", present: false, origin: null, sha256: null, bytes: null, entries: null,
+    })
+    expect(captured.lookups.some(lookup => lookup.kind === "file" && lookup.target.startsWith("0:.versions/main/"))).toBe(false)
+    expect(() => assertPromptContextCaptureCurrent(captured)).not.toThrow()
+
+    saveVersion("main", SELECTED, "book edit")
+
+    expect(await createPromptEngine(roots()).renderText("main", {})).toBe("book edit")
+    expect(await createContextBoundPromptEngine(captured).renderText("main", {})).toBe("shared main")
+    expect(() => assertPromptContextCaptureCurrent(captured)).toThrow(expect.objectContaining({ code: "CONTEXT_INPUT_CHANGED" }))
+  })
+
+  it("refuses currentness when a newer history version changes the latest-file selection without a pointer", async () => {
+    saveVersion("main", OLD, "old selected", false)
+    const captured = await capturePromptContexts(roots(), { requests: [{ name: "main" }], evaluations: [{ name: "main", context: {} }] })
+    expect(captured.lookups.filter(lookup => lookup.kind === "listing")).toEqual([
+      { kind: "listing", target: "0:.versions/main", present: true, origin: null, sha256: null, bytes: null, entries: [`${OLD}.liquid`] },
+    ])
+    expect(() => assertPromptContextCaptureCurrent(captured)).not.toThrow()
+
+    saveVersion("main", NEWEST, "new selected", false)
+
+    expect(fs.existsSync(path.join(versionDir("main"), ".current"))).toBe(false)
+    expect(await createPromptEngine(roots()).renderText("main", {})).toBe("new selected")
+    expect(await createContextBoundPromptEngine(captured).renderText("main", {})).toBe("old selected")
+    expect(() => assertPromptContextCaptureCurrent(captured)).toThrow(expect.objectContaining({ code: "CONTEXT_INPUT_CHANGED" }))
+  })
+
   it("records the one latest-file listing the resolver makes without a usable pointer", async () => {
     saveVersion("main", OLD, "old", false)
     saveVersion("main", NEWEST, "newest: {% include which %}", false)
