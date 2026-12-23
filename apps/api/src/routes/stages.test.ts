@@ -9,7 +9,7 @@ import { formatSectionId, parseVoiceSlotEntryId } from "@adt/types"
 import { Hono } from "hono"
 import { sourceAssessmentWarning } from "@adt/pipeline"
 import { retireSectionIdsForClearedSectioning, makeBeforeRun, createStageRoutes } from "./stages.js"
-import { extractedPage, sourcePageId, writeAssessment } from "../services/__tests__/source-assessment-fixtures.js"
+import { extractedPage, sourcePageId, writeAssessment, putSourcePage } from "../services/__tests__/source-assessment-fixtures.js"
 import { createBookEventBus } from "../services/book-event-bus.js"
 import { createPageErrorDecisions } from "../services/page-error-decisions.js"
 import type { StageService } from "../services/stage-service.js"
@@ -608,9 +608,9 @@ describe("GET step-status: the derived source-assessment warning", () => {
   }
   /** Three stored pages; page 2 has no text layer unless `clean`. */
   const seed = (options: { clean?: boolean; extract?: "done" | "running" | "none" } = {}) => withStorage((storage) => {
-    storage.putExtractedPage(extractedPage(1))
-    storage.putExtractedPage(options.clean ? extractedPage(2) : extractedPage(2, ""))
-    storage.putExtractedPage(extractedPage(3))
+    putSourcePage(storage, extractedPage(1))
+    putSourcePage(storage, options.clean ? extractedPage(2) : extractedPage(2, ""))
+    putSourcePage(storage, extractedPage(3))
     if ((options.extract ?? "done") === "done") storage.markStepCompleted("extract")
     if (options.extract === "running") storage.markStepStarted("extract")
   })
