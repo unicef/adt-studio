@@ -233,7 +233,7 @@ function buildView({
     return {
       tone: "info",
       icon: <Download className="size-6" />,
-      title: <Trans>Downloading update…</Trans>,
+      title: status.offered === false ? <Trans>Downloading</Trans> : <Trans>Downloading update…</Trans>,
       subtitle: (
         <Trans>
           {Math.round(percent)}% · {formatBytes(status.bytesPerSecond)}/s
@@ -266,7 +266,7 @@ function buildView({
       tone: "info",
       loading: true,
       icon: <Loader2 className="size-6 animate-spin" />,
-      title: <Trans>Installing update…</Trans>,
+      title: status.offered === false ? <Trans>Installing</Trans> : <Trans>Installing update…</Trans>,
       subtitle: <Trans>ADT Studio will restart to finish installing.</Trans>,
       body: <IndeterminateBar />,
     }
@@ -277,12 +277,12 @@ function buildView({
     return {
       tone: "success",
       icon: <CheckCircle2 className="size-6" />,
-      title: <Trans>Update ready to install</Trans>,
+      title: status.offered === false ? <Trans>Ready to install</Trans> : <Trans>Update ready to install</Trans>,
       subtitle: <Trans>{target} has been downloaded.</Trans>,
       actions: (
         <>
           <Button variant="outline" onClick={onInstallLater}>
-            <Trans>Install on quit</Trans>
+            {window.api?.platform === "darwin" ? <Trans>Install later</Trans> : <Trans>Install on quit</Trans>}
           </Button>
           <Button onClick={onInstallNow}>
             <Trans>Restart and install</Trans>

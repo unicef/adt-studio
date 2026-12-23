@@ -1,4 +1,6 @@
+import { compareTagCores, previewPullRequestNumber } from "@root/scripts/release-tag.mjs";
 import {
+  betaNumberOf,
   compareReleaseVersions as compareParsedReleaseVersions,
   isBetaVersion,
   parseReleaseTag,
@@ -59,7 +61,7 @@ const RELEASE_BY_TAG_URL =
   "https://api.github.com/repos/unicef/adt-studio/releases/tags";
 const RELEASE_DOWNLOAD_URL =
   "https://github.com/unicef/adt-studio/releases/download";
-const GITHUB_HEADERS = {
+export const GITHUB_HEADERS = {
   Accept: "application/vnd.github+json",
   "User-Agent": "ADT-Studio-Updater",
   "X-GitHub-Api-Version": "2022-11-28",
@@ -74,6 +76,33 @@ export function isBetaReleaseVersion(value: string): boolean {
   return parsed !== null && isBetaVersion(parsed);
 }
 
+export function isNumberedBeta(value: string): boolean {
+  const parsed = parseReleaseTag(value);
+  return parsed?.prerelease?.length === 2 && betaNumberOf(parsed) !== null;
+}
+
+/**
+ * Which releases the update prompt may offer. A numbered beta is only offered
+ * newer numbered betas. A staging (preview) build is only offered a newer build
+ * of its own staging line — a rebuild of the same PR — never a numbered beta
+ * (the preview notice handles leaving for one) or another PR's build.
+ */
+export function isOfferedRelease(
+  version: string,
+  currentVersion: string,
+): boolean {
+  if (!isBetaReleaseVersion(currentVersion)) return true;
+  const currentLine = previewPullRequestNumber(currentVersion);
+  if (currentLine) {
+    return (
+      previewPullRequestNumber(version) === currentLine &&
+      compareReleaseVersions(version, currentVersion) > 0
+    );
+  }
+  if (!isNumberedBeta(currentVersion) || !isNumberedBeta(version)) return false;
+  return compareReleaseVersions(version, currentVersion) > 0;
+}
+
 export function compareReleaseVersions(left: string, right: string): number {
   const a = parseReleaseTag(left);
   const b = parseReleaseTag(right);
@@ -85,6 +114,43 @@ export function compareReleaseVersions(left: string, right: string): number {
   return compareParsedReleaseVersions(a, b);
 }
 
+/**
+ * Version order puts a preview below every numbered beta of its X.Y.Z, but a
+ * preview is built from develop *after* the latest beta, so for a preview build
+ * that order would call older betas "upgrades". Instead, a numbered beta of the
+ * preview's X.Y.Z is newer only when it was published after the preview. With
+ * no dates to go on, only the newest such beta counts as newer.
+ */
+function directionFromPreview(
+  release: GitHubRelease,
+  version: string,
+  currentVersion: string,
+  releases: readonly GitHubRelease[],
+): ReleaseDirection | undefined {
+  if (!previewPullRequestNumber(currentVersion)) return undefined;
+  if (!isNumberedBeta(version) || compareTagCores(version, currentVersion) !== 0) {
+    return undefined;
+  }
+  const current = releases.find(
+    (candidate) =>
+      candidate.tagName.replace(/^v/, "") === currentVersion.replace(/^v/, ""),
+  );
+  const published = Date.parse(release.releaseDate ?? "");
+  const currentPublished = Date.parse(current?.releaseDate ?? "");
+  if (Number.isFinite(published) && Number.isFinite(currentPublished)) {
+    return published > currentPublished ? "upgrade" : "downgrade";
+  }
+  const newest = releases
+    .map((candidate) => candidate.tagName.replace(/^v/, ""))
+    .filter(
+      (candidate) =>
+        isNumberedBeta(candidate) && compareTagCores(candidate, currentVersion) === 0,
+    )
+    .sort(compareReleaseVersions)
+    .at(-1);
+  return version === newest ? "upgrade" : "downgrade";
+}
+
 export function createBetaReleaseCatalog(
   releases: readonly GitHubRelease[],
   currentVersion: string,
@@ -94,7 +160,10 @@ export function createBetaReleaseCatalog(
 
   return releases
     .flatMap((release): BetaRelease[] => {
-      if (release.draft || !isBetaReleaseVersion(release.tagName)) return [];
+      if (release.draft) return [];
+      if (!isNumberedBeta(release.tagName) && previewPullRequestNumber(release.tagName) == null) {
+        return [];
+      }
       const updaterChannel = findUpdaterChannel(release.assets, platform);
       if (!updaterChannel) return [];
       const version = release.tagName.replace(/^v/, "");
@@ -116,11 +185,12 @@ export function createBetaReleaseCatalog(
           source: release.source,
           totalBytes: installerSize(release.assets, platform),
           direction:
-            comparison > 0
+            directionFromPreview(release, version, currentVersion, releases) ??
+            (comparison > 0
               ? ("upgrade" as const)
               : comparison < 0
                 ? ("downgrade" as const)
-                : ("current" as const),
+                : ("current" as const)),
         },
       ];
     })
@@ -222,6 +292,7 @@ async function fetchGitHubReleases(force: boolean): Promise<GitHubRelease[]> {
 async function requestGitHubReleases(now: number): Promise<GitHubRelease[]> {
   const response = await fetch(RELEASES_URL, {
     headers: GITHUB_HEADERS,
+    signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
     throw new Error(`GitHub releases request failed (${response.status})`);

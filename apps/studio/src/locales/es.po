@@ -862,6 +862,12 @@ msgstr "{providerKey, select, other {Tu clave de {name} fue rechazada, así que 
 msgid "{providerKey, select, other {Your {name} key was rejected}}"
 msgstr "{providerKey, select, other {Tu clave de {name} fue rechazada}}"
 
+msgid "{readyVersion} is downloaded and installs when you quit ADT Studio."
+msgstr "{readyVersion} está descargada y se instala cuando cierres ADT Studio."
+
+msgid "{readyVersion} is downloaded. Return here to install it."
+msgstr "Se ha descargado {readyVersion}. Vuelve aquí para instalarla."
+
 msgid "{regionCount} {regionCount, plural, one {region} other {regions}}"
 msgstr "{regionCount} {regionCount, plural, one {región} other {regiones}}"
 
@@ -2811,8 +2817,11 @@ msgstr "Versión beta"
 msgid "Beta release library"
 msgstr "Biblioteca de versiones beta"
 
-msgid "Beta versions"
+msgid "Beta releases"
 msgstr "Versiones beta"
+
+msgid "Beta<0/>Build"
+msgstr "Compilación<0/>beta"
 
 msgid "Big pictures carry the meaning."
 msgstr "Las ilustraciones grandes llevan el sentido."
@@ -3000,6 +3009,9 @@ msgstr "Navega y edita plantillas Liquid usadas para estrategias de renderizaci�
 msgid "Browse documentation"
 msgstr "Explorar documentación"
 
+msgid "Browse every beta release, read what changed, and switch to any of them — including an earlier one."
+msgstr "Explora todas las versiones beta, lee qué cambió y cambia a cualquiera de ellas, incluso a una anterior."
+
 msgid "Browse every Storyboard section and upload, replace, or remove its sign-language video."
 msgstr "Explora cada sección del Storyboard y sube, reemplaza o elimina su video de lenguaje de señas."
 
@@ -3041,6 +3053,9 @@ msgstr "Crea el índice a partir de las secciones del libro."
 
 msgid "Built for every reader"
 msgstr "Diseñado para todos los lectores"
+
+msgid "Built from a pull request to try a change before it ships in a beta."
+msgstr "Generadas a partir de un pull request para probar un cambio antes de que llegue a una beta."
 
 msgid "Bundles the rendered book into a deployable web package."
 msgstr "Empaqueta el libro renderizado en un paquete web desplegable."
@@ -3384,9 +3399,6 @@ msgstr "Ítem de la lista de verificación"
 
 msgid "choice"
 msgstr "opción"
-
-msgid "Choose a beta release to install."
-msgstr "Elige una versión beta para instalar."
 
 msgid "Choose a different model for each text task."
 msgstr "Elige un modelo diferente para cada tarea de texto."
@@ -7012,17 +7024,29 @@ msgstr "Inspeccionando historial…"
 msgid "Install"
 msgstr "Instalar"
 
+msgid "Install a preview build?"
+msgstr "¿Instalar una compilación de vista previa?"
+
 msgid "Install an older beta?"
 msgstr "¿Instalar una beta anterior?"
 
 msgid "Install it in Settings → Sharing to get the latest reader and code screen on your links."
 msgstr "Instálala en Ajustes → Compartir para tener el lector y la pantalla de código más recientes en tus enlaces."
 
+msgid "Install later"
+msgstr "Instalar más tarde"
+
+msgid "Install now"
+msgstr "Instalar ahora"
+
 msgid "Install older version"
 msgstr "Instalar versión anterior"
 
 msgid "Install on quit"
 msgstr "Instalar al salir"
+
+msgid "Install preview"
+msgstr "Instalar vista previa"
 
 msgid "Install the update"
 msgstr "Instalar la actualización"
@@ -7032,6 +7056,9 @@ msgstr "Instalar actualización"
 
 msgid "Installed"
 msgstr "Instalada"
+
+msgid "Installing"
+msgstr "Instalando"
 
 msgid "Installing the service"
 msgstr "Instalando el servicio"
@@ -7173,6 +7200,9 @@ msgstr "Se canceló por seguridad. Inténtalo de nuevo — usualmente toma unos 
 
 msgid "It was created from a different PDF or settings, so it can't be merged here."
 msgstr "Se creó a partir de un PDF o una configuración diferente, por lo que no se puede combinar aquí."
+
+msgid "It won't get new builds. Switch back to the latest beta to keep getting updates."
+msgstr "Ya no recibirá nuevas compilaciones. Vuelve a la última beta para seguir recibiendo actualizaciones."
 
 msgid "It's a school book."
 msgstr "Es un libro escolar."
@@ -8653,6 +8683,9 @@ msgstr "No hay audio para esta página"
 msgid "No automatic suggestion is shown because the proposed fix did not pass validation."
 msgstr "No se muestra ninguna sugerencia automática porque la corrección propuesta no pasó la validación."
 
+msgid "No beta containing this PR has been confirmed yet."
+msgstr "Aún no se ha confirmado ninguna beta que incluya este PR."
+
 msgid "No beta versions are available."
 msgstr "No hay versiones beta disponibles."
 
@@ -9623,6 +9656,9 @@ msgstr "Abierto a los lectores"
 msgid "Open Validation"
 msgstr "Abrir Validación"
 
+msgid "Open Versions"
+msgstr "Abrir Versiones"
+
 msgid "Open Workers & Pages"
 msgstr "Abrir Workers & Pages"
 
@@ -10512,6 +10548,15 @@ msgstr "posición esquina colocación de notificación"
 msgid "PR #{0}"
 msgstr "PR #{0}"
 
+msgid "PR #{pr} shipped in {shippedIn}"
+msgstr "El PR #{pr} se publicó en {shippedIn}"
+
+msgid "PR #{pr} was closed without merging"
+msgstr "El PR #{pr} se cerró sin fusionarse"
+
+msgid "PR #{pr} was merged"
+msgstr "El PR #{pr} se fusionó"
+
 msgid "Práticas de Alfabetização e de Matemática"
 msgstr "Prácticas de Alfabetización y Matemáticas"
 
@@ -10565,6 +10610,24 @@ msgstr "Anterior"
 
 msgid "Preview"
 msgstr "Previsualización"
+
+msgid "Preview · {branch}"
+msgstr "Vista previa · {branch}"
+
+msgid "Preview · #{prNumber}"
+msgstr "Vista previa · #{prNumber}"
+
+msgid "Preview build"
+msgstr "Compilación de vista previa"
+
+msgid "Preview build of PR #{prNumber}"
+msgstr "Compilación de vista previa del PR #{prNumber}"
+
+msgid "Preview build of PR #{prNumber} from {branch}"
+msgstr "Compilación de vista previa del PR #{prNumber} desde {branch}"
+
+msgid "Preview builds"
+msgstr "Compilaciones de vista previa"
 
 msgid "Preview each real publishing loader without changing this book."
 msgstr "Previsualiza cada animación real de publicación sin cambiar este libro."
@@ -12184,8 +12247,8 @@ msgstr "Buscar por título"
 msgid "Search by title or author…"
 msgstr "Buscar por título o autor…"
 
-msgid "Search by title, version, or description…"
-msgstr "Buscar por título, versión o descripción…"
+msgid "Search by title, version, contributor, PR, or branch…"
+msgstr "Buscar por título, versión, colaborador, PR o rama…"
 
 msgid "Search captions or image IDs…"
 msgstr "Buscar leyendas o IDs de imágenes…"
@@ -13636,14 +13699,24 @@ msgstr "Indicación de resumen"
 msgid "Sun"
 msgstr "Sol"
 
+msgid "Switch back to the latest beta to keep getting updates."
+msgstr "Vuelve a la beta más reciente para seguir recibiendo actualizaciones."
+
 msgid "Switch languages in a tap."
 msgstr "Cambia de idioma con un toque."
+
+#. placeholder {0}: formatVersion(target)
+msgid "Switch to {0}"
+msgstr "Cambiar a {0}"
 
 msgid "Switch to dark theme"
 msgstr "Cambiar al tema oscuro"
 
 msgid "Switch to light theme"
 msgstr "Cambiar al tema claro"
+
+msgid "Switch to the beta to keep getting updates."
+msgstr "Cambia a la beta para seguir recibiendo actualizaciones."
 
 msgid "Switching presentation failed"
 msgstr "Error al cambiar la presentación"
@@ -14338,6 +14411,9 @@ msgstr "Las ilustraciones transmiten gran parte del sentido."
 msgid "The pictures have no labels, only captions."
 msgstr "Las imágenes no tienen rótulos, solo pies de foto."
 
+msgid "The preview of PR #{pr} was removed"
+msgstr "Se eliminó la vista previa del PR #{pr}"
+
 msgid "The printed design isn't kept: text and pictures are laid out again in one column."
 msgstr "No se mantiene el diseño impreso: el texto y las imágenes se reorganizan en una columna."
 
@@ -14829,6 +14905,9 @@ msgstr "Esta imagen está marcada como decorativa — haz clic para desmarcar"
 msgid "This image type is not supported. Upload a PNG or JPEG image."
 msgstr "Este tipo de imagen no es compatible. Sube una imagen PNG o JPEG."
 
+msgid "This is a preview of PR #{previewPr}. You'll get new builds of this PR as updates, and Versions tells you when the PR merges or closes."
+msgstr "Es una vista previa del PR #{previewPr}. Recibirás las nuevas compilaciones de este PR como actualizaciones, y Versiones te avisa cuando el PR se fusione o se cierre."
+
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Esta es una vista previa de las opciones que has seleccionado para tu libro, cada opción afecta la vista previa de una manera diferente."
 
@@ -15288,8 +15367,8 @@ msgstr "Intentar de nuevo"
 msgid "Try again, or set it up yourself. Your PDF stays here."
 msgstr "Inténtalo de nuevo o configúralo tú mismo. Tu PDF se queda aquí."
 
-msgid "Try another title, version, or description."
-msgstr "Prueba con otro título, versión o descripción."
+msgid "Try another title, version, contributor, PR, or branch."
+msgstr "Prueba con otro título, versión, colaborador, PR o rama."
 
 msgid "Try another word, or look in All."
 msgstr "Prueba con otra palabra o busca en Todo."
@@ -15894,6 +15973,9 @@ msgstr "Versionado"
 msgid "Versions"
 msgstr "Versiones"
 
+msgid "versions beta release downgrade rollback install changelog"
+msgstr "versiones beta lanzamiento anterior revertir instalar cambios"
+
 msgid "Videos"
 msgstr "Videos"
 
@@ -15923,6 +16005,9 @@ msgstr "Ver página"
 
 msgid "View page {pageNum} larger"
 msgstr "Ver la página {pageNum} más grande"
+
+msgid "View PR"
+msgstr "Ver PR"
 
 msgid "View recovery evidence"
 msgstr "Ver evidencias de recuperación"
@@ -16447,6 +16532,9 @@ msgstr "Detuviste esto antes de que terminara. No se envió nada, y compartir de
 msgid "You want the printed look, with words that work like normal text."
 msgstr "Quieres el aspecto impreso, con texto que funcione como texto normal."
 
+msgid "You'll get new builds of this PR as updates. This page tells you when the PR merges or closes."
+msgstr "Recibirás las nuevas compilaciones de este PR como actualizaciones. Esta página te avisa cuando el PR se fusione o se cierre."
+
 msgid "You're all set"
 msgstr "Todo listo"
 
@@ -16461,6 +16549,9 @@ msgstr "No tienes conexión"
 
 msgid "You're offline, so I can't reach your AI provider."
 msgstr "Estás sin conexión, así que no puedo llegar a tu proveedor de IA."
+
+msgid "You're on a preview of PR #{pr}"
+msgstr "Estás en una vista previa del PR #{pr}"
 
 #. placeholder {0}: connection.latest_version
 msgid "You're on version {0}."

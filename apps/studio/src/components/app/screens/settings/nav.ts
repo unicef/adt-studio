@@ -6,22 +6,16 @@ import {
   Brain,
   ScrollText,
   Info,
+  History,
   Globe,
   type LucideIcon,
 } from "lucide-react"
 import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
+import { isBetaBuild } from "@/lib/release-channel"
+import { SETTINGS_PATHS } from "@/lib/settings-paths"
 
-export const SETTINGS_PATHS = {
-  language: "/settings/language",
-  theme: "/settings/theme",
-  notifications: "/settings/notifications",
-  providers: "/settings/providers",
-  models: "/settings/models",
-  prompts: "/settings/prompts",
-  about: "/settings/about",
-  publishing: "/settings/publishing",
-} as const
+export { SETTINGS_PATHS }
 
 export type SettingsSection = keyof typeof SETTINGS_PATHS
 
@@ -30,6 +24,7 @@ export interface SettingsTab {
   label: MessageDescriptor
   icon: LucideIcon
   fullWidth?: boolean
+  betaOnly?: boolean
   wide?: boolean
 }
 
@@ -64,6 +59,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     tabs: [
       { key: "publishing", label: msg`Sharing`, icon: Globe, fullWidth: true },
       { key: "about", label: msg`About`, icon: Info },
+      { key: "versions", label: msg`Versions`, icon: History, betaOnly: true },
     ],
   },
 ]
@@ -95,6 +91,17 @@ export const SETTINGS_ANCHORS = {
 export const localeAnchor = (locale: string) => `settings-locale-${locale}`
 
 export { providerAnchor, providerFromAnchor, type ProvidersSearch } from "./provider-anchor"
+
+export function isSettingsSectionAvailable(section: SettingsSection): boolean {
+  return !SETTINGS_TAB_BY_KEY[section].betaOnly || isBetaBuild()
+}
+
+export function visibleSettingsGroups(): SettingsGroup[] {
+  return SETTINGS_GROUPS.map((group) => ({
+    ...group,
+    tabs: group.tabs.filter((tab) => isSettingsSectionAvailable(tab.key)),
+  })).filter((group) => group.tabs.length > 0)
+}
 
 export function activeSettingsTab(pathname: string): SettingsTab {
   return (

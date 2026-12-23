@@ -863,6 +863,12 @@ msgstr "{providerKey, select, other {Ваш ключ {name} відхилено, 
 msgid "{providerKey, select, other {Your {name} key was rejected}}"
 msgstr "{providerKey, select, other {Ваш ключ {name} відхилено}}"
 
+msgid "{readyVersion} is downloaded and installs when you quit ADT Studio."
+msgstr "{readyVersion} завантажено. Версію буде встановлено під час виходу з ADT Studio."
+
+msgid "{readyVersion} is downloaded. Return here to install it."
+msgstr "{readyVersion} завантажено. Поверніться сюди, щоб установити цю версію."
+
 msgid "{regionCount} {regionCount, plural, one {region} other {regions}}"
 msgstr "{regionCount} {regionCount, plural, one {область} few {області} many {областей} other {області}}"
 
@@ -2812,8 +2818,11 @@ msgstr "Бета-випуск"
 msgid "Beta release library"
 msgstr "Бібліотека бета-випусків"
 
-msgid "Beta versions"
+msgid "Beta releases"
 msgstr "Бета-версії"
+
+msgid "Beta<0/>Build"
+msgstr "Бета<0/>збірка"
 
 msgid "Big pictures carry the meaning."
 msgstr "Основний зміст передають великі зображення."
@@ -3001,6 +3010,9 @@ msgstr "Переглядайте й редагуйте шаблони Liquid, я
 msgid "Browse documentation"
 msgstr "Переглянути документацію"
 
+msgid "Browse every beta release, read what changed, and switch to any of them — including an earlier one."
+msgstr "Переглядайте всі бета-версії, читайте про зміни й переходьте на будь-яку версію, зокрема попередню."
+
 msgid "Browse every Storyboard section and upload, replace, or remove its sign-language video."
 msgstr "Перегляньте всі секції розкадрування та завантажте, замініть або приберіть відео жестовою мовою для кожної з них."
 
@@ -3042,6 +3054,9 @@ msgstr "Створює зміст із секцій книги."
 
 msgid "Built for every reader"
 msgstr "Створено для кожного читача"
+
+msgid "Built from a pull request to try a change before it ships in a beta."
+msgstr "Збірка із запиту на злиття для перевірки змін до виходу бета-версії."
 
 msgid "Bundles the rendered book into a deployable web package."
 msgstr "Пакує зверстану книгу у вебпакет, готовий до розміщення."
@@ -3385,9 +3400,6 @@ msgstr "Пункт контрольного списку"
 
 msgid "choice"
 msgstr "варіант"
-
-msgid "Choose a beta release to install."
-msgstr "Виберіть бета-випуск, який потрібно встановити."
 
 msgid "Choose a different model for each text task."
 msgstr "Виберіть окрему модель для кожного текстового завдання."
@@ -7013,17 +7025,29 @@ msgstr "Перевірка історії…"
 msgid "Install"
 msgstr "Встановити"
 
+msgid "Install a preview build?"
+msgstr "Установити тестову збірку?"
+
 msgid "Install an older beta?"
 msgstr "Встановити старішу бета-версію?"
 
 msgid "Install it in Settings → Sharing to get the latest reader and code screen on your links."
 msgstr "Встановіть його в розділі «Налаштування → Спільний доступ», щоб за вашими посиланнями відкривалися найновіші версії програми для читання та екрана введення коду."
 
+msgid "Install later"
+msgstr "Установити пізніше"
+
+msgid "Install now"
+msgstr "Установити зараз"
+
 msgid "Install older version"
 msgstr "Встановити старішу версію"
 
 msgid "Install on quit"
 msgstr "Встановити під час виходу"
+
+msgid "Install preview"
+msgstr "Установити тестову збірку"
 
 msgid "Install the update"
 msgstr "Встановити оновлення"
@@ -7033,6 +7057,9 @@ msgstr "Встановити оновлення"
 
 msgid "Installed"
 msgstr "Встановлено"
+
+msgid "Installing"
+msgstr "Установлення"
 
 msgid "Installing the service"
 msgstr "Встановлення служби"
@@ -7174,6 +7201,9 @@ msgstr "Вхід скасовано з міркувань безпеки. Спр
 
 msgid "It was created from a different PDF or settings, so it can't be merged here."
 msgstr "Її створено з іншого PDF або з іншими налаштуваннями, тому об'єднати її тут не можна."
+
+msgid "It won't get new builds. Switch back to the latest beta to keep getting updates."
+msgstr "Нових збірок не буде. Поверніться до останньої бета-версії, щоб і далі отримувати оновлення."
 
 msgid "It's a school book."
 msgstr "Це навчальна книга."
@@ -8654,6 +8684,9 @@ msgstr "Для цієї сторінки немає аудіо"
 msgid "No automatic suggestion is shown because the proposed fix did not pass validation."
 msgstr "Автоматичну пропозицію не показано, бо запропоноване виправлення не пройшло перевірку."
 
+msgid "No beta containing this PR has been confirmed yet."
+msgstr "Ще немає підтвердження, що цей PR увійшов до бета-версії."
+
 msgid "No beta versions are available."
 msgstr "Доступних бета-версій немає."
 
@@ -9624,6 +9657,9 @@ msgstr "Відкрито для читачів"
 msgid "Open Validation"
 msgstr "Відкрити «Перевірку»"
 
+msgid "Open Versions"
+msgstr "Відкрити версії"
+
 msgid "Open Workers & Pages"
 msgstr "Відкрити Workers & Pages"
 
@@ -10513,6 +10549,15 @@ msgstr "розташування позиція кут спливне спові
 msgid "PR #{0}"
 msgstr "PR #{0}"
 
+msgid "PR #{pr} shipped in {shippedIn}"
+msgstr "PR №{pr} увійшов до версії {shippedIn}"
+
+msgid "PR #{pr} was closed without merging"
+msgstr "PR №{pr} закрито без злиття"
+
+msgid "PR #{pr} was merged"
+msgstr "PR №{pr} об’єднано"
+
 msgid "Práticas de Alfabetização e de Matemática"
 msgstr "Práticas de Alfabetização e de Matemática"
 
@@ -10566,6 +10611,24 @@ msgstr "Назад"
 
 msgid "Preview"
 msgstr "Перегляд"
+
+msgid "Preview · {branch}"
+msgstr "Тестова збірка · {branch}"
+
+msgid "Preview · #{prNumber}"
+msgstr "Тестова збірка · №{prNumber}"
+
+msgid "Preview build"
+msgstr "Тестова збірка"
+
+msgid "Preview build of PR #{prNumber}"
+msgstr "Тестова збірка PR №{prNumber}"
+
+msgid "Preview build of PR #{prNumber} from {branch}"
+msgstr "Тестова збірка PR №{prNumber} з гілки {branch}"
+
+msgid "Preview builds"
+msgstr "Тестові збірки"
 
 msgid "Preview each real publishing loader without changing this book."
 msgstr "Перегляньте кожну справжню анімацію публікації, не змінюючи цю книгу."
@@ -12185,8 +12248,8 @@ msgstr "Пошук за назвою"
 msgid "Search by title or author…"
 msgstr "Пошук за назвою або автором…"
 
-msgid "Search by title, version, or description…"
-msgstr "Пошук за назвою, версією чи описом…"
+msgid "Search by title, version, contributor, PR, or branch…"
+msgstr "Пошук за назвою, версією, автором, PR або гілкою…"
 
 msgid "Search captions or image IDs…"
 msgstr "Пошук в описах або за ID зображень…"
@@ -13637,14 +13700,24 @@ msgstr "Промпт короткого викладу"
 msgid "Sun"
 msgstr "Сонце"
 
+msgid "Switch back to the latest beta to keep getting updates."
+msgstr "Поверніться до останньої бета-версії, щоб і далі отримувати оновлення."
+
 msgid "Switch languages in a tap."
 msgstr "Перемикайте мову одним дотиком."
+
+#. placeholder {0}: formatVersion(target)
+msgid "Switch to {0}"
+msgstr "Перейти на {0}"
 
 msgid "Switch to dark theme"
 msgstr "Увімкнути темну тему"
 
 msgid "Switch to light theme"
 msgstr "Увімкнути світлу тему"
+
+msgid "Switch to the beta to keep getting updates."
+msgstr "Перейдіть на бета-версію, щоб і далі отримувати оновлення."
 
 msgid "Switching presentation failed"
 msgstr "Не вдалося перемкнути подання"
@@ -14339,6 +14412,9 @@ msgstr "Зображення передають значну частину зм
 msgid "The pictures have no labels, only captions."
 msgstr "На зображеннях немає підписів до окремих частин — лише підписи під ними."
 
+msgid "The preview of PR #{pr} was removed"
+msgstr "Тестову збірку PR №{pr} видалено"
+
 msgid "The printed design isn't kept: text and pictures are laid out again in one column."
 msgstr "Друкований дизайн не зберігається: текст і зображення заново розміщуються в одній колонці."
 
@@ -14830,6 +14906,9 @@ msgstr "Це зображення позначено як декоративне
 msgid "This image type is not supported. Upload a PNG or JPEG image."
 msgstr "Цей тип зображення не підтримується. Завантажте зображення PNG або JPEG."
 
+msgid "This is a preview of PR #{previewPr}. You'll get new builds of this PR as updates, and Versions tells you when the PR merges or closes."
+msgstr "Це тестова збірка PR №{previewPr}. Нові збірки цього PR надходитимуть як оновлення. У розділі «Версії» ви побачите, коли PR буде об’єднано або закрито."
+
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Це попередній перегляд параметрів, які ви вибрали для книги. Кожен параметр по-своєму впливає на перегляд."
 
@@ -15289,8 +15368,8 @@ msgstr "Спробувати ще раз"
 msgid "Try again, or set it up yourself. Your PDF stays here."
 msgstr "Спробуйте ще раз або налаштуйте книгу самостійно. Ваш PDF залишиться тут."
 
-msgid "Try another title, version, or description."
-msgstr "Спробуйте іншу назву, версію чи опис."
+msgid "Try another title, version, contributor, PR, or branch."
+msgstr "Спробуйте іншу назву, версію, автора, PR або гілку."
 
 msgid "Try another word, or look in All."
 msgstr "Спробуйте інше слово або пошукайте на вкладці «Усі»."
@@ -15895,6 +15974,9 @@ msgstr "Зберігаються версії"
 msgid "Versions"
 msgstr "Версії"
 
+msgid "versions beta release downgrade rollback install changelog"
+msgstr "версії бета випуск пониження відкат установлення журнал змін"
+
 msgid "Videos"
 msgstr "Відео"
 
@@ -15924,6 +16006,9 @@ msgstr "Переглянути сторінку"
 
 msgid "View page {pageNum} larger"
 msgstr "Збільшити сторінку {pageNum}"
+
+msgid "View PR"
+msgstr "Переглянути PR"
 
 msgid "View recovery evidence"
 msgstr "Переглянути дані про відновлення"
@@ -16448,6 +16533,9 @@ msgstr "Ви зупинили процес до завершення. Нічог
 msgid "You want the printed look, with words that work like normal text."
 msgstr "Вам потрібен друкований вигляд, але з текстом, який працює як звичайний."
 
+msgid "You'll get new builds of this PR as updates. This page tells you when the PR merges or closes."
+msgstr "Нові збірки цього PR надходитимуть як оновлення. На цій сторінці ви побачите, коли PR буде об’єднано або закрито."
+
 msgid "You're all set"
 msgstr "Усе готово"
 
@@ -16462,6 +16550,9 @@ msgstr "Ви офлайн"
 
 msgid "You're offline, so I can't reach your AI provider."
 msgstr "Ви офлайн, тож я не можу зв'язатися з вашим постачальником ШІ."
+
+msgid "You're on a preview of PR #{pr}"
+msgstr "Ви використовуєте тестову збірку PR №{pr}"
 
 #. placeholder {0}: connection.latest_version
 msgid "You're on version {0}."

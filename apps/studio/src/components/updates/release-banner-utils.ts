@@ -1,4 +1,5 @@
-export type ReleaseChannel = "stable" | "beta"
+export { getReleaseChannel, isBetaBuild, type ReleaseChannel } from "@/lib/release-channel"
+export { previewPullRequestNumber, compareTagCores } from "../../../../../scripts/release-tag.mjs"
 export const RELEASE_BANNER_ASPECT = "aspect-[3/2]"
 
 export const TRUSTED_ASSET_PREFIXES = [
@@ -47,10 +48,6 @@ export function parseReleaseCover(notes?: string): ReleaseCover {
   }
 
   return { light, dark }
-}
-
-export function getReleaseChannel(version: string): ReleaseChannel {
-  return version.toLowerCase().includes("-beta") ? "beta" : "stable"
 }
 
 export function formatVersion(version: string, fallback = "—"): string {
