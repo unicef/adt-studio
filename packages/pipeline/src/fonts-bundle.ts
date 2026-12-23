@@ -18,22 +18,23 @@ import type { Storage } from "@adt/storage"
 const WOFF2_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
-type FetchText = (url: string) => Promise<string>
-type FetchBytes = (url: string) => Promise<Buffer>
+type FetchText = (url: string, signal?: AbortSignal) => Promise<string>
+type FetchBytes = (url: string, signal?: AbortSignal) => Promise<Buffer>
 
 export interface FontsCacheFetchers {
+  signal?: AbortSignal
   fetchText?: FetchText
   fetchBytes?: FetchBytes
 }
 
-async function defaultFetchText(url: string): Promise<string> {
-  const res = await fetch(url, { headers: { "User-Agent": WOFF2_UA } })
+async function defaultFetchText(url: string, signal?: AbortSignal): Promise<string> {
+  const res = await fetch(url, { headers: { "User-Agent": WOFF2_UA }, signal })
   if (!res.ok) throw new Error(`GET ${url} → ${res.status}`)
   return res.text()
 }
 
-async function defaultFetchBytes(url: string): Promise<Buffer> {
-  const res = await fetch(url, { headers: { "User-Agent": WOFF2_UA } })
+async function defaultFetchBytes(url: string, signal?: AbortSignal): Promise<Buffer> {
+  const res = await fetch(url, { headers: { "User-Agent": WOFF2_UA }, signal })
   if (!res.ok) throw new Error(`GET ${url} → ${res.status}`)
   return Buffer.from(await res.arrayBuffer())
 }
@@ -113,15 +114,18 @@ export async function fetchGoogleFontFaces(
   family: string,
   fetchers: FontsCacheFetchers = {},
 ): Promise<ParsedCss2Face[]> {
+  fetchers.signal?.throwIfAborted()
   const fetchText = fetchers.fetchText ?? defaultFetchText
   let lastError: unknown
   for (const spec of familySpecCandidates(family)) {
     try {
-      const css = await fetchText(css2Url(spec))
+      const css = await fetchText(css2Url(spec), fetchers.signal)
+      fetchers.signal?.throwIfAborted()
       const faces = parseCss2FontFaces(css)
       if (faces.length > 0) return faces
       lastError = new Error(`css2 response for "${family}" contained no @font-face`)
     } catch (err) {
+      fetchers.signal?.throwIfAborted()
       lastError = err
     }
   }
@@ -132,11 +136,14 @@ export async function validateGoogleFamily(
   family: string,
   fetchers: FontsCacheFetchers = {},
 ): Promise<boolean> {
+  fetchers.signal?.throwIfAborted()
   const fetchText = fetchers.fetchText ?? defaultFetchText
   try {
-    const css = await fetchText(css2Url(family.trim().replace(/\s+/g, "+")))
+    const css = await fetchText(css2Url(family.trim().replace(/\s+/g, "+")), fetchers.signal)
+    fetchers.signal?.throwIfAborted()
     return parseCss2FontFaces(css).length > 0
   } catch {
+    fetchers.signal?.throwIfAborted()
     return false
   }
 }
@@ -151,11 +158,13 @@ export async function ensureGoogleFontsCached(
   cacheDir: string,
   fetchers: FontsCacheFetchers = {},
 ): Promise<EnsureCachedResult> {
+  fetchers.signal?.throwIfAborted()
   const fetchBytes = fetchers.fetchBytes ?? defaultFetchBytes
   const cached: CachedGoogleFont[] = []
   const failed: Array<{ family: string; error: string }> = []
 
   for (const family of [...new Set(families.filter(Boolean))]) {
+    fetchers.signal?.throwIfAborted()
     const existing = readCachedGoogleFont(cacheDir, family)
     if (existing) {
       cached.push(existing)
@@ -169,7 +178,9 @@ export async function ensureGoogleFontsCached(
       const faces: BookFontFace[] = []
       for (const [i, face] of parsed.entries()) {
         const file = `${key}-${face.style}-${face.weight}-${i}.woff2`
-        fs.writeFileSync(path.join(dir, file), await fetchBytes(face.url))
+        const bytes = await fetchBytes(face.url, fetchers.signal)
+        fetchers.signal?.throwIfAborted()
+        fs.writeFileSync(path.join(dir, file), bytes)
         faces.push({
           file,
           weight: face.weight,
@@ -186,6 +197,7 @@ export async function ensureGoogleFontsCached(
       fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest, null, 2))
       cached.push({ family, key, dir, faces })
     } catch (err) {
+      fetchers.signal?.throwIfAborted()
       failed.push({ family, error: err instanceof Error ? err.message : String(err) })
     }
   }
@@ -243,6 +255,7 @@ export async function fetchGoogleFontsCatalog(
   fetchers: FontsCacheFetchers = {},
   now = Date.now(),
 ): Promise<GoogleCatalogFamily[]> {
+  fetchers.signal?.throwIfAborted()
   const fetchText = fetchers.fetchText ?? defaultFetchText
   const cachePath = path.join(cacheDir, "google-catalog.json")
 
@@ -258,8 +271,10 @@ export async function fetchGoogleFontsCatalog(
 
   let fetched: GoogleCatalogFamily[] = []
   try {
-    fetched = parseGoogleFontsCatalog(await fetchText(CATALOG_URL))
+    fetched = parseGoogleFontsCatalog(await fetchText(CATALOG_URL, fetchers.signal))
+    fetchers.signal?.throwIfAborted()
   } catch {
+    fetchers.signal?.throwIfAborted()
     fetched = []
   }
   if (fetched.length > 0) {
@@ -308,11 +323,13 @@ export async function ensureBookGoogleFontsCached(
   cacheDir: string,
   fetchers: FontsCacheFetchers = {},
 ): Promise<EnsureCachedResult> {
+  fetchers.signal?.throwIfAborted()
   const registry = readBookFontRegistry(storage)
   const googleFamilies = registry.fonts.filter((f) => f.source === "google").map((f) => f.family)
   if (googleFamilies.length === 0) return { cached: [], failed: [] }
 
   const result = await ensureGoogleFontsCached(googleFamilies, cacheDir, fetchers)
+  fetchers.signal?.throwIfAborted()
 
   let changed = false
   for (const font of registry.fonts) {

@@ -1,3 +1,4 @@
+import { createRequire } from "node:module"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -60,7 +61,7 @@ export async function buildTailwindCss(
 }
 
 /** Convert Windows backslashes to forward slashes for `@source` paths. */
-function toPosix(p: string): string {
+export function toPosix(p: string): string {
   return p.replace(/\\/g, "/")
 }
 
@@ -105,5 +106,121 @@ export async function buildPreviewTailwindCss(
     return typographyCss ? `${result.css}\n${typographyCss}\n` : result.css
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true })
+  }
+}
+
+/** One Tailwind compile and the files the compiler says it consumed. */
+export interface TailwindCompileResult {
+  css: string
+  /** Absolute paths reported by the compiler. This is not a complete read
+   *  closure: JavaScript plugins/configs can load unreported modules or files. */
+  dependencies: string[]
+  /** Directories the compiler watches for class sources (glob roots). */
+  dirDependencies: string[]
+}
+
+/**
+ * Run the Tailwind compiler over `input`. `from` anchors `@import` resolution
+ * (its directory is the starting point for relative and package imports) and
+ * `base` is the directory Tailwind scans for class sources by default.
+ *
+ * These are compiler observations, not a guarantee of complete input closure.
+ * Callers must separately exclude or capture JavaScript module execution.
+ */
+export async function compileTailwindCss(
+  input: string,
+  options: { from: string; base: string },
+): Promise<TailwindCompileResult> {
+  const postcss = (await import("postcss")).default
+  const tailwindcss = (await import("@tailwindcss/postcss")).default
+  const result = await postcss([tailwindcss({ base: options.base, optimize: false })]).process(input, { from: options.from })
+  const dependencies = new Set<string>()
+  const dirDependencies = new Set<string>()
+  for (const message of result.messages) {
+    if (message.type === "dependency" && typeof message.file === "string") dependencies.add(path.resolve(message.file))
+    else if (message.type === "dir-dependency" && typeof message.dir === "string") dirDependencies.add(path.resolve(message.dir))
+  }
+  return { css: result.css, dependencies: [...dependencies], dirDependencies: [...dirDependencies] }
+}
+
+/**
+ * Directory a preview build resolves the entry stylesheet's imports from: the
+ * one holding the virtual input. Package imports (`@import "tailwindcss"`) are
+ * looked up in the `node_modules` directories above it.
+ */
+export function previewPackageResolutionBase(): string {
+  return path.dirname(TAILWIND_VIRTUAL_FROM)
+}
+
+/** Default stylesheet when a web assets directory ships no `tailwind_css.css`. */
+export const DEFAULT_TAILWIND_INPUT_CSS = '@import "tailwindcss";'
+
+/** Where the adt-runtime sources sit relative to a web assets directory. */
+export function previewRuntimeSourceDir(webAssetsDir: string): string {
+  return path.resolve(webAssetsDir, "../../apps/adt-runtime/src")
+}
+
+/** Explicit sources for a held review build: page HTML, runtime source,
+ *  compiled bundle and optional map. The legacy live preview remains separate. */
+export function previewSourceDirectives(contentHtmlPath: string, runtimeSourceDir: string, baseBundlePath: string, baseBundleMapPath?: string): string {
+  return [
+    `@source "${toPosix(contentHtmlPath)}";`,
+    `@source "${toPosix(runtimeSourceDir)}";`,
+    `@source "${toPosix(baseBundlePath)}";`,
+    ...(baseBundleMapPath ? [`@source "${toPosix(baseBundleMapPath)}";`] : []),
+  ].join("\n")
+}
+
+/** .adt-* size rules ship in @layer components — text-* utilities keep priority. */
+export function appendTypographyCss(css: string, typographyCss?: string): string {
+  return typographyCss ? `${css}\n${typographyCss}\n` : css
+}
+
+/**
+ * Versions of the packages that turn stylesheet and scan inputs into CSS. Their
+ * code is not captured as bytes, so the version is the evidence; `null` means
+ * the package could not be identified.
+ */
+export function tailwindToolchainVersions(): Record<string, string | null> {
+  const here = createRequire(import.meta.url)
+  /** The package's own manifest. Packages that do not export `package.json`
+   *  are found by walking up from their entry file to the manifest naming them. */
+  const manifest = (require: NodeRequire, name: string): { file: string; version: unknown } | null => {
+    try {
+      const file = require.resolve(`${name}/package.json`)
+      return { file, version: JSON.parse(fs.readFileSync(file, "utf8")).version }
+    } catch {
+      // Not exported: fall through to the entry file.
+    }
+    try {
+      let dir = path.dirname(require.resolve(name))
+      for (;;) {
+        const file = path.join(dir, "package.json")
+        if (fs.existsSync(file)) {
+          const parsed = JSON.parse(fs.readFileSync(file, "utf8"))
+          if (parsed.name === name) return { file, version: parsed.version }
+        }
+        const parent = path.dirname(dir)
+        if (parent === dir) return null
+        dir = parent
+      }
+    } catch {
+      return null
+    }
+  }
+  const version = (require: NodeRequire, name: string): string | null => {
+    const value = manifest(require, name)?.version
+    return typeof value === "string" ? value : null
+  }
+  // The scanner and resolver are the plugin's own dependencies, so they are
+  // looked up from where the plugin is installed.
+  const plugin = manifest(here, "@tailwindcss/postcss")
+  const fromPlugin = plugin ? createRequire(plugin.file) : here
+  return {
+    postcss: version(here, "postcss"),
+    tailwindcss: version(here, "tailwindcss"),
+    "@tailwindcss/postcss": version(here, "@tailwindcss/postcss"),
+    "@tailwindcss/node": version(fromPlugin, "@tailwindcss/node"),
+    "@tailwindcss/oxide": version(fromPlugin, "@tailwindcss/oxide"),
   }
 }
