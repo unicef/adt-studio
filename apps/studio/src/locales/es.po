@@ -14985,8 +14985,8 @@ msgstr "Estas páginas tienen caracteres invisibles. En una página escaneada su
 msgid "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Estas páginas no tienen capa de texto incrustado, pero el paso de Seccionamiento recuperó texto a partir de las imágenes de las páginas, por lo que este PDF parece escaneado o basado en imágenes. La canalización aún puede funcionar con el texto recuperado, pero para obtener mejores resúmenes, metadatos y traducciones, intenta conseguir una versión de este PDF basada en texto (con una capa de texto real) en lugar de una copia escaneada."
 
-msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
-msgstr "Estas páginas tienen muchísimas formas de dibujo o imágenes. Sus figuras pueden extraerse lentamente o de forma incompleta."
+msgid "These pages have very many drawing shapes or images. Their figures may take longer to extract."
+msgstr "Estas páginas tienen muchísimas formas de dibujo o imágenes. Sus figuras pueden tardar más en extraerse."
 
 msgid "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
 msgstr "Estas páginas muestran contenido, pero el PDF no contiene texto para ellas. Pueden ser escaneos, o un PDF hecho para imprenta cuyo texto se convirtió en formas o imágenes."

@@ -14987,8 +14987,8 @@ msgstr "Këto faqe kanë karaktere të padukshme. Në një faqe të skanuar zako
 msgid "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Këto faqe nuk kanë shtresë teksti të integruar, por hapi i Seksionimit rikuperoi tekst nga imazhet e faqeve — pra ky PDF duket i skanuar ose i bazuar në imazhe. Procesi ende mund të punojë me tekstin e rikuperuar, por për përmbledhje, metadata dhe përkthime më të mira, provoni të siguroni një version të këtij PDF-je të bazuar në tekst (me një shtresë teksti reale) në vend të një kopjeje të skanuar."
 
-msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
-msgstr "Këto faqe kanë shumë forma vizatimi ose imazhe. Figurat e tyre mund të nxirren ngadalë ose jo plotësisht."
+msgid "These pages have very many drawing shapes or images. Their figures may take longer to extract."
+msgstr "Këto faqe kanë shumë forma vizatimi ose imazhe. Nxjerrja e figurave të tyre mund të zgjasë më shumë."
 
 msgid "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
 msgstr "Këto faqe shfaqin përmbajtje, por PDF-ja nuk ka tekst për to. Mund të jenë skanime, ose një PDF i bërë për shtyp, teksti i të cilit u kthye në forma ose imazhe."

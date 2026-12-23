@@ -438,7 +438,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         i18n._(msg`Its figures may take longer to extract.`),
       )
     },
-    summary: msg`These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely.`,
+    summary: msg`These pages have very many drawing shapes or images. Their figures may take longer to extract.`,
   },
 }
 
