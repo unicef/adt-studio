@@ -1,6 +1,6 @@
 # SPEC-0011 delivery record
 
-Owner: @ksokolovic. Review/coordination: @rechkunov. [Technical approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6445677276) and [product approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6449051737) were given on 21 December for `6b78db760`. This spec-only recording revision incorporates their clarifications and separately identifies later additions awaiting technical reapproval in the specification’s decision record. No application acceptance criterion is closed.
+Owner: @ksokolovic. Review/coordination: @rechkunov. [Technical approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6445677276) and [product approval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6449051737) were given on 21 December for `6b78db760`. This spec-only recording revision incorporates their clarifications and separately identifies later additions technically reapproved at `f6ac8f60b` on 22 December in the specification’s decision record. No application acceptance criterion is closed.
 
 ## Preserved implementation and attribution
 
@@ -79,10 +79,10 @@ Guillermo confirmed all expanded Windows work; the two-working-day estimate cove
 explicitly agreed reassignment; an unavailable executor never becomes a passed
 or silently waived check.
 
-Sandbox or VM execution of the packaged candidate qualifies for the D merge gate. Before release, require one real Windows PC run including the in-app update button. @ksokolovic supplies the deterministic packaged writer-gate helper for steps 2–3; @rechkunov coordinates the matching stable-identity/higher-version candidate artifacts for 6a. Proposed artifact supplier: @rechkunov, to confirm at technical reapproval; record the confirmed supplier and both handoffs in #1368 before scheduling the run.
+Sandbox or VM execution of the packaged candidate qualifies for the D merge gate. Before release, require one real Windows PC run including the in-app update button. @ksokolovic supplies the deterministic packaged writer-gate helper for steps 2–3. Alexey declined the artifact-supplier role. @ksokolovic owns supplier coordination in #1368; the authorized build operator is unassigned until confirmed. Standard staging emits a beta version/identity and cannot satisfy stable replacement. Confirm either a bounded stable-identity staging option or artifacts supplied by an authorized release-workflow operator, then record the supplier, source SHA, installation identity, higher versions and both handoffs before scheduling the run. This is not authorization to publish a release.
 
-The executor uses a Windows staging build of the actual D candidate, following
-the staging-build approach used by #796, and records the build/artifact URL,
+For steps 1–5 the executor may use a Windows staging build of the actual D candidate, following
+the staging-build approach used by #796; step 6a instead requires the matching stable-identity artifacts described above. The executor records the build/artifact URL,
 commit, Windows version, executor and observed results in #1368:
 
 1. Save a global and book override with bundled resources read-only. Restart and
@@ -99,7 +99,7 @@ commit, Windows version, executor and observed results in #1368:
    all previously selected versions remain available. Record failures explicitly.
 6a. **D prompt merge gate (per-user default and custom folders):** Start with an actual installed previous release, save global and book prompts, then upgrade through both silent `--updated /S` and interactive paths. Separately upgrade candidate → same source SHA with higher `APP_VERSION`. Verify UTF-8 text in editor/API, selected history, actual logged/sent prompt, and preserved selected prompt versions. Match stable installer identity so this replaces the old installation; record version, app ID/GUID, install path and artifact identity. A beta installed alongside stable does not pass. If an intervening pre-D rescue release ships, preserve snapshots across it and verify their D consumption; do not confuse temporary pre-D fallback with permanent loss.
 
-Include the all-users check in D merge evidence: verify the released build’s global Save refusal first (the product-approved “nothing to rescue” baseline), then test D global Save as a normal user. Record any counterexample; no unsupported loss is silently accepted.
+Include the all-users check in D merge evidence: verify the released build’s global Save refusal before R’s release or D’s merge, whichever comes first (the product-approved “nothing to rescue” baseline), then test D global Save as a normal user. Record any counterexample; no unsupported loss is silently accepted.
 
 6b. **D release gate with S:** Repeat both upgrade legs on the combined D+S candidate with saved Models/Speech choices; verify UI values and actual resolved runtime settings under S-1–5. This does not require S to be in D’s individual PR, but the combined result is required before their release.
 
@@ -137,7 +137,7 @@ copy or its model-selection semantics is not silently included here.
 
 ## Remaining review and implementation gates
 
-Product decisions are incorporated in the [51-item map](SPEC-0011-acceptance-map.md), including the answers to all four consolidated questions. Alexey and Elias approved the coherent revision at `6b78db760`; approvals are recorded in spec/INDEX/ADR. Their recording clarifications are incorporated here; later technical additions are identified in the specification’s approval-scope record and require exact-head technical reapproval. Implementation changes still require their own review and CI. No repeat product question is needed for settled choices.
+Product decisions are incorporated in the [51-item map](SPEC-0011-acceptance-map.md), including the answers to all four consolidated questions. Alexey and Elias approved the coherent revision at `6b78db760`; approvals are recorded in spec/INDEX/ADR. Their recording clarifications are incorporated here; later technical additions are identified in the specification’s approval-scope record and received [exact-head technical reapproval](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6465484149) at `f6ac8f60b`; #887 merged as `9a39d989e`. Implementation changes still require their own review and CI. No repeat product question is needed for settled choices.
 
 The minimal dependency graph is R0 → R → D upgrade candidate, without requiring D implementation before R ships; B (inactive primitives) → C (compatible readers/capture) → D (activation plus essential clients/recovery), with S (Models/Speech storage) parallel but mandatory in D's release; E (presentation/history acceptance) and F (receiver baseline/freshness completion) follow their actual runtime dependencies. C does not activate the changed precedence on its own. The separate shipped-update SPEC-0001 amendment follows D/S; #1375 marker UI remains separate. R0’s manifest must be frozen with D-compatible consumer fixtures before R's first release. If D merges first, @ksokolovic owns a release hold until S is merged and combined 6b/S-1–5 passes, with @rechkunov coordinating evidence. No implementation slice merges merely because #887 lands.
 
@@ -197,6 +197,6 @@ The released Windows baseline demonstrating lost global prompts/default-model/Sp
 
 ## Recording-revision acceptance additions
 
-AC-12/13/L01 includes consent surviving only a proved equivalent migration (same family choice and bytes), and refusal after managed Save/Restore/Use default including A→B→A. AC-19 adds the dynamic-include 1/20 edited-family fixture: state and measure the bound for this case, reporting selected-source inventory/probe cost separately for Alexey’s judgment; history independence alone does not establish it. Deterministic counts remain required and five-run macOS/Windows timings support Alexey’s judgment; expanded Windows timing dates are agreed at artifact handoff.
+AC-12/13/L01 includes consent surviving only a proved equivalent migration (same family choice and bytes, or the captured per-consumer/model sources and bytes with unchanged model/config for unresolved migration), and refusal after managed Save/Restore/Use default including A→B→A. AC-19 adds the dynamic-include 1/20 edited-family fixture: record the [accepted current edited-family bound](SPEC-0011-prompt-persistence.md#accepted-dynamic-include-measurement-and-follow-up), measured separately from history/page scaling, while retaining initial-preview consent. The delivery owner assigns C’s owner to track the narrower dependency-inventory follow-up alongside #1312; this is not a prerequisite to accepting the current bound; no runtime AC is closed by that acceptance. Deterministic counts remain required and five-run macOS/Windows timings support Alexey’s judgment; expanded Windows timing dates are agreed at artifact handoff.
 
 D’s mixed-version fixture uses a released stable build and D beta against one shared books folder. An enforced incompatibility or scoped conflict must prevent silent legacy Save loss; the engineering mechanism remains to be reviewed before activation. Docker disclosure/backup and persistent S overlay, Linux AppImage/deb unverified status, and out-of-scope global render templates are explicit in the transition contract. No platform test is claimed by this recording revision.
