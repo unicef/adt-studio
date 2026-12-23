@@ -435,7 +435,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         rasters > 0 && i18n._(msg({
           message: plural(rasters, { one: "It also has # image.", other: "It also has # images." }),
         })),
-        i18n._(msg`Its figures may be extracted slowly or incompletely.`),
+        i18n._(msg`Its figures may take longer to extract.`),
       )
     },
     summary: msg`These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely.`,

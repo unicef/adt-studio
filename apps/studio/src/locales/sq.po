@@ -7420,8 +7420,8 @@ msgstr "Elementet e shënuara si që kërkojnë ndryshime për këtë sesion ris
 msgid "Items needing attention: {count}"
 msgstr "Elemente që kërkojnë vëmendje: {count}"
 
-msgid "Its figures may be extracted slowly or incompletely."
-msgstr "Figurat e saj mund të nxirren ngadalë ose jo plotësisht."
+msgid "Its figures may take longer to extract."
+msgstr "Nxjerrja e figurave të saj mund të zgjasë më shumë."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Lidhja e tij është te faqja Ndarje e librit."

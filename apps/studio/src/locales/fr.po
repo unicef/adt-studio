@@ -7420,8 +7420,8 @@ msgstr "Éléments marqués comme nécessitant des modifications pour cette sess
 msgid "Items needing attention: {count}"
 msgstr "Éléments à vérifier : {count}"
 
-msgid "Its figures may be extracted slowly or incompletely."
-msgstr "Ses figures peuvent être extraites lentement ou de façon incomplète."
+msgid "Its figures may take longer to extract."
+msgstr "L'extraction de ses figures peut prendre plus de temps."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Son lien se trouve sur la page Partage du livre."

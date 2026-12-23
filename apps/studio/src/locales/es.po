@@ -7418,8 +7418,8 @@ msgstr "Ítems marcados como que necesitan cambios en esta sesión de revisor."
 msgid "Items needing attention: {count}"
 msgstr "Elementos que requieren atención: {count}"
 
-msgid "Its figures may be extracted slowly or incompletely."
-msgstr "Sus figuras pueden extraerse lentamente o de forma incompleta."
+msgid "Its figures may take longer to extract."
+msgstr "Sus figuras pueden tardar más en extraerse."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Su enlace está en la página Compartir del libro."

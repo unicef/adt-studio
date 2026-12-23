@@ -7419,8 +7419,8 @@ msgstr "Пункти, позначені в цьому сеансі реценз
 msgid "Items needing attention: {count}"
 msgstr "Елементів, що потребують уваги: {count}"
 
-msgid "Its figures may be extracted slowly or incompletely."
-msgstr "Її рисунки можуть видобуватися повільно або неповністю."
+msgid "Its figures may take longer to extract."
+msgstr "Видобування її рисунків може тривати довше."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Посилання — на сторінці «Спільний доступ» цієї книги."
