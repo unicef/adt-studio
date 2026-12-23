@@ -17,11 +17,11 @@ export const PROMPT_SNAPSHOT_MAX_ENTRIES = 64
 const SHA256_HEX = /^[a-f0-9]{64}$/
 const UUID = z.string().uuid()
 
-/** Logical prompt family, e.g. `page_sectioning`. `__` is reserved as the model separator. */
+/** Logical prompt family, including `_`-prefixed partials. `__` is reserved as the model separator. */
 export const PromptFamilyName = z
   .string()
   .max(96)
-  .regex(/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/)
+  .regex(/^_?[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/)
 export type PromptFamilyName = z.infer<typeof PromptFamilyName>
 
 export const PromptSha256 = z.string().regex(SHA256_HEX)

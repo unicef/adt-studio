@@ -5,6 +5,7 @@ import os from "node:os"
 import path from "node:path"
 import {
   PROMPT_SNAPSHOT_MAX_ENTRIES,
+  PromptFamilyName,
   PromptNamespaceState,
   type PromptNamespaceTarget,
   type PromptStoreWriteContext,
@@ -186,6 +187,55 @@ describe("prompt store: publication and reads", () => {
     expect(save(c, "version B")).toEqual({ outcome: "noop", state: committed })
     expect(tree(c.rootDir)).toEqual(before)
     expect(list(c)).toHaveLength(2)
+  })
+
+  it("AC-8: cyclic committed history is corrupt and traversal stays bounded", () => {
+    const c = ctx()
+    const first = save(c, "version A").state
+    const second = save(c, "version B").state
+    if (first.state !== "materialized" || second.state !== "materialized") throw new Error("expected materialized states")
+    const selections = path.join(nsDir(c), "selections")
+    fs.writeFileSync(path.join(selections, `${first.selection.selectionId}.json`), JSON.stringify({
+      ...first.selection,
+      previousSelectionId: second.selection.selectionId,
+    }))
+
+    // A removed generation guard must fail this test promptly, never hang the runner.
+    const readFile = fs.readFileSync
+    let selectionReads = 0
+    vi.spyOn(fs, "readFileSync").mockImplementation((file, options) => {
+      if (typeof file === "string" && file.startsWith(`${selections}${path.sep}`) && ++selectionReads > 6) {
+        throw new Error("cyclic history exceeded the test read bound")
+      }
+      return readFile(file, options)
+    })
+    const error = caught(() => list(c))
+    expect(error?.code).toBe("PROMPT_STORE_CORRUPT")
+    expect(error?.message).toContain("Prompt selection history is broken")
+    expect(selectionReads).toBeLessThanOrEqual(3)
+  })
+
+  it("AC-8: same-length corruption of selected content is refused by its recorded digest", () => {
+    const c = ctx()
+    const selected = save(c, "version A").state
+    const file = path.join(nsDir(c), "versions", `${selectedId(selected)}.liquid`)
+    const before = fs.readFileSync(file)
+    const damaged = Buffer.from(before)
+    damaged[0] = damaged[0]! ^ 1
+    fs.writeFileSync(file, damaged)
+    expect(fs.statSync(file).size).toBe(before.length)
+    expect(code(() => read(c))).toBe("PROMPT_STORE_CORRUPT")
+  })
+
+  it("AC-9: an exclusive version-id collision fails without overwriting retained bytes", () => {
+    const c = ctx()
+    const selected = save(c, "version A").state
+    const before = tree(c.rootDir)
+    vi.spyOn(crypto, "randomUUID").mockReturnValue(selectedId(selected) as ReturnType<typeof crypto.randomUUID>)
+    expect(() => save(c, "version B")).toThrow(/EEXIST/)
+    expect(tree(c.rootDir)).toEqual(before)
+    expect(read(c)).toEqual(selected)
+    expect(list(c)).toHaveLength(1)
   })
 
   it("AC-8: a missing or corrupt pointer, record or version is an error, never legacy or another version", () => {
@@ -526,12 +576,26 @@ describe("prompt store: schema contract", () => {
 })
 
 describe("prompt store: containment", () => {
+  it("AC-10: all six shipped include partials are accepted families and can be saved", () => {
+    const c = ctx()
+    const partials = ["_learner_response_controls", "_reading_direction", "_render_fidelity", "_render_node", "_setup_recommender_words", "_text_direction"]
+    for (const family of partials) {
+      expect(PromptFamilyName.safeParse(family).success).toBe(true)
+      const target: PromptNamespaceTarget = { scope: "book", family }
+      expect(save(c, `edit for ${family}`, {}, target).outcome).toBe("published")
+      expect(selectedContent(read(c, target))).toBe(`edit for ${family}`)
+    }
+  })
+
   it("AC-10: invalid names, candidates, revisions, content and version ids are refused before any write", () => {
     const c = ctx()
     const revision = read(c).revision
     const bad: unknown[] = [
       { scope: "book", family: "../escape" },
       { scope: "book", family: "page__sectioning" },
+      { scope: "book", family: "__render_node" },
+      { scope: "book", family: "_" },
+      { scope: "book", family: "_render__node" },
       { scope: "book", family: "page_sectioning", candidate: SOL },
       { scope: "global", family: "page_sectioning", candidate: { ...SOL, modelKey: "openai_gpt_6_1_sol" } },
       { scope: "global", family: "page_sectioning", candidate: { kind: "model", modelId: " openai:gpt-6.1-sol" } },
