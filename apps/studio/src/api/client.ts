@@ -1,3 +1,4 @@
+import type { CurrentStoryboardReviewReuse } from "@adt/types"
 import type { TranslationSaveResponse, WordTimestampSaveRequest, WordTimestampSaveResponse, BookRecoveryCopyResult } from "@adt/types"
 export type { WordTimestampEditGuard, WordTimestampSaveResponse } from "@adt/types"
 import { i18n } from "@lingui/core"
@@ -1012,6 +1013,7 @@ export interface LlmLogEntry {
 }
 
 export interface LlmLogsResponse {
+  currentStoryboardReviewReuse?: CurrentStoryboardReviewReuse
   logs: LlmLogEntry[]
   total: number
 }
