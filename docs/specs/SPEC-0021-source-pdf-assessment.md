@@ -1694,7 +1694,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   A fixture with an owner password
   and restricted permissions extracts normally and yields `pdf-encrypted` info with
   `params.copy`, `params.accessibility`, `params.print`.
-- [ ] AC-11: The `extract` step completes with a `source-assessment` step warning iff
+- [x] AC-11: The `extract` step completes with a `source-assessment` step warning iff
   `counts.warning + counts.critical > 0` or `summary.coverage` is `"partial"` (AC-32):
   `prac_math_vol2` produces none and a plain green
   pill; cuaderno4 produces the amber "Completed with a warning" pill whose popover carries the
@@ -1720,12 +1720,12 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   to it. Every `SourceFindingKind` has
   a message entry, every kind that a rule reports once per page has a group sentence, and all
   five catalogs contain the ids with no empty `msgstr`.
-- [ ] AC-15: Page cards show a severity badge for every page listed in `pages[].kinds`, and
+- [x] AC-15: Page cards show a severity badge for every page listed in `pages[].kinds`, and
   the StageSidebar Extract badge equals the warning and critical problems (the panel's rows of
   those severities, as the step warning counts them; not `counts.warning + counts.critical`,
   which counts findings) (cuaderno4), with
   the partial marker exactly when `summary.coverage` is `"partial"`.
-- [ ] AC-16: With readiness `poor` (qa784), Sectioning runs and export prepares; no control is
+- [x] AC-16: With readiness `poor` (qa784), Sectioning runs and export prepares; no control is
   disabled because of the assessment.
 - [x] AC-17: `extract-report` prints the persisted findings, exits 1 when warnings or
   criticals exist and 0 otherwise, including for a partial assessment with no findings
