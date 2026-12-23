@@ -8,6 +8,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { createHash } from "node:crypto"
+import { buildInlineFontCss as inlineFontCss } from "./screenshot-resources.js"
 import { buildPreviewTailwindCss } from "./tailwind.js"
 import { normalizeSectionRoles, promoteFirstHeadingToH1 } from "./html-semantics.js"
 import { dirAttr } from "./language-context.js"
@@ -92,8 +93,8 @@ export async function buildScreenshotHtml(
   <style>${fontCss}</style>
   ${stylesheets.map((href) => `<link rel="stylesheet" href="${escapeAttr(href)}" />`).join("\n  ")}
 </head>
-<body class="min-h-screen flex items-center justify-center">
-  <main class="w-full">
+<body class="${SCREENSHOT_BODY_CLASS}">
+  <main class="${SCREENSHOT_MAIN_CLASS}">
     ${contentBlock}
   </main>
 ${hasFitbMarkers ? FITB_HYDRATION_SCRIPT : ""}
@@ -137,47 +138,36 @@ function rewriteImageSrcs(
 }
 
 function buildInlineFontCss(webAssetsDir: string): string {
-  const rules: string[] = []
-
-  const regularPath = path.join(
-    webAssetsDir,
-    "fonts",
-    "Merriweather-VariableFont.woff2"
-  )
-  const italicPath = path.join(
-    webAssetsDir,
-    "fonts",
-    "Merriweather-Italic-VariableFont.woff2"
-  )
-
-  if (fs.existsSync(regularPath)) {
-    const b64 = fs.readFileSync(regularPath).toString("base64")
-    rules.push(`@font-face {
-  font-family: 'Merriweather';
-  src: url('data:font/woff2;base64,${b64}') format('woff2');
-  font-weight: 300 800;
-  font-style: normal;
-  font-display: swap;
-}`)
+  const read = (name: string): Buffer | null => {
+    const file = path.join(webAssetsDir, "fonts", name)
+    return fs.existsSync(file) ? fs.readFileSync(file) : null
   }
-
-  if (fs.existsSync(italicPath)) {
-    const b64 = fs.readFileSync(italicPath).toString("base64")
-    rules.push(`@font-face {
-  font-family: 'Merriweather';
-  src: url('data:font/woff2;base64,${b64}') format('woff2');
-  font-weight: 300 800;
-  font-style: italic;
-  font-display: swap;
-}`)
-  }
-
-  rules.push(`body, p, h1, h2, h3, h4, h5, h6, span, div, button, input, textarea, select {
-  font-family: "Merriweather", serif;
-}`)
-
-  return rules.join("\n")
+  return inlineFontCss({
+    regular: read("Merriweather-VariableFont.woff2"),
+    italic: read("Merriweather-Italic-VariableFont.woff2"),
+  })
 }
+
+/** Classes of the screenshot document's own shell around `#content`. */
+export const SCREENSHOT_BODY_CLASS = "min-h-screen flex items-center justify-center"
+export const SCREENSHOT_MAIN_CLASS = "w-full"
+/** Classes the FITB hydration script gives the inputs it creates. They exist
+ * only inside the script, never in the section HTML. */
+export const SCREENSHOT_FITB_INPUT_CLASS =
+  "fitb-inline-input inline-block mx-1 px-1 py-0.5 border-b-2 border-gray-400 bg-transparent text-center"
+
+/**
+ * Markup carrying every class the screenshot document uses outside the
+ * `#content` block: the shell elements and the hydrated FITB input. A build
+ * that scans only named sources scans this next to the page content; a class
+ * added to the shell without being added here would silently lose its CSS.
+ */
+export const SCREENSHOT_SHELL_SCAN_SOURCE = [
+  `<body class="${SCREENSHOT_BODY_CLASS}">`,
+  `<main class="${SCREENSHOT_MAIN_CLASS}"></main>`,
+  `<input class="${SCREENSHOT_FITB_INPUT_CLASS}" />`,
+  "</body>",
+].join("\n")
 
 /**
  * Minimal inline script that hydrates [[blank:item-N]] markers into styled
@@ -193,7 +183,7 @@ const FITB_HYDRATION_SCRIPT_CONTENT = `(function() {
         var charWidth = hint ? Math.max(hint.length + 2, 6) : 8;
         var valueAttr = hint ? ' placeholder="' + hint.replace(/"/g, '&quot;') + '"' : '';
         return '<input type="text"'
-          + ' class="fitb-inline-input inline-block mx-1 px-1 py-0.5 border-b-2 border-gray-400 bg-transparent text-center"'
+          + ' class="${SCREENSHOT_FITB_INPUT_CLASS}"'
           + ' style="width: ' + charWidth + 'ch; min-width: 4ch; max-width: 100%;"'
           + ' data-activity-item="item-' + itemNum + '"'
           + valueAttr + ' />';
@@ -235,6 +225,22 @@ export const FITB_HYDRATION_SCRIPT = `<script>${FITB_HYDRATION_SCRIPT_CONTENT}</
 const fitbHydrationScriptHash = createHash("sha256")
   .update(FITB_HYDRATION_SCRIPT_CONTENT)
   .digest("base64")
+
+/**
+ * Versioned recipe token covering the shell class scan and FITB hydration.
+ * This is not a hash of the whole document template or font-emission code.
+ * Bump the definition version below whenever those rendering semantics change;
+ * the document/digest regression fixture pins that manual version boundary.
+ * A review descriptor covers captured resources, so recipes compose this token
+ * separately from their descriptor identity.
+ */
+export const SCREENSHOT_SHELL_DEFINITION_DIGEST = createHash("sha256")
+  .update(JSON.stringify({
+    definition: "storyboard-screenshot-shell-v1",
+    scanSource: SCREENSHOT_SHELL_SCAN_SOURCE,
+    hydration: FITB_HYDRATION_SCRIPT_CONTENT,
+  }))
+  .digest("hex")
 
 export const SCREENSHOT_CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
