@@ -1640,6 +1640,8 @@ function buildPageInput(stored: StoredPage, signals: SourcePageSignals | null, e
         blendMode: paint?.item.blendMode ?? null,
         opacity: paint?.item.opacity ?? null,
         clipped: Boolean(paint?.item.clipPath),
+        // Extraction stores the path in the placement's coordinates, spread offset included.
+        clipBounds: paint?.item.clipPath ? clipPathBounds(paint.item.clipPath) : null,
       }
     })
   // A figure's placement is its image's: unlike the group's own box it has the spread offset.

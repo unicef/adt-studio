@@ -1681,6 +1681,29 @@ describe("building the input", () => {
 
   beforeEach(() => store(pg004()))
 
+  it("reads each raster's clip box from the path extraction stored, in the placement's coordinates", () => {
+    const page = pg004()
+    // The right half of a merged spread: extraction has already moved the placement and its
+    // clip path by the left page's width, so the box is read as stored, with no shift here.
+    const onRightPage = { x: 700, y: 100, width: 470, height: 332 }
+    page.positionedText.drawItems[0] = { kind: "image", imageId: "pg004_im002", bounds: onRightPage, clipPath: "M700 100L840 100L840 227L700 227Z", blendMode: "multiply", opacity: 0.5 }
+    page.positionedText.pageWidth = 1200
+    store(page)
+    const images = fromStorage().images
+    expect(images.find((image) => image.imageId === "pg004_im002")).toMatchObject({ clipped: true, clipBounds: { x: 700, y: 100, width: 140, height: 127 } })
+    // No clip path: not clipped, and no box.
+    expect(images.find((image) => image.imageId === "pg004_im001")).toMatchObject({ clipped: false, clipBounds: null })
+  })
+
+  it("keeps a raster clipped when its clip path cannot be read", () => {
+    for (const clipPath of ["M0 0H30V40Z", "junk", "M0 0L10"]) {
+      const page = pg004()
+      page.positionedText.drawItems[0] = { ...page.positionedText.drawItems[0], clipPath } as never
+      store(page)
+      expect(fromStorage().images.find((image) => image.imageId === "pg004_im002"), clipPath).toMatchObject({ clipped: true, clipBounds: null })
+    }
+  })
+
   it("builds a page from the rows and nodes extraction stored", () => {
     expect(fromStorage()).toEqual({
       pageId: "pg004", pageNumber: 4,
@@ -1688,8 +1711,9 @@ describe("building the input", () => {
       textBlocks: [{ x: 50, y: 60, chars: 13 }],
       pageWidth: 600, pageHeight: 800,
       images: [
-        { imageId: "pg004_im001", hash: "pg004-1", nativeWidth: 200, nativeHeight: 100, bounds: BOUNDS, renderMethod: "raster", paintOrder: 2, blendMode: null, opacity: null, clipped: false },
-        { imageId: "pg004_im002", hash: "pg004-2", nativeWidth: 200, nativeHeight: 100, bounds: BOUNDS, renderMethod: "raster", paintOrder: 0, blendMode: "multiply", opacity: 0.5, clipped: true },
+        { imageId: "pg004_im001", hash: "pg004-1", nativeWidth: 200, nativeHeight: 100, bounds: BOUNDS, renderMethod: "raster", paintOrder: 2, blendMode: null, opacity: null, clipped: false, clipBounds: null },
+        // Its stored path uses commands the box reader does not know: clipped, box unknown.
+        { imageId: "pg004_im002", hash: "pg004-2", nativeWidth: 200, nativeHeight: 100, bounds: BOUNDS, renderMethod: "raster", paintOrder: 0, blendMode: "multiply", opacity: 0.5, clipped: true, clipBounds: null },
       ],
       figures: [{ imageId: "pg004_im002", groupIndex: 3, bounds: BOUNDS, renderMethod: "raster", coveredRasterImageIds: ["pg004_im001"] }],
       counters: { vectorShapes: 7, imageShapes: 2 },
