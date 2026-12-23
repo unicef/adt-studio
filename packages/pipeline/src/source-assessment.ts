@@ -1241,11 +1241,16 @@ const needsConvertColorspace: SourceRule = {
 const pageGeometry: SourceRule = {
   kind: "page-geometry",
   evaluate({ input, pages }) {
-    // The size is compared on every page. Rotation and the page boxes need the signals.
-    const incomplete = noSignals("page-geometry", pages)
+    // The size is compared on every page that has one. Rotation and the page boxes need the
+    // signals. A page stored without its placement record has no size: it is not measured,
+    // and is listed with the pages whose signals are missing.
+    const sizeless = (page: PageAssessmentInput) => !(page.pageWidth > 0 && page.pageHeight > 0)
+    const unmeasured = pages.filter((facts) => facts.page.signals === null || sizeless(facts.page)).map((facts) => facts.page.pageId)
+    const incomplete: IncompleteEntry[] = unmeasured.length ? [{ kind: "page-geometry", reason: "no-signals", pageIds: unmeasured }] : []
     // The usual page: the most frequent size to the point, the earliest on a tie.
     const sizes = new Map<string, { width: number; height: number; count: number }>()
     for (const { page } of pages) {
+      if (sizeless(page)) continue
       const key = `${Math.round(page.pageWidth)}x${Math.round(page.pageHeight)}`
       const size = sizes.get(key) ?? { width: page.pageWidth, height: page.pageHeight, count: 0 }
       size.count++
@@ -1261,7 +1266,7 @@ const pageGeometry: SourceRule = {
     const fits = (page: PageAssessmentInput) => near(page.pageHeight, usual.height) && (
       near(page.pageWidth, usual.width)
       || (spreads && (near(page.pageWidth, usual.width * 2) || near(page.pageWidth * 2, usual.width))))
-    const sized = pages.filter((facts) => !fits(facts.page))
+    const sized = pages.filter((facts) => !sizeless(facts.page) && !fits(facts.page))
     const rotated = pages.filter((facts) => facts.page.signals !== null && facts.page.signals.rotate !== 0)
     const boxed = pages.filter((facts) => facts.page.signals?.cropBoxDiffers || facts.page.signals?.trimBoxDiffers)
     const deviating = pages.filter((facts) => sized.includes(facts) || rotated.includes(facts))
