@@ -24,6 +24,15 @@ export function extractedPage(pageNumber: number, text = "A page whose text laye
 }
 
 /**
+ * Stores a page as an Extract run does: the page row, and its placement record, which a
+ * run writes as a node of its own. Without that record a page has no size.
+ */
+export function putSourcePage(storage: Storage, page: ReturnType<typeof extractedPage>): void {
+  storage.putExtractedPage(page)
+  storage.putNodeData("positioned-text", page.pageId, page.positionedText)
+}
+
+/**
  * Appends an assessment of the pages now in storage, built as a writer builds it:
  * the page inputs and their fingerprints come from storage. `signals: null` is a
  * book assessed without the extractor's signals.
