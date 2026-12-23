@@ -2,12 +2,14 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import type { BookFontRegistry } from "@adt/types"
+import type { Storage } from "@adt/storage"
+import { BookFontRegistry } from "@adt/types"
 import {
   parseCss2FontFaces,
   fetchGoogleFontFaces,
   validateGoogleFamily,
   ensureGoogleFontsCached,
+  ensureBookGoogleFontsCached,
   readCachedGoogleFont,
   bundleBookFontsIntoCss,
   resolveFontsCacheDir,
@@ -40,6 +42,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   fs.rmSync(tmpDir, { recursive: true, force: true })
 })
 
@@ -319,4 +322,74 @@ describe("bundleBookFontsIntoCss", () => {
     expect(css).toContain("font-family: 'Lexend';")
     expect(css).toContain("unicode-range: U+0000-00FF;")
   })
+})
+
+
+describe("font preparation cancellation", () => {
+  it.each(["stylesheet", "font bytes"])("aborts default %s fetch without fallback or registry publication", async phase => {
+    const controller = new AbortController()
+    const reason = new Error("cancelled font preparation")
+    let started!: () => void
+    const pending = new Promise<void>(resolve => { started = resolve })
+    const network = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (phase === "font bytes" && network.mock.calls.length === 1) return new Response(CSS2)
+      started()
+      return new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal ?? controller.signal
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true })
+      })
+    })
+    vi.stubGlobal("fetch", network)
+    const putNodeData = vi.fn()
+    const registry = BookFontRegistry.parse({ fonts: [{ id: "lexend", family: "Lexend", source: "google", faces: [] }] })
+    const storage = { getLatestNodeData: () => ({ data: registry }), putNodeData } as unknown as Storage
+    const result = ensureBookGoogleFontsCached(storage, tmpDir, { signal: controller.signal })
+    const outcome = result.then(value => ({ value }), error => ({ error }))
+    await Promise.race([pending, outcome.then(() => { throw new Error("Font preparation completed before the expected request") })])
+    controller.abort(reason)
+    expect(await outcome).toEqual({ error: reason })
+    expect(network.mock.calls.every(([, init]) => init?.signal === controller.signal)).toBe(true)
+    expect(network).toHaveBeenCalledTimes(phase === "stylesheet" ? 1 : 2)
+    expect(putNodeData).not.toHaveBeenCalled()
+    expect(readCachedGoogleFont(tmpDir, "Lexend")).toBeNull()
+  })
+
+  it("does not write bytes returned by a custom fetcher after cancellation", async () => {
+    const controller = new AbortController()
+    const reason = new Error("cancelled")
+    await expect(ensureGoogleFontsCached(["Lexend"], tmpDir, {
+      signal: controller.signal, fetchText: async () => CSS2,
+      fetchBytes: async (_url, signal) => {
+        expect(signal).toBe(controller.signal)
+        controller.abort(reason)
+        return Buffer.from("late bytes")
+      },
+    })).rejects.toBe(reason)
+    expect(readCachedGoogleFont(tmpDir, "Lexend")).toBeNull()
+    expect(fs.readdirSync(path.join(tmpDir, "google", "lexend"))).toEqual([])
+  })
+
+  it("refuses an already cancelled cache hit without network or changing cached files", async () => {
+    await ensureGoogleFontsCached(["Lexend"], tmpDir, { fetchText: async () => CSS2, fetchBytes: async () => Buffer.from("cached") })
+    const controller = new AbortController()
+    controller.abort()
+    const fetchText = vi.fn()
+    await expect(ensureGoogleFontsCached(["Lexend"], tmpDir, { signal: controller.signal, fetchText })).rejects.toBe(controller.signal.reason)
+    expect(fetchText).not.toHaveBeenCalled()
+    expect(readCachedGoogleFont(tmpDir, "Lexend")).not.toBeNull()
+  })
+})
+
+
+it("preserves ordinary failures with a live signal and propagates catalog/validation cancellation", async () => {
+  const controller = new AbortController()
+  const fetchText = vi.fn().mockRejectedValue(new Error("offline"))
+  expect(await ensureGoogleFontsCached(["Broken"], tmpDir, { signal: controller.signal, fetchText }))
+    .toEqual({ cached: [], failed: [{ family: "Broken", error: "offline" }] })
+  expect(fetchText).toHaveBeenCalledTimes(3)
+  for (const run of [validateGoogleFamily.bind(null, "Broken"), fetchGoogleFontsCatalog.bind(null, tmpDir)]) {
+    const cancelled = new AbortController()
+    const reason = new Error("cancelled")
+    await expect(run({ signal: cancelled.signal, fetchText: async () => { cancelled.abort(reason); return "" } })).rejects.toBe(reason)
+  }
 })

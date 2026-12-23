@@ -148,6 +148,8 @@ export {
   AdtExportLineage,
 } from "./project-identity.js"
 
+export * from "./prompt-storage.js"
+
 export { ProgressEvent } from "./progress.js"
 
 export {
@@ -924,3 +926,8 @@ export {
   SetupChatInput,
   SetupChatAnswer,
 } from "./setup-chat.js"
+
+export * from "./screenshot-resources.js"
+export * from "./review-descriptor.js"
+
+export * from "./review-reuse-capability.js"

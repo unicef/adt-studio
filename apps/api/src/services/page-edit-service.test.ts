@@ -11,7 +11,8 @@ const llmMocks = vi.hoisted(() => ({
   createPromptEngine: vi.fn(),
 }))
 
-vi.mock("@adt/llm", () => ({
+vi.mock("@adt/llm", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@adt/llm")>()),
   createLLMModel: llmMocks.createLLMModel,
   createPromptEngine: llmMocks.createPromptEngine,
 }))
