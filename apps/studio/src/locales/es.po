@@ -5301,7 +5301,7 @@ msgstr "Las entradas fueron generadas por IA. Edita un título, cambia su nivel 
 #. placeholder {0}: declaration.entryStylesheet
 #. placeholder {1}: declaration.sourceOrdinal
 msgid "Entry stylesheet: {0}; source ordinal: {1}"
-msgstr "Hoja de estilos de entrada: {0}; posición de la fuente: {1}"
+msgstr "Hoja de estilos de entrada: {0}; posición del origen: {1}"
 
 msgid "Entry title"
 msgstr "Título de la entrada"
@@ -16300,7 +16300,7 @@ msgid "With the assistant"
 msgstr "Con el asistente"
 
 msgid "With the current application configuration, declared sources outside the application are omitted. Storyboard visual reviews cannot be reused. Unused-class rules and theme variables may differ. Rendering remains available."
-msgstr "Con la configuración actual de la aplicación, se omiten las fuentes declaradas fuera de la aplicación. Las revisiones visuales de Storyboard no se pueden reutilizar. Las reglas de clases no utilizadas y las variables del tema pueden ser diferentes. La renderización sigue disponible."
+msgstr "Con la configuración actual de la aplicación, se omiten los orígenes declarados fuera de la aplicación. Las revisiones visuales de Storyboard no se pueden reutilizar. Las reglas de clases no utilizadas y las variables del tema pueden ser diferentes. La renderización sigue disponible."
 
 msgid "With the current application configuration, Storyboard visual reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
 msgstr "Con la configuración actual de la aplicación, las revisiones visuales de Storyboard no se pueden reutilizar porque el código personalizado de la aplicación no tiene una identidad declarada. La renderización sigue disponible."
