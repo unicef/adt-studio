@@ -6,7 +6,8 @@ import { webRenderingLLMSchema, activityAnswersLLMSchema } from "@adt/types"
 import type { LLMModel, ValidationResult } from "@adt/llm"
 import { autoRepairUnderlineActivityHtml } from "./activity-underline-repair.js"
 import { validateSectionHtml, isEnumerationMarker } from "./validate-html.js"
-import { getViewportBreakpoints, type ScreenshotRenderer } from "./screenshot.js"
+import type { ScreenshotRenderer } from "./screenshot.js"
+import { buildLlmRenderPromptContext } from "./llm-render-context.js"
 import type { RenderConfig, RenderExecutionOptions, RenderNode, RenderSectionInput } from "./web-rendering.js"
 import { runVisualReviewLoop } from "./visual-review.js"
 import { buildTypographyCss, typographyPreservationErrors } from "./typography.js"
@@ -53,40 +54,7 @@ export async function renderSectionLlm(
   const isActivity = config.renderType === "activity"
   const taskType = isActivity ? "activity-rendering" : "web-rendering"
   const { section, context: renderContext } = input
-  // Trim once: a whitespace-only prompt must read as "no instructions" to both
-  // the prompt-selection branch below and the `user_instructions` template guard.
-  const userInstructions = (input.userPrompt ?? "").trim()
-
-  // Page images for content merged in from other pages — the prompt shows
-  // them after the hosting page's image so the LLM doesn't force-match all
-  // content against a page image that doesn't contain it.
-  const sourcePages = (input.sourcePages ?? []).map((sp) => ({
-    page_id: sp.pageId,
-    image_base64: sp.imageBase64,
-  }))
-
-  const promptContext = {
-    label: input.label,
-    page_image_base64: input.pageImageBase64,
-    source_pages: sourcePages,
-    section_id: section.sectionId,
-    section_type: section.sectionType,
-    nodes: renderContext.nodes,
-    leaf_texts: renderContext.leaf_texts,
-    images: renderContext.image_refs,
-    group_ids: renderContext.group_ids,
-    styleguide: input.styleguide ?? "",
-    book_fonts: input.bookFonts ?? [],
-    typography: (input.typography ?? DEFAULT_TYPOGRAPHY).styles,
-    viewports: getViewportBreakpoints(),
-    _isActivity: isActivity,
-    _allowNonHeadingFontSizes:
-      isActivity || config.promptName === "web_generation_html_overlay",
-    user_instructions: userInstructions,
-    // "rtl" switches on the writing-direction block in the prompts; any other
-    // value renders nothing there (SPEC-0024).
-    page_direction: input.pageDirection ?? "",
-  }
+  const { promptContext, userInstructions, sourcePages } = buildLlmRenderPromptContext(input, config)
 
   const result = await llmModel.generateObject<{
     reasoning: string
