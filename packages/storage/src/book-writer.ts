@@ -401,6 +401,27 @@ function verifyLocalLease(dir: string, lease: Lease): void {
   }
 }
 
+/** Internal witness for this exact writer scope, not a new admission or lease.
+ * A nested scope's witness expires with that scope even if an outer writer keeps
+ * the same lease alive. Keep this factory out of the package barrel. */
+export function captureCurrentBookWriter(bookDir: string) {
+  const dir = canonical(bookDir)
+  const scope = context.getStore()?.get(dir)
+  if (!scope?.active) throw new BookBusyError()
+  const lease = scope.lease
+  const assertActive = () => {
+    const current = context.getStore()?.get(dir)
+    if (!scope.active || !current?.active || current.lease !== lease ||
+        lease.writers <= 0 || localLeases.get(dir) !== lease) throw new BookBusyError()
+    try {
+      if (canonical(dir) !== dir) throw new BookBusyError()
+    } catch { throw new BookBusyError() }
+    verifyLocalLease(dir, lease)
+  }
+  assertActive()
+  return Object.freeze({ canonicalBookDir: dir, assertActive })
+}
+
 function acquire(dir: string, databaseFile?: string): Lease {
   if (admitting.has(dir) || copyingSources.has(dir)) throw new BookBusyError()
   admitting.add(dir)
