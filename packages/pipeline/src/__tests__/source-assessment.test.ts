@@ -1268,6 +1268,25 @@ describe("assessSource: signal-fed and document rules", () => {
     expect(legacy.summary.incomplete).toContainEqual({ kind: "page-geometry", reason: "no-signals", pageIds: pages(10, (n) => pageId(n)) })
   })
 
+  it("AC-7: a page without a size is not compared, and is listed as not measured", () => {
+    const sizeless = (n: number) => page(n, { pageWidth: 0, pageHeight: 0 })
+    // One page without a size among sized pages: no deviation is reported for it.
+    const one = assessSource(input([page(1), page(2), sizeless(3)]))
+    expect(finding(one, "page-geometry")).toBeUndefined()
+    expect(one.summary.incomplete).toContainEqual({ kind: "page-geometry", reason: "no-signals", pageIds: ["pg003"] })
+    // Most pages without a size: the sized page is not measured against a usual size of nothing.
+    const most = assessSource(input([sizeless(1), sizeless(2), page(3)]))
+    expect(finding(most, "page-geometry")).toBeUndefined()
+    expect(most.summary.incomplete).toContainEqual({ kind: "page-geometry", reason: "no-signals", pageIds: ["pg001", "pg002"] })
+    // A real deviation among the sized pages is still reported, without the sizeless page.
+    const deviating = assessSource(input([page(1), page(2), page(3, { pageHeight: 900 }), sizeless(4)]))
+    expect(finding(deviating, "page-geometry")).toMatchObject({ severity: "warning", pageIds: ["pg003"], params: { size: 1 } })
+    // One entry per kind and reason, also when a page has no signals either.
+    const both = assessSource(input([page(1), page(2, { signals: null }), sizeless(3)]))
+    expect(both.summary.incomplete.filter((entry) => entry.kind === "page-geometry"))
+      .toEqual([{ kind: "page-geometry", reason: "no-signals", pageIds: ["pg002", "pg003"] }])
+  })
+
   it("AC-9: counts image decode failures without aborting extraction", () => {
     const failed = (overrides: Partial<SourcePageSignals>) =>
       finding(assessSource(input([page(1), page(2, { signals: signals(overrides) })])), "image-decode-failed")
