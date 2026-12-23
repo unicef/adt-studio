@@ -2255,6 +2255,12 @@ msgstr "уже є"
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Також видалити службу спільного доступу та всі книги у спільному доступі з мого облікового запису Cloudflare"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Також згенерувати заново сторінки, відредаговані вручну"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Також згенерувати заново сторінки, створені до початку відстеження змін"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Також використовується для {readerNames}, якщо для цього постачальника не задано власного ключа."
 
@@ -8894,6 +8900,9 @@ msgstr "Сторінок не знайдено"
 msgid "No pages in this book yet."
 msgstr "У цій книзі ще немає сторінок."
 
+msgid "No pages will be regenerated with these choices."
+msgstr "З цими параметрами жодну сторінку не буде згенеровано заново."
+
 msgid "No parts shared with you"
 msgstr "З вами не поділилися жодною частиною"
 
@@ -10126,6 +10135,12 @@ msgstr "Вибрано сторінки {start}–{end}."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Сторінки {start}–{end} із {numPages}"
 
+msgid "Pages edited manually"
+msgstr "Сторінки, відредаговані вручну"
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Сторінки, відредаговані вручну: {pageNumbers}"
+
 msgid "Pages have questions, blanks, matching or tick boxes for the reader."
 msgstr "На сторінках є запитання, пропуски, завдання на відповідність або прапорці для читача."
 
@@ -10137,6 +10152,12 @@ msgstr "Сторінки у вибраному діапазоні"
 
 msgid "Pages in this part"
 msgstr "Сторінок у цій частині"
+
+msgid "Pages made before edits were tracked"
+msgstr "Сторінки, створені до початку відстеження змін"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Сторінки, створені до початку відстеження змін: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "На сторінках поєднано текст для читання і вправи."
@@ -13646,6 +13667,9 @@ msgstr "Увімкнути темну тему"
 msgid "Switch to light theme"
 msgstr "Увімкнути світлу тему"
 
+msgid "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+msgstr "Зміна макета перебудовує кожну сторінку в діапазоні сторінок цієї книги. Сторінки замінюються лише після успішного завершення всієї перебудови."
+
 msgid "Switching presentation failed"
 msgstr "Не вдалося перемкнути подання"
 
@@ -15081,6 +15105,9 @@ msgstr "Цього ID голосу немає у вашому обліковом
 msgid "Thorium Reader"
 msgstr "Thorium Reader"
 
+msgid "Tick a box above to regenerate those pages."
+msgstr "Установіть прапорець вище, щоб згенерувати ці сторінки знову."
+
 msgid "Time"
 msgstr "Час"
 
@@ -15252,6 +15279,9 @@ msgstr "Переклад звучить природно"
 
 msgid "Translation uses the AI"
 msgstr "Для перекладу використовується ШІ"
+
+msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
+msgstr "Переклади, Легке читання та озвучення тексту сторінок потрібно буде згенерувати знову. Описи зображень зберігаються."
 
 msgid "Transparent"
 msgstr "Прозорий"

@@ -2254,6 +2254,12 @@ msgstr "already there"
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Also delete the sharing service and every shared book from my Cloudflare account"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Also regenerate pages edited manually"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Also regenerate pages made before edits were tracked"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Also used by {readerNames} unless that provider has its own key."
 
@@ -8893,6 +8899,9 @@ msgstr "No pages found"
 msgid "No pages in this book yet."
 msgstr "No pages in this book yet."
 
+msgid "No pages will be regenerated with these choices."
+msgstr "No pages will be regenerated with these choices."
+
 msgid "No parts shared with you"
 msgstr "No parts shared with you"
 
@@ -10125,6 +10134,12 @@ msgstr "Pages {start}–{end} are selected."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Pages {start}–{end} of {numPages}"
 
+msgid "Pages edited manually"
+msgstr "Pages edited manually"
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Pages edited manually: {pageNumbers}"
+
 msgid "Pages have questions, blanks, matching or tick boxes for the reader."
 msgstr "Pages have questions, blanks, matching or tick boxes for the reader."
 
@@ -10136,6 +10151,12 @@ msgstr "Pages in the selected range"
 
 msgid "Pages in this part"
 msgstr "Pages in this part"
+
+msgid "Pages made before edits were tracked"
+msgstr "Pages made before edits were tracked"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Pages made before edits were tracked: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "Pages mix reading and exercises."
@@ -13645,6 +13666,9 @@ msgstr "Switch to dark theme"
 msgid "Switch to light theme"
 msgstr "Switch to light theme"
 
+msgid "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+msgstr "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+
 msgid "Switching presentation failed"
 msgstr "Switching presentation failed"
 
@@ -15080,6 +15104,9 @@ msgstr "This voice ID is not in your ElevenLabs account."
 msgid "Thorium Reader"
 msgstr "Thorium Reader"
 
+msgid "Tick a box above to regenerate those pages."
+msgstr "Tick a box above to regenerate those pages."
+
 msgid "Time"
 msgstr "Time"
 
@@ -15251,6 +15278,9 @@ msgstr "Translation sounds natural"
 
 msgid "Translation uses the AI"
 msgstr "Translation uses the AI"
+
+msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
+msgstr "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
 
 msgid "Transparent"
 msgstr "Transparent"
