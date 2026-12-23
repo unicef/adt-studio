@@ -393,3 +393,15 @@ it("preserves ordinary failures with a live signal and propagates catalog/valida
     await expect(run({ signal: cancelled.signal, fetchText: async () => { cancelled.abort(reason); return "" } })).rejects.toBe(reason)
   }
 })
+
+it("does not publish a valid catalog returned by a fetcher that cancelled the request", async () => {
+  const controller = new AbortController()
+  const reason = new Error("cancel catalog publication")
+  const catalog = JSON.stringify({ familyMetadataList: [{ family: "Lexend", popularity: 1 }] })
+  expect(parseGoogleFontsCatalog(catalog)).toHaveLength(1)
+  await expect(fetchGoogleFontsCatalog(tmpDir, {
+    signal: controller.signal,
+    fetchText: async () => { controller.abort(reason); return catalog },
+  })).rejects.toBe(reason)
+  expect(fs.existsSync(path.join(tmpDir, "google-catalog.json"))).toBe(false)
+})
