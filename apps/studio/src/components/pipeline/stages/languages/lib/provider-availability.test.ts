@@ -1,14 +1,33 @@
 import { describe, it, expect } from "vitest"
-import {
-  isProviderOptionDisabled,
-  type ProviderKeyAvailability,
-} from "./provider-availability"
+import type { ProviderDescriptor } from "@adt/types"
+import { isAiOperationAvailable } from "@/api/provider-credentials"
+import { isProviderOptionDisabled } from "./provider-availability"
 
-const onlyOpenAI: ProviderKeyAvailability = {
-  openai: true,
-  azure: false,
-  gemini: false,
-  elevenlabs: false,
+const onlyOpenAI = (_modality: "tts", model: string) => model === "openai:default"
+
+function providerDescriptor(id: string, serverFields: string[]): ProviderDescriptor {
+  const keys = id === "azure" ? ["apiKey", "region"] : ["apiKey"]
+  return {
+    manifest: {
+      id,
+      displayName: id,
+      modalities: ["tts"],
+      credentialFields: keys.map((key) => ({
+        key,
+        kind: key === "region" ? "text" : "secret",
+        label: { en: key, "pt-BR": key, es: key, fr: key, sq: key, uk: key },
+        required: true,
+        header: `X-ADT-Provider-${id}-${key}`,
+        legacyHeaders: [],
+        storageKey: `${id}-${key}`,
+        legacyStorageKeys: [],
+      })),
+      capabilities: { tts: { formats: ["mp3"], voices: [], languages: [], instructions: false, rateLimitMode: "fixed" } },
+      defaultModels: {},
+    },
+    configuredOnServer: keys.every((key) => serverFields.includes(key)),
+    fieldStatus: keys.map((key) => ({ key, configuredOnServer: serverFields.includes(key) })),
+  }
 }
 
 describe("isProviderOptionDisabled", () => {
@@ -31,16 +50,28 @@ describe("isProviderOptionDisabled", () => {
   })
 
   it("disables everything but the current provider when no keys are held", () => {
-    const none: ProviderKeyAvailability = {
-      openai: false,
-      azure: false,
-      gemini: false,
-      elevenlabs: false,
-    }
+    const none = () => false
     expect(isProviderOptionDisabled("gemini", "gemini", none)).toBe(false)
     for (const other of ["openai", "azure", "elevenlabs"]) {
       expect(isProviderOptionDisabled(other, "gemini", none)).toBe(true)
     }
+  })
+
+  it.each(["openai", "gemini", "elevenlabs", "azure"])("enables %s when the Run check reports server credentials", (provider) => {
+    const descriptor = providerDescriptor(provider, ["apiKey", "region"])
+    const isAvailable = (modality: "tts", model: string) =>
+      isAiOperationAvailable([descriptor], {}, {}, modality, model)
+    expect(isProviderOptionDisabled(provider, "another-provider", isAvailable)).toBe(false)
+  })
+
+  it("requires a region as well as a key for Azure", () => {
+    const descriptor = providerDescriptor("azure", ["apiKey"])
+    const isAvailable = (modality: "tts", model: string) =>
+      isAiOperationAvailable([descriptor], {}, {}, modality, model)
+    expect(isProviderOptionDisabled("azure", "openai", isAvailable)).toBe(true)
+    const withRegion = (modality: "tts", model: string) =>
+      isAiOperationAvailable([descriptor], { azure: { region: "westeurope" } }, {}, modality, model)
+    expect(isProviderOptionDisabled("azure", "openai", withRegion)).toBe(false)
   })
 
   it("treats an unknown provider id as unavailable", () => {

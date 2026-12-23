@@ -1,33 +1,20 @@
-/**
- * Which TTS providers a speech-settings dropdown may offer.
- *
- * Picking a provider this browser holds no key for produces a Speech run that
- * fails on its credential pre-flight, so the choice is blocked at the point of
- * selection rather than surfaced later as a run error.
- */
+/** Which TTS providers a speech-settings dropdown may offer. */
 
-/** Provider keys held in this browser, as reported by `useApiKey()`. */
-export interface ProviderKeyAvailability {
-  openai: boolean
-  azure: boolean
-  gemini: boolean
-  elevenlabs: boolean
-}
+type TtsAvailability = (modality: "tts", modelId: string) => boolean
 
 /**
- * Whether `option` should be greyed out and unselectable.
- *
- * The provider already saved for this language stays selectable even with no
- * key: disabling it would misrepresent the book's own configuration, and a user
- * who navigated away from it could never return. A book's speech config travels
- * with the book while keys live per-browser, so an imported book routinely
- * arrives pointing at a provider this machine has no credential for.
+ * Whether `option` should be greyed out and unselectable. Mirror the Speech
+ * Run check, which accepts credentials held in the browser or on the server.
+ * The provider already saved for this language remains selectable even when
+ * unavailable, so an imported book's configuration remains accessible.
  */
 export function isProviderOptionDisabled(
   option: string,
   current: string,
-  available: ProviderKeyAvailability,
+  isAvailable: TtsAvailability,
 ): boolean {
   if (option === current) return false
-  return !available[option as keyof ProviderKeyAvailability]
+  if (!["openai", "azure", "gemini", "elevenlabs"].includes(option)) return true
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- qualified model identifier, never rendered
+  return !isAvailable("tts", `${option}:default`)
 }

@@ -20,7 +20,8 @@ import { ModelSelect, OPENAI_TTS_MODELS, AZURE_TTS_MODELS, GEMINI_TTS_MODELS, EL
 import { UnavailableHint } from "@/components/pipeline/components/UnavailableHint"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useActiveConfig } from "@/hooks/use-debug"
-import { useApiKey, useWordHighlightingUnavailable } from "@/hooks/use-api-key"
+import { useWordHighlightingUnavailable } from "@/hooks/use-api-key"
+import { useProviderCredentials } from "@/hooks/use-provider-credentials"
 import { api } from "@/api/client"
 import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
@@ -39,10 +40,7 @@ import { useLingui } from "@lingui/react/macro"
 import { displayLang } from "./lib/display-lang"
 import { tabContainerClass } from "./lib/tab-container-class"
 import { PROVIDER_LABELS } from "./lib/provider-labels"
-import {
-  isProviderOptionDisabled,
-  type ProviderKeyAvailability,
-} from "./lib/provider-availability"
+import { isProviderOptionDisabled } from "./lib/provider-availability"
 import { ElevenLabsVoiceTuning } from "./components/ElevenLabsVoiceTuning"
 import { ProviderVoicePicker } from "./components/ProviderVoicePicker"
 
@@ -1393,27 +1391,15 @@ function SpeechLanguageCards({
 }) {
   const { t } = useLingui()
 
-  // A provider with no key can be picked here but fails the whole Speech run
-  // on the first item it reaches, so mirror the Speech landing page and offer
-  // only the providers this browser actually holds a credential for.
-  const {
-    hasApiKey,
-    hasAzureKey,
-    hasGeminiKey,
-    hasElevenLabsKey,
-  } = useApiKey()
+  // Mirror the Speech Run check: provider credentials can live in the
+  // browser or on the server, and all required fields must be configured.
+  const { isAvailable } = useProviderCredentials()
   // Without an OpenAI key (Whisper) the toggle is shown off and disabled. The
   // saved preference is kept so it applies again once a key is added.
   const wordHighlightingUnavailable = useWordHighlightingUnavailable()
   const effectiveWordHighlighting = wordHighlighting && !wordHighlightingUnavailable
-  const providerKeyAvailable: ProviderKeyAvailability = {
-    openai: hasApiKey,
-    azure: hasAzureKey,
-    gemini: hasGeminiKey,
-    elevenlabs: hasElevenLabsKey,
-  }
   const providerOptionDisabled = (option: string, current: string) =>
-    isProviderOptionDisabled(option, current, providerKeyAvailable)
+    isProviderOptionDisabled(option, current, isAvailable)
 
   // Load voice mappings + speech instructions
   const { data: voiceMappings } = useQuery({
