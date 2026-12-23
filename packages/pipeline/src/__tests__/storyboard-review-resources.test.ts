@@ -269,6 +269,36 @@ describe("prepareStoryboardReviewResources", () => {
     await expect(documentFor(result)).rejects.toThrow(/implicit base-directory scan was not switched off/)
   })
 
+  it("refuses certification when the staged page content was not read", async () => {
+    const positive = await prepare(workspace)
+    expect(await positive.resources.buildTailwindCss('<p class="p-[173px]">held page</p>')).toContain("173px")
+
+    compiler.rewrite = input => {
+      const rewritten = input.replace(/@source "[^"]*preview-content\.html";/, "")
+      expect(rewritten).not.toBe(input)
+      return rewritten
+    }
+    const error = await rejection(() => prepare(workspace))
+    expect(error.reason).toBe("uncertified")
+    expect(error.gaps).toEqual(["the staged page content was not read"])
+  })
+
+  it("refuses certification when a declared stylesheet was not read", async () => {
+    fs.writeFileSync(path.join(workspace.webAssetsDir, "required.css"), ".required-sheet { padding: 179px; }\n")
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@import "${path.join(workspace.webAssetsDir, "required.css").replace(/\\/g, "/")}";\n`)
+    const positive = await prepare(workspace)
+    expect(await positive.resources.buildTailwindCss(SECTION)).toContain("179px")
+
+    compiler.rewrite = input => {
+      const rewritten = input.replace(/@import "[^"]*required\.css";/, "")
+      expect(rewritten).not.toBe(input)
+      return rewritten
+    }
+    const error = await rejection(() => prepare(workspace))
+    expect(error.reason).toBe("uncertified")
+    expect(error.gaps).toEqual(["declared stylesheet required.css was not read"])
+  })
+
   it("refuses certification when the required source map was not read", async () => {
     fs.writeFileSync(workspace.source.baseBundleMapPath, JSON.stringify({
       sourcesContent: ['<p class="p-[271px]">map-only candidate</p>'],
