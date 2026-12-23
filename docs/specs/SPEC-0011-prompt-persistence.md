@@ -1,7 +1,7 @@
 ---
 id: SPEC-0011
 title: Explicit prompt scope and durable prompt persistence
-status: approved
+status: in-progress
 owner: "@ksokolovic"
 approvers: ["@rechkunov", "@elasticsounds"]
 decision_review:
@@ -235,6 +235,17 @@ Named regressions are mandatory, not replaced by resolver unit tests:
 - Mid-run unrelated Captions Save and Global prompts Save do not invalidate a captured safe Storyboard run; repeat with 300 versions. #1312 owns removing broad directory receipts before its merge; #1313 uses that same resolved snapshot. These are separate implementation owners.
 
 The [51-item coverage map](SPEC-0011-acceptance-map.md) retains every product/review obligation and its owning slice. The [transition contract](SPEC-0011-transition.md) adds concrete installer/Settings boundaries and tests.
+
+### B1 implementation evidence
+
+The dormant B1 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366)
+adds immutable storage schemas/publication and gate-free committed reads. Its
+[evidence and residuals](../verification/spec-0011-b1-prompt-storage-primitives-2026-12-21.md)
+record the current base, source pins, local checks and remaining B2/C/D obligations.
+No AC is complete: cross-process fencing/recovery, consent-equivalence proof,
+legacy migration and production activation remain outstanding. The governing
+specification merged in #887 at `9a39d989`; its final technical review approved
+`f6ac8f60`. This evidence note does not alter those decisions or certify runtime delivery.
 
 Historical green CI and the API-target Docker build do not certify these current integrated/platform behaviors. Run focused tests and the current repository checks on each completed slice, and obtain non-author re-review of the fixed findings. Release verification remains separate.
 
