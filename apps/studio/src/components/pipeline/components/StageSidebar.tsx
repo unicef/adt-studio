@@ -22,6 +22,7 @@ import { useBookRun } from "@/hooks/use-book-run"
 import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import { useOutputSummary } from "@/hooks/use-outputs"
+import { useResetStageAttentionCollapseAtZero } from "@/hooks/use-stage-attention-collapse"
 import { StageOutputStatus } from "./StageOutputStatus"
 import { useDirtyTabsForStage } from "@/hooks/use-settings-dirty-tabs"
 import { getSettingsTabs } from "../settings-tabs"
@@ -107,7 +108,11 @@ export function StageSidebar({
   useNewCommentAlerts(bookLabel)
   const shareRunning = useShareRunning(bookLabel)
   const { tasks } = useBookTasks(bookLabel)
-  const { data: catalog } = useOutputSummary(bookLabel)
+  const outputSummary = useOutputSummary(bookLabel)
+  const { data: catalog } = outputSummary
+  // The sidebar sees every stage, so a stage that reaches zero while its page
+  // is closed still shows its next warnings in full.
+  useResetStageAttentionCollapseAtZero(bookLabel, outputSummary, ["running", "queued"].includes(stageState("speech")))
   const activeDirtyTabs = useDirtyTabsForStage(activeStep)
   const { data: sidebarPages } = usePages(bookLabel, { enabled: false })
   // Only the overview and the landing pages carry the key banner, so a key the
