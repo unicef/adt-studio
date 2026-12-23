@@ -649,10 +649,11 @@ function intersection(a: AssessmentBounds, b: AssessmentBounds): AssessmentBound
  * The bounding box of a clip path as extraction stores it: an SVG path of absolute
  * `M`, `L`, `C` and `Z` commands in page points. A curve counts with its control
  * points, so the box can be wider than the curve, which is the safe side for a box
- * that says where a raster may show. A path that encloses nothing (a point or a
- * line, which extraction does store) gives a box without area: that clip shows
- * nothing. Null for anything this cannot read: such a path must stay "clipped,
- * box unknown", never become "not clipped".
+ * that says where a raster may show. A path whose points all lie on one horizontal
+ * or vertical line, or on one point (extraction does store such paths), gives a box
+ * with zero width or height: that clip shows nothing. A diagonal line gives a box
+ * with area and is not read as empty. Null for anything this cannot read: such a
+ * path must stay "clipped, box unknown", never become "not clipped".
  */
 export function clipPathBounds(d: string): AssessmentBounds | null {
   const commands = d.match(/[A-Za-z][^A-Za-z]*/g)
@@ -690,9 +691,10 @@ function usableClipBounds(raster: AssessmentImage): AssessmentBounds | null {
  * bounding box of its clip. Null when nothing of it shows. The box is approximate:
  * a round or irregular clip paints less than its bounding box, so it says where a
  * raster may show, never that it covers what lies there. A clipped raster whose
- * clip box is missing or unusable keeps its placement, the widest reading, so
- * that a pair is still reported; `clipped` stays true and it is never said to
- * hide anything. Only raster-overlay-split reads this box.
+ * clip box is missing or unusable is measured by its placement intersected with
+ * the page, the widest reading there is; the usual tests then decide whether it
+ * pairs. `clipped` stays true and it is never said to hide anything. Only
+ * raster-overlay-split reads this box.
  */
 function visibleBounds(raster: PlacedRaster, page: PageAssessmentInput): AssessmentBounds | null {
   const onPage = page.pageWidth > 0 && page.pageHeight > 0

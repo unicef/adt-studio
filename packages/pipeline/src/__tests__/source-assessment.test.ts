@@ -752,7 +752,7 @@ describe("assessSource: figure-geometry rules", () => {
       expect(pair(gone, overlay())).toBeUndefined()
       // The same for the overlay.
       expect(pair(body(), overlay({ clipped: true, clipBounds: box(500, 500, 50, 50) }))).toBeUndefined()
-      // A clip that encloses nothing, as extraction stores for a point or a line: the same.
+      // A clip box with zero width or height, as extraction stores for a point or an axis-parallel line: the same.
       expect(pair(body({ clipped: true, clipBounds: box(100, 100, 0, 300) }), overlay())).toBeUndefined()
       expect(pair(body(), overlay({ clipped: true, clipBounds: box(160, 160, 0, 0) }))).toBeUndefined()
       // A raster that lies off the page shows nothing either.
