@@ -1104,6 +1104,23 @@ describe("assessSource: figure-geometry rules", () => {
       expect(tiles(gridOf(3, 3, 30, { skip: [4] }))).toBeUndefined()
     })
 
+    it("AC-19: rasters laid on top of each other are not tiles", () => {
+      const gap = SOURCE_THRESHOLDS.tileGapPoints
+      // Two pieces under each other, and a second copy of the lower one in the same place:
+      // the copies cover the box, but pieces of one picture do not lie on each other.
+      const upper = placed(id(1), 100, 100, 100, 80)
+      const lower = placed(id(2), 100, 180, 100, 30)
+      expect(tiles([upper, lower])).toMatchObject({ params: { tiles: 2, groups: 1 } })
+      expect(tiles([upper, lower, placed(id(3), 100, 180, 100, 30)])).toBeUndefined()
+      // The same in a grid: a second raster on one of its cells.
+      expect(tiles([...gridOf(2, 2, 100), placed(id(5), 120, 200, 100, 100)])).toBeUndefined()
+      // A raster that lies across the tiles without sharing an edge with any is not one of them.
+      expect(tiles([...gridOf(1, 3, 100), placed(id(4), 70, 100, 100, 100)])).toMatchObject({ params: { tiles: 3, groups: 1 } })
+      // Neighbours may overlap along their seam by as much as they may be apart.
+      expect(tiles([upper, placed(id(2), 100, 180 - gap, 100, 30)])).toMatchObject({ params: { tiles: 2, groups: 1 } })
+      expect(tiles(gridOf(3, 3, 30, { gap: -gap }))).toMatchObject({ params: { tiles: 9, groups: 1 } })
+    })
+
     it("AC-19: a complete grid is reported with the widest gap between every pair of tiles", () => {
       expect(tiles(gridOf(2, 5, 30))).toMatchObject({ params: { tiles: 10, groups: 1 } })
       expect(tiles(gridOf(2, 5, 30, { gap: SOURCE_THRESHOLDS.tileGapPoints }))).toMatchObject({ params: { tiles: 10, groups: 1 } })
