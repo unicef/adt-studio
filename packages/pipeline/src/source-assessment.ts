@@ -28,7 +28,7 @@ import type { SpreadSuggestion } from "./spread-detection.js"
  */
 
 /** Bumped by any rule, threshold or recommendation change. */
-export const SOURCE_RULES_VERSION = 2
+export const SOURCE_RULES_VERSION = 3
 
 /** Every numeric threshold of the rules, in one place so that it can be tuned with evidence. */
 export const SOURCE_THRESHOLDS = {
@@ -108,6 +108,13 @@ export interface AssessmentImage {
   opacity: number | null
   /** Whether a clip path cuts the placement. */
   clipped: boolean
+  /**
+   * The bounding box of that clip path, in the same page coordinates as `bounds`
+   * (on a split spread, already moved to this page). Null when the raster is not
+   * clipped, and also when it is clipped but the box could not be read: `clipped`
+   * says which. A round or irregular clip paints less than its box.
+   */
+  clipBounds: AssessmentBounds | null
 }
 
 /** A figure group from the page's extraction debug, joined to its image by id. */
@@ -630,6 +637,73 @@ function intersectionArea(a: AssessmentBounds, b: AssessmentBounds): number {
   return width > 0 && height > 0 ? width * height : 0
 }
 
+function intersection(a: AssessmentBounds, b: AssessmentBounds): AssessmentBounds | null {
+  const x = Math.max(a.x, b.x)
+  const y = Math.max(a.y, b.y)
+  const width = Math.min(a.x + a.width, b.x + b.width) - x
+  const height = Math.min(a.y + a.height, b.y + b.height) - y
+  return width > 0 && height > 0 ? { x, y, width, height } : null
+}
+
+/**
+ * The bounding box of a clip path as extraction stores it: an SVG path of absolute
+ * `M`, `L`, `C` and `Z` commands in page points. A curve counts with its control
+ * points, so the box can be wider than the curve, which is the safe side for a box
+ * that says where a raster may show. A path whose points all lie on one horizontal
+ * or vertical line, or on one point (extraction does store such paths), gives a box
+ * with zero width or height: that clip shows nothing. A diagonal line gives a box
+ * with area and is not read as empty. Null for anything this cannot read: such a
+ * path must stay "clipped, box unknown", never become "not clipped".
+ */
+export function clipPathBounds(d: string): AssessmentBounds | null {
+  const commands = d.match(/[A-Za-z][^A-Za-z]*/g)
+  if (!commands || commands.join("") !== d) return null
+  const xs: number[] = []
+  const ys: number[] = []
+  for (const command of commands) {
+    const values = command.slice(1).trim()
+    const numbers = values === "" ? [] : values.split(/[\s,]+/).map(Number)
+    const expected = { M: 2, L: 2, C: 6, Z: 0 }[command[0]]
+    if (expected === undefined || numbers.length !== expected || !numbers.every(Number.isFinite)) return null
+    numbers.forEach((value, index) => (index % 2 === 0 ? xs : ys).push(value))
+  }
+  if (xs.length === 0) return null
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+}
+
+/**
+ * A clip box that can be measured: finite, with no negative side. One without
+ * width or without height is an empty clip: whatever a path fills lies inside its
+ * box. That is the only proof of an empty clip the rule accepts. It does not work
+ * out what a path fills, so a diagonal line, a path that crosses itself and a
+ * sliver with a positive area keep their box.
+ */
+function usableClipBounds(raster: AssessmentImage): AssessmentBounds | null {
+  const clip = raster.clipped ? raster.clipBounds : null
+  if (!clip || ![clip.x, clip.y, clip.width, clip.height].every(Number.isFinite)) return null
+  return clip.width >= 0 && clip.height >= 0 ? clip : null
+}
+
+/**
+ * The box in which a raster can show: its placement, cut to the page and to the
+ * bounding box of its clip. Null when nothing of it shows. The box is approximate:
+ * a round or irregular clip paints less than its bounding box, so it says where a
+ * raster may show, never that it covers what lies there. A clipped raster whose
+ * clip box is missing or unusable is measured by its placement intersected with
+ * the page, the widest reading there is; the usual tests then decide whether it
+ * pairs. `clipped` stays true and it is never said to hide anything. Only
+ * raster-overlay-split reads this box.
+ */
+function visibleBounds(raster: PlacedRaster, page: PageAssessmentInput): AssessmentBounds | null {
+  const onPage = page.pageWidth > 0 && page.pageHeight > 0
+    ? intersection(raster.bounds, { x: 0, y: 0, width: page.pageWidth, height: page.pageHeight })
+    : raster.bounds
+  const clip = usableClipBounds(raster)
+  return onPage && clip ? intersection(onPage, clip) : onPage
+}
+
 /** The page's placed rasters in image-id order, so no result depends on the input order. */
 function placedRasters(page: PageAssessmentInput): PlacedRaster[] {
   return page.images
@@ -702,8 +776,9 @@ function pairwiseRule(kind: SourceFindingKind, evaluatePage: (page: PageAssessme
  */
 function isHiddenUnder(overlay: PlacedRaster, body: PlacedRaster, signals: SourcePageSignals | null): boolean {
   if (overlay.paintOrder === null || body.paintOrder === null || overlay.paintOrder >= body.paintOrder) return false
-  // The placement box can extend outside the clip, leaving the overlay visible.
-  // Without proof of coverage keep the pair as a warning.
+  // A clip can leave the overlay visible: its placement extends beyond the clip,
+  // and the clip's bounding box is wider than what a round or irregular clip
+  // paints. Neither box proves coverage, so the pair stays a warning.
   if (body.clipped) return false
   if (body.opacity !== null && body.opacity < 1) return false
   if (body.blendMode !== null && body.blendMode.toLowerCase() !== "normal") return false
@@ -714,17 +789,25 @@ function isHiddenUnder(overlay: PlacedRaster, body: PlacedRaster, signals: Sourc
 const rasterOverlaySplit = pairwiseRule("raster-overlay-split", (page) => {
   const pageArea = page.pageWidth * page.pageHeight
   const grouped = groupedRasterIds(page)
-  const rasters = placedRasters(page).filter((raster) => !grouped.has(raster.imageId))
+  // Every test below reads the box in which a raster can show, not its placement:
+  // a photo placed larger than its frame is as big as the frame lets it show.
+  // A raster of which nothing shows takes no part.
+  const rasters = placedRasters(page)
+    .filter((raster) => !grouped.has(raster.imageId))
+    .flatMap((raster) => {
+      const visible = visibleBounds(raster, page)
+      return visible ? [{ raster, visible }] : []
+    })
   const pairs: Array<{ body: PlacedRaster; overlay: PlacedRaster; hidden: boolean }> = []
-  for (const body of rasters) {
+  for (const { raster: body, visible: bodyBox } of rasters) {
     // A raster that covers the page is a plate: whole-page-figure reports it.
-    if (pageArea > 0 && clippedArea(body.bounds, page) / pageArea >= SOURCE_THRESHOLDS.wholePageRasterShare) continue
+    if (pageArea > 0 && area(bodyBox) / pageArea >= SOURCE_THRESHOLDS.wholePageRasterShare) continue
     // A strip (a print colour bar or gradient band) is decoration: what lies inside it is more decoration.
-    if (isStrip(body.bounds)) continue
-    for (const overlay of rasters) {
+    if (isStrip(bodyBox)) continue
+    for (const { raster: overlay, visible: overlayBox } of rasters) {
       if (overlay === body) continue
-      if (area(overlay.bounds) > SOURCE_THRESHOLDS.overlayMaxAreaShare * area(body.bounds)) continue
-      if (intersectionArea(body.bounds, overlay.bounds) < SOURCE_THRESHOLDS.overlayInsideShare * area(overlay.bounds)) continue
+      if (area(overlayBox) > SOURCE_THRESHOLDS.overlayMaxAreaShare * area(bodyBox)) continue
+      if (intersectionArea(bodyBox, overlayBox) < SOURCE_THRESHOLDS.overlayInsideShare * area(overlayBox)) continue
       pairs.push({ body, overlay, hidden: isHiddenUnder(overlay, body, page.signals) })
     }
   }
@@ -755,21 +838,55 @@ function abut(a: PlacedRaster, b: PlacedRaster): boolean {
 }
 
 /** The box around the tiles. */
-function tilesBox(tiles: PlacedRaster[]): { width: number; height: number } {
-  const left = Math.min(...tiles.map((tile) => tile.bounds.x))
-  const top = Math.min(...tiles.map((tile) => tile.bounds.y))
-  const width = Math.max(...tiles.map((tile) => tile.bounds.x + tile.bounds.width)) - left
-  const height = Math.max(...tiles.map((tile) => tile.bounds.y + tile.bounds.height)) - top
-  return { width, height }
+function tilesBox(tiles: PlacedRaster[]): AssessmentBounds {
+  const x = Math.min(...tiles.map((tile) => tile.bounds.x))
+  const y = Math.min(...tiles.map((tile) => tile.bounds.y))
+  const width = Math.max(...tiles.map((tile) => tile.bounds.x + tile.bounds.width)) - x
+  const height = Math.max(...tiles.map((tile) => tile.bounds.y + tile.bounds.height)) - y
+  return { x, y, width, height }
 }
 
-/** Whether the tiles fill their bounding box, but for the gaps between them. */
+/**
+ * Whether the tiles fill their bounding box, but for the gaps between them, and
+ * do not lie on each other.
+ * Every tile is grown by the widest gap two tiles may have, which closes the seams,
+ * and the box is shrunk by as much, which forgives an edge that is that uneven.
+ * Any part of the box still uncovered is a hole. Comparing areas instead would add
+ * an allowance per seam, and in a large group the seams add up to a whole tile.
+ */
 function unionIsRectangle(tiles: PlacedRaster[]): boolean {
-  const { width, height } = tilesBox(tiles)
-  const covered = tiles.reduce((sum, tile) => sum + area(tile.bounds), 0)
-  // Every seam between two tiles may be a gap, or an overlap, as long as the box's longer side.
-  const slack = SOURCE_THRESHOLDS.tileGapPoints * Math.max(width, height) * (tiles.length - 1)
-  return Math.abs(width * height - covered) <= slack
+  const gap = SOURCE_THRESHOLDS.tileGapPoints
+  // Pieces of one picture lie beside each other, not on each other: two tiles may
+  // share a strip along a seam, as wide as the gap they may leave, and no more.
+  // Checked pair by pair, so that it does not add up over the seams either.
+  for (let first = 0; first < tiles.length; first++) {
+    for (let second = first + 1; second < tiles.length; second++) {
+      const [a, b] = [(tiles[first] as PlacedRaster).bounds, (tiles[second] as PlacedRaster).bounds]
+      const sharedWidth = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+      const sharedHeight = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+      if (sharedWidth > gap && sharedHeight > gap) return false
+    }
+  }
+  const box = tilesBox(tiles)
+  const [left, right, top, bottom] = [box.x + gap, box.x + box.width - gap, box.y + gap, box.y + box.height - gap]
+  // A box no wider than its own margin has no inside to leave uncovered.
+  if (right <= left || bottom <= top) return true
+  const grown = tiles.map(({ bounds }) => ({
+    left: bounds.x - gap, right: bounds.x + bounds.width + gap, top: bounds.y - gap, bottom: bounds.y + bounds.height + gap,
+  }))
+  // Between two neighbouring tile edges the same tiles span the whole column, so one sweep
+  // down the column says whether they cover it.
+  const edges = [...new Set([left, right, ...grown.flatMap((tile) => [tile.left, tile.right]).filter((x) => x > left && x < right)])].sort((a, b) => a - b)
+  for (let column = 0; column + 1 < edges.length; column++) {
+    const [from, to] = [edges[column] as number, edges[column + 1] as number]
+    let covered = top
+    for (const tile of grown.filter((tile) => tile.left <= from && tile.right >= to).sort((a, b) => a.top - b.top)) {
+      if (tile.top > covered) break
+      covered = Math.max(covered, tile.bottom)
+    }
+    if (covered < bottom) return false
+  }
+  return true
 }
 
 const rasterTiles = pairwiseRule("raster-tiles", (page) => {
