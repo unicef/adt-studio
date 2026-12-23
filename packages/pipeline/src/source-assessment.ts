@@ -885,7 +885,8 @@ function tilesBox(tiles: PlacedRaster[]): AssessmentBounds {
 }
 
 /**
- * Whether the tiles fill their bounding box, but for the gaps between them.
+ * Whether the tiles fill their bounding box, but for the gaps between them, and
+ * do not lie on each other.
  * Every tile is grown by the widest gap two tiles may have, which closes the seams,
  * and the box is shrunk by as much, which forgives an edge that is that uneven.
  * Any part of the box still uncovered is a hole. Comparing areas instead would add
@@ -893,6 +894,17 @@ function tilesBox(tiles: PlacedRaster[]): AssessmentBounds {
  */
 function unionIsRectangle(tiles: PlacedRaster[]): boolean {
   const gap = SOURCE_THRESHOLDS.tileGapPoints
+  // Pieces of one picture lie beside each other, not on each other: two tiles may
+  // share a strip along a seam, as wide as the gap they may leave, and no more.
+  // Checked pair by pair, so that it does not add up over the seams either.
+  for (let first = 0; first < tiles.length; first++) {
+    for (let second = first + 1; second < tiles.length; second++) {
+      const [a, b] = [(tiles[first] as PlacedRaster).bounds, (tiles[second] as PlacedRaster).bounds]
+      const sharedWidth = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+      const sharedHeight = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+      if (sharedWidth > gap && sharedHeight > gap) return false
+    }
+  }
   const box = tilesBox(tiles)
   const [left, right, top, bottom] = [box.x + gap, box.x + box.width - gap, box.y + gap, box.y + box.height - gap]
   // A box no wider than its own margin has no inside to leave uncovered.
