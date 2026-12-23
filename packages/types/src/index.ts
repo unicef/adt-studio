@@ -1,3 +1,5 @@
+export { StoryboardContextPreparationRequest, StoryboardContextClosureReceipt, StoryboardContextPreparationIntent, StoryboardVersionEntry, StoryboardClassification, StoryboardLegacyBlankState, StoryboardWorkProjection, StoryboardMergeState, StoryboardRenderOrigin, StoryboardPageProtection, StoryboardProtectionSnapshot, StoryboardConsent, StoryboardWorkItem, StoryboardWorkPlan, StoryboardPublicationAcceptance, StoryboardRenderRequest, StoryboardRevertStatus } from "./storyboard-preservation.js"
+export { StoryboardSettingsDraft, StoryboardSettingsPreview, StoryboardSettingsConfirmation } from "./storyboard-preservation.js"
 export { SectionSyncStatus, SectionSyncResult, SectioningSynchronization } from "./sectioning-sync.js"
 export { InferenceOptions, ProviderContinuation, ReasoningEffort, SolReasoningEffort, LunaReasoningEffort, OpenAiResponse } from "./llm-inference.js"
 export { AuthoredContent, AuthoredSaveGuard, AuthoredReplacement, AuthoredRunOptions } from "./content-authorship.js"
