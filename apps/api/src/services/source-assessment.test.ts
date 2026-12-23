@@ -6,7 +6,7 @@ import { createBookStorage, type Storage } from "@adt/storage"
 import { pageEvidenceHashes } from "@adt/pipeline"
 import { readSourceAssessment } from "./source-assessment.js"
 import { getBook, listBooks } from "./book-service.js"
-import { extractedPage, sourcePageId, writeAssessment } from "./__tests__/source-assessment-fixtures.js"
+import { extractedPage, sourcePageId, writeAssessment, putSourcePage } from "./__tests__/source-assessment-fixtures.js"
 
 // Counts the comparisons the read makes. A writer inside `@adt/pipeline` calls the
 // function directly, so the fixture's own use of it is not counted.
@@ -30,7 +30,7 @@ describe("the freshness of a source assessment is compared once per state of the
     try { return run(storage) } finally { storage.close() }
   }
   const seed = (label: string) => withStorage(label, (storage) => {
-    for (const page of [1, 2, 3]) storage.putExtractedPage(extractedPage(page))
+    for (const page of [1, 2, 3]) putSourcePage(storage, extractedPage(page))
     return writeAssessment(storage)
   })
   /** Every read opens the book again, as each request does. */
@@ -55,7 +55,7 @@ describe("the freshness of a source assessment is compared once per state of the
     expect(comparisons()).toBe(2)
 
     // A page extracted again with another text: the remembered answer is not served.
-    withStorage("book", (storage) => storage.putExtractedPage(extractedPage(2, "Another text layer than the one that was assessed.")))
+    withStorage("book", (storage) => putSourcePage(storage, extractedPage(2, "Another text layer than the one that was assessed.")))
     expect([freshness("book"), freshness("book")]).toEqual(["pages-changed", "pages-changed"])
     expect(comparisons()).toBe(3)
 

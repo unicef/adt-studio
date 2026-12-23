@@ -8,7 +8,7 @@ import { SourceAssessment, type BookSummary, type SourceFinding } from "@adt/typ
 import { errorHandler } from "../middleware/error-handler.js"
 import { getBook, listBooks } from "../services/book-service.js"
 import { ADT_IMPORT_CURRENT_FILE } from "../services/adt-import/source.js"
-import { extractedPage, sourcePageId, writeAssessment } from "../services/__tests__/source-assessment-fixtures.js"
+import { extractedPage, sourcePageId, writeAssessment, putSourcePage } from "../services/__tests__/source-assessment-fixtures.js"
 import { createPageRoutes } from "./pages.js"
 import { createSourceAssessmentRoutes } from "./source-assessment.js"
 
@@ -47,9 +47,9 @@ describe("source assessment reads (SPEC-0021)", () => {
   function seedBook(options: { clean?: boolean; book?: string } = {}): void {
     const book = options.book ?? label
     withStorage((storage) => {
-      storage.putExtractedPage(extractedPage(1))
-      storage.putExtractedPage(options.clean ? extractedPage(2) : extractedPage(2, ""))
-      storage.putExtractedPage(extractedPage(3))
+      putSourcePage(storage, extractedPage(1))
+      putSourcePage(storage, options.clean ? extractedPage(2) : extractedPage(2, ""))
+      putSourcePage(storage, extractedPage(3))
     }, book)
     fs.writeFileSync(path.join(booksDir, book, `${book}.pdf`), "%PDF-1.7")
   }
@@ -133,7 +133,7 @@ describe("source assessment reads (SPEC-0021)", () => {
     }
 
     // The same page id with other evidence: the page was extracted again with another text.
-    withStorage((storage) => storage.putExtractedPage(extractedPage(2, "The text layer this page did not have when it was assessed.")))
+    withStorage((storage) => putSourcePage(storage, extractedPage(2, "The text layer this page did not have when it was assessed.")))
     await expectWithheld()
 
     // A page the version assessed is gone.
