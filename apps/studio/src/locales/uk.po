@@ -231,6 +231,10 @@ msgstr "{0, plural, one {Не повністю оцінено на # сторі�
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Переглянути # коментар} few {Переглянути # коментарі} many {Переглянути # коментарів} other {Переглянути # коментаря}}"
 
+#. placeholder {0}: failedAudioMap.size
+msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+msgstr "{0, plural, one {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.} few {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} many {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} other {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.}}"
+
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
 msgstr "{0} — введіть країну або натисніть Enter для базової мови"
@@ -1459,6 +1463,9 @@ msgstr "Системне сповіщення, коли вікно перебу�
 
 msgid "A table-filling activity."
 msgstr "Завдання на заповнення таблиці."
+
+msgid "A temperature of {GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
+msgstr "Температура {GEMINI_TTS_MAX_FAILING_TEMPERATURE} або нижче призводить до того, що моделі синтезу мовлення Gemini взагалі не повертають аудіо, тож озвучення не вдасться для жодної мови Gemini. Вкажіть {GEMINI_TTS_MIN_USABLE_TEMPERATURE} або більше чи залиште поле порожнім."
 
 msgid "A text box has no accessible name"
 msgstr "Текстове поле не має доступної назви"
@@ -6044,9 +6051,6 @@ msgstr "Gemini"
 msgid "Gemini API key is required to generate audio."
 msgstr "Щоб згенерувати аудіо, потрібен ключ API Gemini."
 
-msgid "Gemini generates each sentence in its own request, so its tone can drift between sentences. Set a lower temperature (e.g. 0.4) to reduce that variation and a fixed seed to make delivery reproducible; leave both empty to disable them and use Gemini's own defaults. Only affects languages routed to Gemini — OpenAI and Azure ignore these. Changing either value regenerates Gemini audio on the next run."
-msgstr "Gemini генерує кожне речення окремим запитом, тому тон може змінюватися від речення до речення. Задайте нижчу температуру (напр., 0.4), щоб зменшити ці коливання, і фіксоване початкове число, щоб результат був відтворюваним; залиште обидва поля порожніми, щоб вимкнути їх і використовувати типові значення Gemini. Впливає лише на мови, які озвучує Gemini, — OpenAI та Azure ігнорують ці параметри. Зміна будь-якого з цих значень призведе до повторного генерування аудіо Gemini під час наступного запуску."
-
 msgid "Gemini models + TTS voices."
 msgstr "Моделі Gemini + голоси для озвучення."
 
@@ -6058,9 +6062,6 @@ msgstr "Налаштування Gemini"
 
 msgid "Gemini Voice"
 msgstr "Голос Gemini"
-
-msgid "Gemini voice consistency"
-msgstr "Стабільність голосу Gemini"
 
 msgid "General"
 msgstr "Загальні"
@@ -8527,6 +8528,9 @@ msgstr "потребує оновлення"
 msgid "Needs your attention"
 msgstr "Потребує вашої уваги"
 
+msgid "Neither setting is documented for Gemini's speech models, and neither controls which voice you get — that comes from the voice you pick. Leave both empty unless you have a specific reason. Changing either value regenerates Gemini audio on the next run."
+msgstr "Жоден із цих параметрів не описано в документації до мовленнєвих моделей Gemini, і жоден не визначає, який голос ви отримаєте — це залежить від вибраного голосу. Залиште обидва поля порожніми, якщо не маєте конкретної причини. Зміна будь-якого значення призведе до повторного створення аудіо Gemini під час наступного запуску."
+
 msgid "Never"
 msgstr "Безстроково"
 
@@ -9100,6 +9104,9 @@ msgstr "Немає — будь-хто, хто має посилання, мож
 
 msgid "None found"
 msgstr "Не знайдено"
+
+msgid "None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it."
+msgstr "У записі сторінки не знайдено жодного слова цього тексту, тому початок і кінець його аудіо визначено приблизно за сусідніми текстами. Прослухайте, щоб перевірити."
 
 msgid "Normalization"
 msgstr "Нормалізація"
@@ -10142,6 +10149,9 @@ msgstr "Сторінки у вибраному діапазоні"
 
 msgid "Pages in this part"
 msgstr "Сторінок у цій частині"
+
+msgid "Pages longer than this are split into several requests, at sentence boundaries. Gemini's voice tends to drift once a single recording runs past a few minutes, so capping the length keeps a long page sounding like one narrator. The trade-off is more requests: Gemini's voice can also differ between separate requests, so a low cap can cause the very drift you are trying to avoid. Leave empty to send each page as one request however long it is."
+msgstr "Сторінки, довші за це значення, розбиваються на кілька запитів на межах речень. Голос Gemini має схильність змінюватися, коли один запис триває довше кількох хвилин, тож обмеження довжини допомагає довгій сторінці звучати як один диктор. Ціна цього — більше запитів: голос Gemini також може відрізнятися між окремими запитами, тому низьке обмеження може спричинити саме ту зміну голосу, якої ви намагаєтеся уникнути. Залиште поле порожнім, щоб надсилати кожну сторінку одним запитом незалежно від її довжини."
 
 msgid "Pages mix reading and exercises."
 msgstr "На сторінках поєднано текст для читання і вправи."
@@ -11425,6 +11435,9 @@ msgstr "Запит на виправлення"
 msgid "Repeated data-id with different content"
 msgstr "Повторюваний data-id з різним вмістом"
 
+msgid "Repeated ID"
+msgstr "Повторений ID"
+
 msgid "Replace"
 msgstr "Замінити"
 
@@ -11982,6 +11995,9 @@ msgstr "Приклад довідника"
 
 msgid "Sample shown for illustration. The actual languages used come from your Output Languages list above."
 msgstr "Це лише приклад для ілюстрації. Насправді використовуються мови зі списку «Мови перекладу» вище."
+
+msgid "Sampling"
+msgstr "Семплювання"
 
 msgid "sans serif"
 msgstr "без засічок"
@@ -13296,6 +13312,9 @@ msgstr "Частина книги · сторінки {0}–{1}"
 msgid "Split preview"
 msgstr "Перегляд розділення"
 
+msgid "Split requests longer than (characters)"
+msgstr "Розбивати запити, довші за (символів)"
+
 msgid "Split section"
 msgstr "Розділити секцію"
 
@@ -13867,6 +13886,9 @@ msgstr "Рушії синтезу мовлення, які озвучують г
 
 msgid "Textbooks & Activities"
 msgstr "Підручники та завдання"
+
+msgid "Texts that already had audio keep their earlier recording."
+msgstr "Тексти, які вже мали аудіо, зберігають попередній запис."
 
 msgid "That change didn't go through, so nothing changed."
 msgstr "Зміну не вдалося застосувати, тож усе залишилося як було."
@@ -15070,6 +15092,9 @@ msgstr "Ця система не може показувати сповіщен�
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "У цьому змісті є суперечливі ідентифікатори розділів. Відновіть одну з попередніх версій, перш ніж редагувати."
 
+msgid "This text ID appears more than once in the book's speech list. It is narrated once."
+msgstr "Цей ID тексту трапляється більше одного разу в списку озвучення книги. Його озвучено один раз."
+
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Цей текст сприймають лише допоміжні технології."
 
@@ -15094,6 +15119,9 @@ msgstr "Скільки часу посилання вже працює"
 
 msgid "Timestamps"
 msgstr "Часові мітки"
+
+msgid "Timing estimated"
+msgstr "Час визначено приблизно"
 
 msgid "Tip: {MODIFIER_LABEL}+Click the label to reset."
 msgstr "Порада: щоб скинути, клацніть назву, утримуючи {MODIFIER_LABEL}."
@@ -15564,6 +15592,9 @@ msgstr "Оновити все"
 msgid "Update available"
 msgstr "Доступне оновлення"
 
+msgid "Update failed"
+msgstr "Не вдалося оновити"
+
 msgid "Update filtered items"
 msgstr "Оновити відфільтровані елементи"
 
@@ -15843,6 +15874,9 @@ msgstr "Перевірка"
 #. placeholder {0}: data.validationErrors.length
 msgid "Validation Errors ({0})"
 msgstr "Помилки перевірки ({0})"
+
+msgid "Values below {MIN_BATCH_MAX_CHARS} are raised to {MIN_BATCH_MAX_CHARS} when you save — below that a page splits into so many requests that the voice is more likely to change, not less."
+msgstr "Значення, менші за {MIN_BATCH_MAX_CHARS}, під час збереження збільшуються до {MIN_BATCH_MAX_CHARS} — нижче цього значення сторінка розбивається на стільки запитів, що голос зміниться з більшою, а не з меншою ймовірністю."
 
 msgid "Variables"
 msgstr "Змінні"

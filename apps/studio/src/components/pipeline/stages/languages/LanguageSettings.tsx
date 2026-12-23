@@ -10,7 +10,7 @@ import {
   type SpeechProvider,
   type StageName,
 } from "@adt/types"
-import { DEFAULT_TRANSLATION_EVALUATION_JUDGE_MODEL } from "@adt/types"
+import { DEFAULT_TRANSLATION_EVALUATION_JUDGE_MODEL, GEMINI_TTS_MAX_FAILING_TEMPERATURE, GEMINI_TTS_MIN_USABLE_TEMPERATURE, isGeminiTtsRiskyTemperature, MIN_BATCH_MAX_CHARS } from "@adt/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -198,6 +198,7 @@ export function LanguageSettings({ bookLabel, tab = "general", stageSlug = "tran
   const [elevenLabsUseSpeakerBoost, setElevenLabsUseSpeakerBoost] = useState("")
   const [elevenLabsSpeed, setElevenLabsSpeed] = useState("")
   const [batchByPage, setBatchByPage] = useState(false)
+  const [batchMaxChars, setBatchMaxChars] = useState("")
   const [wordHighlighting, setWordHighlighting] = useState(false)
   const [secondaryVoices, setSecondaryVoices] = useState<
     Record<string, SecondarySpeechVoiceConfig>
@@ -298,6 +299,7 @@ export function LanguageSettings({ bookLabel, tab = "general", stageSlug = "tran
     )
     setGeminiSeed(typeof speech?.seed === "number" ? String(speech.seed) : "")
     setBatchByPage(speech?.batch_by_page === true)
+    setBatchMaxChars(speech?.batch_max_chars !== undefined ? String(speech.batch_max_chars) : "")
     setPrimaryVoices(
       speech?.primary_voices && typeof speech.primary_voices === "object"
         ? (speech.primary_voices as PrimarySpeechVoicesConfig)
@@ -463,6 +465,14 @@ export function LanguageSettings({ bookLabel, tab = "general", stageSlug = "tran
         temperature: geminiTemperature.trim() && Number.isFinite(tempRaw) ? Math.min(2, Math.max(0, tempRaw)) : undefined,
         seed: geminiSeed.trim() && Number.isFinite(seedRaw) ? Math.trunc(seedRaw) : undefined,
         batch_by_page: batchByPage || undefined,
+        // Saved independently of batch_by_page. The field is only *shown* when
+        // page batching is on, but dropping the value when the switch goes off
+        // would silently lose a setting the user typed — they'd turn batching
+        // back on and find it gone. It is inert while batching is off anyway.
+        batch_max_chars:
+          batchMaxChars.trim() !== "" && Number.isFinite(Number(batchMaxChars))
+            ? Math.max(MIN_BATCH_MAX_CHARS, Math.trunc(Number(batchMaxChars)))
+            : undefined,
         word_highlighting: wordHighlighting,
         excluded_categories: Array.from(excludedCategories),
         elevenlabs_use_context: elevenLabsUseContext || undefined,
@@ -1084,6 +1094,7 @@ export function LanguageSettings({ bookLabel, tab = "general", stageSlug = "tran
           elevenLabsUseSpeakerBoost={elevenLabsUseSpeakerBoost} setElevenLabsUseSpeakerBoost={setElevenLabsUseSpeakerBoost}
           elevenLabsSpeed={elevenLabsSpeed} setElevenLabsSpeed={setElevenLabsSpeed}
           batchByPage={batchByPage} setBatchByPage={setBatchByPage}
+          batchMaxChars={batchMaxChars} setBatchMaxChars={setBatchMaxChars}
           wordHighlighting={wordHighlighting} setWordHighlighting={setWordHighlighting}
           secondaryVoices={secondaryVoices} setSecondaryVoices={setSecondaryVoices}
           primaryVoices={primaryVoices} setPrimaryVoices={setPrimaryVoices}
@@ -1324,6 +1335,24 @@ const MODEL_GROUPS_BY_PROVIDER: Record<string, typeof OPENAI_TTS_MODELS> = {
   elevenlabs: ELEVENLABS_TTS_MODELS,
 }
 
+/**
+ * When to show a warning about a value the user types. A value being typed is
+ * judged when the field is left: "0" on the way to "0.7" is not a mistake yet.
+ * A warning already on screen stays until the value stops deserving it, so an
+ * edit that does not fix it never looks like a fix. A value that arrives
+ * without typing (the saved one) is judged at once.
+ */
+function useWarningOnLeave(value: string, deservesWarning: (value: string) => boolean) {
+  const [held, setHeld] = useState(false)
+  const shown = !held && deservesWarning(value)
+  return {
+    shown,
+    /** Call with the next value, before storing it. */
+    typed: (next: string) => { if (!(shown && deservesWarning(next))) setHeld(true) },
+    left: () => setHeld(false),
+  }
+}
+
 function SpeechLanguageCards({
   bookLabel,
   baseLanguage,
@@ -1351,6 +1380,7 @@ function SpeechLanguageCards({
   elevenLabsUseSpeakerBoost, setElevenLabsUseSpeakerBoost,
   elevenLabsSpeed, setElevenLabsSpeed,
   batchByPage, setBatchByPage,
+  batchMaxChars, setBatchMaxChars,
   wordHighlighting, setWordHighlighting,
   secondaryVoices, setSecondaryVoices,
   primaryVoices, setPrimaryVoices,
@@ -1382,6 +1412,7 @@ function SpeechLanguageCards({
   elevenLabsUseSpeakerBoost: string; setElevenLabsUseSpeakerBoost: (v: string) => void
   elevenLabsSpeed: string; setElevenLabsSpeed: (v: string) => void
   batchByPage: boolean; setBatchByPage: (v: boolean) => void
+  batchMaxChars: string; setBatchMaxChars: (v: string) => void
   wordHighlighting: boolean; setWordHighlighting: (v: boolean) => void
   secondaryVoices: Record<string, SecondarySpeechVoiceConfig>
   setSecondaryVoices: Dispatch<
@@ -1392,6 +1423,23 @@ function SpeechLanguageCards({
   markDirty: (field: string) => void
 }) {
   const { t } = useLingui()
+
+  // Gemini returns no audio at all at 0.4 or below, so warn in the form
+  // rather than after a whole run has failed. Blank is fine — unset means
+  // Gemini's own default.
+  const temperatureWarning = useWarningOnLeave(geminiTemperature, (value) => {
+    const parsed = Number.parseFloat(value)
+    return value.trim() !== "" && Number.isFinite(parsed) && isGeminiTtsRiskyTemperature(parsed)
+  })
+  const isBelowGeminiTemperatureFloor = temperatureWarning.shown
+
+  // Saving clamps to the schema minimum. Say so in the form rather than
+  // changing the number under the user after they hit save.
+  const batchMaxCharsNotice = useWarningOnLeave(batchMaxChars, (value) => {
+    const parsed = Number.parseFloat(value)
+    return value.trim() !== "" && Number.isFinite(parsed) && parsed < MIN_BATCH_MAX_CHARS
+  })
+  const isBelowBatchMaxCharsFloor = batchMaxCharsNotice.shown
 
   // A provider with no key can be picked here but fails the whole Speech run
   // on the first item it reaches, so mirror the Speech landing page and offer
@@ -1688,38 +1736,6 @@ function SpeechLanguageCards({
             />
           </div>
         </div>
-        {/* Gemini sampling — keeps prosody consistent across the independent
-            per-sentence requests. Only applies to Gemini-routed languages. */}
-        <div className="space-y-2 pt-2">
-          <Label className="text-[11px] font-medium text-muted-foreground">
-            {t`Gemini voice consistency`}
-          </Label>
-          <div className="flex gap-4 flex-wrap">
-            <div className="space-y-1.5">
-              <Label className="text-xs">{t`Temperature`}</Label>
-              <Input
-                value={geminiTemperature}
-                onChange={(e) => { setGeminiTemperature(e.target.value); markDirty("speech") }}
-                placeholder="0.4"
-                inputMode="decimal"
-                className="w-24 h-8 text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">{t`Seed`}</Label>
-              <Input
-                value={geminiSeed}
-                onChange={(e) => { setGeminiSeed(e.target.value); markDirty("speech") }}
-                placeholder="42"
-                inputMode="numeric"
-                className="w-24 h-8 text-xs"
-              />
-            </div>
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            {t`Gemini generates each sentence in its own request, so its tone can drift between sentences. Set a lower temperature (e.g. 0.4) to reduce that variation and a fixed seed to make delivery reproducible; leave both empty to disable them and use Gemini's own defaults. Only affects languages routed to Gemini — OpenAI and Azure ignore these. Changing either value regenerates Gemini audio on the next run.`}
-          </p>
-        </div>
         <div className="flex items-start gap-3 pt-2">
           {(() => {
             const toggle = (
@@ -1968,6 +1984,46 @@ function SpeechLanguageCards({
           <p className="text-[11px] text-muted-foreground">
             {t`Applies to every language routed to Gemini.`}
           </p>
+          {/* Sampling lives inside this Gemini-only card: neither parameter
+              is documented for Gemini's TTS models, neither controls voice
+              identity, and at 0.4 temperature or below they return no audio at all
+              (GEMINI_TTS_MAX_FAILING_TEMPERATURE). The value is honoured rather
+              than clamped — it is the user's setting — but warned about here
+              and named in the resulting error. */}
+          <div className="space-y-2">
+            <Label className="text-[11px] font-medium text-muted-foreground">
+              {t`Sampling`}
+            </Label>
+            <div className="flex gap-4 flex-wrap">
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t`Temperature`}</Label>
+                <Input
+                  value={geminiTemperature}
+                  onChange={(e) => { temperatureWarning.typed(e.target.value); setGeminiTemperature(e.target.value); markDirty("speech") }}
+                  onBlur={temperatureWarning.left}
+                  inputMode="decimal"
+                  className="w-24 h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t`Seed`}</Label>
+                <Input
+                  value={geminiSeed}
+                  onChange={(e) => { setGeminiSeed(e.target.value); markDirty("speech") }}
+                  inputMode="numeric"
+                  className="w-24 h-8 text-xs"
+                />
+              </div>
+            </div>
+            {isBelowGeminiTemperatureFloor && (
+              <p className="text-[11px] text-destructive">
+                {t`A temperature of ${GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use ${GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty.`}
+              </p>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              {t`Neither setting is documented for Gemini's speech models, and neither controls which voice you get — that comes from the voice you pick. Leave both empty unless you have a specific reason. Changing either value regenerates Gemini audio on the next run.`}
+            </p>
+          </div>
           <div className="flex items-start gap-3 pt-1">
             <Switch
               id="batch-by-page"
@@ -1981,6 +2037,26 @@ function SpeechLanguageCards({
               </p>
             </div>
           </div>
+          {batchByPage && (
+            <div className="space-y-1.5 pt-2">
+              <Label className="text-xs">{t`Split requests longer than (characters)`}</Label>
+              <Input
+                value={batchMaxChars}
+                onChange={(e) => { batchMaxCharsNotice.typed(e.target.value); setBatchMaxChars(e.target.value); markDirty("speech") }}
+                onBlur={batchMaxCharsNotice.left}
+                inputMode="numeric"
+                className="w-32 h-8 text-xs"
+              />
+              {isBelowBatchMaxCharsFloor && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-500">
+                  {t`Values below ${MIN_BATCH_MAX_CHARS} are raised to ${MIN_BATCH_MAX_CHARS} when you save — below that a page splits into so many requests that the voice is more likely to change, not less.`}
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                {t`Pages longer than this are split into several requests, at sentence boundaries. Gemini's voice tends to drift once a single recording runs past a few minutes, so capping the length keeps a long page sounding like one narrator. The trade-off is more requests: Gemini's voice can also differ between separate requests, so a low cap can cause the very drift you are trying to avoid. Leave empty to send each page as one request however long it is.`}
+              </p>
+            </div>
+          )}
         </div>
       )}
 

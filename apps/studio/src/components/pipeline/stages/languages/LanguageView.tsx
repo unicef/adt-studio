@@ -60,7 +60,7 @@ import { WordHighlightPreview } from "./components/WordHighlightPreview";
 import { CoreTtsBadges, CoreTtsSpeechEditor } from "./components/CoreTtsSpeechEditor";
 import { SpeechHighlightedText } from "./components/SpeechHighlightedText";
 import { diffById, usePendingChanges } from "../../components/change-summary";
-import { msg } from "@lingui/core/macro";
+import { msg, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 
 type TranslationEvaluationItem = NonNullable<
@@ -1201,7 +1201,7 @@ export function LanguageView({
   // Build audio lookup — use selected language, or editing language when no output languages
   const audioMap = new Map<
     string,
-    { fileName: string; voice: string; cacheKey?: string; storageLanguage?: string }
+    { fileName: string; voice: string; cacheKey?: string; storageLanguage?: string; timingEstimated?: boolean }
   >();
   if (ttsData && audioLang && ttsData.languages[audioLang]) {
     for (const e of ttsData.languages[audioLang].entries) {
@@ -1211,9 +1211,14 @@ export function LanguageView({
         fileName: e.fileName,
         voice: e.voice,
         cacheKey: e.cacheKey,
+        timingEstimated: e.alignment === "interpolated",
       });
     }
   }
+  // Text ids the speech catalog lists more than once (SPEC-0018 AC-5).
+  const repeatedSpeechIds = new Set(
+    (audioLang && ttsData?.languages[audioLang]?.duplicateTextIds) || [],
+  );
   // Per-item generation failures for the selected language (from the last run,
   // or streamed live while a run is in progress)
   const failedAudioMap = new Map<string, string>();
@@ -1223,6 +1228,13 @@ export function LanguageView({
       failedAudioMap.set(f.textId, f.error);
     }
   }
+  // What the notice above the list says about those failures. The reason is
+  // the first one a request actually returned: once a run stops early, every
+  // other entry repeats it behind "Not attempted".
+  const failedAudioErrors = [...failedAudioMap.values()];
+  const failedAudioReason =
+    failedAudioErrors.find((error) => !error.startsWith("Not attempted")) ?? failedAudioErrors[0];
+  const failedAudioKeptEarlier = [...failedAudioMap.keys()].some((id) => audioMap.has(id));
   // Per-item word-highlighting (timestamp) failures for the selected language.
   // These entries have audio but no per-word timings — commonly an empty slice
   // (e.g. a bare page number) in page-batched mode — so the user can prune them.
@@ -2094,6 +2106,23 @@ export function LanguageView({
             </Alert>
           )}
 
+          {isSpeechStage && !isRunning && failedAudioMap.size > 0 && (
+            <Alert variant="destructive" className="rounded-md" data-testid="speech-failures-notice">
+              <AlertDescription className="text-xs space-y-1">
+                <p className="font-medium">
+                  {plural(failedAudioMap.size, {
+                    one: "Speech could not be generated for # text in the last run.",
+                    other: "Speech could not be generated for # texts in the last run.",
+                  })}
+                </p>
+                <p className="whitespace-pre-wrap break-words">{failedAudioReason}</p>
+                {failedAudioKeptEarlier && (
+                  <p>{t`Texts that already had audio keep their earlier recording.`}</p>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+
           {showMissingBanner && (
             <div className="flex items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
               <div className="text-xs text-amber-900">
@@ -2591,10 +2620,14 @@ export function LanguageView({
                 // Audio status for the selected language: a recorded failure shows
                 // immediately (even mid-run); plain "no audio" only after a run has
                 // finished. Muting an entry clears both — it no longer needs audio.
-                const audioFailure =
-                  isSpeechStage && !isAnswer && !exclusion.excluded && !audio
+                const entryAudioFailure =
+                  isSpeechStage && !isAnswer && !exclusion.excluded
                     ? failedAudioMap.get(entry.id)
                     : undefined;
+                const audioFailure = audio ? undefined : entryAudioFailure;
+                // The last run failed for this text, and the recording that
+                // plays is the one from before it.
+                const audioUpdateFailure = audio ? entryAudioFailure : undefined;
                 const audioMissing =
                   isSpeechStage &&
                   !isAnswer &&
@@ -2623,6 +2656,14 @@ export function LanguageView({
                         {t`Failed`}
                       </span>
                     )}
+                    {audioUpdateFailure && (
+                      <span
+                        title={audioUpdateFailure}
+                        className="ml-1.5 text-[9px] font-medium text-red-700 bg-red-100 rounded px-1 py-0.5 cursor-help"
+                      >
+                        {t`Update failed`}
+                      </span>
+                    )}
                     {audioMissing && (
                       <span className="ml-1.5 text-[9px] font-medium text-amber-700 bg-amber-100 rounded px-1 py-0.5">
                         {t`No audio`}
@@ -2634,6 +2675,22 @@ export function LanguageView({
                         className="ml-1.5 text-[9px] font-medium text-orange-700 bg-orange-100 rounded px-1 py-0.5 cursor-help"
                       >
                         {t`Highlighting failed`}
+                      </span>
+                    )}
+                    {isSpeechStage && audio?.timingEstimated && (
+                      <span
+                        title={t`None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it.`}
+                        className="ml-1.5 text-[9px] font-medium text-orange-700 bg-orange-100 rounded px-1 py-0.5 cursor-help"
+                      >
+                        {t`Timing estimated`}
+                      </span>
+                    )}
+                    {isSpeechStage && repeatedSpeechIds.has(entry.id) && (
+                      <span
+                        title={t`This text ID appears more than once in the book's speech list. It is narrated once.`}
+                        className="ml-1.5 text-[9px] font-medium text-amber-700 bg-amber-100 rounded px-1 py-0.5 cursor-help"
+                      >
+                        {t`Repeated ID`}
                       </span>
                     )}
                   </>

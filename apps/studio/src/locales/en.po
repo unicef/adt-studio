@@ -230,6 +230,10 @@ msgstr "{0, plural, one {Not fully assessed on # page.} other {Not fully assesse
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Review # comment} other {Review # comments}}"
 
+#. placeholder {0}: failedAudioMap.size
+msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+msgstr "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
 msgstr "{0} — type country or Enter for base"
@@ -1458,6 +1462,9 @@ msgstr "A system notification when the window is in the background."
 
 msgid "A table-filling activity."
 msgstr "A table-filling activity."
+
+msgid "A temperature of {GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
+msgstr "A temperature of {GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
 
 msgid "A text box has no accessible name"
 msgstr "A text box has no accessible name"
@@ -6043,9 +6050,6 @@ msgstr "Gemini"
 msgid "Gemini API key is required to generate audio."
 msgstr "Gemini API key is required to generate audio."
 
-msgid "Gemini generates each sentence in its own request, so its tone can drift between sentences. Set a lower temperature (e.g. 0.4) to reduce that variation and a fixed seed to make delivery reproducible; leave both empty to disable them and use Gemini's own defaults. Only affects languages routed to Gemini — OpenAI and Azure ignore these. Changing either value regenerates Gemini audio on the next run."
-msgstr "Gemini generates each sentence in its own request, so its tone can drift between sentences. Set a lower temperature (e.g. 0.4) to reduce that variation and a fixed seed to make delivery reproducible; leave both empty to disable them and use Gemini's own defaults. Only affects languages routed to Gemini — OpenAI and Azure ignore these. Changing either value regenerates Gemini audio on the next run."
-
 msgid "Gemini models + TTS voices."
 msgstr "Gemini models + TTS voices."
 
@@ -6057,9 +6061,6 @@ msgstr "Gemini settings"
 
 msgid "Gemini Voice"
 msgstr "Gemini Voice"
-
-msgid "Gemini voice consistency"
-msgstr "Gemini voice consistency"
 
 msgid "General"
 msgstr "General"
@@ -8526,6 +8527,9 @@ msgstr "needs update"
 msgid "Needs your attention"
 msgstr "Needs your attention"
 
+msgid "Neither setting is documented for Gemini's speech models, and neither controls which voice you get — that comes from the voice you pick. Leave both empty unless you have a specific reason. Changing either value regenerates Gemini audio on the next run."
+msgstr "Neither setting is documented for Gemini's speech models, and neither controls which voice you get — that comes from the voice you pick. Leave both empty unless you have a specific reason. Changing either value regenerates Gemini audio on the next run."
+
 msgid "Never"
 msgstr "Never"
 
@@ -9099,6 +9103,9 @@ msgstr "None — anyone with the link can open it."
 
 msgid "None found"
 msgstr "None found"
+
+msgid "None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it."
+msgstr "None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it."
 
 msgid "Normalization"
 msgstr "Normalization"
@@ -10141,6 +10148,9 @@ msgstr "Pages in the selected range"
 
 msgid "Pages in this part"
 msgstr "Pages in this part"
+
+msgid "Pages longer than this are split into several requests, at sentence boundaries. Gemini's voice tends to drift once a single recording runs past a few minutes, so capping the length keeps a long page sounding like one narrator. The trade-off is more requests: Gemini's voice can also differ between separate requests, so a low cap can cause the very drift you are trying to avoid. Leave empty to send each page as one request however long it is."
+msgstr "Pages longer than this are split into several requests, at sentence boundaries. Gemini's voice tends to drift once a single recording runs past a few minutes, so capping the length keeps a long page sounding like one narrator. The trade-off is more requests: Gemini's voice can also differ between separate requests, so a low cap can cause the very drift you are trying to avoid. Leave empty to send each page as one request however long it is."
 
 msgid "Pages mix reading and exercises."
 msgstr "Pages mix reading and exercises."
@@ -11424,6 +11434,9 @@ msgstr "Repair request"
 msgid "Repeated data-id with different content"
 msgstr "Repeated data-id with different content"
 
+msgid "Repeated ID"
+msgstr "Repeated ID"
+
 msgid "Replace"
 msgstr "Replace"
 
@@ -11981,6 +11994,9 @@ msgstr "Sample Reference Manual"
 
 msgid "Sample shown for illustration. The actual languages used come from your Output Languages list above."
 msgstr "Sample shown for illustration. The actual languages used come from your Output Languages list above."
+
+msgid "Sampling"
+msgstr "Sampling"
 
 msgid "sans serif"
 msgstr "sans serif"
@@ -13295,6 +13311,9 @@ msgstr "Split part · pages {0}–{1}"
 msgid "Split preview"
 msgstr "Split preview"
 
+msgid "Split requests longer than (characters)"
+msgstr "Split requests longer than (characters)"
+
 msgid "Split section"
 msgstr "Split section"
 
@@ -13866,6 +13885,9 @@ msgstr "Text-to-speech engines that narrate the finished book."
 
 msgid "Textbooks & Activities"
 msgstr "Textbooks & Activities"
+
+msgid "Texts that already had audio keep their earlier recording."
+msgstr "Texts that already had audio keep their earlier recording."
 
 msgid "That change didn't go through, so nothing changed."
 msgstr "That change didn't go through, so nothing changed."
@@ -15069,6 +15091,9 @@ msgstr "This system cannot show desktop notifications."
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 
+msgid "This text ID appears more than once in the book's speech list. It is narrated once."
+msgstr "This text ID appears more than once in the book's speech list. It is narrated once."
+
 msgid "This text is only perceptible to assistive technologies."
 msgstr "This text is only perceptible to assistive technologies."
 
@@ -15093,6 +15118,9 @@ msgstr "Time the link has been open"
 
 msgid "Timestamps"
 msgstr "Timestamps"
+
+msgid "Timing estimated"
+msgstr "Timing estimated"
 
 msgid "Tip: {MODIFIER_LABEL}+Click the label to reset."
 msgstr "Tip: {MODIFIER_LABEL}+Click the label to reset."
@@ -15563,6 +15591,9 @@ msgstr "Update all"
 msgid "Update available"
 msgstr "Update available"
 
+msgid "Update failed"
+msgstr "Update failed"
+
 msgid "Update filtered items"
 msgstr "Update filtered items"
 
@@ -15842,6 +15873,9 @@ msgstr "Validation"
 #. placeholder {0}: data.validationErrors.length
 msgid "Validation Errors ({0})"
 msgstr "Validation Errors ({0})"
+
+msgid "Values below {MIN_BATCH_MAX_CHARS} are raised to {MIN_BATCH_MAX_CHARS} when you save — below that a page splits into so many requests that the voice is more likely to change, not less."
+msgstr "Values below {MIN_BATCH_MAX_CHARS} are raised to {MIN_BATCH_MAX_CHARS} when you save — below that a page splits into so many requests that the voice is more likely to change, not less."
 
 msgid "Variables"
 msgstr "Variables"

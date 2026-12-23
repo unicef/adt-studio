@@ -152,15 +152,18 @@ describe("createStageRunner element-audio wiring", () => {
     generatePageSpeechFilesMock.mockImplementation(async (options: {
       entries: Array<{ id: string; text: string }>
       language: string
-    }) => options.entries.map((entry) => ({
-      textId: entry.id,
-      language: options.language,
-      fileName: `${entry.id}.mp3`,
-      voice: "Puck",
-      model: "gemini-2.5-flash-preview-tts",
-      cached: false,
-      provider: "gemini",
-    })))
+    }) => ({
+      entries: options.entries.map((entry) => ({
+        textId: entry.id,
+        language: options.language,
+        fileName: `${entry.id}.mp3`,
+        voice: "Puck",
+        model: "gemini-2.5-flash-preview-tts",
+        cached: false,
+        provider: "gemini",
+      })),
+      unaligned: [], duplicateIds: [],
+    }))
 
     const runner = createStageRunner()
     await runner.run(
