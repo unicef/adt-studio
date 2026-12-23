@@ -745,6 +745,251 @@ describe("identity and reuse", () => {
   })
 })
 
+describe("held book inputs under a custom context", () => {
+  beforeEach(() => {
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${workspace.files.plugin}";\n@theme { --color-brand: #123456; }\n`)
+    fs.writeFileSync(workspace.files.bundle, '<i class="p-[141px]"></i>\n')
+    fs.writeFileSync(workspace.files.runtime, 'export const Chrome = () => <nav className="m-[143px]" />\n')
+  })
+
+  it("compiles from the held copies only: later edits to the live inputs do not enter a build", async () => {
+    const context = await start(workspace)
+    const prepared = await prepareWith(workspace, context)
+
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@theme { --color-brand: #abcdef; }\n.live-edit { padding: 199px; }\n`)
+    fs.writeFileSync(workspace.files.bundle, '<i class="p-[197px]"></i>\n')
+    fs.writeFileSync(workspace.files.runtime, 'export const Chrome = () => <nav className="m-[193px]" />\n')
+    fs.writeFileSync(path.join(workspace.webAssetsDir, "stray.html"), '<i class="p-[137px]"></i>\n')
+
+    const live: string[] = []
+    const real = fs.readFileSync
+    const spy = vi.spyOn(fs, "readFileSync").mockImplementation(((...args: Parameters<typeof fs.readFileSync>) => {
+      const file = path.resolve(String(args[0]))
+      if ([workspace.webAssetsDir, workspace.runtimeDir].some(dir => file.startsWith(`${dir}${path.sep}`))) live.push(file)
+      return real(...args)
+    }) as typeof fs.readFileSync)
+    const css = await prepared.resources.buildTailwindCss('<p class="plugin-proof text-brand p-[149px]">x</p>')
+    spy.mockRestore()
+
+    expect(live).toEqual([])
+    for (const held of ["173px", "141px", "143px", "149px", "#123456"]) expect(css).toContain(held)
+    for (const later of ["199px", "197px", "193px", "137px", "#abcdef"]) expect(css).not.toContain(later)
+    // The change is visible to the next observation, as for any configuration.
+    expect(describeWith(workspace, context).digest).not.toBe(prepared.descriptor.digest)
+    expect(() => validatePreparedReviewResources(prepared, AppConfig.parse({ role_types: {}, structure_types: {} }),
+      describeWith(workspace, context))).toThrow(/changed after they were prepared/)
+  })
+
+  /** A config whose `content.files` names application HTML by absolute file
+   * and by glob, as a legacy configuration does. */
+  function writeContentConfig(target: Workspace = workspace) {
+    const pages = path.join(target.webAssetsDir, "pages")
+    fs.mkdirSync(path.join(pages, "more"), { recursive: true })
+    const files = { first: path.join(pages, "first.html"), second: path.join(pages, "more", "second.htm") }
+    fs.writeFileSync(files.first, '<i class="p-[193px]"></i>\n')
+    fs.writeFileSync(files.second, '<i class="m-[177px]"></i>\n')
+    fs.writeFileSync(target.files.config, `module.exports = { content: { files: [${JSON.stringify(files.first)}, ${JSON.stringify(path.join(pages, "**/*.htm"))}] }, ` +
+      'theme: { extend: { spacing: { cfg: "181px" } } } }\n')
+    fs.writeFileSync(target.files.stylesheet, `${ENTRY}@config "${target.files.config}";\n`)
+    return { pages, ...files }
+  }
+
+  it("captures a config's content.files per operation and renders them from held bytes across mutation", async () => {
+    const content = writeContentConfig()
+    const live = await buildPreviewTailwindCss(PAGE, workspace.webAssetsDir)
+    for (const legacy of ["193px", "177px", "181px"]) expect(live).toContain(legacy)
+
+    const context = await start(workspace, { suppliedIdentity: "acme-config-1" })
+    expect(reviewApplicationInternals(context).applicationSources).toEqual([
+      { pattern: content.first, negated: false },
+      { pattern: path.join(content.pages, "**/*.htm"), negated: false },
+    ])
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor).toMatchObject({ complete: true, gaps: [] })
+    // The content files are held evidence now, under names that carry no path.
+    const captured = descriptor.entries.filter(entry => entry.role === "asset" && entry.name.startsWith("pages/"))
+    expect(captured.map(entry => entry.name)).toEqual(["pages/first.html", "pages/more/second.htm"])
+    expect(captured.every(entry => entry.sha256 !== null)).toBe(true)
+    expect(JSON.stringify(descriptor)).not.toContain(workspace.root)
+
+    const prepared = await prepareWith(workspace, context, descriptor)
+    fs.writeFileSync(content.first, '<i class="p-[195px]"></i>\n')
+    fs.writeFileSync(content.second, '<i class="m-[179px]"></i>\n')
+    fs.writeFileSync(path.join(content.pages, "more", "added.htm"), '<i class="m-[183px]"></i>\n')
+
+    const reads: string[] = []
+    const real = fs.readFileSync
+    const spy = vi.spyOn(fs, "readFileSync").mockImplementation(((...args: Parameters<typeof fs.readFileSync>) => {
+      const file = path.resolve(String(args[0]))
+      if (file.startsWith(`${content.pages}${path.sep}`)) reads.push(file)
+      return real(...args)
+    }) as typeof fs.readFileSync)
+    const css = await prepared.resources.buildTailwindCss(PAGE)
+    spy.mockRestore()
+    expect(reads).toEqual([])
+    for (const held of ["193px", "177px", "181px", ".p-4"]) expect(css).toContain(held)
+    for (const later of ["195px", "179px", "183px"]) expect(css).not.toContain(later)
+
+    // Each operation captures again: the next observation shows the change,
+    // the old expectation no longer prepares, and a fresh one holds the new bytes.
+    const after = describeWith(workspace, context)
+    expect(after.digest).not.toBe(descriptor.digest)
+    expect(after.entries.map(entry => entry.name)).toContain("pages/more/added.htm")
+    await expect(prepareWith(workspace, context, descriptor)).rejects.toMatchObject({ reason: "changed" })
+    const fresh = await (await prepareWith(workspace, context, after)).resources.buildTailwindCss(PAGE)
+    for (const now of ["195px", "179px", "183px"]) expect(fresh).toContain(now)
+    expect(fresh).not.toContain("193px")
+  })
+
+  it("refuses missing or uncapturable bytes of an application-declared source", async () => {
+    const content = writeContentConfig()
+    const context = await start(workspace, { suppliedIdentity: "acme-config-1" })
+    const whole = describeWith(workspace, context)
+    expect(whole.complete).toBe(true)
+
+    // A declared file that is gone is declared absent: evidence changes, and
+    // the earlier expectation is refused instead of rendering without it.
+    fs.rmSync(content.first)
+    const absent = describeWith(workspace, context)
+    expect(absent.entries.find(entry => entry.name === "pages/first.html")).toMatchObject({ sha256: null, bytes: 0 })
+    expect(absent.digest).not.toBe(whole.digest)
+    await expect(prepareWith(workspace, context, whole)).rejects.toMatchObject({ reason: "changed" })
+
+    // A member that cannot be captured leaves no digest at all.
+    fs.symlinkSync(workspace.files.bundle, path.join(content.pages, "more", "linked.htm"))
+    const partial = describeWith(workspace, context)
+    expect(partial).toMatchObject({ complete: false, digest: null })
+    expect(partial.gaps.join("\n")).toMatch(/linked\.htm is a link or special file/)
+    await expect(prepareWith(workspace, context, absent)).rejects.toMatchObject({ reason: "incomplete" })
+    expect(compiler.runs).toBe(0)
+  })
+
+  it("keeps declared sources tied to the root the context was created for", async () => {
+    writeContentConfig()
+    const context = await start(workspace, { suppliedIdentity: "acme-config-1" })
+    const other = createWorkspace(tempRoot("review-context-declared-"))
+    writeContentConfig(other)
+    const otherContext = await start(other, { suppliedIdentity: "acme-config-1" })
+
+    // Same configuration text and identity; the declared sources are each
+    // root's own, and a context does not carry them to another root.
+    await expect(failure(() => describeWith(other, context))).resolves.toMatchObject({ reason: "foreign-source" })
+    await expect(prepareStoryboardReviewResources(other.source, describeWith(other, otherContext),
+      { contentStagingDir: other.contentStagingDir, applicationContext: context })).rejects.toMatchObject({ reason: "foreign-source" })
+    await expect(prepareStoryboardReviewResources(workspace.source, describeWith(other, otherContext),
+      { contentStagingDir: workspace.contentStagingDir, applicationContext: context })).rejects.toMatchObject({ reason: "foreign-context" })
+    expect(compiler.runs).toBe(0)
+
+    // A source root that overlaps book-local staging is still refused.
+    // (Another file: a module already loaded in this process is not loaded again.)
+    const overlappingConfig = path.join(workspace.appDir, "overlapping.config.cjs")
+    fs.writeFileSync(overlappingConfig, `module.exports = { content: [${JSON.stringify(path.join(workspace.bookDir, ".cache"))}] }\n`)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${overlappingConfig}";\n`)
+    const overlapping = await start(workspace)
+    expect(overlapping.reuse).toMatchObject({ reusable: false, reason: "declared-sources-outside-application" })
+    // Book staging is outside application roots and is omitted, never captured.
+    expect((await prepareWith(workspace, overlapping)).descriptor.complete).toBe(true)
+  })
+
+  it("still refuses a read the startup compile did not declare", async () => {
+    // The config decides its content when it is asked, so what it declares
+    // can differ between startup and a later build.
+    const pages = path.join(workspace.bookDir, "pages")
+    fs.mkdirSync(pages)
+    fs.writeFileSync(path.join(pages, "page.html"), '<i class="m-[177px]"></i>\n')
+    fs.writeFileSync(workspace.files.config,
+      "module.exports = { get content() { return globalThis.__adtReviewLateContent ?? [] } }\n")
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${workspace.files.config}";\n`)
+    const late = globalThis as { __adtReviewLateContent?: string[] }
+    try {
+      const context = await start(workspace, { suppliedIdentity: "acme-config-1" })
+      expect(reviewApplicationInternals(context).applicationSources).toEqual([])
+      const descriptor = describeWith(workspace, context)
+      expect(descriptor.complete).toBe(true)
+
+      late.__adtReviewLateContent = [path.join(pages, "**/*.html")]
+      expect(await buildPreviewTailwindCss(PAGE, workspace.webAssetsDir)).toContain("177px")
+      const error = await failure(() => prepareWith(workspace, context, descriptor))
+      expect(error).toBeInstanceOf(ReviewResourcesUnavailableError)
+      expect(error).toMatchObject({ reason: "uncertified" })
+      expect((error as Error).message).toMatch(/application declared different class sources/)
+      expect(fs.readdirSync(path.dirname(workspace.contentStagingDir)).filter(name => name.startsWith("adt-review-resources-"))).toEqual([])
+    } finally {
+      delete late.__adtReviewLateContent
+    }
+  })
+
+  it("refuses application code that lives inside the book's staging area", async () => {
+    const inside = path.join(workspace.bookDir, ".cache", "plugin.cjs")
+    fs.mkdirSync(path.dirname(inside), { recursive: true })
+    fs.copyFileSync(workspace.files.plugin, inside)
+    fs.copyFileSync(workspace.files.nested, path.join(path.dirname(inside), "nested.cjs"))
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@plugin "${inside}";\n`)
+    const context = await start(workspace)
+    await expect(prepareWith(workspace, context)).rejects.toThrow(/application code inside book-local staging/)
+    expect(compiler.runs).toBe(0)
+  })
+
+  it("honours cancellation and release exactly as for a shipped configuration", async () => {
+    const context = await start(workspace)
+    await expect(prepareStoryboardReviewResources(workspace.source, describeWith(workspace, context), {
+      contentStagingDir: workspace.contentStagingDir, applicationContext: context, signal: AbortSignal.abort(new Error("cancelled")),
+    })).rejects.toThrow("cancelled")
+    expect(compiler.runs).toBe(0)
+
+    const controller = new AbortController()
+    compiler.before = () => controller.abort(new Error("cancelled during prepare"))
+    await expect(prepareStoryboardReviewResources(workspace.source, describeWith(workspace, context), {
+      contentStagingDir: workspace.contentStagingDir, applicationContext: context, signal: controller.signal,
+    })).rejects.toThrow("cancelled during prepare")
+    compiler.before = undefined
+    expect(fs.readdirSync(path.dirname(workspace.contentStagingDir)).filter(name => name.startsWith("adt-review-resources-"))).toEqual([])
+    expect(fs.readdirSync(workspace.contentStagingDir)).toEqual([])
+
+    const prepared = await prepareWith(workspace, context)
+    releasePreparedReviewResources(prepared)
+    await expect(prepared.resources.buildTailwindCss(PAGE)).rejects.toThrow(/released/)
+    expect(() => validatePreparedReviewResources(prepared, AppConfig.parse({ role_types: {}, structure_types: {} }),
+      describeWith(workspace, context))).toThrow(/not a live handle/)
+  })
+})
+
+describe("baseline custom directive spelling", () => {
+  it.each(["plugin", "config"] as const)("keeps a commented relative @%s location renderable", async name => {
+    const sheet = path.join(workspace.webAssetsDir, "custom.css")
+    const moduleFile = name === "plugin" ? workspace.files.plugin : workspace.files.config
+    const relative = path.relative(path.dirname(sheet), moduleFile).split(path.sep).join("/")
+    fs.writeFileSync(sheet, `@${name} /* application module */ "${relative}";\n`)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@import "${sheet}";\n`)
+    const live = await buildPreviewTailwindCss(PAGE, workspace.webAssetsDir)
+    expect(live).toContain(name === "plugin" ? "173px" : "181px")
+    const context = await start(workspace)
+    const prepared = await prepareWith(workspace, context)
+    expect(await prepared.resources.buildTailwindCss(PAGE)).toContain(name === "plugin" ? "173px" : "181px")
+  })
+})
+
+
+describe("overlapping stylesheet and application sources", () => {
+  it("preserves config sources also declared by stylesheet @source", async () => {
+    const pages = path.join(workspace.appDir, "pages")
+    fs.mkdirSync(pages)
+    const page = path.join(pages, "page.html")
+    fs.writeFileSync(page, '<i class="p-[193px]"></i>')
+    const pattern = `${pages}/**/*.html`
+    fs.writeFileSync(workspace.files.config, `module.exports = { content: { files: [${JSON.stringify(pattern)}] } }`)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${workspace.files.config}";\n@source "${pattern}";\n`)
+    expect(await buildPreviewTailwindCss("", workspace.webAssetsDir)).toContain("193px")
+    const context = await start(workspace)
+    const prepared = await prepareWith(workspace, context)
+    fs.writeFileSync(page, '<i class="p-[197px]"></i>')
+    const held = await prepared.resources.buildTailwindCss("")
+    expect(held).toContain("193px")
+    expect(held).not.toContain("197px")
+    expect(describeWith(workspace, context).digest).not.toBe(prepared.descriptor.digest)
+  })
+})
+
 describe("source binding across observation", () => {
   it("does not follow an alias retargeted after the scope check", async () => {
     const other = createWorkspace(tempRoot("review-context-race-other-"))
@@ -804,4 +1049,170 @@ it("rechecks the pinned package base when collection begins", async () => {
     expect(descriptor.complete).toBe(false)
     expect(descriptor.gaps).toContain("package resolution base changed or could not be inspected while its source was observed")
   } finally { spy.mockRestore() }
+})
+
+
+describe("fixed outside application source exclusion", () => {
+  it.each([undefined, "custom-build-1"])("omits outside file/glob before scanning, even with identity %s", async suppliedIdentity => {
+    const outside = path.join(workspace.bookDir, "content")
+    fs.mkdirSync(outside)
+    const file = path.join(outside, "page.html")
+    fs.writeFileSync(file, '<div class="p-[211px] m-[213px]"></div>')
+    fs.writeFileSync(workspace.files.config, `module.exports = { content: [${JSON.stringify(file)}, ${JSON.stringify(path.join(outside, "**/*.html"))}] }`)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${workspace.files.config}";\n@theme { --spacing-outside: 217px; }`)
+    expect(await buildPreviewTailwindCss("", workspace.webAssetsDir)).toContain("211px")
+    const context = await start(workspace, { suppliedIdentity })
+    expect(context.reuse).toEqual({ reusable: false, reason: "declared-sources-outside-application",
+      excludedDeclarations: [{ entryStylesheet: "web-assets/tailwind_css.css", sourceOrdinal: 1 }, { entryStylesheet: "web-assets/tailwind_css.css", sourceOrdinal: 2 }],
+      outputDifference: "unused-class-rules-and-theme-variables-omitted" })
+    expect(reviewApplicationInternals(context).applicationSources).toEqual([])
+    const before = compiler.runs
+    const calls = scannerInputs.length
+    const read = vi.spyOn(fs, "readFileSync")
+    const readAsync = vi.spyOn(fs.promises, "readFile")
+    try {
+      const descriptor = describeWith(workspace, context)
+      expect(compiler.runs).toBe(before)
+      expect(descriptor.complete).toBe(true)
+      const prepared = await prepareWith(workspace, context, descriptor)
+      const empty = await prepared.resources.buildTailwindCss("")
+      expect(empty).not.toContain("211px")
+      expect(empty).not.toContain("213px")
+      expect(empty).not.toContain("--spacing-outside")
+      const fromPage = await prepared.resources.buildTailwindCss('<div class="p-[211px] p-outside"></div>')
+      expect(fromPage).toContain("211px")
+      expect(fromPage).toContain("217px")
+      expect(scannerInputs.length).toBeGreaterThan(calls)
+      for (const sources of scannerInputs.slice(calls)) {
+        expect(sources.some(source => path.resolve(source.base, source.pattern).startsWith(outside))).toBe(false)
+      }
+      expect(read.mock.calls.some(args => String(args[0]).startsWith(outside))).toBe(false)
+      expect(readAsync.mock.calls.some(args => String(args[0]).startsWith(outside))).toBe(false)
+      fs.writeFileSync(file, '<div class="p-[219px]"></div>')
+      expect(describeWith(workspace, context).digest).toBe(descriptor.digest)
+    } finally { read.mockRestore(); readAsync.mockRestore() }
+  })
+
+  it.each(["ancestor", "symlink", "missing-runtime"])("does not widen application authority for %s", async mode => {
+    const outside = path.join(workspace.bookDir, "outside")
+    fs.mkdirSync(outside)
+    fs.writeFileSync(path.join(outside, "page.html"), '<p class="p-[223px]"></p>')
+    let pattern = path.join(workspace.root, "**/*.html")
+    if (mode === "symlink") {
+      const alias = path.join(workspace.webAssetsDir, "alias")
+      fs.symlinkSync(outside, alias)
+      pattern = `${alias}/**/*.html`
+    } else if (mode === "missing-runtime") {
+      fs.rmSync(workspace.runtimeDir, { recursive: true })
+      pattern = `${workspace.runtimeDir}/**/*.html`
+    }
+    fs.writeFileSync(workspace.files.config, `module.exports = { content: [${JSON.stringify(pattern)}] }`)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${workspace.files.config}";`)
+    const context = await start(workspace, { suppliedIdentity: "identified" })
+    expect(context.reuse).toMatchObject({ reusable: false, reason: "declared-sources-outside-application" })
+    expect((await prepareWith(workspace, context)).descriptor.complete).toBe(true)
+  })
+})
+
+
+describe("fixed declaration accounting", () => {
+  it.each(["duplicate", "negated", "removed"])("refuses a getter changing an existing declaration: %s", async mode => {
+    const file = path.join(workspace.bookDir, "fixed.html")
+    fs.writeFileSync(file, '<p class="p-[229px]"></p>')
+    const state = globalThis as { __adtFixedSources?: string[] }
+    state.__adtFixedSources = [file]
+    fs.writeFileSync(workspace.files.config, "module.exports = { get content() { return globalThis.__adtFixedSources } }")
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${workspace.files.config}";`)
+    try {
+      const context = await start(workspace, { suppliedIdentity: "fixed" })
+      const original = await prepareWith(workspace, context)
+      expect(await original.resources.buildTailwindCss('<p class="p-[229px]"></p>')).toContain("229px")
+      state.__adtFixedSources = mode === "duplicate" ? [file, file] : mode === "negated" ? [file, `!${file}`] : []
+      const scans = scannerInputs.length
+      const error = await failure(() => prepareWith(workspace, context))
+      expect(error).toBeInstanceOf(ReviewResourcesUnavailableError)
+      expect(error).toMatchObject({ reason: "uncertified" })
+      expect((error as Error).message).toContain("application declared different class sources")
+      expect(scannerInputs.length).toBe(scans)
+    } finally { delete state.__adtFixedSources }
+  })
+
+  it("retains an explicit stylesheet obligation when config duplicates its outside source", async () => {
+    const file = path.join(workspace.bookDir, "explicit.html")
+    fs.writeFileSync(file, '<p class="p-[233px]"></p>')
+    fs.writeFileSync(workspace.files.config, `module.exports = { content: [${JSON.stringify(file)}, ${JSON.stringify(file)}] }`)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${workspace.files.config}";\n@source "${file}";`)
+    const context = await start(workspace, { suppliedIdentity: "still-not-reusable" })
+    expect(context.reuse).toMatchObject({ reusable: false, reason: "declared-sources-outside-application" })
+    const descriptor = describeWith(workspace, context)
+    expect(descriptor.complete).toBe(true)
+    const prepared = await prepareWith(workspace, context, descriptor)
+    fs.writeFileSync(file, '<p class="p-[239px]"></p>')
+    const held = await prepared.resources.buildTailwindCss("")
+    expect(held).toContain("233px")
+    expect(held).not.toContain("239px")
+    expect(describeWith(workspace, context).digest).not.toBe(descriptor.digest)
+    const realRead = fs.readFileSync
+    const blocked = vi.spyOn(fs, "readFileSync").mockImplementation(((...args: Parameters<typeof fs.readFileSync>) => {
+      if (String(args[0]) === file) throw Object.assign(new Error("denied"), { code: "EACCES" })
+      return realRead(...args)
+    }) as typeof fs.readFileSync)
+    try {
+      expect(describeWith(workspace, context)).toMatchObject({ complete: false, digest: null })
+      await expect(prepareWith(workspace, context, descriptor)).rejects.toMatchObject({ reason: "incomplete" })
+    } finally { blocked.mockRestore() }
+  })
+})
+
+
+describe("context compiler bridge boundaries", () => {
+  it("matches installed unoptimized PostCSS rule/declaration semantics for custom application code", async () => {
+    const html = path.join(workspace.webAssetsDir, "held.html")
+    fs.writeFileSync(html, '<p class="plugin-proof p-cfg p-4 before:block text-red-500"></p>')
+    const input = `@source "${html}";\n@import "tailwindcss" source(none);\n@plugin "${workspace.files.plugin}";\n@config "${workspace.files.config}";`
+    const from = path.join(previewPackageResolutionBase(), "_comparison.css")
+    const original = await compileTailwindCss(input, { from, base: workspace.webAssetsDir })
+    const bridge = await compileTailwindCss(input, { from, base: workspace.webAssetsDir,
+      heldSources: { roots: [workspace.webAssetsDir], required: [], generatedNegations: [] } })
+    const semantics = (css: string) => {
+      const tree = postcss.parse(css)
+      const rows: string[] = []
+      tree.walk(node => {
+        if (node.type === "rule") rows.push(`rule:${node.selector}`)
+        else if (node.type === "atrule") rows.push(`at:${node.name}:${node.params}`)
+        else if (node.type === "decl") rows.push(`decl:${node.prop}:${node.value}:${node.important ?? false}`)
+      })
+      return rows
+    }
+    expect(semantics(bridge.css)).toEqual(semantics(original.css))
+    expect(bridge.dependencies.sort()).toEqual(original.dependencies.sort())
+  })
+
+  it("keeps unrecognized ordinary CSS renderable without an implicit utility scan", async () => {
+    fs.writeFileSync(workspace.files.stylesheet, '@unrecognized example; .ordinary { padding: 241px; }')
+    const context = await start(workspace)
+    expect(context.reuse).toEqual(NOT_REUSABLE)
+    const prepared = await prepareWith(workspace, context)
+    expect(await prepared.resources.buildTailwindCss("")).toContain("241px")
+  })
+
+  it("pins admitted application source aliases and refuses later retargeting", async () => {
+    const inside = path.join(workspace.webAssetsDir, "inside")
+    const outside = path.join(workspace.bookDir, "outside")
+    fs.mkdirSync(inside); fs.mkdirSync(outside)
+    fs.writeFileSync(path.join(inside, "page.html"), '<p class="p-[251px]"></p>')
+    fs.writeFileSync(path.join(outside, "page.html"), '<p class="p-[257px]"></p>')
+    const alias = path.join(workspace.appDir, "source-alias")
+    fs.symlinkSync(inside, alias)
+    fs.writeFileSync(workspace.files.config, `module.exports = { content: [${JSON.stringify(`${alias}/**/*.html`)}] }`)
+    fs.writeFileSync(workspace.files.stylesheet, `${ENTRY}@config "${workspace.files.config}";`)
+    const context = await start(workspace, { suppliedIdentity: "same" })
+    const before = describeWith(workspace, context)
+    expect((await prepareWith(workspace, context, before)).descriptor.complete).toBe(true)
+    fs.unlinkSync(alias); fs.symlinkSync(outside, alias)
+    const after = describeWith(workspace, context)
+    expect(after).toMatchObject({ complete: false, digest: null })
+    expect(after.gaps).toContain("a declared application source changed its resolved location")
+    await expect(prepareWith(workspace, context, before)).rejects.toMatchObject({ reason: "incomplete" })
+  })
 })
