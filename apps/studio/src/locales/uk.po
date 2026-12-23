@@ -7419,8 +7419,8 @@ msgstr "Пункти, позначені в цьому сеансі реценз
 msgid "Items needing attention: {count}"
 msgstr "Елементів, що потребують уваги: {count}"
 
-msgid "Its figures may be extracted slowly or incompletely."
-msgstr "Її рисунки можуть видобуватися повільно або неповністю."
+msgid "Its figures may take longer to extract."
+msgstr "Видобування її рисунків може тривати довше."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Посилання — на сторінці «Спільний доступ» цієї книги."
@@ -14986,8 +14986,8 @@ msgstr "На цих сторінках є невидимі символи. На 
 msgid "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Ці сторінки не мають вбудованого текстового шару, але на етапі «Поділ на секції» текст відновлено із зображень сторінок — тож цей PDF, схоже, сканований або складається із зображень. Конвеєр може працювати й з відновленим текстом, але щоб отримати кращі короткі виклади, метадані та переклади, спробуйте знайти текстову версію цього PDF (зі справжнім текстовим шаром), а не скановану копію."
 
-msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
-msgstr "На цих сторінках дуже багато фігур або зображень. Їхні рисунки можуть видобуватися повільно або неповністю."
+msgid "These pages have very many drawing shapes or images. Their figures may take longer to extract."
+msgstr "На цих сторінках дуже багато фігур або зображень. Видобування їхніх рисунків може тривати довше."
 
 msgid "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
 msgstr "На цих сторінках є вміст, але PDF не містить для них тексту. Це можуть бути скани або PDF для друку, текст якого перетворено на фігури чи зображення."

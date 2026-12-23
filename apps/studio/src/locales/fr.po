@@ -7420,8 +7420,8 @@ msgstr "Éléments marqués comme nécessitant des modifications pour cette sess
 msgid "Items needing attention: {count}"
 msgstr "Éléments à vérifier : {count}"
 
-msgid "Its figures may be extracted slowly or incompletely."
-msgstr "Ses figures peuvent être extraites lentement ou de façon incomplète."
+msgid "Its figures may take longer to extract."
+msgstr "L'extraction de ses figures peut prendre plus de temps."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Son lien se trouve sur la page Partage du livre."
@@ -14987,8 +14987,8 @@ msgstr "Ces pages contiennent des caractères invisibles. Sur une page numéris�
 msgid "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Ces pages n'ont pas de couche de texte intégrée, mais l'étape de Sectionnement a récupéré du texte à partir des images des pages — ce PDF semble donc numérisé ou basé sur des images. Le pipeline peut toujours fonctionner à partir du texte récupéré, mais pour de meilleurs résumés, métadonnées et traductions, essayez d'obtenir une version de ce PDF basée sur du texte (avec une vraie couche de texte) plutôt qu'une copie numérisée."
 
-msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
-msgstr "Ces pages contiennent un très grand nombre de tracés ou d'images. Leurs figures peuvent être extraites lentement ou de façon incomplète."
+msgid "These pages have very many drawing shapes or images. Their figures may take longer to extract."
+msgstr "Ces pages contiennent un très grand nombre de tracés ou d'images. L'extraction de leurs figures peut prendre plus de temps."
 
 msgid "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
 msgstr "Ces pages affichent du contenu, mais le PDF ne contient aucun texte pour elles. Il peut s'agir de numérisations, ou d'un PDF conçu pour l'impression dont le texte est devenu des tracés ou des images."
