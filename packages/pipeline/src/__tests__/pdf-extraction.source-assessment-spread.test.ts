@@ -40,7 +40,11 @@ describe("clip boxes on a merged spread", { timeout: 120_000 }, () => {
     expect(storage.getPages().map((page) => page.pageId)).toEqual(["pg001", SPREAD])
 
     const { pageWidth, pageHeight, placement, leftClip, rightClip } = CLIPPED_SPREAD
-    const stored = pageInputFromStorage(storage, SPREAD, null, { removeWatermarks: false })
+    // The signals are the extractor's own and are in no table: storage is handed them.
+    const inMemory = collect.mock.results.map((result) => result.value as ReturnType<typeof pageInputFromExtractedPage>)
+    expect(inMemory.map((page) => page.pageId)).toEqual(["pg001", SPREAD])
+    const assessed = inMemory.find((page) => page.pageId === SPREAD)
+    const stored = pageInputFromStorage(storage, SPREAD, assessed?.signals ?? null, { removeWatermarks: false })
     expect(stored).toMatchObject({ pageWidth: pageWidth * 2, pageHeight })
 
     const clipped = stored.images.filter((image) => image.renderMethod === "raster" && image.clipped)
@@ -58,8 +62,6 @@ describe("clip boxes on a merged spread", { timeout: 120_000 }, () => {
     expect(right?.clipBounds).toEqual(near({ ...rightClip, x: rightClip.x + pageWidth }))
 
     // What Extract assessed in memory is what a Reassess builds from storage.
-    const inMemory = collect.mock.results.map((result) => result.value as ReturnType<typeof pageInputFromExtractedPage>)
-    expect(inMemory.map((page) => page.pageId)).toEqual(["pg001", SPREAD])
-    expect(inMemory.find((page) => page.pageId === SPREAD)).toEqual(stored)
+    expect(assessed).toEqual(stored)
   })
 })
