@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react"
+import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { Loader2, Lock, Square, RectangleHorizontal, Pentagon } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
@@ -110,7 +111,44 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * The output is a rectangular PNG cropped to the polygon's bounding box,
  * with transparent pixels outside the polygon.
  */
-export function ImageCropDialog({ imageSrc, initialRect, onApply, onClose }: ImageCropDialogProps) {
+export function ImageCropDialog({ onClose, onApply, ...crop }: ImageCropDialogProps) {
+  // What opened it. An item of a menu is gone by the end: the menu's own button stands in for it.
+  const [opener] = useState(() => {
+    const active = document.activeElement as HTMLElement | null
+    const menuButton = active?.closest("[role=menu]")?.getAttribute("aria-labelledby")
+    return (menuButton ? document.getElementById(menuButton) : null) ?? active
+  })
+  const [applying, setApplying] = useState(false)
+  const apply = async (blob: Blob) => {
+    setApplying(true)
+    try {
+      await onApply(blob)
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  return (
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && !applying && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          onInteractOutside={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            opener?.focus()
+          }}
+          className="fixed inset-0 z-[100] flex flex-col bg-black/80 outline-none"
+          style={NO_DRAG_REGION}
+        >
+          <CropView {...crop} onApply={apply} onClose={onClose} />
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  )
+}
+
+function CropView({ imageSrc, initialRect, onApply, onClose }: ImageCropDialogProps) {
   const { t } = useLingui()
   const platform = usePlatform()
   const { available: hasWindowControls } = useWindowControls()
@@ -419,7 +457,7 @@ export function ImageCropDialog({ imageSrc, initialRect, onApply, onClose }: Ima
   ]
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/80 flex flex-col" style={NO_DRAG_REGION}>
+    <>
       {/* Header — `drag-region` lets the window be moved by the empty header
           area; its interactive children are reset to no-drag via CSS. Electron
           computes app regions globally (ignoring z-index), so the overlay must
@@ -428,7 +466,7 @@ export function ImageCropDialog({ imageSrc, initialRect, onApply, onClose }: Ima
       <div className="flex items-center justify-between gap-3 px-4 py-3 bg-background border-b shrink-0 drag-region">
         <div className="flex items-center gap-3 min-w-0">
           {showMacOSSpacer && <MacOSTrafficLightSpacer />}
-          <h2 className="text-sm font-medium shrink-0">{t`Crop Image`}</h2>
+          <DialogPrimitive.Title className="text-sm font-medium shrink-0">{t`Crop Image`}</DialogPrimitive.Title>
           {/* Mode / ratio control */}
           <div className="flex items-center rounded-md border bg-muted/50 p-0.5 gap-0.5">
             {ratioOptions.map((opt) => (
@@ -671,7 +709,7 @@ export function ImageCropDialog({ imageSrc, initialRect, onApply, onClose }: Ima
           </span>
         )}
       </div>
-    </div>
+    </>
   )
 }
 
