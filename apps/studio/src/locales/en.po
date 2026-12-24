@@ -3358,6 +3358,9 @@ msgstr "A navigable list of chapters and sections, so readers and assistive tech
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 
+msgid "A new build removes their script. To keep one, go back to its page's earlier version after the run."
+msgstr "A new build removes their script. To keep one, go back to its page's earlier version after the run."
+
 msgid "A new description replaces this one."
 msgstr "A new description replaces this one."
 
@@ -8050,6 +8053,9 @@ msgstr "Currently active"
 
 msgid "Custom"
 msgstr "Custom"
+
+msgid "Custom activities"
+msgstr "Custom activities"
 
 msgid "Custom activity"
 msgstr "Custom activity"
@@ -24017,6 +24023,9 @@ msgstr "Storyboard run"
 msgid "Storyboard settings"
 msgstr "Storyboard settings"
 
+msgid "Storyboard settings: layout, style, and build all pages again"
+msgstr "Storyboard settings: layout, style, and build all pages again"
+
 msgid "Storyboard splits them into parts, then lays out each one. Layout: {strategyName}."
 msgstr "Storyboard splits them into parts, then lays out each one. Layout: {strategyName}."
 
@@ -28942,6 +28951,9 @@ msgstr "Will be replaced"
 
 msgid "Will most people read it on a phone?"
 msgstr "Will most people read it on a phone?"
+
+msgid "Will stop working"
+msgstr "Will stop working"
 
 msgid "Windows"
 msgstr "Windows"

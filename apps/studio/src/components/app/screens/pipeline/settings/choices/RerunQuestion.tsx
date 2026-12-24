@@ -9,6 +9,7 @@ import { usePages } from "@/hooks/use-pages"
 import { useQuizzes } from "@/hooks/use-quizzes"
 import { useToc } from "@/hooks/use-toc"
 import type { StageRerunWarning } from "@/components/app/screens/pipeline/runs/useStageRerun"
+import { isCustomActivity } from "@/components/app/screens/pipeline/canvas/editing/sectioningDraft"
 import type { StepSettingsSlug } from "../slugs"
 
 interface RunFacts {
@@ -18,6 +19,8 @@ interface RunFacts {
   replaces?: { name: string; count: number }
   /** What stays. */
   keeps?: string
+  /** What the run breaks: said in red, with the real number. */
+  breaks?: { name: string; count: number; how: string }
 }
 
 /** What a run of this step does to the book as it is now. Read only while the question is open. */
@@ -43,10 +46,15 @@ function useRunFacts(label: string, slug: StepSettingsSlug, open: boolean): RunF
     }
     case "storyboard": {
       const built = pages?.filter((page) => page.hasRendering).length
+      // As the page rebuild, which refuses these: the sections don't hold a custom activity's script.
+      const custom = (pages ?? []).filter((page) => page.hasRendering).flatMap((page) => page.sections).filter((section) => isCustomActivity(section.sectionType)).length
       return {
         does: t`Every page is built again from its sections with your choices.`,
         replaces: built ? { name: t`Built pages`, count: built } : undefined,
         keeps: t`This replaces changes made on the pages by hand. The versions you have now stay in each page's version list.`,
+        breaks: custom
+          ? { name: t`Custom activities`, count: custom, how: t`A new build removes their script. To keep one, go back to its page's earlier version after the run.` }
+          : undefined,
       }
     }
     case "quizzes": {
@@ -149,6 +157,18 @@ export function RerunQuestion({
             </>
           )}
           {facts.keeps && <p className="leading-[18px] text-muted-foreground">{facts.keeps}</p>}
+        </div>
+      )}
+      {facts.breaks && (
+        <div className="flex flex-col gap-2 text-[13px]">
+          <p className="font-semibold text-muted-foreground">
+            <Trans>Will stop working</Trans>
+          </p>
+          <p className="flex items-center gap-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-foreground dark:border-destructive/50 dark:bg-destructive/15">
+            <span className="min-w-0 flex-1">{facts.breaks.name}</span>
+            <span className="font-semibold tabular-nums">{facts.breaks.count}</span>
+          </p>
+          <p className="leading-[18px] text-muted-foreground">{facts.breaks.how}</p>
         </div>
       )}
       {warning && (

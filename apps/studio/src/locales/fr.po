@@ -3360,6 +3360,9 @@ msgstr "Une liste navigable des chapitres et sections, pour que les lecteurs et 
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Une nouvelle section d'activité sera ajoutée à la page {anchorPageNumber} ({anchorPageId}). L'agent peut lire d'autres pages du livre pour reproduire leur mise en page."
 
+msgid "A new build removes their script. To keep one, go back to its page's earlier version after the run."
+msgstr "Une nouvelle construction supprime leur script. Pour en garder une, revenez à la version précédente de sa page après l'exécution."
+
 msgid "A new description replaces this one."
 msgstr "Une nouvelle description remplace celle-ci."
 
@@ -8052,6 +8055,9 @@ msgstr "Actuellement actif"
 
 msgid "Custom"
 msgstr "Personnalisé"
+
+msgid "Custom activities"
+msgstr "Activités personnalisées"
 
 msgid "Custom activity"
 msgstr "Activité personnalisée"
@@ -24019,6 +24025,9 @@ msgstr "Exécution du Scénarimage"
 msgid "Storyboard settings"
 msgstr "Paramètres du scénarimage"
 
+msgid "Storyboard settings: layout, style, and build all pages again"
+msgstr "Réglages du Scénarimage : mise en page, style et reconstruction de toutes les pages"
+
 msgid "Storyboard splits them into parts, then lays out each one. Layout: {strategyName}."
 msgstr "Le Scénarimage les divise en parties, puis met chacune en page. Disposition : {strategyName}."
 
@@ -28944,6 +28953,9 @@ msgstr "Sera remplacé"
 
 msgid "Will most people read it on a phone?"
 msgstr "La plupart des gens le liront-ils sur un téléphone ?"
+
+msgid "Will stop working"
+msgstr "Ne fonctionneront plus"
 
 msgid "Windows"
 msgstr "Fenêtres"

@@ -7,6 +7,7 @@ import { CanvasEmptyPanel } from "./canvas/CanvasEmptyPanel"
 import { CanvasViewportControls } from "./canvas/CanvasViewportControls"
 import { CompareCanvas } from "./canvas/compare/CompareCanvas"
 import { CompareToggle } from "./canvas/compare/CompareToggle"
+import { StoryboardSettingsButton } from "./canvas/StoryboardSettingsButton"
 import { StoryboardTools } from "./canvas/tools/StoryboardTools"
 import { RightPanel } from "./plugins/RightPanel"
 import { usePanelFit } from "./shared/panelFit"
@@ -360,6 +361,7 @@ export function PipelineWorkspace({
                         <StoryboardTools />
                         {versionPicker}
                         <CompareToggle on={comparing} built={!!activePage?.hasRendering} hasPdf={hasPdf} onChange={setCompareOn} />
+                        <StoryboardSettingsButton onOpen={() => onOpenSettings("storyboard")} />
                       </>
                     )
                   }

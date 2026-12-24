@@ -3358,6 +3358,9 @@ msgstr "Uma lista navegável de capítulos e seções, para que leitores e tecno
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Uma nova seção de atividade será adicionada à página {anchorPageNumber} ({anchorPageId}). O agente pode ler outras páginas do livro para espelhar o layout delas."
 
+msgid "A new build removes their script. To keep one, go back to its page's earlier version after the run."
+msgstr "Refazer as páginas remove o script delas. Para manter uma, volte à versão anterior da página dela depois da execução."
+
 msgid "A new description replaces this one."
 msgstr "Uma nova descrição substitui esta."
 
@@ -8050,6 +8053,9 @@ msgstr "Ativo no momento"
 
 msgid "Custom"
 msgstr "Personalizado"
+
+msgid "Custom activities"
+msgstr "Atividades personalizadas"
 
 msgid "Custom activity"
 msgstr "Atividade personalizada"
@@ -24017,6 +24023,9 @@ msgstr "Execução do Storyboard"
 msgid "Storyboard settings"
 msgstr "Configurações do storyboard"
 
+msgid "Storyboard settings: layout, style, and build all pages again"
+msgstr "Configurações do Storyboard: layout, estilo e refazer todas as páginas"
+
 msgid "Storyboard splits them into parts, then lays out each one. Layout: {strategyName}."
 msgstr "O Storyboard as divide em partes e depois diagrama cada uma. Layout: {strategyName}."
 
@@ -28942,6 +28951,9 @@ msgstr "Será substituído"
 
 msgid "Will most people read it on a phone?"
 msgstr "A maioria das pessoas vai ler no celular?"
+
+msgid "Will stop working"
+msgstr "Vão parar de funcionar"
 
 msgid "Windows"
 msgstr "Intervalos"

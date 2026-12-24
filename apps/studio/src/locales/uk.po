@@ -3359,6 +3359,9 @@ msgstr "Список розділів і секцій для навігації,
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Нову секцію із завданням буде додано в кінець сторінки {anchorPageNumber} ({anchorPageId}). Агент може читати інші сторінки книги, щоб відтворити їхній макет."
 
+msgid "A new build removes their script. To keep one, go back to its page's earlier version after the run."
+msgstr "Нове створення прибирає їхній скрипт. Щоб зберегти завдання, після запуску поверніться до попередньої версії його сторінки."
+
 msgid "A new description replaces this one."
 msgstr "Новий опис замінить цей."
 
@@ -8051,6 +8054,9 @@ msgstr "Зараз активно"
 
 msgid "Custom"
 msgstr "Власний"
+
+msgid "Custom activities"
+msgstr "Власні завдання"
 
 msgid "Custom activity"
 msgstr "Власне завдання"
@@ -24018,6 +24024,9 @@ msgstr "Запуск розкадрування"
 msgid "Storyboard settings"
 msgstr "Налаштування розкадрування"
 
+msgid "Storyboard settings: layout, style, and build all pages again"
+msgstr "Налаштування розкадрування: макет, стиль і повторне створення всіх сторінок"
+
 msgid "Storyboard splits them into parts, then lays out each one. Layout: {strategyName}."
 msgstr "«Розкадрування» ділить їх на частини, а потім розкладає кожну. Макет: {strategyName}."
 
@@ -28943,6 +28952,9 @@ msgstr "Буде замінено"
 
 msgid "Will most people read it on a phone?"
 msgstr "Більшість людей читатиме її на телефоні?"
+
+msgid "Will stop working"
+msgstr "Перестануть працювати"
 
 msgid "Windows"
 msgstr "Діапазони"

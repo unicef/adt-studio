@@ -3360,6 +3360,9 @@ msgstr "Një listë e navigueshme kapitujsh dhe seksionesh, që lexuesit dhe tek
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Një seksion i ri aktiviteti do të shtohet në faqen {anchorPageNumber} ({anchorPageId}). Agjenti mund të lexojë faqe të tjera të librit për të pasqyruar strukturën e tyre."
 
+msgid "A new build removes their script. To keep one, go back to its page's earlier version after the run."
+msgstr "Një ndërtim i ri e heq skriptin e tyre. Për të ruajtur një, kthehuni te versioni i mëparshëm i faqes së tij pas ekzekutimit."
+
 msgid "A new description replaces this one."
 msgstr "Një përshkrim i ri e zëvendëson këtë."
 
@@ -8052,6 +8055,9 @@ msgstr "Aktiv aktualisht"
 
 msgid "Custom"
 msgstr "I personalizuar"
+
+msgid "Custom activities"
+msgstr "Aktivitetet e personalizuara"
 
 msgid "Custom activity"
 msgstr "Aktivitet i personalizuar"
@@ -24019,6 +24025,9 @@ msgstr "Ekzekutimi i Storyboard-it"
 msgid "Storyboard settings"
 msgstr "Cilësimet e storyboard-it"
 
+msgid "Storyboard settings: layout, style, and build all pages again"
+msgstr "Cilësimet e Storyboard: paraqitja, stili dhe rindërtimi i të gjitha faqeve"
+
 msgid "Storyboard splits them into parts, then lays out each one. Layout: {strategyName}."
 msgstr "Storyboard-i i ndan në pjesë, pastaj faqos secilën. Paraqitja: {strategyName}."
 
@@ -28944,6 +28953,9 @@ msgstr "Do të zëvendësohet"
 
 msgid "Will most people read it on a phone?"
 msgstr "A do ta lexojnë shumica në telefon?"
+
+msgid "Will stop working"
+msgstr "Nuk do të funksionojnë më"
 
 msgid "Windows"
 msgstr "Dritaret"

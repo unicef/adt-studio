@@ -33,7 +33,7 @@ import {
 import { hasStepOverrides, restoreStepDefaults } from "./restoreDefaults"
 import { SettingsFooter } from "./SettingsFooter"
 import { SettingsHeader } from "./SettingsHeader"
-import { settingsOpener } from "./settingsOpener"
+import { focusOpener, settingsOpener, STORYBOARD_SETTINGS_BUTTON_ID } from "./settingsOpener"
 import { SettingsTabs } from "./SettingsTabs"
 import { defaultDialogTab, isDialogTab, stepDialogLevels } from "./stepLevels"
 
@@ -216,9 +216,10 @@ function DialogFrame({ label, slug, tab, onClose, onSelectTab, rerun, output }: 
             }}
             onCloseAutoFocus={(event) => {
               const opener = openerRef.current
-              if (!opener?.isConnected) return
+              const id = opener?.id || (slug === "storyboard" ? STORYBOARD_SETTINGS_BUTTON_ID : "")
+              if (!opener?.isConnected && !id) return
               event.preventDefault()
-              opener.focus()
+              focusOpener(opener, id)
             }}
             // The editor's own widgets use Escape; only close from outside it.
             onEscapeKeyDown={(event) => {
