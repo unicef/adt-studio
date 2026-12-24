@@ -41,6 +41,7 @@ import { LayersTree } from "./canvas/editing/layers/LayersTree"
 import { useCanvasLock } from "./canvas/editing/useCanvasLock"
 import { StoryboardLeaveGuard } from "./canvas/editing/StoryboardLeaveGuard"
 import { CanvasSaveBar } from "./canvas/editing/CanvasSaveBar"
+import { ImportedPagesNote } from "./canvas/ImportedPagesNote"
 import { StoryboardToolsProvider } from "./canvas/tools/StoryboardToolsContext"
 import { HtmlSourcePanel } from "./canvas/tools/HtmlSourcePanel"
 import { GenerateActivityStatus } from "./canvas/tools/GenerateActivityStatus"
@@ -261,6 +262,7 @@ export function PipelineWorkspace({
           )}
 
         <main id="pipeline-canvas" tabIndex={-1} aria-label={t`Page canvas`} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
+        {storyboardRun.imported && <ImportedPagesNote />}
         <div
           data-chrome="center"
           className={cn(

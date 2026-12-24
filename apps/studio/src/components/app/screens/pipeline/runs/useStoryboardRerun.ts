@@ -20,7 +20,9 @@ export function useStoryboardRerun(label: string): StageRerun {
 
   const hasRendering = (pages ?? []).some((page) => page.hasRendering)
 
-  const disabledReason = !storyboard.hasSections
+  const disabledReason = storyboard.imported
+    ? t`${getStageLabelI18n("storyboard")} cannot be regenerated while imported HTML is this project's source.`
+    : !storyboard.hasSections
     ? t`Run ${getStageLabelI18n("sectioning")} first.`
     : !storyboard.hasProvider
       ? t`Connect an AI provider to run storyboard.`

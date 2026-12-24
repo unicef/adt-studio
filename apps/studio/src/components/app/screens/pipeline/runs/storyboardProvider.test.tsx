@@ -8,7 +8,7 @@ import { usePageRetry } from "./usePageRetry"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 
 /** Develop runs Storyboard with any configured AI provider (useBookStructuredTextAvailability), not only OpenAI. */
-const mocks = vi.hoisted(() => ({ provider: { value: true }, skipped: new Set<string>(), resumePages: vi.fn(), toastError: vi.fn(), reRenderPage: vi.fn(() => Promise.resolve({})) }))
+const mocks = vi.hoisted(() => ({ book: {} as { workingSource?: string }, provider: { value: true }, skipped: new Set<string>(), resumePages: vi.fn(), toastError: vi.fn(), reRenderPage: vi.fn(() => Promise.resolve({})) }))
 
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((out, part, i) => out + part + (i < values.length ? String(values[i]) : ""), "") }),
@@ -19,6 +19,7 @@ vi.mock("@/hooks/use-api-key", () => ({
   useApiKey: () => ({ apiKey: "", hasApiKey: false }),
   useBookStructuredTextAvailability: () => mocks.provider.value,
 }))
+vi.mock("@/hooks/use-books", () => ({ useBook: () => ({ data: mocks.book }) }))
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ data: [{ pageId: "pg001", sectionCount: 2 }], isLoading: false }) }))
 vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ stageState: () => "done", skippedPageIds: mocks.skipped, resumePages: mocks.resumePages }) }))
 vi.mock("@/hooks/use-book-tasks", () => ({ useBookTasks: () => ({ tasks: [] }), bookTasksKey: () => ["tasks"] }))
@@ -103,4 +104,12 @@ it("says in the person's words why a rebuild failed, never the server's own text
   const { result } = renderHook(() => usePageRebuild("raven"))
   await act(async () => result.current.rebuild(["pg002"]))
   expect(mocks.toastError).toHaveBeenCalledWith("Rebuilding the pages failed.")
+})
+
+it("never runs Storyboard over an imported ADT's own pages", () => {
+  mocks.book = { workingSource: "imported-adt" }
+  const { result } = renderHook(() => useStoryboardRun("raven"))
+  expect(result.current).toMatchObject({ imported: true, canRun: false })
+  mocks.book = {}
+  expect(renderHook(() => useStoryboardRun("raven")).result.current).toMatchObject({ imported: false, canRun: true })
 })
