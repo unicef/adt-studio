@@ -14,6 +14,9 @@ import {
   SettingsCard,
   SettingsField,
 } from "./ui/SettingsCard"
+import { guideTextId } from "./guides/guide"
+import { SettingGuide } from "./guides/SettingGuide"
+import { highlightingGuide } from "./guides/content/speech"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
@@ -202,12 +205,13 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
 
   const highlightingOptions = useMemo(
     () => [
-      { value: "sentence" as const, label: t`Per sentence` },
+      { value: "sentence" as const, label: t`Per sentence`, describedBy: guideTextId(highlightingGuide, "sentence") },
       {
         value: "word" as const,
         label: t`Per word`,
         disabled: wordHighlightingUnavailable,
-        disabledHint: t`Needs an OpenAI API key (OpenAI Whisper aligns words with the audio). Add one in Settings → AI providers to enable it. Meanwhile, regenerated audio is highlighted per sentence; word timings already calculated are kept for unchanged audio.`,
+        // The guide beside the setting says why it is unavailable.
+        describedBy: guideTextId(highlightingGuide, "word"),
       },
     ],
     [t, wordHighlightingUnavailable],
@@ -269,27 +273,29 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
       )}
 
       <SettingsCard>
-        <SettingsField
-          label={<Trans>Highlighting</Trans>}
-          hint={
-            effectiveWordHighlighting ? (
-              <Trans>
-                Highlights each word as it is read. Takes a little longer to
-                create.
-              </Trans>
-            ) : (
-              <Trans>Highlights the sentence being read.</Trans>
-            )
-          }
-        >
-          <SegmentedControl
-            options={highlightingOptions}
-            value={effectiveWordHighlighting ? "word" : "sentence"}
-            onValueChange={(value) =>
-              handleHighlightingToggle(value === "word")
+        <SettingGuide guide={highlightingGuide} value={effectiveWordHighlighting ? "word" : "sentence"} unavailable={wordHighlightingUnavailable ? { word: <Trans>Needs an OpenAI API key. Add one in Settings → AI providers.</Trans> } : undefined}>
+          <SettingsField
+            label={<Trans>Highlighting</Trans>}
+            hint={
+              effectiveWordHighlighting ? (
+                <Trans>
+                  Highlights each word as it is read. Takes a little longer to
+                  create.
+                </Trans>
+              ) : (
+                <Trans>Highlights the sentence being read.</Trans>
+              )
             }
-          />
-        </SettingsField>
+          >
+            <SegmentedControl
+              options={highlightingOptions}
+              value={effectiveWordHighlighting ? "word" : "sentence"}
+              onValueChange={(value) =>
+                handleHighlightingToggle(value === "word")
+              }
+            />
+          </SettingsField>
+        </SettingGuide>
       </SettingsCard>
 
       {SHOW_VOICES_ACCENTS_CARD && (

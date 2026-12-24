@@ -94,6 +94,9 @@ msgstr "“{title}” u përditësua për lexuesit"
 msgid "\"A landscape forged by fire.\""
 msgstr "\"Një peizazh i formuar nga zjarri.\""
 
+msgid "\"Book's headings\" found none in {partsText}."
+msgstr "“Titujt e librit” nuk gjeti asnjë në {partsText}."
+
 msgid "“Compare with PDF” keeps it open beside the page"
 msgstr "“Krahaso me PDF-në” e mban të hapur pranë faqes"
 
@@ -124,8 +127,8 @@ msgstr "Rreshtat \"Konfiguro qasjen te AI\" në gjendjet e gabimit: kontrollo me
 msgid "\"Three added, not run yet\": the dock shows the three outputs outlined in their colors."
 msgstr "\"Tre të shtuara, ende të pa ekzekutuara\": doku shfaq tre rezultatet të konturuara me ngjyrat e tyre."
 
-msgid "\"Use the book's headings\" found none in {partsText}."
-msgstr "“Përdor titujt e librit” nuk gjeti asnjë në {partsText}."
+#~ msgid "\"Use the book's headings\" found none in {partsText}."
+#~ msgstr "“Përdor titujt e librit” nuk gjeti asnjë në {partsText}."
 
 #. placeholder {0}: connection.latest_version
 msgid "({0} ready to install)"
@@ -1380,6 +1383,9 @@ msgstr "{count, plural, one {një kuti teksti} other {# kuti teksti}}"
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {një fushë teksti} other {# fusha teksti}}"
 
+msgid "{count, plural, one {Adds # language} other {Adds # languages}}"
+msgstr "{count, plural, one {Shton # gjuhë} other {Shton # gjuhë}}"
+
 msgid "{count, plural, one {Describing # more picture…} other {Describing # more pictures…}}"
 msgstr "{count, plural, one {Duke përshkruar edhe # figurë…} other {Duke përshkruar edhe # figura…}}"
 
@@ -1550,6 +1556,9 @@ msgstr "{elapsed}s"
 
 msgid "{entries, plural, one {# block} other {# blocks}}"
 msgstr "{entries, plural, one {# bllok} other {# blloqe}}"
+
+msgid "{every, plural, one {Every # page} other {Every # pages}}"
+msgstr "{every, plural, one {Çdo # faqe} other {Çdo # faqe}}"
 
 msgid "{every, plural, one {one after every page} other {one every # pages}}"
 msgstr "{every, plural, one {një pas çdo faqeje} other {një çdo # faqe}}"
@@ -1937,6 +1946,12 @@ msgstr "{pageName}, {kind}: nuk është në libër"
 #. placeholder {0}: toyCounts.join(", ")
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName}: {0}. Vetëm një pamje paraprake: asgjë nuk ruhet derisa të ekzekutosh."
+
+msgid "{pages, plural, one {A book with # page gets one quiz, at the end.} other {A book with # pages gets one quiz, at the end.}}"
+msgstr "{pages, plural, one {Një libër me # faqe merr një kuiz, në fund.} other {Një libër me # faqe merr një kuiz, në fund.}}"
+
+msgid "{pages, plural, one {A book with # page} other {A book with # pages}} gets {quizzes, plural, one {about # quiz} other {about # quizzes}}."
+msgstr "{pages, plural, one {Një libër me # faqe} other {Një libër me # faqe}} merr {quizzes, plural, one {rreth # kuiz} other {rreth # kuize}}."
 
 msgid "{pages} checked"
 msgstr "{pages} të kontrolluara"
@@ -2334,6 +2349,9 @@ msgstr "{total, plural, one {# varg} other {# vargje}} · të gjitha të përkth
 
 msgid "{total, plural, one {# string} other {# strings}} · book language"
 msgstr "{total, plural, one {# varg} other {# vargje}} · gjuha e librit"
+
+msgid "{total, plural, one {The one page} other {All # pages}}"
+msgstr "{total, plural, one {E vetmja faqe} other {Të gjitha # faqet}}"
 
 msgid "{total} here"
 msgstr "{total} këtu"
@@ -3052,6 +3070,9 @@ msgstr "Mungon një regjistrim historik; ai nuk mund të rindërtohet në mënyr
 msgid "A language is required so downstream stages can localize the book."
 msgstr "Kërkohet një gjuhë që fazat e mëvonshme të mund ta lokalizojnë librin."
 
+msgid "A large picture with the text on top of it."
+msgstr "Një figurë e madhe me tekstin sipër saj."
+
 msgid "A large picture with the text on top of it. AI matches the style of the original book."
 msgstr "Një figurë e madhe me tekstin sipër saj. AI ndjek stilin e librit origjinal."
 
@@ -3740,6 +3761,9 @@ msgstr "Shto Imazh"
 msgid "Add language"
 msgstr "Shto gjuhë"
 
+msgid "Add many at once. Each video plays on the part of the book you match it to."
+msgstr "Shto shumë njëherësh. Çdo video luhet në pjesën e librit me të cilën e lidh."
+
 msgid "Add more space between paragraphs"
 msgstr "Shto më shumë hapësirë mes paragrafëve"
 
@@ -3899,6 +3923,9 @@ msgstr "Udhëzim shtesë (opsional)"
 msgid "Additional terminology may be introduced in later sections. All terms are listed in the glossary appendix at the end of this document for quick reference."
 msgstr "Terminologji shtesë mund të prezantohet në seksionet e mëvonshme. Të gjithë termat janë listuar në shtojcën e fjalorëzimit në fund të këtij dokumenti për referencë të shpejtë."
 
+msgid "Adds {names}"
+msgstr "Shton: {names}"
+
 msgid "Adds a contents list to the book. You review the titles here after the run."
 msgstr "Shton një listë përmbajtjeje në libër. I rishikon titujt këtu pas ekzekutimit."
 
@@ -4023,6 +4050,9 @@ msgstr "Pas"
 #. placeholder {0}: quiz.afterPageId
 msgid "After {0}"
 msgstr "Pas {0}"
+
+msgid "After every page"
+msgstr "Pas çdo faqeje"
 
 msgid "After import"
 msgstr "Pas importimit"
@@ -4190,6 +4220,9 @@ msgstr "AI nuk është i sigurt"
 msgid "AI keeps each page whole unless it finds separate activities."
 msgstr "AI e mban çdo faqe të plotë, përveç kur gjen aktivitete të veçanta."
 
+msgid "AI lays out each page to match the original book."
+msgstr "AI e ndërton çdo faqe që t’i ngjajë librit origjinal."
+
 msgid "AI lays out images and text per section, matching the original book's design as closely as possible."
 msgstr "AI vendos imazhet dhe tekstin për çdo seksion, duke iu përshtatur sa më afër dizajnit origjinal të librit."
 
@@ -4198,6 +4231,9 @@ msgstr "AI i rregullon figurat dhe tekstin e çdo faqeje që të ngjajnë sa më
 
 msgid "AI model"
 msgstr "Modeli i AI-së"
+
+msgid "AI only"
+msgstr "Vetëm AI"
 
 msgid "AI overlay"
 msgstr "Mbivendosje AI"
@@ -4292,6 +4328,9 @@ msgstr "AI e përktheu çdo tekst të librit në secilën gjuhë që zgjodhe. Zg
 
 msgid "AI translates, you review"
 msgstr "AI përkthen, ti rishikon"
+
+msgid "AI turns each heading into a short, clear title."
+msgstr "AI e kthen çdo titull të librit në një titull të shkurtër e të qartë."
 
 msgid "AI writes, you review"
 msgstr "AI shkruan, ti rishikon"
@@ -4940,6 +4979,9 @@ msgstr "Modeli i asistentit u ruajt"
 msgid "at least {storage}"
 msgstr "të paktën {storage}"
 
+msgid "At the end of the book"
+msgstr "Në fund të librit"
+
 msgid "Attach an image variable"
 msgstr "Bashkëngjit një variabël imazhi"
 
@@ -5000,6 +5042,9 @@ msgstr "Autorët"
 
 msgid "Auto"
 msgstr "Automatik"
+
+msgid "Auto keeps charts and labeled pictures whole. Text only turns their words into text. All keeps colored boxes as pictures too."
+msgstr "“Automatik” i mban të plota grafikët dhe figurat me etiketa. “Vetëm tekst” i kthen fjalët e tyre në tekst. “Të gjitha” i mban si figura edhe kutitë me ngjyra."
 
 msgid "Auto keeps charts, labeled images, and complex infographics together while leaving headings, callouts, and conventional tables for accessible HTML."
 msgstr "Modaliteti Auto i mban së bashku grafikët, imazhet me etiketa dhe infografikat komplekse, ndërsa titujt, kutitë e veçuara dhe tabelat e zakonshme i lë për HTML të qasshme."
@@ -5538,6 +5583,9 @@ msgstr "Lista për gjithë librin"
 msgid "Book: {pageCount} pages"
 msgstr "Libri: {pageCount} faqe"
 
+msgid "Book's headings"
+msgstr "Titujt e librit"
+
 msgid "Books"
 msgstr "Libra"
 
@@ -5770,6 +5818,9 @@ msgstr "Buton"
 msgid "By"
 msgstr "Nga"
 
+msgid "By activity"
+msgstr "Sipas aktivitetit"
+
 msgid "By hand"
 msgstr "Me dorë"
 
@@ -5954,8 +6005,8 @@ msgstr "Ndrysho"
 msgid "Change and send"
 msgstr "Ndrysho dhe dërgo"
 
-msgid "Change how text is simplified in <0>Advanced settings</0>. After it runs, you can edit each paragraph in this step."
-msgstr "Ndrysho mënyrën si thjeshtohet teksti te <0>Cilësimet e avancuara</0>. Pasi të ekzekutohet, mund ta redaktosh çdo paragraf në këtë hap."
+#~ msgid "Change how text is simplified in <0>Advanced settings</0>. After it runs, you can edit each paragraph in this step."
+#~ msgstr "Ndrysho mënyrën si thjeshtohet teksti te <0>Cilësimet e avancuara</0>. Pasi të ekzekutohet, mund ta redaktosh çdo paragraf në këtë hap."
 
 msgid "Change how you share"
 msgstr "Ndrysho mënyrën si ndan"
@@ -6095,6 +6146,15 @@ msgstr "Personazhet ose ngjarjet shkojnë nga një fillim drejt një fundi."
 
 msgid "Chart / Graph"
 msgstr "Tabelë / Grafik"
+
+msgid "Charts and colored boxes all stay pictures, with their words inside."
+msgstr "Grafikët dhe kutitë me ngjyra mbeten figura, me fjalët brenda."
+
+msgid "Charts and figures"
+msgstr "Grafikë dhe figura"
+
+msgid "Charts stay whole, as pictures. Text in colored boxes becomes normal text."
+msgstr "Grafikët mbeten të plotë, si figura. Teksti në kutitë me ngjyra bëhet tekst i zakonshëm."
 
 msgid "Check"
 msgstr "Kontrolli"
@@ -6458,6 +6518,9 @@ msgstr "Pastro kërkimin"
 msgid "Clear search and filters"
 msgstr "Pastro kërkimin dhe filtrat"
 
+msgid "Clear sentences with more detail."
+msgstr "Fjali të qarta, me më shumë hollësi."
+
 msgid "Clear the filters"
 msgstr "Pastro filtrat"
 
@@ -6631,6 +6694,9 @@ msgstr "Mbledh të gjithë tekstin e përkthyeshëm në një katalog të vetëm.
 
 msgid "Color"
 msgstr "Ngjyrë"
+
+msgid "Color contrast"
+msgstr "Kontrasti i ngjyrave"
 
 msgid "color-contrast"
 msgstr "kontrast-ngjyre"
@@ -6958,8 +7024,8 @@ msgstr "Hyrjet e tabelës së përmbajtjes"
 msgid "Contents list"
 msgstr "Lista e përmbajtjes"
 
-msgid "Contents style"
-msgstr "Stili i përmbajtjes"
+#~ msgid "Contents style"
+#~ msgstr "Stili i përmbajtjes"
 
 msgid "Context"
 msgstr "Konteksti"
@@ -8471,11 +8537,17 @@ msgstr "Çdo faqe ndahet në pjesë, që leximi dhe ushtrimet të trajtohen veç
 msgid "Each page kept whole"
 msgstr "Çdo faqe e plotë"
 
+msgid "Each page looks exactly like the PDF. Easy Read and added languages may not work well."
+msgstr "Çdo faqe duket njësoj si në PDF. Easy Read dhe gjuhët e shtuara mund të mos funksionojnë mirë."
+
 msgid "Each page looks exactly like the printed book."
 msgstr "Çdo faqe duket njësoj si libri i shtypur."
 
 msgid "Each page reads as one piece."
 msgstr "Çdo faqe lexohet si një e tërë."
+
+msgid "Each page says which language it is in."
+msgstr "Çdo faqe tregon në cilën gjuhë është."
 
 msgid "Each page shows its parts here once it is split."
 msgstr "Çdo faqe tregon këtu pjesët e saj sapo ndahet."
@@ -8509,6 +8581,9 @@ msgstr "Çdo pjesë bëhet një faqe që përshtatet me çdo ekran."
 
 msgid "Each part of the book can have one sign language video. Upload your videos, then put each one on its page. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
 msgstr "Çdo pjesë e librit mund të ketë një video në gjuhën e shenjave. Ngarko videot, pastaj vendos secilën në faqen e saj. Lexuesit e shohin në një luajtës të vogël pranë atij pasazhi. Një video që nuk është në një faqe nuk arrin kurrë në libër."
+
+msgid "Each PDF page stays on its own."
+msgstr "Çdo faqe e PDF-së mbetet më vete."
 
 msgid "Each person converts their part in ADT Studio; you merge the finished parts back into this book."
 msgstr "Secili konverton pjesën e vet në ADT Studio; ju i bashkoni pjesët e përfunduara përsëri në këtë libër."
@@ -8560,6 +8635,9 @@ msgstr "Çdo fjalë dhe përkufizimi i saj."
 
 msgid "Each word lights up as it is read."
 msgstr "Çdo fjalë ndriçohet ndërsa lexohet."
+
+msgid "Each word lights up as it is read. Takes a little longer to create."
+msgstr "Çdo fjalë ndriçohet kur lexohet. Krijimi zgjat pak më shumë."
 
 msgid "Earlier"
 msgstr "Më i hershëm"
@@ -9072,6 +9150,9 @@ msgstr "Çdo imazh këtu ka një përshkrim."
 msgid "Every image is described"
 msgstr "Çdo imazh është përshkruar"
 
+msgid "Every important idea and name, places too."
+msgstr "Çdo ide dhe emër i rëndësishëm, edhe vendet."
+
 msgid "Every important idea and name."
 msgstr "Çdo ide dhe emër i rëndësishëm."
 
@@ -9156,6 +9237,9 @@ msgstr "Çdo figurë merr një përshkrim që lexuesit mund ta dëgjojnë."
 
 msgid "Every picture has a description."
 msgstr "Çdo figurë ka përshkrim."
+
+msgid "Every picture that matters has a description."
+msgstr "Çdo figurë e rëndësishme ka një përshkrim."
 
 msgid "Every section has a video"
 msgstr "Çdo seksion ka një video"
@@ -9291,6 +9375,9 @@ msgstr "Gjithçka është gati për të ndërtuar storyboard-in"
 
 msgid "Everything rearranges into one easy column."
 msgstr "Gjithçka rirenditet në një kolonë të vetme e të lehtë."
+
+msgid "Everything sits inside a named area of the page."
+msgstr "Gjithçka ndodhet brenda një zone të faqes me emër."
 
 msgid "Everything was installed, but Cloudflare sometimes takes a minute to switch on a brand-new web address. Wait a moment and try again."
 msgstr "Gjithçka u instalua, por Cloudflare ndonjëherë merr një minutë për të aktivizuar një adresë të re interneti. Prisni një moment dhe provoni përsëri."
@@ -9514,8 +9601,11 @@ msgstr "Nxjerr nuk mbajti asnjë imazh."
 msgid "Extract Preview"
 msgstr "Pamje paraprake e nxjerrjes"
 
-msgid "Extract read every page in this range and found nothing to keep. Check the page range on the left, then read the PDF again."
-msgstr "Nxjerr lexoi çdo faqe në këtë interval dhe nuk gjeti asgjë për të mbajtur. Kontrollo intervalin e faqeve majtas, pastaj lexo PDF-në sërish."
+msgid "Extract read every page in this range and found nothing to keep. Check \"Pages to read\" on the left, then read the PDF again."
+msgstr "Nxjerr lexoi çdo faqe në këtë interval dhe nuk gjeti asgjë për të mbajtur. Kontrollo “Faqet për t’u lexuar” majtas, pastaj lexo PDF-në sërish."
+
+#~ msgid "Extract read every page in this range and found nothing to keep. Check the page range on the left, then read the PDF again."
+#~ msgstr "Nxjerr lexoi çdo faqe në këtë interval dhe nuk gjeti asgjë për të mbajtur. Kontrollo intervalin e faqeve majtas, pastaj lexo PDF-në sërish."
 
 msgid "Extract reads the text, the pictures and how each page is built."
 msgstr "Nxjerrja lexon tekstin, figurat dhe si është ndërtuar çdo faqe."
@@ -9838,6 +9928,10 @@ msgstr "Gjen imazhet që përmbajnë më shumë se një figurë."
 msgid "Finds the edges to crop around each picture."
 msgstr "Gjen skajet për t'u prerë rreth çdo figure."
 
+msgctxt "result of an accessibility check"
+msgid "Fine"
+msgstr "Në rregull"
+
 msgid "fine to leave out"
 msgstr "mund të lihet jashtë"
 
@@ -10036,6 +10130,10 @@ msgstr "Fontet u rivendosën në parazgjedhje."
 msgid "Fonts successfully uploaded."
 msgstr "Fontet u ngarkuan me sukses."
 
+msgctxt "the bottom part of a web page"
+msgid "Footer"
+msgstr "Fundi i faqes"
+
 msgid "for"
 msgstr "për"
 
@@ -10173,6 +10271,9 @@ msgstr "Pamje paraprake e faqes burimore në madhësi të plotë."
 
 msgid "Full-width single column layout. Ideal for reference material, documentation, and dense technical content."
 msgstr "Paraqitje me kolonë të vetme me gjerësi të plotë. Ideale për material referues, dokumentacion dhe përmbajtje teknike të dendur."
+
+msgid "Full, technical descriptions."
+msgstr "Përshkrime të plota dhe teknike."
 
 msgid "Fully interactive"
 msgstr "Plotësisht interaktiv"
@@ -10501,6 +10602,135 @@ msgstr "Mirëdita"
 msgid "Good evening"
 msgstr "Mirëmbrëma"
 
+msgid "Good for <0>a few big checks</0>"
+msgstr "E mirë për <0>pak kontrolle të mëdha</0>"
+
+msgid "Good for <0>a lot of practice</0>"
+msgstr "E mirë për <0>shumë ushtrim</0>"
+
+msgid "Good for <0>a picture on every page</0>"
+msgstr "E mirë për <0>një figurë në çdo faqe</0>"
+
+msgid "Good for <0>a quick try before the full book</0>"
+msgstr "E mirë për <0>një provë të shpejtë para librit të plotë</0>"
+
+msgid "Good for <0>a voice with the right accent</0>"
+msgstr "E mirë për <0>një zë me theksin e duhur</0>"
+
+msgid "Good for <0>any book, kept simple</0>"
+msgstr "E mirë për <0>çdo libër, thjesht</0>"
+
+msgid "Good for <0>books with a strong design</0>"
+msgstr "E mirë për <0>libra me dizajn të fortë</0>"
+
+msgid "Good for <0>books with clear headings</0>"
+msgstr "E mirë për <0>libra me tituj të qartë</0>"
+
+msgid "Good for <0>books with many new words</0>"
+msgstr "E mirë për <0>libra me shumë fjalë të reja</0>"
+
+msgid "Good for <0>boxes you want kept as designed</0>"
+msgstr "E mirë për <0>kuti që do t’i mbash siç janë</0>"
+
+msgid "Good for <0>checking the whole book</0>"
+msgstr "E mirë për <0>kontrollin e gjithë librit</0>"
+
+msgid "Good for <0>college and adult readers</0>"
+msgstr "E mirë për <0>lexues universitarë dhe të rritur</0>"
+
+msgid "Good for <0>deaf readers who sign</0>"
+msgstr "E mirë për <0>lexues të shurdhër që përdorin gjuhën e shenjave</0>"
+
+msgid "Good for <0>following along word by word</0>"
+msgstr "E mirë për <0>ndjekjen fjalë për fjalë</0>"
+
+msgid "Good for <0>getting the audio sooner</0>"
+msgstr "E mirë për <0>ta marrë audion më shpejt</0>"
+
+msgid "Good for <0>jumping between headings</0>"
+msgstr "E mirë për <0>kalimin nga një titull te tjetri</0>"
+
+msgid "Good for <0>keeping science or local words</0>"
+msgstr "E mirë për <0>ruajtjen e fjalëve shkencore ose vendore</0>"
+
+msgid "Good for <0>kindergarten to 5th grade</0>"
+msgstr "E mirë për <0>kopshtin deri në klasën e 5-të</0>"
+
+msgid "Good for <0>leaving out names or easy words</0>"
+msgstr "E mirë për <0>lënien jashtë të emrave ose fjalëve të lehta</0>"
+
+msgid "Good for <0>long or unclear headings</0>"
+msgstr "E mirë për <0>tituj të gjatë ose të paqartë</0>"
+
+msgid "Good for <0>longer texts</0>"
+msgstr "E mirë për <0>tekste më të gjata</0>"
+
+msgid "Good for <0>making the full book</0>"
+msgstr "E mirë për <0>krijimin e librit të plotë</0>"
+
+msgid "Good for <0>maps, signs and labeled drawings</0>"
+msgstr "E mirë për <0>harta, tabela dhe vizatime me etiketa</0>"
+
+msgid "Good for <0>matching the printed book</0>"
+msgstr "E mirë për <0>përputhjen me librin e shtypur</0>"
+
+msgid "Good for <0>middle and high school</0>"
+msgstr "E mirë për <0>shkollën e mesme të ulët dhe të lartë</0>"
+
+msgid "Good for <0>most schoolbooks</0>"
+msgstr "E mirë për <0>shumicën e librave shkollorë</0>"
+
+msgid "Good for <0>names, tone and words to use</0>"
+msgstr "E mirë për <0>emra, ton dhe fjalë për t’u përdorur</0>"
+
+msgid "Good for <0>one important part of the book</0>"
+msgstr "E mirë për <0>një pjesë të rëndësishme të librit</0>"
+
+msgid "Good for <0>PDFs where pages stand alone</0>"
+msgstr "E mirë për <0>PDF ku faqet janë më vete</0>"
+
+msgid "Good for <0>picture books with little text</0>"
+msgstr "E mirë për <0>libra me figura dhe pak tekst</0>"
+
+msgid "Good for <0>printed books with facing pages</0>"
+msgstr "E mirë për <0>libra të shtypur me faqe përballë</0>"
+
+msgid "Good for <0>readers who can't see the picture</0>"
+msgstr "E mirë për <0>lexues që nuk e shohin figurën</0>"
+
+msgid "Good for <0>readers with low vision</0>"
+msgstr "E mirë për <0>lexues me shikim të dobët</0>"
+
+msgid "Good for <0>regular checks</0>"
+msgstr "E mirë për <0>kontrolle të rregullta</0>"
+
+msgid "Good for <0>samples and review copies</0>"
+msgstr "E mirë për <0>mostra dhe kopje për shqyrtim</0>"
+
+msgid "Good for <0>schoolbooks and workbooks</0>"
+msgstr "E mirë për <0>libra shkollorë dhe fletore pune</0>"
+
+msgid "Good for <0>schoolbooks with charts</0>"
+msgstr "E mirë për <0>libra shkollorë me grafikë</0>"
+
+msgid "Good for <0>schoolbooks with exercises</0>"
+msgstr "E mirë për <0>libra shkollorë me ushtrime</0>"
+
+msgid "Good for <0>skipping straight to the content</0>"
+msgstr "E mirë për <0>kalimin drejt te përmbajtja</0>"
+
+msgid "Good for <0>storybooks</0>"
+msgstr "E mirë për <0>libra me tregime</0>"
+
+msgid "Good for <0>the key ideas only</0>"
+msgstr "E mirë për <0>vetëm idetë kryesore</0>"
+
+msgid "Good for <0>translating words on charts</0>"
+msgstr "E mirë për <0>përkthimin e fjalëve në grafikë</0>"
+
+msgid "Good for <0>words your class must learn</0>"
+msgstr "E mirë për <0>fjalë që klasa jote duhet t’i mësojë</0>"
+
 msgid "Good morning"
 msgstr "Mirëmëngjes"
 
@@ -10525,8 +10755,8 @@ msgstr "Modelet GPT për detyrat e linjës."
 msgid "GPT-5, GPT-4o & the Responses API."
 msgstr "GPT-5, GPT-4o dhe Responses API."
 
-msgid "Grade level"
-msgstr "Niveli i klasës"
+#~ msgid "Grade level"
+#~ msgstr "Niveli i klasës"
 
 msgid "Grade Level"
 msgstr "Niveli Shkollor"
@@ -10645,6 +10875,9 @@ msgstr "Niveli i titullit 5"
 
 msgid "Heading level 6"
 msgstr "Niveli i titullit 6"
+
+msgid "Heading levels never skip a step: 1, then 2, then 3."
+msgstr "Nivelet e titujve nuk kapërcejnë asnjë hap: 1, pastaj 2, pastaj 3."
 
 msgid "Headings"
 msgstr "Titujt"
@@ -10926,6 +11159,9 @@ msgstr "Sa nga ky libër dëshironi të përpunoni?"
 msgid "How numbers and short forms are spelled out per language."
 msgstr "Si shkruhen me fjalë numrat dhe shkurtimet për çdo gjuhë."
 
+msgid "How often"
+msgstr "Sa shpesh"
+
 msgid "How quizzes work"
 msgstr "Si funksionojnë kuizet"
 
@@ -10974,6 +11210,9 @@ msgstr "Si duken faqet"
 msgid "How the table of contents works"
 msgstr "Si funksionon tabela e përmbajtjes"
 
+msgid "How the text is simplified"
+msgstr "Si thjeshtohet teksti"
+
 msgid "How the voice should sound, with extra notes per language."
 msgstr "Si duhet të tingëllojë zëri, me shënime shtesë për çdo gjuhë."
 
@@ -10991,6 +11230,9 @@ msgstr "Si të shtohen kuizet"
 
 msgid "How to fix it"
 msgstr "Si ta rregullosh"
+
+msgid "How to split"
+msgstr "Si të ndahet"
 
 msgid "How to split pages"
 msgstr "Si të ndahen faqet"
@@ -11945,6 +12187,9 @@ msgstr "U bashkua <0/>"
 msgid "Joined into one part"
 msgstr "U bashkua në një pjesë"
 
+msgid "Joins facing pages, like 2 and 3. The first page stays alone."
+msgstr "Bashkon faqet përballë, si 2 dhe 3. Faqja e parë mbetet vetëm."
+
 msgid "Joins your book once a video is uploaded."
 msgstr "Futet në librin tënd sapo të ngarkohet një video."
 
@@ -12117,6 +12362,9 @@ msgstr "E mban çdo faqe saktësisht si në PDF, me figurat dhe tekstin në vend
 
 msgid "Keeps running so you can watch it move"
 msgstr "Vazhdon të ekzekutohet që ta shohësh duke lëvizur"
+
+msgid "Keeps the headings as they are in the book."
+msgstr "I mban titujt siç janë në libër."
 
 msgid "Keeps the page as one section by default, but intelligently splits when it detects multiple distinct activities - such as a mix of multiple-choice, open-ended, and sorting exercises on the same page. Best for textbooks with varied exercises."
 msgstr "Mban faqen si një seksion si parazgjedhje, por ndan me inteligjencë kur zbulon aktivitete të shumta të dallueshme - si një kombinim pyetjesh me zgjedhje të shumëfishta, të hapura dhe ushtrime renditjeje në të njëjtën faqe. Më i miri për tekstet shkollore me ushtrime të ndryshme."
@@ -13056,6 +13304,10 @@ msgstr "E bërë jashtë ADT Studio dhe e mbajtur siç është."
 msgid "Made with AI"
 msgstr "Bërë me IA"
 
+msgctxt "the main part of a web page"
+msgid "Main"
+msgstr "Kryesorja"
+
 #. placeholder {0}: voices.primary.name
 msgid "Main · {0}"
 msgstr "Kryesor · {0}"
@@ -13837,6 +14089,9 @@ msgstr "Duhet së pari qasja në AI"
 msgid "Needs an OpenAI API key (OpenAI Whisper aligns words with the audio). Add one in Settings → AI providers to enable it. Meanwhile, regenerated audio is highlighted per sentence; word timings already calculated are kept for unchanged audio."
 msgstr "Kërkon një çelës API të OpenAI (OpenAI Whisper i përputh fjalët me audion). Shtoni një te Cilësime → Ofruesit e AI për ta aktivizuar. Ndërkohë, audioja e rigjeneruar theksohet sipas fjalisë; kohëzgjatjet e fjalëve të llogaritura tashmë ruhen për audion e pandryshuar."
 
+msgid "Needs an OpenAI API key. Add one in Settings → AI providers."
+msgstr "Kërkon një çelës API të OpenAI. Shto një te Cilësime → Ofruesit e AI."
+
 msgid "needs attention"
 msgstr "ka nevojë për vëmendje"
 
@@ -13878,6 +14133,9 @@ msgstr "Kurrë"
 
 msgid "Never run"
 msgstr "Kurrë i ekzekutuar"
+
+msgid "Never splits a page. With Find activities on, mixed exercises on one page may not work."
+msgstr "Nuk e ndan kurrë një faqe. Me “Gjej aktivitetet” aktiv, ushtrimet e përziera në një faqe mund të mos funksionojnë."
 
 msgid "Never-run stage"
 msgstr "Fazë e paekzekutuar kurrë"
@@ -14191,6 +14449,9 @@ msgstr "Nuk ka kopertinë të disponueshme"
 msgid "No data"
 msgstr "Nuk ka të dhëna"
 
+msgid "No description"
+msgstr "Pa përshkrim"
+
 msgid "No description available."
 msgstr "Nuk ka përshkrim në dispozicion."
 
@@ -14366,6 +14627,9 @@ msgstr "Asnjë element nuk kërkon vëmendje me këta filtra."
 msgid "No kind matches."
 msgstr "Asnjë lloj nuk përputhet."
 
+msgid "No language"
+msgstr "Pa gjuhë"
+
 msgid "No language has its own style yet."
 msgstr "Asnjë gjuhë nuk ka ende stilin e vet."
 
@@ -14425,6 +14689,9 @@ msgstr "Asnjë seksion që përputhet."
 
 msgid "No narration yet"
 msgstr "Ende nuk ka narracion"
+
+msgid "No note"
+msgstr "Pa shënim"
 
 msgid "No open comments. New ones land here first."
 msgstr "Nuk ka komente të hapura. Të rejat vijnë së pari këtu."
@@ -15035,6 +15302,9 @@ msgstr "Jo në faqe"
 msgid "Not on a page yet"
 msgstr "Ende jo në një faqe"
 
+msgid "Not picked"
+msgstr "E pazgjedhur"
+
 msgid "Not placed"
 msgstr "Pa faqe"
 
@@ -15098,6 +15368,10 @@ msgstr "Nuk u ruajt"
 
 msgid "Not saved: lab previews never change the book or start real runs"
 msgstr "Nuk ruhet: pamjet paraprake të lab nuk e ndryshojnë kurrë librin dhe nuk nisin ekzekutime reale"
+
+msgctxt "state of a choice in a setting"
+msgid "Not selected"
+msgstr "Jo e zgjedhur"
 
 msgid "Not signed in"
 msgstr "Nuk është hyrë"
@@ -15172,6 +15446,9 @@ msgstr "Shënime ({0})"
 #. placeholder {0}: notes.length
 msgid "Notes {0}"
 msgstr "Shënime {0}"
+
+msgid "Notes for the AI"
+msgstr "Shënime për AI-në"
 
 msgid "Notes for the AI (optional)"
 msgstr "Shënime për AI-në (opsionale)"
@@ -15394,6 +15671,9 @@ msgstr "Numër, fjalë ose faqe…"
 msgid "Numbers and dates"
 msgstr "Numra dhe data"
 
+msgid "Numbers and dates become words first, so the voice says them right. When off, it may say them wrong."
+msgstr "Numrat dhe datat kthehen më parë në fjalë, që zëri t’i thotë saktë. Kur është joaktiv, mund t’i thotë gabim."
+
 msgid "OAuth 2.0"
 msgstr "OAuth 2.0"
 
@@ -15544,6 +15824,9 @@ msgstr "Një nga skedarët e tij është i dëmtuar, ndaj ADT Studio ndaloi së 
 msgid "One or more pictures, no text to read."
 msgstr "Një ose më shumë figura, pa tekst për t'u lexuar."
 
+msgid "One part per page"
+msgstr "Një pjesë për faqe"
+
 msgid "One PDF page per screen"
 msgstr "Një faqe PDF për çdo ekran"
 
@@ -15552,6 +15835,9 @@ msgstr "Një për çdo figurë informuese"
 
 msgid "One per section"
 msgstr "Një për çdo seksion"
+
+msgid "One quiz about the pages you pick, placed where you choose."
+msgstr "Një kuiz për faqet që zgjedh, i vendosur ku të duash."
 
 msgid "One quiz at the end of the book."
 msgstr "Një kuiz në fund të librit."
@@ -15586,6 +15872,9 @@ msgstr "Një shkallë e vetme teksti për të gjithë librin. Nis nga madhësit�
 
 msgid "One tile"
 msgstr "Një pllakë"
+
+msgid "One video for each part"
+msgstr "Një video për çdo pjesë"
 
 msgid "One ZIP, up to 1 GiB"
 msgstr "Një ZIP, deri në 1 GiB"
@@ -15647,6 +15936,12 @@ msgstr "Vetëm rruga e librit mbetet në dok; ekstrat qëndrojnë pas një buton
 
 msgid "Only the book path stays in the dock; the extras open from one Extras button."
 msgstr "Vetëm rruga e librit mbetet në dok; shtesat hapen nga një buton Shtesa."
+
+msgid "Only the book's language"
+msgstr "Vetëm gjuha e librit"
+
+msgid "Only the most important words, often about one a page."
+msgstr "Vetëm fjalët më të rëndësishme, shpesh rreth një për faqe."
 
 msgid "Only the most important words."
 msgstr "Vetëm fjalët më të rëndësishme."
@@ -16112,6 +16407,9 @@ msgstr "Renditja e fjalëve: {0}"
 msgid "Ordering"
 msgstr "Radhitje"
 
+msgid "original"
+msgstr "origjinali"
+
 msgid "Original"
 msgstr "Origjinal"
 
@@ -16548,6 +16846,9 @@ msgstr "faqja {first}"
 msgid "Page {firstPage}"
 msgstr "Faqja {firstPage}"
 
+msgid "Page {from}"
+msgstr "Faqja {from}"
+
 msgid "Page {heroLast}"
 msgstr "Faqja {heroLast}"
 
@@ -16632,6 +16933,9 @@ msgstr "Faqja {start} është e zgjedhur."
 msgid "Page {start} of {numPages}"
 msgstr "Faqja {start} nga {numPages}"
 
+msgid "Page 1"
+msgstr "Faqja 1"
+
 msgid "Page 10"
 msgstr "Faqja 10"
 
@@ -16640,6 +16944,15 @@ msgstr "faqja 10 · 7 nyje"
 
 msgid "Page 10 · narration"
 msgstr "Faqja 10 · narracion"
+
+msgid "Page 12"
+msgstr "Faqja 12"
+
+msgid "Page 2"
+msgstr "Faqja 2"
+
+msgid "Page 3"
+msgstr "Faqja 3"
 
 msgid "Page 8 of 21"
 msgstr "Faqja 8 nga 21"
@@ -16677,6 +16990,9 @@ msgstr "Faqja e {0}"
 
 msgid "Page for {name}"
 msgstr "Faqja për {name}"
+
+msgid "Page grouping"
+msgstr "Grupimi i faqeve"
 
 msgid "Page Grouping"
 msgstr "Grupimi i faqeve"
@@ -16853,6 +17169,9 @@ msgstr "Faqet {start}–{end} janë të zgjedhura."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Faqet {start}–{end} nga {numPages}"
 
+msgid "Pages 2–3"
+msgstr "Faqet 2–3"
+
 msgid "Pages and images show up in the left rail as each page is extracted."
 msgstr "Faqet dhe imazhet shfaqen në kolonën e majtë sapo nxirret secila faqe."
 
@@ -16871,6 +17190,9 @@ msgstr "Faqet u nxorën — {0, plural, one {# faqe} other {# faqe}}"
 
 msgid "Pages have questions, blanks, matching or tick boxes for the reader."
 msgstr "Faqet kanë pyetje, vende bosh, ushtrime përputhjeje ose kuti për t'u shënuar nga lexuesi."
+
+msgid "Pages I pick"
+msgstr "Faqet që zgjedh"
 
 msgid "Pages in the full book"
 msgstr "Faqe në librin e plotë"
@@ -16919,6 +17241,9 @@ msgstr "Faqet nëpër të cilat kalojnë shigjetat"
 
 msgid "Pages to convert"
 msgstr "Faqet për t'u konvertuar"
+
+msgid "Pages to read"
+msgstr "Faqet për t’u lexuar"
 
 msgid "Pages to review"
 msgstr "Faqet për t'u shqyrtuar"
@@ -17000,6 +17325,15 @@ msgstr "Pjesa {0} · {1} · tekst dhe role"
 #. placeholder {2}: out ? words.leftOut : words.inBook
 msgid "Part {0}: {1}, {2}"
 msgstr "Pjesa {0}: {1}, {2}"
+
+msgid "Part {n}"
+msgstr "Pjesa {n}"
+
+msgid "Part 1"
+msgstr "Pjesa 1"
+
+msgid "Part 2"
+msgstr "Pjesa 2"
 
 msgid "Part details (part.json)"
 msgstr "Të dhënat e pjesës (part.json)"
@@ -17220,6 +17554,9 @@ msgstr "Zgjidh një lloj"
 msgid "Pick a language"
 msgstr "Zgjidh një gjuhë"
 
+msgid "Pick a language to translate the whole book."
+msgstr "Zgjidh një gjuhë për ta përkthyer gjithë librin."
+
 msgid "Pick a layout"
 msgstr "Zgjidh një paraqitje"
 
@@ -17337,6 +17674,9 @@ msgstr "Zgjidh ku të ndahet pjesa {0}"
 msgid "Pick which voice each language uses for narration, including regional accents."
 msgstr "Zgjidhni cilën zë përdor secila gjuhë për tregimin, duke përfshirë thekset rajonale."
 
+msgid "Picked"
+msgstr "E zgjedhur"
+
 msgid "Picking hard words"
 msgstr "Po zgjidhen fjalët e vështira"
 
@@ -17395,8 +17735,8 @@ msgstr "Përshkrim i figurës"
 msgid "Picture descriptions"
 msgstr "Përshkrimet e figurave"
 
-msgid "Picture descriptions, contrast, reading order, heading levels and the language of each page."
-msgstr "Përshkrimet e figurave, kontrasti, rendi i leximit, nivelet e titujve dhe gjuha e çdo faqeje."
+#~ msgid "Picture descriptions, contrast, reading order, heading levels and the language of each page."
+#~ msgstr "Përshkrimet e figurave, kontrasti, rendi i leximit, nivelet e titujve dhe gjuha e çdo faqeje."
 
 #. placeholder {0}: row.word
 msgid "Picture for {0}"
@@ -17500,6 +17840,9 @@ msgstr "Figura për t'u kontrolluar në këtë faqe"
 
 msgid "Pictures to translate"
 msgstr "Figurat për t'u përkthyer"
+
+msgid "Pictures you pick"
+msgstr "Figurat që zgjedh"
 
 msgid "Piece of a picture"
 msgstr "Pjesë e një figure"
@@ -17642,6 +17985,9 @@ msgstr "Përkufizime kërcyese aty ku mbështeten, plus faqe glosari të shfletu
 
 msgid "Popular"
 msgstr "Popullore"
+
+msgid "Portuguese"
+msgstr "Portugalisht"
 
 msgid "Portuguese (BR)"
 msgstr "Portugalisht (BR)"
@@ -17839,6 +18185,10 @@ msgstr "Me gjasë e drejtë"
 
 msgid "Probably right to leave out"
 msgstr "Me gjasë e drejtë të lihet jashtë"
+
+msgctxt "result of an accessibility check"
+msgid "Problem"
+msgstr "Problem"
 
 msgid "Problems to fix"
 msgstr "Problemet për t’u rregulluar"
@@ -18263,6 +18613,9 @@ msgstr "Kuizet · Pamja"
 msgid "Quizzes & glossary"
 msgstr "Kuize dhe fjalorth"
 
+msgid "Quizzes appear all through the book, evenly spaced."
+msgstr "Kuizet shfaqen në gjithë librin, në largësi të barabarta."
+
 msgid "Quizzes are being created. Wait for that to finish before adding a quiz."
 msgstr "Po krijohen kuize. Prit të mbarojë para se të shtosh një kuiz."
 
@@ -18556,6 +18909,9 @@ msgstr "Lexuesit u përgjigjen disa pyetjeve pas çdo pjese."
 msgid "Readers appear here once they open the link and give a name."
 msgstr "Lexuesit shfaqen këtu sapo të hapin lidhjen dhe të japin një emër."
 
+msgid "Readers can answer the exercises in the book. When off, they are only text to read."
+msgstr "Lexuesit mund t’u përgjigjen ushtrimeve në libër. Kur është joaktiv, janë vetëm tekst për t’u lexuar."
+
 msgid "Readers can jump to any chapter."
 msgstr "Lexuesit mund të kalojnë në çdo kapitull."
 
@@ -18714,6 +19070,9 @@ msgstr "Leximi"
 msgid "Reading and exercises on a page become separate parts, so each exercise can become an activity."
 msgstr "Leximi dhe ushtrimet e një faqeje bëhen pjesë të veçanta, që çdo ushtrim të bëhet aktivitet."
 
+msgid "Reading level"
+msgstr "Niveli i leximit"
+
 msgid "Reading order"
 msgstr "Rendi i leximit"
 
@@ -18783,8 +19142,14 @@ msgstr "Lexohet në"
 msgid "Reads like a web page; the text stays a comfortable size."
 msgstr "Lexohet si një faqe interneti; teksti mbetet në madhësi të rehatshme."
 
+msgid "Reads only these pages and skips the rest."
+msgstr "Lexon vetëm këto faqe dhe i kapërcen të tjerat."
+
 msgid "Reads the title, authors, publisher and language."
 msgstr "Lexon titullin, autorët, botuesin dhe gjuhën."
+
+msgid "Reads the whole PDF."
+msgstr "Lexon gjithë PDF-në."
 
 msgid "Reads your PDF and pulls out every page's text and pictures, so the rest of the book can be built from them."
 msgstr "Lexon PDF-në tënde dhe nxjerr tekstin dhe figurat e çdo faqeje, që pjesa tjetër e librit të ndërtohet prej tyre."
@@ -19162,6 +19527,9 @@ msgstr "Hiq këtë term që shtove"
 
 msgid "Remove type"
 msgstr "Hiq tipin"
+
+msgid "Remove watermarks"
+msgstr "Hiq filigranët"
 
 msgid "Remove Watermarks"
 msgstr "Hiq filigranët"
@@ -19908,6 +20276,9 @@ msgstr "Ekzekuto Glosariumin"
 
 msgid "Run Image Captions first — only captioned images appear in this list."
 msgstr "Ekzekuto Titujt e Imazheve së pari — vetëm imazhet me tituj shfaqen në këtë listë."
+
+msgid "Run Image descriptions first."
+msgstr "Ekzekuto më parë “Përshkrimet e imazheve”."
 
 msgid "Run Image descriptions first. Only pictures with a description can be chosen."
 msgstr "Ekzekuto fillimisht Përshkrimet e imazheve. Mund të zgjidhen vetëm figurat me përshkrim."
@@ -20810,6 +21181,9 @@ msgstr "Shiko më shumë"
 msgid "See more ({count})"
 msgstr "Shiko më shumë ({count})"
 
+msgid "See or change the AI instructions"
+msgstr "Shiko ose ndrysho udhëzimet e AI-së"
+
 #. placeholder {0}: page.pageNumber
 msgid "See page {0}"
 msgstr "Shiko faqen {0}"
@@ -20942,6 +21316,10 @@ msgstr "Zgjidhni deri në 5 faqe për t'i përdorur si referenca vizuale. LLM do
 
 msgid "selected"
 msgstr "i zgjedhur"
+
+msgctxt "state of a choice in a setting"
+msgid "Selected"
+msgstr "E zgjedhur"
 
 msgid "Selected Easy Read text is shared across sections. Updating it changes every referring section, including sections outside the current filter."
 msgstr "Teksti i zgjedhur për Lexim të lehtë ndahet mes disa seksioneve. Përditësimi i tij ndryshon çdo seksion që e përdor, përfshirë seksionet jashtë filtrit aktual."
@@ -21368,6 +21746,9 @@ msgstr "Alternativa të shkurtra teksti për figurat informuese, të lexuara nga
 
 msgid "Short, simple sentences for kindergarten through 5th grade."
 msgstr "Fjali të shkurtra dhe të thjeshta për klasën e parë deri në të pestën."
+
+msgid "Short, simple sentences."
+msgstr "Fjali të shkurtra e të thjeshta."
 
 msgid "Shorter sentences and everyday words. You check each simpler paragraph next to the original before it goes out."
 msgstr "Fjali më të shkurtra dhe fjalë të përditshme. E kontrolloni çdo paragraf të thjeshtuar pranë origjinalit para se të dalë."
@@ -22283,6 +22664,9 @@ msgstr "ndaj këtë seksion"
 msgid "Split, and {fixWords} is in the book"
 msgstr "Ndarë, dhe {fixWords} është në libër"
 
+msgid "Splits a page only when it mixes different kinds of exercise."
+msgstr "E ndan faqen vetëm kur përzien lloje të ndryshme ushtrimesh."
+
 msgid "Splits each page into headings, paragraphs and pictures, and sets the order they're read in."
 msgstr "E ndan çdo faqe në tituj, paragrafë dhe figura, dhe cakton rendin në të cilin lexohen."
 
@@ -22914,8 +23298,11 @@ msgstr "Tabela e përmbajtjes"
 msgid "Table of Contents"
 msgstr "Tabela e Përmbajtjes"
 
-msgid "Table of contents looked for the book's own headings in all {partsText} and found none. Pick \"Let AI write titles\", then create contents again."
-msgstr "Tabela e përmbajtjes kërkoi titujt e librit në të gjitha {partsText} dhe nuk gjeti asnjë. Zgjidh \"Lëre AI-në të shkruajë titujt\", pastaj krijo përmbajtjen sërish."
+#~ msgid "Table of contents looked for the book's own headings in all {partsText} and found none. Pick \"Let AI write titles\", then create contents again."
+#~ msgstr "Tabela e përmbajtjes kërkoi titujt e librit në të gjitha {partsText} dhe nuk gjeti asnjë. Zgjidh \"Lëre AI-në të shkruajë titujt\", pastaj krijo përmbajtjen sërish."
+
+msgid "Table of contents looked for the book's own headings in all {partsText} and found none. Pick \"Written by AI\", then create contents again."
+msgstr "Tabela e përmbajtjes kërkoi titujt e librit në të gjitha {partsText} dhe nuk gjeti asnjë. Zgjidh “Shkruar nga AI”, pastaj krijo përmbajtjen sërish."
 
 msgid "Tables"
 msgstr "Tabelat"
@@ -22940,6 +23327,9 @@ msgstr "Zgjat rreth një minutë. Mund të vazhdosh punën ndërsa ekzekutohet."
 
 msgid "Takes liberties and produces something similar."
 msgstr "Merr liri dhe prodhon diçka të ngjashme."
+
+msgid "Takes out words stamped across every page."
+msgstr "Heq fjalët e vulosura në çdo faqe."
 
 msgid "Taking the words out would leave a gap in the picture."
 msgstr "Heqja e tekstit do të linte një boshllëk në figurë."
@@ -23160,6 +23550,9 @@ msgstr "Tekst në një kuti"
 msgid "Text in pictures"
 msgstr "Tekst në figura"
 
+msgid "Text in two columns, with the picture at the top of the first."
+msgstr "Tekst në dy kolona, me figurën në krye të së parës."
+
 msgid "Text layer on every page"
 msgstr "Shtresë teksti në çdo faqe"
 
@@ -23168,6 +23561,9 @@ msgstr "Normalizimi i tekstit"
 
 msgid "Text of {place}"
 msgstr "Teksti i {place}"
+
+msgid "Text only"
+msgstr "Vetëm tekst"
 
 msgid "Text Only"
 msgstr "Vetëm Tekst"
@@ -23204,6 +23600,9 @@ msgstr "Madhësitë e tekstit zbatohen menjëherë këtu — rieksporto për t'i
 
 msgid "Text sizes saved."
 msgstr "Madhësitë e tekstit u ruajtën."
+
+msgid "Text stands out from what is behind it."
+msgstr "Teksti dallohet nga ajo që ka pas."
 
 msgid "Text style"
 msgstr "Stili i tekstit"
@@ -23319,6 +23718,15 @@ msgstr "AI nuk mundi ta dallonte. Zgjidh një lloj."
 msgid "The AI crops stray text and empty space around each picture."
 msgstr "AI pret tekstin e tepërt dhe hapësirën bosh rreth çdo figure."
 
+#~ msgid "The AI edit could not start."
+#~ msgstr "Redaktimi me AI nuk mundi të niset."
+
+msgid "The AI follows your note in every description. Without one, it goes by the picture, its page and the book's summary."
+msgstr "AI e ndjek shënimin tënd në çdo përshkrim. Pa shënim, mbështetet te figura, faqja e saj dhe përmbledhja e librit."
+
+msgid "The AI follows your note when it picks the words."
+msgstr "AI e ndjek shënimin tënd kur zgjedh fjalët."
+
 msgid "The AI is having a think..."
 msgstr "AI po mendon..."
 
@@ -23377,8 +23785,11 @@ msgstr "AI zgjedh pjesët."
 msgid "The AI picks the words a young reader may not know and writes a short meaning for each. You can edit them after the run."
 msgstr "AI zgjedh fjalët që një lexues i ri mund të mos i dijë dhe shkruan një kuptim të shkurtër për secilën. Mund t'i ndryshoni pas ekzekutimit."
 
-msgid "The AI read all {partsText} and wrote no titles. Pick \"Use the book's headings\", or add entries yourself, then create contents again."
-msgstr "AI lexoi të gjitha {partsText} dhe nuk shkroi asnjë titull. Zgjidh \"Përdor titujt e librit\" ose shto vetë hyrje, pastaj krijo përmbajtjen sërish."
+msgid "The AI read all {partsText} and wrote no titles. Pick \"Book's headings\", or add entries yourself, then create contents again."
+msgstr "AI lexoi të gjitha {partsText} dhe nuk shkroi asnjë titull. Zgjidh “Titujt e librit” ose shto vetë hyrje, pastaj krijo përmbajtjen sërish."
+
+#~ msgid "The AI read all {partsText} and wrote no titles. Pick \"Use the book's headings\", or add entries yourself, then create contents again."
+#~ msgstr "AI lexoi të gjitha {partsText} dhe nuk shkroi asnjë titull. Zgjidh \"Përdor titujt e librit\" ose shto vetë hyrje, pastaj krijo përmbajtjen sërish."
 
 msgid "The AI rebuilds each page so it reads well on any screen size."
 msgstr "AI e rindërton çdo faqe që të lexohet mirë në çdo madhësi ekrani."
@@ -23448,6 +23859,9 @@ msgstr "AI shkruan një titull për çdo pjesë."
 
 msgid "The AI writes a title for each part. You can edit them after the run."
 msgstr "AI shkruan një titull për çdo pjesë. Mund t'i redaktosh pas ekzekutimit."
+
+msgid "The AI writes short, simple sentences. Change its instructions to say what to keep or avoid."
+msgstr "AI shkruan fjali të shkurtra e të thjeshta. Ndrysho udhëzimet për të thënë çfarë të ruajë ose të shmangë."
 
 msgid "The AI writes the meaning when you run."
 msgstr "AI shkruan kuptimin kur ekzekuton."
@@ -23906,6 +24320,9 @@ msgstr "Hyrja mori shumë kohë"
 
 msgid "The Lost Forest"
 msgstr "Pylli i Humbur"
+
+msgid "The main ideas and the technical words."
+msgstr "Idetë kryesore dhe fjalët teknike."
 
 msgid "The main section has no data-section-type."
 msgstr "Seksioni kryesor nuk ka data-section-type."
@@ -24504,6 +24921,9 @@ msgstr "I gjithë libri është ndarë në pjesë."
 msgid "The whole book is sent as a single file, and Cloudflare accepts at most {MAX_MEGABYTES} MB at a time. This book's export is bigger than that. Sharing it will need fewer or smaller videos, audio files or images — the sign-language videos are usually the heaviest part."
 msgstr "I gjithë libri dërgohet si një skedar i vetëm, dhe Cloudflare pranon më së shumti {MAX_MEGABYTES} MB në një herë. Eksporti i këtij libri është më i madh se kaq. Ndarja e tij do të kërkojë më pak ose më të vogla video, audio apo imazhe — videot në gjuhën e shenjave zakonisht janë pjesa më e rëndë."
 
+msgid "The whole book is translated. The original stays too."
+msgstr "Përkthehet gjithë libri. Mbetet edhe origjinali."
+
 msgid "The whole page shrinks to fit, like the printed page."
 msgstr "E gjithë faqja zvogëlohet që të përshtatet, si faqja e shtypur."
 
@@ -24515,6 +24935,9 @@ msgstr "I gjithë faqja u kap si një figurë. Në vend të saj përdoren imazhe
 
 msgid "The whole screen fades in and every tile zooms in one after another."
 msgstr "I gjithë ekrani shfaqet me zbehje dhe çdo pllakë zmadhohet njëra pas tjetrës."
+
+msgid "The whole sentence lights up while it is read."
+msgstr "E gjithë fjalia ndriçohet ndërsa lexohet."
 
 msgid "The words are part of the picture."
 msgstr "Teksti është pjesë e figurës."
@@ -24536,6 +24959,9 @@ msgstr "Fjalët kanë hapësirën e tyre pranë ose poshtë figurave, ndaj çdo 
 
 msgid "The words have their own white area."
 msgstr "Teksti ka hapësirën e vet të bardhë."
+
+msgid "The words inside them are translated. Pictures you don't pick stay the same."
+msgstr "Fjalët brenda tyre përkthehen. Figurat që nuk i zgjedh mbeten njësoj."
 
 msgid "The words move under the picture."
 msgstr "Teksti zhvendoset poshtë figurës."
@@ -24930,8 +25356,8 @@ msgstr "Kështu do të duken dhe tingëllojnë njoftimet."
 msgid "This is nearly always a passing network problem. Try again — the parts already set up are kept, so it picks up where it left off."
 msgstr "Kjo është pothuajse gjithmonë një problem kalimtar i rrjetit. Provoni përsëri — pjesët që janë vendosur tashmë mbahen, kështu që vazhdon nga ku u ndal."
 
-msgid "This is only an example. Your pictures are translated into the languages you picked above."
-msgstr "Ky është vetëm një shembull. Figurat e tua përkthehen në gjuhët që zgjodhe më sipër."
+#~ msgid "This is only an example. Your pictures are translated into the languages you picked above."
+#~ msgstr "Ky është vetëm një shembull. Figurat e tua përkthehen në gjuhët që zgjodhe më sipër."
 
 msgid "This is Pip! He has a wiggly tail."
 msgstr "Ky është Pip! Ai ka bisht që lëkundet."
@@ -25362,11 +25788,17 @@ msgstr "Titulli ende i pashkruar"
 msgid "Title written by AI"
 msgstr "Titull i shkruar nga AI"
 
+msgid "Title, picture and text in one column."
+msgstr "Titulli, figura dhe teksti në një kolonë."
+
 msgid "Title, picture and text in one column. Clean and predictable."
 msgstr "Titulli, figura dhe teksti në një kolonë. I pastër dhe i parashikueshëm."
 
 msgid "Title, subject and reading level of the book."
 msgstr "Titulli, lënda dhe niveli i leximit të librit."
+
+msgid "Titles"
+msgstr "Titujt"
 
 msgid "Titles generated by the model from section content."
 msgstr "Titujt e gjeneruar nga modeli nga përmbajtja e seksionit."
@@ -27050,6 +27482,9 @@ msgstr "Kur të përfundoni"
 msgid "When extraction finishes, a toast moves you to Sectioning, which is already running (run-through)."
 msgstr "Kur përfundon nxjerrja, një njoftim të çon te Seksionimi, që është tashmë në ekzekutim (kalim i plotë)."
 
+msgid "When on"
+msgstr "Kur është aktiv"
+
 msgid "When readers leave a comment, it lands here first."
 msgstr "Kur lexuesit lënë një koment, ai vjen së pari këtu."
 
@@ -27098,6 +27533,9 @@ msgstr "Ku ndodhet në faqe"
 
 msgid "Where pages go together"
 msgstr "Ku shkojnë faqet bashkë"
+
+msgid "Where they go"
+msgstr "Ku vendosen"
 
 msgid "Where toasts appear on screen."
 msgstr "Ku shfaqen njoftimet në ekran."
@@ -27216,11 +27654,17 @@ msgstr "I lidhur"
 msgid "Wired: on the storyboard the panel really submits an edit for a section; on stage screens it is gone. AI calls are simulated in the lab — no credits are spent."
 msgstr "I lidhur: te storyboard paneli dërgon realisht një redaktim për një seksion; te ekranet e fazave zhduket. Thirrjet AI janë të simuluara në lab — nuk shpenzohen kredite."
 
-msgid "With \"Specific pages\", no page is picked."
-msgstr "Me “Faqe të caktuara”, nuk është zgjedhur asnjë faqe."
+msgid "With \"Pages I pick\", no page is picked."
+msgstr "Me “Faqet që zgjedh”, nuk është zgjedhur asnjë faqe."
+
+#~ msgid "With \"Specific pages\", no page is picked."
+#~ msgstr "Me “Faqe të caktuara”, nuk është zgjedhur asnjë faqe."
 
 msgid "With a code"
 msgstr "Me një kod"
+
+msgid "With a note"
+msgstr "Me një shënim"
 
 msgid "With parts left out"
 msgstr "Me pjesë jashtë"
@@ -27240,8 +27684,20 @@ msgstr "Me konfigurimin aktual të aplikacionit, rishikimet vizuale të Storyboa
 msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 msgstr "Me ato cilësime. Pastaj e hapni, nisni konvertimin nga faqja e librit dhe e rishikoni në redaktues."
 
+msgid "With your change"
+msgstr "Me ndryshimin tënd"
+
+msgid "With your change:"
+msgstr "Me ndryshimin tënd:"
+
+msgid "With your word"
+msgstr "Me fjalën tënde"
+
 msgid "Within range"
 msgstr "Brenda intervalit"
+
+msgid "Without your change"
+msgstr "Pa ndryshimin tënd"
 
 msgid "Woodcut in orange and black: a crowded tram crosses the street while passengers board from the side stairs."
 msgstr "Gdhendje në dru me ngjyrë portokalli dhe të zezë: një tramvaj i mbushur përshkon rrugën ndërsa pasagjerët hipin nga shkallët anësore."
@@ -27299,6 +27755,12 @@ msgstr "Fjalët e vizatuara brenda figurës mbeten pjesë e figurës."
 
 msgid "Words light up as spoken"
 msgstr "Fjalët ndriçohen ndërsa thuhen"
+
+msgid "Words on charts become text, so they can be read aloud and translated."
+msgstr "Fjalët në grafikë bëhen tekst, që të mund të lexohen me zë dhe të përkthehen."
+
+msgid "Words that must be in it"
+msgstr "Fjalë që duhet të jenë patjetër"
 
 msgid "Words that must be in it (optional)"
 msgstr "Fjalë që duhet të jenë patjetër (opsionale)"
@@ -27808,6 +28270,12 @@ msgstr "Glosari yt ndryshoi pas përkthimit."
 msgid "Your link appears here once the book is shared"
 msgstr "Lidhja juaj shfaqet këtu sapo libri të ndahet"
 
+msgid "Your note"
+msgstr "Shënimi yt"
+
+msgid "Your note:"
+msgstr "Shënimi yt:"
+
 msgid "Your other edits will be kept. Review the result, then save again."
 msgstr "Ndryshimet tuaja të tjera do të ruhen. Rishikoni rezultatin, pastaj ruani përsëri."
 
@@ -27869,6 +28337,9 @@ msgstr "Shërbimi juaj i ndarjes nuk përgjigjet, prandaj ajo që thotë kjo faq
 
 msgid "Your sharing service needs an update first"
 msgstr "Shërbimi juaj i ndarjes ka nevojë së pari për një përditësim"
+
+msgid "Your word always gets in, even if you build the glossary again."
+msgstr "Fjala jote hyn gjithmonë, edhe nëse e krijon glosarin sërish."
 
 msgid "Your words"
 msgstr "Fjalët e tua"

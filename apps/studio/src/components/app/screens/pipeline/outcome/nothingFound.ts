@@ -70,8 +70,8 @@ export function useNothingFound() {
           sub,
           zeroTag: t`Result · 0 pages`,
           zeroTitle: t`No pages were made`,
-          zeroBody: t`Extract read every page in this range and found nothing to keep. Check the page range on the left, then read the PDF again.`,
-          changes: [t`Page range`],
+          zeroBody: t`Extract read every page in this range and found nothing to keep. Check "Pages to read" on the left, then read the PDF again.`,
+          changes: [t`Pages to read`],
           suggest: "extract.range",
           action: { kind: "run", label: t`Read the PDF again` },
           itemTag: t`read · 0 parts`,
@@ -136,7 +136,7 @@ export function useNothingFound() {
           title: t`No quizzes were written`,
           body:
             facts.quizMode === "specific"
-              ? t`With "Specific pages", no page is picked.`
+              ? t`With "Pages I pick", no page is picked.`
               : k > 0 && facts.pages < k
                 ? t`One quiz every ${k} pages needs at least ${k} pages.`
                 : t`${partsText} were read with one quiz every ${k} pages.`,
@@ -151,7 +151,7 @@ export function useNothingFound() {
               : k > 0 && facts.pages < k
                 ? t`One quiz every ${k} pages needs at least ${k} pages, and this book has ${facts.pages}. Lower the pages per quiz, then create quizzes again.`
                 : t`Quizzes read all ${partsText} with one quiz every ${k} pages and wrote none. Lower the pages per quiz, then create quizzes again.`,
-          changes: [t`How to add quizzes`],
+          changes: [t`Where they go`],
           suggest: "quizzes.mode",
           action: { kind: "run", label: t`Create quizzes` },
           itemTag: t`read · 0 quizzes`,
@@ -177,7 +177,7 @@ export function useNothingFound() {
       case "toc":
         return {
           title: t`No headings found`,
-          body: facts.tocMode === "dynamic" ? t`The AI wrote no titles for the ${partsText}.` : t`"Use the book's headings" found none in ${partsText}.`,
+          body: facts.tocMode === "dynamic" ? t`The AI wrote no titles for the ${partsText}.` : t`"Book's headings" found none in ${partsText}.`,
           countLine: t`${partsText} read`,
           headline: t`No headings found in ${partsText}.`,
           sub,
@@ -185,9 +185,9 @@ export function useNothingFound() {
           zeroTitle: t`No contents entries`,
           zeroBody:
             facts.tocMode === "dynamic"
-              ? t`The AI read all ${partsText} and wrote no titles. Pick "Use the book's headings", or add entries yourself, then create contents again.`
-              : t`Table of contents looked for the book's own headings in all ${partsText} and found none. Pick "Let AI write titles", then create contents again.`,
-          changes: [t`Contents style`],
+              ? t`The AI read all ${partsText} and wrote no titles. Pick "Book's headings", or add entries yourself, then create contents again.`
+              : t`Table of contents looked for the book's own headings in all ${partsText} and found none. Pick "Written by AI", then create contents again.`,
+          changes: [t`Titles`],
           suggest: "toc.mode",
           action: { kind: "run", label: t`Create contents` },
           itemTag: t`read · 0 headings`,

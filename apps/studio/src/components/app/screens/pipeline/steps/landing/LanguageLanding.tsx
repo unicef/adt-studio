@@ -1,7 +1,6 @@
 import { useState, useEffect, useId, useRef, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { AlertCircle, Images, Pencil, X } from "lucide-react"
-import { SettingExplainer } from "./ui/SettingExplainer"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { StepLandingShell } from "./StepLandingShell"
@@ -17,6 +16,9 @@ import {
   SettingsCard,
   SettingsField,
 } from "./ui/SettingsCard"
+import { guideTextId } from "./guides/guide"
+import { SettingGuide } from "./guides/SettingGuide"
+import { languagesGuide, numbersGuide, pictureTextGuide } from "./guides/content/translate"
 import { LanguagePicker } from "@/components/LanguagePicker"
 import { Switch } from "@/components/ui/switch"
 import { useActiveConfig } from "@/hooks/use-debug"
@@ -31,7 +33,6 @@ import { reconcileSourceOutputLanguage } from "@/components/pipeline/stages/lang
 import { prefersReducedMotion } from "@/lib/utils"
 import { displayLang } from "@/components/pipeline/stages/languages/lib/display-lang"
 import { SelectImagesDialog } from "@/components/pipeline/stages/languages/components/SelectImagesDialog"
-import { ImageTranslationVisual } from "@/components/pipeline/stages/languages/components/ImageTranslationVisual"
 import { useContentFlow, useFlowCopy } from "@/components/app/screens/pipeline/shared/contentFlow"
 import { LanguageNrCanvas } from "./nr-canvas/stages/Language"
 import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
@@ -199,7 +200,9 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
     (code) => normalizeLocale(code) !== baseLanguage,
   )
   const hasAdditionalLanguages = targetLanguages.length > 0
-
+  const added = languagesGuide({ source: baseLanguage, targets: targetLanguages })
+  const numbers = numbersGuide(textNormalizationEnabled)
+  const picturesText = guideTextId(pictureTextGuide, "picked")
 
   return (
     <StepLandingShell
@@ -244,112 +247,109 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       />
 
       <SettingsCard>
-        <SettingsField
-          label={<Trans>Languages to add</Trans>}
-          hint={
-            <Trans>
-              Pick the languages to translate the book into. The book's own
-              language stays as it is.
-            </Trans>
-          }
-        >
-          <div className="flex flex-col gap-2.5">
-            {outputLanguages.size > 0 && (
-              <ul className="flex flex-wrap gap-1.5">
-                {Array.from(outputLanguages).map((code) => (
-                  <li
-                    key={code}
-                    style={{ viewTransitionName: viewTransitionNameFor(code) }}
-                  >
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[12px] font-medium text-pink-700 transition-colors dark:border-pink-400/30 dark:bg-pink-500/10 dark:text-pink-200">
-                      {displayLang(code)}
-                      <button
-                        ref={(el) => {
-                          if (el) chipRemoveRefs.current.set(code, el)
-                          else chipRemoveRefs.current.delete(code)
-                        }}
-                        type="button"
-                        onClick={() => handleLanguageRemove(code)}
-                        aria-label={t`Remove ${displayLang(code)}`}
-                        className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-pink-500 transition-colors hover:bg-pink-100 hover:text-pink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-pink-300 dark:hover:bg-pink-500/20 dark:hover:text-pink-100"
-                      >
-                        <X className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden />
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <LanguagePicker
-              selected={outputLanguages}
-              onSelect={handleLanguageToggle}
-              multiple
-              renderBadges={false}
-              label={t`Add a language`}
-              inputId={pickerInputId}
-            />
-            <FixedLayoutWarningBanner
-              show={isFixedLayout}
-              stageSlug="translate"
-              description={<FixedLayoutExtraLanguagesDescription />}
-            />
-          </div>
-        </SettingsField>
+        <SettingGuide guide={added} value="added">
+          <SettingsField
+            label={<Trans>Languages to add</Trans>}
+            hint={
+              <Trans>
+                Pick the languages to translate the book into. The book's own
+                language stays as it is.
+              </Trans>
+            }
+          >
+            <div className="flex flex-col gap-2.5">
+              {outputLanguages.size > 0 && (
+                <ul className="flex flex-wrap gap-1.5">
+                  {Array.from(outputLanguages).map((code) => (
+                    <li
+                      key={code}
+                      style={{ viewTransitionName: viewTransitionNameFor(code) }}
+                    >
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[12px] font-medium text-pink-700 transition-colors dark:border-pink-400/30 dark:bg-pink-500/10 dark:text-pink-200">
+                        {displayLang(code)}
+                        <button
+                          ref={(el) => {
+                            if (el) chipRemoveRefs.current.set(code, el)
+                            else chipRemoveRefs.current.delete(code)
+                          }}
+                          type="button"
+                          onClick={() => handleLanguageRemove(code)}
+                          aria-label={t`Remove ${displayLang(code)}`}
+                          className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-pink-500 transition-colors hover:bg-pink-100 hover:text-pink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-pink-300 dark:hover:bg-pink-500/20 dark:hover:text-pink-100"
+                        >
+                          <X className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden />
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <LanguagePicker
+                selected={outputLanguages}
+                onSelect={handleLanguageToggle}
+                multiple
+                renderBadges={false}
+                label={t`Add a language`}
+                inputId={pickerInputId}
+                describedBy={guideTextId(added, "added")}
+              />
+              <FixedLayoutWarningBanner
+                show={isFixedLayout}
+                stageSlug="translate"
+                description={<FixedLayoutExtraLanguagesDescription />}
+              />
+            </div>
+          </SettingsField>
+        </SettingGuide>
       </SettingsCard>
 
       <SettingsCard>
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="text-normalization"
-              className="text-sm font-semibold leading-5 text-foreground"
-            >
-              <Trans>Numbers and dates</Trans>
-            </label>
-            <p className="text-xs leading-relaxed text-muted-foreground">
+        <SettingGuide guide={numbers} value="on">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="text-normalization"
+                className="text-sm font-semibold leading-5 text-foreground"
+              >
+                <Trans>Numbers and dates</Trans>
+              </label>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                <Trans>
+                  Read numbers, dates and short forms out naturally in each
+                  language.
+                </Trans>
+              </p>
+            </div>
+            <Switch
+              id="text-normalization"
+              checked={textNormalizationEnabled}
+              onCheckedChange={handleTextNormalizationChange}
+              aria-label={t`Read numbers and dates out naturally`}
+              aria-describedby={guideTextId(numbers, "on")}
+            />
+          </div>
+        </SettingGuide>
+      </SettingsCard>
+
+      <SettingsCard>
+        <SettingGuide guide={pictureTextGuide} value="picked" unavailable={captionsReady ? undefined : { picked: <Trans>Run Image descriptions first.</Trans> }}>
+          <SettingsField
+            label={<Trans>Text in pictures</Trans>}
+            hint={
               <Trans>
-                Read numbers, dates and short forms out naturally in each
+                Translate words that are part of a picture (signs, labels). Choose
+                the pictures to translate; the others stay in the book's
                 language.
               </Trans>
-            </p>
-          </div>
-          <Switch
-            id="text-normalization"
-            checked={textNormalizationEnabled}
-            onCheckedChange={handleTextNormalizationChange}
-            aria-label={t`Read numbers and dates out naturally`}
-          />
-        </div>
-      </SettingsCard>
-
-      <SettingsCard>
-        <SettingsField
-          label={<Trans>Text in pictures</Trans>}
-          labelAction={
-            <SettingExplainer
-              visual={<ImageTranslationVisual />}
-              description={
-                <Trans>
-                  This is only an example. Your pictures are translated into
-                  the languages you picked above.
-                </Trans>
-              }
-            />
-          }
-          hint={
-            <Trans>
-              Translate words that are part of a picture (signs, labels). Choose
-              the pictures to translate; the others stay in the book's
-              language.
-            </Trans>
-          }
-        >
+            }
+          >
             <div className="flex flex-col gap-2">
               {selectedImageIds.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => setImageDialogOpen(true)}
                   disabled={!captionsReady}
+                  aria-describedby={picturesText}
                   className="group flex w-full items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-200">
@@ -369,6 +369,7 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
                   type="button"
                   onClick={() => setImageDialogOpen(true)}
                   disabled={!captionsReady}
+                  aria-describedby={picturesText}
                   className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-muted px-3 py-3 text-[12px] font-medium text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Images
@@ -397,7 +398,8 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
               )}
             </div>
           </SettingsField>
-        </SettingsCard>
+        </SettingGuide>
+      </SettingsCard>
 
       {imageDialogOpen && (
         <SelectImagesDialog
