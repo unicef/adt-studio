@@ -15979,6 +15979,9 @@ msgstr "Rien de ce qui a été écarté ne semble nécessaire."
 msgid "Nothing left to check"
 msgstr "Plus rien à vérifier"
 
+msgid "Nothing left to check in this type of text"
+msgstr "Plus rien à vérifier dans ce type de texte"
+
 #. placeholder {0}: ws.query
 msgid "Nothing matches “{0}”"
 msgstr "Rien ne correspond à « {0} »"
@@ -18226,6 +18229,9 @@ msgstr "Carte avec image ★"
 
 msgid "Picture description"
 msgstr "Description d'image"
+
+msgid "Picture description on page {number}"
+msgstr "Description de l'image de la page {number}"
 
 msgid "Picture descriptions"
 msgstr "Descriptions des images"

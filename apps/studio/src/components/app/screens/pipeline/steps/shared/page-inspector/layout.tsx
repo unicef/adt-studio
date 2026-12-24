@@ -8,7 +8,7 @@ export const INSPECTOR_PANEL = cn("flex min-h-0 min-w-0 flex-col overflow-hidden
 export const INSPECTOR_PANEL_BODY = cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin]")
 
 export function InspectorInfoLine({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("-mt-2 shrink-0 font-mono text-[11px] text-muted-foreground/80", className)}>{children}</p>
+  return <p className={cn("-mt-2 shrink-0 font-mono text-[11px] text-muted-foreground", className)}>{children}</p>
 }
 
 export function InspectorLayout({ page, sheet, panel }: { page: ReactNode; sheet?: ReactNode; panel: ReactNode }) {

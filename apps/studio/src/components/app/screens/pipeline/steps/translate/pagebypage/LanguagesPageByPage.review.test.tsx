@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render } from "@testing-library/react"
+import { act, cleanup, render } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, expect, it, vi } from "vitest"
 import type { BookPageDef } from "../../shared/bookpage/BookPageScreen"
@@ -68,4 +68,17 @@ it("lists what Update writes and the person's own edits, and nothing that has no
   // Changed and missing are written, the cleared text is not; the picture without a description is in neither.
   expect(review.updates).toBe(5)
   expect(review.plan.update.map((output) => output.identity.id).sort()).toEqual(["pg001_t1", "pg001_t2", "pg002_t1", "pg003_im002", "pg003_t1"])
+})
+
+it("with a type picked, the list under the page and its buttons are about that type only", () => {
+  const all = show()
+  const picker = (all.header.picker as unknown as { props: { children: { type: { name?: string }; props: { rows?: unknown; onChange: (next: string) => void } }[] } }).props.children.find((child) => child && child.props.rows)
+  act(() => picker!.props.onChange("captions"))
+  const { needs, listReview, review, copy } = state.def as BookPageDef<string>
+  const listed = needs.flatMap((group) => group.items.filter((item) => item.need).map((item) => item.key))
+  expect(listed).toEqual([])
+  expect([listReview?.updates, listReview?.plan.replace.length]).toEqual([0, 0])
+  expect(copy.settled).toBe("Nothing left to check in this type of text")
+  // The header's own "Translate again" is still about the whole language.
+  expect(review.updates).toBe(5)
 })

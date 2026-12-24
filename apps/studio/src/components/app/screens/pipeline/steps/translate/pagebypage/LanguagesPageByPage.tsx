@@ -95,6 +95,10 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const rowIds = useMemo(() => new Set(rows.map((row) => row.id)), [rows])
   const hasRow = useCallback(({ identity }: OutputStatus) => identity.kind !== "translation" || rowIds.has(identity.id), [rowIds])
   const review = useStageReview(label, "translate", { language, shows: hasRow })
+  // With a type picked, the list under the page and its buttons are about that type only.
+  const typeIds = useMemo(() => new Set(rows.filter((row) => row.category === type).map((row) => row.id)), [rows, type])
+  const ofType = useCallback(({ identity }: OutputStatus) => (type === "all" ? identity.kind !== "translation" || rowIds.has(identity.id) : identity.kind === "translation" && typeIds.has(identity.id)), [type, rowIds, typeIds])
+  const typeReview = useStageReview(label, "translate", { language, shows: ofType })
   const editedIds = useMemo(
     () => new Set((catalog?.translations[language]?.entries ?? []).filter((entry) => entry.source === "manual").map((entry) => entry.id)),
     [catalog, language],
@@ -194,7 +198,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   // `groupsOf` reads what these list.
   const deps = [byPage, byKey, review.updating, review.writing, reasonOfText, reasonOfPicture, locked, i18n.locale]
   const groups = useMemo(() => (ready ? groupsOf(matches, () => !query && filter === "all" && type === "all") : null), [ready, matches, query, filter, type, ...deps])
-  const needs = useMemo(() => (ready ? groupsOf(() => true, () => true) : []), [ready, ...deps])
+  const needs = useMemo(() => (ready ? groupsOf((row) => type === "all" || row.category === type, () => type === "all") : []), [ready, type, ...deps])
   const shownTexts = groups?.reduce((sum, group) => sum + group.items.filter((item) => item.key.startsWith("text:")).length, 0) ?? 0
   const shownPages = groups?.filter((group) => group.page).length ?? 0
 
@@ -232,6 +236,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const untranslatedCount = typeRows.filter(isUntranslated).length
   // A text the person cleared stays theirs: a run leaves it alone.
   const missingCount = rows.filter((row) => reasonOfText(row) === "missing").length
+  const missingOfType = typeRows.filter((row) => reasonOfText(row) === "missing").length
 
   const versionDiff = useMemo(() => translationVersionDiff(t, new Map((catalog?.entries ?? []).map((entry) => [entry.id, entry.text]))), [catalog, t])
   const version = catalog?.translations[language]?.version ?? null
@@ -250,6 +255,14 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
           : t`${plural(needTexts, { one: "# text", other: "# texts" })} and ${plural(needPictures, { one: "# picture", other: "# pictures" })} need you`,
     updating: (count) => t`${plural(count, { one: "Translating # text…", other: "Translating # texts…" })}`,
     updated: (count) => t`${plural(count, { one: "# text was translated.", other: "# texts were translated." })}`,
+    settled: type === "all" ? undefined : t`Nothing left to check in this type of text`,
+    nameOf: ({ identity, pageIds }) => {
+      const number = pages.find((candidate) => candidate.pageId === pageIds[0])?.pageNumber
+      if (number === undefined) return undefined
+      // A translation made from an older picture description takes that description with it.
+      if (identity.kind === "caption") return t`Picture description on page ${number}`
+      return identity.kind === "image-translation" ? t`Picture on page ${number}` : undefined
+    },
     replaceTitle: (count) => t`${plural(count, { one: "Replace your edit with a new translation?", other: "Replace your # edits with new translations?" })}`,
     again,
   }
@@ -408,8 +421,9 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
         listLabel: t`Pages with text`,
         onShowAll: showAll,
         review,
+        listReview: typeReview,
         copy,
-        incomplete: missingCount > 0,
+        incomplete: missingOfType > 0,
         renderItem,
         empty: (
           <NoMatches

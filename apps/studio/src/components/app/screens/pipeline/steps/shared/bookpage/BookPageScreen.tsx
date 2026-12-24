@@ -60,7 +60,7 @@ export interface BookPageDef<T extends string> {
   notice?: ReactNode
   /** null while loading. The pages with something to show, in book order (search and filters applied). */
   groups: readonly BookPageGroup[] | null
-  /** Every item that needs the person, whatever the search and the filters show. */
+  /** Every item of the picked text type that needs the person, whatever the search and the filters show. */
   needs: readonly BookPageGroup[]
   /** "11 pages · 38 texts". */
   summary: ReactNode
@@ -70,6 +70,8 @@ export interface BookPageDef<T extends string> {
   /** An item outside the search or the filter was picked: they have to go. */
   onShowAll: () => void
   review: StageReview
+  /** The review of what the list under the page shows, when a text type leaves only some of it. */
+  listReview?: StageReview
   copy: NeedYouCopy
   /** Something here has no result yet and the review doesn't list it: the list under the page can't say all is done. */
   incomplete?: boolean
@@ -250,7 +252,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
                 <div className="mx-2 mb-3 flex min-h-40 shrink items-center justify-center rounded-lg border border-dashed px-8 text-center text-[13.5px] text-balance text-muted-foreground">{group ? def.noPage : null}</div>
               )}
               <CatalogNotices label={label} stage={def.stage} />
-              {def.review.ready && <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.review} copy={def.copy} unfinished={unfinished} />}
+              {def.review.ready && <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.listReview ?? def.review} copy={def.copy} unfinished={unfinished} />}
             </>
           )}
         </div>

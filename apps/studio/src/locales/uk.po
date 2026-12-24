@@ -15978,6 +15978,9 @@ msgstr "Нічого з виключеного не здається потрі�
 msgid "Nothing left to check"
 msgstr "Більше нічого перевіряти"
 
+msgid "Nothing left to check in this type of text"
+msgstr "Більше нічого перевіряти в цьому типі тексту"
+
 #. placeholder {0}: ws.query
 msgid "Nothing matches “{0}”"
 msgstr "За запитом «{0}» нічого не знайдено"
@@ -18225,6 +18228,9 @@ msgstr "Картка зображення ★"
 
 msgid "Picture description"
 msgstr "Опис зображення"
+
+msgid "Picture description on page {number}"
+msgstr "Опис зображення на сторінці {number}"
 
 msgid "Picture descriptions"
 msgstr "Описи зображень"

@@ -30,6 +30,8 @@ export interface NeedYouCopy {
   replaceTitle: (count: number) => string
   /** The step's word for making it again ("Translate again"). */
   again: string
+  /** In place of "Nothing left to check" when a text type is picked. */
+  settled?: string
   /** An item's words in the replace question, where the review doesn't carry them. */
   nameOf?: (output: OutputStatus) => string | undefined
 }
@@ -102,7 +104,7 @@ export function NeedYou({
   }
 
   const settled = rows.length === 0 && !updating
-  const title = settled ? (unfinished ? null : t`Nothing left to check`) : updating ? copy.updating(review.writing) : copy.title
+  const title = settled ? (unfinished ? null : (copy.settled ?? t`Nothing left to check`)) : updating ? copy.updating(review.writing) : copy.title
   // What the list says when it opens is read with the page; after that, its changes are said.
   const first = useRef(title)
   useAnnounce(title === first.current ? null : title)

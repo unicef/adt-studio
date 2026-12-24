@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from "react"
+import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { useQuery } from "@tanstack/react-query"
 import { Check, Crop, ImagePlus, Upload, Sparkles, X, ArrowLeft, Search, Loader2 } from "lucide-react"
 import { api, BASE_URL } from "@/api/client"
 import { useLingui } from "@lingui/react/macro"
+import { useFocusOpener } from "@/components/ui/use-focus-opener"
 
 type Step = "choose" | "pick" | "upload" | "generate"
 
@@ -33,6 +35,7 @@ export function AddImageDialog({
   onClose,
 }: AddImageDialogProps) {
   const { t } = useLingui()
+  const focusOpener = useFocusOpener()
   const [step, setStep] = useState<Step>("choose")
   const [filter, setFilter] = useState("")
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -101,7 +104,15 @@ export function AddImageDialog({
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t`Add Image`} data-state="open" className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-8">
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-label={t`Add Image`}
+          aria-describedby={undefined}
+          onInteractOutside={(event) => event.preventDefault()}
+          onCloseAutoFocus={focusOpener}
+          className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-8 outline-none"
+        >
       <div className="bg-background rounded-xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden max-h-[80vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b shrink-0">
@@ -117,18 +128,19 @@ export function AddImageDialog({
                     setUploadFile(null)
                   }
                 }}
+                aria-label={t`Back`}
                 className="p-1 rounded hover:bg-accent transition-colors cursor-pointer"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
             )}
             <ImagePlus className="h-4 w-4 text-blue-500" />
-            <h2 className="text-sm font-semibold">
+            <DialogPrimitive.Title className="text-sm font-semibold">
               {step === "choose" && t`Add Image`}
               {step === "pick" && t`Pick from Book`}
               {step === "upload" && t`Upload Image`}
               {step === "generate" && t`Generate with AI`}
-            </h2>
+            </DialogPrimitive.Title>
           </div>
           <button
             type="button"
@@ -381,7 +393,9 @@ export function AddImageDialog({
           </div>
         )}
       </div>
-    </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   )
 }
 

@@ -37,7 +37,7 @@ export function Outlines({ parts, areas, active, onPick, onHover }: { parts: rea
             <span
               className={cn(
                 "absolute top-0 left-0 flex h-[18px] max-w-[calc(100%-4px)] items-center gap-1 rounded-br-[5px] px-1.5 text-[10.5px] leading-none font-semibold whitespace-nowrap text-white shadow-sm",
-                out ? "bg-zinc-600" : "bg-[var(--chrome-hex)]",
+                out ? "bg-zinc-600" : "bg-[color-mix(in_srgb,var(--chrome-hex)_85%,black)]",
               )}
             >
               <span className="truncate">{`${part.index + 1} · ${words.kind(part.section.sectionType)}`}</span>

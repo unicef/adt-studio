@@ -218,3 +218,16 @@ describe("the focus after a button takes itself away", () => {
     await vi.waitFor(() => expect(at()).toBe("e"))
   })
 })
+
+it("the list and its buttons use the picked type's own review", () => {
+  const run = vi.fn()
+  const typeRun = vi.fn()
+  const mine = (id: string) => ({ identity: { kind: "translation", id }, manual: false, text: `text ${id}` })
+  show({ review: review({ plan: { update: [], keep: [], replace: [mine("d"), mine("e"), mine("f")] }, updates: 0, run }), listReview: review({ plan: { update: [], keep: [], replace: [mine("f")] }, updates: 0, run: typeRun }), needs: [all[2]] })
+  fireEvent.click(screen.getByRole("button", { name: "Translate again…" }))
+  const question = within(screen.getByRole("group", { name: "Replace this text?" }))
+  expect(question.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["text f"])
+  fireEvent.click(question.getByRole("button", { name: "Translate again" }))
+  expect(typeRun).toHaveBeenCalledWith("replace")
+  expect(run).not.toHaveBeenCalled()
+})

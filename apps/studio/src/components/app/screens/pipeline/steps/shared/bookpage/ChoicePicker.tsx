@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, type KeyboardEvent, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -20,11 +20,22 @@ export interface Choice<T extends string> {
   count?: string
 }
 
+/** The arrows, Home and End move between the choices, as in any list to pick from. */
+function onListKey(event: KeyboardEvent<HTMLElement>) {
+  const options = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=option]")]
+  const at = options.indexOf(document.activeElement as HTMLElement)
+  const to = { ArrowDown: Math.min(at + 1, options.length - 1), ArrowUp: Math.max(at - 1, 0), Home: 0, End: options.length - 1 }[event.key]
+  if (to === undefined) return
+  event.preventDefault()
+  options[to]?.focus()
+}
+
 /** The language (or voice) being checked; the menu says under each one what it still needs. */
 export function ChoicePicker<T extends string>({ choices, value, heading, ariaLabel, onChange, triggerClassName }: { choices: readonly Choice<T>[]; value: T; heading?: ReactNode; ariaLabel: string; onChange: (value: T) => void; /** In a row's own buttons instead of the header. */ triggerClassName?: string }) {
   const [open, setOpen] = useState(false)
   const narrow = useHeaderFold() >= FOLD.picker
   const current = choices.find((choice) => choice.value === value)
+  const tabStop = current?.value ?? choices[0]?.value
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -39,13 +50,14 @@ export function ChoicePicker<T extends string>({ choices, value, heading, ariaLa
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={6} className="w-[310px] rounded-xl p-1.5">
         {heading && <p className="px-2.5 pt-1 pb-1.5 text-[12.5px] text-muted-foreground">{heading}</p>}
-        <div role="listbox" aria-label={ariaLabel} className="flex max-h-[55vh] flex-col overflow-y-auto">
+        <div role="listbox" aria-label={ariaLabel} onKeyDown={onListKey} className="flex max-h-[55vh] flex-col overflow-y-auto">
           {choices.map((choice) => (
             <button
               key={choice.value}
               type="button"
               role="option"
               aria-selected={choice.value === value}
+              tabIndex={choice.value === tabStop ? 0 : -1}
               onClick={() => {
                 onChange(choice.value)
                 setOpen(false)

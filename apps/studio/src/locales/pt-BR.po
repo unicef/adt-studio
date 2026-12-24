@@ -15977,6 +15977,9 @@ msgstr "Nada do que ficou de fora parece necessário."
 msgid "Nothing left to check"
 msgstr "Nada mais para revisar"
 
+msgid "Nothing left to check in this type of text"
+msgstr "Nada mais para revisar neste tipo de texto"
+
 #. placeholder {0}: ws.query
 msgid "Nothing matches “{0}”"
 msgstr "Nada corresponde a “{0}”"
@@ -18224,6 +18227,9 @@ msgstr "Cartão com imagem ★"
 
 msgid "Picture description"
 msgstr "Descrição de imagem"
+
+msgid "Picture description on page {number}"
+msgstr "Descrição da imagem na página {number}"
 
 msgid "Picture descriptions"
 msgstr "Descrições das imagens"

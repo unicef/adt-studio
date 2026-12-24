@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { TriangleAlert } from "lucide-react"
 import type { SaveConsequences } from "./saveModel"
@@ -276,7 +276,8 @@ function Workspace({
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target as HTMLElement | null
       if (!target || target.closest(OVERLAY)) return
-      origin.current = target
+      // The page's own frame takes the focus from a click or a drag: it is not a control to go back to.
+      origin.current = target.localName === "main" ? null : target
     }
     document.addEventListener("focusin", onFocusIn)
     return () => document.removeEventListener("focusin", onFocusIn)
@@ -301,6 +302,28 @@ function Workspace({
       return document.querySelector<HTMLElement>(`[data-section-page] [data-kind-button="${focusPart.current ?? 0}"]`)
     })
   }, [])
+
+  // A split or a join takes its own button away, and a refused one leaves it off for a moment: the focus then goes back
+  // to that button or to the part's kind button. Only when something had it: a click on empty space stays as it is.
+  const structuralBusy = data.edits.structuralBusy
+  const hadFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (structuralBusy) {
+      // A button that just went off has already lost it.
+      hadFocus.current = document.activeElement !== document.body || !!(origin.current as HTMLButtonElement | null)?.disabled
+      return
+    }
+    if (!hadFocus.current) return
+    hadFocus.current = false
+    return focusWhenReady(() => {
+      // Refused: everything is off until the card above the parts is answered.
+      const answer = document.querySelector<HTMLElement>("[data-section-page] [data-save-conflict] button:not(:disabled)")
+      if (answer) return answer
+      const from = origin.current
+      if (from?.isConnected && from.getClientRects().length > 0 && !from.matches("[data-split-seam]")) return from
+      return document.querySelector<HTMLElement>(`[data-section-page] [data-kind-button="${focusPart.current ?? 0}"]`) ?? document.querySelector<HTMLElement>("[data-section-page] [data-kind-button]")
+    })
+  }, [structuralBusy])
 
   useSectionKeys(editing === null && !data.edits.pendingOp, { data, nav, focus, setFocus, setKindMenu, seam, setSeam, editPart, split })
 

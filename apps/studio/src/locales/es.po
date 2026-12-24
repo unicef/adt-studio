@@ -15977,6 +15977,9 @@ msgstr "Nada de lo descartado parece necesario."
 msgid "Nothing left to check"
 msgstr "No queda nada por revisar"
 
+msgid "Nothing left to check in this type of text"
+msgstr "No queda nada por revisar en este tipo de texto"
+
 #. placeholder {0}: ws.query
 msgid "Nothing matches “{0}”"
 msgstr "Nada coincide con «{0}»"
@@ -18224,6 +18227,9 @@ msgstr "Tarjeta con imagen ★"
 
 msgid "Picture description"
 msgstr "Descripción de imagen"
+
+msgid "Picture description on page {number}"
+msgstr "Descripción de la imagen de la página {number}"
 
 msgid "Picture descriptions"
 msgstr "Descripciones de imágenes"

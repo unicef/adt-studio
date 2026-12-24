@@ -158,6 +158,10 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   const readIds = useMemo(() => new Set(rows.filter((row) => row.state !== "muted").map((row) => row.id)), [rows])
   const hasRow = useCallback(({ identity }: OutputStatus) => readIds.has(identity.id), [readIds])
   const review = useStageReview(label, "speech", { language, voiceSlot: slot, shows: hasRow })
+  // With a type picked, the list under the page and its buttons are about that type only.
+  const typeIds = useMemo(() => new Set(typeRows.filter((row) => row.state !== "muted").map((row) => row.id)), [typeRows])
+  const ofType = useCallback(({ identity }: OutputStatus) => typeIds.has(identity.id), [typeIds])
+  const typeReview = useStageReview(label, "speech", { language, voiceSlot: slot, shows: ofType })
   const { byKey, isWriting } = review
   const outputsOf = useCallback(
     (id: string): ClipOutputs => ({ speech: byKey.get(outputKey("preparation", id)), audio: byKey.get(outputKey("audio", id)), timing: byKey.get(outputKey("timestamps", id)) }),
@@ -229,7 +233,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   // `groupsOf` reads what these list; a playing clip changes none of them.
   const deps = [byPage, outputsOf, review.updating, review.writing, needOf, busy.generating, busy.uploading, busy.transcribing, i18n.locale]
   const groups = useMemo(() => (loading ? null : groupsOf(matches)), [loading, matches, ...deps])
-  const needs = useMemo(() => (loading ? [] : groupsOf(() => true)), [loading, ...deps])
+  const needs = useMemo(() => (loading ? [] : groupsOf((row) => type === "all" || row.category === type)), [loading, type, ...deps])
   const shownClips = groups?.reduce((sum, group) => sum + group.items.length, 0) ?? 0
   const shownPages = groups?.filter((group) => group.page).length ?? 0
   const needCount = needs.reduce((sum, group) => sum + group.items.filter((item) => item.need).length, 0)
@@ -369,6 +373,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
     title: t`${plural(needCount, { one: "# clip needs you", other: "# clips need you" })}`,
     updating: (count) => t`${plural(count, { one: "Making audio for # clip…", other: "Making audio for # clips…" })}`,
     updated: (count) => t`${plural(count, { one: "# clip was made.", other: "# clips were made." })}`,
+    settled: type === "all" ? undefined : t`Nothing left to check in this type of text`,
     replaceTitle: (count) => t`${plural(count, { one: "Replace your edit and make its audio again?", other: "Replace your # edits and make their audio again?" })}`,
     again: makeAgain,
   }
@@ -492,6 +497,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         listLabel: t`Pages with clips`,
         onShowAll: showAll,
         review,
+        listReview: typeReview,
         copy,
         incomplete: tabCounts.missing + tabCounts.failed > 0,
         renderItem,

@@ -15979,6 +15979,9 @@ msgstr "Asgjë nga të lënat jashtë nuk duket e nevojshme."
 msgid "Nothing left to check"
 msgstr "S'ka mbetur asgjë për të kontrolluar"
 
+msgid "Nothing left to check in this type of text"
+msgstr "S'ka mbetur asgjë për të kontrolluar në këtë lloj teksti"
+
 #. placeholder {0}: ws.query
 msgid "Nothing matches “{0}”"
 msgstr "Asgjë nuk përputhet me “{0}”"
@@ -18226,6 +18229,9 @@ msgstr "Kartë me figurë ★"
 
 msgid "Picture description"
 msgstr "Përshkrim i figurës"
+
+msgid "Picture description on page {number}"
+msgstr "Përshkrimi i figurës në faqen {number}"
 
 msgid "Picture descriptions"
 msgstr "Përshkrimet e figurave"

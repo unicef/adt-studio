@@ -157,11 +157,16 @@ export function ContentsA({
     select(id)
     setChoosing(true)
   }
+  /** The pages go, and the keyboard with them: it lands on the entry they were for. */
+  const stopChoosing = (id: string) => {
+    setChoosing(false)
+    setFocus({ id, how: "title" })
+  }
   const pick = (pageNumber: number) => {
     const section = firstSectionOn(pageNumber, sections)
     if (!selected || !section) return
     change(selected.id, () => edits.update(selected.id, { sectionId: section.sectionId, href: section.href }))
-    setChoosing(false)
+    stopChoosing(selected.id)
   }
 
   const placesOf = (entry: TocEntry) => {
@@ -324,7 +329,7 @@ export function ContentsA({
                       Pick the page <b>{selected.title}</b> opens on.
                     </Trans>
                   </span>
-                  <button type="button" onClick={() => setChoosing(false)} className={cn(ACTION, "ml-auto font-medium text-foreground")}>
+                  <button type="button" onClick={() => stopChoosing(selected.id)} className={cn(ACTION, "ml-auto font-medium text-foreground")}>
                     <Trans>Cancel</Trans>
                   </button>
                 </p>
