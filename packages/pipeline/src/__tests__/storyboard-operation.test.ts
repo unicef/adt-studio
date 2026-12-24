@@ -1,6 +1,6 @@
 import { createLLMModel, createProviderRegistry } from "@adt/llm"
 import { z } from "zod"
-import { PageSectioningOutput, WebRenderingOutput, REVIEW_READ_BUDGET_CEILING } from "@adt/types"
+import { PageSectioningOutput, WebRenderingOutput, StoryboardConsent, REVIEW_READ_BUDGET_CEILING } from "@adt/types"
 import { captureCurrentBookWriter } from "@adt/storage/internal/book-writer"
 import { createWorkspace } from "./review-resource-workspace.js"
 import { createReviewApplicationContext, readStoryboardReviewDescriptor, prepareStoryboardReviewResources, validatePreparedReviewResources, releasePreparedReviewResources } from "../storyboard-review-resources.js"
@@ -1061,4 +1061,125 @@ it.each(["native", "custom", "value"])("observes invalid %s external acceptance 
   await Promise.resolve(); await Promise.resolve()
   if (kind === "custom") expect(observed).toHaveBeenCalledOnce()
   operation.dispose()
+})
+
+it("owns valid request arrays and nested origins before an awaited font preparation", async () => {
+  writePrompt("Static prompt"); addPage("p2", 2)
+  const snapshot = observeStoryboardProtection(storage, "book", root, configPath, sources).snapshot
+  const requestFor = (pageId: string, userInstruction: string) => ({ pageId, origin: { kind: "page-rerender" as const, scope: "page" as const, userInstruction }, sectionIds: [] as string[],
+    consent: StoryboardConsent.parse({ action: "stage", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === pageId), sectionIds: [] }) })
+  const original = requestFor("p1", "original"), alternate = requestFor("p2", "alternate")
+  const positive = await start({ requests: [alternate] })
+  expect(positive.publication.work.map(item => item.pageId)).toEqual(["p2"])
+  positive.dispose()
+  const entered = gate<void>(), release = gate<void>(), requests = [original]
+  const options = { storage, label: "book", booksDir: root, configPath, inputSources: sources, requests,
+    prepareFonts: async () => { entered.resolve(); await release.promise } }
+  const pending = prepareAndAdmitStoryboardOperation(options)
+  await entered.promise
+  Object.assign(original, structuredClone(alternate)); requests.splice(0, 1, structuredClone(alternate))
+  release.resolve()
+  const operation = await pending
+  expect(operation.publication.work.map(item => item.pageId)).toEqual(["p1"])
+  expect(operation.preparePage("p1").userPrompt).toBe("original")
+  operation.dispose()
+})
+
+it("owns nested selected consent and evaluated closures before font preparation awaits", async () => {
+  addPage("p2", 2)
+  for (const id of ["p1", "p2"]) storage.putNodeData("web-rendering", id, { ...generated("protected", id), source: "manual" })
+  const snapshot = observeStoryboardProtection(storage, "book", root, configPath, sources).snapshot
+  const consentFor = async (pageId: string) => {
+    const priorConsent = StoryboardConsent.parse({ action: "stage", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === pageId), sectionIds: [] })
+    const preview = await prepareStoryboardContextEvidence(storage, "book", root, configPath, sources, { intent: { kind: "stage", priorConsent } })
+    return StoryboardConsent.parse({ ...priorConsent, contextClosures: preview.snapshot.contextClosures })
+  }
+  const consent = await consentFor("p1"), alternate = await consentFor("p2"), originalClosures = structuredClone(consent.contextClosures)
+  expect(consent.contextClosures).toHaveLength(1)
+  expect(alternate.contextClosures).toHaveLength(1)
+  const positive = await start({ consent: alternate })
+  expect(positive.publication.work.map(item => item.pageId)).toEqual(["p2"])
+  positive.dispose()
+  const entered = gate<void>(), release = gate<void>()
+  const options = { storage, label: "book", booksDir: root, configPath, inputSources: sources, consent,
+    prepareFonts: async () => { entered.resolve(); await release.promise } }
+  const pending = prepareAndAdmitStoryboardOperation(options)
+  await entered.promise
+  Object.assign(consent.pages[0], structuredClone(alternate.pages[0]))
+  Object.assign(consent.contextClosures![0], structuredClone(alternate.contextClosures![0]))
+  release.resolve()
+  const operation = await pending
+  expect(operation.publication.work.map(item => item.pageId)).toEqual(["p1"])
+  expect(operation.publication.admission.snapshot.contextClosures).toEqual(originalClosures)
+  operation.dispose()
+})
+
+it("retains a request callback's entry identity without invoking it before font preparation", async () => {
+  writePrompt("Static prompt"); addPage("p2", 2)
+  const request = (pageId: string) => ({ pageId, origin: { kind: "stage" as const, scope: "page" as const }, sectionIds: [] })
+  const original = vi.fn(() => [request("p1")]), alternate = vi.fn(() => [request("p2")]), entered = gate<void>(), release = gate<void>()
+  const options = { storage, label: "book", booksDir: root, configPath, inputSources: sources, requests: original,
+    prepareFonts: async () => { entered.resolve(); await release.promise } }
+  const pending = prepareAndAdmitStoryboardOperation(options)
+  await entered.promise
+  expect(original).not.toHaveBeenCalled(); expect(alternate).not.toHaveBeenCalled()
+  options.requests = alternate
+  release.resolve()
+  const operation = await pending
+  expect(operation.publication.work.map(item => item.pageId)).toEqual(["p1"])
+  expect(original).toHaveBeenCalledOnce(); expect(alternate).not.toHaveBeenCalled()
+  operation.dispose()
+})
+
+it("caches the identical executable-supplement failure after successful narrow raw acquisition", async () => {
+  writePrompt("Static prompt")
+  const raw = vi.fn((context: Parameters<NonNullable<NonNullable<Parameters<typeof start>[0]>["acquireStaticInput"]>>[0]) =>
+    readStoryboardRenderPageInput(context.storage, context.label, context.request, { mode: "stage", shared: context.shared }))
+  const operation = await start({ mode: "cli", acquireStaticInput: raw, createPolicy: () => ({
+    bind(context) { context.sources.holdPageInput("p1"); return undefined }, eligibleAi: () => true, accept: () => undefined, dispose() {},
+  }) })
+  expect(raw).toHaveBeenCalledOnce()
+  let first: unknown, second: unknown
+  try { operation.preparePage("p1") } catch (error) { first = error }
+  try { operation.preparePage("p1") } catch (error) { second = error }
+  expect(first).toMatchObject({ code: "STORYBOARD_PAGE_INPUT_MISSING" })
+  expect(second).toBe(first)
+  expect(raw).toHaveBeenCalledOnce()
+  expect(storage.getLatestNodeData("web-rendering", "p1")).toBeNull()
+  operation.dispose()
+  storage.putNodeData("image-filtering", "p1", { images: [] })
+  const fresh = await start({ mode: "cli", acquireStaticInput: raw })
+  expect(fresh.preparePage("p1").sectioning.sections).toHaveLength(1)
+  fresh.dispose()
+})
+
+it("reprepares once after real review validation detects changed held bundle evidence", async () => {
+  enableReview()
+  const { workspace, seam } = await realReview(), originalPrepare = seam.prepare, originalValidate = seam.validate, originalRelease = seam.release
+  const handles: Awaited<ReturnType<typeof originalPrepare>>[] = [], validate = vi.fn(originalValidate), release = vi.fn(originalRelease)
+  seam.prepare = async (...args) => {
+    const prepared = await originalPrepare(...args)
+    handles.push(prepared)
+    if (handles.length === 1) fs.appendFileSync(workspace.files.bundle, '\nconst changedAfterFirstCapture = "new";\n')
+    return prepared
+  }
+  seam.validate = validate; seam.release = release
+  const bind = vi.fn(() => undefined), dispose = vi.fn(), createPolicy = vi.fn(() => ({ bind, eligibleAi: () => true, accept: () => undefined, dispose }))
+  await withBookWriter(path.join(root, "book"), async () => {
+    const operation = await start({ enablePromptPhases: true, review: seam, createPolicy })
+    expect(handles).toHaveLength(2)
+    expect(validate).toHaveBeenCalledTimes(2)
+    expect(validate.mock.results[0]).toMatchObject({ type: "throw", value: { reason: "changed", reprepare: true } })
+    expect(createPolicy).toHaveBeenCalledTimes(2)
+    expect(bind).toHaveBeenCalledOnce()
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(release).toHaveBeenCalledTimes(1)
+    expect(release).toHaveBeenNthCalledWith(1, handles[0])
+    expect(handles[0].resources.frozen).toBe(false)
+    expect(handles[1].resources.frozen).toBe(true)
+    expect(operation.dependencies.reviewResources!.screenshotResources).toBe(handles[1].resources)
+    operation.dispose()
+    expect(release).toHaveBeenNthCalledWith(2, handles[1])
+    expect(handles[1].resources.frozen).toBe(false)
+  })
 })

@@ -86,6 +86,10 @@ function readReviewDescriptor(review: StoryboardReviewSeam): ReviewDescriptor {
 export async function prepareAndAdmitStoryboardOperation(options: StoryboardOperationOptions) {
   const enablePromptPhases = options.enablePromptPhases === true
   const admittedAtMs = Date.now()
+  const requestSource = options.requests
+  const ownedRequests = Array.isArray(requestSource) ? structuredClone(requestSource) : requestSource
+  const consentSource = options.consent
+  const ownedConsent = consentSource && structuredClone(consentSource)
   let writer: ReturnType<typeof captureCurrentBookWriter> | undefined
   for (let attempt = 0; ; attempt++) {
     options.signal?.throwIfAborted()
@@ -103,9 +107,9 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
     }
     const reviews = !!options.review && storyboardReviewsScreenshots(observedConfig)
     const descriptor = reviews && options.needsWork ? readReviewDescriptor(options.review!) : undefined
-    const observedWork: unknown = !observation || options.requests !== undefined || (options.needsWork
+    const observedWork: unknown = !observation || ownedRequests !== undefined || (options.needsWork
       ? options.needsWork(observation, descriptor)
-      : planStoryboardWork(observation.snapshot, options.consent).work.length > 0)
+      : planStoryboardWork(observation.snapshot, ownedConsent).work.length > 0)
     if (typeof observedWork !== "boolean") {
       if (observedWork && typeof (observedWork as { then?: unknown }).then === "function") void Promise.resolve(observedWork).catch(() => undefined)
       throw new TypeError("Storyboard work observation must synchronously return a boolean")
@@ -140,7 +144,7 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
       if (failure) throw failure.error
     }
     try {
-      const fontsNeeded = !!options.prepareFonts && (!observation || selectStoryboardPages(observation.snapshot, options.consent).length > 0) && !isFixedLayoutBook(observedConfig)
+      const fontsNeeded = !!options.prepareFonts && (!observation || selectStoryboardPages(observation.snapshot, ownedConsent).length > 0) && !isFixedLayoutBook(observedConfig)
       if (fontsNeeded) await options.prepareFonts!(options.signal)
       options.signal?.throwIfAborted()
       writer?.assertActive()
@@ -202,7 +206,7 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
         policy = candidate as StoryboardOperationPolicy
       }
       const publication = await prepareStoryboardPublication(options.storage, options.label, options.booksDir, options.configPath, {
-        promptsDir: options.inputSources, consent: options.consent, requests: options.requests,
+        promptsDir: options.inputSources, consent: ownedConsent, requests: ownedRequests,
         mode: options.mode, signal: options.signal,
         pageInputStorage: pageId => witnesses.forPage(pageId).storage,
         onPrepared(admission, derived) {
