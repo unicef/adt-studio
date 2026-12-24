@@ -672,5 +672,5 @@ export type { StoryboardReviewSeam } from "./storyboard-review-seam.js"
 export { storyboardScreenshotStagingDir } from "./storyboard-render-dependencies.js"
 export { prepareAndAdmitStoryboardOperation } from "./storyboard-operation.js"
 
-export { preparedStoryboardPageFailure } from "./storyboard-context-preparation.js"
+export { preparedStoryboardPageFailure, prepareStoryboardContextEvidence } from "./storyboard-context-preparation.js"
 export { readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest } from "./storyboard-admission.js"
