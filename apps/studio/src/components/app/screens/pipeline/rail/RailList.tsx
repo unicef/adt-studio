@@ -116,6 +116,10 @@ export function RailList({
 
   // First frame: put the selected row in view without animating.
   const placed = useRef(false)
+  // React's development double mount also mounts the virtualizer again, which scrolls back to the top: place it again.
+  useEffect(() => () => {
+    placed.current = false
+  }, [])
   useEffect(() => {
     if (placed.current || selectedIndex < 0 || rowCount === 0) return
     placed.current = true
