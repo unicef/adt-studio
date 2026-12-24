@@ -169,7 +169,7 @@ it("static preparation refuses supplied obsolete dynamic evidence with fresh ord
   const current = readStoryboardProtection(storage, "book", root, configPath, noGuide)
   const priorConsent = { action: "stage" as const, inputReceipt: current.inputReceipt, pages: current.pages, sectionIds: [] }
   await expect(prepareStoryboardContextEvidence(storage, "book", root, configPath, noGuide, { intent: { kind: "stage", priorConsent } })).resolves.toHaveProperty("snapshot")
-  await expect(prepareStoryboardContextEvidence(storage, "book", root, configPath, noGuide, { intent: { kind: "stage", priorConsent: { ...priorConsent, contextClosures: dynamic.snapshot.contextClosures } } })).rejects.toThrow("STORYBOARD_INPUT_CHANGED")
+  await expect(prepareStoryboardContextEvidence(storage, "book", root, configPath, noGuide, { intent: { kind: "stage", priorConsent: { ...priorConsent, contextClosures: dynamic.snapshot.contextClosures } } })).rejects.toThrow("Review the current Storyboard inputs before retrying.")
 })
 it("configuration receipt alone invalidates the old closure while all other guard fields remain equal", async () => {
   const pair = await prepare()
