@@ -106,6 +106,9 @@ export function useTtsExclusions(label: string, authoredElementAudioIds: Authore
     [update],
   )
 
+  /** Undo of `muteMany`. */
+  const unmuteMany = useCallback((textIds: readonly string[]) => update((ids) => textIds.forEach((id) => ids.delete(id))), [update])
+
   // `getEntryTtsExclusion` builds a fresh object per call, so handing its result
   // straight to a memoized row would break the memo on every render. Results are
   // cached per id and the cache is thrown away only when the config changes.
@@ -121,5 +124,5 @@ export function useTtsExclusions(label: string, authoredElementAudioIds: Authore
     }
   }, [exclusionConfig, authoredElementAudioIds])
 
-  return { exclusionFor, excludedIdSet, toggle, muteMany, isSaving: pendingIds !== null }
+  return { exclusionFor, excludedIdSet, toggle, muteMany, unmuteMany, isSaving: pendingIds !== null }
 }

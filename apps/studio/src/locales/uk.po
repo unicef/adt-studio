@@ -358,6 +358,10 @@ msgstr "{0, plural, one {# сумнівне} few {# сумнівні} many {# с
 msgid "{0, plural, one {# note} other {# notes}}"
 msgstr "{0, plural, one {# примітка} few {# примітки} many {# приміток} other {# примітки}}"
 
+#. placeholder {0}: numbers.muted
+msgid "{0, plural, one {# number won't be read aloud} other {# numbers won't be read aloud}}"
+msgstr "{0, plural, one {# число не читатиметься вголос} few {# числа не читатимуться вголос} many {# чисел не читатимуться вголос} other {# числа не читатиметься вголос}}"
+
 #. placeholder {0}: nav.remaining
 msgid "{0, plural, one {# other page to check} other {# other pages to check}}"
 msgstr "{0, plural, one {# інша сторінка для перевірки} few {# інші сторінки для перевірки} many {# інших сторінок для перевірки} other {# інші сторінки для перевірки}}"
@@ -1524,6 +1528,9 @@ msgstr "{count, plural, one {Описуємо ще # зображення…} fe
 msgid "{count, plural, one {Describing # picture} other {Describing # pictures}}"
 msgstr "{count, plural, one {Описується # зображення} few {Описуються # зображення} many {Описується # зображень} other {Описується # зображення}}"
 
+msgid "{count, plural, one {Don't read it aloud} other {Don't read # aloud}}"
+msgstr "{count, plural, one {Не читати вголос} few {Не читати # вголос} many {Не читати # вголос} other {Не читати # вголос}}"
+
 msgid "{count, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another.}}"
 msgstr "{count, plural, =1 {Тип завдання цієї сторінки прийнято, але вона не проходить перевірки доступності для цього типу. Імпорт не почнеться, доки ви не підтвердите сторінку: залиште її тип або виберіть інший.} one {Тип завдання цих сторінок прийнято, але вони не проходять перевірки доступності для свого типу. Імпорт не почнеться, доки ви не підтвердите кожну сторінку: залиште її тип або виберіть інший.} few {Тип завдання цих сторінок прийнято, але вони не проходять перевірки доступності для свого типу. Імпорт не почнеться, доки ви не підтвердите кожну сторінку: залиште її тип або виберіть інший.} many {Тип завдання цих сторінок прийнято, але вони не проходять перевірки доступності для свого типу. Імпорт не почнеться, доки ви не підтвердите кожну сторінку: залиште її тип або виберіть інший.} other {Тип завдання цих сторінок прийнято, але вони не проходять перевірки доступності для свого типу. Імпорт не почнеться, доки ви не підтвердите кожну сторінку: залиште її тип або виберіть інший.}}"
 
@@ -1550,6 +1557,9 @@ msgstr "{count, plural, one {Замінити вашу правку новим �
 
 msgid "{count, plural, one {Review # activity page} other {Review # activity pages}}"
 msgstr "{count, plural, one {Перевірте # сторінку із завданням} few {Перевірте # сторінки із завданнями} many {Перевірте # сторінок із завданнями} other {Перевірте # сторінки із завданням}}"
+
+msgid "{count, plural, one {See it} other {See all #}}"
+msgstr "{count, plural, one {Переглянути #} few {Переглянути всі #} many {Переглянути всі #} other {Переглянути всі #}}"
 
 msgid "{count, plural, one {The AI writes # new quiz.} other {The AI writes # new quizzes.}}"
 msgstr "{count, plural, one {ШІ напише # новий тест.} few {ШІ напише # нові тести.} many {ШІ напише # нових тестів.} other {ШІ напише # нового тесту.}}"
@@ -13865,6 +13875,9 @@ msgstr "Перевірка, хто приєднався…"
 msgid "Looking up your shared books…"
 msgstr "Пошук ваших книг у спільному доступі…"
 
+msgid "Looks like a page number"
+msgstr "Схоже на номер сторінки"
+
 msgid "Looks like a piece of a bigger picture. Check the whole one is kept"
 msgstr "Схоже на частину більшого зображення. Перевірте, чи збережено все зображення"
 
@@ -17781,6 +17794,9 @@ msgstr "Сторінка невідома"
 msgid "Page number"
 msgstr "Номер сторінки"
 
+msgid "Page numbers"
+msgstr "Номери сторінок"
+
 msgid "Page numbers detected — these will be read aloud: {pageNumberPreview}. Mute them all from text-to-speech?"
 msgstr "Виявлено номери сторінок — їх буде прочитано вголос: {pageNumberPreview}. Вимкнути озвучення для них усіх?"
 
@@ -18165,6 +18181,9 @@ msgstr "Призупинити {label}"
 
 msgid "Pause {name}"
 msgstr "Призупинити {name}"
+
+msgid "Pause the original of {name}"
+msgstr "Призупинити оригінал: {name}"
 
 msgid "Paused · Follow the run"
 msgstr "Призупинено · Стежити за запуском"
@@ -18696,6 +18715,9 @@ msgstr "Відтворювати звук"
 
 msgid "Play a video you already uploaded to check it, then use it, or upload a new one. It is saved right away."
 msgstr "Відтворіть відео, яке ви вже завантажили, щоб перевірити його, потім використайте або завантажте нове. Зберігається одразу."
+
+msgid "Play the original of {name}"
+msgstr "Відтворити оригінал: {name}"
 
 msgid "Play video"
 msgstr "Відтворити відео"
@@ -19573,6 +19595,9 @@ msgstr "прочитано · 0 текстів"
 msgid "read · 0 words picked"
 msgstr "прочитано · 0 вибраних слів"
 
+msgid "Read {name} aloud again"
+msgstr "Знову читати вголос: {name}"
+
 msgid "Read a whole page at once (experimental)"
 msgstr "Читати всю сторінку одразу (експериментально)"
 
@@ -19616,6 +19641,9 @@ msgstr "Читається як 1 частина: {0}"
 
 msgid "Read as written"
 msgstr "Читається як написано"
+
+msgid "Read it"
+msgstr "Читати"
 
 msgid "Read it in their language."
 msgstr "Кожен читає своєю мовою."
@@ -26231,6 +26259,7 @@ msgstr "Для цих форматів потрібна принаймні од�
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "Ці ключі спільні з розділом «Налаштування → Постачальники ШІ» й застосовуються до всіх книг."
 
+#. placeholder {0}: numbers.preview.replace(/…$/, "..")
 #. placeholder {0}: pageNumbers.preview
 msgid "These look like page numbers: {0}. Most readers skip them, so you can mute them all at once."
 msgstr "Схоже на номери сторінок: {0}. Більшість читачів їх пропускає, тож їх можна вимкнути всі разом."

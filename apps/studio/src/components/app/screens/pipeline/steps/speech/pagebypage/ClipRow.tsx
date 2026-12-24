@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react"
-import { CircleAlert, Ellipsis, Pause, Play, RefreshCw, Type, Upload, VolumeX, type LucideIcon } from "lucide-react"
+import { CircleAlert, CircleDashed, Ellipsis, Hash, Pause, Play, RefreshCw, Type, Upload, VolumeX, type LucideIcon } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { CoreTtsCatalogEntry, WordTimestampEntry } from "@/api/client"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { formatTime } from "@/components/pipeline/stages/languages/components/WaveformPlayer"
 import { cn } from "@/lib/utils"
+import { ACTION } from "../../shared/bookpage/marks"
 import { ItemState, type ItemStateCopy } from "../../shared/bookpage/ItemState"
 import { useAnnounce } from "../../shared/bookpage/announce"
 import { BusyWords, PlainText, SaveLine, StateLine, TextRow, useTypedHere } from "../../shared/bookpage/TextRow"
@@ -35,6 +36,7 @@ export const IDLE_PLAY: ClipPlay = { active: false, playing: false, duration: 0,
 
 export interface ClipActions {
   onPlay: (row: SpeechRow) => void
+  onPlayOriginal: (row: SpeechRow) => void
   onSeek: (seconds: number) => void
   onToggleSkip: (id: string) => void
   onSpeech: (row: SpeechRow, text: string) => void
@@ -62,6 +64,10 @@ export interface ClipRowProps {
   speech?: CoreTtsCatalogEntry
   timestamps?: WordTimestampEntry
   play: ClipPlay
+  /** In a translated language: the book's own text and its clip. `silent`: nothing to say about its clip (skipped, a quiz answer, or no original audio in the book yet). */
+  original?: { play: ClipPlay; duration: number; silent: boolean }
+  /** The question about page numbers is open, and this clip is one of them. */
+  looksLikePageNumber?: boolean
   /** Set when the skip comes from a content-type switch or the source text, so this row can't undo it. */
   skipLockedReason?: string
   ability: ClipAbility
@@ -76,7 +82,7 @@ export interface ClipRowProps {
  * One clip in Read aloud: the text in grey (the word being said lights up), what the voice says when it differs, its
  * play button and length on the right, and under it what it needs. The selected clip also shows its buttons.
  */
-export function ClipRow({ label, rowKey, row, index, count, language, selected, onSelect, outputs, need, review, words, speech, timestamps, play, skipLockedReason, ability, error, busy, save, actions }: ClipRowProps) {
+export function ClipRow({ label, rowKey, row, index, count, language, selected, onSelect, outputs, need, review, words, speech, timestamps, play, original, looksLikePageNumber = false, skipLockedReason, ability, error, busy, save, actions }: ClipRowProps) {
   const { t, i18n } = useLingui()
   const { focused, setFocused, holdLine } = useTypedHere(selected)
   const [typed, setTyped] = useState(false)
@@ -119,17 +125,42 @@ export function ClipRow({ label, rowKey, row, index, count, language, selected, 
     )
   else if (holdLine) state = <StateLine>{focused && hint}</StateLine>
 
+  const text = row.text ? <ClipText text={row.text} before={original ? undefined : before} timestamps={timestamps} time={time} active={play.active} /> : <Trans>No text in this language yet</Trans>
+
   return (
     <TextRow
       rowKey={rowKey}
       name={name}
       selected={selected}
       onSelect={onSelect}
-      source={row.text ? <ClipText text={row.text} before={before} timestamps={timestamps} time={time} active={play.active} /> : <Trans>No text in this language yet</Trans>}
+      source={
+        original ? (
+          <>
+            <span className="flex items-start gap-3 pb-1">
+              <span className="min-w-0 flex-1">{`${before ?? ""}${row.baseText}`}</span>
+              {!original.silent && (row.baseAudio ? <OriginalPlay name={name} {...original} onPlay={() => actions.onPlayOriginal(row)} /> : <NoOriginalAudio />)}
+            </span>
+            <span dir="auto" className={cn("block", row.text && "text-[16px] leading-6 text-foreground")}>
+              {text}
+            </span>
+          </>
+        ) : (
+          text
+        )
+      }
       footer={
         <>
           {skipped ? (
-            <Note>{!selected ? <Trans>Not read aloud</Trans> : skipLockedReason ? <Trans>Not read aloud. {skipLockedReason}</Trans> : <Trans>Not read aloud. Click Skipped to read it again.</Trans>}</Note>
+            <Note>{!selected ? (
+              <>
+                <Trans>Not read aloud</Trans>
+                {!skipLockedReason && !locked && (
+                  <button type="button" className={cn(ACTION, "ml-3 text-foreground")} aria-label={t`Read ${name} aloud again`} onClick={() => actions.onToggleSkip(row.id)}>
+                    <Trans>Read it</Trans>
+                  </button>
+                )}
+              </>
+            ) : skipLockedReason ? <Trans>Not read aloud. {skipLockedReason}</Trans> : <Trans>Not read aloud. Click Skipped to read it again.</Trans>}</Note>
           ) : (
             speech && <WordingNote speech={speech} />
           )}
@@ -153,6 +184,12 @@ export function ClipRow({ label, rowKey, row, index, count, language, selected, 
             lang={language}
           />
         </div>
+        {looksLikePageNumber && (
+          <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-[13px] leading-5 text-[#a8530a] dark:text-amber-300">
+            <Hash aria-hidden className="size-3.5" />
+            <Trans>Looks like a page number</Trans>
+          </span>
+        )}
         {row.audio && (
           <div className="flex shrink-0 items-center gap-2">
             <button
@@ -188,6 +225,40 @@ export function ClipRow({ label, rowKey, row, index, count, language, selected, 
         )}
       </div>
     </TextRow>
+  )
+}
+
+/** The original's own play button, in grey: the translated clip is the one this row is about. */
+function OriginalPlay({ name, play, duration, onPlay }: { name: string; play: ClipPlay; duration: number; onPlay: () => void }) {
+  const { t } = useLingui()
+  const time = useClipTime(play.active ? play.clock : null)
+  const length = play.active && play.duration > 0 ? play.duration : duration
+  return (
+    <span className="flex shrink-0 items-center gap-2">
+      {play.failed && (
+        <span role="alert" className="text-destructive">
+          <Trans>This clip couldn't be played.</Trans>
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onPlay}
+        aria-label={play.playing ? t`Pause the original of ${name}` : t`Play the original of ${name}`}
+        className="-my-1 grid size-7 place-items-center rounded-full bg-muted text-foreground/70 hover:bg-muted-foreground/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        {play.playing ? <Pause aria-hidden className="size-3 fill-current" /> : <Play aria-hidden className="ml-0.5 size-3 fill-current" />}
+      </button>
+      <span className="w-8 text-right tabular-nums">{play.active ? formatTime(time) : length > 0 ? formatTime(length) : "–"}</span>
+    </span>
+  )
+}
+
+function NoOriginalAudio() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5">
+      <CircleDashed aria-hidden className="size-3.5" />
+      <Trans>No audio</Trans>
+    </span>
   )
 }
 

@@ -30,10 +30,10 @@ afterEach(cleanup)
 const output = (kind: string, id: string, more = {}) => ({ identity: { kind, id, language: "en", ...(kind === "preparation" ? {} : { voiceSlot: "primary" }) }, signature: "s", contentHash: "c", usable: true, current: true, protected: false, manual: false, excluded: false, missing: false, updateNeeded: false, warnings: [], pageIds: ["pg001"], sectionIds: [], sourceText: id, ...more })
 const from = (kind: string, id: string) => ({ current: false, warnings: [{ reason: "upstream", source: output(kind, id).identity }] })
 const row = (id: string, more = {}) => ({ id, pageId: id.slice(0, 5), text: `text ${id}`, baseText: "", category: "text", audio: { textId: id, fileName: `${id}.mp3` }, state: "ready", ...more })
-const show = (rows: unknown[]) => {
+const show = (rows: unknown[], model = {}) => {
   const props = {
     stepProps: { label: "book", plugin: { slug: "speech", hex: "#000" }, pages: [1, 2].map((n) => ({ pageId: `pg00${n}`, pageNumber: n, imageCount: 0 })), frame: {} },
-    model: { language: "en", languages: ["en"], madeWith: () => undefined, rows, counts: { missing: 2, failed: 0 }, speechById: new Map(), voices: { primary: {}, secondary: {}, hasSecondary: false }, slot: "primary", audio: { timestampsById: {}, errorFor: () => undefined, generate: {}, transcribe: {} }, exclusions: { toggle: () => {}, exclusionFor: () => ({}), excludedIdSet: new Set() } },
+    model: { language: "en", languages: ["en"], madeWith: () => undefined, rows, counts: { missing: 2, failed: 0 }, speechById: new Map(), voices: { primary: {}, secondary: {}, hasSecondary: false }, slot: "primary", audio: { timestampsById: {}, errorFor: () => undefined, generate: {}, transcribe: {} }, exclusions: { toggle: () => {}, exclusionFor: () => ({}), excludedIdSet: new Set() }, isBase: true, audioFolder: "en", baseAudioFolder: "en", baseDurations: new Map(), ...model },
     loading: false, ability: { locked: false }, busy: {}, again: { run: () => {}, canRun: true }, bulk: { items: [], note: null },
   } as unknown as Parameters<typeof ReadAloudPageByPage>[0]
   render(<QueryClientProvider client={new QueryClient()}><ReadAloudPageByPage {...props} /></QueryClientProvider>)
@@ -77,4 +77,26 @@ it("shows one text type, with the chips counted for it, and carries the bulk act
   // What needs the person doesn't follow the filter.
   act(() => next.onShowAll())
   expect((state.def as BookPageDef<string>).groups?.flatMap((group) => group.items)).toHaveLength(3)
+})
+
+it("offers to see every clip that looks like a page number, with a chip only while they show", () => {
+  state.outputs = []
+  const def = show([row("pg001_a", { baseText: "12" }), row("pg001_b", { baseText: "A text" })])
+  const chip = () => (state.def as BookPageDef<string>).header.chips?.options.find((option) => option.value === "numbers")
+  expect(chip()).toBeUndefined()
+  act(() => (def.question as { props: { onSee: () => void } }).props.onSee())
+  expect(chip()?.count).toBe(1)
+  expect((state.def as BookPageDef<string>).groups?.flatMap((group) => group.items.map((item) => item.key))).toEqual(["pg001_a"])
+})
+
+it("gives a clip its original only in a translated language, with a player where the original has one", () => {
+  state.outputs = []
+  const rows = [row("pg001_a", { baseText: "Hello", baseAudio: { fileName: "a.mp3" } }), row("pg001_b", { baseText: "Bye", state: "muted" })]
+  const original = (id: string) => ((state.def as BookPageDef<string>).renderItem?.(id, false, () => {}) as unknown as { props: { original?: { silent: boolean; duration: number } } }).props.original
+  show(rows)
+  expect(original("pg001_a")).toBeUndefined()
+  cleanup()
+  show(rows, { isBase: false, language: "fr", baseDurations: new Map([["pg001_a", 4]]) })
+  expect(original("pg001_a")).toMatchObject({ silent: false, duration: 4 })
+  expect(original("pg001_b")).toMatchObject({ silent: true })
 })

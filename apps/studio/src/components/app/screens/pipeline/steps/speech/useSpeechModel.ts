@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react"
 import type { AuthoredElementAudioIds } from "@adt/types"
+import { useQuery } from "@tanstack/react-query"
+import { api } from "@/api/client"
 import type { CoreTtsCatalogEntry, TextCatalogEntry, TextCatalogResponse, TTSLanguageData, TTSResponse } from "@/api/client"
 import { useBook } from "@/hooks/use-books"
 import { useElevenLabsVoices } from "@/hooks/use-elevenlabs-voices"
@@ -96,6 +98,19 @@ export function useSpeechModel(label: string) {
 
   const translatedEntries = isBase ? null : (byLocale(catalog.data?.translations, language)?.entries ?? NONE)
   const live = data?.live === true
+  // Older books keep a language's files under another spelling of its code ("pt_BR"), as develop plays them.
+  const audioFolder = languageData?.storageLanguage ?? language
+  const baseAudioFolder = baseData?.storageLanguage ?? baseLanguage
+  // How long the original clips are, for the times beside them in a translated language.
+  const baseTiming = useQuery({
+    queryKey: ["books", label, "tts-timestamps", baseLanguage],
+    queryFn: () => api.getWordTimestamps(label, baseLanguage),
+    enabled: !!label && !!baseLanguage && !isBase && !!baseData,
+  })
+  const baseDurations = useMemo(
+    () => new Map(Object.values(baseTiming.data?.entries ?? {}).flatMap((entry) => ((entry.voiceSlot ?? "primary") === slot ? [[entry.textId, entry.duration] as const] : []))),
+    [baseTiming.data, slot],
+  )
 
   const rows = useMemo(
     () =>
@@ -139,6 +154,9 @@ export function useSpeechModel(label: string) {
     setLanguage: setPicked,
     isBase,
     languageData,
+    audioFolder,
+    baseAudioFolder,
+    baseDurations,
     voices,
     slot,
     setSlot,

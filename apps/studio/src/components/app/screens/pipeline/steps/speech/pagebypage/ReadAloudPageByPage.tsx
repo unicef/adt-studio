@@ -6,7 +6,7 @@ import type { OutputStatus } from "@adt/types"
 import { getAudioUrl, type WordTimestamp, type WordTimestampEditGuard, type WordTimestampSaveResponse } from "@/api/client"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { needsAttention } from "@/components/pipeline/components/output-review/review-plan"
-import { isEasyReadEntry, type CatalogCategory } from "@/components/pipeline/stages/languages/lib/catalog-entries"
+import { isAnswerEntry, isEasyReadEntry, type CatalogCategory } from "@/components/pipeline/stages/languages/lib/catalog-entries"
 import { WordTimestampViewer } from "@/components/pipeline/stages/languages/components/WordTimestampViewer"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useOutputs } from "@/hooks/use-outputs"
@@ -34,16 +34,19 @@ import { languageName } from "../languageName"
 import type { useSpeechBulk } from "../useSpeechBulk"
 import type { useSpeechModel } from "../useSpeechModel"
 import { ClipRow, IDLE_PLAY, type ClipActions, type ClipPlay } from "./ClipRow"
+import { PageNumbersQuestion, usePageNumbers } from "./PageNumbers"
 import { clipNeedOf, type ClipNeed, type ClipOutputs } from "./clipNeed"
 import { useClipPlayer } from "./useClipPlayer"
 import { useSpeechTextSave } from "./useSpeechTextSave"
 import { usePageWords } from "../../shared/list/pageWords"
 import { AgainButton } from "../../shared/pagebypage/AgainButton"
 
-type ReadAloudFilter = "all" | "adjusted" | "skipped" | "edited" | "missing" | "failed"
+type ReadAloudFilter = "all" | "adjusted" | "skipped" | "edited" | "missing" | "failed" | "numbers"
 
 const OTHER = "other"
 /** The id of a clip's place on the built page: an Easy Read text sits where the text does. */
+/** The original's clip in the player, which holds one clip at a time. */
+const originalKey = (id: string) => `original:${id}`
 const placeIdOf = (id: string) => id.replace(/_easy_read$/, "")
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- file input accept list
@@ -88,7 +91,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   const pageByPageHelp = usePageByPageHelp("speech")
   const formatLength = useLength()
   const { data: catalog } = useOutputs(label)
-  const { language, rows, counts, audio, exclusions, speechById, voices, slot } = model
+  const { language, rows, counts, audio, exclusions, speechById, voices, slot, isBase, audioFolder, baseAudioFolder } = model
   const [filter, setFilter] = useState<ReadAloudFilter>("all")
   const [type, setType] = useState<CatalogCategory>("all")
   const [search, setSearch] = useState("")
@@ -103,6 +106,9 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   // A new language or voice: what plays belongs to the old one.
   const stopPlayer = player.stop
   useEffect(() => stopPlayer(), [language, slot, stopPlayer])
+
+  const numbers = usePageNumbers(rows, exclusions)
+  const { asked } = numbers
 
   const isAdjusted = useCallback((id: string) => {
     const entry = speechById.get(id)
@@ -123,22 +129,24 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
           return matchesClip(row, "missing")
         case "failed":
           return row.state === "failed"
+        case "numbers":
+          return asked.has(row.id)
         default:
           return true
       }
     },
-    [isAdjusted, isEdited],
+    [isAdjusted, isEdited, asked],
   )
 
   // The chips count what the text type leaves.
   const typeRows = useMemo(() => (type === "all" ? rows : rows.filter((row) => row.category === type)), [rows, type])
   const tabCounts = useMemo(() => {
-    const out: Record<ReadAloudFilter, number> = { all: typeRows.length, adjusted: 0, skipped: 0, edited: 0, missing: 0, failed: 0 }
+    const out: Record<ReadAloudFilter, number> = { all: typeRows.length, adjusted: 0, skipped: 0, edited: 0, missing: 0, failed: 0, numbers: 0 }
     for (const row of typeRows)
-      for (const key of ["adjusted", "skipped", "edited", "missing", "failed"] as const) if (matchesFilter(row, key)) out[key] += 1
+      for (const key of ["adjusted", "skipped", "edited", "missing", "failed", "numbers"] as const) if (matchesFilter(row, key)) out[key] += 1
     return out
   }, [typeRows, matchesFilter])
-  const activeFilter: ReadAloudFilter = (filter === "failed" || filter === "missing") && tabCounts[filter] === 0 ? "all" : filter
+  const activeFilter: ReadAloudFilter = (filter === "failed" || filter === "missing" || filter === "numbers") && tabCounts[filter] === 0 ? "all" : filter
 
   // Pages in book order, then the clips that sit on no page (quizzes, glossary).
   const byPage = useMemo(() => {
@@ -179,8 +187,8 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
     (row: SpeechRow) =>
       (type === "all" || row.category === type) &&
       matchesFilter(row, activeFilter) &&
-      (!query || row.text.toLocaleLowerCase().includes(query) || (speechById.get(row.id)?.speechText ?? "").toLocaleLowerCase().includes(query)),
-    [type, matchesFilter, activeFilter, query, speechById],
+      (!query || row.text.toLocaleLowerCase().includes(query) || (!isBase && row.baseText.toLocaleLowerCase().includes(query)) || (speechById.get(row.id)?.speechText ?? "").toLocaleLowerCase().includes(query)),
+    [type, matchesFilter, activeFilter, query, speechById, isBase],
   )
 
   const making = t`Making audio…`
@@ -261,7 +269,10 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   const actions = useMemo<ClipActions>(
     () => ({
       onPlay: (row) => {
-        if (row.audio) togglePlay(row.id, getAudioUrl(label, language, row.audio.fileName, row.audio.cacheKey))
+        if (row.audio) togglePlay(row.id, getAudioUrl(label, audioFolder, row.audio.fileName, row.audio.cacheKey))
+      },
+      onPlayOriginal: (row) => {
+        if (row.baseAudio) togglePlay(originalKey(row.id), getAudioUrl(label, baseAudioFolder, row.baseAudio.fileName, row.baseAudio.cacheKey))
       },
       onSeek: seek,
       onToggleSkip: (id) => {
@@ -289,7 +300,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         else transcribe(id)
       },
     }),
-    [togglePlay, seek, stop, currentId, label, language, toggleSkip, speechById, saveSpeech, speech.undo, speech.source, generate, transcribe, timestampsById],
+    [togglePlay, seek, stop, currentId, label, audioFolder, baseAudioFolder, toggleSkip, speechById, saveSpeech, speech.undo, speech.source, generate, transcribe, timestampsById],
   )
   const playing = player.state
   const playOf = (id: string): ClipPlay =>
@@ -321,6 +332,8 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
     { value: "edited", label: t`Edited by you`, count: countOf("edited") },
     { value: "missing", label: t`No audio`, count: countOf("missing") },
     { value: "failed", label: t`Failed`, count: countOf("failed"), tone: "attention" },
+    // Only "See all" turns this one on; its chip turns it off.
+    ...(activeFilter === "numbers" ? [{ value: "numbers" as const, label: t`Page numbers`, count: countOf("numbers") }] : []),
   ]
 
   // What each language still needs, for the picker.
@@ -405,6 +418,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
     for (const { page, rows: pageRows } of byPage) pageRows.forEach((row, index) => map.set(row.id, { row, number: page?.pageNumber ?? null, index: index + 1, count: pageRows.length }))
     return map
   }, [byPage])
+  const baseHasAudio = useMemo(() => rows.some((row) => row.baseAudio), [rows])
   const renderItem = (id: string, selected: boolean, select: (key: string) => void) => {
     const found = placeOf.get(id)
     if (!found) return null
@@ -428,6 +442,8 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         speech={speechById.get(id)}
         timestamps={timestampsById[id]}
         play={playOf(id)}
+        original={isBase || !row.baseText.trim() ? undefined : { play: playOf(originalKey(id)), duration: model.baseDurations.get(id) ?? 0, silent: !baseHasAudio || row.state === "muted" || isAnswerEntry(id) }}
+        looksLikePageNumber={asked.has(id)}
         skipLockedReason={skipLockedReason(id)}
         ability={ability}
         error={audio.errorFor(id)}
@@ -499,7 +515,23 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         review,
         listReview: typeReview,
         copy,
-        incomplete: tabCounts.missing + tabCounts.failed > 0,
+        question: loading ? null : (
+          <PageNumbersQuestion
+            numbers={numbers}
+            seeing={activeFilter === "numbers"}
+            onSee={() => {
+              showAll()
+              setFilter("numbers")
+            }}
+            onMute={() => {
+              if (filter === "numbers") setFilter("all")
+              numbers.mute()
+            }}
+            disabled={ability.locked}
+            disabledReason={ability.lockReason}
+          />
+        ),
+        incomplete: tabCounts.missing + tabCounts.failed > 0 || asked.size > 0 || numbers.muted > 0,
         renderItem,
         empty: (
           <NoMatches

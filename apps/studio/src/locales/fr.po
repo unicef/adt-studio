@@ -359,6 +359,10 @@ msgstr "{0, plural, one {# incertain} other {# incertains}}"
 msgid "{0, plural, one {# note} other {# notes}}"
 msgstr "{0, plural, one {# note} other {# notes}}"
 
+#. placeholder {0}: numbers.muted
+msgid "{0, plural, one {# number won't be read aloud} other {# numbers won't be read aloud}}"
+msgstr "{0, plural, one {# numéro ne sera pas lu à voix haute} other {# numéros ne seront pas lus à voix haute}}"
+
 #. placeholder {0}: nav.remaining
 msgid "{0, plural, one {# other page to check} other {# other pages to check}}"
 msgstr "{0, plural, one {# autre page à vérifier} other {# autres pages à vérifier}}"
@@ -1525,6 +1529,9 @@ msgstr "{count, plural, one {Description de # image de plus…} other {Descripti
 msgid "{count, plural, one {Describing # picture} other {Describing # pictures}}"
 msgstr "{count, plural, one {Description de # image} other {Description de # images}}"
 
+msgid "{count, plural, one {Don't read it aloud} other {Don't read # aloud}}"
+msgstr "{count, plural, one {Ne pas le lire à haute voix} other {Ne pas lire # à haute voix}}"
+
 msgid "{count, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another.}}"
 msgstr "{count, plural, one {Le type d’activité de la page est accepté, mais elle échoue aux vérifications d’accessibilité de ce type. L’importation ne peut pas commencer tant que vous n’avez pas confirmé la page : gardez son type ou choisissez-en un autre.} other {Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. L’importation ne peut pas commencer tant que vous n’avez pas confirmé chaque page : gardez son type ou choisissez-en un autre.}}"
 
@@ -1551,6 +1558,9 @@ msgstr "{count, plural, one {Remplacer votre modification par une nouvelle tradu
 
 msgid "{count, plural, one {Review # activity page} other {Review # activity pages}}"
 msgstr "{count, plural, one {Vérifiez # page d’activité} other {Vérifiez # pages d’activité}}"
+
+msgid "{count, plural, one {See it} other {See all #}}"
+msgstr "{count, plural, one {Le voir} other {Voir les #}}"
 
 msgid "{count, plural, one {The AI writes # new quiz.} other {The AI writes # new quizzes.}}"
 msgstr "{count, plural, one {L'IA écrit # nouveau quiz.} other {L'IA écrit # nouveaux quiz.}}"
@@ -13866,6 +13876,9 @@ msgstr "Recherche de qui a rejoint…"
 msgid "Looking up your shared books…"
 msgstr "Recherche de vos livres partagés…"
 
+msgid "Looks like a page number"
+msgstr "Ressemble à un numéro de page"
+
 msgid "Looks like a piece of a bigger picture. Check the whole one is kept"
 msgstr "Ressemble à un morceau d'une image plus grande. Vérifiez que l'image entière est conservée"
 
@@ -17782,6 +17795,9 @@ msgstr "Page inconnue"
 msgid "Page number"
 msgstr "Numéro de page"
 
+msgid "Page numbers"
+msgstr "Numéros de page"
+
 msgid "Page numbers detected — these will be read aloud: {pageNumberPreview}. Mute them all from text-to-speech?"
 msgstr "Numéros de page détectés — ils seront lus à voix haute : {pageNumberPreview}. Tout couper de la synthèse vocale ?"
 
@@ -18166,6 +18182,9 @@ msgstr "Mettre {label} en pause"
 
 msgid "Pause {name}"
 msgstr "Mettre en pause {name}"
+
+msgid "Pause the original of {name}"
+msgstr "Mettre en pause l'original de {name}"
 
 msgid "Paused · Follow the run"
 msgstr "En pause · Suivre l'exécution"
@@ -18697,6 +18716,9 @@ msgstr "Jouer un son"
 
 msgid "Play a video you already uploaded to check it, then use it, or upload a new one. It is saved right away."
 msgstr "Lisez une vidéo déjà téléversée pour la vérifier, puis utilisez-la, ou téléversez-en une nouvelle. Elle est enregistrée tout de suite."
+
+msgid "Play the original of {name}"
+msgstr "Lire l'original de {name}"
 
 msgid "Play video"
 msgstr "Lire la vidéo"
@@ -19574,6 +19596,9 @@ msgstr "lue · 0 texte"
 msgid "read · 0 words picked"
 msgstr "lue · 0 mot choisi"
 
+msgid "Read {name} aloud again"
+msgstr "Relire {name} à voix haute"
+
 msgid "Read a whole page at once (experimental)"
 msgstr "Lire une page entière d'un coup (expérimental)"
 
@@ -19617,6 +19642,9 @@ msgstr "Lu comme 1 partie : {0}"
 
 msgid "Read as written"
 msgstr "Lu tel quel"
+
+msgid "Read it"
+msgstr "Le lire"
 
 msgid "Read it in their language."
 msgstr "Lire dans leur langue."
@@ -26232,6 +26260,7 @@ msgstr "Ces formats nécessitent au moins une page créée."
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "Ces clés sont partagées avec Paramètres → Fournisseurs IA et s'appliquent à tous les livres."
 
+#. placeholder {0}: numbers.preview.replace(/…$/, "..")
 #. placeholder {0}: pageNumbers.preview
 msgid "These look like page numbers: {0}. Most readers skip them, so you can mute them all at once."
 msgstr "Elles ressemblent à des numéros de page : {0}. La plupart des lecteurs les sautent, vous pouvez donc les couper tous à la fois."

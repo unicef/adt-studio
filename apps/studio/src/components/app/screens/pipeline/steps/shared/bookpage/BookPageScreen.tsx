@@ -78,6 +78,8 @@ export interface BookPageDef<T extends string> {
   /** Something here has no result yet and the review doesn't list it: the list under the page can't say all is done. */
   incomplete?: boolean
   renderItem?: (key: string, selected: boolean, select: (key: string) => void) => ReactNode
+  /** Between the built page and the list: something about the whole book to answer. */
+  question?: ReactNode
   /** In place of `renderItem`, for a step whose edits belong to a page: it is always on the screen, so it can finish the saves of pages the person left. */
   renderPage?: (at: PageAt) => ReactNode
   /** The page that shows changed. */
@@ -254,6 +256,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
                 <div className="mx-2 mb-3 flex min-h-40 shrink items-center justify-center rounded-lg border border-dashed px-8 text-center text-[13.5px] text-balance text-muted-foreground">{group ? def.noPage : null}</div>
               )}
               <CatalogNotices label={label} stage={def.stage} />
+              {def.question}
               {def.review.ready && <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.listReview ?? def.review} copy={def.copy} check={def.check} unfinished={unfinished} />}
             </>
           )}
