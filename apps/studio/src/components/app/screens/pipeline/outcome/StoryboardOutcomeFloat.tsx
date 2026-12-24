@@ -187,7 +187,8 @@ export function StoryboardOutcomeFloat({
     return () => window.removeEventListener("pointerdown", onDown, true)
   }, [outcome, folded])
 
-  if (false || !outcome) return null
+  // Kept when there is nothing to say: the element toolbar watches its size to stay clear of it.
+  if (!outcome) return <div data-canvas-notice="" className="absolute" />
   const n = outcome.pages.length
   const chipLabel =
     outcome.kind === "stale" && outcome.icon !== RefreshCw
@@ -202,7 +203,7 @@ export function StoryboardOutcomeFloat({
             ? outcome.title
             : t`Not built`
   return (
-    <div ref={floatRef} className="pointer-events-none absolute inset-x-0 top-(--canvas-float-top,3.5rem) z-20 flex justify-center px-[22px] *:pointer-events-auto">
+    <div ref={floatRef} data-canvas-notice="" className="pointer-events-none absolute inset-x-0 top-(--canvas-float-top,3.5rem) z-20 flex justify-center px-[22px] *:pointer-events-auto">
       {folded ? (
         <OutcomeNotice outcome={outcome} shape="chip" hex={STORYBOARD_HEX} chipLabel={chipLabel} className="shadow-[0_10px_24px_-14px_rgba(0,0,0,0.45)]" />
       ) : (

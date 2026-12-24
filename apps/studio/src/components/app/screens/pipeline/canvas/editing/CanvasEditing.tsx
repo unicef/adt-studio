@@ -326,7 +326,14 @@ export function CanvasEditingProvider({
   const dirty = hasChanges({ drafts, sectioning: pendingSectioning, answers })
   const base = baseRef.current
   const now = page.data?.versions
-  const outrun = dirty && !saving && !!now && base?.pageId === pageId && (base.sectioning !== (now.sectioning ?? 0) || base.rendering !== (now.rendering ?? 0))
+  const newSectioning = !!now && base?.pageId === pageId && base.sectioning !== (now.sectioning ?? 0)
+  const newRendering = !!now && base?.pageId === pageId && base.rendering !== (now.rendering ?? 0)
+  // The server's own check: each half is refused only when this save writes it. A section hidden while its page was drawn again still saves.
+  const outrun = useMemo(() => {
+    if (!dirty || saving || !page.data || !baseRef.current || (!newSectioning && !newRendering)) return false
+    const { body } = buildStoryboardSave(page.data, { drafts, sectioning: pendingSectioning, answers }, baseRef.current, canRender)
+    return (newSectioning && !!body.sectioning) || (newRendering && !!body.rendering)
+  }, [dirty, saving, page.data, newSectioning, newRendering, drafts, pendingSectioning, answers, canRender])
   // With nothing pending the next change starts from the page as it is then.
   useEffect(() => {
     if (!dirty) baseRef.current = null

@@ -420,3 +420,15 @@ it("knows when someone else saved the page after a change began: Save waits, and
   act(() => editing.recordEdit(0, html(["pg1_t0a", "Again"], ["pg1_t0b", "Second 0"])))
   expect(editing.outrun).toBe(false)
 })
+
+it("a hidden section can still be saved when only the page's drawing is newer, and not when its sections are", () => {
+  const { lock } = mount()
+  act(() => editing.togglePruned(1))
+  pages.pg1 = { ...pages.pg1, versions: { sectioning: 3, rendering: 4 } }
+  lock(null)
+  expect(editing.outrun).toBe(false)
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(false)
+  pages.pg1 = { ...pages.pg1, versions: { sectioning: 4, rendering: 4 } }
+  lock(null)
+  expect(editing.outrun).toBe(true)
+})

@@ -349,7 +349,7 @@ export function StyleToolbar({
   let available = 0
   if (anchor) {
     available = Math.max(0, anchor.bounds.width - FLOAT_OPTIONS.inset * 2)
-    const placed = floatPosition(anchor.rect, size, anchor.bounds, FLOAT_OPTIONS)
+    const placed = floatPosition(anchor.rect, size, anchor.bounds, { ...FLOAT_OPTIONS, topInset: Math.max(FLOAT_OPTIONS.topInset, anchor.noticeEnd + FLOAT_OPTIONS.gap) })
     position = placed.visible ? placed : null
   }
 
