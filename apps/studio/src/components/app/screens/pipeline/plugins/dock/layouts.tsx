@@ -208,7 +208,7 @@ function AddButton({ api }: { api: DockApi }) {
       ref={api.register("features")}
       type="button"
       aria-expanded={isOpen}
-      title={missingEssential ? t`Image descriptions are missing: every book needs them` : undefined}
+      title={missingEssential ? t`Image descriptions are missing. Without them, readers who use screen readers or can't see the pictures can't follow the book.` : undefined}
       onClick={() => api.toggle("features")}
       className={cn(tabBaseClassName, "gap-1.5 px-3.5 text-[13px] font-semibold", isOpen ? SKIN.tabOpen : SKIN.tabIdle)}
       style={{ ["--tint" as string]: "currentColor" }}

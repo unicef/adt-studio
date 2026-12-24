@@ -1,3 +1,4 @@
+import { TASK_KIND_LABELS } from "@/lib/task-kind-labels"
 import { useState, useEffect, useRef, useCallback, useMemo, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { Link, useMatchRoute, useNavigate, useSearch } from "@tanstack/react-router"
@@ -57,19 +58,6 @@ import { useBookRejectedTextProvider } from "@/hooks/use-api-key"
 import { providerSelectKey } from "@/i18n/provider-select-key"
 import { providerAnchor } from "@/components/app/screens/settings/provider-anchor"
 import { cardKeyForProvider } from "@/components/app/screens/settings/providers/cards"
-
-const TASK_KIND_LABELS: Record<string, MessageDescriptor> = {
-  "package-adt": msg`Packaging`,
-  "image-generate": msg`Image Generation`,
-  "re-render": msg`Re-render`,
-  "ai-edit": msg`AI Edit`,
-  "prepare-export": msg`Export`,
-  "transcribe-timestamps": msg`Timestamps`,
-  "book-summary": msg`Book Summary`,
-  "book-outline": msg`Book Outline`,
-  "font-assignment": msg`Font Analysis`,
-}
-
 
 export function StageSidebar({
   bookLabel,

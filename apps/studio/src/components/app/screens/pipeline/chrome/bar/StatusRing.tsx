@@ -2,10 +2,12 @@ import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef,
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { StackedRuns, toStageRuns } from "./MultiRun"
-import { Check, RefreshCw, type LucideIcon } from "lucide-react"
+import { Check, Layers, RefreshCw, type LucideIcon } from "lucide-react"
 import { AttentionRing } from "./AttentionRing"
 import { NO_DRAG_REGION } from "@/constants"
 import { cn } from "@/lib/utils"
+import { useBookTasks } from "@/hooks/use-book-tasks"
+import { useTaskName } from "@/components/app/screens/pipeline/runs/BackgroundTasks"
 import { PipelineRunIndicator } from "@/components/app/screens/pipeline/runs/PipelineRunIndicator"
 import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
 import { useRunActivity, type RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
@@ -130,6 +132,8 @@ function runningModel(stage: RunStageActivity, waiting: number): RingModel {
 export function StatusRing({ label }: { label: string }) {
   const { t } = useLingui()
   const run = useRunActivity()
+  const { runningTasks } = useBookTasks(label)
+  const taskName = useTaskName()
   const [finished, setFinished] = useState<RingModel | null>(null)
   const lastRunning = useRef<RingModel | null>(null)
   const active = run.activeStages.find((stage) => stage.state === "running") ?? run.activeStages[0] ?? null
@@ -153,6 +157,7 @@ export function StatusRing({ label }: { label: string }) {
     const count = runs.length
     return (
       <PipelineRunIndicator
+        tasks={runningTasks}
         trigger={
           <RingButton label={t`${plural(count, { one: "# stage running", other: "# stages running or waiting" })} — show progress`}>
             <StackedRuns runs={runs} />
@@ -166,6 +171,7 @@ export function StatusRing({ label }: { label: string }) {
     const model = runningModel(active, 0)
     return (
       <PipelineRunIndicator
+        tasks={runningTasks}
         trigger={
           <RingButton label={t`${model.text} — show progress`}>
             <Ring model={model} />
@@ -180,6 +186,22 @@ export function StatusRing({ label }: { label: string }) {
       <RingButton label={finished.text} className="pointer-events-none">
         <Ring model={finished} />
       </RingButton>
+    )
+  }
+
+  const [task] = runningTasks
+  if (task) {
+    const count = runningTasks.length
+    const name = count === 1 ? taskName(task) : t`${plural(count, { one: "# task running", other: "# tasks running" })}`
+    return (
+      <PipelineRunIndicator
+        tasks={runningTasks}
+        trigger={
+          <RingButton label={t`${name} — show progress`}>
+            <Ring model={{ tone: "run", icon: Layers, hex: "#7c3aed", name, text: name, fraction: null, waiting: count - 1 }} />
+          </RingButton>
+        }
+      />
     )
   }
 

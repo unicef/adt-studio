@@ -16,7 +16,8 @@ let lastAnnounced: string | null = null
  * they navigate (e.g. between pipeline stages).
  */
 export function usePageTitle(
-  title: string,
+  /** Null leaves the title to the screen inside, which names itself. */
+  title: string | null,
   options?: {
     /**
      * Announce the title to screen readers on change. Default true. Set false
@@ -29,6 +30,7 @@ export function usePageTitle(
   const shouldAnnounce = options?.announce ?? true
   const { announce } = useAnnouncer()
   useEffect(() => {
+    if (title === null) return
     const workspace = import.meta.env.VITE_WORKSPACE_NAME
     const base = workspace ? `${APP_NAME} — ${workspace}` : APP_NAME
     document.title = title ? `${title} · ${base}` : base

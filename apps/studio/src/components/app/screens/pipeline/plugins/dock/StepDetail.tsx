@@ -5,6 +5,7 @@ import type { DockItem } from "@/components/app/screens/pipeline/shared/usePipel
 import { Status } from "./parts"
 import { StepArt } from "./StepArt"
 import { useStepFacts } from "./stepFacts"
+import { useStepRunNotes } from "./useStepRunNotes"
 import { SKIN, toneTextClassName } from "./style"
 
 export interface StepDetailProps {
@@ -93,6 +94,7 @@ function FlowLine({ before, after }: { before: string; after: string | null }) {
 export function StepDetail({ item, here, inBook, notice }: StepDetailProps) {
   const facts = useStepFacts()(item.slug)
   const name = facts.label
+  const runNotes = useStepRunNotes(item.slug)
 
   return (
     <div className="grid h-full grid-cols-[208px_minmax(0,1fr)] items-center gap-4 p-1">
@@ -120,6 +122,11 @@ export function StepDetail({ item, here, inBook, notice }: StepDetailProps) {
           <FlowLine before={facts.before} after={facts.after} />
         </div>
         {notice && <p className="mt-2 text-[11.5px] leading-snug font-medium text-amber-700 dark:text-amber-300">{notice}</p>}
+        {runNotes.map((note) => (
+          <p key={note} className={cn("mt-2 text-[11.5px] leading-snug", SKIN.muted)}>
+            {note}
+          </p>
+        ))}
       </div>
     </div>
   )

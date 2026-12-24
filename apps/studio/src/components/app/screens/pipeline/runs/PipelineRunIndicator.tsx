@@ -3,6 +3,8 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { Loader2, Workflow, X } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import type { TaskInfoResponse } from "@/api/client"
+import { BackgroundTasks } from "./BackgroundTasks"
 import { RunStepRows } from "./RunStepRows"
 import { tint } from "@/components/app/screens/pipeline/shared/tint"
 import { useRunActivity, type RunStageActivity } from "./useRunActivity"
@@ -38,9 +40,11 @@ export interface PipelineRunIndicatorProps {
   className?: string
   variant?: "icon" | "text"
   trigger?: React.ReactElement
+  /** Work outside a step's run, listed under the stages. */
+  tasks?: readonly TaskInfoResponse[]
 }
 
-export function PipelineRunIndicator({ className, variant = "icon", trigger }: PipelineRunIndicatorProps) {
+export function PipelineRunIndicator({ className, variant = "icon", trigger, tasks = [] }: PipelineRunIndicatorProps) {
   const { t } = useLingui()
   const run = useRunActivity()
   const active = run.badgeCount > 0
@@ -123,7 +127,7 @@ export function PipelineRunIndicator({ className, variant = "icon", trigger }: P
             )}
           </div>
 
-          {run.activeStages.length === 0 ? (
+          {run.activeStages.length === 0 ? tasks.length > 0 ? null : (
             <p className="pb-1 text-[12px] leading-relaxed text-muted-foreground">
               <Trans>Nothing is running right now. Stages you start show their steps here.</Trans>
             </p>
@@ -132,6 +136,12 @@ export function PipelineRunIndicator({ className, variant = "icon", trigger }: P
               {[...run.activeStages].sort((a, b) => Number(a.state === "queued") - Number(b.state === "queued")).map((stage) => (
                 <StageBlock key={stage.slug} stage={stage} />
               ))}
+            </div>
+          )}
+
+          {tasks.length > 0 && (
+            <div className={run.activeStages.length > 0 ? "pt-2.5" : undefined}>
+              <BackgroundTasks tasks={tasks} />
             </div>
           )}
 

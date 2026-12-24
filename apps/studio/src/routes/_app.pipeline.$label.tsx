@@ -1,10 +1,11 @@
-import { createFileRoute, Link, Outlet, notFound } from "@tanstack/react-router"
+import { createFileRoute, Link, Outlet, notFound, useParams } from "@tanstack/react-router"
 import { Trans } from "@lingui/react/macro"
 import { PageErrorDecisionDialog } from "@/components/pipeline/components/PageErrorDecisionDialog"
 import { BookRunProvider, useBookRunStatus } from "@/hooks/use-book-run"
 import { booksQueryOptions, useBooks } from "@/hooks/use-books"
 import { ensurePages } from "@/components/app/screens/pipeline/shared/ensurePages"
 import { PipelineDebugDock } from "@/components/app/screens/pipeline/debug/PipelineDebugDock"
+import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { usePageTitle } from "@/hooks/use-page-title"
 import { ScreenFallback } from "@/components/app/ui/ScreenFallback"
 import { PipelineBootSkeleton } from "@/components/app/ui/BootSkeleton"
@@ -55,7 +56,9 @@ function PipelineLayout() {
   const booksQuery = useBooks()
   const book = booksQuery.data?.find((entry) => entry.label === label)
 
-  usePageTitle(book?.title ?? label)
+  const { step } = useParams({ strict: false }) as { step?: string }
+  // Said on every change of step: without it a screen reader gives no sign that the view changed (as develop).
+  usePageTitle(`${getStageLabelI18n(step ?? "storyboard")} · ${book?.title ?? label}`)
   useWarmCanvasPage(label)
 
   return (

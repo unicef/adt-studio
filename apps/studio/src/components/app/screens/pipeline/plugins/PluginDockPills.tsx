@@ -1,4 +1,5 @@
 import { useStagesToReview } from "@/components/app/screens/pipeline/steps/shared/review/useStagesToReview"
+import { useLingui } from "@lingui/react/macro";
 import { cn } from "@/lib/utils";
 import { DOCK_GROUP_ORDER } from "@/components/app/screens/pipeline/shared/plugins";
 import { usePipelineState, type DockItem } from "@/components/app/screens/pipeline/shared/usePipelineState";
@@ -29,6 +30,7 @@ export function PluginDockPills({
   bookLabel,
   onStoryboard = false,
 }: PluginDockProps) {
+  const { t } = useLingui();
   const featuresMode = useVariant("features") !== "current" && !!bookLabel;
   const { stageState: liveStageState, isStatusLoading, sourceUpdateStages = [] } = useBookRun();
   // While the status loads, the states remembered for this book: the Storyboard entry does not grow from "set up"
@@ -73,11 +75,15 @@ export function PluginDockPills({
   // Quizzes, Glossary and Contents made before the last edit: their own screen says it under the page (develop's sidebar marks them too).
   const attention = [...(flow.outOfDate ? ["translate"] : []), ...toReview, ...sourceUpdateStages.filter((stage) => stage !== "storyboard")];
   const { next, skip } = useNextSuggestion(bookLabel ?? "");
-  const notices: Partial<Record<string, string>> = flow.unfinished.length > 0
+  const flowNotices: Partial<Record<string, string>> = flow.unfinished.length > 0
     ? { translate: flowCopy.waitFor(flow.unfinished), speech: flowCopy.waitFor(flow.unfinished) }
     : flow.outOfDate
       ? { translate: flowCopy.outOfDate(flow.outOfDate) }
       : {};
+  // Develop's warning beside Extract, on every screen.
+  const notices = pages.data?.some((page) => page.extractionWarning)
+    ? { ...flowNotices, extract: t`Some pages have no embedded text layer — text was recovered from the page image. Prefer a text-based PDF.` }
+    : flowNotices;
   const addAndOpen = (slug: string) => {
     markJustAdded(slug);
     onOpenPlugin(slug);
