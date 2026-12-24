@@ -3,7 +3,7 @@ import { File, History, LayoutGrid, PenLine, Plus, RefreshCw } from "lucide-reac
 import { toast } from "sonner"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
-import type { TocEntry, TocGenerationOutput, TocSection } from "@/api/client"
+import type { TocEntry, TocGenerationOutput } from "@/api/client"
 import { DraftConflict } from "@/components/pipeline/components/DraftConflict"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useDockMinimized } from "@/components/app/screens/pipeline/shared/workspacePrefs"
@@ -26,6 +26,7 @@ import { StepVersionPicker } from "../../shared/StepVersionPicker"
 import type { StepProps } from "../../shared/types"
 import type { StageSurface } from "../../shared/useStageSurface"
 import { tocVersionDiff } from "../../shared/versionDiffs"
+import type { TocSectionOption } from "../useTocSectionOptions"
 import { hasAmbiguousEntries } from "../tocRows"
 import type { TocEdits } from "../useTocEdits"
 import { ContentsPages } from "./ContentsPages"
@@ -38,6 +39,7 @@ import { OutlineRow, type SaveState } from "./OutlineRow"
 
 const NO_ROWS: readonly string[] = []
 const NO_NEEDS: ReadonlySet<string> = new Set()
+const NO_PLACES: readonly never[] = []
 
 /**
  * Table of contents around the book page (24d-21, 23 Dec): the contents as readers see them stay the main part, and
@@ -62,7 +64,7 @@ export function ContentsA({
   loading: boolean
   edits: TocEdits
   doc: TocGenerationOutput | null | undefined
-  sections: readonly TocSection[]
+  sections: readonly TocSectionOption[]
   sectionsLoading: boolean
   /** Where the entries open couldn't be loaded: that is not the same as having no page. */
   sectionsFailed: boolean
@@ -70,7 +72,7 @@ export function ContentsA({
   /** The stage is running: the last contents stay visible, read-only. */
   locked: boolean
 }) {
-  const { label, plugin, pages } = stepProps
+  const { label, plugin, pages, frame } = stepProps
   const { t } = useLingui()
   const [dockMinimized] = useDockMinimized()
   const unfinished = useUnfinished(stepProps)
@@ -162,6 +164,15 @@ export function ContentsA({
     setChoosing(false)
   }
 
+  const placesOf = (entry: TocEntry) => {
+    const page = pageOf(entry)
+    return sections.filter((section) => section.pageNumber === page).map((section) => ({ value: section.sectionId, name: section.label, detail: section.detail }))
+  }
+  const pickPlace = (entry: TocEntry, sectionId: string) => {
+    const section = sections.find((candidate) => candidate.sectionId === sectionId)
+    if (section) change(entry.id, () => edits.update(entry.id, { sectionId, href: section.href }))
+  }
+
   const versionDiff = useMemo(() => tocVersionDiff(t), [t])
   const chips: FilterChip<ContentsChip>[] = [{ value: "nopage", label: t`No page yet`, count: loading || sectionsLoading ? undefined : noPage.length, tone: "attention" }]
   const copy: StepLineCopy = {
@@ -214,6 +225,9 @@ export function ContentsA({
             onRemove={() => remove(entry)}
             onAddBelow={() => add(entry.id, entry.level)}
             onChangePage={() => changePage(entry.id)}
+            places={entry.id === selected?.id ? placesOf(entry) : NO_PLACES}
+            onPlace={(sectionId) => pickPlace(entry, sectionId)}
+            onPreview={pageOf(entry) ? () => frame.onOpenPreview(entry.sectionId) : undefined}
             onStep={(delta) => step(delta, "title")}
             onRetry={() => void edits.save().catch(() => undefined)}
             onUndo={edits.lastChange?.undo}

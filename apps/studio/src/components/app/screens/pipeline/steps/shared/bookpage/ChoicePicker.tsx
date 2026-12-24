@@ -21,7 +21,7 @@ export interface Choice<T extends string> {
 }
 
 /** The language (or voice) being checked; the menu says under each one what it still needs. */
-export function ChoicePicker<T extends string>({ choices, value, heading, ariaLabel, onChange }: { choices: readonly Choice<T>[]; value: T; heading?: ReactNode; ariaLabel: string; onChange: (value: T) => void }) {
+export function ChoicePicker<T extends string>({ choices, value, heading, ariaLabel, onChange, triggerClassName }: { choices: readonly Choice<T>[]; value: T; heading?: ReactNode; ariaLabel: string; onChange: (value: T) => void; /** In a row's own buttons instead of the header. */ triggerClassName?: string }) {
   const [open, setOpen] = useState(false)
   const narrow = useHeaderFold() >= FOLD.picker
   const current = choices.find((choice) => choice.value === value)
@@ -31,7 +31,7 @@ export function ChoicePicker<T extends string>({ choices, value, heading, ariaLa
         <button
           type="button"
           aria-label={ariaLabel}
-          className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-muted pr-2.5 pl-3 text-[13.5px] font-semibold whitespace-nowrap text-foreground transition-colors hover:bg-muted-foreground/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className={triggerClassName ?? "inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-muted pr-2.5 pl-3 text-[13.5px] font-semibold whitespace-nowrap text-foreground transition-colors hover:bg-muted-foreground/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"}
         >
           <span className="max-w-[14em] truncate">{(narrow && current?.short) || current?.name}</span>
           <ChevronDown aria-hidden className="size-4 text-muted-foreground" />

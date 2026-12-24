@@ -2005,6 +2005,9 @@ msgstr "{needTexts, plural, one {# texto precisa de você} other {# textos preci
 msgid "{needTexts, plural, one {# text} other {# texts}} and {needPictures, plural, one {# picture} other {# pictures}} need you"
 msgstr "{needTexts, plural, one {# texto} other {# textos}} e {needPictures, plural, one {# imagem} other {# imagens}} precisam de você"
 
+msgid "{notBuilt, plural, one {# page isn't built yet, so it isn't in the preview.} other {# pages aren't built yet, so they aren't in the preview.}}"
+msgstr "{notBuilt, plural, one {# página ainda não está pronta e não aparece na prévia.} other {# páginas ainda não estão prontas e não aparecem na prévia.}}"
+
 msgid "{notDone, plural, one {# page not done} other {# pages not done}}"
 msgstr "{notDone, plural, one {# página não concluída} other {# páginas não concluídas}}"
 
@@ -5297,8 +5300,8 @@ msgstr "Crie questionários automaticamente em todo o livro com uma frequência 
 msgid "Available once a page is built"
 msgstr "Disponível quando houver uma página montada"
 
-msgid "Available once all pages are built"
-msgstr "Disponível quando todas as páginas estiverem construídas"
+msgid "Available once one page is built"
+msgstr "Disponível quando uma página estiver pronta"
 
 msgid "Available once this page is built"
 msgstr "Disponível quando esta página estiver construída"
@@ -6320,9 +6323,6 @@ msgstr "Para mudar o layout, todas as páginas ativas precisam ser renderizadas 
 msgid "Changing the language may affect saved work."
 msgstr "Alterar o idioma pode afetar o trabalho salvo."
 
-msgid "Changing the language resets downstream work."
-msgstr "Alterar o idioma redefine o trabalho posterior."
-
 msgid "Changing these rebuilds the storyboard. Your page edits and everything made from it (image descriptions, quizzes, translations, voices) will need to run again."
 msgstr "Alterar isso reconstrói o storyboard. Suas edições de página e tudo o que foi feito a partir dele (descrições de imagens, questionários, traduções, vozes) precisarão ser executados de novo."
 
@@ -7063,9 +7063,6 @@ msgstr "Parte de livro concluída"
 
 msgid "Completed by an older version of ADT Studio; it may not have recorded every warning."
 msgstr "Concluído por uma versão anterior do ADT Studio; talvez não tenha registrado todos os avisos."
-
-msgid "Completed language-based stages will be cleared and need to run again. You will confirm before saving."
-msgstr "As etapas concluídas que dependem do idioma serão apagadas e precisarão ser executadas novamente. Você confirmará antes de salvar."
 
 msgid "Completed Part"
 msgstr "Parte concluída"
@@ -22837,9 +22834,6 @@ msgstr "Algumas precisam de um tipo de atividade e outras não passam nas verifi
 msgid "Some pages"
 msgstr "Algumas páginas"
 
-msgid "Some pages are out of date. Rebuild them from the storyboard first."
-msgstr "Algumas páginas estão desatualizadas. Reconstrua-as primeiro pelo storyboard."
-
 #. placeholder {0}: opinion.error
 msgid "Some pages could not be checked: {0}"
 msgstr "Algumas páginas não puderam ser conferidas: {0}"
@@ -28245,6 +28239,13 @@ msgstr "Onde ficava na página {0}"
 
 msgid "Where it sits on the page"
 msgstr "Onde fica na página"
+
+#. placeholder {0}: entry.title
+msgid "Where on the page {0} opens"
+msgstr "Em que parte da página {0} abre"
+
+msgid "Where on the page it opens"
+msgstr "Em que parte da página ela abre"
 
 msgid "Where pages go together"
 msgstr "Onde as páginas formam dupla"

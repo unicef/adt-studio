@@ -2007,6 +2007,9 @@ msgstr "{needTexts, plural, one {# tekst ka nevojë për ty} other {# tekste kan
 msgid "{needTexts, plural, one {# text} other {# texts}} and {needPictures, plural, one {# picture} other {# pictures}} need you"
 msgstr "{needTexts, plural, one {# tekst} other {# tekste}} dhe {needPictures, plural, one {# figurë} other {# figura}} kanë nevojë për ty"
 
+msgid "{notBuilt, plural, one {# page isn't built yet, so it isn't in the preview.} other {# pages aren't built yet, so they aren't in the preview.}}"
+msgstr "{notBuilt, plural, one {# faqe nuk është ndërtuar ende, prandaj nuk është në pamjen paraprake.} other {# faqe nuk janë ndërtuar ende, prandaj nuk janë në pamjen paraprake.}}"
+
 msgid "{notDone, plural, one {# page not done} other {# pages not done}}"
 msgstr "{notDone, plural, one {# faqe e pakryer} other {# faqe të pakryera}}"
 
@@ -5299,8 +5302,8 @@ msgstr "Krijo automatikisht teste në të gjithë librin me një frekuencë të 
 msgid "Available once a page is built"
 msgstr "E disponueshme sapo të ndërtohet një faqe"
 
-msgid "Available once all pages are built"
-msgstr "Në dispozicion sapo të ndërtohen të gjitha faqet"
+msgid "Available once one page is built"
+msgstr "E disponueshme sapo të ndërtohet një faqe"
 
 msgid "Available once this page is built"
 msgstr "Në dispozicion sapo të ndërtohet kjo faqe"
@@ -6322,9 +6325,6 @@ msgstr "Për të ndryshuar paraqitjen, çdo faqe aktive duhet të renderohet me 
 msgid "Changing the language may affect saved work."
 msgstr "Ndryshimi i gjuhës mund të ndikojë në punën e ruajtur."
 
-msgid "Changing the language resets downstream work."
-msgstr "Ndryshimi i gjuhës rivendos punën e mëvonshme."
-
 msgid "Changing these rebuilds the storyboard. Your page edits and everything made from it (image descriptions, quizzes, translations, voices) will need to run again."
 msgstr "Ndryshimi i tyre rindërton storyboard. Redaktimet e faqeve dhe gjithçka e krijuar prej tij (përshkrimet e imazheve, kuizet, përkthimet, zërat) do të duhet të ekzekutohen përsëri."
 
@@ -7065,9 +7065,6 @@ msgstr "Pjesë libri e përfunduar"
 
 msgid "Completed by an older version of ADT Studio; it may not have recorded every warning."
 msgstr "Përfunduar nga një version i mëparshëm i ADT Studio; mund të mos i ketë regjistruar të gjitha paralajmërimet."
-
-msgid "Completed language-based stages will be cleared and need to run again. You will confirm before saving."
-msgstr "Fazat e përfunduara që varen nga gjuha do të fshihen dhe duhet të ekzekutohen përsëri. Do ta konfirmoni përpara ruajtjes."
 
 msgid "Completed Part"
 msgstr "Pjesa e përfunduar"
@@ -22839,9 +22836,6 @@ msgstr "Disa kanë nevojë për një lloj aktiviteti, dhe të tjerat nuk kalojn�
 msgid "Some pages"
 msgstr "Disa faqe"
 
-msgid "Some pages are out of date. Rebuild them from the storyboard first."
-msgstr "Disa faqe janë të vjetëruara. Rindërtoji fillimisht nga storyboard."
-
 #. placeholder {0}: opinion.error
 msgid "Some pages could not be checked: {0}"
 msgstr "Disa faqe nuk mund të kontrolloheshin: {0}"
@@ -28247,6 +28241,13 @@ msgstr "Ku ndodhej në faqen {0}"
 
 msgid "Where it sits on the page"
 msgstr "Ku ndodhet në faqe"
+
+#. placeholder {0}: entry.title
+msgid "Where on the page {0} opens"
+msgstr "Ku hapet {0} në faqe"
+
+msgid "Where on the page it opens"
+msgstr "Ku hapet në faqe"
 
 msgid "Where pages go together"
 msgstr "Ku shkojnë faqet bashkë"

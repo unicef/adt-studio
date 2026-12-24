@@ -2006,6 +2006,9 @@ msgstr "{needTexts, plural, one {# текст потребує вас} few {# т
 msgid "{needTexts, plural, one {# text} other {# texts}} and {needPictures, plural, one {# picture} other {# pictures}} need you"
 msgstr "{needTexts, plural, one {# текст} few {# тексти} many {# текстів} other {# тексти}} і {needPictures, plural, one {# зображення} few {# зображення} many {# зображень} other {# зображення}} потребують вас"
 
+msgid "{notBuilt, plural, one {# page isn't built yet, so it isn't in the preview.} other {# pages aren't built yet, so they aren't in the preview.}}"
+msgstr "{notBuilt, plural, one {# сторінку ще не створено, тому її немає в попередньому перегляді.} few {# сторінки ще не створено, тому їх немає в попередньому перегляді.} many {# сторінок ще не створено, тому їх немає в попередньому перегляді.} other {# сторінки ще не створено, тому їх немає в попередньому перегляді.}}"
+
 msgid "{notDone, plural, one {# page not done} other {# pages not done}}"
 msgstr "{notDone, plural, one {# сторінку не завершено} few {# сторінки не завершено} many {# сторінок не завершено} other {# сторінки не завершено}}"
 
@@ -5298,8 +5301,8 @@ msgstr "Автоматично створюйте тести по всій кн�
 msgid "Available once a page is built"
 msgstr "Буде доступно, коли буде створено хоча б одну сторінку"
 
-msgid "Available once all pages are built"
-msgstr "Доступно, коли всі сторінки створено"
+msgid "Available once one page is built"
+msgstr "Доступно, щойно буде створено одну сторінку"
 
 msgid "Available once this page is built"
 msgstr "Доступно, коли цю сторінку створено"
@@ -6321,9 +6324,6 @@ msgstr "Щоб змінити макет, потрібно успішно зве
 msgid "Changing the language may affect saved work."
 msgstr "Зміна мови може вплинути на збережену роботу."
 
-msgid "Changing the language resets downstream work."
-msgstr "Зміна мови скидає наступні етапи."
-
 msgid "Changing these rebuilds the storyboard. Your page edits and everything made from it (image descriptions, quizzes, translations, voices) will need to run again."
 msgstr "Зміна цього перебудовує розкадрування. Ваші правки сторінок і все, що з нього створено (описи зображень, тести, переклади, голоси), доведеться запускати знову."
 
@@ -7064,9 +7064,6 @@ msgstr "Готова частина книги"
 
 msgid "Completed by an older version of ADT Studio; it may not have recorded every warning."
 msgstr "Завершено у старішій версії ADT Studio; можливо, не всі попередження було записано."
-
-msgid "Completed language-based stages will be cleared and need to run again. You will confirm before saving."
-msgstr "Завершені етапи, пов'язані з мовою, буде очищено, і їх потрібно буде запустити знову. Ви підтвердите перед збереженням."
 
 msgid "Completed Part"
 msgstr "Готова частина"
@@ -22838,9 +22835,6 @@ msgstr "Деяким потрібен тип завдання, а інші не 
 msgid "Some pages"
 msgstr "Деякі сторінки"
 
-msgid "Some pages are out of date. Rebuild them from the storyboard first."
-msgstr "Деякі сторінки застаріли. Спершу перебудуйте їх із розкадрування."
-
 #. placeholder {0}: opinion.error
 msgid "Some pages could not be checked: {0}"
 msgstr "Деякі сторінки не вдалося перевірити: {0}"
@@ -28246,6 +28240,13 @@ msgstr "Де це було на сторінці {0}"
 
 msgid "Where it sits on the page"
 msgstr "Де це розташоване на сторінці"
+
+#. placeholder {0}: entry.title
+msgid "Where on the page {0} opens"
+msgstr "Де на сторінці відкривається {0}"
+
+msgid "Where on the page it opens"
+msgstr "Де на сторінці він відкривається"
 
 msgid "Where pages go together"
 msgstr "Де сторінки утворюють пару"

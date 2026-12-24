@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Check, Ellipsis, IndentDecrease, IndentIncrease, Link2, Plus, Trash2, TriangleAlert } from "lucide-react"
+import { Check, Ellipsis, ExternalLink, IndentDecrease, IndentIncrease, Link2, Plus, Trash2, TriangleAlert } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { TocEntry } from "@/api/client"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { cn } from "@/lib/utils"
 import { ACTION, Mark, SELECTED, STEP_INK } from "../../shared/bookpage/marks"
 import { MAX_TOC_LEVEL, MIN_TOC_LEVEL } from "../tocRows"
+import { ChoicePicker, type Choice } from "../../shared/bookpage/ChoicePicker"
 import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 
 const TOOL_CLASSNAME =
@@ -32,6 +33,11 @@ export interface OutlineRowProps {
   onRemove: () => void
   onAddBelow: () => void
   onChangePage: () => void
+  /** The sections of the page it opens on, when there is more than one: the entry can open at any of them. */
+  places: readonly Choice<string>[]
+  onPlace: (sectionId: string) => void
+  /** Opens the built page the entry points to. */
+  onPreview?: () => void
   onStep: (delta: number) => void
   onRetry: () => void
   onUndo?: () => void
@@ -167,6 +173,7 @@ export function OutlineRow(props: OutlineRowProps) {
               items={[
                 { icon: Link2, label: <Trans>Change page</Trans>, onClick: props.onChangePage },
                 { icon: Plus, label: <Trans>Add entry below</Trans>, onClick: props.onAddBelow },
+                { icon: ExternalLink, hidden: !props.onPreview, label: <Trans>Open linked page in preview</Trans>, onClick: () => props.onPreview?.() },
                 { separator: true },
                 { icon: Trash2, danger: true, label: <Trans>Remove entry</Trans>, onClick: props.onRemove },
               ]}
@@ -177,6 +184,7 @@ export function OutlineRow(props: OutlineRowProps) {
               <Link2 aria-hidden />
               <Trans>Change page</Trans>
             </button>
+            {props.places.length > 1 && <ChoicePicker choices={props.places} value={entry.sectionId} heading={<Trans>Where on the page it opens</Trans>} ariaLabel={t`Where on the page ${entry.title} opens`} onChange={props.onPlace} triggerClassName={cn(TOOL_CLASSNAME, "min-w-0 [&_span]:max-w-[11em]")} />}
             <button type="button" className={TOOL_CLASSNAME} disabled={entry.level <= MIN_TOC_LEVEL} onClick={() => props.onShift(-1)}>
               <IndentDecrease aria-hidden />
               <Trans>Outdent</Trans>

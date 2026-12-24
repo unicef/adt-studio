@@ -2005,6 +2005,9 @@ msgstr "{needTexts, plural, one {# text needs you} other {# texts need you}}"
 msgid "{needTexts, plural, one {# text} other {# texts}} and {needPictures, plural, one {# picture} other {# pictures}} need you"
 msgstr "{needTexts, plural, one {# text} other {# texts}} and {needPictures, plural, one {# picture} other {# pictures}} need you"
 
+msgid "{notBuilt, plural, one {# page isn't built yet, so it isn't in the preview.} other {# pages aren't built yet, so they aren't in the preview.}}"
+msgstr "{notBuilt, plural, one {# page isn't built yet, so it isn't in the preview.} other {# pages aren't built yet, so they aren't in the preview.}}"
+
 msgid "{notDone, plural, one {# page not done} other {# pages not done}}"
 msgstr "{notDone, plural, one {# page not done} other {# pages not done}}"
 
@@ -5297,8 +5300,8 @@ msgstr "Automatically create quizzes across the whole book at a set frequency."
 msgid "Available once a page is built"
 msgstr "Available once a page is built"
 
-msgid "Available once all pages are built"
-msgstr "Available once all pages are built"
+msgid "Available once one page is built"
+msgstr "Available once one page is built"
 
 msgid "Available once this page is built"
 msgstr "Available once this page is built"
@@ -6320,9 +6323,6 @@ msgstr "Changing layout requires every active page to render successfully. Run t
 msgid "Changing the language may affect saved work."
 msgstr "Changing the language may affect saved work."
 
-msgid "Changing the language resets downstream work."
-msgstr "Changing the language resets downstream work."
-
 msgid "Changing these rebuilds the storyboard. Your page edits and everything made from it (image descriptions, quizzes, translations, voices) will need to run again."
 msgstr "Changing these rebuilds the storyboard. Your page edits and everything made from it (image descriptions, quizzes, translations, voices) will need to run again."
 
@@ -7063,9 +7063,6 @@ msgstr "Completed book part"
 
 msgid "Completed by an older version of ADT Studio; it may not have recorded every warning."
 msgstr "Completed by an older version of ADT Studio; it may not have recorded every warning."
-
-msgid "Completed language-based stages will be cleared and need to run again. You will confirm before saving."
-msgstr "Completed language-based stages will be cleared and need to run again. You will confirm before saving."
 
 msgid "Completed Part"
 msgstr "Completed Part"
@@ -22837,9 +22834,6 @@ msgstr "Some need an activity type, and others fail accessibility checks for the
 msgid "Some pages"
 msgstr "Some pages"
 
-msgid "Some pages are out of date. Rebuild them from the storyboard first."
-msgstr "Some pages are out of date. Rebuild them from the storyboard first."
-
 #. placeholder {0}: opinion.error
 msgid "Some pages could not be checked: {0}"
 msgstr "Some pages could not be checked: {0}"
@@ -28245,6 +28239,13 @@ msgstr "Where it sat on page {0}"
 
 msgid "Where it sits on the page"
 msgstr "Where it sits on the page"
+
+#. placeholder {0}: entry.title
+msgid "Where on the page {0} opens"
+msgstr "Where on the page {0} opens"
+
+msgid "Where on the page it opens"
+msgstr "Where on the page it opens"
 
 msgid "Where pages go together"
 msgstr "Where pages go together"
