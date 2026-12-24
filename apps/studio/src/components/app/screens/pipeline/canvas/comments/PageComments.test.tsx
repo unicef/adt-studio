@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 
@@ -34,6 +34,8 @@ vi.mock("../editing/CanvasEditing", () => ({ useCanvasEditing: () => canvas }))
 const { PageCommentsProvider, commentedPages, nextCommentedPage } = await import("./PageComments")
 const { CommentsPanel } = await import("@/components/app/screens/pipeline/plugins/comments/CommentsPanel")
 const { setRightPanelTab } = await import("@/components/app/screens/pipeline/shared/rightPanelTab")
+
+const { useCommentsMode } = await import("@/components/pipeline/stages/storyboard/components/feedback/use-comments-mode")
 
 const page = (pageId: string, pageNumber: number, sections: string[]) => ({ pageId, pageNumber, sections: sections.map((sectionId, sectionIndex) => ({ sectionId, sectionIndex })) }) as unknown as PipelinePage
 const pages = [page("pg1", 1, ["a"]), page("pg2", 2, ["b", "c"])]
@@ -115,6 +117,20 @@ describe("the page's comments", () => {
     fireEvent.keyDown(field(), { key: "Escape" })
     fireEvent.click(screen.getByText("Too long"))
     expect(field().value).toBe("")
+  })
+
+  it("opens the comment another screen asked for, once, also when another tab was open", async () => {
+    setRightPanelTab("ai")
+    const mode = renderHook(() => useCommentsMode("book")).result
+    act(() => mode.current.open("c2", "c"))
+    show()
+    await settle()
+    expect(screen.getByRole("group").textContent).toContain("Was here")
+    fireEvent.keyDown(screen.getByRole("group"), { key: "Escape" })
+    cleanup()
+    show()
+    await settle()
+    expect(screen.queryByRole("group")).toBeNull()
   })
 
   it("resolves only after the time to undo", async () => {

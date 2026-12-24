@@ -7,6 +7,7 @@ import { RelativeTime } from "@/components/publication-feedback/RelativeTime"
 import { SELECTED } from "@/components/app/screens/pipeline/steps/shared/bookpage/marks"
 import type { DashboardData, DashThread } from "@/components/pipeline/stages/publish/dashboard/dashboard-data"
 import type { CommentLocation } from "@/components/pipeline/stages/publish/dashboard/FeedbackPage"
+import { useCommentsMode } from "@/components/pipeline/stages/storyboard/components/feedback/use-comments-mode"
 import { ReplyComposer } from "@/components/pipeline/stages/publish/dashboard/FeedbackParts"
 import { formatPublishDateTime } from "@/components/pipeline/stages/publish/expiry-options"
 import { cn } from "@/lib/utils"
@@ -142,8 +143,9 @@ export function CommentCard({ data, thread, place, open, onOpen, location, held,
   )
 }
 
-/** The page's own screen, where what the reader means can be changed. */
+/** The page's own screen, where what the reader means can be changed. In Storyboard the comment opens beside the page. */
 function FixLink({ label, thread }: { label: string; thread: DashThread }) {
+  const { open } = useCommentsMode(label)
   if (thread.quiz)
     return (
       <Button asChild variant="ghost" size="sm" className={cn(QUIET, "h-9")}>
@@ -156,7 +158,7 @@ function FixLink({ label, thread }: { label: string; thread: DashThread }) {
   if (!thread.pageId) return null
   return (
     <Button asChild variant="ghost" size="sm" className={cn(QUIET, "h-9")}>
-      <Link to="/pipeline/$label/pages/$pageId" params={{ label, pageId: thread.pageId }}>
+      <Link to="/pipeline/$label/pages/$pageId" params={{ label, pageId: thread.pageId }} onClick={() => open(thread.id, thread.pageSectionId)}>
         <LayoutGrid aria-hidden />
         <Trans>Fix in Storyboard</Trans>
       </Link>

@@ -5,7 +5,7 @@ import { buildThreads, type FeedbackThread } from "@/components/publication-feed
 import { useHeldResolve } from "@/components/pipeline/stages/publish/dashboard/use-held-resolve"
 import { placePins, type PlacedPin, type UnplacedPin } from "@/components/pipeline/stages/storyboard/components/feedback/storyboard-pins"
 import { useBookComments, type BookComments } from "@/components/pipeline/stages/storyboard/components/feedback/use-book-comments"
-import { useCommentsMode } from "@/components/pipeline/stages/storyboard/components/feedback/use-comments-mode"
+import { REQUEST_TTL_MS, useCommentsMode } from "@/components/pipeline/stages/storyboard/components/feedback/use-comments-mode"
 import { useBookPublication } from "@/hooks/use-book-publication"
 import { publicationCommentsKey, useAuthorIdentity, usePublicationComments, useReplyToThread, useResolveThread } from "@/hooks/use-publication-feedback"
 import { useRightPanelOpen } from "@/components/app/screens/pipeline/shared/panelFit"
@@ -134,7 +134,7 @@ export function PageCommentsProvider({
   // ── on: the Comments tab, remembered for the session like develop's switch ──
   const [tab] = useRightPanelTab()
   const [panelOpen, setPanelOpen] = useRightPanelOpen()
-  const { on: remembered, setOn: remember } = useCommentsMode(label)
+  const { on: remembered, setOn: remember, request, consume } = useCommentsMode(label)
   const on = published && tab === "comments"
   const wasOn = useRef(remembered)
   useEffect(() => {
@@ -231,6 +231,13 @@ export function PageCommentsProvider({
     },
     [pageId, open],
   )
+  // A comment asked for from another screen (Sharing's "Fix in Storyboard"), once its page is here.
+  const asked = published && request !== null && (page?.sections ?? []).some((section) => section.sectionId === request.sectionId) ? request : null
+  useEffect(() => {
+    if (!asked) return
+    if (Date.now() - asked.at <= REQUEST_TTL_MS) select(asked.threadId)
+    consume()
+  }, [asked, select, consume])
   const index = pins.findIndex((pin) => pin.thread.root.id === selectedId)
   const step = useCallback(
     (by: number) => {
