@@ -9,8 +9,8 @@ vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ i18n: { locale: "en"
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: () => "" }))
 const leave = vi.hoisted(() => ({ entry: null as unknown, open: false }))
 vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSave: (entry: unknown) => { leave.entry = entry }, useLeaveQuestionOpen: () => leave.open, PendingChip: () => null }))
-const told = vi.hoisted(() => vi.fn())
-vi.mock("@/components/ui/sonner", () => ({ toast: { error: told } }))
+const { told, untold } = vi.hoisted(() => ({ told: vi.fn(), untold: vi.fn() }))
+vi.mock("@/components/ui/sonner", () => ({ toast: { error: told, dismiss: untold } }))
 vi.mock("@/hooks/use-downstream-with-output", () => ({ useDownstreamWithOutput: () => [] }))
 
 const { api, ApiError } = await import("@/api/client")
@@ -230,6 +230,7 @@ it("says so when the save made on leaving fails, and has the change again on the
   rerender({ pageId: "pg001" })
   await waitFor(() => expect(result.current.canRetry).toBe(true))
   expect(guard().dirty).toBe(true)
+  expect(untold).toHaveBeenCalledWith(told.mock.calls[0][1].id)
   act(() => result.current.saveNow())
   await waitFor(() => expect(inBook()).toEqual(["cover", "text"]))
 })

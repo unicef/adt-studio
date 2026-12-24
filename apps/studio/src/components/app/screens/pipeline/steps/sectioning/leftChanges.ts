@@ -11,6 +11,9 @@ const left = new Map<string, LeftChange>()
 const listeners = new Set<() => void>()
 const keyOf = (label: string, pageId: string) => `${label}/${pageId}`
 
+/** The notice that names the page, taken away when the change is back on it. */
+export const leftNoticeId = (label: string, pageId: string) => `sectioning-left:${keyOf(label, pageId)}`
+
 export function keepLeftChange(label: string, pageId: string, change: LeftChange): void {
   left.set(keyOf(label, pageId), change)
   for (const listener of [...listeners]) listener()

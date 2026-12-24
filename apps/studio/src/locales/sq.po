@@ -2112,11 +2112,11 @@ msgstr "{pageName}, {kind}: nuk është në libër"
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName}: {0}. Vetëm një pamje paraprake: asgjë nuk ruhet derisa të ekzekutosh."
 
-msgid "{pages, plural, one {{name} has no sections left} other {{name} have no sections left}}"
-msgstr "{pages, plural, one {{name} nuk ka më seksione} other {{name} nuk kanë më seksione}}"
-
 msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
 msgstr "{pages, plural, one {{name} ende nuk ka seksione} other {{name} ende nuk kanë seksione}}"
+
+msgid "{pages, plural, one {{name} has no sections} other {{name} have no sections}}"
+msgstr "{pages, plural, one {{name} nuk ka seksione} other {{name} nuk kanë seksione}}"
 
 msgid "{pages, plural, one {{name} is blank} other {{name} are blank}}"
 msgstr "{pages, plural, one {{name} është bosh} other {{name} janë bosh}}"
@@ -12326,6 +12326,9 @@ msgstr "Anashkalohet bashkë me tekstin burim; lexo atë në vend të tij."
 msgid "It leaves the book when you save. Until then you can undo it, and after saving you can bring it back from version history."
 msgstr "Largohet nga libri kur ruan. Deri atëherë mund ta zhbësh, dhe pas ruajtjes mund ta rikthesh nga historiku i versioneve."
 
+msgid "It makes no page in the book. Its content may have been joined to another page or deleted, or the last run found nothing to split."
+msgstr "Nuk krijon asnjë faqe në libër. Përmbajtja mund të jetë bashkuar me një faqe tjetër ose fshirë, ose ekzekutimi i fundit nuk gjeti asgjë për të ndarë."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Mund të jetë i dëmtuar, pa faqe ose shumë i madh. Provoni një skedar tjetër ose konfigurojeni vetë këtë libër."
 
@@ -12441,9 +12444,6 @@ msgstr "Elemente që kërkojnë vëmendje: {0}"
 
 msgid "Items needing attention: {count}"
 msgstr "Elemente që kërkojnë vëmendje: {count}"
-
-msgid "Its content was joined to another page or deleted, so it makes no page in the book."
-msgstr "Përmbajtja e saj u bashkua me një faqe tjetër ose u fshi, prandaj ajo nuk krijon asnjë faqe në libër."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Lidhja e tij është te faqja Ndarje e librit."

@@ -2111,11 +2111,11 @@ msgstr "{pageName}, {kind}: не входить до книги"
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName}: {0}. Це лише попередній перегляд: нічого не зберігається, доки ви не запустите."
 
-msgid "{pages, plural, one {{name} has no sections left} other {{name} have no sections left}}"
-msgstr "{pages, plural, one {{name} більше не має секцій} few {{name} більше не мають секцій} many {{name} більше не мають секцій} other {{name} більше не мають секцій}}"
-
 msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
 msgstr "{pages, plural, one {{name}: ще немає секцій} few {{name}: ще немає секцій} many {{name}: ще немає секцій} other {{name}: ще немає секцій}}"
+
+msgid "{pages, plural, one {{name} has no sections} other {{name} have no sections}}"
+msgstr "{pages, plural, one {{name}: немає секцій} few {{name}: немає секцій} many {{name}: немає секцій} other {{name}: немає секцій}}"
 
 msgid "{pages, plural, one {{name} is blank} other {{name} are blank}}"
 msgstr "{pages, plural, one {{name} порожня} few {{name} порожні} many {{name} порожні} other {{name} порожні}}"
@@ -12325,6 +12325,9 @@ msgstr "Пропускається разом із вихідним тексто
 msgid "It leaves the book when you save. Until then you can undo it, and after saving you can bring it back from version history."
 msgstr "Залишає книгу після збереження. До того можна скасувати, а після збереження — повернути з історії версій."
 
+msgid "It makes no page in the book. Its content may have been joined to another page or deleted, or the last run found nothing to split."
+msgstr "Вона не створює жодної сторінки в книзі. Її вміст могли приєднати до іншої сторінки чи видалити, або останній запуск не знайшов, що розділити."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Можливо, файл пошкоджено, у ньому немає сторінок або він завеликий. Спробуйте інший файл або налаштуйте цю книгу самостійно."
 
@@ -12440,9 +12443,6 @@ msgstr "Елементи, що потребують уваги: {0}"
 
 msgid "Items needing attention: {count}"
 msgstr "Елементів, що потребують уваги: {count}"
-
-msgid "Its content was joined to another page or deleted, so it makes no page in the book."
-msgstr "Її вміст об’єднано з іншою сторінкою або видалено, тому вона не створює сторінки в книзі."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Посилання — на сторінці «Спільний доступ» цієї книги."

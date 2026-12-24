@@ -14,7 +14,7 @@ import { useFloatingSave, useLeaveQuestionOpen } from "@/components/pipeline/com
 import { useUnsavedCloseGuard } from "@/components/close-guard/CloseGuard"
 import { toast } from "@/components/ui/sonner"
 import { SECTIONING_SAVE_MODE, type SaveConsequences, type SaveMode } from "./page/saveModel"
-import { keepLeftChange, onLeftChange, takeLeftChange } from "./leftChanges"
+import { keepLeftChange, leftNoticeId, onLeftChange, takeLeftChange } from "./leftChanges"
 
 export interface SectioningPendingOp {
   title: string
@@ -339,8 +339,9 @@ export function useSectioningEdits(
       } catch (err) {
         if (!here()) {
           // Nobody is on the page to read why: a notice says so, and the change is there again when the page opens.
+          toast.error(t`The change on page ${pageNumber} could not be saved. Open the page to try again.`, { id: leftNoticeId(label, pageId) })
+          // After the notice: a page already open again takes the change back, and the notice with it.
           keepLeftChange(label, pageId, { pending: pendingBySectionId, tree })
-          toast.error(t`The change on page ${pageNumber} could not be saved. Open the page to try again.`)
           void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
           throw err
         }
@@ -874,6 +875,7 @@ export function useSectioningEdits(
     const take = () => {
       const kept = takeLeftChange(label, pageId)
       if (!kept) return
+      toast.dismiss(leftNoticeId(label, pageId))
       editTreeRef.current = kept.tree
       // The page may be newer by now: Try again moves the change onto it first.
       unmoved.current = true

@@ -2110,11 +2110,11 @@ msgstr "{pageName}, {kind}: not in the book"
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName}: {0}. Just a preview: nothing is saved until you run."
 
-msgid "{pages, plural, one {{name} has no sections left} other {{name} have no sections left}}"
-msgstr "{pages, plural, one {{name} has no sections left} other {{name} have no sections left}}"
-
 msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
 msgstr "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
+
+msgid "{pages, plural, one {{name} has no sections} other {{name} have no sections}}"
+msgstr "{pages, plural, one {{name} has no sections} other {{name} have no sections}}"
 
 msgid "{pages, plural, one {{name} is blank} other {{name} are blank}}"
 msgstr "{pages, plural, one {{name} is blank} other {{name} are blank}}"
@@ -12324,6 +12324,9 @@ msgstr "It is skipped with its source text; read that one aloud instead."
 msgid "It leaves the book when you save. Until then you can undo it, and after saving you can bring it back from version history."
 msgstr "It leaves the book when you save. Until then you can undo it, and after saving you can bring it back from version history."
 
+msgid "It makes no page in the book. Its content may have been joined to another page or deleted, or the last run found nothing to split."
+msgstr "It makes no page in the book. Its content may have been joined to another page or deleted, or the last run found nothing to split."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 
@@ -12439,9 +12442,6 @@ msgstr "Items needing attention: {0}"
 
 msgid "Items needing attention: {count}"
 msgstr "Items needing attention: {count}"
-
-msgid "Its content was joined to another page or deleted, so it makes no page in the book."
-msgstr "Its content was joined to another page or deleted, so it makes no page in the book."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Its link is on the book's Sharing page."

@@ -2110,11 +2110,11 @@ msgstr "{pageName}, {kind}: no está en el libro"
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName}: {0}. Solo una vista previa: no se guarda nada hasta que ejecutes."
 
-msgid "{pages, plural, one {{name} has no sections left} other {{name} have no sections left}}"
-msgstr "{pages, plural, one {{name} ya no tiene secciones} other {{name} ya no tienen secciones}}"
-
 msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
 msgstr "{pages, plural, one {{name} aún no tiene secciones} other {{name} aún no tienen secciones}}"
+
+msgid "{pages, plural, one {{name} has no sections} other {{name} have no sections}}"
+msgstr "{pages, plural, one {{name} no tiene secciones} other {{name} no tienen secciones}}"
 
 msgid "{pages, plural, one {{name} is blank} other {{name} are blank}}"
 msgstr "{pages, plural, one {{name} está en blanco} other {{name} están en blanco}}"
@@ -12324,6 +12324,9 @@ msgstr "Se omite junto con su texto de origen; haz que se lea ese en su lugar."
 msgid "It leaves the book when you save. Until then you can undo it, and after saving you can bring it back from version history."
 msgstr "Sale del libro al guardar. Hasta entonces puedes deshacerlo, y después de guardar puedes recuperarlo desde el historial de versiones."
 
+msgid "It makes no page in the book. Its content may have been joined to another page or deleted, or the last run found nothing to split."
+msgstr "No produce ninguna página en el libro. Puede que su contenido se haya unido a otra página o se haya eliminado, o que la última ejecución no encontrara nada que dividir."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Puede estar dañado, no tener páginas o ser demasiado grande. Prueba con otro archivo o configura este libro tú mismo."
 
@@ -12439,9 +12442,6 @@ msgstr "Elementos que requieren atención: {0}"
 
 msgid "Items needing attention: {count}"
 msgstr "Elementos que requieren atención: {count}"
-
-msgid "Its content was joined to another page or deleted, so it makes no page in the book."
-msgstr "Su contenido se unió a otra página o se eliminó, así que no crea ninguna página en el libro."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "Su enlace está en la página Compartir del libro."

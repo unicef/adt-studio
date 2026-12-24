@@ -2110,11 +2110,11 @@ msgstr "{pageName}, {kind}: fora do livro"
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName}: {0}. É só uma prévia: nada é salvo até você executar."
 
-msgid "{pages, plural, one {{name} has no sections left} other {{name} have no sections left}}"
-msgstr "{pages, plural, one {{name} não tem mais seções} other {{name} não têm mais seções}}"
-
 msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
 msgstr "{pages, plural, one {{name} ainda não tem seções} other {{name} ainda não têm seções}}"
+
+msgid "{pages, plural, one {{name} has no sections} other {{name} have no sections}}"
+msgstr "{pages, plural, one {{name} não tem seções} other {{name} não têm seções}}"
 
 msgid "{pages, plural, one {{name} is blank} other {{name} are blank}}"
 msgstr "{pages, plural, one {{name} está em branco} other {{name} estão em branco}}"
@@ -12324,6 +12324,9 @@ msgstr "Ele é ignorado junto com o texto de origem; faça aquele ser lido em ve
 msgid "It leaves the book when you save. Until then you can undo it, and after saving you can bring it back from version history."
 msgstr "Sai do livro quando você salvar. Até lá você pode desfazer, e depois de salvar pode trazê-la de volta pelo histórico de versões."
 
+msgid "It makes no page in the book. Its content may have been joined to another page or deleted, or the last run found nothing to split."
+msgstr "Ela não gera nenhuma página no livro. O conteúdo pode ter sido unido a outra página ou excluído, ou a última execução não encontrou nada para dividir."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Ele pode estar danificado, não ter páginas ou ser grande demais. Tente outro arquivo ou configure este livro você mesmo."
 
@@ -12439,9 +12442,6 @@ msgstr "Itens que precisam de atenção: {0}"
 
 msgid "Items needing attention: {count}"
 msgstr "Itens que precisam de atenção: {count}"
-
-msgid "Its content was joined to another page or deleted, so it makes no page in the book."
-msgstr "O conteúdo dela foi unido a outra página ou excluído, então ela não gera nenhuma página no livro."
 
 msgid "Its link is on the book's Sharing page."
 msgstr "O link está na página Compartilhar do livro."

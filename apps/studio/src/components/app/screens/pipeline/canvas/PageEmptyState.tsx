@@ -144,26 +144,8 @@ export function PageEmptyState({
     )
   }
 
-  // Sectioning gave it parts, and none is left: joined to another page, or deleted.
-  if ((page.sectioningVersion ?? 0) > 1) {
-    return (
-      <EmptyState
-        className="w-[520px]"
-        illustration={
-          <GhostPage>
-            <Network className="size-5" />
-          </GhostPage>
-        }
-        title={t`${plural(pages, { one: `${name} has no sections left`, other: `${name} have no sections left` })}`}
-        description={<Trans>Its content was joined to another page or deleted, so it makes no page in the book.</Trans>}
-      >
-        <Button variant="outline" onClick={onOpenSectioning}>
-          <Network className="size-3.5" />
-          <Trans>Open sectioning</Trans>
-        </Button>
-      </EmptyState>
-    )
-  }
+  // Its sections were changed after they were made: joined to another page, deleted, or none found in a later run.
+  const emptied = (page.sectioningVersion ?? 0) > 1
 
   return (
     <EmptyState
@@ -173,9 +155,9 @@ export function PageEmptyState({
           <Network className="size-5" />
         </GhostPage>
       }
-      title={t`${plural(pages, { one: `${name} has no sections yet`, other: `${name} have no sections yet` })}`}
+      title={emptied ? t`${plural(pages, { one: `${name} has no sections`, other: `${name} have no sections` })}` : t`${plural(pages, { one: `${name} has no sections yet`, other: `${name} have no sections yet` })}`}
       description={
-        <Trans>
+        emptied ? <Trans>It makes no page in the book. Its content may have been joined to another page or deleted, or the last run found nothing to split.</Trans> : <Trans>
           The page has content, but sectioning did not split it into sections. Run the step again to
           give it another pass.
         </Trans>
