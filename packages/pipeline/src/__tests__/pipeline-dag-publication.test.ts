@@ -10,7 +10,7 @@ const { render } = vi.hoisted(() => ({ render: vi.fn() }))
 vi.mock("../web-rendering.ts", async (actual) => ({ ...await actual<any>(), renderPage: render }))
 vi.mock("../extraction-admission.ts", async (actual) => ({ ...await actual<any>(), prepareExtractionAdmission: () => ({outcome:"fresh"}) }))
 vi.mock("../dag.ts", async (actual) => ({ ...await actual<any>(), runPipelineDAG: async (executors:any, progress:any) => {await executors.get("web-rendering")(progress);return {status:"completed"}} }))
-import { runFullPipeline } from "../pipeline-dag.ts"
+import { runFullPipeline } from "../pipeline-dag.js"
 
 let root: string, cfg: string
 const label = "book"
@@ -20,7 +20,8 @@ const html = (input: any) => ({ sections: input.sectioning.sections.map((s: any,
 beforeEach(()=>{
  root=fs.mkdtempSync(path.join(os.tmpdir(),"independent-spec3-")); cfg=path.join(root,"global.yaml")
  fs.writeFileSync(cfg,"structure_types: {}\nrole_types: {}\ndefault_model: ollama:llama3\nconcurrency: 1\npage_sectioning:\n  mode: page\n")
- const s=store(); for(const n of [2,7]) { const id=`p${n}`;s.putExtractedPage({pageId:id,pageNumber:n,text:"source",images:[],pageImage:{imageId:`${id}_page`,buffer:Buffer.from("pixels"),hash:"test",format:"png",width:4,height:6}});s.putNodeData("page-sectioning",id,tree(id)); } s.putNodeData("book-outline","book",{entries:[],styleClusters:[],reasoning:"fixture"}); s.markStepCompleted("book-outline"); s.close()
+ fs.writeFileSync(path.join(root,"web_generation_html.liquid"), '{% chat role: "system" %}Valid held prompt{% endchat %}')
+ const s=store(); for(const n of [2,7]) { const id=`p${n}`;s.putExtractedPage({pageId:id,pageNumber:n,text:"source",positionedText:{drawItems:[],pageWidth:4,pageHeight:6,renderWidth:4,renderHeight:6},images:[],pageImage:{pageId:id,imageId:`${id}_page`,buffer:Buffer.from("pixels"),hash:"test",format:"png",width:4,height:6}});s.putNodeData("page-sectioning",id,tree(id)); } s.putNodeData("book-outline","book",{entries:[],styleClusters:[],reasoning:"fixture"}); s.markStepCompleted("book-outline"); s.close()
  writeSectioningLifecycle(path.join(root,label),"page",true)
  render.mockReset().mockImplementation(async(input)=>html(input))
 })

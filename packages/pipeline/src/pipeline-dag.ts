@@ -15,7 +15,9 @@ import { selectSectioningPages, assertSectioningIdentityHistory } from "./author
 import { createSectionIdFactory, retireSectionIds } from "./section-ids.js"
 import { reconcileSpeechInputs } from "./speech-inputs.js"
 import { completeSectioning } from "./sectioning-lifecycle.js"
-import { createStoryboardPublication } from "./storyboard-publication.js"
+import { prepareAndAdmitStoryboardOperation } from "./storyboard-operation.js"
+import type { StoryboardInputSources } from "./storyboard-captured-inputs.js"
+import { preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation } from "./storyboard-context-preparation.js"
 import { activeSectioningPages } from "./sectioning-window.js"
 import { SectioningSafetyError } from "./sectioning-errors.js"
 import { countPdfPages } from "@adt/pdf"
@@ -54,10 +56,8 @@ import { ImageClassificationOutput, PageSectioningOutput, isTtsExcluded, voiceSl
 import { extractPDF, figureExtractionFlags, resolveFigureExtractionMode } from "./pdf-extraction.js"
 import {
   resolveFontsCacheDir,
-  buildBookFontsPromptContext,
   ensureBookGoogleFontsCached,
 } from "./fonts-bundle.js"
-import { readTypography } from "./typography.js"
 import { extractMetadata, buildMetadataConfig } from "./metadata-extraction.js"
 import { generateBookSummary, buildBookSummaryConfig } from "./book-summary.js"
 import {
@@ -87,9 +87,8 @@ import {
 } from "./image-meaningfulness.js"
 import { cropPageImages, applyCrops, buildCroppingConfig, getCroppedImageId } from "./image-cropping.js"
 import { segmentPageImages, applySegmentation, segmentBoundsOnPage, buildSegmentationConfig, getSegmentedImageId } from "./image-segmentation.js"
-import { renderPage, buildRenderStrategyResolver, collectReferencedImageIds, collectSourcePageImages } from "./web-rendering.js"
+import { renderPage } from "./web-rendering.js"
 import { translatePageTree, buildTranslationConfig } from "./translation.js"
-import { createTemplateEngine } from "./render-template.js"
 import { captionPageImages, buildCaptionConfig, collectCaptionImageIds, groupGlossaryImageIdsByPage } from "./image-captioning.js"
 import { regenerateGlossaryPreservingEdits, buildGlossaryConfig } from "./glossary.js"
 import { generateToc, buildTocGenerationConfig } from "./toc-generation.js"
@@ -133,7 +132,7 @@ import {
 import { collectElementAudioTextIds } from "./element-audio-ids.js"
 import { packageAdtWeb } from "./packaging/web.js"
 import { processFixedLayoutPages, isFixedLayoutBook } from "./fixed-layout-rendering.js"
-import { getRenderSectioning, assertReflowableSectioning } from "./render-sectioning.js"
+import { getRenderSectioning } from "./render-sectioning.js"
 import { runAccessibilityAssessment } from "./accessibility-assessment.js"
 import { sectioningConfigInputs } from "./generation-config.js"
 import { loadBookConfig, loadBookConfigOverrides } from "./config.js"
@@ -179,6 +178,13 @@ export interface FullPipelineOptions {
   azureSpeechRegion?: string
   geminiApiKey?: string
   elevenLabsApiKey?: string
+}
+
+/** CLI intentionally consumes no style-guide content, including when a guide
+ * is configured. This preserves its existing render context; it does not mean
+ * filesystem absence and is not the API's book/uploaded/bundled resolver. */
+function cliStoryboardInputSources(promptsDir: string, templatesDir: string): StoryboardInputSources {
+  return { promptsDir, templatesDir, resolveStyleguide: () => undefined }
 }
 
 /**
@@ -263,7 +269,6 @@ async function runAdmittedFullPipeline(
     const config = loadBookConfig(label, booksRoot, configPath)
     const cacheDir = options.cacheDir ?? path.join(path.resolve(booksRoot), label, ".cache")
     const promptEngine = createPromptEngine([path.join(bookDir, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
-    const templateEngine = createTemplateEngine(templatesDir)
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -309,7 +314,6 @@ async function runAdmittedFullPipeline(
     const meaningfulnessConfig = buildMeaningfulnessConfig(config)
     const segmentationConfig = buildSegmentationConfig(config)
     const croppingConfig = buildCroppingConfig(config)
-    const resolveRenderConfig = buildRenderStrategyResolver(config)
     const captionConfig = buildCaptionConfig(config)
 
     // Build executors
@@ -696,126 +700,99 @@ async function runAdmittedFullPipeline(
 
     executors.set("web-rendering", async (p) => {
       options.signal?.throwIfAborted()
-      const publication = createStoryboardPublication(storage, label, booksRoot, configPath)
-      const renderingStorage = publication.storage
-      if (isFixedLayout) {
-        // Fixed-layout: build the positioned tree (into `fixed-layout-sectioning`)
-        // and render from it. Driven off positioned-text + image-filtering; no
-        // LLM call. `page-sectioning` (semantic) is left intact.
-        const imageUrlPrefix = `/api/books/${label}/images`
+      const operation = await prepareAndAdmitStoryboardOperation({
+        storage, label, booksDir: booksRoot, configPath, inputSources: cliStoryboardInputSources(promptsDir, templatesDir),
+        mode: "cli", signal: options.signal, enablePromptPhases: true,
+        prepareFonts: signal => ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksRoot), { signal }),
+      })
+      let executionFailed = false
+      try {
+        const { publication } = operation
+        const renderingStorage = publication.storage
+        const admittedConfig = publication.captured.config
+        if (!publication.work.length) {
+          publication.publish()
+          return
+        }
         const unavailable: string[] = []
-        await processFixedLayoutPages(renderingStorage, imageUrlPrefix, undefined, {
-          signal: options.signal,
-          onPage: (id) => { options.signal?.throwIfAborted(); publication.publishPage(id) },
-          onUnavailable: (id) => { unavailable.push(id); p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([id]) }) },
+        const markUnavailable = (pageId: string) => {
+          if (!unavailable.includes(pageId)) unavailable.push(pageId)
+          p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([pageId]) })
+        }
+        if (isFixedLayoutBook(admittedConfig)) {
+          const targets = publication.work.map(page => page.pageId)
+          await processFixedLayoutPages(operation.fixedStorage(renderingStorage), `/api/books/${label}/images`, targets, {
+            signal: options.signal,
+            beforePage: (id) => {
+              try { operation.prepareFixedPage(id); return true }
+              catch (error) {
+                if (!(error instanceof SectioningSafetyError) || error.code !== "STORYBOARD_PAGE_INPUT_MISSING") throw error
+                markUnavailable(id)
+                return false
+              }
+            },
+            onPage: (id) => { options.signal?.throwIfAborted(); publication.publishPage(id) },
+            onUnavailable: markUnavailable,
+          })
+          options.signal?.throwIfAborted()
+          publication.publish()
+          if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
+          p.emit({ type: "step-progress", step: "web-rendering", message: "fixed-layout pages" })
+          return
+        }
+
+        const { promptEngine, templateEngine, resolveRenderConfig } = operation.dependencies
+        const makeRenderModel = (modelId: string, engine = promptEngine, assertActive?: () => void) =>
+          createLLMModel({ modelId, cacheDir, promptEngine: engine, assertActive, rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal })
+        const renderModels = new Map<string, LLMModel>()
+        const resolveRenderModel = (modelId: string): LLMModel => {
+          let model = renderModels.get(modelId)
+          if (!model) {
+            // Keep the CLI's ordinary LLM cache and shared rate limiter. Only
+            // the operation's held engine replaces the live source reader.
+            model = createLLMModel({ modelId, cacheDir, promptEngine, rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal })
+            renderModels.set(modelId, model)
+          }
+          return model
+        }
+        const pages = renderingStorage.getPages()
+        await processItems(pages, options.concurrency ?? admittedConfig.concurrency ?? 32, async (page) => {
+          options.signal?.throwIfAborted()
+          let phaseAttempt: ReturnType<typeof operation.beginPageAttempt>
+          try { phaseAttempt = operation.beginPageAttempt(page.pageId, makeRenderModel, options.signal) }
+          catch (error) {
+            options.signal?.throwIfAborted()
+            if (!(error instanceof SectioningSafetyError) || error.code !== "STORYBOARD_PAGE_INPUT_MISSING") throw error
+            const prepared = preparedStoryboardPageFailure(publication.admission, page.pageId)
+            if (prepared === error && !isStoryboardMissingPromptPreparation(error)
+              && !(error.cause instanceof SectioningSafetyError && error.cause.code === "STORYBOARD_PAGE_INPUT_MISSING")) throw error
+            markUnavailable(page.pageId)
+            return
+          }
+          try {
+            const result = await renderPage(phaseAttempt.input, resolveRenderConfig, resolveRenderModel, templateEngine, undefined,
+              { signal: options.signal, phaseModel: phaseAttempt.phaseModel })
+            phaseAttempt.complete()
+            options.signal?.throwIfAborted()
+            renderingStorage.putNodeData("web-rendering", page.pageId, result)
+            publication.publishPage(page.pageId)
+            p.emit({ type: "step-progress", step: "web-rendering", message: page.pageId,
+              page: pages.indexOf(page) + 1, totalPages: pages.length })
+          } finally { phaseAttempt.revoke() }
         })
         options.signal?.throwIfAborted()
         publication.publish()
         if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
-        p.emit({ type: "step-progress", step: "web-rendering", message: "fixed-layout pages" })
-        return
+      } catch (error) {
+        executionFailed = true
+        throw error
+      } finally {
+        if (executionFailed) {
+          // Cleanup must run, but cannot replace the original refusal or
+          // cancellation with a secondary resource-release error.
+          try { operation.dispose() } catch { /* preserve primary failure */ }
+        } else operation.dispose()
       }
-
-      await ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksRoot))
-
-      const renderModels = new Map<string, LLMModel>()
-      const resolveRenderModel = (modelId: string): LLMModel => {
-        let model = renderModels.get(modelId)
-        if (!model) {
-          model = getModel(modelId)
-          renderModels.set(modelId, model)
-        }
-        return model
-      }
-      const pages = renderingStorage.getPages()
-      const totalPages = pages.length
-      // Resolve once per book — every page shares the same typography.
-      const typography = readTypography(renderingStorage)
-      const unavailable: string[] = []
-      await processItems(pages, effectiveConcurrency, async (page) => {
-        options.signal?.throwIfAborted()
-        let sectioning: PageSectioningOutput
-        let imageClassification: ImageClassificationOutput
-        try {
-          const tree = PageSectioningOutput.safeParse(renderingStorage.getLatestNodeData("page-sectioning", page.pageId)?.data)
-          const images = ImageClassificationOutput.safeParse(renderingStorage.getLatestNodeData("image-filtering", page.pageId)?.data)
-          if (!tree.success || !images.success) {
-            unavailable.push(page.pageId)
-            p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
-            return
-          }
-          sectioning = tree.data
-          imageClassification = images.data
-        } catch (error) {
-          if (!(error instanceof SyntaxError)) throw error
-          unavailable.push(page.pageId)
-          p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
-          return
-        }
-        assertReflowableSectioning(sectioning)
-        const unprunedImageIds = imageClassification.images
-          .filter((img) => !img.isPruned)
-          .map((img) => img.imageId)
-        const pageDims = new Map(renderingStorage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }]))
-        const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
-        for (const imageId of unprunedImageIds) {
-          // Images added to this page in Extract from another page keep
-          // their own page_id, so they are not in pageDims.
-          const dims = pageDims.get(imageId) ?? renderingStorage.getImageDimensions(imageId)
-          renderImages.set(imageId, { base64: renderingStorage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
-        }
-        // Sections can reference images extracted on other pages (cross-page
-        // merges, images added from another page) — those are not in this
-        // page's image-filtering output, so pull them in by walking the tree.
-        for (const imageId of collectReferencedImageIds(sectioning.sections)) {
-          if (renderImages.has(imageId)) continue
-          try {
-            const dims = renderingStorage.getImageDimensions(imageId)
-            renderImages.set(imageId, { base64: renderingStorage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
-          } catch {
-            // Image file no longer exists — leave it out; the renderer emits
-            // the URL reference without pixels.
-          }
-        }
-        const pageImageBase64 = renderingStorage.getPageImageBase64(page.pageId)
-        // Page images for content merged in from other pages (cross-page
-        // merges) — per-section provenance recorded in sourcePageIds.
-        const sourcePageImages = collectSourcePageImages(
-          sectioning.sections,
-          (id) => renderingStorage.getPageImageBase64(id)
-        )
-        const result = await renderPage(
-          {
-            label,
-            pageId: page.pageId,
-            pageImageBase64,
-            sectioning: sectioning,
-            images: renderImages,
-            sourcePageImages,
-            bookFonts: buildBookFontsPromptContext(renderingStorage),
-            typography,
-            pageDirection: resolvePageDirection(getLanguage(storage, config), config.output_languages),
-          },
-          resolveRenderConfig,
-          resolveRenderModel,
-          templateEngine,
-          undefined,
-          { signal: options.signal },
-        )
-        options.signal?.throwIfAborted()
-        renderingStorage.putNodeData("web-rendering", page.pageId, result)
-        publication.publishPage(page.pageId)
-        p.emit({
-          type: "step-progress",
-          step: "web-rendering",
-          message: page.pageId,
-          page: pages.indexOf(page) + 1,
-          totalPages,
-        })
-      })
-      options.signal?.throwIfAborted()
-      publication.publish()
-      if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
     })
 
     // ── Quizzes stage ───────────────────────────────────────────
