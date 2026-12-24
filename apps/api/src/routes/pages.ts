@@ -1,3 +1,4 @@
+import type { ReviewApplicationContext } from "@adt/pipeline"
 import { SourceGeneratorStep } from "@adt/types"
 import { putSourceNodeData, preserveRenderedOwnership, withSourceGenerationTracking, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
 import { captureStoryboardSource, publishSynchronizedStoryboardText } from "@adt/pipeline"
@@ -923,7 +924,8 @@ export function createPageRoutes(
   promptsDir: string,
   webAssetsDir: string,
   configPath?: string,
-  taskService?: TaskService
+  taskService?: TaskService,
+  reviewApplicationContext?: ReviewApplicationContext
 ): Hono {
   const app = new Hono()
   app.use("/books/:label/*", bookWriterMiddleware(booksDir))
@@ -2004,7 +2006,7 @@ export function createPageRoutes(
     const runReRenders = async () => {
       try {
         const results = await reRenderPages(pageIds.map((pageId) => ({
-          label: safeLabel, pageId, booksDir, promptsDir, webAssetsDir, configPath, credentials,
+          label: safeLabel, pageId, booksDir, promptsDir, webAssetsDir, configPath, credentials, reviewApplicationContext,
         })))
 
         const completedStorage = createBookStorage(safeLabel, booksDir)
@@ -2111,6 +2113,7 @@ export function createPageRoutes(
     const runReRender = async () => {
       try {
         return await reRenderPage({
+          reviewApplicationContext,
           label: safeLabel,
           pageId,
           sectionIndex,

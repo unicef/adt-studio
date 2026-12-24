@@ -1,3 +1,4 @@
+import type { ReviewApplicationContext } from "@adt/pipeline"
 import { requireExistingBook } from "../utils/book-exists.js"
 import { storyboardPackageComplete, currentStoryboardCoverage, currentStoryboardSourceWarnings } from "../services/storyboard-package-coverage.js"
 import fs from "node:fs"
@@ -227,7 +228,8 @@ export function createStageRoutes(
   booksDir: string,
   promptsDir: string,
   webAssetsDir: string,
-  configPath?: string
+  configPath?: string,
+  reviewApplicationContext?: ReviewApplicationContext
 ): Hono {
   const app = new Hono()
 
@@ -313,6 +315,7 @@ export function createStageRoutes(
     }
 
     const result = stageService.startStageRun(label, {
+      reviewApplicationContext,
       booksDir,
       credentials,
       promptsDir,

@@ -665,3 +665,9 @@ export {
 export { isScreenshotReviewResources, ScreenshotResourcesNotFrozenError, type ScreenshotReviewResources } from "./screenshot-resources.js"
 
 export { ReviewApplicationContextError, type ReviewApplicationContext, type ReviewApplicationContextErrorReason } from "./review-application-context.js"
+
+// API-owned Storyboard input and held-review bindings.
+export type { StoryboardInputSources } from "./storyboard-captured-inputs.js"
+export type { StoryboardReviewSeam } from "./storyboard-review-seam.js"
+export { storyboardScreenshotStagingDir } from "./storyboard-render-dependencies.js"
+export { prepareAndAdmitStoryboardOperation } from "./storyboard-operation.js"

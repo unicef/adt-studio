@@ -1,3 +1,4 @@
+import type { ReviewApplicationContext } from "@adt/pipeline"
 import { isFixedLayoutBook } from "@adt/pipeline"
 import { HTTPException } from "hono/http-exception"
 import { renderedSectionId, resolveRenderedSection, withLegacyRenderingOwnership } from "@adt/pipeline"
@@ -17,6 +18,8 @@ import { PageSectioningOutput, WebRenderingOutput, htmlEditLLMSchema, editVerify
 import { loadStyleguideContent } from "./styleguide.js"
 
 export interface ReRenderOptions {
+  /** Process-owned review binding; consumed by the preservation caller migration. */
+  readonly reviewApplicationContext?: ReviewApplicationContext
   label: string
   pageId: string
   sectionIndex?: number

@@ -1,3 +1,4 @@
+import type { ReviewApplicationContext } from "@adt/pipeline"
 import { randomUUID } from "node:crypto"
 import { requireExistingBook } from "../utils/book-exists.js"
 import { STAGE_ORDER, type OutputRunScope, type OutputIdentity, type ProgressEvent } from "@adt/types"
@@ -55,6 +56,8 @@ export interface BookRunStatus {
 }
 
 export interface StageRunOptions {
+  /** Process-owned review binding; consumed by the preservation caller migration. */
+  readonly reviewApplicationContext?: ReviewApplicationContext
   replaceManual?: boolean
   protectedReplacements?: import("@adt/types").AuthoredReplacement[]
   outputScope?: OutputRunScope
