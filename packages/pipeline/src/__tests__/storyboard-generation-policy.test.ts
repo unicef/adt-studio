@@ -12,7 +12,9 @@ import { captureReflowableStoryboardInputs } from "../storyboard-generation-inpu
 import { prepareAndAdmitStoryboardGeneration } from "../storyboard-generation-policy.js"
 import { readStoryboardGenerationEvidence } from "../storyboard-generation-state.js"
 import { createReviewApplicationContext, defaultReviewResourceSource, readStoryboardReviewDescriptor,
-  prepareStoryboardReviewResources, releasePreparedReviewResources } from "../storyboard-review-resources.js"
+  prepareStoryboardReviewResources, releasePreparedReviewResources, validatePreparedReviewResources } from "../storyboard-review-resources.js"
+import type { StoryboardReviewSeam } from "../storyboard-review-seam.js"
+import { preparedStoryboardPageFailure } from "../storyboard-context-preparation.js"
 import { processFixedLayoutPages } from "../fixed-layout-rendering.js"
 import { inputSignature } from "../output-freshness.js"
 
@@ -447,15 +449,37 @@ it.each([undefined, "fixed-custom-v1"])("binds real held review resources and ga
     expect(() => refused.bind(pair)).toThrow("incomplete")
     refused.discard()
   } finally { valid.discard(); releasePreparedReviewResources(held) }
+  // Exercise the facade's actual materializer-to-policy wiring, not a run bound by this test.
+  storage.putNodeData("web-rendering", "p1", output("outdated"))
+  const seam: StoryboardReviewSeam = {
+    source, budget: REVIEW_READ_BUDGET_CEILING, contentStagingDir: path.join(root, "book", ".cache", "facade-review"),
+    readDescriptor: (source, budget) => readStoryboardReviewDescriptor(source, budget, context),
+    prepare: (source, expected, opts) => prepareStoryboardReviewResources(source, expected, { ...opts, applicationContext: context }),
+    validate: validatePreparedReviewResources, release: releasePreparedReviewResources,
+  }
+  const prepare = vi.spyOn(seam, "prepare")
+  const pendingFacade = prepareAndAdmitStoryboardGeneration({ ...options(), inputSources: { promptsDir, resolveStyleguide: () => undefined }, review: seam })
+  await expect(pendingFacade).resolves.toHaveProperty("generation")
+  const facade = await pendingFacade
+  try {
+    expect(prepare).toHaveBeenCalledOnce()
+    const actual = await prepare.mock.results[0].value
+    expect(facade.generation.dependencies.reviewResources?.screenshotResources).toBe(actual.resources)
+    expect(facade.generation.dependencies.reviewDescriptor).toBe(actual.descriptor)
+    expect(actual.resources.frozen).toBe(true)
+    expect(facade.generation.dependencies.resolveRenderConfig("text").visualRefinement?.enabled).toBe(true)
+    expect(facade.generation.prepare("p1").uncertifiedSectionIds).toEqual(suppliedIdentity ? [] : ["s1", "s2"])
+  } finally { facade.dispose() }
   const released = createStoryboardGenerationRun({ ...options(), review: held })
   expect(() => released.bind(pair)).toThrow()
   released.discard()
 })
 
 it("retains a prepared prompt failure as work but never hands executable inputs to the caller", async () => {
-  fs.writeFileSync(path.join(promptsDir, "render.liquid"), '{% assign target = "missing-target" %}{% include target %}')
+  fs.writeFileSync(path.join(promptsDir, "render.liquid"), '{% include section_id %}')
   const operation = await prepareAndAdmitStoryboardGeneration({ ...options(), inputSources: source() })
   try {
+    expect(preparedStoryboardPageFailure(operation.publication.admission, "p1")).toMatchObject({ code: "STORYBOARD_PAGE_INPUT_MISSING" })
     expect(operation.publication.work.map(page => page.pageId)).toEqual(["p1"])
     expect(() => operation.generation.prepare("p1")).toThrow()
     fs.writeFileSync(path.join(promptsDir, "render.liquid"), '{% chat role: "user" %}repaired{% endchat %}')
@@ -539,5 +563,115 @@ it("the facade returns common executable classified images absent from the narro
     expect([...prepared.captured.input.images.keys()]).toEqual(["unreferenced"])
     expect(prepared.captured.input.images.get("unreferenced")).toEqual({ base64: storage.getImageBase64("unreferenced"), width: 3, height: 4 })
     expect(prepared.captured.input).toEqual(operation.preparePage("p1"))
+  } finally { operation.dispose() }
+})
+
+
+it.each([
+  { userInstruction: " ", automaticInstruction: " ", current: true },
+  { userInstruction: "Change this", automaticInstruction: "", current: false },
+  { userInstruction: "", automaticInstruction: "Regenerate", current: false },
+])("current acknowledgement refuses stage instructions independently: %j", ({ current, ...instruction }) => {
+  seed()
+  const { run, pair } = bind()
+  run.bind(pair, [{ pageId: "p1", sectionIds: [], origin: { kind: "stage", scope: "page", ...instruction } }])
+  expect(run.eligibleAi(pair.snapshot.pages[0], pair)).toBe(false)
+  const recheck = vi.fn(() => readStoryboardProtection(storage, "book", root, configPath, source(), undefined, ["p1"]))
+  expect(run.verifyCurrent("p1", recheck)).toBe(current)
+  expect(recheck).toHaveBeenCalledTimes(current ? 1 : 0)
+  run.discard()
+})
+
+it("current acknowledgement refuses an actual mixed-layout snapshot before live recheck", () => {
+  seed()
+  const positive = bind()
+  expect(positive.run.eligibleAi(positive.pair.snapshot.pages[0], positive.pair)).toBe(false)
+  expect(positive.run.verifyCurrent("p1", () => positive.pair.snapshot)).toBe(true)
+  positive.run.discard()
+  storage.putExtractedPage({ pageId: "p2", pageNumber: 2, text: "Fixed", images: [],
+    positionedText: { drawItems: [], pageWidth: 40, pageHeight: 20, renderWidth: 40, renderHeight: 20 },
+    pageImage: { pageId: "p2", imageId: "p2_page", buffer: Buffer.from("fixed pixels"), hash: "fixed", width: 40, height: 20, format: "png" } })
+  storage.putNodeData("page-sectioning", "p2", PageSectioningOutput.parse({ reasoning: "fixed", sections: [{
+    sectionId: "fixed-p2", sectionType: "fixed-layout-page", pageNumber: 2, backgroundColor: "white", textColor: "black",
+    viewport: { width: 40, height: 20 }, placement: {}, nodes: [], isPruned: false,
+  }] }))
+  storage.putNodeData("web-rendering", "p2", WebRenderingOutput.parse({ source: "ai", sections: [{
+    sectionId: "fixed-p2", sectionType: "fixed-layout-page", sectionIndex: 0, html: "<p>Fixed</p>", reasoning: "fixed",
+  }] }))
+  const { run, pair } = bind()
+  expect(pair.snapshot.layoutSwitch).toBe(true)
+  expect(run.eligibleAi(pair.snapshot.pages.find(p => p.pageId === "p1")!, pair)).toBe(false)
+  const recheck = vi.fn(() => readStoryboardProtection(storage, "book", root, configPath, source(), undefined, ["p1"]))
+  expect(run.verifyCurrent("p1", recheck)).toBe(false)
+  expect(recheck).not.toHaveBeenCalled()
+  run.discard()
+})
+
+it("current acknowledgement propagates an actual binding failure instead of returning false", () => {
+  seed()
+  const { run, pair } = bind(), unbound = createStoryboardGenerationRun(options())
+  expect(run.eligibleAi(pair.snapshot.pages[0], pair)).toBe(false)
+  expect(run.verifyCurrent("p1", () => pair.snapshot)).toBe(true)
+  let binding: unknown
+  try { unbound.prepare("p1") } catch (error) { binding = error }
+  expect(binding).toBeInstanceOf(StoryboardGenerationBindingError)
+  const provider = vi.fn()
+  expect(() => { run.verifyCurrent("p1", () => { throw binding }); provider() }).toThrow(binding as Error)
+  expect(provider).not.toHaveBeenCalled()
+  run.discard(); unbound.discard()
+})
+
+it("eligibility propagates the held-input binding failure before provider continuation", () => {
+  const pair = observe(), unbound = createStoryboardGenerationRun(options())
+  const readHeldInputs = () => {
+    const prepared = unbound.prepare("p1")
+    if (prepared.captured.kind !== "reflowable") throw new Error("Unexpected fixed fixture")
+    return { input: prepared.captured.input, language: "en", imageWitness: prepared.imageWitness }
+  }
+  const run = createStoryboardGenerationRun({ ...options(), operationInputs: {
+    admission: pair, readHeldInputs, fixedStorage: actual => actual,
+  } })
+  run.bind(pair)
+  const provider = vi.fn()
+  expect(() => { run.eligibleAi(pair.snapshot.pages[0], pair); provider() }).toThrow(StoryboardGenerationBindingError)
+  expect(provider).not.toHaveBeenCalled()
+  unbound.bind(pair)
+  expect(run.eligibleAi(pair.snapshot.pages[0], pair)).toBe(true)
+  run.discard(); unbound.discard()
+})
+
+it.each([false, true])("facade policy rechecks real publication admission after common preparation (changed=%s)", async changed => {
+  const operation = await prepareAndAdmitStoryboardGeneration({ ...options(), inputSources: source() })
+  try {
+    const original = operation.publication.assertPageAdmission
+    const admission = vi.spyOn(operation.publication, "assertPageAdmission").mockImplementation(ids => {
+      original(ids)
+      // Simulate a competing actual output write between the two barriers.
+      if (changed && admission.mock.calls.length === 1) storage.putNodeData("web-rendering", "p1", output("competing"))
+    })
+    const provider = vi.fn()
+    const prepare = () => { const result = operation.generation.prepare("p1"); provider(); return result }
+    if (changed) {
+      expect(prepare).toThrow("STORYBOARD_INPUT_CHANGED")
+      expect(provider).not.toHaveBeenCalled()
+    } else {
+      expect(prepare().captured.kind).toBe("reflowable")
+      expect(provider).toHaveBeenCalledOnce()
+    }
+    expect(admission).toHaveBeenCalledTimes(2)
+    expect(() => operation.generation.prepare("unadmitted")).toThrow("STORYBOARD_INPUT_CHANGED")
+  } finally { operation.dispose() }
+})
+
+it.each([false, true])("facade fixed preparation preserves common typed validation (invalid=%s)", async invalid => {
+  fs.writeFileSync(configPath, "role_types: {}\nstructure_types: {}\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+  storage.putNodeData("positioned-text", "p1", { drawItems: [], pageWidth: 40, pageHeight: 20, renderWidth: 40, renderHeight: 20 })
+  storage.putNodeData("image-filtering", "p1", invalid ? { images: "invalid" } : { images: [] })
+  const snapshot = observe().snapshot
+  const consent = StoryboardConsent.parse({ action: "layout-switch", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages })
+  const operation = await prepareAndAdmitStoryboardGeneration({ ...options(), inputSources: source(), consent })
+  try {
+    if (invalid) expect(() => operation.generation.prepare("p1")).toThrow("STORYBOARD_PAGE_INPUT_MISSING")
+    else expect(operation.generation.prepare("p1").captured.kind).toBe("fixed")
   } finally { operation.dispose() }
 })
