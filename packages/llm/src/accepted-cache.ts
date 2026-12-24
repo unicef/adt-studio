@@ -42,7 +42,9 @@ export interface AcceptedCacheReader {
  * The owner publishes snapshot() in its guarded output transaction. Keeping the
  * accepted overlay in that same book transaction avoids a DB/file promotion gap:
  * restart sees either the complete old output/cache or the complete new pair.
- * Discarded candidates require no recovery and no files outside the book. */
+ * Discarded candidates require no recovery and no files outside the book.
+ * Owners must settle all in-flight calls before snapshot/discard: revoke or abort
+ * first when cancelling, then await settlement. Sealing is not cancellation. */
 export function createAcceptedCacheSession(options: {
   policy: "ordinary" | "fresh"
   cacheDir: string
@@ -84,7 +86,7 @@ export function createAcceptedCacheSession(options: {
         // Every consulted original/legacy key is superseded only if the owner
         // accepts this operation. A later exact success replaces this marker.
         if (!pending.has(key)) pending.set(key, blocked())
-        dispositions.set(key, "staged-invalidation")
+        dispositions.set(key, pending.get(key)?.state === "accepted" ? "staged-write" : "staged-invalidation")
         return null
       }
       const candidate = pending.get(key)
