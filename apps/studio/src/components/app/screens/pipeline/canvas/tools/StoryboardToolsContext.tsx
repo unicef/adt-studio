@@ -1,20 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
+import { addImageLeaf, collectLeafNodes, findNode } from "@adt/types"
 import { useLingui } from "@lingui/react/macro"
 import { api, type PageSummarySection } from "@/api/client"
 import { GenerateActivityDialog, type ActivityGenMode } from "@/components/pipeline/stages/storyboard/components/GenerateActivityDialog"
+import { addImagesToHtml, withSectionNodes, type SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
 import { useApiKey, useBookAgentAvailability } from "@/hooks/use-api-key"
 import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { isFixedLayoutConfig, pageIsBuiltByAI } from "@/lib/render-strategy"
 import type { PageRebuild } from "@/components/app/screens/pipeline/runs/usePageRebuild"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { knownErrorMessage } from "@/lib/sectioning-error"
 import { scrollBehavior } from "@/lib/utils"
 import { useActivitySession } from "../activity/ActivitySession"
 import { useCanvasEditing } from "../editing/CanvasEditing"
 import { currentSectionIndex, hasCustomActivity, isCustomActivity, withPendingPrune } from "../editing/sectioningDraft"
 import { AI_EDIT_KIND, AI_IMAGE_KIND, createdSectionIndexOf, finishedTasks, isGenerating, isRunning, staleTaskIds } from "./generateActivity"
 import { useAiFailure } from "./useAiFailure"
+import { AddImageWindow, type NewImage } from "./AddImageWindow"
+import { showInFrame } from "./showInFrame"
 import { RebuildPageDialog } from "./RebuildPageDialog"
 import { SectionActionDialog } from "./SectionActionDialog"
 import { useSectionActions, type MergeTarget, type SectionWork } from "./useSectionActions"
@@ -46,6 +51,9 @@ interface StoryboardToolsValue {
   /** An AI picture couldn't be started: shown where its result would be. */
   reportImageFailure: (error: unknown) => void
   openGenerate: () => void
+  /** A new image goes at the end of the current section, as an unsaved change. */
+  addImageBlocked: string | null
+  openAddImage: () => void
   /** The open page is being built again. */
   rebuilding: boolean
   rebuildBlocked: string | null
@@ -116,7 +124,7 @@ export function StoryboardToolsProvider({
   const unsaved = editing.dirty || editing.saving || !!session?.draft
   const { tasks } = useBookTasks(label)
   const agentAvailable = useBookAgentAvailability(label)
-  const { apiKey, anthropicKey, googleKey } = useApiKey()
+  const { apiKey, anthropicKey, googleKey, hasImageProvider } = useApiKey()
   const [htmlOpen, setHtmlOpen] = useState(false)
   const [htmlHeight, setHtmlHeight] = useState(defaultHtmlHeight)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -208,7 +216,10 @@ export function StoryboardToolsProvider({
       seen.add(task.taskId)
       const image = task.kind === AI_IMAGE_KIND
       // The page has a new version with the picture in it.
-      if (image) void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", task.pageId] })
+      if (image) {
+        void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", task.pageId] })
+        void queryClient.invalidateQueries({ queryKey: ["books", label, "images"] })
+      }
       setBanner(image ? { taskId: task.taskId, kind: "image" } : { taskId: task.taskId, kind: "activity", targetSectionIndex: createdSectionIndexOf(task.result) })
     }
   }, [tasks, pageId, label, queryClient, describeFailure, t])
@@ -242,6 +253,76 @@ export function StoryboardToolsProvider({
     },
     [agentAvailable, pageId, label, apiKey, anthropicKey, googleKey, queryClient, describeFailure, t],
   )
+
+  let addImageBlocked: string | null = null
+  if (!current) addImageBlocked = t`This page has no sections yet`
+  else if (!currentHasHtml) addImageBlocked = t`This section has no rendered HTML yet`
+  else if (storyboardRunning) addImageBlocked = t`Wait for the storyboard to finish building`
+  else if (generating) addImageBlocked = t`Wait for the activity to finish generating`
+  else if (editing.lockReason) addImageBlocked = editing.lockReason
+  else if (editing.saving) addImageBlocked = t`Saving…`
+  // Readers get the steps instead of the section's own page: a picture put there would not be seen.
+  else if (session?.stepper(current.sectionIndex, (editing.sectionTree as SectioningData | null)?.sections[current.sectionIndex]?.sectionType ?? current.sectionType))
+    addImageBlocked = t`This activity is shown step by step. Add the image to a step, in Edit activity.`
+  else if (session?.draft?.sectionIndex === currentIndex) addImageBlocked = t`Save or discard your changes first`
+  const [addingTo, setAddingTo] = useState<{ pageId: string; sectionIndex: number } | null>(null)
+  const adding = addingTo && addingTo.pageId === pageId ? addingTo : null
+  const inSection = useMemo(() => {
+    const nodes = adding ? (editing.sectionTree as SectioningData | null)?.sections[adding.sectionIndex]?.nodes : undefined
+    return new Set(nodes ? collectLeafNodes([...nodes]).map((leaf) => leaf.nodeId) : [])
+  }, [adding, editing.sectionTree])
+  // Read when an upload ends, not when it started.
+  const latest = useRef({ editing, addImageBlocked, adding })
+  latest.current = { editing, addImageBlocked, adding }
+  const stopShowing = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopShowing.current?.(), [pageId])
+
+  const addImages = useCallback(
+    (sectionIndex: number, images: NewImage[]) => {
+      const { editing: now } = latest.current
+      const html = now.sectionHtml(sectionIndex)
+      if (!html || images.length === 0) return
+      now.updateSectioning((tree) => {
+        const target = (tree as SectioningData).sections[sectionIndex]
+        if (!target) return tree
+        const nodes = images.reduce((all, { imageId }) => (findNode(all, imageId) ? all : addImageLeaf(all, null, { imageId })), target.nodes)
+        return withSectionNodes(tree as SectioningData, sectionIndex, nodes) as typeof tree
+      })
+      now.recordEdit(sectionIndex, addImagesToHtml(html, label, images), { reload: true })
+      now.select({ sectionIndex, dataId: images[0].imageId, tagName: "img" })
+      openHuman()
+      stopShowing.current?.()
+      stopShowing.current = showInFrame(() => latest.current.editing.frame(sectionIndex), images[0].imageId)
+    },
+    [label, openHuman],
+  )
+
+  const uploadImage = async (file: File): Promise<string | null> => {
+    if (!adding) return null
+    try {
+      const image = await api.uploadNewImage(label, adding.pageId, file)
+      void queryClient.invalidateQueries({ queryKey: ["books", label, "images"] })
+      // Closed meanwhile: the image is in the book, and the page stays as it is.
+      if (latest.current.adding !== adding) return null
+      if (latest.current.addImageBlocked) return latest.current.addImageBlocked
+      addImages(adding.sectionIndex, [image])
+      return null
+    } catch (err) {
+      return knownErrorMessage(err) ?? t`Image upload failed`
+    }
+  }
+
+  const generateImage = async (prompt: string): Promise<string | null> => {
+    if (!adding) return null
+    setError(null)
+    try {
+      await api.aiGenerateImage(label, adding.pageId, prompt, apiKey, adding.pageId, undefined, undefined, { sectionIndex: adding.sectionIndex, mode: "add" })
+      void queryClient.invalidateQueries({ queryKey: bookTasksKey(label) })
+      return null
+    } catch (err) {
+      return describeFailure(err, t`Generation failed`)
+    }
+  }
 
   const { focusSection } = editing
   const view = useCallback(
@@ -296,6 +377,8 @@ export function StoryboardToolsProvider({
       imageGenerating,
       reportImageFailure,
       openGenerate: () => setDialogOpen(true),
+      addImageBlocked,
+      openAddImage: () => pageId && currentIndex !== null && setAddingTo({ pageId, sectionIndex: currentIndex }),
       rebuilding,
       rebuildBlocked,
       openRebuild: () => pageId && setToRebuild({ pageId, pageNumber }),
@@ -320,7 +403,7 @@ export function StoryboardToolsProvider({
       view,
       highlighted,
     }),
-    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, aiEditing, imageGenerating, reportImageFailure, rebuilding, rebuildBlocked, pageId, pageNumber, rebuildingSection, sectionRebuildBlocked, sectionRebuildOpen, sectionTakesInstruction, openSectionRebuild, rebuildSection, sectionActionsBlocked, actions, banner, error, view, highlighted],
+    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, aiEditing, imageGenerating, reportImageFailure, addImageBlocked, currentIndex, rebuilding, rebuildBlocked, pageId, pageNumber, rebuildingSection, sectionRebuildBlocked, sectionRebuildOpen, sectionTakesInstruction, openSectionRebuild, rebuildSection, sectionActionsBlocked, actions, banner, error, view, highlighted],
   )
 
   return (
@@ -344,6 +427,19 @@ export function StoryboardToolsProvider({
             rebuild.rebuild([toRebuild.pageId], instruction)
           }}
           onClose={() => setToRebuild(null)}
+        />
+      )}
+      {adding && page && (
+        <AddImageWindow
+          label={label}
+          pageNumber={page.pageNumber}
+          excludeImageIds={inSection}
+          onPick={(images) => addImages(adding.sectionIndex, images)}
+          onUpload={uploadImage}
+          onGenerate={hasImageProvider ? generateImage : undefined}
+          blocked={addImageBlocked}
+          generateBlocked={unsaved ? t`Save or discard your changes first` : null}
+          onClose={() => setAddingTo(null)}
         />
       )}
       {actions.asking && <SectionActionDialog {...actions.asking} blocked={sectionActionsBlocked} onClose={actions.cancel} />}

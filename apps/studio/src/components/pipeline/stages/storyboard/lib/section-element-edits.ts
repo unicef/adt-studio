@@ -80,6 +80,18 @@ export interface SelectedElementInfo {
   imageSrc: string | undefined
 }
 
+/** New pictures at the end of a section, over its whole width. */
+export function addImagesToHtml(html: string, label: string, images: readonly { imageId: string; width?: number; height?: number }[]): string {
+  const tags = images
+    .map(({ imageId, width, height }) => {
+      const size = width && height ? ` width="${width}" height="${height}"` : ""
+      return `<img data-id="${imageId}" src="${renderedImageSrc(label, imageId)}"${size} alt="${imageId}" class="w-full" />`
+    })
+    .join("")
+  const end = html.lastIndexOf("</section>")
+  return end >= 0 ? html.slice(0, end) + tags + html.slice(end) : html + tags
+}
+
 export function selectedElementInfo(
   selected: { dataId: string; tagName?: string | null },
   nodes: ContentNodeData[] | null | undefined,

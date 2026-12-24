@@ -1381,6 +1381,9 @@ msgstr "{count, plural, one {# hyrje} other {# hyrje}} · {0, plural, one {# niv
 msgid "{count, plural, one {# failed} other {# failed}}"
 msgstr "{count, plural, one {# dështoi} other {# dështuan}}"
 
+msgid "{count, plural, one {# image selected} other {# images selected}}"
+msgstr "{count, plural, one {# imazh i zgjedhur} other {# imazhe të zgjedhura}}"
+
 msgid "{count, plural, one {# left-out picture worth checking} other {# left-out pictures worth checking}}"
 msgstr "{count, plural, one {# figurë e lënë jashtë që vlen të kontrollohet} other {# figura të lëna jashtë që vlejnë të kontrollohen}}"
 
@@ -1483,6 +1486,9 @@ msgstr "{count, plural, one {një kuti teksti} other {# kuti teksti}}"
 
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {një fushë teksti} other {# fusha teksti}}"
+
+msgid "{count, plural, one {Add # image} other {Add # images}}"
+msgstr "{count, plural, one {Shto # imazh} other {Shto # imazhe}}"
 
 msgid "{count, plural, one {Adds # language} other {Adds # languages}}"
 msgstr "{count, plural, one {Shton # gjuhë} other {Shton # gjuhë}}"
@@ -3911,6 +3917,12 @@ msgstr "Shto një datë përfundimi"
 msgid "Add an entry manually"
 msgstr "Shto një zë manualisht"
 
+msgid "Add an image to page {pageNumber}"
+msgstr "Shto një imazh në faqen {pageNumber}"
+
+msgid "Add an image…"
+msgstr "Shto një imazh…"
+
 msgid "Add an item"
 msgstr "Shto një element"
 
@@ -4879,6 +4891,9 @@ msgstr "një ikonë ose logo"
 msgid "An image is missing its data-id."
 msgstr "Një imazhi i mungon data-id."
 
+msgid "An image…"
+msgstr "Një imazh…"
+
 msgid "An input needs review."
 msgstr "Një e dhënë hyrëse ka nevojë për rishikim."
 
@@ -5241,6 +5256,9 @@ msgstr "Modeli i asistentit u ruajt"
 
 msgid "at least {storage}"
 msgstr "të paktën {storage}"
+
+msgid "At the end of section {sectionNumber}"
+msgstr "Në fund të seksionit {sectionNumber}"
 
 msgid "At the end of the book"
 msgstr "Në fund të librit"
@@ -10223,6 +10241,9 @@ msgstr "Plotëso një tabelë"
 msgid "Fill in the blank"
 msgstr "Plotëso vendin bosh"
 
+msgid "Filter by image ID"
+msgstr "Filtro sipas ID-së së imazhit"
+
 msgid "Filter by image ID or caption..."
 msgstr "Filtro sipas ID-së ose titullit të imazhit..."
 
@@ -10626,6 +10647,9 @@ msgstr "Nga faqja"
 
 msgid "From reference image..."
 msgstr "Nga imazhi referues..."
+
+msgid "From the book"
+msgstr "Nga libri"
 
 msgid "From the book's page, once a provider is set up."
 msgstr "Nga faqja e librit, sapo të ketë një ofrues të konfiguruar."
@@ -11935,6 +11959,9 @@ msgstr "Imazhe dhe skedarë të tjerë"
 msgid "Images by page"
 msgstr "Imazhe sipas faqes"
 
+msgid "Images in this book"
+msgstr "Imazhet në këtë libër"
+
 msgid "Images must have alternate text"
 msgstr "Imazhet duhet të kenë tekst alternativ"
 
@@ -12090,6 +12117,9 @@ msgstr "Përfshi në leximin me zë"
 
 msgid "Include in render"
 msgstr "Përfshi në paraqitje"
+
+msgid "Include the style, colours, mood and what is where."
+msgstr "Përfshi stilin, ngjyrat, atmosferën dhe çfarë ndodhet ku."
 
 msgid "Included"
 msgstr "E përfshirë"
@@ -18567,6 +18597,9 @@ msgstr "Shtojcat shkyçen pasi të ekzistojnë seksionet"
 msgid "Plugins unlock once the storyboard is built"
 msgstr "Shtojcat zhbllokohen pasi të ndërtohet storyboard-i"
 
+msgid "PNG or JPEG"
+msgstr "PNG ose JPEG"
+
 msgid "PNLD Digital · FNDE"
 msgstr "PNLD Digital · FNDE"
 
@@ -21118,6 +21151,9 @@ msgstr "Ekzekutohet në sfond — mund të vazhdoni editimin"
 
 msgid "Runs in the background — you can keep working in the storyboard."
 msgstr "Ekzekutohet në sfond — mund të vazhdoni punën në storyboard."
+
+msgid "Runs in the background. You can keep working."
+msgstr "Punon në sfond. Mund të vazhdosh punën."
 
 msgid "S"
 msgstr "S"
@@ -24851,6 +24887,9 @@ msgstr "Kopertina e librit."
 msgid "The book's exercises become activities the reader can answer on screen."
 msgstr "Ushtrimet e librit kthehen në aktivitete që lexuesi mund t'u përgjigjet në ekran."
 
+msgid "The book's images couldn't be loaded."
+msgstr "Imazhet e librit nuk u ngarkuan dot."
+
 msgid "The book's language"
 msgstr "Gjuha e librit"
 
@@ -26108,6 +26147,9 @@ msgstr "Ky aktivitet nuk ka tekste apo përgjigje të adresueshme. Rigjeneroni a
 
 msgid "This activity has no text or answers to change here. Rebuild the section, or click its text on the page."
 msgstr "Ky aktivitet nuk ka tekst apo përgjigje për të ndryshuar këtu. Rindërtoni seksionin ose klikoni tekstin e tij në faqe."
+
+msgid "This activity is shown step by step. Add the image to a step, in Edit activity."
+msgstr "Ky aktivitet shfaqet hap pas hapi. Shtoje imazhin te një hap, te Modifiko aktivitetin."
 
 msgid "This activity was added after export."
 msgstr "Ky aktivitet u shtua pas eksportimit."
@@ -28601,6 +28643,9 @@ msgstr "Ku hapet në faqe"
 
 msgid "Where pages go together"
 msgstr "Ku shkojnë faqet bashkë"
+
+msgid "Where the image comes from"
+msgstr "Nga vjen imazhi"
 
 msgid "Where they go"
 msgstr "Ku vendosen"

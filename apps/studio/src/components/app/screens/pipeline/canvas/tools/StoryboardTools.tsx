@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from "react"
 import * as Menu from "@radix-ui/react-dropdown-menu"
 import { useLingui } from "@lingui/react/macro"
-import { ArrowDownToLine, ArrowUpToLine, Check, Code, Copy, Eye, EyeOff, MoreHorizontal, Puzzle, RefreshCw, Trash2 } from "lucide-react"
+import { ArrowDownToLine, ArrowUpToLine, Check, Code, Copy, Eye, EyeOff, ImagePlus, MoreHorizontal, Puzzle, RefreshCw, Trash2 } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { useCanvasEditing } from "../editing/CanvasEditing"
@@ -81,6 +81,14 @@ function useTools() {
     run: tools.openGenerate,
   }
 
+  const image: Tool = {
+    key: "image",
+    icon: ImagePlus,
+    label: t`An image…`,
+    detail: current ? t`At the end of section ${sectionNumber}` : null,
+    blocked: tools.addImageBlocked,
+    run: tools.openAddImage,
+  }
   const rebuildSection: Tool = {
     key: "rebuild-section",
     icon: RefreshCw,
@@ -122,7 +130,7 @@ function useTools() {
         note: current ? shared : null,
         tools: [rebuildSection, html, ...merges, ...(current ? [duplicate, remove] : [])],
       },
-      { key: "create", label: t`Add to this page`, tools: [generate], note: null },
+      { key: "create", label: t`Add to this page`, tools: [image, generate], note: null },
     ],
   }
 }

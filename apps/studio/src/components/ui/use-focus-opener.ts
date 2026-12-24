@@ -10,8 +10,10 @@ export function useFocusOpener(own?: (event: Event) => void) {
   const [opener] = useState(() => {
     if (typeof document === "undefined") return null
     const active = document.activeElement as HTMLElement | null
-    const menuButton = active?.closest("[role=menu]")?.getAttribute("aria-labelledby")
-    const from = (menuButton ? document.getElementById(menuButton) : null) ?? active
+    const menu = active?.closest("[role=menu]")
+    const menuButton = menu?.getAttribute("aria-labelledby")
+    // A button with an id of its own isn't the one the menu names: it still points at the menu while that is open.
+    const from = (menuButton ? document.getElementById(menuButton) : null) ?? (menu?.id ? document.querySelector<HTMLElement>(`[aria-controls="${menu.id}"]`) : null) ?? active
     return from === document.body ? null : from
   })
   return useCallback(

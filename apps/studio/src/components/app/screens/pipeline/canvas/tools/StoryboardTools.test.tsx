@@ -3,9 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import type { AddImageWindowProps } from "./AddImageWindow"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 
-const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, renderType: "llm", canRender: true, api: {} as Record<string, ReturnType<typeof vi.fn>> }))
+const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, renderType: "llm", canRender: true, answer: undefined as string | null | undefined, api: {} as Record<string, ReturnType<typeof vi.fn>> }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: () => "" }))
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -17,6 +18,16 @@ vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({}), useBookAgentAvail
 vi.mock("@/hooks/use-book-tasks", () => ({ useBookTasks: () => ({ tasks: [] }), bookTasksKey: () => [] }))
 vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({ data: { merged: { default_render_strategy: "own", render_strategies: { own: { render_type: state.renderType } } } } }) }))
 vi.mock("@/components/pipeline/stages/storyboard/components/GenerateActivityDialog", () => ({ GenerateActivityDialog: () => null }))
+vi.mock("./AddImageWindow", () => ({
+  AddImageWindow: ({ onPick, onUpload, excludeImageIds }: AddImageWindowProps) => (
+    <div role="dialog">
+      {[...excludeImageIds].join()}
+      <button onClick={() => onPick([{ imageId: "im2", width: 4, height: 3 }, { imageId: "im3" }])}>pick</button>
+      <button onClick={() => void onUpload(new File([], "a.png")).then((reason) => (state.answer = reason))}>upload</button>
+    </div>
+  ),
+}))
+vi.mock("./showInFrame", () => ({ showInFrame: () => () => {} }))
 vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({ data: { versions: { sectioning: 7 } } }) }))
 vi.mock("@/hooks/use-page-mutations", () => ({ invalidateStoryboardDependents: () => {} }))
 vi.mock("@/api/client", () => ({ api: state.api }))
@@ -50,7 +61,7 @@ const item = () => screen.getByRole("menuitem", { name: /Rebuild this page/ })
 
 it("lists what exists, with Rebuild this page", () => {
   open()
-  expect(screen.getAllByRole("menuitem").map((entry) => entry.querySelector("span span")?.textContent)).toEqual(["Rebuild this page…", "Rebuild this section…", "HTML source", "Duplicate", "Delete section…", "An activity…"])
+  expect(screen.getAllByRole("menuitem").map((entry) => entry.querySelector("span span")?.textContent)).toEqual(["Rebuild this page…", "Rebuild this section…", "HTML source", "Duplicate", "Delete section…", "An image…", "An activity…"])
 })
 
 it("rebuilds the page with an optional instruction", () => {
@@ -163,4 +174,55 @@ it("merge, duplicate and delete wait for unsaved changes, and say why once", () 
   state.editing.dirty = true
   open({ sections: [part(0), part(1)] })
   for (const name of ["Merge with next", "Duplicate", "Delete section…"]) expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBe("true")
+})
+
+const tree = () => ({ sections: [{ sectionType: "text_only", nodes: [{ nodeId: "im1", role: "image", isPruned: false }] }] })
+const withPage = () => {
+  let sections: unknown = tree()
+  Object.assign(state.editing, {
+    sectionTree: tree(),
+    sectionHtml: () => '<section><p>a</p></section>',
+    updateSectioning: vi.fn((updater: (value: unknown) => unknown) => (sections = updater(sections))),
+    recordEdit: vi.fn(),
+    select: vi.fn(),
+  })
+  return () => (sections as ReturnType<typeof tree>).sections[0].nodes.map((node) => node.nodeId)
+}
+
+it("puts the picked images at the end of the section, as unsaved changes, and picks the first", () => {
+  const nodes = withPage()
+  open()
+  pick(/An image/)
+  expect(screen.getByRole("dialog").textContent).toContain("im1")
+  fireEvent.click(screen.getByRole("button", { name: "pick" }))
+  expect(nodes()).toEqual(["im1", "im2", "im3"])
+  expect(state.editing.recordEdit).toHaveBeenCalledOnce()
+  expect(state.editing.recordEdit).toHaveBeenCalledWith(
+    0,
+    '<section><p>a</p><img data-id="im2" src="/api/books/book/images/im2" width="4" height="3" alt="im2" class="w-full" /><img data-id="im3" src="/api/books/book/images/im3" alt="im3" class="w-full" /></section>',
+    { reload: true },
+  )
+  expect(state.editing.select).toHaveBeenCalledWith({ sectionIndex: 0, dataId: "im2", tagName: "img" })
+})
+
+it("an upload that fails says why and changes nothing", async () => {
+  withPage()
+  state.answer = undefined
+  state.api.uploadNewImage = vi.fn(async () => Promise.reject(new Error("no")))
+  open()
+  pick(/An image/)
+  fireEvent.click(screen.getByRole("button", { name: "upload" }))
+  await waitFor(() => expect(state.answer).toBe("Image upload failed"))
+  expect(state.editing.recordEdit).not.toHaveBeenCalled()
+})
+
+it("adds an image beside other unsaved changes, but not to a section that isn't built", () => {
+  withPage()
+  state.editing.dirty = true
+  open()
+  expect(screen.getByRole("menuitem", { name: /An image/ }).getAttribute("aria-disabled")).toBeNull()
+  cleanup()
+  state.editing.sectionHtml = () => undefined
+  open()
+  expect(screen.getByRole("menuitem", { name: /An image/ }).textContent).toContain("This section has no rendered HTML yet")
 })

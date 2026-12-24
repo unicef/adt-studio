@@ -20,6 +20,59 @@ interface AddImageDialogProps {
   onClose: () => void
 }
 
+/** What is picked, chosen or typed for a new image, whatever the window looks like. */
+export function useAddImage({ bookLabel, picking, excludeImageIds }: { bookLabel: string; picking: boolean; excludeImageIds?: ReadonlySet<string> }) {
+  const [filter, setFilter] = useState("")
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [prompt, setPrompt] = useState("")
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [uploadPreview, setUploadPreview] = useState<string | null>(null)
+
+  // Revoke the object URL when it is replaced and on unmount, to avoid memory leaks
+  useEffect(() => {
+    return () => {
+      if (uploadPreview) URL.revokeObjectURL(uploadPreview)
+    }
+  }, [uploadPreview])
+
+  const imagesQuery = useQuery({
+    queryKey: ["books", bookLabel, "images"],
+    queryFn: () => api.listBookImages(bookLabel),
+    enabled: picking,
+    staleTime: 30_000,
+  })
+  // Page renders are whole pages, not pictures: only extracted, cropped, generated and uploaded ones are offered.
+  const images = imagesQuery.data?.images.filter(
+    (img) => (!filter || img.imageId.toLowerCase().includes(filter.toLowerCase())) && img.source !== "page" && img.imageId !== `${img.pageId}_page` && !excludeImageIds?.has(img.imageId),
+  )
+
+  return {
+    filter,
+    setFilter,
+    selected,
+    toggle: (imageId: string) =>
+      setSelected((prev) => {
+        const next = new Set(prev)
+        if (!next.delete(imageId)) next.add(imageId)
+        return next
+      }),
+    prompt,
+    setPrompt,
+    uploadFile,
+    uploadPreview,
+    takeFile: (file: File) => {
+      setUploadFile(file)
+      setUploadPreview(URL.createObjectURL(file))
+    },
+    clearFile: () => {
+      setUploadFile(null)
+      setUploadPreview(null)
+    },
+    imagesQuery,
+    images,
+  }
+}
+
 /**
  * Wizard dialog for adding an image to a section or a page extraction.
  * Modes: pick from existing book images, upload a file, and — when the caller
@@ -37,19 +90,9 @@ export function AddImageDialog({
   const { t } = useLingui()
   const focusOpener = useFocusOpener()
   const [step, setStep] = useState<Step>("choose")
-  const [filter, setFilter] = useState("")
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [prompt, setPrompt] = useState("")
-  const [uploadFile, setUploadFile] = useState<File | null>(null)
-  const [uploadPreview, setUploadPreview] = useState<string | null>(null)
+  const { filter, setFilter, selected, toggle, prompt, setPrompt, uploadFile, uploadPreview, takeFile, clearFile, imagesQuery, images: selectableImages } =
+    useAddImage({ bookLabel, picking: step === "pick", excludeImageIds })
   const fileInputRef = useRef<HTMLInputElement>(null)
-
-  // Revoke object URL on unmount to avoid memory leaks
-  useEffect(() => {
-    return () => {
-      if (uploadPreview) URL.revokeObjectURL(uploadPreview)
-    }
-  }, [uploadPreview])
 
   // Read by the screens' own keys: while a dialog is open they stay off, and Esc closes the dialog, not the page.
   const close = useRef(onClose)
@@ -65,36 +108,14 @@ export function AddImageDialog({
     return () => window.removeEventListener("keydown", onKey, true)
   }, [])
 
-  // Fetch all images when picking from existing
-  const imagesQuery = useQuery({
-    queryKey: ["books", bookLabel, "images"],
-    queryFn: () => api.listBookImages(bookLabel),
-    enabled: step === "pick",
-    staleTime: 30_000,
-  })
-
-  const filteredImages = imagesQuery.data?.images.filter((img) =>
-    !filter || img.imageId.toLowerCase().includes(filter.toLowerCase())
-  )
-
-  // Exclude page-render images (full page renders) — only show extracted/cropped/generated/uploaded
-  const selectableImages = filteredImages?.filter(
-    (img) => img.source !== "page" && !excludeImageIds?.has(img.imageId)
-  )
-
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file) return
     e.target.value = ""
-    setUploadFile(file)
-    if (uploadPreview) URL.revokeObjectURL(uploadPreview)
-    const url = URL.createObjectURL(file)
-    setUploadPreview(url)
+    if (file) takeFile(file)
   }
 
   const handleUploadConfirm = () => {
     if (!uploadFile) return
-    if (uploadPreview) URL.revokeObjectURL(uploadPreview)
     onUpload(uploadFile)
   }
 
@@ -122,11 +143,7 @@ export function AddImageDialog({
                 type="button"
                 onClick={() => {
                   setStep("choose")
-                  if (uploadPreview) {
-                    URL.revokeObjectURL(uploadPreview)
-                    setUploadPreview(null)
-                    setUploadFile(null)
-                  }
+                  clearFile()
                 }}
                 aria-label={t`Back`}
                 className="p-1 rounded hover:bg-accent transition-colors cursor-pointer"
@@ -223,14 +240,7 @@ export function AddImageDialog({
                       <button
                         key={img.imageId}
                         type="button"
-                        onClick={() => {
-                          setSelected((prev) => {
-                            const next = new Set(prev)
-                            if (next.has(img.imageId)) next.delete(img.imageId)
-                            else next.add(img.imageId)
-                            return next
-                          })
-                        }}
+                        onClick={() => toggle(img.imageId)}
                         className={`group relative rounded border overflow-hidden bg-card flex flex-col items-center min-h-[60px] transition-all cursor-pointer ${
                           isSelected
                             ? "ring-2 ring-blue-500 border-blue-500"

@@ -1380,6 +1380,9 @@ msgstr "{count, plural, one {# пункт} few {# пункти} many {# пунк
 msgid "{count, plural, one {# failed} other {# failed}}"
 msgstr "{count, plural, one {# помилка} few {# помилки} many {# помилок} other {# помилки}}"
 
+msgid "{count, plural, one {# image selected} other {# images selected}}"
+msgstr "{count, plural, one {Вибрано # зображення} few {Вибрано # зображення} many {Вибрано # зображень} other {Вибрано # зображення}}"
+
 msgid "{count, plural, one {# left-out picture worth checking} other {# left-out pictures worth checking}}"
 msgstr "{count, plural, one {# виключене зображення варто перевірити} few {# виключені зображення варто перевірити} many {# виключених зображень варто перевірити} other {# виключені зображення варто перевірити}}"
 
@@ -1482,6 +1485,9 @@ msgstr "{count, plural, =1 {багаторядкове поле} one {# бага
 
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, =1 {текстове поле} one {# текстове поле} few {# текстові поля} many {# текстових полів} other {# текстового поля}}"
+
+msgid "{count, plural, one {Add # image} other {Add # images}}"
+msgstr "{count, plural, one {Додати # зображення} few {Додати # зображення} many {Додати # зображень} other {Додати # зображення}}"
 
 msgid "{count, plural, one {Adds # language} other {Adds # languages}}"
 msgstr "{count, plural, one {Додає # мову} few {Додає # мови} many {Додає # мов} other {Додає # мови}}"
@@ -3910,6 +3916,12 @@ msgstr "Додати дату завершення"
 msgid "Add an entry manually"
 msgstr "Додати пункт вручну"
 
+msgid "Add an image to page {pageNumber}"
+msgstr "Додати зображення на сторінку {pageNumber}"
+
+msgid "Add an image…"
+msgstr "Додати зображення…"
+
 msgid "Add an item"
 msgstr "Додати елемент"
 
@@ -4878,6 +4890,9 @@ msgstr "значок або логотип"
 msgid "An image is missing its data-id."
 msgstr "Зображення не має data-id."
 
+msgid "An image…"
+msgstr "Зображення…"
+
 msgid "An input needs review."
 msgstr "Вхідні дані потребують перевірки."
 
@@ -5240,6 +5255,9 @@ msgstr "Модель помічника збережено"
 
 msgid "at least {storage}"
 msgstr "щонайменше {storage}"
+
+msgid "At the end of section {sectionNumber}"
+msgstr "У кінці секції {sectionNumber}"
 
 msgid "At the end of the book"
 msgstr "Наприкінці книги"
@@ -10222,6 +10240,9 @@ msgstr "Заповнення таблиці"
 msgid "Fill in the blank"
 msgstr "Заповнення пропусків"
 
+msgid "Filter by image ID"
+msgstr "Фільтрувати за ID зображення"
+
 msgid "Filter by image ID or caption..."
 msgstr "Фільтр за ID або описом зображення..."
 
@@ -10625,6 +10646,9 @@ msgstr "Від сторінки"
 
 msgid "From reference image..."
 msgstr "Із зображення-зразка..."
+
+msgid "From the book"
+msgstr "З книги"
 
 msgid "From the book's page, once a provider is set up."
 msgstr "Зі сторінки книги, коли буде підключено постачальника."
@@ -11934,6 +11958,9 @@ msgstr "Зображення та інші файли"
 msgid "Images by page"
 msgstr "Зображення за сторінками"
 
+msgid "Images in this book"
+msgstr "Зображення в цій книзі"
+
 msgid "Images must have alternate text"
 msgstr "Зображення мають мати альтернативний текст"
 
@@ -12089,6 +12116,9 @@ msgstr "Читати вголос"
 
 msgid "Include in render"
 msgstr "Повернути до верстки"
+
+msgid "Include the style, colours, mood and what is where."
+msgstr "Укажіть стиль, кольори, настрій і що де розташовано."
 
 msgid "Included"
 msgstr "Включено"
@@ -18566,6 +18596,9 @@ msgstr "Плагіни відкриваються, коли з'являться 
 msgid "Plugins unlock once the storyboard is built"
 msgstr "Плагіни відкриваються, коли розкадрування збудовано"
 
+msgid "PNG or JPEG"
+msgstr "PNG або JPEG"
+
 msgid "PNLD Digital · FNDE"
 msgstr "PNLD Digital · FNDE"
 
@@ -21117,6 +21150,9 @@ msgstr "Виконується у фоновому режимі — ви мож�
 
 msgid "Runs in the background — you can keep working in the storyboard."
 msgstr "Працює у фоні — ви можете й далі працювати в розкадруванні."
+
+msgid "Runs in the background. You can keep working."
+msgstr "Працює у фоновому режимі. Ви можете продовжувати роботу."
 
 msgid "S"
 msgstr "S"
@@ -24850,6 +24886,9 @@ msgstr "Обкладинка книги."
 msgid "The book's exercises become activities the reader can answer on screen."
 msgstr "Вправи з книги стають завданнями, які читач може виконувати на екрані."
 
+msgid "The book's images couldn't be loaded."
+msgstr "Не вдалося завантажити зображення книги."
+
 msgid "The book's language"
 msgstr "Мова книги"
 
@@ -26107,6 +26146,9 @@ msgstr "У цьому завданні немає тексту чи відпов
 
 msgid "This activity has no text or answers to change here. Rebuild the section, or click its text on the page."
 msgstr "У цьому завданні немає тексту чи відповідей, які можна змінити тут. Перебудуйте секцію або клацніть її текст на сторінці."
+
+msgid "This activity is shown step by step. Add the image to a step, in Edit activity."
+msgstr "Це завдання показується крок за кроком. Додайте зображення до кроку в «Редагувати завдання»."
 
 msgid "This activity was added after export."
 msgstr "Це завдання додано після експорту."
@@ -28600,6 +28642,9 @@ msgstr "Де на сторінці він відкривається"
 
 msgid "Where pages go together"
 msgstr "Де сторінки утворюють пару"
+
+msgid "Where the image comes from"
+msgstr "Звідки береться зображення"
 
 msgid "Where they go"
 msgstr "Де їх розмістити"

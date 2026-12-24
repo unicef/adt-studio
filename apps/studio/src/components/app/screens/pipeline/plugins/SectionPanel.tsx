@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { File, Image, Images, ListChecks, Pencil, Play, RefreshCw, Square, TriangleAlert, Type, type LucideIcon } from "lucide-react"
+import { File, Image, ImagePlus, Images, ListChecks, Pencil, Play, RefreshCw, Square, TriangleAlert, Type, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -144,6 +144,10 @@ function RebuildCard({ sectionNumber, takesInstruction, blocked, onRebuild, onCa
       </div>
     </section>
   )
+}
+
+function Reason({ children }: { children: string | null }) {
+  return children && <p className="text-[11.5px] leading-snug text-muted-foreground">{children}</p>
 }
 
 function ActivityCard({ sectionIndex, built }: { sectionIndex: number; built: boolean }) {
@@ -290,7 +294,12 @@ export function SectionPanel({ label, fallback }: { label: string; fallback: Rea
               <RefreshCw />
               <Trans>Rebuild this section…</Trans>
             </Button>
-            {tools.sectionRebuildBlocked && <p className="text-[11.5px] leading-snug text-muted-foreground">{tools.sectionRebuildBlocked}</p>}
+            {tools.sectionRebuildBlocked !== tools.addImageBlocked && <Reason>{tools.sectionRebuildBlocked}</Reason>}
+            <Button variant="quiet" size="compact" disabled={!!tools.addImageBlocked} title={tools.addImageBlocked ?? undefined} onClick={tools.openAddImage}>
+              <ImagePlus />
+              <Trans>Add an image…</Trans>
+            </Button>
+            <Reason>{tools.addImageBlocked}</Reason>
           </>
         )}
       </div>

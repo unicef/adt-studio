@@ -1379,6 +1379,9 @@ msgstr "{count, plural, one {# entrada} other {# entradas}} · {0, plural, one {
 msgid "{count, plural, one {# failed} other {# failed}}"
 msgstr "{count, plural, one {# falhou} other {# falharam}}"
 
+msgid "{count, plural, one {# image selected} other {# images selected}}"
+msgstr "{count, plural, one {# imagem selecionada} other {# imagens selecionadas}}"
+
 msgid "{count, plural, one {# left-out picture worth checking} other {# left-out pictures worth checking}}"
 msgstr "{count, plural, one {# imagem deixada de fora que vale conferir} other {# imagens deixadas de fora que valem conferir}}"
 
@@ -1481,6 +1484,9 @@ msgstr "{count, plural, one {uma caixa de texto} other {# caixas de texto}}"
 
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {um campo de texto} other {# campos de texto}}"
+
+msgid "{count, plural, one {Add # image} other {Add # images}}"
+msgstr "{count, plural, one {Adicionar # imagem} other {Adicionar # imagens}}"
 
 msgid "{count, plural, one {Adds # language} other {Adds # languages}}"
 msgstr "{count, plural, one {Adiciona # idioma} other {Adiciona # idiomas}}"
@@ -3909,6 +3915,12 @@ msgstr "Adicionar uma data de término"
 msgid "Add an entry manually"
 msgstr "Adicionar entrada manualmente"
 
+msgid "Add an image to page {pageNumber}"
+msgstr "Adicionar uma imagem à página {pageNumber}"
+
+msgid "Add an image…"
+msgstr "Adicionar uma imagem…"
+
 msgid "Add an item"
 msgstr "Adicionar um item"
 
@@ -4877,6 +4889,9 @@ msgstr "um ícone ou logotipo"
 msgid "An image is missing its data-id."
 msgstr "Falta o data-id de uma imagem."
 
+msgid "An image…"
+msgstr "Uma imagem…"
+
 msgid "An input needs review."
 msgstr "Uma entrada precisa de revisão."
 
@@ -5239,6 +5254,9 @@ msgstr "Modelo do assistente salvo"
 
 msgid "at least {storage}"
 msgstr "pelo menos {storage}"
+
+msgid "At the end of section {sectionNumber}"
+msgstr "No fim da seção {sectionNumber}"
 
 msgid "At the end of the book"
 msgstr "No fim do livro"
@@ -10221,6 +10239,9 @@ msgstr "Preencher uma tabela"
 msgid "Fill in the blank"
 msgstr "Preencher a lacuna"
 
+msgid "Filter by image ID"
+msgstr "Filtrar por ID da imagem"
+
 msgid "Filter by image ID or caption..."
 msgstr "Filtrar por ID da imagem ou texto alternativo..."
 
@@ -10624,6 +10645,9 @@ msgstr "Da página"
 
 msgid "From reference image..."
 msgstr "A partir de imagem de referência..."
+
+msgid "From the book"
+msgstr "Do livro"
 
 msgid "From the book's page, once a provider is set up."
 msgstr "Pela página do livro, quando houver um provedor configurado."
@@ -11933,6 +11957,9 @@ msgstr "Imagens e outros arquivos"
 msgid "Images by page"
 msgstr "Imagens por página"
 
+msgid "Images in this book"
+msgstr "Imagens deste livro"
+
 msgid "Images must have alternate text"
 msgstr "Imagens devem ter texto alternativo"
 
@@ -12088,6 +12115,9 @@ msgstr "Incluir na leitura em voz alta"
 
 msgid "Include in render"
 msgstr "Incluir na renderização"
+
+msgid "Include the style, colours, mood and what is where."
+msgstr "Inclua o estilo, as cores, o clima e o que fica em cada lugar."
 
 msgid "Included"
 msgstr "Incluído"
@@ -18565,6 +18595,9 @@ msgstr "Plugins liberam depois das seções"
 msgid "Plugins unlock once the storyboard is built"
 msgstr "Os plugins são liberados quando o storyboard estiver criado"
 
+msgid "PNG or JPEG"
+msgstr "PNG ou JPEG"
+
 msgid "PNLD Digital · FNDE"
 msgstr "PNLD Digital · FNDE"
 
@@ -21116,6 +21149,9 @@ msgstr "Executa em segundo plano — você pode continuar editando"
 
 msgid "Runs in the background — you can keep working in the storyboard."
 msgstr "Roda em segundo plano — você pode continuar no storyboard."
+
+msgid "Runs in the background. You can keep working."
+msgstr "Roda em segundo plano. Você pode continuar trabalhando."
 
 msgid "S"
 msgstr "S"
@@ -24849,6 +24885,9 @@ msgstr "A capa do livro."
 msgid "The book's exercises become activities the reader can answer on screen."
 msgstr "Os exercícios do livro viram atividades que o leitor pode responder na tela."
 
+msgid "The book's images couldn't be loaded."
+msgstr "Não foi possível carregar as imagens do livro."
+
 msgid "The book's language"
 msgstr "O idioma do livro"
 
@@ -26106,6 +26145,9 @@ msgstr "Esta atividade não tem textos nem respostas endereçáveis. Gere-a nova
 
 msgid "This activity has no text or answers to change here. Rebuild the section, or click its text on the page."
 msgstr "Esta atividade não tem texto nem respostas para mudar aqui. Refaça a seção ou clique no texto dela na página."
+
+msgid "This activity is shown step by step. Add the image to a step, in Edit activity."
+msgstr "Esta atividade é mostrada passo a passo. Adicione a imagem a um passo, em Editar atividade."
 
 msgid "This activity was added after export."
 msgstr "Esta atividade foi adicionada após a exportação."
@@ -28599,6 +28641,9 @@ msgstr "Em que parte da página ela abre"
 
 msgid "Where pages go together"
 msgstr "Onde as páginas formam dupla"
+
+msgid "Where the image comes from"
+msgstr "De onde vem a imagem"
 
 msgid "Where they go"
 msgstr "Onde eles ficam"
