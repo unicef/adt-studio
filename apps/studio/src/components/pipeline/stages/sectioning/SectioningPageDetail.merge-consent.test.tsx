@@ -6,24 +6,27 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { PageSectioningSection, StoryboardProtectionSnapshot } from "@adt/types"
 import type { PageDetail } from "@/api/client"
 let header: HTMLDivElement
-const state = vi.hoisted(() => ({ status: vi.fn(), page: vi.fn(), merge: vi.fn(), cross: vi.fn(), render: vi.fn(), invalidate: vi.fn(), dirty: false,
+const state = vi.hoisted(() => ({ status: vi.fn(), page: vi.fn(), merge: vi.fn(), cross: vi.fn(), render: vi.fn(), invalidate: vi.fn(), clone: vi.fn(), remove: vi.fn(), split: vi.fn(), save: vi.fn(), dirty: false,
+  saveAction: null as null | (() => void), discardAction: null as null | (() => void),
   edit: null as null | ((next: PageSectioningSection) => void) }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({children}: {children: React.ReactNode}) => <>{children}</>, useLingui: () => ({ t: (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, p, i) => a + p + (v[i] ?? ""), "") }) }))
-vi.mock("@/api/client", async original => ({ ...await original<typeof import("@/api/client")>(), api: { getStepStatus: state.status, getPage: state.page, mergeSection: state.merge, mergeSectionCrossPage: state.cross, reRenderPage: state.render, reRenderPages: state.render, getActiveConfig: async () => ({ merged: {} }) } }))
+vi.mock("@/api/client", async original => ({ ...await original<typeof import("@/api/client")>(), api: { getStepStatus: state.status, getPage: state.page, mergeSection: state.merge, mergeSectionCrossPage: state.cross, cloneSection: state.clone, deleteSection: state.remove, splitSection: state.split, updateSectioning: state.save, reRenderPage: state.render, reRenderPages: state.render, getActiveConfig: async () => ({ merged: {} }) } }))
 vi.mock("@/hooks/use-pages", () => ({ usePageImage: () => ({}) }))
 vi.mock("@/hooks/use-page-mutations", () => ({ invalidateStoryboardDependents: state.invalidate }))
 vi.mock("@/hooks/use-downstream-with-output", () => ({ useDownstreamWithOutput: () => ["storyboard"] }))
 vi.mock("@/lib/section-constants", () => ({ getSectionTypeLabel: () => "Text", getSectionTypeDescription: () => "" }))
 vi.mock("../../components/StepViewRouter", () => ({ useStepHeader: () => ({ headerSlotEl: header }) }))
 vi.mock("../../components/change-summary", () => ({ usePendingChanges: () => ({ label: null }) }))
-vi.mock("../../components/floating-save", () => ({ useFloatingSave: ({dirty}: {dirty: boolean}) => { state.dirty = dirty } }))
+vi.mock("../../components/floating-save", () => ({ useFloatingSave: ({dirty, onSave, onDiscard}: {dirty: boolean; onSave?: () => void; onDiscard?: () => void}) => { state.dirty = dirty; state.saveAction = onSave ?? null; state.discardAction = onDiscard ?? null } }))
 vi.mock("../../pipeline-i18n", () => ({ getStageLabelI18n: (stage: string) => stage }))
 vi.mock("./RevertSectioningEdits", () => ({ RevertSectioningEdits: () => null }))
-vi.mock("@/components/section-tree-editor/SectionTreeEditor", () => ({ SectionTreeEditor: ({ section, onChange, disabled }: {section: PageSectioningSection; onChange: (next: PageSectioningSection) => void; disabled?: boolean}) => {
+vi.mock("@/components/section-tree-editor/SectionTreeEditor", () => ({ SectionTreeEditor: ({ section, onChange, disabled, onSplitBefore, splitDisabledReason }: {section: PageSectioningSection; onChange: (next: PageSectioningSection) => void; disabled?: boolean; onSplitBefore?: (index: number) => void; splitDisabledReason?: string}) => {
   if (section.sectionId === "p1_s1") state.edit = onChange
-  return <textarea aria-label={`Text ${section.sectionId}`} disabled={disabled} value={section.nodes[0].text} onChange={event => onChange({ ...section, nodes: [{ ...section.nodes[0], text: event.target.value }] })} />
+  return <><button disabled={disabled || !!splitDisabledReason} onClick={() => onSplitBefore?.(1)}>Split {section.sectionId}</button><textarea aria-label={`Text ${section.sectionId}`} disabled={disabled} value={section.nodes[0].text} onChange={event => onChange({ ...section, nodes: [{ ...section.nodes[0], text: event.target.value }] })} /></>
 } }))
-vi.mock("@/components/pipeline/stages/storyboard/components/SectionActionsDropdown", () => ({ SectionActionsDropdown: ({ sectionIndex, onMerge, onMergeCrossPage, onConfirmMerge, disabled }: {sectionIndex: number; onMerge: (direction: "next") => void; onMergeCrossPage: (direction: "next") => void; onConfirmMerge: (label: string, action: () => void) => void; disabled?: boolean}) => <>
+vi.mock("@/components/pipeline/stages/storyboard/components/SectionActionsDropdown", () => ({ SectionActionsDropdown: ({ sectionIndex, onMerge, onMergeCrossPage, onConfirmMerge, onClone, onDelete, disabled }: {onClone: () => void; onDelete: () => void; sectionIndex: number; onMerge: (direction: "next") => void; onMergeCrossPage: (direction: "next") => void; onConfirmMerge: (label: string, action: () => void) => void; disabled?: boolean}) => <>
+  <button disabled={disabled} onClick={onClone}>Duplicate {sectionIndex}</button>
+  <button disabled={disabled} onClick={onDelete}>Delete {sectionIndex}</button>
   <button disabled={disabled} onClick={() => onConfirmMerge("merge with next section", () => onMerge("next"))}>Merge same {sectionIndex}</button>
   <button disabled={disabled} onClick={() => onConfirmMerge("merge with next page", () => onMergeCrossPage("next"))}>Merge cross {sectionIndex}</button>
 </> }))
@@ -36,14 +39,15 @@ let client: QueryClient
 beforeEach(() => {
   vi.clearAllMocks(); state.dirty = false
   header = document.createElement("div"); document.body.append(header)
+  state.clone.mockResolvedValue({ version: 4 }); state.remove.mockResolvedValue({ version: 4 }); state.split.mockResolvedValue({ version: 4 }); state.save.mockResolvedValue({ version: 4 })
   state.status.mockResolvedValue({ storyboardProtection: protection() }); state.page.mockResolvedValue(neighbor())
   state.merge.mockResolvedValue({ mergedSectionIndex: 0, sectioningVersion: 4, renderingVersion: 5, continuations: [] })
   state.cross.mockResolvedValue({ sourcePageId: "p1", targetPageId: "p2", targetSectionIndex: 0, sourceSectioningVersion: 4, targetSectioningVersion: 6, sourceRenderingVersion: 5, targetRenderingVersion: 7, continuations: [] })
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 })
 afterEach(() => { cleanup(); client.clear(); header.remove() })
-function mount() {
-  const tree = (book = "book", page = source()) => <QueryClientProvider client={client}><SectioningPageDetail bookLabel={book} pageId={page.pageId} page={page} hasNextPage navigationExtra={null} navigationArrows={null} /></QueryClientProvider>
+function mount(initialPage = source()) {
+  const tree = (book = "book", page = initialPage) => <QueryClientProvider client={client}><SectioningPageDetail bookLabel={book} pageId={page.pageId} page={page} hasNextPage navigationExtra={null} navigationArrows={null} /></QueryClientProvider>
   const view = render(tree())
   return (book = "book", page = source()) => view.rerender(tree(book, page))
 }
@@ -149,4 +153,50 @@ it.each([false, true])("does not execute a confirmation overtaken by a queued so
   expect(state.merge).not.toHaveBeenCalled(); expect(state.cross).not.toHaveBeenCalled()
   expect((screen.getByRole("textbox", { name: "Text p1_s1" }) as HTMLTextAreaElement).value).toBe("Draft after confirmation opened")
   expect(state.dirty).toBe(true)
+})
+it.each([["Duplicate", false], ["Duplicate", true], ["Delete", false], ["Delete", true], ["Split", false], ["Split", true]] as const)("does not replace or reopen a newer %s confirmation after late merge preparation; cancelled=%s", async (action, cancelled) => {
+  const pending = deferred<unknown>(); state.status.mockReturnValue(pending.promise)
+  const page = source()
+  page.sectioningTree!.sections[0].nodes.push({ ...page.sectioningTree!.sections[0].nodes[0], nodeId: "p1_second_text", text: "Second split node" })
+  mount(page); start(false)
+  await waitFor(() => expect(state.status).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole("button", { name: action === "Split" ? "Split p1_s1" : `${action} 0` }))
+  const title = `${action} section`
+  const successor = await screen.findByRole("dialog", { name: title })
+  if (cancelled) fireEvent.click(within(successor).getByRole("button", { name: "Cancel" }))
+  await act(async () => pending.resolve({ storyboardProtection: protection() }))
+  if (cancelled) expect(screen.queryByRole("dialog")).toBeNull()
+  else {
+    const stillSuccessor = screen.getByRole("dialog", { name: title })
+    expect(screen.getAllByRole("dialog")).toHaveLength(1)
+    fireEvent.click(within(stillSuccessor).getByRole("button", { name: action }))
+    await waitFor(() => expect(action === "Duplicate" ? state.clone : action === "Delete" ? state.remove : state.split).toHaveBeenCalledTimes(1))
+  }
+  expect(state.merge).not.toHaveBeenCalled(); expect(state.cross).not.toHaveBeenCalled(); expect(state.render).not.toHaveBeenCalled()
+})
+it("does not reopen merge approval after a newer Save confirmation is cancelled and its draft discarded", async () => {
+  const pending = deferred<unknown>(); state.status.mockReturnValue(pending.promise)
+  mount(); start(false)
+  await waitFor(() => expect(state.status).toHaveBeenCalledTimes(1))
+  edit("New source change")
+  act(() => state.saveAction?.())
+  const successor = await screen.findByRole("dialog", { name: "Save section changes?" })
+  fireEvent.click(within(successor).getByRole("button", { name: "Cancel" }))
+  act(() => state.discardAction?.())
+  expect(state.dirty).toBe(false)
+  await act(async () => pending.resolve({ storyboardProtection: protection() }))
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(state.save).not.toHaveBeenCalled(); expect(state.merge).not.toHaveBeenCalled()
+})
+it.each([false, true])("obsolete merge read failure does not overwrite a newer Duplicate action; cancelled=%s", async cancelled => {
+  const pending = deferred<unknown>(); state.status.mockReturnValue(pending.promise)
+  mount(); start(false)
+  await waitFor(() => expect(state.status).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole("button", { name: "Duplicate 0" }))
+  const successor = await screen.findByRole("dialog", { name: "Duplicate section" })
+  if (cancelled) fireEvent.click(within(successor).getByRole("button", { name: "Cancel" }))
+  await act(async () => pending.reject(new Error("Obsolete Sectioning merge read failed")))
+  expect(screen.queryByText("Obsolete Sectioning merge read failed")).toBeNull()
+  if (!cancelled) expect(screen.getByRole("dialog", { name: "Duplicate section" })).toBeTruthy()
+  expect(state.merge).not.toHaveBeenCalled(); expect(state.clone).not.toHaveBeenCalled()
 })
