@@ -1161,6 +1161,10 @@ msgstr "{0} to check"
 msgid "{0} translations"
 msgstr "{0} translations"
 
+#. placeholder {0}: book.title || book.label
+msgid "{0} was added to your library"
+msgstr "{0} was added to your library"
+
 #. placeholder {0}: counts.missing + counts.waiting
 msgid "{0} without audio"
 msgstr "{0} without audio"
@@ -16309,6 +16313,9 @@ msgstr "Open Image descriptions from the dock: its real \"never run\" setup page
 
 msgid "Open image preview"
 msgstr "Open image preview"
+
+msgid "Open Import a book to try again."
+msgstr "Open Import a book to try again."
 
 msgid "Open in any EPUB 3 reader, e-reader, or accessibility tool."
 msgstr "Open in any EPUB 3 reader, e-reader, or accessibility tool."

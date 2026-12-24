@@ -4,7 +4,7 @@ import { i18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import { toast } from "sonner"
 import type { BookMetadata, SetupRecommendationWarning } from "@adt/types"
-import { api } from "@/api/client"
+import { api, type BookSummary } from "@/api/client"
 import { clearBookAttentionCollapse } from "./use-stage-attention-collapse"
 
 /** Shared so route loaders prime the very cache entry `useBooks` reads. */
@@ -108,17 +108,25 @@ export function useDeleteBook() {
   })
 }
 
-export function useImportBook() {
+/** Called even when the page that started the import is gone. */
+export interface ImportEvents {
+  onImported?: (book: BookSummary) => void
+  onFailed?: () => void
+}
+
+export function useImportBook(events?: ImportEvents) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (zip: File) => api.importBook(zip),
-    onSuccess: () => {
+    onSuccess: (book) => {
       queryClient.invalidateQueries({ queryKey: ["books"] })
+      events?.onImported?.(book)
     },
+    onError: () => events?.onFailed?.(),
   })
 }
 
-export function useImportAdtProject() {
+export function useImportAdtProject(events?: ImportEvents) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
@@ -128,9 +136,11 @@ export function useImportAdtProject() {
       zip: File
       activityDecisions: Array<{ sectionId: string; type: string | null }>
     }) => api.importAdtProject(zip, activityDecisions),
-    onSuccess: () => {
+    onSuccess: (book) => {
       queryClient.invalidateQueries({ queryKey: ["books"] })
+      events?.onImported?.(book)
     },
+    onError: () => events?.onFailed?.(),
   })
 }
 

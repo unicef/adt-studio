@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useLingui } from "@lingui/react/macro"
+import { toast } from "@/components/ui/sonner"
 import { useFileDropZone } from "@/components/ui/file-drop-overlay"
 import { bookRoute } from "@/components/app/use-open-book"
-import { useImportAdtProject, useImportBook } from "@/hooks/use-books"
+import { useImportAdtProject, useImportBook, type ImportEvents } from "@/hooks/use-books"
 import { useFriendlyArchiveError } from "@/hooks/use-archive-error"
 import { api, apiErrorStatus, isAdtBundleImportPreview, isPartImportPreview, unreadableAdtDetails } from "@/api/client"
 import type { AdtImportUnreadableDetails, AnyImportPreview } from "@/api/client"
@@ -23,8 +24,30 @@ export type ImportAction = "none" | "blocked" | "repair" | "activities" | "impor
 export function useImportFlow() {
   const { t } = useLingui()
   const navigate = useNavigate()
-  const importMutation = useImportBook()
-  const adtImportMutation = useImportAdtProject()
+  // The sidebar stays usable while a book is imported: someone who left the page still hears how it ended.
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => { here.current = false }
+  }, [])
+  const events: ImportEvents = {
+    onImported: (book) => {
+      if (here.current) return
+      toast.success(t`${book.title || book.label} was added to your library`, {
+        duration: 10_000,
+        action: { label: t`Open the book`, onClick: () => { void navigate(bookRoute(book.label)) } },
+      })
+    },
+    onFailed: () => {
+      if (here.current) return
+      toast.error(t`The import didn’t finish`, {
+        duration: 10_000,
+        description: t`Open Import a book to try again.`,
+      })
+    },
+  }
+  const importMutation = useImportBook(events)
+  const adtImportMutation = useImportAdtProject(events)
   const previewRequestRef = useRef(0)
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<AnyImportPreview | null>(null)

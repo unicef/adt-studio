@@ -1163,6 +1163,10 @@ msgstr "{0} à vérifier"
 msgid "{0} translations"
 msgstr "{0} traductions"
 
+#. placeholder {0}: book.title || book.label
+msgid "{0} was added to your library"
+msgstr "{0} a été ajouté à votre bibliothèque"
+
 #. placeholder {0}: counts.missing + counts.waiting
 msgid "{0} without audio"
 msgstr "{0} sans audio"
@@ -16311,6 +16315,9 @@ msgstr "Ouvrez Descriptions d'images depuis la barre : sa vraie page de configur
 
 msgid "Open image preview"
 msgstr "Ouvrir l'aperçu de l'image"
+
+msgid "Open Import a book to try again."
+msgstr "Ouvrez « Importer un livre » pour réessayer."
 
 msgid "Open in any EPUB 3 reader, e-reader, or accessibility tool."
 msgstr "Ouvrez-le dans n'importe quelle liseuse EPUB 3 ou outil d'accessibilité."

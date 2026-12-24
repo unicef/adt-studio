@@ -1163,6 +1163,10 @@ msgstr "{0} për t'u kontrolluar"
 msgid "{0} translations"
 msgstr "{0} përkthime"
 
+#. placeholder {0}: book.title || book.label
+msgid "{0} was added to your library"
+msgstr "{0} u shtua në bibliotekën tuaj"
+
 #. placeholder {0}: counts.missing + counts.waiting
 msgid "{0} without audio"
 msgstr "{0} pa audio"
@@ -16311,6 +16315,9 @@ msgstr "Hap Përshkrimet e imazheve nga doku: shfaqet faqja e saj reale e konfig
 
 msgid "Open image preview"
 msgstr "Hapni pamjen paraprake të imazhit"
+
+msgid "Open Import a book to try again."
+msgstr "Hapni “Importo një libër” për të provuar përsëri."
 
 msgid "Open in any EPUB 3 reader, e-reader, or accessibility tool."
 msgstr "Hapeni në çdo lexues EPUB 3, e-reader, ose mjet aksesueshmërie."

@@ -1162,6 +1162,10 @@ msgstr "{0} для перевірки"
 msgid "{0} translations"
 msgstr "Перекладів: {0}"
 
+#. placeholder {0}: book.title || book.label
+msgid "{0} was added to your library"
+msgstr "«{0}» додано до вашої бібліотеки"
+
 #. placeholder {0}: counts.missing + counts.waiting
 msgid "{0} without audio"
 msgstr "{0} без аудіо"
@@ -16310,6 +16314,9 @@ msgstr "Відкрийте «Описи зображень» на панелі: 
 
 msgid "Open image preview"
 msgstr "Відкрити перегляд зображення"
+
+msgid "Open Import a book to try again."
+msgstr "Відкрийте «Імпорт книги», щоб спробувати ще раз."
 
 msgid "Open in any EPUB 3 reader, e-reader, or accessibility tool."
 msgstr "Відкривайте в будь-якій програмі для читання EPUB 3, на пристрої для читання електронних книг або в інструменті доступності."
