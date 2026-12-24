@@ -1,5 +1,6 @@
 import { useState, useEffect, useId, useMemo, useRef, type ReactNode } from "react"
 import { Minus, Plus } from "lucide-react"
+import { Link } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -29,6 +30,7 @@ import { usePersistConfig } from "@/hooks/use-persist-config"
 import { QuizzesNrCanvas } from "./nr-canvas/stages/Quizzes"
 import { useKeptSections } from "./book-canvas/useKeptSections"
 import { AddQuizDialog } from "@/components/pipeline/stages/quizzes/AddQuizDialog"
+import { settingsLinkFrom } from "@/components/app/screens/pipeline/book-settings/settingsFrom"
 import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 const DEFAULT_PAGES_PER_QUIZ = 3
@@ -221,7 +223,11 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
               hint={
                 <Trans>
                   How many pages each quiz covers. A lower number means more
-                  quizzes.
+                  quizzes. Only pages with the section types chosen in{" "}
+                  <Link to="/pipeline/$label/$step/settings" params={{ label: bookLabel, step: "quizzes" }} search={settingsLinkFrom("quizzes")} className="underline underline-offset-2 hover:text-foreground">
+                    Quiz settings
+                  </Link>{" "}
+                  count.
                 </Trans>
               }
             >
