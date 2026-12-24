@@ -42,7 +42,7 @@ export function CanvasViewportControls({
       {tools && (
         <div
           className={cn(
-            "absolute left-4 top-4 z-10 transition-[translate] duration-300 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none",
+            "@container/tools pointer-events-none absolute inset-x-4 top-4 z-10 transition-[translate] duration-300 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none",
             railOpen ? "translate-x-0" : "translate-x-12",
           )}
         >
@@ -50,8 +50,8 @@ export function CanvasViewportControls({
             aria-hidden={chromeHidden || undefined}
             inert={chromeHidden}
             className={cn(
-              "flex items-center gap-1.5 transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none",
-              chromeHidden ? "pointer-events-none -translate-y-1 opacity-0" : "translate-y-0 opacity-100",
+              "flex w-fit items-center gap-1.5 transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none",
+              chromeHidden ? "pointer-events-none -translate-y-1 opacity-0" : "pointer-events-auto translate-y-0 opacity-100",
             )}
           >
             {tools}
