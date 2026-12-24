@@ -168,6 +168,9 @@ msgstr "(ця секція)"
 msgid "(your pick)"
 msgstr "(ваш вибір)"
 
+msgid "[[blank:…]] marks where a blank appears, so keep it to keep the blank."
+msgstr "Маркер [[blank:…]] показує, де буде пропуск, тож не видаляйте його, якщо пропуск має залишитися."
+
 #. placeholder {0}: group.count
 msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# раз)} few {(# рази)} many {(# разів)} other {(# раза)}}"

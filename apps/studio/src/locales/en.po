@@ -167,6 +167,9 @@ msgstr "(this section)"
 msgid "(your pick)"
 msgstr "(your pick)"
 
+msgid "[[blank:…]] marks where a blank appears, so keep it to keep the blank."
+msgstr "[[blank:…]] marks where a blank appears, so keep it to keep the blank."
+
 #. placeholder {0}: group.count
 msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# time)} other {(# times)}}"

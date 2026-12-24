@@ -134,10 +134,11 @@ function SectionSlice({
       drawnLater={!!steps}
     />
   );
-  if (!onPick) return block;
+  // Steps keep their wrapper while they are tried: without it the reader's page would load again.
+  if (!onPick && !steps) return block;
   return (
     <div onClick={onPick}>
-      <div inert>{block}</div>
+      <div inert={!!onPick}>{block}</div>
     </div>
   );
 }

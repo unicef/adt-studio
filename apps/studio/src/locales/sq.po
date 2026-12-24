@@ -169,6 +169,9 @@ msgstr "(ky seksion)"
 msgid "(your pick)"
 msgstr "(zgjedhja juaj)"
 
+msgid "[[blank:…]] marks where a blank appears, so keep it to keep the blank."
+msgstr "[[blank:…]] shënon vendin ku shfaqet një hapësirë bosh, prandaj ruajeni që të ruhet hapësira."
+
 #. placeholder {0}: group.count
 msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# herë)} other {(# herë)}}"

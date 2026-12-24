@@ -169,6 +169,9 @@ msgstr "(cette section)"
 msgid "(your pick)"
 msgstr "(votre choix)"
 
+msgid "[[blank:…]] marks where a blank appears, so keep it to keep the blank."
+msgstr "[[blank:…]] indique l'emplacement d'un blanc, conservez-le pour conserver le blanc."
+
 #. placeholder {0}: group.count
 msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# fois)} other {(# fois)}}"

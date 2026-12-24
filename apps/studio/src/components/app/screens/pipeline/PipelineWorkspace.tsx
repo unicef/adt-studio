@@ -339,7 +339,7 @@ export function PipelineWorkspace({
                 )}
                 {!activeQuiz && <HtmlSourcePanel />}
                 {!activeQuiz && <GenerateActivityStatus />}
-                <CanvasSaveBar panelHidden={comparing} />
+                <CanvasSaveBar panelHidden={comparing} onShowPanel={closeCompare} />
                 <CanvasViewportControls
                   viewport={viewport}
                   onViewportChange={setViewport}

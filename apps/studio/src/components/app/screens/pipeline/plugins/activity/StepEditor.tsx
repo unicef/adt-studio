@@ -347,7 +347,10 @@ export function StepEditor({ editor, name }: { editor: ActivityStepEditor; /** T
                       disabled={count <= 1}
                       onClick={() => {
                         editor.deleteStep(index)
-                        setOpen(draft.steps[index + 1]?.id ?? draft.steps[index - 1]?.id ?? null)
+                        const next = draft.steps[index + 1] ? index + 1 : index - 1
+                        setOpen(draft.steps[next]?.id ?? null)
+                        // The button went away with its step: the step that opens instead gets the focus.
+                        requestAnimationFrame(() => list.current?.children[Math.min(index, count - 2)]?.querySelector("button")?.focus())
                       }}
                       className={cn(smallButtonClass, "hover:text-destructive")}
                     >

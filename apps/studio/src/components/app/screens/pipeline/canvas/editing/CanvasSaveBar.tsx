@@ -1,14 +1,21 @@
+import { useEffect, useRef } from "react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useRightPanelOpen } from "@/components/app/screens/pipeline/shared/panelFit"
-import { useRightPanelTab } from "@/components/app/screens/pipeline/shared/rightPanelTab"
+import { useOpenHumanPanel, useRightPanelTab } from "@/components/app/screens/pipeline/shared/rightPanelTab"
 import { useActivitySession } from "../activity/ActivitySession"
 import { useCanvasEditing } from "./CanvasEditing"
 import { useStoryboardTools } from "../tools/StoryboardToolsContext"
 
-export function CanvasSaveBar({ panelHidden = false }: { /** The panel on the right is put away by the canvas. */ panelHidden?: boolean }) {
+interface CanvasSaveBarProps {
+  /** The panel on the right is put away by the canvas. */
+  panelHidden?: boolean
+  onShowPanel?: () => void
+}
+
+export function CanvasSaveBar({ panelHidden = false, onShowPanel }: CanvasSaveBarProps) {
   const { t } = useLingui()
   const editing = useCanvasEditing()
   const { keptPages, openPage } = editing
@@ -24,9 +31,26 @@ export function CanvasSaveBar({ panelHidden = false }: { /** The panel on the ri
   const inPanel = !!open && !session?.draft && !session?.stepper(open.sectionIndex, openType)
   const dirty = (editing.dirty && !inPanel) || !!steps
   const saving = (editing.saving && !inPanel) || !!steps?.saving
+  const openHuman = useOpenHumanPanel()
+  // Someone else saved the same steps first: the question about it is in the panel, which may be out of sight.
+  const askWhichSteps = () => {
+    if (!steps) return
+    onShowPanel?.()
+    openHuman()
+    session?.show(steps.sectionIndex, "edit")
+  }
+  const askRef = useRef(askWhichSteps)
+  useEffect(() => {
+    askRef.current = askWhichSteps
+  })
+  const conflict = !!session?.draft?.conflict
+  useEffect(() => {
+    if (conflict) askRef.current()
+  }, [conflict])
   const save = () => {
     if (editing.dirty) void editing.save()
-    steps?.save()
+    if (steps?.conflict) askWhichSteps()
+    else steps?.save()
   }
   const discard = () => {
     if (editing.dirty) editing.discard()

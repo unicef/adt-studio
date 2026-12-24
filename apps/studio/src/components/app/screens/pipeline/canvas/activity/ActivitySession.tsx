@@ -14,6 +14,8 @@ interface OpenActivity {
 /** Step-by-step changes that aren't saved. They live in their editor, which stays mounted while there are any. */
 export interface ActivityDraft extends OpenActivity {
   saving: boolean
+  /** Someone else saved the same steps first: the panel asks which ones to keep, and Save waits for the answer. */
+  conflict: boolean
   save: () => void
   discard: () => void
 }

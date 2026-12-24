@@ -58,13 +58,14 @@ function Footer({ dirty, saving, conflict = false, onSave, onDiscard }: { dirty:
 /** Tells the rest of the Storyboard what the step editor holds, so it can be saved when the editor is out of sight. */
 function ReportDraft({ editor, pageId, sectionIndex, onReport }: { editor: ActivityStepEditor; pageId: string; sectionIndex: number; onReport: (draft: ActivityDraft | null) => void }) {
   const { dirty, saving } = editor
+  const conflict = !!editor.conflict
   const latest = useRef(editor)
   useLayoutEffect(() => {
     latest.current = editor
   })
   useEffect(() => {
-    onReport(dirty ? { pageId, sectionIndex, saving, save: () => latest.current.save(), discard: () => latest.current.discard() } : null)
-  }, [dirty, saving, pageId, sectionIndex, onReport])
+    onReport(dirty ? { pageId, sectionIndex, saving, conflict, save: () => latest.current.save(), discard: () => latest.current.discard() } : null)
+  }, [dirty, saving, conflict, pageId, sectionIndex, onReport])
   useEffect(() => () => onReport(null), [onReport])
   return null
 }

@@ -64,7 +64,9 @@ export function InteractiveBlock({
 }: InteractiveBlockProps) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState<number | null>(() => startingHeight(src))
-  const [ready, setReady] = useState(() => measuredHeights.has(src))
+  // What a script still has to draw isn't there yet when a section seen before loads again: only its height tells.
+  const knownContent = !drawnLater && measuredHeights.has(src)
+  const [ready, setReady] = useState(knownContent)
   // The frame is shown only once its document has loaded in this mount: a known height alone used to show the
   // frame's empty white sheet for the whole load when the canvas opened again (a stage change, a reload).
   const [loaded, setLoaded] = useState<string | null>(null)
@@ -76,8 +78,8 @@ export function InteractiveBlock({
 
   useEffect(() => {
     setHeight(startingHeight(src))
-    setReady(measuredHeights.has(src))
-  }, [src])
+    setReady(!drawnLater && measuredHeights.has(src))
+  }, [src, drawnLater])
 
   const [canAnimate, setCanAnimate] = useState(() => measuredHeights.has(src))
   useEffect(() => {
@@ -97,8 +99,12 @@ export function InteractiveBlock({
       if (!data || data.type !== "adt-preview:height") return
       if (typeof data.height !== "number" || data.height <= 0) return
       const next = Math.ceil(data.height)
-      if (drawnLater && next < EMPTY_HEIGHT) return
       clearTimeout(settle)
+      // The document's bare text can come first, before the script takes it away to draw the activity.
+      if (drawnLater && next < EMPTY_HEIGHT) {
+        setReady(false)
+        return
+      }
       const apply = () => {
         rememberHeight(src, next)
         setHeight(next)
@@ -116,8 +122,12 @@ export function InteractiveBlock({
     }
   }, [src, drawnLater])
 
-  const revealTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(revealTimeout.current), [])
+  // A document that never tells its height is shown all the same, after a while.
+  useEffect(() => {
+    if (ready || loaded !== src) return
+    const timeout = setTimeout(() => setReady(true), drawnLater ? DRAWN_LATER_TIMEOUT_MS : REVEAL_TIMEOUT_MS)
+    return () => clearTimeout(timeout)
+  }, [src, ready, loaded, drawnLater])
 
   const unbridge = useRef<() => void>(undefined)
   useEffect(() => () => unbridge.current?.(), [])
@@ -144,12 +154,7 @@ export function InteractiveBlock({
               setLoaded(src)
               loadedRef.current = src
             })
-            clearTimeout(revealTimeout.current)
-            if (measuredHeights.has(src)) {
-              setReady(true)
-            } else {
-              revealTimeout.current = setTimeout(() => setReady(true), drawnLater ? DRAWN_LATER_TIMEOUT_MS : REVEAL_TIMEOUT_MS)
-            }
+            if (!drawnLater && measuredHeights.has(src)) setReady(true)
             unbridge.current?.()
             unbridge.current = bridgeIframeKeys(event.currentTarget)
           }}

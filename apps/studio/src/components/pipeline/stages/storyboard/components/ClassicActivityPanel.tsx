@@ -763,7 +763,7 @@ export function ClassicActivityPanel({
     <Input
       value={String(answers?.[itemId] ?? "")}
       onChange={(e) => onAnswerEdited(itemId, e.target.value)}
-      placeholder={t`Correct answer (alternatives separated by |)`}
+      placeholder={embedded ? t`Correct answer` : t`Correct answer (alternatives separated by |)`}
       aria-label={t`Correct answer`}
       className={cn(
         "h-7 text-xs",
@@ -782,10 +782,10 @@ export function ClassicActivityPanel({
     </div>
   )
 
-  const answersHeading = (label: ReactNode, options?: { hint: string }) => embedded ? (
+  const answersHeading = (label: ReactNode, options?: { hint: string }, hint = options?.hint) => embedded ? (
     <span className="flex items-baseline justify-between gap-2 text-[12px] font-medium text-muted-foreground">
       {options ? t`Options` : label}
-      {options && <span className="text-[11.5px] font-normal">{options.hint}</span>}
+      {hint && <span className="text-[11.5px] font-normal">{hint}</span>}
     </span>
   ) : (
     <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
@@ -885,7 +885,7 @@ export function ClassicActivityPanel({
 
   // One question needs no card around it.
   const alone = embedded && (structure?.steps.length ?? 0) + visibleOutlineItems.length === 1
-  const CARD_CLASS = alone ? "group/card space-y-3" :
+  const CARD_CLASS = alone ? "group/card -mx-2 space-y-3 rounded-lg px-2 py-1.5" :
     "group/card space-y-2.5 rounded-lg border bg-card p-3 transition-colors duration-200 ease-out hover:border-muted-foreground/30 motion-reduce:transition-none"
 
   const itemCard = (opts: {
@@ -1138,7 +1138,7 @@ export function ClassicActivityPanel({
                   typeof answers[valueItemId] !== "boolean"
                 ? answerZone(
                     <>
-                      {answersHeading(t`Answer`)}
+                      {answersHeading(t`Answer`, undefined, t`Separate others with |`)}
                       {answerField(valueItemId)}
                     </>,
                   )
@@ -1421,7 +1421,9 @@ export function ClassicActivityPanel({
               <div className="space-y-2.5">
                 {!alone && <SectionHeading count={structure.steps.length}>{t`Items`}</SectionHeading>}
                 <p className="text-[11px] leading-snug text-muted-foreground">
-                  {t`Select an item to edit its text — [[blank:…]] marks where a blank appears, so keep it to keep the blank.`}
+                  {embedded
+                    ? t`[[blank:…]] marks where a blank appears, so keep it to keep the blank.`
+                    : t`Select an item to edit its text — [[blank:…]] marks where a blank appears, so keep it to keep the blank.`}
                 </p>
                 {structure.steps.map((step, si) => {
                   const titleSentence = step.sentences.find((s) => s.dataId)
@@ -1470,6 +1472,8 @@ export function ClassicActivityPanel({
                           <>
                             {answersHeading(
                               step.blanks.length === 1 ? t`Answer` : t`Answers`,
+                              undefined,
+                              t`Separate others with |`,
                             )}
                             {step.blanks.map((blank) => answerField(blank.itemId))}
                           </>,
@@ -1590,7 +1594,8 @@ export function ClassicActivityPanel({
                 entries are correctness flags: checked = correct. */}
             {otherAnswerEntries.length > 0 &&
               answerZone(
-                <>
+                // Nothing else tells which answer is which here.
+                <HideIdsContext.Provider value={false}>
                   {answersHeading(
                     otherAnswerEntries.length === 1 ? t`Answer` : t`Answers`,
                   )}
@@ -1612,7 +1617,7 @@ export function ClassicActivityPanel({
                       answerField(itemId)
                     ),
                   )}
-                </>,
+                </HideIdsContext.Provider>,
               )}
 
             {/* Ungrouped texts */}
