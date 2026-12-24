@@ -93,3 +93,15 @@ export function buildStoryboardSave(
     rerender: plan.rerender,
   }
 }
+
+/**
+ * Whether the book has a newer version of what this save would write. The server's own check: each half is refused only
+ * when the save writes it, so a section hidden while its page was drawn again still saves.
+ */
+export function saveIsOutrun(page: Pick<PageDetail, "sectioningTree" | "rendering" | "versions">, pending: PendingChanges, base: SaveVersions, canRender: boolean): boolean {
+  const newSectioning = base.sectioning !== (page.versions.sectioning ?? 0)
+  const newRendering = base.rendering !== (page.versions.rendering ?? 0)
+  if (!newSectioning && !newRendering) return false
+  const { body } = buildStoryboardSave(page, pending, base, canRender)
+  return (newSectioning && !!body.sectioning) || (newRendering && !!body.rendering)
+}

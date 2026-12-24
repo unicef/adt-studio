@@ -31,6 +31,7 @@ vi.mock("@/api/client", async (original) => ({
   api: { saveStoryboard, reRenderPage },
 }))
 
+import { ApiError } from "@/api/client"
 import type { BookPreviewFrameHandle } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
 import { CanvasEditingProvider, useCanvasEditing } from "./CanvasEditing"
 import { CanvasSaveBar } from "./CanvasSaveBar"
@@ -431,4 +432,16 @@ it("a hidden section can still be saved when only the page's drawing is newer, a
   pages.pg1 = { ...pages.pg1, versions: { sectioning: 4, rendering: 4 } }
   lock(null)
   expect(editing.outrun).toBe(true)
+})
+
+it("a refused save says nothing twice: no message when the newer version already has its notice, a message for another reason", async () => {
+  const { client } = mount()
+  const refused = new ApiError("Refresh first", 409)
+  saveStoryboard.mockRejectedValue(refused)
+  act(() => editing.recordEdit(0, html(["pg1_t0a", "Typed"], ["pg1_t0b", "Second 0"])))
+  await act(() => editing.save())
+  expect(toastError).toHaveBeenCalledTimes(1)
+  client.setQueryData(["books", "raven", "pages", "pg1"], { ...pages.pg1, versions: { sectioning: 3, rendering: 4 } })
+  await act(() => editing.save())
+  expect(toastError).toHaveBeenCalledTimes(1)
 })

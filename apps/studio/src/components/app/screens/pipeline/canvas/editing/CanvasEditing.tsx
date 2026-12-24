@@ -12,7 +12,7 @@ import { pageQueryOptions, usePage } from "@/hooks/use-pages"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { knownErrorMessage } from "@/lib/sectioning-error"
 import { nextPendingSectioning, sectioningChanged, withLeavesHidden, withSectionType, type SectioningTree } from "./sectioningDraft"
-import { buildStoryboardSave, hasChanges, type PendingChanges, type SaveVersions } from "./storyboardSave"
+import { buildStoryboardSave, hasChanges, saveIsOutrun, type PendingChanges, type SaveVersions } from "./storyboardSave"
 
 export interface CanvasSelection {
   sectionIndex: number
@@ -197,7 +197,7 @@ export function CanvasEditingProvider({
 
   /** Writes a page's changes. Returns why it couldn't, or null when they are saved. */
   const persist = useCallback(
-    async (targetPageId: string, pending: PendingChanges, base: EditBase | null, onWritten: () => void): Promise<{ reason: string | undefined } | null> => {
+    async (targetPageId: string, pending: PendingChanges, base: EditBase | null, onWritten: () => void): Promise<{ reason: string | undefined; outrun?: boolean } | null> => {
       const detail = queryClient.getQueryData(pageQueryOptions(label, targetPageId).queryKey)
       if (!detail) return { reason: undefined }
       // No captured base (the page had not loaded when the change was made): the versions the change was drawn on.
@@ -241,8 +241,11 @@ export function CanvasEditingProvider({
         return null
       } catch (err) {
         // Rejected as stale: load the page as the book has it now (the changes stay; Discard shows it).
-        if (err instanceof ApiError && err.status === 409)
-          void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", targetPageId] })
+        if (err instanceof ApiError && err.status === 409) {
+          await queryClient.invalidateQueries({ queryKey: ["books", label, "pages", targetPageId] }).catch(() => {})
+          const now = queryClient.getQueryData(pageQueryOptions(label, targetPageId).queryKey)
+          return { reason: knownErrorMessage(err), outrun: !!now && saveIsOutrun(now, pending, guard, renderRef.current.canRender) }
+        }
         return { reason: knownErrorMessage(err) }
       }
     },
@@ -285,7 +288,8 @@ export function CanvasEditingProvider({
           written()
           if (here && samePending(pendingRef.current, changes.pending)) clearPage()
           else if (!here) toast.success(changes.pending.sectioning ? t`Page changes saved as a new version.` : t`Style changes saved as a new version.`)
-        } else if (here) {
+        } else if (here && !failure.outrun) {
+          // Outrun by a newer version: the notice over the page says so, with what to do.
           toast.error(failure.reason ?? t`Saving the changes failed.`)
         }
         // A page that isn't on screen says so in the save bar, with the way back to it.
@@ -328,11 +332,9 @@ export function CanvasEditingProvider({
   const now = page.data?.versions
   const newSectioning = !!now && base?.pageId === pageId && base.sectioning !== (now.sectioning ?? 0)
   const newRendering = !!now && base?.pageId === pageId && base.rendering !== (now.rendering ?? 0)
-  // The server's own check: each half is refused only when this save writes it. A section hidden while its page was drawn again still saves.
   const outrun = useMemo(() => {
     if (!dirty || saving || !page.data || !baseRef.current || (!newSectioning && !newRendering)) return false
-    const { body } = buildStoryboardSave(page.data, { drafts, sectioning: pendingSectioning, answers }, baseRef.current, canRender)
-    return (newSectioning && !!body.sectioning) || (newRendering && !!body.rendering)
+    return saveIsOutrun(page.data, { drafts, sectioning: pendingSectioning, answers }, baseRef.current, canRender)
   }, [dirty, saving, page.data, newSectioning, newRendering, drafts, pendingSectioning, answers, canRender])
   // With nothing pending the next change starts from the page as it is then.
   useEffect(() => {
