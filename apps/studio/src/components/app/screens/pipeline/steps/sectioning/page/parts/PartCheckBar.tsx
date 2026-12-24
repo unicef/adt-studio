@@ -53,6 +53,23 @@ export function PartCheckBar({ data, nav, pageName, short = false, keys = false,
     title = t`Waiting for you`
     sub = t`Nothing is saved until you answer.`
     actions = <MessageCircleQuestion className="size-4 text-muted-foreground" aria-hidden />
+  } else if (data.edits.conflict && !data.edits.saving) {
+    // Someone else changed the same parts meanwhile (develop's save conflict): the parts show theirs until one is picked.
+    const { resolve } = data.edits.conflict
+    tone = "warn"
+    state = "conflict"
+    title = t`Conflicting changes detected`
+    sub = t`Nothing is saved until you answer.`
+    actions = (
+      <>
+        <Button variant="quiet" size="compact" onClick={() => resolve("latest")} title={t`Replace your overlapping changes with the latest saved values.`} data-check-bar="latest">
+          {t`Load latest saved values`}
+        </Button>
+        <Button ref={primaryRef} variant="stage" size="compact" onClick={() => resolve("draft")} title={t`Keep the values you entered where changes overlap.`} data-check-bar="keep">
+          {t`Keep my changes`}
+        </Button>
+      </>
+    )
   } else if (data.edits.saveError && !data.edits.saving) {
     // In the bar's own slot, so a failed save never pushes the page down. The parts show the saved state; Try again
     // sends the change once more, Undo lets it go (SF08).
@@ -164,6 +181,7 @@ export function PartCheckBar({ data, nav, pageName, short = false, keys = false,
     <CheckBarShell
       tone={tone}
       stateKey={state}
+      stacked={state === "conflict"}
       title={title}
       sub={sub}
       actions={

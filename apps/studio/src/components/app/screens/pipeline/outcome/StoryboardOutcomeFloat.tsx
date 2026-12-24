@@ -30,7 +30,7 @@ export function StoryboardOutcomeFloat({
   stale: StaleNotice
 }) {
   const { t } = useLingui()
-  const { outcome: failure, others } = useStageOutcome({
+  const { outcome: found, others } = useStageOutcome({
     label,
     slug: "storyboard",
     pages,
@@ -38,6 +38,9 @@ export function StoryboardOutcomeFloat({
     retry: { run: rerun.run, canRun: rerun.canRun, reason: rerun.disabledReason },
     onOpenPage: stale.onSelectPage,
   })
+  // A warning waits behind pages that are out of date: those have something to do.
+  const warning = found?.kind === "warning" ? found : null
+  const failure = warning ? null : found
   const rebuild = stale.rebuild
   const pageFailed = !!page && !!failure?.pages.some((failed) => failed.pageId === page.pageId)
   const outdated = stale.outdatedIds.length
@@ -85,6 +88,8 @@ export function StoryboardOutcomeFloat({
     }
   }
 
+  outcome ??= warning
+
   const [folded, setFolded] = useState(false)
   const floatRef = useRef<HTMLDivElement>(null)
   const key = outcome ? `${outcome.kind}|${outcome.title}` : ""
@@ -107,7 +112,9 @@ export function StoryboardOutcomeFloat({
       ? t`${plural(Math.max(1, outdated), { one: "# out of date", other: "# out of date" })}`
       : outcome.kind === "partial" && n > 0
         ? t`${plural(n, { one: "# not built", other: "# not built" })}`
-        : t`Not built`
+        : outcome.kind === "warning"
+          ? outcome.title
+          : t`Not built`
   return (
     <div ref={floatRef} className="pointer-events-none absolute inset-x-0 top-14 z-20 flex justify-center px-[22px] *:pointer-events-auto">
       {folded ? (

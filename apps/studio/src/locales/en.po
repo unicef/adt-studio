@@ -1992,6 +1992,10 @@ msgid "{providerKey, select, other {{name} refused the saved API key, so extract
 msgstr "{providerKey, select, other {{name} refused the saved API key, so extraction and the other AI steps will fail. Update the key, or set up the book now and fix it later.}}"
 
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
+msgid "{providerKey, select, other {{providerName} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
+msgstr "{providerKey, select, other {{providerName} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
+
+#. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{selectedProviderLabel} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
 msgstr "{providerKey, select, other {{selectedProviderLabel} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
 
@@ -2023,6 +2027,10 @@ msgstr "{providerKey, select, other {Your {name} key was rejected, so books can'
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {Your {name} key was rejected}}"
 msgstr "{providerKey, select, other {Your {name} key was rejected}}"
+
+#. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
+msgid "{providerKey, select, other {Your {rejectedName} key was rejected}}"
+msgstr "{providerKey, select, other {Your {rejectedName} key was rejected}}"
 
 msgid "{pruned} left out"
 msgstr "{pruned} left out"
@@ -2377,6 +2385,9 @@ msgstr "{usedCount} of {0}"
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
+
+msgid "{waiting} comments waiting for you"
+msgstr "{waiting} comments waiting for you"
 
 msgid "{waiting} still to review"
 msgstr "{waiting} still to review"
@@ -14958,6 +14969,9 @@ msgstr "Not known yet. Extract reads it from the PDF."
 msgid "Not meaningful"
 msgstr "Not meaningful"
 
+msgid "not needed"
+msgstr "not needed"
+
 msgid "Not needed"
 msgstr "Not needed"
 
@@ -26459,9 +26473,6 @@ msgstr "View"
 
 msgid "View details"
 msgstr "View details"
-
-msgid "View diff"
-msgstr "View diff"
 
 msgid "View HTML source"
 msgstr "View HTML source"

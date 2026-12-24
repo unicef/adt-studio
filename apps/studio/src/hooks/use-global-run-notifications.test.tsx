@@ -359,7 +359,7 @@ describe("useGlobalRunNotifications", () => {
     activate?.({ label: "my-book", stage: "sectioning" })
 
     expect(navigate).toHaveBeenCalledWith({
-      to: "/books/$label/$step",
+      to: "/pipeline/$label/$step",
       params: { label: "my-book", step: "sectioning" },
     })
 

@@ -2,7 +2,10 @@ import { STEP_VIEWS, type StepFrame } from "./steps"
 import { findDockEntry, type DockSlug } from "./shared/plugins"
 import { usePipelineNavigation } from "./shared/usePipelineNavigation"
 import { usePipelineState } from "./shared/usePipelineState"
+import { isStageNotNeeded } from "./shared/notNeeded"
 import { StepEmpty } from "./steps/shared/StepShell"
+import { NotNeededStep } from "./steps/shared/NotNeededStep"
+import { RestoreLock } from "./steps/shared/RestoreLock"
 import { isHiddenByJourney, useScenario } from "@/components/app/lab/simulate"
 import { FloatingSaveProvider } from "@/components/pipeline/components/floating-save"
 import { UnsavedChangesGuard } from "@/components/pipeline/components/UnsavedChangesGuard"
@@ -37,10 +40,14 @@ export function StepScreen({ label, slug }: StepScreenProps) {
   return (
     <FloatingSaveProvider key={`${label}:${slug}`} barClassName="bottom-27">
       <UnsavedChangesGuard />
-      {isHiddenByJourney(slug) ? (
+      {isStageNotNeeded(state.book, slug) ? (
+        <NotNeededStep label={label} plugin={entry} pages={state.pages} frame={frame} />
+      ) : isHiddenByJourney(slug) ? (
         <StepEmpty label={label} plugin={entry} pages={state.pages} frame={frame} />
       ) : (
-        <StepView label={label} plugin={entry} pages={state.pages} frame={frame} />
+        <RestoreLock scope={`${label}:${slug}`}>
+          <StepView label={label} plugin={entry} pages={state.pages} frame={frame} />
+        </RestoreLock>
       )}
     </FloatingSaveProvider>
   )

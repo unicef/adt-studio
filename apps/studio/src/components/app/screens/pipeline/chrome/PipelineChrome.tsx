@@ -11,6 +11,7 @@ import { PluginDockPills as PluginDock } from "@/components/app/screens/pipeline
 import { STORYBOARD_HEX, findDockEntry, isDockSlug } from "@/components/app/screens/pipeline/shared/plugins"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { useNewCommentAlerts } from "@/components/publication-feedback/use-new-comment-alerts"
 import { useDockMinimized } from "@/components/app/screens/pipeline/shared/workspacePrefs"
 import { DockHandle } from "./DockHandle"
 import { WorkspaceTopBar } from "./WorkspaceTopBar"
@@ -186,6 +187,7 @@ export function PipelineChrome({ label, children }: { label: string; children: R
   const [tone, setTone] = useState<TopBarTone>(() => toneOfSection(section))
   const chrome = useChromeRoot(tone.hex)
   const exportWatcher = useExportWatcherSetup(label)
+  useNewCommentAlerts(label)
   const host = useMemo<ChromeHost>(
     () => ({ slots: { left, center, right }, setTone, settings, setSettings }),
     [left, center, right, settings],

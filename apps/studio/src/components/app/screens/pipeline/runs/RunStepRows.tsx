@@ -1,11 +1,14 @@
 import { useLingui } from "@lingui/react/macro"
-import { Check, Loader2, Minus, XCircle } from "lucide-react"
+import { Check, Loader2, Minus, TriangleAlert, XCircle } from "lucide-react"
+import { useBookRun } from "@/hooks/use-book-run"
+import { describeStepWarning } from "@/lib/step-warnings"
 import { cn } from "@/lib/utils"
 import type { RunStepActivity } from "./useRunActivity"
 
-function StepStateIcon({ state, hex }: { state: RunStepActivity["state"]; hex: string }) {
+function StepStateIcon({ state, hex, warned }: { state: RunStepActivity["state"]; hex: string; warned: boolean }) {
   const { t } = useLingui()
 
+  if (state === "done" && warned) return <TriangleAlert role="img" aria-label={t`Completed with a warning`} className="size-3.5 shrink-0 text-amber-500" />
   if (state === "done") {
     return (
       <span className="grid size-3.5 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
@@ -32,6 +35,12 @@ export interface RunStepRowsProps {
 }
 
 export function RunStepRows({ steps, hex, className }: RunStepRowsProps) {
+  const { i18n } = useLingui()
+  const { stepWarnings } = useBookRun()
+  const warningOf = (step: RunStepActivity) => {
+    const [first] = step.state === "done" ? stepWarnings(step.name) : []
+    return first ? describeStepWarning(first, i18n).summary : null
+  }
   return (
     <ul className={cn("flex flex-col gap-1.5", className)}>
       {steps.map((step) => (
@@ -45,7 +54,7 @@ export function RunStepRows({ steps, hex, className }: RunStepRowsProps) {
               (step.state === "idle" || step.state === "skipped") && "text-muted-foreground/60",
             )}
           >
-            <StepStateIcon state={step.state} hex={hex} />
+            <StepStateIcon state={step.state} hex={hex} warned={warningOf(step) !== null} />
             <span
               className={cn(
                 "min-w-0 flex-1 truncate",
@@ -63,6 +72,7 @@ export function RunStepRows({ steps, hex, className }: RunStepRowsProps) {
               </span>
             )}
           </div>
+          {warningOf(step) && <p className="pl-5.5 text-[10.5px] leading-snug text-amber-600 dark:text-amber-400">{warningOf(step)}</p>}
           {step.state === "error" && step.error && (
             <p className="pl-5.5 text-[10.5px] leading-snug text-red-500" title={step.error}>
               {step.error}

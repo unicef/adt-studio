@@ -23,7 +23,7 @@ export interface SetupButtonsProps {
 export function SetupButtons({ foundations, look, activeSlug, previewing, onPill = false, register, onGo, showCard, hideTip }: SetupButtonsProps) {
   const { t } = useLingui()
   const stateOf = (item: DockItem) =>
-    item.state === "done" ? t`done` : item.state === "running" || item.state === "queued" ? t`running` : item.state === "error" ? t`needs attention` : t`not run yet`
+    item.notNeeded ? t`not needed` : item.state === "done" ? t`done` : item.state === "running" || item.state === "queued" ? t`running` : item.state === "error" ? t`needs attention` : t`not run yet`
 
   const buttons = foundations.map((item) => {
     const here = item.slug === activeSlug
@@ -37,6 +37,7 @@ export function SetupButtons({ foundations, look, activeSlug, previewing, onPill
         type="button"
         aria-current={here ? "page" : undefined}
         aria-label={t`${name}, ${stateOf(item)}`}
+        title={item.notNeeded ? t`Imported HTML already provides this stage's output` : undefined}
         onClick={() => onGo(item.slug)}
         onPointerEnter={(event) => showCard(item, event.currentTarget)}
         onFocus={(event) => showCard(item, event.currentTarget, "focus")}

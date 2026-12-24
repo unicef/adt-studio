@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, type ReactNode } from "react"
 import { Pencil, Settings2 } from "lucide-react"
 import { Link } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { msg } from "@lingui/core/macro"
+import { msg, select } from "@lingui/core/macro"
 import { i18n as linguiI18n } from "@lingui/core"
 import type { MessageDescriptor } from "@lingui/core"
 import { cn } from "@/lib/utils"
@@ -17,7 +17,9 @@ import {
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
+import { useApiKey, useBookStructuredTextAvailability, useRejectedProvider, useWordHighlightingUnavailable } from "@/hooks/use-api-key"
+import { useConnectProvider } from "@/hooks/use-connect-provider"
+import { providerSelectKey } from "@/i18n/provider-select-key"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { SpeechNrCanvas } from "./nr-canvas/stages/Speech"
@@ -69,6 +71,15 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
 
   const [wordHighlighting, setWordHighlighting] = useState(false)
   const [provider, setProvider] = useState<ProviderKey>("openai")
+  // Word timings come from OpenAI: without its key the run highlights per sentence, whatever is saved.
+  const wordHighlightingUnavailable = useWordHighlightingUnavailable()
+  const effectiveWordHighlighting = wordHighlighting && !wordHighlightingUnavailable
+  // A key that is there but refused by the provider: a warning, never a lock (develop's rule).
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- qualified model identifier, never rendered
+  const providerRejected = useRejectedProvider("tts", `${provider}:default`, !!activeConfigData)
+  const updateRejectedKey = useConnectProvider({ providerId: provider })
+  const providerName = linguiI18n._(PROVIDER_LABELS[provider])
+  const providerKey = providerSelectKey(provider)
 
   useEffect(() => {
     if (!activeConfigData) return
@@ -148,8 +159,8 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
   const selectedProviderKeyMissing = !providerKeyAvailable[provider]
   const usableProviderCount = providerOptions.filter((option) => !option.disabled).length
   // The provider picker is a real choice only with more than one usable provider, or when the saved one
-  // isn't set up but another is.
-  const showProviderPicker = usableProviderCount > 1 || (selectedProviderKeyMissing && usableProviderCount > 0)
+  // isn't set up but another is. A refused key is said here too.
+  const showProviderPicker = !!providerRejected || usableProviderCount > 1 || (selectedProviderKeyMissing && usableProviderCount > 0)
 
   const blocker: Blocker =
     !hasAi || usableProviderCount === 0
@@ -192,9 +203,14 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
   const highlightingOptions = useMemo(
     () => [
       { value: "sentence" as const, label: t`Per sentence` },
-      { value: "word" as const, label: t`Per word` },
+      {
+        value: "word" as const,
+        label: t`Per word`,
+        disabled: wordHighlightingUnavailable,
+        disabledHint: t`Needs an OpenAI API key (OpenAI Whisper aligns words with the audio). Add one in Settings → AI providers to enable it. Meanwhile, regenerated audio is highlighted per sentence; word timings already calculated are kept for unchanged audio.`,
+      },
     ],
-    [t],
+    [t, wordHighlightingUnavailable],
   )
 
   return (
@@ -219,7 +235,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
       rerunLabel={<Trans>Re-run</Trans>}
       onRun={handleRun}
       canvas={
-        <SpeechNrCanvas bookLabel={bookLabel} concept="a" wordHighlighting={wordHighlighting} waitingForLanguages={!translateReady} />
+        <SpeechNrCanvas bookLabel={bookLabel} concept="a" wordHighlighting={effectiveWordHighlighting} waitingForLanguages={!translateReady} />
       }
     >
 
@@ -229,7 +245,19 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
         <SettingsCard>
           <SettingsField
             label={<Trans>Voice provider</Trans>}
-            hint={selectedProviderKeyMissing ? undefined : linguiI18n._(PROVIDER_HINTS[provider])}
+            hint={
+              selectedProviderKeyMissing ? undefined : providerRejected ? (
+                <span className="text-red-700 dark:text-red-300">
+                  {/* `select` lets translations pick the article for the name (pt-BR: "a OpenAI", "o Azure"). */}
+                  {t({ comment: "providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.", message: `${select(providerKey, { other: `${providerName} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.` })}` })}{" "}
+                  <button type="button" onClick={updateRejectedKey} className="font-medium underline underline-offset-2 hover:text-red-800 dark:hover:text-red-200">
+                    <Trans>Update key</Trans>
+                  </button>
+                </span>
+              ) : (
+                linguiI18n._(PROVIDER_HINTS[provider])
+              )
+            }
           >
             <SegmentedControl
               options={providerOptions}
@@ -244,7 +272,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
         <SettingsField
           label={<Trans>Highlighting</Trans>}
           hint={
-            wordHighlighting ? (
+            effectiveWordHighlighting ? (
               <Trans>
                 Highlights each word as it is read. Takes a little longer to
                 create.
@@ -256,7 +284,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
         >
           <SegmentedControl
             options={highlightingOptions}
-            value={wordHighlighting ? "word" : "sentence"}
+            value={effectiveWordHighlighting ? "word" : "sentence"}
             onValueChange={(value) =>
               handleHighlightingToggle(value === "word")
             }

@@ -11,6 +11,8 @@ import {
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import type { DraftPersistence } from "./pageview/draftStore"
 import { useVariant } from "@/components/app/lab/variants"
+import { ApiError } from "@/api/client"
+import { rebaseDraft } from "@/lib/rebase-draft"
 
 export type ItemPatch<TItem> = Partial<TItem> | ((item: TItem) => TItem)
 
@@ -36,6 +38,13 @@ export interface DocumentEditsOptions<TDoc, TItem, TGuard = undefined, TResult =
   /** The guard after a successful save (e.g. its new version): edits still waiting are saved against it. */
   acknowledge?: (guard: TGuard, result: TResult) => TGuard
   afterSave?: () => Promise<unknown> | void
+  /**
+   * Develop's save conflicts (`useGuardedDraft`): reads what the book has now after a rejected save (409) and puts it in
+   * the query. The edits are then moved onto it; where both sides changed the same value, `conflict` asks which to keep.
+   * Without it a rejected save only says so, and Discard shows the newer document.
+   */
+  reload?: () => Promise<{ doc: TDoc; guard: TGuard }>
+  rebase?: typeof rebaseDraft<TDoc>
   locked?: boolean
   lockedReason?: string
   scope?: FloatingSaveScope
@@ -53,8 +62,15 @@ export interface LastChange {
   undo: () => void
 }
 
+export interface DocumentConflict {
+  paths: string[]
+  resolve: (choice: "draft" | "latest") => void
+}
+
 export interface DocumentEdits<TItem> {
   items: TItem[]
+  /** Someone else's save changed the same values: nothing is saved until one side is picked. */
+  conflict: DocumentConflict | null
   /** The last change saved in this session, while Undo is still offered. */
   lastChange?: LastChange | null
   dirty: boolean
@@ -93,6 +109,8 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
   save: persist,
   acknowledge,
   afterSave,
+  reload,
+  rebase = rebaseDraft,
   locked = false,
   lockedReason,
   scope,
@@ -115,6 +133,9 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<Error | null>(null)
   const [savedBase, setSavedBase] = useState<TItem[] | null>(null)
+  const [clash, setClash] = useState<{ mine: TDoc; latest: TDoc; paths: string[] } | null>(null)
+  const clashRef = useRef(clash)
+  clashRef.current = clash
   const inFlight = useRef<TItem[] | null>(null)
   const lastSaved = useRef<TItem[] | null>(null)
   const changedRef = useRef(false)
@@ -228,7 +249,44 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
   const discard = useCallback(() => {
     setDraft(null)
     setSaveError(null)
+    setClash(null)
   }, [])
+
+  /** A rejected save: moves the edits onto what the book has now. True when nothing overlaps, so they can be saved again. */
+  const moveOntoLatest = useCallback(
+    async (base: TDoc, baseGuard: TGuard): Promise<boolean> => {
+      if (!reload) return false
+      // The refetch brings a new version: these edits are no longer the ones being saved, so it must not drop them.
+      inFlight.current = null
+      const latest = await reload()
+      const current = draftRef.current
+      // Discarded meanwhile, or rejected for something a newer version does not explain: only the error is left.
+      if (!current || stableEqual(latest.guard, baseGuard)) return false
+      const draftDoc = setItems(base, current)
+      const mine = rebase(base, draftDoc, latest.doc)
+      editBase.current = latest
+      acknowledged.current = null
+      draftRef.current = getItems(mine.value)
+      setDraft(draftRef.current)
+      if (mine.conflicts.length === 0) return true
+      setClash({ mine: mine.value, latest: rebase(base, draftDoc, latest.doc, "latest").value, paths: mine.conflicts })
+      return false
+    },
+    [reload, rebase, setItems, getItems],
+  )
+
+  const resolveConflict = useCallback(
+    (choice: "draft" | "latest") => {
+      if (!clash) return
+      // Edits typed since the conflict appeared are kept on top of the choice.
+      const typed = setItems(clash.mine, draftRef.current ?? getItems(clash.mine))
+      const next = rebase(clash.mine, typed, choice === "draft" ? clash.mine : clash.latest, choice).value
+      setDraft(getItems(next))
+      setClash(null)
+      setSaveError(null)
+    },
+    [clash, rebase, setItems, getItems],
+  )
 
   // Undo stays until the next edit (results review: not only 6 s); a new edit replaces it.
 
@@ -255,7 +313,15 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
         if (versionRef.current === startedOn) setSavedBase(pending)
         setDraft((current) => (current === pending ? null : current))
       } catch (error) {
-        const failure = error instanceof Error ? error : new Error(String(error))
+        let failure = error instanceof Error ? error : new Error(String(error))
+        if (error instanceof ApiError && error.status === 409) {
+          try {
+            // Nothing overlaps: a screen that saves on its own goes on by itself, the others keep the message and their Save.
+            if ((await moveOntoLatest(base, baseGuard)) && autoSave) return
+          } catch (reloadError) {
+            failure = reloadError instanceof Error ? reloadError : new Error(String(reloadError))
+          }
+        }
         setSaveError(failure)
         throw failure
       } finally {
@@ -263,15 +329,16 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
         setSaving(false)
       }
     },
-    [persist, setItems, afterSave, acknowledge],
+    [persist, setItems, afterSave, acknowledge, moveOntoLatest, autoSave],
   )
 
   const chain = useRef<Promise<void> | null>(null)
   const save = useCallback((): Promise<void> => {
+    if (clashRef.current) return Promise.reject(new Error(t`Resolve conflicting edits before saving`))
     const previous = chain.current
     const start = (): Promise<void> => {
       const pending = draftRef.current
-      if (!pending || pending === lastSaved.current) return Promise.resolve()
+      if (!pending || pending === lastSaved.current || clashRef.current) return Promise.resolve()
       return saveOnce(pending)
     }
     const run = previous ? previous.catch(() => undefined).then(nextTick).then(start) : start()
@@ -282,13 +349,13 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
         if (chain.current === run) chain.current = null
       })
     return run
-  }, [saveOnce])
+  }, [saveOnce, t])
 
   useEffect(() => {
-    if (!autoSave || !dirty || saving || locked || saveError) return
+    if (!autoSave || !dirty || saving || locked || saveError || clash) return
     const timer = setTimeout(() => void save().catch(() => undefined), 120)
     return () => clearTimeout(timer)
-  }, [autoSave, dirty, saving, locked, saveError, draft, save])
+  }, [autoSave, dirty, saving, locked, saveError, clash, draft, save])
 
   useFloatingSave({
     id,
@@ -301,7 +368,9 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
     onSave: save,
     onSaveStay: save,
     onDiscard: discard,
-    saveDisabledReason: locked ? (lockedReason ?? t`Editing is paused while this stage runs.`) : undefined,
+    saveDisabledReason: clash
+      ? t`Resolve conflicting edits before saving`
+      : locked ? (lockedReason ?? t`Editing is paused while this stage runs.`) : undefined,
     scope,
     accent,
   })
@@ -323,5 +392,8 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
     [lastSnapshot, startDraft],
   )
 
-  return { items, dirty, saving, saveError, editedKeys, update, insert, remove, discard, save, lastChange }
+  const paths = clash?.paths
+  const conflict = useMemo<DocumentConflict | null>(() => (paths ? { paths, resolve: resolveConflict } : null), [paths, resolveConflict])
+
+  return { items, conflict, dirty, saving, saveError, editedKeys, update, insert, remove, discard, save, lastChange }
 }

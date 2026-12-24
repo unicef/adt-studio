@@ -193,8 +193,8 @@ describe("ImportProject", () => {
       expect.any(Object),
     )
     expect(navigate).toHaveBeenCalledWith({
-      to: "/books/$label/$step",
-      params: { label: "hyena-and-raven", step: "book" },
+      to: "/pipeline/$label",
+      params: { label: "hyena-and-raven" },
     })
   })
 
@@ -242,8 +242,8 @@ describe("ImportProject", () => {
 
     expect(importProject).toHaveBeenCalledWith(file, expect.any(Object))
     expect(navigate).toHaveBeenCalledWith({
-      to: "/books/$label/$step",
-      params: { label: "volcanoes-p001-003", step: "book" },
+      to: "/pipeline/$label",
+      params: { label: "volcanoes-p001-003" },
     })
   })
 

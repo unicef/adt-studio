@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro"
-import { PanelRightClose, Sparkles } from "lucide-react"
+import { PanelRightClose, Sparkles, TriangleAlert } from "lucide-react"
 import type { AiEditHistoryTurn } from "@/api/client"
 import { cn } from "@/lib/utils"
 
@@ -94,19 +94,26 @@ export function HistoryTurn({ turn }: { turn: AiEditHistoryTurn }) {
         <div className="max-w-[260px] rounded-[11px] rounded-bl-[3px] border bg-muted px-3 py-2 text-[12.5px] leading-relaxed text-foreground">
           {turn.attempts.at(-1)?.reasoning ?? turn.verify?.reason ?? t`No reasoning recorded.`}
         </div>
-        <div className="flex items-center gap-1.5">
+        {turn.unsupported ? (
+          <div className="flex items-start gap-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+            <TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0" />
+            <span className="min-w-0">
+              <span className="font-medium">
+                <Trans>Not possible with AI editing</Trans>
+              </span>
+              {turn.unsupported.reason && <>: {turn.unsupported.reason}</>}
+            </span>
+          </div>
+        ) : (
           <span
             className={cn(
-              "rounded-md px-1.5 py-0.5 font-mono text-[10px]",
+              "w-fit rounded-md px-1.5 py-0.5 font-mono text-[10px]",
               applied ? "bg-muted text-muted-foreground" : "bg-amber-50 text-amber-700",
             )}
           >
             {applied ? t`applied` : t`not applied`}
           </span>
-          <button type="button" className="text-[10px] font-semibold text-brand-700 hover:underline">
-            <Trans>View diff</Trans>
-          </button>
-        </div>
+        )}
       </div>
     </div>
   )

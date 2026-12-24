@@ -6,6 +6,7 @@ import { BOOK_LEVEL_STAGES, type StageName } from "@adt/types"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { LandingStageContext } from "./landingStage"
+import { RejectedKeyBanner } from "@/components/key-prompt/KeyPrompt"
 import { PartialMergeNotice } from "@/components/parts/PartialMergeNotice"
 import { CascadeResetDialog } from "@/components/pipeline/components/CascadeResetDialog"
 import { RunWarningDialog } from "@/components/pipeline/components/RunWarningDialog"
@@ -22,9 +23,11 @@ import { useStageError } from "../shared/RunErrorNotice"
 import { useDescribeProblem, type ProblemStage } from "../shared/problems/useDescribeProblem"
 import { TONE_BUTTON } from "@/components/ui/notice-tone"
 import { problemTone } from "../shared/problems/problemTone"
+import { useBookRejectedTextProvider } from "@/hooks/use-api-key"
+import { useConnectProvider } from "@/hooks/use-connect-provider"
 import { useRecentlySaved } from "@/hooks/use-persist-config"
 import { useKeptSections } from "./book-canvas/useKeptSections"
-import { RUN_OUTCOME_LABELS, showsCostLine, usesAi } from "./stageFacts"
+import { RUN_OUTCOME_LABELS, runsOnTextProvider, showsCostLine, usesAi } from "./stageFacts"
 import { settingsLinkFrom } from "@/components/app/screens/pipeline/book-settings/settingsFrom"
 import { stepSearchOf, validateStepSettingsSearch } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/settingsSearch"
 import type { RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
@@ -105,6 +108,8 @@ export function StepLandingShell({
   const { t, i18n } = useLingui()
   const justSaved = useRecentlySaved(bookLabel)
   const kept = useKeptSections(bookLabel)
+  const rejected = useBookRejectedTextProvider(bookLabel)
+  const updateKey = useConnectProvider(rejected ? { providerId: rejected.providerId } : {})
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [warnOpen, setWarnOpen] = useState(false)
   const downstreamAffected = useDownstreamWithOutput(stageSlug)
@@ -291,6 +296,10 @@ export function StepLandingShell({
   ) : null
   const notices = (
     <>
+      {/* Develop's banner: said before the run, which this key would only fail. */}
+      {rejected && runsOnTextProvider(stageSlug) && !runActive && (
+        <RejectedKeyBanner providerId={rejected.providerId} name={rejected.displayName} onUpdate={updateKey} />
+      )}
       {BOOK_LEVEL_STAGES.has(stageSlug as StageName) && <PartialMergeNotice bookLabel={bookLabel} />}
       {/* No notice pushed in above the run slot; the outcome is in the slot. */}
     </>

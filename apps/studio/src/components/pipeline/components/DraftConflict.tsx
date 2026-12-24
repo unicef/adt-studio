@@ -3,20 +3,20 @@ import { Trans } from "@lingui/react/macro"
 import { PencilLine, RefreshCw, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
-export function DraftConflict({ error, paths, onResolve, wholeDocument = false, wholeActivity = false }: { wholeActivity?: boolean; wholeDocument?: boolean; error: string | null; paths?: string[]; onResolve: (choice: "draft" | "latest") => void }) {
+export function DraftConflict({ error, paths, onResolve, wholeDocument = false, wholeActivity = false, savesItself = false }: { /** The screen saves on its own: picking a side saves it, there is no Save to press again. */ savesItself?: boolean; wholeActivity?: boolean; wholeDocument?: boolean; error: string | null; paths?: string[]; onResolve: (choice: "draft" | "latest") => void }) {
   const keepDescriptionId = useId()
   const latestDescriptionId = useId()
   if (!error) return null
   const hasConflicts = !!paths?.length
 
   return (
-    <div className="m-4 shrink-0 overflow-hidden rounded-xl border border-amber-200/70 bg-background shadow-sm">
-      <div role="alert" className="flex items-start gap-3 bg-amber-50/60 px-4 py-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700" aria-hidden>
+    <div className="m-4 shrink-0 overflow-hidden rounded-xl border border-amber-200/70 dark:border-amber-800/60 bg-background shadow-sm">
+      <div role="alert" className="flex items-start gap-3 bg-amber-50/60 dark:bg-amber-950/40 px-4 py-4">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300" aria-hidden>
           <TriangleAlert className="h-4 w-4" />
         </span>
         <div className="min-w-0 max-w-3xl space-y-1">
-          <h3 className="text-sm font-semibold text-amber-900">
+          <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
             {hasConflicts ? <Trans>Conflicting changes detected</Trans> : <Trans>Changes not saved</Trans>}
           </h3>
           <p className="text-[13px] leading-relaxed text-muted-foreground">
@@ -36,7 +36,7 @@ export function DraftConflict({ error, paths, onResolve, wholeDocument = false, 
         </div>
       </div>
       {hasConflicts && (
-        <div className="space-y-3 border-t border-amber-200/50 px-4 py-4 sm:pl-16">
+        <div className="space-y-3 border-t border-amber-200/50 dark:border-amber-800/60 px-4 py-4 sm:pl-16">
           <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Button type="button" variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal text-left" aria-describedby={keepDescriptionId} onClick={() => onResolve("draft")}>
@@ -57,9 +57,9 @@ export function DraftConflict({ error, paths, onResolve, wholeDocument = false, 
               </p>
             </div>
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          {!savesItself && <p className="text-xs leading-relaxed text-muted-foreground">
             {wholeActivity ? <Trans>Review the chosen activity, then save again.</Trans> : wholeDocument ? <Trans>Review the chosen document, then save again.</Trans> : <Trans>Your other edits will be kept. Review the result, then save again.</Trans>}
-          </p>
+          </p>}
         </div>
       )}
     </div>

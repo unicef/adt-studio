@@ -1,4 +1,5 @@
 import { SourceGenerationNotice } from "@/components/pipeline/components/SourceGenerationNotice"
+import { DraftConflict } from "@/components/pipeline/components/DraftConflict"
 import { AuthorshipBadge } from "@/components/pipeline/components/AuthorshipBadge"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { BookOpen, Plus, RefreshCw } from "lucide-react"
@@ -23,6 +24,7 @@ import type { TocEdits } from "../useTocEdits"
 import { ContentsPages } from "./ContentsPages"
 import { OutlineSkeleton } from "./ContentsSkeleton"
 import { rememberEntryCount } from "./entryMemory"
+import { hasAmbiguousEntries } from "../tocRows"
 import { entriesByPage, entryPageNumber, firstSectionOn, visibleEntries, type ContentsChip } from "./contentsRows"
 import { OutlineRow } from "./OutlineRow"
 
@@ -40,7 +42,7 @@ export function ContentsA({
   doc,
   sections,
   sectionsLoading,
-  locked,
+  locked: running,
 }: {
   stepProps: StepProps
   surface: StageSurface
@@ -55,6 +57,11 @@ export function ContentsA({
   const { label, plugin, pages } = stepProps
   const { t } = useLingui()
   const entries = edits.items
+  // As develop's TocView: a document whose chapters can't be told apart, or a clash that needs one whole side, can't
+  // be edited until it is settled. An earlier version can still be restored.
+  const ambiguous = hasAmbiguousEntries(doc)
+  const wholeConflict = edits.conflict?.paths.includes("/entries") ?? false
+  const locked = running || ambiguous || wholeConflict
   // How many entries the contents has, for its placeholder the next time it loads (`entryMemory`).
   useEffect(() => {
     if (!loading) rememberEntryCount(label, entries.length)
@@ -150,7 +157,7 @@ export function ContentsA({
         selectTitle={entry.id === fresh}
         saved={lastKey === entry.id && (!!edits.lastChange || edits.saving)}
         saving={lastKey === entry.id && edits.saving}
-        failed={lastKey === entry.id && !!edits.saveError}
+        failed={lastKey === entry.id && !!edits.saveError && !edits.conflict}
         onRetry={() => void edits.save().catch(() => undefined)}
         onUndo={edits.lastChange?.undo}
         onEdit={() => open(entry.id)}
@@ -242,6 +249,8 @@ export function ContentsA({
       }}
       notice={
         <>
+          {ambiguous && <p role="alert" className="m-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">{t`This table of contents has conflicting chapter identities. Restore an earlier version before editing.`}</p>}
+          {edits.conflict && <DraftConflict error={edits.saveError?.message ?? null} paths={edits.conflict.paths} onResolve={edits.conflict.resolve} wholeDocument={wholeConflict} savesItself />}
           {/* E2 (board card 12): develop's "Generated before your latest edits" with Re-run / Keep existing content. */}
           <SourceGenerationNotice bookLabel={label} stage="toc" follow={false} look="band" />
           <ResultsStatusRow look="notice" loading={loading} label={label} slug={plugin.slug} hex={plugin.hex} outcome={{ pages, retry: surface.retry, onOpenPage: () => {} }} />

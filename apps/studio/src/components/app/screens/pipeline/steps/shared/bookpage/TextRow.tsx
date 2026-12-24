@@ -152,6 +152,24 @@ export function SaveLine({ state, onUndo, onRetry }: { state: SaveState; onUndo?
   )
 }
 
+/** Someone else changed the same text meanwhile (develop's save conflict, for one text): nothing is saved until one side is picked. */
+export function ConflictLine({ latest, onResolve }: { latest: string; onResolve: (choice: "draft" | "latest") => void }) {
+  return (
+    <StateLine>
+      <span role="alert" className="inline-flex items-center gap-1.5 text-destructive">
+        <TriangleAlert aria-hidden className="size-3.5" />
+        <Trans>Conflicting changes detected</Trans>
+      </span>
+      <button type="button" className={cn(ACTION, "text-foreground")} onClick={() => onResolve("draft")}>
+        <Trans>Keep my changes</Trans>
+      </button>
+      <button type="button" className={cn(ACTION, "text-foreground")} title={latest} onClick={() => onResolve("latest")}>
+        <Trans>Load latest saved values</Trans>
+      </button>
+    </StateLine>
+  )
+}
+
 export function BusyWords({ children }: { children: ReactNode }) {
   return (
     <span role="status" className="inline-flex items-center gap-1.5">

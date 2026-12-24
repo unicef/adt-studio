@@ -1,6 +1,6 @@
 import { useCallback } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { usePipelineUi } from "@/hooks/use-pipeline-ui"
+import { getPipelineUi, type PipelineUi } from "@/hooks/use-pipeline-ui"
 import { isDockSlug } from "@/components/app/screens/pipeline/shared/dockSlugs"
 import { isStepSettingsSlug } from "@/components/app/screens/pipeline/settings/slugs"
 
@@ -15,25 +15,15 @@ export function hasNewPipelineScreen(step: string): boolean {
   )
 }
 
+/** Where a book's step opens: the new pipeline's screen, or the classic one when the user picked it or has only that. */
+export function bookRoute(label: string, step = "book", ui: PipelineUi = getPipelineUi()) {
+  if (ui === "classic" || !hasNewPipelineScreen(step)) return { to: "/books/$label/$step", params: { label, step } } as const
+  if (WORKSPACE_STEPS.has(step)) return { to: "/pipeline/$label", params: { label } } as const
+  if (step === "preview") return { to: "/pipeline/$label/preview", params: { label }, search: {} } as const
+  return { to: "/pipeline/$label/$step", params: { label, step } } as const
+}
+
 export function useOpenBook(): (label: string, step?: string) => void {
   const navigate = useNavigate()
-  const [pipelineUi] = usePipelineUi()
-  return useCallback(
-    (label: string, step = "book") => {
-      if (pipelineUi === "classic" || !hasNewPipelineScreen(step)) {
-        void navigate({ to: "/books/$label/$step", params: { label, step } })
-        return
-      }
-      if (WORKSPACE_STEPS.has(step)) {
-        void navigate({ to: "/pipeline/$label", params: { label } })
-        return
-      }
-      if (step === "preview") {
-        void navigate({ to: "/pipeline/$label/preview", params: { label }, search: {} })
-        return
-      }
-      void navigate({ to: "/pipeline/$label/$step", params: { label, step } })
-    },
-    [navigate, pipelineUi],
-  )
+  return useCallback((label: string, step?: string) => void navigate(bookRoute(label, step)), [navigate])
 }

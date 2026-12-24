@@ -114,7 +114,9 @@ export function SetupLeads({
         }
       : {}
   const stateOf = (item: DockItem) =>
-    item.state === "done"
+    item.notNeeded
+      ? t`not needed`
+      : item.state === "done"
       ? t`done`
       : item.state === "running" || item.state === "queued"
         ? t`running`
@@ -174,6 +176,7 @@ export function SetupLeads({
                 type="button"
                 aria-current={here ? "page" : undefined}
                 aria-label={t`${name}, ${stateOf(item)}`}
+                title={item.notNeeded ? t`Imported HTML already provides this stage's output` : undefined}
                 onClick={() => onGo(item.slug)}
                 {...cardHandlers(item)}
                 className={cn(

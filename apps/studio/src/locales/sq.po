@@ -1994,6 +1994,10 @@ msgid "{providerKey, select, other {{name} refused the saved API key, so extract
 msgstr "{providerKey, select, other {{name} refuzoi çelësin e ruajtur të API-së, prandaj nxjerrja dhe hapat e tjerë të AI-së do të dështojnë. Përditësoni çelësin, ose konfiguroni librin tani dhe rregullojeni më vonë.}}"
 
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
+msgid "{providerKey, select, other {{providerName} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
+msgstr "{providerKey, select, other {{providerName} refuzoi çelësin e ruajtur të API-së, prandaj leximi me zë do të dështojë. Përditësojeni te Cilësime → Ofruesit e AI.}}"
+
+#. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{selectedProviderLabel} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
 msgstr "{providerKey, select, other {{selectedProviderLabel} refuzoi çelësin e ruajtur të API-së, prandaj leximi me zë do të dështojë. Përditësojeni te Cilësime → Ofruesit e AI.}}"
 
@@ -2025,6 +2029,10 @@ msgstr "{providerKey, select, other {Çelësi juaj i {name} u refuzua, prandaj l
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {Your {name} key was rejected}}"
 msgstr "{providerKey, select, other {Çelësi juaj i {name} u refuzua}}"
+
+#. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
+msgid "{providerKey, select, other {Your {rejectedName} key was rejected}}"
+msgstr "{providerKey, select, other {Çelësi juaj i {rejectedName} u refuzua}}"
 
 msgid "{pruned} left out"
 msgstr "{pruned} të lëna jashtë"
@@ -2379,6 +2387,9 @@ msgstr "{usedCount} nga {0}"
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# koment në pritje} other {# komente në pritje}}"
+
+msgid "{waiting} comments waiting for you"
+msgstr "{waiting} komente po ju presin"
 
 msgid "{waiting} still to review"
 msgstr "{waiting} ende për t'u shqyrtuar"
@@ -14960,6 +14971,9 @@ msgstr "Ende nuk dihet. Hapi Nxirr e lexon nga PDF-ja."
 msgid "Not meaningful"
 msgstr "Pa kuptim"
 
+msgid "not needed"
+msgstr "nuk nevojitet"
+
 msgid "Not needed"
 msgstr "Nuk nevojitet"
 
@@ -26461,9 +26475,6 @@ msgstr "Shiko"
 
 msgid "View details"
 msgstr "Shiko detajet"
-
-msgid "View diff"
-msgstr "Shiko ndryshimet"
 
 msgid "View HTML source"
 msgstr "Shiko burimin HTML"

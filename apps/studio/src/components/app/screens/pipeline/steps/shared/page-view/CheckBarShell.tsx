@@ -15,6 +15,7 @@ export function CheckBarShell({
   title,
   sub,
   actions,
+  stacked = false,
   className,
 }: {
   /** tick: this page is checked; done: every page is; warn: the page did not finish. */
@@ -23,11 +24,13 @@ export function CheckBarShell({
   title: ReactNode
   sub?: ReactNode
   actions?: ReactNode
+  /** A question whose answers don't fit beside it: the bar grows and the buttons go under the words. */
+  stacked?: boolean
   className?: string
 }) {
   const tick = tone === "tick" || tone === "done"
   return (
-    <div className={cn("flex h-14 shrink-0 items-center gap-2.5 border-t bg-card px-4 max-[1179px]:px-3.5", className)} data-check-bar-state={tone === "done" ? "tick" : tone}>
+    <div className={cn("flex h-14 shrink-0 items-center gap-2.5 border-t bg-card px-4 max-[1179px]:px-3.5", stacked && "h-auto items-start py-3", className)} data-check-bar-state={tone === "done" ? "tick" : tone}>
       {tick && (
         <span
           key={tone}
@@ -44,7 +47,7 @@ export function CheckBarShell({
           <TriangleAlert className="size-3.5" aria-hidden />
         </span>
       )}
-      <div key={stateKey} className="flex min-w-0 flex-1 items-center gap-2.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200 motion-safe:ease-out">
+      <div key={stateKey} className={cn("flex min-w-0 flex-1 items-center gap-2.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200 motion-safe:ease-out", stacked && "flex-col items-stretch")}>
         <p className="min-w-0 flex-1 leading-4" aria-live="polite">
           <b className="block truncate text-[12.5px] font-semibold">{title}</b>
           {sub && (
@@ -53,7 +56,7 @@ export function CheckBarShell({
             </small>
           )}
         </p>
-        <div className="flex min-w-0 shrink items-center gap-1.5">{actions}</div>
+        <div className={cn("flex min-w-0 shrink items-center gap-1.5", stacked && "flex-wrap")}>{actions}</div>
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { PUBLISH_AUTHOR_DEFAULT_NAME } from "@adt/types"
+import { bookRoute } from "@/components/app/use-open-book"
 import { useBookPublication } from "@/hooks/use-book-publication"
 import { useAuthorIdentity, usePublicationComments } from "@/hooks/use-publication-feedback"
 import { excerpt, newReaderComments } from "./new-comment-alerts"
@@ -35,7 +36,7 @@ export function useNewCommentAlerts(bookLabel: string): void {
     if (fresh.length === 0) return
     const first = fresh[0]
     const open = () =>
-      void navigate({ to: "/books/$label/$step", params: { label: bookLabel, step: "publish" } })
+      void navigate(bookRoute(bookLabel, "publish"))
     toast(fresh.length === 1 ? t`New comment from ${first.author_name}` : t`${fresh.length} new comments`, {
       description: fresh.length === 1 ? excerpt(first.body) : [...new Set(fresh.map((c) => c.author_name))].join(", "),
       action: { label: t`Open`, onClick: open },

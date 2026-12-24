@@ -13,6 +13,8 @@ export interface RowSave {
   text: string
   /** Who wrote the text before this save, so Undo puts it back ("Edited by you" goes with it). */
   previousSource?: "ai" | "manual"
+  /** Someone else's save changed this text too: `previous` is theirs, and the person picks which to keep. */
+  conflict?: boolean
 }
 
 export interface TranslationSave {
@@ -22,6 +24,8 @@ export interface TranslationSave {
   save: (id: string, text: string, previous: string, source?: "ai" | "manual") => void
   undo: (id: string) => void
   retry: (id: string) => void
+  /** Settles a conflict: "draft" saves the person's text over the newer one, "latest" lets it go. */
+  resolve: (id: string, choice: "draft" | "latest") => void
 }
 
 const SAVED_FOR_MS = 6000
@@ -39,6 +43,8 @@ export function useTranslationSave(label: string, language: string, isBase: bool
   // The translation version this session's last save wrote: a save queued behind it is made against that one, not the
   // version shown when it was typed (the server would reject it, the translation having changed since).
   const acked = useRef<number | null>(null)
+  const languageRef = useRef(language)
+  languageRef.current = language
 
   useEffect(() => {
     acked.current = null
@@ -72,7 +78,7 @@ export function useTranslationSave(label: string, language: string, isBase: bool
   }, [queryClient, label])
 
   const save = useCallback(
-    (id: string, text: string, previous: string, source: "ai" | "manual" = "manual") => {
+    function commit(id: string, text: string, previous: string, source: "ai" | "manual" = "manual") {
       const before = timers.current.get(id)
       if (before) window.clearTimeout(before)
       timers.current.delete(id)
@@ -117,12 +123,25 @@ export function useTranslationSave(label: string, language: string, isBase: bool
               }, SAVED_FOR_MS),
             )
           },
-          (failure: unknown) => {
-            setRow(id, { state: "failed", previous, text, previousSource })
-            setError(failure instanceof Error ? failure : new Error(String(failure)))
-            // Rejected as stale: the refetch when the queue settles shows the translation as the book has it now, and
-            // "Try again" saves against that.
-            if (failure instanceof ApiError && failure.status === 409) acked.current = null
+          async (failure: unknown) => {
+            const fail = (row: Pick<RowSave, "previous" | "conflict">) => {
+              setRow(id, { state: "failed", text, previousSource, ...row })
+              setError(failure instanceof Error ? failure : new Error(String(failure)))
+            }
+            if (!(failure instanceof ApiError) || failure.status !== 409) return fail({ previous })
+            // Rejected as stale: show the translation as the book has it now, then see whether this text changed there too.
+            acked.current = null
+            const latest = await queryClient
+              .fetchQuery({ queryKey: key.current, queryFn: () => api.getTextCatalog(label), staleTime: 0 })
+              .catch(() => null)
+            const now = translationEditState(latest, language)
+            if (!now || languageRef.current !== language) return fail({ previous })
+            const theirs = entriesFor(latest, language, isBase).find((entry) => entry.id === id)?.text ?? ""
+            if (theirs !== previous && theirs !== text) return fail({ previous: theirs, conflict: true })
+            // Only other texts changed, and this one still answers the same source: it is saved on top of them.
+            const onlyOthers = now.baseVersion !== guard.baseVersion && now.sourceVersion === guard.sourceVersion && now.sourceSignature === guard.sourceSignature
+            if (onlyOthers) return commit(id, text, theirs, source)
+            fail({ previous })
           },
         )
         .finally(settle)
@@ -141,6 +160,17 @@ export function useTranslationSave(label: string, language: string, isBase: bool
     [rows, save],
   )
 
+  const resolve = useCallback(
+    (id: string, choice: "draft" | "latest") => {
+      const row = rows.get(id)
+      if (!row) return
+      if (choice === "draft") return save(id, row.text, row.previous)
+      setRow(id, null)
+      setError(null)
+    },
+    [rows, save, setRow],
+  )
+
   const retry = useCallback(
     (id: string) => {
       const row = rows.get(id)
@@ -149,5 +179,5 @@ export function useTranslationSave(label: string, language: string, isBase: bool
     [rows, save],
   )
 
-  return { rows, error, save, undo, retry }
+  return { rows, error, save, undo, retry, resolve }
 }

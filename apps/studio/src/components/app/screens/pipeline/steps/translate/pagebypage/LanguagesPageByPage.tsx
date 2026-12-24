@@ -282,10 +282,11 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
         output={byKey.get(outputKey("translation", row.id))}
         review={review}
         words={stateWords(reason ? textReason(reason) : "")}
-        save={save.rows.get(row.id)?.state}
+        save={save.rows.get(row.id)}
         onSave={onSave}
         onUndo={save.undo}
         onRetry={save.retry}
+        onResolve={save.resolve}
         locked={locked}
         lockedReason={lockedReason}
         translateMissing={translateMissing}

@@ -393,7 +393,7 @@ export function DockLeading({
           ? "error"
           : foundations.some((item) => item.state === "running" || item.state === "queued")
             ? "running"
-            : foundations.every((item) => item.state === "done")
+            : foundations.every((item) => item.state === "done" || item.notNeeded)
               ? "done"
               : "ready",
         pending: 0,

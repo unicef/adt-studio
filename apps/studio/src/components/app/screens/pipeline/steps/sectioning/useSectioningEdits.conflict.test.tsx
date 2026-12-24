@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
+import type { ReactNode } from "react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { PageDetail } from "@/api/client"
+
+vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ i18n: { locale: "en" }, t: (strings: TemplateStringsArray) => strings.join("") }), Trans: ({ children }: { children: ReactNode }) => <>{children}</> }))
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: () => "" }))
+vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSave: () => {}, PendingChip: () => null }))
+vi.mock("@/hooks/use-downstream-with-output", () => ({ useDownstreamWithOutput: () => [] }))
+
+const { api, ApiError } = await import("@/api/client")
+const { pageQueryOptions } = await import("@/hooks/use-pages")
+const { useSectioningEdits } = await import("./useSectioningEdits")
+
+const section = (sectionId: string, sectionType: string, isPruned = false) => ({ sectionId, sectionType, isPruned, nodes: [], backgroundColor: "", textColor: "", pageNumber: 1 })
+const pageAt = (version: number, sections: ReturnType<typeof section>[]) =>
+  ({ pageId: "pg001", pageNumber: 1, versions: { sectioning: version }, sectioningTree: { reasoning: "", sections } }) as unknown as PageDetail
+
+let book: PageDetail
+const inBook = () => book.sectioningTree!.sections.map((entry) => `${entry.sectionType}${entry.isPruned ? " out" : ""}`)
+
+beforeEach(() => {
+  vi.spyOn(api, "getPage").mockImplementation(async () => book)
+  vi.spyOn(api, "updateSectioning").mockImplementation((async (_label: string, _page: string, body: { baseVersion: number; sections: ReturnType<typeof section>[] }) => {
+    if (body.baseVersion !== book.versions.sectioning) throw new ApiError("The page changed", 409)
+    book = pageAt(body.baseVersion + 1, body.sections)
+    return { version: body.baseVersion + 1 }
+  }) as never)
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+function setup() {
+  const before = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  client.setQueryData(pageQueryOptions("raven", "pg001").queryKey, before)
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  return renderHook(
+    () => {
+      const { data } = useQuery(pageQueryOptions("raven", "pg001"))
+      return useSectioningEdits("raven", "pg001", data ?? before, { autoSave: true })
+    },
+    { wrapper },
+  )
+}
+
+it("keeps someone else's change to another part when the person tries again", async () => {
+  book = pageAt(5, [section("s1", "text"), section("s2", "credits")])
+  const { result } = setup()
+  act(() => result.current.changeSection(section("s1", "cover") as never, { now: true }))
+  await waitFor(() => expect(result.current.canRetry).toBe(true))
+  expect(result.current.conflict).toBeNull()
+  act(() => result.current.saveNow())
+  await waitFor(() => expect(inBook()).toEqual(["cover", "credits"]))
+})
+
+it("asks which to keep when both changed the same part", async () => {
+  book = pageAt(5, [section("s1", "credits"), section("s2", "text")])
+  const { result } = setup()
+  act(() => result.current.changeSection(section("s1", "cover") as never, { now: true }))
+  await waitFor(() => expect(result.current.conflict).not.toBeNull())
+  act(() => result.current.conflict?.resolve("draft"))
+  await waitFor(() => expect(inBook()).toEqual(["cover", "text"]))
+  expect(result.current.conflict).toBeNull()
+})
+
+it("loads the latest values and still saves what did not overlap", async () => {
+  book = pageAt(5, [section("s1", "credits"), section("s2", "text")])
+  const { result } = setup()
+  act(() => result.current.changeSection(section("s1", "cover", true) as never, { now: true }))
+  await waitFor(() => expect(result.current.conflict).not.toBeNull())
+  act(() => result.current.conflict?.resolve("latest"))
+  await waitFor(() => expect(inBook()).toEqual(["credits out", "text"]))
+})

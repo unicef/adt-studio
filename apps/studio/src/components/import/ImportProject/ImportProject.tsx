@@ -8,6 +8,7 @@ import { ImportReview, type ImportState } from "@/components/import/ImportReview
 import { UnreadableReview } from "@/components/import/ImportReview/UnreadableReview"
 import { FileDropOverlay, useFileDropZone } from "@/components/ui/file-drop-overlay"
 import { cn, isZipFile } from "@/lib/utils"
+import { bookRoute } from "@/components/app/use-open-book"
 import { useImportAdtProject, useImportBook } from "@/hooks/use-books"
 import { useFriendlyArchiveError } from "@/hooks/use-archive-error"
 import { api, apiErrorStatus, isAdtBundleImportPreview, isPartImportPreview, unreadableAdtDetails } from "@/api/client"
@@ -108,10 +109,7 @@ export function ImportProject() {
     [handleAccept, importPending],
   )
 
-  const openBook = useCallback((book: { label: string }) => navigate({
-    to: "/books/$label/$step",
-    params: { label: book.label, step: "book" },
-  }), [navigate])
+  const openBook = useCallback((book: { label: string }) => navigate(bookRoute(book.label)), [navigate])
 
   const handleImport = useCallback(() => {
     if (importPending || !zipFile || !preview) return

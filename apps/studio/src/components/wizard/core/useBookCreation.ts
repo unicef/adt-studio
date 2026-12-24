@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { api } from "@/api/client"
+import { bookRoute } from "@/components/app/use-open-book"
 import { useApiKey } from "@/hooks/use-api-key"
 import { useCreateBook } from "@/hooks/use-books"
 import { buildConfigOverrides } from "./bookCreationConfig"
@@ -80,8 +81,11 @@ export function useBookCreation(): BookCreation {
     // When splitting, surface the Split & merge panel on the overview.
     if (values.scope === "split" && typeof window !== "undefined") {
       window.sessionStorage.setItem("adt:focus-parts", label)
+      // That panel is only on the classic overview.
+      navigate({ to: "/books/$label/$step", params: { label, step: "book" } })
+      return
     }
-    navigate({ to: "/books/$label/$step", params: { label, step: "book" } })
+    void navigate(bookRoute(label))
   }
 
   return { createBook, willExtract, startExtract, openBook }

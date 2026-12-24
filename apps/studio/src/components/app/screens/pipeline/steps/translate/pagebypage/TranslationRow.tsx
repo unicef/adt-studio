@@ -1,9 +1,10 @@
 import { useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { ItemState, reasonOf, type ItemStateCopy } from "../../shared/bookpage/ItemState"
-import { BusyWords, EditedWords, PlainText, SaveLine, StateLine, TextRow, useTypedHere, type SaveState } from "../../shared/bookpage/TextRow"
+import { BusyWords, ConflictLine, EditedWords, PlainText, SaveLine, StateLine, TextRow, useTypedHere } from "../../shared/bookpage/TextRow"
 import { isShortPair } from "../../shared/bookpage/shortPair"
 import { textName } from "../../shared/pagebypage/itemNames"
+import type { RowSave } from "../useTranslationSave"
 import type { StageReview } from "../../shared/review/useStageReview"
 import type { OutputStatus } from "@adt/types"
 import { isUntranslated, type TranslateRow } from "../translateState"
@@ -24,17 +25,18 @@ export interface TranslationRowProps {
   output: OutputStatus | undefined
   review: StageReview
   words: ItemStateCopy
-  save: SaveState
+  save: RowSave | undefined
   onSave: (row: TranslateRow, text: string) => void
   onUndo: (id: string) => void
   onRetry: (id: string) => void
+  onResolve: (id: string, choice: "draft" | "latest") => void
   locked: boolean
   lockedReason: string
   translateMissing: { run: () => void; disabled: boolean; reason?: string }
 }
 
 /** One text in Languages: the book's text in grey, its translation edited in place, and what it needs under it. */
-export function TranslationRow({ label, rowKey, row, index, count, language, edited, selected, onSelect, output, review, words, save, onSave, onUndo, onRetry, locked, lockedReason, translateMissing }: TranslationRowProps) {
+export function TranslationRow({ label, rowKey, row, index, count, language, edited, selected, onSelect, output, review, words, save, onSave, onUndo, onRetry, onResolve, locked, lockedReason, translateMissing }: TranslationRowProps) {
   const { t, i18n } = useLingui()
   const { focused, setFocused, holdLine } = useTypedHere(selected)
   const [changed, setChanged] = useState(false)
@@ -55,7 +57,8 @@ export function TranslationRow({ label, rowKey, row, index, count, language, edi
     )
   // What was typed isn't saved yet: the reason and its buttons are about the saved text, and come back after it.
   else if (focused && changed) footer = <StateLine>{t`Saves when you click away · Esc undoes typing`}</StateLine>
-  else if (save) footer = <SaveLine state={save} onUndo={() => onUndo(row.id)} onRetry={() => onRetry(row.id)} />
+  else if (save?.conflict) footer = <ConflictLine latest={save.previous} onResolve={(choice) => onResolve(row.id, choice)} />
+  else if (save) footer = <SaveLine state={save.state} onUndo={() => onUndo(row.id)} onRetry={() => onRetry(row.id)} />
   else if (reason || (output?.manual && !focused))
     footer = (
       <ItemState
@@ -89,14 +92,15 @@ export function TranslationRow({ label, rowKey, row, index, count, language, edi
       footer={footer}
     >
       <PlainText
-        value={row.target}
+        // While a clash is open the box keeps what the person wrote.
+        value={save?.conflict ? save.text : row.target}
         onCommit={(next) => onSave(row, next)}
         onFocusChange={setFocused}
         onChangedChange={setChanged}
         ariaLabel={t`Translation of ${name}`}
         placeholder={t`Not translated yet`}
-        disabled={locked || row.readOnly}
-        disabledReason={lockedReason}
+        disabled={locked || row.readOnly || !!save?.conflict}
+        disabledReason={save?.conflict ? t`Resolve conflicting edits before saving` : lockedReason}
         lang={language}
       />
     </TextRow>

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { PAGE_CARD } from "../../../shared/page-view/layout"
 import { PageDetailSheet } from "../../../shared/page-inspector/PageDetailSheet"
 import { PageCanvas } from "../parts/PageCanvas"
-import { AiReadBlock, PartsVersion } from "../parts/PartsHead"
+import { AiReadBlock, PartsAuthorship, PartsVersion } from "../parts/PartsHead"
 import { PartDecision, SECTION_LABEL } from "../parts/PartDecision"
 import { PartCheckBar } from "../parts/PartCheckBar"
 import { BlockList } from "../parts/BlockList"
@@ -59,6 +59,7 @@ export function BookPreview(props: PartsViewProps) {
             <PartsVersion label={label} page={page} data={data} />
           </span>
         </header>
+        <PartsAuthorship label={label} page={page} data={data} />
         {/* Up to 1920 the source page takes the column's free height (the AI block is short), so nothing is left blank.
             From 2560 it keeps its own shape at the top and the page's text fills the rest (SF17). */}
         <div className={cn("relative min-h-[120px]", huge ? "max-h-[55%] shrink-0" : "flex-1")} style={huge && size ? { aspectRatio: `${size.w} / ${size.h}` } : undefined}>

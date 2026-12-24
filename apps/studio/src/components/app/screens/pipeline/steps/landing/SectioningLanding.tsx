@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, type ReactNode } from "react"
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { StepLandingShell } from "./StepLandingShell"
 import { useLandingRunGate } from "./useLandingRunGate"
@@ -15,6 +15,7 @@ import { useSplitStatus } from "@/hooks/use-parts"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
+import { useSectioningModeConfirmation } from "@/hooks/use-sectioning-mode-confirmation"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { SectioningModeVisual } from "@/components/pipeline/stages/sectioning/components/SectioningModeVisual"
 import { resolveSectioningStartStage } from "@/components/pipeline/stages/sectioning/SectioningLandingPage.helpers"
@@ -67,17 +68,25 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
   useEffect(() => {
     if (!activeConfigData) return
     const m = activeConfigData.merged as Record<string, unknown>
-    if (m.page_sectioning && typeof m.page_sectioning === "object") {
-      const ps = m.page_sectioning as Record<string, unknown>
-      if (ps.mode === "page" || ps.mode === "dynamic") setSectioningMode(ps.mode)
-    }
+    // Any other stored mode runs as Dynamic, so that is what it shows (as develop).
+    setSectioningMode((m.page_sectioning as { mode?: unknown } | undefined)?.mode === "page" ? "page" : "dynamic")
     setGenerateActivities(m.generate_activities !== false)
   }, [activeConfigData])
 
+  // Develop's question before the mode of a book that already has parts is changed. It opens after the click, so the
+  // save reads the config as it is once confirmed.
+  const persistRef = useRef(persist)
+  persistRef.current = persist
+  const configRef = useRef(bookConfigData)
+  configRef.current = bookConfigData
+  const modeConfirmation = useSectioningModeConfirmation(bookLabel, !bookConfigData)
   const handleModeChange = (value: SectioningModeKey) => {
-    setSectioningMode(value)
-    const existingPS = (bookConfigData?.config?.page_sectioning ?? {}) as Record<string, unknown>
-    persist({ page_sectioning: { ...existingPS, mode: value } })
+    if (value === sectioningMode) return
+    modeConfirmation.request(value, () => {
+      setSectioningMode(value)
+      const existingPS = (configRef.current?.config?.page_sectioning ?? {}) as Record<string, unknown>
+      persistRef.current({ page_sectioning: { ...existingPS, mode: value } })
+    })
   }
 
   const handleActivityDetectionChange = (next: boolean) => {
@@ -180,12 +189,13 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
           }
         >
           <SegmentedControl
-            options={modeOptions}
+            options={modeOptions.map((option) => ({ ...option, disabled: modeConfirmation.busy }))}
             value={sectioningMode}
             onValueChange={handleModeChange}
           />
         </SettingsField>
       </SettingsCard>
+      {modeConfirmation.dialog}
 
       <ToggleCard
         title={<Trans>Activity Detection</Trans>}

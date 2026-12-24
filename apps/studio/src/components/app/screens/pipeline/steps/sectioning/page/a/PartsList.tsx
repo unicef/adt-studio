@@ -6,7 +6,7 @@ import { HelpButton } from "../../../shared/oldgrid/OldGridStatusLine"
 import { OutlineLegend, PageCanvas, PART_PAGE_ZOOM } from "../parts/PageCanvas"
 import { Outlines } from "../parts/Outlines"
 import { partAreas } from "../parts/areas"
-import { AiReadBlock, AiReadLink, PartsHead, PartsVersion } from "../parts/PartsHead"
+import { AiReadBlock, AiReadLink, PartsAuthorship, PartsHead, PartsVersion } from "../parts/PartsHead"
 import { PartDecision, QuestionsHead, SECTION_LABEL } from "../parts/PartDecision"
 import { PartCheckBar } from "../parts/PartCheckBar"
 import { usePartMenu } from "../parts/partMenu"
@@ -44,6 +44,7 @@ export function PartsList(props: PartsViewProps) {
             {!wide && <AiReadLink data={data} reasoning={page.sectioningTree?.reasoning} short={width === "compact"} />}
             <PartsVersion label={label} page={page} data={data} />
           </PartsHead>
+          <PartsAuthorship label={label} page={page} data={data} />
           {data.questions.length > 0 && (
             <div className="flex shrink-0 flex-col gap-2">
               <QuestionsHead data={data} short={width === "compact"} />

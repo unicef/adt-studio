@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import { api, ApiError, type TocEntry, type TocGenerationOutput } from "@/api/client"
+import { api, type TocEntry, type TocGenerationOutput } from "@/api/client"
+import { rebaseTocDraft } from "@/lib/rebase-toc-draft"
 import { useDocumentEdits } from "../shared/useDocumentEdits"
 import { clampLevel, entryKey, getEntries, sameEntry, setEntries } from "./tocRows"
 
@@ -12,19 +13,16 @@ export function useTocEdits(label: string, doc: TocGenerationOutput | null | und
   const { t } = useLingui()
   const queryClient = useQueryClient()
   // Edit guard: the table of contents' version when the first edit was made (useDocumentEdits captures it). The
-  // server rejects a save made against an older one (409); the bar shows the error and Discard shows the newer one.
+  // server rejects a save made against an older one (409).
   const guard = useMemo(() => ({ baseVersion: doc?.version ?? 0 }), [doc?.version])
-  const save = useCallback(
-    async (next: TocGenerationOutput, saveGuard: { baseVersion: number }) => {
-      try {
-        return await api.updateToc(label, { ...next, ...saveGuard })
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: ["books", label, "toc"] })
-        throw error
-      }
-    },
-    [label, queryClient],
-  )
+  const save = useCallback((next: TocGenerationOutput, saveGuard: { baseVersion: number }) => api.updateToc(label, { ...next, ...saveGuard }), [label])
+  // A rejected save (409): the edits move onto what the book has now, or ask which side to keep (develop's TocView).
+  const reload = useCallback(async () => {
+    const latest = await api.getToc(label)
+    if (!latest) throw new Error(t`Saved content is unavailable; your draft is retained`)
+    queryClient.setQueryData(["books", label, "toc"], latest)
+    return { doc: latest, guard: { baseVersion: latest.version ?? 0 } }
+  }, [label, queryClient, t])
   const afterSave = useCallback(
     () =>
       Promise.all([
@@ -50,6 +48,8 @@ export function useTocEdits(label: string, doc: TocGenerationOutput | null | und
     save,
     acknowledge: acknowledgeVersion,
     afterSave,
+    reload,
+    rebase: rebaseTocDraft,
     locked,
     lockedReason: t`Wait for the table of contents to finish generating.`,
     accent,

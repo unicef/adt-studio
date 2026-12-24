@@ -4,8 +4,11 @@ import { ChevronDown, Shapes, Sparkles } from "lucide-react"
 import { FOCUS_RING_CLASSES } from "@/components/ui/segmented-control"
 import type { PageDetail } from "@/api/client"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { AuthorshipBadge } from "@/components/pipeline/components/AuthorshipBadge"
+import { RevertSectioningEdits } from "@/components/pipeline/stages/sectioning/RevertSectioningEdits"
 import { VersionPicker } from "@/components/pipeline/components/VersionPicker"
 import { cn } from "@/lib/utils"
+import { useRestoreLock } from "../../../shared/RestoreLock"
 import type { PartsPage } from "../usePartsPage"
 import { usePartWords } from "../partWords"
 
@@ -15,6 +18,7 @@ const NOOP = () => undefined
 /** `v1 ▾`: the page's sectioning versions (design §1.4), as Extract has for its pictures. */
 export function PartsVersion({ label, page, data }: { label: string; page: PageDetail; data: PartsPage }) {
   const { t } = useLingui()
+  const onRestoringChange = useRestoreLock()
   const version = page.versions.sectioning
   if (version == null) return null
   return (
@@ -27,10 +31,36 @@ export function PartsVersion({ label, page, data }: { label: string; page: PageD
       bookLabel={label}
       renderSaveBar={false}
       onRestored={NOOP}
+      onRestoringChange={onRestoringChange}
       onDiscard={NOOP}
       triggerClassName={PICKER_TRIGGER}
       triggerLabel={t`Parts version ${version}. Change version`}
     />
+  )
+}
+
+/** Develop's lasting mark on parts that are not the AI's ("Edited manually", "Legacy · protected"), with its way back to the AI's version. */
+export function PartsAuthorship({ label, page, data }: { label: string; page: PageDetail; data: PartsPage }) {
+  const { t } = useLingui()
+  const onRestoringChange = useRestoreLock()
+  const source = page.sectioningTree?.source
+  const version = page.versions.sectioning
+  if (!page.sectioningTree || source === "ai") return null
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-2" data-parts-authorship="">
+      <AuthorshipBadge source={source} />
+      {source === "manual" && version != null && (
+        <RevertSectioningEdits
+          key={`${label}:${page.pageId}:${version}`}
+          bookLabel={label}
+          pageId={page.pageId}
+          pageNumber={page.pageNumber}
+          currentVersion={version}
+          disabledReason={data.edits.dirty ? t`Save or discard your edits first` : data.edits.saving || data.edits.structuralBusy ? t`Please wait for the current operation to finish` : undefined}
+          onBusyChange={onRestoringChange ?? NOOP}
+        />
+      )}
+    </div>
   )
 }
 

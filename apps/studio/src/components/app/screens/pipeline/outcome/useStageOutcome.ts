@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useProviderCredentials } from "@/hooks/use-provider-credentials"
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
-import { CirclePlay, FileText, KeyRound, ListFilter, Lock, RotateCcw, SearchX, Settings, ArrowRight, Hourglass } from "lucide-react"
+import { CirclePlay, FileText, KeyRound, ListFilter, Lock, RotateCcw, SearchX, Settings, TriangleAlert, ArrowRight, Hourglass } from "lucide-react"
 import { PIPELINE, STAGE_BY_NAME, type StageName } from "@adt/types"
 import { useAnnouncer } from "@/components/a11y/LiveRegionAnnouncer"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
@@ -22,6 +22,7 @@ import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/
 import { useKeptSections } from "@/components/app/screens/pipeline/steps/landing/book-canvas/useKeptSections"
 import { useStageError } from "@/components/app/screens/pipeline/steps/shared/RunErrorNotice"
 import type { ProblemPage, ProblemStage } from "@/components/app/screens/pipeline/steps/shared/problems/useDescribeProblem"
+import { describeStepWarning } from "@/lib/step-warnings"
 import { countText } from "@/components/app/screens/pipeline/runs/view/stepCopy"
 import { useRunHeld } from "@/components/app/screens/pipeline/runs/view/useRunHold"
 import type { PageSummaryItem } from "@/api/client"
@@ -110,7 +111,7 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
   const { t, i18n } = useLingui()
   const on = enabled
   const nav = usePipelineNavigation(label)
-  const { stageState, stepState } = useBookRun()
+  const { stageState, stepState, stepWarnings } = useBookRun()
   // The polled run status is not on the context; read it from the step-status cache (kept fresh by useBookRun).
   const statusData = useQueryClient().getQueryData<{ runStatus?: string }>(["books", label, "step-status"])
   const runStatus = statusData?.runStatus
@@ -308,6 +309,33 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
           },
         })
       }
+    }
+  }
+
+  // A finished stage whose steps left a warning (develop's "Completed with a warning"): what it says, with the
+  // pages and the provider's words behind Details. With nothing found, the empty outcome carries it instead.
+  if (on && !active && state === "done") {
+    const texts = (STAGE_BY_NAME[stageStateKey(slug) as StageName]?.steps ?? []).flatMap((step) => stepWarnings(step.name)).map((warning) => describeStepWarning(warning, i18n))
+    if (texts.length > 0) {
+      const full = texts.map((text) => [text.summary, ...text.details, ...text.technical.map((technical) => t`Technical details: ${technical}`)].join("\n")).join("\n\n")
+      const more = texts.length > 1 || texts[0].details.length > 0 || texts[0].technical.length > 0
+      const nothing = list.find((item) => item.kind === "nothing")
+      if (nothing) nothing.details = full
+      else if (hasOutput)
+        list.push({
+          slug,
+          kind: "warning",
+          tone: "attention",
+          icon: TriangleAlert,
+          title: t`Completed with a warning`,
+          body: texts.map((text) => text.summary).join(" "),
+          action: null,
+          extras: [],
+          details: more ? full : null,
+          pages: [],
+          items: 0,
+          fresh: false,
+        })
     }
   }
 

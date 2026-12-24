@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import { api, ApiError, type QuizOption, type QuizzesResponse } from "@/api/client"
+import { api, type QuizOption, type QuizzesResponse } from "@/api/client"
 import { useDocumentEdits } from "../shared/useDocumentEdits"
 import { inDocOrder } from "./quizPages"
 import { getQuizzes, quizKey, sameQuiz, setQuizzes, withOption, type QuizDoc, type QuizRow } from "./quizRows"
@@ -15,19 +15,16 @@ export function useQuizEdits(label: string, data: QuizzesResponse | undefined, l
   const { t } = useLingui()
   const queryClient = useQueryClient()
   // Edit guard: the quizzes' version when the first edit was made (useDocumentEdits captures it). The server rejects
-  // a save made against an older one (409); the bar shows the error and Discard shows the newer one.
+  // a save made against an older one (409).
   const guard = useMemo(() => ({ baseVersion: data?.version ?? 0 }), [data?.version])
-  const save = useCallback(
-    async (next: QuizDoc, saveGuard: { baseVersion: number }) => {
-      try {
-        return await api.updateQuizzes(label, { ...next, ...saveGuard })
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: ["books", label, "quizzes"] })
-        throw error
-      }
-    },
-    [label, queryClient],
-  )
+  const save = useCallback((next: QuizDoc, saveGuard: { baseVersion: number }) => api.updateQuizzes(label, { ...next, ...saveGuard }), [label])
+  // A rejected save (409): the edits move onto what the book has now, or ask which side to keep (develop's QuizzesView).
+  const reload = useCallback(async () => {
+    const latest = await api.getQuizzes(label)
+    if (!latest?.quizzes) throw new Error(t`Saved content is unavailable; your draft is retained`)
+    queryClient.setQueryData(["books", label, "quizzes"], latest)
+    return { doc: latest.quizzes as QuizDoc, guard: { baseVersion: latest.version ?? 0 } }
+  }, [label, queryClient, t])
   const afterSave = useCallback(
     () =>
       Promise.all([
@@ -53,6 +50,7 @@ export function useQuizEdits(label: string, data: QuizzesResponse | undefined, l
     save,
     acknowledge: acknowledgeVersion,
     afterSave,
+    reload,
     locked,
     lockedReason: t`Wait for the quizzes to finish generating.`,
     accent,

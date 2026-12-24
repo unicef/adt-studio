@@ -31,6 +31,7 @@ const { FloatingSaveProvider, useFloatingSaveDirtyEntries, useFloatingSaveLeaveA
   "@/components/pipeline/components/floating-save"
 )
 const { useDocumentEdits } = await import("./useDocumentEdits")
+const { ApiError } = await import("@/api/client")
 const { createDraftStore } = await import("./pageview/draftStore")
 
 interface Term {
@@ -216,6 +217,103 @@ describe("useDocumentEdits", () => {
         await result.current.save()
       })
       expect(save).toHaveBeenLastCalledWith(expect.anything(), { baseVersion: 2 })
+    })
+  })
+
+  describe("save conflicts", () => {
+    const rejected = () => new ApiError("This page changed", 409)
+    /** A book someone else has saved: every save against an older version is rejected, and `reload` shows theirs. */
+    function setupBook(theirs: Doc, options: { manualSave?: boolean; autoSave?: boolean } = {}) {
+      const book = { doc: base }
+      const save = vi.fn(async (next: Doc, guard: { baseVersion: number }) => {
+        if (guard.baseVersion !== book.doc.version) throw rejected()
+        book.doc = { ...next, version: book.doc.version + 1 }
+        return { version: book.doc.version }
+      })
+      const wrapper = ({ children }: { children: React.ReactNode }) => <FloatingSaveProvider>{children}</FloatingSaveProvider>
+      const hook = renderHook(
+        () => {
+          const [doc, setDoc] = React.useState(base)
+          return useDocumentEdits({
+            id: "quizzes",
+            stage: "quizzes",
+            doc,
+            versionKey: String(doc.version),
+            getItems,
+            setItems,
+            keyOf,
+            noun: { one: "term", other: "terms" },
+            guard: { baseVersion: doc.version },
+            save,
+            acknowledge: (guard: { baseVersion: number }, result: { version: number }) => ({ ...guard, baseVersion: result.version }),
+            reload: async () => {
+              setDoc(book.doc)
+              return { doc: book.doc, guard: { baseVersion: book.doc.version } }
+            },
+            ...options,
+          })
+        },
+        { wrapper },
+      )
+      book.doc = theirs
+      return { ...hook, save, book }
+    }
+
+    it("saves on top of someone else's save when nothing overlaps", async () => {
+      const { result, book, save } = setupBook({ version: 5, items: [{ id: "a", word: "alpha" }, { id: "b", word: "theirs" }] }, { autoSave: true })
+      act(() => result.current.update("a", { word: "mine" }))
+      await waitFor(() => expect(book.doc.version).toBe(6))
+      expect(book.doc.items).toEqual([{ id: "a", word: "mine" }, { id: "b", word: "theirs" }])
+      expect(save).toHaveBeenCalledTimes(2)
+      expect(result.current.conflict).toBeNull()
+      expect(result.current.saveError).toBeNull()
+    })
+
+    it("waits for the person where both changed the same value, then saves their choice", async () => {
+      const { result, book, save } = setupBook({ version: 5, items: [{ id: "a", word: "theirs" }, { id: "b", word: "theirs too" }] }, { autoSave: true })
+      act(() => result.current.update("a", { word: "mine" }))
+      await waitFor(() => expect(result.current.conflict).not.toBeNull())
+      expect(result.current.items[0].word).toBe("mine")
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(save).toHaveBeenCalledOnce()
+      act(() => result.current.conflict?.resolve("draft"))
+      await waitFor(() => expect(book.doc.version).toBe(6))
+      expect(book.doc.items).toEqual([{ id: "a", word: "mine" }, { id: "b", word: "theirs too" }])
+    })
+
+    it("loads the latest values and keeps the edits that did not overlap", async () => {
+      const { result, book } = setupBook({ version: 5, items: [{ id: "a", word: "theirs" }, { id: "b", word: "beta" }] }, { autoSave: true })
+      act(() => {
+        result.current.update("a", { word: "mine" })
+        result.current.update("b", { word: "mine too" })
+      })
+      await waitFor(() => expect(result.current.conflict).not.toBeNull())
+      act(() => result.current.conflict?.resolve("latest"))
+      await waitFor(() => expect(book.doc.version).toBe(6))
+      expect(book.doc.items).toEqual([{ id: "a", word: "theirs" }, { id: "b", word: "mine too" }])
+    })
+
+    it("a screen with a Save button keeps the message and saves on the next press", async () => {
+      const { result, book } = setupBook({ version: 5, items: [{ id: "a", word: "alpha" }, { id: "b", word: "theirs" }] }, { manualSave: true })
+      act(() => result.current.update("a", { word: "mine" }))
+      await act(async () => {
+        await expect(result.current.save()).rejects.toThrow("This page changed")
+      })
+      expect(result.current.dirty).toBe(true)
+      await act(async () => {
+        await result.current.save()
+      })
+      expect(book.doc.items).toEqual([{ id: "a", word: "mine" }, { id: "b", word: "theirs" }])
+    })
+
+    it("does not try forever when the rejection is not about a newer version", async () => {
+      const { result, save } = setupBook(base, { autoSave: true })
+      save.mockRejectedValue(rejected())
+      act(() => result.current.update("a", { word: "mine" }))
+      await waitFor(() => expect(result.current.saveError).not.toBeNull())
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(save).toHaveBeenCalledOnce()
+      expect(result.current.items[0].word).toBe("mine")
     })
   })
 

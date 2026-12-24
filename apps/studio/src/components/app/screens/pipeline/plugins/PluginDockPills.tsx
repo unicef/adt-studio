@@ -42,7 +42,8 @@ export function PluginDockPills({
   const staleness = useStoryboardStaleness(bookLabel ?? "", usePipelineState(bookLabel ?? "").pages);
   const storyboard = {
     active: onStoryboard,
-    locked: stageState("sectioning") !== "done",
+    // An imported book has no Sectioning to wait for: its storyboard is the imported HTML.
+    locked: stageState("sectioning") !== "done" && !foundations.some((item) => item.slug === "sectioning" && item.notNeeded),
     done: boardState === "done" && !(simulating && sbSim === "building"),
     state: boardState,
     status: (simulating && sbSim !== "setupfail" && sbSim !== "outdated"

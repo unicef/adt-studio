@@ -6,6 +6,7 @@ import {
 } from "@/components/pipeline/components/VersionPicker"
 import type { VersionDiffDescriptor } from "@/components/pipeline/components/VersionCompareDialog"
 import { useRestoreConfirm } from "./useRestoreConfirm"
+import { useRestoreLock } from "./RestoreLock"
 
 const NOOP = () => undefined
 
@@ -45,6 +46,7 @@ export const StepVersionPicker = memo(function StepVersionPicker({
   pending = false,
 }: StepVersionPickerProps) {
   const { confirmRestore, dialog } = useRestoreConfirm(dirty)
+  const onRestoringChange = useRestoreLock()
   if (pending && (historyVersion ?? currentVersion) == null)
     return (
       <span aria-hidden className={`invisible flex items-center gap-0.5 rounded px-1.5 py-0.5 ${triggerClassName ?? ""}`}>
@@ -64,6 +66,7 @@ export const StepVersionPicker = memo(function StepVersionPicker({
         dirty={dirty}
         renderSaveBar={false}
         onRestored={onRestored}
+        onRestoringChange={onRestoringChange}
         onDiscard={onRestored}
         confirmRestore={confirmRestore}
         triggerClassName={triggerClassName}

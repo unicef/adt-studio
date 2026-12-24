@@ -15,7 +15,7 @@ export function useTranslationSaveSource(save: TranslationSave): SaveSource {
     }
   }, [save.rows])
   const saving = [...save.rows.values()].some((row) => row.state === "saving")
-  const failedId = [...save.rows.entries()].find(([, row]) => row.state === "failed")?.[0] ?? null
+  const failedId = [...save.rows.entries()].find(([, row]) => row.state === "failed" && !row.conflict)?.[0] ?? null
   const { undo, retry } = save
   const lastChange = useMemo(
     () => (lastSaved && save.rows.get(lastSaved.id)?.state === "saved" ? { at: lastSaved.at, kind: "saved" as const, undo: () => undo(lastSaved.id) } : null),

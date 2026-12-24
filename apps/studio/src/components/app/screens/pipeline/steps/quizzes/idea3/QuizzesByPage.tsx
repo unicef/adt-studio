@@ -1,3 +1,4 @@
+import { DraftConflict } from "@/components/pipeline/components/DraftConflict"
 import { SourceGenerationNotice } from "@/components/pipeline/components/SourceGenerationNotice"
 import { useCallback, useMemo, useState } from "react"
 import { Plus, RefreshCw } from "lucide-react"
@@ -184,6 +185,7 @@ export function QuizzesByPage({
         ),
         notice: (
           <>
+          {edits.conflict && <DraftConflict error={edits.saveError?.message ?? null} paths={edits.conflict.paths} onResolve={edits.conflict.resolve} />}
           {/* E3 (board card 12): develop's "Generated before your latest edits" with Re-run / Keep existing content. */}
           <SourceGenerationNotice bookLabel={label} stage="quizzes" follow={false} look="band" />
           <ResultsStatusRow

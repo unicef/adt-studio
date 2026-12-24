@@ -9,6 +9,7 @@ import { FOUNDATIONS, PLUGINS, type DockEntry, type DockSlug } from "./plugins"
 import { STEP_PREREQ, isStepLocked, type StageEvidence } from "./stepPrereq"
 import { simPending, simState, useBookSimFor } from "@/components/app/lab/bookSim"
 import { withRememberedStates } from "./stageMemory"
+import { isStageNotNeeded } from "./notNeeded"
 
 export type DockState = "done" | "running" | "queued" | "error" | "ready" | "locked"
 
@@ -16,6 +17,8 @@ export interface DockItem extends DockEntry {
   state: DockState
   pending: number
   lockedBy?: string
+  /** The book came from an exported ADT, which already has what this step makes. */
+  notNeeded?: boolean
 }
 
 export interface PipelinePage extends PageSummaryItem {
@@ -131,6 +134,7 @@ export function usePipelineState(label: string): PipelineState {
         state,
         pending: state === "done" ? simPending(bookSim, item.slug) ?? pendingFor(item.slug) : 0,
         lockedBy: locked ? STEP_PREREQ[item.slug] ?? undefined : undefined,
+        notNeeded: isStageNotNeeded(book, item.slug) || undefined,
       }
     }
 

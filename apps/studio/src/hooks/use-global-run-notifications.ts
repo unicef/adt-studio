@@ -4,6 +4,7 @@ import { i18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import { toast } from "@/components/ui/sonner"
 import { BASE_URL } from "@/api/client"
+import { bookRoute } from "@/components/app/use-open-book"
 import { isElectron } from "@/lib/utils"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { STAGES } from "@/components/pipeline/stage-config"
@@ -106,10 +107,7 @@ export function useGlobalRunNotifications(): void {
         ? {
             label: i18n._(msg`View`),
             onClick: () =>
-              navigateRef.current({
-                to: "/books/$label/$step",
-                params: { label, step: stage },
-              }),
+              navigateRef.current(bookRoute(label, stage)),
           }
         : undefined
 
@@ -236,19 +234,18 @@ export function useGlobalRunNotifications(): void {
 
     return notifications.onActivated(({ label, stage }) => {
       if (!STAGES.some((s) => s.slug === stage)) return
-      navigateRef.current({
-        to: "/books/$label/$step",
-        params: { label, step: stage },
-      })
+      navigateRef.current(bookRoute(label, stage))
     })
   }, [])
 }
 
 function parseBookRoute(pathname: string): { label?: string; step?: string } {
-  const match = pathname.match(/^\/books\/([^/]+)(?:\/([^/]+))?/)
+  const match = pathname.match(/^\/(books|pipeline)\/([^/]+)(?:\/([^/]+))?/)
   if (!match) return {}
+  const step = match[3] ? decodeURIComponent(match[3]) : undefined
   return {
-    label: decodeURIComponent(match[1]),
-    step: match[2] ? decodeURIComponent(match[2]) : undefined,
+    label: decodeURIComponent(match[2]),
+    // The new pipeline's Storyboard is the book's own address and its pages'.
+    step: match[1] === "pipeline" && (!step || step === "pages") ? "storyboard" : step,
   }
 }

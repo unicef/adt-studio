@@ -43,6 +43,11 @@ export function usesAi(slug: string): boolean {
   return !NO_AI_STAGES.has(slug)
 }
 
+/** Stages that run on the book's text provider (Extract's picture check and book details too). Read aloud has its own. */
+export function runsOnTextProvider(slug: string): boolean {
+  return slug === "extract" || (usesAi(slug) && slug !== "speech")
+}
+
 /** F18: the "What happens next" footer of each not-run screen — what the stage makes and where to review it. */
 export const WHAT_HAPPENS_NEXT: Partial<Record<string, MessageDescriptor>> = {
   extract: msg`Creates the book's pages, with their text and pictures. You review them here, page by page, after the run.`,

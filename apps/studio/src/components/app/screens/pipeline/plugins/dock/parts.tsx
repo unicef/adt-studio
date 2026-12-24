@@ -16,8 +16,9 @@ const STATUS_TEXT = {
 
 export function Status({ item }: { item: DockItem }) {
   const { t } = useLingui()
-  const [label, dot, kind, spin] =
-    item.state === "running" || item.state === "queued"
+  const [label, dot, kind, spin] = item.notNeeded
+    ? [t`Not needed`, "bg-zinc-300 dark:bg-zinc-600", "quiet" as const, false]
+    : item.state === "running" || item.state === "queued"
       ? [t`Running`, "bg-sky-500", "running" as const, true]
       : item.state === "error"
         ? [t`Failed`, "bg-red-500", "error" as const, false]

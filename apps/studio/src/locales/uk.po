@@ -1993,6 +1993,10 @@ msgid "{providerKey, select, other {{name} refused the saved API key, so extract
 msgstr "{providerKey, select, other {Постачальник {name} відхилив збережений ключ API, тому видобування та інші етапи з ШІ не працюватимуть. Оновіть ключ або налаштуйте книгу зараз, а ключ виправте пізніше.}}"
 
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
+msgid "{providerKey, select, other {{providerName} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
+msgstr "{providerKey, select, other {Постачальник {providerName} відхилив збережений ключ API, тому згенерувати озвучення не вдасться. Оновіть його в розділі «Налаштування → Постачальники ШІ».}}"
+
+#. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{selectedProviderLabel} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
 msgstr "{providerKey, select, other {Постачальник {selectedProviderLabel} відхилив збережений ключ API, тому згенерувати озвучення не вдасться. Оновіть його в розділі «Налаштування → Постачальники ШІ».}}"
 
@@ -2024,6 +2028,10 @@ msgstr "{providerKey, select, other {Ваш ключ {name} відхилено, 
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {Your {name} key was rejected}}"
 msgstr "{providerKey, select, other {Ваш ключ {name} відхилено}}"
+
+#. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
+msgid "{providerKey, select, other {Your {rejectedName} key was rejected}}"
+msgstr "{providerKey, select, other {Ваш ключ {rejectedName} відхилено}}"
 
 msgid "{pruned} left out"
 msgstr "{pruned} виключено"
@@ -2378,6 +2386,9 @@ msgstr "{usedCount} із {0}"
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# коментар чекає} few {# коментарі чекають} many {# коментарів чекає} other {# коментаря чекає}}"
+
+msgid "{waiting} comments waiting for you"
+msgstr "Коментарів, що чекають на вас: {waiting}"
 
 msgid "{waiting} still to review"
 msgstr "Ще переглянути: {waiting}"
@@ -14959,6 +14970,9 @@ msgstr "Ще невідома. Крок «Витяг» зчитує її з PDF.
 msgid "Not meaningful"
 msgstr "Не змістовне"
 
+msgid "not needed"
+msgstr "не потрібно"
+
 msgid "Not needed"
 msgstr "Не потрібно"
 
@@ -26460,9 +26474,6 @@ msgstr "Переглянути"
 
 msgid "View details"
 msgstr "Переглянути деталі"
-
-msgid "View diff"
-msgstr "Переглянути різницю"
 
 msgid "View HTML source"
 msgstr "Переглянути HTML-код"

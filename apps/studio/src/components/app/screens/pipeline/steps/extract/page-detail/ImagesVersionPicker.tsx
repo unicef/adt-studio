@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import type { PageDetail } from "@/api/client"
 import { cn } from "@/lib/utils"
 import { VersionPicker } from "@/components/pipeline/components/VersionPicker"
+import { useRestoreLock } from "../../shared/RestoreLock"
 import { extractedImageUrl, type ExtractImagesApi, type ImageClassData } from "../useExtractImages"
 
 export function ImagesVersionPicker({
@@ -20,6 +21,7 @@ export function ImagesVersionPicker({
   triggerLabel?: string
 }) {
   const { t } = useLingui()
+  const onRestoringChange = useRestoreLock()
   return (
     <VersionPicker
       step="image-filtering"
@@ -32,6 +34,7 @@ export function ImagesVersionPicker({
       pendingLabelKey={images.pendingLabelKey}
       pendingScope={{ page: pageId }}
       onRestored={images.discardChanges}
+      onRestoringChange={onRestoringChange}
       onSave={images.saveChanges}
       onDiscard={images.discardChanges}
       triggerClassName={triggerClassName}

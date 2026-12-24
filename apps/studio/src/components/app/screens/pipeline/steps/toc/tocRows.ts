@@ -25,3 +25,8 @@ export function entryPageIds(entry: TocEntry, sections: readonly TocSection[], p
   const pageId = pageNumber != null ? pageIdByNumber.get(pageNumber) : undefined
   return pageId ? [pageId] : []
 }
+
+/** Entries without an id, or sharing one: an edit can't be told which chapter it belongs to (develop's TocView). */
+export function hasAmbiguousEntries(doc: TocGenerationOutput | null | undefined): boolean {
+  return !!doc && (doc.entries.some((entry) => !entry.id) || new Set(doc.entries.map((entry) => entry.id)).size !== doc.entries.length)
+}

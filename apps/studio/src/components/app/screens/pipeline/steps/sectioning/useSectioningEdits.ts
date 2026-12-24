@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react/macro"
 import { Copy, Merge, Save, Scissors, Trash2 } from "lucide-react"
 import { pageQueryOptions } from "@/hooks/use-pages"
 import type { PageSectioningOutput, PageSectioningSection, StageName } from "@adt/types"
+import { rebaseSectioningDraft } from "@/components/pipeline/stages/sectioning/rebase-sectioning-draft"
 import { api, ApiError, type PageDetail } from "@/api/client"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
@@ -70,6 +71,8 @@ export interface SectioningEdits {
   dismissError: () => void
   /** Page view: a failed change can be tried again. */
   canRetry: boolean
+  /** Page view: someone else's save changed the same parts; nothing is saved until one side is picked (develop's words). */
+  conflict: { resolve: (choice: "draft" | "latest") => void } | null
   /** Page view, mode "apply": the changes waiting for Apply, or null. */
   drafts: SectioningDrafts | null
   /** Ask before an operation (the page view's own words), applying waiting changes first. */
@@ -138,6 +141,8 @@ export function useSectioningEdits(
   const [lastSnapshot, setLastSnapshot] = useState<{ at: number; before: PageSectioningSection[] } | null>(null)
   // Page view: a change that failed to save, kept so "Try again" can send it once more (the parts show the saved state).
   const [failedPending, setFailedPending] = useState<Record<string, PageSectioningSection> | null>(null)
+  // The same change with the newer save's values where both sides changed the same thing (null: nothing overlaps).
+  const [latestPending, setLatestPending] = useState<Record<string, PageSectioningSection> | null>(null)
   // A click (kind, in / out) saves at once; typing in the role tree waits for it to settle.
   const immediate = useRef(false)
   // Try again after a confirmed save: it was already confirmed.
@@ -160,9 +165,31 @@ export function useSectioningEdits(
   const displayedVersionRef = useRef(page.versions.sectioning ?? 0)
   displayedVersionRef.current = page.versions.sectioning ?? 0
   const editBaseRef = useRef<number | null>(null)
+  // The page those changes were made on: a rejected save is moved from it onto the newer one.
+  const editTreeRef = useRef<PageSectioningOutput | null>(null)
+  const displayedTreeRef = useRef(page.sectioningTree)
+  displayedTreeRef.current = page.sectioningTree
   const captureEditBase = useCallback(() => {
-    if (editBaseRef.current === null) editBaseRef.current = displayedVersionRef.current
+    if (editBaseRef.current !== null) return
+    editBaseRef.current = displayedVersionRef.current
+    editTreeRef.current = (displayedTreeRef.current ?? null) as PageSectioningOutput | null
   }, [])
+  /** Develop's rebase of a rejected change (409): what is left to save on the page as it is now, for either choice. */
+  const moveOntoLatest = useCallback(
+    async (pending: Record<string, PageSectioningSection>) => {
+      const base = editTreeRef.current
+      if (!base) return null
+      const latest = (await queryClient.fetchQuery({ ...pageQueryOptions(label, pageId), staleTime: 0 })).sectioningTree as PageSectioningOutput | null
+      if (!latest) return null
+      const draft = { ...base, sections: base.sections.map((section) => pending[section.sectionId] ?? section) }
+      const saved = new Map(latest.sections.map((section) => [section.sectionId, JSON.stringify(section)]))
+      const changed = (tree: PageSectioningOutput) =>
+        Object.fromEntries(tree.sections.filter((section) => saved.has(section.sectionId) && saved.get(section.sectionId) !== JSON.stringify(section)).map((section) => [section.sectionId, section]))
+      const mine = rebaseSectioningDraft(base, draft, latest)
+      return { mine: changed(mine.value), latest: mine.conflicts.length ? changed(rebaseSectioningDraft(base, draft, latest, "latest").value) : null }
+    },
+    [queryClient, label, pageId],
+  )
   // A rejected save (409): show the page as the book has it now, and let the next save start from that version.
   const onEditConflict = useCallback(
     (err: unknown) => {
@@ -186,6 +213,7 @@ export function useSectioningEdits(
     setLastSnapshot(null)
     setLastStructuralState(null)
     setFailedPending(null)
+    setLatestPending(null)
     setDraftHistory([])
   }
 
@@ -206,6 +234,7 @@ export function useSectioningEdits(
       setLastSnapshot(null)
       setLastStructuralState(null)
       setFailedPending(null)
+      setLatestPending(null)
       if (changeOptions?.now) immediate.current = true
       question.current = changeOptions?.question ?? null
       if (drafting) setDraftHistory((history) => [...history, pendingBySectionId])
@@ -261,12 +290,15 @@ export function useSectioningEdits(
         void queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
         invalidateStoryboardDependents(queryClient, label)
       } catch (err) {
+        const moved = autoSave && !drafting && err instanceof ApiError && err.status === 409 ? await moveOntoLatest(pendingBySectionId).catch(() => null) : null
         setSaveError(err instanceof Error ? err.message : t`Save failed`)
         onEditConflict(err)
         // Page view (saves on its own): the parts go back to the saved state and the change is kept for "Try again",
         // so nothing on screen claims a change the book does not have. Waiting changes (mode "apply") stay.
         if (autoSave && !drafting) {
-          setFailedPending(pendingBySectionId)
+          const left = moved ? moved.mine : pendingBySectionId
+          setFailedPending(Object.keys(left).length > 0 ? left : null)
+          setLatestPending(moved?.latest ?? null)
           editBaseRef.current = null
           setPendingBySectionId({})
         }
@@ -287,7 +319,7 @@ export function useSectioningEdits(
       },
     )
     return savePromise
-  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, t, autoSave, drafting, pendingBySectionId, onEditConflict])
+  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, t, autoSave, drafting, pendingBySectionId, onEditConflict, moveOntoLatest])
 
   // Saving resets the storyboard chain, so confirm first when completed
   // downstream stages would be lost — cancelling leaves the edits pending.
@@ -596,6 +628,7 @@ export function useSectioningEdits(
 
   const saveNow = useCallback(() => {
     setSaveError(null)
+    setLatestPending(null)
     if (failedPending) {
       // Try the failed change once more: it was already confirmed.
       skipConfirm.current = true
@@ -610,7 +643,22 @@ export function useSectioningEdits(
   const dismissError = useCallback(() => {
     setSaveError(null)
     setFailedPending(null)
+    setLatestPending(null)
   }, [])
+  const resolveConflict = useCallback(
+    (choice: "draft" | "latest") => {
+      if (choice === "draft") return saveNow()
+      dismissError()
+      // What the newer save did not touch is still the person's: it is saved on top of it.
+      if (!latestPending || Object.keys(latestPending).length === 0) return
+      skipConfirm.current = true
+      immediate.current = true
+      captureEditBase()
+      setPendingBySectionId(latestPending)
+    },
+    [saveNow, dismissError, latestPending, captureEditBase],
+  )
+  const conflict = useMemo(() => (latestPending ? { resolve: resolveConflict } : null), [latestPending, resolveConflict])
   const drafts = useMemo<SectioningDrafts | null>(
     () =>
       drafting && dirty
@@ -742,6 +790,7 @@ export function useSectioningEdits(
     lastStructural,
     saveNow,
     dismissError,
+    conflict,
     canRetry: !!failedPending || (dirty && !!saveError),
     drafts,
     requestOp: requestStructuralOp,

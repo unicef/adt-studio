@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { TocEntry } from "@/api/client"
-import { clampLevel, entryPageIds, levelsUsed, sameEntry } from "./tocRows"
+import type { TocEntry, TocGenerationOutput } from "@/api/client"
+import { clampLevel, entryPageIds, hasAmbiguousEntries, levelsUsed, sameEntry } from "./tocRows"
 
 const entry = (id: string, level: number, sectionId = ""): TocEntry => ({ id, title: id, level, sectionId, href: "", chapterId: "" })
 
@@ -26,5 +26,15 @@ describe("toc rows", () => {
   it("ignores the chapter id when comparing", () => {
     expect(sameEntry(entry("a", 1), { ...entry("a", 1), chapterId: "x" })).toBe(true)
     expect(sameEntry(entry("a", 1), entry("a", 2))).toBe(false)
+  })
+})
+
+describe("hasAmbiguousEntries", () => {
+  const doc = (...ids: string[]) => ({ entries: ids.map((id) => ({ id, title: id, sectionId: "", href: "", chapterId: "", level: 1 })), generatedAt: "", version: 1 }) as unknown as TocGenerationOutput
+  it("finds chapters that can't be told apart", () => {
+    expect(hasAmbiguousEntries(doc("a", "b"))).toBe(false)
+    expect(hasAmbiguousEntries(doc("a", "a"))).toBe(true)
+    expect(hasAmbiguousEntries(doc("a", ""))).toBe(true)
+    expect(hasAmbiguousEntries(null)).toBe(false)
   })
 })

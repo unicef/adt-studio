@@ -1992,6 +1992,10 @@ msgid "{providerKey, select, other {{name} refused the saved API key, so extract
 msgstr "{providerKey, select, google {O {name} recusou a chave de API salva, então a extração e as outras etapas de IA vão falhar. Atualize a chave, ou configure o livro agora e corrija depois.} gemini {O {name} recusou a chave de API salva, então a extração e as outras etapas de IA vão falhar. Atualize a chave, ou configure o livro agora e corrija depois.} azure {O {name} recusou a chave de API salva, então a extração e as outras etapas de IA vão falhar. Atualize a chave, ou configure o livro agora e corrija depois.} custom {O {name} recusou a chave de API salva, então a extração e as outras etapas de IA vão falhar. Atualize a chave, ou configure o livro agora e corrija depois.} ollama {O {name} recusou a chave de API salva, então a extração e as outras etapas de IA vão falhar. Atualize a chave, ou configure o livro agora e corrija depois.} codex {O {name} recusou a chave de API salva, então a extração e as outras etapas de IA vão falhar. Atualize a chave, ou configure o livro agora e corrija depois.} claude_agent {O {name} recusou a chave de API salva, então a extração e as outras etapas de IA vão falhar. Atualize a chave, ou configure o livro agora e corrija depois.} other {A {name} recusou a chave de API salva, então a extração e as outras etapas de IA vão falhar. Atualize a chave, ou configure o livro agora e corrija depois.}}"
 
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
+msgid "{providerKey, select, other {{providerName} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
+msgstr "{providerKey, select, google {O {providerName} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} gemini {O {providerName} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} azure {O {providerName} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} custom {O {providerName} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} ollama {O {providerName} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} codex {O {providerName} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} claude_agent {O {providerName} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} other {A {providerName} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.}}"
+
+#. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{selectedProviderLabel} rejected the saved API key, so speech will fail. Update it in Settings → AI providers.}}"
 msgstr "{providerKey, select, google {O {selectedProviderLabel} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} gemini {O {selectedProviderLabel} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} azure {O {selectedProviderLabel} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} custom {O {selectedProviderLabel} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} ollama {O {selectedProviderLabel} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} codex {O {selectedProviderLabel} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} claude_agent {O {selectedProviderLabel} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.} other {A {selectedProviderLabel} recusou a chave de API salva, então a narração vai falhar. Atualize-a em Configurações → Provedores de IA.}}"
 
@@ -2023,6 +2027,10 @@ msgstr "{providerKey, select, google {Sua chave do {name} foi recusada, então a
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {Your {name} key was rejected}}"
 msgstr "{providerKey, select, google {Sua chave do {name} foi recusada} gemini {Sua chave do {name} foi recusada} azure {Sua chave do {name} foi recusada} custom {Sua chave do {name} foi recusada} ollama {Sua chave do {name} foi recusada} codex {Sua chave do {name} foi recusada} claude_agent {Sua chave do {name} foi recusada} other {Sua chave da {name} foi recusada}}"
+
+#. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
+msgid "{providerKey, select, other {Your {rejectedName} key was rejected}}"
+msgstr "{providerKey, select, google {Sua chave do {rejectedName} foi recusada} gemini {Sua chave do {rejectedName} foi recusada} azure {Sua chave do {rejectedName} foi recusada} custom {Sua chave do {rejectedName} foi recusada} ollama {Sua chave do {rejectedName} foi recusada} codex {Sua chave do {rejectedName} foi recusada} claude_agent {Sua chave do {rejectedName} foi recusada} other {Sua chave da {rejectedName} foi recusada}}"
 
 msgid "{pruned} left out"
 msgstr "{pruned} de fora"
@@ -2377,6 +2385,9 @@ msgstr "{usedCount} de {0}"
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# comentário esperando} other {# comentários esperando}}"
+
+msgid "{waiting} comments waiting for you"
+msgstr "{waiting} comentários esperando por você"
 
 msgid "{waiting} still to review"
 msgstr "{waiting} ainda para revisar"
@@ -14958,6 +14969,9 @@ msgstr "Ainda não se sabe. A etapa Extrair lê do PDF."
 msgid "Not meaningful"
 msgstr "Não relevante"
 
+msgid "not needed"
+msgstr "não se aplica"
+
 msgid "Not needed"
 msgstr "Não se aplica"
 
@@ -26459,9 +26473,6 @@ msgstr "Ver"
 
 msgid "View details"
 msgstr "Ver detalhes"
-
-msgid "View diff"
-msgstr "Ver diff"
 
 msgid "View HTML source"
 msgstr "Ver código HTML"

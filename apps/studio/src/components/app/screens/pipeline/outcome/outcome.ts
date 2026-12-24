@@ -6,11 +6,11 @@ import type { ProblemPage } from "@/components/app/screens/pipeline/steps/shared
 
 /**
  * The outcome of a stage's run (failed-empty design §2.1): one per stage, picked by a fixed priority.
- * Seven kinds; the first that applies wins and the rest are counted.
+ * Eight kinds; the first that applies wins and the rest are counted.
  */
-export type OutcomeKind = "setup" | "failed" | "busy" | "partial" | "stopped" | "stale" | "nothing"
+export type OutcomeKind = "setup" | "failed" | "busy" | "partial" | "stopped" | "stale" | "nothing" | "warning"
 
-export const OUTCOME_ORDER: readonly OutcomeKind[] = ["setup", "failed", "busy", "partial", "stopped", "stale", "nothing"]
+export const OUTCOME_ORDER: readonly OutcomeKind[] = ["setup", "failed", "busy", "partial", "stopped", "stale", "nothing", "warning"]
 
 /** Fixed across stages: red, amber, neutral (never the stage colour for a warning). */
 export type OutcomeTone = "critical" | "attention" | "neutral"
