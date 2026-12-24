@@ -67,7 +67,7 @@ beforeEach(() => {
   const s = store()
   for (const n of [1, 2, 3]) {
     const id = `p${n}`
-    s.putExtractedPage({ pageId: id, pageNumber: n, text: "Words", images: [], pageImage: { pageId: id, imageId: `${id}_page`, buffer: Buffer.from("pixels"), hash: "fixture", width: 10, height: 20, format: "png" } })
+    s.putExtractedPage({ pageId: id, pageNumber: n, text: "Words", positionedText: { drawItems: [], pageWidth: 10, pageHeight: 20, renderWidth: 10, renderHeight: 20 }, images: [], pageImage: { pageId: id, imageId: `${id}_page`, buffer: Buffer.from("pixels"), hash: "fixture", width: 10, height: 20, format: "png" } })
     s.putNodeData("page-sectioning", id, n === 3 ? { reasoning: "empty", sections: [] } : source(id, n))
     s.putNodeData("image-filtering", id, { images: [] })
     s.putNodeData("web-rendering", id, { ...(n === 1 ? { source: "manual" } : {}), sections: n === 3 ? [] : [{ sectionId: `${id}_sec001`, sectionIndex: 0, sectionType: "text_only", reasoning: "retained", html: `<section data-section-id="${id}_sec001">Retained</section>` }] })
