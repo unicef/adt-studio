@@ -80,6 +80,7 @@ import {
   computeSplitStatus,
 } from "../services/part-service.js"
 import type { TaskService } from "../services/task-service.js"
+import { refreshSourceAssessmentAfterSave } from "../services/source-assessment.js"
 import {
   ARCHIVE_SAFETY_LIMITS,
   ArchiveSafetyError,
@@ -542,6 +543,9 @@ export function createBookRoutes(
         ? withApplicableTaskModels(AppConfig.parse(deepMerge(loadConfigAsWritten(configPath), config)))
         : undefined
       updateBookConfig(label, booksDir, config, configPath)
+      // After the save has returned, never inside it: a change of the editing
+      // language or of segmentation appends a reassessed version (SPEC-0021).
+      refreshSourceAssessmentAfterSave(parseBookLabel(label), booksDir, configPath)
       const updated = getBookConfig(label, booksDir)
       if (merged) return c.json({
         config: updated ?? {}, activeConfig: { merged, hasBookOverride: updated !== null },
@@ -634,6 +638,9 @@ export function createBookRoutes(
         storage.clearStepRuns(["package-web"])
         return nextVersion
       })
+      // The book's language is the effective editing language while the
+      // configuration names none, so a change of it reassesses too (SPEC-0021).
+      if (languageChanged) refreshSourceAssessmentAfterSave(safeLabel, booksDir, configPath, storage)
 
       return c.json({ version, languageChanged, baseLanguageChanged })
     } finally {

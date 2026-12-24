@@ -22,6 +22,8 @@ describe("source assessment reads (SPEC-0021)", () => {
   let configPath: string
   let app: Hono
   const label = "assessed-book"
+  /** Written with the current rules and the downstream settings in effect (PR 4b). */
+  const UP_TO_DATE = { olderRules: false, differentSettings: false }
 
   beforeEach(() => {
     booksDir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-source-assessment-route-"))
@@ -73,13 +75,13 @@ describe("source assessment reads (SPEC-0021)", () => {
 
   it("AC-12: returns the latest assessment, nulls when absent, and page rollups", async () => {
     seedBook()
-    expect(await getAssessment()).toEqual({ status: 200, body: { version: null, assessment: null, freshness: null } })
+    expect(await getAssessment()).toEqual({ status: 200, body: { version: null, assessment: null, freshness: null, assessedWith: null } })
     for (const page of await pageList()) expect(page).not.toHaveProperty("sourceFindings")
     expect(await pageDetail(2)).not.toHaveProperty("sourceFindings")
     expect(readiness()).toBeUndefined()
 
     const first = withStorage((storage) => writeAssessment(storage))
-    expect(await getAssessment()).toEqual({ status: 200, body: { version: first.version, assessment: first.assessment, freshness: "current" } })
+    expect(await getAssessment()).toEqual({ status: 200, body: { version: first.version, assessment: first.assessment, freshness: "current", assessedWith: UP_TO_DATE } })
 
     // The fixture is only worth something if it has a page with a finding and one without.
     const rollups = first.assessment.pages
@@ -100,7 +102,7 @@ describe("source assessment reads (SPEC-0021)", () => {
     const second = withStorage((storage) => writeAssessment(storage, { generatedAt: "2026-12-10T08:00:00.000Z", signals: null }))
     expect(second.version).toBe(first.version + 1)
     const read = await getAssessment()
-    expect(read.body).toEqual({ version: second.version, assessment: second.assessment, freshness: "current" })
+    expect(read.body).toEqual({ version: second.version, assessment: second.assessment, freshness: "current", assessedWith: UP_TO_DATE })
     expect(read.body.assessment.generatedAt).toBe("2026-12-10T08:00:00.000Z")
     expect(readiness()).toEqual({ readiness: second.assessment.summary.readiness, coverage: "partial" })
     expect(withStorage((storage) => storage.getAllNodeVersions("source-assessment", "book")).map((row) => row.data))
@@ -113,14 +115,14 @@ describe("source assessment reads (SPEC-0021)", () => {
     // The wizard creates the folder and the PDF before Extract creates the database.
     fs.mkdirSync(path.join(booksDir, "new-book"))
     fs.writeFileSync(path.join(booksDir, "new-book", "new-book.pdf"), "%PDF-1.7")
-    expect(await getAssessment("new-book")).toEqual({ status: 200, body: { version: null, assessment: null, freshness: null } })
+    expect(await getAssessment("new-book")).toEqual({ status: 200, body: { version: null, assessment: null, freshness: null, assessedWith: null } })
     expect(fs.readdirSync(path.join(booksDir, "new-book"))).toEqual(["new-book.pdf"])
   })
 
   it("AC-43: an assessment of pages the book no longer has is never shown as current", async () => {
     seedBook()
     const first = withStorage((storage) => writeAssessment(storage))
-    const outdated = { version: first.version, assessment: first.assessment, freshness: "pages-changed" }
+    const outdated = { version: first.version, assessment: first.assessment, freshness: "pages-changed", assessedWith: UP_TO_DATE }
     const expectWithheld = async () => {
       // The version stays readable, so the history can be inspected.
       expect((await getAssessment()).body).toEqual(outdated)
@@ -142,7 +144,7 @@ describe("source assessment reads (SPEC-0021)", () => {
 
     // A version built from the pages now in storage is current again, and v1 is unchanged.
     const second = withStorage((storage) => writeAssessment(storage))
-    expect((await getAssessment()).body).toEqual({ version: second.version, assessment: second.assessment, freshness: "current" })
+    expect((await getAssessment()).body).toEqual({ version: second.version, assessment: second.assessment, freshness: "current", assessedWith: UP_TO_DATE })
     expect((await pageList()).map((page) => page.sourceFindings)).toEqual(
       second.assessment.pages.map((page) => ({ kinds: page.kinds, severity: page.severity })))
     expect(readiness()).toEqual({ readiness: "ready", coverage: "complete" })
@@ -231,6 +233,6 @@ describe("source assessment reads (SPEC-0021)", () => {
     withStorage((storage) => writeAssessment(storage))
     const { body } = await getAssessment()
     expect(SourceAssessment.parse(body.assessment)).toEqual(body.assessment)
-    expect(Object.keys(body).sort()).toEqual(["assessment", "freshness", "version"])
+    expect(Object.keys(body).sort()).toEqual(["assessedWith", "assessment", "freshness", "version"])
   })
 })

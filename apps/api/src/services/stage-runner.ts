@@ -39,6 +39,7 @@ import {
   extractPDF,
   reextractPDF,
   assessmentSettingsFromConfig,
+  refreshSourceAssessmentAfterMetadata,
   figureExtractionFlags,
   resolveFigureExtractionMode,
   resolveFontsCacheDir,
@@ -1343,6 +1344,8 @@ async function runExtractStep(
         metadataModel
       )
       storage.putNodeData("metadata", "book", metadataResult)
+      // The book's language may now be the effective editing language (SPEC-0021).
+      refreshSourceAssessmentAfterMetadata(storage, path.join(path.resolve(booksDir), label), config, metadataResult)
       progress.emit({ type: "step-complete", step: "metadata" })
       console.log(`[stage-run] ${label}: metadata complete (lang=${metadataResult.language_code})`)
     } else {
