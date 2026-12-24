@@ -17,6 +17,20 @@ export interface SegmentPreviewState {
   regions: SegmentRegion[]
 }
 
+/** Append ids not already listed, kept. Returns `data` itself when none are new. */
+function appendImages(data: ImageClassData, imageIds: readonly string[]): ImageClassData {
+  const present = new Set(data.images.map((img) => img.imageId))
+  const added = imageIds.filter((id) => !present.has(id))
+  if (added.length === 0) return data
+  return { ...data, images: [...data.images, ...added.map((imageId) => ({ imageId, isPruned: false }))] }
+}
+
+/** A picture to put on the page: ones the book already has, a file, or a piece cut from the page itself. */
+export type AddImageSource = { existing: string[] } | { file: File } | { crop: Blob }
+
+/** The add-a-picture dialog, or the page to cut one from. */
+export type AddImageStep = "choose" | "crop"
+
 export function extractedImageUrl(label: string, imageId: string, cacheKey?: number): string {
   // eslint-disable-next-line lingui/no-unlocalized-strings
   const bust = cacheKey ? `?v=${cacheKey}` : ""
@@ -40,6 +54,7 @@ export function useExtractImages(
   const [segmentPreview, setSegmentPreview] = useState<SegmentPreviewState | null>(null)
   const [segmentError, setSegmentError] = useState<string | null>(null)
   const [cacheKey, setCacheKey] = useState(0)
+  const [addStep, setAddStep] = useState<AddImageStep | null>(null)
 
   const serverData = page?.imageClassification ?? null
   const effective = pendingImageData ?? serverData
@@ -75,8 +90,32 @@ export function useExtractImages(
     })
   }
   const { mutate: saveMutate, isPending: savePending, isError: saveFailed } = save
+
+  // Adding saves a new version of the list, the record Recrop and Split write. A file or a cut piece is created and
+  // listed in one request (`addToPage`): a failure leaves nothing behind, so a retry never doubles the picture.
+  const add = useMutation({
+    mutationFn: async (source: AddImageSource): Promise<string[]> => {
+      if (blocked || savePending) throw new Error(t`Please wait for the current operation to finish`)
+      if ("file" in source) return [(await api.uploadNewImage(label, pageId, source.file, { addToPage: true })).imageId]
+      // The page id is the piece's source: stored as `{pageId}_crop{N}`.
+      if ("crop" in source) return [(await api.uploadCroppedImage(label, pageId, pageId, source.crop, { addToPage: true })).imageId]
+      if (!serverData) return []
+      const next = appendImages(serverData, source.existing)
+      if (next !== serverData) await api.updateImageClassification(label, pageId, next)
+      return source.existing
+    },
+    onSuccess: async (imageIds) => {
+      // A choice still to save, and Undo, keep the new picture.
+      setPendingImageData((prev) => prev && appendImages(prev, imageIds))
+      setLastSnapshot((prev) => prev && { ...prev, before: appendImages(prev.before, imageIds) })
+      setAddStep(null)
+      await invalidatePage()
+      void queryClient.invalidateQueries({ queryKey: ["books", label, "images"] })
+    },
+  })
+  const adding = add.isPending
   useEffect(() => {
-    if (!autoSave || !pendingImageData || blocked || savePending || saveFailed) return
+    if (!autoSave || !pendingImageData || blocked || savePending || saveFailed || adding) return
     const before = serverData
     saveMutate(pendingImageData, {
       onSuccess: () => {
@@ -84,7 +123,7 @@ export function useExtractImages(
         if (before) setLastSnapshot({ at: Date.now(), before })
       },
     })
-  }, [autoSave, pendingImageData, blocked, savePending, saveFailed, saveMutate, serverData])
+  }, [autoSave, pendingImageData, blocked, savePending, saveFailed, adding, saveMutate, serverData])
   const lastChange = useMemo(
     () =>
       // Undo stays until the next edit: a new pending change hides it, its save replaces it.
@@ -217,6 +256,9 @@ export function useExtractImages(
     openCrop,
     closeCrop,
     recrop,
+    add,
+    addStep,
+    setAddStep,
     segment,
     segmentingId: segment.isPending ? (segment.variables ?? null) : null,
     segmentPreview,

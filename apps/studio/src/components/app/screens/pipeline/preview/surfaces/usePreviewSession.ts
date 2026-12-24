@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { useRouter } from "@tanstack/react-router"
+import type { PreviewBridgePage, PreviewHighlightSeverity } from "@adt/types"
 import { useAdtPages } from "@/hooks/use-adt-pages"
+import { usePreviewBridge } from "@/hooks/use-preview-bridge"
+import { normalizeAccessibilityHref } from "@/lib/accessibility-summary"
 import { usePipelineState, type PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types"
 import { usePreviewSource, type PreviewSource } from "../usePreviewSource"
@@ -13,7 +16,13 @@ export interface PreviewSession {
   setViewport: (viewport: Viewport) => void
   page: PipelinePage | null
   liveSectionId: string | null
-  onLocation: (href: string) => void
+  frameRef: RefObject<HTMLIFrameElement | null>
+  /** The page open in the frame, as the reader announced it. */
+  bridgePage: PreviewBridgePage | null
+  /** Outlines elements of the open page (an accessibility finding's). */
+  highlight: (targets: string[], severity: PreviewHighlightSeverity) => void
+  /** Turns the book to another of its pages. */
+  goToPage: (href: string) => void
   openInBrowser: () => void
   editPage: (() => void) | null
 }
@@ -31,9 +40,24 @@ export function usePreviewSession(label: string, target: PreviewTarget): Preview
   const manifest = useAdtPages(label, { enabled: source.pkg.status === "ready" })
   const [viewport, setViewportState] = useState<Viewport>(lastViewport)
   const [startUrl, setStartUrl] = useState<string | null>(null)
-  const [liveSection, setLiveSection] = useState<string | null>(null)
+  const [bridgePage, setBridgePage] = useState<PreviewBridgePage | null>(null)
+  const frameRef = useRef<HTMLIFrameElement>(null)
   const liveUrl = useRef<string | null>(null)
   const shown = useRef(false)
+
+  const frameSrc = source.src ? startUrl ?? source.src : null
+  // The frame is on another origin in the desktop app, so its address can't be read: the reader says where it is.
+  const { highlight, navigate: goToPage } = usePreviewBridge(
+    frameRef,
+    frameSrc ?? "",
+    useCallback(
+      (opened: PreviewBridgePage) => {
+        if (frameSrc) liveUrl.current = new URL(fileOf(opened.href), new URL(frameSrc, window.location.href)).href
+        setBridgePage({ ...opened, href: normalizeAccessibilityHref(opened.href) })
+      },
+      [frameSrc],
+    ),
+  )
 
   useEffect(() => {
     if (!source.src) return
@@ -44,19 +68,12 @@ export function usePreviewSession(label: string, target: PreviewTarget): Preview
     }
     shown.current = true
     setStartUrl(null)
-    setLiveSection(null)
+    setBridgePage(null)
     liveUrl.current = null
   }, [source.src])
 
-  const onLocation = useCallback(
-    (href: string) => {
-      liveUrl.current = href
-      const file = fileOf(href)
-      const entry = manifest.data?.find((candidate) => candidate.href === file)
-      if (entry) setLiveSection(entry.section_id)
-    },
-    [manifest.data],
-  )
+  const file = bridgePage ? fileOf(bridgePage.href) : null
+  const liveSection = file ? (manifest.data?.find((candidate) => candidate.href === file)?.section_id ?? null) : null
 
   const sectionId =
     liveSection ??
@@ -84,12 +101,15 @@ export function usePreviewSession(label: string, target: PreviewTarget): Preview
 
   return {
     source,
-    frameSrc: source.src ? startUrl ?? source.src : null,
+    frameSrc,
     viewport,
     setViewport,
     page,
     liveSectionId: liveSection,
-    onLocation,
+    frameRef,
+    bridgePage,
+    highlight,
+    goToPage,
     openInBrowser,
     editPage,
   }

@@ -1,47 +1,15 @@
-import { useEffect, useRef } from "react"
+import { useRef, type RefObject } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Loader2 } from "lucide-react"
 import { CANVAS_PADDING, CAPTURE_WIDTH, useCanvasPane } from "@/components/app/screens/pipeline/canvas/canvasLayout"
 import { PageDeviceFrame } from "@/components/app/screens/pipeline/canvas/PageDeviceFrame"
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types"
 
-const LOCATION_MESSAGE = "adt-runtime/location"
-
 export interface PreviewViewportProps {
   src: string | null
   viewport: Viewport
-  onLocation?: (href: string) => void
-}
-
-function useFrameLocation(ref: React.RefObject<HTMLIFrameElement | null>, src: string | null, onLocation?: (href: string) => void) {
-  const last = useRef<string | null>(null)
-  useEffect(() => {
-    if (!src || !onLocation) return
-    last.current = null
-    const report = (href: string | undefined) => {
-      if (!href || href === "about:blank" || href === last.current) return
-      last.current = href
-      onLocation(href)
-    }
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== ref.current?.contentWindow) return
-      const data = event.data as { type?: unknown; href?: unknown } | null
-      if (data?.type === LOCATION_MESSAGE && typeof data.href === "string") report(data.href)
-    }
-    const read = () => {
-      try {
-        report(ref.current?.contentWindow?.location.href)
-      } catch {
-        return
-      }
-    }
-    window.addEventListener("message", onMessage)
-    const timer = window.setInterval(read, 400)
-    return () => {
-      window.removeEventListener("message", onMessage)
-      window.clearInterval(timer)
-    }
-  }, [ref, src, onLocation])
+  /** The book's frame: the session talks to the reader in it (`usePreviewBridge`). */
+  frameRef: RefObject<HTMLIFrameElement | null>
 }
 
 function Building() {
@@ -66,12 +34,10 @@ function Building() {
   )
 }
 
-export function PreviewViewport({ src, viewport, onLocation }: PreviewViewportProps) {
+export function PreviewViewport({ src, viewport, frameRef }: PreviewViewportProps) {
   const { t } = useLingui()
   const paneRef = useRef<HTMLDivElement>(null)
-  const frameRef = useRef<HTMLIFrameElement>(null)
   const { pane } = useCanvasPane(paneRef, true)
-  useFrameLocation(frameRef, src, onLocation)
 
   const content = src ? (
     <iframe

@@ -27826,6 +27826,9 @@ msgstr "¿Qué es una parte?"
 msgid "What is checked"
 msgstr "Qué se comprueba"
 
+msgid "What is included and what is missing"
+msgstr "Qué está incluido y qué falta"
+
 msgid "What is read aloud"
 msgstr "Qué se lee en voz alta"
 

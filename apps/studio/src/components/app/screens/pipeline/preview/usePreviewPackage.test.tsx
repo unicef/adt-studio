@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   packageAdt: vi.fn(),
+  warn: vi.fn(),
   running: [] as Array<{ taskId: string; kind: string; status: string }>,
 }))
 
@@ -18,6 +19,7 @@ vi.mock("@/hooks/use-book-tasks", () => ({
   bookTasksKey: (label: string) => ["books", label, "tasks"],
   useBookTasks: () => ({ getTask: () => undefined, runningTasks: mocks.running }),
 }))
+vi.mock("@/lib/packaging-warnings", () => ({ toastPackagingWarnings: mocks.warn }))
 vi.mock("@/hooks/use-books", () => ({ usePackageAdtStatus: () => ({ data: undefined }) }))
 
 const { ApiError } = await import("@/api/client")
@@ -28,7 +30,7 @@ const busy = () => new ApiError("This book may still be in use", 409, "BOOK_BUSY
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  return renderHook(() => usePreviewPackage("raven", true), { wrapper })
+  return { ...renderHook(() => usePreviewPackage("raven", true), { wrapper }), client }
 }
 
 const flush = async (ms = 0) => {
@@ -87,4 +89,14 @@ describe("usePreviewPackage while another task holds the book", () => {
     expect(result.current.status).toBe("error")
     expect(result.current.error).toBe("Packaging failed: boom")
   })
+})
+
+it("reads the accessibility findings again and says what was left out after a build", async () => {
+  const built = { status: "completed", version: "v2", warnings: [{ kind: "orphaned-rendering", pageId: "pg004" }] }
+  mocks.packageAdt.mockResolvedValueOnce(built)
+  const { client } = setup()
+  const invalidate = vi.spyOn(client, "invalidateQueries")
+  await flush()
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["debug", "accessibility", "raven"] })
+  expect(mocks.warn).toHaveBeenCalledWith(built, undefined)
 })

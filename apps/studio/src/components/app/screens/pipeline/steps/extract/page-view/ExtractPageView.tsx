@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react"
 import type { FilteredImage } from "../prune-review/useFilteredImages"
 import { Trans, useLingui } from "@lingui/react/macro"
+import { AddImageDialog } from "@/components/pipeline/stages/storyboard/components/AddImageDialog"
 import { ImageCropDialog, pageBoundsToCropRect } from "@/components/pipeline/stages/storyboard/components/ImageCropDialog"
 import { SegmentPreviewDialog } from "@/components/pipeline/stages/storyboard/components/SegmentPreviewDialog"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
@@ -91,13 +92,13 @@ export function ExtractPageView({
   const focusId = picked && order.includes(picked) ? picked : (check.toCheck.find((entry) => entry.decision === null)?.item.imageId ?? null)
 
   const ready = check.ready
-  useCheckKeys({ enabled: ready && sheetKind === null, check, nav, focusId, setFocusId })
+  useCheckKeys({ enabled: ready && sheetKind === null && images.addStep === null, check, nav, focusId, setFocusId })
 
   // EP04: an error belongs to the page it happened on (an error already there when the page opened is not shown) and
   // can be dismissed; the next save clears it at the source.
   const [initialFailed] = useState(() => source?.failed ?? null)
   const [dismissed, setDismissed] = useState<string | null>(null)
-  const rawError = images.save.error?.message ?? images.recrop.error?.message ?? (source?.failed && source.failed !== initialFailed ? source.failed : null)
+  const rawError = images.save.error?.message ?? images.recrop.error?.message ?? images.add.error?.message ?? images.segmentError ?? (source?.failed && source.failed !== initialFailed ? source.failed : null)
   const saveError = rawError && rawError !== dismissed ? { message: rawError, dismiss: () => setDismissed(rawError) } : null
 
   const cropBounds = images.cropTargetId ? page?.imagesMeta.find((meta) => meta.imageId === images.cropTargetId)?.bounds : undefined
@@ -155,6 +156,32 @@ export function ExtractPageView({
             await images.recrop.mutateAsync({ imageId: images.cropTargetId ?? "", blob })
           }}
           onClose={images.closeCrop}
+        />
+      )}
+      {images.addStep === "choose" && (
+        <AddImageDialog
+          bookLabel={label}
+          // Every picture of the page, left out ones too: Keep brings those back.
+          excludeImageIds={new Set(images.effective?.images.map((image) => image.imageId) ?? [])}
+          onSelectExisting={(existing) => {
+            images.setAddStep(null)
+            images.add.mutate({ existing })
+          }}
+          onUpload={(file) => {
+            images.setAddStep(null)
+            images.add.mutate({ file })
+          }}
+          onCropFromPage={data.fullPageSrc ? () => images.setAddStep("crop") : undefined}
+          onClose={() => images.setAddStep(null)}
+        />
+      )}
+      {images.addStep === "crop" && data.fullPageSrc && (
+        <ImageCropDialog
+          imageSrc={data.fullPageSrc}
+          onApply={async (blob) => {
+            await images.add.mutateAsync({ crop: blob })
+          }}
+          onClose={() => images.setAddStep(null)}
         />
       )}
       {images.segmentPreview && (

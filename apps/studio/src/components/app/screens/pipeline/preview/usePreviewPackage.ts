@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react/macro"
 import { api, apiErrorCode } from "@/api/client"
 import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
 import { usePackageAdtStatus } from "@/hooks/use-books"
+import { toastPackagingWarnings } from "@/lib/packaging-warnings"
 
 export type PreviewPackageStatus = "packaging" | "ready" | "error"
 
@@ -31,7 +32,7 @@ function readPackageVersion(result: unknown): string | null {
  * trip rather than a rebuild.
  */
 export function usePreviewPackage(label: string, enabled: boolean): PreviewPackage {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const queryClient = useQueryClient()
   const { getTask, runningTasks } = useBookTasks(label)
   const [version, setVersion] = useState<string | null>(null)
@@ -51,6 +52,10 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
         queryClient.invalidateQueries({ queryKey: ["books", label, "adt-pages"] }),
         queryClient.invalidateQueries({ queryKey: ["package-adt-status", label] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"] }),
+        queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] }),
+        // The accessibility check runs on each build.
+        queryClient.invalidateQueries({ queryKey: ["debug", "accessibility", label] }),
+        queryClient.invalidateQueries({ queryKey: ["debug", "versions", label, "accessibility-assessment", "book"] }),
       ]).then(() => {
         setPendingVersion(null)
         setVersion(next)
@@ -70,6 +75,8 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
             setPendingVersion(result.version ?? null)
           } else {
             await settle(result.version ?? fallback)
+            // Sections left out of the book: the build succeeds without them, so say it.
+            toastPackagingWarnings(result, i18n)
           }
         } catch (e) {
           // Another task holds the book (Storyboard packages it after a build): keep the building
@@ -84,7 +91,7 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
         }
       })()
     },
-    [label, settle, t, queryClient],
+    [label, settle, t, i18n, queryClient],
   )
 
   const repackage = useCallback(() => {
@@ -125,11 +132,12 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
     if (task.status === "completed") {
       setTaskId(null)
       void settle(readPackageVersion(task.result) ?? pendingVersion ?? String(Date.now()))
+      toastPackagingWarnings(task.result, i18n)
     } else if (task.status === "failed") {
       setTaskId(null)
       setError(task.error ?? t`Packaging failed`)
     }
-  }, [taskId, getTask, settle, pendingVersion, t])
+  }, [taskId, getTask, settle, pendingVersion, t, i18n])
 
   // Fallback completion signal: the task list can miss the transition when the
   // packaging finishes between polls, which would otherwise strand the spinner.

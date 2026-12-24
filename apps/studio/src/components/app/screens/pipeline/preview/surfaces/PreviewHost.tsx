@@ -18,17 +18,20 @@ import {
   PreviewStatus,
   PreviewViewportSwitch,
 } from "./PreviewParts"
+import { PreviewContents } from "./PreviewReview"
 
 function Divider() {
   return <span aria-hidden className="mx-1.5 h-5 w-px shrink-0 bg-border" />
 }
 
 function HeaderControls({
+  label,
   session,
   full,
   onToggleFull,
   onClose,
 }: {
+  label: string
   session: PreviewSession
   full: boolean
   onToggleFull: () => void
@@ -38,6 +41,7 @@ function HeaderControls({
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       <span className="flex items-center rounded-lg bg-muted/60 py-0.5 pl-2.5 pr-0.5">
+        {session.frameSrc && <PreviewContents label={label} className="mr-1.5" />}
         <PreviewStatus session={session} />
         <PreviewRebuildButton session={session} />
       </span>
@@ -70,6 +74,13 @@ function PreviewDialog({ label, target, onClose }: { label: string; target: Prev
           ;(event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>("[data-preview-close]")?.focus({ preventScroll: true })
         }}
         onEscapeKeyDown={(event) => {
+          // Esc in a field of the review leaves the field: the typed words stay.
+          const field = document.activeElement
+          if (field instanceof HTMLElement && field.matches("input, textarea")) {
+            event.preventDefault()
+            field.blur()
+            return
+          }
           if (!full) return
           event.preventDefault()
           setFull(false)
@@ -95,10 +106,10 @@ function PreviewDialog({ label, target, onClose }: { label: string; target: Prev
             <PreviewBookHeader label={label} session={session} compact={full} />
           </div>
           <PreviewViewportSwitch session={session} />
-          <HeaderControls session={session} full={full} onToggleFull={() => setFull((value) => !value)} onClose={onClose} />
+          <HeaderControls label={label} session={session} full={full} onToggleFull={() => setFull((value) => !value)} onClose={onClose} />
         </div>
         <div className="relative flex min-h-0 flex-1">
-          <PreviewBody session={session} />
+          <PreviewBody label={label} session={session} />
         </div>
       </DialogContent>
     </Dialog>

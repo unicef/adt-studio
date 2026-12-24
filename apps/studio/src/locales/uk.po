@@ -27827,6 +27827,9 @@ msgstr "Що таке частина?"
 msgid "What is checked"
 msgstr "Що перевіряється"
 
+msgid "What is included and what is missing"
+msgstr "Що включено і чого бракує"
+
 msgid "What is read aloud"
 msgstr "Що читається вголос"
 

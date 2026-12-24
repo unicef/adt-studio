@@ -91,6 +91,11 @@ export function BookInfoSection({ label, book }: { label: string; book: BookDeta
     ? normalizeLocale(values.language_code) !== normalizeLocale(original.language_code)
     : false
   const needsConfirmation = languageChanged && affectedStages.length > 0
+  // The language Studio works in, when it isn't the one read from the PDF (as develop's book header).
+  const madeIn =
+    metadata?.language_code && book.languageCode && normalizeLocale(book.languageCode) !== normalizeLocale(metadata.language_code)
+      ? book.languageCode
+      : null
   const originalLanguageName = getDisplayName(original?.language_code ?? "")
 
   useRegisterDirtyTabs(
@@ -280,6 +285,9 @@ export function BookInfoSection({ label, book }: { label: string; book: BookDeta
                       {error}
                     </p>
                   ) : null}
+                  {madeIn && (
+                    <p className="text-[12px] text-muted-foreground">{t`Made in ${madeIn}`}</p>
+                  )}
                   {languageChanged && (
                     <button
                       type="button"

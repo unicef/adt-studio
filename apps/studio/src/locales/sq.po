@@ -27828,6 +27828,9 @@ msgstr "Çfarë është një pjesë?"
 msgid "What is checked"
 msgstr "Çfarë kontrollohet"
 
+msgid "What is included and what is missing"
+msgstr "Çfarë përfshihet dhe çfarë mungon"
+
 msgid "What is read aloud"
 msgstr "Çfarë lexohet me zë"
 

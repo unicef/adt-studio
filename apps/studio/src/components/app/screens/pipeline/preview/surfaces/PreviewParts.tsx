@@ -6,6 +6,7 @@ import { NO_DRAG_REGION } from "@/constants"
 import { cn } from "@/lib/utils"
 import { STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins"
 import { PreviewStatusPanel } from "../PreviewStatusPanel"
+import { PreviewReview } from "./PreviewReview"
 import { PreviewViewport } from "./PreviewViewport"
 import { BookLine, BookThumb, useExportBook } from "@/components/app/screens/pipeline/export/surfaces/ExportParts"
 import type { PreviewSession } from "./usePreviewSession"
@@ -205,15 +206,14 @@ export function PreviewCloseButton({ onClose, hint, className }: { onClose: () =
   )
 }
 
-export function PreviewBody({ session }: { session: PreviewSession }) {
+export function PreviewBody({ label, session }: { label: string; session: PreviewSession }) {
   if (session.source.pkg.error) {
     return <PreviewStatusPanel hex={PREVIEW_ACCENT} error={session.source.pkg.error} onRetry={session.source.pkg.repackage} />
   }
   return (
-    <PreviewViewport
-      src={session.frameSrc}
-      viewport={session.viewport}
-      onLocation={session.onLocation}
-    />
+    <>
+      <PreviewViewport src={session.frameSrc} viewport={session.viewport} frameRef={session.frameRef} />
+      {session.frameSrc && <PreviewReview label={label} session={session} />}
+    </>
   )
 }

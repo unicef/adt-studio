@@ -43,7 +43,7 @@ export function usePageDetailData(
   const images = useExtractImages(label, pageId, page, storyboardRunning, { autoSave: options.autoSave })
   const pageSrc = pageViewThumbnailUrl(label, pageId)
   const lowSrc = lowResThumbnail(label, pageId)
-  const { data: fullImage } = usePageImage(label, pageId, { enabled: !!images.cropTargetId })
+  const { data: fullImage } = usePageImage(label, pageId, { enabled: !!images.cropTargetId || images.addStep !== null })
   const fullPageSrc = fullImage?.imageBase64 ? `data:image/png;base64,${fullImage.imageBase64}` : null
   const pageImageId = `${pageId}_page`
 

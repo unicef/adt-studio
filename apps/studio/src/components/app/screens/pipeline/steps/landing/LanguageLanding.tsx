@@ -87,6 +87,10 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
     configuredEditingLanguage ?? bookLanguage ?? "en",
   )
 
+  // Studio has no switch for it, but `core_tts.latex_to_speech` can still be turned off in config.yaml (as develop).
+  const mathReadAloudEnabled =
+    (activeConfigData?.merged?.core_tts as { latex_to_speech?: unknown } | undefined)?.latex_to_speech !== false
+
   useEffect(() => {
     if (!activeConfigData || !book) return
     const m = activeConfigData.merged as Record<string, unknown>
@@ -301,6 +305,24 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
             </div>
           </SettingsField>
         </SettingGuide>
+      </SettingsCard>
+
+      <SettingsCard>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-semibold leading-5 text-foreground">
+              <Trans>Math read aloud</Trans>
+            </span>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              <Trans>
+                Prepares math and LaTeX as spoken words for audio.
+              </Trans>
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+            {mathReadAloudEnabled ? <Trans>Always on</Trans> : <Trans>Off</Trans>}
+          </span>
+        </div>
       </SettingsCard>
 
       <SettingsCard>

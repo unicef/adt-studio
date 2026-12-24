@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
-import { Image as ImageIcon } from "lucide-react"
+import { Image as ImageIcon, ImagePlus, Loader2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { ImagesVersion } from "../page-detail/ImagesVersion"
 import { CheckBar } from "./parts/CheckBar"
@@ -37,7 +38,18 @@ export function PageColumns(props: PageViewProps) {
           <header className="flex h-7 shrink-0 items-center gap-2">
             <ImageIcon className="size-4 text-muted-foreground" aria-hidden />
             <h2 className="text-[13.5px] font-semibold">{t`Pictures · ${data.entries.length}`}</h2>
-            <span className="ml-auto">
+            <span className="ml-auto flex items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => data.images.setAddStep("choose")}
+                disabled={data.storyboardRunning || data.imageFilterRunning || data.images.add.isPending}
+                className="font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+                data-add-image
+              >
+                {data.images.add.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ImagePlus aria-hidden />}
+                {t`Add image`}
+              </Button>
               <ImagesVersion label={label} pageId={pageId} data={data} compact />
             </span>
           </header>

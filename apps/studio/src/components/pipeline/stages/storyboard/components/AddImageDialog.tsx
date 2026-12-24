@@ -48,6 +48,20 @@ export function AddImageDialog({
     }
   }, [uploadPreview])
 
+  // Read by the screens' own keys: while a dialog is open they stay off, and Esc closes the dialog, not the page.
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      event.preventDefault()
+      event.stopPropagation()
+      close.current()
+    }
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
+  }, [])
+
   // Fetch all images when picking from existing
   const imagesQuery = useQuery({
     queryKey: ["books", bookLabel, "images"],
@@ -87,7 +101,7 @@ export function AddImageDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-8">
+    <div role="dialog" aria-modal="true" aria-label={t`Add Image`} data-state="open" className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-8">
       <div className="bg-background rounded-xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden max-h-[80vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b shrink-0">
@@ -119,6 +133,7 @@ export function AddImageDialog({
           <button
             type="button"
             onClick={onClose}
+            aria-label={t`Close`}
             className="p-1 rounded hover:bg-accent transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
