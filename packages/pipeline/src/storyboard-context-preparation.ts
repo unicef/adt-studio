@@ -57,7 +57,7 @@ type OperationContextOptions = {
  * admission made by a preview or earlier operation. */
 export function prepareStoryboardOperationEvidence(
   storage: Storage, label: string, booksRoot: string, configPath: string | undefined,
-  inputSources: string | StoryboardInputSources | undefined, operation: OperationContextOptions,
+  inputSources: StoryboardInputSources, operation: OperationContextOptions,
 ): Promise<StoryboardAdmission> {
   return prepareContextEvidence(storage, label, booksRoot, configPath, inputSources,
     { intent: { kind: "stage", priorConsent: operation.consent }, signal: operation.signal }, operation)
@@ -117,7 +117,7 @@ export function releasePreparedStoryboardPageInput(admission: StoryboardAdmissio
  * this preparation's coverage. This module has no active route callers yet. */
 export async function prepareStoryboardContextEvidence(
   storage: Storage, label: string, booksRoot: string, configPath: string | undefined,
-  inputSources: string | StoryboardInputSources | undefined,
+  inputSources: StoryboardInputSources,
   options: { intent: StoryboardContextPreparationIntent; targetConfig?: AppConfig; signal?: AbortSignal; requestPageIds?: readonly string[] },
 ): Promise<StoryboardAdmission> {
   return prepareContextEvidence(storage, label, booksRoot, configPath, inputSources, options)
@@ -125,7 +125,7 @@ export async function prepareStoryboardContextEvidence(
 
 async function prepareContextEvidence(
   storage: Storage, label: string, booksRoot: string, configPath: string | undefined,
-  inputSources: string | StoryboardInputSources | undefined,
+  inputSources: StoryboardInputSources,
   options: { intent: StoryboardContextPreparationIntent; targetConfig?: AppConfig; signal?: AbortSignal; requestPageIds?: readonly string[] },
   operation?: OperationContextOptions,
 ): Promise<StoryboardAdmission> {
