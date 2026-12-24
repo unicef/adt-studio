@@ -83,13 +83,18 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
   const configRef = useRef(bookConfigData)
   configRef.current = bookConfigData
   const modeConfirmation = useSectioningModeConfirmation(bookLabel, !bookConfigData)
+  const savedBefore = useSavedBefore(bookLabel)
+  const modeBefore = savedBefore("page_sectioning.mode")
   const handleModeChange = (value: SectioningModeKey) => {
     if (value === sectioningMode) return
-    modeConfirmation.request(value, () => {
+    const change = () => {
       setSectioningMode(value)
       const existingPS = (configRef.current?.config?.page_sectioning ?? {}) as Record<string, unknown>
       persistRef.current({ page_sectioning: { ...existingPS, mode: value } })
-    })
+    }
+    // In Settings, going back to the saved mode changes nothing in the book: there is nothing to ask.
+    if (modeBefore?.value === value) change()
+    else modeConfirmation.request(value, change)
   }
 
   const handleActivityDetectionChange = (next: boolean) => {
@@ -113,8 +118,6 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
     [t],
   )
   const wasWords = useWasWords()
-  const savedBefore = useSavedBefore(bookLabel)
-  const modeBefore = savedBefore("page_sectioning.mode")
   const nameBefore = modeBefore && modeOptions.find((option) => option.value === modeBefore.value)?.label
 
   return (

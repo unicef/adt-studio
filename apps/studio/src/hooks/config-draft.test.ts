@@ -17,6 +17,14 @@ describe("config draft", () => {
     expect(stageConfigPatch(changed, { speech: { word_highlighting: false } }, savedValue)).toEqual({})
   })
 
+  it("leaves out what a start page sends along as the book has it, though the defaults add to it", () => {
+    const book = { speech: { word_highlighting: false, providers: { openai: { voice: "nova" } } } }
+    const withDefaults = (path: string) => (path === "speech.providers" ? { azure: {}, openai: { voice: "nova" } } : savedValue(path))
+    const changed = stageConfigPatch({}, { speech: { ...book.speech, word_highlighting: true } }, withDefaults, book)
+    expect(changed).toEqual({ speech: { word_highlighting: true } })
+    expect(stageConfigPatch(changed, { speech: book.speech }, withDefaults, book)).toEqual({})
+  })
+
   it("takes no notice of the order of languages, but does of other lists", () => {
     expect(stageConfigPatch({}, { output_languages: ["es", "en"] }, savedValue)).toEqual({})
     expect(sameSetting("glossary_seed_terms", ["a", "b"], ["b", "a"])).toBe(false)

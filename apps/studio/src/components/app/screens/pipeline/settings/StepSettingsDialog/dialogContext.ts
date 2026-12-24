@@ -26,6 +26,9 @@ export interface SettingsDialogApi {
   optionsTab: string | null
   /** The window has the "Main choices" tab: the options level leaves out the settings shown there. */
   hasChoices: boolean
+  /** The layout picked on "Main choices" and not saved yet: Storyboard's own settings of a layout are for this one. */
+  unsavedLayout: string | null
+  setUnsavedLayout: (layout: string | null) => void
   /** Go one level down. */
   open: (tab: string) => void
   /** Back to the options level. */

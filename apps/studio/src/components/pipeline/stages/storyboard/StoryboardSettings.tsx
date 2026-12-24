@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, type ReactNode } from "react"
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
@@ -184,6 +184,17 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     )
   }, [activeConfigData])
 
+  // Creativity belongs to one layout. One picked on "Main choices" is saved together with it, so it is for that one.
+  const unsavedLayout = useSettingsDialog()?.unsavedLayout ?? null
+  const layoutInUse = unsavedLayout ?? defaultRenderStrategy
+  const typedTemperature = useRef(false)
+  typedTemperature.current = !!dirty.rendering_temperature
+  useEffect(() => {
+    if (!activeConfigData || typedTemperature.current) return
+    const saved = mergedStrategies(activeConfigData.merged as Record<string, unknown>)[layoutInUse]?.config?.temperature
+    setRenderingTemperature(saved != null ? String(saved) : "")
+  }, [activeConfigData, layoutInUse])
+
   // Helper: only write a field if the user changed it or the book config already had it
   const shouldWrite = (field: string) =>
     dirty[field] || (bookConfigData?.config && field in bookConfigData.config)
@@ -218,15 +229,18 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
         ? Number(visualReviewMaxIterations)
         : undefined
     }
-    // Write rendering temperature / retries into the default render strategy config
-    if ((shouldWrite("rendering_temperature") || shouldWrite("rendering_retries")) && defaultRenderStrategy) {
+    // Write rendering temperature / retries into the config of the default layout
+    if ((shouldWrite("rendering_temperature") || shouldWrite("rendering_retries")) && layoutInUse) {
       const existingStrategies = (overrides.render_strategies ?? merged?.render_strategies ?? {}) as Record<string, Record<string, unknown>>
       const stratCopy = JSON.parse(JSON.stringify(existingStrategies)) as Record<string, Record<string, unknown>>
-      if (stratCopy[defaultRenderStrategy]) {
-        const cfg = (stratCopy[defaultRenderStrategy].config ?? {}) as Record<string, unknown>
+      // A book may keep only some layouts of its own; the others come from the defaults.
+      const fromDefaults = mergedStrategies(merged)[layoutInUse]
+      if (!stratCopy[layoutInUse] && fromDefaults) stratCopy[layoutInUse] = structuredClone(fromDefaults)
+      if (stratCopy[layoutInUse]) {
+        const cfg = (stratCopy[layoutInUse].config ?? {}) as Record<string, unknown>
         if (shouldWrite("rendering_temperature")) cfg.temperature = renderingTemperature.trim() ? Number(renderingTemperature) : undefined
         if (shouldWrite("rendering_retries")) cfg.max_retries = renderingRetries.trim() ? Number(renderingRetries) : undefined
-        stratCopy[defaultRenderStrategy].config = cfg
+        stratCopy[layoutInUse].config = cfg
         overrides.render_strategies = stratCopy
       }
     }

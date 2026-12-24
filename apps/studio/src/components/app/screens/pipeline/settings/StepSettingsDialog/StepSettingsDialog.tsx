@@ -97,6 +97,7 @@ function DialogFrame({ label, slug, tab, onClose, onSelectTab, rerun, output }: 
   const footer = useFloatingSaveFooter()
   const [discardNonce, setDiscardNonce] = useState(0)
   const [heading, setHeading] = useState<LevelHeading | null>(null)
+  const [unsavedLayout, setUnsavedLayout] = useState<string | null>(null)
   const [restores, setRestores] = useState<Record<string, RestoreAction>>({})
   // Search results and deep links name a row (#anchor): scroll to it and flash it.
   useSettingsAnchor()
@@ -149,12 +150,14 @@ function DialogFrame({ label, slug, tab, onClose, onSelectTab, rerun, output }: 
       tab: activeTab,
       optionsTab: levels.optionsTab,
       hasChoices,
+      unsavedLayout,
+      setUnsavedLayout,
       open: onSelectTab,
       back: () => onSelectTab(defaultDialogTab(slug)),
       setHeading,
       setRestore,
     }),
-    [label, slug, hex, stepName, activeTab, levels.optionsTab, hasChoices, onSelectTab, setRestore],
+    [label, slug, hex, stepName, activeTab, levels.optionsTab, hasChoices, unsavedLayout, onSelectTab, setRestore],
   )
 
   // The options level (and a step that is only an instruction) restores the whole step.

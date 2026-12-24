@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ComponentType } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react"
 import { api } from "@/api/client"
 import { useFloatingSave } from "@/components/pipeline/components/floating-save"
 import { applyConfigPatch, ConfigDraftContext, readConfigPath, stageConfigPatch, type ConfigDraft } from "@/hooks/config-draft"
@@ -20,6 +20,7 @@ import { SpeechLanding } from "@/components/app/screens/pipeline/steps/landing/S
 import { StoryboardLanding } from "@/components/app/screens/pipeline/steps/landing/StoryboardLanding"
 import { TocLanding } from "@/components/app/screens/pipeline/steps/landing/TocLanding"
 import type { StepSettingsSlug } from "../slugs"
+import { useSettingsDialog } from "../StepSettingsDialog/dialogContext"
 import { CHOICE_DEFAULTS, CHOICES_TAB } from "./choiceKeys"
 
 /** Each step's start page; inside a settings draft it shows only its choices (`StepLandingShell`). */
@@ -72,8 +73,17 @@ export function MainChoices({ label, slug }: { label: string; slug: StepSettings
   const savedValue = useCallback((path: string) => savedChoice(path, book ?? {}, merged ?? {}, slug, pageCount), [book, merged, slug, pageCount])
   const savedRef = useRef(savedValue)
   savedRef.current = savedValue
-  const stage = useCallback((incoming: Config) => setPatch((current) => stageConfigPatch(current, incoming, savedRef.current)), [])
+  const bookRef = useRef(book)
+  bookRef.current = book
+  const stage = useCallback((incoming: Config) => setPatch((current) => stageConfigPatch(current, incoming, savedRef.current, bookRef.current)), [])
   const draft = useMemo<ConfigDraft>(() => ({ label, patch, stage, savedValue }), [label, patch, stage, savedValue])
+
+  const setUnsavedLayout = useSettingsDialog()?.setUnsavedLayout
+  const layout = typeof patch.default_render_strategy === "string" ? patch.default_render_strategy : null
+  useEffect(() => {
+    setUnsavedLayout?.(layout)
+    return () => setUnsavedLayout?.(null)
+  }, [setUnsavedLayout, layout])
 
   const dirty = Object.keys(patch).length > 0
   const save = async () => {
@@ -82,7 +92,7 @@ export function MainChoices({ label, slug }: { label: string; slug: StepSettings
     try {
       const { config } = await api.getBookConfig(label)
       await updateConfig.mutateAsync({ label, config: applyConfigPatch(config, sent) })
-      setPatch((current) => (current === sent ? NO_CHANGES : stageConfigPatch(NO_CHANGES, current, savedRef.current)))
+      setPatch((current) => (current === sent ? NO_CHANGES : stageConfigPatch(NO_CHANGES, current, savedRef.current, bookRef.current)))
     } finally {
       setSaving(false)
     }

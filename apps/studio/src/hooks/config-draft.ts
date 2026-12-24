@@ -46,8 +46,12 @@ export function sameSetting(path: string, a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
-/** The draft after `incoming` is staged: a setting that is back to its saved value leaves the draft. */
-export function stageConfigPatch(patch: Config, incoming: Config, savedValue: (path: string) => unknown): Config {
+/**
+ * The draft after `incoming` is staged: a setting that is back to its saved value leaves the draft. A start page sends
+ * an object setting whole, with the entries it doesn't show as the book has them (`book`): those are no change either,
+ * even where the defaults add to them.
+ */
+export function stageConfigPatch(patch: Config, incoming: Config, savedValue: (path: string) => unknown, book: Config = {}): Config {
   const next = { ...patch }
   for (const [key, value] of Object.entries(incoming)) {
     if (!isObject(value)) {
@@ -58,7 +62,7 @@ export function stageConfigPatch(patch: Config, incoming: Config, savedValue: (p
     const entries: Config = { ...(isObject(next[key]) ? next[key] : {}) }
     for (const [entry, entryValue] of Object.entries(value)) {
       const path = `${key}.${entry}`
-      if (sameSetting(path, entryValue, savedValue(path))) delete entries[entry]
+      if (sameSetting(path, entryValue, savedValue(path)) || (isObject(entryValue) && sameSetting(path, entryValue, readConfigPath(book, path)))) delete entries[entry]
       else entries[entry] = entryValue
     }
     if (Object.keys(entries).length > 0) next[key] = entries
