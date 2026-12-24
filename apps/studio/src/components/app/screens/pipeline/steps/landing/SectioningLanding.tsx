@@ -29,7 +29,7 @@ type SectioningModeKey = "dynamic" | "page"
 export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
   const { t } = useLingui()
   const { data: bookConfigData } = useBookConfig(bookLabel)
-  const { data: pages, isLoading: pagesLoading } = usePages(bookLabel)
+  const { data: pages, isLoading: pagesLoading, isError: pagesError } = usePages(bookLabel)
   const { data: splitStatus, isLoading: splitStatusLoading } = useSplitStatus(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
@@ -43,7 +43,7 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
   const hasExtractedPages = (pages?.length ?? 0) > 0
   const hasAssembledPages = hasExtractedPages && splitStatus?.hasMergeActivity === true
   const resolvingStoredState =
-    !extractCovered && (pagesLoading || (hasExtractedPages && splitStatusLoading))
+    !extractCovered && (pagesLoading || (!hasExtractedPages && pagesError) || (hasExtractedPages && splitStatusLoading))
 
   const [sectioningMode, setSectioningMode] = useState<SectioningModeKey>("dynamic")
   const [generateActivities, setGenerateActivities] = useState(true)
@@ -155,7 +155,7 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
       hasError={status.hasError}
       canRun={true}
       extraDisabled={gate.blocked || resolvingStoredState}
-      disabledReason={gate.disabledReason}
+      disabledReason={gate.disabledReason ?? (!hasExtractedPages && pagesError ? <Trans>Unable to load pages. Refresh and try again.</Trans> : undefined)}
       rerunLabel={<Trans>Re-run</Trans>}
       onRun={handleRun}
       canvas={
@@ -167,6 +167,11 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
           />
       }
     >
+      {modeConfirmation.state?.preferenceChanged && (
+        <p role="status" className="text-[13px] leading-5 text-muted-foreground">
+          <Trans>Generation preferences changed or their history is unknown. Saved content remains usable. Existing pages are kept unless you explicitly replace them.</Trans>
+        </p>
+      )}
       <SettingsCard>
         <SettingGuide guide={splitGuide} value={sectioningMode}>
           <SettingsField

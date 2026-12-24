@@ -136,7 +136,7 @@ export function SectioningPageView({
     >
       {/* No "Storyboard already built" strip (design §1.4, SF21): the info line and each save's question say it. */}
       <div className="flex shrink-0 flex-col gap-4 empty:hidden">
-        <PageNoticeGroup hex={hex} storyboardBuilt={false} scanned={!!summary.extractionWarning && !summary.textPreview} />
+        <PageNoticeGroup hex={hex} storyboardBuilt={false} scanned={!!summary.extractionWarning} />
       </div>
       {query.isError && !detail ? (
         <>
