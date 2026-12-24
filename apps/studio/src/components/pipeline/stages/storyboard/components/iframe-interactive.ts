@@ -189,6 +189,7 @@ export const INTERACTIVE_SCRIPT = `<script>
     // re-renders (startEditing had swapped it to LaTeX source).
     if (newText === origText) {
       if (restoreHtml != null) el.innerHTML = restoreHtml;
+      parent.postMessage({ type: 'text-cancelled', dataId: dataId }, '*');
       return;
     }
     // Text was edited: leave the new content in place and let the parent's
@@ -210,6 +211,18 @@ export const INTERACTIVE_SCRIPT = `<script>
       editedInnerHtml: el.innerHTML
     }, '*');
   }
+
+  // The text as it is typed. An edit ends only on Enter or a click inside this
+  // document, so without this a host can't know about text the person is still
+  // typing when they press its Save or leave the page.
+  document.addEventListener('input', function(e) {
+    if (!editing || !editing.contains(e.target)) return;
+    parent.postMessage({
+      type: 'text-input',
+      dataId: editing.getAttribute('data-id'),
+      editedInnerHtml: editing.innerHTML
+    }, '*');
+  });
 
   new MutationObserver(function() {
     invalidateAnswerControls();
@@ -417,6 +430,7 @@ export const INTERACTIVE_SCRIPT = `<script>
         }
         editing.contentEditable = 'false';
         editing.removeAttribute('data-adt-editing');
+        parent.postMessage({ type: 'text-cancelled', dataId: editing.getAttribute('data-id') }, '*');
         editing = null;
       }
       return;

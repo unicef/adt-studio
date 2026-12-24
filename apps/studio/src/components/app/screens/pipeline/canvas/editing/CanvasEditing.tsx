@@ -27,6 +27,10 @@ interface CanvasEditingValue {
   registerFrame: (sectionIndex: number, handle: BookPreviewFrameHandle | null) => void
   frame: (sectionIndex: number) => BookPreviewFrameHandle | null
   recordEdit: (sectionIndex: number, html: string, options?: { reload?: boolean }) => void
+  /** The section's unsaved HTML, when it has any. */
+  draftHtml: (sectionIndex: number) => string | undefined
+  /** Puts the section's unsaved HTML back as it was (none: the section has no change left). */
+  restoreDraft: (sectionIndex: number, html: string | undefined) => void
   sectionHtml: (sectionIndex: number) => string | undefined
   sourceOverride: (sectionIndex: number) => string | undefined
   pendingSectioning: SectioningTree | null
@@ -49,6 +53,8 @@ const DISABLED: CanvasEditingValue = {
   registerFrame: () => {},
   frame: () => null,
   recordEdit: () => {},
+  draftHtml: () => undefined,
+  restoreDraft: () => {},
   sectionHtml: () => undefined,
   sourceOverride: () => undefined,
   pendingSectioning: null,
@@ -186,6 +192,12 @@ export function CanvasEditingProvider({
     if (hasChanges(pending)) void persist(leaving, pending, true, base)
   }, [pageId, persist])
 
+  const dirty = hasChanges({ drafts, sectioning: pendingSectioning })
+  // With nothing pending the next change starts from the page as it is then.
+  useEffect(() => {
+    if (!dirty) baseRef.current = null
+  }, [dirty])
+
   useEffect(() => {
     if (!enabled) setSelection(null)
   }, [enabled])
@@ -218,6 +230,13 @@ export function CanvasEditingProvider({
         setDrafts((previous) => ({ ...previous, [sectionIndex]: html }))
         if (options?.reload) setOverrides((previous) => ({ ...previous, [sectionIndex]: html }))
       },
+      draftHtml: (sectionIndex) => drafts[sectionIndex],
+      restoreDraft: (sectionIndex, html) =>
+        setDrafts((previous) => {
+          if (html !== undefined) return { ...previous, [sectionIndex]: html }
+          const { [sectionIndex]: _dropped, ...rest } = previous
+          return rest
+        }),
       sectionHtml: (sectionIndex) =>
         drafts[sectionIndex] ?? savedRendering?.find((section) => section.sectionIndex === sectionIndex)?.html,
       sourceOverride: (sectionIndex) => overrides[sectionIndex],
@@ -235,7 +254,7 @@ export function CanvasEditingProvider({
           return base ? updater(base) : pending
         })
       },
-      dirty: Object.keys(drafts).length > 0 || pendingSectioning !== null,
+      dirty,
       saving,
       save: async () => {
         if (!(await persist(pageId, pendingRef.current, false, baseRef.current))) return
@@ -255,7 +274,7 @@ export function CanvasEditingProvider({
         setSelection(null)
       },
     }),
-    [enabled, pageId, locked, selection, focusedSection, drafts, overrides, pendingSectioning, savedSectioning, savedRendering, saving, persist, startEdit],
+    [enabled, pageId, locked, selection, focusedSection, drafts, overrides, pendingSectioning, savedSectioning, savedRendering, dirty, saving, persist, startEdit],
   )
 
   return <CanvasEditingContext value={enabled ? value : DISABLED}>{children}</CanvasEditingContext>

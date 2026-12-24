@@ -18,6 +18,9 @@ import { useCanvasEditing } from "./CanvasEditing"
 /** Longest a section stays on its placeholder when its frame never reports ready (a stuck style request). */
 const SHOW_ANYWAY_MS = 1500
 
+/** Anything LaTeX is written with, delimited or not. */
+const HAS_FORMULA = /[\\$^]/
+
 export function EditableSectionSlice({
   label,
   pageId,
@@ -44,7 +47,10 @@ export function EditableSectionSlice({
     editing.sourceOverride(sectionIndex) ??
     page.data?.rendering?.sections.find((candidate) => candidate.sectionIndex === sectionIndex)?.html
   const selected = editing.selection?.sectionIndex === sectionIndex ? editing.selection.dataId : null
-  const { registerFrame, select, recordEdit } = editing
+  const { registerFrame, select, recordEdit, draftHtml, restoreDraft } = editing
+  const draft = draftHtml(sectionIndex)
+  // The section's draft before the text being typed now, put back when that edit is cancelled.
+  const beforeTyping = useRef<{ html: string | undefined } | null>(null)
 
   const attach = useCallback(
     (handle: BookPreviewFrameHandle | null) => registerFrame(sectionIndex, handle),
@@ -106,6 +112,7 @@ export function EditableSectionSlice({
           ref={attach}
           title={t`Page ${pageNumber}, section ${sectionIndex + 1}`}
           html={html}
+          editedHtml={draft}
           bookLabel={label}
           editable
           renderWidth={CAPTURE_WIDTH[viewport]}
@@ -117,7 +124,19 @@ export function EditableSectionSlice({
           onSelectElement={(dataId, _rect, tagName) =>
             select(dataId ? { sectionIndex, dataId, tagName } : null)
           }
-          onTextChanged={(_dataId, _text, fullHtml) => recordEdit(sectionIndex, fullHtml)}
+          onTextInput={(_dataId, fullHtml) => {
+            beforeTyping.current ??= { html: draft }
+            recordEdit(sectionIndex, fullHtml)
+          }}
+          onTextCancelled={() => {
+            if (beforeTyping.current) restoreDraft(sectionIndex, beforeTyping.current.html)
+            beforeTyping.current = null
+          }}
+          onTextChanged={(_dataId, text, fullHtml) => {
+            beforeTyping.current = null
+            // A formula is typed as LaTeX: drawing the section again shows it as a formula.
+            recordEdit(sectionIndex, fullHtml, { reload: HAS_FORMULA.test(text) })
+          }}
         />
       </div>
     </div>

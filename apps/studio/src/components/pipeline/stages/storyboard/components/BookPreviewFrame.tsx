@@ -124,8 +124,22 @@ function applyTextDirection(doc: Document | null | undefined, direction: TextDir
   else root.removeAttribute("dir")
 }
 
+/** data-id → innerHTML in LaTeX form, what an element shows while it is edited. */
+function elementTexts(html: string): Record<string, string> {
+  const map: Record<string, string> = {}
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html")
+  doc.querySelectorAll("[data-id]").forEach((el) => {
+    const id = el.getAttribute("data-id")
+    if (id) map[id] = el.innerHTML
+  })
+  return map
+}
+
 export interface BookPreviewFrameProps {
   html: string
+  /** The host's unsaved version of `html`, when the frame already shows it (the edits were made in the frame).
+   *  The next edit builds on it, without drawing the page again. A host that passes its draft as `html` needs none. */
+  editedHtml?: string
   title?: string
   /** Book label — used to load the correct Tailwind CSS and font assets from the API */
   bookLabel: string
@@ -141,6 +155,11 @@ export interface BookPreviewFrameProps {
   onSelectElement?: (dataId: string, rect: DOMRect, tagName?: string) => void
   /** Called when a text element is edited (blur/Enter after contenteditable) */
   onTextChanged?: (dataId: string, newText: string, fullHtml: string) => void
+  /** Called on each change while a text element is being edited. Drawing the page again from it would end the edit:
+   *  a host that uses it hands the result back as `editedHtml`. */
+  onTextInput?: (dataId: string, fullHtml: string) => void
+  /** The edit in progress ended with the text it had before. */
+  onTextCancelled?: (dataId: string) => void
   /** When true (default), applies data-background-color to the iframe body */
   applyBodyBackground?: boolean
   /** data-id of the currently selected element; re-applied after each body rebuild. */
@@ -208,6 +227,7 @@ export interface BookPreviewFrameProps {
 export const BookPreviewFrame = forwardRef<BookPreviewFrameHandle, BookPreviewFrameProps>(function BookPreviewFrame({
   title,
   html,
+  editedHtml,
   bookLabel,
   className,
   editable = false,
@@ -215,6 +235,8 @@ export const BookPreviewFrame = forwardRef<BookPreviewFrameHandle, BookPreviewFr
   changedElements,
   onSelectElement,
   onTextChanged,
+  onTextInput,
+  onTextCancelled,
   applyBodyBackground,
   selectedDataId,
   renderWidth = DEFAULT_RENDER_WIDTH,
@@ -483,21 +505,18 @@ export const BookPreviewFrame = forwardRef<BookPreviewFrameHandle, BookPreviewFr
     return () => controller.abort()
   }, [assetsPrefix, bookLabel, iframeReady])
   latestHtmlRef.current = displayHtml
-  sourceHtmlRef.current = html
-  sanitizedHtmlRef.current = sanitizedHtml
+  const workingHtml = useMemo(
+    () => (editedHtml === undefined ? sanitizedHtml : DOMPurify.sanitize(editedHtml, { FORBID_ATTR: ["contenteditable"] })),
+    [editedHtml, sanitizedHtml],
+  )
+  sourceHtmlRef.current = editedHtml ?? html
+  sanitizedHtmlRef.current = workingHtml
 
   // Build a map of data-id → original LaTeX innerHTML so the iframe can swap
   // MathML back to LaTeX when the user clicks to edit an element.
   useMemo(() => {
-    const map: Record<string, string> = {}
-    const parser = new DOMParser()
-    const doc = parser.parseFromString(`<div>${sanitizedHtml}</div>`, "text/html")
-    doc.querySelectorAll("[data-id]").forEach((el) => {
-      const id = el.getAttribute("data-id")
-      if (id) map[id] = el.innerHTML
-    })
-    originalTextsRef.current = map
-  }, [sanitizedHtml])
+    originalTextsRef.current = elementTexts(workingHtml)
+  }, [workingHtml])
 
   // Auto-fit script — loaded by URL from the shared assets/adt/auto-fit.js
   // so studio storyboard, packaged-book pages, and PreviewView all run
@@ -583,8 +602,8 @@ ${autoFitScript}
   )
 
   // Listen for postMessage from iframe
-  const callbacksRef = useRef({ onSelectElement, onTextChanged, onLinkSelect, onLinkHover })
-  callbacksRef.current = { onSelectElement, onTextChanged, onLinkSelect, onLinkHover }
+  const callbacksRef = useRef({ onSelectElement, onTextChanged, onTextInput, onTextCancelled, onLinkSelect, onLinkHover })
+  callbacksRef.current = { onSelectElement, onTextChanged, onTextInput, onTextCancelled, onLinkSelect, onLinkHover }
 
   const handleMessage = useCallback((e: MessageEvent) => {
     const iframe = iframeRef.current
@@ -618,6 +637,12 @@ ${autoFitScript}
       // The edited element's innerHTML comes from the live preview, so any image
       // inside it carries the display-only link; save the stored form.
       callbacksRef.current.onTextChanged?.(dataId, newText, toStoredImageSources(reconstructed))
+    } else if (type === "text-input") {
+      if (!callbacksRef.current.onTextInput) return
+      const reconstructed = reconstructHtmlWithEdit(sanitizedHtmlRef.current, dataId, editedInnerHtml)
+      if (reconstructed !== null) callbacksRef.current.onTextInput(dataId, toStoredImageSources(reconstructed))
+    } else if (type === "text-cancelled") {
+      callbacksRef.current.onTextCancelled?.(dataId)
     } else if (type === "deselect") {
       callbacksRef.current.onSelectElement?.("", {} as DOMRect)
     }
@@ -756,6 +781,13 @@ ${autoFitScript}
   useEffect(() => {
     if (readyRef.current) injectContent(displayHtml)
   }, [displayHtml, applyBodyBackground, importedContentClasses])
+
+  // The page isn't drawn again for a draft it already shows, so the texts an edit starts from are brought up to date
+  // here: without it, editing an element a second time would start from its saved text.
+  useEffect(() => {
+    const win = iframeRef.current?.contentWindow as (Window & { __origTexts?: Record<string, string> }) | null | undefined
+    if (win && readyRef.current) win.__origTexts = originalTextsRef.current
+  }, [workingHtml, displayHtml, iframeReady])
 
   // Re-stamp the selection attribute after every body rebuild. Must run
   // after the inject effect above (declaration order matters).

@@ -54,3 +54,43 @@ describe("storyboard word-bank interaction", () => {
     expect(drop.defaultPrevented).toBe(true)
   })
 })
+
+describe("storyboard text editing", () => {
+  function editor() {
+    const { window } = new JSDOM(`<!doctype html><html><body data-editable="true">
+      <p data-id="a">One</p><p data-id="b">Two</p>
+      ${INTERACTIVE_SCRIPT}
+    </body></html>`, { runScripts: "dangerously" })
+    const sent: Array<{ type: string; dataId?: string; editedInnerHtml?: string }> = []
+    // The page is its own parent here.
+    window.postMessage = ((message: (typeof sent)[number]) => void sent.push(message)) as typeof window.postMessage
+    const element = window.document.querySelector<HTMLElement>('[data-id="a"]')!
+    element.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true }))
+    return {
+      sent,
+      type: (text: string) => {
+        element.textContent = text
+        element.dispatchEvent(new window.Event("input", { bubbles: true }))
+      },
+      press: (key: string) => element.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })),
+    }
+  }
+
+  it("reports the text while it is typed, before the edit ends", () => {
+    const { sent, type } = editor()
+    type("One m")
+    expect(sent.at(-1)).toMatchObject({ type: "text-input", dataId: "a", editedInnerHtml: "One m" })
+  })
+
+  it("says so when the edit is given up, or ends with the text it had", () => {
+    const first = editor()
+    first.type("One m")
+    first.press("Escape")
+    expect(first.sent.at(-1)).toMatchObject({ type: "text-cancelled", dataId: "a" })
+    const second = editor()
+    second.type("One m")
+    second.type("One")
+    second.press("Enter")
+    expect(second.sent.at(-1)).toMatchObject({ type: "text-cancelled", dataId: "a" })
+  })
+})
