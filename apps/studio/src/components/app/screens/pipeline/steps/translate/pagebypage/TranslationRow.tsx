@@ -8,6 +8,9 @@ import type { RowSave } from "../useTranslationSave"
 import type { StageReview } from "../../shared/review/useStageReview"
 import type { OutputStatus } from "@adt/types"
 import { isUntranslated, type TranslateRow } from "../translateState"
+import type { CoreTtsCatalogEntry } from "@/api/client"
+import type { SpeechSaveState } from "../../speech/pagebypage/useSpeechTextSave"
+import { SpokenText } from "./SpokenText"
 import { rowTag } from "./placeTag"
 
 export interface TranslationRowProps {
@@ -29,13 +32,19 @@ export interface TranslationRowProps {
   onUndo: (id: string) => void
   onRetry: (id: string) => void
   onResolve: (id: string, choice: "draft" | "latest") => void
+  /** What the voice says for this translation, once it has been prepared for reading aloud. */
+  speech?: CoreTtsCatalogEntry
+  spoken?: SpeechSaveState
+  onSpoken: (id: string, text: string) => void
+  onSpokenUndo: (id: string) => void
+  onSpokenRetry?: () => void
   locked: boolean
   lockedReason: string
   translateMissing: { run: () => void; disabled: boolean; reason?: string }
 }
 
 /** One text in Languages: the book's text in grey, its translation edited in place, and what it needs under it. */
-export function TranslationRow({ label, rowKey, row, index, count, language, edited, selected, onSelect, output, review, words, save, onSave, onUndo, onRetry, onResolve, locked, lockedReason, translateMissing }: TranslationRowProps) {
+export function TranslationRow({ label, rowKey, row, index, count, language, edited, selected, onSelect, output, review, words, save, onSave, onUndo, onRetry, onResolve, speech, spoken, onSpoken, onSpokenUndo, onSpokenRetry, locked, lockedReason, translateMissing }: TranslationRowProps) {
   const { t, i18n } = useLingui()
   const { focused, setFocused, holdLine } = useTypedHere(selected)
   const [changed, setChanged] = useState(false)
@@ -87,7 +96,14 @@ export function TranslationRow({ label, rowKey, row, index, count, language, edi
       onSelect={onSelect}
       short={!row.isImage && isShortPair(row.source, row.target)}
       source={tag ? `${i18n._(tag)}. ${row.source}` : row.source}
-      footer={footer}
+      footer={
+        <>
+          {footer}
+          {speech && !missing && (selected || spoken) && (
+            <SpokenText entry={speech} name={name} language={language} save={spoken} onSave={onSpoken} onUndo={onSpokenUndo} onRetry={onSpokenRetry} disabled={locked || writing || !!save?.conflict} disabledReason={lockedReason} />
+          )}
+        </>
+      }
     >
       <PlainText
         // While a clash is open the box keeps what the person wrote.

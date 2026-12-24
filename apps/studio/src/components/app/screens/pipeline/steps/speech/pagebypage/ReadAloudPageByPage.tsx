@@ -6,7 +6,7 @@ import type { OutputStatus } from "@adt/types"
 import { getAudioUrl, type WordTimestamp, type WordTimestampEditGuard, type WordTimestampSaveResponse } from "@/api/client"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { needsAttention } from "@/components/pipeline/components/output-review/review-plan"
-import { isEasyReadEntry } from "@/components/pipeline/stages/languages/lib/catalog-entries"
+import { isEasyReadEntry, type CatalogCategory } from "@/components/pipeline/stages/languages/lib/catalog-entries"
 import { WordTimestampViewer } from "@/components/pipeline/stages/languages/components/WordTimestampViewer"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useOutputs } from "@/hooks/use-outputs"
@@ -14,6 +14,7 @@ import type { StepProps } from "../../shared/types"
 import { NoMatches } from "../../shared/list/NoMatches"
 import { BookPageScreen, type BookPageGroup, type PageItem } from "../../shared/bookpage/BookPageScreen"
 import { ChoicePicker, type Choice } from "../../shared/bookpage/ChoicePicker"
+import { TextTypePicker } from "../../shared/bookpage/TextTypePicker"
 import { useReasonWords, type ItemStateCopy } from "../../shared/bookpage/ItemState"
 import type { MarkKind, PageMark } from "../../shared/bookpage/marks"
 import type { NeedYouCopy } from "../../shared/bookpage/NeedYou"
@@ -30,6 +31,7 @@ import type { ClipAbility } from "../SpeechClipRow"
 import type { SpeechBusyIds } from "../SpeechClipList"
 import { matchesClip, type SpeechRow } from "../speechRows"
 import { languageName } from "../languageName"
+import type { useSpeechBulk } from "../useSpeechBulk"
 import type { useSpeechModel } from "../useSpeechModel"
 import { ClipRow, IDLE_PLAY, type ClipActions, type ClipPlay } from "./ClipRow"
 import { clipNeedOf, type ClipNeed, type ClipOutputs } from "./clipNeed"
@@ -57,6 +59,8 @@ export interface ReadAloudPageByPageProps {
   onUpload: (textId: string, file: File) => void
   onSaveTimestamps: (textId: string, words: WordTimestamp[], duration: number, guard: WordTimestampEditGuard) => Promise<WordTimestampSaveResponse>
   versionPicker: ReactNode
+  /** Word timing for every clip, and Delete all audio: the ⋯ menu. */
+  bulk: Pick<ReturnType<typeof useSpeechBulk>, "items" | "note">
   dialogs: ReactNode
 }
 
@@ -77,7 +81,7 @@ function useLength() {
  * word timing) and what the voice says, edited in place. Saving a wording makes that clip's audio out of date; Undo
  * moves the speech texts back to the version before it.
  */
-export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, again, onUpload, onSaveTimestamps, versionPicker, dialogs }: ReadAloudPageByPageProps) {
+export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, again, onUpload, onSaveTimestamps, versionPicker, bulk, dialogs }: ReadAloudPageByPageProps) {
   const { label, plugin, pages } = stepProps
   const { t, i18n } = useLingui()
   const pageWords = usePageWords()
@@ -86,6 +90,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   const { data: catalog } = useOutputs(label)
   const { language, rows, counts, audio, exclusions, speechById, voices, slot } = model
   const [filter, setFilter] = useState<ReadAloudFilter>("all")
+  const [type, setType] = useState<CatalogCategory>("all")
   const [search, setSearch] = useState("")
   const query = useDeferredValue(search).trim().toLocaleLowerCase()
   const player = useClipPlayer()
@@ -125,12 +130,14 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
     [isAdjusted, isEdited],
   )
 
+  // The chips count what the text type leaves.
+  const typeRows = useMemo(() => (type === "all" ? rows : rows.filter((row) => row.category === type)), [rows, type])
   const tabCounts = useMemo(() => {
-    const out: Record<ReadAloudFilter, number> = { all: rows.length, adjusted: 0, skipped: 0, edited: 0, missing: 0, failed: 0 }
-    for (const row of rows)
+    const out: Record<ReadAloudFilter, number> = { all: typeRows.length, adjusted: 0, skipped: 0, edited: 0, missing: 0, failed: 0 }
+    for (const row of typeRows)
       for (const key of ["adjusted", "skipped", "edited", "missing", "failed"] as const) if (matchesFilter(row, key)) out[key] += 1
     return out
-  }, [rows, matchesFilter])
+  }, [typeRows, matchesFilter])
   const activeFilter: ReadAloudFilter = (filter === "failed" || filter === "missing") && tabCounts[filter] === 0 ? "all" : filter
 
   // Pages in book order, then the clips that sit on no page (quizzes, glossary).
@@ -166,9 +173,10 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
 
   const matches = useCallback(
     (row: SpeechRow) =>
+      (type === "all" || row.category === type) &&
       matchesFilter(row, activeFilter) &&
       (!query || row.text.toLocaleLowerCase().includes(query) || (speechById.get(row.id)?.speechText ?? "").toLocaleLowerCase().includes(query)),
-    [matchesFilter, activeFilter, query, speechById],
+    [type, matchesFilter, activeFilter, query, speechById],
   )
 
   const making = t`Making audio…`
@@ -240,7 +248,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   )
 
   const rowsById = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows])
-  const { toggle: togglePlay, stop, currentId } = player
+  const { toggle: togglePlay, seek, stop, currentId } = player
   const toggleSkip = exclusions.toggle
   const saveSpeech = speech.save
   const generate = audio.generate.mutate
@@ -251,6 +259,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
       onPlay: (row) => {
         if (row.audio) togglePlay(row.id, getAudioUrl(label, language, row.audio.fileName, row.audio.cacheKey))
       },
+      onSeek: seek,
       onToggleSkip: (id) => {
         if (currentId() === id) stop()
         toggleSkip(id)
@@ -276,7 +285,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         else transcribe(id)
       },
     }),
-    [togglePlay, stop, currentId, label, language, toggleSkip, speechById, saveSpeech, speech.undo, speech.source, generate, transcribe, timestampsById],
+    [togglePlay, seek, stop, currentId, label, language, toggleSkip, speechById, saveSpeech, speech.undo, speech.source, generate, transcribe, timestampsById],
   )
   const playing = player.state
   const playOf = (id: string): ClipPlay =>
@@ -311,6 +320,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   ]
 
   // What each language still needs, for the picker.
+  const { madeWith } = model
   const choices = useMemo<Choice<string>[]>(() => {
     const needing = new Map<string, Map<string, "check" | "missing">>()
     for (const output of catalog?.outputs ?? []) {
@@ -328,12 +338,12 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
       const marks: PageMark[] = []
       if (check > 0) marks.push({ kind: "check", words: toCheckWords(check) })
       if (missingHere > 0) marks.push({ kind: "missing", words: noAudioWords(missingHere) })
-      return { value: code, name: languageName(code, i18n.locale), short: code.toUpperCase(), marks, settled: catalog ? t`All audio made` : undefined }
+      return { value: code, name: languageName(code, i18n.locale), short: code.toUpperCase(), detail: madeWith(code), marks, settled: catalog ? t`All audio made` : undefined }
     })
-  }, [catalog, readIds, slot, model.languages, i18n.locale, t])
+  }, [catalog, readIds, slot, model.languages, madeWith, i18n.locale, t])
   const voiceChoices: Choice<typeof slot>[] = [
-    { value: "primary", name: voices.primary.name ? t`Main · ${voices.primary.name}` : t`Main voice`, short: voices.primary.name || undefined },
-    { value: "secondary", name: voices.secondary.name ? t`Second · ${voices.secondary.name}` : t`Second voice`, short: voices.secondary.name || undefined },
+    { value: "primary", name: voices.primary.name ? t`Main · ${voices.primary.name}` : t`Main voice`, short: voices.primary.name || undefined, detail: voices.primary.model ?? undefined },
+    { value: "secondary", name: voices.secondary.name ? t`Second · ${voices.secondary.name}` : t`Second voice`, short: voices.secondary.name || undefined, detail: voices.secondary.model ?? undefined },
   ]
   const picker = (
     <>
@@ -345,10 +355,12 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
           onChange={(code) => {
             model.setLanguage(code)
             setFilter("all")
+            setType("all")
           }}
         />
       )}
       {voices.hasSecondary && <ChoicePicker choices={voiceChoices} value={slot} heading={<Trans>Voice</Trans>} ariaLabel={t`Narrator voice`} onChange={model.setSlot} />}
+      {!loading && <TextTypePicker rows={rows} value={type} onChange={setType} />}
     </>
   )
 
@@ -380,6 +392,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   const showAll = useCallback(() => {
     setSearch("")
     setFilter("all")
+    setType("all")
   }, [])
 
   const placeOf = useMemo(() => {
@@ -455,6 +468,8 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
             </AgainButton>
           ),
           after: versionPicker,
+          menu: loading ? undefined : bulk.items,
+          menuNote: loading ? undefined : bulk.note,
         },
         notice: (
           <ResultsStatusRow
@@ -485,9 +500,9 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
             query={search}
             noun={t`clips`}
             total={rows.length}
-            filtered={activeFilter !== "all"}
+            filtered={activeFilter !== "all" || type !== "all"}
             reason={
-              activeFilter === "adjusted"
+              type !== "all" ? undefined : activeFilter === "adjusted"
                 ? t`The voice reads every text as written.`
                 : activeFilter === "skipped"
                   ? t`Every clip is read aloud.`

@@ -125,6 +125,7 @@ export function VoicesLevel({
           const provider = routing.providerFor(lang)
           const second = draft.secondaryVoices[lang]
           const isBase = lang === baseLanguage
+          const accent = routing.resolveInstruction(lang)
           return (
             <div key={lang} role="rowgroup" className="flex flex-col border-t">
               <div role="row" className="flex items-center gap-4 px-4 py-2.5">
@@ -238,6 +239,16 @@ export function VoicesLevel({
                       {t`No ${PROVIDER_LABELS[provider] ?? provider} voice is set for this language, so it uses the English default and reads with an English accent. Pick a voice above.`}
                     </Warning>
                   )}
+                </div>
+              )}
+
+              {/* Read-only, as develop: the text itself is changed under Speaking style. */}
+              {accent && (
+                <div className="flex flex-col gap-1 px-4 pb-3 pl-[172px]">
+                  <span className="text-[12px] text-muted-foreground">{t`Accent Prompt`}</span>
+                  <p className="line-clamp-3 text-[12px] leading-relaxed whitespace-pre-wrap text-muted-foreground" title={accent}>
+                    {accent}
+                  </p>
                 </div>
               )}
             </div>

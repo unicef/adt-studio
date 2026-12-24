@@ -14,6 +14,10 @@ export interface Choice<T extends string> {
   marks?: readonly PageMark[]
   /** Under its name when it needs nothing ("All translated"). */
   settled?: string
+  /** A quiet line of its own ("gpt-4o-mini-tts · alloy"). */
+  detail?: string
+  /** How many there are of it, at the end of its line. */
+  count?: string
 }
 
 /** The language (or voice) being checked; the menu says under each one what it still needs. */
@@ -51,7 +55,11 @@ export function ChoicePicker<T extends string>({ choices, value, heading, ariaLa
                 choice.value === value && "bg-muted",
               )}
             >
-              <span className="truncate text-[14px] text-foreground">{choice.name}</span>
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="truncate text-[14px] text-foreground">{choice.name}</span>
+                {choice.count !== undefined && <span className="text-[13px] text-muted-foreground tabular-nums">{choice.count}</span>}
+              </span>
+              {choice.detail && <span className="truncate text-[12.5px] text-muted-foreground">{choice.detail}</span>}
               {(choice.marks || choice.settled) && (
                 <span className="flex flex-wrap gap-x-3 text-[13px]">
                   {choice.marks?.map((mark) => (
@@ -59,7 +67,7 @@ export function ChoicePicker<T extends string>({ choices, value, heading, ariaLa
                       {mark.words}
                     </Mark>
                   ))}
-                  {!choice.marks?.length && <span className="text-muted-foreground">{choice.settled}</span>}
+                  {!choice.marks?.length && choice.settled && <span className="text-muted-foreground">{choice.settled}</span>}
                 </span>
               )}
             </button>

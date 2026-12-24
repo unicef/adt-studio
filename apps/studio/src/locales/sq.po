@@ -1283,6 +1283,9 @@ msgstr "{active, plural, one {# term} other {# terma}}"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} të gjetura, asnjë për t’u klasifikuar"
 
+msgid "{alt}, enlarge"
+msgstr "{alt}, zmadho"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "Edhe {availableCount} që mund t’i gjeneroni pas importimit:"
 
@@ -3554,6 +3557,9 @@ msgstr "rreth versionit përditësime regjistrime diagnostikime"
 
 msgid "Accent color"
 msgstr "Ngjyra e theksit"
+
+msgid "Accent Prompt"
+msgstr "Udhëzimi për theksin"
 
 msgid "Accept anyway"
 msgstr "Prano gjithsesi"
@@ -18405,6 +18411,9 @@ msgstr "Pozicioni {0}, {1} → {2}×{3} pt"
 msgid "position corner toast placement"
 msgstr "pozicioni qoshe vendosja e njoftimeve"
 
+msgid "Position in {name}"
+msgstr "Pozicioni në {name}"
+
 msgid "Position unknown"
 msgstr "Pozicioni i panjohur"
 
@@ -19210,6 +19219,9 @@ msgstr "Lexim me zë · E përbashkët për të gjithë librat"
 
 msgid "Read aloud again"
 msgstr "Lexo me zë përsëri"
+
+msgid "Read aloud as"
+msgstr "Lexohet si"
 
 msgid "Read aloud as:"
 msgstr "Lexohet me zë si:"

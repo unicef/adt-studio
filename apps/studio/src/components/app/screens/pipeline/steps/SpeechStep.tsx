@@ -31,6 +31,7 @@ import { SpeechHeaderActions } from "./speech/SpeechHeaderActions"
 import { SpeechToolbar } from "./speech/SpeechToolbar"
 import { filterRows, type ClipFilter } from "./speech/speechRows"
 import { languageName } from "./speech/languageName"
+import { useSpeechBulk } from "./speech/useSpeechBulk"
 import { useSpeechModel } from "./speech/useSpeechModel"
 import { useSpeechNotes } from "./speech/useSpeechNotes"
 import { useSpeechProviders } from "./speech/useSpeechProviders"
@@ -136,6 +137,17 @@ export function SpeechStep(props: StepProps) {
   )
 
   const { busy } = audio
+  const timingRuns = isTaskRunning("transcribe-timestamps") || audio.transcribeAll.isPending
+  const bulk = useSpeechBulk({
+    hex: plugin.hex,
+    languageName: languageName(language, i18n.locale),
+    transcribeAll: {
+      onConfirm: () => audio.transcribeAll.mutate(),
+      disabled: !providers.hasTranscriber || counts.ready === 0 || locked || timingRuns,
+      reason: !providers.hasTranscriber ? t`Word timing needs an OpenAI key in AI access.` : timingRuns ? t`Word timing is already being added.` : locked ? lockReason : null,
+    },
+    deleteAll: { onConfirm: () => audio.deleteAll.mutate(), disabled: !model.hasAudio || locked || audio.deleteAll.isPending, reason: locked ? lockReason : null },
+  })
   const uploadOne = audio.upload.mutate
   const saveTimestampsOne = audio.saveTimestamps.mutateAsync
   const handleUpload = useCallback((textId: string, file: File) => uploadOne({ textId, file }), [uploadOne])
@@ -207,7 +219,13 @@ export function SpeechStep(props: StepProps) {
             triggerClassName={PAGE_PICKER}
           />
         }
-        dialogs={confirm.dialogs}
+        bulk={bulk}
+        dialogs={
+          <>
+            {confirm.dialogs}
+            {bulk.dialog}
+          </>
+        }
       />
     )
   const phaseView = (activity.isActive && !model.hasAudio && !loading) || runPick.held || ranEmpty ? emptyView : loading ? loadingView : notRun || rows.length === 0 ? emptyView : null
@@ -268,8 +286,6 @@ export function SpeechStep(props: StepProps) {
         titleExtra={surface.help}
         actions={
           <SpeechHeaderActions
-            hex={plugin.hex}
-            languageName={currentName}
             search={
               <StepSearch
                 value={search}
@@ -281,22 +297,7 @@ export function SpeechStep(props: StepProps) {
               />
             }
             run={runAction}
-            transcribeAll={{
-              onConfirm: () => audio.transcribeAll.mutate(),
-              disabled: !providers.hasTranscriber || counts.ready === 0 || locked || audio.transcribeAll.isPending || isTaskRunning("transcribe-timestamps"),
-              reason: !providers.hasTranscriber
-                ? t`Word timing needs an OpenAI key in AI access.`
-                : isTaskRunning("transcribe-timestamps") || audio.transcribeAll.isPending
-                  ? t`Word timing is already being added.`
-                  : locked
-                    ? lockReason
-                    : null,
-            }}
-            deleteAll={{
-              onConfirm: () => audio.deleteAll.mutate(),
-              disabled: !model.hasAudio || locked || audio.deleteAll.isPending,
-              reason: locked ? lockReason : null,
-            }}
+            bulk={bulk}
           />
         }
       >

@@ -1281,6 +1281,9 @@ msgstr "{active, plural, one {# termo} other {# termos}}"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} encontradas, nenhuma para classificar"
 
+msgid "{alt}, enlarge"
+msgstr "{alt}, ampliar"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "Mais {availableCount} que você pode gerar depois de importar:"
 
@@ -3552,6 +3555,9 @@ msgstr "sobre versão atualização logs diagnósticos"
 
 msgid "Accent color"
 msgstr "Cor de destaque"
+
+msgid "Accent Prompt"
+msgstr "Instrução de sotaque"
 
 msgid "Accept anyway"
 msgstr "Aceitar mesmo assim"
@@ -18403,6 +18409,9 @@ msgstr "Posição {0}, {1} → {2}×{3} pt"
 msgid "position corner toast placement"
 msgstr "posição canto colocação de notificação"
 
+msgid "Position in {name}"
+msgstr "Posição em {name}"
+
 msgid "Position unknown"
 msgstr "Posição desconhecida"
 
@@ -19208,6 +19217,9 @@ msgstr "Leitura em voz alta · Compartilhado por todos os livros"
 
 msgid "Read aloud again"
 msgstr "Ler em voz alta de novo"
+
+msgid "Read aloud as"
+msgstr "Lido como"
 
 msgid "Read aloud as:"
 msgstr "Ler em voz alta como:"

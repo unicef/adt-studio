@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render } from "@testing-library/react"
+import { act, cleanup, render } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, expect, it, vi } from "vitest"
 import type { BookPageDef } from "../../shared/bookpage/BookPageScreen"
@@ -23,6 +23,7 @@ vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ stageState: () => 
 vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSaveDirtyEntries: () => [] }))
 vi.mock("@/hooks/use-outputs", () => ({ useOutputs: () => ({ data: { outputs: state.outputs, missingStages: ["speech"] } }) }))
 const { ReadAloudPageByPage } = await import("./ReadAloudPageByPage")
+const { TextTypePicker } = await import("../../shared/bookpage/TextTypePicker")
 
 afterEach(cleanup)
 
@@ -32,8 +33,8 @@ const row = (id: string, more = {}) => ({ id, pageId: id.slice(0, 5), text: `tex
 const show = (rows: unknown[]) => {
   const props = {
     stepProps: { label: "book", plugin: { slug: "speech", hex: "#000" }, pages: [1, 2].map((n) => ({ pageId: `pg00${n}`, pageNumber: n, imageCount: 0 })), frame: {} },
-    model: { language: "en", languages: ["en"], rows, counts: { missing: 2, failed: 0 }, speechById: new Map(), voices: { primary: {}, secondary: {}, hasSecondary: false }, slot: "primary", audio: { timestampsById: {}, errorFor: () => undefined, generate: {}, transcribe: {} }, exclusions: { toggle: () => {}, exclusionFor: () => ({}), excludedIdSet: new Set() } },
-    loading: false, ability: { locked: false }, busy: {}, again: { run: () => {}, canRun: true },
+    model: { language: "en", languages: ["en"], madeWith: () => undefined, rows, counts: { missing: 2, failed: 0 }, speechById: new Map(), voices: { primary: {}, secondary: {}, hasSecondary: false }, slot: "primary", audio: { timestampsById: {}, errorFor: () => undefined, generate: {}, transcribe: {} }, exclusions: { toggle: () => {}, exclusionFor: () => ({}), excludedIdSet: new Set() } },
+    loading: false, ability: { locked: false }, busy: {}, again: { run: () => {}, canRun: true }, bulk: { items: [], note: null },
   } as unknown as Parameters<typeof ReadAloudPageByPage>[0]
   render(<QueryClientProvider client={new QueryClient()}><ReadAloudPageByPage {...props} /></QueryClientProvider>)
   return state.def as BookPageDef<string>
@@ -59,4 +60,21 @@ it("counts a clip once, whatever its outputs need, and the list is what Update w
   expect(review.updates).toBe(3)
   expect(review.keeps).toBe(1)
   expect([...new Set(review.plan.update.map((item) => item.identity.id))].sort()).toEqual(["pg001_a", "pg002_c", "pg002_e"].sort())
+})
+
+it("shows one text type, with the chips counted for it, and carries the bulk actions in its menu", () => {
+  state.outputs = []
+  const missing = { audio: undefined, state: "missing" }
+  const def = show([row("pg001_a", missing), row("pg001_im001", { ...missing, category: "captions" }), row("pg002_im001", { category: "captions" })])
+  const chip = (value: string) => (state.def as BookPageDef<string>).header.chips?.options.find((option) => option.value === value)?.count
+  expect(def.header.menu).toEqual([])
+  expect(chip("missing")).toBe(2)
+  const picker = (def.header.picker as { props: { children: { type: unknown; props: { value: string; onChange: (next: string) => void } }[] } }).props.children.find((child) => child && child.type === TextTypePicker)
+  act(() => picker?.props.onChange("captions"))
+  const next = state.def as BookPageDef<string>
+  expect(next.groups?.flatMap((group) => group.items.map((item) => item.key))).toEqual(["pg001_im001", "pg002_im001"])
+  expect(chip("missing")).toBe(1)
+  // What needs the person doesn't follow the filter.
+  act(() => next.onShowAll())
+  expect((state.def as BookPageDef<string>).groups?.flatMap((group) => group.items)).toHaveLength(3)
 })

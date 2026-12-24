@@ -1283,6 +1283,9 @@ msgstr "{active, plural, one {# terme} other {# termes}}"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} trouvées, aucune à classer"
 
+msgid "{alt}, enlarge"
+msgstr "{alt}, agrandir"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "{availableCount} autres à générer après l’import :"
 
@@ -3554,6 +3557,9 @@ msgstr "à propos mise à jour version journaux diagnostics"
 
 msgid "Accent color"
 msgstr "Couleur d'accent"
+
+msgid "Accent Prompt"
+msgstr "Consigne d’accent"
 
 msgid "Accept anyway"
 msgstr "Accepter quand même"
@@ -18405,6 +18411,9 @@ msgstr "Position {0}, {1} → {2}×{3} pt"
 msgid "position corner toast placement"
 msgstr "position coin placement notification"
 
+msgid "Position in {name}"
+msgstr "Position dans {name}"
+
 msgid "Position unknown"
 msgstr "Position inconnue"
 
@@ -19210,6 +19219,9 @@ msgstr "Lecture à voix haute · Partagé par tous les livres"
 
 msgid "Read aloud again"
 msgstr "Relire à haute voix"
+
+msgid "Read aloud as"
+msgstr "Lu comme"
 
 msgid "Read aloud as:"
 msgstr "Lire à haute voix comme :"

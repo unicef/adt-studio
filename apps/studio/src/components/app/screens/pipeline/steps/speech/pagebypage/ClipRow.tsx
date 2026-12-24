@@ -35,6 +35,7 @@ export const IDLE_PLAY: ClipPlay = { active: false, playing: false, duration: 0,
 
 export interface ClipActions {
   onPlay: (row: SpeechRow) => void
+  onSeek: (seconds: number) => void
   onToggleSkip: (id: string) => void
   onSpeech: (row: SpeechRow, text: string) => void
   onUndo: (id: string) => void
@@ -165,10 +166,24 @@ export function ClipRow({ label, rowKey, row, index, count, language, selected, 
             <span className="w-8 text-right text-[13.5px] text-muted-foreground tabular-nums">{play.active ? formatTime(time) : duration > 0 ? formatTime(duration) : "–"}</span>
           </div>
         )}
-        {/* It has no height of its own, so nothing moves when a clip starts. */}
+        {/* It has no height of its own, so nothing moves when a clip starts. The slider over the thin line is what is clicked. */}
         {play.active && (
-          <span aria-hidden className="absolute inset-x-0 -bottom-1 h-0.5 overflow-hidden rounded-full bg-foreground/10">
-            <span className="block h-full rounded-full bg-[color:var(--chrome-hex)]" style={{ width: `${duration > 0 ? Math.min(100, (time / duration) * 100) : 0}%` }} />
+          <span className="group/seek absolute inset-x-0 -bottom-2 flex h-2.5 items-center">
+            <span aria-hidden className="block h-0.5 w-full overflow-hidden rounded-full bg-foreground/10 transition-[height] group-focus-within/seek:h-1.5 group-hover/seek:h-1.5 motion-reduce:transition-none">
+              <span className="block h-full rounded-full bg-[color:var(--chrome-hex)]" style={{ width: `${duration > 0 ? Math.min(100, (time / duration) * 100) : 0}%` }} />
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={duration || 1}
+              step={0.1}
+              value={Math.min(time, duration || 1)}
+              disabled={duration === 0}
+              onChange={(event) => actions.onSeek(Number(event.target.value))}
+              aria-label={t`Position in ${name}`}
+              aria-valuetext={t`${formatTime(time)} of ${formatTime(duration)}`}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+            />
           </span>
         )}
       </div>
@@ -222,7 +237,19 @@ function Problem({ row, error, playFailed }: { row: SpeechRow; error?: ClipError
   const failure = row.failure ? labels.failure(row.failure) : null
   // Several failed clips of a page say it once.
   useAnnounce(error ? `${labels.error(error.kind)}. ${error.message}` : playFailed ? t`This clip couldn't be played.` : (failure?.title ?? null), "assertive")
-  if (!error && !playFailed && !failure) return null
+  if (!error && !playFailed && !failure)
+    return row.timingFailure ? (
+      // The audio is fine; only its words can't light up.
+      <p className="flex items-start gap-1.5 pt-1 text-[13px] leading-5 text-[#b45309] dark:text-[#fbbf24]">
+        <CircleAlert aria-hidden className="mt-[3px] size-3.5 shrink-0" />
+        <span className="min-w-0 break-words">
+          <span className="font-medium">
+            <Trans>Highlighting failed</Trans>
+          </span>{" "}
+          · {row.timingFailure}
+        </span>
+      </p>
+    ) : null
   return (
     <p className="flex items-start gap-1.5 pt-1 text-[13px] leading-5 text-destructive" title={row.failure ?? error?.message}>
       <CircleAlert aria-hidden className="mt-[3px] size-3.5 shrink-0" />

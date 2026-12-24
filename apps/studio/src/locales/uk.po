@@ -1282,6 +1282,9 @@ msgstr "{active, plural, one {# термін} few {# терміни} many {# т�
 msgid "{activityTotal} found, none to classify"
 msgstr "Знайдено: {activityTotal}, класифікувати не потрібно"
 
+msgid "{alt}, enlarge"
+msgstr "{alt}, збільшити"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "Ще {availableCount} можна згенерувати після імпорту:"
 
@@ -3553,6 +3556,9 @@ msgstr "про застосунок версія оновлення журнал
 
 msgid "Accent color"
 msgstr "Акцентний колір"
+
+msgid "Accent Prompt"
+msgstr "Підказка щодо вимови"
 
 msgid "Accept anyway"
 msgstr "Прийняти попри зауваження"
@@ -18404,6 +18410,9 @@ msgstr "Позиція {0}, {1} → {2}×{3} пт"
 msgid "position corner toast placement"
 msgstr "розташування позиція кут спливне сповіщення"
 
+msgid "Position in {name}"
+msgstr "Позиція: {name}"
+
 msgid "Position unknown"
 msgstr "Позиція невідома"
 
@@ -19209,6 +19218,9 @@ msgstr "Читання вголос · Спільне для всіх книг"
 
 msgid "Read aloud again"
 msgstr "Прочитати вголос знову"
+
+msgid "Read aloud as"
+msgstr "Читається як"
 
 msgid "Read aloud as:"
 msgstr "Читати вголос як:"

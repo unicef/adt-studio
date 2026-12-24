@@ -139,8 +139,19 @@ export function useClipPlayer() {
     setState(IDLE)
   }, [clock])
 
+  /** Moves the clip in the player to a time. */
+  const seek = useCallback(
+    (seconds: number) => {
+      const player = audio.current
+      if (!player || idRef.current === null) return
+      player.currentTime = seconds
+      clock.set(seconds)
+    },
+    [clock],
+  )
+
   /** The clip in the player now (read in handlers, so they don't change while it plays). */
   const currentId = useCallback(() => idRef.current, [])
 
-  return { audioRef: setElement, state, clock: clock as ClipClock, toggle, stop, currentId }
+  return { audioRef: setElement, state, clock: clock as ClipClock, toggle, seek, stop, currentId }
 }

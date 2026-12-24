@@ -86,6 +86,8 @@ export interface PageByPageHeaderProps<T extends string> {
   after?: ReactNode
   /** ⋯ items before "How it works". */
   menu?: ActionMenuEntry[]
+  /** Over the ⋯ items: why some of them can't be used now. */
+  menuNote?: ReactNode
   /** The book page look: buttons without borders and the search as an icon until it is used. */
   quiet?: boolean
 }
@@ -95,7 +97,7 @@ export interface PageByPageHeaderProps<T extends string> {
  * picker, a thin divider and the filter chips. Right: search, the step's actions and ⋯ (which holds "How it
  * works"; the `?` key opens it too). No status line, no tabs, no Next: the step bar moves the user on.
  */
-export function PageByPageHeader<T extends string>({ slug, title, count, picker, chips, help, search, searchWidth = 250, actions, rerun, work, after, menu = [], quiet = false }: PageByPageHeaderProps<T>) {
+export function PageByPageHeader<T extends string>({ slug, title, count, picker, chips, help, search, searchWidth = 250, actions, rerun, work, after, menu = [], menuNote, quiet = false }: PageByPageHeaderProps<T>) {
   const { t } = useLingui()
   const [, setSeen] = hintStore(slug).use()
   const [helpOpen, setHelpOpen] = useState(false)
@@ -256,6 +258,7 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
                 triggerAriaLabel={t`More actions`}
                 triggerClassName={cn(HEADER_BUTTON, "w-[34px] justify-center px-0")}
                 menuClassName={MENU}
+                note={menuNote}
                 items={items}
               />
             </span>

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import type { AuthoredElementAudioIds } from "@adt/types"
 import type { CoreTtsCatalogEntry, TextCatalogEntry, TextCatalogResponse, TTSLanguageData, TTSResponse } from "@/api/client"
 import { useBook } from "@/hooks/use-books"
+import { useElevenLabsVoices } from "@/hooks/use-elevenlabs-voices"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { normalizeLocale } from "@/lib/languages"
 import { isBaseLanguage, resolveLanguages } from "../translate/translateState"
@@ -118,6 +119,14 @@ export function useSpeechModel(label: string) {
   const categories = useMemo(() => countCategories(rows), [rows])
   const hasAudio = useMemo(() => Object.values(data?.languages ?? {}).some((entry) => entry.entries.length > 0), [data])
   const audioCount = (code: string) => (byLocale(data?.languages, code)?.entries ?? NONE).filter((entry) => (entry.voiceSlot ?? "primary") === "primary").length
+  const { describeVoice } = useElevenLabsVoices()
+  /** The model and voice a language's clips were made with ("tts-1 · alloy"), as develop's language list; nothing for the person's own recordings. */
+  const madeWith = (code: string): string | undefined => {
+    const first = byLocale(data?.languages, code)?.entries.find((entry) => (entry.voiceSlot ?? "primary") === "primary" && entry.provider !== "manual")
+    if (!first) return undefined
+    const voice = first.voiceLabel || (first.provider === "elevenlabs" ? describeVoice(first.voice) : first.voice)
+    return [first.model, voice].filter(Boolean).join(" · ") || undefined
+  }
 
   return {
     tts,
@@ -144,6 +153,7 @@ export function useSpeechModel(label: string) {
     live,
     hasAudio,
     audioCount,
+    madeWith,
     isLoading: tts.isPending || catalog.isPending,
     error: tts.error ?? catalog.error,
     refetch: () => {

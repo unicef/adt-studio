@@ -14,7 +14,11 @@ import { NoMatches } from "../../shared/list/NoMatches"
 import { BookPageScreen, type BookPageGroup, type PageItem } from "../../shared/bookpage/BookPageScreen"
 import { reasonOf, useReasonWords, type ItemStateCopy, type ReasonKind } from "../../shared/bookpage/ItemState"
 import type { NeedYouCopy } from "../../shared/bookpage/NeedYou"
+import type { CatalogCategory } from "@/components/pipeline/stages/languages/lib/catalog-entries"
 import { ChoicePicker, type Choice } from "../../shared/bookpage/ChoicePicker"
+import { TextTypePicker } from "../../shared/bookpage/TextTypePicker"
+import { byLocale } from "../../speech/useSpeechModel"
+import { useSpeechTextSave } from "../../speech/pagebypage/useSpeechTextSave"
 import type { PageMark } from "../../shared/bookpage/marks"
 import { marksOf } from "../../shared/bookpage/pageMarks"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
@@ -66,11 +70,15 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const [picked, setPicked] = useState<string | null>(null)
   const language = picked && targets.includes(picked) ? picked : (targets[0] ?? "")
   const [filter, setFilter] = useState<LanguagesFilter>("all")
+  const [type, setType] = useState<CatalogCategory>("all")
   const [search, setSearch] = useState("")
   const query = useDeferredValue(search).trim().toLocaleLowerCase()
 
   const save = useTranslationSave(label, language, false)
   useReportSave(useTranslationSaveSource(save))
+  // What the voice says for a translation can be put right here too, before any audio is made (as develop).
+  const spoken = useSpeechTextSave(label, language)
+  useReportSave(spoken.source)
   const rerun = useStageRerun(label, "translate")
   const confirm = useRerunConfirm("translate", rerun)
   const locked = useStageActivity("translate").isActive
@@ -92,6 +100,8 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
     [catalog, language],
   )
   const total = rows.length
+  const typeRows = useMemo(() => (type === "all" ? rows : rows.filter((row) => row.category === type)), [rows, type])
+  const speechById = useMemo(() => new Map((byLocale(catalog?.speechTexts, language)?.entries ?? []).map((entry) => [entry.id, entry])), [catalog, language])
 
   // The pictures this language has, or should have, a translated version of.
   const pictures = useMemo(() => {
@@ -124,9 +134,10 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
 
   const matches = useCallback(
     (row: TranslateRow) =>
+      (type === "all" || row.category === type) &&
       (filter === "all" || (filter === "untranslated" ? isUntranslated(row) : editedIds.has(row.id))) &&
       (!query || row.source.toLocaleLowerCase().includes(query) || row.target.toLocaleLowerCase().includes(query)),
-    [filter, query, editedIds],
+    [type, filter, query, editedIds],
   )
 
   const translating = t`Translating…`
@@ -182,7 +193,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const ready = !loading && !!catalog
   // `groupsOf` reads what these list.
   const deps = [byPage, byKey, review.updating, review.writing, reasonOfText, reasonOfPicture, locked, i18n.locale]
-  const groups = useMemo(() => (ready ? groupsOf(matches, () => !query && filter === "all") : null), [ready, matches, query, filter, ...deps])
+  const groups = useMemo(() => (ready ? groupsOf(matches, () => !query && filter === "all" && type === "all") : null), [ready, matches, query, filter, type, ...deps])
   const needs = useMemo(() => (ready ? groupsOf(() => true, () => true) : []), [ready, ...deps])
   const shownTexts = groups?.reduce((sum, group) => sum + group.items.filter((item) => item.key.startsWith("text:")).length, 0) ?? 0
   const shownPages = groups?.filter((group) => group.page).length ?? 0
@@ -216,8 +227,9 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const onSave = useCallback((row: TranslateRow, text: string) => save.save(row.id, text, row.target), [save])
   const translateMissing = useMemo(() => ({ run: confirm.request, disabled: !confirm.canRun, reason: confirm.disabledReason ?? undefined }), [confirm.request, confirm.canRun, confirm.disabledReason])
   const lockedReason = t`Wait for ${getStageLabelI18n("translate")} to finish.`
-  const editedCount = editedIds.size
-  const untranslatedCount = rows.filter(isUntranslated).length
+  // The chips count what the text type leaves.
+  const editedCount = type === "all" ? editedIds.size : typeRows.filter((row) => editedIds.has(row.id)).length
+  const untranslatedCount = typeRows.filter(isUntranslated).length
   // A text the person cleared stays theirs: a run leaves it alone.
   const missingCount = rows.filter((row) => reasonOfText(row) === "missing").length
 
@@ -245,6 +257,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const showAll = useCallback(() => {
     setSearch("")
     setFilter("all")
+    setType("all")
   }, [])
 
   const renderItem = (key: string, selected: boolean, select: (key: string) => void) => {
@@ -294,6 +307,11 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
         onUndo={save.undo}
         onRetry={save.retry}
         onResolve={save.resolve}
+        speech={speechById.get(row.id)}
+        spoken={spoken.rows.get(row.id)?.state}
+        onSpoken={spoken.save}
+        onSpokenUndo={spoken.undo}
+        onSpokenRetry={spoken.source.retry}
         locked={locked}
         lockedReason={lockedReason}
         translateMissing={translateMissing}
@@ -318,16 +336,20 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
           },
           picker:
             targets.length > 0 ? (
-              <ChoicePicker
-                choices={choices}
-                value={language}
-                heading={<Trans>From {baseName}</Trans>}
-                ariaLabel={t`Language to check`}
-                onChange={(code) => {
-                  setPicked(code)
-                  setFilter("all")
-                }}
-              />
+              <>
+                <ChoicePicker
+                  choices={choices}
+                  value={language}
+                  heading={<Trans>From {baseName}</Trans>}
+                  ariaLabel={t`Language to check`}
+                  onChange={(code) => {
+                    setPicked(code)
+                    setFilter("all")
+                    setType("all")
+                  }}
+                />
+                {ready && <TextTypePicker rows={rows} value={type} onChange={setType} />}
+              </>
             ) : null,
           chips: {
             options: [
@@ -394,8 +416,8 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
             query={search}
             noun={t`texts`}
             total={total}
-            filtered={filter !== "all"}
-            reason={filter === "untranslated" ? t`Every text is translated.` : filter === "edited" ? t`You haven't changed any translation yet.` : undefined}
+            filtered={filter !== "all" || type !== "all"}
+            reason={type !== "all" ? undefined : filter === "untranslated" ? t`Every text is translated.` : filter === "edited" ? t`You haven't changed any translation yet.` : undefined}
             onClear={showAll}
           />
         ),

@@ -1,6 +1,9 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
+import { createPortal } from "react-dom"
+import { Maximize2 } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
 import type { OutputStatus } from "@adt/types"
+import { ImageLightbox } from "@/components/pipeline/stages/languages/components/ImageLightbox"
 import { ItemState, reasonOf, type ItemStateCopy } from "../../shared/bookpage/ItemState"
 import { BusyWords, StateLine, TextRow } from "../../shared/bookpage/TextRow"
 import type { StageReview } from "../../shared/review/useStageReview"
@@ -36,6 +39,11 @@ export function PictureRow({
 }) {
   const { t } = useLingui()
   const reason = reasonOf(output, !translatedId)
+  const [open, setOpen] = useState<{ src: string; caption: string } | null>(null)
+  const source = pictureUrl(label, imageId)
+  // The same id after it is made again: its content's hash keeps an old copy from showing.
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a URL
+  const translated = translatedId && `${pictureUrl(label, translatedId)}?v=${encodeURIComponent(output?.contentHash ?? "")}`
   return (
     <TextRow
       rowKey={rowKey}
@@ -65,18 +73,31 @@ export function PictureRow({
     >
       <div className="grid max-w-[430px] grid-cols-2 gap-3.5 pt-0.5">
         <Picture caption={names.from}>
-          <img src={pictureUrl(label, imageId)} alt={t`The picture in ${names.from}`} className="block h-auto w-full rounded-md border" />
+          <Enlarge src={source} alt={t`The picture in ${names.from}`} onOpen={() => setOpen({ src: source, caption: names.from })} />
         </Picture>
         <Picture caption={names.to}>
-          {translatedId ? (
-            // The same id after it is made again: its content's hash keeps an old copy from showing.
-            <img src={`${pictureUrl(label, translatedId)}?v=${encodeURIComponent(output?.contentHash ?? "")}`} alt={t`The picture in ${names.to}`} className="block h-auto w-full rounded-md border" />
+          {translated ? (
+            <Enlarge src={translated} alt={t`The picture in ${names.to}`} onOpen={() => setOpen({ src: translated, caption: names.to })} />
           ) : (
             <span className="grid min-h-28 flex-1 place-items-center rounded-md border border-dashed px-3 text-center text-[13px] text-muted-foreground">{t`Not translated yet`}</span>
           )}
         </Picture>
       </div>
+      {open && createPortal(<ImageLightbox src={open.src} alt={open.caption} caption={open.caption} onClose={() => setOpen(null)} />, document.body)}
     </TextRow>
+  )
+}
+
+/** The picture as a button that opens it large. */
+function Enlarge({ src, alt, onOpen }: { src: string; alt: string; onOpen: () => void }) {
+  const { t } = useLingui()
+  return (
+    <button type="button" onClick={onOpen} aria-label={t`${alt}, enlarge`} className="group relative block w-full cursor-zoom-in rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+      <img src={src} alt="" className="block h-auto w-full rounded-md border" />
+      <span aria-hidden className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-md bg-background/85 text-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">
+        <Maximize2 className="size-3.5" />
+      </span>
+    </button>
   )
 }
 
