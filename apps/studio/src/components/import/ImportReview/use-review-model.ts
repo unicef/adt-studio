@@ -26,8 +26,8 @@ export type Tone = "green" | "amber" | "red" | "blue"
 export type CheckState = "ok" | "bad" | "warn" | "off"
 export type ReviewMode = "ready" | "activity" | "repair" | "blocked"
 
-/** A key number in the hero band; null marks a value that couldn't be read. */
-export interface Stat { value: string | null; label: string; long?: boolean }
+/** A key number of the book; null marks a value that couldn't be read. */
+export interface Stat { value: string | null; label: string }
 export interface Status { tone: Tone; icon: LucideIcon; title: string; text: string }
 export interface Check { icon: LucideIcon; label: string; value: string; state: CheckState }
 export interface Issue { file: string; text: string; code: string }

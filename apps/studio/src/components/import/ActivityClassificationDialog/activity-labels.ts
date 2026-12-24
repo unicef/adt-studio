@@ -1,20 +1,5 @@
 import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
-import {
-  ArrowDownAZ,
-  Ban,
-  CircleHelp,
-  Link2,
-  ListChecks,
-  ListOrdered,
-  MessageSquareText,
-  Puzzle,
-  Table2,
-  ToggleLeft,
-  Type,
-  Underline,
-  type LucideIcon,
-} from "lucide-react"
 
 import type { AdtBundleImportPreview } from "@/api/client"
 
@@ -191,43 +176,4 @@ export function useActivityReasonLabel() {
     if (reason === "invalid-structure") return t`The activity structure needs confirmation.`
     return t`The declared activity page is missing.`
   }
-}
-
-
-export function activityTypeVisual(type: string | null): {
-  icon: LucideIcon
-  tileClassName: string
-} {
-  if (type === null) return { icon: Ban, tileClassName: "bg-muted text-muted-foreground" }
-  if (type === "activity_quiz") {
-    return { icon: CircleHelp, tileClassName: "bg-orange-500/15 text-orange-700 dark:text-orange-300" }
-  }
-  if (type === "activity_multiple_choice" || type === "activity_multi_select") {
-    return { icon: ListChecks, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
-  }
-  if (type === "activity_true_false") {
-    return { icon: ToggleLeft, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
-  }
-  if (type === "activity_fill_in_the_blank") {
-    return { icon: Type, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
-  }
-  if (type === "activity_fill_in_a_table") {
-    return { icon: Table2, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
-  }
-  if (type === "activity_open_ended_answer") {
-    return { icon: MessageSquareText, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
-  }
-  if (type === "activity_underline_text") {
-    return { icon: Underline, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
-  }
-  if (type === "activity_matching") {
-    return { icon: Link2, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
-  }
-  if (type === "activity_sorting") {
-    return { icon: ArrowDownAZ, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
-  }
-  if (type === "activity_ordering") {
-    return { icon: ListOrdered, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
-  }
-  return { icon: Puzzle, tileClassName: "bg-violet-500/15 text-violet-700 dark:text-violet-300" }
 }
