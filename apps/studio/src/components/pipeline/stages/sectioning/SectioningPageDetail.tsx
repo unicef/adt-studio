@@ -176,6 +176,7 @@ function SectioningPageSession({
   }, [draft, page.sectioningTree])
 
   const handleDiscard = useCallback(() => {
+    ++mergeRequest.current
     draft.setPending(null)
     setSaveError(null)
   }, [draft])
@@ -185,6 +186,7 @@ function SectioningPageSession({
     if (draft.conflict) return Promise.reject(new Error(t`Resolve conflicting edits before saving`))
     if (!dirty) return Promise.resolve()
     if (savePromiseRef.current) return savePromiseRef.current
+    ++mergeRequest.current
 
     const savePromise = (async () => {
       setSaving(true)
@@ -252,6 +254,7 @@ function SectioningPageSession({
    */
   const requestSave = useCallback(() => {
     if (!active.current || !dirty || saving) return
+    ++mergeRequest.current
     if (downstreamRef.current.length > 0) {
       setPendingOp({
         title: t`Save section changes?`,
@@ -274,6 +277,9 @@ function SectioningPageSession({
   const requestStructuralOp = useCallback(
     (op: PendingOp) => {
       if (!active.current || saving || structuralBusy) return
+      // A new deliberate action retires any older asynchronous merge preview,
+      // even if this newer confirmation is subsequently cancelled.
+      ++mergeRequest.current
       if (dirty) {
         setSaveError(t`Save or discard your edits first`)
         return

@@ -3,23 +3,25 @@ import React from "react"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, expect, it, vi } from "vitest"
+import type { StoryboardProtectionSnapshot } from "@adt/types"
 import type { PageDetail, PageSummaryItem } from "@/api/client"
-const calls = vi.hoisted(() => ({ page: vi.fn(), save: vi.fn(), render: vi.fn(), protection: vi.fn(), merge: vi.fn(), cross: vi.fn(), error: vi.fn(), realActions: false }))
+const calls = vi.hoisted(() => ({ page: vi.fn(), save: vi.fn(), render: vi.fn(), protection: vi.fn(), merge: vi.fn(), cross: vi.fn(), remove: vi.fn(), error: vi.fn(), realActions: false }))
 vi.mock("@/components/ui/sonner", () => ({ toast: { error: calls.error, info: vi.fn() } }))
-vi.mock("@/api/client", () => ({ BASE_URL: "/api", api: { getPage: calls.page, saveStoryboard: calls.save, reRenderPage: calls.render, getActiveConfig: async () => ({}), getStepStatus: calls.protection, mergeSection: calls.merge, mergeSectionCrossPage: calls.cross } }))
+vi.mock("@/api/client", () => ({ BASE_URL: "/api", api: { getPage: calls.page, saveStoryboard: calls.save, reRenderPage: calls.render, getActiveConfig: async () => ({}), getStepStatus: calls.protection, mergeSection: calls.merge, mergeSectionCrossPage: calls.cross, deleteSection: calls.remove } }))
 vi.mock("@lingui/react/macro", () => ({ Plural: ({ value, one, other }: { value: number; one: string; other: string }) => <>{(value === 1 ? one : other).replace("#", String(value))}</>, Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>, useLingui: () => ({ t: (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, x, i) => a + x + (v[i] ?? ""), "") }) }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({}), useBookStructuredTextAvailability: () => true }))
 vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ stageState: () => "done" }) }))
 vi.mock("@/hooks/use-page-mutations", () => ({ invalidateStoryboardDependents: vi.fn() }))
 vi.mock("./SectionActionsDropdown", async original => {
   const actual = await original<typeof import("./SectionActionsDropdown")>()
-  return { SectionActionsDropdown: (p: React.ComponentProps<typeof actual.SectionActionsDropdown>) => calls.realActions ? <actual.SectionActionsDropdown {...p} /> : <><button onClick={p.onTogglePrune}>Unprune {p.sectionIndex}</button><button onClick={() => p.onMerge("next")}>Merge {p.sectionIndex}</button><button onClick={() => p.onMergeCrossPage?.("next")}>Cross {p.sectionIndex}</button></> }
+  return { SectionActionsDropdown: (p: React.ComponentProps<typeof actual.SectionActionsDropdown>) => calls.realActions ? <actual.SectionActionsDropdown {...p} /> : <><button onClick={p.onDelete}>Delete {p.sectionIndex}</button><button onClick={p.onTogglePrune}>Unprune {p.sectionIndex}</button><button onClick={() => p.onMerge("next")}>Merge {p.sectionIndex}</button><button onClick={() => p.onMergeCrossPage?.("next")}>Cross {p.sectionIndex}</button></> }
 })
 vi.mock("./ImageCropDialog", () => ({ ImageCropDialog: () => null, pageBoundsToCropRect: vi.fn() }))
 vi.mock("./AiImageDialog", () => ({ AiImageDialog: () => null }))
 import { SectioningOverview } from "./SectioningOverview"
 afterEach(() => { cleanup(); vi.resetAllMocks(); calls.realActions = false })
-function mount(html: string | undefined, activity?: { page: "p1" | "p2"; index: number; type: string; renderingType?: string }, targetLayout = "reflowable") {
+let protectionValue: { storyboardProtection: StoryboardProtectionSnapshot }
+function mount(html: string | undefined, activity?: { page: "p1" | "p2"; index: number; type: string; renderingType?: string }, targetLayout: StoryboardProtectionSnapshot["targetLayout"] = "reflowable") {
   const sections = [1, 2].map(n => ({ sectionId: `p1_sec00${n}`, sectionType: "text_only", isPruned: n === 1, pageNumber: 1, nodes: [], backgroundColor: "white", textColor: "black" }))
   if (targetLayout === "fixed") sections.push({ ...sections[1], sectionId: "p1_sec003" })
   const page = { pageId: "p1", pageNumber: 1, versions: { sectioning: 1, rendering: 1 }, sectioningTree: { source: "manual", sections }, rendering: { source: "manual", sections: html === undefined ? [] : [{ sectionId: "p1_sec001", sectionIndex: 99, sectionType: "text_only", html, reasoning: "" }] } } as PageDetail
@@ -28,7 +30,9 @@ function mount(html: string | undefined, activity?: { page: "p1" | "p2"; index: 
   if (activity) (activity.page === "p1" ? page : neighbor).sectioningTree!.sections[activity.index].sectionType = activity.type
   if (activity?.renderingType) page.rendering!.sections.push({ sectionId: sections[activity.index].sectionId, sectionIndex: activity.index, sectionType: activity.renderingType, html: "retained custom", reasoning: "" })
   calls.page.mockImplementation(async (_book, id) => id === "p1" ? page : neighbor); calls.save.mockResolvedValue({ sectioningVersion: 2 }); calls.render.mockResolvedValue({ taskId: "fill" }); calls.merge.mockResolvedValue({}); calls.cross.mockResolvedValue({ sourcePageId: "p1", targetPageId: "p2" })
-  calls.protection.mockResolvedValue({ storyboardProtection: { inputReceipt: "snapshot", targetLayout, layoutSwitch: false, pages: [{ pageId: "p1", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, sectionIds: sections.map(s => s.sectionId) }, { pageId: "p2", pageNumber: 2, exists: true, classification: "unknown", sourceVersion: 1, renderingVersion: 1, sectionIds: ["p2_sec001", "p2_sec002"] }] } })
+  protectionValue = { storyboardProtection: { inputReceipt: "a".repeat(64), configurationReceipt: "b".repeat(64), targetLayout, layoutSwitch: false, workCount: 0, pages: [{ pageId: "p1", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, receipt: "c".repeat(64), contentReceipt: "d".repeat(64), sectionIds: sections.map(s => s.sectionId) }, { pageId: "p2", pageNumber: 2, exists: true, classification: "unknown", sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, receipt: "e".repeat(64), contentReceipt: "f".repeat(64), sectionIds: ["p2_sec001", "p2_sec002"] }] } }
+  calls.protection.mockResolvedValue(protectionValue)
+  calls.remove.mockResolvedValue({})
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(<QueryClientProvider client={client}><SectioningOverview bookLabel="book" pages={[{ pageId: "p1", pageNumber: 1, sectionCount: 2 }, { pageId: "p2", pageNumber: 2, sectionCount: 0 }] as PageSummaryItem[]} /></QueryClientProvider>)
   return client
@@ -150,5 +154,52 @@ it("the real section-actions menu prepares protection before the one existing me
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
     await waitFor(() => expect(calls.merge).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.queryByRole("button", { name: "Continue" })).toBeNull())
+  } finally { client.clear() }
+})
+it.each([false, true])("late merge preparation cannot replace or reopen a newer Overview Delete confirmation (cancelled=%s)", async cancelled => {
+  const client = mount("retained")
+  let finish!: (value: typeof protectionValue) => void
+  calls.protection.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  try {
+    fireEvent.click(await screen.findByText("Merge 0"))
+    await waitFor(() => expect(calls.protection).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByText("Delete 0"))
+    await screen.findByText("Are you sure you want to delete this section? This action cannot be undone.")
+    if (cancelled) fireEvent.click(screen.getByText("Cancel"))
+    await act(async () => finish(protectionValue))
+    if (cancelled) expect(screen.queryByText("Continue")).toBeNull()
+    else {
+      expect(screen.getByText("Are you sure you want to delete this section? This action cannot be undone.")).toBeTruthy()
+      fireEvent.click(screen.getByText("Continue"))
+      await waitFor(() => expect(calls.remove).toHaveBeenCalledWith("book", "p1", 0, 1))
+    }
+    expect(calls.merge).not.toHaveBeenCalled(); expect(calls.cross).not.toHaveBeenCalled(); expect(calls.render).not.toHaveBeenCalled()
+  } finally { client.clear() }
+})
+it.each([false, true])("obsolete Overview merge failure does not overwrite a newer Delete action (cancelled=%s)", async cancelled => {
+  const client = mount("retained")
+  let fail!: (error: Error) => void
+  calls.protection.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+  try {
+    fireEvent.click(await screen.findByText("Merge 0"))
+    await waitFor(() => expect(calls.protection).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByText("Delete 0"))
+    await screen.findByText("Are you sure you want to delete this section? This action cannot be undone.")
+    if (cancelled) fireEvent.click(screen.getByText("Cancel"))
+    await act(async () => fail(new Error("Obsolete Overview merge read failed")))
+    expect(calls.error).not.toHaveBeenCalled()
+    if (!cancelled) expect(screen.getByText("Are you sure you want to delete this section? This action cannot be undone.")).toBeTruthy()
+    expect(calls.merge).not.toHaveBeenCalled(); expect(calls.remove).not.toHaveBeenCalled()
+  } finally { client.clear() }
+})
+it("still reports a current Overview merge mutation failure", async () => {
+  const client = mount("retained")
+  calls.merge.mockRejectedValueOnce(new Error("Current Overview merge failed"))
+  try {
+    fireEvent.click(await screen.findByText("Merge 0"))
+    fireEvent.click(await screen.findByText("Continue"))
+    await waitFor(() => expect(calls.error).toHaveBeenCalledWith("Current Overview merge failed"))
+    expect(calls.merge).toHaveBeenCalledTimes(1)
+    expect(calls.render).not.toHaveBeenCalled()
   } finally { client.clear() }
 })
