@@ -4635,8 +4635,8 @@ msgstr "Mes yjeve"
 msgid "Amount"
 msgstr "Sasia"
 
-msgid "An accessibility check of the finished book. Readers never see it."
-msgstr "Një kontroll i aksesueshmërisë së librit të përfunduar. Lexuesit nuk e shohin kurrë."
+msgid "An accessibility check of the book. Readers never see it."
+msgstr "Një kontroll i aksesueshmërisë së librit. Lexuesit nuk e shohin kurrë."
 
 msgid "An activity that does not fit the standard categories."
 msgstr "Një aktivitet që nuk i përshtatet kategorive standarde."

@@ -4634,8 +4634,8 @@ msgstr "Серед зірок"
 msgid "Amount"
 msgstr "Кількість термінів"
 
-msgid "An accessibility check of the finished book. Readers never see it."
-msgstr "Перевірка доступності готової книги. Читачі її не бачать."
+msgid "An accessibility check of the book. Readers never see it."
+msgstr "Перевірка доступності книги. Читачі її не бачать."
 
 msgid "An activity that does not fit the standard categories."
 msgstr "Завдання, яке не належить до стандартних категорій."

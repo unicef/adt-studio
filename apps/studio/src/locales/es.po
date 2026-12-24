@@ -4633,8 +4633,8 @@ msgstr "Entre las Estrellas"
 msgid "Amount"
 msgstr "Cantidad"
 
-msgid "An accessibility check of the finished book. Readers never see it."
-msgstr "Una comprobación de accesibilidad del libro terminado. Los lectores nunca la ven."
+msgid "An accessibility check of the book. Readers never see it."
+msgstr "Una comprobación de accesibilidad del libro. Los lectores nunca la ven."
 
 msgid "An activity that does not fit the standard categories."
 msgstr "Una actividad que no encaja en las categorías estándar."

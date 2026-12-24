@@ -157,7 +157,7 @@ const FRIENDLY_STAGE_DESCRIPTION_MESSAGES: Record<string, MessageDescriptor> = {
   captions: msg`Written descriptions of every picture, read out by screen readers.`,
   speech: msg`Every text read aloud, with words highlighted as they are spoken.`,
   translate: msg`Translate the book into other languages, like Portuguese or Spanish.`,
-  validation: msg`An accessibility check of the finished book. Readers never see it.`,
+  validation: msg`An accessibility check of the book. Readers never see it.`,
 }
 
 const FRIENDLY_STEP_LABEL_MESSAGES: Record<string, MessageDescriptor> = {

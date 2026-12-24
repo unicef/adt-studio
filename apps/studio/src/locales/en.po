@@ -4633,8 +4633,8 @@ msgstr "Among the Stars"
 msgid "Amount"
 msgstr "Amount"
 
-msgid "An accessibility check of the finished book. Readers never see it."
-msgstr "An accessibility check of the finished book. Readers never see it."
+msgid "An accessibility check of the book. Readers never see it."
+msgstr "An accessibility check of the book. Readers never see it."
 
 msgid "An activity that does not fit the standard categories."
 msgstr "An activity that does not fit the standard categories."
