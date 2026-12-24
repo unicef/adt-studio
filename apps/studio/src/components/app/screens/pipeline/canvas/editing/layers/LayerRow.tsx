@@ -24,6 +24,7 @@ function onTreeKeyDown(
   event: React.KeyboardEvent<HTMLLIElement>,
   { hasChildren, open, setOpen, activate }: { hasChildren: boolean; open: boolean; setOpen: (open: boolean) => void; activate: () => void },
 ) {
+  // In a row's own eye, the keys are the button's.
   if (event.target !== event.currentTarget) return
   const item = event.currentTarget
   const items = treeItems(item)
@@ -83,6 +84,9 @@ export function LayerRow({
   const leaves = idsUnder(node).filter((id) => hideable.has(id))
   const hidden = isSection ? !!sectionTree?.sections[sectionIndex]?.isPruned : leaves.length > 0 && leaves.every((id) => hideable.get(id))
   const canHide = isSection || leaves.length > 0
+  // The row the arrow keys are on brings its eye into the tab order.
+  const [visited, setVisited] = useState(false)
+  const tabIndex = visited || node.key === focusKey ? 0 : -1
   const iconRef = useRef<SVGSVGElement>(null)
   const labelRef = useRef<HTMLSpanElement>(null)
   const rowRef = useRef<HTMLDivElement>(null)
@@ -142,8 +146,10 @@ export function LayerRow({
       aria-level={depth + 1}
       aria-expanded={hasChildren ? open : undefined}
       aria-selected={isSelected}
-      tabIndex={node.key === focusKey ? 0 : -1}
+      tabIndex={tabIndex}
       onKeyDown={(event) => onTreeKeyDown(event, { hasChildren, open, setOpen, activate })}
+      onFocus={(event) => event.target.closest("[role=treeitem]") === event.currentTarget && setVisited(true)}
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setVisited(false)}
       className="relative outline-none"
     >
       {grouped && (
@@ -227,7 +233,7 @@ export function LayerRow({
           >
             {canHide && <button
               type="button"
-              tabIndex={-1}
+              tabIndex={tabIndex}
               disabled={locked || saving}
               aria-label={hidden ? t`Show layer` : t`Hide layer`}
               title={hidden ? t`Show layer` : t`Hide layer`}

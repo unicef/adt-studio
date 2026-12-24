@@ -53,3 +53,15 @@ it("has no eye for what the sections don't hold, and waits while the page is wri
   expect(eye("Not in the sections")).toBeNull()
   expect((eye("One") as HTMLButtonElement).disabled).toBe(true)
 })
+
+it("lets the keyboard reach the eye of the row it is on", () => {
+  show()
+  const row = screen.getByText("One").closest("li")!
+  expect(eye("One")!.tabIndex).toBe(-1)
+  fireEvent.focus(row)
+  expect(eye("One")!.tabIndex).toBe(0)
+  fireEvent.keyDown(eye("One")!, { key: "Enter" })
+  expect((state.editing.select as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled()
+  fireEvent.blur(row, { relatedTarget: document.body })
+  expect(eye("One")!.tabIndex).toBe(-1)
+})
