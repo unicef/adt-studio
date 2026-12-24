@@ -7,6 +7,7 @@ import {
   buildScreenshotHtml,
   FITB_HYDRATION_SCRIPT,
   SCREENSHOT_CONTENT_SECURITY_POLICY,
+  SCREENSHOT_SHELL_DEFINITION_DIGEST,
   importedPresentationContentSecurityPolicy,
 } from "../screenshot-html.js"
 
@@ -44,6 +45,28 @@ describe("buildScreenshotHtml", () => {
     expect(html).toContain('<body class="min-h-screen flex items-center justify-center">')
     expect(html).toContain('<main class="w-full">')
     expect(html).toContain('<div id="content">')
+  })
+
+  it("pins the manual recipe version to the static document and font emission", async () => {
+    const webAssetsDir = path.join(tmpDir, "assets-web")
+    fs.mkdirSync(path.join(webAssetsDir, "fonts"), { recursive: true })
+    fs.writeFileSync(path.join(webAssetsDir, "tailwind_css.css"), "")
+    fs.writeFileSync(path.join(webAssetsDir, "fonts", "Merriweather-VariableFont.woff2"), "regular fixture")
+    fs.writeFileSync(path.join(webAssetsDir, "fonts", "Merriweather-Italic-VariableFont.woff2"), "italic fixture")
+    const html = await buildScreenshotHtml({
+      sectionHtml: "<p>Complete [[blank:item-1:answer]]</p>",
+      label: "book", images: new Map(), webAssetsDir,
+      typographyCss: ".fixture { font-size: 17px; }",
+      baseHref: "https://example.invalid/", stylesheets: ["fixture.css"],
+    })
+    // Rendering semantics changes require a definition-version bump as well
+    // as updating this fixture. Exclude compiler output: an empty stylesheet
+    // retains @source directives containing temporary paths.
+    const staticDocument = html.replace(/<style>[\s\S]*?<\/style>/, "<style>compiled CSS fixture</style>")
+    // Do not update these pins without checking the manual definition version.
+    // Literal assertions cannot be rewritten by Vitest's snapshot update flag.
+    expect(SCREENSHOT_SHELL_DEFINITION_DIGEST).toBe("95012df3febd4aaece4ac9fcf2a0cc33afc8e8a3ce582eb6f70d744bb2d0f97c")
+    expect(createHash("sha256").update(staticDocument).digest("hex")).toBe("20fd59f43df7569b8a4b3e447e5bd90d6c1e1998b7f97b05c058791549602712")
   })
 
   // The reviewer compares this screenshot with the original page, so it has

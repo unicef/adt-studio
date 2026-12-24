@@ -658,3 +658,21 @@ export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedS
 export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
 // Auto mode (issue #333): the setup recommender.
 export { recommendSetup, type RecommendSetupOptions } from "./setup-recommender/index.js"
+
+export {
+  createReviewApplicationContext,
+  defaultReviewResourceSource,
+  projectReviewDescriptor,
+  readStoryboardReviewDescriptor,
+  prepareStoryboardReviewResources,
+  releasePreparedReviewResources,
+  validatePreparedReviewResources,
+  storyboardReviewEnabled,
+  ReviewResourcesUnavailableError,
+  type PreparedReviewResources,
+  type ReviewResourceFacts,
+  type ReviewResourcesUnavailableReason,
+} from "./storyboard-review-resources.js"
+export { isScreenshotReviewResources, ScreenshotResourcesNotFrozenError, type ScreenshotReviewResources } from "./screenshot-resources.js"
+
+export { ReviewApplicationContextError, type ReviewApplicationContext, type ReviewApplicationContextErrorReason } from "./review-application-context.js"

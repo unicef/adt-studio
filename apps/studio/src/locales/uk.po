@@ -4447,6 +4447,12 @@ msgstr "Також збігається"
 msgid "Also matches: {list}"
 msgstr "Також збігається: {list}"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Також згенерувати заново сторінки, відредаговані вручну"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Також згенерувати заново сторінки, створені до початку відстеження змін"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Також використовується для {readerNames}, якщо для цього постачальника не задано власного ключа."
 
@@ -8894,6 +8900,11 @@ msgstr "пункт"
 
 #~ msgid "Entry"
 #~ msgstr "Пункт"
+
+#. placeholder {0}: declaration.entryStylesheet
+#. placeholder {1}: declaration.sourceOrdinal
+msgid "Entry stylesheet: {0}; source ordinal: {1}"
+msgstr "Вхідна таблиця стилів: {0}; порядковий номер джерела: {1}"
 
 msgid "entry title"
 msgstr "назва пункту"
@@ -14373,6 +14384,9 @@ msgstr "Немає сторінок для створення з {partsText}."
 msgid "No pages were made"
 msgstr "Жодної сторінки не створено"
 
+msgid "No pages will be regenerated with these choices."
+msgstr "З цими параметрами жодну сторінку не буде згенеровано заново."
+
 msgid "No part of the text is left out or made up."
 msgstr "Жодної частини тексту не виключено і не вигадано."
 
@@ -16713,6 +16727,12 @@ msgstr "Сторінки та зображення з'являються на л
 msgid "Pages and layers"
 msgstr "Сторінки та шари"
 
+msgid "Pages edited manually"
+msgstr "Сторінки, відредаговані вручну"
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Сторінки, відредаговані вручну: {pageNumbers}"
+
 #. placeholder {0}: pages.length
 msgid "Pages extracted — {0, plural, one {# page} other {# pages}}"
 msgstr "Видобуто сторінок — {0, plural, one {#} few {#} many {#} other {#}}"
@@ -16731,6 +16751,12 @@ msgstr "Сторінок у цій частині"
 
 msgid "Pages keep the background colour of the original."
 msgstr "Сторінки зберігають колір тла оригіналу."
+
+msgid "Pages made before edits were tracked"
+msgstr "Сторінки, створені до початку відстеження змін"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Сторінки, створені до початку відстеження змін: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "На сторінках поєднано текст для читання і вправи."
@@ -22685,6 +22711,9 @@ msgstr "Увімкнути темну тему"
 msgid "Switch to light theme"
 msgstr "Увімкнути світлу тему"
 
+msgid "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+msgstr "Зміна макета перебудовує кожну сторінку в діапазоні сторінок цієї книги. Сторінки замінюються лише після успішного завершення всієї перебудови."
+
 msgid "Switching presentation failed"
 msgstr "Не вдалося перемкнути подання"
 
@@ -25029,6 +25058,9 @@ msgstr "Додано три результати, не запущено"
 msgid "Thumbnail, page count and version, with Extract and Sectioning inside the block."
 msgstr "Мініатюра, кількість сторінок і версія, із «Видобуванням» і «Поділом на секції» всередині блоку."
 
+msgid "Tick a box above to regenerate those pages."
+msgstr "Установіть прапорець вище, щоб згенерувати ці сторінки знову."
+
 msgid "tick boxes"
 msgstr "прапорці"
 
@@ -25369,6 +25401,9 @@ msgstr "Переклади й аудіо нових тестів створюю�
 
 msgid "Translations show up here as each batch finishes."
 msgstr "Переклади з'являються тут, щойно завершується кожна партія."
+
+msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
+msgstr "Переклади, Легке читання та озвучення тексту сторінок потрібно буде згенерувати знову. Описи зображень зберігаються."
 
 msgid "Transparent"
 msgstr "Прозорий"
@@ -26966,6 +27001,12 @@ msgstr "З пропущеними зображеннями"
 
 msgid "With the assistant"
 msgstr "З помічником"
+
+msgid "With the current application configuration, declared sources outside the application are omitted. Storyboard visual reviews cannot be reused. Unused-class rules and theme variables may differ. Rendering remains available."
+msgstr "За поточної конфігурації застосунку задекларовані джерела поза застосунком пропускаються. Візуальні перевірки Storyboard не можна використовувати повторно. Правила невикористаних класів і змінні теми можуть відрізнятися. Рендеринг залишається доступним."
+
+msgid "With the current application configuration, Storyboard visual reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
+msgstr "За поточної конфігурації застосунку візуальні перевірки Storyboard не можна використовувати повторно, оскільки власний код застосунку не має задекларованої ідентичності. Рендеринг залишається доступним."
 
 msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 msgstr "З цими налаштуваннями. Потім ви відкриваєте її, запускаєте конвертування зі сторінки книги й переглядаєте результат у редакторі."

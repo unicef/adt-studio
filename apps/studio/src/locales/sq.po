@@ -4448,6 +4448,12 @@ msgstr "Përputhet edhe me"
 msgid "Also matches: {list}"
 msgstr "Përputhet edhe me: {list}"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Rigjenero edhe faqet e redaktuara manualisht"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Rigjenero edhe faqet e krijuara para se të gjurmoheshin ndryshimet"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Përdoret edhe nga {readerNames}, përveç nëse ai ofrues ka çelësin e vet."
 
@@ -8895,6 +8901,11 @@ msgstr "hyrje"
 
 #~ msgid "Entry"
 #~ msgstr "Hyrje"
+
+#. placeholder {0}: declaration.entryStylesheet
+#. placeholder {1}: declaration.sourceOrdinal
+msgid "Entry stylesheet: {0}; source ordinal: {1}"
+msgstr "Skedari hyrës i stileve: {0}; numri rendor i burimit: {1}"
 
 msgid "entry title"
 msgstr "titulli i zërit"
@@ -14374,6 +14385,9 @@ msgstr "Asnjë faqe për t'u ndërtuar nga {partsText}."
 msgid "No pages were made"
 msgstr "Nuk u krijua asnjë faqe"
 
+msgid "No pages will be regenerated with these choices."
+msgstr "Asnjë faqe nuk do të rigjenerohet me këto zgjedhje."
+
 msgid "No part of the text is left out or made up."
 msgstr "Asnjë pjesë e tekstit nuk lihet jashtë ose shpiket."
 
@@ -16714,6 +16728,12 @@ msgstr "Faqet dhe imazhet shfaqen në kolonën e majtë sapo nxirret secila faqe
 msgid "Pages and layers"
 msgstr "Faqet dhe shtresat"
 
+msgid "Pages edited manually"
+msgstr "Faqe të redaktuara manualisht"
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Faqe të redaktuara manualisht: {pageNumbers}"
+
 #. placeholder {0}: pages.length
 msgid "Pages extracted — {0, plural, one {# page} other {# pages}}"
 msgstr "Faqet u nxorën — {0, plural, one {# faqe} other {# faqe}}"
@@ -16732,6 +16752,12 @@ msgstr "Faqe në këtë pjesë"
 
 msgid "Pages keep the background colour of the original."
 msgstr "Faqet ruajnë ngjyrën e sfondit të origjinalit."
+
+msgid "Pages made before edits were tracked"
+msgstr "Faqe të krijuara para se të gjurmoheshin ndryshimet"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Faqe të krijuara para se të gjurmoheshin ndryshimet: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "Faqet përziejnë leximin dhe ushtrimet."
@@ -22686,6 +22712,9 @@ msgstr "Kalo në temën e errët"
 msgid "Switch to light theme"
 msgstr "Kalo në temën e ndritshme"
 
+msgid "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+msgstr "Ndryshimi i paraqitjes rindërton çdo faqe në intervalin e faqeve të këtij libri. Faqet zëvendësohen vetëm kur i gjithë rindërtimi përfundon me sukses."
+
 msgid "Switching presentation failed"
 msgstr "Ndryshimi i prezantimit dështoi"
 
@@ -25030,6 +25059,9 @@ msgstr "Tre rezultate të shtuara, të paekzekutuara"
 msgid "Thumbnail, page count and version, with Extract and Sectioning inside the block."
 msgstr "Miniaturë, numri i faqeve dhe versioni, me Nxjerr dhe Seksionim brenda bllokut."
 
+msgid "Tick a box above to regenerate those pages."
+msgstr "Shënoni një kuti më sipër për t’i rigjeneruar ato faqe."
+
 msgid "tick boxes"
 msgstr "kuti zgjedhjeje"
 
@@ -25370,6 +25402,9 @@ msgstr "Përkthimet dhe audio e kuizeve të reja bëhen herën tjetër që të e
 
 msgid "Translations show up here as each batch finishes."
 msgstr "Përkthimet shfaqen këtu ndërsa përfundon çdo grup."
+
+msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
+msgstr "Përkthimet, Easy Read dhe të folurit për tekstin e faqeve do të duhet të gjenerohen përsëri. Përshkrimet e imazheve ruhen."
 
 msgid "Transparent"
 msgstr "Transparent"
@@ -26967,6 +27002,12 @@ msgstr "Me figura jashtë"
 
 msgid "With the assistant"
 msgstr "Me asistentin"
+
+msgid "With the current application configuration, declared sources outside the application are omitted. Storyboard visual reviews cannot be reused. Unused-class rules and theme variables may differ. Rendering remains available."
+msgstr "Me konfigurimin aktual të aplikacionit, burimet e deklaruara jashtë aplikacionit përjashtohen. Rishikimet vizuale të Storyboard nuk mund të ripërdoren. Rregullat e klasave të papërdorura dhe variablat e temës mund të ndryshojnë. Renderimi mbetet i disponueshëm."
+
+msgid "With the current application configuration, Storyboard visual reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
+msgstr "Me konfigurimin aktual të aplikacionit, rishikimet vizuale të Storyboard nuk mund të ripërdoren sepse kodi i personalizuar i aplikacionit nuk ka identitet të deklaruar. Renderimi mbetet i disponueshëm."
 
 msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 msgstr "Me ato cilësime. Pastaj e hapni, nisni konvertimin nga faqja e librit dhe e rishikoni në redaktues."

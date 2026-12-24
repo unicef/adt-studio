@@ -5,10 +5,10 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules)
 adr: ""
 created: 2026-10-27
-updated: 2026-12-09
+updated: 2026-12-22
 ---
 
 **After the `extract` step, every book gets one persisted, deterministic, LLM-free
@@ -350,8 +350,8 @@ export const SourceFindingKind = z.enum([
   "hidden-text-layer",       // invisible glyphs (render mode 3, reported via the device's ignoreText) ≥ 50 % of the page's glyphs
   "mixed-page-types",        // the book has both digital and scanned pages (SourcePageRollup.pageType)
   // figures
-  "raster-overlay-split",    // raster B ≥ 80 % inside raster A, area(B) ≤ 50 % area(A), A < 85 % of page
-  "raster-tiles",            // ≥ 2 rasters whose bounds abut within 1 pt and whose union is a rectangle
+  "raster-overlay-split",    // raster B ≥ 80 % inside raster A, area(B) ≤ 50 % area(A), A < 85 % of page, A at least 20 pt on its shorter side; all four measured on the rasters' approximate visible bounds
+  "raster-tiles",            // ≥ 2 rasters whose bounds abut within 1 pt and whose union is a rectangle at least 20 pt on its shorter side
   "raster-occluded",         // later-painted opaque fills or rasters (not text) outside the raster's figure and overlay pair cover ≥ 10 % of its clipped bounds
   "figure-render-holes",     // vector-rendered figure whose bounds overlap ≥ 50 % of a raster placement it does not contain (OQ8)
   "whole-page-figure",       // raster bounds ≥ 85 % of the page area
@@ -476,8 +476,8 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `script-mismatch` (book) | warning | setting `editing_language`, **no value** |
 | `hidden-text-layer` (page; needs `signals`) | warning when the page also has a whole-page raster (an OCR layer under a scan: the text is OCR output and is read aloud); info otherwise (invisible text on a digital page). `text-layer-empty` counts *visible* chars, `max(0, textChars − invisibleGlyphs)` (glyphs approximate chars; an OCR layer has one glyph per char), so an OCR'd scan is graded as a scan | action `get-text-pdf` |
 | `mixed-page-types` (book, `pageIds` = scanned pages, `params.digital`, `params.scanned`) | warning when both counts are ≥ 1 and the minority is ≥ 5 % of pages; info otherwise; never raised from a `scanned` page type that rests only on the image-and-no-text test (§Page type) | action `get-text-pdf` (for the listed pages) |
-| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque A (lower `streamSeqno`, A has no soft mask, `blendMode` Normal, `opacity` 1); pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
-| `raster-tiles` (page, evidence = the tiles, `params.tiles`) | requires equal native ppi (± 2 %) across the tiles and a shared edge length, so two different photos that happen to line up do not qualify; covered tiles skipped as for overlays; warning (each tile is exported, captioned and pruned on its own) | same as `raster-overlay-split` |
+| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); pairs whose A is thinner than 20 pt on the page are skipped (a print colour bar or gradient band is decoration, not a split picture: on a print-ready book such strips made 95 of 96 pages critical, while a thin piece over a real picture, such as a mascot's cap, is still reported; 2026-12-14 manual test). The 20 pt limit is a heuristic for v1 and it also leaves out a genuine small illustration: a real picture whose A is thinner than 20 pt and is split is not reported. **Geometry:** the 80 % containment, the half-area test, the 20 pt strip test and the 85 % page-plate test all read each raster's *approximate visible bounds*: its placement, cut to the page and to the bounding box of its clip path (`clipBounds`, in the page's coordinates, after a spread's offset). A raster of which nothing shows takes no part in a pair. The bounds are approximate because a round or irregular clip paints less than its bounding box: they say where a raster may show, never that it covers what lies there. A clip is taken as empty, so that its raster shows nothing, only when that box has no width or no height: every point of the path then lies on one horizontal or vertical line or on one point (extraction stores such paths), and whatever a path fills lies inside its box. Nothing else establishes an empty clip. The rule does not work out what a path fills, so a diagonal line, a path that crosses itself (whose signed area can be zero while it fills two regions) and a sliver with a positive area all keep their box and their pair. A clipped raster whose clip box is missing or unusable (the path could not be read, or the box is not finite or has a negative side) is measured by its placement intersected with the page, the widest reading the rule has; the usual tests then decide whether it pairs, and it still counts as clipped. No other rule reads these bounds: `raster-tiles`, `low-resolution-raster`, `figure-render-holes` and `layered-artwork`'s clip count use the placement and the `clipped` flag as before (2026-12-22, decided on #1016 after a 172-page textbook had 4 of 5 findings on photos placed larger than their frame, with the "overlay" outside the visible part). Every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque, unclipped A (lower `streamSeqno`, A has no clip path, A has no soft mask, `blendMode` Normal, `opacity` 1). A clipped A is never critical in v1, also when its clip box covers B, because the box does not prove coverage; pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
+| `raster-tiles` (page, evidence = the tiles, `params.tiles`) | requires equal native ppi (± 2 %) across the tiles and a shared edge length, so two different photos that happen to line up do not qualify; the tiles must cover their box, whatever their number, and must not lie on each other: two tiles may share a strip along a seam as wide as the gap they may leave (1 pt) and no more, so rasters stacked in one place are not tiles (2026-12-23: on a real page two copies of one raster in the same place passed as a rectangle once the test only looked at coverage); covered tiles skipped as for overlays; a group whose union is thinner than 20 pt is skipped (a print colour bar or gradient band drawn as abutting pieces: on the same print-ready book, such strips made 95 of 96 pages a warning; a picture cut into thin bands is still reported, because its union is not thin; 2026-12-14 manual test). As for overlays, the limit is a heuristic for v1 and also leaves out a genuine small illustration: tiles whose union is thinner than 20 pt are not reported, whatever they show; warning (each tile is exported, captioned and pruned on its own) | same as `raster-overlay-split` |
 | `raster-occluded` (page, evidence = the raster, `params.coveredRatio`, `params.byKind`) | info until E10 freezes the rule (the raw raster may hold content the reader never sees: labels under answer boxes, white-out corrections, old language versions). Occluders are opaque fills and rasters only — text never occludes, so labels and body text over a photo do not count; rasters ≥ 85 % of the page (plates) are never the occluded raster; members of a `raster-overlay-split` pair or of the raster's own figure group are excluded; each occluder's box is intersected with its active clip | action `figure-cleanup` |
 | `figure-render-holes` (page, evidence figure + uncovered rasters; uncovered overlap ≥ 50 % of a raster, OQ8) | warning | same as `raster-overlay-split` |
 | `whole-page-figure` (book, `params.liveTextOverlap` = pages where ≥ 20 visible chars sit on the raster) | warning when ≥ 25 % of pages, info otherwise | background plates (no live text on top): setting `image_filters.segmentation: true` when segmentation is off; art with live text on top (picture books) or segmentation already on: action `figure-cleanup` |
@@ -490,7 +490,8 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `pdf-encrypted` | info (restricted permissions) | `none` |
 | `optional-content` (book, `params.layers`, `params.off`, `params.names`) | warning: only the default-visible configuration is rendered and extracted, so an alternate language layer is silently dropped and a print-only layer may be kept | `none` (the message lists `params.names`; choosing a layer is a follow-up, OQ9) |
 | `pdf-container` (book, `params.form`, `params.portfolio`, `params.attachments`) | critical for a portfolio or a dynamic XFA form (`/NeedsRendering true`: the pages are a "please wait" placeholder); warning for static XFA; info for attachments only | action `get-text-pdf` (re-export the book itself) |
-| `book-scale` (book), `shape-flood` (page) | warning | `none` |
+| `book-scale` (book) | warning | `none` |
+| `shape-flood` (page, `params.shapes`, `params.rasters`) | info: the page is complex (more than 1,500 vector shapes or more than 60 rasters). The rule measures complexity, not an extraction defect and not a budget overrun, so alone it does not lower readiness. A pass that ran out of its budget is reported in `summary.incomplete` whatever this finding says | `none` |
 | `needs-convert-colorspace` (book, `params.cmyk`, `params.separation`, …) | from `signals.rasters[].colorClass`; info | `none` |
 
 **Page type.** Each rollup carries `pageType`, the classification the taxonomy asks for before
@@ -645,7 +646,7 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   box intersected with the op's active clip, are marked on a coverage grid over its bounds
   (§Work budget); ≥ 10 % coverage lands in `signals.occludedRasters`. Text ops carry no colour
   or alpha in the recorder (`page-stream-recorder.ts:254-270`) and are not occluders. The pass
-  has a fixed work budget; `shape-flood` only warns and bounds nothing.
+  has a fixed work budget; `shape-flood` only reports the complexity and bounds nothing.
 - **Dictionary reads, microseconds**: `/Rotate` and MediaBox vs CropBox vs TrimBox from the page
   (`getBounds("MediaBox"|"CropBox"|"TrimBox")`), the `/Annots` count; colour-space class and
   `/ImageMask` / `/SMask` presence for every raster (into `signals.rasters`) by calling
@@ -735,8 +736,8 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
 
 ### Work budget
 
-The page's op count is unbounded: `shape-flood` warns at 1,500 shapes or 60 rasters but caps
-nothing. A pass that compares rasters with ops or with each other can therefore grow as
+The page's op count is unbounded: `shape-flood` reports a page above 1,500 shapes or 60
+rasters, as information, but caps nothing. A pass that compares rasters with ops or with each other can therefore grow as
 rasters × ops. Each such pass gets a fixed budget, and an exceeded budget is reported, never
 silently read as "no findings".
 
@@ -1542,7 +1543,9 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `CropBox ≠ MediaBox` or `TrimBox ≠ CropBox` (a bleed fixture with a TrimBox 9 pt inside the
   CropBox).
 - [ ] AC-8: `spreads-unmarked` is reported iff `spread-suggestions` is non-empty and spread
-  mode is off (cuaderno3 extracted in single-page mode).
+  mode is off. The positive example is `Uruguay_Ceibal_1930-el-viaje` extracted in single-page
+  mode (one stored suggestion); cuaderno3 is the empty comparison (no suggestion, no finding).
+  Spread mode on, and an empty suggestion list, raise no finding.
 - [ ] AC-9: `image-decode-failed` counts the content-dropping sites only; a fixture with one
   corrupt image XObject yields `params.images = 1` and extraction still completes; an
   unsupported orientation increments `signals.orientationNotApplied` and raises no finding.
@@ -1607,9 +1610,11 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   value in both runs, because the wizard turns removal on by default and image-watermark
   learning then dominates an image-only book's time (same machine, three runs each
   through the API, measured from the `extract` row's `step_runs.started_at / completed_at`;
-  the CLI does not record the step's start). Spread suggestions on cuaderno3 are deep-equal
-  before and after the pixmap pass.
-- [ ] AC-19: `raster-tiles` is reported for a synthetic page whose figure is four abutting
+  the CLI does not record the step's start). Spread suggestions on cuaderno3 (empty) and
+  on `Uruguay_Ceibal_1930-el-viaje` (non-empty) are deep-equal before and after the pixmap
+  pass; the PDF hashes, page ranges, settings, compared commits and the suggestions
+  themselves are recorded with the result.
+- [x] AC-19: `raster-tiles` is reported for a synthetic page whose figure is four abutting
   tiles (2 × 2, gaps ≤ 1 pt, equal native ppi) with all four in evidence, `warning`; two
   rasters side by side whose union is not a rectangle, and two abutting rasters with native
   ppi 150 and 300, produce no finding.
@@ -1642,8 +1647,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   for text-layer signatures while `remove_watermarks` is off; with removal on, info with
   `params.removedText` and `params.removedImage` from a debug record that holds text signatures
   and `cleanedImageStrengths`, which `SourceFinding.parse` accepts; with removal on and nothing
-  removed, no finding), `book-scale` (300 pages / 500 Mpx) and
-  `shape-flood` (1,500 shapes / 60 rasters).
+  removed, no finding), `book-scale` (300 pages / 500 Mpx; warning) and
+  `shape-flood` (1,500 shapes / 60 rasters; info). A book whose only finding is `shape-flood`
+  stays `ready`; beside a warning the book is `degraded` and both are reported; and the
+  finding never clears `summary.incomplete` or turns partial coverage into complete.
 - [ ] AC-25: A step that completes with warnings persists them typed, except the derived
   `source-assessment` warning, which is never persisted. `GET step-status` returns them under
   `stepWarnings` for the done step, with `stepWarningSources` set to `"recorded"`. The live

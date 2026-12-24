@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 const state = vi.hoisted(() => ({
@@ -30,6 +30,7 @@ const { i18n } = await import("@lingui/core")
 i18n.load("en", {})
 i18n.activate("en")
 const { api } = await import("@/api/client")
+const { useUpdateBookConfig } = await import("./use-book-config")
 const { TocSettings } = await import("@/components/pipeline/stages/toc/TocSettings")
 const { SectioningSettings } = await import("@/components/pipeline/stages/sectioning/SectioningSettings")
 const { FloatingSaveProvider } = await import("@/components/pipeline/components/floating-save")
@@ -134,5 +135,35 @@ it("Sectioning next Save retains the acknowledged map removal, independent addit
   expect(saved.structure_types).toEqual({ old: null, independent: "Independent addition" })
   expect(saved.page_sectioning).toMatchObject({ mode: "page", model: "fixture:new-model" })
   await act(async () => { lateBook.resolve({ config: saved } as never); lateActive.resolve({ merged } as never) })
+  expect(state.queue).not.toHaveBeenCalled()
+})
+
+it.each([false, true])("unavailable Save readback rejects follow-up and seeds only verified config (protection only=%s)", async protectionOnly => {
+  const previous = { config: { storyboard_effort: "medium" } }
+  const observed = { config: { storyboard_effort: "high" }, activeConfig: { merged: { storyboard_effort: "high" }, hasBookOverride: true } }
+  client.setQueryData(["book-config", "a"], previous)
+  client.setQueryData(["debug", "config", "a"], { merged: previous.config, hasBookOverride: true })
+  vi.mocked(api.updateBookConfigWithReceipt).mockResolvedValue((protectionOnly ? { ...observed, storyboardProtectionUnavailable: true } : { savedState: "unavailable" }) as never)
+  const hook = renderHook(() => useUpdateBookConfig({ withReceipt: true }), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+  await act(async () => {
+    await expect(hook.result.current.mutateAsync({ label: "a", config: { storyboard_effort: "relaxed" } })).rejects.toThrow("Settings were saved.")
+  })
+  expect(client.getQueryData(["book-config", "a"])).toEqual(protectionOnly ? { config: observed.config } : previous)
+  expect(client.getQueryData(["debug", "config", "a"])).toEqual(protectionOnly ? observed.activeConfig : { merged: previous.config, hasBookOverride: true })
+})
+
+it.each(["toc", "sectioning"] as const)("%s Save & Re-run cannot enqueue from an unavailable saved baseline", async stage => {
+  const key = stage === "toc" ? "toc_generation" : "page_sectioning"
+  const config = { [key]: { model: "fixture:old", max_retries: 3, mode: "dynamic" } }
+  vi.mocked(api.getBookConfig).mockResolvedValue({ config } as never)
+  vi.mocked(api.getActiveConfig).mockResolvedValue({ merged: config } as never)
+  vi.mocked(api.updateBookConfigWithReceipt).mockResolvedValue({ savedState: "unavailable" })
+  await mount(stage)
+  vi.mocked(api.getStepStatus).mockResolvedValue({ protectedWork: [{ ...record(stage), sectioningInputSignature: "a".repeat(64), renderingVersion: 4, renderTreeVersion: 0 }] } as never)
+  fireEvent.click(screen.getByRole("button", { name: "Save & Re-run" }))
+  const dialog = await screen.findByRole("dialog")
+  if (stage === "sectioning") fireEvent.click(within(dialog).getByRole("checkbox"))
+  fireEvent.click(within(dialog).getByRole("button", { name: "Re-run" }))
+  await screen.findByText("Settings were saved. Review replacement again using the updated configuration and page window.")
   expect(state.queue).not.toHaveBeenCalled()
 })

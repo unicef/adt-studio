@@ -4446,6 +4446,12 @@ msgstr "Also matches"
 msgid "Also matches: {list}"
 msgstr "Also matches: {list}"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Also regenerate pages edited manually"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Also regenerate pages made before edits were tracked"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Also used by {readerNames} unless that provider has its own key."
 
@@ -8893,6 +8899,11 @@ msgstr "entry"
 
 #~ msgid "Entry"
 #~ msgstr "Entry"
+
+#. placeholder {0}: declaration.entryStylesheet
+#. placeholder {1}: declaration.sourceOrdinal
+msgid "Entry stylesheet: {0}; source ordinal: {1}"
+msgstr "Entry stylesheet: {0}; source ordinal: {1}"
 
 msgid "entry title"
 msgstr "entry title"
@@ -14372,6 +14383,9 @@ msgstr "No pages to build from {partsText}."
 msgid "No pages were made"
 msgstr "No pages were made"
 
+msgid "No pages will be regenerated with these choices."
+msgstr "No pages will be regenerated with these choices."
+
 msgid "No part of the text is left out or made up."
 msgstr "No part of the text is left out or made up."
 
@@ -16712,6 +16726,12 @@ msgstr "Pages and images show up in the left rail as each page is extracted."
 msgid "Pages and layers"
 msgstr "Pages and layers"
 
+msgid "Pages edited manually"
+msgstr "Pages edited manually"
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Pages edited manually: {pageNumbers}"
+
 #. placeholder {0}: pages.length
 msgid "Pages extracted — {0, plural, one {# page} other {# pages}}"
 msgstr "Pages extracted — {0, plural, one {# page} other {# pages}}"
@@ -16730,6 +16750,12 @@ msgstr "Pages in this part"
 
 msgid "Pages keep the background colour of the original."
 msgstr "Pages keep the background colour of the original."
+
+msgid "Pages made before edits were tracked"
+msgstr "Pages made before edits were tracked"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Pages made before edits were tracked: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "Pages mix reading and exercises."
@@ -22684,6 +22710,9 @@ msgstr "Switch to dark theme"
 msgid "Switch to light theme"
 msgstr "Switch to light theme"
 
+msgid "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+msgstr "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+
 msgid "Switching presentation failed"
 msgstr "Switching presentation failed"
 
@@ -25028,6 +25057,9 @@ msgstr "Three outputs added, not run"
 msgid "Thumbnail, page count and version, with Extract and Sectioning inside the block."
 msgstr "Thumbnail, page count and version, with Extract and Sectioning inside the block."
 
+msgid "Tick a box above to regenerate those pages."
+msgstr "Tick a box above to regenerate those pages."
+
 msgid "tick boxes"
 msgstr "tick boxes"
 
@@ -25368,6 +25400,9 @@ msgstr "Translations and audio of the new quizzes are made the next time Transla
 
 msgid "Translations show up here as each batch finishes."
 msgstr "Translations show up here as each batch finishes."
+
+msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
+msgstr "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
 
 msgid "Transparent"
 msgstr "Transparent"
@@ -26965,6 +27000,12 @@ msgstr "With pictures left out"
 
 msgid "With the assistant"
 msgstr "With the assistant"
+
+msgid "With the current application configuration, declared sources outside the application are omitted. Storyboard visual reviews cannot be reused. Unused-class rules and theme variables may differ. Rendering remains available."
+msgstr "With the current application configuration, declared sources outside the application are omitted. Storyboard visual reviews cannot be reused. Unused-class rules and theme variables may differ. Rendering remains available."
+
+msgid "With the current application configuration, Storyboard visual reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
+msgstr "With the current application configuration, Storyboard visual reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
 
 msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 msgstr "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."

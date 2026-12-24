@@ -5,6 +5,7 @@ import { msg } from "@lingui/core/macro"
 import { toast } from "sonner"
 import type { BookMetadata, SetupRecommendationWarning } from "@adt/types"
 import { api } from "@/api/client"
+import { clearBookAttentionCollapse } from "./use-stage-attention-collapse"
 
 /** Shared so route loaders prime the very cache entry `useBooks` reads. */
 export function booksQueryOptions() {
@@ -100,7 +101,8 @@ export function useDeleteBook() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (label: string) => api.deleteBook(label),
-    onSuccess: () => {
+    onSuccess: (_data, label) => {
+      clearBookAttentionCollapse(label)
       queryClient.invalidateQueries({ queryKey: ["books"] })
     },
   })

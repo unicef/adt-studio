@@ -1,6 +1,6 @@
 import { OutputReviewPanel } from "./output-review/OutputReviewPanel"
 import { buildReviewPlan, hasOutputConflict, identityKey, outputLocationCount, reviewGuard, reviewRunOptions } from "./output-review/review-plan"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { AlertTriangle, TextCursorInput, Volume2 } from "lucide-react"
@@ -16,6 +16,8 @@ import { refreshRunStatus } from "@/hooks/run-query-invalidation"
 import { getStageLabelI18n } from "../pipeline-i18n"
 
 import { useOutputs } from "@/hooks/use-outputs"
+import { isConfirmedRead, useSpeechMissingSuppressed, useStageAttentionCollapsed } from "@/hooks/use-stage-attention-collapse"
+import { needsAttention } from "./output-review/review-plan"
 export { useOutputs } from "@/hooks/use-outputs"
 
 /** Job completion and saved content are separate. An invalidated job must not
@@ -149,16 +151,38 @@ function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = f
   </Popover>
 }
 
-export function CatalogSummary({ bookLabel, stage, disclosure = false, features, expanded = false }: { bookLabel: string; stage?: StageName; disclosure?: boolean; features?: OutputDisclosureOptions; expanded?: boolean }) {
+/** `collapsible` is the stage page's explicit opt-in to the remembered
+ * collapsed box. Every other mount (the sidebar warning dialog, Export) omits
+ * it and so always shows the full box, whatever is remembered.
+ * `speechRunActive` is that page's run state: Speech queued or running. */
+export function CatalogSummary({ bookLabel, stage, disclosure = false, features, expanded = false, collapsible = false, speechRunActive = false }: { bookLabel: string; stage?: StageName; disclosure?: boolean; features?: OutputDisclosureOptions; expanded?: boolean; collapsible?: boolean; speechRunActive?: boolean }) {
   const { t } = useLingui()
-  const { data, error } = useOutputs(bookLabel, disclosure, features)
+  const query = useOutputs(bookLabel, disclosure, features)
+  const { data, error } = query
+  const [collapsed, setCollapsed] = useStageAttentionCollapsed(bookLabel, stage)
   // Optional speech preparation is reviewed beside saved speech text, not as
   // unfinished translation work merely because a display string was edited.
   const outputs = (data?.outputs ?? []).filter((output) => !output.excluded && (!stage || OUTPUT_KIND_TO_STAGE[output.identity.kind] === stage) &&
     (disclosure || stage !== "translate" || output.identity.kind !== "preparation") &&
     (disclosure || missingShown(data, output) || !output.missing))
+  const conflicts = stage ? data?.conflicts?.filter((conflict) => outputs.some((output) => output.identity.id === conflict.id)) : data?.conflicts
+  // Forget the collapsed choice once this stage has nothing left, so its next
+  // warnings appear in full. Only a settled successful read counts: loading,
+  // a failed refresh and a refetch in flight all look empty or stale.
+  // Missing Speech output hidden while a Speech run is queued or running is a
+  // temporary zero, so it keeps the choice (see useSpeechMissingSuppressed).
+  const attempted: { outputs: OutputStatus[]; missingStages?: StageName[] } | undefined = data
+  const missingStages = attempted?.missingStages
+  const hasMissing = !!stage && !!data?.outputs.some((output) =>
+    !output.excluded && output.missing && OUTPUT_KIND_TO_STAGE[output.identity.kind] === stage && output.identity.kind !== "preparation")
+  const empty = collapsible && isConfirmedRead(query) && !!data && !outputs.some(needsAttention) && !conflicts?.length
+  const speechMissingSuppressed = useSpeechMissingSuppressed(speechRunActive, query.dataUpdatedAt)
+  useEffect(() => {
+    if (empty && !(stage && speechMissingSuppressed(stage, missingStages, hasMissing))) setCollapsed(false)
+  }, [empty, stage, missingStages, hasMissing, speechMissingSuppressed, setCollapsed])
   if (error) return <p className="text-xs text-red-700">{error.message}</p>
   const ownershipPages = [...new Set(data?.ownershipWarnings?.map((warning) => warning.pageId) ?? [])].join(", ")
-  return <>{ownershipPages && <div className="space-y-2 rounded border border-amber-300 p-2 text-xs text-amber-800"><p>{t`Some rendered sections on ${ownershipPages} have no verified section owner and are omitted from preview and export. Their content and history are retained. Review their section identities in Storyboard.`}</p></div>}<OutputReviewPanel defaultOpen={expanded} bookLabel={bookLabel} outputs={outputs} catalog={data?.outputs ?? []} conflicts={stage ? data?.conflicts?.filter((conflict) => outputs.some((output) => output.identity.id === conflict.id)) : data?.conflicts} disclosure={disclosure}
+  return <>{ownershipPages && <div className="space-y-2 rounded border border-amber-300 p-2 text-xs text-amber-800"><p>{t`Some rendered sections on ${ownershipPages} have no verified section owner and are omitted from preview and export. Their content and history are retained. Review their section identities in Storyboard.`}</p></div>}<OutputReviewPanel defaultOpen={expanded} bookLabel={bookLabel} outputs={outputs} catalog={data?.outputs ?? []} conflicts={conflicts} disclosure={disclosure}
+    collapsed={collapsed} onCollapsedChange={collapsible && stage ? setCollapsed : undefined}
     renderDetail={(output) => <OutputReviewItem bookLabel={bookLabel} output={output} outputs={data?.outputs ?? []} disclosure={disclosure} detail inline />} /></>
 }

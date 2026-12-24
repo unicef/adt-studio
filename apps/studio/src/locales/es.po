@@ -4446,6 +4446,12 @@ msgstr "También coincide con"
 msgid "Also matches: {list}"
 msgstr "También coincide con: {list}"
 
+msgid "Also regenerate pages edited manually"
+msgstr "También regenerar las páginas editadas manualmente"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "También regenerar las páginas creadas antes de que se registraran las ediciones"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "También la usa {readerNames}, salvo que ese proveedor tenga su propia clave."
 
@@ -8893,6 +8899,11 @@ msgstr "entrada"
 
 #~ msgid "Entry"
 #~ msgstr "Entrada"
+
+#. placeholder {0}: declaration.entryStylesheet
+#. placeholder {1}: declaration.sourceOrdinal
+msgid "Entry stylesheet: {0}; source ordinal: {1}"
+msgstr "Hoja de estilos de entrada: {0}; posición del origen: {1}"
 
 msgid "entry title"
 msgstr "título de la entrada"
@@ -14372,6 +14383,9 @@ msgstr "No hay páginas para crear de {partsText}."
 msgid "No pages were made"
 msgstr "No se crearon páginas"
 
+msgid "No pages will be regenerated with these choices."
+msgstr "No se regenerará ninguna página con estas opciones."
+
 msgid "No part of the text is left out or made up."
 msgstr "No se omite ni se inventa ninguna parte del texto."
 
@@ -16712,6 +16726,12 @@ msgstr "Las páginas y las imágenes aparecen en la columna izquierda a medida q
 msgid "Pages and layers"
 msgstr "Páginas y capas"
 
+msgid "Pages edited manually"
+msgstr "Páginas editadas manualmente"
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Páginas editadas manualmente: {pageNumbers}"
+
 #. placeholder {0}: pages.length
 msgid "Pages extracted — {0, plural, one {# page} other {# pages}}"
 msgstr "Páginas extraídas — {0, plural, one {# página} other {# páginas}}"
@@ -16730,6 +16750,12 @@ msgstr "Páginas de esta parte"
 
 msgid "Pages keep the background colour of the original."
 msgstr "Las páginas conservan el color de fondo del original."
+
+msgid "Pages made before edits were tracked"
+msgstr "Páginas creadas antes de que se registraran las ediciones"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Páginas creadas antes de que se registraran las ediciones: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "Las páginas mezclan lectura y ejercicios."
@@ -22684,6 +22710,9 @@ msgstr "Cambiar al tema oscuro"
 msgid "Switch to light theme"
 msgstr "Cambiar al tema claro"
 
+msgid "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+msgstr "Al cambiar el diseño, se reconstruyen todas las páginas del rango de páginas de este libro. Las páginas solo se reemplazan cuando toda la reconstrucción se completa correctamente."
+
 msgid "Switching presentation failed"
 msgstr "Error al cambiar la presentación"
 
@@ -25028,6 +25057,9 @@ msgstr "Tres resultados añadidos, sin ejecutar"
 msgid "Thumbnail, page count and version, with Extract and Sectioning inside the block."
 msgstr "Miniatura, número de páginas y versión, con Extracción y Seccionamiento dentro del bloque."
 
+msgid "Tick a box above to regenerate those pages."
+msgstr "Marca una casilla de arriba para regenerar esas páginas."
+
 msgid "tick boxes"
 msgstr "casillas de verificación"
 
@@ -25368,6 +25400,9 @@ msgstr "Las traducciones y el audio de los nuevos cuestionarios se crean la pró
 
 msgid "Translations show up here as each batch finishes."
 msgstr "Las traducciones aparecen aquí a medida que termina cada lote."
+
+msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
+msgstr "Las traducciones, la Lectura Fácil y el audio del texto de las páginas deberán generarse de nuevo. Se conservarán los subtítulos de imágenes."
 
 msgid "Transparent"
 msgstr "Transparente"
@@ -26965,6 +27000,12 @@ msgstr "Con imágenes fuera"
 
 msgid "With the assistant"
 msgstr "Con el asistente"
+
+msgid "With the current application configuration, declared sources outside the application are omitted. Storyboard visual reviews cannot be reused. Unused-class rules and theme variables may differ. Rendering remains available."
+msgstr "Con la configuración actual de la aplicación, se omiten los orígenes declarados fuera de la aplicación. Las revisiones visuales de Storyboard no se pueden reutilizar. Las reglas de clases no utilizadas y las variables del tema pueden ser diferentes. La renderización sigue disponible."
+
+msgid "With the current application configuration, Storyboard visual reviews cannot be reused because custom application code has no declared identity. Rendering remains available."
+msgstr "Con la configuración actual de la aplicación, las revisiones visuales de Storyboard no se pueden reutilizar porque el código personalizado de la aplicación no tiene una identidad declarada. La renderización sigue disponible."
 
 msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 msgstr "Con esa configuración. Luego lo abres, inicias la conversión desde la página del libro y lo revisas en el editor."
