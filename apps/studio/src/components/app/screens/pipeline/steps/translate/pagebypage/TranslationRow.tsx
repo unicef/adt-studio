@@ -1,7 +1,8 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { ItemState, reasonOf, type ItemStateCopy } from "../../shared/bookpage/ItemState"
 import { BusyWords, ConflictLine, EditedWords, PlainText, SaveLine, StateLine, TextRow, useTypedHere } from "../../shared/bookpage/TextRow"
+import { useAnnounce } from "../../shared/bookpage/announce"
 import { isShortPair } from "../../shared/bookpage/shortPair"
 import { textName } from "../../shared/pagebypage/itemNames"
 import type { RowSave } from "../useTranslationSave"
@@ -73,6 +74,10 @@ export function TranslationRow({ label, rowKey, row, index, count, language, edi
   const item = missing || typing || writing || save?.conflict ? undefined : check?.item
   const applied = missing || typing || save?.state === "failed" || save?.state === "saving" ? undefined : check?.applied
   const before = applied?.translated_text
+  // Said once, when the person accepts it here; not for the ones accepted before.
+  const accepting = useRef(false)
+  if (check?.accepting) accepting.current = true
+  useAnnounce(accepting.current && item && !item.acceptable && !needsAttention(item) ? t`Accepted anyway` : null)
 
   let footer
   if (writing)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Check, ChevronDown, ChevronLeft, ChevronUp, CircleCheck, Loader2, RotateCcw, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -116,7 +116,9 @@ export function CommentReader({ pin, comments }: { pin: PagePin; comments: PageC
           </div>
 
           <div className="border-t pt-3">
-            <ResolveRow pin={pin} comments={comments} />
+            <KeepFocus>
+              <ResolveRow pin={pin} comments={comments} />
+            </KeepFocus>
           </div>
         </div>
       </ScrollArea>
@@ -186,6 +188,21 @@ function ReplyBox({ pin, onSend, drafts }: { pin: PagePin; onSend: PageCommentsV
           {failed ? <Trans>Try again</Trans> : <Trans>Reply</Trans>}
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** Each answer takes its own button away (Resolve, Undo, Reopen, Try again): the keyboard goes to the one that comes in its place. */
+function KeepFocus({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const inside = useRef(false)
+  // After every draw: a button that was taken away leaves the focus on the page's body, and says no blur.
+  useLayoutEffect(() => {
+    if (inside.current && document.activeElement === document.body) box.current?.querySelector("button")?.focus()
+  })
+  return (
+    <div ref={box} onFocus={() => (inside.current = true)} onBlur={() => (inside.current = false)}>
+      {children}
     </div>
   )
 }
