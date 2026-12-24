@@ -1,5 +1,5 @@
 import { useParams } from "@tanstack/react-router"
-import { AlertTriangle, Check, Eye, HelpCircle, Loader2, RefreshCw, SkipForward } from "lucide-react"
+import { AlertTriangle, Check, Eye, HelpCircle, Loader2, MessageCircle, RefreshCw, SkipForward } from "lucide-react"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { cn } from "@/lib/utils"
 import { isAmber, type RailEntry } from "./railModel"
@@ -119,6 +119,20 @@ export function RailThumb({ entry, shotWidth, strip, className }: { entry: RailE
         <span className="block size-full rounded-[6px] bg-muted" />
       )}
       <RailMark entry={entry} />
+      {!!entry.comments && (
+        <span
+          aria-hidden
+          data-rail-comments=""
+          className={cn(
+            "absolute -top-1.5 z-10 flex h-4 items-center gap-0.5 rounded-full border border-amber-600 bg-amber-50 px-1 text-[10px] leading-none font-semibold text-amber-800 tabular-nums dark:border-amber-400 dark:bg-amber-950 dark:text-amber-200",
+            // Beside the page's state, when it has one.
+            entry.state && entry.state !== "waiting" ? "right-3.5" : "-right-1.5",
+          )}
+        >
+          <MessageCircle className="size-2.5" strokeWidth={2.5} />
+          {entry.comments}
+        </span>
+      )}
     </span>
   )
 }

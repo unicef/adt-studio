@@ -35,6 +35,8 @@ export interface RailEntry {
   /** Shown faded (Extract: the pages outside "To check"). */
   dim?: boolean
   edited?: boolean
+  /** Readers' comments waiting on the page (Storyboard). */
+  comments?: number
   flags?: { icon: LucideIcon; label: string }[]
   /** Free-form marks a stage passed before this model existed (kept for the old entries). */
   meta?: ReactNode
@@ -44,7 +46,7 @@ export interface RailEntry {
   sub?: string
 }
 
-export type RailFilterKey = "all" | "failed" | "stale" | "running" | "leftOut" | "edited"
+export type RailFilterKey = "all" | "failed" | "stale" | "running" | "leftOut" | "edited" | "comments"
 
 export interface RailFilterDef {
   key: RailFilterKey
@@ -65,7 +67,7 @@ export function matchesNeedle(entry: RailEntry, needle: string): boolean {
 
 /** Stable order of the filters a stage offers: All · its states · Left out. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- filter keys, not UI text
-export const FILTER_ORDER: readonly RailFilterKey[] = ["all", "failed", "stale", "running", "edited", "leftOut"]
+export const FILTER_ORDER: readonly RailFilterKey[] = ["all", "failed", "stale", "running", "edited", "leftOut", "comments"]
 
 export function filterMatch(key: RailFilterKey): (entry: RailEntry) => boolean {
   switch (key) {
@@ -77,6 +79,8 @@ export function filterMatch(key: RailFilterKey): (entry: RailEntry) => boolean {
       return (entry) => entry.state === "running" || entry.state === "waiting"
     case "leftOut":
       return (entry) => !!entry.leftOut
+    case "comments":
+      return (entry) => !!entry.comments
     case "edited":
       return (entry) => !!entry.edited
     default:

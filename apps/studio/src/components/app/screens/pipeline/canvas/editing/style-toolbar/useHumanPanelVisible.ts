@@ -7,5 +7,5 @@ export function useHumanPanelVisible(): boolean {
   const [open] = useRightPanelOpen()
   const [tab] = useRightPanelTab()
   const agentTab = aiPanelAvailable(useVariant("ai"), "storyboard")
-  return open && (!agentTab || tab === "edit")
+  return open && (tab === "edit" || (!agentTab && tab !== "comments"))
 }

@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react"
 import { useLingui } from "@lingui/react/macro"
-import { AlertTriangle, Check, ChevronDown, RefreshCw } from "lucide-react"
+import { AlertTriangle, Check, ChevronDown, MessageCircle, RefreshCw } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { AMBER_TEXT, RAIL_INK } from "./RailRow"
@@ -17,7 +17,7 @@ export interface RailFilterOption {
  * chips on the right (failed, out of date) only while they have pages. Nothing moves when a filter is set.
  */
 export function RailFilterLine({
-  options,
+  options: allOptions,
   value,
   onChange,
   narrow,
@@ -34,8 +34,11 @@ export function RailFilterLine({
 }) {
   const { t } = useLingui()
   const [open, setOpen] = useState(false)
+  // The pages with comments have their own switch beside the menu, with the number of comments on it.
+  const comments = allOptions.find((option) => option.key === "comments" && (option.count > 0 || value === "comments"))
+  const options = allOptions.filter((option) => option.key !== "comments")
   const current = options.find((option) => option.key === value) ?? options[0]
-  const active = value !== "all"
+  const active = value !== "all" && value !== "comments"
   const chips = options.filter((option) => (option.key === "failed" || option.key === "stale") && option.count > 0 && option.key !== value)
   const items = useRef<(HTMLButtonElement | null)[]>([])
 
@@ -108,10 +111,27 @@ export function RailFilterLine({
           </div>
         </PopoverContent>
       </Popover>
+      {comments && (
+        <button
+          type="button"
+          aria-pressed={value === "comments"}
+          aria-label={chips.length > 0 ? `${comments.label} ${comments.count}` : undefined}
+          title={t`Only the pages with comments`}
+          onClick={() => onChange(value === "comments" ? "all" : "comments")}
+          className={cn(
+            "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            value === "comments" ? "bg-foreground text-background dark:text-neutral-900" : "border bg-card text-foreground hover:bg-muted",
+          )}
+        >
+          <MessageCircle aria-hidden className="size-3" />
+          {chips.length === 0 && <span>{comments.label}</span>}
+          <span className="tabular-nums">{comments.count}</span>
+        </button>
+      )}
       <span className="flex-1" />
       {chips.map((chip, index) => {
         const Icon = chip.key === "failed" ? AlertTriangle : RefreshCw
-        const short = narrow && index > 0
+        const short = narrow && (index > 0 || !!comments)
         return (
           <button
             key={chip.key}

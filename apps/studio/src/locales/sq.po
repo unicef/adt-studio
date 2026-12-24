@@ -229,6 +229,10 @@ msgstr "{0, plural, one {U gjet # koment} other {U gjetën # komente}}"
 msgid "{0, plural, one {# comment waiting on you} other {# comments waiting on you}}"
 msgstr "{0, plural, one {# koment ju pret} other {# komente ju presin}}"
 
+#. placeholder {0}: entry.comments
+msgid "{0, plural, one {# comment waiting} other {# comments waiting}}"
+msgstr "{0, plural, one {# koment në pritje} other {# komente në pritje}}"
+
 #. placeholder {0}: loose.length
 msgid "{0, plural, one {# comment without a pin} other {# comments without a pin}}"
 msgstr "{0, plural, one {# koment pa pin} other {# komente pa pin}}"
@@ -4342,6 +4346,12 @@ msgstr "Paneli Agjenti dhe Njeriu"
 msgid "Agent task failed"
 msgstr "Detyra e agjentit dështoi"
 
+msgid "Agent, Human and Comments"
+msgstr "Agjenti, Njeriu dhe Komentet"
+
+msgid "Agent, Human and Comments panel"
+msgstr "Paneli Agjenti, Njeriu dhe Komentet"
+
 msgid "AI"
 msgstr "AI"
 
@@ -4688,6 +4698,9 @@ msgstr "Të gjitha shabllonet e paraqitjes"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "Të gjitha mund të redaktohen në redaktorin e aktiviteteve të Studio-s"
+
+msgid "All on this page"
+msgstr "Të gjitha të kësaj faqeje"
 
 msgid "All pages"
 msgstr "Të gjitha faqet"
@@ -6158,6 +6171,9 @@ msgstr "Nuk mund të importohet"
 msgid "Can't reach the comments"
 msgstr "Komentet nuk arrihen dot"
 
+msgid "Can't reach the comments right now"
+msgstr "Komentet nuk mund të arrihen tani"
+
 msgid "Can't reach the comments right now."
 msgstr "Komentet nuk mund të ngarkohen tani."
 
@@ -7046,6 +7062,7 @@ msgid "Comment by {name}"
 msgstr "Koment nga {name}"
 
 #. placeholder {0}: pin.thread.root.author_name
+#. placeholder {0}: root.author_name
 msgid "Comment from {0}"
 msgstr "Koment nga {0}"
 
@@ -7075,6 +7092,9 @@ msgstr "Komentet janë çaktivizuar për lexuesit"
 msgid "Comments on {0}"
 msgstr "Komentet te {0}"
 
+msgid "Comments on quizzes are in Sharing."
+msgstr "Komentet për kuizet janë te Ndarja."
+
 msgid "Comments to read"
 msgstr "Komentet për të lexuar"
 
@@ -7084,6 +7104,9 @@ msgstr "Komentet që zgjidhni mblidhen këtu, që t'i shikoni sërish ose t'i ri
 #. placeholder {0}: count("comments")
 msgid "Comments, {0} waiting on you"
 msgstr "Komentet, {0} ju presin"
+
+msgid "Comments, {waiting} waiting on you"
+msgstr "Komentet, {waiting} ju presin"
 
 msgid "Compare"
 msgstr "Krahaso"
@@ -10918,6 +10941,9 @@ msgstr "Glosari lexoi të gjitha {partsText} dhe nuk gjeti fjalë të vështira 
 msgid "Glossary scans the text Storyboard placed. Finish Storyboard before running this stage."
 msgstr "Fjalorthi skanon tekstin që vendosi Storyboard-i. Përfundoni Storyboard-in para se ta ekzekutoni këtë fazë."
 
+msgid "Go"
+msgstr "Shko"
+
 #. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(stage)
 #. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
@@ -10941,6 +10967,9 @@ msgstr "Shko te më i fundit"
 
 msgid "Go to page"
 msgstr "Shko te faqja"
+
+msgid "Go to page {nextPage}"
+msgstr "Shko te faqja {nextPage}"
 
 msgid "Go to page number"
 msgstr "Shko te numri i faqes"
@@ -11644,6 +11673,12 @@ msgstr "HTML5 + EPUB"
 
 msgid "Human"
 msgstr "Njeriu"
+
+msgid "Human and Comments"
+msgstr "Njeriu dhe Komentet"
+
+msgid "Human and Comments panel"
+msgstr "Paneli Njeriu dhe Komentet"
 
 msgid "Human panel"
 msgstr "Paneli i njeriut"
@@ -12502,6 +12537,9 @@ msgstr "Pjesa e saj u hoq"
 
 msgid "Its parts are kept"
 msgstr "Pjesët e saj mbahen"
+
+msgid "Its place can't be shown on this section right now."
+msgstr "Vendi i tij nuk mund të shfaqet në këtë seksion tani."
 
 msgid "Its results can't be trusted. Review again to check the translations shown."
 msgstr "Rezultatet e tij nuk mund të besohen. Rishikoje përsëri për të kontrolluar përkthimet e shfaqura."
@@ -14748,6 +14786,9 @@ msgstr "Tjetra për t'u kontrolluar: {nextName}"
 msgid "Next waiting"
 msgstr "Tjetri në pritje"
 
+msgid "Next with comments: page {nextPage}"
+msgstr "Tjetra me komente: faqja {nextPage}"
+
 msgid "Next with comments: page {page} · {count}"
 msgstr "Tjetra me komente: faqja {page} · {count}"
 
@@ -16129,6 +16170,9 @@ msgstr "Asgjë për t'u përkthyer në {partsText}."
 msgid "Nothing waiting on this page"
 msgstr "Asgjë në pritje në këtë faqe"
 
+msgid "Nothing waiting on this page."
+msgstr "Asgjë në pritje në këtë faqe."
+
 msgid "Nothing waiting on this section."
 msgstr "Asgjë në pritje në këtë seksion."
 
@@ -16473,6 +16517,9 @@ msgstr "Vetëm fjalët më të rëndësishme."
 
 msgid "Only the ones worth checking"
 msgstr "Vetëm ato që vlejnë të kontrollohen"
+
+msgid "Only the pages with comments"
+msgstr "Vetëm faqet me komente"
 
 msgid "Only with open feedback"
 msgstr "Vetëm me komente të hapura"
@@ -24452,6 +24499,9 @@ msgstr "Ai lloj lihet jashtë librit, ndaj faqja nuk është në të."
 msgid "That recovery copy name is already in use. Retry to use a new name. The original book is unchanged."
 msgstr "Ky emër i kopjes së rikuperuar është tashmë në përdorim. Provoni përsëri për të përdorur një emër të ri. Libri origjinal mbetet i pandryshuar."
 
+msgid "That reply didn't send."
+msgstr "Ajo përgjigje nuk u dërgua."
+
 msgid "That reply didn't send. Try again."
 msgstr "Përgjigjja nuk u dërgua. Provoni përsëri."
 
@@ -28716,6 +28766,9 @@ msgstr "Me fjalën tënde"
 
 msgid "Within range"
 msgstr "Brenda intervalit"
+
+msgid "Without a pin"
+msgstr "Pa pin"
 
 msgid "Without your change"
 msgstr "Pa ndryshimin tënd"

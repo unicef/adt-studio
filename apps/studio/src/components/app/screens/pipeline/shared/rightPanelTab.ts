@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react"
 import { useRightPanelOpen } from "./panelFit"
 
-export type RightTab = "edit" | "ai"
+export type RightTab = "edit" | "ai" | "comments"
 
 let current: RightTab = "ai"
 const listeners = new Set<() => void>()

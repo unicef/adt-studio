@@ -8,6 +8,8 @@ import { isPlaced, type SectionComments } from "./use-section-comments"
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a media query, not user text
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 
+export type PinLayerComments = Pick<SectionComments, "placed" | "selected" | "select">
+
 /**
  * The pins, drawn over the preview. Pins that would cover each other become one marker with a
  * count; the open comment's element gets an outline, so the author sees *what* was meant, not
@@ -16,9 +18,12 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 export function PinLayer({
   comments,
   containerRef,
+  look = "card",
 }: {
-  comments: SectionComments
+  comments: PinLayerComments
   containerRef: RefObject<HTMLElement | null>
+  /** `panel`: the open comment is read beside the page, so its element stays outlined in its author's colour. */
+  look?: "card" | "panel"
 }) {
   const { t } = useLingui()
   const clusters = useMemo(() => clusterPins(comments.placed), [comments.placed])
@@ -69,8 +74,12 @@ export function PinLayer({
             top: selectedPin.box.top - 4,
             width: selectedPin.box.width + 8,
             height: selectedPin.box.height + 8,
+            ...(look === "panel" && { boxShadow: `0 0 0 2px ${selectedPin.thread.root.author_color}` }),
           }}
-          className="absolute rounded-md ring-2 ring-brand-500 motion-safe:animate-[feedback-pin-flash_1.8s_ease-out_forwards] motion-reduce:opacity-40"
+          className={cn(
+            "absolute rounded-md",
+            look === "card" && "ring-2 ring-brand-500 motion-safe:animate-[feedback-pin-flash_1.8s_ease-out_forwards] motion-reduce:opacity-40",
+          )}
         />
       ) : null}
 
@@ -84,6 +93,8 @@ export function PinLayer({
             comments={comments}
             selectedId={selectedId}
             open={openCluster === cluster.id}
+            countOnly={look === "panel"}
+            containerRef={containerRef}
             onToggle={() => setOpenCluster((current) => (current === cluster.id ? null : cluster.id))}
             label={t`${cluster.pins.length} comments here`}
           />
@@ -93,7 +104,7 @@ export function PinLayer({
   )
 }
 
-function Pin({ comments, pin, selected }: { comments: SectionComments; pin: SectionComments["placed"][number]; selected: boolean }) {
+function Pin({ comments, pin, selected }: { comments: PinLayerComments; pin: SectionComments["placed"][number]; selected: boolean }) {
   const { t } = useLingui()
   return (
     <button
@@ -120,13 +131,18 @@ function Cluster({
   comments,
   selectedId,
   open,
+  countOnly,
+  containerRef,
   onToggle,
   label,
 }: {
   cluster: PinCluster
-  comments: SectionComments
+  comments: PinLayerComments
   selectedId: string | null
   open: boolean
+  /** The marker shows how many there are, instead of the first author's initial with a count on its corner. */
+  countOnly: boolean
+  containerRef: RefObject<HTMLElement | null>
   onToggle: () => void
   label: string
 }) {
@@ -150,15 +166,21 @@ function Cluster({
           holdsSelected ? "z-10 size-8 text-xs ring-4 ring-brand-200" : "size-7 text-[11px]",
         )}
       >
-        {first.label}
-        <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[10px] font-semibold tabular-nums text-background ring-2 ring-white">
-          {cluster.pins.length}
-        </span>
+        {countOnly ? (
+          cluster.pins.length
+        ) : (
+          <>
+            {first.label}
+            <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[10px] font-semibold tabular-nums text-background ring-2 ring-white">
+              {cluster.pins.length}
+            </span>
+          </>
+        )}
       </button>
       {open ? (
         <ul
           ref={listRef}
-          style={{ left: cluster.x + 18, top: cluster.y - 18 }}
+          style={menuPlace(cluster, containerRef.current)}
           className="pointer-events-auto absolute z-30 flex w-60 list-none flex-col gap-0.5 rounded-xl border bg-popover p-1 shadow-xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95"
         >
           {cluster.pins.map((pin) => (
@@ -186,6 +208,19 @@ function Cluster({
       ) : null}
     </span>
   )
+}
+
+const MENU_WIDTH = 240
+const MENU_ROW = 48
+
+/** A group's menu beside its marker, on the side that has room: the page cuts off what goes past its edges. */
+function menuPlace({ x, y, pins }: PinCluster, container: HTMLElement | null) {
+  const width = container?.clientWidth ?? 0
+  const height = container?.clientHeight ?? 0
+  const left = width > 0 && x + 18 + MENU_WIDTH > width ? Math.max(8, x - 18 - MENU_WIDTH) : x + 18
+  const menuHeight = pins.length * MENU_ROW + 8
+  const top = height > 0 && y - 18 + menuHeight > height ? Math.max(8, height - menuHeight - 8) : y - 18
+  return { left, top }
 }
 
 /** The nearest ancestor that scrolls — the preview column, which owns the page's scroll. */

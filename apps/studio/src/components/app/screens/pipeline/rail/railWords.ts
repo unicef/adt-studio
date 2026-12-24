@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react"
+import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import type { RailEntry, RailFilterKey } from "./railModel"
 
@@ -35,6 +36,7 @@ export function useRailWords(storyboard: boolean) {
       if (entry.check === "done") parts.push(t`checked`)
       if (entry.countLabel) parts.push(entry.countLabel)
       for (const flag of entry.flags ?? []) parts.push(flag.label)
+      if (entry.comments) parts.push(t`${plural(entry.comments, { one: "# comment waiting", other: "# comments waiting" })}`)
       if (entry.edited) parts.push(t`Edited by you`)
       if (entry.sub) parts.push(entry.sub)
       return parts.join(", ")
@@ -49,6 +51,7 @@ export function useRailWords(storyboard: boolean) {
       running: storyboard ? t`Building` : t`Working`,
       leftOut: t`Left out`,
       edited: t`Edited by you`,
+      comments: t`Comments`,
     }),
     [storyboard, t],
   )

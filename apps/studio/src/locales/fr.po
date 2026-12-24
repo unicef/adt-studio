@@ -229,6 +229,10 @@ msgstr "{0, plural, one {# commentaire trouvé} other {# commentaires trouvés}}
 msgid "{0, plural, one {# comment waiting on you} other {# comments waiting on you}}"
 msgstr "{0, plural, one {# commentaire vous attend} other {# commentaires vous attendent}}"
 
+#. placeholder {0}: entry.comments
+msgid "{0, plural, one {# comment waiting} other {# comments waiting}}"
+msgstr "{0, plural, one {# commentaire en attente} other {# commentaires en attente}}"
+
 #. placeholder {0}: loose.length
 msgid "{0, plural, one {# comment without a pin} other {# comments without a pin}}"
 msgstr "{0, plural, one {# commentaire sans épingle} other {# commentaires sans épingle}}"
@@ -4342,6 +4346,12 @@ msgstr "Panneau Agent et humain"
 msgid "Agent task failed"
 msgstr "Échec de la tâche de l'agent"
 
+msgid "Agent, Human and Comments"
+msgstr "Agent, humain et commentaires"
+
+msgid "Agent, Human and Comments panel"
+msgstr "Panneau Agent, humain et commentaires"
+
 msgid "AI"
 msgstr "IA"
 
@@ -4688,6 +4698,9 @@ msgstr "Tous les modèles de disposition"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "Toutes peuvent être modifiées dans l’éditeur d’activités de Studio"
+
+msgid "All on this page"
+msgstr "Tous ceux de cette page"
 
 msgid "All pages"
 msgstr "Toutes les pages"
@@ -6158,6 +6171,9 @@ msgstr "Import impossible"
 msgid "Can't reach the comments"
 msgstr "Impossible d’accéder aux commentaires"
 
+msgid "Can't reach the comments right now"
+msgstr "Impossible d'accéder aux commentaires pour le moment"
+
 msgid "Can't reach the comments right now."
 msgstr "Impossible d’accéder aux commentaires pour le moment."
 
@@ -7046,6 +7062,7 @@ msgid "Comment by {name}"
 msgstr "Commentaire de {name}"
 
 #. placeholder {0}: pin.thread.root.author_name
+#. placeholder {0}: root.author_name
 msgid "Comment from {0}"
 msgstr "Commentaire de {0}"
 
@@ -7075,6 +7092,9 @@ msgstr "Commentaires désactivés pour les lecteurs"
 msgid "Comments on {0}"
 msgstr "Commentaires sur {0}"
 
+msgid "Comments on quizzes are in Sharing."
+msgstr "Les commentaires sur les quiz sont dans Partage."
+
 msgid "Comments to read"
 msgstr "Commentaires à lire"
 
@@ -7084,6 +7104,9 @@ msgstr "Les commentaires que vous résolvez s’accumulent ici, pour que vous pu
 #. placeholder {0}: count("comments")
 msgid "Comments, {0} waiting on you"
 msgstr "Commentaires, {0} en attente de votre part"
+
+msgid "Comments, {waiting} waiting on you"
+msgstr "Commentaires, {waiting} en attente de votre part"
 
 msgid "Compare"
 msgstr "Comparer"
@@ -10918,6 +10941,9 @@ msgstr "Glossaire a lu les {partsText} et n'a trouvé aucun mot difficile avec {
 msgid "Glossary scans the text Storyboard placed. Finish Storyboard before running this stage."
 msgstr "Le glossaire analyse le texte placé par Storyboard. Terminez Storyboard avant d'exécuter cette étape."
 
+msgid "Go"
+msgstr "Aller"
+
 #. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(stage)
 #. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
@@ -10941,6 +10967,9 @@ msgstr "Aller à la dernière"
 
 msgid "Go to page"
 msgstr "Aller à la page"
+
+msgid "Go to page {nextPage}"
+msgstr "Aller à la page {nextPage}"
 
 msgid "Go to page number"
 msgstr "Aller au numéro de page"
@@ -11644,6 +11673,12 @@ msgstr "HTML5 + EPUB"
 
 msgid "Human"
 msgstr "Humain"
+
+msgid "Human and Comments"
+msgstr "Humain et commentaires"
+
+msgid "Human and Comments panel"
+msgstr "Panneau Humain et commentaires"
 
 msgid "Human panel"
 msgstr "Panneau humain"
@@ -12502,6 +12537,9 @@ msgstr "Sa partie a été supprimée"
 
 msgid "Its parts are kept"
 msgstr "Ses parties sont conservées"
+
+msgid "Its place can't be shown on this section right now."
+msgstr "Son emplacement ne peut pas être affiché sur cette section pour le moment."
 
 msgid "Its results can't be trusted. Review again to check the translations shown."
 msgstr "Ses résultats ne sont pas fiables. Vérifiez à nouveau pour contrôler les traductions affichées."
@@ -14748,6 +14786,9 @@ msgstr "Prochaine à vérifier : {nextName}"
 msgid "Next waiting"
 msgstr "Suivant en attente"
 
+msgid "Next with comments: page {nextPage}"
+msgstr "Prochaine avec des commentaires : page {nextPage}"
+
 msgid "Next with comments: page {page} · {count}"
 msgstr "Prochaine avec commentaires : page {page} · {count}"
 
@@ -16129,6 +16170,9 @@ msgstr "Rien à traduire dans {partsText}."
 msgid "Nothing waiting on this page"
 msgstr "Rien en attente sur cette page"
 
+msgid "Nothing waiting on this page."
+msgstr "Rien en attente sur cette page."
+
 msgid "Nothing waiting on this section."
 msgstr "Rien en attente dans cette section."
 
@@ -16473,6 +16517,9 @@ msgstr "Seulement les mots les plus importants."
 
 msgid "Only the ones worth checking"
 msgstr "Seulement celles qui valent la peine d'être vérifiées"
+
+msgid "Only the pages with comments"
+msgstr "Seulement les pages avec des commentaires"
 
 msgid "Only with open feedback"
 msgstr "Seulement avec des retours ouverts"
@@ -24452,6 +24499,9 @@ msgstr "Ce type est écarté du livre, la page n'y est donc pas."
 msgid "That recovery copy name is already in use. Retry to use a new name. The original book is unchanged."
 msgstr "Ce nom de copie récupérée est déjà utilisé. Réessayez pour utiliser un nouveau nom. Le livre original est inchangé."
 
+msgid "That reply didn't send."
+msgstr "Cette réponse n'a pas été envoyée."
+
 msgid "That reply didn't send. Try again."
 msgstr "Cette réponse n’a pas été envoyée. Réessayez."
 
@@ -28716,6 +28766,9 @@ msgstr "Avec votre mot"
 
 msgid "Within range"
 msgstr "Dans la plage"
+
+msgid "Without a pin"
+msgstr "Sans épingle"
 
 msgid "Without your change"
 msgstr "Sans votre modification"

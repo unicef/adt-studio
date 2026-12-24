@@ -227,6 +227,10 @@ msgstr "{0, plural, one {# comment found} other {# comments found}}"
 msgid "{0, plural, one {# comment waiting on you} other {# comments waiting on you}}"
 msgstr "{0, plural, one {# comment waiting on you} other {# comments waiting on you}}"
 
+#. placeholder {0}: entry.comments
+msgid "{0, plural, one {# comment waiting} other {# comments waiting}}"
+msgstr "{0, plural, one {# comment waiting} other {# comments waiting}}"
+
 #. placeholder {0}: loose.length
 msgid "{0, plural, one {# comment without a pin} other {# comments without a pin}}"
 msgstr "{0, plural, one {# comment without a pin} other {# comments without a pin}}"
@@ -4340,6 +4344,12 @@ msgstr "Agent and Human panel"
 msgid "Agent task failed"
 msgstr "Agent task failed"
 
+msgid "Agent, Human and Comments"
+msgstr "Agent, Human and Comments"
+
+msgid "Agent, Human and Comments panel"
+msgstr "Agent, Human and Comments panel"
+
 msgid "AI"
 msgstr "AI"
 
@@ -4686,6 +4696,9 @@ msgstr "All layout templates"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "All of them can be edited in Studio’s activity editor"
+
+msgid "All on this page"
+msgstr "All on this page"
 
 msgid "All pages"
 msgstr "All pages"
@@ -6156,6 +6169,9 @@ msgstr "Can’t be imported"
 msgid "Can't reach the comments"
 msgstr "Can't reach the comments"
 
+msgid "Can't reach the comments right now"
+msgstr "Can't reach the comments right now"
+
 msgid "Can't reach the comments right now."
 msgstr "Can't reach the comments right now."
 
@@ -7044,6 +7060,7 @@ msgid "Comment by {name}"
 msgstr "Comment by {name}"
 
 #. placeholder {0}: pin.thread.root.author_name
+#. placeholder {0}: root.author_name
 msgid "Comment from {0}"
 msgstr "Comment from {0}"
 
@@ -7073,6 +7090,9 @@ msgstr "Comments off for readers"
 msgid "Comments on {0}"
 msgstr "Comments on {0}"
 
+msgid "Comments on quizzes are in Sharing."
+msgstr "Comments on quizzes are in Sharing."
+
 msgid "Comments to read"
 msgstr "Comments to read"
 
@@ -7082,6 +7102,9 @@ msgstr "Comments you resolve collect here, so you can look back or reopen them."
 #. placeholder {0}: count("comments")
 msgid "Comments, {0} waiting on you"
 msgstr "Comments, {0} waiting on you"
+
+msgid "Comments, {waiting} waiting on you"
+msgstr "Comments, {waiting} waiting on you"
 
 msgid "Compare"
 msgstr "Compare"
@@ -10916,6 +10939,9 @@ msgstr "Glossary read all {partsText} and found no hard words with {amount}. Pic
 msgid "Glossary scans the text Storyboard placed. Finish Storyboard before running this stage."
 msgstr "Glossary scans the text Storyboard placed. Finish Storyboard before running this stage."
 
+msgid "Go"
+msgstr "Go"
+
 #. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(stage)
 #. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
@@ -10939,6 +10965,9 @@ msgstr "Go to latest"
 
 msgid "Go to page"
 msgstr "Go to page"
+
+msgid "Go to page {nextPage}"
+msgstr "Go to page {nextPage}"
 
 msgid "Go to page number"
 msgstr "Go to page number"
@@ -11642,6 +11671,12 @@ msgstr "HTML5 + EPUB"
 
 msgid "Human"
 msgstr "Human"
+
+msgid "Human and Comments"
+msgstr "Human and Comments"
+
+msgid "Human and Comments panel"
+msgstr "Human and Comments panel"
 
 msgid "Human panel"
 msgstr "Human panel"
@@ -12500,6 +12535,9 @@ msgstr "Its part was removed"
 
 msgid "Its parts are kept"
 msgstr "Its parts are kept"
+
+msgid "Its place can't be shown on this section right now."
+msgstr "Its place can't be shown on this section right now."
 
 msgid "Its results can't be trusted. Review again to check the translations shown."
 msgstr "Its results can't be trusted. Review again to check the translations shown."
@@ -14746,6 +14784,9 @@ msgstr "Next to check: {nextName}"
 msgid "Next waiting"
 msgstr "Next waiting"
 
+msgid "Next with comments: page {nextPage}"
+msgstr "Next with comments: page {nextPage}"
+
 msgid "Next with comments: page {page} · {count}"
 msgstr "Next with comments: page {page} · {count}"
 
@@ -16127,6 +16168,9 @@ msgstr "Nothing to translate in {partsText}."
 msgid "Nothing waiting on this page"
 msgstr "Nothing waiting on this page"
 
+msgid "Nothing waiting on this page."
+msgstr "Nothing waiting on this page."
+
 msgid "Nothing waiting on this section."
 msgstr "Nothing waiting on this section."
 
@@ -16471,6 +16515,9 @@ msgstr "Only the most important words."
 
 msgid "Only the ones worth checking"
 msgstr "Only the ones worth checking"
+
+msgid "Only the pages with comments"
+msgstr "Only the pages with comments"
 
 msgid "Only with open feedback"
 msgstr "Only with open feedback"
@@ -24450,6 +24497,9 @@ msgstr "That kind is left out of the book, so the page is not in it."
 msgid "That recovery copy name is already in use. Retry to use a new name. The original book is unchanged."
 msgstr "That recovery copy name is already in use. Retry to use a new name. The original book is unchanged."
 
+msgid "That reply didn't send."
+msgstr "That reply didn't send."
+
 msgid "That reply didn't send. Try again."
 msgstr "That reply didn't send. Try again."
 
@@ -28714,6 +28764,9 @@ msgstr "With your word"
 
 msgid "Within range"
 msgstr "Within range"
+
+msgid "Without a pin"
+msgstr "Without a pin"
 
 msgid "Without your change"
 msgstr "Without your change"

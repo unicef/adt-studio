@@ -42,6 +42,7 @@ export function SectionFrame({
   highlighted,
   current = false,
   activity = false,
+  pins,
   children,
 }: {
   sectionIndex: number
@@ -50,6 +51,8 @@ export function SectionFrame({
   /** The section whose settings are in the panel on the right. */
   current?: boolean
   activity?: boolean
+  /** Drawn over the section: the readers' comments. */
+  pins?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -80,6 +83,7 @@ export function SectionFrame({
           </span>
         </span>
       )}
+      {pins}
     </div>
   )
 }

@@ -13,7 +13,8 @@ export interface SegmentedTab<T extends string> {
 }
 
 export interface SegmentedTabsProps<T extends string> {
-  tabs: readonly [SegmentedTab<T>, SegmentedTab<T>]
+  /** Two share the width and the marker slides; with more, each is as wide as its words. */
+  tabs: readonly SegmentedTab<T>[]
   value: T
   onChange: (value: T) => void
   idBase: string
@@ -48,20 +49,24 @@ export function onTabListKeyDown<T extends string>(
   event.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")[target]?.focus()
 }
 
+const MARKER = "rounded-[5px] bg-card shadow-sm ring-1 ring-foreground/45 dark:bg-white/12 dark:ring-white/40"
+
 export function SegmentedTabs<T extends string>({ tabs, value, onChange, idBase, label, className }: SegmentedTabsProps<T>) {
-  const second = value === tabs[1].value
+  const pair = tabs.length === 2
   return (
     <div
       role="tablist"
       aria-label={label}
       onKeyDown={(event) => onTabListKeyDown(event, tabs.filter((tab) => !tab.disabled || tab.value === value).map((tab) => tab.value), value, onChange)}
-      className={cn("relative grid h-7 w-full grid-cols-2 rounded-md bg-muted p-0.5 text-[12px] font-medium", className)}
+      className={cn("relative h-7 w-full rounded-md bg-muted p-0.5 text-[12px] font-medium", pair ? "grid grid-cols-2" : "flex", className)}
     >
-      <span
-        aria-hidden
-        className="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-[5px] bg-card shadow-sm ring-1 ring-foreground/45 transition-transform duration-250 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none dark:bg-white/12 dark:ring-white/40"
-        style={{ transform: second ? "translateX(100%)" : "translateX(0)" }}
-      />
+      {pair && (
+        <span
+          aria-hidden
+          className={cn("absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] transition-transform duration-250 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none", MARKER)}
+          style={{ transform: value === tabs[1].value ? "translateX(100%)" : "translateX(0)" }}
+        />
+      )}
       {tabs.map((tab) => {
         const active = tab.value === value
         const button = (
@@ -78,7 +83,8 @@ export function SegmentedTabs<T extends string>({ tabs, value, onChange, idBase,
               if (!tab.disabled) onChange(tab.value)
             }}
             className={cn(
-              "relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-[5px] px-2 transition-[color,opacity] duration-150",
+              "relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-[5px] transition-[color,opacity] duration-150",
+              pair ? "px-2" : cn("flex-auto px-1.5", active && MARKER),
               active ? "font-semibold text-foreground" : tab.disabled ? "cursor-not-allowed text-foreground/70 opacity-40" : "text-foreground/70 hover:text-foreground",
             )}
           >

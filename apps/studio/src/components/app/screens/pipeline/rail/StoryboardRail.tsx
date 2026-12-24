@@ -1,10 +1,11 @@
-import { useCallback, useId, useMemo } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Puzzle } from "lucide-react"
 import type { QuizItem } from "@/api/client"
 import { useBookRun } from "@/hooks/use-book-run"
 import { LAB_ENABLED, useVariant } from "@/components/app/lab/variants"
 import { useCanvasEditing } from "@/components/app/screens/pipeline/canvas/editing/CanvasEditing"
+import { usePageComments } from "@/components/app/screens/pipeline/canvas/comments/PageComments"
 import { useStageOutcome } from "@/components/app/screens/pipeline/outcome/useStageOutcome"
 import type { PageRebuild } from "@/components/app/screens/pipeline/runs/usePageRebuild"
 import { SegmentedTabs, tabPanelProps } from "@/components/app/screens/pipeline/shared/SegmentedTabs"
@@ -17,6 +18,7 @@ import { Rail, type RailOwnCard } from "./Rail"
 import { buildingState, type RailEntry, type RailState } from "./railModel"
 import { groupQuizzesByPage } from "./railOrder"
 import { storyboardThumb } from "./storyboardThumb"
+import { useRailState } from "./useRailState"
 import type { RailPreviewTiming } from "./useRailPreview"
 import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
@@ -61,6 +63,28 @@ function useSimStates(label: string, pages: readonly PipelinePage[]): Map<string
 }
 
 /**
+ * The list's Comments switch and the Comments tab go together, as in develop: the tab lists only the pages with comments, and
+ * the switch opens the tab, so the list never points at comments the page is hiding. "All" shows every page and keeps the tab.
+ */
+function useCommentsFilter(label: string) {
+  const comments = usePageComments()
+  const { filter, setFilter } = useRailState(label, "storyboard")
+  const filtering = filter === "comments"
+  const on = !!comments?.on
+  const any = !!comments && comments.total > 0
+  const open = comments?.open
+  const before = useRef({ on: false, filtering: false })
+  useEffect(() => {
+    const was = before.current
+    before.current = { on, filtering }
+    if (filtering && !any) setFilter("all")
+    else if (on && !was.on && any) setFilter("comments")
+    else if (filtering && !was.filtering && !on) open?.()
+    else if (filtering && was.on && !on) setFilter("all")
+  }, [on, any, filtering, open, setFilter])
+}
+
+/**
  * Storyboard's rail (left-rail design §2.6): pages from the pipeline state and quizzes after
  * their page, with the run, rebuild, failed and out-of-date states as row marks; `Pages | Layers` tabs; a row
  * shows the PDF page it was built from on hover and on keyboard focus. Arrow keys open a page after a 250 ms rest,
@@ -94,6 +118,11 @@ export function StoryboardRail({
   const { outcome } = useStageOutcome({ label, slug: "storyboard", pages, hasOutput: true, always: true, silent: true })
   const failedIds = useMemo(() => new Set(outcome?.pages.map((page) => page.pageId) ?? []), [outcome])
 
+  const comments = usePageComments()
+  const commented = comments?.commented
+  const waitingOn = useMemo(() => new Map(commented?.map((page) => [page.pageId, page.waiting])), [commented])
+  useCommentsFilter(label)
+
   const entries = useMemo<RailEntry[]>(() => {
     const byPage = groupQuizzesByPage([...quizzes])
     const out: RailEntry[] = []
@@ -116,6 +145,7 @@ export function StoryboardRail({
         text: page.textPreview.replace(/\n/g, " ") || undefined,
         state,
         leftOut: page.isDiscarded,
+        comments: waitingOn.get(page.pageId),
         flags: activity ? [{ icon: Puzzle, label: t`Interactive activity` }] : undefined,
       })
       for (const quiz of byPage.get(page.pageId) ?? []) {
@@ -130,7 +160,7 @@ export function StoryboardRail({
       }
     }
     return out
-  }, [pages, quizzes, storyboardRunning, skippedPageIds, rebuild.rebuilding, failedIds, outdatedPageIds, sim, t, pageWords])
+  }, [pages, quizzes, storyboardRunning, skippedPageIds, rebuild.rebuilding, failedIds, outdatedPageIds, sim, waitingOn, t, pageWords])
 
   const select = useCallback(
     (key: string) => {

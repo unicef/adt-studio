@@ -189,7 +189,7 @@ export function Rail(props: RailProps) {
 
   const filterOptions = useMemo<RailFilterOption[]>(() => {
     const keys = FILTER_ORDER.filter((key) => key === "all" || key === "leftOut" || filters.includes(key) || (key !== "edited" && all.some(filterMatch(key)) && key !== "running"))
-    return keys.map((key) => ({ key, label: filterLabels[key], count: key === "all" ? pageTotal : all.filter(filterMatch(key)).length }))
+    return keys.map((key) => ({ key, label: filterLabels[key], count: key === "all" ? pageTotal : key === "comments" ? all.reduce((sum, entry) => sum + (entry.comments ?? 0), 0) : all.filter(filterMatch(key)).length }))
   }, [filters, all, filterLabels, pageTotal])
 
   // ── live region ──

@@ -6,13 +6,15 @@ import { useVariant } from "@/components/app/lab/variants"
 import { cn } from "@/lib/utils"
 import { useCanvasEditing } from "@/components/app/screens/pipeline/canvas/editing/CanvasEditing"
 import { StyleSidePanel } from "@/components/app/screens/pipeline/canvas/editing/StyleSidePanel"
-import { SegmentedTabs, tabPanelProps } from "@/components/app/screens/pipeline/shared/SegmentedTabs"
+import { SegmentedTabs, tabPanelProps, type SegmentedTab } from "@/components/app/screens/pipeline/shared/SegmentedTabs"
 import { RIGHT_PANEL_WIDTH_CLASS } from "@/components/app/screens/pipeline/shared/panelLayout"
 import { setRightPanelTab, useRightPanelTab, type RightTab } from "@/components/app/screens/pipeline/shared/rightPanelTab"
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types"
 import { AiEditPanel, aiPanelAvailable, type AiEditPanelProps } from "./AiEditPanel"
 import { HumanEmpty } from "./HumanEmpty"
+import { usePageComments } from "@/components/app/screens/pipeline/canvas/comments/PageComments"
 import { ActivityPanel } from "./activity/ActivityPanel"
+import { CommentsPanel } from "./comments/CommentsPanel"
 import { SectionPanel } from "./SectionPanel"
 import { useActivitySession } from "@/components/app/screens/pipeline/canvas/activity/ActivitySession"
 
@@ -23,27 +25,31 @@ export interface RightPanelProps {
   ai: AiEditPanelProps
   /** Put away while the canvas compares with the PDF. The user's own open / closed choice is kept. */
   hidden?: boolean
+  /** The page on the canvas, for its comments; null on a quiz. */
+  pageName?: string | null
 }
 
-function useRightPanelContent(context: AiEditPanelProps["context"]) {
+function useRightPanelContent(context: AiEditPanelProps["context"], comments: boolean) {
   const { t } = useLingui()
   const aiVariant = useVariant("ai")
   const ai = aiPanelAvailable(aiVariant, context)
-  const name = ai ? t`Agent and Human panel` : t`Human panel`
+  const name = comments ? (ai ? t`Agent, Human and Comments panel` : t`Human and Comments panel`) : ai ? t`Agent and Human panel` : t`Human panel`
   return {
     ai,
-    regionLabel: ai ? t`Agent and Human` : t`Human`,
+    regionLabel: comments ? (ai ? t`Agent, Human and Comments` : t`Human and Comments`) : ai ? t`Agent and Human` : t`Human`,
     hideLabel: t`Hide the ${name}`,
     showLabel: t`Show the ${name}`,
   }
 }
 
-export function RightPanel({ label, viewport, editingEnabled, ai, hidden = false }: RightPanelProps) {
+export function RightPanel({ label, viewport, editingEnabled, ai, hidden = false, pageName = null }: RightPanelProps) {
   const { t } = useLingui()
   const [storedOpen, setOpen] = useRightPanelOpen()
   const open = storedOpen && !hidden
   const aiVariant = useVariant("ai")
-  const content = useRightPanelContent(ai.context)
+  const comments = usePageComments()
+  const shared = !!comments?.published
+  const content = useRightPanelContent(ai.context, shared)
   const { selection } = useCanvasEditing()
   const activityOpen = !!useActivitySession()?.open
   const [tab, setTab] = useRightPanelTab()
@@ -51,9 +57,22 @@ export function RightPanel({ label, viewport, editingEnabled, ai, hidden = false
 
   useEffect(() => () => setRightPanelTab("ai"), [])
 
-
-  const both = content.ai
-  const active: RightTab = both ? tab : "edit"
+  const waiting = comments?.total ?? 0
+  const waitingLabel = waiting > 99 ? "99+" : waiting
+  // Three have no room for icons.
+  const tabs: SegmentedTab<RightTab>[] = [
+    ...(content.ai ? [{ value: "ai" as const, label: <>{!shared && <Sparkles className="size-3.5" />}<Trans>Agent</Trans></> }] : []),
+    { value: "edit", label: <>{!shared && <UserRound className="size-3.5" />}<Trans>Human</Trans></> },
+    ...(shared
+      ? [{
+          value: "comments" as const,
+          ariaLabel: waiting > 0 ? t`Comments, ${waiting} waiting on you` : undefined,
+          label: <><span className="truncate"><Trans>Comments</Trans></span>{waiting > 0 && <span aria-hidden className="text-[11px] tabular-nums">{waitingLabel}</span>}</>,
+        }]
+      : []),
+  ]
+  const both = tabs.length > 1
+  const active: RightTab = tabs.some((item) => item.value === tab) ? tab : tabs[0].value
   const bodyClassName = "min-h-0 flex-1 flex-col animate-in fade-in duration-150 motion-reduce:animate-none"
 
   return (
@@ -91,26 +110,7 @@ export function RightPanel({ label, viewport, editingEnabled, ai, hidden = false
                 label={t`Right panel`}
                 value={active}
                 onChange={setTab}
-                tabs={[
-                  {
-                    value: "ai",
-                    label: (
-                      <>
-                        <Sparkles className="size-3.5" />
-                        <Trans>Agent</Trans>
-                      </>
-                    ),
-                  },
-                  {
-                    value: "edit",
-                    label: (
-                      <>
-                        <UserRound className="size-3.5" />
-                        <Trans>Human</Trans>
-                      </>
-                    ),
-                  },
-                ]}
+                tabs={tabs}
               />
             ) : (
               <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold">
@@ -135,6 +135,12 @@ export function RightPanel({ label, viewport, editingEnabled, ai, hidden = false
           {content.ai && (
             <div {...(both ? tabPanelProps(idBase, "ai") : {})} className={cn(bodyClassName, active === "ai" ? "flex" : "hidden")}>
               <AiEditPanel {...ai} embedded header="none" selectedSectionIndex={selection?.sectionIndex ?? null} />
+            </div>
+          )}
+
+          {shared && active === "comments" && (
+            <div {...tabPanelProps(idBase, "comments")} className={cn(bodyClassName, "flex")}>
+              <CommentsPanel pageName={pageName} />
             </div>
           )}
         </div>

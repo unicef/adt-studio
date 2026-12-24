@@ -228,6 +228,10 @@ msgstr "{0, plural, one {Знайдено # коментар} few {Знайде�
 msgid "{0, plural, one {# comment waiting on you} other {# comments waiting on you}}"
 msgstr "{0, plural, one {# коментар чекає на вас} few {# коментарі чекають на вас} many {# коментарів чекають на вас} other {# коментаря чекає на вас}}"
 
+#. placeholder {0}: entry.comments
+msgid "{0, plural, one {# comment waiting} other {# comments waiting}}"
+msgstr "{0, plural, one {# коментар чекає} few {# коментарі чекають} many {# коментарів чекає} other {# коментаря чекає}}"
+
 #. placeholder {0}: loose.length
 msgid "{0, plural, one {# comment without a pin} other {# comments without a pin}}"
 msgstr "{0, plural, one {# коментар без мітки} few {# коментарі без мітки} many {# коментарів без мітки} other {# коментаря без мітки}}"
@@ -4341,6 +4345,12 @@ msgstr "Панель «Агент і людина»"
 msgid "Agent task failed"
 msgstr "Не вдалося виконати задачу агента"
 
+msgid "Agent, Human and Comments"
+msgstr "Агент, людина і коментарі"
+
+msgid "Agent, Human and Comments panel"
+msgstr "Панель «Агент, людина і коментарі»"
+
 msgid "AI"
 msgstr "ШІ"
 
@@ -4687,6 +4697,9 @@ msgstr "Усі шаблони макетів"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "Усі можна редагувати в редакторі завдань Studio"
+
+msgid "All on this page"
+msgstr "Усі на цій сторінці"
 
 msgid "All pages"
 msgstr "Усі сторінки"
@@ -6157,6 +6170,9 @@ msgstr "Неможливо імпортувати"
 msgid "Can't reach the comments"
 msgstr "Не вдається отримати коментарі"
 
+msgid "Can't reach the comments right now"
+msgstr "Зараз немає доступу до коментарів"
+
 msgid "Can't reach the comments right now."
 msgstr "Зараз не вдається завантажити коментарі."
 
@@ -7045,6 +7061,7 @@ msgid "Comment by {name}"
 msgstr "Коментар користувача {name}"
 
 #. placeholder {0}: pin.thread.root.author_name
+#. placeholder {0}: root.author_name
 msgid "Comment from {0}"
 msgstr "Коментар користувача {0}"
 
@@ -7074,6 +7091,9 @@ msgstr "Коментарі для читачів вимкнено"
 msgid "Comments on {0}"
 msgstr "Коментарі: {0}"
 
+msgid "Comments on quizzes are in Sharing."
+msgstr "Коментарі до вікторин — у розділі «Спільний доступ»."
+
 msgid "Comments to read"
 msgstr "Коментарі до розгляду"
 
@@ -7083,6 +7103,9 @@ msgstr "Тут збираються вирішені коментарі, щоб 
 #. placeholder {0}: count("comments")
 msgid "Comments, {0} waiting on you"
 msgstr "Коментарі, чекають на вас: {0}"
+
+msgid "Comments, {waiting} waiting on you"
+msgstr "Коментарі, чекають на вас: {waiting}"
 
 msgid "Compare"
 msgstr "Порівняти"
@@ -10917,6 +10940,9 @@ msgstr "«Глосарій» прочитав усі частини ({partsText}
 msgid "Glossary scans the text Storyboard placed. Finish Storyboard before running this stage."
 msgstr "«Глосарій» сканує текст, розміщений розкадруванням. Завершіть «Розкадрування» перед запуском цього етапу."
 
+msgid "Go"
+msgstr "Перейти"
+
 #. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(stage)
 #. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
@@ -10940,6 +10966,9 @@ msgstr "Перейти до найновішої"
 
 msgid "Go to page"
 msgstr "Перейти до сторінки"
+
+msgid "Go to page {nextPage}"
+msgstr "Перейти на сторінку {nextPage}"
 
 msgid "Go to page number"
 msgstr "Перейти до номера сторінки"
@@ -11643,6 +11672,12 @@ msgstr "HTML5 + EPUB"
 
 msgid "Human"
 msgstr "Людина"
+
+msgid "Human and Comments"
+msgstr "Людина і коментарі"
+
+msgid "Human and Comments panel"
+msgstr "Панель «Людина і коментарі»"
 
 msgid "Human panel"
 msgstr "Панель «Людина»"
@@ -12501,6 +12536,9 @@ msgstr "Його частину вилучено"
 
 msgid "Its parts are kept"
 msgstr "Його частини збережено"
+
+msgid "Its place can't be shown on this section right now."
+msgstr "Зараз його місце в цій секції показати неможливо."
 
 msgid "Its results can't be trusted. Review again to check the translations shown."
 msgstr "Його результатам не можна довіряти. Перевірте знову, щоб підтвердити показані переклади."
@@ -14747,6 +14785,9 @@ msgstr "Далі перевірити: {nextName}"
 msgid "Next waiting"
 msgstr "Наступний у черзі"
 
+msgid "Next with comments: page {nextPage}"
+msgstr "Наступна з коментарями: сторінка {nextPage}"
+
 msgid "Next with comments: page {page} · {count}"
 msgstr "Наступна з коментарями: сторінка {page} · {count}"
 
@@ -16128,6 +16169,9 @@ msgstr "Нічого перекладати в {partsText}."
 msgid "Nothing waiting on this page"
 msgstr "На цій сторінці нічого не чекає"
 
+msgid "Nothing waiting on this page."
+msgstr "На цій сторінці нічого не очікує."
+
 msgid "Nothing waiting on this section."
 msgstr "У цій секції на вас нічого не чекає."
 
@@ -16472,6 +16516,9 @@ msgstr "Лише найважливіші слова."
 
 msgid "Only the ones worth checking"
 msgstr "Лише ті, що варто перевірити"
+
+msgid "Only the pages with comments"
+msgstr "Лише сторінки з коментарями"
 
 msgid "Only with open feedback"
 msgstr "Лише з відкритими відгуками"
@@ -24451,6 +24498,9 @@ msgstr "Цей вид не входить до книги, тому сторін
 msgid "That recovery copy name is already in use. Retry to use a new name. The original book is unchanged."
 msgstr "Така назва відновленої копії вже використовується. Повторіть спробу, щоб використати нову назву. Оригінальну книгу не змінено."
 
+msgid "That reply didn't send."
+msgstr "Цю відповідь не надіслано."
+
 msgid "That reply didn't send. Try again."
 msgstr "Відповідь не надіслано. Спробуйте ще раз."
 
@@ -28715,6 +28765,9 @@ msgstr "З вашим словом"
 
 msgid "Within range"
 msgstr "У межах діапазону"
+
+msgid "Without a pin"
+msgstr "Без мітки"
 
 msgid "Without your change"
 msgstr "Без вашої зміни"

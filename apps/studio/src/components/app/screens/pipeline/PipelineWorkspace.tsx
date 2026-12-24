@@ -43,6 +43,7 @@ import { useCanvasLock } from "./canvas/editing/useCanvasLock"
 import { StoryboardLeaveGuard } from "./canvas/editing/StoryboardLeaveGuard"
 import { CanvasSaveBar } from "./canvas/editing/CanvasSaveBar"
 import { ImportedPagesNote } from "./canvas/ImportedPagesNote"
+import { PageCommentsProvider } from "./canvas/comments/PageComments"
 import { ActivitySessionProvider } from "./canvas/activity/ActivitySession"
 import { StoryboardToolsProvider } from "./canvas/tools/StoryboardToolsContext"
 import { HtmlSourcePanel } from "./canvas/tools/HtmlSourcePanel"
@@ -230,6 +231,7 @@ export function PipelineWorkspace({
   return (
     <CanvasEditingProvider label={label} pageId={editingPageId} enabled={editingEnabled} lockReason={lockReason} onOpenPage={selectPage}>
     <StoryboardLeaveGuard page={activePage} storyboardRunning={storyboardActivity.isActive} />
+    <PageCommentsProvider label={label} page={activeQuiz ? null : activePage} pages={state.pages} onOpenPage={selectPage}>
     <ActivitySessionProvider label={label}>
     <StoryboardToolsProvider label={label} page={editingPageId ? activePage : null} pages={state.pages} storyboardRunning={storyboardActivity.isActive} rebuild={pageRebuild} onShowPanel={closeCompare}>
     <div {...chrome} className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
@@ -361,12 +363,13 @@ export function PipelineWorkspace({
         </div>
         </main>
 
-        <RightPanel label={label} viewport={viewport} editingEnabled={editingEnabled} ai={aiProps} hidden={comparing} />
+        <RightPanel label={label} viewport={viewport} editingEnabled={editingEnabled} ai={aiProps} hidden={comparing} pageName={activeQuiz ? null : activePage ? pageWords.page(activePage) : null} />
       </div>
       )}
     </div>
     </StoryboardToolsProvider>
     </ActivitySessionProvider>
+    </PageCommentsProvider>
     </CanvasEditingProvider>
   )
 }

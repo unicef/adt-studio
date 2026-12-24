@@ -23,6 +23,7 @@ import { PageEmptyState } from "./PageEmptyState";
 import { sectionPreviewUrl } from "./previewUrls";
 import { SectionSkeleton } from "./PageSkeleton";
 import { useActivitySession } from "./activity/ActivitySession";
+import { SectionPins } from "./comments/SectionPins";
 import { useCanvasEditing } from "./editing/CanvasEditing";
 import { EditableSectionSlice } from "./editing/EditableSectionSlice";
 import { SectionFrame } from "./editing/SectionFrame";
@@ -215,6 +216,7 @@ export function PageCanvas({
       highlighted={highlighted === section.sectionIndex}
       current={settingsOf === section.sectionIndex && !trying}
       activity={activity}
+      pins={compare ? undefined : <SectionPins sectionIndex={section.sectionIndex} />}
     >
       {own && activity && session && !session.ready ? (
         <div data-skeleton="section">
@@ -286,7 +288,7 @@ export function PageCanvas({
         >
           {notice}
 
-          <div className={cn("overflow-hidden rounded-lg bg-card", compare && "border")}>{slices}</div>
+          <div className={cn("isolate overflow-hidden rounded-lg bg-card", compare && "border")}>{slices}</div>
         </div>
       </div>
     </ScrollArea>
