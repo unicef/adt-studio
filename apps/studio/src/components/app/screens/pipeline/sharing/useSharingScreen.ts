@@ -46,6 +46,8 @@ export function useSharingScreen(label: string) {
   const hasLink = live || (linkOff && !sharingAgain)
   /** The run ended and the link's own status is still on its way. */
   const settling = run.status === "done" && !hasLink && !status.isError
+  /** It ended, but the link couldn't be read: what is known is from before the run, and would offer to share again. */
+  const unread = run.status === "done" && !hasLink && status.isError
   const elapsedMs = useElapsed(run.status === "running" ? "running" : run.status === "done" ? "done" : "idle", run.startedAt)
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export function useSharingScreen(label: string) {
         ? "failed"
         : status.isPending
           ? "loading"
-          : !status.data
+          : !status.data || unread
             ? "check-failed"
             : live
               ? "live"

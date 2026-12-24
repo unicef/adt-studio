@@ -43,6 +43,12 @@ describe("an imported ADT", () => {
   })
 })
 
+it("a book that can't be read opens by its run status alone, as before", async () => {
+  getBook.mockRejectedValue(new Error("no answer"))
+  const book = await readEntryBook(new QueryClient(), "raven")
+  expect(entryStage({ extract: "idle" }, book)).toBe("extract")
+})
+
 describe("skipEntryGateOnce", () => {
   it("lets one entry through (the dock's Storyboard, a close) and only one", () => {
     skipEntryGateOnce()

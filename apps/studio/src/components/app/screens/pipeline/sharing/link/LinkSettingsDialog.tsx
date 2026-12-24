@@ -139,8 +139,8 @@ function EndDate({ link }: { link: DashLink }) {
             onClick={() => {
               if (done) return
               link.clearFailures()
-              link.setExpiry(date)
-              setSaved(true)
+              setSaved(false)
+              link.setExpiry(date, () => setSaved(true))
             }}
           >
             {link.expiryBusy && <Loader2 aria-hidden className="motion-safe:animate-spin" />}

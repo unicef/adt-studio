@@ -28,12 +28,12 @@ export function entryStage(stages: Readonly<Record<string, string | undefined>>,
   return FOUNDATIONS.find((stage) => stages[stage] !== "done" && !isStageNotNeeded(book, stage)) ?? null
 }
 
-/** The book, to know whether it was imported. A book just imported is not in the cached list yet. */
-export async function readEntryBook(client: QueryClient, label: string): Promise<Pick<BookSummary, "workingSource">> {
+/** The book, to know whether it was imported. A book just imported is not in the cached list yet. When it can't be read, the run status decides alone. */
+export async function readEntryBook(client: QueryClient, label: string): Promise<Pick<BookSummary, "workingSource"> | undefined> {
   return (
     client.getQueryData<BookSummary[]>(["books"])?.find((book) => book.label === label) ??
     client.getQueryData<BookSummary>(["books", label]) ??
-    (await api.getBook(label))
+    (await api.getBook(label).catch(() => undefined))
   )
 }
 

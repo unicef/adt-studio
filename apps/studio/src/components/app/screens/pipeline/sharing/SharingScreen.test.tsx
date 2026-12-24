@@ -244,6 +244,17 @@ describe("before there is a link", () => {
 })
 
 describe("putting it online", () => {
+  it("doesn't offer to share again when the link can't be read right after a share that worked", async () => {
+    const run = await start()
+    api.getBookPublication.mockRejectedValue(new Error("no answer"))
+    run.emit({ type: "complete", publication: shared().publication!, version: { version: 2, page_manifest: [], created_at: "2026-08-01T09:30:00.000Z" }, url: URL } as PublishProgressEvent)
+    const note = await at("sharing-check-failed")
+    expect(screen.queryByTestId("sharing-setup")).toBeNull()
+    api.getBookPublication.mockResolvedValue(shared())
+    fireEvent.click(button("Try again", note))
+    await at("sharing-live")
+  })
+
   const start = async () => {
     api.getBookPublication.mockResolvedValue(none())
     const run = stream(api.publishBook)
@@ -394,6 +405,19 @@ describe("link settings", () => {
     await waitFor(() => expect(api.setBookPublicationExpiry).toHaveBeenCalledTimes(1))
     expect(Math.round((Date.parse(api.setBookPublicationExpiry.mock.calls[0][1]) - Date.now()) / DAY)).toBe(30)
     expect(await within(dialog).findByText("End date saved.")).toBeTruthy()
+  })
+
+  it("says the end date is saved only once the service has it, and never when it failed", async () => {
+    let fail = (_error: Error) => {}
+    api.setBookPublicationExpiry.mockImplementation(() => new Promise((_done, reject) => { fail = reject }))
+    const dialog = await open()
+    fireEvent.click(within(dialog).getByRole("radio", { name: "30 days" }))
+    fireEvent.click(button(/^Save: until/, dialog))
+    expect(within(dialog).queryByText("End date saved.")).toBeNull()
+    await waitFor(() => expect(api.setBookPublicationExpiry).toHaveBeenCalledTimes(1))
+    await act(async () => fail(new Error("no answer")))
+    await waitFor(() => expect((button(/^Save: until/, dialog) as HTMLButtonElement).disabled).toBe(false))
+    expect(within(dialog).queryByText("End date saved.")).toBeNull()
   })
 
   it("asks before it opens the book to anyone", async () => {

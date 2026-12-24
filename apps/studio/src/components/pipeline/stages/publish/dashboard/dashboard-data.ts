@@ -113,7 +113,7 @@ export interface DashLink {
   setComments: (on: boolean) => void
   commentsBusy: boolean
   /** An ISO end date, or `null` for none. */
-  setExpiry: (iso: string | null) => void
+  setExpiry: (iso: string | null, onDone?: () => void) => void
   expiryBusy: boolean
   /** The last access or end-date change failed; nothing changed. */
   changeFailed: boolean
@@ -219,9 +219,9 @@ export function useSharingLink(bookLabel: string, run: BookPublishRunController)
     comments: (status.data?.publication?.comments ?? record?.features?.comments) !== false,
     setComments: (on) => comments.mutate(on, { onSuccess: () => run.update() }),
     commentsBusy: comments.isPending,
-    setExpiry: (iso) => {
+    setExpiry: (iso, onDone) => {
       accessCode.reset()
-      expiry.mutate(iso)
+      expiry.mutate(iso, { onSuccess: () => onDone?.() })
     },
     expiryBusy: expiry.isPending,
     changeFailed: accessCode.isError || expiry.isError || comments.isError,
