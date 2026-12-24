@@ -5,6 +5,7 @@ import { getPageThumbnailUrl, type PageSummaryItem, type TocEntry } from "@/api/
 import { cn } from "@/lib/utils"
 import type { PageAspect } from "../../../shared/usePageAspect"
 import { usePageWords } from "../../shared/list/pageWords"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 
 /**
  * "All pages" (24d-27): every page with a tab naming the entry that opens there. The selected entry's page is outlined. In "Change page" mode a page shows "Opens here" on hover and a
@@ -38,7 +39,7 @@ export function ContentsPages({
   const list = useRef<HTMLUListElement>(null)
   // The entry's page is in view when the pages open, and when another entry is selected.
   useEffect(() => {
-    if (currentPage !== null) list.current?.querySelector(`[data-page="${currentPage}"]`)?.scrollIntoView({ block: "nearest" })
+    if (currentPage !== null) showNearest(list.current?.querySelector(`[data-page="${currentPage}"]`))
   }, [currentPage])
   return (
     <ul ref={list} aria-label={t`Pages`} className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-5">

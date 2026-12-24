@@ -7,6 +7,7 @@ import { PageThumb } from "../../shared/pagebypage/PageThumb"
 import { SELECTED } from "../../shared/bookpage/marks"
 import type { QuizRowContext } from "../QuizRowItem"
 import type { ListedQuiz } from "../useQuizList"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 
 const ROW =
   "flex h-[59px] w-full min-w-0 items-center gap-2.5 rounded-[10px] px-2 text-left transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
@@ -28,7 +29,7 @@ export function QuizNav({
   const { t } = useLingui()
   const listRef = useRef<HTMLUListElement>(null)
   useEffect(() => {
-    if (activeKey) listRef.current?.querySelector<HTMLElement>(`[data-quiz-row="${CSS.escape(activeKey)}"]`)?.scrollIntoView({ block: "nearest" })
+    if (activeKey) showNearest(listRef.current?.querySelector<HTMLElement>(`[data-quiz-row="${CSS.escape(activeKey)}"]`))
   }, [activeKey])
   const move = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
     const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: rows.length - 1 }[event.key]

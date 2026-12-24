@@ -120,6 +120,8 @@ export function BuiltPage({ label, page, ids, tones, badges, selectedId, word, o
           ))
         )}
       </div>
+      {/* When the column is too short for the page, its box still ends in a line instead of looking torn off. */}
+      <div aria-hidden className="sticky -bottom-3 -mt-px h-px bg-border" />
     </div>
   )
 }

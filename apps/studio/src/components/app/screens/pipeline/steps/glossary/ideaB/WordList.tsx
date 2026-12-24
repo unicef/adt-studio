@@ -8,6 +8,7 @@ import { SELECTED } from "../../shared/bookpage/marks"
 import type { GlossaryRow } from "../glossaryRows"
 import type { GlossarySort } from "../SortMenu"
 import { wordOrigin, type WordOrigin } from "./wordSentences"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 
 const ROW =
   "flex h-[50px] w-full min-w-0 flex-col justify-center rounded-[10px] px-2.5 text-left transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
@@ -82,7 +83,7 @@ export function WordList({
   // Keep the selected row in view (a selection from ↑ / ↓, Add word or a cleared filter, or another order).
   useEffect(() => {
     if (!selectedKey) return
-    listRef.current?.querySelector<HTMLElement>(`[data-word-key="${CSS.escape(selectedKey)}"]`)?.scrollIntoView({ block: "nearest" })
+    showNearest(listRef.current?.querySelector<HTMLElement>(`[data-word-key="${CSS.escape(selectedKey)}"]`))
   }, [selectedKey, sort])
   // One tab stop: the selected row, else the first.
   const tabKey = rows.some((row) => row._key === selectedKey) ? selectedKey : (rows[0]?._key ?? null)

@@ -4,6 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
 import { SELECTED, STEP_INK } from "../../shared/bookpage/marks"
 import { sentenceParts, type WordFound } from "./wordSentences"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 
 const FIRST = 8
 const MORE = 20
@@ -21,7 +22,7 @@ export function WhereItAppears({ found, loading, sentence: current, onPlace }: {
   const shown = found.sentences.slice(0, limit)
   const rest = found.sentences.length - shown.length
   useEffect(() => {
-    if (current !== null) list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" })
+    if (current !== null) showNearest(list.current?.querySelector('[aria-current="true"]'))
   }, [current])
   return (
     <section aria-labelledby="glo-where" className="flex flex-col">

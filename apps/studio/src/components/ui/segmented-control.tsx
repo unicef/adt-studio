@@ -185,7 +185,7 @@ export function SegmentedControl<T extends string = string>({
             )}
             style={
               !option.disabled && checked
-                ? { color: color ?? "var(--accent-color, var(--primary))" }
+                ? { color: color ?? "var(--accent-ink, var(--accent-color, var(--primary)))" }
                 : undefined
             }
           >

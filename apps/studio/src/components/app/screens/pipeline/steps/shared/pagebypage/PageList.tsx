@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils"
 import { LegendEdited, LegendMark, PageStatusMark, type PageStatus } from "./PageStatus"
 import { legendStatuses } from "./legendStatuses"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 
 /** What each status mark means in the legend, per step ("Not all described"); waiting and now have defaults. */
 export type PageLegendLabels = Partial<Record<PageStatus, ReactNode>>
@@ -63,7 +64,7 @@ export const PageList = memo(function PageList({
   useEffect(() => {
     if (!active) return
     const row = listRef.current?.querySelector<HTMLElement>(`[data-list-key="${CSS.escape(active)}"]`)
-    row?.scrollIntoView({ block: "nearest" })
+    showNearest(row)
   }, [active, folded])
   const legend = useMemo(() => {
     if (!entries) return null

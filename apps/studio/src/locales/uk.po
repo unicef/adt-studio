@@ -10800,7 +10800,7 @@ msgstr "«Глосарій» сканує текст, розміщений ро�
 #. placeholder {0}: getStageLabelI18n(stage)
 #. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
 msgid "Go to {0}"
-msgstr "Перейти до {0}"
+msgstr "Перейти: {0}"
 
 msgid "Go to {stageLabel}"
 msgstr "Перейти до етапу «{stageLabel}»"

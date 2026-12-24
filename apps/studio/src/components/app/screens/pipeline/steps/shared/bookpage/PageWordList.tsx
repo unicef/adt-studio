@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils"
 import { PlainPage } from "../pagebypage/PageThumb"
 import { Mark, SELECTED, type PageMark } from "./marks"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 
 export interface WordListPage {
   key: string
@@ -44,7 +45,7 @@ export const PageWordList = memo(function PageWordList({ label, pages, active, o
   const { t } = useLingui()
   const listRef = useRef<HTMLUListElement>(null)
   useEffect(() => {
-    if (active) listRef.current?.querySelector(`[data-list-key="${CSS.escape(active)}"]`)?.scrollIntoView({ block: "nearest" })
+    if (active) showNearest(listRef.current?.querySelector(`[data-list-key="${CSS.escape(active)}"]`))
   }, [active, folded])
   const foldLabel = folded ? t`Show the page list` : t`Fold the page list`
   return (

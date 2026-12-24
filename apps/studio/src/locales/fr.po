@@ -8946,7 +8946,7 @@ msgid "Edit {title}"
 msgstr "Modifier {title}"
 
 msgid "Edit {where}"
-msgstr "Modifier {where}"
+msgstr "Modifier : {where}"
 
 msgid "Edit a picture"
 msgstr "Modifier une image"
@@ -10801,7 +10801,7 @@ msgstr "Le glossaire analyse le texte placé par Storyboard. Terminez Storyboard
 #. placeholder {0}: getStageLabelI18n(stage)
 #. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
 msgid "Go to {0}"
-msgstr "Aller à {0}"
+msgstr "Aller à : {0}"
 
 msgid "Go to {stageLabel}"
 msgstr "Aller à {stageLabel}"
@@ -16318,10 +16318,10 @@ msgid "Open {upstreamLabel}"
 msgstr "Ouvrir {upstreamLabel}"
 
 msgid "Open {where}"
-msgstr "Ouvrir {where}"
+msgstr "Ouvrir : {where}"
 
 msgid "Open {where}, needs a look"
-msgstr "Ouvrir {where}, à revoir"
+msgstr "Ouvrir : {where}, à revoir"
 
 msgid "Open a book and go to Sharing. You'll get a link to send to readers, and everything they comment on comes back here."
 msgstr "Ouvrez un livre et allez dans Partage. Vous obtiendrez un lien à envoyer aux lecteurs, et tout ce qu'ils commentent revient ici."

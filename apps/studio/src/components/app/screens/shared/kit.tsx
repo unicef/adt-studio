@@ -166,11 +166,12 @@ export function StageBar({ vm, labels = false, className }: { vm: BookVM; labels
   if (!labels) {
     const max = 4
     const extra = Math.max(0, p.optionalDone.length - max)
+    // On its own line: beside the step marks it was squeezed into a column of single words.
     return (
-      <div className={cn("flex items-center gap-1", className)}>
-        {vm.raw.storyboardVerificationPending && <span className="text-xs text-muted-foreground"><Trans>Open the book to verify Storyboard and Preview</Trans></span>}
-        {!vm.raw.storyboardVerificationPending && vm.raw.previewStatus === "unverified" && <span className="text-xs text-muted-foreground"><Trans>Open the book to verify Preview</Trans></span>}
-        {vm.raw.storyboardNeedsReview && <span title={t`Storyboard needs review`} className="text-xs text-amber-700"><Trans>Storyboard needs review</Trans></span>}
+      <div className={cn("flex flex-wrap items-center gap-1", className)}>
+        {vm.raw.storyboardVerificationPending && <span className="basis-full text-xs text-muted-foreground"><Trans>Open the book to verify Storyboard and Preview</Trans></span>}
+        {!vm.raw.storyboardVerificationPending && vm.raw.previewStatus === "unverified" && <span className="basis-full text-xs text-muted-foreground"><Trans>Open the book to verify Preview</Trans></span>}
+        {vm.raw.storyboardNeedsReview && <span title={t`Storyboard needs review`} className="basis-full text-xs text-amber-700"><Trans>Storyboard needs review</Trans></span>}
         {p.baseComplete ? (
           <span title={t`Base ready`} className="grid size-5 place-items-center rounded-full bg-stage-validation/12 text-stage-validation">
             <Check className="size-3" strokeWidth={2.5} />

@@ -6,6 +6,7 @@ import { ActionMenu } from "@/components/ui/action-menu"
 import { cn } from "@/lib/utils"
 import { ACTION, Mark, SELECTED, STEP_INK } from "../../shared/bookpage/marks"
 import { MAX_TOC_LEVEL, MIN_TOC_LEVEL } from "../tocRows"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 
 const TOOL_CLASSNAME =
   "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-foreground hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4"
@@ -145,7 +146,7 @@ export function OutlineRow(props: OutlineRowProps) {
   const [typing, setTyping] = useState(false)
   const row = useRef<HTMLLIElement>(null)
   useEffect(() => {
-    if (selected) row.current?.scrollIntoView({ block: "nearest" })
+    if (selected) showNearest(row.current)
     else setTyping(false)
   }, [selected])
   const indent = (entry.level - MIN_TOC_LEVEL) * INDENT

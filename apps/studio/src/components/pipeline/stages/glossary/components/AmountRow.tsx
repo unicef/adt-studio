@@ -152,11 +152,11 @@ export function AmountRow({
             "text-[13.5px] font-semibold leading-tight",
             checked ? "" : "text-[#0a0a0a] dark:text-foreground",
           )}
-          style={checked ? { color: ACCENT_VAR } : undefined}
+          style={checked ? { color: `var(--accent-ink, ${ACCENT_VAR})` } : undefined}
         >
           {linguiI18n._(option.label)}
         </span>
-        <p className="text-[12px] leading-snug text-[#737373] dark:text-muted-foreground">
+        <p className={cn("text-[12px] leading-snug dark:text-muted-foreground", checked ? "text-[#525252]" : "text-[#737373]")}>
           {linguiI18n._(option.description)}
         </p>
       </div>

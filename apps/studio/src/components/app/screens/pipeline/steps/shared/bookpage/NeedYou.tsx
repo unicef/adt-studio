@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import type { StageReview } from "../review/useStageReview"
 import { useAnnounce } from "./announce"
 import { ACTION, FILLED, Mark, SELECTED, type MarkKind } from "./marks"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 
 export interface NeedYouRow {
   key: string
@@ -75,7 +76,7 @@ export function NeedYou({
   const open = !folded
   const list = useRef<HTMLUListElement>(null)
   useEffect(() => {
-    if (open && selectedKey) list.current?.querySelector(`[data-need="${CSS.escape(selectedKey)}"]`)?.scrollIntoView({ block: "nearest" })
+    if (open && selectedKey) showNearest(list.current?.querySelector(`[data-need="${CSS.escape(selectedKey)}"]`))
   }, [open, selectedKey])
 
   // One stop for the Tab key: the row the arrows went to, else the picked one, else the first.

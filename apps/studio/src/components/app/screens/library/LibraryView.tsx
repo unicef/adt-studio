@@ -186,7 +186,7 @@ function hasStatus(book: LibBook): boolean {
   return !!(book.needsRebuild || book.hasError) || isShared(book)
 }
 
-const GRID = "grid grid-cols-[repeat(auto-fill,minmax(158px,1fr))] gap-x-5 gap-y-7"
+const GRID = "grid items-start grid-cols-[repeat(auto-fill,minmax(158px,1fr))] gap-x-5 gap-y-7"
 
 function AttentionHeading({ attention, count }: { attention: Attention; count: number }) {
   return (

@@ -42,6 +42,7 @@ import { useStageOutcome } from "@/components/app/screens/pipeline/outcome/useSt
 import { OutcomeNotice } from "@/components/app/screens/pipeline/outcome/OutcomeNotice"
 import type { NothingFacts } from "@/components/app/screens/pipeline/outcome/nothingFound"
 import { NrOutcomeContext } from "./nr-canvas/outcomeModel"
+import { readableFill } from "@/components/app/screens/pipeline/shared/readableFill"
 
 export interface StepLandingShellProps {
   bookLabel: string
@@ -77,6 +78,10 @@ export interface StepLandingShellProps {
   /** Facts for the "ran, found nothing" copy: the settings this run used. */
   nothingFacts?: Partial<NothingFacts>
 }
+
+/** The step's colour as small text on the start page (the option that is picked): readable in both themes. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
+const ACCENT_INK = "[--accent-ink:color-mix(in_oklab,var(--accent-color)_76%,black)] dark:[--accent-ink:color-mix(in_oklab,var(--accent-color)_62%,white)]"
 
 export function StepLandingShell({
   bookLabel,
@@ -124,6 +129,7 @@ export function StepLandingShell({
   const reasonId = useId()
   const stage = STAGES.find((s) => s.slug === stageSlug)
   const hex = stage?.hex ?? "#4b5563"
+  const fill = readableFill(hex)
   const stageError = useStageError(stageSlug as ProblemStage)
   const describe = useDescribeProblem()
   const errorTone = problemTone(describe(stageSlug as ProblemStage, stageError).level)
@@ -213,7 +219,7 @@ export function StepLandingShell({
       onClick={handleRunClick}
       disabled={isDisabled}
       aria-describedby={isDisabled && disabledReason ? reasonId : undefined}
-      style={hasError || isDisabled ? undefined : { background: hex }}
+      style={hasError || isDisabled ? undefined : { background: fill }}
       className={cn(
         "h-11 w-full border-0 px-5 text-[14px] font-medium text-white hover:opacity-90 min-[2400px]:h-12 min-[2400px]:text-[15px]",
         pressable,
@@ -235,7 +241,7 @@ export function StepLandingShell({
           data-run-primary
           onClick={handleRunClick}
           disabled={isDisabled}
-          style={isDisabled ? undefined : { background: hex }}
+          style={isDisabled ? undefined : { background: fill }}
           className={cn(
             "h-8 shrink-0 border-0 px-3 text-[12.5px] font-semibold text-white hover:opacity-90 min-[2400px]:h-10 min-[2400px]:text-[14px]",
             pressable,
@@ -361,7 +367,7 @@ export function StepLandingShell({
           <Button
             onClick={footerAction.onClick}
             disabled={footerAction.disabled}
-            style={footerAction.disabled ? undefined : { background: hex }}
+            style={footerAction.disabled ? undefined : { background: fill }}
             className={cn(
               "h-11 w-full border-0 px-5 text-[14px] font-medium text-white hover:opacity-90 min-[2400px]:h-12 min-[2400px]:text-[15px]",
               pressable,
@@ -385,7 +391,7 @@ export function StepLandingShell({
   )
 
   return (
-    <div className="@container/landing h-full w-full" style={accentStyle}>
+    <div className={cn("@container/landing h-full w-full", ACCENT_INK)} style={accentStyle}>
       <LandingStageContext.Provider value={stageSlug}>
       <NrOutcomeContext.Provider value={{ outcome: shownOutcome, view: "a" }}>
       <StepLandingLayout
