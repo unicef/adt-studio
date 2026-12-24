@@ -142,10 +142,20 @@ it("does not turn late answer observations into an initial dynamic context grant
 
 it("refuses mismatched grants and checks every engine entry without evaluating or invoking a backend", async () => {
   await withBookWriter(path.join(root, "book"), async () => {
+    fs.appendFileSync(configPath, "  alternative:\n    render_type: llm\n    config:\n      prompt: other\n      model: fake:one\n  variant:\n    render_type: llm\n    config:\n      prompt: shared\n      model: fake:other\nsection_render_strategies:\n  text: alternative\n  chapter: variant\n")
+    fs.writeFileSync(path.join(root, "book", "prompts", "other.liquid"), '{% chat role: "user" %}CAPTURED ALTERNATIVE{% endchat %}')
+    const variant = promptNameForModel("shared", "fake:other")
+    fs.writeFileSync(path.join(root, "book", "prompts", `${variant}.liquid`), '{% chat role: "user" %}CAPTURED OTHER MODEL{% endchat %}')
     const f = await admitted(), attempt = f.phases.begin(f.input, f.factory)
+    expect(JSON.stringify(await f.originalEngine.renderPrompt("other", {}, { modelId: "fake:one" }))).toContain("CAPTURED ALTERNATIVE")
+    expect(f.originalEngine.resolvePrompt("shared", { modelId: "fake:other" }).resolvedName).toBe(variant)
+    expect(JSON.stringify(await f.originalEngine.renderPrompt("shared", {}, { modelId: "fake:other" }))).toContain("CAPTURED OTHER MODEL")
     for (const candidate of [{ ...scope, pageId: "outside", role: "answer" as const }, { ...scope, sectionId: "outside", role: "answer" as const }, { ...scope, role: "review" as const }])
       expect(() => attempt.phaseModel(candidate, f.fallback)).toThrow("no longer active")
     const model = attempt.phaseModel({ ...scope, role: "answer" }, f.fallback), engine = f.created[0].engine
+    // Both alternatives exist in this operation's real capture but are not this grant.
+    await expect(model.generateObject({ schema: z.object({ ok: z.boolean() }), prompt: "other" })).rejects.toThrow("no longer active")
+    expect(f.backend.requests).toHaveLength(0)
     expect(() => engine.fingerprint("other")).toThrow("no longer active")
     expect(() => engine.resolvePrompt("shared", { modelId: "fake:other" })).toThrow("no longer active")
     await expect(engine.renderPrompt("other", {})).rejects.toThrow("no longer active")
