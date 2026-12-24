@@ -8,6 +8,7 @@ import { createLLMModel, createProviderRegistry, type StructuredTextResult } fro
 import { z } from "zod"
 import { observeStoryboardProtection, readStoryboardProtection } from "../storyboard-admission.js"
 import { createStoryboardGenerationRun, readStoryboardGenerationPlan, StoryboardGenerationBindingError } from "../storyboard-generation-run.js"
+import { captureReflowableStoryboardInputs } from "../storyboard-generation-inputs.js"
 import { prepareAndAdmitStoryboardGeneration } from "../storyboard-generation-policy.js"
 import { readStoryboardGenerationEvidence } from "../storyboard-generation-state.js"
 import { createReviewApplicationContext, defaultReviewResourceSource, readStoryboardReviewDescriptor,
@@ -463,4 +464,80 @@ it("retains a prepared prompt failure as work but never hands executable inputs 
   } finally { operation.dispose() }
   const fresh = await prepareAndAdmitStoryboardGeneration({ ...options(), inputSources: source() })
   try { expect(fresh.generation.prepare("p1").captured.kind).toBe("reflowable") } finally { fresh.dispose() }
+})
+
+
+it.each([
+  { instruction: { userInstruction: "change this" }, retained: ["s2"] },
+  { instruction: { userInstruction: "  " }, retained: ["s1", "s2"] },
+  { instruction: { automaticInstruction: "regenerate activity" }, retained: ["s1", "s2"] },
+])("accepts instruction scope without borrowing a reusable user-instructed target receipt: %j", ({ instruction, retained }) => {
+  const neighbor = bind()
+  neighbor.run.bind(neighbor.pair, [{ pageId: "p1", origin: { kind: "section-rerender", scope: "section" }, sectionIds: ["s2"] }])
+  neighbor.run.prepare("p1"); neighbor.run.accept(storage, { pageId: "p1", renderingVersion: 1, sectionIds: ["s2"], contentChanged: false })
+  neighbor.run.discard()
+  const target = bind()
+  target.run.bind(target.pair, [{ pageId: "p1", origin: { kind: "section-rerender", scope: "section", ...instruction }, sectionIds: ["s1"] }])
+  target.run.prepare("p1")
+  const rendered = output(); rendered.sections[0].html = "<p>accepted target</p>"
+  const version = storage.putNodeData("web-rendering", "p1", rendered)
+  target.run.accept(storage, { pageId: "p1", renderingVersion: version, sectionIds: ["s1"], contentChanged: true })
+  const evidence = StoryboardGenerationEvidence.parse(readStoryboardGenerationEvidence(storage, "p1", version))
+  expect(evidence.freshSections.map(owner => owner.sectionId)).toEqual(retained)
+  expect(evidence.page).toBeUndefined()
+  expect(storage.getLatestNodeData("web-rendering", "p1")?.data).toEqual(rendered)
+  target.run.discard()
+})
+
+it("a valid section trial can omit an unrelated missing neighbor prompt", () => {
+  const sections = sectioning(); sections.sections[1].sectionType = "neighbor"
+  storage.putNodeData("page-sectioning", "p1", sections)
+  fs.appendFileSync(configPath, "  broken:\n    render_type: llm\n    config:\n      prompt: absent_neighbor\nsection_render_strategies:\n  neighbor: broken\n")
+  const ordinary = bind()
+  expect(() => ordinary.run.prepare("p1")).toThrow()
+  ordinary.run.discard()
+  const target = bind()
+  target.run.bind(target.pair, [{ pageId: "p1", origin: { kind: "section-rerender", scope: "section" }, sectionIds: ["s1"] }])
+  expect(() => target.run.prepare("p1")).not.toThrow()
+  const prepared = target.run.prepare("p1")
+  expect(prepared.recipe.owners.map(owner => owner.sectionId)).toEqual(["s1"])
+  expect(prepared.sectionIds).toEqual(["s1"])
+  expect(prepared.captured.kind === "reflowable" && prepared.captured.input.sectioning.sections[1].isPruned).toBe(true)
+  target.run.discard()
+})
+
+it("binding and required-image failures cannot retry through section fallback", () => {
+  const pair = observe(), failure = new StoryboardGenerationBindingError("wrong held input")
+  const readHeldInputs = vi.fn(() => { throw failure })
+  const run = createStoryboardGenerationRun({ ...options(), operationInputs: { admission: pair, readHeldInputs, fixedStorage: actual => actual } })
+  const request: StoryboardRenderRequest = { pageId: "p1", origin: { kind: "section-rerender", scope: "section" }, sectionIds: ["s1"] }
+  run.bind(pair, [request])
+  expect(() => run.prepare("p1")).toThrow(failure)
+  expect(readHeldInputs).toHaveBeenCalledTimes(1)
+  run.discard()
+  const sections = sectioning(); sections.sections[1].nodes = [{ nodeId: "missing-image", role: "image", isPruned: false }]
+  storage.putNodeData("page-sectioning", "p1", PageSectioningOutput.parse(sections))
+  const guarded = createStoryboardGenerationRun({ ...options(), requireReferencedImages: true }), images = vi.spyOn(storage, "getImageBase64")
+  guarded.bind(observe(), [request])
+  expect(() => guarded.prepare("p1")).toThrow("STORYBOARD_PAGE_INPUT_MISSING")
+  expect(images).toHaveBeenCalledTimes(1)
+  guarded.discard()
+})
+
+it("the facade returns common executable classified images absent from the narrower recipe input", async () => {
+  storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text: "Text", positionedText: { drawItems: [], pageWidth: 1, pageHeight: 1, renderWidth: 1, renderHeight: 1 },
+    pageImage: { pageId: "p1", imageId: "p1_page", buffer: Buffer.from("pixels"), hash: "pixels", width: 1, height: 1, format: "png" },
+    images: [{ pageId: "p1", imageId: "unreferenced", buffer: Buffer.from("extra image"), hash: "extra", width: 3, height: 4, format: "png" }] })
+  storage.putNodeData("image-filtering", "p1", { images: [{ imageId: "unreferenced", isPruned: false }] })
+  const operation = await prepareAndAdmitStoryboardGeneration({ ...options(), inputSources: source() })
+  try {
+    const narrow = captureReflowableStoryboardInputs({ storage, label: "book", pageId: "p1", dependencies: operation.generation.dependencies })
+    expect([...narrow.input.images.keys()]).toEqual([])
+    const prepared = operation.generation.prepare("p1")
+    expect(prepared.captured.kind).toBe("reflowable")
+    if (prepared.captured.kind !== "reflowable") throw new Error("expected reflowable fixture")
+    expect([...prepared.captured.input.images.keys()]).toEqual(["unreferenced"])
+    expect(prepared.captured.input.images.get("unreferenced")).toEqual({ base64: storage.getImageBase64("unreferenced"), width: 3, height: 4 })
+    expect(prepared.captured.input).toEqual(operation.preparePage("p1"))
+  } finally { operation.dispose() }
 })
