@@ -2501,6 +2501,9 @@ msgstr "Jeni të sigurt që dëshironi të {0}? Ky veprim nuk mund të zhbëhet.
 msgid "Are you sure you want to {label}? This action cannot be undone."
 msgstr "Jeni të sigurt që dëshironi të {label}? Ky veprim nuk mund të zhbëhet."
 
+msgid "Are you sure you want to {mergeAction}?"
+msgstr "A jeni të sigurt që dëshironi të {mergeAction}?"
+
 msgid "Are you sure you want to delete"
 msgstr "Jeni të sigurt që dëshironi të fshini"
 
@@ -2963,8 +2966,11 @@ msgstr "Të dyja"
 msgid "Both pages lose their rendering and will be re-rendered automatically."
 msgstr "Të dyja faqet humbin renderimin e tyre dhe do të ri-renderizohen automatikisht."
 
-msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
-msgstr "Të dyja faqet humbin renderimin e tyre. Pa një çelës API ato nuk mund të ri-renderizohen, prandaj Storyboard-i do të duhet të ekzekutohet përsëri."
+#~ msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
+#~ msgstr "Të dyja faqet humbin renderimin e tyre. Pa një çelës API ato nuk mund të ri-renderizohen, prandaj Storyboard-i do të duhet të ekzekutohet përsëri."
+
+msgid "Both pages will be emptied. Run Storyboard to render them again. Previous versions stay in history."
+msgstr "Të dyja faqet do të zbrazen. Ekzekutoni Storyboard për t’i renderizuar përsëri. Versionet e mëparshme mbeten në historik."
 
 msgid "Both times I read the book, I came to this answer."
 msgstr "Të dyja herët që e lexova librin, arrita në këtë përgjigje."
@@ -9792,6 +9798,9 @@ msgstr "Elemente të tjera"
 msgid "Other options"
 msgstr "Opsione të tjera"
 
+msgid "Other sections keep their edits. Previous versions stay in history."
+msgstr "Seksionet e tjera ruajnë ndryshimet e tyre. Versionet e mëparshme mbeten në historik."
+
 msgid "Other stages may need attention"
 msgstr "Faza të tjera mund të kërkojnë vëmendje"
 
@@ -9985,6 +9994,18 @@ msgstr "Faqja {pageNum}"
 
 msgid "Page {pageNumber} · Section {sectionNumber}"
 msgstr "Faqja {pageNumber} · Seksioni {sectionNumber}"
+
+msgid "Page {pageNumber} has manual edits. Edits in the sections being merged will be lost."
+msgstr "Faqja {pageNumber} ka ndryshime manuale. Ndryshimet në seksionet që bashkohen do të humbasin."
+
+msgid "Page {pageNumber} has manual edits. They will be lost."
+msgstr "Faqja {pageNumber} ka ndryshime manuale. Ato do të humbasin."
+
+msgid "Page {pageNumber} may have manual edits. Edits in the sections being merged will be lost."
+msgstr "Faqja {pageNumber} mund të ketë ndryshime manuale. Ndryshimet në seksionet që bashkohen do të humbasin."
+
+msgid "Page {pageNumber} may have manual edits. They will be lost."
+msgstr "Faqja {pageNumber} mund të ketë ndryshime manuale. Ato do të humbasin."
 
 msgid "page {shownStr}"
 msgstr "faqja {shownStr}"
@@ -10649,6 +10670,9 @@ msgstr "Faqet e mëparshme"
 msgid "Previous slide"
 msgstr "Sllajdi i mëparshëm"
 
+msgid "Previous versions stay in history."
+msgstr "Versionet e mëparshme mbeten në historik."
+
 msgid "Previously uploaded videos"
 msgstr "Video të ngarkuara më parë"
 
@@ -10939,8 +10963,8 @@ msgstr "Ri-paketo ADT"
 msgid "Re-render"
 msgstr "Ri-renderizo"
 
-msgid "Re-render (your edits will be preserved)"
-msgstr "Ri-renderizo (redaktimet tuaja do të ruhen)"
+#~ msgid "Re-render (your edits will be preserved)"
+#~ msgstr "Ri-renderizo (redaktimet tuaja do të ruhen)"
 
 msgid "Re-render failed"
 msgstr "Ri-renderizimi dështoi"
@@ -10948,11 +10972,26 @@ msgstr "Ri-renderizimi dështoi"
 msgid "Re-render is disabled for custom activities — it would discard the interactive script. Use \"View HTML source\" or AI edit instead."
 msgstr "Ri-renderimi është i çaktivizuar për aktivitetet e personalizuara — do të hidhte poshtë skriptin interaktiv. Përdorni \"Shiko burimin HTML\" ose redaktimin me AI në vend të kësaj."
 
+msgid "Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history."
+msgstr "Ri-renderizo nuk është i disponueshëm për këtë aktivitet të personalizuar. Përdorni “Shiko burimin HTML” për të redaktuar përmbajtjen e bashkuar. Versionet e mëparshme mbeten në historik."
+
 msgid "Re-render section"
 msgstr "Ri-renderizo seksionin"
 
 msgid "Re-render this section"
 msgstr "Ri-renderizo këtë seksion"
+
+msgid "Re-rendering both pages may change the activities' layouts and answer keys."
+msgstr "Rirenderimi i të dyja faqeve mund të ndryshojë paraqitjen dhe përgjigjet e sakta të aktiviteteve."
+
+msgid "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+msgstr "Rirenderimi i të dyja faqeve do të heqë skriptet interaktive të vlerësimit të aktiviteteve të personalizuara. Për t’i ruajtur, redaktoni përmes \"Shiko burimin HTML\" në vend që t’i bashkoni."
+
+msgid "Re-rendering the combined section may change the activity's layout and answer key."
+msgstr "Rirenderimi i seksionit të bashkuar mund të ndryshojë paraqitjen dhe përgjigjet e sakta të aktivitetit."
+
+msgid "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+msgstr "Rirenderimi i seksionit të bashkuar do të heqë skriptin interaktiv të vlerësimit të aktivitetit të personalizuar. Për ta ruajtur, redaktoni përmes \"Shiko burimin HTML\" në vend që t’i bashkoni."
 
 msgid "Re-rendering..."
 msgstr "Po ri-renderizohet..."
@@ -12383,6 +12422,9 @@ msgstr "Parapamje seksioni"
 
 msgid "Section pruned from flow"
 msgstr "Seksion i hequr nga rrjedha"
+
+msgid "Section Re-render is unavailable for this content. Review saved versions in version history."
+msgstr "Ri-renderimi i seksionit nuk është i disponueshëm për këtë përmbajtje. Kontrolloni versionet e ruajtura në historikun e versioneve."
 
 msgid "Section Types"
 msgstr "Llojet e Seksionit"
@@ -14246,6 +14288,9 @@ msgstr "Pylli i Humbur"
 msgid "The main section has no data-section-type."
 msgstr "Seksioni kryesor nuk ka data-section-type."
 
+msgid "The merge was saved, but rendering could not start. Previous versions stay in history."
+msgstr "Bashkimi u ruajt, por renderimi nuk mund të fillonte. Versionet e mëparshme mbeten në historik."
+
 msgid "The message carries the title and the link — not the code."
 msgstr "Mesazhi përmban titullin dhe lidhjen — jo kodin."
 
@@ -14480,11 +14525,17 @@ msgstr "Përmbajtja e ruajtur ka ndryshuar. Drafti juaj ruhet. Rifreskoni dhe sh
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "Rishikimi i ruajtur i përkthimit është i vjetëruar. Ekzekutoni Rishikimin përsëri për përkthimet e dukshme."
 
+msgid "The section update did not finish. Reload the page to review its saved content and version history."
+msgstr "Përditësimi i seksionit nuk përfundoi. Ringarkoni faqen për të shqyrtuar përmbajtjen e ruajtur dhe historikun e versioneve."
+
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "Seksioni u ndryshua pas konvertimit — përdor «Rindërto nga faqja» për të rifreskuar hapat."
 
-msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
-msgstr "Seksionet do të kombinohen lokalisht. Pa një çelës API-je, Storyboard-i do të duhet të ekzekutohet përsëri për të rigjeneruar seksionin e kombinuar."
+msgid "The sections will be combined but not re-rendered. Once an AI provider is set up, use Re-render on the combined section."
+msgstr "Seksionet do të bashkohen, por nuk do të renderizohen përsëri. Pasi të konfigurohet një ofrues i IA-së, përdorni Ri-renderizo në seksionin e bashkuar."
+
+#~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
+#~ msgstr "Seksionet do të kombinohen lokalisht. Pa një çelës API-je, Storyboard-i do të duhet të ekzekutohet përsëri për të rigjeneruar seksionin e kombinuar."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "Vendosja ndaloi para se të përfundonte. Asgjë nuk u humb — provimi përsëri vazhdon nga ku u ndal."
@@ -14917,11 +14968,11 @@ msgstr "Ky eksport i vjetër ADT është i paplotë"
 msgid "This login has no account the Studio can use. Create an account in Cloudflare, then connect again."
 msgstr "Kjo hyrje nuk ka një llogari që Studio mund të përdorë. Krijoni një llogari në Cloudflare, pastaj lidheni përsëri."
 
-msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
-msgstr "Kjo bashkon një aktivitet të personalizuar. Seksioni i kombinuar ri-renderohet, gjë që do të hedhë poshtë skriptin interaktiv të vlerësimit të aktivitetit të personalizuar. Për ta ruajtur, redaktoni përmes \"Shiko burimin HTML\" në vend që të bashkoni."
+#~ msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+#~ msgstr "Kjo bashkon një aktivitet të personalizuar. Seksioni i kombinuar ri-renderohet, gjë që do të hedhë poshtë skriptin interaktiv të vlerësimit të aktivitetit të personalizuar. Për ta ruajtur, redaktoni përmes \"Shiko burimin HTML\" në vend që të bashkoni."
 
-msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
-msgstr "Kjo bashkon një aktivitet. Seksioni i kombinuar ri-renderohet, kështu që struktura e aktivitetit dhe çelësi i përgjigjeve mund të ndryshojnë."
+#~ msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
+#~ msgstr "Kjo bashkon një aktivitet. Seksioni i kombinuar ri-renderohet, kështu që struktura e aktivitetit dhe çelësi i përgjigjeve mund të ndryshojnë."
 
 msgid "This model already has prompt files for every base prompt."
 msgstr "Ky model tashmë ka skedarë prompti për çdo prompt bazë."
@@ -14940,6 +14991,9 @@ msgstr "Ky opsion nuk ka hyrje në çelësin e përgjigjeve"
 
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "Kjo faqe ndryshoi ose filloi një ekzekutim. Ndryshimet tuaja u ruajtën. Provoni përsëri."
+
+msgid "This page has manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "Kjo faqe ka ndryshime manuale. Vetëm ky seksion do të zëvendësohet. Versioni aktual mbetet në historik."
 
 msgid "This page has no captioned images"
 msgstr "Kjo faqe nuk ka imazhe me tituj"
@@ -14968,8 +15022,20 @@ msgstr "Kjo faqe nuk ka hyrje teksti të përkthyeshme"
 msgid "This page has not been reviewed yet"
 msgstr "Kjo faqe nuk është rishikuar akoma"
 
+msgid "This page is empty and will be re-rendered automatically."
+msgstr "Kjo faqe është e zbrazët dhe do të renderizohet përsëri automatikisht."
+
+msgid "This page is empty. Run Storyboard to render it again. Previous versions stay in history."
+msgstr "Kjo faqe është e zbrazët. Ekzekutoni Storyboard për ta renderizuar përsëri. Versionet e mëparshme mbeten në historik."
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Kjo faqe nuk është e disponueshme në arkivin e importuar."
+
+msgid "This page may have manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "Kjo faqe mund të ketë ndryshime manuale. Vetëm ky seksion do të zëvendësohet. Versioni aktual mbetet në historik."
+
+#~ msgid "This page uses fixed layout. To replace it, re-run Storyboard and choose to regenerate this page. Previous versions stay in history."
+#~ msgstr "Kjo faqe përdor paraqitje fikse. Për ta zëvendësuar, ekzekutoni sërish Storyboard dhe zgjidhni rigjenerimin e kësaj faqeje. Versionet e mëparshme mbeten në historik."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Kjo faqe u ndryshua pasi filluat redaktimin, prandaj disa vlera tani nuk përputhen. Ndryshimet tuaja nuk janë ruajtur."

@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ImagePlus, Loader2, RefreshCw, X } from "lucide-react"
 import { SectionActionsDropdown } from "./SectionActionsDropdown"
 import { ActivityAnswersEditor } from "./ActivityAnswersEditor"
@@ -55,7 +56,13 @@ interface SectionEditPanelProps {
   hasNextPage?: boolean
   onCloneSection: () => void
   onDeleteSection: () => void
-  onRerender: (prompt?: string) => void
+  onRerender: (prompt?: string) => boolean | void | Promise<boolean | void>
+  rerenderBoxOpen?: boolean
+  onRerenderBoxChange?: (open: boolean) => void
+  onRerenderDraftChange?: () => void
+  storyboardClassification?: import("@adt/types").StoryboardClassification
+  replacementReady?: boolean
+  fixedLayout?: boolean
   onAddImage: () => void
   onUpdateAnswer: (itemKey: string, value: string) => void
   versionPickerNode: ReactNode
@@ -96,6 +103,12 @@ export function SectionEditPanel({
   onCloneSection,
   onDeleteSection,
   onRerender,
+  rerenderBoxOpen,
+  onRerenderBoxChange,
+  onRerenderDraftChange,
+  storyboardClassification,
+  replacementReady = true,
+  fixedLayout = false,
   onAddImage,
   onUpdateAnswer,
   versionPickerNode,
@@ -110,8 +123,17 @@ export function SectionEditPanel({
   hasStructuredTextProvider,
 }: SectionEditPanelProps) {
   const { t } = useLingui()
-  const [rerenderOpen, setRerenderOpen] = useState(false)
+  const [localRerenderOpen, setLocalRerenderOpen] = useState(false)
+  const rerenderOpen = rerenderBoxOpen ?? localRerenderOpen
+  const setRerenderOpen = onRerenderBoxChange ?? setLocalRerenderOpen
   const [rerenderPrompt, setRerenderPrompt] = useState("")
+  const [preparingRerender, setPreparingRerender] = useState(false)
+  const rerenderSubmission = useRef(0)
+  useEffect(() => {
+    if (!rerenderOpen) { ++rerenderSubmission.current; setPreparingRerender(false) }
+    return () => { ++rerenderSubmission.current }
+  }, [rerenderOpen])
+  useEffect(() => { setRerenderPrompt(""); setLocalRerenderOpen(false) }, [bookLabel, section.sectionId])
 
   // Custom activities are raw HTML + an inline grading <script>. Re-render
   // regenerates from the (flat, script-less) sectioning tree, which would
@@ -160,76 +182,88 @@ export function SectionEditPanel({
               {getSectionTypeDisplayLabel(section.sectionType)}
             </span>
           )}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setRerenderOpen(!rerenderOpen)}
-              disabled={
-                rerendering ||
-                pipelineRunning ||
-                dirty ||
-                renderingDirty ||
-                saving ||
-                !hasStructuredTextProvider ||
-                isCustomActivity
-              }
-              className="p-0.5 rounded hover:bg-accent transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
-              title={
-                isCustomActivity
-                  ? t`Re-render is disabled for custom activities — it would discard the interactive script. Use "View HTML source" or AI edit instead.`
-                  : pipelineRunning
-                    ? t`Wait for storyboard to complete`
-                    : !hasStructuredTextProvider
-                      ? t`API key required to re-render`
-                      : dirty
-                        ? t`Save changes before re-rendering`
-                        : renderingDirty
-                          ? t`Re-render (your edits will be preserved)`
-                          : t`Re-render this section`
-              }
-            >
-              {rerendering ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5 text-blue-600" />
-              )}
-            </button>
-            {rerenderOpen && (
-              <div className="absolute left-0 top-full mt-1 z-50 w-72 rounded-lg border bg-popover p-3 shadow-lg">
-                <p className="text-xs font-medium mb-2">{t`Re-render section`}</p>
-                <textarea
-                  value={rerenderPrompt}
-                  onChange={(e) => setRerenderPrompt(e.target.value)}
-                  placeholder={t`Optional instructions for the LLM...`}
-                  className="w-full text-xs rounded border bg-background px-2 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
-                  rows={3}
-                />
-                <div className="flex items-center justify-end gap-2 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
+          <Popover open={open && rerenderOpen} onOpenChange={setRerenderOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                disabled={
+                  merging || rerendering ||
+                  pipelineRunning ||
+                  dirty ||
+                  renderingDirty ||
+                  saving ||
+                  !hasStructuredTextProvider ||
+                  isCustomActivity || fixedLayout
+                }
+                className="p-0.5 rounded hover:bg-accent transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                title={
+                  fixedLayout
+                    ? t`Section Re-render is unavailable for this content. Review saved versions in version history.`
+                    : isCustomActivity
+                    ? t`Re-render is disabled for custom activities — it would discard the interactive script. Use "View HTML source" or AI edit instead.`
+                    : pipelineRunning
+                      ? t`Wait for storyboard to complete`
+                      : !hasStructuredTextProvider
+                        ? t`API key required to re-render`
+                        : dirty
+                          ? t`Save changes before re-rendering`
+                          : renderingDirty
+                            ? t`Re-render this section`
+                            : t`Re-render this section`
+                }
+              >
+                {rerendering ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5 text-blue-600" />
+                )}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" side="bottom" sideOffset={4} collisionPadding={16} className="w-72 max-w-[calc(100vw-2rem)] p-3">
+              <p className="text-xs font-medium mb-2">{t`Re-render section`}</p>
+              {fixedLayout && <p className="mb-2 text-xs">{t`Section Re-render is unavailable for this content. Review saved versions in version history.`}</p>}
+              {storyboardClassification === "manual" && <p className="mb-2 text-xs">{t`This page has manual edits. Only this section will be replaced. The current version stays in history.`}</p>}
+              {storyboardClassification === "unknown" && <p className="mb-2 text-xs">{t`This page may have manual edits. Only this section will be replaced. The current version stays in history.`}</p>}
+              <textarea
+                value={rerenderPrompt}
+                onChange={(e) => { setRerenderPrompt(e.target.value); onRerenderDraftChange?.() }}
+                placeholder={t`Optional instructions for the LLM...`}
+                className="w-full text-xs rounded border bg-background px-2 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
+                rows={3}
+              />
+              <div className="flex items-center justify-end gap-2 mt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRerenderOpen(false)
+                    setRerenderPrompt("")
+                  }}
+                  className="text-xs px-2 py-1 rounded hover:bg-accent transition-colors cursor-pointer"
+                >
+                  {t`Cancel`}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!replacementReady || preparingRerender) return
+                    const submission = ++rerenderSubmission.current
+                    setPreparingRerender(true)
+                    try {
+                      const submitted = await onRerender(rerenderPrompt.trim() || undefined)
+                      if (submitted === false) return
+                      if (submission !== rerenderSubmission.current) return
                       setRerenderOpen(false)
                       setRerenderPrompt("")
-                    }}
-                    className="text-xs px-2 py-1 rounded hover:bg-accent transition-colors cursor-pointer"
-                  >
-                    {t`Cancel`}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onRerender(rerenderPrompt.trim() || undefined)
-                      setRerenderOpen(false)
-                      setRerenderPrompt("")
-                    }}
-                    className="text-xs px-2.5 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
-                  >
-                    {t`Re-render`}
-                  </button>
-                </div>
+                    } finally { if (submission === rerenderSubmission.current) setPreparingRerender(false) }
+                  }}
+                  disabled={merging || preparingRerender || !replacementReady || fixedLayout || isCustomActivity || dirty || renderingDirty || saving || pipelineRunning || rerendering || !hasStructuredTextProvider}
+                  className="text-xs px-2.5 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
+                >
+                  {t`Re-render`}
+                </button>
               </div>
-            )}
-          </div>
+            </PopoverContent>
+          </Popover>
           <div className="ml-auto flex items-center gap-1.5">
             <SectionActionsDropdown
               sectionIndex={sectionIndex}
