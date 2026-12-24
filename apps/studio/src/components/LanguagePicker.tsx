@@ -30,6 +30,7 @@ export function LanguagePicker({
   size = "sm",
   renderBadges = true,
   inputId,
+  describedBy,
 }: {
   selected: string | Set<string>
   onSelect: (code: string) => void
@@ -40,6 +41,8 @@ export function LanguagePicker({
   renderBadges?: boolean
   /** id for the search input, so a caller can move focus to it (e.g. after removing a chip). */
   inputId?: string
+  /** Id of the text that says what the picked languages do. */
+  describedBy?: string
 }) {
   const { t } = useLingui()
   const [search, setSearch] = useState("")
@@ -303,7 +306,7 @@ export function LanguagePicker({
             ref={inputRef}
             id={fieldId}
             aria-label={label ? undefined : t`Search languages`}
-            aria-describedby={open && lockedLang ? regionHintId : undefined}
+            aria-describedby={open && lockedLang ? regionHintId : describedBy}
             value={inputDisplay()}
             onChange={(e) => {
               setSearch(e.target.value)

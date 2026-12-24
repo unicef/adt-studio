@@ -31,6 +31,8 @@ interface RangeSliderProps {
   startLabel?: string;
   endLabel?: string;
   color?: string;
+  /** Id of the text that says what the range does. */
+  describedBy?: string;
 }
 
 export interface SingleValueSliderProps {
@@ -229,6 +231,7 @@ export function RangeSlider({
   startLabel,
   endLabel,
   color,
+  describedBy,
 }: RangeSliderProps) {
   const [start, end] = value;
   const groupLabelId = useId();
@@ -255,6 +258,7 @@ export function RangeSlider({
       className="flex flex-col gap-3"
       role="group"
       aria-labelledby={groupLabelId}
+      aria-describedby={describedBy}
     >
       <div className={cn("flex items-center gap-1.5", hideLabel && "sr-only")}>
         <Label

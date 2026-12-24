@@ -33,6 +33,7 @@ export function CustomInstructionsField({
   accentHex,
   dialogDescription,
   placeholder,
+  describedBy,
 }: {
   value: string
   onChange: (value: string) => void
@@ -41,6 +42,8 @@ export function CustomInstructionsField({
   accentHex: string
   dialogDescription: ReactNode
   placeholder: string
+  /** Id of the text that says what the note does. */
+  describedBy?: string
 }) {
   const { t } = useLingui()
   const confirmTextId = useId()
@@ -140,6 +143,7 @@ export function CustomInstructionsField({
         <button
           ref={triggerRef}
           type="button"
+          aria-describedby={describedBy}
           onClick={openEditor}
           className={cn(
             "group flex w-full items-start gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted",
@@ -159,6 +163,7 @@ export function CustomInstructionsField({
         <button
           ref={triggerRef}
           type="button"
+          aria-describedby={describedBy}
           onClick={openEditor}
           className={cn(
             "flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-muted px-3 py-3 text-[12px] font-medium text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground",

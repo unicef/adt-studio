@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils"
 import { useVariant } from "@/components/app/lab/variants"
 import { watchLayoutShift } from "@/components/app/lab/verify/measureLog"
 import { LANDING_CARD } from "../shared/stepCard"
+import { SettingGuides } from "./guides/SettingGuides"
 
 export interface StepLandingLayoutProps {
   /** Icon tile, title and the one-line description. */
@@ -83,34 +84,36 @@ export function StepLandingLayout(props: StepLandingLayoutProps) {
       )}
     >
       <div className={LANDING_CARD}>
-        {/* The settings come first so keyboard and screen-reader order starts there; the picture is decorative. */}
-        <aside className={cn("absolute inset-y-0 left-0 z-10 flex w-(--landing-aside) flex-col px-7 pt-7 min-[2400px]:px-9", LANDING_ASIDE_BOTTOM)}>
-          <header className="relative flex shrink-0 flex-col gap-4">
-            {heading}
-            {advanced && <div className="absolute top-1.5 right-0">{advanced}</div>}
-            {notices}
-          </header>
-          <div
-            ref={scroll.ref}
-            className={cn(
-              "-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pt-6 pb-4 [scrollbar-width:thin]",
-              scroll.more && "[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)]",
-            )}
-          >
-            {lock ? <p className="flex min-h-[34px] shrink-0 items-start text-[12px] text-muted-foreground min-[2400px]:text-[14px]">{lock}</p> : null}
+        <SettingGuides off={settingsLocked}>
+          {/* The settings come first so keyboard and screen-reader order starts there; the picture is decorative. */}
+          <aside className={cn("absolute inset-y-0 left-0 z-10 flex w-(--landing-aside) flex-col px-7 pt-7 min-[2400px]:px-9", LANDING_ASIDE_BOTTOM)}>
+            <header className="relative flex shrink-0 flex-col gap-4">
+              {heading}
+              {advanced && <div className="absolute top-1.5 right-0">{advanced}</div>}
+              {notices}
+            </header>
             <div
-              inert={settingsLocked}
-              className={cn("flex flex-col transition-opacity duration-200 motion-reduce:transition-none", FLAT_SETTINGS, settingsLocked && "opacity-50")}
+              ref={scroll.ref}
+              className={cn(
+                "-mx-2.5 flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pt-6 pb-4 [scrollbar-width:thin]",
+                scroll.more && "[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)]",
+              )}
             >
-              {settings}
+              {lock ? <p className="flex min-h-[34px] shrink-0 items-start text-[12px] text-muted-foreground min-[2400px]:text-[14px]">{lock}</p> : null}
+              <div
+                inert={settingsLocked}
+                className={cn("flex flex-col transition-opacity duration-200 motion-reduce:transition-none", FLAT_SETTINGS, settingsLocked && "opacity-50")}
+              >
+                {settings}
+              </div>
             </div>
-          </div>
-          <footer className="shrink-0 border-t pt-4">
-            <div className="h-[88px]">{runSlot}</div>
-          </footer>
-        </aside>
-        <div aria-hidden className="absolute top-6 bottom-6 left-(--landing-aside) z-10 w-px bg-border" />
-        {canvas}
+            <footer className="shrink-0 border-t pt-4">
+              <div className="h-[88px]">{runSlot}</div>
+            </footer>
+          </aside>
+          <div aria-hidden className="absolute top-6 bottom-6 left-(--landing-aside) z-10 w-px bg-border" />
+          {canvas}
+        </SettingGuides>
       </div>
     </div>
   )

@@ -15,6 +15,8 @@ export interface SegmentedControlOption<T extends string = string> {
   disabled?: boolean
   /** Why the option is unavailable — shown in a tooltip on hover, focus or click. */
   disabledHint?: string
+  /** Id of the text that says what the option does. */
+  describedBy?: string
 }
 
 interface SegmentedControlProps<T extends string = string> {
@@ -164,6 +166,9 @@ export function SegmentedControl<T extends string = string>({
             role="radio"
             aria-checked={checked}
             aria-disabled={option.disabled || undefined}
+            data-option={option.value}
+            // Left out when there is none: a tooltip's own description comes in from outside.
+            {...(option.describedBy ? { "aria-describedby": option.describedBy } : undefined)}
             tabIndex={index === tabStopIndex ? 0 : -1}
             onClick={() => select(index)}
             onKeyDown={(e) => handleKeyDown(e, index)}

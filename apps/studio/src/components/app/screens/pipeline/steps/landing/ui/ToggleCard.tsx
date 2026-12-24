@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from "react"
 import { BrandedSwitch } from "@/components/ui/branded-switch"
-import { FOCUS_RING_CLASSES } from "@/components/ui/segmented-control"
 import { cn } from "@/lib/utils"
+import { guideTextId, type Guide } from "../guides/guide"
+import { useSettingGuide } from "../guides/SettingGuide"
 
 export function ToggleCard({
   title,
@@ -10,6 +11,7 @@ export function ToggleCard({
   onCheckedChange,
   disabled = false,
   className,
+  guide,
 }: {
   title: ReactNode
   description: ReactNode
@@ -17,10 +19,13 @@ export function ToggleCard({
   onCheckedChange: (next: boolean) => void
   disabled?: boolean
   className?: string
+  /** The guide beside the setting; it has one thing to say, whether the switch is on or off. */
+  guide: Guide<"on">
 }) {
   const id = useId()
   const titleId = `${id}-title`
   const subtitleId = `${id}-subtitle`
+  const { props, marks } = useSettingGuide({ guide, value: "on", padded: true })
 
   const toggle = () => {
     if (disabled) return
@@ -29,13 +34,14 @@ export function ToggleCard({
 
   return (
     <div
+      {...props}
       data-settings-card=""
       role="switch"
       id={id}
       aria-checked={checked}
       aria-disabled={disabled}
       aria-labelledby={titleId}
-      aria-describedby={subtitleId}
+      aria-describedby={`${subtitleId} ${guideTextId(guide, "on")}`}
       tabIndex={disabled ? -1 : 0}
       onClick={toggle}
       onKeyDown={(e) => {
@@ -46,19 +52,23 @@ export function ToggleCard({
         }
       }}
       className={cn(
-        "flex w-full select-none items-center justify-center gap-2.5 rounded-lg border px-4 py-3 shadow-sm",
+        "group relative flex w-full select-none items-center justify-center gap-2.5 rounded-lg border px-4 py-3 shadow-sm",
         "transition-[color,background-color,border-color,scale] duration-100 ease-out",
         "bg-card border-border",
-        FOCUS_RING_CLASSES,
+        "outline-none",
         disabled
           ? "cursor-not-allowed opacity-60"
           : "cursor-pointer hover:bg-muted/60 hover:border-input active:scale-[0.98] motion-reduce:active:scale-100",
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5">
+      {marks}
+      {/* On the highlight's edge: the card's own ring would be under the highlight. */}
+      <span aria-hidden className="pointer-events-none absolute -inset-x-2.5 inset-y-2.5 rounded-[10px] ring-[color:var(--ring)] ring-inset group-focus-visible:ring-2" />
+      <div className="relative flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5">
         <p
           id={titleId}
+          data-guide-label=""
           className="select-none text-sm font-semibold leading-5 text-foreground"
         >
           {title}
@@ -70,7 +80,9 @@ export function ToggleCard({
           {description}
         </p>
       </div>
-      <BrandedSwitch checked={checked} decorative disabled={disabled} />
+      <span className="relative flex shrink-0">
+        <BrandedSwitch checked={checked} decorative disabled={disabled} />
+      </span>
     </div>
   )
 }

@@ -52,10 +52,13 @@ export function AmountRow({
   option,
   checked,
   onSelect,
+  describedBy,
 }: {
   option: AmountOption
   checked: boolean
   onSelect: () => void
+  /** Id of the text that says what the amount does. */
+  describedBy?: string
 }) {
   const Icon = option.Icon
   const ref = useRef<HTMLButtonElement>(null)
@@ -110,6 +113,8 @@ export function AmountRow({
       type="button"
       role="radio"
       aria-checked={checked}
+      aria-describedby={describedBy}
+      data-option={option.value}
       tabIndex={checked || isFallbackStop ? 0 : -1}
       onClick={() => {
         // Don't re-save a value that is already selected.

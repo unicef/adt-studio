@@ -10,17 +10,22 @@ export function RichSelectItem({
   label,
   description,
   disabled,
+  describedBy,
 }: {
   value: string
   Icon: RichSelectIcon
   label: ReactNode
   description: ReactNode
   disabled?: boolean
+  /** Id of the text that says what the option does. */
+  describedBy?: string
 }) {
   return (
     <SelectPrimitive.Item
       value={value}
       disabled={disabled}
+      data-option={value}
+      aria-describedby={describedBy}
       className="relative flex w-full cursor-default select-none items-start rounded-sm py-2 pr-3 pl-8 outline-none transition-colors duration-150 focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
     >
       <span className="absolute top-2.5 left-2 flex size-3.5 items-center justify-center">
