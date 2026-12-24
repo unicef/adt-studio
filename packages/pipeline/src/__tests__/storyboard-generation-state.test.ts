@@ -160,12 +160,20 @@ it("AC-26: repeated tombstones and changed evidence do not duplicate content", (
 
 
 it("AC-17: AC-24: deleting and recreating a page cannot borrow or collide with its retired recipe versions", () => {
+  const putPage = (text: string) => storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text, images: [], pageImage: {
+    imageId: "p1_page", buffer: Buffer.from(text), hash: text, width: 1, height: 1, format: "png",
+  } })
+  putPage("original page")
+  expect(storage.getPages().map(page => page.pageId)).toEqual(["p1"])
   const prior = session("fresh"); prior.cache.read(key); prior.cache.write(key, { accepted: "old life" })
   writeStoryboardGenerationAcceptance(storage, evidence(1), prior.snapshot(), null)
   storage.deletePage("p1")
+  expect(storage.getPages()).toEqual([])
   expect(storage.getAllNodeVersions(STORYBOARD_GENERATION_EVIDENCE_NODE, JSON.stringify(["p1", 1]))).toEqual(expect.arrayContaining([expect.objectContaining({ data: evidence(1) })]))
   expect(readStoryboardGenerationEvidence(storage, "p1", 1)).toBeUndefined()
   expect(session("ordinary").cache.read(key)).toEqual({ accepted: "old life" })
+  putPage("replacement page")
+  expect(storage.getPages().map(page => page.pageId)).toEqual(["p1"])
   expect(storage.putNodeData("web-rendering", "p1", { sections: [], newLife: true })).toBe(1)
   const next = evidence(1); next.page!.recipe = "f".repeat(64)
   writeStoryboardGenerationAcceptance(storage, next, [], null)
