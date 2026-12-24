@@ -10,7 +10,7 @@ import { readOutputCatalog } from "./output-catalog.js"
 import { outputEvidence, inputSignature } from "./output-freshness.js"
 import { reconcileTextCatalog, buildImageInventory } from "./catalog-reconciliation.js"
 import { withBookWriter, withNewBookWriter, resolveBookPaths, recoverSectioningTransition, ExtractionAdmissionError, atomicBookFile } from "@adt/storage"
-import { prepareExtractionAdmission, extractionOptionsFromConfig } from "./extraction-admission.js"
+import { prepareExtractionAdmission, extractionOptionsFromConfig, assessmentSettingsFromConfig } from "./extraction-admission.js"
 import { selectSectioningPages, assertSectioningIdentityHistory } from "./authored-output.js"
 import { createSectionIdFactory, retireSectionIds } from "./section-ids.js"
 import { reconcileSpeechInputs } from "./speech-inputs.js"
@@ -331,6 +331,7 @@ async function runAdmittedFullPipeline(
           // only consumer). Must match stage-runner so re-runs are consistent.
           fixedLayout: isFixedLayoutBook(config),
           fontsCacheDir: resolveFontsCacheDir(booksRoot),
+          assessmentSettings: assessmentSettingsFromConfig(config),
           signal: options.signal,
         },
         storage,

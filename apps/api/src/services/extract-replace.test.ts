@@ -43,7 +43,7 @@ vi.mock("@adt/storage", async original => {
 
 import { createBookStorage, openBookDb } from "@adt/storage"
 import type { Storage } from "@adt/storage"
-import { ExtractRerunDiscards, FONT_REGISTRY_NODE, PIPELINE, PROJECT_IDENTITY_FILE, type ExtractRerunRequest, type ExtractRerunStatus } from "@adt/types"
+import { ExtractRerunDiscards, FONT_REGISTRY_NODE, PIPELINE, PROJECT_IDENTITY_FILE, SourceAssessment, type ExtractRerunRequest, type ExtractRerunStatus } from "@adt/types"
 import { createStageRunner } from "./stage-runner.js"
 import { createStageService, type StageRunner } from "./stage-service.js"
 import { createBookEventBus, type BookSSEEvent } from "./book-event-bus.js"
@@ -109,6 +109,10 @@ const statuses = (b: Book) => Object.fromEntries(b.read(storage => storage.getSt
 const allDone = Object.fromEntries(extractSteps.map(step => [step, "done"]))
 const count = (b: Book, table: string) => b.rows<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)[0].n
 const pageNumbers = (b: Book) => b.read(storage => storage.getPages().map(page => page.pageNumber))
+/** Every version of the book's source assessment (SPEC-0021), oldest first. */
+const assessments = (b: Book) => b.read(storage => storage.getAllNodeVersions("source-assessment", "book")).map(row => SourceAssessment.parse(row.data))
+/** Append the version a Reassess would write. */
+const reassess = (b: Book) => b.read(storage => { storage.putNodeData("source-assessment", "book", { ...(storage.getLatestNodeData("source-assessment", "book")!.data as object), trigger: "reassess" }) })
 /** The writer lease of a run that has just settled is not book content. */
 const listing = (dir: string): string[] => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
   .filter(entry => !entry.name.startsWith(".book-writer") && !entry.name.endsWith(".lock"))
@@ -194,6 +198,35 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     expect(statuses(b)).toEqual(allDone)
     expect(stub.calls).toEqual(expect.arrayContaining(["metadata", "book-summary", "book-outline", "image-meaningfulness", "image-segmentation", "image-cropping"]))
     expect(await offered()).toEqual({ actions: ["replace"], attemptId: record.attemptId, contentToken: digest, blockedReason: null })
+  })
+
+  it("AC-31 (SPEC-0021): a retry or a replace starts the assessment again with the new extraction (replace)", async () => {
+    const b = book()
+    const first = b.record()
+    reassess(b)
+    expect(assessments(b).map(version => [version.trigger, version.assessedExtraction])).toEqual([["extract", first.attemptId], ["reassess", first.attemptId]])
+    // The stage runner hands the downstream settings to the extraction, which records them.
+    expect(assessments(b)[0].settings).toMatchObject({ startPage: 1, endPage: 2, editingLanguage: null, segmentationEnabled: true })
+
+    // A replace that is refused before its reset keeps both versions.
+    const refused = book()
+    reassess(refused)
+    setWindow(refused, 98, 99)
+    const before = snapshot(refused)
+    expect(await server(refused.root).run(extractRun(refused.request()))).toMatchObject({ type: "stage-run-error", code: "EXTRACTION_INPUT_INVALID" })
+    expect(snapshot(refused)).toEqual(before)
+    expect(assessments(refused)).toHaveLength(2)
+
+    // An admitted one deletes them with the pages, and the new attempt writes a first version.
+    setWindow(b, 3, 5)
+    expect(await server(b.root).run(extractRun(b.request()))).toEqual({ type: "stage-run-complete", label })
+    const record = b.record()
+    expect(record.attemptId).not.toBe(first.attemptId)
+    const versions = assessments(b)
+    expect(versions).toHaveLength(1)
+    expect(versions[0]).toMatchObject({ trigger: "extract", assessedExtraction: record.attemptId, settings: { startPage: 3, endPage: 5, segmentationEnabled: true } })
+    expect(versions[0].pages.map(page => page.pageId)).toEqual(b.read(storage => storage.getPages().map(page => page.pageId)))
+    expect(b.rows("SELECT version FROM node_data WHERE node = 'source-assessment'")).toEqual([{ version: 1 }])
   })
 
   it("RAC-23: fonts, typography, configuration, LLM log and cache survive a replace", async () => {
