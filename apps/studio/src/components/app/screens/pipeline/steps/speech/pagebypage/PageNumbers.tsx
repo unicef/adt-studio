@@ -18,6 +18,8 @@ export interface PageNumbers {
   mute: () => void
   undo: () => void
   keep: () => void
+  /** The person's own choice on a clip's row: if it was skipped, it is read again and not asked about here any more. */
+  readAgain: (id: string) => void
 }
 
 /** Develop's "Page numbers will be read aloud": which clips look like one, muting them all, and Undo. */
@@ -25,7 +27,8 @@ export function usePageNumbers(rows: readonly SpeechRow[], exclusions: { exclude
   const { excludedIdSet, muteMany, unmuteMany } = exclusions
   const [kept, setKept] = useState(false)
   const [mutedIds, setMutedIds] = useState<readonly string[]>([])
-  const { ids, preview } = useMemo(() => pageNumberIds(rows), [rows])
+  const [wanted, setWanted] = useState<ReadonlySet<string>>(new Set())
+  const { ids, preview } = useMemo(() => pageNumberIds(rows.filter((row) => !wanted.has(row.id))), [rows, wanted])
   const asked = useMemo(() => new Set(kept ? [] : ids), [kept, ids])
   // One read again on its own row is no longer Undo's to bring back.
   const still = mutedIds.filter((id) => excludedIdSet.has(id))
@@ -42,6 +45,9 @@ export function usePageNumbers(rows: readonly SpeechRow[], exclusions: { exclude
       unmuteMany(still)
     },
     keep: useCallback(() => setKept(true), []),
+    readAgain: (id) => {
+      if (excludedIdSet.has(id)) setWanted((now) => new Set(now).add(id))
+    },
   }
 }
 

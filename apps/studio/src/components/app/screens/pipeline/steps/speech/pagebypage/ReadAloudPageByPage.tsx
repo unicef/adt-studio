@@ -44,9 +44,9 @@ import { AgainButton } from "../../shared/pagebypage/AgainButton"
 type ReadAloudFilter = "all" | "adjusted" | "skipped" | "edited" | "missing" | "failed" | "numbers"
 
 const OTHER = "other"
-/** The id of a clip's place on the built page: an Easy Read text sits where the text does. */
 /** The original's clip in the player, which holds one clip at a time. */
 const originalKey = (id: string) => `original:${id}`
+/** The id of a clip's place on the built page: an Easy Read text sits where the text does. */
 const placeIdOf = (id: string) => id.replace(/_easy_read$/, "")
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- file input accept list
@@ -277,6 +277,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
       onSeek: seek,
       onToggleSkip: (id) => {
         if (currentId() === id) stop()
+        numbers.readAgain(id)
         toggleSkip(id)
       },
       onSpeech: (row, text) => {

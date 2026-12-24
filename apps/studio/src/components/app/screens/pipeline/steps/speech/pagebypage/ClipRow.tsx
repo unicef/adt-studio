@@ -92,6 +92,8 @@ export function ClipRow({ label, rowKey, row, index, count, language, selected, 
   const time = useClipTime(play.active ? play.clock : null)
   const skipped = row.state === "muted"
   const { locked } = ability
+  // A clip can be on the list while its file is gone: there is nothing to play, replace or time.
+  const hasAudio = !!row.audio && !(need?.part === "audio" && need.reason === "missing")
   const reworded = !!speech && speech.speechText !== null && speech.speechText !== speech.displayText
   const duration = play.active && play.duration > 0 ? play.duration : (timestamps?.duration ?? 0)
   const generateBlocked = locked || !ability.canGenerate
@@ -166,7 +168,7 @@ export function ClipRow({ label, rowKey, row, index, count, language, selected, 
           )}
           <Problem row={row} error={error} playFailed={play.failed} />
           {state}
-          {selected && <ClipButtons row={row} name={name} hasTiming={!!timestamps} skipLockedReason={skipLockedReason} ability={ability} generate={{ blocked: generateBlocked, reason: generateReason }} busy={!!busy} actions={actions} />}
+          {selected && <ClipButtons row={row} hasAudio={hasAudio} name={name} hasTiming={!!timestamps} skipLockedReason={skipLockedReason} ability={ability} generate={{ blocked: generateBlocked, reason: generateReason }} busy={!!busy} actions={actions} />}
         </>
       }
     >
@@ -190,7 +192,7 @@ export function ClipRow({ label, rowKey, row, index, count, language, selected, 
             <Trans>Looks like a page number</Trans>
           </span>
         )}
-        {row.audio && (
+        {hasAudio && (
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
@@ -354,6 +356,7 @@ function Quiet({ icon: Icon, children, ...props }: { icon: LucideIcon; children:
 
 function ClipButtons({
   row,
+  hasAudio,
   name,
   hasTiming,
   skipLockedReason,
@@ -363,6 +366,7 @@ function ClipButtons({
   actions,
 }: {
   row: SpeechRow
+  hasAudio: boolean
   name: string
   hasTiming: boolean
   skipLockedReason?: string
@@ -383,11 +387,11 @@ function ClipButtons({
         onClick={() => actions.onPickFile(row.id)}
         disabled={locked || busy}
         title={locked ? lockReason : undefined}
-        aria-label={row.audio ? t`Replace the audio of ${name}` : t`Upload audio for ${name}`}
+        aria-label={hasAudio ? t`Replace the audio of ${name}` : t`Upload audio for ${name}`}
       >
-        {row.audio ? <Trans>Replace audio</Trans> : <Trans>Upload audio</Trans>}
+        {hasAudio ? <Trans>Replace audio</Trans> : <Trans>Upload audio</Trans>}
       </Quiet>
-      {row.audio && (
+      {hasAudio && (
         <Quiet
           icon={Type}
           onClick={() => actions.onTiming(row.id)}
@@ -408,7 +412,7 @@ function ClipButtons({
       >
         {skipped ? <Trans>Skipped</Trans> : <Trans>Don't read</Trans>}
       </Quiet>
-      {row.audio && (
+      {hasAudio && (
         <ActionMenu
           trigger={<Ellipsis aria-hidden className="size-4" />}
           triggerAriaLabel={t`More for ${name}`}
