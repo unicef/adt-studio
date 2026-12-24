@@ -58,6 +58,7 @@ export function PartsAuthorship({ label, page, data }: { label: string; page: Pa
           currentVersion={version}
           disabledReason={data.edits.dirty ? t`Save or discard your edits first` : data.edits.saving || data.edits.structuralBusy ? t`Please wait for the current operation to finish` : undefined}
           onBusyChange={onRestoringChange ?? NOOP}
+          reasonInTooltip
         />
       )}
     </div>

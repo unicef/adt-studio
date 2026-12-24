@@ -51,7 +51,7 @@ export function CheckBarShell({
         <p className="min-w-0 flex-1 leading-4" aria-live="polite">
           <b className="block truncate text-[12.5px] font-semibold">{title}</b>
           {sub && (
-            <small className="block truncate text-[11.5px] text-muted-foreground" title={typeof sub === "string" ? sub : undefined}>
+            <small className={cn("block text-[11.5px] text-muted-foreground", !stacked && "truncate")} title={typeof sub === "string" ? sub : undefined}>
               {sub}
             </small>
           )}

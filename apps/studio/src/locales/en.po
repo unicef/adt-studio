@@ -8584,6 +8584,9 @@ msgstr "Drag the dot along the line to follow page {0} as it is read."
 msgid "Drag the edge in to see page {0} fit a phone."
 msgstr "Drag the edge in to see page {0} fit a phone."
 
+msgid "Drag to another part"
+msgstr "Drag to another part"
+
 msgid "Drag to move"
 msgstr "Drag to move"
 
@@ -14247,14 +14250,32 @@ msgstr "Move {0}"
 msgid "Move between items"
 msgstr "Move between items"
 
+#. placeholder {0}: block.index + 1
+msgid "Move block {0}"
+msgstr "Move block {0}"
+
 msgid "Move down"
 msgstr "Move down"
 
 msgid "Move lab toolbar"
 msgstr "Move lab toolbar"
 
+#. placeholder {0}: to + 1
+msgid "Move this block to part {0}?"
+msgstr "Move this block to part {0}?"
+
+msgid "Move to part after"
+msgstr "Move to part after"
+
+msgid "Move to part before"
+msgstr "Move to part before"
+
 msgid "Move up"
 msgstr "Move up"
+
+#. placeholder {0}: to + 1
+msgid "Moved to part {0}"
+msgstr "Moved to part {0}"
 
 msgid "Multi-format publications"
 msgstr "Multi-format publications"
@@ -15973,6 +15994,9 @@ msgstr "Nothing waiting on this section."
 
 msgid "Nothing waiting on you"
 msgstr "Nothing waiting on you"
+
+msgid "Nothing was changed on this page."
+msgstr "Nothing was changed on this page."
 
 msgid "Nothing was changed. Open Details to see what went wrong, then try again."
 msgstr "Nothing was changed. Open Details to see what went wrong, then try again."
@@ -22451,6 +22475,9 @@ msgstr "Show the whole page"
 msgid "Show them"
 msgstr "Show them"
 
+msgid "Show this page as it is saved now."
+msgstr "Show this page as it is saved now."
+
 msgid "Show unchanged"
 msgstr "Show unchanged"
 
@@ -24571,6 +24598,9 @@ msgstr "The bundle was built, but {assetTotal} image or media file(s) it refers 
 msgid "The bundle was built, but {assetTotal} image or media file(s) it refers to were not found and are missing from it. Pages affected (showing up to 20): {assetPageList}. Check the images on those pages, then build again."
 msgstr "The bundle was built, but {assetTotal} image or media file(s) it refers to were not found and are missing from it. Pages affected (showing up to 20): {assetPageList}. Check the images on those pages, then build again."
 
+msgid "The change could not be saved. Try again."
+msgstr "The change could not be saved. Try again."
+
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "The check flags an entry when any of these goes wrong."
 
@@ -26136,6 +26166,9 @@ msgstr "This page isn't built yet, so this is the page from your PDF."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
+
+msgid "This page was changed meanwhile. Your change was not saved."
+msgstr "This page was changed meanwhile. Your change was not saved."
 
 msgid "This page was read from an image"
 msgstr "This page was read from an image"

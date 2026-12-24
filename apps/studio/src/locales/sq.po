@@ -8586,6 +8586,9 @@ msgstr "Tërhiq pikën përgjatë vijës për të ndjekur faqen {0} ndërsa lexo
 msgid "Drag the edge in to see page {0} fit a phone."
 msgstr "Tërhiq skajin brenda për të parë faqen {0} të futur në një telefon."
 
+msgid "Drag to another part"
+msgstr "Tërhiqe te një pjesë tjetër"
+
 msgid "Drag to move"
 msgstr "Tërhiq për të lëvizur"
 
@@ -14249,14 +14252,32 @@ msgstr "Lëviz {0}"
 msgid "Move between items"
 msgstr "Lëviz ndërmjet elementeve"
 
+#. placeholder {0}: block.index + 1
+msgid "Move block {0}"
+msgstr "Zhvendos bllokun {0}"
+
 msgid "Move down"
 msgstr "Zhvendos poshtë"
 
 msgid "Move lab toolbar"
 msgstr "Lëviz shiritin e lab"
 
+#. placeholder {0}: to + 1
+msgid "Move this block to part {0}?"
+msgstr "Ta zhvendos këtë bllok te pjesa {0}?"
+
+msgid "Move to part after"
+msgstr "Zhvendos te pjesa pas saj"
+
+msgid "Move to part before"
+msgstr "Zhvendos te pjesa para saj"
+
 msgid "Move up"
 msgstr "Zhvendos lart"
+
+#. placeholder {0}: to + 1
+msgid "Moved to part {0}"
+msgstr "U zhvendos te pjesa {0}"
 
 msgid "Multi-format publications"
 msgstr "Botime me shumë formate"
@@ -15975,6 +15996,9 @@ msgstr "Asgjë në pritje në këtë seksion."
 
 msgid "Nothing waiting on you"
 msgstr "Asgjë nuk ju pret"
+
+msgid "Nothing was changed on this page."
+msgstr "Asgjë nuk u ndryshua në këtë faqe."
 
 msgid "Nothing was changed. Open Details to see what went wrong, then try again."
 msgstr "Asgjë nuk u ndryshua. Hap Detajet për të parë çfarë shkoi keq, pastaj provo përsëri."
@@ -22453,6 +22477,9 @@ msgstr "Shfaq të gjithë faqen"
 msgid "Show them"
 msgstr "Shfaqi"
 
+msgid "Show this page as it is saved now."
+msgstr "Tregon këtë faqe siç është ruajtur tani."
+
 msgid "Show unchanged"
 msgstr "Shfaq të pandryshuarat"
 
@@ -24573,6 +24600,9 @@ msgstr "Paketa u ndërtua, por {assetTotal} skedar(ë) imazhi ose media të cil�
 msgid "The bundle was built, but {assetTotal} image or media file(s) it refers to were not found and are missing from it. Pages affected (showing up to 20): {assetPageList}. Check the images on those pages, then build again."
 msgstr "Paketa u ndërtua, por {assetTotal} skedar(ë) imazhi ose media të cilëve u referohet nuk u gjetën dhe mungojnë në të. Faqet e prekura (shfaqen deri në 20): {assetPageList}. Kontrolloni imazhet në ato faqe dhe ndërtojeni përsëri."
 
+msgid "The change could not be saved. Try again."
+msgstr "Ndryshimi nuk u ruajt dot. Provo përsëri."
+
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "Kontrolli shënon një hyrje kur ndonjë nga këto nuk shkon."
 
@@ -26138,6 +26168,9 @@ msgstr "Kjo faqe nuk është krijuar ende, ndaj kjo është faqja nga PDF-ja jot
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Kjo faqe u ndryshua pasi filluat redaktimin, prandaj disa vlera tani nuk përputhen. Ndryshimet tuaja nuk janë ruajtur."
+
+msgid "This page was changed meanwhile. Your change was not saved."
+msgstr "Kjo faqe u ndryshua ndërkohë. Ndryshimi yt nuk u ruajt."
 
 msgid "This page was read from an image"
 msgstr "Kjo faqe u lexua nga një imazh"

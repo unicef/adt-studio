@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react"
+import { Fragment, useMemo, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
 import { PAGE_CARD, pageColumnStyle } from "../../../shared/page-view/layout"
@@ -8,6 +8,7 @@ import { Outlines } from "../parts/Outlines"
 import { partAreas } from "../parts/areas"
 import { AiReadBlock, AiReadLink, PartsAuthorship, PartsHead, PartsVersion } from "../parts/PartsHead"
 import { PartDecision, QuestionsHead, SECTION_LABEL } from "../parts/PartDecision"
+import { SaveConflictCard } from "../parts/SaveConflictCard"
 import { PartCheckBar } from "../parts/PartCheckBar"
 import { usePartMenu } from "../parts/partMenu"
 import { usePartWords } from "../partWords"
@@ -53,6 +54,7 @@ export function PartsList(props: PartsViewProps) {
               ))}
             </div>
           )}
+          <SaveConflictCard data={data} />
           <PartCardList {...props} />
           {wide && <AiReadBlock data={data} reasoning={page.sectioningTree?.reasoning} />}
         </div>
@@ -66,7 +68,7 @@ export function PartsList(props: PartsViewProps) {
 export function PartCardList(props: PartsViewProps) {
   const { t } = useLingui()
   const words = usePartWords()
-  const { label, nav, width, data, focus, setFocus, hover, setHover, kindMenu, setKindMenu, seam, setSeam, editPart, split } = props
+  const { label, nav, width, data, focus, setFocus, hover, setHover, kindMenu, setKindMenu, seam, setSeam, editPart, split, moveBlock } = props
   const parts = data.parts
   const menuOf = usePartMenu({ data, hasPrevPage: !!nav.prevId, hasNextPage: !!nav.nextId, onEdit: editPart })
   const isNew = useIsNew(parts.map((part) => part.section.sectionId))
@@ -75,6 +77,11 @@ export function PartCardList(props: PartsViewProps) {
   // The suggested seam says the whole fix it does (SF05): "Split here: put the title page in the book".
   // At 1024 the column is narrow: the short form, so it is never cut (NF06).
   const fixLabel = data.fix ? (width === "compact" ? t`Split here: ${words.half(data.fix.half)}` : t`Split here: put ${words.half(data.fix.half)} in the book`) : null
+  const [dragged, setDragged] = useState<{ part: number; nodeId: string } | null>(null)
+  const drop = (to: number) => {
+    if (dragged) moveBlock(dragged.part, dragged.nodeId, to)
+    setDragged(null)
+  }
   const onSeamFocus = (index: number, before: number | null) => setSeam(before == null ? null : { part: index, before })
   return (
           <div className="flex shrink-0 flex-col gap-2">
@@ -110,6 +117,11 @@ export function PartCardList(props: PartsViewProps) {
                       onSplit={split}
                       suggestLabel={data.fix?.partIndex === part.index ? fixLabel : null}
                       onSeamFocus={onSeamFocus}
+                      partCount={parts.length}
+                      onMoveBlock={moveBlock}
+                      onDragBlock={(nodeId) => setDragged(nodeId ? { part: part.index, nodeId } : null)}
+                      dropEdge={!dragged || dragged.part === part.index || data.lock ? null : part.index > dragged.part ? "top" : "bottom"}
+                      onDropBlock={() => drop(part.index)}
                     />
                   </Fragment>
                 )

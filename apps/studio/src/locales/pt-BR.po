@@ -8584,6 +8584,9 @@ msgstr "Arraste o ponto ao longo da linha para acompanhar a página {0} enquanto
 msgid "Drag the edge in to see page {0} fit a phone."
 msgstr "Arraste a borda para dentro para ver a página {0} em um celular."
 
+msgid "Drag to another part"
+msgstr "Arraste para outra parte"
+
 msgid "Drag to move"
 msgstr "Arrastar para mover"
 
@@ -14247,14 +14250,32 @@ msgstr "Mover {0}"
 msgid "Move between items"
 msgstr "Mover entre itens"
 
+#. placeholder {0}: block.index + 1
+msgid "Move block {0}"
+msgstr "Mover o bloco {0}"
+
 msgid "Move down"
 msgstr "Mover para baixo"
 
 msgid "Move lab toolbar"
 msgstr "Mover a barra de ferramentas do lab"
 
+#. placeholder {0}: to + 1
+msgid "Move this block to part {0}?"
+msgstr "Mover este bloco para a parte {0}?"
+
+msgid "Move to part after"
+msgstr "Mover para a parte seguinte"
+
+msgid "Move to part before"
+msgstr "Mover para a parte anterior"
+
 msgid "Move up"
 msgstr "Mover para cima"
+
+#. placeholder {0}: to + 1
+msgid "Moved to part {0}"
+msgstr "Movido para a parte {0}"
 
 msgid "Multi-format publications"
 msgstr "Publicações multiformato"
@@ -15973,6 +15994,9 @@ msgstr "Nada pendente nesta seção."
 
 msgid "Nothing waiting on you"
 msgstr "Nada esperando por você"
+
+msgid "Nothing was changed on this page."
+msgstr "Nada foi alterado nesta página."
 
 msgid "Nothing was changed. Open Details to see what went wrong, then try again."
 msgstr "Nada foi alterado. Abra os Detalhes para ver o que deu errado e tente de novo."
@@ -22451,6 +22475,9 @@ msgstr "Mostrar a página inteira"
 msgid "Show them"
 msgstr "Mostrá-los"
 
+msgid "Show this page as it is saved now."
+msgstr "Mostra esta página como está salva agora."
+
 msgid "Show unchanged"
 msgstr "Mostrar inalterados"
 
@@ -24571,6 +24598,9 @@ msgstr "O pacote foi gerado, mas {assetTotal} arquivo(s) de imagem ou mídia aos
 msgid "The bundle was built, but {assetTotal} image or media file(s) it refers to were not found and are missing from it. Pages affected (showing up to 20): {assetPageList}. Check the images on those pages, then build again."
 msgstr "O pacote foi gerado, mas {assetTotal} arquivo(s) de imagem ou mídia aos quais ele faz referência não foram encontrados e estão ausentes dele. Páginas afetadas (mostrando até 20): {assetPageList}. Verifique as imagens dessas páginas e gere-o novamente."
 
+msgid "The change could not be saved. Try again."
+msgstr "Não foi possível salvar a alteração. Tente de novo."
+
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "A verificação sinaliza uma entrada quando algum destes itens falha."
 
@@ -26136,6 +26166,9 @@ msgstr "Esta página ainda não foi criada, então esta é a página do seu PDF.
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página foi alterada depois que você começou a editar, então alguns valores não estão mais sincronizados. Suas alterações não foram salvas."
+
+msgid "This page was changed meanwhile. Your change was not saved."
+msgstr "Esta página foi alterada nesse meio-tempo. Sua alteração não foi salva."
 
 msgid "This page was read from an image"
 msgstr "Esta página foi lida a partir de uma imagem"

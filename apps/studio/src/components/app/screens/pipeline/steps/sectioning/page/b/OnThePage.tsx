@@ -9,6 +9,7 @@ import { OutlineLegend, PageCanvas } from "../parts/PageCanvas"
 import { partAreas } from "../parts/areas"
 import { AiReadBlock, AiReadLink, PartsAuthorship, PartsHead, PartsVersion } from "../parts/PartsHead"
 import { PartDecision, QuestionsHead, SECTION_LABEL } from "../parts/PartDecision"
+import { SaveConflictCard } from "../parts/SaveConflictCard"
 import { PartCheckBar } from "../parts/PartCheckBar"
 import { usePartMenu } from "../parts/partMenu"
 import { usePartWords } from "../partWords"
@@ -100,6 +101,7 @@ export function OnThePage(props: PartsViewProps) {
             <PartsVersion label={label} page={page} data={data} />
           </PartsHead>
           <PartsAuthorship label={label} page={page} data={data} />
+          <SaveConflictCard data={data} />
           {data.questions.length > 0 && (
             <div className="flex shrink-0 flex-col gap-2">
               <QuestionsHead data={data} short />

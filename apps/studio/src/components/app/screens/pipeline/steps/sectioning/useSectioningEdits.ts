@@ -6,6 +6,7 @@ import { pageQueryOptions } from "@/hooks/use-pages"
 import type { PageSectioningOutput, PageSectioningSection, StageName } from "@adt/types"
 import { rebaseSectioningDraft } from "@/components/pipeline/stages/sectioning/rebase-sectioning-draft"
 import { api, ApiError, type PageDetail } from "@/api/client"
+import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import { usePendingChanges } from "@/components/pipeline/components/change-summary"
@@ -73,6 +74,11 @@ export interface SectioningEdits {
   canRetry: boolean
   /** Page view: someone else's save changed the same parts; nothing is saved until one side is picked (develop's words). */
   conflict: { resolve: (choice: "draft" | "latest") => void } | null
+  /**
+   * Page view: a split, join, duplicate, delete or Undo the server refused. Nothing was changed, so there is nothing to
+   * keep or take back, only the page as it is saved now. `changed`: someone else's save came first.
+   */
+  structuralFailure: { changed: boolean; loadLatest: () => void } | null
   /** Page view, mode "apply": the changes waiting for Apply, or null. */
   drafts: SectioningDrafts | null
   /** Ask before an operation (the page view's own words), applying waiting changes first. */
@@ -99,6 +105,9 @@ export interface SectioningEdits {
 const AUTO_SAVE_MS = 700
 
 const NO_SECTIONS: PageSectioningSection[] = []
+
+/** A split or join that never went out: the changes waiting on the page could not be saved before it. */
+class WaitingChangesNotSaved extends Error {}
 
 export function useSectioningEdits(
   label: string,
@@ -143,6 +152,7 @@ export function useSectioningEdits(
   const [failedPending, setFailedPending] = useState<Record<string, PageSectioningSection> | null>(null)
   // The same change with the newer save's values where both sides changed the same thing (null: nothing overlaps).
   const [latestPending, setLatestPending] = useState<Record<string, PageSectioningSection> | null>(null)
+  const [structuralFailed, setStructuralFailed] = useState<"changed" | "failed" | null>(null)
   // A rejected change that could not be moved onto the newer page (it did not load): "Try again" moves it first.
   const unmoved = useRef(false)
   // A click (kind, in / out) saves at once; typing in the role tree waits for it to settle.
@@ -193,6 +203,19 @@ export function useSectioningEdits(
     },
     [queryClient, label, pageId],
   )
+  /** Why a save failed, in the UI language: the server's own sentences are English and written for developers. */
+  const failureWords = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError) {
+        const known = sectioningErrorMessage(err.message, err.code ?? undefined)
+        // It hands back the server's own sentence when it has no words for it.
+        if (known && known !== err.message) return known
+        if (err.status === 409) return t`This page was changed meanwhile. Your change was not saved.`
+      }
+      return t`The change could not be saved. Try again.`
+    },
+    [t],
+  )
   // A rejected save (409): show the page as the book has it now, and let the next save start from that version.
   const onEditConflict = useCallback(
     (err: unknown) => {
@@ -217,6 +240,7 @@ export function useSectioningEdits(
     setLastStructuralState(null)
     setFailedPending(null)
     setLatestPending(null)
+    setStructuralFailed(null)
     setDraftHistory([])
   }
 
@@ -238,13 +262,15 @@ export function useSectioningEdits(
       setLastStructuralState(null)
       setFailedPending(null)
       setLatestPending(null)
+      if (structuralFailed) setSaveError(null)
+      setStructuralFailed(null)
       if (changeOptions?.now) immediate.current = true
       question.current = changeOptions?.question ?? null
       if (drafting) setDraftHistory((history) => [...history, pendingBySectionId])
       captureEditBase()
       setPendingBySectionId((prev) => ({ ...prev, ...Object.fromEntries(list.map((section) => [section.sectionId, section])) }))
     },
-    [drafting, pendingBySectionId, captureEditBase],
+    [drafting, pendingBySectionId, captureEditBase, structuralFailed],
   )
 
   const handleDiscard = useCallback(() => {
@@ -295,8 +321,13 @@ export function useSectioningEdits(
       } catch (err) {
         const rejected = err instanceof ApiError && err.status === 409
         const moved = autoSave && !drafting && rejected ? await moveOntoLatest(pendingBySectionId).catch(() => null) : null
-        setSaveError(err instanceof Error ? err.message : t`Save failed`)
         onEditConflict(err)
+        // The newer page already says what this change said: there is nothing left to save, and nothing to report.
+        if (moved && !moved.latest && Object.keys(moved.mine).length === 0) {
+          setPendingBySectionId({})
+          return
+        }
+        setSaveError(failureWords(err))
         // Page view (saves on its own): the parts go back to the saved state and the change is kept for "Try again",
         // so nothing on screen claims a change the book does not have. Waiting changes (mode "apply") stay.
         if (autoSave && !drafting) {
@@ -324,7 +355,7 @@ export function useSectioningEdits(
       },
     )
     return savePromise
-  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, t, autoSave, drafting, pendingBySectionId, onEditConflict, moveOntoLatest])
+  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, failureWords, autoSave, drafting, pendingBySectionId, onEditConflict, moveOntoLatest])
 
   // Saving resets the storyboard chain, so confirm first when completed
   // downstream stages would be lost — cancelling leaves the edits pending.
@@ -374,6 +405,7 @@ export function useSectioningEdits(
       if (saving || structuralBusy) return
       setStructuralBusy(true)
       setSaveError(null)
+      setStructuralFailed(null)
       try {
         const otherPageId = await op()
         editBaseRef.current = null
@@ -388,13 +420,16 @@ export function useSectioningEdits(
         await queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
         invalidateStoryboardDependents(queryClient, label)
       } catch (err) {
-        setSaveError(err instanceof Error ? err.message : t`Operation failed`)
+        // The waiting changes' own save has said why, and keeps them for "Try again".
+        if (err instanceof WaitingChangesNotSaved) return
+        setSaveError(failureWords(err))
+        if (autoSave) setStructuralFailed(err instanceof ApiError && err.status === 409 ? "changed" : "failed")
         onEditConflict(err)
       } finally {
         setStructuralBusy(false)
       }
     },
-    [saving, structuralBusy, queryClient, label, pageId, t, onEditConflict],
+    [saving, structuralBusy, queryClient, label, pageId, failureWords, autoSave, onEditConflict],
   )
 
   const mergeSection = useCallback(
@@ -519,7 +554,10 @@ export function useSectioningEdits(
       if (saving || structuralBusy) return
       const go = () =>
         void runStructural(async () => {
-          if (dirty) await performSave()
+          if (dirty)
+            await performSave().catch(() => {
+              throw new WaitingChangesNotSaved()
+            })
           // The parts on screen (after the save above) are what the split / join points at: guard on their version.
           const baseVersion = displayedVersionRef.current
           const before = await queryClient.fetchQuery({ ...pageQueryOptions(label, pageId), staleTime: 0 })
@@ -680,6 +718,7 @@ export function useSectioningEdits(
   }, [failedPending, performSave, captureEditBase, saving, moveThenSave])
   const dismissError = useCallback(() => {
     setSaveError(null)
+    setStructuralFailed(null)
     setFailedPending(null)
     setLatestPending(null)
   }, [])
@@ -697,6 +736,19 @@ export function useSectioningEdits(
     [saveNow, dismissError, latestPending, captureEditBase],
   )
   const conflict = useMemo(() => (latestPending ? { resolve: resolveConflict } : null), [latestPending, resolveConflict])
+  const structuralFailure = useMemo(
+    () =>
+      structuralFailed
+        ? {
+            changed: structuralFailed === "changed",
+            loadLatest: () => {
+              dismissError()
+              void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
+            },
+          }
+        : null,
+    [structuralFailed, dismissError, queryClient, label, pageId],
+  )
   const drafts = useMemo<SectioningDrafts | null>(
     () =>
       drafting && dirty
@@ -829,6 +881,7 @@ export function useSectioningEdits(
     saveNow,
     dismissError,
     conflict,
+    structuralFailure,
     canRetry: !!failedPending || (dirty && !!saveError),
     drafts,
     requestOp: requestStructuralOp,

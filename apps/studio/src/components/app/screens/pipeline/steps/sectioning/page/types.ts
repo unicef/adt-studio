@@ -38,6 +38,8 @@ export interface PartsViewProps {
   retry: { run: () => void; canRun: boolean } | null
   /** Split part `index` before block `before`; the keys and focus move to the new part. */
   split: (index: number, before: number) => void
+  /** Move a block to another part of the page; the keys and focus follow it. */
+  moveBlock: (from: number, nodeId: string, to: number) => void
   /** The decision cards' actions (Split first… focuses the likely seam, Pick a kind opens the kind menu). */
   handlers: DecisionHandlers
 }

@@ -105,3 +105,37 @@ it("asks which to keep when the newer page loads on the second try", async () =>
   act(() => result.current.conflict?.resolve("draft"))
   await waitFor(() => expect(inBook()).toEqual(["cover", "text"]))
 })
+
+it("offers only the saved page when a split comes second, in the UI's own words", async () => {
+  book = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  vi.spyOn(api, "splitSection").mockRejectedValue(new ApiError("Content changed. Your draft has not been saved. Refresh before retrying.", 409))
+  const { result } = setup()
+  act(() => result.current.splitNow(0, { beforeNodeIndex: 1 }))
+  await waitFor(() => expect(result.current.structuralFailure?.changed).toBe(true))
+  expect([result.current.conflict, result.current.canRetry, result.current.lastStructural]).toEqual([null, false, null])
+  expect(result.current.saveError).toBe("This page was changed meanwhile. Your change was not saved.")
+  act(() => result.current.structuralFailure?.loadLatest())
+  expect([result.current.structuralFailure, result.current.saveError]).toEqual([null, null])
+})
+
+it("does not blame another person when a join fails for another reason", async () => {
+  book = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  vi.spyOn(api, "mergeSection").mockRejectedValue(new TypeError("Failed to fetch"))
+  const { result } = setup()
+  act(() => result.current.joinNow(0, "next"))
+  await waitFor(() => expect(result.current.structuralFailure?.changed).toBe(false))
+  expect(result.current.saveError).toBe("The change could not be saved. Try again.")
+  // The next change takes the message away.
+  act(() => result.current.changeSection(section("s1", "cover") as never, { now: true }))
+  await waitFor(() => expect(inBook()).toEqual(["cover", "text"]))
+  expect([result.current.structuralFailure, result.current.saveError]).toEqual([null, null])
+})
+
+it("says nothing when the other person already made the same change", async () => {
+  book = pageAt(5, [section("s1", "cover"), section("s2", "text")])
+  const { result } = setup()
+  act(() => result.current.changeSection(section("s1", "cover") as never, { now: true }))
+  await waitFor(() => expect(vi.mocked(api.updateSectioning)).toHaveBeenCalled())
+  await waitFor(() => expect([result.current.dirty, result.current.saving]).toEqual([false, false]))
+  expect([result.current.saveError, result.current.conflict, result.current.mergedSections[0].sectionType]).toEqual([null, null, "cover"])
+})

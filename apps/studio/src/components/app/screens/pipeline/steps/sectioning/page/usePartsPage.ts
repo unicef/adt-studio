@@ -10,6 +10,7 @@ import type { PipelinePage } from "@/components/app/screens/pipeline/shared/useP
 import { useSectioningEdits, type SectioningEdits } from "../useSectioningEdits"
 import type { CheckNav } from "../../shared/page-view/checkNav"
 import { blocksOf, countsOf, likelySeam, suggestedFix, type PartBlock, type SuggestedFix } from "./partModel"
+import { moveBetweenSections } from "@/components/pipeline/stages/sectioning/move-between-sections"
 import { consequencesOf } from "./saveModel"
 import { usePartWords } from "./partWords"
 import { answerKey, type PartCheckKind } from "./checkStore"
@@ -220,6 +221,22 @@ export function usePartsPage({
     },
     [sections, change, lock, pageInText, t],
   )
+  /** Moves a block to another part of this page, beside the part it left: a later part gets it first, an earlier one last. */
+  const moveBlock = useCallback(
+    (from: number, nodeId: string, to: number) => {
+      const source = sections[from]
+      const target = sections[to]
+      if (!source || !target || lock) return
+      const moved = moveBetweenSections(sections, { sectionId: source.sectionId, nodeId }, target.sectionId, { parentNodeId: null, index: to > from ? 0 : target.nodes.length })
+      if (moved === sections) return
+      change(
+        moved.filter((section, index) => section !== sections[index]),
+        t`Moved to part ${to + 1}`,
+        t`Move this block to part ${to + 1}?`,
+      )
+    },
+    [sections, change, lock, t],
+  )
   const putAllIn = useCallback(() => {
     if (lock) return
     change(
@@ -417,7 +434,7 @@ export function usePartsPage({
     changed: !!lastChange || !!lastStructural || (edits.dirty && !asking),
     consequences,
     fix,
-    actions: { setKind, toggleOut, putAllIn, split, join, duplicate, remove, splitIntoBook, undoLast, keepAsIs, reopen },
+    actions: { setKind, toggleOut, moveBlock, putAllIn, split, join, duplicate, remove, splitIntoBook, undoLast, keepAsIs, reopen },
   }
 }
 

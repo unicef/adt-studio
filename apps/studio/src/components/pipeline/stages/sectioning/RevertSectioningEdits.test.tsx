@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 vi.mock("@lingui/react/macro", () => ({
@@ -30,6 +30,7 @@ vi.mock("../../components/CascadeResetDialog", () => ({
 import { RevertSectioningEdits } from "./RevertSectioningEdits"
 import { ApiError } from "@/api/client"
 
+vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
 let client: QueryClient
 const busy = vi.fn()
 beforeEach(() => {
@@ -107,4 +108,19 @@ it("lets the user retry a failed history read without writing anything", async (
   fireEvent.click(await screen.findByText("Could not load saved content. Retry"))
   await open()
   expect(restoreVersion).not.toHaveBeenCalled()
+})
+
+it("says in the greyed button's tooltip that there is no AI version, where the keyboard finds it", async () => {
+  getVersionHistory.mockResolvedValue({ versions: [{ version: 3, data: { source: "manual" } }] })
+  render(<QueryClientProvider client={client}>
+    <RevertSectioningEdits bookLabel="book" pageId="pg005" pageNumber={5} currentVersion={4} onBusyChange={busy} reasonInTooltip />
+  </QueryClientProvider>)
+  await waitFor(() => expect(client.isFetching()).toBe(0))
+  expect(screen.queryByText(/No earlier AI-generated/)).toBeNull()
+  const button = screen.getByRole("button", { name: "Revert manual edits" }) as HTMLButtonElement
+  expect([button.disabled, button.getAttribute("aria-disabled")]).toEqual([false, "true"])
+  act(() => button.focus())
+  expect((await screen.findByRole("tooltip")).textContent).toBe("No earlier AI-generated version is available for this page.")
+  fireEvent.click(button)
+  expect(screen.queryByRole("dialog")).toBeNull()
 })

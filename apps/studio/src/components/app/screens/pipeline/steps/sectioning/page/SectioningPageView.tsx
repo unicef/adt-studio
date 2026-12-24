@@ -231,6 +231,17 @@ function Workspace({
     },
     [splitPart, splitIntoBook, fix],
   )
+  const { moveBlock: moveToPart } = data.actions
+  const moveBlock = useCallback(
+    (from: number, nodeId: string, to: number) => {
+      setSeam(null)
+      setFocus(to)
+      moveToPart(from, nodeId, to)
+      // Its row went with it, and the menu with its row.
+      focusWhenReady(() => document.querySelector<HTMLElement>(`[data-section-page] [data-kind-button="${to}"]`))
+    },
+    [moveToPart],
+  )
   const editPart = useCallback((index: number) => setEditing(index), [])
   // Closing "Edit text and roles" gives the focus back to the part's kind button (SF15).
   const closeEditor = useCallback(() => {
@@ -318,6 +329,7 @@ function Workspace({
     closeEditor,
     retry,
     split,
+    moveBlock,
     handlers,
   }
   const downstream = data.changed && data.edits.downstreamAffected.length > 0

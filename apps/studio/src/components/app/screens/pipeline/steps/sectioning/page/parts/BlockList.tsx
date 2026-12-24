@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
-import { AlignLeft, ChevronRight, Hash, Heading, Image as ImageIcon, List, Quote, Scissors, SquareDashed, Table } from "lucide-react"
+import { AlignLeft, ArrowDownToLine, ArrowUpToLine, ChevronRight, GripVertical, Hash, Heading, Image as ImageIcon, List, Quote, Scissors, SquareDashed, Table } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { FOCUS_RING_CLASSES } from "@/components/ui/segmented-control"
+import { TREE_DRAG_TYPE } from "@/components/section-tree-editor/SectionTreeEditor"
+import { PartMoreMenu } from "./PartDecision"
 import { extractedImageUrl } from "../../../extract/useExtractImages"
 import type { BlockKind, PartBlock } from "../partModel"
 import { usePartWords } from "../partWords"
@@ -24,6 +26,13 @@ const ICON: Record<BlockKind, typeof AlignLeft> = {
 const FOCUS_VISIBLE = ":focus-visible" // eslint-disable-line lingui/no-unlocalized-strings -- CSS selector
 
 type Row = { type: "block"; block: PartBlock } | { type: "fold"; blocks: PartBlock[] }
+
+/** Moving a block to another part of the page: dragged there, or from the menu of its row. */
+export interface BlockMove {
+  partCount: number
+  onMove: (nodeId: string, toPart: number) => void
+  onDrag: (nodeId: string | null) => void
+}
 
 /** Consecutive plain text blocks fold into one row when the column is short (design §4, 1024). */
 function rowsOf(blocks: PartBlock[], fold: boolean, keep: number | null): Row[] {
@@ -66,6 +75,7 @@ export function BlockList({
   onHoverBlock,
   suggestLabel,
   onSeamFocus,
+  move = null,
   className,
 }: {
   label: string
@@ -84,6 +94,7 @@ export function BlockList({
   suggestLabel?: string | null
   /** A seam took the keyboard focus (or it left the list: null), so the keys follow it. */
   onSeamFocus?: (before: number | null) => void
+  move?: BlockMove | null
   className?: string
 }) {
   const { t } = useLingui()
@@ -167,6 +178,11 @@ export function BlockList({
     )
   }
 
+  const moveItems = (nodeId: string) => [
+    ...(move && part.index > 0 ? [{ label: t`Move to part before`, icon: <ArrowUpToLine className="size-3.5" aria-hidden />, onClick: () => move.onMove(nodeId, part.index - 1) }] : []),
+    ...(move && part.index < move.partCount - 1 ? [{ label: t`Move to part after`, icon: <ArrowDownToLine className="size-3.5" aria-hidden />, onClick: () => move.onMove(nodeId, part.index + 1) }] : []),
+  ]
+
   return (
     <ol
       ref={list}
@@ -201,17 +217,33 @@ export function BlockList({
           <Fragment key={block.nodeId}>
             {seam(block.index)}
             <li
-              className={cn("flex gap-2 rounded-md px-1 text-[12px] transition-colors duration-150 hover:bg-muted/60", lines === "all" ? "items-start py-1 [&>svg]:mt-0.5" : "items-center", lines === 2 ? "min-h-[40px] py-1" : lines === 1 && "h-[26px]", block.isPruned && "opacity-55")}
+              className={cn("group/row flex gap-2 rounded-md px-1 text-[12px] transition-colors duration-150 hover:bg-muted/60", lines === "all" ? "items-start py-1 [&>svg]:mt-0.5" : "items-center", lines === 2 ? "min-h-[40px] py-1" : lines === 1 && "h-[26px]", block.isPruned && "opacity-55", move && "cursor-grab active:cursor-grabbing")}
               onMouseEnter={() => onHoverBlock?.(block)}
               data-block={block.index}
+              draggable={!!move}
+              title={move ? t`Drag to another part` : undefined}
+              onDragStart={(event) => {
+                if (!move) return
+                event.dataTransfer.effectAllowed = "move"
+                event.dataTransfer.setData(TREE_DRAG_TYPE, block.nodeId)
+                // A re-render during dragstart can replace the row and end the drag (as in develop's tree).
+                setTimeout(() => move.onDrag(block.nodeId), 0)
+              }}
+              onDragEnd={() => setTimeout(() => move?.onDrag(null), 0)}
             >
-              <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              {move && <GripVertical className="hidden size-3.5 shrink-0 text-muted-foreground group-hover/row:block" aria-hidden />}
+              <Icon className={cn("size-3.5 shrink-0 text-muted-foreground", move && "group-hover/row:hidden")} aria-hidden />
               <span className="w-[84px] shrink-0 truncate text-[11.5px] text-muted-foreground max-[1179px]:w-[74px]">{words.block(block.kind)}</span>
               <span className={cn("min-w-0 flex-1", lines === "all" ? "leading-4" : lines === 2 ? "line-clamp-2 leading-4" : "truncate")}>{(lines === "all" ? block.text : block.first) || "—"}</span>
               {block.lines > 0 && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{words.linesShort(block.lines)}</span>}
               {block.pictures[0] && (
                 <span className="grid h-[30px] w-[22px] shrink-0 place-items-center overflow-hidden rounded-[4px] border bg-muted">
                   <img src={extractedImageUrl(label, block.pictures[0])} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
+                </span>
+              )}
+              {move && (
+                <span className="flex shrink-0 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100" data-block-menu="">
+                  <PartMoreMenu label={t`Move block ${block.index + 1}`} items={moveItems(block.nodeId)} size="sm" width="w-56" />
                 </span>
               )}
             </li>

@@ -8585,6 +8585,9 @@ msgstr "Перетягніть крапку вздовж лінії, щоб ст
 msgid "Drag the edge in to see page {0} fit a phone."
 msgstr "Перетягніть край досередини, щоб побачити, як сторінка {0} вміщується на телефоні."
 
+msgid "Drag to another part"
+msgstr "Перетягніть до іншої частини"
+
 msgid "Drag to move"
 msgstr "Перетягніть, щоб перемістити"
 
@@ -14248,14 +14251,32 @@ msgstr "Перемістити «{0}»"
 msgid "Move between items"
 msgstr "Переходити між елементами"
 
+#. placeholder {0}: block.index + 1
+msgid "Move block {0}"
+msgstr "Перемістити блок {0}"
+
 msgid "Move down"
 msgstr "Перемістити вниз"
 
 msgid "Move lab toolbar"
 msgstr "Перемістити панель лабораторії"
 
+#. placeholder {0}: to + 1
+msgid "Move this block to part {0}?"
+msgstr "Перемістити цей блок до частини {0}?"
+
+msgid "Move to part after"
+msgstr "Перемістити до наступної частини"
+
+msgid "Move to part before"
+msgstr "Перемістити до попередньої частини"
+
 msgid "Move up"
 msgstr "Перемістити вгору"
+
+#. placeholder {0}: to + 1
+msgid "Moved to part {0}"
+msgstr "Переміщено до частини {0}"
 
 msgid "Multi-format publications"
 msgstr "Багатоформатні видання"
@@ -15974,6 +15995,9 @@ msgstr "У цій секції на вас нічого не чекає."
 
 msgid "Nothing waiting on you"
 msgstr "На вас нічого не чекає"
+
+msgid "Nothing was changed on this page."
+msgstr "На цій сторінці нічого не змінено."
 
 msgid "Nothing was changed. Open Details to see what went wrong, then try again."
 msgstr "Нічого не змінилося. Відкрийте «Докладніше», щоб побачити, що пішло не так, і спробуйте ще раз."
@@ -22452,6 +22476,9 @@ msgstr "Показати всю сторінку"
 msgid "Show them"
 msgstr "Показати їх"
 
+msgid "Show this page as it is saved now."
+msgstr "Показує цю сторінку такою, як її збережено зараз."
+
 msgid "Show unchanged"
 msgstr "Показати незмінене"
 
@@ -24572,6 +24599,9 @@ msgstr "Пакет створено, але не знайдено файлів �
 msgid "The bundle was built, but {assetTotal} image or media file(s) it refers to were not found and are missing from it. Pages affected (showing up to 20): {assetPageList}. Check the images on those pages, then build again."
 msgstr "Пакет створено, але не знайдено файлів зображень або медіа, на які він посилається (усього: {assetTotal}), тому в пакеті їх немає. Сторінки, яких це стосується (показано до 20): {assetPageList}. Перевірте зображення на цих сторінках і створіть пакет знову."
 
+msgid "The change could not be saved. Try again."
+msgstr "Не вдалося зберегти зміну. Спробуйте ще раз."
+
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "Перевірка позначає запис, коли щось із цього йде не так."
 
@@ -26137,6 +26167,9 @@ msgstr "Цю сторінку ще не створено, тому це стор
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Цю сторінку було змінено після того, як ви почали редагувати, тож деякі значення тепер не синхронізовано. Ваші зміни не збережено."
+
+msgid "This page was changed meanwhile. Your change was not saved."
+msgstr "Тим часом цю сторінку змінили. Вашу зміну не збережено."
 
 msgid "This page was read from an image"
 msgstr "Цю сторінку прочитано із зображення"

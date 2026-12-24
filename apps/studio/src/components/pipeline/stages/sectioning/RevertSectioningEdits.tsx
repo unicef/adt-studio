@@ -6,7 +6,11 @@ import { toast } from "sonner"
 import { api, ApiError } from "@/api/client"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
 import { CascadeResetDialog } from "../../components/CascadeResetDialog"
+
+const BUTTON = "inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed"
 
 /** A shortcut to the existing guarded restore, without a history browser. */
 export function RevertSectioningEdits({
@@ -16,6 +20,7 @@ export function RevertSectioningEdits({
   currentVersion,
   disabledReason,
   onBusyChange,
+  reasonInTooltip = false,
 }: {
   bookLabel: string
   pageId: string
@@ -23,6 +28,8 @@ export function RevertSectioningEdits({
   currentVersion: number
   disabledReason?: string
   onBusyChange: (busy: boolean) => void
+  /** One line: why there is nothing to go back to is said in the greyed button's tooltip, which the keyboard reaches too. */
+  reasonInTooltip?: boolean
 }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
@@ -77,24 +84,37 @@ export function RevertSectioningEdits({
     }
   }
 
+  const label = (
+    <>
+      {restoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5" />}
+      <Trans>Revert manual edits</Trans>
+    </>
+  )
+
   return (
     <>
       <div className="flex flex-col items-start gap-1">
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed"
-          disabled={!!unavailableReason || restoring}
-          title={unavailableReason}
-          onClick={() => setTarget(generatedVersion ?? null)}
-        >
-          {restoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5" />}
-          <Trans>Revert manual edits</Trans>
-        </button>
+        {reasonInTooltip && unavailableReason ? (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" aria-disabled className={cn(BUTTON, "cursor-not-allowed text-muted-foreground hover:bg-transparent")}>
+                  {label}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{unavailableReason}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        ) : (
+          <button type="button" className={BUTTON} disabled={!!unavailableReason || restoring} title={unavailableReason} onClick={() => setTarget(generatedVersion ?? null)}>
+            {label}
+          </button>
+        )}
         {history.isError ? (
           <button type="button" className="text-xs text-muted-foreground underline" onClick={() => void history.refetch()}>
             <Trans>Could not load saved content. Retry</Trans>
           </button>
-        ) : history.isSuccess && generatedVersion == null ? (
+        ) : !reasonInTooltip && history.isSuccess && generatedVersion == null ? (
           <p className="text-xs text-muted-foreground"><Trans>No earlier AI-generated version is available for this page.</Trans></p>
         ) : null}
       </div>
