@@ -12,6 +12,7 @@ export function hasNewPipelineScreen(step: string): boolean {
     WORKSPACE_STEPS.has(step) ||
     step === "preview" ||
     step === "publish" ||
+    step === "export" ||
     isDockSlug(step) ||
     isStepSettingsSlug(step)
   )
@@ -23,6 +24,8 @@ export function bookRoute(label: string, step = "book", ui: PipelineUi = getPipe
   if (WORKSPACE_STEPS.has(step)) return { to: "/pipeline/$label", params: { label } } as const
   if (step === "preview") return { to: "/pipeline/$label/preview", params: { label }, search: {} } as const
   if (step === "publish") return { to: "/pipeline/$label/sharing", params: { label }, search: {} } as const
+  // The Export window, over the book.
+  if (step === "export") return { to: "/pipeline/$label/export", params: { label } } as const
   return { to: "/pipeline/$label/$step", params: { label, step } } as const
 }
 

@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Scissors, BookOpen, FolderUp } from "lucide-react"
 import type { BookSummary } from "@/api/client"
@@ -45,11 +44,9 @@ export function ContributionRow({ book, locale }: ContributionRowProps) {
           <BookOpen className="size-3.5" />
           <Trans>Open part</Trans>
         </Button>
-        <Button asChild size="sm">
-          <Link to="/books/$label/$step" params={{ label: book.label, step: "export" }}>
-            <FolderUp className="size-3.5" />
-            <Trans>Export &amp; return .zip</Trans>
-          </Link>
+        <Button size="sm" onClick={() => openBook(book.label, "export")}>
+          <FolderUp className="size-3.5" />
+          <Trans>Export &amp; return .zip</Trans>
         </Button>
       </div>
     </div>

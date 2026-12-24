@@ -12,6 +12,11 @@ describe("bookRoute", () => {
     expect(bookRoute("raven", undefined, "new")).toEqual({ to: "/pipeline/$label", params: { label: "raven" } })
   })
 
+  it("opens the Export window over the book, or the classic Export page", () => {
+    expect(bookRoute("raven", "export", "new")).toEqual({ to: "/pipeline/$label/export", params: { label: "raven" } })
+    expect(bookRoute("raven", "export", "classic")).toEqual({ to: "/books/$label/$step", params: { label: "raven", step: "export" } })
+  })
+
   it("keeps the classic screen when the user picked it, or when the step has no new one", () => {
     expect(bookRoute("raven", "glossary", "classic").to).toBe("/books/$label/$step")
     expect(bookRoute("raven", "export", "new").to).toBe("/books/$label/$step")
