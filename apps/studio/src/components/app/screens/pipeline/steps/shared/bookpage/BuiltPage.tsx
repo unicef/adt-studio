@@ -12,7 +12,7 @@ import { placesIn, textAt, type Box, type TextPlace } from "./textFrames"
 
 /** The page is laid out at a small desktop window's width, so its words stay readable in the column. */
 const RENDER_WIDTH = 1024
-/** Longest a section stays on its placeholder when its frame never reports ready. */
+/** Longest a section stays on its placeholder when its pictures or fonts don't arrive. */
 const SHOW_ANYWAY_MS = 2500
 /** The preview fits its text again once its fonts are in; the frames are measured again after that. */
 const SETTLE_MS = 650
@@ -127,7 +127,9 @@ function Section({
   const { t } = useLingui()
   const frame = useRef<BookPreviewFrameHandle>(null)
   const box = useRef<HTMLDivElement>(null)
-  const [shown, setShown] = useState(false)
+  // The page whose words and pictures are in: another page stays behind the placeholder until its own are.
+  const [painted, setPainted] = useState<string | null>(null)
+  const shown = painted === pageKey
   // The places belong to the page they were read from: another page's frames are never drawn over this one.
   const [layout, setLayout] = useState<{ of: string; scale: number; left: number; places: Map<string, TextPlace> } | null>(null)
   const [over, setOver] = useState(false)
@@ -143,7 +145,16 @@ function Section({
   const latest = useRef(measure)
   latest.current = measure
   const [content, setContent] = useState(0)
-  const onContentReady = useCallback(() => setContent((count) => count + 1), [])
+  const pageNow = useRef(pageKey)
+  pageNow.current = pageKey
+  const onContentReady = useCallback(() => {
+    setContent((count) => count + 1)
+    const of = pageNow.current
+    const iframe = box.current?.querySelector("iframe")
+    void (iframe ? framePainted(iframe, SHOW_ANYWAY_MS) : Promise.resolve()).then(() => {
+      if (pageNow.current === of) setPainted(of)
+    })
+  }, [])
   useEffect(() => {
     if (content === 0) return
     latest.current()
@@ -165,15 +176,11 @@ function Section({
     // The ids change with the page and with the filters; the content has its own effect.
   }, [ids])
 
-  const onReady = useCallback(() => {
-    const iframe = box.current?.querySelector("iframe")
-    void (iframe ? framePainted(iframe) : Promise.resolve()).then(() => setShown(true))
-  }, [])
   useEffect(() => {
     if (shown) return
-    const timer = setTimeout(() => setShown(true), SHOW_ANYWAY_MS)
+    const timer = setTimeout(() => setPainted(pageKey), SHOW_ANYWAY_MS)
     return () => clearTimeout(timer)
-  }, [shown])
+  }, [shown, pageKey])
 
   const current = shown && layout?.of === pageKey ? layout : null
   const selected = useRef<HTMLSpanElement>(null)
@@ -203,7 +210,6 @@ function Section({
           html={html}
           bookLabel={label}
           renderWidth={RENDER_WIDTH}
-          onReady={onReady}
           onContentReady={onContentReady}
         />
       </div>

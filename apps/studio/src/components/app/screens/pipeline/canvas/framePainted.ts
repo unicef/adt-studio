@@ -1,8 +1,8 @@
 /**
- * Resolves when a loaded frame's pictures are decoded, its fonts are in and it has painted them (at most 600 ms, never
+ * Resolves when a loaded frame's pictures are decoded, its fonts are in and it has painted them (at most `limit` ms, never
  * rejects). A canvas frame is kept hidden until then, so its text and its picture appear together.
  */
-export function framePainted(frame: HTMLIFrameElement): Promise<void> {
+export function framePainted(frame: HTMLIFrameElement, limit = 600): Promise<void> {
   let doc: Document | null = null
   try {
     doc = frame.contentDocument
@@ -24,5 +24,5 @@ export function framePainted(frame: HTMLIFrameElement): Promise<void> {
       view.requestAnimationFrame(() => view.requestAnimationFrame(() => resolve()))
     })
   const all = Promise.all([...pictures, fonts]).then(painted)
-  return Promise.race([all, new Promise<void>((resolve) => setTimeout(resolve, 600))])
+  return Promise.race([all, new Promise<void>((resolve) => setTimeout(resolve, limit))])
 }
