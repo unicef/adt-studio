@@ -14,7 +14,7 @@ const READY_MS = 3000
 
 type State = "preparing" | "ready" | "failed"
 
-const PILL = "flex h-8 min-w-0 items-center gap-2 rounded-full px-3 text-[13px] font-semibold ring-1 ring-inset animate-in fade-in-0 duration-200 motion-reduce:animate-none"
+const PILL = "flex h-8 min-w-0 items-center gap-2 rounded-full px-3 max-[1399px]:gap-1.5 max-[1399px]:px-2 text-[13px] font-semibold ring-1 ring-inset animate-in fade-in-0 duration-200 motion-reduce:animate-none"
 
 const TONES: Record<State, string> = {
   preparing: "bg-(--bar-tint) text-(--bar-ink) ring-(--bar-line) hover:bg-(--bar-tint-hover) dark:bg-(--bar-tint-dark) dark:text-(--bar-ink-dark) dark:hover:bg-(--bar-tint-dark-hover)",
@@ -75,6 +75,8 @@ export function ExportMark({ label }: { label: string }) {
   const panel = useRef<HTMLDivElement>(null)
   const name = mark ? buildExportFormatConfig(t, { isPart: !!partInfo })[mark.format].label : ""
   const text = !mark ? "" : mark.state === "preparing" ? t`Preparing ${name}` : mark.state === "ready" ? t`${name} ready` : t`${name} failed`
+  // Beside Share, a narrow bar has room for the state only; the name is in the tooltip and the panel.
+  const short = !mark ? "" : mark.state === "preparing" ? t`Preparing…` : mark.state === "ready" ? t`Ready` : t`Failed`
   const message = error ? exportErrorText(error.message, i18n) : ""
   const failed = mark?.state === "failed"
   const interactive = failed || mark?.state === "preparing"
@@ -87,7 +89,8 @@ export function ExportMark({ label }: { label: string }) {
   const pill = mark && (
     <>
       <Icon aria-hidden className={cn("size-3.5 shrink-0", mark.state === "preparing" && "animate-spin motion-reduce:animate-none")} strokeWidth={2.25} />
-      <span className="truncate">{text}</span>
+      <span className="truncate max-[1399px]:hidden">{text}</span>
+      <span className="truncate min-[1400px]:hidden">{short}</span>
     </>
   )
 
@@ -107,7 +110,7 @@ export function ExportMark({ label }: { label: string }) {
       {mark && interactive && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <PillButton title={text} className={cn(PILL, TONES[mark.state], "outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring")}>
+            <PillButton title={text} aria-label={text} className={cn(PILL, TONES[mark.state], "outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring")}>
               {pill}
             </PillButton>
           </PopoverTrigger>

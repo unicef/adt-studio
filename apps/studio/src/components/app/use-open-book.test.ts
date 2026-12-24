@@ -19,7 +19,7 @@ describe("bookRoute", () => {
 
   it("keeps the classic screen when the user picked it, or when the step has no new one", () => {
     expect(bookRoute("raven", "glossary", "classic").to).toBe("/books/$label/$step")
-    expect(bookRoute("raven", "export", "new").to).toBe("/books/$label/$step")
+    expect(bookRoute("raven", "unknown", "new").to).toBe("/books/$label/$step")
   })
 
   it("opens sharing on the book's own screen, and on the comments when asked", () => {
