@@ -19,7 +19,7 @@ vi.mock("@/hooks/use-all-pages-pruned", () => ({ useAllPagesPruned: () => ({ all
 vi.mock("@/hooks/use-parts", () => ({ usePartInfo: () => ({ data: null, isLoading: false }) }))
 vi.mock("@/hooks/use-preview-settings-listener", () => ({ useCapturedPreviewSettings: () => undefined }))
 vi.mock("@/hooks/use-export-watcher", () => ({ useExportWatcher: () => ({ startExport: state.startExport, isPreparing: false, error: null }) }))
-vi.mock("@/hooks/use-outputs", () => ({ useOutputs: () => ({ data: { outputs: state.outputs }, isPending: !state.ready, isError: false }) }))
+vi.mock("@/hooks/use-outputs", () => ({ useOutputSummary: () => ({ isPending: false, isError: false }), useOutputs: () => ({ data: { outputs: state.outputs }, isPending: !state.ready, isError: false }) }))
 vi.mock("@/hooks/use-quizzes", () => ({ useQuizzes: () => ({ data: { quizzes: { quizzes: [{ quizId: "retained-quiz", source: "manual" }] } }, isPending: false, isError: false }) }))
 vi.mock("@/hooks/use-glossary", () => ({ useGlossary: () => ({ data: { items: [{ id: "retained-term", source: "manual" }] }, isPending: false, isError: false }) }))
 vi.mock("@/hooks/use-toc", () => ({ useToc: () => ({ data: { entries: [{ id: "toc1" }] }, isPending: false, isError: false }) }))

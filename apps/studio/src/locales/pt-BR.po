@@ -793,6 +793,7 @@ msgstr "{0} atribuídos"
 msgid "{0} audio"
 msgstr "{0} áudios"
 
+#. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(locked[0])
 msgid "{0} cannot be regenerated while imported HTML is this project's source."
 msgstr "Não é possível regenerar {0} enquanto o HTML importado for a origem deste projeto."
@@ -26930,6 +26931,9 @@ msgstr "O que é dito à IA em cada parte"
 
 msgid "What the AI wrote"
 msgstr "O que a IA escreveu"
+
+msgid "What the book has couldn't be loaded, so parts of it could be left out."
+msgstr "Não foi possível carregar o que o livro tem, então partes dele poderiam ficar de fora."
 
 msgid "What the book really says right now."
 msgstr "O que o livro realmente diz agora."

@@ -794,6 +794,7 @@ msgstr "Призначено: {0}"
 msgid "{0} audio"
 msgstr "Аудіо: {0}"
 
+#. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(locked[0])
 msgid "{0} cannot be regenerated while imported HTML is this project's source."
 msgstr "Етап «{0}» не можна згенерувати знову, доки джерелом цього проєкту є імпортований HTML."
@@ -26931,6 +26932,9 @@ msgstr "Що кажуть ШІ на кожній частині"
 
 msgid "What the AI wrote"
 msgstr "Що написав ШІ"
+
+msgid "What the book has couldn't be loaded, so parts of it could be left out."
+msgstr "Не вдалося завантажити вміст книги, тому її частини могли б не потрапити до експорту."
 
 msgid "What the book really says right now."
 msgstr "Що книга справді каже зараз."

@@ -4,7 +4,10 @@ import { createPersistentStore } from "@/hooks/create-persistent-store"
 import { useExportWatcher, type ExportWatcherValue } from "@/hooks/use-export-watcher"
 import { useAllProjectFeatures, type ExportFeatureToggles } from "@/hooks/use-export-features"
 import { useCapturedPreviewSettings } from "@/hooks/use-preview-settings-listener"
+import { useBook } from "@/hooks/use-books"
+import { useBookConfig } from "@/hooks/use-book-config"
 import { usePartInfo } from "@/hooks/use-parts"
+import { useExportLanguages } from "@/components/pipeline/stages/export/ExportDialog"
 import {
   buildExportFormatConfig,
   type ExportFormat,
@@ -15,6 +18,8 @@ interface LastExport {
   format: ExportFormat
   toggles: ExportFeatureToggles
   languageOrder: string[] | null
+  /** The languages the book had when the order was chosen. */
+  knownLanguages?: string[]
 }
 
 const DEFAULT_TOGGLES: ExportFeatureToggles = {
@@ -39,6 +44,10 @@ export interface ExportFlow {
   setToggle: (feature: keyof ExportFeatureToggles, value: boolean) => void
   languageOrder: string[] | null
   setLanguageOrder: (order: string[] | null) => void
+  /** False while it isn't known what the book has: exporting then would leave it out without a word. */
+  ready: boolean
+  loadFailed: boolean
+  retryLoad: () => void
   start: (format?: ExportFormat) => void
   watcher: ExportWatcherValue
 }
@@ -48,22 +57,36 @@ export function useExportFlow(label: string): ExportFlow {
   const watcher = useExportWatcher()
   const { data: partInfo } = usePartInfo(label)
   const isPart = !!partInfo
-  const available = useAllProjectFeatures(label).toggleable
+  const project = useAllProjectFeatures(label)
+  const available = project.toggleable
+  const book = useBook(label)
+  const config = useBookConfig(label)
+  const languages = useExportLanguages(label)
   const capturedSettings = useCapturedPreviewSettings(label)
   const [saved, setSaved] = lastExports.use()
   const last = saved[label] ?? null
 
   const [format, setFormat] = useState<ExportFormat>(last?.format ?? "adt")
   const [toggles, setToggles] = useState<ExportFeatureToggles>(last?.toggles ?? DEFAULT_TOGGLES)
-  const [languageOrder, setLanguageOrder] = useState<string[] | null>(last?.languageOrder ?? null)
+  const [chosen, setChosen] = useState<{ order: string[]; known: readonly string[] } | null>(
+    last?.languageOrder ? { order: last.languageOrder, known: last.knownLanguages ?? last.languageOrder } : null,
+  )
+  // A language the book got after the choice was made was never left out by anyone.
+  const languageOrder = chosen && [...chosen.order, ...languages.filter((lang) => !chosen.order.includes(lang) && !chosen.known.includes(lang))]
+  const setLanguageOrder = (order: string[] | null) => setChosen(order && { order, known: languages })
+  // The project archive is the whole book: nothing is chosen, so nothing has to be known first.
+  const needed = [book, config]
+  const ready = format === "project" || (project.isReady && needed.every((query) => !query.isPending && !query.isError))
+  const loadFailed = !ready && (project.failed || needed.some((query) => query.isError))
 
   useEffect(() => {
     if (isPart && !last) setFormat("project")
   }, [isPart, last])
 
-  const start = (chosen: ExportFormat = format) => {
+  const start = (chosenFormat: ExportFormat = format) => {
+    if (!ready) return
     const features =
-      chosen === "project"
+      chosenFormat === "project"
         ? undefined
         : {
             glossary: toggles.glossary && available.glossary,
@@ -72,9 +95,9 @@ export function useExportFlow(label: string): ExportFlow {
             signLanguage: toggles.signLanguage && available.signLanguage,
             languages: languageOrder ?? undefined,
           }
-    watcher.startExport(chosen, features, chosen === "project" ? undefined : capturedSettings)
-    setFormat(chosen)
-    setSaved((current) => ({ ...current, [label]: { format: chosen, toggles, languageOrder } }))
+    watcher.startExport(chosenFormat, features, chosenFormat === "project" ? undefined : capturedSettings)
+    setFormat(chosenFormat)
+    setSaved((current) => ({ ...current, [label]: { format: chosenFormat, toggles, languageOrder, knownLanguages: languages } }))
   }
 
   return {
@@ -86,6 +109,12 @@ export function useExportFlow(label: string): ExportFlow {
     setToggle: (feature, value) => setToggles((current) => ({ ...current, [feature]: value })),
     languageOrder,
     setLanguageOrder,
+    ready,
+    loadFailed,
+    retryLoad: () => {
+      project.retry()
+      for (const query of needed) if (query.isError) void query.refetch()
+    },
     start,
     watcher,
   }

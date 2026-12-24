@@ -1,4 +1,4 @@
-import { useOutputs } from "./use-outputs"
+import { useOutputs, useOutputSummary } from "./use-outputs"
 import { useQuizzes } from "./use-quizzes"
 import { useGlossary } from "./use-glossary"
 import { useToc } from "./use-toc"
@@ -21,6 +21,10 @@ export interface AvailableExportFeatures {
 
 export interface AllProjectFeatures {
   isReady: boolean
+  /** One of them couldn't be loaded: what the book has isn't known. */
+  failed: boolean
+  /** Loads again what failed. */
+  retry: () => void
   toggleable: AvailableExportFeatures
   present: {
     captions: boolean
@@ -31,6 +35,8 @@ export interface AllProjectFeatures {
 
 export function useAllProjectFeatures(bookLabel: string): AllProjectFeatures {
   const outputs = useOutputs(bookLabel)
+  // The outputs wait for their summary: with it failed they never start, and never fail.
+  const summary = useOutputSummary(bookLabel)
   const quizzes = useQuizzes(bookLabel)
   const glossary = useGlossary(bookLabel)
   const toc = useToc(bookLabel)
@@ -42,8 +48,14 @@ export function useAllProjectFeatures(bookLabel: string): AllProjectFeatures {
     outputs.data?.outputs.some((output) => output.identity.kind === kind && output.usable) ?? false
   const hasAssignedVideos = signLanguageData?.videos?.some((v) => v.sectionId !== null) ?? false
 
+  const queries = [summary, outputs, quizzes, glossary, toc, signLanguage]
+
   return {
-    isReady: [outputs, quizzes, glossary, toc, signLanguage].every((query) => !query.isPending && !query.isError),
+    isReady: queries.every((query) => !query.isPending && !query.isError),
+    failed: queries.some((query) => query.isError),
+    retry: () => {
+      for (const query of queries) if (query.isError) void query.refetch()
+    },
     toggleable: {
       glossary: glossary.data?.items.some((item) => !item.pruned) ?? false,
       readAloud: hasOutput("audio"),

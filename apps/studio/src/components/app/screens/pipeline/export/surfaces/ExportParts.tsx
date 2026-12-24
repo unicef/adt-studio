@@ -161,12 +161,13 @@ export function AccentButton({
 
 export function ExportGoButton({ flow, onDone, className }: { flow: ExportFlow; onDone?: () => void; className?: string }) {
   const meta = useFormatMeta(flow, flow.format)
-  const busy = flow.watcher.isPreparing
+  const loading = !flow.ready && !flow.loadFailed
+  const busy = flow.watcher.isPreparing || loading
   const failed = flow.watcher.error?.format === flow.format
   const Icon = meta.icon
   return (
     <AccentButton
-      disabled={busy}
+      disabled={busy || !flow.ready}
       aria-busy={busy || undefined}
       onClick={() => {
         flow.start()
@@ -175,7 +176,7 @@ export function ExportGoButton({ flow, onDone, className }: { flow: ExportFlow; 
       className={className}
       icon={busy ? <Loader2 className="size-4 animate-spin" /> : <Icon className="size-4" />}
     >
-      {busy ? <Trans>Preparing…</Trans> : failed ? <Trans>Try again</Trans> : <Trans>Export</Trans>}
+      {loading ? <Trans>Loading export...</Trans> : busy ? <Trans>Preparing…</Trans> : failed ? <Trans>Try again</Trans> : <Trans>Export</Trans>}
       <span className="font-mono text-[11px] font-medium opacity-75">{meta.ext}</span>
     </AccentButton>
   )

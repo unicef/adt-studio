@@ -125,6 +125,13 @@ export function ExportSteps({ flow, label, onClose }: { flow: ExportFlow; label:
               <span title={failed} className="line-clamp-2 leading-snug text-red-700 dark:text-red-300">
                 {failed}
               </span>
+            ) : flow.loadFailed ? (
+              <span role="alert" className="flex items-center gap-2 leading-snug text-red-700 dark:text-red-300">
+                <Trans>What the book has couldn't be loaded, so parts of it could be left out.</Trans>
+                <button type="button" onClick={flow.retryLoad} className="shrink-0 rounded font-semibold underline outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Trans>Retry</Trans>
+                </button>
+              </span>
             ) : (
               <span className="truncate">
                 <Trans>Your choices are remembered when you export</Trans>
