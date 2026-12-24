@@ -31,6 +31,8 @@ export interface ExportWatcherValue {
   isPreparing: boolean
   preparingFormat: ExportFormat | null
   error: ExportError | null
+  /** The last export whose file was saved: a new object for each. Not set when the person cancels the save dialog. */
+  saved: { format: ExportFormat } | null
   retry: () => void
 }
 
@@ -48,6 +50,7 @@ export function useExportWatcherSetup(label: string): ExportWatcherValue {
   const [pendingExport, setPendingExport] = useState<PendingExport | null>(null)
   const [downloadingFormat, setDownloadingFormat] = useState<ExportFormat | null>(null)
   const [error, setError] = useState<ExportError | null>(null)
+  const [saved, setSaved] = useState<{ format: ExportFormat } | null>(null)
   const [lastRequest, setLastRequest] = useState<{
     format: ExportFormat
     features?: ExportFeatureToggles
@@ -59,12 +62,16 @@ export function useExportWatcherSetup(label: string): ExportWatcherValue {
     setPendingExport(null)
     setDownloadingFormat(null)
     setError(null)
+    setSaved(null)
     setLastRequest(null)
   }, [label])
 
   const runDownload = (format: ExportFormat) => {
     setDownloadingFormat(format)
     triggerExportDownload(label, format, i18n, () => setDownloadingFormat(null))
+      .then((done) => {
+        if (done) setSaved({ format })
+      })
       .catch((err) => {
         setError({ format, message: err instanceof Error ? err.message : String(err) })
       })
@@ -140,15 +147,17 @@ export function useExportWatcherSetup(label: string): ExportWatcherValue {
       prepareMutation.isPending || pendingExport !== null || downloadingFormat !== null,
     preparingFormat,
     error,
+    saved,
   }
 }
 
+/** False when the person cancelled the save dialog. */
 async function triggerExportDownload(
   label: string,
   format: ExportFormat,
   i18n: I18n,
   onBeforeSaveDialog?: () => void,
-): Promise<void> {
+): Promise<boolean> {
   let blob: Blob | null
 
   if (format === "project") {
@@ -168,7 +177,7 @@ async function triggerExportDownload(
   if (!blob) {
     // Browser mode — direct download already triggered
     onBeforeSaveDialog?.()
-    return
+    return true
   }
 
   /* eslint-disable lingui/no-unlocalized-strings */
@@ -188,7 +197,7 @@ async function triggerExportDownload(
   if (isElectron() && window.api?.saveFile) {
     const buf = await blob.arrayBuffer()
     onBeforeSaveDialog?.()
-    await window.api.saveFile({ defaultPath, filters }, new Uint8Array(buf))
-    return
+    return (await window.api.saveFile({ defaultPath, filters }, new Uint8Array(buf))) !== null
   }
+  return true
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { RotateCcw } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -14,25 +14,14 @@ export function ExportProgressRing({ label }: { label: string }) {
   const { t } = useLingui()
   const { data: partInfo } = usePartInfo(label)
   const formats = buildExportFormatConfig(t, { isPart: !!partInfo })
-  const { isPreparing, preparingFormat, error, retry } = useExportWatcher()
+  const { isPreparing, preparingFormat, error, saved, retry } = useExportWatcher()
   const [finished, setFinished] = useState<ExportFormat | null>(null)
-  const running = useRef<ExportFormat | null>(null)
 
+  // Ready only once the file is saved: the save dialog can still be cancelled.
+  useEffect(() => setFinished(saved?.format ?? null), [saved])
   useEffect(() => {
-    if (isPreparing) {
-      running.current = preparingFormat
-      setFinished(null)
-      return
-    }
-    const last = running.current
-    running.current = null
-    if (!last || error) return
-    setFinished(last)
-  }, [isPreparing, preparingFormat, error])
-
-  useEffect(() => {
-    if (error) setFinished(null)
-  }, [error])
+    if (isPreparing || error) setFinished(null)
+  }, [isPreparing, error])
 
   useEffect(() => {
     if (!finished) return
