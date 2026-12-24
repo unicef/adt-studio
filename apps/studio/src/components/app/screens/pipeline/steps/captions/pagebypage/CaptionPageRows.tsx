@@ -9,9 +9,10 @@ import { useReportSave } from "../../shared/results/SaveTick"
 import type { StageReview } from "../../shared/review/useStageReview"
 import { CaptionsVersionPicker } from "../CaptionsVersionPicker"
 import { useCaptionsPageData } from "../page/useCaptionsPageData"
-import type { PicturePage } from "./bookPictures"
+import type { Picture, PicturePage } from "./bookPictures"
 import { CaptionRow, type CaptionRowProps } from "./CaptionRow"
 import { pictureKey } from "./pictureKey"
+import { PicturesBySection } from "./PicturesBySection"
 
 interface CaptionPageRowsProps {
   label: string
@@ -65,6 +66,39 @@ export function CaptionPageRows({ label, hex, of, at, review, wordsFor, running,
   const shown = new Set(at.group?.items.map((item) => item.key))
   const pictures = of.pictures.filter((picture) => shown.has(pictureKey(pageId, picture.id)))
   const now = new Map(edits.items.map((entry) => [entry.imageId, entry]))
+  const renderPicture = (picture: Picture) => {
+    const entry = now.get(picture.id)
+    const decorative = entry?.decorative === true
+    const missing = !decorative && !entry?.caption.trim()
+    const key = pictureKey(pageId, picture.id)
+    return (
+      <CaptionRow
+        key={key}
+        label={label}
+        rowKey={key}
+        picture={picture}
+        caption={entry?.caption ?? ""}
+        decorative={decorative}
+        edited={entry?.source === "manual"}
+        count={of.pictures.length}
+        pageNumber={pageNumber}
+        selected={at.selectedKey === key}
+        onSelect={at.select}
+        review={review}
+        words={wordsFor(reasonOf(picture.output, missing), picture.output?.manual ?? entry?.source === "manual", failed)}
+        waiting={running && missing}
+        save={lastId !== picture.id ? undefined : failedNow ? "failed" : savingNow ? "saving" : lastChange ? "saved" : undefined}
+        onCaption={onCaption}
+        onDecorative={onDecorative}
+        onUndo={onUndo}
+        onRetry={onRetry}
+        onLarger={onLarger}
+        locked={locked}
+        lockedReason={t`Wait for ${getStageLabelI18n("captions")} to finish.`}
+        describeMissing={describeMissing}
+      />
+    )
+  }
   return (
     <>
       {at.headerSlot &&
@@ -97,39 +131,7 @@ export function CaptionPageRows({ label, hex, of, at, review, wordsFor, running,
           <Trans>No pictures on this page match.</Trans>
         </p>
       ) : (
-        pictures.map((picture) => {
-          const entry = now.get(picture.id)
-          const decorative = entry?.decorative === true
-          const missing = !decorative && !entry?.caption.trim()
-          const key = pictureKey(pageId, picture.id)
-          return (
-            <CaptionRow
-              key={key}
-              label={label}
-              rowKey={key}
-              picture={picture}
-              caption={entry?.caption ?? ""}
-              decorative={decorative}
-              edited={entry?.source === "manual"}
-              count={of.pictures.length}
-              pageNumber={pageNumber}
-              selected={at.selectedKey === key}
-              onSelect={at.select}
-              review={review}
-              words={wordsFor(reasonOf(picture.output, missing), picture.output?.manual ?? entry?.source === "manual", failed)}
-              waiting={running && missing}
-              save={lastId !== picture.id ? undefined : failedNow ? "failed" : savingNow ? "saving" : lastChange ? "saved" : undefined}
-              onCaption={onCaption}
-              onDecorative={onDecorative}
-              onUndo={onUndo}
-              onRetry={onRetry}
-              onLarger={onLarger}
-              locked={locked}
-              lockedReason={t`Wait for ${getStageLabelI18n("captions")} to finish.`}
-              describeMissing={describeMissing}
-            />
-          )
-        })
+        <PicturesBySection page={page} pictures={pictures} all={of.pictures} selectedKey={at.selectedKey} renderPicture={renderPicture} />
       )}
     </>
   )

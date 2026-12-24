@@ -517,6 +517,7 @@ msgstr "{0, plural, one {# picture to decide on this page} other {# pictures to 
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 
+#. placeholder {0}: here.length
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: part.pictures
 msgid "{0, plural, one {# picture} other {# pictures}}"
@@ -15528,6 +15529,9 @@ msgstr "No picture is marked decorative."
 msgid "No pictures"
 msgstr "No pictures"
 
+msgid "No pictures in this section match."
+msgstr "No pictures in this section match."
+
 msgid "No pictures on this page match."
 msgstr "No pictures on this page match."
 
@@ -24994,6 +24998,9 @@ msgstr "The AI writes the simpler text that is missing or out of date."
 msgid "The AI wrote no titles for the {partsText}."
 msgstr "The AI wrote no titles for the {partsText}."
 
+msgid "The AI's own words, from when this section was built."
+msgstr "The AI's own words, from when this section was built."
+
 msgid "The answers now show next to each picture while you check them. You still decide."
 msgstr "The answers now show next to each picture while you check them. You still decide."
 
@@ -29042,6 +29049,9 @@ msgstr "Why it could be this one:"
 
 msgid "Why it's worth checking"
 msgstr "Why it's worth checking"
+
+msgid "Why the AI built it this way"
+msgstr "Why the AI built it this way"
 
 msgid "Why this question"
 msgstr "Why this question"

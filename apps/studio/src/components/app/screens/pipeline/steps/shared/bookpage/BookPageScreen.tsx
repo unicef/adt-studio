@@ -54,7 +54,7 @@ export interface BookPageGroup extends WordListPage {
   items: readonly PageItem[]
   /** Beside its name over its texts, when that isn't `sub` ("3 sections"). */
   about?: string
-  /** Its items are whole sections, by their place on the page. */
+  /** The names of its sections, by their place on the page; with ids, its items are the sections. */
   whole?: ReadonlyMap<number, WholeSection>
 }
 

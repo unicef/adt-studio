@@ -90,3 +90,16 @@ it("opens an activity to change or to try it, unless another one has unsaved ste
   expect(screen.getByText(/activity in section 2 first/)).toBeTruthy()
   state.session = null
 })
+
+it("says why the AI built the section this way, and folds it", () => {
+  show()
+  expect(screen.queryByText("Why the AI built it this way")).toBeNull()
+  cleanup()
+  ;(state.page as { rendering: { sections: Record<string, unknown>[] } }).rendering.sections[0].reasoning = "One question with six boxes."
+  show()
+  const fold = screen.getByRole("button", { name: "Why the AI built it this way" })
+  expect(screen.getByText("One question with six boxes.").closest("[hidden]")).toBeNull()
+  fireEvent.click(fold)
+  expect(fold.getAttribute("aria-expanded")).toBe("false")
+  expect(screen.getByText("One question with six boxes.").closest("[hidden]")).toBeTruthy()
+})

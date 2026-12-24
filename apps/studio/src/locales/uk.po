@@ -518,6 +518,7 @@ msgstr "{0, plural, one {# зображення на цій сторінці т�
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr "{0, plural, one {# зображення треба вирішити} few {# зображення треба вирішити} many {# зображень треба вирішити} other {# зображення треба вирішити}}"
 
+#. placeholder {0}: here.length
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: part.pictures
 msgid "{0, plural, one {# picture} other {# pictures}}"
@@ -15529,6 +15530,9 @@ msgstr "Жодне зображення не позначено як декор�
 msgid "No pictures"
 msgstr "Зображень немає"
 
+msgid "No pictures in this section match."
+msgstr "У цій секції немає відповідних зображень."
+
 msgid "No pictures on this page match."
 msgstr "На цій сторінці немає відповідних зображень."
 
@@ -24995,6 +24999,9 @@ msgstr "ШІ пише простіший текст, якого бракує а�
 msgid "The AI wrote no titles for the {partsText}."
 msgstr "ШІ не написав заголовків для {partsText}."
 
+msgid "The AI's own words, from when this section was built."
+msgstr "Власні слова ШІ з моменту, коли цю секцію створено."
+
 msgid "The answers now show next to each picture while you check them. You still decide."
 msgstr "Відповіді тепер показуються поруч із кожним зображенням, поки ви їх перевіряєте. Рішення все одно за вами."
 
@@ -29043,6 +29050,9 @@ msgstr "Чому може підійти цей варіант:"
 
 msgid "Why it's worth checking"
 msgstr "Чому це варто перевірити"
+
+msgid "Why the AI built it this way"
+msgstr "Чому ШІ створив її так"
 
 msgid "Why this question"
 msgstr "Чому це запитання"

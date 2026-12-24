@@ -146,6 +146,12 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
             },
     }
   }
+  /** On a page with several sections each one says which it is, as beside its pictures. */
+  const sectionNames = (page: PicturePage["page"]) => {
+    const inBook = page.sections.filter((section) => !section.isPruned)
+    if (inBook.length < 2) return undefined
+    return new Map(inBook.map((section) => [section.sectionIndex, { id: null, name: t`Section ${section.sectionIndex + 1}`, missing: false }]))
+  }
   const groupOf = (of: PicturePage, pictures: readonly Picture[], count: number): BookPageGroup => {
     const number = of.page.pageNumber
     const all = of.pictures.map((picture) => itemOf(of, picture))
@@ -166,6 +172,7 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
         }),
       ],
       items: all.filter((item) => items.has(item.key)),
+      whole: sectionNames(of.page),
     }
   }
   const groups = loading ? null : shownPages.map((of) => groupOf(of, shownOn(of), countOn(of)))

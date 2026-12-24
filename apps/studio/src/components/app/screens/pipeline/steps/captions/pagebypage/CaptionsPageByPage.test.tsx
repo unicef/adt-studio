@@ -29,7 +29,7 @@ const { CaptionsPageByPage } = await import("./CaptionsPageByPage")
 
 const output = (id: string, more = {}) => ({ identity: { kind: "caption", id }, signature: "s", contentHash: "c", usable: true, current: true, protected: false, manual: false, excluded: false, missing: false, updateNeeded: false, warnings: [], pageIds: [id.slice(0, 5)], sectionIds: [], ...more })
 const caption = (imageId: string, text: string, more = {}) => ({ imageId, reasoning: "", caption: text, ...more })
-const page = (n: number, captionCount: number, more = {}) => ({ pageId: `pg00${n}`, pageNumber: n, captionCount, uncaptionedCount: 0, decorativeCount: 0, editedCaptionCount: 0, ...more })
+const page = (n: number, captionCount: number, more = {}) => ({ pageId: `pg00${n}`, pageNumber: n, captionCount, uncaptionedCount: 0, decorativeCount: 0, editedCaptionCount: 0, sections: [], ...more })
 let captions: Record<string, unknown[]>
 
 beforeEach(() => {

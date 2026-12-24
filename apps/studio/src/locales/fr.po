@@ -519,6 +519,7 @@ msgstr "{0, plural, one {# image à décider sur cette page} other {# images à 
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr "{0, plural, one {# image à décider} other {# images à décider}}"
 
+#. placeholder {0}: here.length
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: part.pictures
 msgid "{0, plural, one {# picture} other {# pictures}}"
@@ -15530,6 +15531,9 @@ msgstr "Aucune image n'est marquée décorative."
 msgid "No pictures"
 msgstr "Aucune image"
 
+msgid "No pictures in this section match."
+msgstr "Aucune image de cette section ne correspond."
+
 msgid "No pictures on this page match."
 msgstr "Aucune image de cette page ne correspond."
 
@@ -24996,6 +25000,9 @@ msgstr "L'IA écrit le texte simplifié qui manque ou n'est plus à jour."
 msgid "The AI wrote no titles for the {partsText}."
 msgstr "L'IA n'a écrit aucun titre pour les {partsText}."
 
+msgid "The AI's own words, from when this section was built."
+msgstr "Les mots de l’IA elle-même, au moment où cette section a été construite."
+
 msgid "The answers now show next to each picture while you check them. You still decide."
 msgstr "Les réponses s'affichent maintenant à côté de chaque image pendant que vous les vérifiez. C'est toujours vous qui décidez."
 
@@ -29044,6 +29051,9 @@ msgstr "Pourquoi ce pourrait être celle-ci :"
 
 msgid "Why it's worth checking"
 msgstr "Pourquoi elle vaut la peine d'être vérifiée"
+
+msgid "Why the AI built it this way"
+msgstr "Pourquoi l’IA l’a construite ainsi"
 
 msgid "Why this question"
 msgstr "Pourquoi cette question"

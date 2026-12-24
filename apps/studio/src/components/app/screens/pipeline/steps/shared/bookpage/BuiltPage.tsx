@@ -27,9 +27,10 @@ export interface FrameBadge {
   decorative: boolean
 }
 
-/** A step about whole sections: each one is picked as a whole, and says its name. */
+/** A section that says its name on the page. In a step about whole sections it is also picked as a whole. */
 export interface WholeSection {
-  id: string
+  /** null: only its name shows, and the pictures or texts on it are what is picked. */
+  id: string | null
   name: string
   /** It still needs something: the name has the dashed circle. */
   missing: boolean
@@ -238,7 +239,7 @@ function Section({
     if (selectedHere && selected.current) reveal(selected.current)
     // Another place of the word in the same text is brought into view too, once it is measured.
   }, [selectedHere, selectedId, current?.word, reveal])
-  const wholeSelected = !!whole && whole.id === selectedId
+  const wholeSelected = !!whole?.id && whole.id === selectedId
   useEffect(() => {
     if (wholeSelected && shown && box.current) reveal(box.current)
   }, [wholeSelected, shown, reveal])
@@ -270,7 +271,7 @@ function Section({
       </div>
       {whole && (
         // The section's name is on the right too, where the keyboard picks it.
-        <div aria-hidden data-section-frame={wholeSelected ? "selected" : "plain"} onClick={() => onPick(whole.id)} className={cn("absolute inset-0 z-[5] cursor-pointer rounded-[4px]", wholeSelected && "border-[2.5px] border-[color:var(--step-ink-on-paper)]")}>
+        <div aria-hidden data-section-frame={wholeSelected ? "selected" : "plain"} onClick={whole.id ? () => onPick(whole.id!) : undefined} className={cn("absolute inset-0 z-[5] rounded-[4px]", whole.id ? "cursor-pointer" : "pointer-events-none", wholeSelected && "border-[2.5px] border-[color:var(--step-ink-on-paper)]")}>
           <span className={cn("absolute top-1.5 right-1.5 flex h-6 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-semibold text-white", wholeSelected ? "bg-[color:var(--step-ink-on-paper)]" : "bg-zinc-800/85")}>
             {whole.missing && <CircleDashed className="size-3.5" />}
             {whole.name}

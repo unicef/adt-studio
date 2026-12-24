@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { File, Image, ImagePlus, Images, ListChecks, Pencil, Play, RefreshCw, Square, TriangleAlert, Type, type LucideIcon } from "lucide-react"
+import { ChevronDown, File, Image, ImagePlus, Images, ListChecks, Pencil, Play, RefreshCw, Square, TriangleAlert, Type, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -186,6 +186,28 @@ function ActivityCard({ sectionIndex, built }: { sectionIndex: number; built: bo
   )
 }
 
+/** What the AI said when it built the section (develop's "Render Reasoning"). */
+function WhyBuilt({ reasoning }: { reasoning: string }) {
+  const id = useId()
+  const [open, setOpen] = useState(true)
+  return (
+    <div className="flex flex-col gap-2 border-t pt-3">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="-mx-1 flex h-8 items-center gap-1.5 rounded px-1 text-left text-[13px] font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />
+        <Trans>Why the AI built it this way</Trans>
+      </button>
+      <div id={id} hidden={!open} className={cn("flex-col gap-2", open && "flex")}>
+        <p dir="auto" className="rounded-xl border border-[color-mix(in_oklab,var(--chrome-hex)_25%,var(--border))] bg-[color-mix(in_oklab,var(--chrome-hex)_6%,var(--card))] px-3 py-2.5 text-[12.5px] leading-[18px] break-words whitespace-pre-wrap text-foreground/85">
+          {reasoning}
+        </p>
+        <p className="text-[12px] text-muted-foreground">
+          <Trans>The AI's own words, from when this section was built.</Trans>
+        </p>
+      </div>
+    </div>
+  )
+}
+
 /** The Human tab with no element picked: the settings of the current section. `fallback` when the page has none. */
 export function SectionPanel({ label, fallback }: { label: string; fallback: ReactNode }) {
   const { t } = useLingui()
@@ -307,6 +329,8 @@ export function SectionPanel({ label, fallback }: { label: string; fallback: Rea
       <p className="text-[12px] text-muted-foreground">
         <Trans>Or click text or an image on the page.</Trans>
       </p>
+
+      {built?.reasoning?.trim() && <WhyBuilt reasoning={built.reasoning.trim()} />}
     </div>
   )
 }
