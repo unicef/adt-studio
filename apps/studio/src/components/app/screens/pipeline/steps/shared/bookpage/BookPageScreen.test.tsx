@@ -12,6 +12,7 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
   useLingui: () => ({ i18n: { locale: "en" }, t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "") }),
 }))
+vi.mock("./CatalogNotices", () => ({ CatalogNotices: () => null }))
 vi.mock("./BuiltPage", () => ({ BuiltPage: (props: unknown) => { state.built = props; return null } }))
 vi.mock("./PageWordList", () => ({
   PageWordList: ({ pages, active, onGo }: { pages: { key: string; title: string }[]; active: string; onGo: (key: string) => void }) => (

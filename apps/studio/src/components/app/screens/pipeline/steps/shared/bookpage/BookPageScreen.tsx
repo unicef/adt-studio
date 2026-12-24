@@ -20,6 +20,7 @@ import { bookPageVars, dockRoom, STEP_INK_VARS } from "./columns"
 import { StepButton } from "./PageHead"
 import { BuiltPage, type FrameBadge, type FrameTone } from "./BuiltPage"
 import { NeedYou, type NeedYouCopy, type NeedYouRow } from "./NeedYou"
+import { CatalogNotices } from "./CatalogNotices"
 import { PageWordList, type WordListPage } from "./PageWordList"
 
 /** One item of a page: a text, a clip or a picture. */
@@ -248,6 +249,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
               ) : (
                 <div className="mx-2 mb-3 flex min-h-40 shrink items-center justify-center rounded-lg border border-dashed px-8 text-center text-[13.5px] text-balance text-muted-foreground">{group ? def.noPage : null}</div>
               )}
+              <CatalogNotices label={label} stage={def.stage} />
               {def.review.ready && <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.review} copy={def.copy} unfinished={unfinished} />}
             </>
           )}
