@@ -764,6 +764,10 @@ msgstr "{0, plural, one {The AI thinks # picture should come back} other {The AI
 msgid "{0, plural, one {The page has nothing to group.} other {The # pages have nothing to group.}}"
 msgstr "{0, plural, one {The page has nothing to group.} other {The # pages have nothing to group.}}"
 
+#. placeholder {0}: counts.total
+msgid "{0, plural, one {The reviewed translation is acceptable} other {All # reviewed translations are acceptable}}"
+msgstr "{0, plural, one {The reviewed translation is acceptable} other {All # reviewed translations are acceptable}}"
+
 #. placeholder {0}: session.back
 #. placeholder {1}: session.kept
 msgid "{0, plural, one {You brought back # picture} other {You brought back # pictures}}, {1, plural, one {# stays out} other {# stay out}}."
@@ -1789,6 +1793,9 @@ msgstr "{inheritCount, plural, one {# task inherits it} other {# tasks inherit i
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# in progress} other {# in progress}}"
 
+msgid "{issueCount, plural, one {# issue} other {# issues}}"
+msgstr "{issueCount, plural, one {# issue} other {# issues}}"
+
 msgid "{issueCount, plural, one {# problem} other {# problems}} · {reviewCount, plural, one {# to check} other {# to check}}"
 msgstr "{issueCount, plural, one {# problem} other {# problems}} · {reviewCount, plural, one {# to check} other {# to check}}"
 
@@ -2040,6 +2047,9 @@ msgstr "{needPictures, plural, one {# picture needs you} other {# pictures need 
 
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} flagged"
+
+msgid "{needTexts, plural, one {# text needs attention} other {# texts need attention}}"
+msgstr "{needTexts, plural, one {# text needs attention} other {# texts need attention}}"
 
 msgid "{needTexts, plural, one {# text needs you} other {# texts need you}}"
 msgstr "{needTexts, plural, one {# text needs you} other {# texts need you}}"
@@ -11486,6 +11496,9 @@ msgstr "Hide layer"
 msgid "Hide probably right"
 msgstr "Hide probably right"
 
+msgid "Hide reason"
+msgstr "Hide reason"
+
 msgid "Hide reviewer comments"
 msgstr "Hide reviewer comments"
 
@@ -20844,7 +20857,9 @@ msgstr "Review areas with the most items marked as needing changes in this sessi
 msgid "Review complete: {0} acceptable, {1} need attention, {2} pending save."
 msgstr "Review complete: {0} acceptable, {1} need attention, {2} pending save."
 
+#. placeholder {0}: counts.acceptable
 #. placeholder {0}: reviewCounts.acceptable
+#. placeholder {1}: counts.needsAttention
 #. placeholder {1}: reviewCounts.needsAttention
 msgid "Review complete: {0} acceptable, {1} need attention."
 msgstr "Review complete: {0} acceptable, {1} need attention."
@@ -20982,6 +20997,9 @@ msgstr "Reviewer validation summary"
 
 msgid "Reviewing translations"
 msgstr "Reviewing translations"
+
+msgid "Reviewing translations…"
+msgstr "Reviewing translations…"
 
 msgid "Reviewing..."
 msgstr "Reviewing..."
@@ -22844,6 +22862,9 @@ msgstr "Show progress"
 msgid "Show questions"
 msgstr "Show questions"
 
+msgid "Show reason"
+msgstr "Show reason"
+
 msgid "Show review rationale"
 msgstr "Show review rationale"
 
@@ -24188,6 +24209,9 @@ msgstr "Suggested translation"
 
 msgid "Suggestion applied"
 msgstr "Suggestion applied"
+
+msgid "Suggestion applied and saved on page {appliedPage}. Review again to check it."
+msgstr "Suggestion applied and saved on page {appliedPage}. Review again to check it."
 
 msgid "Suggestion applied and saved. Review again to check it."
 msgstr "Suggestion applied and saved. Review again to check it."

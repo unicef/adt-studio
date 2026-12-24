@@ -766,6 +766,10 @@ msgstr "{0, plural, one {L'IA pense que # image devrait revenir} other {L'IA pen
 msgid "{0, plural, one {The page has nothing to group.} other {The # pages have nothing to group.}}"
 msgstr "{0, plural, one {La page n'a rien à regrouper.} other {Les # pages n'ont rien à regrouper.}}"
 
+#. placeholder {0}: counts.total
+msgid "{0, plural, one {The reviewed translation is acceptable} other {All # reviewed translations are acceptable}}"
+msgstr "{0, plural, one {La traduction vérifiée est acceptable} other {Les # traductions vérifiées sont acceptables}}"
+
 #. placeholder {0}: session.back
 #. placeholder {1}: session.kept
 msgid "{0, plural, one {You brought back # picture} other {You brought back # pictures}}, {1, plural, one {# stays out} other {# stay out}}."
@@ -1791,6 +1795,9 @@ msgstr "{inheritCount, plural, one {# tâche en hérite} other {# tâches en hé
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# en cours} other {# en cours}}"
 
+msgid "{issueCount, plural, one {# issue} other {# issues}}"
+msgstr "{issueCount, plural, one {# problème} other {# problèmes}}"
+
 msgid "{issueCount, plural, one {# problem} other {# problems}} · {reviewCount, plural, one {# to check} other {# to check}}"
 msgstr "{issueCount, plural, one {# problème} other {# problèmes}} · {reviewCount, plural, one {# à vérifier} other {# à vérifier}}"
 
@@ -2042,6 +2049,9 @@ msgstr "{needPictures, plural, one {# image requiert votre attention} other {# i
 
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} signalés"
+
+msgid "{needTexts, plural, one {# text needs attention} other {# texts need attention}}"
+msgstr "{needTexts, plural, one {# texte demande votre attention} other {# textes demandent votre attention}}"
 
 msgid "{needTexts, plural, one {# text needs you} other {# texts need you}}"
 msgstr "{needTexts, plural, one {# texte requiert votre attention} other {# textes requièrent votre attention}}"
@@ -11488,6 +11498,9 @@ msgstr "Masquer le calque"
 msgid "Hide probably right"
 msgstr "Masquer les probablement correctes"
 
+msgid "Hide reason"
+msgstr "Masquer la raison"
+
 msgid "Hide reviewer comments"
 msgstr "Masquer les commentaires des relecteurs"
 
@@ -20846,7 +20859,9 @@ msgstr "Zones de révision avec le plus d'éléments marqués comme nécessitant
 msgid "Review complete: {0} acceptable, {1} need attention, {2} pending save."
 msgstr "Révision terminée : {0} acceptables, {1} nécessitent une attention, {2} en attente d'enregistrement."
 
+#. placeholder {0}: counts.acceptable
 #. placeholder {0}: reviewCounts.acceptable
+#. placeholder {1}: counts.needsAttention
 #. placeholder {1}: reviewCounts.needsAttention
 msgid "Review complete: {0} acceptable, {1} need attention."
 msgstr "Révision terminée : {0} acceptables, {1} nécessitent une attention."
@@ -20984,6 +20999,9 @@ msgstr "Résumé de validation du réviseur"
 
 msgid "Reviewing translations"
 msgstr "Vérification des traductions"
+
+msgid "Reviewing translations…"
+msgstr "Vérification des traductions…"
 
 msgid "Reviewing..."
 msgstr "Révision..."
@@ -22846,6 +22864,9 @@ msgstr "Afficher la progression"
 msgid "Show questions"
 msgstr "Afficher les questions"
 
+msgid "Show reason"
+msgstr "Afficher la raison"
+
 msgid "Show review rationale"
 msgstr "Afficher la justification de la révision"
 
@@ -24190,6 +24211,9 @@ msgstr "Traduction suggérée"
 
 msgid "Suggestion applied"
 msgstr "Suggestion appliquée"
+
+msgid "Suggestion applied and saved on page {appliedPage}. Review again to check it."
+msgstr "Suggestion appliquée et enregistrée à la page {appliedPage}. Relancez la vérification pour la contrôler."
 
 msgid "Suggestion applied and saved. Review again to check it."
 msgstr "Suggestion appliquée et enregistrée. Vérifiez à nouveau pour la contrôler."

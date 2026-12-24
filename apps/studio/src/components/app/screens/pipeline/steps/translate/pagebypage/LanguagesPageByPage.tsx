@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useMemo, useState } from "react"
-import { Languages } from "lucide-react"
+import { Check, Languages, LoaderCircle, WandSparkles } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
@@ -13,7 +13,7 @@ import type { StepProps } from "../../shared/types"
 import { NoMatches } from "../../shared/list/NoMatches"
 import { BookPageScreen, type BookPageGroup, type PageItem } from "../../shared/bookpage/BookPageScreen"
 import { reasonOf, useReasonWords, type ItemStateCopy, type ReasonKind } from "../../shared/bookpage/ItemState"
-import type { NeedYouCopy } from "../../shared/bookpage/NeedYou"
+import type { NeedYouCheck, NeedYouCopy } from "../../shared/bookpage/NeedYou"
 import type { CatalogCategory } from "@/components/pipeline/stages/languages/lib/catalog-entries"
 import { ChoicePicker, type Choice } from "../../shared/bookpage/ChoicePicker"
 import { TextTypePicker } from "../../shared/bookpage/TextTypePicker"
@@ -35,12 +35,15 @@ import { useTranslationSaveSource } from "../useTranslationSaveSource"
 import { buildRows, isBaseLanguage, isUntranslated, sourceEntriesOf, type TranslateRow } from "../translateState"
 import type { useTranslateData } from "../useTranslateData"
 import { useTranslationSave } from "../useTranslationSave"
+import { useIssueLabels } from "../review/ReviewInline"
+import { needsAttention as failsReview } from "../review/reviewState"
+import { useTranslationReview } from "../review/useTranslationReview"
 import { PictureRow } from "./PictureRow"
 import { TranslationRow } from "./TranslationRow"
 import { usePageWords } from "../../shared/list/pageWords"
 import { AgainButton } from "../../shared/pagebypage/AgainButton"
 
-type LanguagesFilter = "all" | "untranslated" | "edited"
+type LanguagesFilter = "all" | "attention" | "untranslated" | "edited"
 
 const OTHER = "other"
 
@@ -107,6 +110,23 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const typeRows = useMemo(() => (type === "all" ? rows : rows.filter((row) => row.category === type)), [rows, type])
   const speechById = useMemo(() => new Map((byLocale(catalog?.speechTexts, language)?.entries ?? []).map((entry) => [entry.id, entry])), [catalog, language])
 
+  // The AI review reads the translations of the picked text type, as develop's does; a text without one has nothing to read.
+  const issueLabels = useIssueLabels()
+  const scopeIds = useMemo(() => typeRows.filter((row) => !isUntranslated(row)).map((row) => row.id), [typeRows])
+  const sourceById = useMemo(() => new Map(rows.map((row) => [row.id, row.source])), [rows])
+  const targetById = useMemo(() => new Map(rows.map((row) => [row.id, row.target])), [rows])
+  const aiReview = useTranslationReview({ label, language, enabled: data.reviewEnabled && !!language, scopeIds, pageId: null, sourceById, targetById, locked: locked || [...save.rows.values()].some((row) => row.state === "saving"), keepUnchanged: true })
+  const { items: reviewed, markApplied, unmarkApplied, acceptAnyway } = aiReview
+  // Only while the suggestion is still the text: an edit after it is the person's own again.
+  const appliedOf = useCallback((id: string) => {
+    const item = aiReview.applied.get(id)
+    return item && item.suggested_text === targetById.get(id) ? item : undefined
+  }, [aiReview.applied, targetById])
+  const issueOf = useCallback((id: string) => {
+    const item = reviewed.get(id)
+    return item && failsReview(item) ? item : null
+  }, [reviewed])
+
   // The pictures this language has, or should have, a translated version of.
   const pictures = useMemo(() => {
     const map = new Map<string, Picture>()
@@ -139,9 +159,9 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const matches = useCallback(
     (row: TranslateRow) =>
       (type === "all" || row.category === type) &&
-      (filter === "all" || (filter === "untranslated" ? isUntranslated(row) : editedIds.has(row.id))) &&
+      (filter === "all" || (filter === "untranslated" ? isUntranslated(row) : filter === "attention" ? !!issueOf(row.id) || !!appliedOf(row.id) : editedIds.has(row.id))) &&
       (!query || row.source.toLocaleLowerCase().includes(query) || row.target.toLocaleLowerCase().includes(query)),
-    [type, filter, query, editedIds],
+    [type, filter, query, editedIds, issueOf, appliedOf],
   )
 
   const translating = t`Translating…`
@@ -174,11 +194,17 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
           placed.add(picture.id)
           items.push(pictureItem(picture))
         }
-        items.push(itemOf(textKey(row.id), placeIdOf(row.id), tagged(row), reasonOfText(row), textReason, byKey.get(outputKey("translation", row.id))))
+        const item = itemOf(textKey(row.id), placeIdOf(row.id), tagged(row), reasonOfText(row), textReason, byKey.get(outputKey("translation", row.id)))
+        const issue = item.need ? null : issueOf(row.id)
+        const kind = issue?.issue_types?.[0]
+        items.push(issue ? { ...item, need: { text: row.target, mark: { kind: "issue", words: kind ? issueLabels.issue(kind) : t`Needs attention` } } } : item)
       }
       items.unshift(...shownPictures.filter((picture) => !placed.has(picture.id)).map(pictureItem))
       if (items.length === 0) return []
-      const marks = marksOf(items, { check: toCheckWords, missing: untranslatedWords, busy: () => translating })
+      // One number of texts to check, whoever found them.
+      const checks = items.some((item) => item.need?.mark.kind === "check")
+      const counted = checks ? items.map((item) => (item.need?.mark.kind === "issue" ? { ...item, need: { ...item.need, mark: { ...item.need.mark, kind: "check" as const } } } : item)) : items
+      const marks = marksOf(counted, { check: toCheckWords, issue: toCheckWords, missing: untranslatedWords, busy: () => translating })
       const texts = t`${plural(shownRows.length, { one: "# text", other: "# texts" })}`
       const pictureCount = shownPictures.length
       return [
@@ -196,7 +222,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
 
   const ready = !loading && !!catalog
   // `groupsOf` reads what these list.
-  const deps = [byPage, byKey, review.updating, review.writing, reasonOfText, reasonOfPicture, locked, i18n.locale]
+  const deps = [byPage, byKey, review.updating, review.writing, reasonOfText, reasonOfPicture, issueOf, locked, i18n.locale]
   const groups = useMemo(() => (ready ? groupsOf(matches, () => !query && filter === "all" && type === "all") : null), [ready, matches, query, filter, type, ...deps])
   const needs = useMemo(() => (ready ? groupsOf((row) => type === "all" || row.category === type, () => type === "all") : []), [ready, type, ...deps])
   const shownTexts = groups?.reduce((sum, group) => sum + group.items.filter((item) => item.key.startsWith("text:")).length, 0) ?? 0
@@ -246,9 +272,11 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const needItems = needs.flatMap((group) => group.items.filter((item) => item.need))
   const needPictures = needItems.filter((item) => item.key.startsWith("picture:")).length
   const needTexts = needItems.length - needPictures
+  const onlyIssues = needItems.length > 0 && needItems.every((item) => item.need?.mark.kind === "issue")
   const copy: NeedYouCopy = {
-    title:
-      needPictures === 0
+    title: onlyIssues
+      ? t`${plural(needTexts, { one: "# text needs attention", other: "# texts need attention" })}`
+      : needPictures === 0
         ? t`${plural(needTexts, { one: "# text needs you", other: "# texts need you" })}`
         : needTexts === 0
           ? t`${plural(needPictures, { one: "# picture needs you", other: "# pictures need you" })}`
@@ -266,6 +294,61 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
     replaceTitle: (count) => t`${plural(count, { one: "Replace your edit with a new translation?", other: "Replace your # edits with new translations?" })}`,
     again,
   }
+
+  // What the review says in the list under the page.
+  const issueKeys = needItems.filter((item) => item.key.startsWith("text:") && issueOf(item.key.slice("text:".length))).map((item) => item.key)
+  const lastApplied = [...aiReview.applied.keys()].filter((id) => appliedOf(id)).at(-1)
+  const appliedPage = lastApplied ? pages.find((page) => page.pageId === rowById.get(lastApplied)?.row.pageId)?.pageNumber : undefined
+  const appliedNote = !lastApplied
+    ? undefined
+    : appliedPage === undefined
+      ? t`Suggestion applied and saved. Review again to check it.`
+      : t`Suggestion applied and saved on page ${appliedPage}. Review again to check it.`
+  const { counts } = aiReview
+  const check = ((): NeedYouCheck | undefined => {
+    if (!aiReview.enabled) return undefined
+    const again = { label: t`Review again`, run: aiReview.run, disabled: !aiReview.canReview }
+    // Its title goes in the list's own when only the review has something to say.
+    const says = (title: string, note: string, more?: Omit<NeedYouCheck, "title" | "note">): NeedYouCheck => (needItems.length === 0 ? { title, note, ...more } : { note: `${title}${title.endsWith("…") ? "" : "."} ${note}`, ...more, issues: issueKeys })
+    if (aiReview.reviewing) return says(t`Reviewing translations…`, t`AI is checking the translations shown.`, { progress: aiReview.task?.progressPercent ?? null })
+    if (aiReview.runError !== null) return says(t`The review couldn't run`, aiReview.runError, { again: { ...again, label: t`Try again`, main: true } })
+    if (aiReview.failed) return says(t`The last review didn't finish`, t`Its results can't be trusted. Review again to check the translations shown.`, { again: { ...again, main: true } })
+    if (issueKeys.length > 0)
+      return {
+        note: appliedNote ?? t`Review complete: ${counts.acceptable} acceptable, ${counts.needsAttention} need attention.`,
+        issues: issueKeys,
+        again: onlyIssues ? again : undefined,
+      }
+    if (appliedNote) return { note: appliedNote, again: needItems.length === 0 ? again : undefined }
+    if (aiReview.isStale) return says(t`The last review is out of date`, t`The text changed since it ran. Review again to check the translations shown.`, { again: { ...again, main: needItems.length === 0 } })
+    if (aiReview.hasResults && needItems.length === 0) return { title: t`${plural(counts.total, { one: "The reviewed translation is acceptable", other: "All # reviewed translations are acceptable" })}`, settled: true }
+    return undefined
+  })()
+
+  const applySuggestion = useCallback(
+    (row: TranslateRow, text: string) => {
+      const item = reviewed.get(row.id)
+      save.save(row.id, text, row.target)
+      if (item) markApplied(item)
+    },
+    [reviewed, save, markApplied],
+  )
+  const undoSuggestion = useCallback(
+    (row: TranslateRow, previous: string) => {
+      save.save(row.id, previous, row.target)
+      unmarkApplied(row.id)
+    },
+    [save, unmarkApplied],
+  )
+  const issueCount = counts.needsAttention
+  const reviewIsNew = aiReview.hasResults && !aiReview.isStale
+  const reviewLabel = aiReview.reviewing
+    ? t`Reviewing…`
+    : issueCount > 0
+      ? t`${plural(issueCount, { one: "# issue", other: "# issues" })}`
+      : reviewIsNew
+        ? t`Reviewed`
+        : t`Review`
 
   const showAll = useCallback(() => {
     setSearch("")
@@ -325,6 +408,11 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
         onSpoken={spoken.save}
         onSpokenUndo={spoken.undo}
         onSpokenRetry={spoken.source.retry}
+        check={
+          aiReview.enabled
+            ? { item: reviewed.get(row.id), applied: appliedOf(row.id), accepting: aiReview.accepting === row.id, acceptFailed: aiReview.acceptFailed === row.id, onUse: applySuggestion, onUndoUse: undoSuggestion, onAccept: acceptAnyway }
+            : undefined
+        }
         locked={locked}
         lockedReason={lockedReason}
         translateMissing={translateMissing}
@@ -366,6 +454,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
             ) : null,
           chips: {
             options: [
+              { value: "attention" as const, label: t`Needs attention`, count: issueCount },
               { value: "untranslated" as const, label: t`Not translated`, count: ready ? untranslatedCount : undefined },
               { value: "edited" as const, label: t`Edited by you`, count: ready ? editedCount : undefined },
             ],
@@ -373,18 +462,35 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
             onChange: (next) => setFilter(next ?? "all"),
             ariaLabel: t`Show texts`,
           },
-          actions: done && missingCount > 0 && (
-            <HeaderButton
-              main
-              icon={Languages}
-              badge={missingCount}
-              tip={t`Translate ${missingCount} missing`}
-              onClick={confirm.request}
-              disabled={!confirm.canRun}
-              title={confirm.disabledReason ?? t`Translates only the texts that aren't translated yet. Your translations and edits are kept.`}
-            >
-              <Trans>Translate {missingCount} missing</Trans>
-            </HeaderButton>
+          actions: (
+            <>
+              {aiReview.enabled && ready && (
+                <HeaderButton
+                  icon={aiReview.reviewing ? LoaderCircle : reviewIsNew && issueCount === 0 ? Check : WandSparkles}
+                  badge={issueCount > 0 ? issueCount : undefined}
+                  tip={reviewLabel}
+                  onClick={aiReview.run}
+                  disabled={!aiReview.canReview}
+                  title={aiReview.hasResults ? t`Review the translations shown again` : t`Ask AI to review the translations shown`}
+                  className={aiReview.reviewing ? "[&_svg]:motion-safe:animate-spin" : undefined}
+                >
+                  {reviewLabel}
+                </HeaderButton>
+              )}
+              {done && missingCount > 0 && (
+                <HeaderButton
+                  main
+                  icon={Languages}
+                  badge={missingCount}
+                  tip={t`Translate ${missingCount} missing`}
+                  onClick={confirm.request}
+                  disabled={!confirm.canRun}
+                  title={confirm.disabledReason ?? t`Translates only the texts that aren't translated yet. Your translations and edits are kept.`}
+                >
+                  <Trans>Translate {missingCount} missing</Trans>
+                </HeaderButton>
+              )}
+            </>
           ),
           rerun: (
             <AgainButton stage="translate" review={review} main={!(done && missingCount > 0)} tip={again} run={confirm.request} disabled={!confirm.canRun}>
@@ -423,6 +529,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
         review,
         listReview: typeReview,
         copy,
+        check,
         incomplete: missingOfType > 0,
         renderItem,
         empty: (
@@ -431,7 +538,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
             noun={t`texts`}
             total={total}
             filtered={filter !== "all" || type !== "all"}
-            reason={type !== "all" ? undefined : filter === "untranslated" ? t`Every text is translated.` : filter === "edited" ? t`You haven't changed any translation yet.` : undefined}
+            reason={type !== "all" ? undefined : filter === "untranslated" ? t`Every text is translated.` : filter === "attention" ? t`No translations need attention.` : filter === "edited" ? t`You haven't changed any translation yet.` : undefined}
             onClear={showAll}
           />
         ),

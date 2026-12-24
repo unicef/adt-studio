@@ -765,6 +765,10 @@ msgstr "{0, plural, one {ШІ вважає, що # зображення варт
 msgid "{0, plural, one {The page has nothing to group.} other {The # pages have nothing to group.}}"
 msgstr "{0, plural, one {На сторінці нічого групувати.} few {На # сторінках нічого групувати.} many {На # сторінках нічого групувати.} other {На # сторінках нічого групувати.}}"
 
+#. placeholder {0}: counts.total
+msgid "{0, plural, one {The reviewed translation is acceptable} other {All # reviewed translations are acceptable}}"
+msgstr "{0, plural, one {Перевірений переклад прийнятний} few {Усі # перевірені переклади прийнятні} many {Усі # перевірених перекладів прийнятні} other {Усі # перевіреного перекладу прийнятні}}"
+
 #. placeholder {0}: session.back
 #. placeholder {1}: session.kept
 msgid "{0, plural, one {You brought back # picture} other {You brought back # pictures}}, {1, plural, one {# stays out} other {# stay out}}."
@@ -1790,6 +1794,9 @@ msgstr "{inheritCount, plural, one {Успадковує # завдання} few
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# у роботі} few {# у роботі} many {# у роботі} other {# у роботі}}"
 
+msgid "{issueCount, plural, one {# issue} other {# issues}}"
+msgstr "{issueCount, plural, one {# проблема} few {# проблеми} many {# проблем} other {# проблеми}}"
+
 msgid "{issueCount, plural, one {# problem} other {# problems}} · {reviewCount, plural, one {# to check} other {# to check}}"
 msgstr "{issueCount, plural, one {# проблема} few {# проблеми} many {# проблем} other {# проблеми}} · {reviewCount, plural, one {# для перевірки} few {# для перевірки} many {# для перевірки} other {# для перевірки}}"
 
@@ -2041,6 +2048,9 @@ msgstr "{needPictures, plural, one {# зображення потребує ва
 
 msgid "{needsChanges} flagged"
 msgstr "Із зауваженнями: {needsChanges}"
+
+msgid "{needTexts, plural, one {# text needs attention} other {# texts need attention}}"
+msgstr "{needTexts, plural, one {# текст потребує уваги} few {# тексти потребують уваги} many {# текстів потребують уваги} other {# тексту потребують уваги}}"
 
 msgid "{needTexts, plural, one {# text needs you} other {# texts need you}}"
 msgstr "{needTexts, plural, one {# текст потребує вас} few {# тексти потребують вас} many {# текстів потребують вас} other {# тексти потребують вас}}"
@@ -11487,6 +11497,9 @@ msgstr "Приховати шар"
 msgid "Hide probably right"
 msgstr "Приховати імовірно правильні"
 
+msgid "Hide reason"
+msgstr "Сховати причину"
+
 msgid "Hide reviewer comments"
 msgstr "Приховати коментарі рецензентів"
 
@@ -20845,7 +20858,9 @@ msgstr "Напрями перевірки, де в цьому сеансі на�
 msgid "Review complete: {0} acceptable, {1} need attention, {2} pending save."
 msgstr "Перевірку завершено: прийнятно — {0}, потребують уваги — {1}, очікують збереження — {2}."
 
+#. placeholder {0}: counts.acceptable
 #. placeholder {0}: reviewCounts.acceptable
+#. placeholder {1}: counts.needsAttention
 #. placeholder {1}: reviewCounts.needsAttention
 msgid "Review complete: {0} acceptable, {1} need attention."
 msgstr "Перевірку завершено: прийнятно — {0}, потребують уваги — {1}."
@@ -20983,6 +20998,9 @@ msgstr "Зведення перевірки рецензентом"
 
 msgid "Reviewing translations"
 msgstr "Перевірка перекладів"
+
+msgid "Reviewing translations…"
+msgstr "Перевіряємо переклади…"
 
 msgid "Reviewing..."
 msgstr "Перевірка..."
@@ -22845,6 +22863,9 @@ msgstr "Показати перебіг"
 msgid "Show questions"
 msgstr "Показати запитання"
 
+msgid "Show reason"
+msgstr "Показати причину"
+
 msgid "Show review rationale"
 msgstr "Показати обґрунтування перевірки"
 
@@ -24189,6 +24210,9 @@ msgstr "Запропонований переклад"
 
 msgid "Suggestion applied"
 msgstr "Пропозицію застосовано"
+
+msgid "Suggestion applied and saved on page {appliedPage}. Review again to check it."
+msgstr "Пропозицію застосовано й збережено на сторінці {appliedPage}. Запустіть перевірку ще раз, щоб її перевірити."
 
 msgid "Suggestion applied and saved. Review again to check it."
 msgstr "Пропозицію застосовано й збережено. Перевірте знову, щоб це підтвердити."

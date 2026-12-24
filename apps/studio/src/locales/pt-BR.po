@@ -764,6 +764,10 @@ msgstr "{0, plural, one {A IA acha que # imagem deve voltar} other {A IA acha qu
 msgid "{0, plural, one {The page has nothing to group.} other {The # pages have nothing to group.}}"
 msgstr "{0, plural, one {A página não tem nada para agrupar.} other {As # páginas não têm nada para agrupar.}}"
 
+#. placeholder {0}: counts.total
+msgid "{0, plural, one {The reviewed translation is acceptable} other {All # reviewed translations are acceptable}}"
+msgstr "{0, plural, one {A tradução revisada é aceitável} other {Todas as # traduções revisadas são aceitáveis}}"
+
 #. placeholder {0}: session.back
 #. placeholder {1}: session.kept
 msgid "{0, plural, one {You brought back # picture} other {You brought back # pictures}}, {1, plural, one {# stays out} other {# stay out}}."
@@ -1789,6 +1793,9 @@ msgstr "{inheritCount, plural, one {# tarefa herda} other {# tarefas herdam}}"
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# em andamento} other {# em andamento}}"
 
+msgid "{issueCount, plural, one {# issue} other {# issues}}"
+msgstr "{issueCount, plural, one {# problema} other {# problemas}}"
+
 msgid "{issueCount, plural, one {# problem} other {# problems}} · {reviewCount, plural, one {# to check} other {# to check}}"
 msgstr "{issueCount, plural, one {# problema} other {# problemas}} · {reviewCount, plural, one {# para conferir} other {# para conferir}}"
 
@@ -2040,6 +2047,9 @@ msgstr "{needPictures, plural, one {# imagem precisa de você} other {# imagens 
 
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} sinalizados"
+
+msgid "{needTexts, plural, one {# text needs attention} other {# texts need attention}}"
+msgstr "{needTexts, plural, one {# texto precisa de atenção} other {# textos precisam de atenção}}"
 
 msgid "{needTexts, plural, one {# text needs you} other {# texts need you}}"
 msgstr "{needTexts, plural, one {# texto precisa de você} other {# textos precisam de você}}"
@@ -11486,6 +11496,9 @@ msgstr "Ocultar camada"
 msgid "Hide probably right"
 msgstr "Ocultar as provavelmente certas"
 
+msgid "Hide reason"
+msgstr "Ocultar motivo"
+
 msgid "Hide reviewer comments"
 msgstr "Ocultar comentários dos revisores"
 
@@ -20844,7 +20857,9 @@ msgstr "Áreas de revisão com mais itens marcados como precisando de alteraçõ
 msgid "Review complete: {0} acceptable, {1} need attention, {2} pending save."
 msgstr "Revisão concluída: {0} aceitáveis, {1} precisam de atenção, {2} pendentes de salvamento."
 
+#. placeholder {0}: counts.acceptable
 #. placeholder {0}: reviewCounts.acceptable
+#. placeholder {1}: counts.needsAttention
 #. placeholder {1}: reviewCounts.needsAttention
 msgid "Review complete: {0} acceptable, {1} need attention."
 msgstr "Revisão concluída: {0} aceitáveis, {1} precisam de atenção."
@@ -20982,6 +20997,9 @@ msgstr "Resumo da validação do revisor"
 
 msgid "Reviewing translations"
 msgstr "Revisando as traduções"
+
+msgid "Reviewing translations…"
+msgstr "Revisando as traduções…"
 
 msgid "Reviewing..."
 msgstr "Revisando..."
@@ -22844,6 +22862,9 @@ msgstr "Mostrar progresso"
 msgid "Show questions"
 msgstr "Mostrar perguntas"
 
+msgid "Show reason"
+msgstr "Mostrar motivo"
+
 msgid "Show review rationale"
 msgstr "Mostrar justificativa da revisão"
 
@@ -24188,6 +24209,9 @@ msgstr "Tradução sugerida"
 
 msgid "Suggestion applied"
 msgstr "Sugestão aplicada"
+
+msgid "Suggestion applied and saved on page {appliedPage}. Review again to check it."
+msgstr "Sugestão aplicada e salva na página {appliedPage}. Revise de novo para conferir."
 
 msgid "Suggestion applied and saved. Review again to check it."
 msgstr "Sugestão aplicada e salva. Revise de novo para conferi-la."

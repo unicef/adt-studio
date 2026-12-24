@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { CircleDashed, Eye, LoaderCircle, TriangleAlert } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-export type MarkKind = "check" | "missing" | "busy" | "failed"
+export type MarkKind = "check" | "issue" | "missing" | "busy" | "failed"
 
 /** What a page, a language or a text needs, in the step's own words ("2 to check", "1 not translated"). */
 export interface PageMark {
@@ -12,13 +12,13 @@ export interface PageMark {
   count?: number
 }
 
-const ICON = { check: Eye, missing: CircleDashed, busy: LoaderCircle, failed: TriangleAlert } as const
+const ICON = { check: Eye, issue: TriangleAlert, missing: CircleDashed, busy: LoaderCircle, failed: TriangleAlert } as const
 
-/** An icon and its words: amber for something to check, red for something that failed, grey for something missing or on its way. */
+/** An icon and its words: amber for something to check (a triangle when a check found something wrong), red for something that failed, grey for something missing or on its way. */
 export function Mark({ kind, children, className }: { kind: MarkKind; children: ReactNode; className?: string }) {
   const Icon = ICON[kind]
   return (
-    <span className={cn("inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap", kind === "check" ? "text-[#a8530a] dark:text-amber-300" : kind === "failed" ? "text-destructive" : "text-muted-foreground", className)}>
+    <span className={cn("inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap", kind === "check" || kind === "issue" ? "text-[#a8530a] dark:text-amber-300" : kind === "failed" ? "text-destructive" : "text-muted-foreground", className)}>
       <Icon aria-hidden className={cn("size-3.5 shrink-0", kind === "busy" && "motion-safe:animate-spin")} />
       <span className="truncate tabular-nums">{children}</span>
     </span>

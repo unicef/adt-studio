@@ -13,7 +13,7 @@ const ACTION = cn(
   "outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--chrome-hex)_45%,transparent)]",
 )
 
-function useIssueLabels() {
+export function useIssueLabels() {
   const { t } = useLingui()
   return {
     issue: (issue: string) =>

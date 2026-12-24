@@ -10,6 +10,8 @@ import type { OutputStatus } from "@adt/types"
 import { isUntranslated, type TranslateRow } from "../translateState"
 import type { CoreTtsCatalogEntry } from "@/api/client"
 import type { SpeechSaveState } from "../../speech/pagebypage/useSpeechTextSave"
+import { needsAttention, type ReviewItem } from "../review/reviewState"
+import { AppliedLine, ReviewedLine, TranslationCheck } from "./TranslationCheck"
 import { SpokenText } from "./SpokenText"
 import { rowTag } from "./placeTag"
 
@@ -38,13 +40,24 @@ export interface TranslationRowProps {
   onSpoken: (id: string, text: string) => void
   onSpokenUndo: (id: string) => void
   onSpokenRetry?: () => void
+  /** What the AI review said about this translation, and what can be done about it. */
+  check?: {
+    item: ReviewItem | undefined
+    /** The review item whose suggestion is this text now. */
+    applied: ReviewItem | undefined
+    accepting: boolean
+    acceptFailed: boolean
+    onUse: (row: TranslateRow, text: string) => void
+    onUndoUse: (row: TranslateRow, previous: string) => void
+    onAccept: (id: string) => void
+  }
   locked: boolean
   lockedReason: string
   translateMissing: { run: () => void; disabled: boolean; reason?: string }
 }
 
 /** One text in Languages: the book's text in grey, its translation edited in place, and what it needs under it. */
-export function TranslationRow({ label, rowKey, row, index, count, language, edited, selected, onSelect, output, review, words, save, onSave, onUndo, onRetry, onResolve, speech, spoken, onSpoken, onSpokenUndo, onSpokenRetry, locked, lockedReason, translateMissing }: TranslationRowProps) {
+export function TranslationRow({ label, rowKey, row, index, count, language, edited, selected, onSelect, output, review, words, save, onSave, onUndo, onRetry, onResolve, speech, spoken, onSpoken, onSpokenUndo, onSpokenRetry, check, locked, lockedReason, translateMissing }: TranslationRowProps) {
   const { t, i18n } = useLingui()
   const { focused, setFocused, holdLine } = useTypedHere(selected)
   const [changed, setChanged] = useState(false)
@@ -55,6 +68,12 @@ export function TranslationRow({ label, rowKey, row, index, count, language, edi
   const reason = reasonOf(output, missing)
   const writing = !!output && review.isWriting(output)
 
+  // The review is about the saved text: not while it is being typed, saved or written again.
+  const typing = focused && changed
+  const item = missing || typing || writing || save?.conflict ? undefined : check?.item
+  const applied = missing || typing || save?.state === "failed" || save?.state === "saving" ? undefined : check?.applied
+  const before = applied?.translated_text
+
   let footer
   if (writing)
     footer = (
@@ -63,8 +82,9 @@ export function TranslationRow({ label, rowKey, row, index, count, language, edi
       </StateLine>
     )
   // What was typed isn't saved yet: the reason and its buttons are about the saved text, and come back after it.
-  else if (focused && changed) footer = <StateLine>{t`Saves when you click away · Esc undoes typing`}</StateLine>
+  else if (typing) footer = <StateLine>{t`Saves when you click away · Esc undoes typing`}</StateLine>
   else if (save?.conflict) footer = <ConflictLine latest={save.previous} onResolve={(choice) => onResolve(row.id, choice)} />
+  else if (applied && check) footer = <AppliedLine onUndo={before === undefined || locked ? undefined : () => check.onUndoUse(row, before)} />
   else if (save) footer = <SaveLine state={save.state} onUndo={() => onUndo(row.id)} onRetry={() => onRetry(row.id)} />
   else if (reason || (output?.manual && !focused))
     footer = (
@@ -99,6 +119,11 @@ export function TranslationRow({ label, rowKey, row, index, count, language, edi
       footer={
         <>
           {footer}
+          {item && check && (needsAttention(item) ? (
+            <TranslationCheck item={item} accepting={check.accepting} acceptFailed={check.acceptFailed} disabled={locked || row.readOnly} onUse={(text) => check.onUse(row, text)} onAccept={() => check.onAccept(row.id)} />
+          ) : (
+            (selected || !item.acceptable) && <ReviewedLine item={item} />
+          ))}
           {speech && !missing && (selected || spoken) && (
             <SpokenText entry={speech} name={name} language={language} save={spoken} onSave={onSpoken} onUndo={onSpokenUndo} onRetry={onSpokenRetry} disabled={locked || writing || !!save?.conflict} disabledReason={lockedReason} />
           )}

@@ -46,6 +46,21 @@ describe("currentReviewItems", () => {
   })
 })
 
+describe("currentReviewItems with keepUnchanged", () => {
+  const both = [item({ source_text: "um", translated_text: "one" }), item({ entry_id: "b", source_text: "dois", translated_text: "deux" })]
+  const keep = (state: TranslationEvaluationStatusResponse) => [...currentReviewItems(state, ["a", "b"], source, target, true).keys()]
+
+  it("a save after the review only drops the text it changed", () => {
+    expect(keep(status(both, { isStale: true, currentTranslationVersion: 2 }))).toEqual(["a"])
+  })
+
+  it("trusts nothing when the review's own settings changed, when it failed, or when an item doesn't say what it read", () => {
+    expect(keep(status(both, { isStale: true }))).toEqual([])
+    expect(keep(status(both, { isStale: true, currentTranslationVersion: 2 }, { failed_pages: 1 }))).toEqual([])
+    expect(keep(status([item({})], { isStale: true, currentTranslationVersion: 2 }))).toEqual([])
+  })
+})
+
 describe("countReview and matchesReviewFilter", () => {
   const items = new Map([
     ["a", item({ entry_id: "a" })],

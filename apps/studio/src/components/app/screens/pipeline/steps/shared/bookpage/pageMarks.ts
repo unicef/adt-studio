@@ -1,7 +1,7 @@
 import type { PageItem } from "./BookPageScreen"
 import type { MarkKind, PageMark } from "./marks"
 
-const ORDER: readonly MarkKind[] = ["failed", "check", "missing", "busy"]
+const ORDER: readonly MarkKind[] = ["failed", "check", "issue", "missing", "busy"]
 
 /** What a page needs in words, from what its items need ("2 to check", "1 not translated"). */
 export function marksOf(items: readonly PageItem[], words: Partial<Record<MarkKind, (count: number) => string>>): PageMark[] {

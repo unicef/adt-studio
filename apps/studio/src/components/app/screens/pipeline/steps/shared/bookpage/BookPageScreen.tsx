@@ -19,7 +19,7 @@ import { useKeepFocus } from "./useKeepFocus"
 import { bookPageVars, dockRoom, STEP_INK_VARS } from "./columns"
 import { StepButton } from "./PageHead"
 import { BuiltPage, type FrameBadge, type FrameTone } from "./BuiltPage"
-import { NeedYou, type NeedYouCopy, type NeedYouRow } from "./NeedYou"
+import { NeedYou, type NeedYouCheck, type NeedYouCopy, type NeedYouRow } from "./NeedYou"
 import { CatalogNotices } from "./CatalogNotices"
 import { PageWordList, type WordListPage } from "./PageWordList"
 
@@ -73,6 +73,8 @@ export interface BookPageDef<T extends string> {
   /** The review of what the list under the page shows, when a text type leaves only some of it. */
   listReview?: StageReview
   copy: NeedYouCopy
+  /** A check the person can ask for, such as the AI review of the translations. */
+  check?: NeedYouCheck
   /** Something here has no result yet and the review doesn't list it: the list under the page can't say all is done. */
   incomplete?: boolean
   renderItem?: (key: string, selected: boolean, select: (key: string) => void) => ReactNode
@@ -252,7 +254,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
                 <div className="mx-2 mb-3 flex min-h-40 shrink items-center justify-center rounded-lg border border-dashed px-8 text-center text-[13.5px] text-balance text-muted-foreground">{group ? def.noPage : null}</div>
               )}
               <CatalogNotices label={label} stage={def.stage} />
-              {def.review.ready && <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.listReview ?? def.review} copy={def.copy} unfinished={unfinished} />}
+              {def.review.ready && <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.listReview ?? def.review} copy={def.copy} check={def.check} unfinished={unfinished} />}
             </>
           )}
         </div>

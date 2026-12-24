@@ -36,8 +36,24 @@ export interface NeedYouCopy {
   nameOf?: (output: OutputStatus) => string | undefined
 }
 
+/** What a check the person asked for says and offers in the list under the page. */
+export interface NeedYouCheck {
+  /** In place of the list's own title; without it, the check only adds its line. */
+  title?: string
+  /** All was found right: the title gets the tick, and there is nothing to open. */
+  settled?: boolean
+  note?: string
+  /** While it runs: 0 to 100, or null when it doesn't say how far it is. */
+  progress?: number | null
+  /** The rows the check found something in, for "Next issue". */
+  issues?: readonly string[]
+  /** "Review again"; `main` when it is what the person came for. */
+  again?: { label: string; run: () => void; disabled: boolean; main?: boolean }
+}
+
 const HEAD = 52
 const ROW = 34
+const HEAD_BUTTON = "h-[34px] rounded-lg px-3 text-[13.5px] font-semibold"
 
 /**
  * What needs the person, under the page: how many texts, Update (it leaves the person's own edits alone), Keep, and
@@ -51,6 +67,7 @@ export function NeedYou({
   onPick,
   review,
   copy,
+  check,
   unfinished,
 }: {
   label: string
@@ -60,6 +77,7 @@ export function NeedYou({
   onPick: (key: string) => void
   review: StageReview
   copy: NeedYouCopy
+  check?: NeedYouCheck
   /** The last run failed or stopped, or something has no result that can be listed here yet: an empty list doesn't mean all is well. */
   unfinished: boolean
 }) {
@@ -103,8 +121,10 @@ export function NeedYou({
     list.current?.querySelector<HTMLElement>(`[data-need="${CSS.escape(row.key)}"] button`)?.focus()
   }
 
-  const settled = rows.length === 0 && !updating
-  const title = settled ? (unfinished ? null : (copy.settled ?? t`Nothing left to check`)) : updating ? copy.updating(review.writing) : copy.title
+  // A check that runs, failed or is out of date says so here even when no text is listed.
+  const settled = rows.length === 0 && !updating && (!check?.title || check.settled === true)
+  const nothing = unfinished ? null : (copy.settled ?? t`Nothing left to check`)
+  const title = updating ? copy.updating(review.writing) : (check?.title ?? (settled ? nothing : copy.title))
   // What the list says when it opens is read with the page; after that, its changes are said.
   const first = useRef(title)
   useAnnounce(title === first.current ? null : title)
@@ -119,10 +139,11 @@ export function NeedYou({
   )
 
   if (settled) {
-    if (unfinished) return error ? <NeedShell>{error}</NeedShell> : null
+    if (!title) return error ? <NeedShell>{error}</NeedShell> : null
     return (
       <NeedShell>
-        <SettledTitle>{title}</SettledTitle>
+        <SettledTitle action={check?.again && <CheckAgain {...check.again} />}>{title}</SettledTitle>
+        {check?.note && <p className="pb-1.5 pl-6 text-[13px] text-muted-foreground">{check.note}</p>}
         {error}
       </NeedShell>
     )
@@ -141,7 +162,13 @@ export function NeedYou({
         : review.dirty
           ? t`Save or cancel your draft first.`
           : null
-  const natural = HEAD + rows.length * ROW + (note ? 26 : 0) + 8
+  const reviewing = check?.progress !== undefined
+  const issues = check?.issues ?? []
+  const nextIssue = issues[(issues.indexOf(selectedKey ?? "") + 1) % issues.length]
+  const next = nextIssue !== selectedKey ? nextIssue : undefined
+  // Beside Update and Keep there is no room left for the title: then "Next issue" goes to the review's own line.
+  const crowded = updates > 0 || keeps > 0 || edits > 0
+  const natural = HEAD + rows.length * ROW + (note ? 26 : 0) + (check?.note ? 26 : 0) + (reviewing ? 26 : 0) + 8
   return (
     <NeedShell
       // The page gives up room first; the list keeps about three rows in a small window and six in a large one.
@@ -158,32 +185,49 @@ export function NeedYou({
         >
           {open ? <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
           <span className="line-clamp-2 text-[15px] leading-5 font-semibold text-foreground">{title}</span>
-          {updating && !open && <LoaderCircle aria-hidden className="size-3.5 shrink-0 text-muted-foreground motion-safe:animate-spin" />}
+          {(updating || reviewing) && !open && <LoaderCircle aria-hidden className="size-3.5 shrink-0 text-muted-foreground motion-safe:animate-spin" />}
         </button>
         {!updating && (
           <>
             {updates > 0 && (
-              <Button size="sm" variant="outline" className="h-[34px] rounded-lg px-3 text-[13.5px] font-semibold" disabled={disabled} title={t`Leaves your own edits alone.`} onClick={() => review.run("update")}>
+              <Button size="sm" variant="outline" className={HEAD_BUTTON} disabled={disabled} title={t`Leaves your own edits alone.`} onClick={() => review.run("update")}>
                 <Trans>Update {updates}</Trans>
               </Button>
             )}
             {keeps > 0 && (
-              <Button size="sm" variant="ghost" className="h-[34px] rounded-lg px-3 text-[13.5px] font-semibold" disabled={disabled || asking} onClick={() => review.run("keep")}>
+              <Button size="sm" variant="ghost" className={HEAD_BUTTON} disabled={disabled || asking} onClick={() => review.run("keep")}>
                 {keeps < rows.length ? <Trans>Keep {keeps} as is</Trans> : keeps > 1 ? <Trans>Keep all as is</Trans> : <Trans>Keep as is</Trans>}
               </Button>
             )}
             {updates === 0 && edits > 0 && (
-              <Button size="sm" variant="ghost" className="h-[34px] rounded-lg px-3 text-[13.5px] font-semibold" disabled={disabled || asking} aria-expanded={asking} onClick={() => {
+              <Button size="sm" variant="ghost" className={HEAD_BUTTON} disabled={disabled || asking} aria-expanded={asking} onClick={() => {
                 setConfirming(true)
                 setFolded(false)
               }}>
                 {!mine ? `${copy.again}…` : edits > 1 ? <Trans>Replace edits…</Trans> : <Trans>Replace edit…</Trans>}
               </Button>
             )}
+            {next && !crowded && (
+              <Button size="sm" variant="outline" className={HEAD_BUTTON} onClick={() => pickRow(next)}>
+                <Trans>Next issue</Trans>
+              </Button>
+            )}
+            {check?.again && <CheckAgain {...check.again} />}
           </>
         )}
       </div>
       <div id={listId} hidden={!open} className={cn("min-h-0 flex-col", open && "flex")}>
+        {reviewing && <CheckProgress percent={check?.progress ?? null} />}
+        {check?.note && (
+          <div className="flex shrink-0 flex-wrap gap-x-3 pb-1.5 pl-[22px] text-[13px] text-muted-foreground">
+            <p>{check.note}</p>
+            {next && crowded && !updating && (
+              <button type="button" className={cn(ACTION, "text-foreground")} onClick={() => pickRow(next)}>
+                <Trans>Next issue</Trans>
+              </button>
+            )}
+          </div>
+        )}
         {note && <p className="shrink-0 pb-1.5 pl-[22px] text-[13px] text-muted-foreground">{note}</p>}
         {asking ? (
           <div role="group" aria-label={replaceTitle} className="flex min-h-0 flex-col gap-2 rounded-xl bg-muted p-3.5 text-[13.5px]">
@@ -238,6 +282,27 @@ export function NeedYou({
   )
 }
 
+function CheckAgain({ label, run, disabled, main = false }: NonNullable<NeedYouCheck["again"]>) {
+  return (
+    <Button size="sm" variant={main ? "outline" : "ghost"} className={HEAD_BUTTON} disabled={disabled} onClick={run}>
+      {label}
+    </Button>
+  )
+}
+
+function CheckProgress({ percent }: { percent: number | null }) {
+  const { t, i18n } = useLingui()
+  const done = percent === null ? null : Math.round(Math.min(100, Math.max(0, percent)))
+  return (
+    <div className="flex h-[26px] shrink-0 items-center gap-2.5 pl-[22px]">
+      <div role="progressbar" aria-label={t`Review progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done ?? undefined} className="h-1 flex-1 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--chrome-hex)_12%,var(--card))] dark:bg-[color-mix(in_oklab,var(--chrome-hex)_28%,var(--card))]">
+        <div style={{ width: `${done ?? 30}%` }} className={cn("h-full rounded-full bg-[color:var(--chrome-hex)] transition-[width] duration-300 motion-reduce:transition-none", done === null && "motion-safe:animate-pulse")} />
+      </div>
+      {done !== null && <span className="text-[13px] text-muted-foreground tabular-nums">{new Intl.NumberFormat(i18n.locale, { style: "percent" }).format(done / 100)}</span>}
+    </div>
+  )
+}
+
 /** Its own component, so picking a text redraws two lines and not a whole book's. */
 export const NeedRow = memo(function NeedRow({ row, selected, tabbable, onPick }: { row: NeedYouRow; selected: boolean; tabbable: boolean; onPick: (key: string) => void }) {
   return (
@@ -276,11 +341,12 @@ export function NeedShell({ children, style }: { children: ReactNode; style?: Re
 }
 
 /** "Nothing left to check". */
-export function SettledTitle({ children }: { children: ReactNode }) {
+export function SettledTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div data-need-title="" tabIndex={-1} className="flex h-[52px] items-center gap-2 rounded text-[15px] font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Check aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2.4} />
-      {children}
+      {action ? <span className="min-w-0 flex-1">{children}</span> : children}
+      {action}
     </div>
   )
 }
