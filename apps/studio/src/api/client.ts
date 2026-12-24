@@ -190,7 +190,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     let details: unknown
     try {
       const parsed = JSON.parse(text) as { error?: string; code?: string; details?: unknown }
-      message = sectioningErrorMessage(parsed.error, parsed.code)
+      message = sectioningErrorMessage(parsed.error, parsed.code, parsed.details)
       code = typeof parsed.code === "string" ? parsed.code : null
       details = parsed.details
     } catch {
@@ -2703,7 +2703,7 @@ export const api = {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({ error: res.statusText }))
-      throw new ApiError(sectioningErrorMessage(body.error, body.code) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
+      throw new ApiError(sectioningErrorMessage(body.error, body.code, body.details) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
     }
     const buf = await res.arrayBuffer()
     return new Blob([buf], { type: "application/zip" })
@@ -2723,7 +2723,7 @@ export const api = {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({ error: res.statusText }))
-      throw new ApiError(sectioningErrorMessage(body.error, body.code) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
+      throw new ApiError(sectioningErrorMessage(body.error, body.code, body.details) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
     }
     const buf = await res.arrayBuffer()
     return new Blob([buf], { type: "application/zip" })

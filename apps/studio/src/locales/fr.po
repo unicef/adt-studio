@@ -14148,6 +14148,9 @@ msgstr "L'avant-propos ou l'introduction."
 msgid "The front cover of the book."
 msgstr "La première de couverture du livre."
 
+msgid "The GLOBAL prompt {promptName} could not be verified for this run. Run again to use its current version."
+msgstr "Le prompt GLOBAL {promptName} n’a pas pu être vérifié pour cette exécution. Relancez l’exécution pour utiliser sa version actuelle."
+
 msgid "The glossary scans the typed sections that Storyboard places into pages. Finish Storyboard before running this stage."
 msgstr "Le glossaire scanne les sections tapées que le Storyboard place dans les pages. Terminez le Storyboard avant d'exécuter cette étape."
 
