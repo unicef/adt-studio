@@ -38,6 +38,7 @@ import { Route as BooksLabelStepIndexRouteImport } from "./routes/books.$label.$
 import { Route as AppPipelineLabelIndexRouteImport } from "./routes/_app.pipeline.$label.index"
 import { Route as BooksLabelStepSettingsRouteImport } from "./routes/books.$label.$step.settings"
 import { Route as BooksLabelStepPageIdRouteImport } from "./routes/books.$label.$step.$pageId"
+import { Route as AppPipelineLabelSharingRouteImport } from "./routes/_app.pipeline.$label.sharing"
 import { Route as AppPipelineLabelSettingsRouteImport } from "./routes/_app.pipeline.$label.settings"
 import { Route as AppPipelineLabelPreviewRouteImport } from "./routes/_app.pipeline.$label.preview"
 import { Route as AppPipelineLabelInfoRouteImport } from "./routes/_app.pipeline.$label.info"
@@ -196,6 +197,11 @@ const BooksLabelStepPageIdRoute = BooksLabelStepPageIdRouteImport.update({
   path: "/$pageId",
   getParentRoute: () => BooksLabelStepRoute,
 } as any)
+const AppPipelineLabelSharingRoute = AppPipelineLabelSharingRouteImport.update({
+  id: "/sharing",
+  path: "/sharing",
+  getParentRoute: () => AppPipelineLabelRoute,
+} as any)
 const AppPipelineLabelSettingsRoute =
   AppPipelineLabelSettingsRouteImport.update({
     id: "/settings",
@@ -295,6 +301,7 @@ export interface FileRoutesByFullPath {
   "/pipeline/$label/info": typeof AppPipelineLabelInfoRoute
   "/pipeline/$label/preview": typeof AppPipelineLabelPreviewRoute
   "/pipeline/$label/settings": typeof AppPipelineLabelSettingsRouteWithChildren
+  "/pipeline/$label/sharing": typeof AppPipelineLabelSharingRoute
   "/books/$label/$step/$pageId": typeof BooksLabelStepPageIdRoute
   "/books/$label/$step/settings": typeof BooksLabelStepSettingsRoute
   "/pipeline/$label/": typeof AppPipelineLabelIndexRoute
@@ -331,6 +338,7 @@ export interface FileRoutesByTo {
   "/pipeline/$label/export": typeof AppPipelineLabelExportRoute
   "/pipeline/$label/info": typeof AppPipelineLabelInfoRoute
   "/pipeline/$label/preview": typeof AppPipelineLabelPreviewRoute
+  "/pipeline/$label/sharing": typeof AppPipelineLabelSharingRoute
   "/books/$label/$step/$pageId": typeof BooksLabelStepPageIdRoute
   "/books/$label/$step/settings": typeof BooksLabelStepSettingsRoute
   "/pipeline/$label": typeof AppPipelineLabelIndexRoute
@@ -374,6 +382,7 @@ export interface FileRoutesById {
   "/_app/pipeline/$label/info": typeof AppPipelineLabelInfoRoute
   "/_app/pipeline/$label/preview": typeof AppPipelineLabelPreviewRoute
   "/_app/pipeline/$label/settings": typeof AppPipelineLabelSettingsRouteWithChildren
+  "/_app/pipeline/$label/sharing": typeof AppPipelineLabelSharingRoute
   "/books/$label/$step/$pageId": typeof BooksLabelStepPageIdRoute
   "/books/$label/$step/settings": typeof BooksLabelStepSettingsRoute
   "/_app/pipeline/$label/": typeof AppPipelineLabelIndexRoute
@@ -418,6 +427,7 @@ export interface FileRouteTypes {
     | "/pipeline/$label/info"
     | "/pipeline/$label/preview"
     | "/pipeline/$label/settings"
+    | "/pipeline/$label/sharing"
     | "/books/$label/$step/$pageId"
     | "/books/$label/$step/settings"
     | "/pipeline/$label/"
@@ -454,6 +464,7 @@ export interface FileRouteTypes {
     | "/pipeline/$label/export"
     | "/pipeline/$label/info"
     | "/pipeline/$label/preview"
+    | "/pipeline/$label/sharing"
     | "/books/$label/$step/$pageId"
     | "/books/$label/$step/settings"
     | "/pipeline/$label"
@@ -496,6 +507,7 @@ export interface FileRouteTypes {
     | "/_app/pipeline/$label/info"
     | "/_app/pipeline/$label/preview"
     | "/_app/pipeline/$label/settings"
+    | "/_app/pipeline/$label/sharing"
     | "/books/$label/$step/$pageId"
     | "/books/$label/$step/settings"
     | "/_app/pipeline/$label/"
@@ -725,6 +737,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof BooksLabelStepPageIdRouteImport
       parentRoute: typeof BooksLabelStepRoute
     }
+    "/_app/pipeline/$label/sharing": {
+      id: "/_app/pipeline/$label/sharing"
+      path: "/sharing"
+      fullPath: "/pipeline/$label/sharing"
+      preLoaderRoute: typeof AppPipelineLabelSharingRouteImport
+      parentRoute: typeof AppPipelineLabelRoute
+    }
     "/_app/pipeline/$label/settings": {
       id: "/_app/pipeline/$label/settings"
       path: "/settings"
@@ -893,6 +912,7 @@ interface AppPipelineLabelRouteChildren {
   AppPipelineLabelInfoRoute: typeof AppPipelineLabelInfoRoute
   AppPipelineLabelPreviewRoute: typeof AppPipelineLabelPreviewRoute
   AppPipelineLabelSettingsRoute: typeof AppPipelineLabelSettingsRouteWithChildren
+  AppPipelineLabelSharingRoute: typeof AppPipelineLabelSharingRoute
   AppPipelineLabelIndexRoute: typeof AppPipelineLabelIndexRoute
   AppPipelineLabelPagesPageIdRoute: typeof AppPipelineLabelPagesPageIdRoute
 }
@@ -903,6 +923,7 @@ const AppPipelineLabelRouteChildren: AppPipelineLabelRouteChildren = {
   AppPipelineLabelInfoRoute: AppPipelineLabelInfoRoute,
   AppPipelineLabelPreviewRoute: AppPipelineLabelPreviewRoute,
   AppPipelineLabelSettingsRoute: AppPipelineLabelSettingsRouteWithChildren,
+  AppPipelineLabelSharingRoute: AppPipelineLabelSharingRoute,
   AppPipelineLabelIndexRoute: AppPipelineLabelIndexRoute,
   AppPipelineLabelPagesPageIdRoute: AppPipelineLabelPagesPageIdRoute,
 }

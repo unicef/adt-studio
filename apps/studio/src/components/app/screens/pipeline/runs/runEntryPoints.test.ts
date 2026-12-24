@@ -73,6 +73,8 @@ const CLASSIC_ROUTE_REASONS: Record<string, string> = {
   "components/pipeline/stages/languages/components/VoiceMappingsEditor.tsx": "registers no save-and-run bar inside the settings dialog",
   "components/pipeline/stages/storyboard/FontSettings.tsx": "opens the new Storyboard from the settings dialog, the classic one only outside it",
   "components/pipeline/stages/storyboard/components/style-editor/sections/FontFamilyControl.tsx": "the new canvas uses only its FontPreviewAssets; checked below",
+  "components/pipeline/stages/publish/dashboard/helpers.ts": "Sharing uses only its initials; its comments open the new screens themselves; checked below",
+  "components/pipeline/stages/publish/feedback-destination.ts": "comes with the helpers above; checked below",
 }
 
 describe("new pipeline run entry points", () => {
@@ -149,6 +151,7 @@ describe("new pipeline run entry points", () => {
     expect(dialogs.length).toBeGreaterThan(0)
     expect(dialogs.filter((tag) => !/onCreated=/.test(tag))).toEqual([])
     expect(files.filter((file) => /<FontFamilyControl\b/.test(file.text)).map((file) => file.path)).toEqual([])
+    expect(files.filter((file) => /\b(?:OpenPageLink|threadDestination|storyboardDestination|feedbackDestination)\b/.test(file.text)).map((file) => file.path)).toEqual([])
   })
 
   it("starts Sectioning at Sectioning whenever the book has pages, as develop does (not only assembled ones)", () => {

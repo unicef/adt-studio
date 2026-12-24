@@ -18,6 +18,8 @@ const PICKED_CHROME_SLUGS: ReadonlySet<string> = new Set([
   "speech",
   "sign-language",
   "validation",
+  // Not a stage: the book's Sharing screen.
+  "sharing",
 ])
 
 export function hasPickedChrome(slug: string): boolean {

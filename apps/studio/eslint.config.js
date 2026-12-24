@@ -22,6 +22,8 @@ export default [
             "id",
             "type",
             "href",
+            "labelledBy",
+            "aria-describedby",
             "src",
             "key",
             "name",

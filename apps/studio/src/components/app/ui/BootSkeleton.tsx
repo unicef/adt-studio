@@ -12,7 +12,8 @@ import {
 } from "@/components/app/screens/pipeline/steps/shared/StepLoadingSkeleton"
 import { hasPickedChrome, STEP_CARD } from "@/components/app/screens/pipeline/steps/shared/stepCard"
 import { NotRunSkeleton } from "@/components/app/screens/pipeline/steps/shared/NotRunSkeleton"
-import { LayoutGrid } from "lucide-react"
+import { Globe, LayoutGrid } from "lucide-react"
+import { SHARING_HEX } from "@/components/app/screens/pipeline/sharing/sharingStage"
 import { BookRunProvider, useBookRunStatus } from "@/hooks/use-book-run"
 import { PipelineChrome, TopBar, useInChrome } from "@/components/app/screens/pipeline/chrome/PipelineChrome"
 import { findDockEntry, STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins"
@@ -87,6 +88,10 @@ function stageFromPath(): { slug: string; hex: string; label: string } | null {
   const [, , label = "", segment] = window.location.pathname.split("/")
   const stage = STAGES.find((candidate) => candidate.slug === segment)
   return stage && stage.slug !== "storyboard" ? { slug: stage.slug, hex: stage.hex, label: decodeSegment(label) } : null
+}
+
+function sharingPath(): boolean {
+  return typeof window !== "undefined" && window.location.pathname.split("/")[3] === "sharing"
 }
 
 /**
@@ -209,6 +214,20 @@ function StageBootLocation({ slug, hex }: { slug: string; hex: string }) {
   return <TopBar tone={{ hex, stage: true }} location={{ icon: entry.icon, hex, area: getStageLabelI18n(slug) }} />
 }
 
+/** Sharing isn't a stage: its own place in the bar, over the empty white card its screen draws. */
+function SharingBootSkeleton() {
+  const chrome = useChromeRoot(SHARING_HEX)
+  return (
+    <div role="status" aria-busy data-skeleton="sharing-boot" {...chrome} data-step-card className="flex h-full w-full flex-col">
+      <span className="sr-only">
+        <Trans>Opening the book…</Trans>
+      </span>
+      <TopBar tone={{ hex: SHARING_HEX, stage: true }} location={{ icon: Globe, hex: SHARING_HEX, area: <Trans>Sharing</Trans> }} />
+      <div className={cn("min-h-0 flex-1", STEP_CARD)} />
+    </div>
+  )
+}
+
 /** Storyboard: the same widths the workspace chrome uses (rail, AI panel), the canvas toolbar and a page fitted to the canvas. */
 /** The canvas opens on the Desktop viewport: a built web page is about 16:10 whatever the PDF's shape. */
 const DESKTOP_PAGE_RATIO = 1.6
@@ -292,6 +311,7 @@ function BootChrome({ label, children }: { label: string; children: React.ReactN
 function PipelineBootBody() {
   const stage = stageFromPath()
   if (stage) return <StageBootSkeleton {...stage} />
+  if (sharingPath()) return <SharingBootSkeleton />
   const label = bookFromPath()
   const notRun = !!label && bootNotRun(label, "storyboard")
   return (
