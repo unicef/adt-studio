@@ -160,6 +160,15 @@ interface ClassicActivityPanelProps {
   saving: boolean
   onSave: () => void
   onDiscard: () => void
+  /** Drawn inside a panel of the screen's own (the new Storyboard): no frame, title, width or type of its own. */
+  embedded?: {
+    /** Texts of the page's unsaved version, when they were changed before this opened. */
+    texts: Record<string, string>
+    /** The grouping of the saved page is on its way: what was typed stays until it is here. */
+    loading: boolean
+    /** Shown under the fields. */
+    after?: ReactNode
+  }
 }
 
 /** dataId → rendered text for every text the structure references. */
@@ -488,7 +497,11 @@ function SectionHeading({ children, count }: { children: ReactNode; count?: numb
   )
 }
 
+/** The answer ids are for finding a field in the page's code: the new Storyboard leaves them out. */
+const HideIdsContext = createContext(false)
+
 function ItemIdChip({ itemId, hint }: { itemId: string; hint: string }) {
+  if (useContext(HideIdsContext)) return null
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -535,6 +548,7 @@ export function ClassicActivityPanel({
   saving,
   onSave,
   onDiscard,
+  embedded,
 }: ClassicActivityPanelProps) {
   const { t } = useLingui()
 
@@ -626,12 +640,14 @@ export function ClassicActivityPanel({
   // Text inputs hold a local draft: edits are pushed into the pending rendering
   // HTML (not the tree), so there's nothing to read the live value back from.
   // Resync whenever all pending changes are saved or discarded.
-  const [texts, setTexts] = useState<Record<string, string>>(() =>
-    buildTextMap(leaves, structure, outline),
-  )
+  const [texts, setTexts] = useState<Record<string, string>>(() => ({
+    ...buildTextMap(leaves, structure, outline),
+    ...embedded?.texts,
+  }))
+  const holdTexts = dirty || Boolean(embedded?.loading)
   useEffect(() => {
-    if (!dirty) setTexts(buildTextMap(leaves, structure, outline))
-  }, [dirty, leaves, structure, outline])
+    if (!holdTexts) setTexts(buildTextMap(leaves, structure, outline))
+  }, [holdTexts, leaves, structure, outline])
 
   const [panelWidth, setPanelWidth] = useState(readStoredWidth)
   const startResize = useCallback(
@@ -750,7 +766,8 @@ export function ClassicActivityPanel({
       placeholder={t`Correct answer (alternatives separated by |)`}
       aria-label={t`Correct answer`}
       className={cn(
-        "h-7 border-emerald-300 bg-white text-xs dark:border-emerald-500/40 dark:bg-emerald-950/30",
+        "h-7 text-xs",
+        !embedded && "border-emerald-300 bg-white dark:border-emerald-500/40 dark:bg-emerald-950/30",
         NO_INNER_RING,
       )}
     />
@@ -765,7 +782,12 @@ export function ClassicActivityPanel({
     </div>
   )
 
-  const answersHeading = (label: ReactNode) => (
+  const answersHeading = (label: ReactNode, options?: { hint: string }) => embedded ? (
+    <span className="flex items-baseline justify-between gap-2 text-[12px] font-medium text-muted-foreground">
+      {options ? t`Options` : label}
+      {options && <span className="text-[11.5px] font-normal">{options.hint}</span>}
+    </span>
+  ) : (
     <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
       <Check className="h-3.5 w-3.5" aria-hidden="true" />
       {label}
@@ -773,7 +795,7 @@ export function ClassicActivityPanel({
   )
 
   const answerZone = (children: ReactNode) => (
-    <div className="space-y-2 border-l-2 border-emerald-400 pl-2.5 dark:border-emerald-500/60">
+    <div className={cn("space-y-2", !embedded && "border-l-2 border-emerald-400 pl-2.5 dark:border-emerald-500/60")}>
       {children}
     </div>
   )
@@ -819,7 +841,12 @@ export function ClassicActivityPanel({
       disabled={disabled}
       aria-label={t`Correct answer`}
       title={disabled ? t`This option has no answer key entry` : undefined}
-      className="shrink-0 border-emerald-500 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400"
+      className={cn(
+        "shrink-0",
+        embedded
+          ? "border-muted-foreground/60 text-violet-600 data-[state=checked]:border-violet-600 dark:text-violet-400 dark:data-[state=checked]:border-violet-400"
+          : "border-emerald-500 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400",
+      )}
     />
   )
 
@@ -856,7 +883,9 @@ export function ClassicActivityPanel({
     )
   }
 
-  const CARD_CLASS =
+  // One question needs no card around it.
+  const alone = embedded && (structure?.steps.length ?? 0) + visibleOutlineItems.length === 1
+  const CARD_CLASS = alone ? "group/card space-y-3" :
     "group/card space-y-2.5 rounded-lg border bg-card p-3 transition-colors duration-200 ease-out hover:border-muted-foreground/30 motion-reduce:transition-none"
 
   const itemCard = (opts: {
@@ -871,7 +900,25 @@ export function ClassicActivityPanel({
   }) => {
     const isSelected = Boolean(opts.anchor && sameAnchor(linkedAnchor, opts.anchor))
     const editingTitle = Boolean(opts.titleField) && isSelected
-    const head = (
+    const unanswered = opts.unanswered && (
+      <span className="flex items-center gap-1.5 text-[12px] font-medium">
+        <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+        {t`No answer set`}
+      </span>
+    )
+    const head = embedded ? (
+      <>
+        {!alone && <p className="text-[12.5px] font-semibold tabular-nums">{t`Question ${opts.index}`}</p>}
+        {opts.titleField && (
+          <div className="space-y-1.5">
+            <FieldLabel>{opts.titleField.mono ? t`Sentence` : t`Question`}</FieldLabel>
+            {textField(opts.titleField.dataId, Boolean(opts.titleField.mono), opts.titleField.mono ? t`Sentence with blank markers` : t`Question`)}
+          </div>
+        )}
+        {opts.children}
+        {unanswered}
+      </>
+    ) : (
       <>
         <div className={cn("flex gap-2", editingTitle ? "items-start" : "items-center")}>
           <span
@@ -1102,7 +1149,7 @@ export function ClassicActivityPanel({
             item.options.length > 0 &&
             answerZone(
               <>
-                {answersHeading(t`Options — the selected radio marks the correct answer`)}
+                {answersHeading(t`Options — the selected radio marks the correct answer`, { hint: t`The dot marks the answer` })}
                 <RadioGroup
                   value={correctOf(item.options.map((o) => o.itemId))}
                   onValueChange={(id) => {
@@ -1132,7 +1179,7 @@ export function ClassicActivityPanel({
             item.options.length > 0 &&
             answerZone(
               <>
-                {answersHeading(t`Options — checked options are the correct answers`)}
+                {answersHeading(t`Options — checked options are the correct answers`, { hint: t`Tick the correct ones` })}
                 {item.options.map((o, oi) =>
                   optionRow(o.itemId, oi, (
                     <>
@@ -1143,7 +1190,7 @@ export function ClassicActivityPanel({
                           if (o.itemId) onAnswersEdited({ [o.itemId]: e.target.checked })
                         }}
                         aria-label={t`Correct answer`}
-                        className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
+                        className={cn("h-4 w-4 shrink-0 cursor-pointer", embedded ? "accent-violet-600" : "accent-emerald-600")}
                       />
                       {o.imageId &&
                         imageThumb(o.imageId, "h-8 w-8 rounded border object-cover shrink-0")}
@@ -1190,24 +1237,24 @@ export function ClassicActivityPanel({
       // transform, so without it Tab still reaches its inputs and the browser
       // scrolls the hidden panel into view.
       inert={!open}
-      style={{ width: panelWidth }}
-      className={cn(
+      style={embedded ? undefined : { width: panelWidth }}
+      className={embedded ? cn("min-h-0 flex-1 flex-col", open ? "flex" : "hidden") : cn(
         "absolute top-0 right-0 z-30 flex h-full flex-col border-l bg-background shadow-xl",
         "transition-transform duration-200 ease-out motion-reduce:transition-none",
         open ? "translate-x-0" : "translate-x-full",
       )}
     >
       {/* Drag-to-resize edge */}
-      <div
+      {!embedded && <div
         onPointerDown={startResize}
         role="separator"
         aria-orientation="vertical"
         aria-label={t`Resize panel`}
         className="absolute inset-y-0 left-0 z-40 w-1.5 cursor-col-resize bg-transparent transition-colors duration-200 hover:bg-violet-400/50 motion-reduce:transition-none"
-      />
+      />}
 
       {/* Header */}
-      <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2.5">
+      {!embedded && <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2.5">
         <span className="flex h-6 w-6 items-center justify-center rounded-md bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
           <Puzzle className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
@@ -1222,12 +1269,12 @@ export function ClassicActivityPanel({
         >
           <X className="h-4 w-4" />
         </Button>
-      </div>
+      </div>}
 
       {/* Link affordance — the panel and the page are one surface. Explains
           itself once, then gets out of the way; the pinned state always shows,
           since that one is a mode the user needs a way out of. */}
-      {(linkedAnchor || !hintDismissed) && (
+      {!embedded && (linkedAnchor || !hintDismissed) && (
         <div className="flex shrink-0 items-start gap-2 border-b bg-violet-50/60 px-4 py-2 dark:bg-violet-500/10">
           <MousePointerClick
             className="mt-px h-3.5 w-3.5 shrink-0 text-violet-600 dark:text-violet-300"
@@ -1255,7 +1302,7 @@ export function ClassicActivityPanel({
 
       {/* Activity type + regenerate — pinned so it stays reachable in long
           activities. */}
-      {activityTypes && sectionType && (
+      {!embedded && activityTypes && sectionType && (
         <div className="shrink-0 space-y-1.5 border-b px-4 py-2.5">
           <FieldLabel>{t`Activity type`}</FieldLabel>
           <div className="flex items-center gap-2">
@@ -1305,9 +1352,16 @@ export function ClassicActivityPanel({
       )}
 
       {/* Form */}
+      <HideIdsContext.Provider value={Boolean(embedded)}>
       <LinkContext.Provider value={linkContext}>
         <ScrollArea className="min-h-0 flex-1" {...linkDelegation}>
-          <div className="space-y-5 p-4">
+          <div
+            className={cn(
+              embedded
+                ? "space-y-4 px-4 pt-1 pb-6 [&_h3]:text-[12px] [&_h3]:tracking-normal [&_h3]:normal-case [&_input:not([type=checkbox])]:h-8 [&_input:not([type=checkbox])]:bg-card [&_input:not([type=checkbox])]:text-[12.5px] [&_label]:text-[12px] [&_textarea]:bg-card [&_textarea]:text-[12.5px]"
+                : "space-y-5 p-4",
+            )}
+          >
             {isEmpty && (
               <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
@@ -1315,7 +1369,7 @@ export function ClassicActivityPanel({
                 </span>
                 <p className="text-xs font-medium">{t`Nothing to edit yet`}</p>
                 <p className="text-[11px] leading-snug text-muted-foreground">
-                  {t`This activity has no addressable text or answers. Regenerate it, or use "Edit layout" to change the page directly.`}
+                  {embedded ? t`This activity has no text or answers to change here. Rebuild the section, or click its text on the page.` : t`This activity has no addressable text or answers. Regenerate it, or use "Edit layout" to change the page directly.`}
                 </p>
               </div>
             )}
@@ -1324,7 +1378,7 @@ export function ClassicActivityPanel({
                 every activity type. */}
             {hasHeader && (
               <div className="space-y-2">
-                <SectionHeading>{t`Header`}</SectionHeading>
+                {!embedded && <SectionHeading>{t`Header`}</SectionHeading>}
                 {headerTexts.title && captionedText(headerTexts.title, t`Title`)}
                 {headerTexts.badges.map((b, bi) => (
                   <div key={b.dataId ?? bi} className="space-y-1">
@@ -1365,7 +1419,7 @@ export function ClassicActivityPanel({
             {/* Grouped item cards — image, prompt/sentence, and answer together */}
             {structure && structure.kind === "fill-in-the-blank" && (
               <div className="space-y-2.5">
-                <SectionHeading count={structure.steps.length}>{t`Items`}</SectionHeading>
+                {!alone && <SectionHeading count={structure.steps.length}>{t`Items`}</SectionHeading>}
                 <p className="text-[11px] leading-snug text-muted-foreground">
                   {t`Select an item to edit its text — [[blank:…]] marks where a blank appears, so keep it to keep the blank.`}
                 </p>
@@ -1429,7 +1483,7 @@ export function ClassicActivityPanel({
 
             {structure && structure.kind === "multiple-choice" && (
               <div className="space-y-2.5">
-                <SectionHeading count={structure.steps.length}>{t`Questions`}</SectionHeading>
+                {!alone && <SectionHeading count={structure.steps.length}>{t`Questions`}</SectionHeading>}
                 {structure.steps.map((step, si) =>
                   itemCard({
                     key: step.id,
@@ -1460,6 +1514,7 @@ export function ClassicActivityPanel({
                           <>
                             {answersHeading(
                               t`Options — the selected radio marks the correct answer`,
+                              { hint: t`The dot marks the answer` },
                             )}
                             <RadioGroup
                               value={correctOf(step.options.map((o) => o.itemId))}
@@ -1524,9 +1579,9 @@ export function ClassicActivityPanel({
                 units a successful FITB/MC extraction missed. */}
             {visibleOutlineItems.length > 0 && (
               <div className="space-y-2.5">
-                <SectionHeading count={visibleOutlineItems.length}>
+                {!alone && <SectionHeading count={visibleOutlineItems.length}>
                   {structure ? t`Other items` : t`Items`}
-                </SectionHeading>
+                </SectionHeading>}
                 {visibleOutlineItems.map((item, i) => outlineItemCard(item, i))}
               </div>
             )}
@@ -1548,7 +1603,7 @@ export function ClassicActivityPanel({
                             checked={isCorrectAnswer(value)}
                             onChange={(e) => onAnswersEdited({ [itemId]: e.target.checked })}
                             aria-label={t`Correct answer`}
-                            className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
+                            className={cn("h-4 w-4 shrink-0 cursor-pointer", embedded ? "accent-violet-600" : "accent-emerald-600")}
                           />
                           <ItemIdChip itemId={itemId} hint={t`Answer key reference`} />
                         </label>
@@ -1568,7 +1623,7 @@ export function ClassicActivityPanel({
                 </SectionHeading>
                 {otherTextLeaves.map((leaf) => (
                   <div key={leaf.nodeId} className="space-y-1">
-                    {leaf.role && leaf.role !== "paragraph" && (
+                    {!embedded && leaf.role && leaf.role !== "paragraph" && (
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {leaf.role}
                       </span>
@@ -1598,16 +1653,22 @@ export function ClassicActivityPanel({
                   )}
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  {t`To replace an image, use "Edit layout" and click the image.`}
+                  {embedded ? t`To replace an image, close this and click it on the page.` : t`To replace an image, use "Edit layout" and click the image.`}
                 </p>
               </div>
             )}
+
+            {embedded && !isEmpty && (
+              <p className="text-[12px] text-muted-foreground">{t`Point at a field to find it on the page.`}</p>
+            )}
+            {embedded?.after}
           </div>
         </ScrollArea>
       </LinkContext.Provider>
+      </HideIdsContext.Provider>
 
       {/* Save bar */}
-      <div className="flex shrink-0 items-center gap-2 border-t bg-background p-3">
+      {!embedded && <div className="flex shrink-0 items-center gap-2 border-t bg-background p-3">
         <span className="flex flex-1 items-center gap-1.5 text-[11px] text-muted-foreground">
           {dirty && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />}
           {dirty ? t`Unsaved changes` : t`All changes saved`}
@@ -1637,7 +1698,7 @@ export function ClassicActivityPanel({
           </TooltipTrigger>
           <TooltipContent>{t`Save activity (⌘S)`}</TooltipContent>
         </Tooltip>
-      </div>
+      </div>}
     </div>
   )
 }

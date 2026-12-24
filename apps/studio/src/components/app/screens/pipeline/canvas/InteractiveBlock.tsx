@@ -15,10 +15,15 @@ export interface InteractiveBlockProps {
   className?: string
   /** A small screenshot of this section already loaded (the rail's), drawn under the frame until it has loaded. */
   placeholderSrc?: string | null
+  /** The reader's script draws its content after the document has loaded (step-by-step activities): the placeholder stays until then. */
+  drawnLater?: boolean
 }
 
 const HEIGHT_SETTLE_MS = 180
 const REVEAL_TIMEOUT_MS = 1500
+const DRAWN_LATER_TIMEOUT_MS = 15_000
+/** A document whose content is not drawn yet is only its empty frame. */
+const EMPTY_HEIGHT = 120
 
 const measuredHeights = new Map<string, number>()
 const MEASURED_CAP = 60
@@ -55,6 +60,7 @@ export function InteractiveBlock({
   animateHeight = true,
   className,
   placeholderSrc = null,
+  drawnLater = false,
 }: InteractiveBlockProps) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState<number | null>(() => startingHeight(src))
@@ -91,6 +97,7 @@ export function InteractiveBlock({
       if (!data || data.type !== "adt-preview:height") return
       if (typeof data.height !== "number" || data.height <= 0) return
       const next = Math.ceil(data.height)
+      if (drawnLater && next < EMPTY_HEIGHT) return
       clearTimeout(settle)
       const apply = () => {
         rememberHeight(src, next)
@@ -107,7 +114,7 @@ export function InteractiveBlock({
       clearTimeout(settle)
       window.removeEventListener("message", onMessage)
     }
-  }, [src])
+  }, [src, drawnLater])
 
   const revealTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(revealTimeout.current), [])
@@ -141,7 +148,7 @@ export function InteractiveBlock({
             if (measuredHeights.has(src)) {
               setReady(true)
             } else {
-              revealTimeout.current = setTimeout(() => setReady(true), REVEAL_TIMEOUT_MS)
+              revealTimeout.current = setTimeout(() => setReady(true), drawnLater ? DRAWN_LATER_TIMEOUT_MS : REVEAL_TIMEOUT_MS)
             }
             unbridge.current?.()
             unbridge.current = bridgeIframeKeys(event.currentTarget)

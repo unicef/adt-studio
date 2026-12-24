@@ -16,6 +16,7 @@ import { SectionSkeleton } from "../PageSkeleton"
 import { framePainted } from "../framePainted"
 import { KeptImage } from "@/components/app/ui/KeptImage"
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types"
+import { useActivitySession } from "../activity/ActivitySession"
 import { useCanvasEditing } from "./CanvasEditing"
 
 /** Longest a section stays on its placeholder when its frame never reports ready (a stuck style request). */
@@ -44,8 +45,11 @@ export function EditableSectionSlice({
 }) {
   const { t } = useLingui()
   const editing = useCanvasEditing()
+  const session = useActivitySession()
   const page = usePage(label, pageId)
   const sectionIndex = section.sectionIndex
+  // While its questions are edited in the panel, the page points at their fields instead of taking edits itself.
+  const link = session?.open?.sectionIndex === sectionIndex && session.open.pageId === pageId && !editing.selection ? session : null
   const html =
     editing.sourceOverride(sectionIndex) ??
     page.data?.rendering?.sections.find((candidate) => candidate.sectionIndex === sectionIndex)?.html
@@ -129,6 +133,11 @@ export function EditableSectionSlice({
           applyBodyBackground
           autoRefreshCss
           onReady={onReady}
+          linkMode={!!link}
+          linkedAnchor={link?.link.linked ?? null}
+          previewAnchor={link && !link.link.linked ? link.link.hovered : null}
+          onLinkSelect={link?.linkFromPage}
+          onLinkHover={link?.hoverLink}
           selectedDataId={selected}
           prunedDataIds={hiddenIds}
           changedElements={changed}

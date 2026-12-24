@@ -21,6 +21,8 @@ import { findPooledThumbnail } from "@/components/app/screens/pipeline/shared/pa
 import { PageDeviceFrame } from "./PageDeviceFrame";
 import { PageEmptyState } from "./PageEmptyState";
 import { sectionPreviewUrl } from "./previewUrls";
+import { SectionSkeleton } from "./PageSkeleton";
+import { useActivitySession } from "./activity/ActivitySession";
 import { useCanvasEditing } from "./editing/CanvasEditing";
 import { EditableSectionSlice } from "./editing/EditableSectionSlice";
 import { SectionFrame } from "./editing/SectionFrame";
@@ -81,6 +83,8 @@ function SectionSlice({
   viewport,
   contentWidth,
   animateHeight,
+  steps,
+  onPick,
 }: {
   label: string;
   page: PipelinePage;
@@ -88,6 +92,10 @@ function SectionSlice({
   viewport: Viewport;
   contentWidth: number;
   animateHeight: boolean;
+  /** Its step-by-step version, by the version of those: the readers get it instead of the page's own. */
+  steps?: string;
+  /** The activity isn't being tried: a click picks its section instead of answering. */
+  onPick?: () => void;
 }) {
   const { t } = useLingui();
   const sectionIndex = section.sectionIndex;
@@ -103,13 +111,13 @@ function SectionSlice({
     );
   }
 
-  return (
+  const block = (
     <InteractiveBlock
       src={sectionPreviewUrl(
         label,
         page.pageId,
         sectionIndex,
-        page.renderingVersion,
+        steps ?? page.renderingVersion,
       )}
       frameTitle={
         section.isActivity
@@ -121,8 +129,15 @@ function SectionSlice({
       displayWidth={contentWidth}
       animateHeight={animateHeight}
       className="border-b last:border-b-0"
-      placeholderSrc={sectionShotPlaceholder(label, page, sectionIndex, viewport)}
+      placeholderSrc={steps ? null : sectionShotPlaceholder(label, page, sectionIndex, viewport)}
+      drawnLater={!!steps}
     />
+  );
+  if (!onPick) return block;
+  return (
+    <div onClick={onPick}>
+      <div inert>{block}</div>
+    </div>
   );
 }
 
@@ -142,6 +157,7 @@ export function PageCanvas({
   const scrollRef = useRef<HTMLDivElement>(null);
   const editing = useCanvasEditing();
   const tools = useStoryboardTools();
+  const session = useActivitySession();
   const highlighted = tools?.highlighted ?? null;
   const [rightTab] = useRightPanelTab();
   const [rightOpen] = useRightPanelOpen();
@@ -185,16 +201,26 @@ export function PageCanvas({
   const pageScale =
     viewport === "desktop" ? contentWidth / CAPTURE_WIDTH.desktop : undefined;
 
-  const slices = sections.map((section) => (
-    <SectionFrame
+  const slices = sections.map((section) => {
+    const { sectionIndex } = section;
+    const sectionType = editing.sectionTree?.sections[sectionIndex]?.sectionType ?? section.sectionType;
+    const activity = sectionType.startsWith("activity_");
+    const steps = session?.stepper(sectionIndex, sectionType);
+    const trying = session?.mode === "try" && session.open?.pageId === page.pageId && session.open.sectionIndex === sectionIndex;
+    const own = editing.enabled && page.hasRendering;
+    return <SectionFrame
       key={section.sectionId}
       sectionIndex={section.sectionIndex}
       pruned={section.isPruned}
       highlighted={highlighted === section.sectionIndex}
-      current={settingsOf === section.sectionIndex}
-      activity={(editing.sectionTree?.sections[section.sectionIndex]?.sectionType ?? section.sectionType).startsWith("activity_")}
+      current={settingsOf === section.sectionIndex && !trying}
+      activity={activity}
     >
-      {editing.enabled && page.hasRendering ? (
+      {own && activity && session && !session.ready ? (
+        <div data-skeleton="section">
+          <SectionSkeleton className="min-h-80 rounded-none border-0" />
+        </div>
+      ) : own && !steps && !trying ? (
         <EditableSectionSlice
           label={label}
           pageId={page.pageId}
@@ -217,10 +243,12 @@ export function PageCanvas({
           viewport={viewport}
           contentWidth={contentWidth}
           animateHeight={!resizing}
+          steps={steps && `ea${session?.version ?? 0}`}
+          onPick={own && !trying ? () => editing.focusSection(sectionIndex) : undefined}
         />
       )}
-    </SectionFrame>
-  ));
+    </SectionFrame>;
+  });
 
   if (viewport !== "desktop") {
     return (

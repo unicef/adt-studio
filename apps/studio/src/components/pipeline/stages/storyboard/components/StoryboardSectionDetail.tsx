@@ -74,8 +74,7 @@ import {
   type ComputedTypographyStyles,
 } from "./BookPreviewFrame"
 import { SectionEditPanel } from "./SectionEditPanel"
-import { writeCustomAnswerToHtml } from "../lib/activity-answer-labels"
-import { updateOrderingAnswer } from "../lib/ordering-answers"
+import { withActivityAnswers, withActivityText } from "../lib/activity-edits"
 import { detectChangedStoryboardViewports } from "../lib/storyboard-viewport-changes"
 import { unsavedElements } from "../lib/unsaved-elements"
 import { StorySectionBanner } from "./StorySectionBanner"
@@ -208,22 +207,6 @@ function createdSectionIndexOf(result: unknown): number | undefined {
     }
   }
   return undefined
-}
-
-/**
- * Selectable tokens, option markers, and writable fields the activity runtime
- * binds to. A leaf whose rendered element contains any of these cannot have its
- * text mirrored in place — flattening it to a text node destroys the activity
- * (e.g. every `.activity-underline-option` span of an underline sentence, or
- * the `<input>`s of a fill-in-the-blank). Mirrors the guard the pipeline uses
- * before `replaceChildrenWithText` in `packages/pipeline/src/validate-html.ts`.
- */
-const ACTIVITY_INTERACTIVE_DESCENDANT_SELECTOR =
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS selector, not user-visible text
-  ".activity-underline-option, [data-activity-item], input, textarea, select"
-
-function hasActivityInteractiveDescendant(el: Element): boolean {
-  return el.querySelector(ACTIVITY_INTERACTIVE_DESCENDANT_SELECTOR) !== null
 }
 
 /**
@@ -1422,20 +1405,16 @@ export function StoryboardSectionDetail({
       if (!rBase) return false
       const currentSection = getRenderedSectionByIndex(rBase, sectionIndex)
       if (!currentSection?.html) return false
-      const parser = new DOMParser()
-      const doc = parser.parseFromString(currentSection.html, "text/html")
-      const el = doc.querySelector(`[data-id="${dataId}"]`)
       // Activity leaves can't be mirrored in place: `textContent` would replace
       // the interactive children (underline option spans, blank inputs) with a
       // bare text node and leave a dead activity in the saved HTML. Fall back to
       // the same re-render path used when the element isn't in the HTML at all,
       // retaining the new source until the user explicitly regenerates the activity.
-      if (!el || hasActivityInteractiveDescendant(el)) {
+      const newHtml = withActivityText(currentSection.html, dataId, newText)
+      if (newHtml === null) {
         needsRerenderRef.current = true
         return false
       }
-      el.textContent = newText
-      const newHtml = doc.body.innerHTML
       const updated: RenderingData = {
         ...rBase,
         sections: rBase.sections.map((s) => {
@@ -1467,38 +1446,18 @@ export function StoryboardSectionDetail({
     if (restoringRef.current) return
       const rBase = pendingRendering ?? page.rendering
       if (!rBase) return
-      const isCustom = section?.sectionType.startsWith("activity_custom") ?? false
-      const isOrdering = section?.sectionType === "activity_ordering"
       const currentSection = rBase.sections.find((s) => s.sectionIndex === sectionIndex)
-      let orderingUpdate: ReturnType<typeof updateOrderingAnswer> = null
-      if (isOrdering) {
-        const entries = Object.entries(patch)
-        if (entries.length !== 1 || !currentSection) return
-        const [itemId, value] = entries[0]
-        orderingUpdate = updateOrderingAnswer(
-          currentSection.html,
-          currentSection.activityAnswers ?? {},
-          itemId,
-          value,
-        )
-        if (!orderingUpdate) return
-      }
+      if (!currentSection) return
+      const next = withActivityAnswers(
+        { sectionType: section?.sectionType, html: currentSection.html, answers: currentSection.activityAnswers ?? {} },
+        patch,
+      )
+      if (!next) return
       const updated = {
         ...rBase,
-        sections: rBase.sections.map((s) => {
-          if (s.sectionIndex !== sectionIndex) return s
-          let html = orderingUpdate?.html ?? s.html
-          if (isCustom && html) {
-            for (const [itemKey, value] of Object.entries(patch)) {
-              html = writeCustomAnswerToHtml(html, itemKey, String(value))
-            }
-          }
-          return {
-            ...s,
-            html,
-            activityAnswers: orderingUpdate?.answers ?? { ...s.activityAnswers, ...patch },
-          }
-        }),
+        sections: rBase.sections.map((s) =>
+          s.sectionIndex === sectionIndex ? { ...s, html: next.html, activityAnswers: next.answers } : s,
+        ),
       }
       setPendingRendering(updated)
       markPending("text")

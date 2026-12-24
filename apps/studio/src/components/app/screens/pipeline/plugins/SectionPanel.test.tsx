@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { i18n } from "@lingui/core"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, tools: {} as Record<string, unknown>, page: {} as unknown }))
+const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, tools: {} as Record<string, unknown>, session: null as unknown, page: {} as unknown }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }) }))
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -12,6 +12,8 @@ vi.mock("@lingui/react/macro", () => ({
 }))
 vi.mock("@/components/app/screens/pipeline/canvas/editing/CanvasEditing", () => ({ useCanvasEditing: () => state.editing }))
 vi.mock("@/components/app/screens/pipeline/canvas/tools/StoryboardToolsContext", () => ({ useStoryboardTools: () => state.tools }))
+vi.mock("@/components/app/screens/pipeline/canvas/activity/ActivitySession", () => ({ useActivitySession: () => state.session }))
+vi.mock("./activity/ActivityPanel", () => ({ EDIT_ACTIVITY_ID: "edit-activity" }))
 vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({ data: undefined }) }))
 vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({ data: state.page }) }))
 const { SectionPanel, typeGroups } = await import("./SectionPanel")
@@ -68,4 +70,23 @@ it("offers the book's types, without the ones turned off, and always the current
     { id: "structure", types: ["credits"] },
     { id: "other", types: ["own_kind"] },
   ])
+})
+
+it("opens an activity to change or to try it, unless another one has unsaved steps", () => {
+  const show2 = vi.fn()
+  state.session = { draft: null, show: show2 }
+  show()
+  expect(screen.queryByText("This section is an activity")).toBeNull()
+  cleanup()
+  setup("activity_matching", "activity_matching", "activity_matching")
+  show()
+  fireEvent.click(screen.getByRole("button", { name: "Edit activity" }))
+  fireEvent.click(screen.getByRole("button", { name: "Try it" }))
+  expect(show2.mock.calls).toEqual([[0, "edit"], [0, "try"]])
+  cleanup()
+  state.session = { draft: { sectionIndex: 1 }, show: show2 }
+  show()
+  expect((screen.getByRole("button", { name: "Edit activity" }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText(/activity in section 2 first/)).toBeTruthy()
+  state.session = null
 })

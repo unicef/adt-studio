@@ -10,6 +10,7 @@ import { isFixedLayoutConfig, pageIsBuiltByAI } from "@/lib/render-strategy"
 import type { PageRebuild } from "@/components/app/screens/pipeline/runs/usePageRebuild"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { scrollBehavior } from "@/lib/utils"
+import { useActivitySession } from "../activity/ActivitySession"
 import { useCanvasEditing } from "../editing/CanvasEditing"
 import { currentSectionIndex, hasCustomActivity, isCustomActivity, withPendingPrune } from "../editing/sectioningDraft"
 import { AI_EDIT_KIND, AI_IMAGE_KIND, createdSectionIndexOf, finishedTasks, isGenerating, isRunning, staleTaskIds } from "./generateActivity"
@@ -111,6 +112,8 @@ export function StoryboardToolsProvider({
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const editing = useCanvasEditing()
+  const session = useActivitySession()
+  const unsaved = editing.dirty || editing.saving || !!session?.draft
   const { tasks } = useBookTasks(label)
   const agentAvailable = useBookAgentAvailability(label)
   const { apiKey, anthropicKey, googleKey } = useApiKey()
@@ -151,7 +154,7 @@ export function StoryboardToolsProvider({
   else if (rebuild.disabledReason) rebuildBlocked = rebuild.disabledReason
   else if (generating) rebuildBlocked = t`Wait for the activity to finish generating`
   else if (editing.lockReason) rebuildBlocked = editing.lockReason
-  else if (editing.dirty || editing.saving) rebuildBlocked = t`Save or discard your changes first`
+  else if (unsaved) rebuildBlocked = t`Save or discard your changes first`
   let sectionRebuildBlocked = current ? rebuildBlocked : t`This page has no sections yet`
   if (!sectionRebuildBlocked && current?.isPruned) sectionRebuildBlocked = t`It is left out of the book.`
   else if (!sectionRebuildBlocked && isCustomActivity(current?.sectionType)) sectionRebuildBlocked = t`This is a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
@@ -163,11 +166,16 @@ export function StoryboardToolsProvider({
   else if (storyboardRunning) sectionActionsBlocked = t`Wait for the storyboard to finish building`
   else if (generating) sectionActionsBlocked = t`Wait for the activity to finish generating`
   else if (editing.lockReason) sectionActionsBlocked = editing.lockReason
-  else if (editing.dirty || editing.saving) sectionActionsBlocked = t`Save or discard your changes first`
+  else if (unsaved) sectionActionsBlocked = t`Save or discard your changes first`
   const clearNews = useCallback(() => {
     setBanner(null)
     setError(null)
   }, [])
+  const closeActivity = session?.close
+  const startAction = useCallback(() => {
+    clearNews()
+    closeActivity?.()
+  }, [clearNews, closeActivity])
   const tellDuplicated = useCallback(() => setBanner({ taskId: "duplicated", kind: "duplicated" }), [])
   const actions = useSectionActions({
     label,
@@ -176,7 +184,7 @@ export function StoryboardToolsProvider({
     current,
     blocked: sectionActionsBlocked,
     rebuild,
-    onStart: clearNews,
+    onStart: startAction,
     onError: setError,
     onDuplicated: tellDuplicated,
   })

@@ -1429,6 +1429,9 @@ msgstr "{count, plural, one {# pyetje} other {# pyetje}}"
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# fazë në ekzekutim} other {# faza në ekzekutim ose në pritje}} — shfaq progresin"
 
+msgid "{count, plural, one {# step} other {# steps}}"
+msgstr "{count, plural, one {# hap} other {# hapa}}"
+
 msgid "{count, plural, one {# task running} other {# tasks running}}"
 msgstr "{count, plural, one {# detyrë në punë} other {# detyra në punë}}"
 
@@ -3271,6 +3274,9 @@ msgstr "Një faqe kuizi kuptimi e gjeneruar."
 msgid "A guide with a map, a report with a few charts."
 msgstr "Një udhëzues me një hartë, një raport me disa grafikë."
 
+msgid "A hint, without the answer"
+msgstr "Një ndihmë, pa përgjigjen"
+
 msgid "A historical record is missing; it cannot be reconstructed safely"
 msgstr "Mungon një regjistrim historik; ai nuk mund të rindërtohet në mënyrë të sigurt"
 
@@ -4399,6 +4405,9 @@ msgstr "Duke edituar me AI..."
 msgid "AI edits change a page's layout, so they work once the page is built. Pages land here as the storyboard lays them out."
 msgstr "Redaktimet me AI ndryshojnë paraqitjen e faqes, ndaj funksionojnë sapo faqja të jetë ndërtuar. Faqet shfaqen këtu ndërsa storyboard i paraqet."
 
+msgid "AI feedback"
+msgstr "Komente me AI"
+
 msgid "AI generated"
 msgstr "Gjeneruar nga AI"
 
@@ -4936,6 +4945,9 @@ msgstr "Përgjigje {letter}"
 msgid "Answer area"
 msgstr "Zona e përgjigjes"
 
+msgid "Answer it like a reader"
+msgstr "Përgjigjuni si lexues"
+
 msgid "Answer key reference"
 msgstr "Referenca e çelësit të përgjigjeve"
 
@@ -4962,6 +4974,9 @@ msgstr "Çdo lloj përmbajtjeje"
 
 #~ msgid "Any dead end: a back button that sends you somewhere useless?"
 #~ msgstr "Ndonjë qorrsokak: një buton kthimi që të çon diku të padobishëm?"
+
+msgid "Any manual edits to the steps, answers, or feedback will be replaced."
+msgstr "Çdo ndryshim me dorë te hapat, përgjigjet ose komentet do të zëvendësohet."
 
 msgid "Any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, etc.). Use the \"custom:\" prefix when selecting models, e.g. custom:llama3."
 msgstr "Çdo endpoint i pajtueshëm me OpenAI (vLLM, LM Studio, Together AI, etj.). Përdor prefiksin \"custom:\" kur zgjedh modele, p.sh. custom:llama3."
@@ -5452,6 +5467,9 @@ msgstr "Kthehu te faqja"
 
 msgid "Back to the page grid"
 msgstr "Kthehu te rrjeti i faqeve"
+
+msgid "Back to the section"
+msgstr "Kthehu te seksioni"
 
 msgid "Back to the storyboard"
 msgstr "Kthehu te storyboard"
@@ -6276,6 +6294,9 @@ msgstr "Ndrysho dhe dërgo"
 msgid "Change how you share"
 msgstr "Ndrysho mënyrën si ndan"
 
+msgid "Change its questions, options and answers."
+msgstr "Ndryshoni pyetjet, opsionet dhe përgjigjet e tij."
+
 msgid "Change kind…"
 msgstr "Ndrysho llojin…"
 
@@ -6837,6 +6858,9 @@ msgstr "Klikoni imazhet për të zgjedhur"
 
 msgid "Click Next to continue to language settings."
 msgstr "Klikoni Tjetër për të vazhduar te cilësimet e gjuhës."
+
+msgid "Click on the page. Your answers here don't change the book."
+msgstr "Klikoni në faqe. Përgjigjet tuaja këtu nuk e ndryshojnë librin."
 
 msgid "Click the circle to make this the correct one"
 msgstr "Kliko rrethin që kjo të jetë e sakta"
@@ -8216,6 +8240,10 @@ msgstr "Fshi imazhin"
 msgid "Delete option"
 msgstr "Fshi opsionin"
 
+#. placeholder {0}: optionIndex + 1
+msgid "Delete option {0}"
+msgstr "Fshi opsionin {0}"
+
 msgid "Delete permanently"
 msgstr "Fshi përgjithmonë"
 
@@ -8239,6 +8267,9 @@ msgstr "Fshi seksionin…"
 
 msgid "Delete step"
 msgstr "Fshi hapin"
+
+msgid "Delete step {number}"
+msgstr "Fshi hapin {number}"
 
 msgid "Delete text"
 msgstr "Fshi tekstin"
@@ -9074,6 +9105,9 @@ msgstr "Redakto në Kuize"
 
 msgid "Edit layout"
 msgstr "Modifiko strukturën"
+
+msgid "Edit or try the activity"
+msgstr "Ndrysho ose provo aktivitetin"
 
 msgid "Edit page"
 msgstr "Redakto faqen"
@@ -12475,6 +12509,9 @@ msgstr "Rezultatet e tij nuk mund të besohen. Rishikoje përsëri për të kont
 msgid "Its section was removed"
 msgstr "Seksioni i saj u hoq"
 
+msgid "Its steps are from before."
+msgstr "Hapat e tij janë nga më parë."
+
 msgid "Its text and pictures leave the project. To keep it out of the book but in your project, use Leave out."
 msgstr "Teksti dhe figurat e saj largohen nga projekti. Për ta mbajtur jashtë librit por brenda projektit, përdor Lër jashtë."
 
@@ -14038,6 +14075,9 @@ msgstr "Mesazhi për t'u dërguar"
 msgid "Message when correct (may include the answer)"
 msgstr "Mesazh kur përgjigjet saktë (mund të përfshijë përgjigjen)"
 
+msgid "Message, may include the answer"
+msgstr "Mesazh, mund të përfshijë përgjigjen"
+
 msgid "Messages"
 msgstr "Mesazhe"
 
@@ -14247,6 +14287,9 @@ msgstr "Më shumë për pjesën {0}"
 msgid "More for picture {0}"
 msgstr "Më shumë për figurën {0}"
 
+msgid "More for this activity"
+msgstr "Më shumë për këtë aktivitet"
+
 msgid "More for this page"
 msgstr "Më shumë për këtë faqe"
 
@@ -14344,6 +14387,12 @@ msgstr "Zhvendos poshtë"
 
 msgid "Move lab toolbar"
 msgstr "Lëviz shiritin e lab"
+
+msgid "Move step {number} down"
+msgstr "Zhvendos hapin {number} poshtë"
+
+msgid "Move step {number} up"
+msgstr "Zhvendos hapin {number} lart"
 
 #. placeholder {0}: to + 1
 msgid "Move this block to part {0}?"
@@ -16800,6 +16849,14 @@ msgstr "Veprimi dështoi"
 msgid "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
 msgstr "Veprimi u regjistrua për {0} version(e). Shqyrtoni inspektimin aktual para se të vazhdoni. Gjenerimi nuk ka filluar."
 
+#. placeholder {0}: optionIndex + 1
+msgid "Option {0}"
+msgstr "Opsioni {0}"
+
+#. placeholder {0}: optionIndex + 1
+msgid "Option {0} is the answer"
+msgstr "Opsioni {0} është përgjigjja"
+
 msgid "Option columns"
 msgstr "Kolonat e opsioneve"
 
@@ -16866,6 +16923,9 @@ msgstr "Opsionale. Fjalët që shton këtu shfaqen gjithmonë në fjalor, edhe k
 
 msgid "Optionally translate burned-in text inside images (signs, labels, callouts). Select the images to localize — leaving the list empty keeps images in the source language."
 msgstr "Opsionalisht, përktheni tekstin e integruar brenda imazheve (shenja, etiketa, thirrje). Zgjidhni imazhet për lokalizim — lënia e listës bosh i mban imazhet në gjuhën burimore."
+
+msgid "Options"
+msgstr "Opsionet"
 
 msgid "Options — checked options are the correct answers"
 msgstr "Opsionet — opsionet e shënuara janë përgjigjet e sakta"
@@ -18472,6 +18532,9 @@ msgstr "Eksporto PNLD"
 msgid "PNLD Package"
 msgstr "Paketa PNLD"
 
+msgid "Point at a field to find it on the page."
+msgstr "Vendosni kursorin te një fushë për ta gjetur në faqe."
+
 msgid "Polishing paragraphs to perfection..."
 msgstr "Polisim paragrafet deri në përsosmëri..."
 
@@ -18979,8 +19042,8 @@ msgid "Question"
 msgstr "Pyetje"
 
 #. placeholder {0}: current.position
+#. placeholder {0}: opts.index
 #. placeholder {0}: sheetItem.position
-#. placeholder {0}: si + 1
 msgid "Question {0}"
 msgstr "Pyetja {0}"
 
@@ -19588,6 +19651,9 @@ msgstr "Lexuesit prekin një fjalë për të parë kuptimin e saj. Këto janë n
 msgid "Readers tap a word to see its meaning. Your words are always in; the AI adds more from the whole book."
 msgstr "Lexuesit prekin një fjalë për të parë kuptimin e saj. Fjalët e tua janë gjithmonë brenda; AI shton më shumë nga i gjithë libri."
 
+msgid "Readers then answer one question at a time."
+msgstr "Kështu lexuesit i përgjigjen një pyetjeje në një kohë."
+
 msgid "Readers toggle between the original text and the Easy Read version."
 msgstr "Lexuesit kalojnë mes tekstit origjinal dhe versionit Lexim i Lehtë."
 
@@ -19771,6 +19837,9 @@ msgstr "Rindërtimi dështoi"
 msgid "Rebuild from page"
 msgstr "Rindërto nga faqja"
 
+msgid "Rebuild from page…"
+msgstr "Rindërto nga faqja…"
+
 msgid "Rebuild page"
 msgstr "Rindërto faqen"
 
@@ -19795,8 +19864,14 @@ msgstr "Rindërto këtë faqe…"
 msgid "Rebuild this section…"
 msgstr "Rindërto këtë seksion…"
 
+msgid "Rebuild this step-by-step activity from the page?"
+msgstr "Të rindërtohet ky aktivitet hap pas hapi nga faqja?"
+
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Të rindërtohet kjo veprimtari hap pas hapi nga faqja? Çdo ndryshim manual te hapat, përgjigjet ose reagimet do të zëvendësohet."
+
+msgid "Rebuild…"
+msgstr "Rindërto…"
 
 msgid "Rebuilding page {pageNumber}…"
 msgstr "Po rindërtohet faqja {pageNumber}…"
@@ -20245,6 +20320,9 @@ msgstr "Zëvendësuar nga prerja e tij"
 
 msgid "Replacement inputs could not be verified. Existing pages will stay unchanged."
 msgstr "Të dhënat për zëvendësim nuk mund të verifikoheshin. Faqet ekzistuese do të mbeten të pandryshuara."
+
+msgid "Replaces your changes to steps, answers and feedback"
+msgstr "Zëvendëson ndryshimet tuaja te hapat, përgjigjet dhe komentet"
 
 msgid "Replacing these pages resets their current Storyboard, including manual edits. Saved versions and media stay in history; Storyboard must be rebuilt even if generation is cancelled or fails."
 msgstr "Zëvendësimi i këtyre faqeve rivendos Storyboard-in aktual, përfshirë ndryshimet manuale. Versionet dhe mediat e ruajtura mbeten në historik; Storyboard-i duhet rindërtuar edhe nëse gjenerimi anulohet ose dështon."
@@ -21108,6 +21186,9 @@ msgstr "Ruani ose anuloni draftin para se të rishikoni rezultatet."
 msgid "Save or cancel your draft first."
 msgstr "Së pari ruaj ose anulo draftin tënd."
 
+msgid "Save or discard the changes to the activity in section {elsewhere} first"
+msgstr "Së pari ruani ose hidhni poshtë ndryshimet e aktivitetit në seksionin {elsewhere}"
+
 msgid "Save or discard your changes before AI editing"
 msgstr "Ruajini ose hidhini poshtë ndryshimet para redaktimit me IA"
 
@@ -21155,6 +21236,9 @@ msgstr "Ta ruaj këtë ndryshim?"
 
 msgid "Save what is read"
 msgstr "Ruaj atë që lexohet"
+
+msgid "Save your changes to try them."
+msgstr "Ruani ndryshimet për t'i provuar."
 
 msgid "Save your work first if you want to keep these changes."
 msgstr "Ruaje punën tënde më parë nëse dëshiron t'i mbash këto ndryshime."
@@ -22019,6 +22103,9 @@ msgstr "Dërgon një kopje të re në të njëjtën lidhje dhe kod"
 msgid "Sends the next and previous sentence so the intonation carries across."
 msgstr "Dërgon fjalinë e mëparshme dhe atë të radhës që intonacioni të vazhdojë."
 
+msgid "Sentence"
+msgstr "Fjalia"
+
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
 msgstr "Fjalia {0}"
@@ -22028,6 +22115,9 @@ msgstr "Fjali me shënues të vendeve bosh"
 
 msgid "Separate from your other projects"
 msgstr "I ndarë nga projektet e tjera"
+
+msgid "Separate others with |"
+msgstr "Ndani të tjerat me |"
 
 msgid "Separator"
 msgstr "Ndarës"
@@ -24041,6 +24131,9 @@ msgstr "Prekni luaj — faqja flet."
 msgid "Tap the words that should be underlined"
 msgstr "Trokit fjalët që duhen nënvizuar"
 
+msgid "Tap the words to underline"
+msgstr "Prekni fjalët për t'i nënvizuar"
+
 msgid "Target"
 msgstr "Objektivi"
 
@@ -24207,6 +24300,9 @@ msgstr "Tekst dhe figura"
 
 msgid "Text and pictures that go together stay in one part. Page numbers and headers are left out."
 msgstr "Teksti dhe figurat që shkojnë bashkë qëndrojnë në një pjesë. Numrat e faqeve dhe titujt e kokës lihen jashtë."
+
+msgid "Text and style"
+msgstr "Teksti dhe stili"
 
 msgid "Text as a picture"
 msgstr "Tekst si figurë"
@@ -24855,6 +24951,9 @@ msgstr "Doku mban hapat bazë dhe vetëm rezultatet që shton; të tjerat presin
 msgid "The dock now holds Image descriptions, Read aloud and Languages (Read aloud uses it, the toast says why) — outlined in their colors, not run yet."
 msgstr "Doku tani përmban Përshkrimet e imazheve, Lexo me zë të lartë dhe Gjuhët (Lexo me zë të lartë e përdor, njoftimi tregon pse) — të konturuara me ngjyrat e tyre, ende të paekzekutuara."
 
+msgid "The dot marks the answer"
+msgstr "Pika shënon përgjigjen"
+
 msgid "The Easy Read version of each text."
 msgstr "Versioni Easy Read i çdo teksti."
 
@@ -25237,6 +25336,9 @@ msgstr "Faqja përdor një skedar që nuk është në arkiv."
 
 msgid "The page uses an unsupported external script."
 msgstr "Faqja përdor një skript të jashtëm të pambështetur."
+
+msgid "The page was edited"
+msgstr "Faqja u ndryshua"
 
 #~ msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
 #~ msgstr "Faqja që klikoni zmadhohet në vend dhe pjesa tjetër zbehet përreth (360 ms hapja, 300 ms kthimi)."
@@ -25954,6 +26056,9 @@ msgstr "Ky veprim nuk mund të zhbëhet. Për ta ruajtur, por jashtë librit, fs
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "Ky aktivitet nuk ka tekste apo përgjigje të adresueshme. Rigjeneroni atë ose përdorni \"Ndrysho paraqitjen\" për ta ndryshuar faqen drejtpërdrejt."
 
+msgid "This activity has no text or answers to change here. Rebuild the section, or click its text on the page."
+msgstr "Ky aktivitet nuk ka tekst apo përgjigje për të ndryshuar këtu. Rindërtoni seksionin ose klikoni tekstin e tij në faqe."
+
 msgid "This activity was added after export."
 msgstr "Ky aktivitet u shtua pas eksportimit."
 
@@ -26503,6 +26608,9 @@ msgstr "Ky seksion nuk ka renderim në Studio tani. Hapeni në Storyboard për t
 msgid "This section has no storyboard rendering yet"
 msgstr "Ky seksion nuk ka ende renderim storyboard"
 
+msgid "This section is an activity"
+msgstr "Ky seksion është një aktivitet"
+
 msgid "This section is left out of the book. On page {otherPage}, its content goes back in."
 msgstr "Ky seksion është lënë jashtë librit. Në faqen {otherPage}, përmbajtja e tij kthehet në libër."
 
@@ -26573,6 +26681,9 @@ msgstr "Shënoni një kuti më sipër për t’i rigjeneruar ato faqe."
 
 msgid "tick boxes"
 msgstr "kuti zgjedhjeje"
+
+msgid "Tick the correct ones"
+msgstr "Shënoni të saktat"
 
 msgid "Tight"
 msgstr "E ngushtë"
@@ -26680,6 +26791,9 @@ msgstr "Për t'u rikontrolluar ({0})"
 
 msgid "To redo one item, use {again} on it."
 msgstr "Për të ribërë vetëm një element, përdor “{again}” tek ai."
+
+msgid "To replace an image, close this and click it on the page."
+msgstr "Për të zëvendësuar një imazh, mbylleni këtë dhe klikojeni në faqe."
 
 msgid "To replace an image, use \"Edit layout\" and click the image."
 msgstr "Për të zëvendësuar një imazh, përdorni \\\"Modifiko strukturën\\\" dhe klikoni mbi imazh."
@@ -27004,6 +27118,9 @@ msgstr "Provoni çdo version — madje edhe një PR të hapur — pastaj kthehun
 
 msgid "Try import again"
 msgstr "Provo sërish importimin"
+
+msgid "Try it"
+msgstr "Provoje"
 
 msgid "Try it here · you can edit it"
 msgstr "Provoje këtu · mund ta ndryshosh"
@@ -28364,6 +28481,12 @@ msgstr "Kur të përfundoni"
 msgid "When extraction finishes, a toast moves you to Sectioning, which is already running (run-through)."
 msgstr "Kur përfundon nxjerrja, një njoftim të çon te Seksionimi, që është tashmë në ekzekutim (kalim i plotë)."
 
+msgid "When it is wrong"
+msgstr "Kur është gabim"
+
+msgid "When it is wrong, question {number}"
+msgstr "Kur është gabim, pyetja {number}"
+
 msgid "When on"
 msgstr "Kur është aktiv"
 
@@ -28375,6 +28498,12 @@ msgstr "Kur përfundon seksionimi, zbret te storyboard: faqet ndërtohen një ng
 
 msgid "When someone sends you a part of their book to work on, it shows up here to open, process, and return."
 msgstr "Kur dikush ju dërgon një pjesë të librit të tyre për të punuar, ajo shfaqet këtu për të hapur, përpunuar dhe kthyer."
+
+msgid "When the answer is right"
+msgstr "Kur përgjigjja është e saktë"
+
+msgid "When the answer is right, question {number}"
+msgstr "Kur përgjigjja është e saktë, pyetja {number}"
 
 msgid "When the link should stop working"
 msgstr "Kur duhet të ndalojë së funksionuari lidhja"
@@ -28879,6 +29008,9 @@ msgstr "Po sheh versionin {version}"
 msgid "You are seeing the results from before. Try again when you're ready."
 msgstr "Po sheh rezultatet e mëparshme. Provo sërish kur të jesh gati."
 
+msgid "You are trying the saved version"
+msgstr "Po provoni versionin e ruajtur"
+
 msgid "You asked:"
 msgstr "Ju pyetët:"
 
@@ -29259,6 +29391,9 @@ msgstr "Shërbimi juaj i ndarjes nuk përgjigjet, prandaj ajo që thotë kjo faq
 
 msgid "Your sharing service needs an update first"
 msgstr "Shërbimi juaj i ndarjes ka nevojë së pari për një përditësim"
+
+msgid "Your steps are kept for later"
+msgstr "Hapat tuaj ruhen për më vonë"
 
 msgid "Your word always gets in, even if you build the glossary again."
 msgstr "Fjala jote hyn gjithmonë, edhe nëse e krijon glosarin sërish."

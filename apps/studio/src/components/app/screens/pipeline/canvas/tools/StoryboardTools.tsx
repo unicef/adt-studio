@@ -22,8 +22,10 @@ interface Tool {
 const shellClass = "flex h-8 items-center gap-0.5 rounded-lg border bg-card/85 p-0.5 shadow-sm backdrop-blur-sm"
 const iconButtonClass =
   "grid size-7 place-items-center rounded-md text-muted-foreground transition-[color,background-color,opacity] duration-150 hover:bg-muted hover:text-foreground aria-pressed:bg-amber-100 aria-pressed:text-amber-700 dark:aria-pressed:bg-amber-500/15 dark:aria-pressed:text-amber-300 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"
-const itemClass =
+export const itemClass =
   "flex cursor-default items-start gap-2.5 rounded-md px-2 py-1.5 text-[13px] outline-none transition-[background-color,opacity] duration-150 data-[highlighted]:bg-muted data-[disabled]:opacity-55"
+export const menuClass =
+  "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-[300px] overflow-y-auto rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
 
 function useTools() {
   const { t } = useLingui()
@@ -192,7 +194,7 @@ export function StoryboardTools() {
             sideOffset={8}
             collisionPadding={12}
             collisionBoundary={typeof document === "undefined" ? undefined : document.getElementById("pipeline-canvas")}
-            className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-[300px] overflow-y-auto rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
+            className={menuClass}
           >
             {groups.map((group, index) => (
               <Menu.Group key={group.key}>

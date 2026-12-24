@@ -1427,6 +1427,9 @@ msgstr "{count, plural, one {# pergunta} other {# perguntas}}"
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# etapa em execução} other {# etapas em execução ou na fila}} — mostrar progresso"
 
+msgid "{count, plural, one {# step} other {# steps}}"
+msgstr "{count, plural, one {# etapa} other {# etapas}}"
+
 msgid "{count, plural, one {# task running} other {# tasks running}}"
 msgstr "{count, plural, one {# tarefa em andamento} other {# tarefas em andamento}}"
 
@@ -3269,6 +3272,9 @@ msgstr "Uma página de questionário de compreensão gerada."
 msgid "A guide with a map, a report with a few charts."
 msgstr "Um guia com um mapa, um relatório com alguns gráficos."
 
+msgid "A hint, without the answer"
+msgstr "Uma dica, sem a resposta"
+
 msgid "A historical record is missing; it cannot be reconstructed safely"
 msgstr "Um registro do histórico está ausente; não é possível reconstruí-lo com segurança"
 
@@ -4397,6 +4403,9 @@ msgstr "Editando com IA..."
 msgid "AI edits change a page's layout, so they work once the page is built. Pages land here as the storyboard lays them out."
 msgstr "As edições por IA mudam o layout de uma página, então só funcionam depois que a página é construída. As páginas chegam aqui conforme o storyboard as organiza."
 
+msgid "AI feedback"
+msgstr "Feedback com IA"
+
 msgid "AI generated"
 msgstr "Gerado por IA"
 
@@ -4934,6 +4943,9 @@ msgstr "Resposta {letter}"
 msgid "Answer area"
 msgstr "Área de resposta"
 
+msgid "Answer it like a reader"
+msgstr "Responda como um leitor"
+
 msgid "Answer key reference"
 msgstr "Referência do gabarito"
 
@@ -4960,6 +4972,9 @@ msgstr "Qualquer tipo de conteúdo"
 
 #~ msgid "Any dead end: a back button that sends you somewhere useless?"
 #~ msgstr "Algum beco sem saída: um botão Voltar que leva a um lugar inútil?"
+
+msgid "Any manual edits to the steps, answers, or feedback will be replaced."
+msgstr "Qualquer edição manual nas etapas, respostas ou feedback será substituída."
 
 msgid "Any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, etc.). Use the \"custom:\" prefix when selecting models, e.g. custom:llama3."
 msgstr "Qualquer endpoint compatível com OpenAI (vLLM, LM Studio, Together AI, etc.). Use o prefixo \"custom:\" ao selecionar modelos, por exemplo custom:llama3."
@@ -5450,6 +5465,9 @@ msgstr "Voltar à página"
 
 msgid "Back to the page grid"
 msgstr "Voltar à grade de páginas"
+
+msgid "Back to the section"
+msgstr "Voltar à seção"
 
 msgid "Back to the storyboard"
 msgstr "Voltar ao storyboard"
@@ -6274,6 +6292,9 @@ msgstr "Mudar e enviar"
 msgid "Change how you share"
 msgstr "Mudar como você compartilha"
 
+msgid "Change its questions, options and answers."
+msgstr "Mude as perguntas, opções e respostas."
+
 msgid "Change kind…"
 msgstr "Mudar o tipo…"
 
@@ -6835,6 +6856,9 @@ msgstr "Clique nas imagens para selecionar"
 
 msgid "Click Next to continue to language settings."
 msgstr "Clique em “Próximo passo” para seguir para as configurações de idioma."
+
+msgid "Click on the page. Your answers here don't change the book."
+msgstr "Clique na página. Suas respostas aqui não mudam o livro."
 
 msgid "Click the circle to make this the correct one"
 msgstr "Clique no círculo para marcar esta como a certa"
@@ -8214,6 +8238,10 @@ msgstr "Excluir imagem"
 msgid "Delete option"
 msgstr "Excluir opção"
 
+#. placeholder {0}: optionIndex + 1
+msgid "Delete option {0}"
+msgstr "Excluir a opção {0}"
+
 msgid "Delete permanently"
 msgstr "Excluir permanentemente"
 
@@ -8237,6 +8265,9 @@ msgstr "Excluir seção…"
 
 msgid "Delete step"
 msgstr "Excluir passo"
+
+msgid "Delete step {number}"
+msgstr "Excluir a etapa {number}"
 
 msgid "Delete text"
 msgstr "Excluir texto"
@@ -9072,6 +9103,9 @@ msgstr "Editar em Questionários"
 
 msgid "Edit layout"
 msgstr "Editar layout"
+
+msgid "Edit or try the activity"
+msgstr "Editar ou testar a atividade"
 
 msgid "Edit page"
 msgstr "Editar página"
@@ -12473,6 +12507,9 @@ msgstr "Não dá para confiar nos resultados. Revise de novo para conferir as tr
 msgid "Its section was removed"
 msgstr "A seção dela foi removida"
 
+msgid "Its steps are from before."
+msgstr "As etapas são de antes."
+
 msgid "Its text and pictures leave the project. To keep it out of the book but in your project, use Leave out."
 msgstr "O texto e as imagens dela saem do projeto. Para deixá-la fora do livro mas no projeto, use Deixar de fora."
 
@@ -14036,6 +14073,9 @@ msgstr "Mensagem para enviar"
 msgid "Message when correct (may include the answer)"
 msgstr "Mensagem quando acertar (pode incluir a resposta)"
 
+msgid "Message, may include the answer"
+msgstr "Mensagem, pode incluir a resposta"
+
 msgid "Messages"
 msgstr "Mensagens"
 
@@ -14245,6 +14285,9 @@ msgstr "Mais para a parte {0}"
 msgid "More for picture {0}"
 msgstr "Mais para a imagem {0}"
 
+msgid "More for this activity"
+msgstr "Mais para esta atividade"
+
 msgid "More for this page"
 msgstr "Mais para esta página"
 
@@ -14342,6 +14385,12 @@ msgstr "Mover para baixo"
 
 msgid "Move lab toolbar"
 msgstr "Mover a barra de ferramentas do lab"
+
+msgid "Move step {number} down"
+msgstr "Mover a etapa {number} para baixo"
+
+msgid "Move step {number} up"
+msgstr "Mover a etapa {number} para cima"
 
 #. placeholder {0}: to + 1
 msgid "Move this block to part {0}?"
@@ -16798,6 +16847,14 @@ msgstr "A operação falhou"
 msgid "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
 msgstr "Operação registrada para {0} versão(ões). Revise a inspeção atual antes de continuar. A geração não foi iniciada."
 
+#. placeholder {0}: optionIndex + 1
+msgid "Option {0}"
+msgstr "Opção {0}"
+
+#. placeholder {0}: optionIndex + 1
+msgid "Option {0} is the answer"
+msgstr "A opção {0} é a resposta"
+
 msgid "Option columns"
 msgstr "Colunas de opções"
 
@@ -16864,6 +16921,9 @@ msgstr "Opcional. As palavras que você adicionar aqui sempre aparecem no gloss�
 
 msgid "Optionally translate burned-in text inside images (signs, labels, callouts). Select the images to localize — leaving the list empty keeps images in the source language."
 msgstr "Opcionalmente, traduza o texto embutido nas imagens (placas, rótulos, chamadas). Selecione as imagens a traduzir — se a lista ficar vazia, as imagens permanecem no idioma original."
+
+msgid "Options"
+msgstr "Opções"
 
 msgid "Options — checked options are the correct answers"
 msgstr "Opções — as opções marcadas são as respostas corretas"
@@ -18470,6 +18530,9 @@ msgstr "Exportação PNLD"
 msgid "PNLD Package"
 msgstr "Pacote PNLD"
 
+msgid "Point at a field to find it on the page."
+msgstr "Aponte para um campo para encontrá-lo na página."
+
 msgid "Polishing paragraphs to perfection..."
 msgstr "Polindo parágrafos até a perfeição..."
 
@@ -18977,8 +19040,8 @@ msgid "Question"
 msgstr "Pergunta"
 
 #. placeholder {0}: current.position
+#. placeholder {0}: opts.index
 #. placeholder {0}: sheetItem.position
-#. placeholder {0}: si + 1
 msgid "Question {0}"
 msgstr "Pergunta {0}"
 
@@ -19586,6 +19649,9 @@ msgstr "Os leitores tocam em uma palavra para ver o significado. É uma estimati
 msgid "Readers tap a word to see its meaning. Your words are always in; the AI adds more from the whole book."
 msgstr "Os leitores tocam em uma palavra para ver o significado. Suas palavras sempre entram; a IA acrescenta mais a partir do livro inteiro."
 
+msgid "Readers then answer one question at a time."
+msgstr "Assim os leitores respondem uma pergunta por vez."
+
 msgid "Readers toggle between the original text and the Easy Read version."
 msgstr "O leitor alterna entre o texto original e a versão em Leitura Fácil."
 
@@ -19769,6 +19835,9 @@ msgstr "Falha ao reconstruir"
 msgid "Rebuild from page"
 msgstr "Reconstruir a partir da página"
 
+msgid "Rebuild from page…"
+msgstr "Refazer a partir da página…"
+
 msgid "Rebuild page"
 msgstr "Refazer página"
 
@@ -19793,8 +19862,14 @@ msgstr "Refazer esta página…"
 msgid "Rebuild this section…"
 msgstr "Refazer esta seção…"
 
+msgid "Rebuild this step-by-step activity from the page?"
+msgstr "Refazer esta atividade passo a passo a partir da página?"
+
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Reconstruir esta atividade passo a passo a partir da página? Todas as edições manuais nos passos, respostas ou feedback serão substituídas."
+
+msgid "Rebuild…"
+msgstr "Refazer…"
 
 msgid "Rebuilding page {pageNumber}…"
 msgstr "Reconstruindo a página {pageNumber}…"
@@ -20243,6 +20318,9 @@ msgstr "Substituída pelo recorte dela"
 
 msgid "Replacement inputs could not be verified. Existing pages will stay unchanged."
 msgstr "Não foi possível verificar os dados necessários para a substituição. As páginas existentes permanecerão inalteradas."
+
+msgid "Replaces your changes to steps, answers and feedback"
+msgstr "Substitui suas mudanças em etapas, respostas e feedback"
 
 msgid "Replacing these pages resets their current Storyboard, including manual edits. Saved versions and media stay in history; Storyboard must be rebuilt even if generation is cancelled or fails."
 msgstr "A substituição destas páginas redefine seu Storyboard atual, incluindo edições manuais. As versões salvas e as mídias permanecem no histórico; o Storyboard precisa ser reconstruído mesmo se a geração for cancelada ou falhar."
@@ -21106,6 +21184,9 @@ msgstr "Salve ou cancele seu rascunho antes de revisar os resultados."
 msgid "Save or cancel your draft first."
 msgstr "Primeiro salve ou cancele seu rascunho."
 
+msgid "Save or discard the changes to the activity in section {elsewhere} first"
+msgstr "Primeiro salve ou descarte as mudanças da atividade na seção {elsewhere}"
+
 msgid "Save or discard your changes before AI editing"
 msgstr "Salve ou descarte suas alterações antes de editar com IA"
 
@@ -21153,6 +21234,9 @@ msgstr "Salvar esta alteração?"
 
 msgid "Save what is read"
 msgstr "Salvar o que é lido"
+
+msgid "Save your changes to try them."
+msgstr "Salve suas mudanças para testá-las."
 
 msgid "Save your work first if you want to keep these changes."
 msgstr "Salve seu trabalho primeiro se quiser manter estas alterações."
@@ -22017,6 +22101,9 @@ msgstr "Envia uma cópia nova para o mesmo link e código"
 msgid "Sends the next and previous sentence so the intonation carries across."
 msgstr "Envia a frase anterior e a seguinte para a entonação ter continuidade."
 
+msgid "Sentence"
+msgstr "Frase"
+
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
 msgstr "Frase {0}"
@@ -22026,6 +22113,9 @@ msgstr "Frase com marcadores de lacunas"
 
 msgid "Separate from your other projects"
 msgstr "Separado dos seus outros projetos"
+
+msgid "Separate others with |"
+msgstr "Separe outras com |"
 
 msgid "Separator"
 msgstr "Separador"
@@ -24039,6 +24129,9 @@ msgstr "Toque em reproduzir — a página fala."
 msgid "Tap the words that should be underlined"
 msgstr "Toque nas palavras que devem ser sublinhadas"
 
+msgid "Tap the words to underline"
+msgstr "Toque nas palavras a sublinhar"
+
 msgid "Target"
 msgstr "Destino"
 
@@ -24205,6 +24298,9 @@ msgstr "Texto e imagens"
 
 msgid "Text and pictures that go together stay in one part. Page numbers and headers are left out."
 msgstr "Texto e imagens que andam juntos ficam na mesma parte. Números de página e cabeçalhos ficam de fora."
+
+msgid "Text and style"
+msgstr "Texto e estilo"
 
 msgid "Text as a picture"
 msgstr "Texto como imagem"
@@ -24853,6 +24949,9 @@ msgstr "O dock tem as etapas básicas e só os resultados que você adiciona; o 
 msgid "The dock now holds Image descriptions, Read aloud and Languages (Read aloud uses it, the toast says why) — outlined in their colors, not run yet."
 msgstr "A barra agora tem Descrições de imagens, Ler em voz alta e Idiomas (Ler em voz alta usa Idiomas, o aviso diz por quê) — contornados nas suas cores, ainda não executados."
 
+msgid "The dot marks the answer"
+msgstr "O ponto marca a resposta"
+
 msgid "The Easy Read version of each text."
 msgstr "A versão em Leitura Fácil de cada texto."
 
@@ -25235,6 +25334,9 @@ msgstr "A página usa um arquivo que não está no ZIP."
 
 msgid "The page uses an unsupported external script."
 msgstr "A página usa um script externo não compatível."
+
+msgid "The page was edited"
+msgstr "A página foi editada"
 
 #~ msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
 #~ msgstr "A página clicada cresce até o seu lugar e o resto some ao redor (360 ms ao abrir, 300 ms ao voltar)."
@@ -25952,6 +26054,9 @@ msgstr "Esta ação não pode ser desfeita. Para mantê-la, mas fora do livro, o
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "Esta atividade não tem textos nem respostas endereçáveis. Gere-a novamente ou use “Editar layout” para alterar a página diretamente."
 
+msgid "This activity has no text or answers to change here. Rebuild the section, or click its text on the page."
+msgstr "Esta atividade não tem texto nem respostas para mudar aqui. Refaça a seção ou clique no texto dela na página."
+
 msgid "This activity was added after export."
 msgstr "Esta atividade foi adicionada após a exportação."
 
@@ -26501,6 +26606,9 @@ msgstr "Esta seção não tem renderização no Studio agora. Abra-a no Storyboa
 msgid "This section has no storyboard rendering yet"
 msgstr "Esta seção ainda não tem renderização de storyboard"
 
+msgid "This section is an activity"
+msgstr "Esta seção é uma atividade"
+
 msgid "This section is left out of the book. On page {otherPage}, its content goes back in."
 msgstr "Esta seção está fora do livro. Na página {otherPage}, o conteúdo dela volta para o livro."
 
@@ -26571,6 +26679,9 @@ msgstr "Marque uma caixa acima para regenerar essas páginas."
 
 msgid "tick boxes"
 msgstr "caixas de seleção"
+
+msgid "Tick the correct ones"
+msgstr "Marque as corretas"
 
 msgid "Tight"
 msgstr "Justo"
@@ -26678,6 +26789,9 @@ msgstr "Para conferir de novo ({0})"
 
 msgid "To redo one item, use {again} on it."
 msgstr "Para refazer um só item, use “{again}” nele."
+
+msgid "To replace an image, close this and click it on the page."
+msgstr "Para trocar uma imagem, feche isto e clique nela na página."
 
 msgid "To replace an image, use \"Edit layout\" and click the image."
 msgstr "Para substituir uma imagem, use “Editar layout” e clique na imagem."
@@ -27002,6 +27116,9 @@ msgstr "Experimente qualquer versão — até um PR aberto — e reverta quando 
 
 msgid "Try import again"
 msgstr "Tentar importar novamente"
+
+msgid "Try it"
+msgstr "Testar"
 
 msgid "Try it here · you can edit it"
 msgstr "Experimente aqui · você pode editar"
@@ -28362,6 +28479,12 @@ msgstr "Ao terminar"
 msgid "When extraction finishes, a toast moves you to Sectioning, which is already running (run-through)."
 msgstr "Quando a extração termina, um aviso leva você ao Seccionamento, que já está em execução (passagem completa)."
 
+msgid "When it is wrong"
+msgstr "Quando está errada"
+
+msgid "When it is wrong, question {number}"
+msgstr "Quando está errada, pergunta {number}"
+
 msgid "When on"
 msgstr "Quando ligado"
 
@@ -28373,6 +28496,12 @@ msgstr "Quando o seccionamento termina, você cai no storyboard: as páginas sã
 
 msgid "When someone sends you a part of their book to work on, it shows up here to open, process, and return."
 msgstr "Quando alguém enviar a você uma parte de um livro para trabalhar, ela aparece aqui para você abrir, processar e devolver."
+
+msgid "When the answer is right"
+msgstr "Quando a resposta está certa"
+
+msgid "When the answer is right, question {number}"
+msgstr "Quando a resposta está certa, pergunta {number}"
 
 msgid "When the link should stop working"
 msgstr "Quando o link deve parar de funcionar"
@@ -28877,6 +29006,9 @@ msgstr "Você está vendo a versão {version}"
 msgid "You are seeing the results from before. Try again when you're ready."
 msgstr "Você está vendo os resultados anteriores. Tente de novo quando quiser."
 
+msgid "You are trying the saved version"
+msgstr "Você está testando a versão salva"
+
 msgid "You asked:"
 msgstr "Você perguntou:"
 
@@ -29257,6 +29389,9 @@ msgstr "Seu serviço de compartilhamento não está respondendo, então o que es
 
 msgid "Your sharing service needs an update first"
 msgstr "Seu serviço de compartilhamento precisa de uma atualização primeiro"
+
+msgid "Your steps are kept for later"
+msgstr "Suas etapas ficam guardadas para depois"
 
 msgid "Your word always gets in, even if you build the glossary again."
 msgstr "Sua palavra sempre entra, mesmo se você criar o glossário de novo."

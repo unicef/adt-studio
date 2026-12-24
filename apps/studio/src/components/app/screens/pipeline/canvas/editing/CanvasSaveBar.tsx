@@ -2,16 +2,38 @@ import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useRightPanelOpen } from "@/components/app/screens/pipeline/shared/panelFit"
+import { useRightPanelTab } from "@/components/app/screens/pipeline/shared/rightPanelTab"
+import { useActivitySession } from "../activity/ActivitySession"
 import { useCanvasEditing } from "./CanvasEditing"
 import { useStoryboardTools } from "../tools/StoryboardToolsContext"
 
-export function CanvasSaveBar() {
+export function CanvasSaveBar({ panelHidden = false }: { /** The panel on the right is put away by the canvas. */ panelHidden?: boolean }) {
   const { t } = useLingui()
-  const { dirty, saving, lockReason, save, discard, keptPages, openPage } = useCanvasEditing()
+  const editing = useCanvasEditing()
+  const { lockReason, keptPages, openPage } = editing
+  const session = useActivitySession()
+  const [rightOpen] = useRightPanelOpen()
+  const [rightTab] = useRightPanelTab()
   const tools = useStoryboardTools()
+  // The activity's panel has its own Save and Discard: this bar leaves what they cover to them while they show.
+  const open = rightOpen && !panelHidden && rightTab === "edit" && !editing.selection ? session?.open : null
+  const steps = open || !session?.draft ? null : session.draft
+  const openType = open ? editing.sectionTree?.sections[open.sectionIndex]?.sectionType : undefined
+  const inPanel = !!open && !session?.draft && !session?.stepper(open.sectionIndex, openType)
+  const dirty = (editing.dirty && !inPanel) || !!steps
+  const saving = (editing.saving && !inPanel) || !!steps?.saving
+  const save = () => {
+    if (editing.dirty) void editing.save()
+    steps?.save()
+  }
+  const discard = () => {
+    if (editing.dirty) editing.discard()
+    steps?.discard()
+  }
   // Another page kept its changes because they couldn't be saved: this page's own bar comes first.
   const kept = keptPages[0]
-  const elsewhere = !dirty && !saving && !!kept
+  const elsewhere = !dirty && !saving && !inPanel && !!kept
   const visible = dirty || saving || elsewhere
   const keptText = !elsewhere
     ? ""
@@ -59,7 +81,7 @@ export function CanvasSaveBar() {
             </button>
             <button
               type="button"
-              onClick={() => void save()}
+              onClick={save}
               disabled={saving || lockReason !== null}
               title={lockReason ?? undefined}
               className="flex items-center gap-1.5 rounded-full bg-foreground px-3.5 py-1.5 font-semibold text-background transition-transform duration-150 hover:scale-[1.02] active:scale-95 disabled:opacity-70"

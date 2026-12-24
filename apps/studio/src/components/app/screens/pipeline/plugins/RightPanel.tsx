@@ -12,7 +12,9 @@ import { setRightPanelTab, useRightPanelTab, type RightTab } from "@/components/
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types"
 import { AiEditPanel, aiPanelAvailable, type AiEditPanelProps } from "./AiEditPanel"
 import { HumanEmpty } from "./HumanEmpty"
+import { ActivityPanel } from "./activity/ActivityPanel"
 import { SectionPanel } from "./SectionPanel"
+import { useActivitySession } from "@/components/app/screens/pipeline/canvas/activity/ActivitySession"
 
 export interface RightPanelProps {
   label: string
@@ -43,6 +45,7 @@ export function RightPanel({ label, viewport, editingEnabled, ai, hidden = false
   const aiVariant = useVariant("ai")
   const content = useRightPanelContent(ai.context)
   const { selection } = useCanvasEditing()
+  const activityOpen = !!useActivitySession()?.open
   const [tab, setTab] = useRightPanelTab()
   const idBase = useId()
 
@@ -117,7 +120,8 @@ export function RightPanel({ label, viewport, editingEnabled, ai, hidden = false
           </div>
 
           <div {...(both ? tabPanelProps(idBase, "edit") : {})} className={cn(bodyClassName, active === "edit" ? "flex" : "hidden")}>
-            {!selection && <SectionPanel label={label} fallback={<HumanEmpty />} />}
+            {!selection && !activityOpen && <SectionPanel label={label} fallback={<HumanEmpty />} />}
+            <ActivityPanel label={label} />
             <div
               className={cn(
                 "flex min-h-0 flex-1 [&>*]:w-full [&>*>div]:w-full [&>*>div]:border-l-0 [&>*>div]:bg-transparent",

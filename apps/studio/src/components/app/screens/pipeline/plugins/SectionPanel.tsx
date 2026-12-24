@@ -1,15 +1,17 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { File, Image, Images, ListChecks, RefreshCw, Square, TriangleAlert, Type, type LucideIcon } from "lucide-react"
+import { File, Image, Images, ListChecks, Pencil, Play, RefreshCw, Square, TriangleAlert, Type, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { useCanvasEditing } from "@/components/app/screens/pipeline/canvas/editing/CanvasEditing"
+import { useActivitySession } from "@/components/app/screens/pipeline/canvas/activity/ActivitySession"
 import { useStoryboardTools } from "@/components/app/screens/pipeline/canvas/tools/StoryboardToolsContext"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { usePage } from "@/hooks/use-pages"
 import { getSectionTypeDescription, getSectionTypeGroupLabel, getSectionTypeLabel, SECTION_TYPE_GROUPS } from "@/lib/section-constants"
 import { cn } from "@/lib/utils"
+import { EDIT_ACTIVITY_ID } from "./activity/ActivityPanel"
 
 const CONTENT_ICONS: Record<string, LucideIcon> = {
   text_only: Type,
@@ -144,10 +146,47 @@ function RebuildCard({ sectionNumber, takesInstruction, blocked, onRebuild, onCa
   )
 }
 
+function ActivityCard({ sectionIndex, built }: { sectionIndex: number; built: boolean }) {
+  const { t } = useLingui()
+  const session = useActivitySession()
+  if (!session) return null
+  const elsewhere = session.draft && session.draft.sectionIndex !== sectionIndex ? session.draft.sectionIndex + 1 : null
+  const blocked = !built ? t`This section has no rendered HTML yet` : elsewhere !== null ? t`Save or discard the changes to the activity in section ${elsewhere} first` : null
+  return (
+    <section
+      aria-label={t`Activity`}
+      className="flex flex-col gap-2.5 rounded-xl border border-[color-mix(in_srgb,var(--chrome-hex)_28%,transparent)] bg-[color-mix(in_srgb,var(--chrome-hex)_7%,transparent)] p-3"
+    >
+      <div className="flex flex-col gap-0.5">
+        <h4 className="text-[13px] font-semibold">
+          <Trans>This section is an activity</Trans>
+        </h4>
+        <p className="text-[12px] leading-snug text-muted-foreground">
+          <Trans>Change its questions, options and answers.</Trans>
+        </p>
+      </div>
+      <div className="flex gap-1.5">
+        <Button id={EDIT_ACTIVITY_ID} variant="stage" size="compact" className="min-w-0 flex-1" disabled={!!blocked} title={blocked ?? undefined} onClick={() => session.show(sectionIndex, "edit")}>
+          <Pencil />
+          <span className="truncate">
+            <Trans>Edit activity</Trans>
+          </span>
+        </Button>
+        <Button variant="quiet" size="compact" disabled={!!blocked} title={blocked ?? undefined} onClick={() => session.show(sectionIndex, "try")}>
+          <Play />
+          <Trans>Try it</Trans>
+        </Button>
+      </div>
+      {blocked && <p className="text-[11.5px] leading-snug text-muted-foreground">{blocked}</p>}
+    </section>
+  )
+}
+
 /** The Human tab with no element picked: the settings of the current section. `fallback` when the page has none. */
 export function SectionPanel({ label, fallback }: { label: string; fallback: ReactNode }) {
   const { t } = useLingui()
   const editing = useCanvasEditing()
+  const draft = useActivitySession()?.draft
   const tools = useStoryboardTools()
   const page = usePage(label, tools?.page?.pageId ?? "").data
   const typeId = useId()
@@ -163,7 +202,8 @@ export function SectionPanel({ label, fallback }: { label: string; fallback: Rea
   const typePending = savedType !== section.sectionType
   // The built section says which type it was laid out as; a fixed-layout page has a name of its own there.
   const showsOldType = !!built?.html && built.sectionType !== "fixed-layout-page" && !section.isPruned && (typePending || built.sectionType !== section.sectionType)
-  const locked = editing.lockReason ?? (editing.saving ? t`Saving…` : null)
+  // A step-by-step version belongs to its section's type: another type would drop the steps being changed.
+  const locked = editing.lockReason ?? (editing.saving ? t`Saving…` : draft?.sectionIndex === current.sectionIndex ? t`Save or discard your changes first` : null)
   const closeRebuild = () => {
     tools.closeSectionRebuild()
     requestAnimationFrame(() => rebuildButton.current?.focus())
@@ -215,6 +255,8 @@ export function SectionPanel({ label, fallback }: { label: string; fallback: Rea
           </p>
         )}
       </div>
+
+      {!section.isPruned && section.sectionType.startsWith("activity_") && <ActivityCard sectionIndex={current.sectionIndex} built={!!built?.html} />}
 
       {!section.isPruned && (
         <div className="flex flex-col gap-2">

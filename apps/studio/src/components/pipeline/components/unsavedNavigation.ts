@@ -101,6 +101,9 @@ export function shouldBlockNavigation({
   if (STORYBOARD_ROUTES.includes(current.routeId) && !STORYBOARD_ROUTES.includes(next.routeId)) {
     for (const scope of dirtyScopes) if (scope?.workspace) return true
   }
+  if (current.params.pageId !== next.params.pageId && STORYBOARD_ROUTES.includes(next.routeId)) {
+    for (const scope of dirtyScopes) if (scope?.storyboardPage) return true
+  }
   if (from.step) {
     const pageChanges = searchValue(current, "page") !== searchValue(next, "page")
     const languageChanges = searchValue(current, "language") !== searchValue(next, "language")

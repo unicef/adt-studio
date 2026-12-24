@@ -7,7 +7,7 @@
  * storyboard's web-rendering data is never touched, so switching back to the
  * classic presentation is lossless.
  */
-import { useState, useImperativeHandle, type Ref } from "react"
+import { useState, useImperativeHandle, type ReactNode, type Ref } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { toast } from "sonner"
 import {
@@ -63,6 +63,43 @@ interface EditableActivityPanelProps {
   activities: Record<string, EditableActivity>
   /** Book-derived accent the activity renders with when no override is set. */
   paletteAccent: string
+  /** Draws the editor in a panel of the screen's own (the new Storyboard), which has its own save buttons. */
+  children?: (editor: ActivityStepEditor) => ReactNode
+}
+
+/** What a panel needs to draw the editor itself. */
+export interface ActivityStepEditor {
+  draft: EditableActivity
+  activity: EditableActivity
+  dirty: boolean
+  saving: boolean
+  checkingLatest: boolean
+  conflict: ReturnType<typeof useEditableActivityDraft>["conflict"]
+  error: string | null
+  resolve: (choice: "draft" | "latest") => void
+  save: () => void
+  discard: () => void
+  accent: { value: string; label: string; own: boolean; change: (next: string) => void; reset: () => void }
+  setTheme: (patch: Partial<NonNullable<EditableActivity["theme"]>>) => void
+  setText: (field: "title" | "instructions", value: string) => void
+  setWordBank: (value: string) => void
+  setPrompt: (index: number, value: string) => void
+  setSentence: (index: number, sentenceIndex: number, text: string) => void
+  setBlankAnswers: (index: number, itemId: string, raw: string) => void
+  setOptionText: (index: number, optionIndex: number, text: string) => void
+  markCorrect: (index: number, optionIndex: number) => void
+  addOption: (index: number) => void
+  removeOption: (index: number, optionIndex: number) => void
+  toggleWord: (index: number, itemId: string) => void
+  setFeedback: (index: number, field: "correct" | "incorrect", value: string) => void
+  moveStep: (index: number, delta: number) => void
+  deleteStep: (index: number) => void
+  /** Null when this kind takes no new steps. */
+  addStep: (() => void) | null
+  pickImage: (index: number) => void
+  removeImage: (index: number) => void
+  imageSrc: (image: ActivityImage) => string
+  feedback: { run: () => void; running: boolean; available: boolean }
 }
 
 function resolveImageSrc(bookLabel: string, src: string): string {
@@ -127,6 +164,7 @@ function EditableActivityEditor({
   sectionIndex,
   activity,
   paletteAccent,
+  children,
   draft, setDraft, dirty, saveDraft, saveBeforeLeave, saving, checkingLatest, discardDraft, beginFeedback, conflict, error, resolve,
 }: EditableActivityPanelProps & ReturnType<typeof useEditableActivityDraft> & { activity: EditableActivity; draft: EditableActivity }) {
   const { t } = useLingui()
@@ -203,6 +241,7 @@ function EditableActivityEditor({
     onSave: saveDraft,
     onSaveStay: saveBeforeLeave,
     onDiscard: discardDraft,
+    ...(children ? { bar: false, scope: { workspace: true, storyboardPage: true } } : {}),
   })
 
   const setTheme = (patch: Partial<NonNullable<EditableActivity["theme"]>>) => {
@@ -571,6 +610,69 @@ function EditableActivityEditor({
       </button>
     </div>
   )
+
+  const imagePicker = imagePickerTarget !== null && (
+    <ReplaceFromBookDialog
+      bookLabel={bookLabel}
+      currentImageId={draft.steps[imagePickerTarget]?.image?.imageId ?? ""}
+      onSelect={(imageId) => {
+        // Rooted API path: works in the preview iframe (dev + Electron);
+        // packaging rewrites it to the bundled file via the image map.
+        setStepImage(imagePickerTarget, {
+          imageId,
+          src: `/api/books/${bookLabel}/images/${imageId}`,
+        })
+        setImagePickerTarget(null)
+      }}
+      onClose={() => setImagePickerTarget(null)}
+    />
+  )
+
+  if (children) {
+    return (
+      <>
+        {children({
+          draft,
+          activity,
+          dirty,
+          saving,
+          checkingLatest,
+          conflict,
+          error,
+          resolve,
+          save: handleSave,
+          discard: discardDraft,
+          accent: { value: effectiveAccent, label: accentLabel, own: Boolean(draft.theme?.accent), change: handleAccentChange, reset: () => setTheme({ accent: undefined }) },
+          setTheme,
+          setText,
+          setWordBank,
+          setPrompt: (index, value) => {
+            if (draft.kind === "multiple-choice") {
+              // dataId dropped on edit — see the note on setText.
+              updateMcStep(index, { ...draft.steps[index], prompt: value.trim() === "" ? undefined : { text: value } })
+            } else if (draft.kind === "open-ended") updateOpenEndedPrompt(index, value)
+            else if (draft.kind === "underline-text") updateUnderlinePrompt(index, value)
+          },
+          setSentence: updateFitbSentence,
+          setBlankAnswers: updateBlankAnswers,
+          setOptionText: (index, optionIndex, text) => updateOption(index, optionIndex, { text: text === "" ? undefined : { text } }),
+          markCorrect,
+          addOption,
+          removeOption,
+          toggleWord: toggleUnderlineCorrect,
+          setFeedback: setFeedbackField,
+          moveStep,
+          deleteStep,
+          addStep: draft.kind === "fill-in-the-blank" ? addFitbStep : draft.kind === "multiple-choice" ? addMcStep : draft.kind === "open-ended" ? addOpenEndedStep : null,
+          pickImage: setImagePickerTarget,
+          removeImage: (index) => setStepImage(index, undefined),
+          imageSrc: (image) => resolveImageSrc(bookLabel, image.src),
+          feedback: { run: handleGenerateFeedback, running: generateFeedback.isPending, available: hasStructuredTextProvider },
+        })}
+        {imagePicker}
+      </>
+    )
+  }
 
   return (
     <div
@@ -952,22 +1054,7 @@ function EditableActivityEditor({
         </button>
       </div>
 
-      {imagePickerTarget !== null && (
-        <ReplaceFromBookDialog
-          bookLabel={bookLabel}
-          currentImageId={draft.steps[imagePickerTarget]?.image?.imageId ?? ""}
-          onSelect={(imageId) => {
-            // Rooted API path: works in the preview iframe (dev + Electron);
-            // packaging rewrites it to the bundled file via the image map.
-            setStepImage(imagePickerTarget, {
-              imageId,
-              src: `/api/books/${bookLabel}/images/${imageId}`,
-            })
-            setImagePickerTarget(null)
-          }}
-          onClose={() => setImagePickerTarget(null)}
-        />
-      )}
+      {imagePicker}
     </div>
   )
 }

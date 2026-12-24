@@ -1427,6 +1427,9 @@ msgstr "{count, plural, one {# question} other {# questions}}"
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 
+msgid "{count, plural, one {# step} other {# steps}}"
+msgstr "{count, plural, one {# step} other {# steps}}"
+
 msgid "{count, plural, one {# task running} other {# tasks running}}"
 msgstr "{count, plural, one {# task running} other {# tasks running}}"
 
@@ -3269,6 +3272,9 @@ msgstr "A generated comprehension quiz page."
 msgid "A guide with a map, a report with a few charts."
 msgstr "A guide with a map, a report with a few charts."
 
+msgid "A hint, without the answer"
+msgstr "A hint, without the answer"
+
 msgid "A historical record is missing; it cannot be reconstructed safely"
 msgstr "A historical record is missing; it cannot be reconstructed safely"
 
@@ -4397,6 +4403,9 @@ msgstr "AI editing..."
 msgid "AI edits change a page's layout, so they work once the page is built. Pages land here as the storyboard lays them out."
 msgstr "AI edits change a page's layout, so they work once the page is built. Pages land here as the storyboard lays them out."
 
+msgid "AI feedback"
+msgstr "AI feedback"
+
 msgid "AI generated"
 msgstr "AI generated"
 
@@ -4934,6 +4943,9 @@ msgstr "Answer {letter}"
 msgid "Answer area"
 msgstr "Answer area"
 
+msgid "Answer it like a reader"
+msgstr "Answer it like a reader"
+
 msgid "Answer key reference"
 msgstr "Answer key reference"
 
@@ -4960,6 +4972,9 @@ msgstr "Any content type"
 
 #~ msgid "Any dead end: a back button that sends you somewhere useless?"
 #~ msgstr "Any dead end: a back button that sends you somewhere useless?"
+
+msgid "Any manual edits to the steps, answers, or feedback will be replaced."
+msgstr "Any manual edits to the steps, answers, or feedback will be replaced."
 
 msgid "Any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, etc.). Use the \"custom:\" prefix when selecting models, e.g. custom:llama3."
 msgstr "Any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, etc.). Use the \"custom:\" prefix when selecting models, e.g. custom:llama3."
@@ -5450,6 +5465,9 @@ msgstr "Back to the page"
 
 msgid "Back to the page grid"
 msgstr "Back to the page grid"
+
+msgid "Back to the section"
+msgstr "Back to the section"
 
 msgid "Back to the storyboard"
 msgstr "Back to the storyboard"
@@ -6274,6 +6292,9 @@ msgstr "Change and send"
 msgid "Change how you share"
 msgstr "Change how you share"
 
+msgid "Change its questions, options and answers."
+msgstr "Change its questions, options and answers."
+
 msgid "Change kind…"
 msgstr "Change kind…"
 
@@ -6835,6 +6856,9 @@ msgstr "Click images to select"
 
 msgid "Click Next to continue to language settings."
 msgstr "Click Next to continue to language settings."
+
+msgid "Click on the page. Your answers here don't change the book."
+msgstr "Click on the page. Your answers here don't change the book."
 
 msgid "Click the circle to make this the correct one"
 msgstr "Click the circle to make this the correct one"
@@ -8214,6 +8238,10 @@ msgstr "Delete image"
 msgid "Delete option"
 msgstr "Delete option"
 
+#. placeholder {0}: optionIndex + 1
+msgid "Delete option {0}"
+msgstr "Delete option {0}"
+
 msgid "Delete permanently"
 msgstr "Delete permanently"
 
@@ -8237,6 +8265,9 @@ msgstr "Delete section…"
 
 msgid "Delete step"
 msgstr "Delete step"
+
+msgid "Delete step {number}"
+msgstr "Delete step {number}"
 
 msgid "Delete text"
 msgstr "Delete text"
@@ -9072,6 +9103,9 @@ msgstr "Edit in Quizzes"
 
 msgid "Edit layout"
 msgstr "Edit layout"
+
+msgid "Edit or try the activity"
+msgstr "Edit or try the activity"
 
 msgid "Edit page"
 msgstr "Edit page"
@@ -12473,6 +12507,9 @@ msgstr "Its results can't be trusted. Review again to check the translations sho
 msgid "Its section was removed"
 msgstr "Its section was removed"
 
+msgid "Its steps are from before."
+msgstr "Its steps are from before."
+
 msgid "Its text and pictures leave the project. To keep it out of the book but in your project, use Leave out."
 msgstr "Its text and pictures leave the project. To keep it out of the book but in your project, use Leave out."
 
@@ -14036,6 +14073,9 @@ msgstr "Message to send"
 msgid "Message when correct (may include the answer)"
 msgstr "Message when correct (may include the answer)"
 
+msgid "Message, may include the answer"
+msgstr "Message, may include the answer"
+
 msgid "Messages"
 msgstr "Messages"
 
@@ -14245,6 +14285,9 @@ msgstr "More for part {0}"
 msgid "More for picture {0}"
 msgstr "More for picture {0}"
 
+msgid "More for this activity"
+msgstr "More for this activity"
+
 msgid "More for this page"
 msgstr "More for this page"
 
@@ -14342,6 +14385,12 @@ msgstr "Move down"
 
 msgid "Move lab toolbar"
 msgstr "Move lab toolbar"
+
+msgid "Move step {number} down"
+msgstr "Move step {number} down"
+
+msgid "Move step {number} up"
+msgstr "Move step {number} up"
 
 #. placeholder {0}: to + 1
 msgid "Move this block to part {0}?"
@@ -16798,6 +16847,14 @@ msgstr "Operation failed"
 msgid "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
 msgstr "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
 
+#. placeholder {0}: optionIndex + 1
+msgid "Option {0}"
+msgstr "Option {0}"
+
+#. placeholder {0}: optionIndex + 1
+msgid "Option {0} is the answer"
+msgstr "Option {0} is the answer"
+
 msgid "Option columns"
 msgstr "Option columns"
 
@@ -16864,6 +16921,9 @@ msgstr "Optional. Words you add here always appear in the glossary, even when yo
 
 msgid "Optionally translate burned-in text inside images (signs, labels, callouts). Select the images to localize — leaving the list empty keeps images in the source language."
 msgstr "Optionally translate burned-in text inside images (signs, labels, callouts). Select the images to localize — leaving the list empty keeps images in the source language."
+
+msgid "Options"
+msgstr "Options"
 
 msgid "Options — checked options are the correct answers"
 msgstr "Options — checked options are the correct answers"
@@ -18470,6 +18530,9 @@ msgstr "PNLD Export"
 msgid "PNLD Package"
 msgstr "PNLD Package"
 
+msgid "Point at a field to find it on the page."
+msgstr "Point at a field to find it on the page."
+
 msgid "Polishing paragraphs to perfection..."
 msgstr "Polishing paragraphs to perfection..."
 
@@ -18977,8 +19040,8 @@ msgid "Question"
 msgstr "Question"
 
 #. placeholder {0}: current.position
+#. placeholder {0}: opts.index
 #. placeholder {0}: sheetItem.position
-#. placeholder {0}: si + 1
 msgid "Question {0}"
 msgstr "Question {0}"
 
@@ -19586,6 +19649,9 @@ msgstr "Readers tap a word to see its meaning. These are a guess; the AI picks t
 msgid "Readers tap a word to see its meaning. Your words are always in; the AI adds more from the whole book."
 msgstr "Readers tap a word to see its meaning. Your words are always in; the AI adds more from the whole book."
 
+msgid "Readers then answer one question at a time."
+msgstr "Readers then answer one question at a time."
+
 msgid "Readers toggle between the original text and the Easy Read version."
 msgstr "Readers toggle between the original text and the Easy Read version."
 
@@ -19769,6 +19835,9 @@ msgstr "Rebuild failed"
 msgid "Rebuild from page"
 msgstr "Rebuild from page"
 
+msgid "Rebuild from page…"
+msgstr "Rebuild from page…"
+
 msgid "Rebuild page"
 msgstr "Rebuild page"
 
@@ -19793,8 +19862,14 @@ msgstr "Rebuild this page…"
 msgid "Rebuild this section…"
 msgstr "Rebuild this section…"
 
+msgid "Rebuild this step-by-step activity from the page?"
+msgstr "Rebuild this step-by-step activity from the page?"
+
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
+
+msgid "Rebuild…"
+msgstr "Rebuild…"
 
 msgid "Rebuilding page {pageNumber}…"
 msgstr "Rebuilding page {pageNumber}…"
@@ -20243,6 +20318,9 @@ msgstr "Replaced by its crop"
 
 msgid "Replacement inputs could not be verified. Existing pages will stay unchanged."
 msgstr "Replacement inputs could not be verified. Existing pages will stay unchanged."
+
+msgid "Replaces your changes to steps, answers and feedback"
+msgstr "Replaces your changes to steps, answers and feedback"
 
 msgid "Replacing these pages resets their current Storyboard, including manual edits. Saved versions and media stay in history; Storyboard must be rebuilt even if generation is cancelled or fails."
 msgstr "Replacing these pages resets their current Storyboard, including manual edits. Saved versions and media stay in history; Storyboard must be rebuilt even if generation is cancelled or fails."
@@ -21106,6 +21184,9 @@ msgstr "Save or cancel your draft before reviewing outputs."
 msgid "Save or cancel your draft first."
 msgstr "Save or cancel your draft first."
 
+msgid "Save or discard the changes to the activity in section {elsewhere} first"
+msgstr "Save or discard the changes to the activity in section {elsewhere} first"
+
 msgid "Save or discard your changes before AI editing"
 msgstr "Save or discard your changes before AI editing"
 
@@ -21153,6 +21234,9 @@ msgstr "Save this change?"
 
 msgid "Save what is read"
 msgstr "Save what is read"
+
+msgid "Save your changes to try them."
+msgstr "Save your changes to try them."
 
 msgid "Save your work first if you want to keep these changes."
 msgstr "Save your work first if you want to keep these changes."
@@ -22017,6 +22101,9 @@ msgstr "Sends a fresh copy to the same link and code"
 msgid "Sends the next and previous sentence so the intonation carries across."
 msgstr "Sends the next and previous sentence so the intonation carries across."
 
+msgid "Sentence"
+msgstr "Sentence"
+
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
 msgstr "Sentence {0}"
@@ -22026,6 +22113,9 @@ msgstr "Sentence with blank markers"
 
 msgid "Separate from your other projects"
 msgstr "Separate from your other projects"
+
+msgid "Separate others with |"
+msgstr "Separate others with |"
 
 msgid "Separator"
 msgstr "Separator"
@@ -24039,6 +24129,9 @@ msgstr "Tap play — the page speaks."
 msgid "Tap the words that should be underlined"
 msgstr "Tap the words that should be underlined"
 
+msgid "Tap the words to underline"
+msgstr "Tap the words to underline"
+
 msgid "Target"
 msgstr "Target"
 
@@ -24205,6 +24298,9 @@ msgstr "Text and pictures"
 
 msgid "Text and pictures that go together stay in one part. Page numbers and headers are left out."
 msgstr "Text and pictures that go together stay in one part. Page numbers and headers are left out."
+
+msgid "Text and style"
+msgstr "Text and style"
 
 msgid "Text as a picture"
 msgstr "Text as a picture"
@@ -24853,6 +24949,9 @@ msgstr "The dock holds the foundation steps and only the outputs you add; the re
 msgid "The dock now holds Image descriptions, Read aloud and Languages (Read aloud uses it, the toast says why) — outlined in their colors, not run yet."
 msgstr "The dock now holds Image descriptions, Read aloud and Languages (Read aloud uses it, the toast says why) — outlined in their colors, not run yet."
 
+msgid "The dot marks the answer"
+msgstr "The dot marks the answer"
+
 msgid "The Easy Read version of each text."
 msgstr "The Easy Read version of each text."
 
@@ -25235,6 +25334,9 @@ msgstr "The page uses a file that isn’t in the archive."
 
 msgid "The page uses an unsupported external script."
 msgstr "The page uses an unsupported external script."
+
+msgid "The page was edited"
+msgstr "The page was edited"
 
 #~ msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
 #~ msgstr "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
@@ -25952,6 +26054,9 @@ msgstr "This action cannot be undone. To keep it but leave it out of the book, h
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 
+msgid "This activity has no text or answers to change here. Rebuild the section, or click its text on the page."
+msgstr "This activity has no text or answers to change here. Rebuild the section, or click its text on the page."
+
 msgid "This activity was added after export."
 msgstr "This activity was added after export."
 
@@ -26501,6 +26606,9 @@ msgstr "This section has no rendering in Studio right now. Open it in the Storyb
 msgid "This section has no storyboard rendering yet"
 msgstr "This section has no storyboard rendering yet"
 
+msgid "This section is an activity"
+msgstr "This section is an activity"
+
 msgid "This section is left out of the book. On page {otherPage}, its content goes back in."
 msgstr "This section is left out of the book. On page {otherPage}, its content goes back in."
 
@@ -26571,6 +26679,9 @@ msgstr "Tick a box above to regenerate those pages."
 
 msgid "tick boxes"
 msgstr "tick boxes"
+
+msgid "Tick the correct ones"
+msgstr "Tick the correct ones"
 
 msgid "Tight"
 msgstr "Tight"
@@ -26678,6 +26789,9 @@ msgstr "To re-check ({0})"
 
 msgid "To redo one item, use {again} on it."
 msgstr "To redo one item, use {again} on it."
+
+msgid "To replace an image, close this and click it on the page."
+msgstr "To replace an image, close this and click it on the page."
 
 msgid "To replace an image, use \"Edit layout\" and click the image."
 msgstr "To replace an image, use \"Edit layout\" and click the image."
@@ -27002,6 +27116,9 @@ msgstr "Try any build — even an open PR — then roll back anytime."
 
 msgid "Try import again"
 msgstr "Try import again"
+
+msgid "Try it"
+msgstr "Try it"
 
 msgid "Try it here · you can edit it"
 msgstr "Try it here · you can edit it"
@@ -28362,6 +28479,12 @@ msgstr "When done"
 msgid "When extraction finishes, a toast moves you to Sectioning, which is already running (run-through)."
 msgstr "When extraction finishes, a toast moves you to Sectioning, which is already running (run-through)."
 
+msgid "When it is wrong"
+msgstr "When it is wrong"
+
+msgid "When it is wrong, question {number}"
+msgstr "When it is wrong, question {number}"
+
 msgid "When on"
 msgstr "When on"
 
@@ -28373,6 +28496,12 @@ msgstr "When sectioning finishes, you land on the storyboard: pages build one by
 
 msgid "When someone sends you a part of their book to work on, it shows up here to open, process, and return."
 msgstr "When someone sends you a part of their book to work on, it shows up here to open, process, and return."
+
+msgid "When the answer is right"
+msgstr "When the answer is right"
+
+msgid "When the answer is right, question {number}"
+msgstr "When the answer is right, question {number}"
 
 msgid "When the link should stop working"
 msgstr "When the link should stop working"
@@ -28877,6 +29006,9 @@ msgstr "You are looking at version {version}"
 msgid "You are seeing the results from before. Try again when you're ready."
 msgstr "You are seeing the results from before. Try again when you're ready."
 
+msgid "You are trying the saved version"
+msgstr "You are trying the saved version"
+
 msgid "You asked:"
 msgstr "You asked:"
 
@@ -29257,6 +29389,9 @@ msgstr "Your sharing service isn't answering, so what this page says about versi
 
 msgid "Your sharing service needs an update first"
 msgstr "Your sharing service needs an update first"
+
+msgid "Your steps are kept for later"
+msgstr "Your steps are kept for later"
 
 msgid "Your word always gets in, even if you build the glossary again."
 msgstr "Your word always gets in, even if you build the glossary again."

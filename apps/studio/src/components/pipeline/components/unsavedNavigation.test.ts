@@ -76,6 +76,12 @@ describe("shouldBlockNavigation", () => {
       expect(block(page("p1"), library, [], scoped)).toBe(true)
     })
 
+    it("blocks another page when the page's own editor would lose its changes", () => {
+      const own = [{ workspace: true, storyboardPage: true }]
+      expect(block(page("p1"), page("p2"), [], own)).toBe(true)
+      expect(block(page("p1"), page("p1"), [], own)).toBe(false)
+    })
+
     it("allows moving between its pages, which saves by itself", () => {
       expect(block(page("p1"), page("p2"), [], scoped)).toBe(false)
       expect(block(page("p1"), workspace(), [], scoped)).toBe(false)

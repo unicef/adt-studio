@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { api, ApiError } from "@/api/client"
+import { editLeafText } from "@adt/types"
+import { withActivityAnswers, withActivityText, type ActivityAnswers } from "@/components/pipeline/stages/storyboard/lib/activity-edits"
+import { withSectionNodes, type SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
 import type { BookPreviewFrameHandle } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
 import { toast } from "@/components/ui/sonner"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
@@ -46,6 +49,11 @@ interface CanvasEditingValue {
   togglePruned: (sectionIndex: number) => void
   updateSectioning: (updater: (tree: SectioningTree) => SectioningTree) => void
   setSectionType: (sectionIndex: number, sectionType: string) => void
+  /** An activity's answer key, with the changes not saved yet. */
+  activityAnswers: (sectionIndex: number) => ActivityAnswers | undefined
+  editActivityAnswers: (sectionIndex: number, patch: Record<string, string | boolean>) => void
+  /** Changes a text of an activity on the page, or only in its section when it holds parts of the activity. */
+  editActivityText: (sectionIndex: number, dataId: string, text: string) => void
   /** The section keeps the printed page's layout: the style controls don't apply to it. */
   fixedLayout: (sectionIndex: number) => boolean
   dirty: boolean
@@ -90,6 +98,9 @@ const DISABLED: CanvasEditingValue = {
   togglePruned: () => {},
   updateSectioning: () => {},
   setSectionType: () => {},
+  activityAnswers: () => undefined,
+  editActivityAnswers: () => {},
+  editActivityText: () => {},
   fixedLayout: () => false,
   dirty: false,
   saving: false,
@@ -123,7 +134,7 @@ interface RunningSave extends LeftPage {
   done: Promise<boolean>
 }
 
-const samePending = (a: PendingChanges, b: PendingChanges) => a.drafts === b.drafts && a.sectioning === b.sectioning
+const samePending = (a: PendingChanges, b: PendingChanges) => a.drafts === b.drafts && a.sectioning === b.sectioning && a.answers === b.answers
 
 export function CanvasEditingProvider({
   label,
@@ -150,6 +161,7 @@ export function CanvasEditingProvider({
   const [drafts, setDrafts] = useState<Record<number, string>>({})
   const [overrides, setOverrides] = useState<Record<number, string>>({})
   const [pendingSectioning, setPendingSectioning] = useState<SectioningTree | null>(null)
+  const [answers, setAnswers] = useState<Record<number, ActivityAnswers>>({})
   const [restoring, setRestoring] = useState(false)
   const lockReason = lockedBy ?? (restoring ? t`Wait for the current operation to finish.` : null)
   const locked = lockReason !== null
@@ -160,8 +172,8 @@ export function CanvasEditingProvider({
   const redraw = useCallback(() => setSaves((count) => count + 1), [])
   const saving = !!pageId && running.current.has(pageId)
   const frames = useRef(new Map<number, BookPreviewFrameHandle>())
-  const pendingRef = useRef<PendingChanges>({ drafts, sectioning: pendingSectioning })
-  pendingRef.current = { drafts, sectioning: pendingSectioning }
+  const pendingRef = useRef<PendingChanges>({ drafts, sectioning: pendingSectioning, answers })
+  pendingRef.current = { drafts, sectioning: pendingSectioning, answers }
   const renderRef = useRef({ apiKey, canRender })
   renderRef.current = { apiKey, canRender }
   // Edit guard (develop's Storyboard section editor): captured at the first change, never from a later refetch, so a
@@ -245,6 +257,7 @@ export function CanvasEditingProvider({
     setDrafts({})
     setOverrides({})
     setPendingSectioning(null)
+    setAnswers({})
   }, [])
 
   /**
@@ -303,10 +316,11 @@ export function CanvasEditingProvider({
     setDrafts(back.pending.drafts)
     setOverrides(back.pending.drafts)
     setPendingSectioning(back.pending.sectioning)
+    setAnswers(back.pending.answers ?? {})
     redraw()
   }, [pageId, savePage, clearPage, redraw])
 
-  const dirty = hasChanges({ drafts, sectioning: pendingSectioning })
+  const dirty = hasChanges({ drafts, sectioning: pendingSectioning, answers })
   // With nothing pending the next change starts from the page as it is then.
   useEffect(() => {
     if (!dirty) baseRef.current = null
@@ -414,6 +428,46 @@ export function CanvasEditingProvider({
           return sectioningChanged(savedSectioning, next) ? next : null
         })
       },
+      activityAnswers: (sectionIndex) =>
+        answers[sectionIndex] ?? savedRendering?.find((section) => section.sectionIndex === sectionIndex)?.activityAnswers,
+      editActivityAnswers: (sectionIndex, patch) => {
+        if (locked || saving) return
+        const built = savedRendering?.find((section) => section.sectionIndex === sectionIndex)
+        if (!built) return
+        const html = pendingRef.current.drafts[sectionIndex] ?? built.html
+        const next = withActivityAnswers(
+          {
+            sectionType: (pendingRef.current.sectioning ?? savedSectioning)?.sections[sectionIndex]?.sectionType,
+            html,
+            answers: pendingRef.current.answers?.[sectionIndex] ?? built.activityAnswers ?? {},
+          },
+          patch,
+        )
+        if (!next) return
+        startEdit()
+        setAnswers((previous) => ({ ...previous, [sectionIndex]: next.answers }))
+        if (next.html === html) return
+        setDrafts((previous) => ({ ...previous, [sectionIndex]: next.html }))
+        setOverrides((previous) => ({ ...previous, [sectionIndex]: next.html }))
+      },
+      editActivityText: (sectionIndex, dataId, text) => {
+        if (locked || saving) return
+        const html = pendingRef.current.drafts[sectionIndex] ?? savedRendering?.find((section) => section.sectionIndex === sectionIndex)?.html
+        const next = html ? withActivityText(html, dataId, text) : null
+        startEdit()
+        if (next !== null) {
+          setDrafts((previous) => ({ ...previous, [sectionIndex]: next }))
+          setOverrides((previous) => ({ ...previous, [sectionIndex]: next }))
+          return
+        }
+        setPendingSectioning((pending) => {
+          const base = (pending ?? savedSectioning) as SectioningData | null
+          const nodes = base?.sections[sectionIndex]?.nodes
+          if (!base || !nodes) return pending
+          const changed = withSectionNodes(base, sectionIndex, editLeafText(nodes, dataId, text)) as SectioningTree
+          return sectioningChanged(savedSectioning, changed) ? changed : null
+        })
+      },
       dirty,
       saving,
       save: async () => {
@@ -438,7 +492,7 @@ export function CanvasEditingProvider({
         redraw()
       },
     }),
-    [enabled, pageId, locked, lockReason, selection, focusedSection, drafts, overrides, pendingSectioning, savedSectioning, savedRendering, dirty, saving, savePage, discard, keptKey, openPage, redraw, startEdit, t],
+    [enabled, pageId, locked, lockReason, selection, focusedSection, drafts, overrides, answers, pendingSectioning, savedSectioning, savedRendering, dirty, saving, savePage, discard, keptKey, openPage, redraw, startEdit, t],
   )
 
   return <CanvasEditingContext value={enabled ? value : DISABLED}>{children}</CanvasEditingContext>

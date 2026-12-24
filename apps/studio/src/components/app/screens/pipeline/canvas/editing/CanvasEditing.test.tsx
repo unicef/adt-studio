@@ -366,3 +366,43 @@ describe("hiding a piece of the page", () => {
     expect(editing.dirty).toBe(false)
   })
 })
+
+describe("an activity's questions and answers", () => {
+  if (typeof CSS === "undefined") Object.assign(globalThis, { CSS: { escape: (value: string) => value } })
+
+  const activity = (extra: string) => {
+    const page = pageOf("pg1", 1)
+    page.sectioningTree.sections[0].sectionType = "activity_multiple_choice"
+    Object.assign(page.rendering.sections[0], { activityAnswers: { "item-1": true, "item-2": false } })
+    page.rendering.sections[0].html += extra
+    pages = { ...pages, pg1: page }
+    saveStoryboard.mockResolvedValue({ sectioningVersion: 4, renderingVersion: 4 })
+    mount()
+  }
+  const sent = () => saveStoryboard.mock.calls.at(-1)![2]
+
+  it("saves the answers with the page's texts, in one request", async () => {
+    activity("")
+    act(() => editing.editActivityAnswers(0, { "item-1": false, "item-2": true }))
+    act(() => editing.editActivityText(0, "pg1_t0a", "New question"))
+    expect(editing.dirty).toBe(true)
+    expect(editing.activityAnswers(0)).toEqual({ "item-1": false, "item-2": true })
+    await act(() => editing.save())
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const section = sent().rendering.sections[0]
+    expect(section.activityAnswers).toEqual({ "item-1": false, "item-2": true })
+    expect(section.html).toContain("New question")
+  })
+
+  it("changes a text that holds parts of the activity only in its section, and puts all back with Discard", () => {
+    activity('<p data-id="pg1_t0b2"><input></p>')
+    pages.pg1.rendering.sections[0].html = '<p data-id="pg1_t0a">First <input></p>'
+    act(() => editing.editActivityText(0, "pg1_t0a", "Changed"))
+    expect(editing.draftHtml(0)).toBeUndefined()
+    expect(JSON.stringify(editing.sectionTree)).toContain("Changed")
+    act(() => editing.editActivityAnswers(0, { "item-2": true }))
+    act(() => editing.discard())
+    expect(editing.dirty).toBe(false)
+    expect(editing.activityAnswers(0)).toEqual({ "item-1": true, "item-2": false })
+  })
+})

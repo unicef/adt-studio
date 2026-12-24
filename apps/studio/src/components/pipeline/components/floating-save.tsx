@@ -92,6 +92,8 @@ export interface FloatingSaveScope {
   language?: string
   /** The change belongs to the new Storyboard workspace: lost on the way to any other screen of the book. */
   workspace?: boolean
+  /** The change belongs to the page open in the new Storyboard, and going to another page would lose it. */
+  storyboardPage?: boolean
 }
 
 /** Fields whose change must re-render the host (label content excluded — see labelKey). */

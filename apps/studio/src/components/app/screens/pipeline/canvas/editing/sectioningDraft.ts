@@ -1,4 +1,4 @@
-import { deleteNode, type ContentNodeData } from "@adt/types"
+import { collectLeafNodes, deleteNode, type ContentNodeData } from "@adt/types"
 import type { PageDetail, PageSummarySection } from "@/api/client"
 import { withSectionNodes, type SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
 
@@ -126,7 +126,17 @@ export function planRerender(
     : []
   // A page keeps its old look after a change of type, until the section is rebuilt.
   const retyped = !!pending && !!saved && pending.sections.some((section, index) => section.sectionType !== saved.sections[index]?.sectionType && !rerender.includes(index))
-  return { rerender, renderingInSync: rerender.length === needed.length && !retyped }
+  // A text changed only here (it holds parts of an activity) is not on the page until the section is rebuilt.
+  const reworded =
+    !!pending &&
+    !!saved &&
+    (pending as SectioningData).sections.some((section, index) => {
+      const before = (saved as SectioningData).sections[index]?.nodes
+      if (!before || section.nodes === before || rerender.includes(index)) return false
+      const texts = new Map(collectLeafNodes(before).map((leaf) => [leaf.nodeId, leaf.text]))
+      return collectLeafNodes(section.nodes).some((leaf) => leaf.role !== "image" && texts.has(leaf.nodeId) && texts.get(leaf.nodeId) !== leaf.text)
+    })
+  return { rerender, renderingInSync: rerender.length === needed.length && !retyped && !reworded }
 }
 
 export function currentSectionIndex(

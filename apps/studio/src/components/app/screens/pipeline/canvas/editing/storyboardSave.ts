@@ -1,6 +1,7 @@
 import { collectPrunedLeafIds } from "@adt/types"
 import type { PageDetail } from "@/api/client"
 import { backPropagateTextChanges } from "@/components/pipeline/stages/storyboard/lib/back-propagate-text"
+import type { ActivityAnswers } from "@/components/pipeline/stages/storyboard/lib/activity-edits"
 import type { SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
 import { planRerender, withoutElements, type SectioningTree } from "./sectioningDraft"
 
@@ -8,6 +9,8 @@ import { planRerender, withoutElements, type SectioningTree } from "./sectioning
 export interface PendingChanges {
   drafts: Record<number, string>
   sectioning: SectioningTree | null
+  /** The answer key of an activity, by section. */
+  answers?: Record<number, ActivityAnswers>
 }
 
 /** The page's versions when its first pending change was made: the save's edit guard. */
@@ -28,8 +31,8 @@ export interface StoryboardSave {
   rerender: number[]
 }
 
-export function hasChanges({ drafts, sectioning }: PendingChanges): boolean {
-  return Object.keys(drafts).length > 0 || sectioning !== null
+export function hasChanges({ drafts, sectioning, answers }: PendingChanges): boolean {
+  return Object.keys(drafts).length > 0 || sectioning !== null || Object.keys(answers ?? {}).length > 0
 }
 
 export function stripTransientIds(html: string): string {
@@ -71,13 +74,20 @@ export function buildStoryboardSave(
     if (next !== shown) htmlOf.set(sectionIndex, next)
   }
 
+  const answers = pending.answers ?? {}
+  const touched = (index: number) => htmlOf.has(index) || answers[index] !== undefined
+
   return {
     body: {
       baseVersion: versions.sectioning,
       renderingBaseVersion: versions.rendering,
       ...(sectioning ? { sectioning, renderingInSync: plan.renderingInSync } : {}),
-      ...(rendering && htmlOf.size > 0
-        ? { rendering: { ...rendering, sections: rendering.sections.map((section) => (htmlOf.has(section.sectionIndex) ? { ...section, html: htmlOf.get(section.sectionIndex)! } : section)) } }
+      ...(rendering?.sections.some((section) => touched(section.sectionIndex))
+        ? { rendering: { ...rendering, sections: rendering.sections.map((section) =>
+              touched(section.sectionIndex)
+                ? { ...section, html: htmlOf.get(section.sectionIndex) ?? section.html, ...(answers[section.sectionIndex] ? { activityAnswers: answers[section.sectionIndex] } : {}) }
+                : section,
+            ) as typeof rendering.sections } }
         : {}),
     },
     rerender: plan.rerender,

@@ -1428,6 +1428,9 @@ msgstr "{count, plural, one {# запитання} few {# запитання} ma
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# етап виконується} few {# етапи виконуються або чекають} many {# етапів виконуються або чекають} other {# етапи виконуються або чекають}} — показати перебіг"
 
+msgid "{count, plural, one {# step} other {# steps}}"
+msgstr "{count, plural, one {# крок} few {# кроки} many {# кроків} other {# кроку}}"
+
 msgid "{count, plural, one {# task running} other {# tasks running}}"
 msgstr "{count, plural, one {Виконується # завдання} few {Виконуються # завдання} many {Виконується # завдань} other {Виконується # завдання}}"
 
@@ -3270,6 +3273,9 @@ msgstr "Згенерована сторінка з тестом на розум�
 msgid "A guide with a map, a report with a few charts."
 msgstr "Посібник із картою, звіт із кількома діаграмами."
 
+msgid "A hint, without the answer"
+msgstr "Підказка без відповіді"
+
 msgid "A historical record is missing; it cannot be reconstructed safely"
 msgstr "Запису в історії бракує; безпечно відтворити його неможливо"
 
@@ -4398,6 +4404,9 @@ msgstr "Редагування з ШІ..."
 msgid "AI edits change a page's layout, so they work once the page is built. Pages land here as the storyboard lays them out."
 msgstr "Редагування ШІ змінюють макет сторінки, тож працюють, коли сторінку створено. Сторінки з'являються тут у міру того, як розкадрування їх компонує."
 
+msgid "AI feedback"
+msgstr "Відгуки від ШІ"
+
 msgid "AI generated"
 msgstr "Створено ШІ"
 
@@ -4935,6 +4944,9 @@ msgstr "Відповідь {letter}"
 msgid "Answer area"
 msgstr "Поле відповіді"
 
+msgid "Answer it like a reader"
+msgstr "Відповідайте як читач"
+
 msgid "Answer key reference"
 msgstr "Ідентифікатор у ключі відповідей"
 
@@ -4961,6 +4973,9 @@ msgstr "Будь-який тип вмісту"
 
 #~ msgid "Any dead end: a back button that sends you somewhere useless?"
 #~ msgstr "Є глухі кути: кнопка «Назад», що веде в нікуди?"
+
+msgid "Any manual edits to the steps, answers, or feedback will be replaced."
+msgstr "Усі ручні зміни в кроках, відповідях або відгуках буде замінено."
 
 msgid "Any OpenAI-compatible endpoint (vLLM, LM Studio, Together AI, etc.). Use the \"custom:\" prefix when selecting models, e.g. custom:llama3."
 msgstr "Будь-яка кінцева точка, сумісна з OpenAI (vLLM, LM Studio, Together AI тощо). Вибираючи модель, додавайте префікс «custom:», наприклад custom:llama3."
@@ -5451,6 +5466,9 @@ msgstr "Назад до сторінки"
 
 msgid "Back to the page grid"
 msgstr "Назад до сітки сторінок"
+
+msgid "Back to the section"
+msgstr "Назад до секції"
 
 msgid "Back to the storyboard"
 msgstr "Назад до розкадрування"
@@ -6275,6 +6293,9 @@ msgstr "Змінити й надіслати"
 msgid "Change how you share"
 msgstr "Змінити параметри спільного доступу"
 
+msgid "Change its questions, options and answers."
+msgstr "Змініть запитання, варіанти та відповіді."
+
 msgid "Change kind…"
 msgstr "Змінити вид…"
 
@@ -6836,6 +6857,9 @@ msgstr "Клацніть зображення, щоб вибрати їх"
 
 msgid "Click Next to continue to language settings."
 msgstr "Натисніть «Наступний крок», щоб перейти до налаштувань мови."
+
+msgid "Click on the page. Your answers here don't change the book."
+msgstr "Клацайте на сторінці. Ваші відповіді тут не змінюють книгу."
 
 msgid "Click the circle to make this the correct one"
 msgstr "Клацніть коло, щоб зробити цю відповідь правильною"
@@ -8215,6 +8239,10 @@ msgstr "Видалити зображення"
 msgid "Delete option"
 msgstr "Видалити варіант"
 
+#. placeholder {0}: optionIndex + 1
+msgid "Delete option {0}"
+msgstr "Видалити варіант {0}"
+
 msgid "Delete permanently"
 msgstr "Видалити остаточно"
 
@@ -8238,6 +8266,9 @@ msgstr "Видалити секцію…"
 
 msgid "Delete step"
 msgstr "Видалити крок"
+
+msgid "Delete step {number}"
+msgstr "Видалити крок {number}"
 
 msgid "Delete text"
 msgstr "Видалити текст"
@@ -9073,6 +9104,9 @@ msgstr "Редагувати на етапі «Тести»"
 
 msgid "Edit layout"
 msgstr "Редагувати макет"
+
+msgid "Edit or try the activity"
+msgstr "Редагувати або спробувати завдання"
 
 msgid "Edit page"
 msgstr "Редагувати сторінку"
@@ -12474,6 +12508,9 @@ msgstr "Його результатам не можна довіряти. Пер
 msgid "Its section was removed"
 msgstr "Його секцію вилучено"
 
+msgid "Its steps are from before."
+msgstr "Його кроки зроблено раніше."
+
 msgid "Its text and pictures leave the project. To keep it out of the book but in your project, use Leave out."
 msgstr "Його текст і зображення залишають проєкт. Щоб залишити його поза книгою, але в проєкті, скористайтеся «Виключити»."
 
@@ -14037,6 +14074,9 @@ msgstr "Повідомлення для надсилання"
 msgid "Message when correct (may include the answer)"
 msgstr "Повідомлення в разі правильної відповіді (може містити відповідь)"
 
+msgid "Message, may include the answer"
+msgstr "Повідомлення, може містити відповідь"
+
 msgid "Messages"
 msgstr "Повідомлення"
 
@@ -14246,6 +14286,9 @@ msgstr "Більше для частини {0}"
 msgid "More for picture {0}"
 msgstr "Більше для зображення {0}"
 
+msgid "More for this activity"
+msgstr "Більше для цього завдання"
+
 msgid "More for this page"
 msgstr "Більше для цієї сторінки"
 
@@ -14343,6 +14386,12 @@ msgstr "Перемістити вниз"
 
 msgid "Move lab toolbar"
 msgstr "Перемістити панель лабораторії"
+
+msgid "Move step {number} down"
+msgstr "Перемістити крок {number} вниз"
+
+msgid "Move step {number} up"
+msgstr "Перемістити крок {number} вгору"
 
 #. placeholder {0}: to + 1
 msgid "Move this block to part {0}?"
@@ -16799,6 +16848,14 @@ msgstr "Не вдалося виконати операцію"
 msgid "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
 msgstr "Операцію зафіксовано (версій: {0}). Перш ніж продовжити, перегляньте результати поточної перевірки. Генерування не запускалося."
 
+#. placeholder {0}: optionIndex + 1
+msgid "Option {0}"
+msgstr "Варіант {0}"
+
+#. placeholder {0}: optionIndex + 1
+msgid "Option {0} is the answer"
+msgstr "Варіант {0} — відповідь"
+
 msgid "Option columns"
 msgstr "Стовпці варіантів"
 
@@ -16865,6 +16922,9 @@ msgstr "Необов'язково. Слова, додані тут, завжди
 
 msgid "Optionally translate burned-in text inside images (signs, labels, callouts). Select the images to localize — leaving the list empty keeps images in the source language."
 msgstr "За потреби перекладіть текст, вбудований у зображення (вивіски, написи, виноски). Виберіть зображення для перекладу — якщо залишити список порожнім, зображення залишаться мовою оригіналу."
+
+msgid "Options"
+msgstr "Варіанти"
 
 msgid "Options — checked options are the correct answers"
 msgstr "Варіанти — позначені варіанти є правильними відповідями"
@@ -18471,6 +18531,9 @@ msgstr "Експорт PNLD"
 msgid "PNLD Package"
 msgstr "Пакет PNLD"
 
+msgid "Point at a field to find it on the page."
+msgstr "Наведіть на поле, щоб знайти його на сторінці."
+
 msgid "Polishing paragraphs to perfection..."
 msgstr "Шліфуємо абзаци до досконалості..."
 
@@ -18978,8 +19041,8 @@ msgid "Question"
 msgstr "Запитання"
 
 #. placeholder {0}: current.position
+#. placeholder {0}: opts.index
 #. placeholder {0}: sheetItem.position
-#. placeholder {0}: si + 1
 msgid "Question {0}"
 msgstr "Запитання {0}"
 
@@ -19587,6 +19650,9 @@ msgstr "Читачі торкаються слова, щоб побачити й
 msgid "Readers tap a word to see its meaning. Your words are always in; the AI adds more from the whole book."
 msgstr "Читачі торкаються слова, щоб побачити його значення. Ваші слова є завжди; ШІ додає інші з усієї книги."
 
+msgid "Readers then answer one question at a time."
+msgstr "Тоді читачі відповідають на одне запитання за раз."
+
 msgid "Readers toggle between the original text and the Easy Read version."
 msgstr "Читачі перемикаються між оригінальним текстом і версією для легкого читання."
 
@@ -19770,6 +19836,9 @@ msgstr "Не вдалося перебудувати"
 msgid "Rebuild from page"
 msgstr "Перебудувати зі сторінки"
 
+msgid "Rebuild from page…"
+msgstr "Перебудувати зі сторінки…"
+
 msgid "Rebuild page"
 msgstr "Перебудувати сторінку"
 
@@ -19794,8 +19863,14 @@ msgstr "Перебудувати цю сторінку…"
 msgid "Rebuild this section…"
 msgstr "Перебудувати цю секцію…"
 
+msgid "Rebuild this step-by-step activity from the page?"
+msgstr "Перебудувати це покрокове завдання зі сторінки?"
+
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Перебудувати це покрокове завдання зі сторінки? Усі ручні зміни кроків, відповідей і відгуків буде замінено."
+
+msgid "Rebuild…"
+msgstr "Перебудувати…"
 
 msgid "Rebuilding page {pageNumber}…"
 msgstr "Перебудовуємо сторінку {pageNumber}…"
@@ -20244,6 +20319,9 @@ msgstr "Замінено його обрізаною версією"
 
 msgid "Replacement inputs could not be verified. Existing pages will stay unchanged."
 msgstr "Не вдалося перевірити вхідні дані для заміни. Наявні сторінки залишаться без змін."
+
+msgid "Replaces your changes to steps, answers and feedback"
+msgstr "Замінює ваші зміни в кроках, відповідях і відгуках"
 
 msgid "Replacing these pages resets their current Storyboard, including manual edits. Saved versions and media stay in history; Storyboard must be rebuilt even if generation is cancelled or fails."
 msgstr "Заміна цих сторінок скидає їхнє поточне розкадрування разом із ручними правками. Збережені версії та медіафайли залишаються в історії; розкадрування доведеться створити заново, навіть якщо генерування буде скасовано або воно завершиться помилкою."
@@ -21107,6 +21185,9 @@ msgstr "Збережіть або скасуйте чернетку, перш н
 msgid "Save or cancel your draft first."
 msgstr "Спочатку збережіть або скасуйте чернетку."
 
+msgid "Save or discard the changes to the activity in section {elsewhere} first"
+msgstr "Спочатку збережіть або скасуйте зміни завдання в секції {elsewhere}"
+
 msgid "Save or discard your changes before AI editing"
 msgstr "Збережіть або відхиліть зміни, перш ніж редагувати з ШІ"
 
@@ -21154,6 +21235,9 @@ msgstr "Зберегти цю зміну?"
 
 msgid "Save what is read"
 msgstr "Зберегти, що читається"
+
+msgid "Save your changes to try them."
+msgstr "Збережіть зміни, щоб спробувати їх."
 
 msgid "Save your work first if you want to keep these changes."
 msgstr "Якщо хочете залишити ці зміни, спершу збережіть роботу."
@@ -22018,6 +22102,9 @@ msgstr "Надсилає нову копію за тим самим посила
 msgid "Sends the next and previous sentence so the intonation carries across."
 msgstr "Надсилає наступне й попереднє речення, щоб інтонація зберігалась."
 
+msgid "Sentence"
+msgstr "Речення"
+
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
 msgstr "Речення {0}"
@@ -22027,6 +22114,9 @@ msgstr "Речення з маркерами пропусків"
 
 msgid "Separate from your other projects"
 msgstr "Окремо від інших ваших проєктів"
+
+msgid "Separate others with |"
+msgstr "Інші розділяйте знаком |"
 
 msgid "Separator"
 msgstr "Розділювач"
@@ -24040,6 +24130,9 @@ msgstr "Торкніться кнопки відтворення — і стор
 msgid "Tap the words that should be underlined"
 msgstr "Натисніть слова, які потрібно підкреслити"
 
+msgid "Tap the words to underline"
+msgstr "Торкніться слів, які слід підкреслити"
+
 msgid "Target"
 msgstr "Цільова гілка"
 
@@ -24206,6 +24299,9 @@ msgstr "Текст і зображення"
 
 msgid "Text and pictures that go together stay in one part. Page numbers and headers are left out."
 msgstr "Текст і зображення, що йдуть разом, лишаються в одній частині. Номери сторінок і колонтитули пропускаються."
+
+msgid "Text and style"
+msgstr "Текст і стиль"
 
 msgid "Text as a picture"
 msgstr "Текст як зображення"
@@ -24854,6 +24950,9 @@ msgstr "На панелі базові кроки й лише ті резуль�
 msgid "The dock now holds Image descriptions, Read aloud and Languages (Read aloud uses it, the toast says why) — outlined in their colors, not run yet."
 msgstr "На панелі тепер «Описи зображень», «Читання вголос» і «Мови» («Читання вголос» його використовує, спливне повідомлення пояснює чому) — обведені їхніми кольорами, ще не запущені."
 
+msgid "The dot marks the answer"
+msgstr "Крапка позначає відповідь"
+
 msgid "The Easy Read version of each text."
 msgstr "Версія кожного тексту для легкого читання."
 
@@ -25236,6 +25335,9 @@ msgstr "Сторінка використовує файл, якого нема�
 
 msgid "The page uses an unsupported external script."
 msgstr "Сторінка використовує зовнішній скрипт, який не підтримується."
+
+msgid "The page was edited"
+msgstr "Сторінку змінено"
 
 #~ msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
 #~ msgstr "Сторінка, на яку ви клацаєте, збільшується на місці, а решта згасає навколо (360 мс відкриття, 300 мс назад)."
@@ -25953,6 +26055,9 @@ msgstr "Цю дію не можна скасувати. Щоб зберегти 
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "У цьому завданні немає тексту чи відповідей, які можна редагувати тут. Згенеруйте його знову або виберіть «Редагувати макет», щоб змінити сторінку безпосередньо."
 
+msgid "This activity has no text or answers to change here. Rebuild the section, or click its text on the page."
+msgstr "У цьому завданні немає тексту чи відповідей, які можна змінити тут. Перебудуйте секцію або клацніть її текст на сторінці."
+
 msgid "This activity was added after export."
 msgstr "Це завдання додано після експорту."
 
@@ -26502,6 +26607,9 @@ msgstr "Цю секцію в Studio зараз не зверстано. Відк
 msgid "This section has no storyboard rendering yet"
 msgstr "Цю секцію ще не зверстано в розкадруванні"
 
+msgid "This section is an activity"
+msgstr "Ця секція — завдання"
+
 msgid "This section is left out of the book. On page {otherPage}, its content goes back in."
 msgstr "Цю секцію вилучено з книги. На сторінці {otherPage} її вміст повернеться до книги."
 
@@ -26572,6 +26680,9 @@ msgstr "Установіть прапорець вище, щоб згенеру�
 
 msgid "tick boxes"
 msgstr "прапорці"
+
+msgid "Tick the correct ones"
+msgstr "Позначте правильні"
 
 msgid "Tight"
 msgstr "Щільно"
@@ -26679,6 +26790,9 @@ msgstr "Для повторної перевірки ({0})"
 
 msgid "To redo one item, use {again} on it."
 msgstr "Щоб переробити один елемент, скористайтеся для нього кнопкою «{again}»."
+
+msgid "To replace an image, close this and click it on the page."
+msgstr "Щоб замінити зображення, закрийте це й клацніть його на сторінці."
 
 msgid "To replace an image, use \"Edit layout\" and click the image."
 msgstr "Щоб замінити зображення, виберіть «Редагувати макет» і клацніть зображення."
@@ -27003,6 +27117,9 @@ msgstr "Спробуйте будь-яку збірку — навіть від�
 
 msgid "Try import again"
 msgstr "Спробувати імпорт ще раз"
+
+msgid "Try it"
+msgstr "Спробувати"
 
 msgid "Try it here · you can edit it"
 msgstr "Спробуйте тут · можна редагувати"
@@ -28363,6 +28480,12 @@ msgstr "Після завершення"
 msgid "When extraction finishes, a toast moves you to Sectioning, which is already running (run-through)."
 msgstr "Коли видобування завершується, спливне повідомлення переводить вас до «Поділу на секції», який уже працює (наскрізний запуск)."
 
+msgid "When it is wrong"
+msgstr "Коли вона неправильна"
+
+msgid "When it is wrong, question {number}"
+msgstr "Коли вона неправильна, запитання {number}"
+
 msgid "When on"
 msgstr "Коли ввімкнено"
 
@@ -28374,6 +28497,12 @@ msgstr "Коли поділ на секції завершується, ви п�
 
 msgid "When someone sends you a part of their book to work on, it shows up here to open, process, and return."
 msgstr "Коли хтось надішле вам частину своєї книги для роботи, вона з'явиться тут: її можна буде відкрити, обробити й повернути."
+
+msgid "When the answer is right"
+msgstr "Коли відповідь правильна"
+
+msgid "When the answer is right, question {number}"
+msgstr "Коли відповідь правильна, запитання {number}"
 
 msgid "When the link should stop working"
 msgstr "Коли посилання має перестати працювати"
@@ -28878,6 +29007,9 @@ msgstr "Ви бачите версію {version}"
 msgid "You are seeing the results from before. Try again when you're ready."
 msgstr "Ви бачите попередні результати. Спробуйте ще раз, коли будете готові."
 
+msgid "You are trying the saved version"
+msgstr "Ви пробуєте збережену версію"
+
 msgid "You asked:"
 msgstr "Ваше запитання:"
 
@@ -29258,6 +29390,9 @@ msgstr "Ваша служба спільного доступу не відпо�
 
 msgid "Your sharing service needs an update first"
 msgstr "Спершу потрібно оновити вашу службу спільного доступу"
+
+msgid "Your steps are kept for later"
+msgstr "Ваші кроки збережено на потім"
 
 msgid "Your word always gets in, even if you build the glossary again."
 msgstr "Ваше слово завжди потрапляє до глосарія, навіть якщо створити його знову."
