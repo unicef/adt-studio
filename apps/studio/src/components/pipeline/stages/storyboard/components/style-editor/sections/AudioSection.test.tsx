@@ -130,7 +130,7 @@ describe("AudioSection (SPEC-0014)", () => {
     })
   })
 
-  it("AC-1: surfaces a save conflict and reloads the stored row on Retry", async () => {
+  it("AC-1: surfaces a save conflict and reloads the stored row on Load again", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -147,15 +147,15 @@ describe("AudioSection (SPEC-0014)", () => {
     fireEvent.change(textarea, { target: { value: "Maga" } })
     fireEvent.click(screen.getByRole("button", { name: /Save/ }))
 
-    await screen.findByText("Element audio changed. Refresh before saving.")
+    await screen.findByText("Audio changed since it was loaded. Loading it again replaces what you typed.")
     expect((textarea as HTMLTextAreaElement).value).toBe("Maga")
 
     calls.getElementAudio.mockResolvedValueOnce(
       view([{ nodeId: "pg001_im001", text: "Maga (other session)", sourcePageId: "pg001" }]),
     )
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    fireEvent.click(screen.getByRole("button", { name: "Load again" }))
     await waitFor(() => expect(calls.getElementAudio).toHaveBeenCalledTimes(2))
-    // The conflict path is destructive by design: Retry reloads the stored row.
+    // The conflict path is destructive by design: Load again reloads the stored row.
     expect((textarea as HTMLTextAreaElement).value).toBe("Maga (other session)")
   })
 
@@ -184,13 +184,13 @@ describe("AudioSection (SPEC-0014)", () => {
     calls.getElementAudio.mockResolvedValueOnce(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    fireEvent.click(screen.getByRole("button", { name: "Load again" }))
     await waitFor(() => expect(calls.getElementAudio).toHaveBeenCalledTimes(2))
     expect(calls.updateElementAudio).toHaveBeenCalledTimes(1)
     expect((textarea as HTMLTextAreaElement).value).toBe("Mago")
   })
 
-  it("AC-24: shows an id collision without offering a useless Retry", async () => {
+  it("AC-24: shows an id collision without offering a useless reload", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -210,7 +210,7 @@ describe("AudioSection (SPEC-0014)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save/ }))
 
     await screen.findByText(/already rendered on page pg001/)
-    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Load again" })).toBeNull()
     expect((textarea as HTMLTextAreaElement).value).toBe("Maga")
   })
 
@@ -239,7 +239,7 @@ describe("AudioSection (SPEC-0014)", () => {
     )
     expect((textarea as HTMLTextAreaElement).value).toBe("Maga")
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(calls.updateElementAudio).toHaveBeenCalledTimes(2))
     expect((textarea as HTMLTextAreaElement).value).toBe("Maga")
     // The destructive reload path is only for element-audio conflict codes.
@@ -264,7 +264,7 @@ describe("AudioSection (SPEC-0014)", () => {
     await screen.findByText("Network down")
     expect((textarea as HTMLTextAreaElement).value).toBe("Maga")
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(calls.updateElementAudio).toHaveBeenCalledTimes(2))
     expect(calls.updateElementAudio).toHaveBeenLastCalledWith("book", "pg001", {
       versions: { pg001: 1 },

@@ -28,7 +28,7 @@ import { useStoryboardStaleness } from "./runs/useStoryboardStaleness"
 import { StoryboardOutcomeFloat } from "./outcome/StoryboardOutcomeFloat"
 import { useStaleNotice } from "./canvas/stale/useStaleNotice"
 import { usePageRebuild } from "./runs/usePageRebuild"
-import { usePageRetry } from "./runs/usePageRetry"
+import { unbuiltPages, usePageRetry } from "./runs/usePageRetry"
 import { StoryboardVersionPicker } from "./canvas/StoryboardVersionPicker"
 import type { PipelineState } from "./shared/usePipelineState"
 import {
@@ -50,6 +50,8 @@ import { HtmlSourcePanel } from "./canvas/tools/HtmlSourcePanel"
 import { GenerateActivityStatus } from "./canvas/tools/GenerateActivityStatus"
 import type { RailTab } from "./rail/PagesRail"
 import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
+
+const NO_PAGES: ReadonlySet<string> = new Set()
 
 export interface PipelineWorkspaceProps {
   label: string
@@ -321,7 +323,7 @@ export function PipelineWorkspace({
                       on={comparing}
                       onClose={closeCompare}
                     >
-                    {unbuilt ? <UnbuiltPage label={label} page={activePage} retry={pageRetry} /> : <PageCanvas
+                    {unbuilt ? <UnbuiltPage label={label} page={activePage} retry={pageRetry} others={unbuiltPages(state.pages, NO_PAGES).length > 1} /> : <PageCanvas
                       compare={comparing}
                       label={label}
                       page={activePage}

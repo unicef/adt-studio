@@ -174,6 +174,10 @@ msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# herë)} other {(# herë)}}"
 
 #. placeholder {0}: pageWords.size(page)
+msgid "{0, plural, one {{name} has no Storyboard yet} other {{name} have no Storyboard yet}}"
+msgstr "{0, plural, one {{name} nuk ka ende Storyboard} other {{name} nuk kanë ende Storyboard}}"
+
+#. placeholder {0}: pageWords.size(page)
 msgid "{0, plural, one {{name} wasn't built} other {{name} weren't built}}"
 msgstr "{0, plural, one {{name} nuk u ndërtua} other {{name} nuk u ndërtuan}}"
 
@@ -1412,6 +1416,9 @@ msgstr "{count, plural, one {# pa shkruar} other {# pa shkruar}}"
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# koment i hapur} other {# komente të hapura}}"
 
+msgid "{count, plural, one {# page has no Storyboard yet} other {# pages have no Storyboard yet}}"
+msgstr "{count, plural, one {# faqe nuk ka ende Storyboard} other {# faqe nuk kanë ende Storyboard}}"
+
 msgid "{count, plural, one {# page out of date} other {# pages out of date}}"
 msgstr "{count, plural, one {# faqe e vjetëruar} other {# faqe të vjetëruara}}"
 
@@ -1492,6 +1499,9 @@ msgstr "{count, plural, one {Shto # imazh} other {Shto # imazhe}}"
 
 msgid "{count, plural, one {Adds # language} other {Adds # languages}}"
 msgstr "{count, plural, one {Shton # gjuhë} other {Shton # gjuhë}}"
+
+msgid "{count, plural, one {Build # page} other {Build # pages}}"
+msgstr "{count, plural, one {Ndërto # faqe} other {Ndërto # faqe}}"
 
 msgid "{count, plural, one {Choose a type for # activity page} other {Choose a type for # activity pages}}"
 msgstr "{count, plural, one {Zgjidhni një lloj për # faqe aktiviteti} other {Zgjidhni një lloj për # faqe aktiviteti}}"
@@ -5284,8 +5294,14 @@ msgstr "Audienca ose niveli i leximit"
 msgid "Audio"
 msgstr "Audio"
 
+msgid "Audio changed since it was loaded. Loading it again replaces what you typed."
+msgstr "Audioja ka ndryshuar që kur u ngarkua. Nëse e ngarkon përsëri, zëvendësohet ajo që shkrove."
+
 msgid "Audio narration (largest impact on file size)"
 msgstr "Tregim audio (ndikimi më i madh në madhësinë e skedarit)"
+
+msgid "Audio on this image"
+msgstr "Audioja e këtij imazhi"
 
 msgid "Audio Player"
 msgstr "Luajtës audio"
@@ -6025,6 +6041,9 @@ msgstr "Ndërtoni fillimisht storyboard-in"
 
 msgid "Build the table of contents"
 msgstr "Ndërto tabelën e përmbajtjes"
+
+msgid "Build this page"
+msgstr "Ndërto këtë faqe"
 
 msgid "Building"
 msgstr "Po ndërtohet"
@@ -8539,6 +8558,9 @@ msgstr "Hidh poshtë dhe nxirr përsëri"
 
 msgid "Discard and restore"
 msgstr "Hidh poshtë dhe rivendos"
+
+msgid "Discard my changes"
+msgstr "Hidhi ndryshimet e mia"
 
 msgid "Discard this draft and load the entire latest saved table of contents."
 msgstr "Hidhni poshtë këtë draft dhe ngarkoni të gjithë tabelën e fundit të ruajtur të përmbajtjes."
@@ -12544,6 +12566,12 @@ msgstr "Elemente që kërkojnë vëmendje: {0}"
 msgid "Items needing attention: {count}"
 msgstr "Elemente që kërkojnë vëmendje: {count}"
 
+msgid "Its content is ready."
+msgstr "Përmbajtja është gati."
+
+msgid "Its content is ready. Build only this page, or every missing page."
+msgstr "Përmbajtja është gati. Ndërto vetëm këtë faqe ose të gjitha faqet që mungojnë."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "Lidhja e tij është te faqja Ndarje e librit."
 
@@ -12573,6 +12601,9 @@ msgstr "Vendi i tij nuk mund të shfaqet në këtë seksion tani."
 
 msgid "Its results can't be trusted. Review again to check the translations shown."
 msgstr "Rezultatet e tij nuk mund të besohen. Rishikoje përsëri për të kontrolluar përkthimet e shfaqura."
+
+msgid "Its section is left out of the book"
+msgstr "Seksioni i tij është lënë jashtë librit"
 
 msgid "Its section was removed"
 msgstr "Seksioni i saj u hoq"
@@ -13503,6 +13534,9 @@ msgstr "Segmentim LLM"
 
 msgid "LMS-ready with completion tracking"
 msgstr "Gati për LMS me gjurmim të përfundimit"
+
+msgid "Load again"
+msgstr "Ngarko përsëri"
 
 msgid "Load latest saved values"
 msgstr "Ngarko vlerat e fundit të ruajtura"
@@ -24935,6 +24969,9 @@ msgstr "Ndryshimi nuk u ruajt dot. Provo përsëri."
 msgid "The change on page {pageNumber} could not be saved. Open the page to try again."
 msgstr "Ndryshimi në faqen {pageNumber} nuk u ruajt dot. Hapeni faqen për ta provuar përsëri."
 
+msgid "The change was saved. Check the page."
+msgstr "Ndryshimi u ruajt. Kontrollo faqen."
+
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "Kontrolli shënon një hyrje kur ndonjë nga këto nuk shkon."
 
@@ -25456,6 +25493,12 @@ msgstr "Faqet ku e lexova këtë"
 msgid "The pages weren't merged. Try again."
 msgstr "Faqet nuk u bashkuan. Provo përsëri."
 
+msgid "The pages you have are kept and still work."
+msgstr "Faqet që ke ruhen dhe funksionojnë ende."
+
+msgid "The pages you have are kept."
+msgstr "Faqet që ke ruhen."
+
 msgid "The panel header shows \"page 8 · section 1\"; on a page with several sections, use the section chips."
 msgstr "Titulli i panelit shfaq \"faqja 8 · seksioni 1\"; në një faqe me disa seksione, përdor çipet e seksioneve."
 
@@ -25692,6 +25735,9 @@ msgstr "Të njëjtat teste janë edhe në"
 msgid "The same word is used for the same thing every time."
 msgstr "E njëjta fjalë përdoret për të njëjtën gjë çdo herë."
 
+msgid "The saved content changed"
+msgstr "Përmbajtja e ruajtur ndryshoi"
+
 msgid "The saved content changed. Your draft is retained. Refresh and review the current versions before retrying."
 msgstr "Përmbajtja e ruajtur ka ndryshuar. Drafti juaj ruhet. Rifreskoni dhe shqyrtoni versionet aktuale para se të provoni sërish."
 
@@ -25739,6 +25785,9 @@ msgstr "Teksti më i thjeshtë shfaqet këtu në fund."
 
 msgid "The small program that shows your books."
 msgstr "Programi i vogël që shfaq librat tuaj."
+
+msgid "The source changed after some pages were built"
+msgstr "Burimi ndryshoi pasi u ndërtuan disa faqe"
 
 msgid "The source PDF"
 msgstr "PDF burimi"
@@ -28470,6 +28519,9 @@ msgstr "Në çfarë gjuhe është libri?"
 msgid "What needs you"
 msgstr "Çfarë ka nevojë për ty"
 
+msgid "What readers hear when they tap it. Leave it empty for no audio."
+msgstr "Çfarë dëgjojnë lexuesit kur e prekin. Lëre bosh për të mos pasur audio."
+
 msgid "What readers leave on a shared book lands here"
 msgstr "Çfarë lënë lexuesit në një libër të ndarë vjen këtu"
 
@@ -28971,9 +29023,6 @@ msgstr "T’i rishkruaj kuizet?"
 msgid "Write the words the voice should say"
 msgstr "Shkruaj fjalët që duhet të thotë zëri"
 
-msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
-msgstr "Shkruani atë që duhet të thotë kjo imazh kur lexuesi e prek. Lëreni bosh për të hequr audion."
-
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."
 msgstr "Shkruani fjalinë tuaj me një shënues {0}."
@@ -29353,6 +29402,9 @@ msgstr "Shfletuesi juaj hap faqen e hyrjes së vetë Cloudflare."
 msgid "Your change was not saved"
 msgstr "Ndryshimi yt nuk u ruajt"
 
+msgid "Your changes are kept, but can't be saved over it. Discard them to see the page as it is now."
+msgstr "Ndryshimet e tua ruhen, por nuk mund të ruhen mbi të. Hidhi poshtë për ta parë faqen siç është tani."
+
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Ndryshimet tuaja janë ende këtu. Rishikojini para se të ruani përsëri."
 
@@ -29412,6 +29464,9 @@ msgstr "Fontet e tua"
 
 msgid "Your glossary changed after translating."
 msgstr "Glosari yt ndryshoi pas përkthimit."
+
+msgid "Your instruction is back in the box, so you can word it differently."
+msgstr "Udhëzimi yt u kthye në kuti, që ta shkruash ndryshe."
 
 msgid "Your link appears here once the book is shared"
 msgstr "Lidhja juaj shfaqet këtu sapo libri të ndahet"

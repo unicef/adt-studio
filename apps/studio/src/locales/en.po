@@ -172,6 +172,10 @@ msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# time)} other {(# times)}}"
 
 #. placeholder {0}: pageWords.size(page)
+msgid "{0, plural, one {{name} has no Storyboard yet} other {{name} have no Storyboard yet}}"
+msgstr "{0, plural, one {{name} has no Storyboard yet} other {{name} have no Storyboard yet}}"
+
+#. placeholder {0}: pageWords.size(page)
 msgid "{0, plural, one {{name} wasn't built} other {{name} weren't built}}"
 msgstr "{0, plural, one {{name} wasn't built} other {{name} weren't built}}"
 
@@ -1410,6 +1414,9 @@ msgstr "{count, plural, one {# not written} other {# not written}}"
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# open comment} other {# open comments}}"
 
+msgid "{count, plural, one {# page has no Storyboard yet} other {# pages have no Storyboard yet}}"
+msgstr "{count, plural, one {# page has no Storyboard yet} other {# pages have no Storyboard yet}}"
+
 msgid "{count, plural, one {# page out of date} other {# pages out of date}}"
 msgstr "{count, plural, one {# page out of date} other {# pages out of date}}"
 
@@ -1490,6 +1497,9 @@ msgstr "{count, plural, one {Add # image} other {Add # images}}"
 
 msgid "{count, plural, one {Adds # language} other {Adds # languages}}"
 msgstr "{count, plural, one {Adds # language} other {Adds # languages}}"
+
+msgid "{count, plural, one {Build # page} other {Build # pages}}"
+msgstr "{count, plural, one {Build # page} other {Build # pages}}"
 
 msgid "{count, plural, one {Choose a type for # activity page} other {Choose a type for # activity pages}}"
 msgstr "{count, plural, one {Choose a type for # activity page} other {Choose a type for # activity pages}}"
@@ -5282,8 +5292,14 @@ msgstr "Audience or reading level"
 msgid "Audio"
 msgstr "Audio"
 
+msgid "Audio changed since it was loaded. Loading it again replaces what you typed."
+msgstr "Audio changed since it was loaded. Loading it again replaces what you typed."
+
 msgid "Audio narration (largest impact on file size)"
 msgstr "Audio narration (largest impact on file size)"
+
+msgid "Audio on this image"
+msgstr "Audio on this image"
 
 msgid "Audio Player"
 msgstr "Audio Player"
@@ -6023,6 +6039,9 @@ msgstr "Build the storyboard first"
 
 msgid "Build the table of contents"
 msgstr "Build the table of contents"
+
+msgid "Build this page"
+msgstr "Build this page"
 
 msgid "Building"
 msgstr "Building"
@@ -8537,6 +8556,9 @@ msgstr "Discard and extract again"
 
 msgid "Discard and restore"
 msgstr "Discard and restore"
+
+msgid "Discard my changes"
+msgstr "Discard my changes"
 
 msgid "Discard this draft and load the entire latest saved table of contents."
 msgstr "Discard this draft and load the entire latest saved table of contents."
@@ -12542,6 +12564,12 @@ msgstr "Items needing attention: {0}"
 msgid "Items needing attention: {count}"
 msgstr "Items needing attention: {count}"
 
+msgid "Its content is ready."
+msgstr "Its content is ready."
+
+msgid "Its content is ready. Build only this page, or every missing page."
+msgstr "Its content is ready. Build only this page, or every missing page."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "Its link is on the book's Sharing page."
 
@@ -12571,6 +12599,9 @@ msgstr "Its place can't be shown on this section right now."
 
 msgid "Its results can't be trusted. Review again to check the translations shown."
 msgstr "Its results can't be trusted. Review again to check the translations shown."
+
+msgid "Its section is left out of the book"
+msgstr "Its section is left out of the book"
 
 msgid "Its section was removed"
 msgstr "Its section was removed"
@@ -13501,6 +13532,9 @@ msgstr "LLM segmentation"
 
 msgid "LMS-ready with completion tracking"
 msgstr "LMS-ready with completion tracking"
+
+msgid "Load again"
+msgstr "Load again"
 
 msgid "Load latest saved values"
 msgstr "Load latest saved values"
@@ -24933,6 +24967,9 @@ msgstr "The change could not be saved. Try again."
 msgid "The change on page {pageNumber} could not be saved. Open the page to try again."
 msgstr "The change on page {pageNumber} could not be saved. Open the page to try again."
 
+msgid "The change was saved. Check the page."
+msgstr "The change was saved. Check the page."
+
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "The check flags an entry when any of these goes wrong."
 
@@ -25454,6 +25491,12 @@ msgstr "The pages I read this on"
 msgid "The pages weren't merged. Try again."
 msgstr "The pages weren't merged. Try again."
 
+msgid "The pages you have are kept and still work."
+msgstr "The pages you have are kept and still work."
+
+msgid "The pages you have are kept."
+msgstr "The pages you have are kept."
+
 msgid "The panel header shows \"page 8 · section 1\"; on a page with several sections, use the section chips."
 msgstr "The panel header shows \"page 8 · section 1\"; on a page with several sections, use the section chips."
 
@@ -25690,6 +25733,9 @@ msgstr "The same tests are also in"
 msgid "The same word is used for the same thing every time."
 msgstr "The same word is used for the same thing every time."
 
+msgid "The saved content changed"
+msgstr "The saved content changed"
+
 msgid "The saved content changed. Your draft is retained. Refresh and review the current versions before retrying."
 msgstr "The saved content changed. Your draft is retained. Refresh and review the current versions before retrying."
 
@@ -25737,6 +25783,9 @@ msgstr "The simpler text shows up here at the end."
 
 msgid "The small program that shows your books."
 msgstr "The small program that shows your books."
+
+msgid "The source changed after some pages were built"
+msgstr "The source changed after some pages were built"
 
 msgid "The source PDF"
 msgstr "The source PDF"
@@ -28468,6 +28517,9 @@ msgstr "What language is the book in?"
 msgid "What needs you"
 msgstr "What needs you"
 
+msgid "What readers hear when they tap it. Leave it empty for no audio."
+msgstr "What readers hear when they tap it. Leave it empty for no audio."
+
 msgid "What readers leave on a shared book lands here"
 msgstr "What readers leave on a shared book lands here"
 
@@ -28969,9 +29021,6 @@ msgstr "Write the quizzes again?"
 msgid "Write the words the voice should say"
 msgstr "Write the words the voice should say"
 
-msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
-msgstr "Write what this image should say when the reader taps it. Leave empty to remove the audio."
-
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."
 msgstr "Write your sentence with a {0} marker."
@@ -29351,6 +29400,9 @@ msgstr "Your browser opens Cloudflare's own sign-in page."
 msgid "Your change was not saved"
 msgstr "Your change was not saved"
 
+msgid "Your changes are kept, but can't be saved over it. Discard them to see the page as it is now."
+msgstr "Your changes are kept, but can't be saved over it. Discard them to see the page as it is now."
+
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Your changes are still here. Review them before saving again."
 
@@ -29410,6 +29462,9 @@ msgstr "Your fonts"
 
 msgid "Your glossary changed after translating."
 msgstr "Your glossary changed after translating."
+
+msgid "Your instruction is back in the box, so you can word it differently."
+msgstr "Your instruction is back in the box, so you can word it differently."
 
 msgid "Your link appears here once the book is shared"
 msgstr "Your link appears here once the book is shared"

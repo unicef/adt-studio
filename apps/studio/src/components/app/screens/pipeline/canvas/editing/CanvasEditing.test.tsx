@@ -406,3 +406,17 @@ describe("an activity's questions and answers", () => {
     expect(editing.activityAnswers(0)).toEqual({ "item-1": true, "item-2": false })
   })
 })
+
+it("knows when someone else saved the page after a change began: Save waits, and Discard lets go", () => {
+  const { lock } = mount()
+  act(() => editing.recordEdit(0, html(["pg1_t0a", "Typed"], ["pg1_t0b", "Second 0"])))
+  expect(editing.outrun).toBe(false)
+  pages.pg1 = { ...pages.pg1, versions: { sectioning: 3, rendering: 4 } }
+  lock(null)
+  expect(editing.outrun).toBe(true)
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true)
+  act(() => editing.discard())
+  expect(editing.outrun).toBe(false)
+  act(() => editing.recordEdit(0, html(["pg1_t0a", "Again"], ["pg1_t0b", "Second 0"])))
+  expect(editing.outrun).toBe(false)
+})

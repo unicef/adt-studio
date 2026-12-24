@@ -173,6 +173,10 @@ msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# раз)} few {(# рази)} many {(# разів)} other {(# раза)}}"
 
 #. placeholder {0}: pageWords.size(page)
+msgid "{0, plural, one {{name} has no Storyboard yet} other {{name} have no Storyboard yet}}"
+msgstr "{0, plural, one {{name} ще не має розкадрування} few {{name} ще не мають розкадрування} many {{name} ще не мають розкадрування} other {{name} ще не мають розкадрування}}"
+
+#. placeholder {0}: pageWords.size(page)
 msgid "{0, plural, one {{name} wasn't built} other {{name} weren't built}}"
 msgstr "{0, plural, one {{name}: не зібрано} few {{name}: не зібрано} many {{name}: не зібрано} other {{name}: не зібрано}}"
 
@@ -1411,6 +1415,9 @@ msgstr "{count, plural, one {# не написано} few {# не написан
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# відкритий коментар} few {# відкриті коментарі} many {# відкритих коментарів} other {# відкритого коментаря}}"
 
+msgid "{count, plural, one {# page has no Storyboard yet} other {# pages have no Storyboard yet}}"
+msgstr "{count, plural, one {# сторінка ще не має розкадрування} few {# сторінки ще не мають розкадрування} many {# сторінок ще не мають розкадрування} other {# сторінки ще не мають розкадрування}}"
+
 msgid "{count, plural, one {# page out of date} other {# pages out of date}}"
 msgstr "{count, plural, one {# сторінка застаріла} few {# сторінки застаріли} many {# сторінок застаріли} other {# сторінки застаріли}}"
 
@@ -1491,6 +1498,9 @@ msgstr "{count, plural, one {Додати # зображення} few {Дода�
 
 msgid "{count, plural, one {Adds # language} other {Adds # languages}}"
 msgstr "{count, plural, one {Додає # мову} few {Додає # мови} many {Додає # мов} other {Додає # мови}}"
+
+msgid "{count, plural, one {Build # page} other {Build # pages}}"
+msgstr "{count, plural, one {Створити # сторінку} few {Створити # сторінки} many {Створити # сторінок} other {Створити # сторінки}}"
 
 msgid "{count, plural, one {Choose a type for # activity page} other {Choose a type for # activity pages}}"
 msgstr "{count, plural, one {Виберіть тип для # сторінки із завданням} few {Виберіть тип для # сторінок із завданнями} many {Виберіть тип для # сторінок із завданнями} other {Виберіть тип для # сторінки із завданням}}"
@@ -5283,8 +5293,14 @@ msgstr "Аудиторія або рівень читання"
 msgid "Audio"
 msgstr "Аудіо"
 
+msgid "Audio changed since it was loaded. Loading it again replaces what you typed."
+msgstr "Аудіо змінилося після завантаження. Повторне завантаження замінить введений текст."
+
 msgid "Audio narration (largest impact on file size)"
 msgstr "Озвучення (найбільше впливає на розмір файлу)"
+
+msgid "Audio on this image"
+msgstr "Аудіо цього зображення"
 
 msgid "Audio Player"
 msgstr "Аудіопрогравач"
@@ -6024,6 +6040,9 @@ msgstr "Спершу створіть розкадрування"
 
 msgid "Build the table of contents"
 msgstr "Створити зміст"
+
+msgid "Build this page"
+msgstr "Створити цю сторінку"
 
 msgid "Building"
 msgstr "Створення"
@@ -8538,6 +8557,9 @@ msgstr "Видалити й видобути знову"
 
 msgid "Discard and restore"
 msgstr "Відхилити й відновити"
+
+msgid "Discard my changes"
+msgstr "Відхилити мої зміни"
 
 msgid "Discard this draft and load the entire latest saved table of contents."
 msgstr "Відхилити цю чернетку й завантажити весь останній збережений зміст."
@@ -12543,6 +12565,12 @@ msgstr "Елементи, що потребують уваги: {0}"
 msgid "Items needing attention: {count}"
 msgstr "Елементів, що потребують уваги: {count}"
 
+msgid "Its content is ready."
+msgstr "Її вміст готовий."
+
+msgid "Its content is ready. Build only this page, or every missing page."
+msgstr "Її вміст готовий. Створіть лише цю сторінку або всі відсутні."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "Посилання — на сторінці «Спільний доступ» цієї книги."
 
@@ -12572,6 +12600,9 @@ msgstr "Зараз його місце в цій секції показати �
 
 msgid "Its results can't be trusted. Review again to check the translations shown."
 msgstr "Його результатам не можна довіряти. Перевірте знову, щоб підтвердити показані переклади."
+
+msgid "Its section is left out of the book"
+msgstr "Його секцію не включено до книги"
 
 msgid "Its section was removed"
 msgstr "Його секцію вилучено"
@@ -13502,6 +13533,9 @@ msgstr "Сегментація за допомогою LLM"
 
 msgid "LMS-ready with completion tracking"
 msgstr "Готово для LMS, з відстеженням проходження"
+
+msgid "Load again"
+msgstr "Завантажити знову"
 
 msgid "Load latest saved values"
 msgstr "Завантажити останні збережені значення"
@@ -24934,6 +24968,9 @@ msgstr "Не вдалося зберегти зміну. Спробуйте ще
 msgid "The change on page {pageNumber} could not be saved. Open the page to try again."
 msgstr "Не вдалося зберегти зміну на сторінці {pageNumber}. Відкрийте сторінку, щоб спробувати ще раз."
 
+msgid "The change was saved. Check the page."
+msgstr "Зміну збережено. Перевірте сторінку."
+
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "Перевірка позначає запис, коли щось із цього йде не так."
 
@@ -25455,6 +25492,12 @@ msgstr "Сторінки, на яких це прочитано"
 msgid "The pages weren't merged. Try again."
 msgstr "Сторінки не вдалося об'єднати. Спробуйте ще раз."
 
+msgid "The pages you have are kept and still work."
+msgstr "Наявні сторінки збережено, вони й далі працюють."
+
+msgid "The pages you have are kept."
+msgstr "Наявні сторінки збережено."
+
 msgid "The panel header shows \"page 8 · section 1\"; on a page with several sections, use the section chips."
 msgstr "У заголовку панелі «сторінка 8 · секція 1»; на сторінці з кількома секціями користуйтеся чипами секцій."
 
@@ -25691,6 +25734,9 @@ msgstr "Ті самі тести також у"
 msgid "The same word is used for the same thing every time."
 msgstr "Те саме слово щоразу вживається для того самого."
 
+msgid "The saved content changed"
+msgstr "Збережений вміст змінився"
+
 msgid "The saved content changed. Your draft is retained. Refresh and review the current versions before retrying."
 msgstr "Збережений вміст змінився. Вашу чернетку збережено. Оновіть дані й перегляньте поточні версії, перш ніж повторювати спробу."
 
@@ -25738,6 +25784,9 @@ msgstr "Простіший текст з'явиться тут наприкін�
 
 msgid "The small program that shows your books."
 msgstr "Невелика програма, яка показує ваші книги."
+
+msgid "The source changed after some pages were built"
+msgstr "Джерело змінилося після створення деяких сторінок"
 
 msgid "The source PDF"
 msgstr "Оригінальний PDF"
@@ -28469,6 +28518,9 @@ msgstr "Якою мовою написано книгу?"
 msgid "What needs you"
 msgstr "Що потребує вас"
 
+msgid "What readers hear when they tap it. Leave it empty for no audio."
+msgstr "Що почують читачі, торкнувшись його. Залиште порожнім, якщо аудіо не потрібне."
+
 msgid "What readers leave on a shared book lands here"
 msgstr "Сюди потрапляє все, що читачі залишають у книзі, якою ви поділилися"
 
@@ -28970,9 +29022,6 @@ msgstr "Написати тести знову?"
 msgid "Write the words the voice should say"
 msgstr "Напишіть слова, які має вимовити голос"
 
-msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
-msgstr "Напишіть, що має звучати, коли читач торкнеться цього зображення. Залиште поле порожнім, щоб прибрати аудіо."
-
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."
 msgstr "Напишіть речення з маркером {0}."
@@ -29352,6 +29401,9 @@ msgstr "У браузері відкриється сторінка входу �
 msgid "Your change was not saved"
 msgstr "Вашу зміну не збережено"
 
+msgid "Your changes are kept, but can't be saved over it. Discard them to see the page as it is now."
+msgstr "Ваші зміни збережено тут, але записати їх поверх не можна. Відхиліть їх, щоб побачити сторінку такою, як вона є зараз."
+
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Ваші зміни нікуди не зникли. Перевірте їх, перш ніж зберігати знову."
 
@@ -29411,6 +29463,9 @@ msgstr "Ваші шрифти"
 
 msgid "Your glossary changed after translating."
 msgstr "Ваш глосарій змінився після перекладу."
+
+msgid "Your instruction is back in the box, so you can word it differently."
+msgstr "Вашу вказівку повернуто в поле, тож її можна сформулювати інакше."
 
 msgid "Your link appears here once the book is shared"
 msgstr "Тут з'явиться посилання на книгу"

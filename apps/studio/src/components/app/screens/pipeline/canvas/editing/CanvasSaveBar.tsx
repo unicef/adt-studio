@@ -11,7 +11,8 @@ import { useStoryboardTools } from "../tools/StoryboardToolsContext"
 export function CanvasSaveBar({ panelHidden = false }: { /** The panel on the right is put away by the canvas. */ panelHidden?: boolean }) {
   const { t } = useLingui()
   const editing = useCanvasEditing()
-  const { lockReason, keptPages, openPage } = editing
+  const { keptPages, openPage } = editing
+  const lockReason = editing.lockReason ?? (editing.outrun ? t`The saved content changed` : null)
   const session = useActivitySession()
   const [rightOpen] = useRightPanelOpen()
   const [rightTab] = useRightPanelTab()

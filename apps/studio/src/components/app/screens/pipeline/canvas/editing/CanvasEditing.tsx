@@ -57,6 +57,8 @@ interface CanvasEditingValue {
   /** The section keeps the printed page's layout: the style controls don't apply to it. */
   fixedLayout: (sectionIndex: number) => boolean
   dirty: boolean
+  /** The page was saved by someone else after these changes began: they can't be saved over it, only discarded. */
+  outrun: boolean
   saving: boolean
   save: () => Promise<void>
   discard: () => void
@@ -103,6 +105,7 @@ const DISABLED: CanvasEditingValue = {
   editActivityText: () => {},
   fixedLayout: () => false,
   dirty: false,
+  outrun: false,
   saving: false,
   save: async () => {},
   discard: () => {},
@@ -321,6 +324,9 @@ export function CanvasEditingProvider({
   }, [pageId, savePage, clearPage, redraw])
 
   const dirty = hasChanges({ drafts, sectioning: pendingSectioning, answers })
+  const base = baseRef.current
+  const now = page.data?.versions
+  const outrun = dirty && !saving && !!now && base?.pageId === pageId && (base.sectioning !== (now.sectioning ?? 0) || base.rendering !== (now.rendering ?? 0))
   // With nothing pending the next change starts from the page as it is then.
   useEffect(() => {
     if (!dirty) baseRef.current = null
@@ -469,6 +475,7 @@ export function CanvasEditingProvider({
         })
       },
       dirty,
+      outrun,
       saving,
       save: async () => {
         if (pageId && hasChanges(pendingRef.current)) await savePage(pageId, { pending: pendingRef.current, base: baseRef.current })
@@ -492,7 +499,7 @@ export function CanvasEditingProvider({
         redraw()
       },
     }),
-    [enabled, pageId, locked, lockReason, selection, focusedSection, drafts, overrides, answers, pendingSectioning, savedSectioning, savedRendering, dirty, saving, savePage, discard, keptKey, openPage, redraw, startEdit, t],
+    [enabled, pageId, locked, lockReason, selection, focusedSection, drafts, overrides, answers, pendingSectioning, savedSectioning, savedRendering, dirty, outrun, saving, savePage, discard, keptKey, openPage, redraw, startEdit, t],
   )
 
   return <CanvasEditingContext value={enabled ? value : DISABLED}>{children}</CanvasEditingContext>

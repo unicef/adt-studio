@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { setLeafRole, toggleNodePruned } from "@adt/types"
+import { collectLeafIdsInSubtree, collectPrunedLeafIds, findNode, setLeafRole } from "@adt/types"
 import { api, BASE_URL } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
@@ -14,7 +14,7 @@ import { useStoryboardTools } from "../../tools/StoryboardToolsContext"
 import type { SectioningTree } from "../sectioningDraft"
 
 export function useCanvasElementActions(label: string, remove: (dataId: string) => void) {
-  const { selection, pageId, locked, sectionHtml, recordEdit, pendingSectioning, updateSectioning, select } = useCanvasEditing()
+  const { selection, pageId, locked, sectionHtml, recordEdit, pendingSectioning, updateSectioning, select, hideLeaves } = useCanvasEditing()
   const page = usePage(label, pageId ?? "")
   const { apiKey, hasImageProvider } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(label)
@@ -31,6 +31,17 @@ export function useCanvasElementActions(label: string, remove: (dataId: string) 
   const sectionIndex = selection?.sectionIndex ?? 0
   const tree = (pendingSectioning ?? page.data?.sectioningTree ?? null) as SectioningData | null
   const nodes = selection ? (tree?.sections[selection.sectionIndex]?.nodes ?? null) : null
+
+  const hiddenIds = new Set(nodes ? collectPrunedLeafIds(nodes) : [])
+  const leavesOf = (dataId: string) => {
+    const node = nodes ? findNode(nodes, dataId) : null
+    return node ? collectLeafIdsInSubtree(node) : []
+  }
+  const isHidden = (dataId: string) => {
+    const leaves = leavesOf(dataId)
+    return leaves.length > 0 && leaves.every((id) => hiddenIds.has(id))
+  }
+  const sectionHidden = !!tree?.sections[sectionIndex]?.isPruned
 
   const editNodes = (dataId: string, edit: (nodes: SectioningData["sections"][number]["nodes"]) => SectioningData["sections"][number]["nodes"]) =>
     updateSectioning((base) => {
@@ -60,13 +71,14 @@ export function useCanvasElementActions(label: string, remove: (dataId: string) 
     // The canvas follows the task: progress, the new picture, or why it failed.
     onAiImageSubmitted: () => void queryClient.invalidateQueries({ queryKey: bookTasksKey(label) }),
     onAiImageFailed: (error) => tools?.reportImageFailure(error),
-    toggleLeafPruned: (dataId) => editNodes(dataId, (current) => toggleNodePruned(current, dataId)),
+    // As the eye in the layers: a picture of a hidden group comes back alone, the rest of the group stays hidden.
+    toggleLeafPruned: (dataId) => hideLeaves(sectionIndex, new Set(leavesOf(dataId)), !isHidden(dataId)),
     setLeafRole: (dataId, role) => editNodes(dataId, (current) => setLeafRole(current, dataId, role)),
     deleteElement: remove,
   })
 
   const info = selection && tree ? selectedElementInfo(selection, nodes, (id) => `${BASE_URL}/books/${label}/images/${id}`) : null
-  const elementProps: StyleEditorElementProps | null = info ? { ...actions.elementProps(info), textTypes } : null
+  const elementProps: StyleEditorElementProps | null = info ? { ...actions.elementProps({ ...info, isPruned: sectionHidden || isHidden(selection!.dataId) }), ancestorPruned: sectionHidden, textTypes } : null
   const panelProps: { elementProps?: StyleEditorElementProps | null } = elementProps ? { elementProps } : {}
   return { elementProps, panelProps, actions }
 }

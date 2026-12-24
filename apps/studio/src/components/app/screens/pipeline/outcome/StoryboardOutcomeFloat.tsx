@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
-import { ArrowRight, Play, RefreshCw, RotateCcw, SkipForward } from "lucide-react"
+import { ArrowRight, FileText, Play, RefreshCw, RotateCcw, SkipForward, TriangleAlert, Undo2 } from "lucide-react"
 import { STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins"
 import { wouldLoseActivity } from "@/components/app/screens/pipeline/canvas/editing/sectioningDraft"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
@@ -9,6 +9,9 @@ import type { StaleNotice } from "@/components/app/screens/pipeline/canvas/stale
 import type { PageRetry } from "@/components/app/screens/pipeline/runs/usePageRetry"
 import type { StageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import { OutcomeNotice } from "./OutcomeNotice"
+import { useCanvasEditing } from "@/components/app/screens/pipeline/canvas/editing/CanvasEditing"
+import { useBookRun } from "@/hooks/use-book-run"
+import { unbuiltPages } from "@/components/app/screens/pipeline/runs/usePageRetry"
 import { useStageOutcome } from "./useStageOutcome"
 import type { StageOutcome } from "./outcome"
 import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
@@ -36,6 +39,10 @@ export function StoryboardOutcomeFloat({
 }) {
   const { t } = useLingui()
   const pageWords = usePageWords()
+  const { outrun, discard } = useCanvasEditing()
+  const { sourceUpdateStages = [], skippedPageIds, stageState } = useBookRun()
+  const running = ["running", "queued"].includes(stageState("storyboard"))
+  const missing = running ? [] : unbuiltPages(pages, skippedPageIds).filter((each) => !stale.rebuild.rebuilding.has(each.pageId))
   const { outcome: found, others } = useStageOutcome({
     label,
     slug: "storyboard",
@@ -56,8 +63,21 @@ export function StoryboardOutcomeFloat({
   const name = page ? pageWords.page(page) : ""
   const staleName = stale.page ? pageWords.page(stale.page) : ""
 
+  const plain = { slug: "storyboard", kind: "stale", tone: "attention", action: null, extras: [], details: null, pages: [], items: 0, fresh: false } as const
+  const missingHere = !!page && missing.some((each) => each.pageId === page.pageId)
+
   let outcome: StageOutcome | null = null
-  if (failure && pageFailed && page) {
+  if (outrun) {
+    outcome = {
+      ...plain,
+      extras: [],
+      pages: [],
+      icon: TriangleAlert,
+      title: t`The saved content changed`,
+      body: t`Your changes are kept, but can't be saved over it. Discard them to see the page as it is now.`,
+      action: { label: t`Discard my changes`, icon: Undo2, onClick: discard },
+    }
+  } else if (failure && pageFailed && page) {
     const pageId = page.pageId
     const guarded = new Set(pages.filter(wouldLoseActivity).map((p) => p.pageId))
     const retryable = failure.pages.map((failed) => failed.pageId).filter((id) => !guarded.has(id))
@@ -97,6 +117,25 @@ export function StoryboardOutcomeFloat({
             extras: first ? [{ key: "open", label: t`Open ${where}`, icon: ArrowRight, onClick: () => stale.onSelectPage(first.pageId) }] : [],
           }
         : failure
+  } else if (missing.length > 0 && (missingHere || (outdated === 0 && !stale.pageOutdated))) {
+    const at = pages.findIndex((each) => each.pageId === page?.pageId)
+    const next = [...missing.filter((each) => pages.indexOf(each) > at), ...missing].find((each) => each.pageId !== page?.pageId)
+    const count = missing.length
+    outcome = {
+      ...plain,
+      pages: [],
+      icon: FileText,
+      title: t`${plural(count, { one: "# page has no Storyboard yet", other: "# pages have no Storyboard yet" })}`,
+      body: t`The pages you have are kept.`,
+      action: {
+        label: t`${plural(count, { one: "Build # page", other: "Build # pages" })}`,
+        icon: Play,
+        onClick: () => rebuild.rebuild(missing.map((each) => each.pageId)),
+        disabled: !!rebuild.disabledReason,
+        disabledReason: rebuild.disabledReason ?? undefined,
+      },
+      extras: next ? [{ key: "next", label: t`Next page`, icon: ArrowRight, onClick: () => stale.onSelectPage(next.pageId) }] : [],
+    }
   } else if (outdated > 0 || stale.pageOutdated) {
     const nextId = stale.nextId
     const current = stale.pageOutdated && stale.page
@@ -129,6 +168,8 @@ export function StoryboardOutcomeFloat({
     }
   }
 
+  if (!outcome && !running && sourceUpdateStages.includes("storyboard"))
+    outcome = { ...plain, extras: [], pages: [], icon: RefreshCw, title: t`The source changed after some pages were built`, body: t`The pages you have are kept and still work.` }
   outcome ??= warning
 
   const [folded, setFolded] = useState(false)
@@ -149,13 +190,15 @@ export function StoryboardOutcomeFloat({
   if (false || !outcome) return null
   const n = outcome.pages.length
   const chipLabel =
-    outcome.kind === "stale"
+    outcome.kind === "stale" && outcome.icon !== RefreshCw
+      ? outcome.title
+      : outcome.kind === "stale" && outdated > 0
       ? t`${plural(Math.max(1, outdated), { one: "# out of date", other: "# out of date" })}`
       : outcome.kind === "partial" && n > 0
         ? t`${plural(n, { one: "# not built", other: "# not built" })}`
         : outcome.kind === "warning"
           ? outcome.title
-          : outcome.kind === "partial"
+          : outcome.kind === "partial" || outcome.kind === "stale"
             ? outcome.title
             : t`Not built`
   return (

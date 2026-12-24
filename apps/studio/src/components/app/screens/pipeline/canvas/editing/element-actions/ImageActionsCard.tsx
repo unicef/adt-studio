@@ -65,7 +65,7 @@ export function ImageActionsCard({ dataId, elementProps }: { dataId: string; ele
       {(elementProps.onTogglePrune || elementProps.onDelete) && (
         <div className="flex items-center gap-1">
           {elementProps.onTogglePrune && (
-            <button type="button" onClick={() => elementProps.onTogglePrune?.(dataId)} aria-pressed={!!elementProps.isPruned} className={QUIET}>
+            <button type="button" onClick={() => elementProps.onTogglePrune?.(dataId)} aria-pressed={!!elementProps.isPruned} disabled={elementProps.ancestorPruned} title={elementProps.ancestorPruned ? t`Its section is left out of the book` : undefined} className={cn(QUIET, "disabled:pointer-events-auto disabled:cursor-default disabled:opacity-60")}>
               {elementProps.isPruned ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
               {elementProps.isPruned ? <Trans>Hidden from the book</Trans> : <Trans>Hide from the book</Trans>}
             </button>

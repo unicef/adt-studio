@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Loader2, Save } from "lucide-react"
+import { Loader2, TriangleAlert, Volume2 } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
 import { api, apiErrorCode } from "@/api/client"
 import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
 import { VersionPicker } from "@/components/pipeline/components/VersionPicker"
 import { useElementContext } from "../element-context"
 
@@ -54,12 +55,10 @@ export function AudioSection({ dataId, pageId }: AudioSectionProps) {
   const [saving, setSaving] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Only an element-audio conflict (moved or duplicated row) makes Retry
-  // reload and discard the draft. A busy pipeline also answers 409, but it
-  // retries the save instead; see routes/element-audio.ts for the two codes.
+  // Only an element-audio conflict (moved or duplicated row) makes the
+  // person reload and lose the draft. A busy pipeline also answers 409, but
+  // Save can be pressed again; see routes/element-audio.ts for the two codes.
   const [conflict, setConflict] = useState(false)
-  // An id collision is not retryable: the same save will always fail.
-  const [retryable, setRetryable] = useState(true)
   const [saved, setSaved] = useState(false)
   const draftRef = useRef({ dataId, dirty: false, versions: query.data?.versions ?? {} })
   const valueRef = useRef(value)
@@ -135,7 +134,6 @@ export function AudioSection({ dataId, pageId }: AudioSectionProps) {
     setSaved(false)
     setError(null)
     setConflict(false)
-    setRetryable(true)
   }
 
   const discard = () => {
@@ -149,7 +147,6 @@ export function AudioSection({ dataId, pageId }: AudioSectionProps) {
     setSaved(false)
     setError(null)
     setConflict(false)
-    setRetryable(true)
   }
 
   const save = async () => {
@@ -157,7 +154,6 @@ export function AudioSection({ dataId, pageId }: AudioSectionProps) {
     setSaving(true)
     setError(null)
     setConflict(false)
-    setRetryable(true)
     setSaved(false)
     try {
       const view = await api.updateElementAudio(bookLabel, pageId, {
@@ -179,12 +175,11 @@ export function AudioSection({ dataId, pageId }: AudioSectionProps) {
         queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "step-status"] }),
       ]).catch(() => {})
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
       // A busy pipeline also answers 409, but retrying the same save is safe
       // and keeps the draft. Only a moved or duplicated row needs a reload.
       const code = apiErrorCode(err)
+      setError(code === "element-audio-conflict" ? t`Audio changed since it was loaded. Loading it again replaces what you typed.` : err instanceof Error ? err.message : String(err))
       setConflict(code === "element-audio-conflict" || code === "element-audio-duplicate")
-      setRetryable(code !== "element-audio-id-collision")
     } finally {
       setSaving(false)
     }
@@ -204,115 +199,92 @@ export function AudioSection({ dataId, pageId }: AudioSectionProps) {
     setSaved(false)
     setError(null)
     setConflict(false)
-    setRetryable(true)
   }
 
   if (!bookLabel) return null
 
   return (
-    <section className="border-b py-3 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-medium text-foreground">
-          {t`Element audio`}
-        </h3>
-        <div className="flex items-center gap-1.5">
-          {preparationFailure ? (
-            <span
-              title={typeof preparationFailure === "string" ? preparationFailure : undefined}
-              className="rounded bg-red-50 px-1 py-0.5 text-[9px] font-medium text-red-700 ring-1 ring-inset ring-red-200"
-            >
-              {t`Preparation failed`}
-            </span>
-          ) : null}
-          <VersionPicker
-            step="element-audio"
-            itemId={sourcePageId}
-            currentVersion={version ?? null}
-            saving={saving}
-            dirty={dirty}
-            bookLabel={bookLabel}
-            renderSaveBar={false}
-            onSave={save}
-            onSaveStay={save}
-            onDiscard={discard}
-            onRestoringChange={setRestoring}
-            onRestored={() => {
-              draftRef.current = { dataId, dirty: false, versions: versionsRef.current }
-              void queryClient.invalidateQueries({ queryKey })
-              void queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "text-catalog"] })
-              void queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "outputs"] })
-            }}
-          />
-        </div>
+    <section className="my-3 flex flex-col gap-2 rounded-xl border p-3">
+      <div className="flex items-center gap-2">
+        <Volume2 aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        <h3 className="min-w-0 flex-1 text-[12.5px] font-semibold text-foreground">{t`Audio on this image`}</h3>
+        <VersionPicker
+          step="element-audio"
+          itemId={sourcePageId}
+          currentVersion={version ?? null}
+          saving={saving}
+          dirty={dirty}
+          bookLabel={bookLabel}
+          renderSaveBar={false}
+          onSave={save}
+          onSaveStay={save}
+          onDiscard={discard}
+          onRestoringChange={setRestoring}
+          onRestored={() => {
+            draftRef.current = { dataId, dirty: false, versions: versionsRef.current }
+            void queryClient.invalidateQueries({ queryKey })
+            void queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "text-catalog"] })
+            void queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "outputs"] })
+          }}
+        />
       </div>
-      <p className="text-[10.5px] leading-snug text-muted-foreground">
-        {t`Write what this image should say when the reader taps it. Leave empty to remove the audio.`}
-      </p>
+      <p className="text-[12px] leading-snug text-muted-foreground">{t`What readers hear when they tap it. Leave it empty for no audio.`}</p>
 
       {query.isError ? (
-        <div className="flex items-center justify-between gap-2 text-[10px] text-red-700">
-          <span>{t`Couldn't load the element audio.`}</span>
-          <button
-            type="button"
-            onClick={() => void query.refetch()}
-            className="rounded px-1.5 py-0.5 font-medium hover:bg-accent cursor-pointer"
-          >
+        <div className="flex items-center justify-between gap-2">
+          <p role="alert" className="text-[12px] leading-snug text-destructive">{t`Couldn't load the element audio.`}</p>
+          <Button variant="quiet" size="compact" onClick={() => void query.refetch()}>
             {t`Retry`}
-          </button>
+          </Button>
         </div>
       ) : query.isLoading ? (
-        <div className="flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" />
+        <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
           {t`Loading...`}
         </div>
       ) : (
         <>
-          <textarea
+          <Textarea
             value={value}
             onChange={(event) => updateValue(event.target.value)}
             disabled={saving || restoring}
             aria-label={t`Element audio script`}
             placeholder={t`Type what the reader should hear`}
-            rows={3}
-            className="w-full resize-y rounded border bg-background px-2 py-1.5 text-xs leading-relaxed focus:border-violet-400 focus:outline-none focus:ring-1 focus:ring-violet-300"
+            rows={2}
+            className="min-h-0 bg-card text-[12.5px]"
           />
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              className="h-6 px-2 text-[10px]"
-              disabled={saving || restoring || !dirty}
-              onClick={() => void save()}
-            >
-              {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-              {saving ? t`Saving...` : t`Save`}
-            </Button>
-            {saved && !dirty ? (
-              <span className="text-[10px] font-medium text-emerald-600">{t`Saved`}</span>
-            ) : null}
-            {dirty && !saving ? (
-              <button
-                type="button"
-                onClick={discard}
-                disabled={restoring}
-                className="text-[10px] text-muted-foreground hover:text-foreground cursor-pointer disabled:opacity-50"
-              >
-                {t`Discard`}
-              </button>
-            ) : null}
-          </div>
+          {preparationFailure ? (
+            <p title={typeof preparationFailure === "string" ? preparationFailure : undefined} className="flex items-center gap-1.5 text-[12px] text-destructive">
+              <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+              {t`Preparation failed`}
+            </p>
+          ) : null}
+          {(dirty || saving) && !conflict ? (
+            <div className="flex items-center gap-1.5">
+              <Button size="compact" className="bg-foreground text-background hover:bg-foreground/90" disabled={saving || restoring} onClick={() => void save()}>
+                {saving && <Loader2 className="animate-spin motion-reduce:animate-none" />}
+                {saving ? t`Saving...` : t`Save`}
+              </Button>
+              {!saving && (
+                <Button variant="ghost" size="compact" onClick={discard} disabled={restoring}>
+                  {t`Discard`}
+                </Button>
+              )}
+            </div>
+          ) : saved ? (
+            <p role="status" className="text-[12px] font-medium text-emerald-700 dark:text-emerald-400">{t`Saved`}</p>
+          ) : null}
         </>
       )}
       {error ? (
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[10px] text-red-700">{error}</p>
-          {retryable ? (
-            <button
-              type="button"
-              onClick={() => void (conflict ? reload() : save())}
-              className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
-            >
-              {t`Retry`}
-            </button>
+        <div className="flex flex-col items-start gap-2">
+          <p role="alert" className="text-[12px] leading-snug text-destructive">
+            {error}
+          </p>
+          {conflict ? (
+            <Button variant="quiet" size="compact" onClick={() => void reload()}>
+              {t`Load again`}
+            </Button>
           ) : null}
         </div>
       ) : null}

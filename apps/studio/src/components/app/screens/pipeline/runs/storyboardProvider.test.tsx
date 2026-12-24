@@ -81,7 +81,7 @@ describe("Resume or Retry this page", () => {
     expect(mocks.resumePages).toHaveBeenCalledWith(["pg002"])
     expect(pages.rebuild).not.toHaveBeenCalled()
     const other = renderHook(() => usePageRetry(pageOf("pg003"), pages, false)).result.current
-    expect(other).toMatchObject({ skipped: false, label: "Retry this page" })
+    expect(other).toMatchObject({ skipped: false, label: "Build this page" })
     other.run()
     expect(pages.rebuild).toHaveBeenCalledWith(["pg003"])
   })

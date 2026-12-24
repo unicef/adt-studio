@@ -5,9 +5,11 @@ import type { AiEditOutcomeNotice } from "../lib/ai-edit-outcome"
 interface AiEditNoticeProps {
   notice: AiEditOutcomeNotice
   onDismiss: () => void
+  /** What it means for the person: what was kept, what to do now. */
+  hint?: string
 }
 
-export function AiEditNotice({ notice, onDismiss }: AiEditNoticeProps) {
+export function AiEditNotice({ notice, onDismiss, hint }: AiEditNoticeProps) {
   const { t } = useLingui()
   const title =
     notice.kind === "unsupported"
@@ -25,6 +27,7 @@ export function AiEditNotice({ notice, onDismiss }: AiEditNoticeProps) {
           <div className="text-xs">
             <p className="font-medium">{title}</p>
             {notice.reason && <p className="mt-0.5">{notice.reason}</p>}
+            {hint && <p className="mt-0.5">{hint}</p>}
           </div>
         </div>
         <button

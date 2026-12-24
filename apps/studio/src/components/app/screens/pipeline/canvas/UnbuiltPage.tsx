@@ -8,13 +8,13 @@ import type { PipelinePage } from "@/components/app/screens/pipeline/shared/useP
 import { PageThumb } from "./PageThumb"
 import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
-/** A page the last run skipped or left without a built version: develop's message, with Resume or Retry. */
-export function UnbuiltPage({ label, page, retry }: { label: string; page: PipelinePage; retry: PageRetry }) {
+/** A page the last run skipped or left without a built version: develop's message, with Resume, Retry or Build. */
+export function UnbuiltPage({ label, page, retry, others }: { label: string; page: PipelinePage; retry: PageRetry; /** Other pages have nothing built either. */ others: boolean }) {
   const { t } = useLingui()
   const pageWords = usePageWords()
   const name = pageWords.page(page)
   const ratio = page.pageWidth && page.pageHeight ? page.pageWidth / page.pageHeight : 0.75
-  const Icon = retry.resuming ? Play : RotateCcw
+  const Icon = retry.skipped && !retry.resuming ? RotateCcw : Play
   return (
     <div className="flex min-h-0 w-full flex-1 items-center justify-center px-6 pb-24">
       <EmptyState
@@ -26,11 +26,17 @@ export function UnbuiltPage({ label, page, retry }: { label: string; page: Pipel
             </div>
           </div>
         }
-        title={retry.skipped ? t`Page skipped` : t`${plural(pageWords.size(page), { one: `${name} wasn't built`, other: `${name} weren't built` })}`}
-        description={retry.resuming ? t`This page will not be rendered in this run` : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`}
+        title={retry.skipped ? t`Page skipped` : t`${plural(pageWords.size(page), { one: `${name} has no Storyboard yet`, other: `${name} have no Storyboard yet` })}`}
+        description={retry.resuming
+            ? t`This page will not be rendered in this run`
+            : retry.skipped
+              ? t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`
+              : others
+                ? t`Its content is ready. Build only this page, or every missing page.`
+                : t`Its content is ready.`}
       >
         <div className="flex flex-col items-center gap-2">
-          <Button variant="outline" onClick={retry.run} disabled={!!retry.disabledReason}>
+          <Button variant={retry.skipped ? "outline" : "stage"} onClick={retry.run} disabled={!!retry.disabledReason}>
             <Icon className="size-3.5" />
             {retry.label}
           </Button>

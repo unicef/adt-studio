@@ -4,6 +4,11 @@ import { wouldLoseActivity } from "@/components/app/screens/pipeline/canvas/edit
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { PageRebuild } from "./usePageRebuild"
 
+/** The pages with sections and nothing built, that no run was told to skip. */
+export function unbuiltPages(pages: readonly PipelinePage[], skipped: ReadonlySet<string>): PipelinePage[] {
+  return pages.filter((page) => !page.hasRendering && !page.isDiscarded && page.sections.length > 0 && !skipped.has(page.pageId))
+}
+
 export interface PageRetry {
   /** The page was skipped in its last Storyboard run. */
   skipped: boolean
@@ -27,7 +32,7 @@ export function usePageRetry(page: PipelinePage | null, rebuild: PageRebuild, st
   return {
     skipped,
     resuming,
-    label: resuming ? t`Resume this page` : t`Retry this page`,
+    label: resuming ? t`Resume this page` : skipped ? t`Retry this page` : t`Build this page`,
     run: () => {
       if (!pageId) return
       if (skipped) resumePages([pageId])

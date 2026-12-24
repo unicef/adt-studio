@@ -94,6 +94,8 @@ export function AiEditPanelWired({
   const [tab] = useRightPanelTab()
   const showOnCanvas = useStoryboardTools()?.showError
   const inView = open && tab === "ai"
+  const inViewRef = useRef(inView)
+  inViewRef.current = inView
   const onFailed = useCallback(
     (message: string) => {
       setError(message)
@@ -103,6 +105,10 @@ export function AiEditPanelWired({
   )
   const { notice, dismissNotice, trackSubmission, reportResult } = useAiEditOutcomes({ tasks: described, pageId: pageId ?? "", sectionIndex: current, onFailed, setInstruction })
   useEffect(() => setError(null), [pageId, current])
+  // Said once on the canvas too when nobody is looking at this panel.
+  useEffect(() => {
+    if (notice && !inViewRef.current) showOnCanvas?.(notice.kind === "unsupported" ? t`AI editing can't do this` : t`This AI edit may not have been fully applied`)
+  }, [notice, showOnCanvas, t])
 
   const wasRunning = useRef(false)
   useEffect(() => {
@@ -222,6 +228,15 @@ export function AiEditPanelWired({
             </p>
           ) : (
             <>
+              {notice && (
+                <div className="overflow-hidden rounded-xl border border-amber-200 *:border-b-0 dark:border-amber-900">
+                  <AiEditNotice
+                    notice={notice}
+                    hint={notice.kind === "unverified" ? t`The change was saved. Check the page.` : instruction ? t`Your instruction is back in the box, so you can word it differently.` : undefined}
+                    onDismiss={dismissNotice}
+                  />
+                </div>
+              )}
               {visible.length > 1 && (
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -261,11 +276,6 @@ export function AiEditPanelWired({
                 <div className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-[12px] text-brand-800 animate-in fade-in duration-200">
                   <Loader2 className="size-3.5 animate-spin" />
                   <Trans>Editing {sectionName}… the page refreshes when it is done.</Trans>
-                </div>
-              )}
-              {notice && (
-                <div className="overflow-hidden rounded-xl border border-amber-200 *:border-b-0 dark:border-amber-900">
-                  <AiEditNotice notice={notice} onDismiss={dismissNotice} />
                 </div>
               )}
               {error && (

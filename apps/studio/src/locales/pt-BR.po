@@ -172,6 +172,10 @@ msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# vez)} other {(# vezes)}}"
 
 #. placeholder {0}: pageWords.size(page)
+msgid "{0, plural, one {{name} has no Storyboard yet} other {{name} have no Storyboard yet}}"
+msgstr "{0, plural, one {{name} ainda não tem Storyboard} other {{name} ainda não têm Storyboard}}"
+
+#. placeholder {0}: pageWords.size(page)
 msgid "{0, plural, one {{name} wasn't built} other {{name} weren't built}}"
 msgstr "{0, plural, one {{name} não foi montada} other {{name} não foram montadas}}"
 
@@ -1410,6 +1414,9 @@ msgstr "{count, plural, one {# não escrito} other {# não escritos}}"
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# comentário aberto} other {# comentários abertos}}"
 
+msgid "{count, plural, one {# page has no Storyboard yet} other {# pages have no Storyboard yet}}"
+msgstr "{count, plural, one {# página ainda não tem Storyboard} other {# páginas ainda não têm Storyboard}}"
+
 msgid "{count, plural, one {# page out of date} other {# pages out of date}}"
 msgstr "{count, plural, one {# página desatualizada} other {# páginas desatualizadas}}"
 
@@ -1490,6 +1497,9 @@ msgstr "{count, plural, one {Adicionar # imagem} other {Adicionar # imagens}}"
 
 msgid "{count, plural, one {Adds # language} other {Adds # languages}}"
 msgstr "{count, plural, one {Adiciona # idioma} other {Adiciona # idiomas}}"
+
+msgid "{count, plural, one {Build # page} other {Build # pages}}"
+msgstr "{count, plural, one {Criar # página} other {Criar # páginas}}"
 
 msgid "{count, plural, one {Choose a type for # activity page} other {Choose a type for # activity pages}}"
 msgstr "{count, plural, one {Escolha um tipo para # página de atividade} other {Escolha um tipo para # páginas de atividade}}"
@@ -5282,8 +5292,14 @@ msgstr "Público ou nível de leitura"
 msgid "Audio"
 msgstr "Áudio"
 
+msgid "Audio changed since it was loaded. Loading it again replaces what you typed."
+msgstr "O áudio mudou desde que foi carregado. Carregar de novo substitui o que você digitou."
+
 msgid "Audio narration (largest impact on file size)"
 msgstr "Narração de áudio (maior impacto no tamanho do arquivo)"
+
+msgid "Audio on this image"
+msgstr "Áudio desta imagem"
 
 msgid "Audio Player"
 msgstr "Reprodutor de áudio"
@@ -6023,6 +6039,9 @@ msgstr "Execute o Storyboard primeiro"
 
 msgid "Build the table of contents"
 msgstr "Montar o sumário"
+
+msgid "Build this page"
+msgstr "Criar esta página"
 
 msgid "Building"
 msgstr "Criando"
@@ -8537,6 +8556,9 @@ msgstr "Descartar e extrair novamente"
 
 msgid "Discard and restore"
 msgstr "Descartar e restaurar"
+
+msgid "Discard my changes"
+msgstr "Descartar minhas alterações"
 
 msgid "Discard this draft and load the entire latest saved table of contents."
 msgstr "Descarte este rascunho e carregue a última versão completa do sumário salvo."
@@ -12542,6 +12564,12 @@ msgstr "Itens que precisam de atenção: {0}"
 msgid "Items needing attention: {count}"
 msgstr "Itens que precisam de atenção: {count}"
 
+msgid "Its content is ready."
+msgstr "O conteúdo está pronto."
+
+msgid "Its content is ready. Build only this page, or every missing page."
+msgstr "O conteúdo está pronto. Crie só esta página ou todas as que faltam."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "O link está na página Compartilhar do livro."
 
@@ -12571,6 +12599,9 @@ msgstr "Não é possível mostrar o lugar dele nesta seção agora."
 
 msgid "Its results can't be trusted. Review again to check the translations shown."
 msgstr "Não dá para confiar nos resultados. Revise de novo para conferir as traduções exibidas."
+
+msgid "Its section is left out of the book"
+msgstr "A seção dela está fora do livro"
 
 msgid "Its section was removed"
 msgstr "A seção dela foi removida"
@@ -13501,6 +13532,9 @@ msgstr "Segmentação por LLM"
 
 msgid "LMS-ready with completion tracking"
 msgstr "Pronto para LMS com rastreamento de conclusão"
+
+msgid "Load again"
+msgstr "Carregar de novo"
 
 msgid "Load latest saved values"
 msgstr "Carregar os últimos valores salvos"
@@ -24933,6 +24967,9 @@ msgstr "Não foi possível salvar a alteração. Tente de novo."
 msgid "The change on page {pageNumber} could not be saved. Open the page to try again."
 msgstr "Não foi possível salvar a alteração da página {pageNumber}. Abra a página para tentar de novo."
 
+msgid "The change was saved. Check the page."
+msgstr "A alteração foi salva. Confira a página."
+
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "A verificação sinaliza uma entrada quando algum destes itens falha."
 
@@ -25454,6 +25491,12 @@ msgstr "As páginas em que li isso"
 msgid "The pages weren't merged. Try again."
 msgstr "As páginas não foram mescladas. Tente de novo."
 
+msgid "The pages you have are kept and still work."
+msgstr "As páginas que você tem são mantidas e continuam funcionando."
+
+msgid "The pages you have are kept."
+msgstr "As páginas que você tem são mantidas."
+
 msgid "The panel header shows \"page 8 · section 1\"; on a page with several sections, use the section chips."
 msgstr "O cabeçalho do painel mostra \"página 8 · seção 1\"; em uma página com várias seções, use os chips de seção."
 
@@ -25690,6 +25733,9 @@ msgstr "Os mesmos testes também estão em"
 msgid "The same word is used for the same thing every time."
 msgstr "A mesma palavra é usada para a mesma coisa sempre."
 
+msgid "The saved content changed"
+msgstr "O conteúdo salvo mudou"
+
 msgid "The saved content changed. Your draft is retained. Refresh and review the current versions before retrying."
 msgstr "O conteúdo salvo mudou. Seu rascunho foi mantido. Atualize e revise as versões atuais antes de tentar novamente."
 
@@ -25737,6 +25783,9 @@ msgstr "O texto mais simples aparece aqui no final."
 
 msgid "The small program that shows your books."
 msgstr "O pequeno programa que mostra seus livros."
+
+msgid "The source changed after some pages were built"
+msgstr "A origem mudou depois que algumas páginas foram criadas"
 
 msgid "The source PDF"
 msgstr "O PDF de origem"
@@ -28468,6 +28517,9 @@ msgstr "Em que idioma está o livro?"
 msgid "What needs you"
 msgstr "O que precisa de você"
 
+msgid "What readers hear when they tap it. Leave it empty for no audio."
+msgstr "O que os leitores ouvem ao tocar nela. Deixe vazio para não ter áudio."
+
 msgid "What readers leave on a shared book lands here"
 msgstr "O que os leitores deixam em um livro compartilhado chega aqui"
 
@@ -28969,9 +29021,6 @@ msgstr "Escrever os quizzes de novo?"
 msgid "Write the words the voice should say"
 msgstr "Escreva as palavras que a voz deve dizer"
 
-msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
-msgstr "Escreva o que esta imagem deve dizer quando o leitor tocar nela. Deixe vazio para remover o áudio."
-
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."
 msgstr "Escreva sua frase com um marcador {0}."
@@ -29351,6 +29400,9 @@ msgstr "Seu navegador abre a própria página de login do Cloudflare."
 msgid "Your change was not saved"
 msgstr "Sua alteração não foi salva"
 
+msgid "Your changes are kept, but can't be saved over it. Discard them to see the page as it is now."
+msgstr "Suas alterações foram mantidas, mas não podem ser salvas por cima. Descarte-as para ver a página como está agora."
+
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Suas alterações continuam aqui. Revise-as antes de salvar novamente."
 
@@ -29410,6 +29462,9 @@ msgstr "Suas fontes"
 
 msgid "Your glossary changed after translating."
 msgstr "Seu glossário mudou depois da tradução."
+
+msgid "Your instruction is back in the box, so you can word it differently."
+msgstr "Sua instrução voltou para a caixa, para você escrever de outro jeito."
 
 msgid "Your link appears here once the book is shared"
 msgstr "Seu link aparece aqui quando o livro for compartilhado"

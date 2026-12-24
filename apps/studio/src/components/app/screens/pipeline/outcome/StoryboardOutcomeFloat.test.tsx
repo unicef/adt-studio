@@ -10,7 +10,9 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
   useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "") }),
 }))
-const run = vi.hoisted(() => ({ outcome: null as unknown }))
+const run = vi.hoisted(() => ({ outcome: null as unknown, status: {} as Record<string, unknown>, editing: {} as Record<string, unknown> }))
+vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ skippedPageIds: new Set(["skipped"]), stageState: () => "done", ...run.status }) }))
+vi.mock("@/components/app/screens/pipeline/canvas/editing/CanvasEditing", () => ({ useCanvasEditing: () => run.editing }))
 vi.mock("./useStageOutcome", () => ({ useStageOutcome: () => ({ outcome: run.outcome, others: 0 }) }))
 const { StoryboardOutcomeFloat } = await import("./StoryboardOutcomeFloat")
 afterEach(cleanup)
@@ -24,7 +26,7 @@ const failed = (open: string, pages: Array<{ id: string; built?: boolean; custom
   render(<TooltipProvider><StoryboardOutcomeFloat label="book" pages={all} page={all.find((page) => page.pageId === open)!} rerun={{} as never} stale={stale as never} retry={{ skipped: false } as never} /></TooltipProvider>)
   return rebuild
 }
-afterEach(() => void (run.outcome = null))
+afterEach(() => void Object.assign(run, { outcome: null, status: {}, editing: {} }))
 
 it("doesn't try a page again over its custom activity, and Try all leaves it out", () => {
   const rebuild = failed("p1", [{ id: "p1", custom: true }, { id: "p2" }, { id: "p3" }])
@@ -64,4 +66,46 @@ it.each([["the book", null, "Rebuild 1 page"], ["the open page", "p2", "Rebuild 
   expect(button.getAttribute("aria-disabled")).toBe("true")
   fireEvent.click(button)
   expect(rebuild).not.toHaveBeenCalled()
+})
+
+const book = (open: string, ids: Array<[string, boolean]>, stale: Record<string, unknown> = {}) => {
+  const rebuild = vi.fn()
+  const onSelectPage = vi.fn()
+  const pages = ids.map(([pageId, hasRendering], index) => ({ pageId, pageNumber: index + 1, hasRendering, sections: [{}] })) as unknown as PipelinePage[]
+  const notice = { rebuild: { rebuild, rebuilding: new Set(), canRebuild: true, disabledReason: null }, page: null, pageOutdated: false, outdatedIds: [], rebuildIds: [], nextId: null, onSelectPage, ...stale }
+  render(<TooltipProvider><StoryboardOutcomeFloat label="book" pages={pages} page={pages.find((page) => page.pageId === open)!} rerun={{} as never} stale={notice as never} retry={{ skipped: false } as never} /></TooltipProvider>)
+  return { rebuild, onSelectPage }
+}
+
+it("builds the pages with no Storyboard, not the ones left out on purpose, and goes to the next one", () => {
+  const { rebuild, onSelectPage } = book("p2", [["p1", false], ["p2", false], ["p3", true], ["skipped", false], ["p5", false]])
+  expect(screen.getByText("3 pages have no Storyboard yet")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }))
+  expect(onSelectPage).toHaveBeenCalledWith("p5")
+  fireEvent.click(screen.getByRole("button", { name: "Build 3 pages" }))
+  expect(rebuild).toHaveBeenCalledWith(["p1", "p2", "p5"])
+})
+
+it("doesn't call a page missing while Storyboard is being built", () => {
+  run.status = { stageState: () => "running" }
+  book("p1", [["p1", false], ["p2", true]])
+  expect(screen.queryByText(/no Storyboard yet/)).toBeNull()
+})
+
+it("says the source changed only when there is nothing to rebuild for it", () => {
+  run.status = { sourceUpdateStages: ["storyboard"] }
+  book("p1", [["p1", true]])
+  expect(screen.getByText("The source changed after some pages were built")).toBeTruthy()
+  cleanup()
+  book("p1", [["p1", true]], { outdatedIds: ["p1"], rebuildIds: ["p1"] })
+  expect(screen.queryByText(/The source changed/)).toBeNull()
+})
+
+it("puts a page saved by someone else first, and discards the changes on it", () => {
+  const discard = vi.fn()
+  run.editing = { outrun: true, discard }
+  book("p1", [["p1", true], ["p2", false]])
+  expect(screen.getByText("The saved content changed")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Discard my changes" }))
+  expect(discard).toHaveBeenCalled()
 })
