@@ -1,6 +1,6 @@
 import { createLLMModel, createProviderRegistry } from "@adt/llm"
 import { z } from "zod"
-import { PageSectioningOutput, WebRenderingOutput, StoryboardConsent, REVIEW_READ_BUDGET_CEILING } from "@adt/types"
+import { AppConfig, ReviewDescriptor, PageSectioningOutput, WebRenderingOutput, StoryboardConsent, REVIEW_READ_BUDGET_CEILING } from "@adt/types"
 import { captureCurrentBookWriter } from "@adt/storage/internal/book-writer"
 import { createWorkspace } from "./review-resource-workspace.js"
 import { createReviewApplicationContext, readStoryboardReviewDescriptor, prepareStoryboardReviewResources, validatePreparedReviewResources, releasePreparedReviewResources } from "../storyboard-review-resources.js"
@@ -19,6 +19,7 @@ import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, writeSectioningLifecycle, withBookWriter } from "@adt/storage"
 import { readStoryboardRenderPageInput } from "../storyboard-render-input.js"
+import { createStoryboardRenderDependencies, storyboardReviewsScreenshots } from "../storyboard-render-dependencies.js"
 import { prepareAndAdmitStoryboardOperation, StoryboardPreparationStaleError, type StoryboardOperationPolicy } from "../storyboard-operation.js"
 
 let root: string, configPath: string, versionDir: string
@@ -1182,4 +1183,113 @@ it("reprepares once after real review validation detects changed held bundle evi
     expect(release).toHaveBeenNthCalledWith(2, handles[1])
     expect(handles[1].resources.frozen).toBe(false)
   })
+})
+
+
+it("review decision excludes fixed books even with an enabled mapped review strategy", () => {
+  const config = AppConfig.parse({ structure_types: {}, role_types: {}, default_render_strategy: "fixed",
+    section_render_strategies: { text: "review" }, render_strategies: {
+      fixed: { render_type: "fixed_layout" }, review: { render_type: "llm", config: { visual_refinement: { enabled: true } } },
+    } })
+  expect(storyboardReviewsScreenshots(config)).toBe(false)
+  expect(storyboardReviewsScreenshots(AppConfig.parse({ ...config, default_render_strategy: "review" }))).toBe(true)
+})
+
+it.each([false, true])("review decision recognizes activity-only enabled=%s without an enabled LLM fallback", enabled => {
+  const config = AppConfig.parse({ structure_types: {}, role_types: {}, default_render_strategy: "plain",
+    section_render_strategies: { activity: "exercise" }, render_strategies: {
+      plain: { render_type: "template", config: { template: "plain" } },
+      exercise: { render_type: "activity", config: { visual_refinement: { enabled } } },
+    } })
+  expect(storyboardReviewsScreenshots(config)).toBe(enabled)
+})
+
+it("retries the review-only stale-work guard without phase or font preparation masking", async () => {
+  enableReview()
+  storage.putNodeData("web-rendering", "p1", { ...generated("protected"), source: "manual" })
+  const { seam } = await realReview(), prepare = vi.fn(seam.prepare), release = vi.fn(seam.release)
+  const needsWork = vi.fn(() => {
+    if (needsWork.mock.calls.length === 1) {
+      storage.putNodeData("web-rendering", "p1", { ...generated("eligible"), source: "ai" })
+      return false
+    }
+    return true
+  })
+  const operation = await start({ review: { ...seam, prepare, release }, needsWork })
+  expect(needsWork).toHaveBeenCalledTimes(2)
+  expect(operation.publication.work.map(page => page.pageId)).toEqual(["p1"])
+  expect(prepare).toHaveBeenCalledOnce()
+  expect(operation.dependencies.reviewResources?.screenshotResources).toBe((await prepare.mock.results[0].value).resources)
+  operation.dispose()
+  expect(release.mock.calls.filter(([value]) => value !== undefined)).toHaveLength(1)
+})
+
+it("retries the font-only stale-work guard after a protected observation becomes actual AI work", async () => {
+  writePrompt("Static prompt")
+  storage.putNodeData("web-rendering", "p1", { ...generated("protected"), source: "manual" })
+  const needsWork = vi.fn(() => {
+    if (needsWork.mock.calls.length === 1) {
+      storage.putNodeData("web-rendering", "p1", { ...generated("eligible"), source: "ai" })
+      return false
+    }
+    return true
+  })
+  const prepareFonts = vi.fn(async () => undefined)
+  const operation = await start({ needsWork, prepareFonts })
+  expect(needsWork).toHaveBeenCalledTimes(2)
+  expect(prepareFonts).toHaveBeenCalledOnce()
+  expect(operation.publication.work.map(page => page.pageId)).toEqual(["p1"])
+  operation.dispose()
+})
+
+
+it("render dependencies require complete evidence, a live handle, and a descriptor to enable review", async () => {
+  enableReview()
+  const { seam } = await realReview()
+  const operation = await start(), captured = operation.publication.captured
+  const descriptor = seam.readDescriptor(seam.source, seam.budget)
+  expect(descriptor.complete).toBe(true)
+  const prepared = await seam.prepare(seam.source, descriptor, { contentStagingDir: seam.contentStagingDir })
+  try {
+    const live = createStoryboardRenderDependencies(captured, { descriptor, resources: prepared.resources })
+    expect(live.reviewResources?.screenshotResources).toBe(prepared.resources)
+    expect(live.resolveRenderConfig("text").visualRefinement?.enabled).toBe(true)
+    expect(createStoryboardRenderDependencies(captured).resolveRenderConfig("text").visualRefinement).toBeUndefined()
+    const incomplete = ReviewDescriptor.parse({ ...descriptor, complete: false, digest: null, gaps: ["Required resource could not be inspected"] })
+    expect(incomplete.complete).toBe(false)
+    expect(incomplete.digest).toBeNull()
+    expect(() => createStoryboardRenderDependencies(captured, { descriptor: incomplete, resources: prepared.resources })).toThrow("incomplete")
+    seam.release(prepared)
+    expect(() => createStoryboardRenderDependencies(captured, { descriptor, resources: prepared.resources })).toThrow()
+  } finally { seam.release(prepared); operation.dispose() }
+})
+
+it.each([false, true])("handles actual fixed processor operational image-filtering failure=%s without missing continuation", async injectedFailure => {
+  targetFixed(); positioned()
+  const get = storage.getLatestNodeData, reason = new Error("operational classification read failed")
+  let fail = false
+  vi.spyOn(storage, "getLatestNodeData").mockImplementation((node, id) => {
+    if (fail && node === "image-filtering" && id === "p1") throw reason
+    return get(node, id)
+  })
+  const operation = await start()
+  // Valid geometry is observed before the independent operational failure.
+  expect(operation.fixedStorage(operation.publication.storage).getLatestNodeData("positioned-text", "p1")?.data).toMatchObject({ pageWidth: 40 })
+  fail = injectedFailure
+  const unavailable = vi.fn(), published = vi.fn()
+  try {
+    if (injectedFailure) {
+      let failure: unknown
+      try { operation.prepareFixedPage("p1") } catch (error) { failure = error }
+      expect(Object.is(failure, reason)).toBe(true)
+    }
+    else expect(() => operation.prepareFixedPage("p1")).not.toThrow()
+    const processing = processFixedLayoutPages(operation.fixedStorage(operation.publication.storage), "/images", ["p1"], {
+      beforePage: id => { operation.prepareFixedPage(id); return true }, onUnavailable: unavailable, onPage: published,
+    })
+    if (injectedFailure) { await expect(processing).rejects.toBe(reason); expect(published).not.toHaveBeenCalled() }
+    else { await processing; expect(published).toHaveBeenCalledOnce() }
+    expect(unavailable).not.toHaveBeenCalled()
+    expect(storage.getLatestNodeData("web-rendering", "p1")).toBeNull()
+  } finally { operation.dispose() }
 })
