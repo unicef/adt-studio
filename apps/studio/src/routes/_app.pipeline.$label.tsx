@@ -15,8 +15,14 @@ import { ProtectedRunConsentProvider } from "@/components/app/screens/pipeline/r
 
 export const Route = createFileRoute("/_app/pipeline/$label")({
   beforeLoad: async ({ context, params }) => {
-    const books = await context.queryClient.ensureQueryData(booksQueryOptions())
-    if (!books.some((book) => book.label === params.label)) throw notFound()
+    const listed = (books: { label: string }[]) => books.some((book) => book.label === params.label)
+    // A book added a moment ago is not in the cached library list yet: ask again before saying it does not exist.
+    if (
+      !listed(await context.queryClient.ensureQueryData(booksQueryOptions())) &&
+      !listed(await context.queryClient.fetchQuery({ ...booksQueryOptions(), staleTime: 0 }))
+    ) {
+      throw notFound()
+    }
     // A book with no extraction has no page database yet, so this 404s. That is
     // a legitimate state — the workspace opens on its empty canvas — so warming
     // the cache here must not fail the route.
