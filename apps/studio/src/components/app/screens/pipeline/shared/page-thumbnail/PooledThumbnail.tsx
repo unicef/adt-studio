@@ -11,12 +11,18 @@ interface PooledThumbnailProps {
   onMiss: () => void
 }
 
+/** A size given as a number means px, as on a plain <img>: the browser ignores a number without a unit. */
+const px = (size: string | number) => (typeof size === "number" ? `${size}px` : size)
+
 function dress(image: HTMLImageElement, { alt, className, style }: Pick<PooledThumbnailProps, "alt" | "className" | "style">) {
   image.alt = alt
   image.draggable = false
   image.className = className
   image.removeAttribute("style")
-  if (style) Object.assign(image.style, style)
+  if (!style) return
+  Object.assign(image.style, style)
+  if (style.width !== undefined) image.style.width = px(style.width)
+  if (style.height !== undefined) image.style.height = px(style.height)
 }
 
 /**
