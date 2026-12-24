@@ -1,234 +1,218 @@
-import { useEffect, useRef, useState } from "react"
-import { Check, CircleAlert, Ellipsis, IndentDecrease, IndentIncrease, Link2, PenLine, Plus, Trash2 } from "lucide-react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { Check, Ellipsis, IndentDecrease, IndentIncrease, Link2, Plus, Trash2, TriangleAlert } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { TocEntry } from "@/api/client"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { cn } from "@/lib/utils"
-import { HEADER_BUTTON } from "../../shared/pagebypage/PageByPageHeader"
+import { ACTION, Mark, SELECTED, STEP_INK } from "../../shared/bookpage/marks"
 import { MAX_TOC_LEVEL, MIN_TOC_LEVEL } from "../tocRows"
 
-const SMALL = cn(HEADER_BUTTON, "h-7 gap-1 px-2 text-[12.5px] [&_svg]:size-3.5")
-const MORE = cn(HEADER_BUTTON, "h-7 w-7 justify-center border-transparent px-0 hover:border-border")
+const TOOL_CLASSNAME =
+  "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-foreground hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4"
+/** How far each level goes in. */
+const INDENT = 26
+
+export type SaveState = "saving" | "saved" | "failed" | undefined
 
 export interface OutlineRowProps {
   entry: TocEntry
   /** The page it opens on; null: "No page yet"; undefined while the sections load. */
   page: number | null | undefined
-  edited: boolean
-  editing: boolean
-  /** The pages view's narrow outline: page numbers without leaders, edit tools on a second line. */
-  compact?: boolean
+  /** The pages couldn't be loaded: no mark at all. */
+  pagesFailed: boolean
+  selected: boolean
   locked: boolean
-  /** This entry holds the last saved change. */
-  saved: boolean
-  saving: boolean
-  failed: boolean
-  onRetry: () => void
-  onUndo?: () => void
-  onEdit: () => void
-  onDone: () => void
+  save: SaveState
+  /** Put the keyboard in the title when the row opens; "all" also selects it (a new entry). */
+  focus: "title" | "all" | null
+  onSelect: () => void
   onTitle: (title: string) => void
   onShift: (delta: number) => void
   onRemove: () => void
   onAddBelow: () => void
   onChangePage: () => void
-  /** Select the title when the row opens (a new entry). */
-  selectTitle?: boolean
+  onStep: (delta: number) => void
+  onRetry: () => void
+  onUndo?: () => void
 }
 
-/** The save state, in a polite live region that stays mounted so "Saving…" / "Saved" / "Not saved" are announced. */
-function SaveLine(props: Pick<OutlineRowProps, "saved" | "saving" | "failed" | "onRetry" | "onUndo">) {
-  return (
-    <span aria-live="polite" className="contents">
-      <SaveState {...props} />
-    </span>
-  )
-}
-
-function SaveState({ saved, saving, failed, onRetry, onUndo }: Pick<OutlineRowProps, "saved" | "saving" | "failed" | "onRetry" | "onUndo">) {
-  if (failed)
-    return (
-      <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap">
-        <CircleAlert aria-hidden className="size-3 text-destructive" />
-        <span className="font-medium text-destructive">
-          <Trans>Not saved</Trans>
-        </span>
-        <span aria-hidden>·</span>
-        <button type="button" onClick={onRetry} className="font-medium text-foreground hover:underline">
-          <Trans>Try again</Trans>
-        </button>
-      </span>
-    )
-  if (saving)
-    return (
-      <span className="text-[12px] whitespace-nowrap text-muted-foreground">
-        <Trans>Saving…</Trans>
-      </span>
-    )
-  if (!saved) return null
-  return (
-    <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-muted-foreground">
-      <Check aria-hidden className="size-3" strokeWidth={2.6} />
-      <Trans>Saved</Trans>
-      {onUndo && (
-        <>
-          <span aria-hidden>·</span>
-          <button type="button" onClick={onUndo} className="font-medium text-foreground underline underline-offset-2 hover:text-[color:var(--chrome-hex)]">
-            <Trans>Undo</Trans>
-          </button>
-        </>
-      )}
-    </span>
-  )
-}
-
-function PageMark({ page }: { page: number | null | undefined }) {
+function PageMark({ page, failed }: { page: number | null | undefined; failed: boolean }) {
+  if (failed) return null
   if (page === undefined) return <span aria-hidden className="h-2.5 w-5 shrink-0 rounded bg-muted-foreground/20" />
   if (page === null)
     return (
-      <span className="shrink-0 text-[13px] font-medium whitespace-nowrap text-[#c2410c] dark:text-[#fb923c]">
+      <Mark kind="check" className="shrink-0 text-[14px]">
         <Trans>No page yet</Trans>
-      </span>
+      </Mark>
     )
-  return <span className="shrink-0 font-serif text-[15px] text-foreground tabular-nums">{page}</span>
+  return <span className="shrink-0 text-[14.5px] text-muted-foreground tabular-nums">{page}</span>
 }
 
-/** The title box of an entry being edited: Enter or leaving saves, Esc drops the typing (then closes). */
-function TitleInput({ value, locked, selectTitle, onCommit, onDone, className }: { value: string; locked: boolean; selectTitle?: boolean; onCommit: (title: string) => void; onDone: () => void; className?: string }) {
+/** The title of the selected entry: leaving it or Enter saves, Esc drops the typing, ↑ / ↓ go to the next entry. */
+function TitleInput({ value, locked, focus, onCommit, onStep, onTyping }: { value: string; locked: boolean; focus: OutlineRowProps["focus"]; onCommit: (title: string) => void; onStep: (delta: number) => void; onTyping: (typing: boolean) => void }) {
   const { t } = useLingui()
   const [draft, setDraft] = useState(value)
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    ref.current?.focus()
-    if (selectTitle) ref.current?.select()
-  }, [selectTitle])
+    if (!focus) return
+    ref.current?.focus({ preventScroll: true })
+    if (focus === "all") ref.current?.select()
+  }, [focus])
   useEffect(() => {
-    if (document.activeElement !== ref.current) setDraft(value)
+    setDraft(value)
+    onTyping(false)
+    // Only when the saved title changes.
   }, [value])
+  const type = (next: string) => {
+    setDraft(next)
+    onTyping(next !== value)
+  }
   const commit = () => {
     const next = draft.trim()
     if (next && next !== value) onCommit(next)
-    else setDraft(value)
+    else type(value)
   }
   return (
     <input
       ref={ref}
       value={draft}
       disabled={locked}
+      dir="auto"
       aria-label={t`Entry title`}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => type(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault()
           commit()
-        } else if (event.key === "Escape") {
+        } else if (event.key === "Escape" && draft !== value) {
           event.preventDefault()
           event.stopPropagation()
-          if (draft !== value) setDraft(value)
-          else onDone()
+          type(value)
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault()
+          commit()
+          onStep(event.key === "ArrowDown" ? 1 : -1)
         }
       }}
-      className={cn("min-w-0 bg-transparent font-serif text-[15.5px] text-foreground outline-none", className)}
+      className="h-[34px] min-w-0 flex-1 rounded-lg border border-foreground/25 bg-card px-2.5 text-[15px] text-foreground outline-none focus-visible:border-[color:var(--step-ink)] focus-visible:ring-1 focus-visible:ring-[color:var(--step-ink)]"
     />
   )
 }
 
+/** The save state, in a live region that stays mounted so its changes are said. */
+function SaveLine({ state, onRetry, onUndo }: { state: SaveState; onRetry: () => void; onUndo?: () => void }) {
+  let line: ReactNode = null
+  if (state === "failed")
+    line = (
+      <>
+        <TriangleAlert aria-hidden className="size-3.5 text-destructive" />
+        <span className="text-destructive">
+          <Trans>Not saved</Trans>
+        </span>
+        <button type="button" onClick={onRetry} className={cn(ACTION, "ml-1.5 text-foreground")}>
+          <Trans>Try again</Trans>
+        </button>
+      </>
+    )
+  else if (state === "saving") line = <Trans>Saving…</Trans>
+  else if (state === "saved")
+    line = (
+      <>
+        <Check aria-hidden className="size-3.5" />
+        <Trans>Saved</Trans>
+        {onUndo && (
+          <button type="button" onClick={onUndo} className={cn(ACTION, "ml-1.5 text-foreground")}>
+            <Trans>Undo</Trans>
+          </button>
+        )}
+      </>
+    )
+  return (
+    <span aria-live="polite" className="ml-auto flex items-center gap-1.5 pr-1 text-[13px] whitespace-nowrap text-muted-foreground">
+      {line}
+    </span>
+  )
+}
+
 /**
- * One entry of the Contents A outline (Design source 10839:4660): the title in the book's serif, indented by
- * level, a dotted leader and the page it opens on ("No page yet" when none). Clicking it opens it for editing
- * in place: the title, Outdent / Indent, "Saved · Undo" and ⋯ (Change page, Add entry below, Remove entry).
+ * One entry of the contents as readers see them: its title, indented by level, dots and the page it opens on. The
+ * selected one is edited in its place: the title, Change page, Outdent / Indent and ⋯.
  */
 export function OutlineRow(props: OutlineRowProps) {
-  const { entry, page, edited, editing, compact = false, locked } = props
+  const { entry, page, pagesFailed, selected, locked } = props
   const { t } = useLingui()
-  const indent = (entry.level - MIN_TOC_LEVEL) * (compact ? 18 : 28)
-  const strong = entry.level === MIN_TOC_LEVEL
-  const tools = (
-    <>
-      <button type="button" className={SMALL} disabled={locked || entry.level <= MIN_TOC_LEVEL} onClick={() => props.onShift(-1)}>
-        <IndentDecrease aria-hidden />
-        <Trans>Outdent</Trans>
-      </button>
-      <button type="button" className={SMALL} disabled={locked || entry.level >= MAX_TOC_LEVEL} onClick={() => props.onShift(1)}>
-        <IndentIncrease aria-hidden />
-        <Trans>Indent</Trans>
-      </button>
-    </>
-  )
-  const menu = (
-    <ActionMenu
-      trigger={<Ellipsis aria-hidden className="size-4" />}
-      triggerClassName={MORE}
-      triggerAriaLabel={t`More for ${entry.title}`}
-      triggerDisabled={locked}
-      items={[
-        { icon: Link2, label: <Trans>Change page</Trans>, onClick: props.onChangePage },
-        { icon: Plus, label: <Trans>Add entry below</Trans>, onClick: props.onAddBelow },
-        { separator: true },
-        { icon: Trash2, danger: true, label: <Trans>Remove entry</Trans>, onClick: props.onRemove },
-      ]}
-    />
-  )
-  const save = <SaveLine saved={props.saved} saving={props.saving} failed={props.failed} onRetry={props.onRetry} onUndo={props.onUndo} />
+  const [typing, setTyping] = useState(false)
+  const row = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (selected) row.current?.scrollIntoView({ block: "nearest" })
+    else setTyping(false)
+  }, [selected])
+  const indent = (entry.level - MIN_TOC_LEVEL) * INDENT
+  const top = entry.level === MIN_TOC_LEVEL
+  const gap = top && "mt-2.5 first:mt-0"
 
-  if (editing && compact)
+  if (selected && !locked)
     return (
-      <li data-entry={entry.id} className={cn(strong && "mt-3 first:mt-0")}>
-        <div className="flex flex-col gap-2 rounded-lg border border-[color:var(--chrome-hex)] p-2.5" style={{ marginLeft: indent }}>
-          <div className="flex items-center gap-2">
-            <TitleInput value={entry.title} locked={locked} selectTitle={props.selectTitle} onCommit={props.onTitle} onDone={props.onDone} className="h-9 flex-1 rounded-md border bg-card px-2.5" />
-            <PageMark page={page} />
-            {menu}
+      <li ref={row} data-entry={entry.id} aria-current="true" className={cn("scroll-mt-2", gap)}>
+        <div className={cn("my-1 flex flex-col gap-1.5 rounded-xl p-2.5", SELECTED)} style={{ marginLeft: indent }}>
+          <div className="flex items-center gap-2.5">
+            <TitleInput value={entry.title} locked={locked} focus={props.focus} onCommit={props.onTitle} onStep={props.onStep} onTyping={setTyping} />
+            <PageMark page={page} failed={pagesFailed} />
+            <ActionMenu
+              trigger={<Ellipsis aria-hidden className="size-4" />}
+              triggerClassName="grid size-8 shrink-0 place-items-center rounded-md text-foreground hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              triggerAriaLabel={t`More for ${entry.title}`}
+              items={[
+                { icon: Link2, label: <Trans>Change page</Trans>, onClick: props.onChangePage },
+                { icon: Plus, label: <Trans>Add entry below</Trans>, onClick: props.onAddBelow },
+                { separator: true },
+                { icon: Trash2, danger: true, label: <Trans>Remove entry</Trans>, onClick: props.onRemove },
+              ]}
+            />
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button type="button" className={cn(SMALL, "border-[color:var(--chrome-hex)] text-[color:var(--chrome-hex)]")} disabled={locked} onClick={props.onChangePage}>
+          <div className="flex flex-wrap items-center gap-1">
+            <button type="button" className={cn(TOOL_CLASSNAME, STEP_INK, "font-semibold")} onClick={props.onChangePage}>
               <Link2 aria-hidden />
               <Trans>Change page</Trans>
             </button>
-            {tools}
-            <span className="ml-auto">{save}</span>
+            <button type="button" className={TOOL_CLASSNAME} disabled={entry.level <= MIN_TOC_LEVEL} onClick={() => props.onShift(-1)}>
+              <IndentDecrease aria-hidden />
+              <Trans>Outdent</Trans>
+            </button>
+            <button type="button" className={TOOL_CLASSNAME} disabled={entry.level >= MAX_TOC_LEVEL} onClick={() => props.onShift(1)}>
+              <IndentIncrease aria-hidden />
+              <Trans>Indent</Trans>
+            </button>
+            <SaveLine state={typing ? undefined : props.save} onRetry={props.onRetry} onUndo={props.onUndo} />
           </div>
-        </div>
-      </li>
-    )
-
-  if (editing)
-    return (
-      <li data-entry={entry.id} className={cn(strong && "mt-4 first:mt-0")}>
-        <div className="flex h-11 items-center gap-2 rounded-lg border border-[color:var(--chrome-hex)] pr-2" style={{ paddingLeft: 12 + indent }}>
-          <TitleInput value={entry.title} locked={locked} selectTitle={props.selectTitle} onCommit={props.onTitle} onDone={props.onDone} className={cn("max-w-[45%] min-w-[8ch] shrink-0 [field-sizing:content]", strong && "font-semibold")} />
-          {tools}
-          {save}
-          <span aria-hidden className="h-2.5 min-w-6 flex-1 self-center border-b border-dotted border-muted-foreground/50" />
-          <PageMark page={page} />
-          {menu}
+          {typing && (
+            <p className="px-2 text-[13px] text-muted-foreground">
+              <Trans>Saves when you click away · Esc undoes typing</Trans>
+            </p>
+          )}
         </div>
       </li>
     )
 
   return (
-    <li data-entry={entry.id} className={cn(strong && (compact ? "mt-3 first:mt-0" : "mt-4 first:mt-0"))}>
+    <li ref={row} data-entry={entry.id} className={cn("scroll-mt-2", gap)}>
       <button
         type="button"
-        onClick={props.onEdit}
-        disabled={locked}
-        aria-label={page ? t`Edit ${entry.title}, page ${page}` : t`Edit ${entry.title}, no page yet`}
+        onClick={props.onSelect}
+        aria-current={selected ? "true" : undefined}
+        aria-label={page ? t`${entry.title}, page ${page}` : page === null && !pagesFailed ? t`${entry.title}, no page yet` : entry.title}
         className={cn(
-          "group flex w-full min-w-0 items-center gap-2 rounded-lg text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:hover:bg-transparent",
-          compact ? "h-8 pr-1.5" : "h-[38px] pr-[44px]",
+          "flex h-[37px] w-full min-w-0 items-center gap-2.5 rounded-lg pr-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none",
+          selected ? SELECTED : "hover:bg-muted/60",
         )}
-        style={{ paddingLeft: (compact ? 8 : 12) + indent }}
+        style={{ paddingLeft: 10 + indent }}
       >
-        <span className={cn("min-w-0 truncate font-serif text-foreground", compact ? "text-[14px]" : "text-[15.5px]", strong && "font-semibold")}>{entry.title}</span>
-        {edited && (
-          <span className="flex shrink-0 items-center gap-1 text-[12.5px] text-muted-foreground">
-            <PenLine aria-hidden className="size-3" />
-            {!compact && <Trans>Edited by you</Trans>}
-          </span>
-        )}
-        <span aria-hidden className={cn("h-2.5 min-w-6 flex-1 self-center", !compact && "border-b border-dotted border-muted-foreground/50")} />
-        <PageMark page={page} />
+        <span dir="auto" className={cn("min-w-0 truncate text-[15px] text-foreground", top && "font-bold")}>
+          {entry.title}
+        </span>
+        <span aria-hidden className="h-2.5 min-w-6 flex-1 self-center border-b border-dotted border-muted-foreground/60" />
+        <PageMark page={page} failed={pagesFailed} />
       </button>
     </li>
   )

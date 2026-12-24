@@ -1,15 +1,14 @@
 import type { TocEntry, TocSection } from "@/api/client"
 
-export type ContentsChip = "edited" | "nopage"
+export type ContentsChip = "nopage"
 
-/** The entries the outline shows: a chip keeps only edited entries or entries with no page; the search looks in titles. */
+/** The entries the outline shows: the chip keeps only entries with no page; the search looks in titles. */
 export function visibleEntries(
   entries: readonly TocEntry[],
-  { chip, search, isEdited, hasPage }: { chip: ContentsChip | null; search: string; isEdited: (entry: TocEntry) => boolean; hasPage: (entry: TocEntry) => boolean },
+  { chip, search, hasPage }: { chip: ContentsChip | null; search: string; hasPage: (entry: TocEntry) => boolean },
 ): TocEntry[] {
   const needle = search.trim().toLocaleLowerCase()
   return entries.filter((entry) => {
-    if (chip === "edited" && !isEdited(entry)) return false
     if (chip === "nopage" && hasPage(entry)) return false
     return !needle || entry.title.toLocaleLowerCase().includes(needle)
   })

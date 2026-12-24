@@ -3,12 +3,12 @@ import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 
-const state = vi.hoisted(() => ({ stages: [] as string[], loading: false, isRunning: false, rerun: vi.fn(), keep: vi.fn(), off: false }))
+const state = vi.hoisted(() => ({ stages: [] as string[], loading: false, isRunning: false, rerun: vi.fn(), keep: vi.fn(), off: false, consent: null as null | { accept: () => void; cancel: () => void } }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: ReactNode }) => <>{children}</>, useLingui: () => ({ t: (parts: TemplateStringsArray) => parts.join("") }) }))
 vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ sourceUpdateStages: state.stages, isStatusLoading: state.loading, isRunning: state.isRunning }) }))
 vi.mock("@/hooks/use-stage-attention-collapse", () => ({ useStageAttentionCollapsed: () => [false, () => {}] }))
 vi.mock("@/components/pipeline/components/use-source-generation", () => ({
-  useSourceGeneration: () => ({ isPending: false, error: null, runKeep: state.keep, keepDisabled: state.off, rerun: state.rerun, rerunDisabled: state.off, confirmation: { notice: null, dialog: null }, hasProvider: true, hasUnsavedChanges: false }),
+  useSourceGeneration: () => ({ isPending: false, error: null, runKeep: state.keep, keepDisabled: state.off, rerun: state.rerun, rerunDisabled: state.off, confirmation: { notice: null, dialog: <p>its dialog</p>, consent: state.consent }, hasProvider: true, hasUnsavedChanges: false }),
 }))
 const { StepLine } = await import("./StepLine")
 
@@ -17,7 +17,7 @@ const line = (more = {}) => <StepLine label="book" stage="glossary" running={fal
 const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement
 
 beforeEach(() => {
-  Object.assign(state, { stages: [], loading: false, isRunning: false, off: false })
+  Object.assign(state, { stages: [], loading: false, isRunning: false, off: false, consent: null })
   state.rerun.mockClear()
   state.keep.mockClear()
 })
@@ -68,4 +68,21 @@ it("asks first when the step has a question", () => {
   fireEvent.click(button("Find again"))
   fireEvent.click(button("Write 3 again"))
   expect(state.rerun).toHaveBeenCalledOnce()
+})
+
+it("asks the run's own question in its place, and not in the run's dialog", () => {
+  state.stages = ["glossary"]
+  const question = { title: "Build again?", body: "This replaces your list.", confirm: "Build it", fromRun: true }
+  const { rerender } = render(line({ question }))
+  fireEvent.click(button("Find again"))
+  expect(state.rerun).toHaveBeenCalledOnce()
+  expect(screen.queryByRole("group")).toBeNull()
+  state.consent = { accept: vi.fn(), cancel: vi.fn() }
+  state.off = true
+  rerender(line({ question }))
+  expect(screen.queryByText("its dialog")).toBeNull()
+  fireEvent.click(button("Build it"))
+  expect(state.consent.accept).toHaveBeenCalledOnce()
+  fireEvent.click(button("Cancel"))
+  expect(state.consent.cancel).toHaveBeenCalledOnce()
 })

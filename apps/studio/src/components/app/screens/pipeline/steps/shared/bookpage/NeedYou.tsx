@@ -225,7 +225,7 @@ export function NeedYou({
         ) : (
           <ul ref={list} onKeyDown={onArrow} style={{ "--place": `${Math.max(...rows.map((row) => row.place.length), 7)}ch` } as React.CSSProperties} className="-mx-0.5 min-h-0 overflow-y-auto overscroll-contain px-0.5 pb-1 [scrollbar-width:thin]">
             {rows.map((row) => (
-              <Row key={row.key} row={row} selected={row.key === selectedKey} tabbable={row.key === tabKey} onPick={pickRow} />
+              <NeedRow key={row.key} row={row} selected={row.key === selectedKey} tabbable={row.key === tabKey} onPick={pickRow} />
             ))}
           </ul>
         )}
@@ -236,7 +236,7 @@ export function NeedYou({
 }
 
 /** Its own component, so picking a text redraws two lines and not a whole book's. */
-const Row = memo(function Row({ row, selected, tabbable, onPick }: { row: NeedYouRow; selected: boolean; tabbable: boolean; onPick: (key: string) => void }) {
+export const NeedRow = memo(function NeedRow({ row, selected, tabbable, onPick }: { row: NeedYouRow; selected: boolean; tabbable: boolean; onPick: (key: string) => void }) {
   return (
     <li data-need={row.key} className="[contain-intrinsic-size:auto_34px] [content-visibility:auto]">
       <button

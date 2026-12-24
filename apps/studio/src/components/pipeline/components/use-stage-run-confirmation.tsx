@@ -154,6 +154,14 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
       {protectedStage && <Button variant="outline" size="sm" disabled={loading || busy} onClick={() => { setError(null); void status.refetch() }}><Trans>Retry</Trans></Button>}
     </div>}
   </>
+  const accept = () => {
+    if (!isCurrent() || snapshot?.scope !== scope) return
+    const replace = work.length > 0 && (stage === "toc" || replaceManual)
+    if (replace && replacementUnavailable) return
+    finish({ replaceManual: replace, protectedReplacements: replace ? work.map(({ pageNumber: _pageNumber, ...record }) => record) : [] })
+  }
+  /** The open question, for a screen that asks it in its own place instead of showing `dialog`. */
+  const consent = snapshot?.scope === scope ? { accept, cancel: () => finish(null) } : null
   const dialog = <CascadeResetDialog
     open={snapshot?.scope === scope}
     onOpenChange={open => { if (!open) finish(null) }}
@@ -166,12 +174,7 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
     confirmLabel={confirmLabel ?? <Trans>Re-run</Trans>}
     confirmColorClass={colorClass}
     confirmDisabledReason={!available ? t`Please wait for the current operation to finish` : undefined}
-    onConfirm={() => {
-      if (!isCurrent() || snapshot?.scope !== scope) return
-      const replace = work.length > 0 && (stage === "toc" || replaceManual)
-      if (replace && replacementUnavailable) return
-      finish({ replaceManual: replace, protectedReplacements: replace ? work.map(({ pageNumber: _pageNumber, ...record }) => record) : [] })
-    }}
+    onConfirm={accept}
   >
     {snapshot?.settingsSaved && <p className="text-sm"><Trans>Settings were saved. Review replacement again using the updated configuration and page window.</Trans></p>}
     {work.length > 0 && (stage === "toc"
@@ -184,5 +187,5 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
         <label className="flex gap-2"><input type="checkbox" checked={replaceManual} disabled={replacementUnavailable} onChange={event => setReplaceManual(event.target.checked)} /><Trans>Replace these pages and reset their Storyboard</Trans></label>
       </div>)}
   </CascadeResetDialog>
-  return { requestRun, disabledReason, notice, dialog, busy, error }
+  return { requestRun, disabledReason, notice, dialog, consent, busy, error }
 }

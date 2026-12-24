@@ -278,7 +278,8 @@ function Section({
   )
 }
 
-const SELECTED_FRAME = "border-[2.5px] border-[color:var(--step-ink-on-paper)] bg-[color-mix(in_oklab,var(--chrome-hex)_12%,transparent)]"
+// The white edge shows it over a heading on a coloured band.
+const SELECTED_FRAME = "shadow-[0_0_0_1.5px_rgb(255_255_255/0.9)] border-[2.5px] border-[color:var(--step-ink-on-paper)] bg-[color-mix(in_oklab,var(--chrome-hex)_12%,transparent)]"
 // On the book's own paper, which stays light in the dark theme.
 const ATTENTION_FRAME = "border-[1.5px] border-[#e2a15e]"
 const PLAIN_FRAME = "border-[1.5px] border-black/35"

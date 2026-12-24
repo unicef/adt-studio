@@ -232,8 +232,16 @@ msgid "{0, plural, one {# decorative image} other {# decorative images}}"
 msgstr "{0, plural, one {# декоративне зображення} few {# декоративні зображення} many {# декоративних зображень} other {# декоративні зображення}}"
 
 #. placeholder {0}: entries.length
+msgid "{0, plural, one {# entry has no page} other {# entries have no page}}"
+msgstr "{0, plural, one {# пункт не має сторінки} few {# пункти не мають сторінки} many {# пунктів не мають сторінки} other {# пункту не мають сторінки}}"
+
+#. placeholder {0}: here.length
+msgid "{0, plural, one {# entry opens here} other {# entries open here}}"
+msgstr "{0, plural, one {# пункт відкривається тут} few {# пункти відкриваються тут} many {# пунктів відкриваються тут} other {# пункту відкриваються тут}}"
+
 #. placeholder {0}: list.length
 #. placeholder {0}: realEntries.length
+#. placeholder {0}: shown.length
 msgid "{0, plural, one {# entry} other {# entries}}"
 msgstr "{0, plural, one {# пункт} few {# пункти} many {# пунктів} other {# пункти}}"
 
@@ -1135,6 +1143,14 @@ msgstr "{0} без аудіо"
 #. placeholder {0}: words(heroText)
 msgid "{0} words"
 msgstr "Слів: {0}"
+
+#. placeholder {0}: entry.title
+msgid "{0}, no page yet"
+msgstr "{0}, сторінки ще немає"
+
+#. placeholder {0}: entry.title
+msgid "{0}, page {page}"
+msgstr "{0}, сторінка {page}"
 
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
@@ -5191,9 +5207,6 @@ msgstr "Назад на головну"
 msgid "Back to library"
 msgstr "Назад до бібліотеки"
 
-msgid "Back to outline"
-msgstr "Назад до структури"
-
 msgid "Back to page"
 msgstr "Назад до сторінки"
 
@@ -5730,6 +5743,9 @@ msgstr "Створити один набір варіантів на спіль�
 msgid "Build table of contents"
 msgstr "Створити зміст"
 
+msgid "Build the contents again?"
+msgstr "Створити зміст знову?"
+
 msgid "Build the preview again"
 msgstr "Створити перегляд знову"
 
@@ -5741,6 +5757,12 @@ msgstr "Створити зміст"
 
 msgid "Building"
 msgstr "Створення"
+
+msgid "Building again makes a new list. Keep as is accepts this one for the book as it is now."
+msgstr "«Створити знову» робить новий список. «Залишити як є» приймає цей для книги в її теперішньому стані."
+
+msgid "Building again replaces the whole list, with your changes. Keep as is accepts this one for the book as it is now."
+msgstr "«Створити знову» замінює весь список, зокрема ваші зміни. «Залишити як є» приймає цей для книги в її теперішньому стані."
 
 #. placeholder {0}: page.pageNumber
 #~ msgid "Building page {0}"
@@ -5763,6 +5785,9 @@ msgstr "Створення книги…"
 
 msgid "Building the contents"
 msgstr "Створення змісту"
+
+msgid "Building the contents again…"
+msgstr "Зміст створюється знову…"
 
 msgid "Building the preview"
 msgstr "Створення перегляду"
@@ -7345,6 +7370,9 @@ msgstr "Не вдалося завантажити цю сторінку"
 msgid "Couldn't load versions."
 msgstr "Не вдалося завантажити версії."
 
+msgid "Couldn't load where the entries open"
+msgstr "Не вдалося завантажити, де відкриваються пункти"
+
 msgid "Couldn't make audio"
 msgstr "Не вдалося створити аудіо"
 
@@ -8716,14 +8744,6 @@ msgstr "Редагувати"
 msgid "Edit {0}"
 msgstr "Редагувати «{0}»"
 
-#. placeholder {0}: entry.title
-msgid "Edit {0}, no page yet"
-msgstr "Редагувати «{0}», сторінки ще немає"
-
-#. placeholder {0}: entry.title
-msgid "Edit {0}, page {page}"
-msgstr "Редагувати «{0}», сторінка {page}"
-
 msgid "Edit {ariaLabel}"
 msgstr "Редагувати {ariaLabel}"
 
@@ -9067,8 +9087,8 @@ msgstr "Пункти згенеровано за допомогою ШІ. Мож
 msgid "entry"
 msgstr "пункт"
 
-#~ msgid "Entry"
-#~ msgstr "Пункт"
+msgid "Entry"
+msgstr "Пункт"
 
 #. placeholder {0}: declaration.entryStylesheet
 #. placeholder {1}: declaration.sourceOrdinal
@@ -10223,6 +10243,9 @@ msgstr "з {pageInText} · {0}"
 
 msgid "From a single PDF, every edition gains the ways different readers need to reach it."
 msgstr "З одного PDF кожне видання отримує всі формати, яких потребують різні читачі."
+
+msgid "From an older version"
+msgstr "Зі старішої версії"
 
 msgid "From an older version, kept"
 msgstr "Зі старішої версії, збережено"
@@ -14228,6 +14251,9 @@ msgstr "Далі"
 msgid "Next comment"
 msgstr "Наступний коментар"
 
+msgid "Next entry"
+msgstr "Наступний пункт"
+
 msgid "Next image"
 msgstr "Наступне зображення"
 
@@ -15839,6 +15865,9 @@ msgstr "Один із файлів у ньому пошкоджено, тому 
 msgid "One or more pictures, no text to read."
 msgstr "Одне чи кілька зображень, без тексту для читання."
 
+msgid "One page"
+msgstr "Одна сторінка"
+
 msgid "One part per page"
 msgstr "Одна частина на сторінку"
 
@@ -17048,6 +17077,9 @@ msgstr "Посторінковий режим"
 msgid "Page navigation"
 msgstr "Навігація сторінками"
 
+msgid "Page not known"
+msgstr "Сторінка невідома"
+
 msgid "Page number"
 msgstr "Номер сторінки"
 
@@ -17659,9 +17691,12 @@ msgstr "Вибрати макет"
 #~ msgid "Pick the models this book uses instead of the app-wide defaults."
 #~ msgstr "Виберіть моделі, які ця книга використовує замість типових для всього застосунку."
 
-#. placeholder {0}: editingEntry.title
-msgid "Pick the page “{0}” opens on."
-msgstr "Виберіть сторінку, на якій відкривається «{0}»."
+#. placeholder {0}: selected.title
+msgid "Pick the page <0>{0}</0> opens on."
+msgstr "Виберіть сторінку, на якій відкривається <0>{0}</0>."
+
+msgid "Pick the page it opens on."
+msgstr "Виберіть сторінку, на якій він відкривається."
 
 msgid "Pick the reading level for the descriptions."
 msgstr "Виберіть рівень читання для описів."
@@ -18149,6 +18184,9 @@ msgstr "Назад"
 
 msgid "Previous comment"
 msgstr "Попередній коментар"
+
+msgid "Previous entry"
+msgstr "Попередній пункт"
 
 msgid "Previous image"
 msgstr "Попереднє зображення"
@@ -21861,6 +21899,9 @@ msgstr "Показати всі зображення на цій сторінц�
 msgid "Show every page"
 msgstr "Показати кожну сторінку"
 
+msgid "Show every page with the entries that open there"
+msgstr "Показати всі сторінки з пунктами, що там відкриваються"
+
 msgid "Show extras"
 msgstr "Показати додатки"
 
@@ -21965,6 +22006,9 @@ msgstr "Показати ліву панель"
 
 msgid "Show the page list"
 msgstr "Показати список сторінок"
+
+msgid "Show the page the entry opens on"
+msgstr "Показати сторінку, на якій відкривається пункт"
 
 msgid "Show the pictures"
 msgstr "Показати зображення"
@@ -23942,6 +23986,9 @@ msgstr "Панель книги суцільна; панель додатків 
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "Книга змінилася після перевірки. Перевірте її історію ще раз і перегляньте версії, яких це стосується, перш ніж підтверджувати відновлення."
 
+msgid "The book changed after these contents were built"
+msgstr "Книга змінилася після створення цього змісту"
+
 msgid "The book changed after these quizzes were written"
 msgstr "Книга змінилася після написання цих тестів"
 
@@ -24894,6 +24941,9 @@ msgstr "титульна сторінка"
 msgid "The title, authors and summary are being read from the book. They show in Book info when this finishes."
 msgstr "Назва, автори й короткий виклад зчитуються з книги. Вони з'являться у «Відомостях про книгу», коли це завершиться."
 
+msgid "The titles are all here. Try again to see their pages."
+msgstr "Усі заголовки тут. Спробуйте ще раз, щоб побачити їхні сторінки."
+
 msgid "The TOC lists the typed sections placed by Storyboard. Finish Storyboard before running this stage."
 msgstr "У змісті перелічено типізовані секції, які розміщує етап «Розкадрування». Завершіть «Розкадрування», перш ніж запускати цей етап."
 
@@ -25081,6 +25131,9 @@ msgstr "Це стосується кожної мови, яка використ
 msgid "These clips come from the quizzes and the glossary, so there is no book page to show."
 msgstr "Ці кліпи з вікторин і глосарію, тому сторінки книги для показу немає."
 
+msgid "These contents stay here until the new ones are saved. Editing is paused until it finishes."
+msgstr "Цей зміст залишається тут, доки не збережеться новий. Редагування призупинено до завершення."
+
 msgid "These edits haven't been applied yet. Leave and they'll be lost — or save and re-run to apply them. The run continues in the background while you keep working."
 msgstr "Ці правки ще не застосовано. Якщо вийти, їх буде втрачено; щоб застосувати їх, збережіть і запустіть знову. Запуск триватиме у фоновому режимі, поки ви працюєте далі."
 
@@ -25130,8 +25183,8 @@ msgstr "Ці етапи необов'язкові. Вони не залежат�
 msgid "These texts come from the quizzes and the glossary, so there is no book page to show."
 msgstr "Ці тексти з вікторин і глосарію, тому сторінки книги для показу немає."
 
-msgid "These titles become the book's menu. Click one to rename it or change its level. Show pages to see where each one opens and to point it at another page. Every change saves on its own as a new version."
-msgstr "Ці заголовки стають меню книги. Клацніть один, щоб перейменувати його або змінити його рівень. Покажіть сторінки, щоб побачити, де відкривається кожен, і спрямувати його на іншу сторінку. Кожна зміна зберігається сама як нова версія."
+msgid "These titles become the book's menu. Click one to rename it, change its level or see where it opens, and use Change page to point it at another page. Every change saves on its own as a new version."
+msgstr "Ці заголовки стають меню книги. Натисніть на заголовок, щоб перейменувати його, змінити рівень або побачити, де він відкривається, а «Змінити сторінку» спрямує його на іншу сторінку. Кожна зміна зберігається сама як нова версія."
 
 msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Saving creates a new version, so you can always go back."
 msgstr "Ці заголовки стають навігаційним меню книги. Перейменуйте їх, змініть рівень, пов'яжіть кожен із секцією або додайте власні. Збереження створює нову версію, тож завжди можна повернутися."
@@ -25344,6 +25397,9 @@ msgstr "Це підключення ще недоступне."
 
 msgid "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 msgstr "Цей текст для легкого читання спільний для кількох секцій. Якщо його зберегти, оновляться всі секції, що на нього посилаються, зокрема й ті, що поза поточним фільтром."
+
+msgid "This entry doesn't open anywhere yet"
+msgstr "Цей пункт ще ніде не відкривається"
 
 msgid "This entry has no speakable text, so no audio was generated and no request was sent to the provider."
 msgstr "У цьому записі немає тексту для озвучення, тому аудіо не згенеровано й запит постачальнику не надіслано."
@@ -25672,6 +25728,9 @@ msgstr "Це замінить текст нижче й оновить те, що
 
 msgid "This replaces the texts below and updates what was made from them, such as their audio."
 msgstr "Це замінить тексти нижче й оновить те, що з них створено, наприклад аудіо."
+
+msgid "This replaces the whole list, with your changes. The list you have now stays in the versions."
+msgstr "Це замінить увесь список, зокрема ваші зміни. Теперішній список залишиться у версіях."
 
 msgid "This restores the default fallback font across every page and clears per-element font overrides and the book-wide font selection. Attached fonts stay in the list. Rollback is available per page from version history."
 msgstr "На всіх сторінках буде відновлено типовий резервний шрифт, а шрифти, задані для окремих елементів, і шрифт, вибраний для всієї книги, буде скинуто. Додані шрифти залишаться в списку. Попередню версію кожної сторінки можна відновити з історії версій."
@@ -28095,9 +28154,6 @@ msgstr "Ви не додали жодного слова."
 
 msgid "You haven't changed any description yet."
 msgstr "Ви ще не змінили жодного опису."
-
-msgid "You haven't changed any entry yet."
-msgstr "Ви ще не змінили жодного запису."
 
 msgid "You haven't changed any question yet."
 msgstr "Ви ще не змінили жодного запитання."

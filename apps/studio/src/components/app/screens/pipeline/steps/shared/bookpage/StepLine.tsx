@@ -27,6 +27,8 @@ export interface StepLineQuestion {
   title: string
   body: string
   confirm: string
+  /** The run itself knows whether to ask (Contents: only when it would replace the person's list); asked here instead of in its dialog. */
+  fromRun?: boolean
 }
 
 interface StepLineProps {
@@ -71,8 +73,10 @@ function StaleLine({ label, stage, copy, question }: { label: string; stage: Sta
   const { runKeep, keepDisabled, isPending, error, rerun, rerunDisabled, confirmation, hasProvider, hasUnsavedChanges } = useSourceGeneration(label, stage, false)
   const [confirming, setConfirming] = useState(false)
   const againButton = useRef<HTMLButtonElement>(null)
-  const asking = confirming && question !== null
+  const consent = question?.fromRun ? confirmation.consent : null
+  const asking = question !== null && (question.fromRun ? consent !== null : confirming)
   const cancel = () => {
+    if (consent) consent.cancel()
     setConfirming(false)
     // The button is off while the question is open.
     requestAnimationFrame(() => againButton.current?.focus())
@@ -94,7 +98,7 @@ function StaleLine({ label, stage, copy, question }: { label: string; stage: Sta
         open={asking || undefined}
         actions={
           <>
-            <Button ref={againButton} size="sm" variant="outline" className={LINE_BUTTON} disabled={rerunDisabled || asking} onClick={() => (question ? setConfirming(true) : rerun())}>
+            <Button ref={againButton} size="sm" variant="outline" className={LINE_BUTTON} disabled={rerunDisabled || asking} onClick={() => (question && !question.fromRun ? setConfirming(true) : rerun())}>
               {copy.again}
             </Button>
             <Button size="sm" variant="ghost" className={LINE_BUTTON} disabled={keepDisabled || asking} onClick={runKeep}>
@@ -122,8 +126,9 @@ function StaleLine({ label, stage, copy, question }: { label: string; stage: Sta
                     type="button"
                     autoFocus
                     className={FILLED}
-                    disabled={rerunDisabled}
+                    disabled={consent === null && rerunDisabled}
                     onClick={() => {
+                      if (consent) return consent.accept()
                       setConfirming(false)
                       rerun()
                     }}
@@ -143,7 +148,7 @@ function StaleLine({ label, stage, copy, question }: { label: string; stage: Sta
           </>
         }
       />
-      {confirmation.dialog}
+      {!question?.fromRun && confirmation.dialog}
     </>
   )
 }

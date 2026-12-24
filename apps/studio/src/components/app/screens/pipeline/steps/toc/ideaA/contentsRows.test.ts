@@ -19,11 +19,9 @@ describe("contents rows", () => {
     expect(entryPageNumber(entries[0], null)).toBeUndefined()
   })
   it("filters by chip and search", () => {
-    const isEdited = (e: TocEntry) => e.id === "b"
-    expect(visibleEntries(entries, { chip: null, search: "", isEdited, hasPage }).length).toBe(4)
-    expect(visibleEntries(entries, { chip: "edited", search: "", isEdited, hasPage }).map((e) => e.id)).toEqual(["b"])
-    expect(visibleEntries(entries, { chip: "nopage", search: "", isEdited, hasPage }).map((e) => e.id)).toEqual(["c", "d"])
-    expect(visibleEntries(entries, { chip: null, search: "estudante", isEdited, hasPage }).map((e) => e.id)).toEqual(["a", "b"])
+    expect(visibleEntries(entries, { chip: null, search: "", hasPage }).length).toBe(4)
+    expect(visibleEntries(entries, { chip: "nopage", search: "", hasPage }).map((e) => e.id)).toEqual(["c", "d"])
+    expect(visibleEntries(entries, { chip: null, search: "estudante", hasPage }).map((e) => e.id)).toEqual(["a", "b"])
   })
   it("points an entry at a page's first section", () => {
     const sections = [...sectionPages].map(([sectionId, pageNumber]) => ({ sectionId, pageNumber, href: "", title: "" }))

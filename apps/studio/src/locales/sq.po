@@ -233,8 +233,16 @@ msgid "{0, plural, one {# decorative image} other {# decorative images}}"
 msgstr "{0, plural, one {# imazh dekorativ} other {# imazhe dekorative}}"
 
 #. placeholder {0}: entries.length
+msgid "{0, plural, one {# entry has no page} other {# entries have no page}}"
+msgstr "{0, plural, one {# hyrje nuk ka faqe} other {# hyrje nuk kanë faqe}}"
+
+#. placeholder {0}: here.length
+msgid "{0, plural, one {# entry opens here} other {# entries open here}}"
+msgstr "{0, plural, one {# hyrje hapet këtu} other {# hyrje hapen këtu}}"
+
 #. placeholder {0}: list.length
 #. placeholder {0}: realEntries.length
+#. placeholder {0}: shown.length
 msgid "{0, plural, one {# entry} other {# entries}}"
 msgstr "{0, plural, one {# hyrje} other {# hyrje}}"
 
@@ -1136,6 +1144,14 @@ msgstr "{0} pa audio"
 #. placeholder {0}: words(heroText)
 msgid "{0} words"
 msgstr "{0} fjalë"
+
+#. placeholder {0}: entry.title
+msgid "{0}, no page yet"
+msgstr "{0}, ende pa faqe"
+
+#. placeholder {0}: entry.title
+msgid "{0}, page {page}"
+msgstr "{0}, faqja {page}"
 
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
@@ -5192,9 +5208,6 @@ msgstr "Kthehu në shtëpi"
 msgid "Back to library"
 msgstr "Kthehu te biblioteka"
 
-msgid "Back to outline"
-msgstr "Kthehu te përmbajtja"
-
 msgid "Back to page"
 msgstr "Kthehu te faqja"
 
@@ -5731,6 +5744,9 @@ msgstr "Ndërto një set variantesh mbi pjesët e përbashkëta të hapave, apli
 msgid "Build table of contents"
 msgstr "Krijo tabelën e përmbajtjes"
 
+msgid "Build the contents again?"
+msgstr "Të ndërtohet sërish përmbajtja?"
+
 msgid "Build the preview again"
 msgstr "Ndërto sërish pamjen paraprake"
 
@@ -5742,6 +5758,12 @@ msgstr "Ndërto tabelën e përmbajtjes"
 
 msgid "Building"
 msgstr "Po ndërtohet"
+
+msgid "Building again makes a new list. Keep as is accepts this one for the book as it is now."
+msgstr "Ndërtimi sërish krijon një listë të re. Mbaje siç është e pranon këtë për librin siç është tani."
+
+msgid "Building again replaces the whole list, with your changes. Keep as is accepts this one for the book as it is now."
+msgstr "Ndërtimi sërish zëvendëson gjithë listën, përfshirë ndryshimet e tua. Mbaje siç është e pranon këtë për librin siç është tani."
 
 #. placeholder {0}: page.pageNumber
 #~ msgid "Building page {0}"
@@ -5764,6 +5786,9 @@ msgstr "Po ndërtohet libri…"
 
 msgid "Building the contents"
 msgstr "Ndërtimi i përmbajtjes"
+
+msgid "Building the contents again…"
+msgstr "Përmbajtja po ndërtohet sërish…"
 
 msgid "Building the preview"
 msgstr "Po ndërtohet pamja paraprake"
@@ -7346,6 +7371,9 @@ msgstr "Kjo faqe nuk u ngarkua"
 msgid "Couldn't load versions."
 msgstr "Nuk u ngarkuan dot versionet."
 
+msgid "Couldn't load where the entries open"
+msgstr "Nuk u ngarkua dot se ku hapen hyrjet"
+
 msgid "Couldn't make audio"
 msgstr "Audioja nuk u krijua dot"
 
@@ -8717,14 +8745,6 @@ msgstr "Redakto"
 msgid "Edit {0}"
 msgstr "Redakto {0}"
 
-#. placeholder {0}: entry.title
-msgid "Edit {0}, no page yet"
-msgstr "Ndrysho {0}, ende pa faqe"
-
-#. placeholder {0}: entry.title
-msgid "Edit {0}, page {page}"
-msgstr "Ndrysho {0}, faqja {page}"
-
 msgid "Edit {ariaLabel}"
 msgstr "Redakto {ariaLabel}"
 
@@ -9068,8 +9088,8 @@ msgstr "Hyrjet u gjeneruan nga AI. Redaktoni një titull, ndryshoni nivelin e dh
 msgid "entry"
 msgstr "hyrje"
 
-#~ msgid "Entry"
-#~ msgstr "Hyrje"
+msgid "Entry"
+msgstr "Hyrje"
 
 #. placeholder {0}: declaration.entryStylesheet
 #. placeholder {1}: declaration.sourceOrdinal
@@ -10224,6 +10244,9 @@ msgstr "nga {pageInText} · {0}"
 
 msgid "From a single PDF, every edition gains the ways different readers need to reach it."
 msgstr "Nga një PDF i vetëm, çdo botim fiton mënyrat që lexuesit e ndryshëm kanë nevojë për ta arritur atë."
+
+msgid "From an older version"
+msgstr "Nga një version më i vjetër"
 
 msgid "From an older version, kept"
 msgstr "Nga një version më i vjetër, i ruajtur"
@@ -14229,6 +14252,9 @@ msgstr "Tjetër"
 msgid "Next comment"
 msgstr "Komenti tjetër"
 
+msgid "Next entry"
+msgstr "Hyrja tjetër"
+
 msgid "Next image"
 msgstr "Imazhi tjetër"
 
@@ -15840,6 +15866,9 @@ msgstr "Një nga skedarët e tij është i dëmtuar, ndaj ADT Studio ndaloi së 
 msgid "One or more pictures, no text to read."
 msgstr "Një ose më shumë figura, pa tekst për t'u lexuar."
 
+msgid "One page"
+msgstr "Një faqe"
+
 msgid "One part per page"
 msgstr "Një pjesë për faqe"
 
@@ -17049,6 +17078,9 @@ msgstr "Modaliteti i Faqes"
 msgid "Page navigation"
 msgstr "Navigimi i faqeve"
 
+msgid "Page not known"
+msgstr "Faqja nuk dihet"
+
 msgid "Page number"
 msgstr "Numri i faqes"
 
@@ -17660,9 +17692,12 @@ msgstr "Zgjidh paraqitjen"
 #~ msgid "Pick the models this book uses instead of the app-wide defaults."
 #~ msgstr "Zgjidhni modelet që përdor ky libër në vend të parazgjedhjeve të aplikacionit."
 
-#. placeholder {0}: editingEntry.title
-msgid "Pick the page “{0}” opens on."
-msgstr "Zgjidh faqen ku hapet “{0}”."
+#. placeholder {0}: selected.title
+msgid "Pick the page <0>{0}</0> opens on."
+msgstr "Zgjidh faqen ku hapet <0>{0}</0>."
+
+msgid "Pick the page it opens on."
+msgstr "Zgjidh faqen ku hapet."
 
 msgid "Pick the reading level for the descriptions."
 msgstr "Zgjidhni nivelin e leximit për përshkrimet."
@@ -18150,6 +18185,9 @@ msgstr "Mëparshëm"
 
 msgid "Previous comment"
 msgstr "Komenti i mëparshëm"
+
+msgid "Previous entry"
+msgstr "Hyrja e mëparshme"
 
 msgid "Previous image"
 msgstr "Imazhi i mëparshëm"
@@ -21862,6 +21900,9 @@ msgstr "Shfaq çdo imazh në këtë faqe"
 msgid "Show every page"
 msgstr "Shfaq çdo faqe"
 
+msgid "Show every page with the entries that open there"
+msgstr "Shfaq çdo faqe me hyrjet që hapen aty"
+
 msgid "Show extras"
 msgstr "Shfaq ekstrat"
 
@@ -21966,6 +22007,9 @@ msgstr "Shfaq panelin majtas"
 
 msgid "Show the page list"
 msgstr "Shfaq listën e faqeve"
+
+msgid "Show the page the entry opens on"
+msgstr "Shfaq faqen ku hapet hyrja"
 
 msgid "Show the pictures"
 msgstr "Shfaq figurat"
@@ -23943,6 +23987,9 @@ msgstr "Shiriti i librit është i plotë; shiriti i ekstrave është më i leht
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "Libri ndryshoi pas inspektimit. Inspektoni përsëri historikun dhe shqyrtoni versionet e prekura para se të konfirmoni rikuperimin."
 
+msgid "The book changed after these contents were built"
+msgstr "Libri ndryshoi pasi u ndërtua kjo përmbajtje"
+
 msgid "The book changed after these quizzes were written"
 msgstr "Libri ndryshoi pasi u shkruan këto kuize"
 
@@ -24895,6 +24942,9 @@ msgstr "faqja e titullit"
 msgid "The title, authors and summary are being read from the book. They show in Book info when this finishes."
 msgstr "Titulli, autorët dhe përmbledhja po lexohen nga libri. Shfaqen te Informacioni i librit kur kjo të përfundojë."
 
+msgid "The titles are all here. Try again to see their pages."
+msgstr "Titujt janë të gjithë këtu. Provo sërish për të parë faqet e tyre."
+
 msgid "The TOC lists the typed sections placed by Storyboard. Finish Storyboard before running this stage."
 msgstr "TOC liston seksionet e shtypura të vendosura nga Storyboard. Përfundo Storyboard para se të ekzekutosh këtë fazë."
 
@@ -25082,6 +25132,9 @@ msgstr "Këto zbatohen për çdo gjuhë që përdor shërbimin. Ndryshimi i tyre
 msgid "These clips come from the quizzes and the glossary, so there is no book page to show."
 msgstr "Këto klipe vijnë nga kuizet dhe fjalorthi, ndaj nuk ka faqe libri për të shfaqur."
 
+msgid "These contents stay here until the new ones are saved. Editing is paused until it finishes."
+msgstr "Kjo përmbajtje mbetet këtu derisa të ruhet e reja. Redaktimi është në pauzë derisa të përfundojë."
+
 msgid "These edits haven't been applied yet. Leave and they'll be lost — or save and re-run to apply them. The run continues in the background while you keep working."
 msgstr "Këto ndryshime nuk janë zbatuar ende. Nëse del, do të humbasin — ose ruaji dhe ri-ekzekuto për t'i zbatuar. Ekzekutimi vazhdon në sfond ndërsa ti punon."
 
@@ -25131,8 +25184,8 @@ msgstr "Këto faza janë opsionale. Ato nuk varen nga njëra-tjetra — ekzekuto
 msgid "These texts come from the quizzes and the glossary, so there is no book page to show."
 msgstr "Këto tekste vijnë nga kuizet dhe fjalorthi, ndaj nuk ka faqe libri për të shfaqur."
 
-msgid "These titles become the book's menu. Click one to rename it or change its level. Show pages to see where each one opens and to point it at another page. Every change saves on its own as a new version."
-msgstr "Këta tituj bëhen menyja e librit. Kliko njërin për ta riemërtuar ose për t'i ndryshuar nivelin. Shfaq faqet për të parë ku hapet secili dhe për ta drejtuar te një faqe tjetër. Çdo ndryshim ruhet vetë si version i ri."
+msgid "These titles become the book's menu. Click one to rename it, change its level or see where it opens, and use Change page to point it at another page. Every change saves on its own as a new version."
+msgstr "Këta tituj bëhen menyja e librit. Kliko një për ta riemërtuar, për t'i ndryshuar nivelin ose për të parë ku hapet, dhe përdor Ndrysho faqen për ta çuar te një faqe tjetër. Çdo ndryshim ruhet vetë si version i ri."
 
 msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Saving creates a new version, so you can always go back."
 msgstr "Këta tituj bëhen menyja e navigimit të librit. Riemërtoji, ndrysho nivelin e tyre, lidh secilin me një seksion, ose shto të tutët. Ruajtja krijon një version të ri, kështu që mund të kthehesh gjithmonë."
@@ -25345,6 +25398,9 @@ msgstr "Kjo lidhje nuk është ende e disponueshme."
 
 msgid "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 msgstr "Ky tekst për Lexim të lehtë ndahet mes disa seksioneve. Ruajtja e tij përditëson çdo seksion që e përdor, përfshirë seksionet jashtë filtrit aktual."
+
+msgid "This entry doesn't open anywhere yet"
+msgstr "Kjo hyrje ende nuk hapet askund"
 
 msgid "This entry has no speakable text, so no audio was generated and no request was sent to the provider."
 msgstr "Kjo hyrje nuk ka tekst të shqiptueshëm, kështu që nuk u krijua audio dhe nuk u dërgua asnjë kërkesë tek ofruesi."
@@ -25673,6 +25729,9 @@ msgstr "Kjo zëvendëson tekstin më poshtë dhe përditëson atë që u krijua 
 
 msgid "This replaces the texts below and updates what was made from them, such as their audio."
 msgstr "Kjo zëvendëson tekstet më poshtë dhe përditëson atë që u krijua prej tyre, si audion."
+
+msgid "This replaces the whole list, with your changes. The list you have now stays in the versions."
+msgstr "Kjo zëvendëson gjithë listën, përfshirë ndryshimet e tua. Lista që ke tani mbetet te versionet."
 
 msgid "This restores the default fallback font across every page and clears per-element font overrides and the book-wide font selection. Attached fonts stay in the list. Rollback is available per page from version history."
 msgstr "Kjo rikthen fontin e parazgjedhur në çdo faqe dhe pastron mbishkrimet e fontit për element dhe përzgjedhjen e fontit për të gjithë librin. Fontet e bashkëngjitura mbeten në listë. Kthimi është i disponueshëm për çdo faqe nga historiku i versioneve."
@@ -28096,9 +28155,6 @@ msgstr "Nuk ke shtuar asnjë fjalë."
 
 msgid "You haven't changed any description yet."
 msgstr "Ende nuk ke ndryshuar asnjë përshkrim."
-
-msgid "You haven't changed any entry yet."
-msgstr "Ende nuk ke ndryshuar asnjë zë."
 
 msgid "You haven't changed any question yet."
 msgstr "Ende nuk ke ndryshuar asnjë pyetje."

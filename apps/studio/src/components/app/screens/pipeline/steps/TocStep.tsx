@@ -146,7 +146,7 @@ export function TocStep(props: StepProps) {
   // Contents A (picked; lab `resultsview` "page", the default).
   if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && serverCount === 0, held: runPick.held, loading, hasOutput: serverCount > 0, shape }) === "pages")
     return (
-      <ContentsA stepProps={props} surface={surface} loading={loading} edits={edits} doc={query.data} sections={sectionsQuery.data ?? NO_SECTIONS} sectionsLoading={sectionsQuery.isLoading} locked={locked} />
+      <ContentsA stepProps={props} surface={surface} loading={loading} edits={edits} doc={query.data} sections={sectionsQuery.data ?? NO_SECTIONS} sectionsLoading={sectionsQuery.isLoading} sectionsFailed={sectionsQuery.isError && !sectionsQuery.data} onRetrySections={() => void sectionsQuery.refetch()} locked={locked} />
     )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 

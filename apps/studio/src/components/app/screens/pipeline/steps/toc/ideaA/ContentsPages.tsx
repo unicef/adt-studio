@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { Link2 } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { getPageThumbnailUrl, type PageSummaryItem, type TocEntry } from "@/api/client"
@@ -5,8 +6,7 @@ import { cn } from "@/lib/utils"
 import type { PageAspect } from "../../../shared/usePageAspect"
 
 /**
- * Contents A's pages view (Design source 10858:4674): every page with a bookmark tab naming the entry that opens
- * there. The open entry's page is outlined. In "Change page" mode a page shows "Opens here" on hover and a
+ * "All pages" (24d-27): every page with a tab naming the entry that opens there. The selected entry's page is outlined. In "Change page" mode a page shows "Opens here" on hover and a
  * click points the entry at it (pages with no section can't be picked).
  */
 export function ContentsPages({
@@ -24,17 +24,22 @@ export function ContentsPages({
   pages: readonly PageSummaryItem[]
   aspect: PageAspect
   byPage: ReadonlyMap<number, TocEntry[]>
-  /** The page the open entry opens on (outlined). */
+  /** The page the selected entry opens on (outlined). */
   currentPage: number | null
-  /** "Change page" is on for the open entry. */
+  /** "Change page" is on for the selected entry. */
   picking: boolean
   canPick: (pageNumber: number) => boolean
   onPick: (pageNumber: number) => void
   onOpenEntry: (entryId: string) => void
 }) {
   const { t } = useLingui()
+  const list = useRef<HTMLUListElement>(null)
+  // The entry's page is in view when the pages open, and when another entry is selected.
+  useEffect(() => {
+    if (currentPage !== null) list.current?.querySelector(`[data-page="${currentPage}"]`)?.scrollIntoView({ block: "nearest" })
+  }, [currentPage])
   return (
-    <ul aria-label={t`Pages`} className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-5">
+    <ul ref={list} aria-label={t`Pages`} className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-5">
       {pages.map((page) => {
         const here = byPage.get(page.pageNumber) ?? []
         const current = page.pageNumber === currentPage
@@ -42,9 +47,9 @@ export function ContentsPages({
         const thumb = (
           <span
             className={cn(
-              "relative block overflow-hidden rounded-[3px] border bg-card",
-              current && "border-2 border-[color:var(--chrome-hex)]",
-              pickable && "group-hover:border-2 group-hover:border-dashed group-hover:border-[color:var(--chrome-hex)]",
+              "relative block overflow-hidden rounded-[4px] border bg-card",
+              current && "border-2 border-[color:var(--step-ink)]",
+              pickable && "group-hover:border-2 group-hover:border-foreground",
             )}
             style={{ aspectRatio: aspect.ratioOf(page) }}
           >
@@ -68,12 +73,12 @@ export function ContentsPages({
                   onClick={() => onOpenEntry(here[0].id)}
                   title={here.map((entry) => entry.title).join(" · ")}
                   className={cn(
-                    "max-w-full truncate rounded-t-md border border-b-0 px-2 py-1 text-left font-serif text-[12.5px] text-foreground hover:bg-muted",
-                    current ? "border-[color:var(--chrome-hex)] bg-[color-mix(in_oklab,var(--chrome-hex)_10%,var(--card))]" : "bg-muted/60",
+                    "max-w-full truncate rounded-t-md px-2 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset text-left text-[13px] hover:bg-muted",
+                    current ? "bg-[color:var(--step-ink-on-paper)] text-white hover:bg-[color:var(--step-ink-on-paper)]" : "bg-muted text-foreground",
                   )}
                 >
                   {here[0].title}
-                  {here.length > 1 && <span className="ml-1 text-muted-foreground">{t`+${here.length - 1}`}</span>}
+                  {here.length > 1 && <span className="ml-1 opacity-75">{t`+${here.length - 1}`}</span>}
                 </button>
               )}
             </span>

@@ -231,8 +231,16 @@ msgid "{0, plural, one {# decorative image} other {# decorative images}}"
 msgstr "{0, plural, one {# imagem decorativa} other {# imagens decorativas}}"
 
 #. placeholder {0}: entries.length
+msgid "{0, plural, one {# entry has no page} other {# entries have no page}}"
+msgstr "{0, plural, one {# entrada não tem página} other {# entradas não têm página}}"
+
+#. placeholder {0}: here.length
+msgid "{0, plural, one {# entry opens here} other {# entries open here}}"
+msgstr "{0, plural, one {# entrada abre aqui} other {# entradas abrem aqui}}"
+
 #. placeholder {0}: list.length
 #. placeholder {0}: realEntries.length
+#. placeholder {0}: shown.length
 msgid "{0, plural, one {# entry} other {# entries}}"
 msgstr "{0, plural, one {# entrada} other {# entradas}}"
 
@@ -1134,6 +1142,14 @@ msgstr "{0} sem áudio"
 #. placeholder {0}: words(heroText)
 msgid "{0} words"
 msgstr "{0} palavras"
+
+#. placeholder {0}: entry.title
+msgid "{0}, no page yet"
+msgstr "{0}, ainda sem página"
+
+#. placeholder {0}: entry.title
+msgid "{0}, page {page}"
+msgstr "{0}, página {page}"
 
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
@@ -5190,9 +5206,6 @@ msgstr "Voltar ao início"
 msgid "Back to library"
 msgstr "Voltar à biblioteca"
 
-msgid "Back to outline"
-msgstr "Voltar ao sumário"
-
 msgid "Back to page"
 msgstr "Voltar à página"
 
@@ -5729,6 +5742,9 @@ msgstr "Criar um único conjunto de variantes nas partes compartilhadas das etap
 msgid "Build table of contents"
 msgstr "Criar índice"
 
+msgid "Build the contents again?"
+msgstr "Gerar o sumário de novo?"
+
 msgid "Build the preview again"
 msgstr "Gerar a pré-visualização novamente"
 
@@ -5740,6 +5756,12 @@ msgstr "Montar o sumário"
 
 msgid "Building"
 msgstr "Criando"
+
+msgid "Building again makes a new list. Keep as is accepts this one for the book as it is now."
+msgstr "Gerar de novo cria uma lista nova. Manter como está aceita esta para o livro como ele está agora."
+
+msgid "Building again replaces the whole list, with your changes. Keep as is accepts this one for the book as it is now."
+msgstr "Gerar de novo substitui a lista inteira, incluindo as suas mudanças. Manter como está aceita esta para o livro como ele está agora."
 
 #. placeholder {0}: page.pageNumber
 #~ msgid "Building page {0}"
@@ -5762,6 +5784,9 @@ msgstr "Montando o livro…"
 
 msgid "Building the contents"
 msgstr "Criação do índice"
+
+msgid "Building the contents again…"
+msgstr "Gerando o sumário de novo…"
 
 msgid "Building the preview"
 msgstr "Gerando a pré-visualização"
@@ -7344,6 +7369,9 @@ msgstr "Não foi possível carregar esta página"
 msgid "Couldn't load versions."
 msgstr "Não foi possível carregar as versões."
 
+msgid "Couldn't load where the entries open"
+msgstr "Não foi possível carregar onde as entradas abrem"
+
 msgid "Couldn't make audio"
 msgstr "Não foi possível criar o áudio"
 
@@ -8715,14 +8743,6 @@ msgstr "Editar"
 msgid "Edit {0}"
 msgstr "Editar {0}"
 
-#. placeholder {0}: entry.title
-msgid "Edit {0}, no page yet"
-msgstr "Editar {0}, ainda sem página"
-
-#. placeholder {0}: entry.title
-msgid "Edit {0}, page {page}"
-msgstr "Editar {0}, página {page}"
-
 msgid "Edit {ariaLabel}"
 msgstr "Editar {ariaLabel}"
 
@@ -9066,8 +9086,8 @@ msgstr "As entradas foram geradas por IA. Edite um título, altere seu nível de
 msgid "entry"
 msgstr "entrada"
 
-#~ msgid "Entry"
-#~ msgstr "Entrada"
+msgid "Entry"
+msgstr "Entrada"
 
 #. placeholder {0}: declaration.entryStylesheet
 #. placeholder {1}: declaration.sourceOrdinal
@@ -10222,6 +10242,9 @@ msgstr "de {pageInText} · {0}"
 
 msgid "From a single PDF, every edition gains the ways different readers need to reach it."
 msgstr "A partir de um único PDF, cada edição ganha as formas que diferentes leitores precisam para acessá-la."
+
+msgid "From an older version"
+msgstr "De uma versão antiga"
 
 msgid "From an older version, kept"
 msgstr "De uma versão antiga, mantido"
@@ -14227,6 +14250,9 @@ msgstr "Próximo"
 msgid "Next comment"
 msgstr "Próximo comentário"
 
+msgid "Next entry"
+msgstr "Próxima entrada"
+
 msgid "Next image"
 msgstr "Próxima imagem"
 
@@ -15838,6 +15864,9 @@ msgstr "Um dos arquivos está corrompido, então o ADT Studio parou de lê-lo. U
 msgid "One or more pictures, no text to read."
 msgstr "Uma ou mais imagens, sem texto para ler."
 
+msgid "One page"
+msgstr "Uma página"
+
 msgid "One part per page"
 msgstr "Uma parte por página"
 
@@ -17047,6 +17076,9 @@ msgstr "Modo de página"
 msgid "Page navigation"
 msgstr "Navegação de páginas"
 
+msgid "Page not known"
+msgstr "Página desconhecida"
+
 msgid "Page number"
 msgstr "Número da página"
 
@@ -17658,9 +17690,12 @@ msgstr "Escolher o layout"
 #~ msgid "Pick the models this book uses instead of the app-wide defaults."
 #~ msgstr "Escolha os modelos que este livro usa em vez dos padrões do aplicativo."
 
-#. placeholder {0}: editingEntry.title
-msgid "Pick the page “{0}” opens on."
-msgstr "Escolha a página onde “{0}” abre."
+#. placeholder {0}: selected.title
+msgid "Pick the page <0>{0}</0> opens on."
+msgstr "Escolha a página onde <0>{0}</0> abre."
+
+msgid "Pick the page it opens on."
+msgstr "Escolha a página onde ela abre."
 
 msgid "Pick the reading level for the descriptions."
 msgstr "Escolha o nível de leitura das descrições."
@@ -18148,6 +18183,9 @@ msgstr "Anterior"
 
 msgid "Previous comment"
 msgstr "Comentário anterior"
+
+msgid "Previous entry"
+msgstr "Entrada anterior"
 
 msgid "Previous image"
 msgstr "Imagem anterior"
@@ -21860,6 +21898,9 @@ msgstr "Mostrar todas as imagens desta página"
 msgid "Show every page"
 msgstr "Mostrar todas as páginas"
 
+msgid "Show every page with the entries that open there"
+msgstr "Mostrar todas as páginas com as entradas que abrem nelas"
+
 msgid "Show extras"
 msgstr "Mostrar extras"
 
@@ -21964,6 +22005,9 @@ msgstr "Mostrar o painel esquerdo"
 
 msgid "Show the page list"
 msgstr "Mostrar a lista de páginas"
+
+msgid "Show the page the entry opens on"
+msgstr "Mostrar a página onde a entrada abre"
 
 msgid "Show the pictures"
 msgstr "Mostrar as imagens"
@@ -23941,6 +23985,9 @@ msgstr "A barra do livro é sólida; a barra dos extras é mais leve, translúci
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "O livro mudou após a inspeção. Inspecione o histórico novamente e revise as versões afetadas antes de confirmar a recuperação."
 
+msgid "The book changed after these contents were built"
+msgstr "O livro mudou depois que este sumário foi gerado"
+
 msgid "The book changed after these quizzes were written"
 msgstr "O livro mudou depois que estes quizzes foram escritos"
 
@@ -24893,6 +24940,9 @@ msgstr "a página de título"
 msgid "The title, authors and summary are being read from the book. They show in Book info when this finishes."
 msgstr "O título, os autores e o resumo estão sendo lidos do livro. Aparecem em Informações do livro quando terminar."
 
+msgid "The titles are all here. Try again to see their pages."
+msgstr "Os títulos estão todos aqui. Tente de novo para ver as páginas deles."
+
 msgid "The TOC lists the typed sections placed by Storyboard. Finish Storyboard before running this stage."
 msgstr "O sumário lista as seções classificadas posicionadas pelo Storyboard. Termine o Storyboard antes de executar esta etapa."
 
@@ -25080,6 +25130,9 @@ msgstr "Valem para todos os idiomas que usam o serviço. Mudá-los gera um novo 
 msgid "These clips come from the quizzes and the glossary, so there is no book page to show."
 msgstr "Estes clipes vêm dos quizzes e do glossário, então não há página do livro para mostrar."
 
+msgid "These contents stay here until the new ones are saved. Editing is paused until it finishes."
+msgstr "Este sumário fica aqui até o novo ser salvo. A edição fica pausada até terminar."
+
 msgid "These edits haven't been applied yet. Leave and they'll be lost — or save and re-run to apply them. The run continues in the background while you keep working."
 msgstr "Estas alterações ainda não foram aplicadas. Se você sair, serão perdidas — ou salve e reexecute para aplicá-las. A execução continua em segundo plano enquanto você trabalha."
 
@@ -25129,8 +25182,8 @@ msgstr "Essas etapas são opcionais. Elas não dependem umas das outras — exec
 msgid "These texts come from the quizzes and the glossary, so there is no book page to show."
 msgstr "Estes textos vêm dos quizzes e do glossário, então não há página do livro para mostrar."
 
-msgid "These titles become the book's menu. Click one to rename it or change its level. Show pages to see where each one opens and to point it at another page. Every change saves on its own as a new version."
-msgstr "Estes títulos formam o menu do livro. Clique em um para renomeá-lo ou mudar seu nível. Mostre as páginas para ver onde cada um abre e apontá-lo para outra página. Cada alteração é salva sozinha como uma nova versão."
+msgid "These titles become the book's menu. Click one to rename it, change its level or see where it opens, and use Change page to point it at another page. Every change saves on its own as a new version."
+msgstr "Estes títulos viram o menu do livro. Clique em um para renomear, mudar o nível ou ver onde ele abre, e use Trocar página para levá-lo a outra página. Cada mudança é salva sozinha como uma nova versão."
 
 msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Saving creates a new version, so you can always go back."
 msgstr "Estes títulos viram o menu de navegação do livro. Renomeie-os, mude o nível, vincule cada um a uma seção ou adicione os seus. Ao salvar, é criada uma nova versão, então você sempre pode voltar atrás."
@@ -25343,6 +25396,9 @@ msgstr "Esta conexão ainda não está disponível."
 
 msgid "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 msgstr "Este texto de Leitura fácil é compartilhado entre seções. Salvá-lo atualiza todas as seções que o utilizam, inclusive as que estão fora do filtro atual."
+
+msgid "This entry doesn't open anywhere yet"
+msgstr "Esta entrada ainda não abre em nenhuma página"
 
 msgid "This entry has no speakable text, so no audio was generated and no request was sent to the provider."
 msgstr "Esta entrada não tem texto pronunciável, portanto nenhum áudio foi gerado e nenhuma solicitação foi enviada ao provedor."
@@ -25671,6 +25727,9 @@ msgstr "Isto substitui o texto abaixo e atualiza o que foi feito a partir dele, 
 
 msgid "This replaces the texts below and updates what was made from them, such as their audio."
 msgstr "Isto substitui os textos abaixo e atualiza o que foi feito a partir deles, como o áudio."
+
+msgid "This replaces the whole list, with your changes. The list you have now stays in the versions."
+msgstr "Isto substitui a lista inteira, incluindo as suas mudanças. A lista atual continua nas versões."
 
 msgid "This restores the default fallback font across every page and clears per-element font overrides and the book-wide font selection. Attached fonts stay in the list. Rollback is available per page from version history."
 msgstr "Isso restaura a fonte padrão em todas as páginas e limpa os ajustes de fonte por elemento e a seleção de fonte do livro todo. As fontes anexadas permanecem na lista. A reversão está disponível por página no histórico de versões."
@@ -28094,9 +28153,6 @@ msgstr "Você não adicionou nenhuma palavra."
 
 msgid "You haven't changed any description yet."
 msgstr "Você ainda não alterou nenhuma descrição."
-
-msgid "You haven't changed any entry yet."
-msgstr "Você ainda não alterou nenhuma entrada."
 
 msgid "You haven't changed any question yet."
 msgstr "Você ainda não mudou nenhuma pergunta."
