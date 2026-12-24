@@ -155,6 +155,14 @@ class FloatingSaveStore {
     if (existed) this.bump()
   }
 
+  /** The question asked on leaving is on screen. */
+  leaving = false
+  setLeaving(leaving: boolean) {
+    if (this.leaving === leaving) return
+    this.leaving = leaving
+    this.bump()
+  }
+
   private bump() {
     this.version += 1
     this.listeners.forEach((fn) => fn())
@@ -286,6 +294,21 @@ function FloatingSaveHost({
 }
 
 const noopSubscribe = () => () => {}
+
+/** The leave question is on screen: a surface that saves on its own holds its own question meanwhile. */
+export function useLeaveQuestionOpen(): boolean {
+  const store = useContext(FloatingSaveContext)
+  const getSnapshot = () => store?.leaving ?? false
+  return useSyncExternalStore(store ? store.subscribe : noopSubscribe, getSnapshot, getSnapshot)
+}
+
+export function useReportLeaveQuestion(open: boolean) {
+  const store = useContext(FloatingSaveContext)
+  useEffect(() => {
+    store?.setLeaving(open)
+    return () => store?.setLeaving(false)
+  }, [store, open])
+}
 
 /**
  * Whether any registered surface currently has unsaved changes. Reactive —

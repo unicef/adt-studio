@@ -2111,6 +2111,9 @@ msgstr "{pageName}, {kind}: не входить до книги"
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName}: {0}. Це лише попередній перегляд: нічого не зберігається, доки ви не запустите."
 
+msgid "{pages, plural, one {{name} has no sections left} other {{name} have no sections left}}"
+msgstr "{pages, plural, one {{name} більше не має секцій} few {{name} більше не мають секцій} many {{name} більше не мають секцій} other {{name} більше не мають секцій}}"
+
 msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
 msgstr "{pages, plural, one {{name}: ще немає секцій} few {{name}: ще немає секцій} many {{name}: ще немає секцій} other {{name}: ще немає секцій}}"
 
@@ -12438,6 +12441,9 @@ msgstr "Елементи, що потребують уваги: {0}"
 msgid "Items needing attention: {count}"
 msgstr "Елементів, що потребують уваги: {count}"
 
+msgid "Its content was joined to another page or deleted, so it makes no page in the book."
+msgstr "Її вміст об’єднано з іншою сторінкою або видалено, тому вона не створює сторінки в книзі."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "Посилання — на сторінці «Спільний доступ» цієї книги."
 
@@ -17367,6 +17373,9 @@ msgstr "Сторінка {pageNumber} · Секція {sectionNumber}"
 msgid "Page {pageNumber} couldn't be processed"
 msgstr "Сторінку {pageNumber} не вдалося опрацювати"
 
+msgid "Page {pageNumber} has nothing else in the book, so it makes no page after this."
+msgstr "На сторінці {pageNumber} більше нічого немає в книзі, тому після цього вона не створить сторінки."
+
 msgid "Page {pageNumber} is out of date"
 msgstr "Сторінка {pageNumber} застаріла"
 
@@ -21565,6 +21574,12 @@ msgstr "Секція {0} (вилучено)"
 msgid "Section {activity} is an activity. Its layout and answers may change."
 msgstr "Секція {activity} — це вправа. Її макет і відповіді можуть змінитися."
 
+msgid "Section {keptNumber} is left out of the book, so the content of section {movedNumber} leaves the book too."
+msgstr "Секцію {keptNumber} вилучено з книги, тому вміст секції {movedNumber} теж зникне з книги."
+
+msgid "Section {movedNumber} is left out of the book. In section {keptNumber}, its content goes back in."
+msgstr "Секцію {movedNumber} вилучено з книги. У секції {keptNumber} її вміст повернеться до книги."
+
 msgid "Section {number}"
 msgstr "Секція {number}"
 
@@ -24337,6 +24352,9 @@ msgstr "Така назва відновленої копії вже викор�
 msgid "That reply didn't send. Try again."
 msgstr "Відповідь не надіслано. Спробуйте ще раз."
 
+msgid "That section of page {otherPage} is left out of the book, so this section's content leaves the book too."
+msgstr "Ту секцію сторінки {otherPage} вилучено з книги, тому вміст цієї секції теж зникне з книги."
+
 msgid "That's the new code. Send it to your readers — the old one no longer works."
 msgstr "Це новий код. Надішліть його читачам — старий більше не працює."
 
@@ -24721,6 +24739,9 @@ msgstr "Пакет створено, але не знайдено файлів �
 
 msgid "The change could not be saved. Try again."
 msgstr "Не вдалося зберегти зміну. Спробуйте ще раз."
+
+msgid "The change on page {pageNumber} could not be saved. Open the page to try again."
+msgstr "Не вдалося зберегти зміну на сторінці {pageNumber}. Відкрийте сторінку, щоб спробувати ще раз."
 
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "Перевірка позначає запис, коли щось із цього йде не так."
@@ -26474,6 +26495,9 @@ msgstr "Цю секцію в Studio зараз не зверстано. Відк
 
 msgid "This section has no storyboard rendering yet"
 msgstr "Цю секцію ще не зверстано в розкадруванні"
+
+msgid "This section is left out of the book. On page {otherPage}, its content goes back in."
+msgstr "Цю секцію вилучено з книги. На сторінці {otherPage} її вміст повернеться до книги."
 
 msgid "This section is pruned and isn't rendered."
 msgstr "Цю секцію вилучено, тому її не зверстано."

@@ -10,8 +10,11 @@ import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import { usePendingChanges } from "@/components/pipeline/components/change-summary"
-import { useFloatingSave } from "@/components/pipeline/components/floating-save"
+import { useFloatingSave, useLeaveQuestionOpen } from "@/components/pipeline/components/floating-save"
+import { useUnsavedCloseGuard } from "@/components/close-guard/CloseGuard"
+import { toast } from "@/components/ui/sonner"
 import { SECTIONING_SAVE_MODE, type SaveConsequences, type SaveMode } from "./page/saveModel"
+import { keepLeftChange, onLeftChange, takeLeftChange } from "./leftChanges"
 
 export interface SectioningPendingOp {
   title: string
@@ -233,6 +236,9 @@ export function useSectioningEdits(
   if (pendingPageId !== pageId) {
     setPendingPageId(pageId)
     editBaseRef.current = null
+    // A save still on its way belongs to the page that was left: it ends on its own.
+    savePromiseRef.current = null
+    setSaving(false)
     setPendingBySectionId({})
     setSaveError(null)
     setPendingOp(null)
@@ -246,6 +252,7 @@ export function useSectioningEdits(
 
   const sectionsFromServer = (page.sectioningTree?.sections ?? NO_SECTIONS) as PageSectioningSection[]
   const reasoning = page.sectioningTree?.reasoning ?? ""
+  const pageNumber = page.pageNumber
   const mergedSections = useMemo(
     () => sectionsFromServer.map((s) => pendingBySectionId[s.sectionId] ?? s),
     [sectionsFromServer, pendingBySectionId],
@@ -281,20 +288,31 @@ export function useSectioningEdits(
     setDraftHistory([])
   }, [])
 
-  const performSave = useCallback((): Promise<void> => {
+  // Counts the pages left, so a save knows whether the visit it was made in is still on screen.
+  const visit = useRef(0)
+  const performSave = useCallback((leaving = false): Promise<void> => {
     if (!dirty) return Promise.resolve()
     if (savePromiseRef.current) return savePromiseRef.current
 
+    const madeIn = visit.current
+    const here = () => !leaving && visit.current === madeIn
+    // Read before the page can change: leaving it clears them.
+    const baseVersion = editBaseRef.current ?? displayedVersionRef.current
+    const tree = editTreeRef.current
     const savePromise = (async () => {
-      setSaving(true)
-      setSaveError(null)
+      if (here()) {
+        setSaving(true)
+        setSaveError(null)
+      }
       try {
         const payload: PageSectioningOutput = { reasoning, sections: mergedSections }
         const before = sectionsFromServer
-        const saved = await api.updateSectioning(label, pageId, {
-          ...payload,
-          baseVersion: editBaseRef.current ?? displayedVersionRef.current,
-        })
+        const saved = await api.updateSectioning(label, pageId, { ...payload, baseVersion })
+        if (!here()) {
+          void queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
+          invalidateStoryboardDependents(queryClient, label)
+          return
+        }
         question.current = null
         editBaseRef.current = null
         // The page shows the saved parts (and their new version, the next change's guard) at once: without this, the
@@ -319,6 +337,13 @@ export function useSectioningEdits(
         void queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
         invalidateStoryboardDependents(queryClient, label)
       } catch (err) {
+        if (!here()) {
+          // Nobody is on the page to read why: a notice says so, and the change is there again when the page opens.
+          keepLeftChange(label, pageId, { pending: pendingBySectionId, tree })
+          toast.error(t`The change on page ${pageNumber} could not be saved. Open the page to try again.`)
+          void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
+          throw err
+        }
         const rejected = err instanceof ApiError && err.status === 409
         const moved = autoSave && !drafting && rejected ? await moveOntoLatest(pendingBySectionId).catch(() => null) : null
         onEditConflict(err)
@@ -341,7 +366,7 @@ export function useSectioningEdits(
         // Rethrow so "Save & leave" does not navigate away after a failed save.
         throw err
       } finally {
-        setSaving(false)
+        if (here()) setSaving(false)
       }
     })()
 
@@ -355,7 +380,7 @@ export function useSectioningEdits(
       },
     )
     return savePromise
-  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, failureWords, autoSave, drafting, pendingBySectionId, onEditConflict, moveOntoLatest])
+  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, failureWords, autoSave, drafting, pendingBySectionId, onEditConflict, moveOntoLatest, pageNumber, t])
 
   // Saving resets the storyboard chain, so confirm first when completed
   // downstream stages would be lost — cancelling leaves the edits pending.
@@ -787,8 +812,10 @@ export function useSectioningEdits(
   // Page view (see `page/saveModel.ts`): a click saves at once, typing once it settles. A save that would cost later
   // stages' output asks first, every time (mode "confirm"), or waits for Apply (mode "apply"). Nothing to lose: it
   // just saves.
+  const leaveQuestionOpen = useLeaveQuestionOpen()
   useEffect(() => {
-    if (!autoSave || !dirty || saving || structuralBusy || saveError || pendingOp || drafting) return
+    // The question asked on leaving already covers this change.
+    if (!autoSave || !dirty || saving || structuralBusy || saveError || pendingOp || drafting || leaveQuestionOpen) return
     const timer = setTimeout(
       () => {
         immediate.current = false
@@ -810,8 +837,52 @@ export function useSectioningEdits(
       immediate.current ? 0 : AUTO_SAVE_MS,
     )
     return () => clearTimeout(timer)
-  }, [autoSave, dirty, saving, structuralBusy, saveError, pendingOp, drafting, costly, performSave, mergedSections, t])
+  }, [autoSave, dirty, saving, structuralBusy, saveError, pendingOp, drafting, costly, performSave, mergedSections, leaveQuestionOpen, t])
 
+  // Leaving the page or the step before the timer ran: a change that costs nothing is saved at once, without a
+  // question (one that does cost is guarded below). Leaving during a save lets that save end on its own.
+  const saveOnLeave = useRef<(() => void) | null>(null)
+  const waiting = autoSave && dirty && !costly && !saveError
+  useEffect(() => {
+    const base = editBaseRef.current
+    saveOnLeave.current =
+      waiting && !saving && !structuralBusy
+        ? () => {
+            // The page now on screen has its own base and its own save.
+            const next = { base: editBaseRef.current, promise: savePromiseRef.current }
+            editBaseRef.current = base
+            savePromiseRef.current = null
+            void performSave(true).catch(() => {})
+            editBaseRef.current = next.base
+            savePromiseRef.current = next.promise
+          }
+        : null
+  })
+  useEffect(() => {
+    return () => {
+      visit.current += 1
+      saveOnLeave.current?.()
+      saveOnLeave.current = null
+    }
+  }, [pageId])
+  // Closing the window is the one way out that can't wait for the save.
+  useUnsavedCloseGuard(waiting)
+
+  // A change that failed after its page was left: back on the page, with Try again.
+  useEffect(() => {
+    if (!autoSave) return
+    const take = () => {
+      const kept = takeLeftChange(label, pageId)
+      if (!kept) return
+      editTreeRef.current = kept.tree
+      // The page may be newer by now: Try again moves the change onto it first.
+      unmoved.current = true
+      setFailedPending(kept.pending)
+      setSaveError(t`The change could not be saved. Try again.`)
+    }
+    take()
+    return onLeftChange(take)
+  }, [autoSave, label, pageId, t])
 
   const lastChange = useMemo(
     () =>
@@ -837,7 +908,8 @@ export function useSectioningEdits(
     resetStages: unsaved ? undefined : downstreamAffected,
     // Page view: its own check bar shows the save state; waiting changes (mode "apply") and a change that was not
     // saved (failed, or somebody else's save came first) guard leaving.
-    dirty: autoSave ? (drafting && dirty) || unsaved : dirty,
+    // So does a change that costs later stages' output and was not answered yet.
+    dirty: autoSave ? (costly && dirty && !saving) || unsaved : dirty,
     bar: autoSave ? false : undefined,
     saving,
     label: unsaved ? undefined : pendingLabel,
@@ -846,7 +918,7 @@ export function useSectioningEdits(
     onSave: unsaved ? undefined : requestSave,
     // Awaited by the unsaved-changes guard's "Save & leave" — already a
     // deliberate confirmation, so it saves directly without a second dialog.
-    onSaveStay: unsaved ? undefined : performSave,
+    onSaveStay: unsaved ? undefined : () => performSave(),
     onDiscard: unsaved ? dismissError : handleDiscard,
     saveDisabledReason: structuralBusy
       ? t`Please wait for the current operation to finish`

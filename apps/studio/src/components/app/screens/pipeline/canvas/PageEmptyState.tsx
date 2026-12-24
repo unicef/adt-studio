@@ -144,6 +144,27 @@ export function PageEmptyState({
     )
   }
 
+  // Sectioning gave it parts, and none is left: joined to another page, or deleted.
+  if ((page.sectioningVersion ?? 0) > 1) {
+    return (
+      <EmptyState
+        className="w-[520px]"
+        illustration={
+          <GhostPage>
+            <Network className="size-5" />
+          </GhostPage>
+        }
+        title={t`${plural(pages, { one: `${name} has no sections left`, other: `${name} have no sections left` })}`}
+        description={<Trans>Its content was joined to another page or deleted, so it makes no page in the book.</Trans>}
+      >
+        <Button variant="outline" onClick={onOpenSectioning}>
+          <Network className="size-3.5" />
+          <Trans>Open sectioning</Trans>
+        </Button>
+      </EmptyState>
+    )
+  }
+
   return (
     <EmptyState
       className="w-[520px]"

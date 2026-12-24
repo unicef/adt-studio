@@ -2112,6 +2112,9 @@ msgstr "{pageName}, {kind}: nuk është në libër"
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName}: {0}. Vetëm një pamje paraprake: asgjë nuk ruhet derisa të ekzekutosh."
 
+msgid "{pages, plural, one {{name} has no sections left} other {{name} have no sections left}}"
+msgstr "{pages, plural, one {{name} nuk ka më seksione} other {{name} nuk kanë më seksione}}"
+
 msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
 msgstr "{pages, plural, one {{name} ende nuk ka seksione} other {{name} ende nuk kanë seksione}}"
 
@@ -12439,6 +12442,9 @@ msgstr "Elemente që kërkojnë vëmendje: {0}"
 msgid "Items needing attention: {count}"
 msgstr "Elemente që kërkojnë vëmendje: {count}"
 
+msgid "Its content was joined to another page or deleted, so it makes no page in the book."
+msgstr "Përmbajtja e saj u bashkua me një faqe tjetër ose u fshi, prandaj ajo nuk krijon asnjë faqe në libër."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "Lidhja e tij është te faqja Ndarje e librit."
 
@@ -17368,6 +17374,9 @@ msgstr "Faqja {pageNumber} · Seksioni {sectionNumber}"
 msgid "Page {pageNumber} couldn't be processed"
 msgstr "Faqja {pageNumber} nuk mund të përpunohej"
 
+msgid "Page {pageNumber} has nothing else in the book, so it makes no page after this."
+msgstr "Faqja {pageNumber} nuk ka asgjë tjetër në libër, prandaj pas kësaj nuk krijon asnjë faqe."
+
 msgid "Page {pageNumber} is out of date"
 msgstr "Faqja {pageNumber} është e vjetëruar"
 
@@ -21566,6 +21575,12 @@ msgstr "Seksioni {0} (i shkurtuar)"
 msgid "Section {activity} is an activity. Its layout and answers may change."
 msgstr "Seksioni {activity} është aktivitet. Paraqitja dhe përgjigjet e tij mund të ndryshojnë."
 
+msgid "Section {keptNumber} is left out of the book, so the content of section {movedNumber} leaves the book too."
+msgstr "Seksioni {keptNumber} është lënë jashtë librit, prandaj edhe përmbajtja e seksionit {movedNumber} del nga libri."
+
+msgid "Section {movedNumber} is left out of the book. In section {keptNumber}, its content goes back in."
+msgstr "Seksioni {movedNumber} është lënë jashtë librit. Në seksionin {keptNumber}, përmbajtja e tij kthehet në libër."
+
 msgid "Section {number}"
 msgstr "Seksioni {number}"
 
@@ -24338,6 +24353,9 @@ msgstr "Ky emër i kopjes së rikuperuar është tashmë në përdorim. Provoni 
 msgid "That reply didn't send. Try again."
 msgstr "Përgjigjja nuk u dërgua. Provoni përsëri."
 
+msgid "That section of page {otherPage} is left out of the book, so this section's content leaves the book too."
+msgstr "Ai seksion i faqes {otherPage} është lënë jashtë librit, prandaj edhe përmbajtja e këtij seksioni del nga libri."
+
 msgid "That's the new code. Send it to your readers — the old one no longer works."
 msgstr "Ky është kodi i ri. Dërgojuani lexuesve — i vjetri nuk funksionon më."
 
@@ -24722,6 +24740,9 @@ msgstr "Paketa u ndërtua, por {assetTotal} skedar(ë) imazhi ose media të cil�
 
 msgid "The change could not be saved. Try again."
 msgstr "Ndryshimi nuk u ruajt dot. Provo përsëri."
+
+msgid "The change on page {pageNumber} could not be saved. Open the page to try again."
+msgstr "Ndryshimi në faqen {pageNumber} nuk u ruajt dot. Hapeni faqen për ta provuar përsëri."
 
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "Kontrolli shënon një hyrje kur ndonjë nga këto nuk shkon."
@@ -26475,6 +26496,9 @@ msgstr "Ky seksion nuk ka renderim në Studio tani. Hapeni në Storyboard për t
 
 msgid "This section has no storyboard rendering yet"
 msgstr "Ky seksion nuk ka ende renderim storyboard"
+
+msgid "This section is left out of the book. On page {otherPage}, its content goes back in."
+msgstr "Ky seksion është lënë jashtë librit. Në faqen {otherPage}, përmbajtja e tij kthehet në libër."
 
 msgid "This section is pruned and isn't rendered."
 msgstr "Ky seksion është prerë dhe nuk renderizohet."

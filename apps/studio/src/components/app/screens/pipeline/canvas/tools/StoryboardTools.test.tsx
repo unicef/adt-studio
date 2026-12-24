@@ -114,6 +114,25 @@ it("at the edge of the page, joins the page beside it and rebuilds both", async 
   expect(state.api.mergeSectionCrossPage).toHaveBeenCalledWith("book", "pg002", 0, "next", 7)
 })
 
+it("says when joined content leaves the book, comes back, or leaves its page empty", () => {
+  const out = (index: number) => ({ ...part(index), isPruned: true })
+  const asked = (sections: ReturnType<typeof part>[], choice: string | RegExp, next?: Partial<PipelinePage>) => {
+    open({ sections }, null, next ? [{ pageId: "pg003", pageNumber: 3, hasRendering: true, ...next } as PipelinePage] : [])
+    pick(choice)
+    const said = screen.getByRole("dialog").textContent ?? ""
+    cleanup()
+    return said
+  }
+  expect(asked([part(0), out(1)], "Merge with next")).toContain("Section 2 is left out of the book. In section 1, its content goes back in.")
+  state.editing.focusedSection = 1
+  expect(asked([out(0), part(1)], "Merge with previous")).toContain("Section 1 is left out of the book, so the content of section 2 leaves the book too.")
+  expect(asked([part(0), part(1)], "Merge with previous")).not.toContain("left out")
+  state.editing.focusedSection = 0
+  const onto = asked([part(0)], /first section of page 3/, { isDiscarded: true, sections: [out(0)] })
+  expect(onto).toContain("That section of page 3 is left out of the book, so this section's content leaves the book too.")
+  expect(onto).toContain("Page 2 has nothing else in the book")
+})
+
 it("without an AI provider a merge writes and starts nothing", async () => {
   state.canRender = false
   state.api.mergeSection = vi.fn(async () => ({ mergedSectionIndex: 0 }))

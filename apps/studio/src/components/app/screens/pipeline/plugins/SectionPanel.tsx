@@ -152,6 +152,7 @@ export function SectionPanel({ label, fallback }: { label: string; fallback: Rea
   const page = usePage(label, tools?.page?.pageId ?? "").data
   const typeId = useId()
   const rebuildButton = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const current = tools?.current ?? null
   const section = current ? editing.sectionTree?.sections[current.sectionIndex] : undefined
   if (!tools || !editing.enabled || !current || !section) return fallback
@@ -200,7 +201,7 @@ export function SectionPanel({ label, fallback }: { label: string; fallback: Rea
         </div>
       </div>
 
-      <h3 className="text-[14px] font-semibold">{t`Section ${sectionNumber}`}</h3>
+      <h3 ref={heading} tabIndex={-1} className="text-[14px] font-semibold outline-none">{t`Section ${sectionNumber}`}</h3>
 
       <div className="-mt-1 flex flex-col gap-1.5">
         <label htmlFor={typeId} className={fieldLabel}>
@@ -234,7 +235,11 @@ export function SectionPanel({ label, fallback }: { label: string; fallback: Rea
             sectionNumber={sectionNumber}
             takesInstruction={tools.sectionTakesInstruction}
             blocked={tools.sectionRebuildBlocked}
-            onRebuild={tools.rebuildSection}
+            onRebuild={(instruction) => {
+              tools.rebuildSection(instruction)
+              // The card goes, and the button behind it is off while the section is rebuilt.
+              requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
+            }}
             onCancel={closeRebuild}
           />
         ) : (

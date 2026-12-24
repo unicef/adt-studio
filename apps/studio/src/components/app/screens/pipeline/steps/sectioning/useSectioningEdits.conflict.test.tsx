@@ -7,8 +7,10 @@ import type { PageDetail } from "@/api/client"
 
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ i18n: { locale: "en" }, t: (strings: TemplateStringsArray) => strings.join("") }), Trans: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: () => "" }))
-const leave = vi.hoisted(() => ({ entry: null as unknown }))
-vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSave: (entry: unknown) => { leave.entry = entry }, PendingChip: () => null }))
+const leave = vi.hoisted(() => ({ entry: null as unknown, open: false }))
+vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSave: (entry: unknown) => { leave.entry = entry }, useLeaveQuestionOpen: () => leave.open, PendingChip: () => null }))
+const told = vi.hoisted(() => vi.fn())
+vi.mock("@/components/ui/sonner", () => ({ toast: { error: told } }))
 vi.mock("@/hooks/use-downstream-with-output", () => ({ useDownstreamWithOutput: () => [] }))
 
 const { api, ApiError } = await import("@/api/client")
@@ -33,6 +35,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  told.mockReset()
+  leave.open = false
 })
 
 function setup() {
@@ -174,4 +178,72 @@ it("does not ask about a refused split: nothing is waiting", async () => {
   act(() => result.current.splitNow(0, { beforeNodeIndex: 1 }))
   await waitFor(() => expect(result.current.structuralFailure).not.toBeNull())
   expect(guard().dirty).toBe(false)
+})
+
+/** The page view as the step mounts it: one hook, the page changing under it. */
+function visitPages(options: { costly?: boolean } = {}) {
+  const pageOf = (pageId: string) => ({ ...pageAt(1, [section("s1", "text"), section("s2", "text")]), pageId, pageNumber: pageId === "pg001" ? 1 : 2 }) as PageDetail
+  book = pageOf("pg001")
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  const consequences = options.costly ? { storyboard: true, descriptions: 0 } : null
+  const pages: Record<string, PageDetail> = { pg001: pageOf("pg001"), pg002: pageOf("pg002") }
+  return renderHook(({ pageId }) => useSectioningEdits("raven", pageId, pages[pageId], { autoSave: true, consequences }), { wrapper, initialProps: { pageId: "pg001" } })
+}
+
+it("saves a change at once when the page or the step is left before the timer", async () => {
+  const page = visitPages()
+  act(() => page.result.current.changeSection(section("s1", "cover") as never))
+  expect(guard().dirty).toBe(false)
+  page.rerender({ pageId: "pg002" })
+  expect(vi.mocked(api.updateSectioning).mock.calls.map(([, id, body]) => [id, body.baseVersion])).toEqual([["pg001", 1]])
+  await waitFor(() => expect(inBook()).toEqual(["cover", "text"]))
+  expect([page.result.current.dirty, page.result.current.saving, page.result.current.lastChange]).toEqual([false, false, null])
+  page.unmount()
+
+  const step = visitPages()
+  act(() => step.result.current.changeSection(section("s2", "credits") as never))
+  step.unmount()
+  await waitFor(() => expect(inBook()).toEqual(["text", "credits"]))
+  expect(told).not.toHaveBeenCalled()
+})
+
+it("does not touch the next page's change when the save made on leaving ends", async () => {
+  const { result, rerender } = visitPages()
+  let finish = () => {}
+  vi.mocked(api.updateSectioning).mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ version: 2 } as never) }))
+  act(() => result.current.changeSection(section("s1", "cover") as never))
+  rerender({ pageId: "pg002" })
+  act(() => result.current.changeSection(section("s1", "credits") as never))
+  await act(async () => finish())
+  expect([result.current.dirty, result.current.mergedSections[0].sectionType]).toEqual([true, "credits"])
+  await waitFor(() => expect(vi.mocked(api.updateSectioning).mock.calls.map(([, id]) => id)).toEqual(["pg001", "pg002"]))
+})
+
+it("says so when the save made on leaving fails, and has the change again on the page", async () => {
+  const { result, rerender } = visitPages()
+  vi.mocked(api.updateSectioning).mockRejectedValueOnce(new TypeError("Failed to fetch"))
+  act(() => result.current.changeSection(section("s1", "cover") as never))
+  rerender({ pageId: "pg002" })
+  await waitFor(() => expect(told).toHaveBeenCalledTimes(1))
+  expect([result.current.saveError, result.current.canRetry]).toEqual([null, false])
+  rerender({ pageId: "pg001" })
+  await waitFor(() => expect(result.current.canRetry).toBe(true))
+  expect(guard().dirty).toBe(true)
+  act(() => result.current.saveNow())
+  await waitFor(() => expect(inBook()).toEqual(["cover", "text"]))
+})
+
+it("asks before leaving with a change that costs later stages' output, and doesn't ask twice", async () => {
+  leave.open = true
+  const { result, rerender, unmount } = visitPages({ costly: true })
+  act(() => result.current.changeSection(section("s1", "cover") as never, { now: true }))
+  expect(guard().dirty).toBe(true)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(result.current.pendingOp).toBeNull()
+  leave.open = false
+  rerender({ pageId: "pg001" })
+  await waitFor(() => expect(result.current.pendingOp).not.toBeNull())
+  unmount()
+  expect(vi.mocked(api.updateSectioning)).not.toHaveBeenCalled()
 })

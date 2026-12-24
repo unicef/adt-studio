@@ -279,7 +279,16 @@ export function useCloseIntent(active: boolean, intent: QuitIntent): void {
  * when it has a pending `beforeunload`.
  */
 export function useSharingCloseGuard(active: boolean): void {
-  useCloseIntent(active, "sharing")
+  useCloseGuard(active, "sharing")
+}
+
+/** Asks before quitting while a change that saves on its own is still on its way to the book. */
+export function useUnsavedCloseGuard(active: boolean): void {
+  useCloseGuard(active, "unsaved-changes")
+}
+
+function useCloseGuard(active: boolean, intent: QuitIntent): void {
+  useCloseIntent(active, intent)
   useEffect(() => {
     if (!active) return
     const handler = (event: BeforeUnloadEvent) => {

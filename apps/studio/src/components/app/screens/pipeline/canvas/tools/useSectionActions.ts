@@ -24,7 +24,8 @@ export interface MergeTarget {
 export interface SectionQuestion {
   title: string
   body: string
-  warning?: string
+  /** What the person may not expect, one line each. */
+  warnings?: string[]
   confirm: string
   danger?: boolean
   onConfirm: () => void
@@ -139,6 +140,23 @@ export function useSectionActions({
       const otherNumber = target.section.sectionIndex + 1
       const otherPage = target.page?.pageNumber
       const custom = target.page ? hasCustomActivity(page) || hasCustomActivity(target.page) : isCustomActivity(current.sectionType) || isCustomActivity(target.section.sectionType)
+      // Joined, the content follows the section it joins (the upper one on a page, the other page's across pages).
+      const upper = target.direction === "next" ? current : target.section
+      const kept = target.page ? target.section : upper
+      const moved = kept === current ? target.section : current
+      const keptNumber = kept.sectionIndex + 1
+      const movedNumber = moved.sectionIndex + 1
+      const pageNumber = page.pageNumber
+      let place: string | undefined
+      if (kept.isPruned && !moved.isPruned)
+        place = target.page
+          ? t`That section of page ${otherPage} is left out of the book, so this section's content leaves the book too.`
+          : t`Section ${keptNumber} is left out of the book, so the content of section ${movedNumber} leaves the book too.`
+      else if (moved.isPruned && !kept.isPruned)
+        place = target.page
+          ? t`This section is left out of the book. On page ${otherPage}, its content goes back in.`
+          : t`Section ${movedNumber} is left out of the book. In section ${keptNumber}, its content goes back in.`
+      const emptied = !!target.page && !current.isPruned && page.sections.every((section) => section === current || section.sectionIndex === current.sectionIndex || section.isPruned)
       const activity = current.isActivity ? number : !target.page && target.section.isActivity ? otherNumber : null
       setAsking({
         pageId: page.pageId,
@@ -154,13 +172,17 @@ export function useSectionActions({
           : canRender
             ? t`They become one section, and the page is rebuilt with it. This action cannot be undone.`
             : t`They become one section. Without an AI provider, run Storyboard again to lay it out as one. This action cannot be undone.`,
-        warning: custom
-          ? t`A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead.`
-          : activity !== null
-            ? t`Section ${activity} is an activity. Its layout and answers may change.`
-            : target.page && target.section.isActivity
-              ? t`The section on page ${otherPage} is an activity. Its layout and answers may change.`
-              : undefined,
+        warnings: [
+          place,
+          emptied ? t`Page ${pageNumber} has nothing else in the book, so it makes no page after this.` : undefined,
+          custom
+            ? t`A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead.`
+            : activity !== null
+              ? t`Section ${activity} is an activity. Its layout and answers may change.`
+              : target.page && target.section.isActivity
+                ? t`The section on page ${otherPage} is an activity. Its layout and answers may change.`
+                : undefined,
+        ].filter((line) => line !== undefined),
         confirm: t`Merge sections`,
         onConfirm: () => void merge(current.sectionIndex, target),
       })

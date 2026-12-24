@@ -15,6 +15,7 @@ import {
   useHasUnsavedChanges,
   useFloatingSaveLeaveAction,
   useFloatingSaveDirtyEntries,
+  useReportLeaveQuestion,
 } from "./floating-save"
 import {
   useHasAnyDirtyTab,
@@ -82,6 +83,7 @@ export function UnsavedChangesGuard({ overlayKey }: { overlayKey?: string } = {}
     enableBeforeUnload,
     withResolver: true,
   })
+  useReportLeaveQuestion(status === "blocked")
 
   const isSettings = dirtyEntries.length > 0
   const primaryStage = dirtyEntries[0]?.stage ?? floatingDirtyEntries.find((e) => e.stage)?.stage

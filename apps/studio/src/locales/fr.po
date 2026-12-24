@@ -2112,6 +2112,9 @@ msgstr "{pageName}, {kind} : pas dans le livre"
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName} : {0}. Simple aperçu : rien n'est enregistré avant l'exécution."
 
+msgid "{pages, plural, one {{name} has no sections left} other {{name} have no sections left}}"
+msgstr "{pages, plural, one {{name} n’a plus de sections} other {{name} n’ont plus de sections}}"
+
 msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
 msgstr "{pages, plural, one {{name} n'a pas encore de sections} other {{name} n'ont pas encore de sections}}"
 
@@ -12439,6 +12442,9 @@ msgstr "Éléments à vérifier : {0}"
 msgid "Items needing attention: {count}"
 msgstr "Éléments à vérifier : {count}"
 
+msgid "Its content was joined to another page or deleted, so it makes no page in the book."
+msgstr "Son contenu a été fusionné avec une autre page ou supprimé : elle ne crée donc aucune page dans le livre."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "Son lien se trouve sur la page Partage du livre."
 
@@ -17368,6 +17374,9 @@ msgstr "Page {pageNumber} · Section {sectionNumber}"
 msgid "Page {pageNumber} couldn't be processed"
 msgstr "La page {pageNumber} n'a pas pu être traitée"
 
+msgid "Page {pageNumber} has nothing else in the book, so it makes no page after this."
+msgstr "La page {pageNumber} n’a rien d’autre dans le livre : elle ne créera donc plus de page ensuite."
+
 msgid "Page {pageNumber} is out of date"
 msgstr "La page {pageNumber} est obsolète"
 
@@ -21566,6 +21575,12 @@ msgstr "Section {0} (élagué)"
 msgid "Section {activity} is an activity. Its layout and answers may change."
 msgstr "La section {activity} est une activité. Sa mise en page et ses réponses peuvent changer."
 
+msgid "Section {keptNumber} is left out of the book, so the content of section {movedNumber} leaves the book too."
+msgstr "La section {keptNumber} est exclue du livre : le contenu de la section {movedNumber} quitte donc aussi le livre."
+
+msgid "Section {movedNumber} is left out of the book. In section {keptNumber}, its content goes back in."
+msgstr "La section {movedNumber} est exclue du livre. Dans la section {keptNumber}, son contenu y revient."
+
 msgid "Section {number}"
 msgstr "Section {number}"
 
@@ -24338,6 +24353,9 @@ msgstr "Ce nom de copie récupérée est déjà utilisé. Réessayez pour utilis
 msgid "That reply didn't send. Try again."
 msgstr "Cette réponse n’a pas été envoyée. Réessayez."
 
+msgid "That section of page {otherPage} is left out of the book, so this section's content leaves the book too."
+msgstr "Cette section de la page {otherPage} est exclue du livre : le contenu de la section actuelle quitte donc aussi le livre."
+
 msgid "That's the new code. Send it to your readers — the old one no longer works."
 msgstr "Voici le nouveau code. Envoyez-le à vos lecteurs — l’ancien ne fonctionne plus."
 
@@ -24722,6 +24740,9 @@ msgstr "Le paquet a été généré, mais {assetTotal} fichier(s) image ou multi
 
 msgid "The change could not be saved. Try again."
 msgstr "La modification n’a pas pu être enregistrée. Réessayez."
+
+msgid "The change on page {pageNumber} could not be saved. Open the page to try again."
+msgstr "La modification de la page {pageNumber} n’a pas pu être enregistrée. Ouvrez la page pour réessayer."
 
 msgid "The check flags an entry when any of these goes wrong."
 msgstr "La vérification signale une entrée dès que l'un de ces points pose problème."
@@ -26475,6 +26496,9 @@ msgstr "Cette section n’a pas de rendu dans le Studio pour le moment. Ouvrez-l
 
 msgid "This section has no storyboard rendering yet"
 msgstr "Cette section n'a pas encore de rendu de scénarimage"
+
+msgid "This section is left out of the book. On page {otherPage}, its content goes back in."
+msgstr "Cette section est exclue du livre. À la page {otherPage}, son contenu y revient."
 
 msgid "This section is pruned and isn't rendered."
 msgstr "Cette section est élaguée et n'est pas rendue."
