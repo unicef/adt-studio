@@ -6,8 +6,9 @@ import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { CopyButton } from "../CopyButton"
 import { ErrorDetailsToggle, ErrorText } from "../ErrorDetails"
-import { Banner, BUTTON, STATE_HEADING, STATE_NOTE_ID } from "../importLook"
+import { Banner, BUTTON, STATE_HEADING } from "../importLook"
 
+const IMPORT_NOTE_ID = "import-progress-note"
 const HEADING = "text-[13.5px] leading-[18px] font-semibold outline-none"
 const TEXT = "text-[12.5px] leading-[18px] text-foreground/80"
 
@@ -29,8 +30,8 @@ function Importing({ title }: { title: string }) {
         </div>
       )}
     >
-      <h2 {...STATE_HEADING} aria-describedby={`${STATE_NOTE_ID}-import`} className={HEADING}><Trans>Creating {title}…</Trans></h2>
-      <p id={`${STATE_NOTE_ID}-import`} className={TEXT}><Trans>Large books can take a minute. Keep this window open.</Trans></p>
+      <h2 {...STATE_HEADING} aria-describedby={IMPORT_NOTE_ID} className={HEADING}><Trans>Creating {title}…</Trans></h2>
+      <p id={IMPORT_NOTE_ID} className={TEXT}><Trans>Large books can take a minute. Keep this window open.</Trans></p>
     </Banner>
   )
 }
@@ -50,8 +51,8 @@ function Failed({ hint, rawError }: { hint: string; rawError: string | null }) {
       )}
       below={rawError && <div className="pl-[30px]"><ErrorText id={panelId} open={open} message={rawError} /></div>}
     >
-      <h2 {...STATE_HEADING} aria-describedby={`${STATE_NOTE_ID}-import`} className={HEADING}><Trans>The import didn’t finish</Trans></h2>
-      <p id={`${STATE_NOTE_ID}-import`} className={TEXT}>{hint}</p>
+      <h2 {...STATE_HEADING} aria-describedby={IMPORT_NOTE_ID} className={HEADING}><Trans>The import didn’t finish</Trans></h2>
+      <p id={IMPORT_NOTE_ID} className={TEXT}>{hint}</p>
     </Banner>
   )
 }
