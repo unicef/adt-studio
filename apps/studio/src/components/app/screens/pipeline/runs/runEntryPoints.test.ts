@@ -15,9 +15,8 @@ const GATE = "components/app/screens/pipeline/runs/ProtectedRunConsent.tsx"
 const ALLOWED_CLASSIC_STARTERS: Record<string, string> = {
   useRunEasyRead: "queues easy-read → easy-read only",
   useExtractRerun: "queues extract → extract only (develop's resume / retry / replace)",
-  SourceGenerationNotice:
-    "re-runs only its own stage (toc, quizzes or glossary) through develop's useStageRunConfirmation for that stage — the same consent the gate asks for toc; quizzes and glossary hold no protected work",
-  useSourceGeneration: "the same stage-only re-run behind the line under the page (`StepLine`); develop's useStageRunConfirmation asks first",
+  useSourceGeneration:
+    "re-runs only its own stage (toc, quizzes or glossary) from the line under the page (`StepLine`), after develop's useStageRunConfirmation for that stage: the same consent the gate asks for toc; quizzes and glossary hold no protected work",
   OutputReview: "one output's Keep / Regenerate: a run scoped to that output and its linked sources (captions, translations, audio…), never Sectioning or Contents",
   useReviewActions: "Keep / Update / Replace for a stage's listed outputs, scoped to those outputs; replacing edits asks first",
 }
@@ -126,7 +125,7 @@ describe("new pipeline run entry points", () => {
   })
 
   it("loads no shared component that always follows its run to the classic route", () => {
-    expect(shared.some((file) => file.path === "components/pipeline/components/SourceGenerationNotice.tsx")).toBe(true)
+    expect(shared.some((file) => file.path === "components/pipeline/components/use-source-generation.ts")).toBe(true)
     expect(shared.filter((file) => /viewAfter(?:Start)?:\s*true/.test(file.text)).map((file) => file.path)).toEqual([])
   })
 
@@ -134,7 +133,6 @@ describe("new pipeline run entry points", () => {
     const names = shared
       .filter((file) => /viewAfter(?:Start)?:\s*follow\b|useSourceGeneration\([^)]*\bfollow\)/.test(file.text))
       .flatMap((file) => [...file.text.matchAll(/export function ([A-Z]\w*)\([^)]*\bfollow = true/g)].map(([, name]) => name))
-    expect(names).toContain("SourceGenerationNotice")
     const following = files.flatMap((file) =>
       names.flatMap((name) =>
         [...file.text.matchAll(new RegExp(`<${name}\\b[^>]*>`, "g"))].filter(([tag]) => !/follow=\{false\}/.test(tag)).map(() => `${file.path}: ${name}`),
