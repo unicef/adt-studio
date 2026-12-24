@@ -83,3 +83,14 @@ export function buildUnreadableRepairPrompt(fileName: string, rawError: string):
     "3. Reply with what you changed, anything you left unfixed and why, and whether the guide was missing.",
   ].join("\n")
 }
+
+/** Where the repair request appends the full guide for an archive whose own
+ * guide is missing or outdated. */
+const GUIDE_APPENDIX = "\n\n<current_adt_agent_guide>"
+
+/** The part of a repair request worth showing: up to the appended guide, which
+ * has its own view. Copying and saving still use the whole request. */
+export function shownRepairRequest(request: string): { text: string; withGuide: boolean } {
+  const at = request.indexOf(GUIDE_APPENDIX)
+  return at === -1 ? { text: request, withGuide: false } : { text: request.slice(0, at), withGuide: true }
+}

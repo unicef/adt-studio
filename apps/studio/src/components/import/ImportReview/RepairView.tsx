@@ -4,18 +4,13 @@ import { BookOpen } from "lucide-react"
 import type { AdtBundleImportPreview } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { repairRequestFileName } from "@/components/import/ImportProject/repair-prompt"
+import { repairRequestFileName, shownRepairRequest } from "@/components/import/ImportProject/repair-prompt"
 import { RepairGuide } from "./RepairGuide"
 import { RepairRequest } from "./RepairRequest"
 import { IssueGroupList, Panel, StatusRow } from "./ReviewParts"
 import type { IssueGroup, Status } from "./use-review-model"
 
 const SWAP = "transition-[opacity,translate] duration-[280ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:translate-x-0 motion-reduce:transition-opacity"
-
-/** Where the repair request appends the full guide for an archive whose own
- * guide is missing or outdated. The panel shows the request up to here: the
- * guide has its own view, and copying still includes it. */
-const GUIDE_APPENDIX = "\n\n<current_adt_agent_guide>"
 
 /**
  * The repair layout: the summary and the problems on the left, the repair request itself on
@@ -39,10 +34,7 @@ export function RepairView({
 }) {
   const { t } = useLingui()
   const request = preview.agentGuide.repairPrompt
-  const shown = useMemo(() => {
-    const at = request.indexOf(GUIDE_APPENDIX)
-    return at === -1 ? { text: request, withGuide: false } : { text: request.slice(0, at), withGuide: true }
-  }, [request])
+  const shown = useMemo(() => shownRepairRequest(request), [request])
   const [guideOpen, setGuideOpen] = useState(false)
   const [guideMounted, setGuideMounted] = useState(false)
   const openGuide = () => {

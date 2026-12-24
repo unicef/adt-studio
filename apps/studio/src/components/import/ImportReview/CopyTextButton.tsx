@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { Check, Copy } from "lucide-react"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { Trans } from "@lingui/react/macro"
 
 import { Button } from "@/components/ui/button"
-import { toast } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
-import { writeClipboardText } from "@/lib/clipboard"
-
-type CopyState = "idle" | "copied" | "error"
+import { useCopyText } from "../useCopyText"
 
 const ICON_SWAP = "absolute inset-0 size-3.5 transition-[opacity,scale,filter] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
 
@@ -24,27 +20,7 @@ export function CopyTextButton({
   /** The main action of its panel: filled instead of the outlined default. */
   primary?: boolean
 }) {
-  const { t } = useLingui()
-  const [state, setState] = useState<CopyState>("idle")
-  const timeoutRef = useRef<number | null>(null)
-
-  useEffect(() => () => {
-    if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current)
-  }, [])
-
-  const copy = async () => {
-    try {
-      await writeClipboardText(value)
-      setState("copied")
-      toast.success(t`Copied`)
-    } catch {
-      setState("error")
-      toast.error(t`Copy failed`)
-    }
-    if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current)
-    timeoutRef.current = window.setTimeout(() => setState("idle"), 1800)
-  }
-
+  const { state, copy } = useCopyText(value)
   const copied = state === "copied"
 
   return (

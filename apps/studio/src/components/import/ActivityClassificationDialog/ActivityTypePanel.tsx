@@ -7,12 +7,10 @@ import { cn } from "@/lib/utils"
 
 import {
   activityTypeVisual,
-  suggestedTypesFor,
-  useActivityTypeDescription,
-  useActivityTypeLabel,
   useControlsLabel,
   type ActivityReviewItem,
 } from "./activity-labels"
+import { useActivityTypeChoices, type ActivityTypeChoice } from "./useActivityTypeChoices"
 
 /**
  * The type choice for one page, as a filterable single-select list (Primer's
@@ -38,23 +36,13 @@ export function ActivityTypePanel({
   onChange: (value: string | null) => void
 }) {
   const { t } = useLingui()
-  const typeLabel = useActivityTypeLabel()
-  const typeDescription = useActivityTypeDescription()
   const controlsLabel = useControlsLabel()
   const [query, setQuery] = useState("")
   const name = useId()
   const filterId = useId()
+  const { keep, notActivity, suggested, others, hasSuggestions, empty } = useActivityTypeChoices({ item, options, keepType, query })
 
-  const needle = query.trim().toLocaleLowerCase()
-  const matches = (label: string, description: string) => !needle
-    || label.toLocaleLowerCase().includes(needle)
-    || description.toLocaleLowerCase().includes(needle)
-  const suggested = suggestedTypesFor(item.controls).filter((type) => options.includes(type) && type !== keepType)
-  const others = options.filter((type) => !suggested.includes(type) && type !== keepType)
-  const notActivityLabel = t`Not an activity`
-  const notActivityText = t`Keep it as reading content. Its controls stay as they are.`
-
-  const option = (type: string | null, label: string, description: string) => (
+  const option = ({ type, label, description }: ActivityTypeChoice) => (
     <TypeOption
       key={type ?? "none"}
       name={name}
@@ -71,22 +59,6 @@ export function ActivityTypePanel({
       {children}
     </div>
   )
-
-  const keepLabel = keepType ? t`Keep ${typeLabel(keepType)}` : ""
-  const keepText = t`Import it with this type. The accessibility problems stay as they are.`
-  // The type itself is filtered out of the lists below, so match its own
-  // label and description here too.
-  const keep = keepType && (matches(keepLabel, keepText) || matches(typeLabel(keepType), typeDescription(keepType)))
-    ? [option(keepType, keepLabel, keepText)]
-    : []
-  const notActivity = matches(notActivityLabel, notActivityText) ? [option(null, notActivityLabel, notActivityText)] : []
-  const suggestedOptions = suggested
-    .filter((type) => matches(typeLabel(type), typeDescription(type)))
-    .map((type) => option(type, typeLabel(type), typeDescription(type)))
-  const otherOptions = others
-    .filter((type) => matches(typeLabel(type), typeDescription(type)))
-    .map((type) => option(type, typeLabel(type), typeDescription(type)))
-  const empty = keep.length + notActivity.length + suggestedOptions.length + otherOptions.length === 0
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -105,10 +77,10 @@ export function ActivityTypePanel({
         </label>
       </div>
       <div role="radiogroup" aria-label={t`Activity type for ${item.href}`} className="min-h-0 flex-1 overflow-y-auto py-1">
-        {group(<Trans>Current type</Trans>, keep)}
-        {group(<Trans>Not an activity</Trans>, notActivity)}
-        {group(<Trans>Suggested for {controlsLabel(item.controls)}</Trans>, suggestedOptions)}
-        {group(suggested.length > 0 ? <Trans>All types</Trans> : <Trans>Activity types</Trans>, otherOptions)}
+        {group(<Trans>Current type</Trans>, keep.map(option))}
+        {group(<Trans>Not an activity</Trans>, notActivity.map(option))}
+        {group(<Trans>Suggested for {controlsLabel(item.controls)}</Trans>, suggested.map(option))}
+        {group(hasSuggestions ? <Trans>All types</Trans> : <Trans>Activity types</Trans>, others.map(option))}
         {empty ? (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground"><Trans>No type matches “{query}”.</Trans></p>
         ) : null}

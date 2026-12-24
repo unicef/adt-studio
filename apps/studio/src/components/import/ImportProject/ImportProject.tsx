@@ -1,185 +1,45 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useRef } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { ArrowLeft, Loader2, Upload } from "lucide-react"
-import { Plural, Trans, useLingui } from "@lingui/react/macro"
+import { Plural, Trans } from "@lingui/react/macro"
 import { Button } from "@/components/ui/button"
 import { ActivityClassificationDialog } from "@/components/import/ActivityClassificationDialog"
-import { ImportReview, type ImportState } from "@/components/import/ImportReview/ImportReview"
+import { ImportReview } from "@/components/import/ImportReview/ImportReview"
 import { UnreadableReview } from "@/components/import/ImportReview/UnreadableReview"
-import { FileDropOverlay, useFileDropZone } from "@/components/ui/file-drop-overlay"
-import { cn, isZipFile } from "@/lib/utils"
-import { bookRoute } from "@/components/app/use-open-book"
-import { useImportAdtProject, useImportBook } from "@/hooks/use-books"
-import { useFriendlyArchiveError } from "@/hooks/use-archive-error"
-import { api, apiErrorStatus, isAdtBundleImportPreview, isPartImportPreview, unreadableAdtDetails } from "@/api/client"
-import type { AdtImportUnreadableDetails, AnyImportPreview } from "@/api/client"
+import { useImportFlow } from "@/components/import/useImportFlow"
+import { FileDropOverlay } from "@/components/ui/file-drop-overlay"
+import { cn } from "@/lib/utils"
 import { ArchiveCanvas } from "./ArchiveCanvas"
 import { ImportHeader } from "./ImportHeader"
 import type { ImportStep } from "./ImportProgress"
-import { EMPTY_ACTIVITY_REVIEW } from "./helpers"
-import { canRepairByEditing } from "./repair-prompt"
 import { useCanvasView } from "./use-canvas-view"
 
 const ENTER = "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:fill-mode-both motion-safe:duration-300"
 
 export function ImportProject() {
-  const { t } = useLingui()
   const navigate = useNavigate()
-  const importMutation = useImportBook()
-  const adtImportMutation = useImportAdtProject()
+  const flow = useImportFlow()
+  const { file, overlay, reading, reviewing, unreadable, importState, activities, action } = flow
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const previewRequestRef = useRef(0)
-  const [zipFile, setZipFile] = useState<File | null>(null)
-  const [preview, setPreview] = useState<AnyImportPreview | null>(null)
-  const [previewLoading, setPreviewLoading] = useState(false)
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  const [previewErrorDetails, setPreviewErrorDetails] = useState<AdtImportUnreadableDetails | null>(null)
-  const [activityDecisions, setActivityDecisions] = useState<Record<string, string | null>>({})
-  const [activityDialogOpen, setActivityDialogOpen] = useState(false)
-
-  const [previewErrorStatus, setPreviewErrorStatus] = useState<number | null>(null)
-  const friendlyPreviewError = useFriendlyArchiveError(previewError, previewErrorStatus)
-  const rawImportError = adtImportMutation.error?.message
-    ?? (importMutation.error
-      ? importMutation.error instanceof Error
-        ? importMutation.error.message
-        : String(importMutation.error)
-      : null)
-  const friendlyImportError = useFriendlyArchiveError(
-    rawImportError,
-    apiErrorStatus(adtImportMutation.error ?? importMutation.error),
-  )
-  const rawPreviewValidationError = preview
-    && !isPartImportPreview(preview)
-    && !isAdtBundleImportPreview(preview)
-    ? preview.validationError
-    : null
-  const friendlyPreviewValidationError = useFriendlyArchiveError(rawPreviewValidationError)
-  const importPending = importMutation.isPending || adtImportMutation.isPending
-  const unsupportedAdt = Boolean(
-    preview
-    && isAdtBundleImportPreview(preview)
-    && !preview.compatibility.supported,
-  )
-
-  const loadPreview = useCallback(async (file: File) => {
-    if (importPending) return
-    const requestId = ++previewRequestRef.current
-    setPreviewLoading(true)
-    setPreviewError(null)
-    setPreviewErrorStatus(null)
-    setPreviewErrorDetails(null)
-    setPreview(null)
-    setActivityDecisions({})
-    setActivityDialogOpen(false)
-    importMutation.reset()
-    adtImportMutation.reset()
-    try {
-      const result = await api.previewImport(file)
-      if (requestId !== previewRequestRef.current) return
-      setPreview(result)
-    } catch (err) {
-      if (requestId !== previewRequestRef.current) return
-      setPreviewError(err instanceof Error ? err.message : t`Failed to read archive`)
-      setPreviewErrorStatus(apiErrorStatus(err))
-      setPreviewErrorDetails(unreadableAdtDetails(err))
-    } finally {
-      if (requestId === previewRequestRef.current) setPreviewLoading(false)
-    }
-  }, [t, importMutation.reset, adtImportMutation.reset, importPending])
-
-  const handleAccept = useCallback((f: File) => {
-    if (importPending) return
-    setZipFile(f)
-    loadPreview(f)
-  }, [importPending, loadPreview])
-
-  const { overlay } = useFileDropZone({
-    accept: isZipFile,
-    onAccept: handleAccept,
-    enabled: !importPending,
-  })
-
-  const handleFileChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const picked = e.target.files?.[0]
-      if (!importPending && picked && isZipFile(picked)) handleAccept(picked)
-      e.target.value = ""
-    },
-    [handleAccept, importPending],
-  )
-
-  const openBook = useCallback((book: { label: string }) => navigate(bookRoute(book.label)), [navigate])
-
-  const handleImport = useCallback(() => {
-    if (importPending || !zipFile || !preview) return
-    if (isAdtBundleImportPreview(preview)) {
-      if (!preview.compatibility.supported) return
-      const activityReview = preview.activityReview ?? EMPTY_ACTIVITY_REVIEW
-      const unresolved = activityReview.items.some((item) => (
-        item.status === "needs-review"
-        && !Object.prototype.hasOwnProperty.call(activityDecisions, item.sectionId)
-      ))
-      if (unresolved) {
-        setActivityDialogOpen(true)
-        return
-      }
-      const decisions = activityReview.items
-        .filter((item) => item.status === "needs-review")
-        .map((item) => ({
-          sectionId: item.sectionId,
-          type: activityDecisions[item.sectionId] ?? null,
-        }))
-      adtImportMutation.mutate({ zip: zipFile, activityDecisions: decisions }, {
-        onSuccess: openBook,
-      })
-      return
-    }
-    // Backups and book parts open the new book too, as the review promises.
-    importMutation.mutate(zipFile, { onSuccess: openBook })
-  }, [
-    importPending,
-    zipFile,
-    preview,
-    activityDecisions,
-    importMutation,
-    adtImportMutation,
-    openBook,
-  ])
-
-  const hasPreview = !!(zipFile && preview && !previewError)
-  // An ADT export that couldn't be read, but whose book could still be
-  // identified: shown like the repair review instead of the canvas.
-  const unreadable = !previewLoading && zipFile && previewError && previewErrorDetails && canRepairByEditing(previewError)
-    ? { file: zipFile, details: previewErrorDetails, rawError: previewError }
-    : null
-  const showsBook = hasPreview || unreadable !== null
-  const openPicker = useCallback(() => fileInputRef.current?.click(), [])
-  const retryPreview = useCallback(() => { if (zipFile) loadPreview(zipFile) }, [zipFile, loadPreview])
-
-  const decidedSectionIds = useMemo(() => new Set(Object.keys(activityDecisions)), [activityDecisions])
-  const unresolvedActivityCount = preview && isAdtBundleImportPreview(preview)
-    ? (preview.activityReview ?? EMPTY_ACTIVITY_REVIEW).items.filter((item) => (
-        item.status === "needs-review"
-        && !Object.prototype.hasOwnProperty.call(activityDecisions, item.sectionId)
-      )).length
-    : 0
-  const activityReview = preview && isAdtBundleImportPreview(preview)
-    ? preview.activityReview ?? EMPTY_ACTIVITY_REVIEW
-    : null
-
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0]
+    if (picked) flow.choose(picked)
+    e.target.value = ""
+  }
+  const openPicker = () => fileInputRef.current?.click()
+  const showsBook = reviewing !== null || unreadable !== null
+  const importing = action === "importing"
   const canvasView = useCanvasView({
     overlay: showsBook ? null : overlay,
-    reading: previewLoading,
-    file: zipFile,
-    error: friendlyPreviewError,
-    rawError: previewError,
+    reading,
+    file,
+    error: flow.error,
+    rawError: flow.rawError,
     onBrowse: openPicker,
-    onRetry: retryPreview,
+    onRetry: flow.retryReading,
   })
-  const importState: ImportState = importPending ? "importing" : friendlyImportError ? "failed" : "idle"
-  const step: ImportStep = importState !== "idle" ? 3 : previewLoading || showsBook ? 2 : 1
-  const failedStep: ImportStep | null = importState === "failed" ? 3 : friendlyPreviewError && !previewLoading && !unreadable ? 1 : null
+  const step: ImportStep = importState !== "idle" ? 3 : reading || showsBook ? 2 : 1
+  const failedStep: ImportStep | null = importState === "failed" ? 3 : flow.error && !reading && !unreadable ? 1 : null
 
   return (
     <>
@@ -196,21 +56,18 @@ export function ImportProject() {
         ref={fileInputRef}
         type="file"
         accept=".zip"
-        disabled={importPending}
+        disabled={importing}
         className="hidden"
         onChange={handleFileChange}
       />
 
-      {activityReview && activityReview.needsReviewCount > 0 ? (
+      {activities.review && activities.review.needsReviewCount > 0 ? (
         <ActivityClassificationDialog
-          open={activityDialogOpen}
-          onOpenChange={setActivityDialogOpen}
-          review={activityReview}
-          decisions={activityDecisions}
-          onDecision={(sectionId, type) => setActivityDecisions((current) => ({
-            ...current,
-            [sectionId]: type,
-          }))}
+          open={activities.open}
+          onOpenChange={activities.setOpen}
+          review={activities.review}
+          decisions={activities.decisions}
+          onDecision={activities.decide}
         />
       ) : null}
 
@@ -225,19 +82,19 @@ export function ImportProject() {
           )}
         >
           <ImportHeader step={step} failedStep={failedStep} />
-          {hasPreview && zipFile && preview ? (
+          {reviewing ? (
             <ImportReview
-              key={zipFile.name}
-              preview={preview}
-              file={zipFile}
-              unresolvedActivityCount={unresolvedActivityCount}
-              decidedSectionIds={decidedSectionIds}
-              onReviewActivities={() => setActivityDialogOpen(true)}
-              validationError={friendlyPreviewValidationError}
-              rawValidationError={rawPreviewValidationError}
+              key={reviewing.file.name}
+              preview={reviewing.preview}
+              file={reviewing.file}
+              unresolvedActivityCount={activities.undecided.length}
+              decidedSectionIds={activities.decidedSectionIds}
+              onReviewActivities={() => activities.setOpen(true)}
+              validationError={flow.validationError}
+              rawValidationError={flow.rawValidationError}
               importState={importState}
-              importError={friendlyImportError}
-              rawImportError={rawImportError}
+              importError={flow.importError}
+              rawImportError={flow.rawImportError}
               onReplace={openPicker}
             />
           ) : unreadable ? (
@@ -259,7 +116,7 @@ export function ImportProject() {
               type="button"
               variant="outline"
               onClick={() => navigate({ to: "/" })}
-              disabled={importPending}
+              disabled={importing}
               className="h-10 px-4 font-medium"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -267,36 +124,22 @@ export function ImportProject() {
             </Button>
             <Button
               type="button"
-              disabled={
-                importPending || (unreadable
-                  ? false
-                  : !preview
-                    || (!isPartImportPreview(preview) && !isAdtBundleImportPreview(preview) && !!preview.validationError))
-              }
-              onClick={unsupportedAdt || unreadable ? openPicker : handleImport}
+              disabled={action === "none" || action === "blocked" || importing}
+              onClick={action === "repair" ? openPicker : flow.submit}
               className="h-10 min-w-[180px] px-4 font-medium"
             >
-              {importPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
-                  <Trans>Importing...</Trans>
-                </>
-              ) : (
-                <>
-                  <Upload className="h-4 w-4" />
-                  {unsupportedAdt || unreadable
+              {importing ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Upload className="h-4 w-4" />}
+              {action === "importing"
+                ? <Trans>Importing...</Trans>
+                : action === "none"
+                  ? <Trans>Import</Trans>
+                  : action === "repair"
                     ? <Trans>Choose repaired ZIP</Trans>
-                    : preview && isAdtBundleImportPreview(preview)
-                      ? unresolvedActivityCount > 0
-                        ? <Plural value={unresolvedActivityCount} one="Review # activity" other="Review # activities" />
-                        : friendlyImportError
-                          ? <Trans>Try import again</Trans>
-                          : <Trans>Import as new project</Trans>
-                      : preview
-                        ? friendlyImportError ? <Trans>Try import again</Trans> : <Trans>Import as new project</Trans>
-                        : <Trans>Import</Trans>}
-                </>
-              )}
+                    : action === "activities"
+                      ? <Plural value={activities.undecided.length} one="Review # activity" other="Review # activities" />
+                      : action === "retry"
+                        ? <Trans>Try import again</Trans>
+                        : <Trans>Import as new project</Trans>}
             </Button>
           </div>
         </footer>

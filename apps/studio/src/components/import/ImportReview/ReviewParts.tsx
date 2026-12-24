@@ -3,7 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { AlertCircle, Check as CheckIcon, Minus, MoreHorizontal, X } from "lucide-react"
 import type { AnyImportPreview } from "@/api/client"
 import { cn } from "@/lib/utils"
-import { FEATURES, featureStatus } from "./helpers"
+import { groupFeatures } from "./helpers"
 import type { Check, CheckState, Issue, IssueGroup, Status, Step, Tone } from "./use-review-model"
 
 
@@ -141,10 +141,7 @@ export function ReadinessList({ steps }: { steps: Step[] }) {
 
 export function FeaturesSummary({ preview }: { preview: AnyImportPreview }) {
   const { i18n } = useLingui()
-  const withStatus = FEATURES.map((feature) => ({ feature, status: featureStatus(preview, feature.slug) }))
-  const included = withStatus.filter((entry) => entry.status === "recovered" || entry.status === "partial")
-  const regenerate = withStatus.filter((entry) => entry.status === "needs-regeneration")
-  const available = withStatus.filter((entry) => entry.status === "available")
+  const { included, regenerate, available } = groupFeatures(preview)
   const availableCount = available.length
 
   return (

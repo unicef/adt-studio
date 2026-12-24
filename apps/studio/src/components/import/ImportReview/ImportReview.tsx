@@ -13,8 +13,7 @@ import { RepairView } from "./RepairView"
 import { CheckList, FactList, FeaturesSummary, Panel, ReadinessList, StatusRow } from "./ReviewParts"
 import { previewCover, previewTitle } from "./helpers"
 import { useReviewModel } from "./use-review-model"
-
-export type ImportState = "idle" | "importing" | "failed"
+import type { ImportState } from "../useImportFlow"
 
 /**
  * The review step: a band with the book and its numbers, then equal-height

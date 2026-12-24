@@ -62,3 +62,14 @@ export function featureStatus(preview: AnyImportPreview, slug: string): FeatureS
     ? "recovered"
     : "available"
 }
+
+/** The features by what happens to them: they come with the book, they have to
+ * be generated again, or they can be generated after import. */
+export function groupFeatures(preview: AnyImportPreview) {
+  const withStatus = FEATURES.map((feature) => ({ feature, status: featureStatus(preview, feature.slug) }))
+  return {
+    included: withStatus.filter((entry) => entry.status === "recovered" || entry.status === "partial"),
+    regenerate: withStatus.filter((entry) => entry.status === "needs-regeneration"),
+    available: withStatus.filter((entry) => entry.status === "available"),
+  }
+}
