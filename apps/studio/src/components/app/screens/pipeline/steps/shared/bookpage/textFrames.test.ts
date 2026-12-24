@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest"
-import { framesOf, linesOf, textAt, type TextPlace } from "./textFrames"
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { framesOf, linesOf, placesIn, textAt, type TextPlace } from "./textFrames"
 
 const box = (left: number, top: number, width: number, height = 20) => ({ left, top, width, height })
 
@@ -22,4 +23,29 @@ it("a click picks the smallest text under it", () => {
   expect(textAt(places, 15, 15)).toBe("label")
   expect(textAt(places, 150, 150)).toBe("picture")
   expect(textAt(places, 250, 15)).toBeNull()
+})
+
+describe("a text that only screen readers get", () => {
+  afterEach(() => vi.restoreAllMocks())
+  const placesOf = (html: string) => {
+    document.body.innerHTML = html
+    vi.stubGlobal("CSS", { escape: (value: string) => value })
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const [left, top, width, height] = (this.getAttribute("data-box") ?? "0,0,500,500").split(",").map(Number)
+      return { left, top, width, height } as DOMRect
+    })
+    Range.prototype.getClientRects = () => [{ left: 0, top: 0, width: 90, height: 20 }] as unknown as DOMRectList
+    return placesIn(document, ["title", "picture"])
+  }
+  const HIDDEN = '<div data-box="0,0,1,1" style="overflow:hidden"><h1 data-id="title" data-box="0,0,300,40">Title</h1></div>'
+  const picture = (id: string) => `<img data-id="${id}" data-box="40,60,200,300">`
+  it("frames the one picture that shows it", () => {
+    const places = placesOf(`<section>${picture("picture")}${HIDDEN}</section>`)
+    expect(places.get("title")).toMatchObject({ frames: [box(40, 60, 200, 300)], inPicture: true })
+    expect(textAt(places, 100, 100)).toBe("picture")
+  })
+  it("frames nothing when there is no picture, or more than one", () => {
+    expect(placesOf(`<section>${HIDDEN}</section>`).has("title")).toBe(false)
+    expect(placesOf(`<section>${picture("picture")}${picture("other")}${HIDDEN}</section>`).has("title")).toBe(false)
+  })
 })
