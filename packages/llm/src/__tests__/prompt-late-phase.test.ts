@@ -619,11 +619,37 @@ it.each([0n, undefined, -1n])("ordinary capture survives unavailable birthtime %
     return value
   }) as typeof stat)
   const captured = capturePromptSources([shared, book], { requests: [request, { name: "answer" }] })
-  spy.mockRestore()
   expect(await createPromptEngine(captured).renderText("main", {})).toBe("ordinary static")
   const owner = {}, phases = createLatePromptPhaseEvaluator(captured, owner, [{ ...scope, requests: [{ name: "answer" }] }],
     { canonicalBookDir: book, assertActive() {} }, { admittedAtMs: 12001, metadata: () => ({ mtimeMs: 1000, ctimeMs: 1000 }) })
   const failure = await phases.prepare(owner, scope, { name: "answer" }, { target: "history" }).catch(error => error)
-  expect(globalPromptAmbiguity(failure)).toEqual({ logicalName: ".versions/answer/history.liquid" })
+  expect({ rendered: failure?.evidence?.outcome === "rendered", ambiguity: globalPromptAmbiguity(failure) }).toEqual({ rendered: false, ambiguity: { logicalName: ".versions/answer/history.liquid" } })
   phases.dispose()
+  spy.mockRestore()
+})
+
+
+it("detects post-capture positive birthtime change with unchanged dev/ino and retains valid control", async () => {
+  const { book, shared, captured, owner } = await globalFixture()
+  const version = path.join(shared, ".versions/main")
+  const identity = fs.statSync(version, { bigint: true })
+  const make = () => createLatePromptPhaseEvaluator(captured, owner, [{ ...scope, requests: [request] }],
+    { canonicalBookDir: book, assertActive() {} }, { admittedAtMs: 12001, metadata: () => ({ mtimeMs: 1000, ctimeMs: 1000 }) })
+  const valid = make(), context = { target: "custom" }
+  const ready = await valid.prepare(owner, scope, request, context)
+  expect(valid.consume(owner, scope, request, context, ready)).toEqual([{ role: "user", content: [{ type: "text", text: "first global" }] }])
+  valid.dispose()
+  const stat = fs.statSync
+  vi.spyOn(fs, "statSync").mockImplementation(((...args: Parameters<typeof stat>) => {
+    const value = stat(...args)
+    if (String(args[0]) === version && (args[1] as { bigint?: boolean } | undefined)?.bigint) {
+      expect(value.dev).toBe(identity.dev); expect(value.ino).toBe(identity.ino)
+      return new Proxy(value, { get(target, key) { if (key === "birthtimeNs") return identity.birthtimeNs + 1n; const field = Reflect.get(target, key); return typeof field === "function" ? field.bind(target) : field } })
+    }
+    return value
+  }) as typeof stat)
+  const changed = make()
+  const failure = await changed.prepare(owner, scope, request, context).catch(error => error)
+  expect({ rendered: failure?.evidence?.outcome === "rendered", ambiguity: globalPromptAmbiguity(failure) }).toEqual({ rendered: false, ambiguity: { logicalName: ".versions/main/custom.liquid" } })
+  changed.dispose()
 })
