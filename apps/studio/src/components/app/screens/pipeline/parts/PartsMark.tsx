@@ -8,27 +8,20 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { NO_DRAG_REGION } from "@/constants"
 import { useExportWatcher } from "@/hooks/use-export-watcher"
 import { cn } from "@/lib/utils"
+import { useExportRule } from "../export/useExportRule"
 import { PRIMARY_BUTTON } from "./partsLook"
 import { openPartsWindow } from "./partsWindow"
 import { partsMarkState } from "./usePartsMark"
-
-export interface PartsMarkProps {
-  label: string
-  /** The part can be exported: at least one of its pages is built. */
-  exportReady: boolean
-  /** Why it can't be yet. */
-  waitText: string
-}
 
 /**
  * Beside the book's title on every step: how much of a split book is back, opening its Split & merge window; or, on a
  * book that is itself a part, which pages it holds and how to return it. Gone once every page is merged.
  */
-export function PartsMark({ label, exportReady, waitText }: PartsMarkProps) {
+export function PartsMark({ label }: { label: string }) {
   const { t } = useLingui()
   const parts = useBookParts(label)
   if (parts.loading) return null
-  if (parts.partInfo) return <ImportedPartMark range={parts.partInfo.range} exportReady={exportReady} waitText={waitText} />
+  if (parts.partInfo) return <ImportedPartMark label={label} range={parts.partInfo.range} />
 
   const { hasWindow, complete, merged, total } = partsMarkState(parts)
   if (!hasWindow || complete) return null
@@ -50,7 +43,11 @@ export function PartsMark({ label, exportReady, waitText }: PartsMarkProps) {
   )
 }
 
-function ImportedPartMark({ range, exportReady, waitText }: { range: { startPage: number; endPage: number }; exportReady: boolean; waitText: string }) {
+function ImportedPartMark({ label, range }: { label: string; range: { startPage: number; endPage: number } }) {
+  const { t } = useLingui()
+  const rule = useExportRule(label)
+  // Sending a part back is only useful with something built in it, so the window's archive-only case waits here.
+  const exportReady = !rule.block && !rule.isPending && !rule.isError
   const [open, setOpen] = useState(false)
   const watcher = useExportWatcher()
   const canExport = exportReady && !watcher.isPreparing
@@ -93,7 +90,7 @@ function ImportedPartMark({ range, exportReady, waitText }: { range: { startPage
         </Button>
         {!exportReady && (
           <p id="imported-part-wait" className="text-[12px] text-muted-foreground">
-            {waitText}
+            {rule.block === "all-pruned" ? t`Every page is pruned. Restore at least one section first.` : t`Available once a page is built`}
           </p>
         )}
       </PopoverContent>

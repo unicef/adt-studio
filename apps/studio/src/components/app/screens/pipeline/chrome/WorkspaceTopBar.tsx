@@ -20,7 +20,6 @@ import { closePreviewSurface, useOpenPreviewTarget } from "@/components/app/scre
 import { useAllPagesPruned } from "@/hooks/use-all-pages-pruned"
 import { ExportLauncher } from "@/components/app/screens/pipeline/export/surfaces/ExportLauncher"
 import { ExportMark } from "@/components/app/screens/pipeline/export/surfaces/ExportMark"
-import { useExportRule } from "@/components/app/screens/pipeline/export/useExportRule"
 import { PartsMark } from "@/components/app/screens/pipeline/parts/PartsMark"
 import { previewSectionId } from "@/components/app/screens/pipeline/shared/previewTarget"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
@@ -46,7 +45,6 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
   const nav = usePipelineNavigation(label)
   const { stageState } = useBookRun()
   const { allPruned } = useAllPagesPruned(label)
-  const exportRule = useExportRule(label)
   const { data: books } = useBooks()
   const book = books?.find((candidate) => candidate.label === label)
   const title = book?.title || label
@@ -93,9 +91,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
           <KeptImage src={logoSrc} alt="" className="size-6 rounded-[7px] shadow-[0_2px_6px_rgba(43,127,255,0.35)]" />
         </Link>
         <BookMenu label={label} />
-        <PartsMark label={label} exportReady={!exportRule.block && !exportRule.isPending && !exportRule.isError}
-          waitText={exportRule.block === "all-pruned" ? t`Every page is pruned. Restore at least one section first.` : t`Available once a page is built`}
-        />
+        <PartsMark label={label} />
         {book?.workingSource === "imported-adt" && <ImportedMark pageCount={book.pageCount} />}
       </div>
 

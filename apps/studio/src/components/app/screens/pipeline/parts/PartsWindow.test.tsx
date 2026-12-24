@@ -21,6 +21,7 @@ const book = vi.hoisted(() => ({
   part: null as unknown,
   status: undefined as SplitStatus | undefined,
   hasProvider: true,
+  pages: [] as { hasRendering: boolean; sectionCount: number; prunedSections: number[] }[],
   preview: {} as Mutation,
   merge: {} as Mutation,
 }))
@@ -39,6 +40,7 @@ vi.mock("@/hooks/use-parts", () => ({
   usePreviewMerge: () => book.preview,
   useMergePart: () => book.merge,
 }))
+vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ data: book.pages, isPending: false, isError: false }) }))
 vi.mock("@/hooks/use-source-pdf-info", () => ({ useSourcePdfInfo: () => ({ data: { pageCount: 12 }, isLoading: false }) }))
 vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({ data: { merged: { split_mode: book.splitMode } }, isLoading: false }) }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "" }), useBookStructuredTextAvailability: () => book.hasProvider }))
@@ -88,17 +90,19 @@ const part: MergePreview = {
 const idle = (): Mutation => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isSuccess: false, isError: false, error: null })
 const answers = (value: unknown): Mutation => ({ ...idle(), mutate: (_file, options) => options?.onSuccess?.(value as never) })
 
+const built = { hasRendering: true, sectionCount: 1, prunedSections: [] as number[] }
+
 let books = 0
 beforeEach(() => {
   i18n.loadAndActivate({ locale: "en", messages: {} })
-  Object.assign(book, { projectId: `project-${++books}`, title: "The Raven", loading: false, splitMode: true, part: null, status: fresh, hasProvider: true, preview: idle(), merge: idle() })
+  Object.assign(book, { projectId: `project-${++books}`, title: "The Raven", loading: false, splitMode: true, part: null, status: fresh, hasProvider: true, pages: [built, { ...built, hasRendering: false }], preview: idle(), merge: idle() })
   startExport.mockReset()
 })
 afterEach(cleanup)
 
 const Screen = () => (
   <>
-    <PartsMark label="raven" exportReady waitText="Available once a page is built" />
+    <PartsMark label="raven" />
     <PartsWindowHost label="raven" />
   </>
 )
@@ -231,7 +235,7 @@ describe("the mark beside the title", () => {
     expect(mark()).toBeNull()
   })
 
-  it("says which pages an imported part holds, and exports the finished part", () => {
+  it("says which pages an imported part holds, and exports it with one page built, as the classic Export does", () => {
     book.part = { sourceLabel: "big-book", range: range(4, 6) }
     render(<Screen />)
     fireEvent.click(screen.getByRole("button", { name: "Part · pages 4–6" }))
@@ -239,13 +243,16 @@ describe("the mark beside the title", () => {
     expect(startExport).toHaveBeenCalledWith("project")
   })
 
-  it("does not export a part whose pages are not built, and says why", () => {
-    book.part = { sourceLabel: "big-book", range: range(4, 6) }
-    render(<PartsMark label="raven" exportReady={false} waitText="Available once a page is built" />)
+  it.each([
+    ["none of its pages is built", { hasRendering: false }, "Available once a page is built"],
+    ["every page is pruned", { prunedSections: [0] }, "Every page is pruned. Restore at least one section first."],
+  ])("does not export a part when %s, and says why", (_, page, why) => {
+    Object.assign(book, { part: { sourceLabel: "big-book", range: range(4, 6) }, pages: [{ ...built, ...page }] })
+    render(<PartsMark label="raven" />)
     fireEvent.click(screen.getByRole("button", { name: "Part · pages 4–6" }))
     fireEvent.click(screen.getByRole("button", { name: "Export completed part" }))
     expect(startExport).not.toHaveBeenCalled()
-    expect(screen.getByText("Available once a page is built")).toBeTruthy()
+    expect(screen.getByText(why)).toBeTruthy()
   })
 })
 
