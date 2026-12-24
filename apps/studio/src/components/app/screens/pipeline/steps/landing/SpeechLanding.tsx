@@ -25,6 +25,8 @@ import { useConnectProvider } from "@/hooks/use-connect-provider"
 import { providerSelectKey } from "@/i18n/provider-select-key"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useConfigDraft, useSavedBefore } from "@/hooks/config-draft"
+import { useWasWords } from "./ui/WasChip"
 import { SpeechNrCanvas } from "./nr-canvas/stages/Speech"
 import { useContentFlow, useFlowCopy } from "@/components/app/screens/pipeline/shared/contentFlow"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
@@ -72,6 +74,9 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
   const translateStatus = useStageStatus("translate")
   const translateReady = translateStatus.isCompleted
 
+  const inSettings = useConfigDraft(bookLabel) !== null
+  const savedBefore = useSavedBefore(bookLabel)
+  const wasWords = useWasWords()
   const [wordHighlighting, setWordHighlighting] = useState(false)
   const [provider, setProvider] = useState<ProviderKey>("openai")
   // Word timings come from OpenAI: without its key the run highlights per sentence, whatever is saved.
@@ -163,7 +168,9 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
   const usableProviderCount = providerOptions.filter((option) => !option.disabled).length
   // The provider picker is a real choice only with more than one usable provider, or when the saved one
   // isn't set up but another is. A refused key is said here too.
-  const showProviderPicker = !!providerRejected || usableProviderCount > 1 || (selectedProviderKeyMissing && usableProviderCount > 0)
+  const showProviderPicker = inSettings || !!providerRejected || usableProviderCount > 1 || (selectedProviderKeyMissing && usableProviderCount > 0)
+
+  const providerBefore = providerOptions.find((option) => option.value === savedBefore("speech.default_provider")?.value)?.label
 
   const blocker: Blocker =
     !hasAi || usableProviderCount === 0
@@ -216,6 +223,9 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
     ],
     [t, wordHighlightingUnavailable],
   )
+  const wordsBefore = savedBefore("speech.word_highlighting")
+  const wordsNameBefore = wordsBefore && highlightingOptions.find((option) => option.value === (wordsBefore.value === true ? "word" : "sentence"))?.label
+  const highlightingBefore = wordsNameBefore && wasWords.was(wordsNameBefore)
 
   return (
     <StepLandingShell
@@ -249,6 +259,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
         <SettingsCard>
           <SettingsField
             label={<Trans>Voice provider</Trans>}
+            was={providerBefore && wasWords.was(providerBefore)}
             hint={
               selectedProviderKeyMissing ? undefined : providerRejected ? (
                 <span className="text-red-700 dark:text-red-300">
@@ -276,6 +287,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
         <SettingGuide guide={highlightingGuide} value={effectiveWordHighlighting ? "word" : "sentence"} unavailable={wordHighlightingUnavailable ? { word: <Trans>Needs an OpenAI API key. Add one in Settings → AI providers.</Trans> } : undefined}>
           <SettingsField
             label={<Trans>Highlighting</Trans>}
+            was={highlightingBefore}
             hint={
               effectiveWordHighlighting ? (
                 <Trans>

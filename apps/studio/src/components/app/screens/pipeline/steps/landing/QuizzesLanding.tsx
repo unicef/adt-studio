@@ -27,6 +27,8 @@ import { useBookConfig } from "@/hooks/use-book-config"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useConfigDraft, useSavedBefore } from "@/hooks/config-draft"
+import { useWasWords } from "./ui/WasChip"
 import { QuizzesNrCanvas } from "./nr-canvas/stages/Quizzes"
 import { useKeptSections } from "./book-canvas/useKeptSections"
 import { AddQuizDialog } from "@/components/pipeline/stages/quizzes/AddQuizDialog"
@@ -61,6 +63,10 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
     },
   ])
 
+  // Settings are for the run over the whole book; one quiz from picked pages is added on the Quizzes screen.
+  const inSettings = useConfigDraft(bookLabel) !== null
+  const everyBefore = useSavedBefore(bookLabel)("quiz_generation.pages_per_quiz")
+  const wasWords = useWasWords()
   const frequencyId = useId()
   const frequencyUnitId = `${frequencyId}-unit`
   const frequencyErrorId = `${frequencyId}-error`
@@ -189,6 +195,7 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       />
 
       <SettingsCard>
+        {!inSettings && (
         <SettingGuide guide={placeGuide} value={mode}>
           <SettingsField
             label={<Trans>Where they go</Trans>}
@@ -214,13 +221,18 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
             />
           </SettingsField>
         </SettingGuide>
+        )}
 
         {mode === "frequency" && (
           <SettingGuide guide={often} value="every">
             <SettingsField
               label={<Trans>How often</Trans>}
+              was={everyBefore && wasWords.was(String(everyBefore.value))}
               htmlFor={frequencyId}
               hint={
+                inSettings ? (
+                  <Trans>How many pages each quiz covers. A lower number means more quizzes.</Trans>
+                ) : (
                 <Trans>
                   How many pages each quiz covers. A lower number means more
                   quizzes. Only pages with the section types chosen in{" "}
@@ -229,6 +241,7 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
                   </Link>{" "}
                   count.
                 </Trans>
+                )
               }
             >
               <div className="flex flex-wrap items-center gap-2">

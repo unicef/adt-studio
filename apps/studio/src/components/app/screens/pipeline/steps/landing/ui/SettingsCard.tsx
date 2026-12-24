@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react"
 import { FieldLabelIdContext } from "@/components/ui/segmented-control"
 import { cn } from "@/lib/utils"
 import { TryThis } from "../nr-canvas/TryThis"
+import { WasChip } from "./WasChip"
 
 export function SettingsCard({
   title,
@@ -46,6 +47,7 @@ export function SettingsField({
   hint,
   htmlFor,
   suggest,
+  was,
   children,
 }: {
   label: ReactNode
@@ -54,6 +56,8 @@ export function SettingsField({
   htmlFor?: string
   /** The key a nothing-found outcome uses to tag this setting "Try this". */
   suggest?: string
+  /** In Settings: what the unsaved change replaces ("Was Standard"). */
+  was?: string | null
   children: ReactNode
 }) {
   // Composite controls inside (radio groups) name themselves with this id.
@@ -71,6 +75,7 @@ export function SettingsField({
             {label}
           </label>
         </h3>
+        <WasChip>{was}</WasChip>
         {labelAction}
         {suggest && <TryThis setting={suggest} />}
       </div>

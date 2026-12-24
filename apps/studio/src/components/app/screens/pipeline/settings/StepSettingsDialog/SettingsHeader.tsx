@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { ChevronLeft, X, type LucideIcon } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
+import { cn } from "@/lib/utils"
 
 /**
  * 76px header. The 32px slot before the title holds the step icon on the options level
@@ -14,6 +15,7 @@ export function SettingsHeader({
   icon: Icon,
   onBack,
   onClose,
+  tabs = false,
 }: {
   title: ReactNode
   subtitle?: ReactNode
@@ -22,10 +24,12 @@ export function SettingsHeader({
   /** Present one level down. */
   onBack?: () => void
   onClose: () => void
+  /** A row of tabs follows, with the line under it. */
+  tabs?: boolean
 }) {
   const { t } = useLingui()
   return (
-    <header className="flex h-[76px] shrink-0 items-center gap-3 border-b px-6">
+    <header className={cn("flex h-[76px] shrink-0 items-center gap-3 px-6", !tabs && "border-b")}>
       <div className="grid size-8 shrink-0 place-items-center">
         {onBack ? (
           <button

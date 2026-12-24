@@ -33,6 +33,8 @@ interface RangeSliderProps {
   color?: string;
   /** Id of the text that says what the range does. */
   describedBy?: string;
+  /** On a wide screen: the two numbers beside each other, and this note at the end of their line. */
+  inline?: string;
 }
 
 export interface SingleValueSliderProps {
@@ -60,6 +62,7 @@ function MinMaxInput({
   onChange,
   disabled,
   readOnly,
+  compact = false,
 }: {
   label: string;
   value: number;
@@ -68,6 +71,8 @@ function MinMaxInput({
   onChange: (v: number) => void;
   disabled?: boolean;
   readOnly?: boolean;
+  /** The label is only read out, and the field is as wide as its number needs. */
+  compact?: boolean;
 }) {
   const { t } = useLingui();
   const inputId = useId();
@@ -90,11 +95,11 @@ function MinMaxInput({
   // visible (a plain `disabled` slider blanks the inputs).
   const locked = disabled || readOnly;
   return (
-    <div className="flex w-full flex-col items-center gap-1 py-2">
+    <div className={cn("flex flex-col items-center gap-1", compact ? "w-32 pt-1" : "w-full py-2")}>
       <Label
         id={labelId}
         htmlFor={inputId}
-        className="cursor-pointer text-xs font-light text-foreground"
+        className={cn("cursor-pointer text-xs font-light text-foreground", compact && "sr-only")}
       >
         {label}
       </Label>
@@ -126,7 +131,8 @@ function MinMaxInput({
             }
           }}
           className={cn(
-            "h-8 w-full rounded-none border-0 bg-background px-2 py-0 text-center text-[11.2px] shadow-none",
+            "h-8 w-full rounded-none border-0 bg-background px-2 py-0 text-center shadow-none",
+            compact ? "text-[13px] md:text-[13px]" : "text-[11.2px]",
             "focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0",
             "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
             // Keep the value legible when read-only (disabled inputs are dimmed).
@@ -232,7 +238,9 @@ export function RangeSlider({
   endLabel,
   color,
   describedBy,
+  inline,
 }: RangeSliderProps) {
+  const { t } = useLingui();
   const [start, end] = value;
   const groupLabelId = useId();
 
@@ -294,8 +302,9 @@ export function RangeSlider({
         color={color}
       />
 
-      <div className="flex items-center justify-between gap-2">
+      <div className={cn("flex items-center gap-2", inline === undefined && "justify-between")}>
         <MinMaxInput
+          compact={inline !== undefined}
           label={startLabel ?? ""}
           value={start}
           min={boundedMin}
@@ -304,7 +313,9 @@ export function RangeSlider({
           disabled={disabled}
           readOnly={readOnly}
         />
+        {inline !== undefined && <span className="px-1 text-[13px] text-muted-foreground">{t`to`}</span>}
         <MinMaxInput
+          compact={inline !== undefined}
           label={endLabel ?? ""}
           value={end}
           min={start}
@@ -313,6 +324,7 @@ export function RangeSlider({
           disabled={disabled}
           readOnly={readOnly}
         />
+        {inline && <span className="ml-auto text-[13px] text-muted-foreground">{inline}</span>}
       </div>
     </div>
   );

@@ -61,35 +61,39 @@ export function SectioningOptions({
   return (
     <SettingsGroups>
       <SettingsGroup title={t`Pages`}>
-        <SettingsRow
-          label={t`How to split pages`}
-          help={t`Smart keeps a page whole unless it mixes different activities.`}
-          control={(ids) => (
-            <SegmentedControl<SectioningMode>
-              value={mode === "page" ? "page" : "dynamic"}
-              options={[
-                { value: "dynamic", label: t`Smart` },
-                { value: "page", label: t`One section per page` },
-              ]}
-              onValueChange={onModeChange}
-              color={dialog?.hex}
-              ariaLabelledBy={ids.labelId}
-              // Kit look: 36px tall, 13px labels on one line, equal halves so the slider lines up.
-              className="grid h-9 grid-cols-2 [&>button]:px-3 [&>button]:text-[13px] [&>button]:whitespace-nowrap"
-            />
-          )}
-        />
-        <SwitchRow
-          label={t`Find activities`}
-          help={
-            hasActivityTypes
-              ? t`Turn off to treat activity pages as plain sections.`
-              : t`This book has no activity types to find.`
-          }
-          checked={generateActivities}
-          onCheckedChange={onGenerateActivitiesChange}
-          disabled={!hasActivityTypes}
-        />
+        {!dialog?.hasChoices && (
+          <SettingsRow
+            label={t`How to split pages`}
+            help={t`Smart keeps a page whole unless it mixes different activities.`}
+            control={(ids) => (
+              <SegmentedControl<SectioningMode>
+                value={mode === "page" ? "page" : "dynamic"}
+                options={[
+                  { value: "dynamic", label: t`Smart` },
+                  { value: "page", label: t`One section per page` },
+                ]}
+                onValueChange={onModeChange}
+                color={dialog?.hex}
+                ariaLabelledBy={ids.labelId}
+                // Kit look: 36px tall, 13px labels on one line, equal halves so the slider lines up.
+                className="grid h-9 grid-cols-2 [&>button]:px-3 [&>button]:text-[13px] [&>button]:whitespace-nowrap"
+              />
+            )}
+          />
+        )}
+        {!dialog?.hasChoices && (
+          <SwitchRow
+            label={t`Find activities`}
+            help={
+              hasActivityTypes
+                ? t`Turn off to treat activity pages as plain sections.`
+                : t`This book has no activity types to find.`
+            }
+            checked={generateActivities}
+            onCheckedChange={onGenerateActivitiesChange}
+            disabled={!hasActivityTypes}
+          />
+        )}
         <NumberRow
           label={t`Review rounds`}
           help={t`0 reads each page once. Higher lets the AI check its work again.`}

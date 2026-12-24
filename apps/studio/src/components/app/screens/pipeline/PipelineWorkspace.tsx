@@ -49,6 +49,7 @@ import { StoryboardToolsProvider } from "./canvas/tools/StoryboardToolsContext"
 import { HtmlSourcePanel } from "./canvas/tools/HtmlSourcePanel"
 import { GenerateActivityStatus } from "./canvas/tools/GenerateActivityStatus"
 import type { RailTab } from "./rail/PagesRail"
+import { rememberStageOutput } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 const NO_PAGES: ReadonlySet<string> = new Set()
@@ -152,6 +153,10 @@ export function PipelineWorkspace({
   })
 
   const empty = !state.hasSections || !state.hasRendering
+  // For the next time the book opens, and for Settings: built pages stay while the run state says "not run".
+  useEffect(() => {
+    if (!state.isLoading && !state.error) rememberStageOutput(label, "storyboard", empty ? "empty" : "results")
+  }, [state.isLoading, state.error, label, empty])
   const buildingFirstPages =
     state.hasSections && !state.hasRendering && storyboardActivity.isActive && state.pages.length > 0
   const showEmptyPanel = empty && !buildingFirstPages

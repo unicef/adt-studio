@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils"
 import { tint } from "@/components/app/screens/pipeline/shared/tint"
 import { Link } from "@tanstack/react-router"
 import { StepLandingLayout } from "./StepLandingLayout"
+import { ChoicesPanel } from "./ChoicesPanel"
+import { useConfigDraft } from "@/hooks/config-draft"
 import { isStepSettingsSlug } from "@/components/app/screens/pipeline/settings/slugs"
 import { useStageError } from "../shared/RunErrorNotice"
 import { useDescribeProblem, type ProblemStage } from "../shared/problems/useDescribeProblem"
@@ -77,13 +79,26 @@ export interface StepLandingShellProps {
   runActivity?: RunStageActivity | null
   /** Facts for the "ran, found nothing" copy: the settings this run used. */
   nothingFacts?: Partial<NothingFacts>
+  /** In Settings, above the choices: why the step can't run again. */
+  choicesAlert?: ReactNode
 }
 
 /** The step's colour as small text on the start page (the option that is picked): readable in both themes. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
 const ACCENT_INK = "[--accent-ink:color-mix(in_oklab,var(--accent-color)_76%,black)] dark:[--accent-ink:color-mix(in_oklab,var(--accent-color)_62%,white)]"
 
-export function StepLandingShell({
+/** A step's start page. In the step's Settings window (a settings draft) it is only its choices. */
+export function StepLandingShell(props: StepLandingShellProps) {
+  const inSettings = useConfigDraft(props.bookLabel) !== null
+  if (!inSettings) return <StartPage {...props} />
+  return (
+    <ChoicesPanel stageSlug={props.stageSlug} isRunning={props.isRunning} alert={props.choicesAlert} accentInk={ACCENT_INK}>
+      {props.children}
+    </ChoicesPanel>
+  )
+}
+
+function StartPage({
   bookLabel,
   stageSlug,
   isRunning,

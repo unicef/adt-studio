@@ -1292,6 +1292,9 @@ msgstr "{active, plural, one {# term} other {# terms}}"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} found, none to classify"
 
+msgid "{added, plural, one {# added} other {# added}}"
+msgstr "{added, plural, one {# added} other {# added}}"
+
 msgid "{alt}, enlarge"
 msgstr "{alt}, enlarge"
 
@@ -1746,6 +1749,9 @@ msgstr "{first}, {second} and more"
 
 msgid "{fontCount, plural, one {# font} other {# fonts}}"
 msgstr "{fontCount, plural, one {# font} other {# fonts}}"
+
+msgid "{from} to {to}"
+msgstr "{from} to {to}"
 
 msgid "{generatedFeatureCount} of 6 features generated"
 msgstr "{generatedFeatureCount} of 6 features generated"
@@ -2277,6 +2283,9 @@ msgstr "{regionCount} {regionCount, plural, one {region} other {regions}}"
 msgid "{rejectedProviderKey, select, other {API Key Settings — the {rejectedName} key was rejected}}"
 msgstr "{rejectedProviderKey, select, other {API Key Settings — the {rejectedName} key was rejected}}"
 
+msgid "{removed, plural, one {# removed} other {# removed}}"
+msgstr "{removed, plural, one {# removed} other {# removed}}"
+
 msgid "{rest} s"
 msgstr "{rest} s"
 
@@ -2632,6 +2641,9 @@ msgstr "{versions, plural, one {# version shared} other {# versions shared}}"
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
+
+msgid "{waiting, plural, one {# item waits for you: an edit of yours or older content.} other {# items wait for you: your edits or older content.}} A run leaves them alone."
+msgstr "{waiting, plural, one {# item waits for you: an edit of yours or older content.} other {# items wait for you: your edits or older content.}} A run leaves them alone."
 
 msgid "{waiting, plural, one {# waiting} other {# waiting}}"
 msgstr "{waiting, plural, one {# waiting} other {# waiting}}"
@@ -4459,6 +4471,9 @@ msgstr "AI Image"
 msgid "AI image generation and editing."
 msgstr "AI image generation and editing."
 
+msgid "AI instruction"
+msgstr "AI instruction"
+
 msgid "AI instruction · {name}"
 msgstr "AI instruction · {name}"
 
@@ -5298,6 +5313,9 @@ msgstr "Audio"
 msgid "Audio changed since it was loaded. Loading it again replaces what you typed."
 msgstr "Audio changed since it was loaded. Loading it again replaces what you typed."
 
+msgid "Audio is made for the texts whose clip is missing or out of date."
+msgstr "Audio is made for the texts whose clip is missing or out of date."
+
 msgid "Audio narration (largest impact on file size)"
 msgstr "Audio narration (largest impact on file size)"
 
@@ -6128,6 +6146,9 @@ msgstr "Built from the book’s own headings. You can edit them after the run."
 msgid "Built page"
 msgstr "Built page"
 
+msgid "Built pages"
+msgstr "Built pages"
+
 msgid "Built so far"
 msgstr "Built so far"
 
@@ -6401,6 +6422,9 @@ msgstr "Change your mind later"
 msgid "Change: {0}"
 msgstr "Change: {0}"
 
+msgid "Changed"
+msgstr "Changed"
+
 msgid "Changed · try the options"
 msgstr "Changed · try the options"
 
@@ -6496,6 +6520,9 @@ msgstr "Charts and colored boxes all stay pictures, with their words inside."
 
 msgid "Charts and figures"
 msgstr "Charts and figures"
+
+msgid "Charts and pictures with labels stay whole."
+msgstr "Charts and pictures with labels stay whole."
 
 msgid "Charts stay whole, as pictures. Text in colored boxes becomes normal text."
 msgstr "Charts stay whole, as pictures. Text in colored boxes becomes normal text."
@@ -6943,6 +6970,9 @@ msgstr "Clip {index} of {count}"
 msgid "clips"
 msgstr "clips"
 
+msgid "Clips that match their text stay as they are."
+msgstr "Clips that match their text stay as they are."
+
 msgid "Clone failed"
 msgstr "Clone failed"
 
@@ -7059,6 +7089,9 @@ msgstr "color-contrast"
 
 msgid "Colour contrast"
 msgstr "Colour contrast"
+
+msgid "Coloured boxes are kept as pictures too."
+msgstr "Coloured boxes are kept as pictures too."
 
 msgid "Column"
 msgstr "Column"
@@ -7759,6 +7792,9 @@ msgstr "Couldn't save the glossary. Your draft is kept; check for newer changes 
 msgid "Couldn't save the word timing"
 msgstr "Couldn't save the word timing"
 
+msgid "Couldn't save your changes, so nothing was run. Try again."
+msgstr "Couldn't save your changes, so nothing was run. Try again."
+
 msgid "Couldn't suggest a definition. Try again or write your own."
 msgstr "Couldn't suggest a definition. Try again or write your own."
 
@@ -8443,6 +8479,9 @@ msgstr "descriptions"
 msgid "Descriptions show up here as each page is described."
 msgstr "Descriptions show up here as each page is described."
 
+msgid "Descriptions you wrote or edited stay as you left them."
+msgstr "Descriptions you wrote or edited stay as you left them."
+
 msgid "Deselect all"
 msgstr "Deselect all"
 
@@ -8991,6 +9030,9 @@ msgstr "Each part becomes a page that fits any screen."
 msgid "Each part of the book can have one sign language video. Upload your videos, then put each one on its page. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
 msgstr "Each part of the book can have one sign language video. Upload your videos, then put each one on its page. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
 
+msgid "Each PDF page on its own."
+msgstr "Each PDF page on its own."
+
 msgid "Each PDF page stays on its own."
 msgstr "Each PDF page stays on its own."
 
@@ -9463,6 +9505,9 @@ msgstr "Entries · {count}"
 msgid "Entries by page"
 msgstr "Entries by page"
 
+msgid "Entries in the list"
+msgstr "Entries in the list"
+
 msgid "Entries show up here once the table of contents is written."
 msgstr "Entries show up here once the table of contents is written."
 
@@ -9612,6 +9657,9 @@ msgstr "Every page has been merged back from its part — the whole book is in p
 
 msgid "Every page in this book has all sections pruned. There is no content available to generate {stageName} from."
 msgstr "Every page in this book has all sections pruned. There is no content available to generate {stageName} from."
+
+msgid "Every page is built again from its sections with your choices."
+msgstr "Every page is built again from its sections with your choices."
 
 msgid "Every page is built from the latest parts."
 msgstr "Every page is built from the latest parts."
@@ -10002,6 +10050,9 @@ msgstr "Extract and translate strings before merging"
 
 msgid "Extract cannot run again"
 msgstr "Extract cannot run again"
+
+msgid "Extract cannot run again on this book"
+msgstr "Extract cannot run again on this book"
 
 msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
 msgstr "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
@@ -10579,6 +10630,9 @@ msgstr "For example: leave more room to write under each question"
 
 msgid "For example: put the picture beside the text"
 msgstr "For example: put the picture beside the text"
+
+msgid "For sections with no layout of their own"
+msgstr "For sections with no layout of their own"
 
 msgid "For this book only. Applies the next time the preview is built."
 msgstr "For this book only. Applies the next time the preview is built."
@@ -11591,6 +11645,9 @@ msgstr "How languages work"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 
+msgid "How many pages each quiz covers. A lower number means more quizzes."
+msgstr "How many pages each quiz covers. A lower number means more quizzes."
+
 msgid "How many pages each quiz covers. A lower number means more quizzes. Only pages with the section types chosen in <0>Quiz settings</0> count."
 msgstr "How many pages each quiz covers. A lower number means more quizzes. Only pages with the section types chosen in <0>Quiz settings</0> count."
 
@@ -11659,6 +11716,9 @@ msgstr "How the beta works"
 
 msgid "How the glossary works"
 msgstr "How the glossary works"
+
+msgid "How the pages are read"
+msgstr "How the pages are read"
 
 msgid "How the pages look"
 msgstr "How the pages look"
@@ -12691,6 +12751,9 @@ msgstr "Joined <0/>"
 
 msgid "Joined into one part"
 msgstr "Joined into one part"
+
+msgid "Joins facing pages, like 2 and 3."
+msgstr "Joins facing pages, like 2 and 3."
 
 msgid "Joins facing pages, like 2 and 3. The first page stays alone."
 msgstr "Joins facing pages, like 2 and 3. The first page stays alone."
@@ -13835,6 +13898,9 @@ msgstr "Main"
 msgid "Main · {0}"
 msgstr "Main · {0}"
 
+msgid "Main choices"
+msgstr "Main choices"
+
 msgid "Main voice"
 msgstr "Main voice"
 
@@ -14401,6 +14467,9 @@ msgstr "More info"
 
 msgid "More pages per quiz"
 msgstr "More pages per quiz"
+
+msgid "More settings"
+msgstr "More settings"
 
 msgid "More shortcuts — quick navigation, adding a book, opening this dialog — are still in development."
 msgstr "More shortcuts — quick navigation, adding a book, opening this dialog — are still in development."
@@ -17920,6 +17989,9 @@ msgstr "Pages with no text layer are read from the page image instead, and flagg
 msgid "Pages with pictures"
 msgstr "Pages with pictures"
 
+msgid "Pages with sections"
+msgstr "Pages with sections"
+
 msgid "Pages with text"
 msgstr "Pages with text"
 
@@ -19360,11 +19432,17 @@ msgstr "Quizzes read all {partsText} with one quiz every {k} pages and wrote non
 msgid "Quizzes that check themselves."
 msgstr "Quizzes that check themselves."
 
+msgid "Quizzes the AI wrote"
+msgstr "Quizzes the AI wrote"
+
 msgid "Quizzes use the book's fonts, sizes and colours."
 msgstr "Quizzes use the book's fonts, sizes and colours."
 
 msgid "Quizzes were generated by AI from your book's pages. Click any question, option, or explanation to edit it, and delete any quiz you don't need. Click a source page to zoom. Changes are saved as a new version, so you can always roll back."
 msgstr "Quizzes were generated by AI from your book's pages. Click any question, option, or explanation to edit it, and delete any quiz you don't need. Click a source page to zoom. Changes are saved as a new version, so you can always roll back."
+
+msgid "Quizzes you wrote or edited stay as you left them."
+msgstr "Quizzes you wrote or edited stay as you left them."
 
 msgid "Quote"
 msgstr "Quote"
@@ -24540,6 +24618,9 @@ msgstr "texts"
 msgid "Texts per request"
 msgstr "Texts per request"
 
+msgid "Texts you wrote or edited stay as you left them."
+msgstr "Texts you wrote or edited stay as you left them."
+
 msgid "That change didn't go through, so nothing changed."
 msgstr "That change didn't go through, so nothing changed."
 
@@ -24633,8 +24714,14 @@ msgstr "The AI could not tell. Pick a kind."
 msgid "The AI crops stray text and empty space around each picture."
 msgstr "The AI crops stray text and empty space around each picture."
 
+msgid "The AI describes the pictures whose description is missing or out of date."
+msgstr "The AI describes the pictures whose description is missing or out of date."
+
 #~ msgid "The AI edit could not start."
 #~ msgstr "The AI edit could not start."
+
+msgid "The AI finds the words again with your choices."
+msgstr "The AI finds the words again with your choices."
 
 msgid "The AI follows your note in every description. Without one, it goes by the picture, its page and the book's summary."
 msgstr "The AI follows your note in every description. Without one, it goes by the picture, its page and the book's summary."
@@ -24754,6 +24841,9 @@ msgstr "The AI thinks the left-out pictures can stay out"
 msgid "The AI thinks these can stay out"
 msgstr "The AI thinks these can stay out"
 
+msgid "The AI translates the texts whose translation is missing or out of date."
+msgstr "The AI translates the texts whose translation is missing or out of date."
+
 msgid "The AI wanted to remove it, but it is artwork that would otherwise be lost, so it was kept."
 msgstr "The AI wanted to remove it, but it is artwork that would otherwise be lost, so it was kept."
 
@@ -24783,6 +24873,12 @@ msgstr "The AI writes short, simple sentences. Change its instructions to say wh
 
 msgid "The AI writes the meaning when you run."
 msgstr "The AI writes the meaning when you run."
+
+msgid "The AI writes the quizzes again with your choices."
+msgstr "The AI writes the quizzes again with your choices."
+
+msgid "The AI writes the simpler text that is missing or out of date."
+msgstr "The AI writes the simpler text that is missing or out of date."
 
 msgid "The AI wrote no titles for the {partsText}."
 msgstr "The AI wrote no titles for the {partsText}."
@@ -25482,6 +25578,9 @@ msgstr "The pages are lessons with exercises."
 msgid "The pages are mostly text."
 msgstr "The pages are mostly text."
 
+msgid "The pages are split into sections again with your choices."
+msgstr "The pages are split into sections again with your choices."
+
 msgid "The pages changed after the source assessment. Reassess to update it."
 msgstr "The pages changed after the source assessment. Reassess to update it."
 
@@ -25514,6 +25613,9 @@ msgstr "The PDF and the choices you made for this book will be lost. Nothing has
 
 msgid "The PDF could not be read."
 msgstr "The PDF could not be read."
+
+msgid "The PDF has {totalPages} pages"
+msgstr "The PDF has {totalPages} pages"
 
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "The PDF or extraction settings are invalid. Check the file and settings before trying again."
@@ -25836,6 +25938,9 @@ msgstr "The sun heats water in oceans, lakes, and rivers, turning it into vapor 
 msgid "The table of contents is built from the headings Storyboard placed. Finish Storyboard before running this stage."
 msgstr "The table of contents is built from the headings Storyboard placed. Finish Storyboard before running this stage."
 
+msgid "The table of contents is made again with your choices."
+msgstr "The table of contents is made again with your choices."
+
 msgid "The table of contents lists the pages Storyboard lays out. Finish Storyboard first."
 msgstr "The table of contents lists the pages Storyboard lays out. Finish Storyboard first."
 
@@ -25895,6 +26000,9 @@ msgstr "The user checked a few pages and stopped."
 
 msgid "The verdicts stay the same; only the explanations change."
 msgstr "The verdicts stay the same; only the explanations change."
+
+msgid "The versions you have now stay in each page's version list."
+msgstr "The versions you have now stay in each page's version list."
 
 msgid "The video you add goes here"
 msgstr "The video you add goes here"
@@ -26227,6 +26335,9 @@ msgstr "This book already has a live link"
 
 msgid "This book already has work from Sectioning or later stages, so Extract cannot run again on it. To extract again, create a new book from the PDF."
 msgstr "This book already has work from Sectioning or later stages, so Extract cannot run again on it. To extract again, create a new book from the PDF."
+
+msgid "This book already has work from Sectioning or later stages. To extract again, create a new book from the PDF."
+msgstr "This book already has work from Sectioning or later stages. To extract again, create a new book from the PDF."
 
 msgid "This book has {pageCount} pages."
 msgstr "This book has {pageCount} pages."
@@ -26702,6 +26813,9 @@ msgstr "This removes the global version for this prompt file. Shipped fallback f
 msgid "This removes the site and every shared version from your Cloudflare account. The book on this computer is untouched, and the link stops working for everyone."
 msgstr "This removes the site and every shared version from your Cloudflare account. The book on this computer is untouched, and the link stops working for everyone."
 
+msgid "This replaces changes made on the pages by hand. The versions you have now stay in each page's version list."
+msgstr "This replaces changes made on the pages by hand. The versions you have now stay in each page's version list."
+
 msgid "This replaces the edit below and updates what was made from it, such as its audio."
 msgstr "This replaces the edit below and updates what was made from it, such as its audio."
 
@@ -26961,6 +27075,9 @@ msgstr "Today"
 msgid "Today: Extract and Sectioning share one Setup tile that opens a panel."
 msgstr "Today: Extract and Sectioning share one Setup tile that opens a panel."
 
+msgid "Today's list stays in the version list."
+msgstr "Today's list stays in the version list."
+
 msgid "Together"
 msgstr "Together"
 
@@ -26978,6 +27095,9 @@ msgstr "Tokens In"
 
 msgid "Tokens Out"
 msgstr "Tokens Out"
+
+msgid "Tone, what to focus on, or words to use."
+msgstr "Tone, what to focus on, or words to use."
 
 msgid "Too large"
 msgstr "Too large"
@@ -27176,6 +27296,9 @@ msgstr "Translations and audio of the new quizzes are made the next time Transla
 
 msgid "Translations show up here as each batch finishes."
 msgstr "Translations show up here as each batch finishes."
+
+msgid "Translations you wrote or edited stay as you left them."
+msgstr "Translations you wrote or edited stay as you left them."
 
 msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
 msgstr "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
@@ -28349,6 +28472,9 @@ msgstr "Warning: Image Captions are required for accessibility"
 msgid "Warnings"
 msgstr "Warnings"
 
+msgid "Was {name}"
+msgstr "Was {name}"
+
 msgid "was correct"
 msgstr "was correct"
 
@@ -28811,6 +28937,9 @@ msgstr "Will be discarded"
 msgid "Will be rebuilt as page elements"
 msgstr "Will be rebuilt as page elements"
 
+msgid "Will be replaced"
+msgstr "Will be replaced"
+
 msgid "Will most people read it on a phone?"
 msgstr "Will most people read it on a phone?"
 
@@ -28931,11 +29060,23 @@ msgstr "Words light up as spoken"
 msgid "Words on charts become text, so they can be read aloud and translated."
 msgstr "Words on charts become text, so they can be read aloud and translated."
 
+msgid "Words on charts become text."
+msgstr "Words on charts become text."
+
 msgid "Words that must be in it"
 msgstr "Words that must be in it"
 
 msgid "Words that must be in it (optional)"
 msgstr "Words that must be in it (optional)"
+
+msgid "Words the AI found, with their meanings"
+msgstr "Words the AI found, with their meanings"
+
+msgid "Words you added, edited or removed stay as you left them."
+msgstr "Words you added, edited or removed stay as you left them."
+
+msgid "Words you added, edited or removed stay as you left them. Today's list stays in the version list as v{version}."
+msgstr "Words you added, edited or removed stay as you left them. Today's list stays in the version list as v{version}."
 
 msgid "words: {list}"
 msgstr "words: {list}"
@@ -29405,6 +29546,9 @@ msgstr "Your change was not saved"
 
 msgid "Your changes are kept, but can't be saved over it. Discard them to see the page as it is now."
 msgstr "Your changes are kept, but can't be saved over it. Discard them to see the page as it is now."
+
+msgid "Your changes are saved."
+msgstr "Your changes are saved."
 
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Your changes are still here. Review them before saving again."

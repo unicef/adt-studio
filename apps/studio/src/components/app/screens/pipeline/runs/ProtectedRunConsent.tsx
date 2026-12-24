@@ -9,7 +9,11 @@ import { protectedStagesFor, type ProtectedStage } from "./protectedStages"
 
 type RunConsent = Pick<QueueRunOptions, "replaceManual" | "protectedReplacements">
 /** Starts a run; resolves false when it was not started (consent declined, refused, failed). */
-export type ConsentedQueueRun = (options: QueueRunOptions) => Promise<boolean>
+export type ConsentedQueueRun = (
+  options: QueueRunOptions,
+  /** Saves settings the run needs, once the run is agreed to and before it starts. The run doesn't start when it rejects. */
+  save?: () => Promise<void>,
+) => Promise<boolean>
 
 /** Whether a run of `stage` alone would put saved manual work at stake (read fresh from the server). */
 export type ManualWorkCheck = (stage: string) => Promise<boolean>
@@ -56,7 +60,7 @@ export function ProtectedRunConsentProvider({ label, children }: { label: string
     if (toc.error) toast.error(toc.error)
   }, [toc.error])
 
-  const request = useCallback<ConsentedQueueRun>((options) => {
+  const request = useCallback<ConsentedQueueRun>(async (options, save) => {
     const stages = protectedStagesFor(options.fromStage, options.toStage)
     const consents: RunConsent[] = []
     const ask = async (index: number): Promise<boolean> => {
@@ -69,8 +73,9 @@ export function ProtectedRunConsentProvider({ label, children }: { label: string
         if (!stillCurrent()) return false
         consents.push(consent)
         return ask(index + 1)
-      })
+      }, index === 0 ? save : undefined)
     }
+    if (stages.length === 0 && save) await save()
     return ask(0)
   }, [])
 
@@ -106,11 +111,12 @@ export function useConsentedQueueRun(): ConsentedQueueRun {
   const consented = useContext(ConsentContext)
   const { queueRun } = useBookRun()
   const fallback = useCallback<ConsentedQueueRun>(
-    async (options) => {
+    async (options, save) => {
       if (protectedStagesFor(options.fromStage, options.toStage).length > 0) {
         console.error(`[run] ${options.fromStage} → ${options.toStage} needs ProtectedRunConsentProvider; not started`)
         return false
       }
+      if (save) await save()
       queueRun(options)
       return true
     },

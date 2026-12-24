@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import { useConfigDraft } from "@/hooks/config-draft"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 
 /** Fired on `window` after a landing setting has been saved for a book (detail: the book label). */
@@ -16,12 +17,18 @@ function sameValue(a: unknown, b: unknown): boolean {
  *
  * A patch that changes nothing is not sent (picking the option that is already
  * selected doesn't save again). A successful save fires CONFIG_SAVED_EVENT.
+ * Inside a settings draft (`useConfigDraft`) nothing is sent: the change waits there for Save.
  */
 export function usePersistConfig(bookLabel: string) {
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
+  const stage = useConfigDraft(bookLabel)?.stage
   return useCallback(
     (patch: Record<string, unknown>) => {
+      if (stage) {
+        stage(patch)
+        return
+      }
       const base = (bookConfigData?.config ?? {}) as Record<string, unknown>
       if (Object.entries(patch).every(([key, value]) => sameValue(base[key], value))) return
       updateConfig.mutate(
@@ -29,7 +36,7 @@ export function usePersistConfig(bookLabel: string) {
         { onSuccess: () => window.dispatchEvent(new CustomEvent(CONFIG_SAVED_EVENT, { detail: bookLabel })) },
       )
     },
-    [bookConfigData, bookLabel, updateConfig],
+    [bookConfigData, bookLabel, updateConfig, stage],
   )
 }
 

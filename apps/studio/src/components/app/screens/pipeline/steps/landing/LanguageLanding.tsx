@@ -27,6 +27,8 @@ import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useConfigDraft, useSavedBefore } from "@/hooks/config-draft"
+import { useWasWords, WasChip } from "./ui/WasChip"
 import { useBook } from "@/hooks/use-books"
 import { normalizeLocale } from "@/lib/languages"
 import { reconcileSourceOutputLanguage } from "@/components/pipeline/stages/languages/lib/translations-view-state"
@@ -60,6 +62,9 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   const [textNormalizationEnabled, setTextNormalizationEnabled] = useState(true)
   const [selectedImageIds, setSelectedImageIds] = useState<string[]>([])
   const [imageDialogOpen, setImageDialogOpen] = useState(false)
+  const inSettings = useConfigDraft(bookLabel) !== null
+  const savedBefore = useSavedBefore(bookLabel)
+  const wasWords = useWasWords()
   const seededRef = useRef(false)
   const pickerInputId = useId()
   const chipRemoveRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -106,7 +111,8 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         reconciled.length !== existing.length ||
         reconciled.some((code) => !existing.includes(code)) ||
         existing.some((code) => !reconciled.includes(code))
-      if (changed) persist({ output_languages: reconciled })
+      // Opening Settings changes nothing by itself.
+      if (changed && !inSettings) persist({ output_languages: reconciled })
     }
 
     if (m.image_translation && typeof m.image_translation === "object") {
@@ -206,6 +212,9 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   const hasAdditionalLanguages = targetLanguages.length > 0
   const added = languagesGuide({ source: baseLanguage, targets: targetLanguages })
   const numbers = numbersGuide(textNormalizationEnabled)
+  const codesOf = (value: unknown) => (Array.isArray(value) ? value.map(String) : [])
+  const languagesBefore = savedBefore("output_languages")
+  const picturesBefore = savedBefore("image_translation.selected_image_ids")
   const picturesText = guideTextId(pictureTextGuide, "picked")
 
   return (
@@ -254,6 +263,7 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         <SettingGuide guide={added} value="added">
           <SettingsField
             label={<Trans>Languages to add</Trans>}
+            was={languagesBefore && wasWords.list(codesOf(languagesBefore.value).map(normalizeLocale), Array.from(outputLanguages))}
             hint={
               <Trans>
                 Pick the languages to translate the book into. The book's own
@@ -334,6 +344,7 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
                 className="text-sm font-semibold leading-5 text-foreground"
               >
                 <Trans>Numbers and dates</Trans>
+                <WasChip>{savedBefore("core_tts.language_normalization") && wasWords.changed}</WasChip>
               </label>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 <Trans>
@@ -357,6 +368,7 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         <SettingGuide guide={pictureTextGuide} value="picked" unavailable={captionsReady ? undefined : { picked: <Trans>Run Image descriptions first.</Trans> }}>
           <SettingsField
             label={<Trans>Text in pictures</Trans>}
+            was={picturesBefore && wasWords.list(codesOf(picturesBefore.value), selectedImageIds)}
             hint={
               <Trans>
                 Translate words that are part of a picture (signs, labels). Choose

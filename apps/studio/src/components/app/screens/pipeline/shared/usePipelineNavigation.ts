@@ -4,6 +4,7 @@ import { getVariant } from "@/components/app/lab/variants"
 import { openBookSettingsSurface } from "@/components/app/screens/pipeline/book-settings/bookSettingsSurface"
 import { DEFAULT_BOOK_SETTINGS_SECTION } from "@/components/app/screens/pipeline/book-settings/sections"
 import { isStepSettingsSlug } from "@/components/app/screens/pipeline/settings/slugs"
+import { firstSettingsTab } from "@/components/app/screens/pipeline/settings/choices/choiceKeys"
 import { defaultDialogTab, isDialogTab } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/stepLevels"
 import { stepSearchOf, validateStepSettingsSearch } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/settingsSearch"
 import { isDockSlug } from "./plugins"
@@ -98,7 +99,7 @@ export function usePipelineNavigation(label: string): PipelineNavigation {
           openStep(slug)
           return
         }
-        openSettingsTab(slug, defaultDialogTab(slug))
+        openSettingsTab(slug, firstSettingsTab(label, slug, defaultDialogTab(slug)))
       },
 
       openPreview: (sectionId: string | null) => {

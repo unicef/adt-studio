@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useActiveConfig } from "@/hooks/use-debug"
-import { useStyleguides, useTemplates } from "@/hooks/use-presets"
+import { useTemplates } from "@/hooks/use-presets"
 import { api } from "@/api/client"
 import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
@@ -21,7 +21,6 @@ import { StoryboardOptions, type VisualReviewPrompt } from "./settings/Storyboar
 import { LayoutTemplatesLevel } from "./settings/LayoutTemplatesLevel"
 import { ActivityPromptsLevel } from "./settings/ActivityPromptsLevel"
 import { PictureGenerationLevel, type PicturePart } from "./settings/PictureGenerationLevel"
-import { GenerateStyleguideDialog, StyleguidePreviewDialog } from "./settings/StyleguideDialogs"
 
 const PROMPT_TABS = [
   "rendering-prompt",
@@ -131,21 +130,8 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     ? { promptName: renderingPromptName, model: renderingModel, own: true }
     : { promptName: aiLayout.prompt, model: aiLayout.model, own: false }
 
-  const { data: styleguidesData } = useStyleguides(bookLabel)
   const { data: templatesData } = useTemplates()
   const availableTemplates = templatesData?.templates ?? []
-  const availableStyleguides = styleguidesData?.styleguides ?? []
-
-  // Styleguide generation and preview
-  const [generateDialogOpen, setGenerateDialogOpen] = useState(false)
-  const [styleguidePreviewOpen, setStyleguidePreviewOpen] = useState(false)
-  const [previewName, setPreviewName] = useState<string | null>(null)
-
-  const openStyleguidePreview = () => {
-    if (!styleguide) return
-    setPreviewName(styleguide)
-    setStyleguidePreviewOpen(true)
-  }
 
   const { markedTabs, markTab, resetMarkedTabs } = useDirtyTabTracker()
   const [dirty, setDirty] = useState<Record<string, boolean>>({})
@@ -367,13 +353,10 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
           onDefaultLayoutChange={changeDefaultLayout}
           templateCount={availableTemplates.length}
           styleguide={styleguide}
-          styleguides={availableStyleguides}
           onStyleguideChange={(v) => {
             setStyleguide(v)
             markDirty("styleguide")
           }}
-          onPreviewStyleguide={openStyleguidePreview}
-          onGenerateStyleguide={() => setGenerateDialogOpen(true)}
           temperature={renderingTemperature}
           onTemperatureChange={(v) => {
             setRenderingTemperature(v)
@@ -480,22 +463,6 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
           readOnly
         />
       )}
-
-      <StyleguidePreviewDialog
-        bookLabel={bookLabel}
-        name={previewName}
-        open={styleguidePreviewOpen}
-        onOpenChange={setStyleguidePreviewOpen}
-      />
-      <GenerateStyleguideDialog
-        bookLabel={bookLabel}
-        open={generateDialogOpen}
-        onOpenChange={setGenerateDialogOpen}
-        onGenerated={(name) => {
-          setStyleguide(name)
-          markDirty("styleguide")
-        }}
-      />
     </div>
   )
 }

@@ -19,6 +19,8 @@ import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
 import { useSectioningModeConfirmation } from "@/hooks/use-sectioning-mode-confirmation"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useSavedBefore } from "@/hooks/config-draft"
+import { useWasWords } from "./ui/WasChip"
 import { resolveSectioningStartStage } from "@/components/pipeline/stages/sectioning/SectioningLandingPage.helpers"
 import { SectioningLandingCanvas } from "../sectioning/SectioningLandingCanvas"
 import { SectioningNrCanvas } from "./nr-canvas/stages/Sectioning"
@@ -110,6 +112,10 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
     ],
     [t],
   )
+  const wasWords = useWasWords()
+  const savedBefore = useSavedBefore(bookLabel)
+  const modeBefore = savedBefore("page_sectioning.mode")
+  const nameBefore = modeBefore && modeOptions.find((option) => option.value === modeBefore.value)?.label
 
   return (
     <StepLandingShell
@@ -176,6 +182,7 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
         <SettingGuide guide={splitGuide} value={sectioningMode}>
           <SettingsField
             label={<Trans>How to split</Trans>}
+            was={nameBefore && wasWords.was(nameBefore)}
             hint={
               sectioningMode === "page" ? (
                 <Trans>
@@ -211,6 +218,7 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
         }
         checked={activitiesEnabled}
         disabled={activityNames.length === 0}
+        changed={savedBefore("generate_activities") !== null}
         onCheckedChange={handleActivityDetectionChange}
         guide={activitiesGuide(activitiesEnabled)}
       />

@@ -16,6 +16,7 @@ import {
   StatusPill,
   SwitchRow,
 } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 import { InstructionPill, InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 import { QuizSectionTypesLevel } from "./settings/QuizSectionTypesLevel"
 
@@ -23,6 +24,7 @@ const PROMPT_TABS = ["prompt"]
 
 export function QuizzesSettings({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t } = useLingui()
+  const dialog = useSettingsDialog()
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
@@ -162,18 +164,20 @@ export function QuizzesSettings({ bookLabel, tab = "general" }: { bookLabel: str
   return (
     <SettingsGroups>
       <SettingsGroup title={t`Quizzes`}>
-        <NumberRow
-          id={STEP_SETTINGS_ANCHORS.quizzesPagesPerQuiz}
-          label={t`Pages per quiz`}
-          help={t`A quiz is added after this many pages.`}
-          value={pagesPerQuiz}
-          onChange={(value) => {
-            setPagesPerQuiz(value)
-            markDirty("quiz_generation")
-          }}
-          placeholder="3"
-          min={1}
-        />
+        {!dialog?.hasChoices && (
+          <NumberRow
+            id={STEP_SETTINGS_ANCHORS.quizzesPagesPerQuiz}
+            label={t`Pages per quiz`}
+            help={t`A quiz is added after this many pages.`}
+            value={pagesPerQuiz}
+            onChange={(value) => {
+              setPagesPerQuiz(value)
+              markDirty("quiz_generation")
+            }}
+            placeholder="3"
+            min={1}
+          />
+        )}
         <SwitchRow
           id={STEP_SETTINGS_ANCHORS.quizzesMatchStyle}
           label={t`Match the book's style`}

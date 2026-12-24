@@ -174,4 +174,18 @@ describe("useFloatingSaveLeaveAction", () => {
     await expect(leave.current?.saveAndStay()).rejects.toThrow("boom")
     expect(ok).toHaveBeenCalledTimes(1)
   })
+
+  it("saves an entry marked last after the others are done, and not when one fails", async () => {
+    const order: string[] = []
+    const slow = { id: "options", dirty: true, onSave: async () => { await new Promise((resolve) => setTimeout(resolve, 5)); order.push("options") } }
+    const last = { id: "choices", dirty: true, last: true, onSave: async () => { order.push("choices") } }
+    await renderLeaveAction([last, slow]).current?.saveAndStay?.()
+    expect(order).toEqual(["options", "choices"])
+
+    cleanup()
+    order.length = 0
+    const failing = { id: "options", dirty: true, onSave: () => Promise.reject(new Error("no")) }
+    await expect(renderLeaveAction([last, failing]).current?.saveAndStay?.()).rejects.toThrow("no")
+    expect(order).toEqual([])
+  })
 })

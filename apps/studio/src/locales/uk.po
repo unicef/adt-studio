@@ -1293,6 +1293,9 @@ msgstr "{active, plural, one {# термін} few {# терміни} many {# т�
 msgid "{activityTotal} found, none to classify"
 msgstr "Знайдено: {activityTotal}, класифікувати не потрібно"
 
+msgid "{added, plural, one {# added} other {# added}}"
+msgstr "{added, plural, one {Додано: #} few {Додано: #} many {Додано: #} other {Додано: #}}"
+
 msgid "{alt}, enlarge"
 msgstr "{alt}, збільшити"
 
@@ -1747,6 +1750,9 @@ msgstr "{first}, {second} тощо"
 
 msgid "{fontCount, plural, one {# font} other {# fonts}}"
 msgstr "{fontCount, plural, one {# шрифт} few {# шрифти} many {# шрифтів} other {# шрифти}}"
+
+msgid "{from} to {to}"
+msgstr "{from}–{to}"
 
 msgid "{generatedFeatureCount} of 6 features generated"
 msgstr "Згенеровано функцій: {generatedFeatureCount} із 6"
@@ -2278,6 +2284,9 @@ msgstr "{regionCount} {regionCount, plural, one {область} few {облас
 msgid "{rejectedProviderKey, select, other {API Key Settings — the {rejectedName} key was rejected}}"
 msgstr "{rejectedProviderKey, select, other {Налаштування ключа API — ключ {rejectedName} відхилено}}"
 
+msgid "{removed, plural, one {# removed} other {# removed}}"
+msgstr "{removed, plural, one {Прибрано: #} few {Прибрано: #} many {Прибрано: #} other {Прибрано: #}}"
+
 msgid "{rest} s"
 msgstr "{rest} с"
 
@@ -2633,6 +2642,9 @@ msgstr "{versions, plural, one {надіслано # версію} few {наді
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# коментар чекає} few {# коментарі чекають} many {# коментарів чекає} other {# коментаря чекає}}"
+
+msgid "{waiting, plural, one {# item waits for you: an edit of yours or older content.} other {# items wait for you: your edits or older content.}} A run leaves them alone."
+msgstr "{waiting, plural, one {# елемент чекає на вас: ваша правка або старіший вміст.} few {# елементи чекають на вас: ваші правки або старіший вміст.} many {# елементів чекають на вас: ваші правки або старіший вміст.} other {# елемента чекають на вас: ваші правки або старіший вміст.}} Запуск їх не змінює."
 
 msgid "{waiting, plural, one {# waiting} other {# waiting}}"
 msgstr "{waiting, plural, one {# чекає} few {# чекають} many {# чекають} other {# чекає}}"
@@ -4460,6 +4472,9 @@ msgstr "Зображення від ШІ"
 msgid "AI image generation and editing."
 msgstr "Генерування та редагування зображень за допомогою ШІ."
 
+msgid "AI instruction"
+msgstr "Інструкція для ШІ"
+
 msgid "AI instruction · {name}"
 msgstr "Вказівка для ШІ · {name}"
 
@@ -5299,6 +5314,9 @@ msgstr "Аудіо"
 msgid "Audio changed since it was loaded. Loading it again replaces what you typed."
 msgstr "Аудіо змінилося після завантаження. Повторне завантаження замінить введений текст."
 
+msgid "Audio is made for the texts whose clip is missing or out of date."
+msgstr "Аудіо створюється для текстів, чий запис відсутній або застарів."
+
 msgid "Audio narration (largest impact on file size)"
 msgstr "Озвучення (найбільше впливає на розмір файлу)"
 
@@ -6129,6 +6147,9 @@ msgstr "Створено із власних заголовків книги. П
 msgid "Built page"
 msgstr "Створена сторінка"
 
+msgid "Built pages"
+msgstr "Створені сторінки"
+
 msgid "Built so far"
 msgstr "Створено досі"
 
@@ -6402,6 +6423,9 @@ msgstr "Можна передумати пізніше"
 msgid "Change: {0}"
 msgstr "Змінити: {0}"
 
+msgid "Changed"
+msgstr "Змінено"
+
 msgid "Changed · try the options"
 msgstr "Змінено · спробуйте варіанти"
 
@@ -6497,6 +6521,9 @@ msgstr "Діаграми й кольорові блоки залишаються
 
 msgid "Charts and figures"
 msgstr "Діаграми й рисунки"
+
+msgid "Charts and pictures with labels stay whole."
+msgstr "Діаграми та зображення з підписами лишаються цілими."
 
 msgid "Charts stay whole, as pictures. Text in colored boxes becomes normal text."
 msgstr "Діаграми залишаються цілими, як зображення. Текст у кольорових блоках стає звичайним текстом."
@@ -6944,6 +6971,9 @@ msgstr "Кліп {index} із {count}"
 msgid "clips"
 msgstr "кліпи"
 
+msgid "Clips that match their text stay as they are."
+msgstr "Записи, що відповідають своєму тексту, лишаються без змін."
+
 msgid "Clone failed"
 msgstr "Не вдалося дублювати секцію"
 
@@ -7060,6 +7090,9 @@ msgstr "color-contrast"
 
 msgid "Colour contrast"
 msgstr "Контрастність кольорів"
+
+msgid "Coloured boxes are kept as pictures too."
+msgstr "Кольорові блоки теж зберігаються як зображення."
 
 msgid "Column"
 msgstr "Колонка"
@@ -7760,6 +7793,9 @@ msgstr "Не вдалося зберегти глосарій. Вашу черн
 msgid "Couldn't save the word timing"
 msgstr "Не вдалося зберегти часові мітки слів"
 
+msgid "Couldn't save your changes, so nothing was run. Try again."
+msgstr "Не вдалося зберегти зміни, тому нічого не запущено. Спробуйте ще раз."
+
 msgid "Couldn't suggest a definition. Try again or write your own."
 msgstr "Не вдалося запропонувати визначення. Спробуйте ще раз або напишіть своє."
 
@@ -8444,6 +8480,9 @@ msgstr "описи"
 msgid "Descriptions show up here as each page is described."
 msgstr "Описи з'являтимуться тут у міру того, як описуватимуться сторінки."
 
+msgid "Descriptions you wrote or edited stay as you left them."
+msgstr "Описи, які ви написали або змінили, лишаються такими, як є."
+
 msgid "Deselect all"
 msgstr "Скасувати вибір"
 
@@ -8992,6 +9031,9 @@ msgstr "Кожна частина стає сторінкою, що вміщує
 msgid "Each part of the book can have one sign language video. Upload your videos, then put each one on its page. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
 msgstr "Кожна частина книги може мати одне відео жестовою мовою. Завантажте свої відео, а потім розмістіть кожне на його сторінці. Читачі бачать його в невеликому програвачі поруч з уривком. Відео, якого немає на сторінці, до книги не потрапляє."
 
+msgid "Each PDF page on its own."
+msgstr "Кожна сторінка PDF окремо."
+
 msgid "Each PDF page stays on its own."
 msgstr "Кожна сторінка PDF залишається окремою."
 
@@ -9464,6 +9506,9 @@ msgstr "Пункти · {count}"
 msgid "Entries by page"
 msgstr "Пункти за сторінками"
 
+msgid "Entries in the list"
+msgstr "Записи у списку"
+
 msgid "Entries show up here once the table of contents is written."
 msgstr "Пункти з'являться тут після написання змісту."
 
@@ -9613,6 +9658,9 @@ msgstr "Сторінки з усіх частин об'єднано — уся �
 
 msgid "Every page in this book has all sections pruned. There is no content available to generate {stageName} from."
 msgstr "На кожній сторінці цієї книги вилучено всі секції. Немає вмісту для етапу «{stageName}»."
+
+msgid "Every page is built again from its sections with your choices."
+msgstr "Кожна сторінка створюється знову зі своїх секцій за вашим вибором."
 
 msgid "Every page is built from the latest parts."
 msgstr "Кожну сторінку створено з найновіших частин."
@@ -10003,6 +10051,9 @@ msgstr "Видобути та перекласти рядки перед зли�
 
 msgid "Extract cannot run again"
 msgstr "Видобування не можна запустити знову"
+
+msgid "Extract cannot run again on this book"
+msgstr "Видобування не можна запустити знову для цієї книжки"
 
 msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
 msgstr "Видобування не можна запустити знову для цієї книги, бо вона вже має видобуті сторінки або пізніші напрацювання. Щоб видобути вміст знову, створіть нову книгу з PDF."
@@ -10580,6 +10631,9 @@ msgstr "Наприклад: залиште більше місця для пис
 
 msgid "For example: put the picture beside the text"
 msgstr "Наприклад: розмісти зображення поруч із текстом"
+
+msgid "For sections with no layout of their own"
+msgstr "Для секцій без власного макета"
 
 msgid "For this book only. Applies the next time the preview is built."
 msgstr "Лише для цієї книги. Застосовується під час наступного створення перегляду."
@@ -11592,6 +11646,9 @@ msgstr "Як працюють мови"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "Скільки придатних сторінок припадає на кожен тест. Що менше число, то більше тестів буде в книзі. Враховуються лише сторінки із секціями тих типів, які вибрано в <0>налаштуваннях тестів</0>; обкладинки, зміст і вилучені секції пропускаються."
 
+msgid "How many pages each quiz covers. A lower number means more quizzes."
+msgstr "Скільки сторінок охоплює кожен тест. Менше число — більше тестів."
+
 msgid "How many pages each quiz covers. A lower number means more quizzes. Only pages with the section types chosen in <0>Quiz settings</0> count."
 msgstr "Скільки сторінок охоплює кожен тест. Менше число дає більше тестів. Враховуються лише сторінки з типами розділів, вибраними в <0>налаштуваннях тестів</0>."
 
@@ -11660,6 +11717,9 @@ msgstr "Як працює бета-версія"
 
 msgid "How the glossary works"
 msgstr "Як працює глосарій"
+
+msgid "How the pages are read"
+msgstr "Як читаються сторінки"
 
 msgid "How the pages look"
 msgstr "Вигляд сторінок"
@@ -12692,6 +12752,9 @@ msgstr "Приєднання: <0/>"
 
 msgid "Joined into one part"
 msgstr "Об'єднано в одну частину"
+
+msgid "Joins facing pages, like 2 and 3."
+msgstr "Поєднує сусідні сторінки, як-от 2 і 3."
 
 msgid "Joins facing pages, like 2 and 3. The first page stays alone."
 msgstr "Об’єднує сусідні сторінки, як-от 2 і 3. Перша сторінка залишається окремо."
@@ -13836,6 +13899,9 @@ msgstr "Основне"
 msgid "Main · {0}"
 msgstr "Основний · {0}"
 
+msgid "Main choices"
+msgstr "Основні параметри"
+
 msgid "Main voice"
 msgstr "Основний голос"
 
@@ -14402,6 +14468,9 @@ msgstr "Докладніше"
 
 msgid "More pages per quiz"
 msgstr "Більше сторінок на тест"
+
+msgid "More settings"
+msgstr "Інші налаштування"
 
 msgid "More shortcuts — quick navigation, adding a book, opening this dialog — are still in development."
 msgstr "Інші комбінації клавіш — швидка навігація, додавання книги, відкриття цього вікна — ще в розробці."
@@ -17921,6 +17990,9 @@ msgstr "Сторінки без текстового шару читаються
 msgid "Pages with pictures"
 msgstr "Сторінки із зображеннями"
 
+msgid "Pages with sections"
+msgstr "Сторінки із секціями"
+
 msgid "Pages with text"
 msgstr "Сторінки з текстом"
 
@@ -19361,11 +19433,17 @@ msgstr "Тести переглянули всі {partsText} з одним те�
 msgid "Quizzes that check themselves."
 msgstr "Тести з автоматичною перевіркою."
 
+msgid "Quizzes the AI wrote"
+msgstr "Тести, написані ШІ"
+
 msgid "Quizzes use the book's fonts, sizes and colours."
 msgstr "Тести використовують шрифти, розміри й кольори книги."
 
 msgid "Quizzes were generated by AI from your book's pages. Click any question, option, or explanation to edit it, and delete any quiz you don't need. Click a source page to zoom. Changes are saved as a new version, so you can always roll back."
 msgstr "Ці тести згенерував ШІ на основі сторінок вашої книги. Клацніть будь-яке запитання, варіант чи пояснення, щоб відредагувати його, і видаліть тести, які вам не потрібні. Клацніть сторінку-джерело, щоб збільшити її. Зміни зберігаються як нова версія, тож завжди можна повернутися до попередньої."
+
+msgid "Quizzes you wrote or edited stay as you left them."
+msgstr "Тести, які ви написали або змінили, лишаються такими, як є."
 
 msgid "Quote"
 msgstr "Цитата"
@@ -24541,6 +24619,9 @@ msgstr "тексти"
 msgid "Texts per request"
 msgstr "Текстів на запит"
 
+msgid "Texts you wrote or edited stay as you left them."
+msgstr "Тексти, які ви написали або змінили, лишаються такими, як є."
+
 msgid "That change didn't go through, so nothing changed."
 msgstr "Зміну не вдалося застосувати, тож усе залишилося як було."
 
@@ -24634,8 +24715,14 @@ msgstr "ШІ не зміг визначити. Виберіть вид."
 msgid "The AI crops stray text and empty space around each picture."
 msgstr "ШІ обрізає зайвий текст і порожній простір навколо кожного зображення."
 
+msgid "The AI describes the pictures whose description is missing or out of date."
+msgstr "ШІ описує зображення, чий опис відсутній або застарів."
+
 #~ msgid "The AI edit could not start."
 #~ msgstr "Не вдалося запустити редагування ШІ."
+
+msgid "The AI finds the words again with your choices."
+msgstr "ШІ знову шукає слова за вашим вибором."
 
 msgid "The AI follows your note in every description. Without one, it goes by the picture, its page and the book's summary."
 msgstr "ШІ враховує вашу примітку в кожному описі. Без неї він спирається на зображення, його сторінку й короткий зміст книги."
@@ -24755,6 +24842,9 @@ msgstr "ШІ вважає, що пропущені зображення можн
 msgid "The AI thinks these can stay out"
 msgstr "ШІ вважає, що їх можна пропустити"
 
+msgid "The AI translates the texts whose translation is missing or out of date."
+msgstr "ШІ перекладає тексти, чий переклад відсутній або застарів."
+
 msgid "The AI wanted to remove it, but it is artwork that would otherwise be lost, so it was kept."
 msgstr "ШІ хотів це вилучити, але це ілюстрація, яка інакше була б втрачена, тож її залишено."
 
@@ -24784,6 +24874,12 @@ msgstr "ШІ пише короткі, прості речення. Змініт�
 
 msgid "The AI writes the meaning when you run."
 msgstr "ШІ пише значення під час запуску."
+
+msgid "The AI writes the quizzes again with your choices."
+msgstr "ШІ знову пише тести за вашим вибором."
+
+msgid "The AI writes the simpler text that is missing or out of date."
+msgstr "ШІ пише простіший текст, якого бракує або який застарів."
 
 msgid "The AI wrote no titles for the {partsText}."
 msgstr "ШІ не написав заголовків для {partsText}."
@@ -25483,6 +25579,9 @@ msgstr "Сторінки — це уроки з вправами."
 msgid "The pages are mostly text."
 msgstr "На сторінках переважно текст."
 
+msgid "The pages are split into sections again with your choices."
+msgstr "Сторінки знову діляться на секції за вашим вибором."
+
 msgid "The pages changed after the source assessment. Reassess to update it."
 msgstr "Сторінки змінилися після оцінювання оригінального PDF. Виконайте оцінювання знову, щоб оновити його."
 
@@ -25515,6 +25614,9 @@ msgstr "PDF і вибрані для цієї книги налаштуванн�
 
 msgid "The PDF could not be read."
 msgstr "Не вдалося прочитати PDF."
+
+msgid "The PDF has {totalPages} pages"
+msgstr "Сторінок у PDF: {totalPages}"
 
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "PDF або налаштування видобування недійсні. Перевірте файл і налаштування, перш ніж спробувати ще раз."
@@ -25837,6 +25939,9 @@ msgstr "Сонце нагріває воду в океанах, озерах і 
 msgid "The table of contents is built from the headings Storyboard placed. Finish Storyboard before running this stage."
 msgstr "Зміст будується із заголовків, які розмістило «Розкадрування». Завершіть «Розкадрування», перш ніж запускати цей етап."
 
+msgid "The table of contents is made again with your choices."
+msgstr "Зміст створюється знову за вашим вибором."
+
 msgid "The table of contents lists the pages Storyboard lays out. Finish Storyboard first."
 msgstr "Зміст перелічує сторінки, які розкладає «Розкадрування». Спершу завершіть «Розкадрування»."
 
@@ -25896,6 +26001,9 @@ msgstr "Користувач перевірив кілька сторінок і
 
 msgid "The verdicts stay the same; only the explanations change."
 msgstr "Вердикти лишаються тими самими; змінюються лише пояснення."
+
+msgid "The versions you have now stay in each page's version list."
+msgstr "Теперішні версії лишаються у списку версій кожної сторінки."
 
 msgid "The video you add goes here"
 msgstr "Відео, яке ви додасте, буде тут"
@@ -26228,6 +26336,9 @@ msgstr "Ця книга вже має активне посилання"
 
 msgid "This book already has work from Sectioning or later stages, so Extract cannot run again on it. To extract again, create a new book from the PDF."
 msgstr "Ця книга вже має напрацювання етапу «Поділ на секції» або пізніших етапів, тому видобування для неї не можна запустити знову. Щоб видобути вміст знову, створіть нову книгу з PDF."
+
+msgid "This book already has work from Sectioning or later stages. To extract again, create a new book from the PDF."
+msgstr "У цій книжці вже є робота з поділу на секції або пізніших етапів. Щоб видобути знову, створіть нову книжку з PDF."
 
 msgid "This book has {pageCount} pages."
 msgstr "Сторінок у цій книзі: {pageCount}."
@@ -26703,6 +26814,9 @@ msgstr "Глобальну версію цього файлу промпту б�
 msgid "This removes the site and every shared version from your Cloudflare account. The book on this computer is untouched, and the link stops working for everyone."
 msgstr "Сайт і всі версії у спільному доступі буде видалено з вашого облікового запису Cloudflare. Книга на цьому комп'ютері залишиться без змін, а посилання перестане працювати для всіх."
 
+msgid "This replaces changes made on the pages by hand. The versions you have now stay in each page's version list."
+msgstr "Це замінить зміни, внесені на сторінках вручну. Теперішні версії лишаються у списку версій кожної сторінки."
+
 msgid "This replaces the edit below and updates what was made from it, such as its audio."
 msgstr "Це замінить правку нижче й оновить те, що з неї створено, наприклад аудіо."
 
@@ -26962,6 +27076,9 @@ msgstr "Сьогодні"
 msgid "Today: Extract and Sectioning share one Setup tile that opens a panel."
 msgstr "Сьогодні: «Видобування» й «Поділ на секції» мають одну плитку «Налаштування», що відкриває панель."
 
+msgid "Today's list stays in the version list."
+msgstr "Сьогоднішній список лишається у списку версій."
+
 msgid "Together"
 msgstr "Разом"
 
@@ -26979,6 +27096,9 @@ msgstr "Токени на вході"
 
 msgid "Tokens Out"
 msgstr "Токени на виході"
+
+msgid "Tone, what to focus on, or words to use."
+msgstr "Тон, на що звернути увагу або які слова вживати."
 
 msgid "Too large"
 msgstr "Завелике"
@@ -27177,6 +27297,9 @@ msgstr "Переклади й аудіо нових тестів створюю�
 
 msgid "Translations show up here as each batch finishes."
 msgstr "Переклади з'являються тут, щойно завершується кожна партія."
+
+msgid "Translations you wrote or edited stay as you left them."
+msgstr "Переклади, які ви написали або змінили, лишаються такими, як є."
 
 msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
 msgstr "Переклади, Легке читання та озвучення тексту сторінок потрібно буде згенерувати знову. Описи зображень зберігаються."
@@ -28350,6 +28473,9 @@ msgstr "Увага: описи зображень потрібні для дос
 msgid "Warnings"
 msgstr "Попередження"
 
+msgid "Was {name}"
+msgstr "Було: {name}"
+
 msgid "was correct"
 msgstr "був правильним"
 
@@ -28812,6 +28938,9 @@ msgstr "Буде видалено"
 msgid "Will be rebuilt as page elements"
 msgstr "Буде перебудовано як елементи сторінки"
 
+msgid "Will be replaced"
+msgstr "Буде замінено"
+
 msgid "Will most people read it on a phone?"
 msgstr "Більшість людей читатиме її на телефоні?"
 
@@ -28932,11 +29061,23 @@ msgstr "Слова підсвічуються, коли їх вимовляют�
 msgid "Words on charts become text, so they can be read aloud and translated."
 msgstr "Слова на діаграмах стають текстом, щоб їх можна було читати вголос і перекладати."
 
+msgid "Words on charts become text."
+msgstr "Слова на діаграмах стають текстом."
+
 msgid "Words that must be in it"
 msgstr "Слова, які в ньому мають бути"
 
 msgid "Words that must be in it (optional)"
 msgstr "Слова, які в ньому мають бути (необов'язково)"
+
+msgid "Words the AI found, with their meanings"
+msgstr "Слова, знайдені ШІ, з їхніми значеннями"
+
+msgid "Words you added, edited or removed stay as you left them."
+msgstr "Слова, які ви додали, змінили або прибрали, лишаються такими, як є."
+
+msgid "Words you added, edited or removed stay as you left them. Today's list stays in the version list as v{version}."
+msgstr "Слова, які ви додали, змінили або прибрали, лишаються такими, як є. Сьогоднішній список лишається у списку версій як v{version}."
 
 msgid "words: {list}"
 msgstr "слова: {list}"
@@ -29406,6 +29547,9 @@ msgstr "Вашу зміну не збережено"
 
 msgid "Your changes are kept, but can't be saved over it. Discard them to see the page as it is now."
 msgstr "Ваші зміни збережено тут, але записати їх поверх не можна. Відхиліть їх, щоб побачити сторінку такою, як вона є зараз."
+
+msgid "Your changes are saved."
+msgstr "Ваші зміни збережено."
 
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Ваші зміни нікуди не зникли. Перевірте їх, перш ніж зберігати знову."

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { StepLandingShell } from "./StepLandingShell"
@@ -23,6 +23,12 @@ import { useActiveConfig } from "@/hooks/use-debug"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { usePages } from "@/hooks/use-pages"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useConfigDraft, useSavedBefore } from "@/hooks/config-draft"
+import { SettingsGroup } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { StyleGuideRow } from "@/components/pipeline/stages/storyboard/settings/StyleGuideRow"
+import { titleCase } from "@/components/pipeline/stages/storyboard/settings/labels"
+import { ChoiceCards } from "./ui/ChoiceCards"
+import { useWasWords, WasChip } from "./ui/WasChip"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { isFixedLayoutConfig, listDefaultRenderStrategies, normalizeDefaultRenderStrategy } from "@/lib/render-strategy"
 import { resolveStoryboardStartStage } from "@/components/app/screens/pipeline/runs/useStoryboardRun"
@@ -75,6 +81,16 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
     persist({ default_render_strategy: value })
   }
 
+  const inSettings = useConfigDraft(bookLabel) !== null
+  const savedBefore = useSavedBefore(bookLabel)
+  const wasWords = useWasWords()
+  const layoutLabelId = useId()
+  const layoutBefore = savedBefore("default_render_strategy")
+  const layoutNameBefore = LAYOUTS.find((entry) => entry.id === layoutBefore?.value)?.label
+  const styleBefore = savedBefore("styleguide")
+  const styleNameBefore = typeof styleBefore?.value === "string" && styleBefore.value ? titleCase(styleBefore.value) : t`None`
+  const styleguide = activeConfigData?.merged.styleguide
+
   const handleRun = () => {
     if (!hasProvider || status.isRunning) return
     void queueRun({ fromStage, toStage: "storyboard", apiKey })
@@ -122,46 +138,82 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
           />
       }
     >
-      <SettingsCard>
-        <SettingGuide guide={layoutGuide} value={guideValue}>
+      {inSettings ? (
+        <>
           <SettingsField
-            label={<Trans>Layout</Trans>}
-            hint={current ? i18n._(current.description) : <Trans>Used for every part of the book that has no layout of its own.</Trans>}
-            htmlFor="storyboard-render-strategy"
+            label={<span id={layoutLabelId}><Trans>Layout</Trans></span>}
+            was={layoutBefore && (layoutNameBefore ? wasWords.was(i18n._(layoutNameBefore)) : wasWords.changed)}
+            labelAction={<span className="ml-auto text-[13px] text-muted-foreground"><Trans>For sections with no layout of their own</Trans></span>}
           >
-            <Select value={strategy} onValueChange={handleStrategyChange}>
-              <SelectTrigger id="storyboard-render-strategy" aria-describedby={guideValue && guideTextId(layoutGuide, guideValue)} className="h-10 w-full">
-                <SelectValue placeholder={t`Pick a layout`}>
-                  {current && (
-                    <span className="flex items-center gap-2">
-                      <current.Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
-                      {i18n._(current.label)}
-                      <LayoutKindChip usesAi={current.usesAi} />
-                    </span>
-                  )}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="start" className="w-[var(--radix-select-trigger-width)] min-w-[320px]">
-                {available.map((entry) => (
-                  <RichSelectItem
-                    key={entry.id}
-                    value={entry.id}
-                    Icon={entry.Icon}
-                    label={
-                      <span className="flex items-center gap-1.5">
-                        {i18n._(entry.label)}
-                        <LayoutKindChip usesAi={entry.usesAi} />
-                      </span>
-                    }
-                    description={i18n._(entry.description)}
-                    describedBy={isLayoutId(entry.id) ? guideTextId(layoutGuide, entry.id) : undefined}
-                  />
-                ))}
-              </SelectContent>
-            </Select>
+            <ChoiceCards
+              name="storyboard-layout"
+              labelledBy={layoutLabelId}
+              value={strategy}
+              onChange={handleStrategyChange}
+              options={available.map((entry) => ({
+                value: entry.id,
+                Icon: entry.Icon,
+                label: (
+                  <>
+                    {i18n._(entry.label)}
+                    <LayoutKindChip usesAi={entry.usesAi} />
+                  </>
+                ),
+                description: i18n._(entry.description),
+              }))}
+            />
           </SettingsField>
-        </SettingGuide>
-      </SettingsCard>
+          <SettingsGroup title={<span className="text-[14px] text-foreground">{t`Style`}</span>}>
+            <StyleGuideRow
+              bookLabel={bookLabel}
+              value={typeof styleguide === "string" ? styleguide : ""}
+              onChange={(name) => persist({ styleguide: name || undefined })}
+              mark={<WasChip>{styleBefore && wasWords.was(styleNameBefore)}</WasChip>}
+            />
+          </SettingsGroup>
+        </>
+      ) : (
+        <SettingsCard>
+          <SettingGuide guide={layoutGuide} value={guideValue}>
+            <SettingsField
+              label={<Trans>Layout</Trans>}
+              hint={current ? i18n._(current.description) : <Trans>Used for every part of the book that has no layout of its own.</Trans>}
+              htmlFor="storyboard-render-strategy"
+            >
+              <Select value={strategy} onValueChange={handleStrategyChange}>
+                <SelectTrigger id="storyboard-render-strategy" aria-describedby={guideValue && guideTextId(layoutGuide, guideValue)} className="h-10 w-full">
+                  <SelectValue placeholder={t`Pick a layout`}>
+                    {current && (
+                      <span className="flex items-center gap-2">
+                        <current.Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+                        {i18n._(current.label)}
+                        <LayoutKindChip usesAi={current.usesAi} />
+                      </span>
+                    )}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="start" className="w-[var(--radix-select-trigger-width)] min-w-[320px]">
+                  {available.map((entry) => (
+                    <RichSelectItem
+                      key={entry.id}
+                      value={entry.id}
+                      Icon={entry.Icon}
+                      label={
+                        <span className="flex items-center gap-1.5">
+                          {i18n._(entry.label)}
+                          <LayoutKindChip usesAi={entry.usesAi} />
+                        </span>
+                      }
+                      description={i18n._(entry.description)}
+                      describedBy={isLayoutId(entry.id) ? guideTextId(layoutGuide, entry.id) : undefined}
+                    />
+                  ))}
+                </SelectContent>
+              </Select>
+            </SettingsField>
+          </SettingGuide>
+        </SettingsCard>
+      )}
     </StepLandingShell>
   )
 }

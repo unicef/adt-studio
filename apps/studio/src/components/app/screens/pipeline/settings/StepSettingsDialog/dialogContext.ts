@@ -24,6 +24,8 @@ export interface SettingsDialogApi {
   tab: string
   /** The options tab of this step, or null when the step opens straight on its instruction. */
   optionsTab: string | null
+  /** The window has the "Main choices" tab: the options level leaves out the settings shown there. */
+  hasChoices: boolean
   /** Go one level down. */
   open: (tab: string) => void
   /** Back to the options level. */

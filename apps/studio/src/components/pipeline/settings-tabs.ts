@@ -3,6 +3,7 @@ import type { I18n, MessageDescriptor } from "@lingui/core"
 
 export const SETTINGS_TAB_MESSAGE: Record<string, MessageDescriptor> = {
   general: msg`General`,
+  choices: msg`Main choices`,
   overview: msg`Overview`,
   information: msg`Information`,
   "api-keys": msg`API Keys`,

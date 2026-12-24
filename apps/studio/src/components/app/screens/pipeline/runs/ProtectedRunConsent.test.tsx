@@ -24,9 +24,9 @@ const { useRerunConfirm } = await import("./useRerunConfirm")
 const SECTIONING_WORK = { node: "page-sectioning", itemId: "pg003", version: 9, sectioningInputSignature: "a".repeat(64), pageNumber: 3 }
 const TOC_WORK = { node: "toc-generation", itemId: "book", version: 4 }
 
-function RunButton({ fromStage, toStage }: { fromStage: string; toStage: string }) {
+function RunButton({ fromStage, toStage, save }: { fromStage: string; toStage: string; save?: () => Promise<void> }) {
   const queueRun = useConsentedQueueRun()
-  return <button type="button" onClick={() => void queueRun({ fromStage, toStage, apiKey: "test-only" })}>start {fromStage}→{toStage}</button>
+  return <button type="button" onClick={() => void queueRun({ fromStage, toStage, apiKey: "test-only" }, save)}>start {fromStage}→{toStage}</button>
 }
 
 /** The real stage hook every new-UI re-run and dock run uses. */
@@ -166,6 +166,24 @@ describe("one re-run dialog (user, 21 Dec: develop's when there is manual work)"
     fireEvent.click(screen.getByRole("button", { name: "Re-run" }))
     await waitFor(() => expect(state.queue).toHaveBeenCalledExactlyOnceWith({ fromStage: "toc", toStage: "toc", apiKey: "test-only", replaceManual: false, protectedReplacements: [] }))
     expect(screen.queryByRole("dialog")).toBeNull()
+  })
+})
+
+describe("a run that saves settings first (Settings, Save & Re-run)", () => {
+  it("saves once the run is agreed to, before it starts, and Cancel saves nothing", async () => {
+    const order: string[] = []
+    const save = vi.fn(async () => { order.push("save") })
+    state.queue.mockImplementation(() => { order.push("run") })
+    inProvider(<RunButton fromStage="toc" toStage="toc" save={save} />)
+    const start = screen.getByRole("button", { name: "start toc→toc" })
+    fireEvent.click(start)
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(save).not.toHaveBeenCalled()
+
+    fireEvent.click(start)
+    fireEvent.click(await screen.findByRole("button", { name: "Re-run" }))
+    await waitFor(() => expect(order).toEqual(["save", "run"]))
   })
 })
 

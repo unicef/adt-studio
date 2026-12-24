@@ -24,6 +24,8 @@ import { useBookConfig } from "@/hooks/use-book-config"
 import { usePartInfo } from "@/hooks/use-parts"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useConfigDraft } from "@/hooks/config-draft"
+import { ExtractBlockedAlert, ExtractChoices } from "./ExtractChoices"
 import { readFigureExtractionMode } from "../extract/figureMode"
 import { LandingBookCanvas } from "./book-canvas/LandingBookCanvas"
 import { ExtractNrCanvas } from "./nr-canvas/stages/Extract"
@@ -35,6 +37,7 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
   const { t } = useLingui()
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
+  const inSettings = useConfigDraft(bookLabel) !== null
   // Develop's Extract re-run: a book with pages is resumed, retried or replaced (after a confirmation) as
   // step-status offers, never re-run bare (the server refuses that with 409 UNSAFE_RESUME_UNAVAILABLE).
   const rerun = useExtractRerun(bookLabel)
@@ -102,6 +105,13 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
   const pageRangeDisabled = sourcePdfPending || !totalPages
   const pages = pagesGuide({ range: pageRange, total: totalPages || 1, fixed: isPart })
 
+  const lockedNote = (
+    <Trans>
+      This book is a part — its page range is fixed to the assigned
+      subset and cannot be changed.
+    </Trans>
+  )
+
   const handleRun = () => {
     if (gate.blocked || status.isRunning || rerun.blocked) return
     // Stay on the new Extract screen: develop's `follow` opens its own /books/… route.
@@ -126,6 +136,7 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       runLabel={rerun.action ? rerun.label : undefined}
       rerunLabel={rerun.action ? rerun.label : <Trans>Re-run</Trans>}
       onRun={handleRun}
+      choicesAlert={rerun.blocked ? <ExtractBlockedAlert reason={rerun.blockedReason} /> : undefined}
       canvas={
         sourcePdfFailed ? (
           <LandingBookCanvas bookLabel={bookLabel} range={pageRange} spread={spreadMode === "spread"} totalPages={totalPages} failed={sourcePdfFailed} />
@@ -134,116 +145,129 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
         )
       }
     >
-      {status.isCompleted && <CascadeWarning stageSlug="extract" />}
+      {inSettings ? (
+        <ExtractChoices
+          label={bookLabel}
+          range={pageRange}
+          totalPages={totalPages}
+          rangeLocked={isPart}
+          rangeDisabled={pageRangeDisabled}
+          lockedNote={lockedNote}
+          onRange={setDragRange}
+          onRangeCommit={commitPageRange}
+          spread={spreadMode}
+          spreadOptions={spreadOptions}
+          onSpread={handleSpreadModeChange}
+          figures={figureExtractionMode}
+          figureOptions={figureExtractionOptions}
+          onFigures={handleFigureExtractionModeChange}
+          watermarks={removeWatermarks}
+          onWatermarks={handleRemoveWatermarksChange}
+        />
+      ) : (
+        <>
+        {status.isCompleted && <CascadeWarning stageSlug="extract" />}
 
-      <SettingsCard>
-        <SettingGuide guide={pages} value="range">
-          <SettingsField
-            label={<Trans>Pages to read</Trans>}
-            suggest="extract.range"
-            labelAction={
-              isPart ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span
-                      tabIndex={0}
-                      aria-label={t`Page range locked`}
-                      className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
-                    >
-                      <Lock className="h-3 w-3" strokeWidth={2} />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="max-w-[260px] text-center">
-                    <Trans>
-                      This book is a part — its page range is fixed to the assigned
-                      subset and cannot be changed.
-                    </Trans>
-                  </TooltipContent>
-                </Tooltip>
-              ) : undefined
-            }
-            hint={
-              isPart ? (
+        <SettingsCard>
+          <SettingGuide guide={pages} value="range">
+            <SettingsField
+              label={<Trans>Pages to read</Trans>}
+              suggest="extract.range"
+              labelAction={
+                isPart ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        tabIndex={0}
+                        aria-label={t`Page range locked`}
+                        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                      >
+                        <Lock className="h-3 w-3" strokeWidth={2} />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-[260px] text-center">
+                      {lockedNote}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : undefined
+              }
+              hint={isPart ? lockedNote : undefined}
+            >
+              <RangeSlider
+                label={t`Pages to read`}
+                hideLabel
+                min={1}
+                max={totalPages || 1}
+                startLabel={t`Initial Page`}
+                endLabel={t`Final Page`}
+                value={pageRange}
+                onChange={setDragRange}
+                onCommit={commitPageRange}
+                disabled={pageRangeDisabled}
+                readOnly={isPart}
+                describedBy={guideTextId(pages, "range")}
+              />
+            </SettingsField>
+          </SettingGuide>
+        </SettingsCard>
+
+        <SettingsCard>
+          <SettingGuide guide={groupingGuide} value={spreadMode}>
+            <SettingsField
+              label={<Trans>Page grouping</Trans>}
+              hint={
                 <Trans>
-                  This book is a part — its page range is fixed to the assigned
-                  subset and cannot be changed.
+                  Use Spread for printed books with facing-page layouts (covers
+                  stay solo, then 2+3, 4+5, …). Use Single when each PDF page
+                  should be processed on its own.
                 </Trans>
-              ) : undefined
-            }
-          >
-            <RangeSlider
-              label={t`Pages to read`}
-              hideLabel
-              min={1}
-              max={totalPages || 1}
-              startLabel={t`Initial Page`}
-              endLabel={t`Final Page`}
-              value={pageRange}
-              onChange={setDragRange}
-              onCommit={commitPageRange}
-              disabled={pageRangeDisabled}
-              readOnly={isPart}
-              describedBy={guideTextId(pages, "range")}
-            />
-          </SettingsField>
-        </SettingGuide>
-      </SettingsCard>
+              }
+            >
+              <SegmentedControl
+                options={spreadOptions}
+                value={spreadMode}
+                onValueChange={handleSpreadModeChange}
+              />
+            </SettingsField>
+          </SettingGuide>
+        </SettingsCard>
 
-      <SettingsCard>
-        <SettingGuide guide={groupingGuide} value={spreadMode}>
-          <SettingsField
-            label={<Trans>Page grouping</Trans>}
-            hint={
-              <Trans>
-                Use Spread for printed books with facing-page layouts (covers
-                stay solo, then 2+3, 4+5, …). Use Single when each PDF page
-                should be processed on its own.
-              </Trans>
-            }
-          >
-            <SegmentedControl
-              options={spreadOptions}
-              value={spreadMode}
-              onValueChange={handleSpreadModeChange}
-            />
-          </SettingsField>
-        </SettingGuide>
-      </SettingsCard>
+        <SettingsCard>
+          <SettingGuide guide={figuresGuide} value={figureExtractionMode}>
+            <SettingsField
+              label={<Trans>Charts and figures</Trans>}
+              hint={
+                <Trans>
+                  Auto keeps charts and labeled pictures whole. Text only turns their
+                  words into text. All keeps colored boxes as pictures too.
+                </Trans>
+              }
+            >
+              <SegmentedControl
+                options={figureExtractionOptions}
+                value={figureExtractionMode}
+                onValueChange={handleFigureExtractionModeChange}
+              />
+            </SettingsField>
+          </SettingGuide>
+        </SettingsCard>
 
-      <SettingsCard>
-        <SettingGuide guide={figuresGuide} value={figureExtractionMode}>
-          <SettingsField
-            label={<Trans>Charts and figures</Trans>}
-            hint={
-              <Trans>
-                Auto keeps charts and labeled pictures whole. Text only turns their
-                words into text. All keeps colored boxes as pictures too.
-              </Trans>
-            }
-          >
-            <SegmentedControl
-              options={figureExtractionOptions}
-              value={figureExtractionMode}
-              onValueChange={handleFigureExtractionModeChange}
-            />
-          </SettingsField>
-        </SettingGuide>
-      </SettingsCard>
-
-      <ToggleCard
-        title={<Trans>Remove watermarks</Trans>}
-        description={
-          <Trans>
-            Detects text stamped identically across pages — like a diagonal
-            &ldquo;for online reading only&rdquo; notice — and removes it from
-            page renders, extracted figures, and the book text. Turn off to
-            keep pages exactly as printed.
-          </Trans>
-        }
-        checked={removeWatermarks}
-        onCheckedChange={handleRemoveWatermarksChange}
-        guide={watermarksGuide(removeWatermarks)}
-      />
+        <ToggleCard
+          title={<Trans>Remove watermarks</Trans>}
+          description={
+            <Trans>
+              Detects text stamped identically across pages — like a diagonal
+              &ldquo;for online reading only&rdquo; notice — and removes it from
+              page renders, extracted figures, and the book text. Turn off to
+              keep pages exactly as printed.
+            </Trans>
+          }
+          checked={removeWatermarks}
+          onCheckedChange={handleRemoveWatermarksChange}
+          guide={watermarksGuide(removeWatermarks)}
+        />
+        </>
+      )}
       {rerun.dialog}
     </StepLandingShell>
   )

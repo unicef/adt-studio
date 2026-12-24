@@ -85,6 +85,8 @@ export interface FloatingSaveEntry {
    * hidden; the entry still guards navigation with its unsaved changes.
    */
   bar?: boolean
+  /** Saved once the other entries are: they write the whole book config from the copy they opened with. */
+  last?: boolean
 }
 
 export interface FloatingSaveScope {
@@ -169,6 +171,11 @@ class FloatingSaveStore {
     this.version += 1
     this.listeners.forEach((fn) => fn())
   }
+}
+
+async function saveAll(entries: FloatingSaveEntry[], save: (entry: FloatingSaveEntry) => void | Promise<void>) {
+  await Promise.all(entries.filter((e) => !e.last).map((e) => Promise.resolve(save(e))))
+  for (const entry of entries.filter((e) => e.last)) await save(entry)
 }
 
 const FloatingSaveContext = createContext<FloatingSaveStore | null>(null)
@@ -368,9 +375,7 @@ export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
   const resetStages = STAGE_ORDER.filter((stage) => resetStageSet.has(stage))
   const saveAndStay = async () => {
     if (!store) return
-    await Promise.all(
-      store.active().map((e) => Promise.resolve((e.onSaveStay ?? e.onSave)?.())),
-    )
+    await saveAll(store.active(), (e) => (e.onSaveStay ?? e.onSave)?.())
   }
   const discardAll = () => {
     if (!store) return
@@ -407,7 +412,7 @@ export function useFloatingSaveFooter(): FloatingSaveFooter {
     saveDisabledReason: entries.find((e) => e.saveDisabledReason)?.saveDisabledReason,
     save: async () => {
       if (!store) return
-      await Promise.all(store.active().map((e) => Promise.resolve((e.onSave ?? e.onSaveStay)?.())))
+      await saveAll(store.active(), (e) => (e.onSave ?? e.onSaveStay)?.())
     },
     discard: () => {
       store?.active().forEach((e) => e.onDiscard?.())

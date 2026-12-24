@@ -1294,6 +1294,9 @@ msgstr "{active, plural, one {# term} other {# terma}}"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} të gjetura, asnjë për t’u klasifikuar"
 
+msgid "{added, plural, one {# added} other {# added}}"
+msgstr "{added, plural, one {# u shtua} other {# u shtuan}}"
+
 msgid "{alt}, enlarge"
 msgstr "{alt}, zmadho"
 
@@ -1748,6 +1751,9 @@ msgstr "{first}, {second} e të tjera"
 
 msgid "{fontCount, plural, one {# font} other {# fonts}}"
 msgstr "{fontCount, plural, one {# font} other {# fonte}}"
+
+msgid "{from} to {to}"
+msgstr "{from} deri {to}"
 
 msgid "{generatedFeatureCount} of 6 features generated"
 msgstr "{generatedFeatureCount} nga 6 veçori të gjeneruara"
@@ -2279,6 +2285,9 @@ msgstr "{regionCount} {regionCount, plural, one {rajon} other {rajone}}"
 msgid "{rejectedProviderKey, select, other {API Key Settings — the {rejectedName} key was rejected}}"
 msgstr "{rejectedProviderKey, select, other {Cilësimet e çelësit API — çelësi i {rejectedName} u refuzua}}"
 
+msgid "{removed, plural, one {# removed} other {# removed}}"
+msgstr "{removed, plural, one {# u hoq} other {# u hoqën}}"
+
 msgid "{rest} s"
 msgstr "{rest} s"
 
@@ -2634,6 +2643,9 @@ msgstr "{versions, plural, one {# version i ndarë} other {# versione të ndara}
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# koment në pritje} other {# komente në pritje}}"
+
+msgid "{waiting, plural, one {# item waits for you: an edit of yours or older content.} other {# items wait for you: your edits or older content.}} A run leaves them alone."
+msgstr "{waiting, plural, one {# element të pret ty: një ndryshim yti ose përmbajtje më e vjetër.} other {# elemente të presin ty: ndryshimet e tua ose përmbajtje më e vjetër.}} Një ekzekutim nuk i prek."
 
 msgid "{waiting, plural, one {# waiting} other {# waiting}}"
 msgstr "{waiting, plural, one {# në pritje} other {# në pritje}}"
@@ -4461,6 +4473,9 @@ msgstr "Imazh AI"
 msgid "AI image generation and editing."
 msgstr "Gjenerimi dhe redaktimi i imazheve AI."
 
+msgid "AI instruction"
+msgstr "Udhëzimi i IA-së"
+
 msgid "AI instruction · {name}"
 msgstr "Udhëzim për AI · {name}"
 
@@ -5300,6 +5315,9 @@ msgstr "Audio"
 msgid "Audio changed since it was loaded. Loading it again replaces what you typed."
 msgstr "Audioja ka ndryshuar që kur u ngarkua. Nëse e ngarkon përsëri, zëvendësohet ajo që shkrove."
 
+msgid "Audio is made for the texts whose clip is missing or out of date."
+msgstr "Audioja bëhet për tekstet, klipi i të cilave mungon ose është i vjetruar."
+
 msgid "Audio narration (largest impact on file size)"
 msgstr "Tregim audio (ndikimi më i madh në madhësinë e skedarit)"
 
@@ -6130,6 +6148,9 @@ msgstr "Ndërtuar nga titujt e vetë librit. Mund t'i redaktosh pas ekzekutimit.
 msgid "Built page"
 msgstr "Faqja e ndërtuar"
 
+msgid "Built pages"
+msgstr "Faqet e ndërtuara"
+
 msgid "Built so far"
 msgstr "Ndërtuar deri tani"
 
@@ -6403,6 +6424,9 @@ msgstr "Ndryshoni mendje më vonë"
 msgid "Change: {0}"
 msgstr "Ndrysho: {0}"
 
+msgid "Changed"
+msgstr "Ndryshuar"
+
 msgid "Changed · try the options"
 msgstr "Ndryshuar · provo opsionet"
 
@@ -6498,6 +6522,9 @@ msgstr "Grafikët dhe kutitë me ngjyra mbeten figura, me fjalët brenda."
 
 msgid "Charts and figures"
 msgstr "Grafikë dhe figura"
+
+msgid "Charts and pictures with labels stay whole."
+msgstr "Grafikët dhe figurat me etiketa mbeten të plota."
 
 msgid "Charts stay whole, as pictures. Text in colored boxes becomes normal text."
 msgstr "Grafikët mbeten të plotë, si figura. Teksti në kutitë me ngjyra bëhet tekst i zakonshëm."
@@ -6945,6 +6972,9 @@ msgstr "Klipi {index} nga {count}"
 msgid "clips"
 msgstr "klipe"
 
+msgid "Clips that match their text stay as they are."
+msgstr "Klipet që përputhen me tekstin e tyre mbeten siç janë."
+
 msgid "Clone failed"
 msgstr "Klonifikimi dështoi"
 
@@ -7061,6 +7091,9 @@ msgstr "kontrast-ngjyre"
 
 msgid "Colour contrast"
 msgstr "Kontrasti i ngjyrave"
+
+msgid "Coloured boxes are kept as pictures too."
+msgstr "Edhe kutitë me ngjyrë ruhen si figura."
 
 msgid "Column"
 msgstr "Kolonë"
@@ -7761,6 +7794,9 @@ msgstr "Fjalorthi nuk mund të ruhej. Drafti juaj është ruajtur; kontrolloni n
 msgid "Couldn't save the word timing"
 msgstr "Sinkronizimi i fjalëve nuk u ruajt dot"
 
+msgid "Couldn't save your changes, so nothing was run. Try again."
+msgstr "Ndryshimet nuk u ruajtën, prandaj nuk u nis asgjë. Provoni përsëri."
+
 msgid "Couldn't suggest a definition. Try again or write your own."
 msgstr "Nuk u sugjerua dot një përkufizim. Provo sërish ose shkruaj tëndin."
 
@@ -8445,6 +8481,9 @@ msgstr "përshkrime"
 msgid "Descriptions show up here as each page is described."
 msgstr "Përshkrimet shfaqen këtu ndërsa përshkruhet çdo faqe."
 
+msgid "Descriptions you wrote or edited stay as you left them."
+msgstr "Përshkrimet që shkruat ose redaktuat mbeten siç i latë."
+
 msgid "Deselect all"
 msgstr "Hiq zgjedhjen e të gjithave"
 
@@ -8993,6 +9032,9 @@ msgstr "Çdo pjesë bëhet një faqe që përshtatet me çdo ekran."
 msgid "Each part of the book can have one sign language video. Upload your videos, then put each one on its page. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
 msgstr "Çdo pjesë e librit mund të ketë një video në gjuhën e shenjave. Ngarko videot, pastaj vendos secilën në faqen e saj. Lexuesit e shohin në një luajtës të vogël pranë atij pasazhi. Një video që nuk është në një faqe nuk arrin kurrë në libër."
 
+msgid "Each PDF page on its own."
+msgstr "Çdo faqe e PDF-së më vete."
+
 msgid "Each PDF page stays on its own."
 msgstr "Çdo faqe e PDF-së mbetet më vete."
 
@@ -9465,6 +9507,9 @@ msgstr "Hyrjet · {count}"
 msgid "Entries by page"
 msgstr "Hyrjet sipas faqes"
 
+msgid "Entries in the list"
+msgstr "Zërat në listë"
+
 msgid "Entries show up here once the table of contents is written."
 msgstr "Hyrjet shfaqen këtu sapo të shkruhet tabela e përmbajtjes."
 
@@ -9614,6 +9659,9 @@ msgstr "Çdo faqe është bashkuar përsëri nga pjesa e saj — i gjithë libri
 
 msgid "Every page in this book has all sections pruned. There is no content available to generate {stageName} from."
 msgstr "Çdo faqe në këtë libër ka të gjitha seksionet të shkurtuara. Nuk ka përmbajtje të disponueshme për të gjeneruar {stageName}."
+
+msgid "Every page is built again from its sections with your choices."
+msgstr "Çdo faqe rindërtohet nga seksionet e saj me zgjedhjet tuaja."
 
 msgid "Every page is built from the latest parts."
 msgstr "Çdo faqe është ndërtuar nga pjesët më të fundit."
@@ -10004,6 +10052,9 @@ msgstr "Nxirr dhe përkthe vargjet para bashkimit"
 
 msgid "Extract cannot run again"
 msgstr "Nxjerrja nuk mund të ekzekutohet përsëri"
+
+msgid "Extract cannot run again on this book"
+msgstr "Nxjerrja nuk mund të niset sërish për këtë libër"
 
 msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
 msgstr "Nxjerrja nuk mund të ekzekutohet përsëri në këtë libër, sepse ai ka tashmë faqe të nxjerra ose punë të mëvonshme. Për të nxjerrë përsëri, krijoni një libër të ri nga PDF-ja."
@@ -10581,6 +10632,9 @@ msgstr "Për shembull: lër më shumë vend për të shkruar nën çdo pyetje"
 
 msgid "For example: put the picture beside the text"
 msgstr "Për shembull: vendose figurën pranë tekstit"
+
+msgid "For sections with no layout of their own"
+msgstr "Për seksionet pa paraqitje të vetën"
 
 msgid "For this book only. Applies the next time the preview is built."
 msgstr "Vetëm për këtë libër. Zbatohet herën tjetër që ndërtohet pamja paraprake."
@@ -11593,6 +11647,9 @@ msgstr "Si funksionojnë gjuhët"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "Sa faqe të pranueshme hyjnë në çdo kuiz. Një numër më i ulët do të thotë më shumë kuize në libër. Llogariten vetëm faqet me llojet e seksioneve të zgjedhura te <0>Cilësimet e kuizeve</0>; kopertinat, tabela e përmbajtjes dhe seksionet e shkurtuara anashkalohen."
 
+msgid "How many pages each quiz covers. A lower number means more quizzes."
+msgstr "Sa faqe mbulon çdo kuiz. Një numër më i vogël do të thotë më shumë kuize."
+
 msgid "How many pages each quiz covers. A lower number means more quizzes. Only pages with the section types chosen in <0>Quiz settings</0> count."
 msgstr "Sa faqe mbulon çdo kuiz. Një numër më i vogël jep më shumë kuize. Numërohen vetëm faqet me llojet e seksioneve të zgjedhura te <0>cilësimet e kuizeve</0>."
 
@@ -11661,6 +11718,9 @@ msgstr "Si funksionon beta"
 
 msgid "How the glossary works"
 msgstr "Si funksionon glosariumi"
+
+msgid "How the pages are read"
+msgstr "Si lexohen faqet"
 
 msgid "How the pages look"
 msgstr "Si duken faqet"
@@ -12693,6 +12753,9 @@ msgstr "U bashkua <0/>"
 
 msgid "Joined into one part"
 msgstr "U bashkua në një pjesë"
+
+msgid "Joins facing pages, like 2 and 3."
+msgstr "Bashkon faqet përballë, si 2 dhe 3."
 
 msgid "Joins facing pages, like 2 and 3. The first page stays alone."
 msgstr "Bashkon faqet përballë, si 2 dhe 3. Faqja e parë mbetet vetëm."
@@ -13837,6 +13900,9 @@ msgstr "Kryesorja"
 msgid "Main · {0}"
 msgstr "Kryesor · {0}"
 
+msgid "Main choices"
+msgstr "Zgjedhjet kryesore"
+
 msgid "Main voice"
 msgstr "Zëri kryesor"
 
@@ -14403,6 +14469,9 @@ msgstr "Më shumë informacion"
 
 msgid "More pages per quiz"
 msgstr "Më shumë faqe për kuiz"
+
+msgid "More settings"
+msgstr "Më shumë cilësime"
 
 msgid "More shortcuts — quick navigation, adding a book, opening this dialog — are still in development."
 msgstr "Më shumë shkurtore — navigim i shpejtë, shtimi i një libri, hapja e këtij dialogu — janë ende në zhvillim."
@@ -17922,6 +17991,9 @@ msgstr "Faqet pa shtresë teksti lexohen nga imazhi i faqes dhe shënohen që t'
 msgid "Pages with pictures"
 msgstr "Faqe me figura"
 
+msgid "Pages with sections"
+msgstr "Faqet me seksione"
+
 msgid "Pages with text"
 msgstr "Faqet me tekst"
 
@@ -19362,11 +19434,17 @@ msgstr "Kuizet lexoi të gjitha {partsText} me një kuiz çdo {k} faqe dhe nuk s
 msgid "Quizzes that check themselves."
 msgstr "Kuize që korrigjohen vetë."
 
+msgid "Quizzes the AI wrote"
+msgstr "Kuizet e shkruara nga IA"
+
 msgid "Quizzes use the book's fonts, sizes and colours."
 msgstr "Kuizet përdorin fontet, madhësitë dhe ngjyrat e librit."
 
 msgid "Quizzes were generated by AI from your book's pages. Click any question, option, or explanation to edit it, and delete any quiz you don't need. Click a source page to zoom. Changes are saved as a new version, so you can always roll back."
 msgstr "Kuizet u gjeneruan nga AI nga faqet e librit tuaj. Klikoni çdo pyetje, opsion ose shpjegim për ta redaktuar, dhe fshini çdo kuiz që nuk ju nevojitet. Klikoni një faqe burimore për ta zmadhuar. Ndryshimet ruhen si version i ri, kështu që gjithmonë mund të ktheheni."
+
+msgid "Quizzes you wrote or edited stay as you left them."
+msgstr "Kuizet që shkruat ose redaktuat mbeten siç i latë."
 
 msgid "Quote"
 msgstr "Citat"
@@ -24542,6 +24620,9 @@ msgstr "tekste"
 msgid "Texts per request"
 msgstr "Tekste për kërkesë"
 
+msgid "Texts you wrote or edited stay as you left them."
+msgstr "Tekstet që shkruat ose redaktuat mbeten siç i latë."
+
 msgid "That change didn't go through, so nothing changed."
 msgstr "Ai ndryshim nuk u krye, ndaj asgjë nuk ndryshoi."
 
@@ -24635,8 +24716,14 @@ msgstr "AI nuk mundi ta dallonte. Zgjidh një lloj."
 msgid "The AI crops stray text and empty space around each picture."
 msgstr "AI pret tekstin e tepërt dhe hapësirën bosh rreth çdo figure."
 
+msgid "The AI describes the pictures whose description is missing or out of date."
+msgstr "IA përshkruan figurat, përshkrimi i të cilave mungon ose është i vjetruar."
+
 #~ msgid "The AI edit could not start."
 #~ msgstr "Redaktimi me AI nuk mundi të niset."
+
+msgid "The AI finds the words again with your choices."
+msgstr "IA i gjen fjalët përsëri me zgjedhjet tuaja."
 
 msgid "The AI follows your note in every description. Without one, it goes by the picture, its page and the book's summary."
 msgstr "AI e ndjek shënimin tënd në çdo përshkrim. Pa shënim, mbështetet te figura, faqja e saj dhe përmbledhja e librit."
@@ -24756,6 +24843,9 @@ msgstr "AI mendon se figurat e lëna jashtë mund të mbeten jashtë"
 msgid "The AI thinks these can stay out"
 msgstr "AI mendon se këto mund të mbeten jashtë"
 
+msgid "The AI translates the texts whose translation is missing or out of date."
+msgstr "IA përkthen tekstet, përkthimi i të cilave mungon ose është i vjetruar."
+
 msgid "The AI wanted to remove it, but it is artwork that would otherwise be lost, so it was kept."
 msgstr "AI donte ta hiqte, por është vepër arti që përndryshe do humbiste, ndaj u mbajt."
 
@@ -24785,6 +24875,12 @@ msgstr "AI shkruan fjali të shkurtra e të thjeshta. Ndrysho udhëzimet për t�
 
 msgid "The AI writes the meaning when you run."
 msgstr "AI shkruan kuptimin kur ekzekuton."
+
+msgid "The AI writes the quizzes again with your choices."
+msgstr "IA i shkruan kuizet përsëri me zgjedhjet tuaja."
+
+msgid "The AI writes the simpler text that is missing or out of date."
+msgstr "IA shkruan tekstin më të thjeshtë që mungon ose është i vjetruar."
 
 msgid "The AI wrote no titles for the {partsText}."
 msgstr "AI nuk shkroi asnjë titull për {partsText}."
@@ -25484,6 +25580,9 @@ msgstr "Faqet janë mësime me ushtrime."
 msgid "The pages are mostly text."
 msgstr "Faqet janë kryesisht tekst."
 
+msgid "The pages are split into sections again with your choices."
+msgstr "Faqet ndahen përsëri në seksione me zgjedhjet tuaja."
+
 msgid "The pages changed after the source assessment. Reassess to update it."
 msgstr "Faqet ndryshuan pas vlerësimit të PDF-së burimore. Rivlerësoni për ta përditësuar."
 
@@ -25516,6 +25615,9 @@ msgstr "PDF-ja dhe zgjedhjet që bëtë për këtë libër do të humbasin. Ende
 
 msgid "The PDF could not be read."
 msgstr "PDF-ja nuk mund të lexohej."
+
+msgid "The PDF has {totalPages} pages"
+msgstr "PDF-ja ka {totalPages} faqe"
 
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "PDF-ja ose cilësimet e nxjerrjes janë të pavlefshme. Kontrolloni skedarin dhe cilësimet përpara se të provoni përsëri."
@@ -25838,6 +25940,9 @@ msgstr "Dielli ngroh ujin në oqeane, liqene dhe lumenj, duke e kthyer në avull
 msgid "The table of contents is built from the headings Storyboard placed. Finish Storyboard before running this stage."
 msgstr "Tabela e përmbajtjes ndërtohet nga titujt që vendosi Storyboard-i. Përfundoni Storyboard-in para se ta ekzekutoni këtë fazë."
 
+msgid "The table of contents is made again with your choices."
+msgstr "Tabela e përmbajtjes bëhet përsëri me zgjedhjet tuaja."
+
 msgid "The table of contents lists the pages Storyboard lays out. Finish Storyboard first."
 msgstr "Tabela e përmbajtjes liston faqet që paraqet Storyboard. Përfundo fillimisht Storyboard."
 
@@ -25897,6 +26002,9 @@ msgstr "Përdoruesi kontrolloi disa faqe dhe ndaloi."
 
 msgid "The verdicts stay the same; only the explanations change."
 msgstr "Gjykimet mbeten të njëjta; ndryshojnë vetëm shpjegimet."
+
+msgid "The versions you have now stay in each page's version list."
+msgstr "Versionet që keni tani mbeten në listën e versioneve të çdo faqeje."
 
 msgid "The video you add goes here"
 msgstr "Videoja që shton shkon këtu"
@@ -26229,6 +26337,9 @@ msgstr "Ky libër tashmë ka një lidhje të drejtpërdrejtë"
 
 msgid "This book already has work from Sectioning or later stages, so Extract cannot run again on it. To extract again, create a new book from the PDF."
 msgstr "Ky libër ka tashmë punë nga Seksionimi ose nga fazat e mëvonshme, prandaj nxjerrja nuk mund të ekzekutohet përsëri në të. Për të nxjerrë përsëri, krijoni një libër të ri nga PDF-ja."
+
+msgid "This book already has work from Sectioning or later stages. To extract again, create a new book from the PDF."
+msgstr "Ky libër ka tashmë punë nga Seksionimi ose fazat e mëvonshme. Për ta nxjerrë përsëri, krijoni një libër të ri nga PDF-ja."
 
 msgid "This book has {pageCount} pages."
 msgstr "Ky libër ka {pageCount} faqe."
@@ -26704,6 +26815,9 @@ msgstr "Kjo heq versionin global për këtë skedar prompti. Skedarët fallback 
 msgid "This removes the site and every shared version from your Cloudflare account. The book on this computer is untouched, and the link stops working for everyone."
 msgstr "Kjo heq faqen dhe çdo version të ndarë nga llogaria juaj Cloudflare. Libri në këtë kompjuter nuk preket, dhe lidhja ndalon së punuari për të gjithë."
 
+msgid "This replaces changes made on the pages by hand. The versions you have now stay in each page's version list."
+msgstr "Kjo zëvendëson ndryshimet e bëra me dorë në faqe. Versionet që keni tani mbeten në listën e versioneve të çdo faqeje."
+
 msgid "This replaces the edit below and updates what was made from it, such as its audio."
 msgstr "Kjo zëvendëson ndryshimin më poshtë dhe përditëson atë që u krijua prej tij, si audion."
 
@@ -26963,6 +27077,9 @@ msgstr "Sot"
 msgid "Today: Extract and Sectioning share one Setup tile that opens a panel."
 msgstr "Sot: Nxjerr dhe Seksionim ndajnë një pllakë Konfigurimi që hap një panel."
 
+msgid "Today's list stays in the version list."
+msgstr "Lista e sotme mbetet në listën e versioneve."
+
 msgid "Together"
 msgstr "Së bashku"
 
@@ -26980,6 +27097,9 @@ msgstr "Tokenë Hyrës"
 
 msgid "Tokens Out"
 msgstr "Tokenë Dalës"
+
+msgid "Tone, what to focus on, or words to use."
+msgstr "Toni, ku të përqendrohet ose fjalët për t'u përdorur."
 
 msgid "Too large"
 msgstr "Shumë i madh"
@@ -27178,6 +27298,9 @@ msgstr "Përkthimet dhe audio e kuizeve të reja bëhen herën tjetër që të e
 
 msgid "Translations show up here as each batch finishes."
 msgstr "Përkthimet shfaqen këtu ndërsa përfundon çdo grup."
+
+msgid "Translations you wrote or edited stay as you left them."
+msgstr "Përkthimet që shkruat ose redaktuat mbeten siç i latë."
 
 msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
 msgstr "Përkthimet, Easy Read dhe të folurit për tekstin e faqeve do të duhet të gjenerohen përsëri. Përshkrimet e imazheve ruhen."
@@ -28351,6 +28474,9 @@ msgstr "Paralajmërim: Titujt e imazheve kërkohen për aksesueshmëri"
 msgid "Warnings"
 msgstr "Paralajmërime"
 
+msgid "Was {name}"
+msgstr "Ishte: {name}"
+
 msgid "was correct"
 msgstr "ishte e saktë"
 
@@ -28813,6 +28939,9 @@ msgstr "Do të hidhet poshtë"
 msgid "Will be rebuilt as page elements"
 msgstr "Do të rindërtohet si elemente faqeje"
 
+msgid "Will be replaced"
+msgstr "Do të zëvendësohet"
+
 msgid "Will most people read it on a phone?"
 msgstr "A do ta lexojnë shumica në telefon?"
 
@@ -28933,11 +29062,23 @@ msgstr "Fjalët ndriçohen ndërsa thuhen"
 msgid "Words on charts become text, so they can be read aloud and translated."
 msgstr "Fjalët në grafikë bëhen tekst, që të mund të lexohen me zë dhe të përkthehen."
 
+msgid "Words on charts become text."
+msgstr "Fjalët në grafikë bëhen tekst."
+
 msgid "Words that must be in it"
 msgstr "Fjalë që duhet të jenë patjetër"
 
 msgid "Words that must be in it (optional)"
 msgstr "Fjalë që duhet të jenë patjetër (opsionale)"
+
+msgid "Words the AI found, with their meanings"
+msgstr "Fjalët që gjeti IA, me kuptimet e tyre"
+
+msgid "Words you added, edited or removed stay as you left them."
+msgstr "Fjalët që shtuat, redaktuat ose hoqët mbeten siç i latë."
+
+msgid "Words you added, edited or removed stay as you left them. Today's list stays in the version list as v{version}."
+msgstr "Fjalët që shtuat, redaktuat ose hoqët mbeten siç i latë. Lista e sotme mbetet në listën e versioneve si v{version}."
 
 msgid "words: {list}"
 msgstr "fjalë: {list}"
@@ -29407,6 +29548,9 @@ msgstr "Ndryshimi yt nuk u ruajt"
 
 msgid "Your changes are kept, but can't be saved over it. Discard them to see the page as it is now."
 msgstr "Ndryshimet e tua ruhen, por nuk mund të ruhen mbi të. Hidhi poshtë për ta parë faqen siç është tani."
+
+msgid "Your changes are saved."
+msgstr "Ndryshimet tuaja u ruajtën."
 
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Ndryshimet tuaja janë ende këtu. Rishikojini para se të ruani përsëri."

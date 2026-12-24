@@ -1,4 +1,5 @@
 import type { StepSettingsSlug } from "../slugs"
+import { CHOICES_TAB, hasMainChoices } from "../choices/choiceKeys"
 
 /**
  * How each step's settings dialog is laid out, and what "Restore defaults" on its
@@ -154,5 +155,5 @@ export function defaultDialogTab(slug: StepSettingsSlug): string {
 }
 
 export function isDialogTab(slug: StepSettingsSlug, tab: string): boolean {
-  return STEP_DIALOG_LEVELS[slug].tabs.includes(tab)
+  return STEP_DIALOG_LEVELS[slug].tabs.includes(tab) || (tab === CHOICES_TAB && hasMainChoices(slug))
 }

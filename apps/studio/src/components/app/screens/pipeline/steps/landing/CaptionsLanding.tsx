@@ -23,6 +23,9 @@ import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useConfigDraft, useSavedBefore } from "@/hooks/config-draft"
+import { NotesField } from "./ui/NotesField"
+import { useWasWords } from "./ui/WasChip"
 import { useComposeBookContext } from "@/hooks/use-compose-book-context"
 import type { GradeLevelKey } from "@/components/pipeline/stages/captions/components/CaptionsPreview"
 import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
@@ -51,6 +54,9 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   )
 
 
+  const inSettings = useConfigDraft(bookLabel) !== null
+  const savedBefore = useSavedBefore(bookLabel)
+  const wasWords = useWasWords()
   const [gradeLevel, setGradeLevel] = useState<GradeLevelKey>("middle")
   const [userPrompt, setUserPrompt] = useState("")
 
@@ -110,6 +116,8 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
     [t],
   )
 
+  const levelBefore = savedBefore("image_captioning_grade_level")
+  const nameBefore = levelBefore && gradeOptions.find((option) => option.value === levelBefore.value)?.label
   const gradeLabel = gradeOptions.find((option) => option.value === gradeLevel)?.label
   return (
     <StepLandingShell
@@ -147,6 +155,7 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         <SettingGuide guide={levelGuide} value={gradeLevel}>
           <SettingsField
             label={<Trans>Reading level</Trans>}
+            was={nameBefore && wasWords.was(nameBefore)}
             hint={linguiI18n._(GRADE_LEVEL_HINTS[gradeLevel])}
           >
             <SegmentedControl
@@ -158,6 +167,17 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         </SettingGuide>
       </SettingsCard>
 
+      {inSettings ? (
+        <NotesField
+          value={userPrompt}
+          onChange={handleUserPromptChange}
+          compose={composeBookContext}
+          canAutoFill={canAutoFill}
+          placeholder={t`e.g. mention colors, name the characters, keep words simple…`}
+          hint={<Trans>Tone, what to focus on, or words to use.</Trans>}
+          was={savedBefore("image_captioning_user_prompt") && wasWords.changed}
+        />
+      ) : (
       <SettingsCard>
         <SettingGuide guide={captionsNoteGuide} value="note">
           <SettingsField
@@ -182,6 +202,7 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
           </SettingsField>
         </SettingGuide>
       </SettingsCard>
+      )}
     </StepLandingShell>
   )
 }

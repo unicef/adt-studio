@@ -1,16 +1,11 @@
-import { Eye, Wand2 } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
-import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useBookFonts } from "@/hooks/use-book-fonts"
-import { usePages } from "@/hooks/use-pages"
 import { useTypography } from "@/hooks/use-typography"
 import { STEP_SETTINGS_ANCHORS } from "@/components/app/screens/pipeline/settings/searchIndex"
 import {
   NumberRow,
   OpenRow,
-  SD_INPUT,
   SelectRow,
   SettingsGroup,
   SettingsGroups,
@@ -19,10 +14,9 @@ import {
   SwitchRow,
 } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
 import { InstructionPill } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
-import { cn } from "@/lib/utils"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
-import { titleCase } from "./labels"
+import { StyleGuideRow } from "./StyleGuideRow"
 import { EditedAnyPill } from "./EditedAnyPill"
 
 export type VisualReviewPrompt = "visual_review" | "visual_review_flexible"
@@ -34,10 +28,7 @@ export interface StoryboardOptionsProps {
   onDefaultLayoutChange: (value: string) => void
   templateCount: number
   styleguide: string
-  styleguides: string[]
   onStyleguideChange: (value: string) => void
-  onPreviewStyleguide: () => void
-  onGenerateStyleguide: () => void
   temperature: string
   onTemperatureChange: (value: string) => void
   applyBodyBackground: boolean
@@ -52,8 +43,6 @@ export interface StoryboardOptionsProps {
   imageDrafts: unknown[]
 }
 
-const noStyleguideId = "__none__"
-
 /** Storyboard's options level (Figma "Storyboard options"). */
 export function StoryboardOptions(props: StoryboardOptionsProps) {
   const { t } = useLingui()
@@ -61,21 +50,21 @@ export function StoryboardOptions(props: StoryboardOptionsProps) {
   const dialog = useSettingsDialog()
   const { data: fonts } = useBookFonts(bookLabel)
   const { data: typography } = useTypography(bookLabel)
-  const { data: pages } = usePages(bookLabel)
   const fontCount = fonts?.fonts.length ?? 0
-  const hasPages = (pages?.length ?? 0) > 0
 
   return (
     <SettingsGroups>
       <SettingsGroup title={t`Layout`}>
-        <SelectRow
-          label={t`Default layout`}
-          help={t`Used for sections that have no layout of their own.`}
-          value={props.defaultLayout}
-          options={props.layouts.map((layout) => ({ value: layout.id, label: layout.name }))}
-          onValueChange={props.onDefaultLayoutChange}
-          placeholder={t`Pick a layout`}
-        />
+        {!dialog?.hasChoices && (
+          <SelectRow
+            label={t`Default layout`}
+            help={t`Used for sections that have no layout of their own.`}
+            value={props.defaultLayout}
+            options={props.layouts.map((layout) => ({ value: layout.id, label: layout.name }))}
+            onValueChange={props.onDefaultLayoutChange}
+            placeholder={t`Pick a layout`}
+          />
+        )}
         <OpenRow
           label={t`Layout templates`}
           help={t`The page templates Storyboard fills in.`}
@@ -108,61 +97,7 @@ export function StoryboardOptions(props: StoryboardOptionsProps) {
       </SettingsGroup>
 
       <SettingsGroup title={t`AI page design`}>
-        <SettingsRow
-          id={STEP_SETTINGS_ANCHORS.storyboardStyleguide}
-          label={t`Style guide`}
-          help={t`Keeps colours and patterns the same across pages.`}
-          control={(ids) => (
-            <>
-              {props.styleguide && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="size-9 rounded-lg p-0"
-                  onClick={props.onPreviewStyleguide}
-                  aria-label={t`Preview the style guide`}
-                  title={t`Preview the style guide`}
-                >
-                  <Eye aria-hidden />
-                </Button>
-              )}
-              {hasPages && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="size-9 rounded-lg p-0"
-                  onClick={props.onGenerateStyleguide}
-                  aria-label={t`Make a style guide from pages`}
-                  title={t`Make a style guide from pages`}
-                >
-                  <Wand2 aria-hidden />
-                </Button>
-              )}
-              <Select
-                value={props.styleguide || noStyleguideId}
-                onValueChange={(value) => props.onStyleguideChange(value === noStyleguideId ? "" : value)}
-              >
-                <SelectTrigger
-                  id={ids.controlId}
-                  aria-describedby={ids.helpId}
-                  className={cn(SD_INPUT, "w-60 text-left")}
-                >
-                  <SelectValue>{props.styleguide ? titleCase(props.styleguide) : t`None`}</SelectValue>
-                </SelectTrigger>
-                <SelectContent align="end">
-                  <SelectItem value={noStyleguideId}>
-                    <span className="text-muted-foreground">{t`None`}</span>
-                  </SelectItem>
-                  {props.styleguides.map((name) => (
-                    <SelectItem key={name} value={name}>
-                      {titleCase(name)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </>
-          )}
-        />
+        {!dialog?.hasChoices && <StyleGuideRow bookLabel={bookLabel} value={props.styleguide} onChange={props.onStyleguideChange} />}
         <NumberRow
           id={STEP_SETTINGS_ANCHORS.storyboardTemperature}
           label={t`Creativity`}

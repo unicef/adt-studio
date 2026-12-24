@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient, useIsMutating } from "@tanstack/
 import { api, type BookConfigResponse } from "@/api/client"
 import { isRunConfirmationQuery } from "./run-confirmation-query"
 import { useLingui } from "@lingui/react/macro"
+import { useCallback } from "react"
+import { applyConfigPatch, useConfigDraft } from "./config-draft"
 
 const configMutationKey = ["book-config-update"]
 
@@ -13,10 +15,13 @@ export function useBookConfigSaving(label: string) {
 }
 
 export function useBookConfig(label: string) {
+  const patch = useConfigDraft(label)?.patch
+  const withDraft = useCallback((data: BookConfigResponse) => (patch ? { ...data, config: applyConfigPatch(data.config, patch) } : data), [patch])
   return useQuery({
     queryKey: ["book-config", label],
     queryFn: () => api.getBookConfig(label),
     enabled: !!label,
+    select: withDraft,
   })
 }
 

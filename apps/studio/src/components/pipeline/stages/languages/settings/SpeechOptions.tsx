@@ -13,6 +13,7 @@ import {
   StatusPill,
   SwitchRow,
 } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 import { cn } from "@/lib/utils"
 import { PROVIDER_LABELS } from "../lib/provider-labels"
 import { SPEECH_PROVIDERS, type SpeechDraft } from "./speechDraft"
@@ -51,6 +52,7 @@ export function SpeechOptions({
   languageCount: number
 }) {
   const { t } = useLingui()
+  const dialog = useSettingsDialog()
   const { data: speechInstructions } = useQuery({
     queryKey: ["speech-instructions"],
     queryFn: () => api.getSpeechInstructions(),
@@ -78,13 +80,15 @@ export function SpeechOptions({
   return (
     <SettingsGroups>
       <SettingsGroup title={t`Voices`}>
-        <SelectRow
-          label={t`Voice service`}
-          help={t`Used for every language that does not pick its own.`}
-          value={draft.defaultProvider}
-          options={SPEECH_PROVIDERS.map((provider) => ({ value: provider, label: PROVIDER_LABELS[provider] }))}
-          onValueChange={(defaultProvider) => update(() => ({ defaultProvider }))}
-        />
+        {!dialog?.hasChoices && (
+          <SelectRow
+            label={t`Voice service`}
+            help={t`Used for every language that does not pick its own.`}
+            value={draft.defaultProvider}
+            options={SPEECH_PROVIDERS.map((provider) => ({ value: provider, label: PROVIDER_LABELS[provider] }))}
+            onValueChange={(defaultProvider) => update(() => ({ defaultProvider }))}
+          />
+        )}
         <OpenRow
           label={t`Voices per language`}
           help={t`Service, model and voice for each language.`}
@@ -95,12 +99,14 @@ export function SpeechOptions({
           }
           tab="voices"
         />
-        <SwitchRow
-          label={t`Highlight each word`}
-          help={t`Highlights each word as it is read.`}
-          checked={draft.wordHighlighting}
-          onCheckedChange={(wordHighlighting) => update(() => ({ wordHighlighting }))}
-        />
+        {!dialog?.hasChoices && (
+          <SwitchRow
+            label={t`Highlight each word`}
+            help={t`Highlights each word as it is read.`}
+            checked={draft.wordHighlighting}
+            onCheckedChange={(wordHighlighting) => update(() => ({ wordHighlighting }))}
+          />
+        )}
       </SettingsGroup>
 
       <SettingsGroup title={t`What is read aloud`}>

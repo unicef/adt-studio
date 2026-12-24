@@ -7,13 +7,21 @@ import { FloatingSaveProvider } from "@/components/pipeline/components/floating-
 import { UnsavedChangesGuard } from "@/components/pipeline/components/UnsavedChangesGuard"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { STAGES } from "@/components/pipeline/stage-config"
-import { SettingsDirtyTabsProvider } from "@/hooks/use-settings-dirty-tabs"
+import { SettingsDirtyTabsProvider, useDirtyTabsForStage } from "@/hooks/use-settings-dirty-tabs"
 import { SettingsRemountProvider } from "@/hooks/use-settings-remount"
 import { SettingsReturnProvider } from "@/hooks/use-settings-return"
 import { useFloatingSaveFooter } from "@/components/pipeline/components/floating-save"
 import { cn } from "@/lib/utils"
+import { readableFill } from "@/components/app/screens/pipeline/shared/readableFill"
+import { useBookRun } from "@/hooks/use-book-run"
+import { usePartInfo } from "@/hooks/use-parts"
+import { usePages } from "@/hooks/use-pages"
+import { TabsContent, Tabs } from "@/components/ui/tabs"
 import { useSettingsAnchor } from "@/components/app/screens/settings/useSettingsAnchor"
 import type { StepSettingsSlug } from "../slugs"
+import { choiceKeys, CHOICES_TAB, hasMainChoices, showsResults } from "../choices/choiceKeys"
+import { MainChoices } from "../choices/MainChoices"
+import { useExtractSettingsRerun, useStageSettingsRerun, useStoryboardSettingsRerun, type SettingsRerun } from "../choices/useSettingsRerun"
 import { StepSettingsBody } from "../StepSettingsBody"
 import {
   isSubLevel,
@@ -26,6 +34,7 @@ import { hasStepOverrides, restoreStepDefaults } from "./restoreDefaults"
 import { SettingsFooter } from "./SettingsFooter"
 import { SettingsHeader } from "./SettingsHeader"
 import { settingsOpener } from "./settingsOpener"
+import { SettingsTabs } from "./SettingsTabs"
 import { defaultDialogTab, isDialogTab, stepDialogLevels } from "./stepLevels"
 
 export interface StepSettingsDialogProps {
@@ -40,9 +49,36 @@ export interface StepSettingsDialogProps {
 
 /**
  * The step settings dialog: one size (880×760) for every step and level, centred over
- * the step screen. Header 76 · body 616 (scrolls inside) · footer 68.
+ * the step screen. Header 76 · body 616 (scrolls inside) · footer 68. A step with results
+ * also has its start page's choices here, as the first tab, and runs again from the footer.
  */
 export function StepSettingsDialog(props: StepSettingsDialogProps) {
+  if (props.slug === "extract") return <ExtractDialog {...props} />
+  if (props.slug === "storyboard") return <StoryboardDialog {...props} />
+  if (props.slug === "validation") return <Dialog {...props} rerun={null} />
+  return <StageDialog {...props} />
+}
+
+function ExtractDialog(props: StepSettingsDialogProps) {
+  return <Dialog {...props} rerun={useExtractSettingsRerun(props.label)} />
+}
+
+function StoryboardDialog(props: StepSettingsDialogProps) {
+  const { data: pages } = usePages(props.label)
+  return <Dialog {...props} output={pages?.some((page) => page.hasRendering)} rerun={useStoryboardSettingsRerun(props.label)} />
+}
+
+function StageDialog(props: StepSettingsDialogProps) {
+  return <Dialog {...props} rerun={useStageSettingsRerun(props.label, props.slug)} />
+}
+
+interface FrameProps extends StepSettingsDialogProps {
+  rerun: SettingsRerun | null
+  /** Whether the step has results, where its run state doesn't say it. */
+  output?: boolean
+}
+
+function Dialog(props: FrameProps) {
   return (
     <FloatingSaveProvider hideBar>
       <SettingsDirtyTabsProvider>
@@ -55,7 +91,7 @@ export function StepSettingsDialog(props: StepSettingsDialogProps) {
   )
 }
 
-function DialogFrame({ label, slug, tab, onClose, onSelectTab }: StepSettingsDialogProps) {
+function DialogFrame({ label, slug, tab, onClose, onSelectTab, rerun, output }: FrameProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const footer = useFloatingSaveFooter()
@@ -69,9 +105,26 @@ function DialogFrame({ label, slug, tab, onClose, onSelectTab }: StepSettingsDia
   const hex = stage?.hex ?? "#4b5563"
   const Icon = stage?.icon ?? Settings
   const stepName = getStageLabelI18n(slug)
-  const levels = stepDialogLevels(slug)
-  const activeTab = isDialogTab(slug, tab) ? tab : defaultDialogTab(slug)
-  const sub = isSubLevel({ tab: activeTab, optionsTab: levels.optionsTab })
+  const { stageState } = useBookRun()
+  const { data: part } = usePartInfo(label)
+  // Once the window has shown the tab it stays: its unsaved changes are in it.
+  const results = showsResults(label, slug, stageState(slug), output)
+  const [hadResults, setHadResults] = useState(results)
+  if (results && !hadResults) setHadResults(true)
+  const hasChoices = hadResults && hasMainChoices(slug)
+  const levels = useMemo(() => {
+    const own = stepDialogLevels(slug)
+    // A part's pages are fixed: they are no choice to put back.
+    const keys = hasChoices ? choiceKeys(slug).filter((key) => !(part && (key === "start_page" || key === "end_page"))) : []
+    return { ...own, configKeys: [...own.configKeys, ...keys.filter((key) => !own.configKeys.includes(key.split(".")[0]))] }
+  }, [slug, hasChoices, part])
+  const onChoices = hasChoices && tab === CHOICES_TAB
+  const activeTab = onChoices || (tab !== CHOICES_TAB && isDialogTab(slug, tab)) ? tab : defaultDialogTab(slug)
+  const sub = !onChoices && isSubLevel({ tab: activeTab, optionsTab: levels.optionsTab })
+  // The other tab opens when it is first asked for, on the level it was left on, and then keeps its unsaved changes.
+  const [settingsTab, setSettingsTab] = useState<string | null>(onChoices ? null : activeTab)
+  if (!onChoices && settingsTab !== activeTab) setSettingsTab(activeTab)
+  const dirtyTabs = useDirtyTabsForStage(slug)
 
   const setRestore = useCallback((owner: string, action: RestoreAction | null) => {
     setRestores((current) => {
@@ -95,17 +148,18 @@ function DialogFrame({ label, slug, tab, onClose, onSelectTab }: StepSettingsDia
       stepName,
       tab: activeTab,
       optionsTab: levels.optionsTab,
+      hasChoices,
       open: onSelectTab,
       back: () => onSelectTab(defaultDialogTab(slug)),
       setHeading,
       setRestore,
     }),
-    [label, slug, hex, stepName, activeTab, levels.optionsTab, onSelectTab, setRestore],
+    [label, slug, hex, stepName, activeTab, levels.optionsTab, hasChoices, onSelectTab, setRestore],
   )
 
   // The options level (and a step that is only an instruction) restores the whole step.
   const overrides = useQuery({
-    queryKey: ["settings-dialog", "overrides", label, slug],
+    queryKey: ["settings-dialog", "overrides", label, slug, hasChoices],
     queryFn: () => hasStepOverrides(label, levels),
     enabled: !sub,
     staleTime: 0,
@@ -154,7 +208,7 @@ function DialogFrame({ label, slug, tab, onClose, onSelectTab }: StepSettingsDia
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/25 animate-in fade-in-0 duration-200 ease-out motion-reduce:animate-none dark:bg-black/50" />
           <DialogPrimitive.Content
-            style={{ "--sd-accent": hex, "--ring": hex } as CSSProperties}
+            style={{ "--sd-accent": hex, "--sd-fill": readableFill(hex), "--ring": hex } as CSSProperties}
             aria-modal="true"
             onOpenAutoFocus={(event) => {
               event.preventDefault()
@@ -189,19 +243,41 @@ function DialogFrame({ label, slug, tab, onClose, onSelectTab }: StepSettingsDia
               icon={Icon}
               onBack={sub ? api.back : undefined}
               onClose={() => onClose()}
+              tabs={hasChoices && !sub}
             />
-            <SettingsRemountProvider value={remount}>
-              <DialogBody tab={activeTab} optionsTab={levels.optionsTab}>
-                <StepSettingsBody key={discardNonce} label={label} slug={slug} tab={activeTab} />
-              </DialogBody>
-            </SettingsRemountProvider>
-            <SettingsFooter restore={restore} onCancel={cancel} />
+            <Tabs
+              value={onChoices ? "choices" : "settings"}
+              onValueChange={(next) => onSelectTab(next === "choices" ? CHOICES_TAB : defaultDialogTab(slug))}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              {hasChoices && !sub && (
+                <SettingsTabs onlyInstruction={levels.optionsTab === null} choicesDirty={dirtyTabs.has(CHOICES_TAB)} settingsDirty={[...dirtyTabs].some((key) => key !== CHOICES_TAB)} />
+              )}
+              <SettingsRemountProvider value={remount}>
+                <DialogBody tab={activeTab} optionsTab={levels.optionsTab}>
+                  {hasChoices && (
+                    <TabsContent value="choices" forceMount className={PANEL}>
+                      <MainChoices key={discardNonce} label={label} slug={slug} />
+                    </TabsContent>
+                  )}
+                  <TabsContent value="settings" forceMount className={PANEL}>
+                    {settingsTab !== null && <StepSettingsBody key={discardNonce} label={label} slug={slug} tab={settingsTab} />}
+                  </TabsContent>
+                </DialogBody>
+              </SettingsRemountProvider>
+            </Tabs>
+            <SettingsFooter restore={restore} onCancel={cancel} rerun={hadResults ? rerun : null} quietReason={onChoices && slug === "extract"} onClose={() => onClose()} />
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
+      {rerun?.dialogs}
     </SettingsDialogContext.Provider>
   )
 }
+
+/** Both tabs stay mounted, so each keeps its unsaved changes while the other is on screen. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
+const PANEL = "mt-0 h-full data-[state=inactive]:hidden"
 
 /** Every switch inside uses the step colour and the kit's 36×20 size. */
 const SWITCH_ACCENT = cn(

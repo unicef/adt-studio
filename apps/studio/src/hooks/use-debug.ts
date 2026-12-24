@@ -1,5 +1,7 @@
+import { useCallback } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { api, type LlmLogsParams } from "@/api/client"
+import { api, type ActiveConfigResponse, type LlmLogsParams } from "@/api/client"
+import { applyConfigPatch, useConfigDraft } from "./config-draft"
 
 export function useLlmLogs(label: string, params?: LlmLogsParams) {
   return useQuery({
@@ -30,10 +32,13 @@ export function useAccessibilityAssessment(label: string) {
 }
 
 export function useActiveConfig(label: string) {
+  const patch = useConfigDraft(label)?.patch
+  const withDraft = useCallback((data: ActiveConfigResponse) => (patch ? { ...data, merged: applyConfigPatch(data.merged, patch) } : data), [patch])
   return useQuery({
     queryKey: ["debug", "config", label],
     queryFn: () => api.getActiveConfig(label),
     enabled: !!label,
+    select: withDraft,
   })
 }
 

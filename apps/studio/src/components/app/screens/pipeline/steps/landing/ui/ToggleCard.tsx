@@ -1,18 +1,14 @@
 import { useId, type ReactNode } from "react"
 import { BrandedSwitch } from "@/components/ui/branded-switch"
+import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
+import { SettingsRow } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 import { guideTextId, type Guide } from "../guides/guide"
 import { useSettingGuide } from "../guides/SettingGuide"
+import { useWasWords, WasChip } from "./WasChip"
 
-export function ToggleCard({
-  title,
-  description,
-  checked,
-  onCheckedChange,
-  disabled = false,
-  className,
-  guide,
-}: {
+interface ToggleCardProps {
   title: ReactNode
   description: ReactNode
   checked: boolean
@@ -21,7 +17,45 @@ export function ToggleCard({
   className?: string
   /** The guide beside the setting; it has one thing to say, whether the switch is on or off. */
   guide: Guide<"on">
-}) {
+  /** In Settings: it has an unsaved change. */
+  changed?: boolean
+}
+
+/** An on/off setting: a card on the start page, a row of its own box in the step's Settings window. */
+export function ToggleCard(props: ToggleCardProps) {
+  if (!useSettingsDialog()) return <StartPageToggle {...props} />
+  return (
+    <div className="rounded-xl border">
+      <ToggleRow {...props} />
+    </div>
+  )
+}
+
+export function ToggleRow({ title, description, checked, onCheckedChange, disabled, changed }: Omit<ToggleCardProps, "guide" | "className">) {
+  const words = useWasWords()
+  return (
+    <SettingsRow
+      label={
+        <>
+          {title}
+          <WasChip>{changed ? words.changed : null}</WasChip>
+        </>
+      }
+      help={description}
+      control={(ids) => <Switch id={ids.controlId} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} aria-describedby={ids.helpId} />}
+    />
+  )
+}
+
+function StartPageToggle({
+  title,
+  description,
+  checked,
+  onCheckedChange,
+  disabled = false,
+  className,
+  guide,
+}: ToggleCardProps) {
   const id = useId()
   const titleId = `${id}-title`
   const subtitleId = `${id}-subtitle`

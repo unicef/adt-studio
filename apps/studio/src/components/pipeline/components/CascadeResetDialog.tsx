@@ -40,6 +40,8 @@ export function CascadeResetDialog({
   confirmColorClass,
   confirmDisabledReason,
   confirmIcon: ConfirmIcon = Play,
+  compactStages = false,
+  hideCancel = false,
   onConfirm,
   onCloseAutoFocus,
   children,
@@ -62,7 +64,11 @@ export function CascadeResetDialog({
    * Icon on the confirm button. Defaults to `Play` for the re-run flows; pass a
    * fitting one for other actions (e.g. `Trash2` for a delete).
    */
-  confirmIcon?: ComponentType<{ className?: string }>
+  confirmIcon?: ComponentType<{ className?: string }> | null
+  /** The affected stages as small chips side by side (default: one row each). */
+  compactStages?: boolean
+  /** Only the confirm button, for a message with nothing to decide. */
+  hideCancel?: boolean
   children?: ReactNode
   onConfirm: () => void
   /** Where the focus goes when the dialog closes (default: back to what had it when it opened). */
@@ -84,7 +90,7 @@ export function CascadeResetDialog({
         confirmColorClass,
       )}
     >
-      <ConfirmIcon className="w-4 h-4 mr-2" />
+      {ConfirmIcon && <ConfirmIcon className="w-4 h-4 mr-2" />}
       {confirmLabel}
     </Button>
   )
@@ -97,8 +103,9 @@ export function CascadeResetDialog({
         className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto p-6 sm:max-w-md"
         // Focus the safe choice first, so Enter or Space never confirms by accident.
         onOpenAutoFocus={(event) => {
+          if (!cancelRef.current) return
           event.preventDefault()
-          cancelRef.current?.focus()
+          cancelRef.current.focus()
         }}
         onCloseAutoFocus={onCloseAutoFocus}
       >
@@ -135,17 +142,21 @@ export function CascadeResetDialog({
               <span className="mx-1.5 text-muted-foreground/60">·</span>
               <span className="tabular-nums">{stages.length}</span>
             </p>
-            <ul className="flex flex-col gap-1.5">
+            <ul className={compactStages ? "flex flex-wrap gap-2" : "flex flex-col gap-1.5"}>
               {stages.map((stage) => {
                 const Icon = stage.icon
                 return (
                   <li
                     key={stage.slug}
-                    className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-3 py-2.5 transition-colors"
+                    className={cn(
+                      "flex items-center rounded-lg border border-border transition-colors",
+                      compactStages ? "gap-2 bg-background py-1 pr-2.5 pl-1.5" : "gap-3 bg-muted/50 px-3 py-2.5",
+                    )}
                   >
                     <span
                       className={cn(
-                        "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-white",
+                        "flex shrink-0 items-center justify-center rounded-md text-white",
+                        compactStages ? "h-6 w-6" : "h-7 w-7",
                         stage.color,
                       )}
                     >
@@ -163,14 +174,16 @@ export function CascadeResetDialog({
 
         <div className="-mx-6 border-t border-border" aria-hidden />
         <DialogFooter className="-mt-1 gap-2">
-          <Button
-            ref={cancelRef}
-            variant="ghost"
-            onClick={() => onOpenChange(false)}
-            className="h-10 px-4 font-medium text-muted-foreground hover:text-foreground"
-          >
-            <Trans>Cancel</Trans>
-          </Button>
+          {!hideCancel && (
+            <Button
+              ref={cancelRef}
+              variant="ghost"
+              onClick={() => onOpenChange(false)}
+              className="h-10 px-4 font-medium text-muted-foreground hover:text-foreground"
+            >
+              <Trans>Cancel</Trans>
+            </Button>
+          )}
           {confirmDisabledReason ? (
             <TooltipProvider>
               <Tooltip>

@@ -16,6 +16,7 @@ import {
   StatusPill,
   SwitchRow,
 } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 import { InstructionPill } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 import { cn } from "@/lib/utils"
 import { displayLang } from "../lib/display-lang"
@@ -74,6 +75,7 @@ export function TranslateOptions({
   pictureTranslationDraft,
 }: TranslateOptionsProps) {
   const { t } = useLingui()
+  const dialog = useSettingsDialog()
   const { data: ttsProfiles } = useQuery({
     queryKey: ["core-tts-profiles"],
     queryFn: () => api.getCoreTtsProfiles(),
@@ -98,20 +100,22 @@ export function TranslateOptions({
             </div>
           }
         />
-        <SettingsRow
-          label={t`Translate into`}
-          help={t`Each language adds a full translated copy of the book.`}
-          below={(ids) => (
-            <LanguagePicker
-              selected={outputLanguages}
-              onSelect={onToggleLanguage}
-              multiple
-              label=""
-              size="default"
-              inputId={ids.controlId}
-            />
-          )}
-        />
+        {!dialog?.hasChoices && (
+          <SettingsRow
+            label={t`Translate into`}
+            help={t`Each language adds a full translated copy of the book.`}
+            below={(ids) => (
+              <LanguagePicker
+                selected={outputLanguages}
+                onSelect={onToggleLanguage}
+                multiple
+                label=""
+                size="default"
+                inputId={ids.controlId}
+              />
+            )}
+          />
+        )}
       </UnclippedGroup>
 
       <UnclippedGroup title={t`Translation check`}>
@@ -181,12 +185,14 @@ export function TranslateOptions({
       </UnclippedGroup>
 
       <UnclippedGroup title={t`Pictures`}>
-        <SwitchRow
-          label={t`Translate text in pictures`}
-          help={t`Makes a translated copy of the pictures you choose.`}
-          checked={pictures.enabled}
-          onCheckedChange={pictures.onEnabledChange}
-        />
+        {!dialog?.hasChoices && (
+          <SwitchRow
+            label={t`Translate text in pictures`}
+            help={t`Makes a translated copy of the pictures you choose.`}
+            checked={pictures.enabled}
+            onCheckedChange={pictures.onEnabledChange}
+          />
+        )}
         <SettingsRow
           label={t`Picture model`}
           help={t`The AI model that redraws the text.`}
@@ -203,18 +209,20 @@ export function TranslateOptions({
             />
           )}
         />
-        <OpenRow
-          label={t`Pictures to translate`}
-          help={t`Choose which pictures get a translated copy.`}
-          pill={
-            <StatusPill kind="default">
-              {pictures.selectedCount === 0
-                ? t`None chosen`
-                : t`${pictures.selectedCount} chosen`}
-            </StatusPill>
-          }
-          onOpen={pictures.onChoose}
-        />
+        {!dialog?.hasChoices && (
+          <OpenRow
+            label={t`Pictures to translate`}
+            help={t`Choose which pictures get a translated copy.`}
+            pill={
+              <StatusPill kind="default">
+                {pictures.selectedCount === 0
+                  ? t`None chosen`
+                  : t`${pictures.selectedCount} chosen`}
+              </StatusPill>
+            }
+            onOpen={pictures.onChoose}
+          />
+        )}
         {pictures.staleCount > 0 && (
           <div className="flex items-center gap-3 px-5 py-3">
             <Warning className="min-w-0 flex-1">

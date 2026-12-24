@@ -1,6 +1,7 @@
 import { useState, useEffect, useId, useMemo, useRef, type ReactNode } from "react"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { AddGlossaryDialog } from "@/components/pipeline/stages/glossary/AddGlossaryDialog"
 import type { GlossaryItem } from "@/api/client"
 import { Trans, useLingui } from "@lingui/react/macro"
@@ -20,6 +21,10 @@ import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useConfigDraft, useSavedBefore } from "@/hooks/config-draft"
+import { ChoiceCards } from "./ui/ChoiceCards"
+import { NotesField } from "./ui/NotesField"
+import { useWasWords } from "./ui/WasChip"
 import { useComposeBookContext } from "@/hooks/use-compose-book-context"
 import type { AmountKey } from "@/components/pipeline/stages/glossary/components/GlossaryPreview"
 import { GlossaryNrCanvas } from "./nr-canvas/stages/Glossary"
@@ -44,6 +49,9 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
     t`Prefer terms central to the book's subject matter. Skip generic vocabulary and proper nouns that don't carry meaning beyond the page.`,
   )
 
+  const inSettings = useConfigDraft(bookLabel) !== null
+  const savedBefore = useSavedBefore(bookLabel)
+  const wasWords = useWasWords()
   const [amount, setAmount] = useState<AmountKey>("standard")
   const [userPrompt, setUserPrompt] = useState("")
   const [seedTerms, setSeedTerms] = useState<GlossaryItem[]>([])
@@ -138,6 +146,11 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
     void queueRun({ fromStage: "glossary", toStage: "glossary", apiKey })
   }
 
+  const amountName = (value: unknown) => i18n._((AMOUNT_OPTIONS.find((option) => option.value === value) ?? AMOUNT_OPTIONS[1]).label)
+  const amountBefore = savedBefore("glossary_amount")
+  const wordsBefore = savedBefore("glossary_seed_terms")
+  const wordsOf = (terms: unknown) => (Array.isArray(terms) ? (terms as GlossaryItem[]).map((term) => term.word) : [])
+
   const highlightTerms = useMemo(() => seedTerms.flatMap((term) => [term.word, ...(term.variations ?? [])]), [seedTerms])
   return (
     <StepLandingShell
@@ -147,7 +160,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="glossary"
-      nothingFacts={{ amountLabel: i18n._(AMOUNT_OPTIONS.find((option) => option.value === amount)?.label ?? AMOUNT_OPTIONS[1].label) }}
+      nothingFacts={{ amountLabel: amountName(amount) }}
       isRunning={status.isRunning}
       isCompleted={status.isCompleted}
       hasError={status.hasError}
@@ -174,7 +187,16 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
 
       <SettingsCard>
         <SettingGuide guide={amountGuide} value={amount}>
-          <SettingsField label={<span id={amountLabelId}><Trans>How many words?</Trans></span>} suggest="glossary.amount">
+          <SettingsField label={<span id={amountLabelId}><Trans>How many words?</Trans></span>} suggest="glossary.amount" was={amountBefore && wasWords.was(amountName(amountBefore.value))}>
+            {inSettings ? (
+              <ChoiceCards
+                name="glossary-amount"
+                labelledBy={amountLabelId}
+                value={amount}
+                onChange={handleAmountChange}
+                options={AMOUNT_OPTIONS.map((option) => ({ value: option.value, Icon: option.Icon, label: i18n._(option.label), description: i18n._(option.description) }))}
+              />
+            ) : (
             <div role="radiogroup" aria-labelledby={amountLabelId} className="flex flex-col gap-2">
               {AMOUNT_OPTIONS.map((opt) => (
                 <AmountRow
@@ -186,6 +208,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
                 />
               ))}
             </div>
+            )}
           </SettingsField>
         </SettingGuide>
       </SettingsCard>
@@ -194,6 +217,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         <SettingGuide guide={ownWordsGuide} value="word">
           <SettingsField
             label={<Trans>Words that must be in it (optional)</Trans>}
+            was={wordsBefore && wasWords.list(wordsOf(wordsBefore.value), wordsOf(seedTerms))}
             labelAction={
               seedTerms.length > 0 ? (
                 <Button
@@ -203,7 +227,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
                   size="sm"
                   aria-describedby={guideTextId(ownWordsGuide, "word")}
                   onClick={() => setShowAddDialog(true)}
-                  className="h-7 gap-1 px-2 text-[12px] font-medium text-muted-foreground hover:text-[var(--accent-color,#525252)]"
+                  className={cn("h-7 gap-1 px-2 text-[12px] font-medium text-muted-foreground hover:text-[var(--accent-color,#525252)]", inSettings && "ml-auto text-[13px]")}
                 >
                   <Plus className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
                   <Trans>Add term</Trans>
@@ -234,6 +258,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
                   <SeedTermRow
                     key={term.id}
                     term={term}
+                    removeShown={inSettings}
                     onRemove={() => handleSeedTermRemove(term.id ?? "")}
                   />
                 ))}
@@ -253,6 +278,16 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         </SettingGuide>
       </SettingsCard>
 
+      {inSettings ? (
+        <NotesField
+          value={userPrompt}
+          onChange={handleUserPromptChange}
+          compose={composeBookContext}
+          canAutoFill={canAutoFill}
+          placeholder={t`e.g. include animal names, skip place names, explain every word in italics…`}
+          was={savedBefore("glossary_user_prompt") && wasWords.changed}
+        />
+      ) : (
       <SettingsCard>
         <SettingGuide guide={glossaryNoteGuide} value="note">
           <SettingsField
@@ -277,6 +312,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
           </SettingsField>
         </SettingGuide>
       </SettingsCard>
+      )}
 
       <AddGlossaryDialog
         open={showAddDialog}

@@ -17,6 +17,8 @@ import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useSavedBefore } from "@/hooks/config-draft"
+import { useWasWords } from "./ui/WasChip"
 import { prefersReducedMotion } from "@/lib/utils"
 import type { TocModeKey } from "@/components/pipeline/stages/toc/components/TocPreview"
 import { TocNrCanvas } from "./nr-canvas/stages/Toc"
@@ -73,7 +75,9 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
     ],
     [t],
   )
-
+  const wasWords = useWasWords()
+  const modeBefore = useSavedBefore(bookLabel)("toc_mode")
+  const nameBefore = modeBefore && modeOptions.find((option) => option.value === modeBefore.value)?.label
 
   return (
     <StepLandingShell
@@ -113,6 +117,7 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
           <SettingsField
             label={<Trans>Titles</Trans>}
             suggest="toc.mode"
+            was={nameBefore && wasWords.was(nameBefore)}
             hint={
               tocMode === "extract" ? (
                 <Trans>Use the headings as they are in the book. Quick, no AI.</Trans>
