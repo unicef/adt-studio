@@ -143,6 +143,8 @@ export function useSectioningEdits(
   const [failedPending, setFailedPending] = useState<Record<string, PageSectioningSection> | null>(null)
   // The same change with the newer save's values where both sides changed the same thing (null: nothing overlaps).
   const [latestPending, setLatestPending] = useState<Record<string, PageSectioningSection> | null>(null)
+  // A rejected change that could not be moved onto the newer page (it did not load): "Try again" moves it first.
+  const unmoved = useRef(false)
   // A click (kind, in / out) saves at once; typing in the role tree waits for it to settle.
   const immediate = useRef(false)
   // Try again after a confirmed save: it was already confirmed.
@@ -179,14 +181,15 @@ export function useSectioningEdits(
     async (pending: Record<string, PageSectioningSection>) => {
       const base = editTreeRef.current
       if (!base) return null
-      const latest = (await queryClient.fetchQuery({ ...pageQueryOptions(label, pageId), staleTime: 0 })).sectioningTree as PageSectioningOutput | null
+      const latestPage = await queryClient.fetchQuery({ ...pageQueryOptions(label, pageId), staleTime: 0 })
+      const latest = latestPage.sectioningTree as PageSectioningOutput | null
       if (!latest) return null
       const draft = { ...base, sections: base.sections.map((section) => pending[section.sectionId] ?? section) }
       const saved = new Map(latest.sections.map((section) => [section.sectionId, JSON.stringify(section)]))
       const changed = (tree: PageSectioningOutput) =>
         Object.fromEntries(tree.sections.filter((section) => saved.has(section.sectionId) && saved.get(section.sectionId) !== JSON.stringify(section)).map((section) => [section.sectionId, section]))
       const mine = rebaseSectioningDraft(base, draft, latest)
-      return { mine: changed(mine.value), latest: mine.conflicts.length ? changed(rebaseSectioningDraft(base, draft, latest, "latest").value) : null }
+      return { version: latestPage.versions.sectioning ?? 0, tree: latest, mine: changed(mine.value), latest: mine.conflicts.length ? changed(rebaseSectioningDraft(base, draft, latest, "latest").value) : null }
     },
     [queryClient, label, pageId],
   )
@@ -290,7 +293,8 @@ export function useSectioningEdits(
         void queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
         invalidateStoryboardDependents(queryClient, label)
       } catch (err) {
-        const moved = autoSave && !drafting && err instanceof ApiError && err.status === 409 ? await moveOntoLatest(pendingBySectionId).catch(() => null) : null
+        const rejected = err instanceof ApiError && err.status === 409
+        const moved = autoSave && !drafting && rejected ? await moveOntoLatest(pendingBySectionId).catch(() => null) : null
         setSaveError(err instanceof Error ? err.message : t`Save failed`)
         onEditConflict(err)
         // Page view (saves on its own): the parts go back to the saved state and the change is kept for "Try again",
@@ -299,6 +303,7 @@ export function useSectioningEdits(
           const left = moved ? moved.mine : pendingBySectionId
           setFailedPending(Object.keys(left).length > 0 ? left : null)
           setLatestPending(moved?.latest ?? null)
+          unmoved.current = rejected && !moved
           editBaseRef.current = null
           setPendingBySectionId({})
         }
@@ -626,7 +631,40 @@ export function useSectioningEdits(
     setPendingOp(null)
   }, [pendingOp, handleDiscard])
 
+  const pageIdRef = useRef(pageId)
+  pageIdRef.current = pageId
+  /** The whole old parts must never go out with the newer version's number, so without the newer page nothing is sent. */
+  const moveThenSave = useCallback(
+    async (pending: Record<string, PageSectioningSection>) => {
+      setSaving(true)
+      const moved = await moveOntoLatest(pending).catch(() => null)
+      if (pageIdRef.current !== pageId) return
+      setSaving(false)
+      if (!moved) return
+      unmoved.current = false
+      const left = Object.keys(moved.mine).length > 0 ? moved.mine : null
+      if (moved.latest) {
+        setFailedPending(left)
+        setLatestPending(moved.latest)
+        return
+      }
+      setSaveError(null)
+      setFailedPending(null)
+      if (!left) return
+      skipConfirm.current = true
+      immediate.current = true
+      editBaseRef.current = moved.version
+      editTreeRef.current = moved.tree
+      setPendingBySectionId(left)
+    },
+    [moveOntoLatest, pageId],
+  )
+
   const saveNow = useCallback(() => {
+    if (failedPending && unmoved.current) {
+      if (!saving) void moveThenSave(failedPending)
+      return
+    }
     setSaveError(null)
     setLatestPending(null)
     if (failedPending) {
@@ -639,7 +677,7 @@ export function useSectioningEdits(
       return
     }
     void performSave().catch(() => {})
-  }, [failedPending, performSave, captureEditBase])
+  }, [failedPending, performSave, captureEditBase, saving, moveThenSave])
   const dismissError = useCallback(() => {
     setSaveError(null)
     setFailedPending(null)
