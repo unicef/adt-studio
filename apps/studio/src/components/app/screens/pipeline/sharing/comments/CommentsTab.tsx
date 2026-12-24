@@ -4,6 +4,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, CloudOff, MessagesSquare, Sear
 import { Button } from "@/components/ui/button"
 import { RefreshCommentsButton } from "@/components/publication-feedback/RefreshCommentsButton"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 import { BuiltPage } from "@/components/app/screens/pipeline/steps/shared/bookpage/BuiltPage"
 import { PageWordList, type WordListPage } from "@/components/app/screens/pipeline/steps/shared/bookpage/PageWordList"
 import { useKeepFocus } from "@/components/app/screens/pipeline/steps/shared/bookpage/useKeepFocus"
@@ -79,7 +80,7 @@ export function CommentsTab({ label, data, ws }: { label: string; data: Dashboar
   const cards = useRef<HTMLDivElement>(null)
   const openId = open?.id ?? null
   useEffect(() => {
-    if (openId) cards.current?.querySelector(`[data-text-row="${CSS.escape(openId)}"]`)?.scrollIntoView({ block: "nearest" })
+    if (openId) showNearest(cards.current?.querySelector(`[data-text-row="${CSS.escape(openId)}"]`))
   }, [openId])
 
   const roomy = useRoomy()

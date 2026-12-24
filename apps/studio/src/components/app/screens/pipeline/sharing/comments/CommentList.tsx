@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronRight } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { showNearest } from "@/components/app/screens/pipeline/shared/showNearest"
 import { SELECTED } from "@/components/app/screens/pipeline/steps/shared/bookpage/marks"
 import type { DashThread } from "@/components/pipeline/stages/publish/dashboard/dashboard-data"
 import { QUIET } from "../link/parts"
@@ -27,7 +28,7 @@ export function CommentList({ rows, title, selectedId, onPick, onNext }: { rows:
   const [open, setOpen] = useState(true)
   const list = useRef<HTMLUListElement>(null)
   useEffect(() => {
-    if (open && selectedId) list.current?.querySelector(`[data-need="${CSS.escape(selectedId)}"]`)?.scrollIntoView({ block: "nearest" })
+    if (open && selectedId) showNearest(list.current?.querySelector(`[data-need="${CSS.escape(selectedId)}"]`))
   }, [open, selectedId])
 
   // One stop for the Tab key; the arrows go up and down from there.

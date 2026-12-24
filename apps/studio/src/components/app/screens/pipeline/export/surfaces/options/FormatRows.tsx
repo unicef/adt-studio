@@ -23,6 +23,8 @@ function moveChoice(event: KeyboardEvent<HTMLDivElement>, flow: ExportFlow) {
 function FormatRow({ flow, format, disabled, describedBy }: { flow: ExportFlow; format: ExportFormat; disabled: boolean; describedBy?: string }) {
   const meta = useFormatMeta(flow, format)
   const selected = flow.format === format
+  // The usual grey is too light on the picked row's tint.
+  const quiet = selected ? "text-foreground/70" : "text-muted-foreground"
   return (
     <button
       type="button"
@@ -50,16 +52,16 @@ function FormatRow({ flow, format, disabled, describedBy }: { flow: ExportFlow; 
               <span
                 className={cn(
                   "shrink-0 text-[12px] leading-[18px]",
-                  format === "project" ? "rounded-full bg-violet-100 px-2 text-[11px] font-semibold text-violet-800 dark:bg-violet-500/25 dark:text-violet-200" : "text-muted-foreground",
+                  format === "project" ? "rounded-full bg-violet-100 px-2 text-[11px] font-semibold text-violet-800 dark:bg-violet-500/25 dark:text-violet-200" : quiet,
                 )}
               >
                 {meta.badge}
               </span>
             )}
           </span>
-          <span className="truncate text-[12.5px] leading-[17px] text-muted-foreground">{meta.bestFor}</span>
+          <span className={cn("truncate text-[12.5px] leading-[17px]", quiet)}>{meta.bestFor}</span>
         </span>
-        <span className="shrink-0 text-[12.5px] text-muted-foreground">{meta.ext}</span>
+        <span className={cn("shrink-0 text-[12.5px]", quiet)}>{meta.ext}</span>
       </span>
     </button>
   )
