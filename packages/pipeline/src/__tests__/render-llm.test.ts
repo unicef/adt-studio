@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import type { GenerateObjectOptions, GenerateObjectResult, LLMModel } from "@adt/llm"
 import {
   collectOptionalTextIds,
@@ -367,6 +367,55 @@ describe("renderSectionLlm visual review routing", () => {
     expect(calls).toHaveLength(1)
     expect(calls[0].promptName).toBe("visual_review")
     expect(calls[0].context.user_instructions).toBe("")
+  })
+
+  it("dispatches actual initial, review and answer calls by stable role even when prompt names coincide", async () => {
+    const roles: Array<{ pageId: string; sectionId: string; role: "initial" | "answer" | "review" }> = []
+    const { model: review, calls } = makeReviewModel()
+    const answerCalls: GenerateObjectOptions[] = []
+    const answer: LLMModel = { renderPrompt: async () => [], generateObject: async <T>(options: GenerateObjectOptions) => {
+      answerCalls.push(options)
+      return { object: { reasoning: "answers", answers: [{ id: "one", value: "answer" }] } as T }
+    } }
+    const fallback: LLMModel = { renderPrompt: async () => [], generateObject: async () => { throw new Error("must use the scoped model") } }
+    const models = { initial: renderModel, review, answer }
+    const result = await renderSectionLlm(makeInput("Use yellow"), { ...config, renderType: "activity", promptName: "shared", answerPromptName: "shared",
+      visualRefinement: { ...config.visualRefinement!, promptName: "shared" } }, fallback, makeDeps(fallback), {
+      phaseModel(scope, old) {
+        expect(old).toBe(fallback)
+        roles.push(scope)
+        return models[scope.role]
+      },
+    })
+    expect(roles).toEqual(["initial", "review", "answer"].map(role => ({ pageId: "pg001", sectionId: "s1", role })))
+    expect(calls.map(call => call.promptName)).toEqual(["shared"])
+    expect(answerCalls[0]).toMatchObject({ prompt: "shared", context: { activity_html: expect.stringContaining("Hello") } })
+    expect(result.activityAnswers).toBeDefined()
+  })
+
+  it("propagates scoped dispatch refusal without starting the fallback model", async () => {
+    const reason = { refused: "actual renderer scope" }, generateObject = vi.fn()
+    const fallback: LLMModel = { renderPrompt: async () => [], generateObject: async <T>(): Promise<GenerateObjectResult<T>> => { generateObject(); throw new Error("fallback must remain unused") } }
+    await expect(renderSectionLlm(makeInput(), config, fallback, undefined,
+      { phaseModel() { throw reason } })).rejects.toBe(reason)
+    expect(generateObject).not.toHaveBeenCalled()
+  })
+
+  it("does not dispatch review when its actual dependency path is absent", async () => {
+    const roles: string[] = []
+    await renderSectionLlm(makeInput(), config, renderModel, undefined, { phaseModel(scope, fallback) { roles.push(scope.role); return fallback } })
+    expect(roles).toEqual(["initial"])
+  })
+
+  it("derives ordering answers without selecting an answer phase model", async () => {
+    const roles: string[] = [], input = makeInput()
+    input.section = { ...input.section, sectionType: "activity_ordering" }
+    const html = '<section data-section-id="s1" data-section-type="activity_ordering" data-correct-order="second,first"><ol data-activity-order-list><li data-activity-item="first">One</li><li data-activity-item="second">Two</li></ol></section>'
+    const initial: LLMModel = { renderPrompt: async () => [], generateObject: async <T>() => ({ object: { reasoning: "ordering", content: html } as T }) }
+    const result = await renderSectionLlm(input, { ...config, renderType: "activity", answerPromptName: "must_not_run", visualRefinement: undefined }, initial, undefined,
+      { phaseModel(scope, fallback) { roles.push(scope.role); return fallback } })
+    expect(roles).toEqual(["initial"])
+    expect(Object.values(result.activityAnswers!).sort()).toEqual(["1", "2"])
   })
 })
 

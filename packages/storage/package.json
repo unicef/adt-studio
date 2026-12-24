@@ -5,7 +5,8 @@
   "type": "module",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./internal/book-writer": "./dist/book-writer-internal.js"
   },
   "dependencies": {
     "@adt/llm": "workspace:*",

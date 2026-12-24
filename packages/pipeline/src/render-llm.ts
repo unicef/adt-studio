@@ -60,7 +60,10 @@ export async function renderSectionLlm(
   const { section, context: renderContext } = input
   const { promptContext, userInstructions, sourcePages } = buildLlmRenderPromptContext(input, config)
 
-  const result = await llmModel.generateObject<{
+  const phaseModel = (role: "initial" | "answer" | "review", fallback: LLMModel) =>
+    options.phaseModel ? options.phaseModel({ pageId: input.pageId, sectionId: section.sectionId, role }, fallback) : fallback
+
+  const result = await phaseModel("initial", llmModel).generateObject<{
     reasoning: string
     content: string
   }>({
@@ -100,7 +103,7 @@ export async function renderSectionLlm(
       pageId: input.pageId,
       images: imagesForScreenshot,
       deps: {
-        llmModel: visualRefinement.llmModel,
+        llmModel: phaseModel("review", visualRefinement.llmModel),
         screenshotRenderer: visualRefinement.screenshotRenderer,
         webAssetsDir: visualRefinement.webAssetsDir,
         storeScreenshot: visualRefinement.storeScreenshot,
@@ -182,7 +185,7 @@ export async function renderSectionLlm(
     activityReasoning = "Derived deterministically from the validated correct item order."
     activityAnswers = inspection.contract.answers
   } else if (isActivity && config.answerPromptName) {
-    const answersResult = await llmModel.generateObject<{
+    const answersResult = await phaseModel("answer", llmModel).generateObject<{
       reasoning: string
       answers: Array<{ id: string; value: string | boolean | number }>
     }>({

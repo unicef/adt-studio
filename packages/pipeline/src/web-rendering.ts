@@ -156,6 +156,8 @@ export interface RenderPageInput {
 
 export interface RenderExecutionOptions {
   signal?: AbortSignal
+  /** Internal operation-owned model dispatch; wire context cannot grant scope. */
+  phaseModel?: (scope: { pageId: string; sectionId: string; role: "initial" | "answer" | "review" }, fallback: LLMModel) => LLMModel
 }
 
 export type ResolveLLMModel = LLMModel | ((modelId: string) => LLMModel)
