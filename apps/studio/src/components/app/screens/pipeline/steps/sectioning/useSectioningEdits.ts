@@ -350,6 +350,9 @@ export function useSectioningEdits(
         onEditConflict(err)
         // The newer page already says what this change said: there is nothing left to save, and nothing to report.
         if (moved && !moved.latest && Object.keys(moved.mine).length === 0) {
+          // A split or join that waited for this save goes on from the newer version, if it has the same parts in the same places.
+          const places = (sections: PageSectioningSection[]) => JSON.stringify(sections.map((section) => [section.sectionId, section.nodes]))
+          if (places(moved.tree.sections) === places(mergedSections)) displayedVersionRef.current = moved.version
           setPendingBySectionId({})
           return
         }

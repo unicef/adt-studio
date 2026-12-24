@@ -145,6 +145,28 @@ it("says nothing when the other person already made the same change", async () =
   expect([result.current.saveError, result.current.conflict, result.current.mergedSections[0].sectionType]).toEqual([null, null, "cover"])
 })
 
+it("splits after a waiting change that a newer save already made, on that newer page", async () => {
+  book = pageAt(5, [section("s1", "cover"), section("s2", "text")])
+  const split = vi.spyOn(api, "splitSection").mockResolvedValue({ sectioningVersion: 6, renderingVersion: null } as never)
+  const { result } = setup()
+  act(() => result.current.changeSection(section("s1", "cover") as never))
+  act(() => result.current.splitNow(1, { beforeNodeIndex: 1 }))
+  await waitFor(() => expect(split).toHaveBeenCalled())
+  expect(split.mock.calls[0].at(-1)).toBe(5)
+  await waitFor(() => expect(result.current.lastStructural).not.toBeNull())
+  expect(result.current.saveError).toBeNull()
+})
+
+it("does not send the split to a newer page whose parts are in other places", async () => {
+  book = pageAt(5, [section("s0", "text"), section("s1", "cover"), section("s2", "text")])
+  const split = vi.spyOn(api, "splitSection").mockRejectedValue(new ApiError("Content changed.", 409))
+  const { result } = setup()
+  act(() => result.current.changeSection(section("s1", "cover") as never))
+  act(() => result.current.splitNow(1, { beforeNodeIndex: 1 }))
+  await waitFor(() => expect(result.current.structuralFailure?.changed).toBe(true))
+  expect(split.mock.calls[0].at(-1)).toBe(1)
+})
+
 const guard = () => leave.entry as { dirty: boolean; onSave?: unknown; onSaveStay?: unknown; onDiscard: () => void }
 
 it("asks before leaving while a conflict waits, and only offers to discard it", async () => {
