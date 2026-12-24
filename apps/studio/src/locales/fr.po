@@ -6417,8 +6417,8 @@ msgstr "Vérifications"
 msgid "Checks run over the packaged book, so they see exactly what a reader gets."
 msgstr "Les vérifications portent sur le livre empaqueté, elles voient donc exactement ce que reçoit le lecteur."
 
-msgid "Checks the finished book before you export it."
-msgstr "Vérifie le livre terminé avant que vous l'exportiez."
+msgid "Checks the book before you export it."
+msgstr "Vérifie le livre avant que vous l'exportiez."
 
 msgid "Checks the sectioning again when review rounds are above 0."
 msgstr "Revérifie le sectionnement quand les tours de révision sont supérieurs à 0."
@@ -19286,8 +19286,8 @@ msgstr "Les lecteurs accèdent toujours au lien ; reconnectez-vous ici pour le g
 msgid "Readers switch between the original and simplified text with the Easy Read toggle."
 msgstr "Les lecteurs passent du texte original au texte simplifié avec le bouton de lecture facile."
 
-msgid "Readers switch between the original and the simpler text in the finished book."
-msgstr "Les lecteurs passent du texte original au texte simplifié dans le livre terminé."
+msgid "Readers switch between the original and the simpler text in the book."
+msgstr "Les lecteurs passent du texte original au texte simplifié dans le livre."
 
 msgid "Readers switch between the original text and these blocks."
 msgstr "Les lecteurs basculent entre le texte original et ces blocs."
@@ -24033,8 +24033,8 @@ msgstr "Voici le nouveau code. Envoyez-le à vos lecteurs — l’ancien ne fonc
 msgid "The {assistant} is reading your book…"
 msgstr "{assistant} lit votre livre…"
 
-msgid "The accessibility check looks at the finished book Storyboard produces. Finish Storyboard before running this stage."
-msgstr "La vérification d'accessibilité examine le livre terminé produit par Scénarimage. Terminez Scénarimage avant d'exécuter cette étape."
+msgid "The accessibility check looks at the pages Storyboard builds. Finish Storyboard before running this stage."
+msgstr "La vérification d'accessibilité examine les pages créées par Scénarimage. Terminez Scénarimage avant d'exécuter cette étape."
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "L’activité a changé pendant la génération des commentaires. Vérifiez votre brouillon et réessayez."
@@ -24316,6 +24316,9 @@ msgstr "Le livre n'a que peu de pages sur lesquelles m'appuyer, je préfère don
 msgid "The book is being set up, so its PDF can't change now."
 msgstr "Le livre est en cours de configuration, son PDF ne peut donc pas changer maintenant."
 
+msgid "The book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
+msgstr "Le livre est vérifié : descriptions manquantes, contraste faible et ordre de lecture. Vous corrigez chaque problème à son étape."
+
 msgid "The book is laid out in two-page openings: a page of text faces a page of picture."
 msgstr "Le livre est mis en page en doubles pages : une page de texte fait face à une page d’image."
 
@@ -24549,9 +24552,6 @@ msgstr "Le fichier à partir duquel ce livre a été créé. Il ne change jamais
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "Le fichier que vous avez importé et les options que vous avez choisies ne seront pas conservés."
-
-msgid "The finished book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
-msgstr "Le livre terminé est vérifié : descriptions manquantes, contraste faible et ordre de lecture. Vous corrigez chaque problème à son étape."
 
 msgid "The finished parts come back together in this book."
 msgstr "Les parties terminées se rassemblent dans ce livre."

@@ -6415,8 +6415,8 @@ msgstr "Checks"
 msgid "Checks run over the packaged book, so they see exactly what a reader gets."
 msgstr "Checks run over the packaged book, so they see exactly what a reader gets."
 
-msgid "Checks the finished book before you export it."
-msgstr "Checks the finished book before you export it."
+msgid "Checks the book before you export it."
+msgstr "Checks the book before you export it."
 
 msgid "Checks the sectioning again when review rounds are above 0."
 msgstr "Checks the sectioning again when review rounds are above 0."
@@ -19284,8 +19284,8 @@ msgstr "Readers still reach the link; reconnect here to manage it and see new fe
 msgid "Readers switch between the original and simplified text with the Easy Read toggle."
 msgstr "Readers switch between the original and simplified text with the Easy Read toggle."
 
-msgid "Readers switch between the original and the simpler text in the finished book."
-msgstr "Readers switch between the original and the simpler text in the finished book."
+msgid "Readers switch between the original and the simpler text in the book."
+msgstr "Readers switch between the original and the simpler text in the book."
 
 msgid "Readers switch between the original text and these blocks."
 msgstr "Readers switch between the original text and these blocks."
@@ -24031,8 +24031,8 @@ msgstr "That's the new code. Send it to your readers — the old one no longer w
 msgid "The {assistant} is reading your book…"
 msgstr "The {assistant} is reading your book…"
 
-msgid "The accessibility check looks at the finished book Storyboard produces. Finish Storyboard before running this stage."
-msgstr "The accessibility check looks at the finished book Storyboard produces. Finish Storyboard before running this stage."
+msgid "The accessibility check looks at the pages Storyboard builds. Finish Storyboard before running this stage."
+msgstr "The accessibility check looks at the pages Storyboard builds. Finish Storyboard before running this stage."
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "The activity changed while feedback was being generated. Review your draft and try again."
@@ -24314,6 +24314,9 @@ msgstr "The book has only a few pages to go on, so I'd rather ask you."
 msgid "The book is being set up, so its PDF can't change now."
 msgstr "The book is being set up, so its PDF can't change now."
 
+msgid "The book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
+msgstr "The book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
+
 msgid "The book is laid out in two-page openings: a page of text faces a page of picture."
 msgstr "The book is laid out in two-page openings: a page of text faces a page of picture."
 
@@ -24547,9 +24550,6 @@ msgstr "The file this book was made from. It never changes."
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "The file you uploaded and the options you picked won't be kept."
-
-msgid "The finished book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
-msgstr "The finished book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
 
 msgid "The finished parts come back together in this book."
 msgstr "The finished parts come back together in this book."

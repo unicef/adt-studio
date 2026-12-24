@@ -6415,8 +6415,8 @@ msgstr "Comprobaciones"
 msgid "Checks run over the packaged book, so they see exactly what a reader gets."
 msgstr "Las comprobaciones se ejecutan sobre el libro empaquetado, así que ven exactamente lo que recibe el lector."
 
-msgid "Checks the finished book before you export it."
-msgstr "Comprueba el libro terminado antes de exportarlo."
+msgid "Checks the book before you export it."
+msgstr "Comprueba el libro antes de exportarlo."
 
 msgid "Checks the sectioning again when review rounds are above 0."
 msgstr "Revisa el seccionamiento de nuevo cuando las rondas de revisión son más de 0."
@@ -19284,8 +19284,8 @@ msgstr "Los lectores todavía llegan al enlace; vuelve a conectar aquí para ges
 msgid "Readers switch between the original and simplified text with the Easy Read toggle."
 msgstr "Los lectores cambian entre el texto original y el simplificado con el interruptor de Lectura Fácil."
 
-msgid "Readers switch between the original and the simpler text in the finished book."
-msgstr "Los lectores cambian entre el texto original y el simplificado en el libro terminado."
+msgid "Readers switch between the original and the simpler text in the book."
+msgstr "Los lectores cambian entre el texto original y el simplificado en el libro."
 
 msgid "Readers switch between the original text and these blocks."
 msgstr "Los lectores alternan entre el texto original y estos bloques."
@@ -24031,8 +24031,8 @@ msgstr "Este es el código nuevo. Envíaselo a tus lectores: el anterior ya no f
 msgid "The {assistant} is reading your book…"
 msgstr "El {assistant} está leyendo tu libro…"
 
-msgid "The accessibility check looks at the finished book Storyboard produces. Finish Storyboard before running this stage."
-msgstr "La comprobación de accesibilidad examina el libro terminado que produce Storyboard. Termina Storyboard antes de ejecutar esta etapa."
+msgid "The accessibility check looks at the pages Storyboard builds. Finish Storyboard before running this stage."
+msgstr "La comprobación de accesibilidad examina las páginas que crea Storyboard. Termina Storyboard antes de ejecutar esta etapa."
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "La actividad cambió mientras se generaban los comentarios. Revisa tu borrador y vuelve a intentarlo."
@@ -24314,6 +24314,9 @@ msgstr "El libro tiene muy pocas páginas para guiarme, así que prefiero pregun
 msgid "The book is being set up, so its PDF can't change now."
 msgstr "El libro se está configurando, así que su PDF no puede cambiar ahora."
 
+msgid "The book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
+msgstr "Se comprueba el libro en busca de descripciones que faltan, bajo contraste y orden de lectura. Corriges cada hallazgo en su paso."
+
 msgid "The book is laid out in two-page openings: a page of text faces a page of picture."
 msgstr "El libro está compuesto en páginas dobles: una página de texto frente a una página de imagen."
 
@@ -24547,9 +24550,6 @@ msgstr "El archivo del que se hizo este libro. Nunca cambia."
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "No se conservarán el archivo que subiste ni las opciones que elegiste."
-
-msgid "The finished book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
-msgstr "Se comprueba el libro terminado en busca de descripciones que faltan, bajo contraste y orden de lectura. Corriges cada hallazgo en su paso."
 
 msgid "The finished parts come back together in this book."
 msgstr "Las partes terminadas se vuelven a unir en este libro."

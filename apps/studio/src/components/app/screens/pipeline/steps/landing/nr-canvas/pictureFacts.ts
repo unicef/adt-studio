@@ -82,7 +82,7 @@ export const PICTURE_CARDS: Partial<Record<string, PictureCardFacts>> = {
     art: "validation",
     tint: "bg-stage-validation-50",
     headline: msg`Find what could stop a reader before you publish.`,
-    line: msg`The finished book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step.`,
+    line: msg`The book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step.`,
   },
 }
 

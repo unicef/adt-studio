@@ -6417,8 +6417,8 @@ msgstr "Kontrollet"
 msgid "Checks run over the packaged book, so they see exactly what a reader gets."
 msgstr "Kontrollet kryhen mbi librin e paketuar, kështu që shohin pikërisht atë që merr lexuesi."
 
-msgid "Checks the finished book before you export it."
-msgstr "Kontrollon librin e përfunduar para se ta eksportoni."
+msgid "Checks the book before you export it."
+msgstr "Kontrollon librin para se ta eksportoni."
 
 msgid "Checks the sectioning again when review rounds are above 0."
 msgstr "E kontrollon seksionimin përsëri kur raundet e rishikimit janë mbi 0."
@@ -19286,8 +19286,8 @@ msgstr "Lexuesit ende e hapin lidhjen; rilidhuni këtu për ta menaxhuar dhe pë
 msgid "Readers switch between the original and simplified text with the Easy Read toggle."
 msgstr "Lexuesit kalojnë midis tekstit origjinal dhe të thjeshtëzuar me butonin Easy Read."
 
-msgid "Readers switch between the original and the simpler text in the finished book."
-msgstr "Lexuesit kalojnë ndërmjet tekstit origjinal dhe atij të thjeshtuar në librin e përfunduar."
+msgid "Readers switch between the original and the simpler text in the book."
+msgstr "Lexuesit kalojnë ndërmjet tekstit origjinal dhe atij të thjeshtuar në libër."
 
 msgid "Readers switch between the original text and these blocks."
 msgstr "Lexuesit kalojnë mes tekstit origjinal dhe këtyre blloqeve."
@@ -24033,8 +24033,8 @@ msgstr "Ky është kodi i ri. Dërgojuani lexuesve — i vjetri nuk funksionon m
 msgid "The {assistant} is reading your book…"
 msgstr "{assistant} po e lexon librin tuaj…"
 
-msgid "The accessibility check looks at the finished book Storyboard produces. Finish Storyboard before running this stage."
-msgstr "Kontrolli i aksesueshmërisë shikon librin e përfunduar që prodhon Storyboard. Përfundo Storyboard para se ta ekzekutosh këtë fazë."
+msgid "The accessibility check looks at the pages Storyboard builds. Finish Storyboard before running this stage."
+msgstr "Kontrolli i aksesueshmërisë shikon faqet që krijon Storyboard. Përfundo Storyboard para se ta ekzekutosh këtë fazë."
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "Aktiviteti ndryshoi gjatë gjenerimit të komenteve. Shqyrtoni draftin tuaj dhe provoni përsëri."
@@ -24316,6 +24316,9 @@ msgstr "Libri ka pak faqe për t'u mbështetur, ndaj më mirë po ju pyes."
 msgid "The book is being set up, so its PDF can't change now."
 msgstr "Libri po konfigurohet, ndaj PDF-ja e tij nuk mund të ndryshohet tani."
 
+msgid "The book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
+msgstr "Libri kontrollohet për përshkrime që mungojnë, kontrast të ulët dhe rend leximi. Çdo gjetje e rregulloni në hapin e saj."
+
 msgid "The book is laid out in two-page openings: a page of text faces a page of picture."
 msgstr "Libri është faqosur në faqe të dyfishta: një faqe me tekst përballë një faqeje me figurë."
 
@@ -24549,9 +24552,6 @@ msgstr "Skedari nga i cili u krijua ky libër. Ai nuk ndryshon kurrë."
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "Skedari që ngarkove dhe opsionet që zgjodhe nuk do të ruhen."
-
-msgid "The finished book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
-msgstr "Libri i përfunduar kontrollohet për përshkrime që mungojnë, kontrast të ulët dhe rend leximi. Çdo gjetje e rregulloni në hapin e saj."
 
 msgid "The finished parts come back together in this book."
 msgstr "Pjesët e përfunduara bashkohen përsëri në këtë libër."

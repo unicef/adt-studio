@@ -38,7 +38,7 @@ export function ValidationLanding({
   return (
     <StepLandingShell
       title={<Trans>Accessibility check</Trans>}
-      description={<Trans>Checks the finished book before you export it.</Trans>}
+      description={<Trans>Checks the book before you export it.</Trans>}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="validation"

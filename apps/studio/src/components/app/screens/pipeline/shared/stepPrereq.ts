@@ -53,7 +53,7 @@ export const STEP_PREREQ_REASON: Partial<Record<DockSlug, MessageDescriptor>> = 
 const FRIENDLY_PREREQ_REASON: Partial<Record<DockSlug, MessageDescriptor>> = {
   captions: msg`Image descriptions are written for the pictures Storyboard placed. Finish Storyboard before running this stage.`,
   speech: msg`Read aloud speaks the text that Languages prepares, in each language you picked. Run Languages first — it can be just the book's own language.`,
-  validation: msg`The accessibility check looks at the finished book Storyboard produces. Finish Storyboard before running this stage.`,
+  validation: msg`The accessibility check looks at the pages Storyboard builds. Finish Storyboard before running this stage.`,
 }
 
 export function stepPrereqReason(slug: DockSlug): MessageDescriptor | undefined {

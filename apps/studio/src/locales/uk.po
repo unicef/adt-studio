@@ -6416,8 +6416,8 @@ msgstr "Перевірки"
 msgid "Checks run over the packaged book, so they see exactly what a reader gets."
 msgstr "Перевірки виконуються над запакованою книгою, тож бачать саме те, що отримає читач."
 
-msgid "Checks the finished book before you export it."
-msgstr "Перевіряє готову книгу перед експортом."
+msgid "Checks the book before you export it."
+msgstr "Перевіряє книгу перед експортом."
 
 msgid "Checks the sectioning again when review rounds are above 0."
 msgstr "Повторно перевіряє поділ на секції, коли раундів перевірки більше 0."
@@ -19285,8 +19285,8 @@ msgstr "Посилання для читачів досі працює; підк
 msgid "Readers switch between the original and simplified text with the Easy Read toggle."
 msgstr "Читачі перемикаються між оригінальним і спрощеним текстом за допомогою перемикача «Легке читання»."
 
-msgid "Readers switch between the original and the simpler text in the finished book."
-msgstr "У готовій книзі читачі перемикаються між оригіналом і простішим текстом."
+msgid "Readers switch between the original and the simpler text in the book."
+msgstr "У книзі читачі перемикаються між оригіналом і простішим текстом."
 
 msgid "Readers switch between the original text and these blocks."
 msgstr "Читачі перемикаються між оригінальним текстом і цими блоками."
@@ -24032,8 +24032,8 @@ msgstr "Це новий код. Надішліть його читачам — �
 msgid "The {assistant} is reading your book…"
 msgstr "{assistant} читає вашу книгу…"
 
-msgid "The accessibility check looks at the finished book Storyboard produces. Finish Storyboard before running this stage."
-msgstr "Перевірка доступності розглядає готову книгу, яку створює «Розкадрування». Завершіть «Розкадрування», перш ніж запускати цей етап."
+msgid "The accessibility check looks at the pages Storyboard builds. Finish Storyboard before running this stage."
+msgstr "Перевірка доступності розглядає сторінки, які створює «Розкадрування». Завершіть «Розкадрування», перш ніж запускати цей етап."
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "Поки генерувалися відгуки, завдання змінилося. Перегляньте чернетку та спробуйте ще раз."
@@ -24315,6 +24315,9 @@ msgstr "У книзі замало сторінок, щоб судити нап�
 msgid "The book is being set up, so its PDF can't change now."
 msgstr "Книга налаштовується, тож замінити PDF зараз не можна."
 
+msgid "The book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
+msgstr "Книга перевіряється на відсутні описи, низький контраст і порядок читання. Кожне зауваження ви виправляєте на його кроці."
+
 msgid "The book is laid out in two-page openings: a page of text faces a page of picture."
 msgstr "Книгу побудовано розворотами: навпроти сторінки з текстом — сторінка із зображенням."
 
@@ -24548,9 +24551,6 @@ msgstr "Файл, з якого створено цю книгу. Він нік�
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "Файл, який ви додали, і параметри, які ви вибрали, не збережуться."
-
-msgid "The finished book is checked for missing descriptions, low contrast and reading order. You fix each finding at its step."
-msgstr "Готова книга перевіряється на відсутні описи, низький контраст і порядок читання. Кожну зауваження ви виправляєте на її кроці."
 
 msgid "The finished parts come back together in this book."
 msgstr "Готові частини знову об'єднуються в цій книзі."

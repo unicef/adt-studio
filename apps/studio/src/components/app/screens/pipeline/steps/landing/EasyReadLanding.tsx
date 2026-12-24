@@ -73,7 +73,7 @@ export function EasyReadLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         <FeatureRow
           icon={<ToggleRight className="size-4" strokeWidth={2} aria-hidden />}
           title={<Trans>Readers choose</Trans>}
-          body={<Trans>Readers switch between the original and the simpler text in the finished book.</Trans>}
+          body={<Trans>Readers switch between the original and the simpler text in the book.</Trans>}
         />
         <FeatureRow
           icon={<PencilLine className="size-4" strokeWidth={2} aria-hidden />}
