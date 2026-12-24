@@ -16,12 +16,12 @@ import { useFloatingSaveFooter } from "@/components/pipeline/components/floating
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { DisabledReason } from "@/components/app/screens/pipeline/steps/shared/StepActionButton"
 import { cn } from "@/lib/utils"
+import { FILLED } from "../filled"
 import type { SettingsRerun } from "../choices/useSettingsRerun"
 import type { RestoreAction } from "./dialogContext"
 import { footerStatusKind, isEditEvent, type FooterStatus } from "./footerStatus"
 
 const SAVED_MS = 2400
-const FILLED = "bg-(--sd-fill,var(--sd-accent)) text-white hover:bg-[color-mix(in_oklab,var(--sd-fill,var(--sd-accent))_88%,black)]"
 
 /**
  * 68px footer that never changes shape: Restore defaults · status (fixed 150px) ·

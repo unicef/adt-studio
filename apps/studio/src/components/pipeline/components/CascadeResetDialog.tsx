@@ -1,4 +1,4 @@
-import { useRef, type ComponentType, type ReactNode } from "react"
+import { useRef, type ComponentType, type CSSProperties, type ReactNode } from "react"
 import { Play } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
 import type { StageName } from "@adt/types"
@@ -38,6 +38,7 @@ export function CascadeResetDialog({
   description,
   confirmLabel,
   confirmColorClass,
+  confirmStyle,
   confirmDisabledReason,
   confirmIcon: ConfirmIcon = Play,
   compactStages = false,
@@ -54,6 +55,8 @@ export function CascadeResetDialog({
   description: ReactNode
   confirmLabel: ReactNode
   confirmColorClass: string
+  /** Values `confirmColorClass` reads, e.g. a step's colour as a CSS variable. */
+  confirmStyle?: CSSProperties
   /**
    * When set, the confirm button is disabled and this text explains why (shown
    * as a tooltip). Use for prerequisites the dialog can't satisfy itself — e.g.
@@ -85,6 +88,7 @@ export function CascadeResetDialog({
     <Button
       onClick={onConfirm}
       disabled={!!confirmDisabledReason}
+      style={confirmStyle}
       className={cn(
         "h-10 px-5 font-medium text-white border-0 shadow-sm disabled:opacity-50",
         confirmColorClass,

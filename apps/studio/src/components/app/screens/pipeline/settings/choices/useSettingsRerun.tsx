@@ -2,7 +2,6 @@ import { useRef, useState, type ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
 import type { StageName } from "@adt/types"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
-import { STAGES } from "@/components/pipeline/stage-config"
 import { useExtractRerun } from "@/components/pipeline/stages/extract/use-extract-rerun"
 import { extractRerunLabel } from "@/lib/extract-rerun-messages"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
@@ -65,7 +64,6 @@ function useAskedRerun(label: string, slug: StepSettingsSlug, rerun: StageRerun)
   const pending = useRef(false)
   const latest = useRef({ rerun, review })
   latest.current = { rerun, review }
-  const colorClass = STAGES.find((stage) => stage.slug === slug)?.color ?? "bg-gray-600"
 
   const queue = (save: (() => Promise<void>) | null) => queueRun({ fromStage: slug as StageName, toStage: slug as StageName, apiKey }, save ?? undefined)
   /** Read again: a setting may have changed since the screen read it. */
@@ -132,13 +130,12 @@ function useAskedRerun(label: string, slug: StepSettingsSlug, rerun: StageRerun)
           saves={!!asking?.save}
           busy={busy}
           error={error}
-          colorClass={colorClass}
           downstream={rerun.downstreamToReset}
           warning={rerun.warning}
           onConfirm={() => void confirm()}
           onCancel={() => setAsking(null)}
         />
-        <NothingToRun slug={slug} open={nothing !== null} saved={!!nothing?.saved} words={words.upToDate(review.rerun.current)} waiting={review.rerun.waiting} colorClass={colorClass} onClose={() => setNothing(null)} />
+        <NothingToRun slug={slug} open={nothing !== null} saved={!!nothing?.saved} words={words.upToDate(review.rerun.current)} waiting={review.rerun.waiting} onClose={() => setNothing(null)} />
       </>
     ),
   }

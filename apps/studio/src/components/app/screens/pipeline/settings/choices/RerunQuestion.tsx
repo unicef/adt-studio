@@ -1,9 +1,11 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { StageName } from "@adt/types"
 import { CascadeResetDialog } from "@/components/pipeline/components/CascadeResetDialog"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
+import { STAGES } from "@/components/pipeline/stage-config"
+import { readableFill } from "@/components/app/screens/pipeline/shared/readableFill"
 import { useGlossary } from "@/hooks/use-glossary"
 import { usePages } from "@/hooks/use-pages"
 import { useQuizzes } from "@/hooks/use-quizzes"
@@ -11,6 +13,10 @@ import { useToc } from "@/hooks/use-toc"
 import type { StageRerunWarning } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import { isCustomActivity } from "@/components/app/screens/pipeline/canvas/editing/sectioningDraft"
 import type { StepSettingsSlug } from "../slugs"
+import { FILLED } from "../filled"
+
+/** The same fill as the run button of the window under the question, which can't pass it down: the question is drawn outside it. */
+const fillOf = (slug: StepSettingsSlug) => ({ "--sd-fill": readableFill(STAGES.find((stage) => stage.slug === slug)?.hex ?? "#4b5563") }) as CSSProperties
 
 interface RunFacts {
   /** What the run does, in one sentence. */
@@ -105,7 +111,6 @@ export function RerunQuestion({
   saves,
   busy,
   error,
-  colorClass,
   downstream,
   warning,
   onConfirm,
@@ -119,7 +124,6 @@ export function RerunQuestion({
   busy: boolean
   /** Why the changes weren't saved. */
   error: string | null
-  colorClass: string
   downstream: StageName[]
   warning: StageRerunWarning | null
   onConfirm: () => void
@@ -139,7 +143,8 @@ export function RerunQuestion({
       title={<Trans>Re-run {name}?</Trans>}
       description={facts.does}
       confirmLabel={busy ? t`Saving…` : saves ? <Trans>Save &amp; Re-run</Trans> : <Trans>Re-run</Trans>}
-      confirmColorClass={colorClass}
+      confirmColorClass={FILLED}
+      confirmStyle={fillOf(slug)}
       confirmDisabledReason={busy ? t`Saving…` : undefined}
       onConfirm={onConfirm}
     >
@@ -187,7 +192,7 @@ export function RerunQuestion({
 }
 
 /** Nothing would change: said instead of starting a run. */
-export function NothingToRun({ slug, open, saved, words, waiting, onClose, colorClass }: { slug: StepSettingsSlug; open: boolean; saved: boolean; words: string; waiting: number; colorClass: string; onClose: () => void }) {
+export function NothingToRun({ slug, open, saved, words, waiting, onClose }: { slug: StepSettingsSlug; open: boolean; saved: boolean; words: string; waiting: number; onClose: () => void }) {
   const { t } = useLingui()
   return (
     <CascadeResetDialog
@@ -204,7 +209,8 @@ export function NothingToRun({ slug, open, saved, words, waiting, onClose, color
       confirmLabel={<Trans>OK</Trans>}
       confirmIcon={null}
       hideCancel
-      confirmColorClass={colorClass}
+      confirmColorClass={FILLED}
+      confirmStyle={fillOf(slug)}
       onConfirm={onClose}
     >
       {saved && (

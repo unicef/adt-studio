@@ -11,10 +11,10 @@ vi.mock("@/hooks/use-glossary", () => ({ useGlossary: () => ({}) }))
 vi.mock("@/hooks/use-quizzes", () => ({ useQuizzes: () => ({}) }))
 vi.mock("@/hooks/use-toc", () => ({ useToc: () => ({}) }))
 
-const { RerunQuestion } = await import("./RerunQuestion")
+const { RerunQuestion, NothingToRun } = await import("./RerunQuestion")
 const page = (hasRendering: boolean, ...types: string[]) => ({ hasRendering, sectionCount: types.length, sections: types.map((sectionType) => ({ sectionType })) })
 const ask = () =>
-  render(<RerunQuestion label="book" slug="storyboard" open saves={false} busy={false} error={null} colorClass="" downstream={[]} warning={null} onConfirm={() => {}} onCancel={() => {}} />)
+  render(<RerunQuestion label="book" slug="storyboard" open saves={false} busy={false} error={null} downstream={[]} warning={null} onConfirm={() => {}} onCancel={() => {}} />)
 
 afterEach(cleanup)
 
@@ -30,4 +30,14 @@ it("says nothing about them in a book without any", () => {
   state.pages = [page(true, "activity_multiple_choice")]
   ask()
   expect(screen.getByRole("dialog").textContent).not.toContain("Will stop working")
+})
+
+it("fills its button like the window's own run button: dark enough for the white text", () => {
+  state.pages = []
+  const fill = (name: string) => screen.getByRole("button", { name }).style.getPropertyValue("--sd-fill")
+  ask()
+  expect(fill("Re-run")).toBe("#7c3aed")
+  cleanup()
+  render(<NothingToRun slug="glossary" open saved={false} words="" waiting={0} onClose={() => {}} />)
+  expect(fill("OK")).toBe("color-mix(in oklab, #65a30d 76%, black)")
 })
