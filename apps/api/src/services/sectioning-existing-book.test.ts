@@ -57,6 +57,14 @@ function storyboardConsent(action: "stage" | "layout-switch" = "stage") {
   } finally { s.close() }
 }
 
+function targetedConsent(action: "merge" | "section", pageId: string, sectionIds: string[]) {
+  const storage = store()
+  try {
+    const snapshot = readStoryboardProtection(storage, label, root, configPath, storyboardInputSources(root, configPath, root, label))
+    return { action, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === pageId), sectionIds }
+  } finally { storage.close() }
+}
+
 async function replacement(ids?: string[]) {
   const response = await app.request(`/books/${label}/step-status`)
   expect(response.status).toBe(200)
@@ -106,7 +114,7 @@ it.each([["dynamic", "page"], ["page", "dynamic"]])("RAC-8: %s to %s regeneratio
     ...tree("p2").sections[0], sectionId: "p2_new_section", nodes: [],
   }] }, "PUT")
   await edit("sections/0/clone")
-  await edit("sections/0/merge")
+  await edit("sections/0/merge", { storyboardConsent: targetedConsent("merge", "p2", (history("page-sectioning", "p2").at(-1)!.data as ReturnType<typeof tree>).sections.slice(0, 2).map(section => section.sectionId)) })
   await edit("sections/2", {}, "DELETE")
   expect((await run({ fromStage: "storyboard", toStage: "storyboard" })).status).toBe("completed")
   const storage = store()
@@ -485,6 +493,7 @@ it("queues Storyboard behind explicit reset and then permits a targeted rerender
   expect(history("web-rendering", "p2")[1].data).toBeNull()
   release()
   await vi.waitFor(() => expect(completions).toHaveLength(2), { timeout: 10_000 })
+  renderPage.mockImplementationOnce(async ({ sectioning }) => ({ sections: sectioning.sections.map((section: { sectionId: string; sectionType: string }, sectionIndex: number) => ({ sectionIndex, sectionType: section.sectionType, reasoning: "targeted update", html: `<section data-section-id="${section.sectionId}">Targeted HTML</section>` })) }))
   expect((await send("pages/p2/re-render", {})).status).toBe(200)
   expect(history("web-rendering", "p2")).toHaveLength(4)
   expect(history("web-rendering", "p7")).toHaveLength(3)
@@ -587,7 +596,7 @@ it.each([null, "null", "{broken json", JSON.stringify({ sections: "invalid" })])
 
 it("RAC-12 RAC-13: partial section rendering stays usable but incomplete across page, library, stage and export disclosure", async () => {
   const s = store(); s.putNodeData("web-rendering", "p2", null); s.close()
-  const result = await app.request(`/books/${label}/pages/p2/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+  const result = await app.request(`/books/${label}/pages/p2/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin: { kind: "section-rerender", scope: "section" }, targetSectionId: "p2_sec001", consent: targetedConsent("section", "p2", ["p2_sec001"]) }) })
   expect(result.status, await result.clone().text()).toBe(200)
   const status = await (await app.request(`/books/${label}/step-status`)).json()
   expect(status.coverage.complete).toBe(false)
@@ -753,7 +762,7 @@ it.each(["sync", "task"].flatMap(entry => ["missing", "json-null", "unreadable"]
   const retained = history("web-rendering", "p2")
   const tasks = createTaskService(bus, root)
   const target = new Hono().onError(errorHandler).route("/", createPageRoutes(root, root, undefined, configPath, entry === "task" ? tasks : undefined))
-  const response = await target.request(`/books/${label}/pages/re-render`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pageIds: ["p2", "p7"] }) })
+  const response = await target.request(`/books/${label}/pages/re-render`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pageIds: ["p2", "p7"], consent: storyboardConsent() }) })
   if (entry === "task") {
     expect(response.status).toBe(200)
     await vi.waitFor(() => expect(tasks.getActiveTasks(label)[0]?.status).toBe("failed"))
@@ -773,7 +782,7 @@ it.each(["sync", "task"].flatMap(entry => ["missing", "json-null", "unreadable"]
 it("fixed batch HTTP rendering uses valid positioned input without requiring semantic Sectioning", async () => {
   fs.appendFileSync(configPath, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
   const s = store(); s.putNodeData("page-sectioning", "p2", null); s.close()
-  const response = await send("pages/re-render", { pageIds: ["p2", "p7"] })
+  const response = await send("pages/re-render", { pageIds: ["p2", "p7"], consent: storyboardConsent("layout-switch") })
   expect(response.status, await response.clone().text()).toBe(200)
   expect(renderPage).not.toHaveBeenCalled()
   expect(history("fixed-layout-sectioning", "p2")).toHaveLength(1)

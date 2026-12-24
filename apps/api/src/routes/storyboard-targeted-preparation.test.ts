@@ -125,3 +125,16 @@ it("propagates request cancellation during real source capture without returning
   expect(await response.json()).not.toHaveProperty("contextClosures")
   expect(storage.getAllNodeVersions("web-rendering", "p1")).toEqual(before)
 })
+
+it("refuses a requested missing dynamic dependency without returning partial closure authority", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Preparation must not call a provider"))
+  fs.writeFileSync(path.join(prompts, "web_generation_html.liquid"), '{% assign target = "missing_detail" %}{% include target %}')
+  const current = await observed(), before = storage.getAllNodeVersions("web-rendering", "p1")
+  const response = await prepare({ kind: "targeted", request: { pageId: "p1", origin: { kind: "section-rerender", scope: "section" }, sectionIds: [owner] }, priorConsent: consent(current) })
+  expect(response.status).toBe(409)
+  const body = await response.json() as { code: string; contextClosures?: unknown }
+  expect(body.code).toBe("STORYBOARD_PAGE_INPUT_MISSING")
+  expect(body.contextClosures).toBeUndefined()
+  expect(fetch).not.toHaveBeenCalled()
+  expect(storage.getAllNodeVersions("web-rendering", "p1")).toEqual(before)
+})

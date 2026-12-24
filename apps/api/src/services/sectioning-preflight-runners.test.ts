@@ -1,10 +1,11 @@
+import { storyboardInputSources } from "./storyboard-input-sources.js"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage, writeSectioningLifecycle } from "@adt/storage"
-import { runFullPipeline } from "@adt/pipeline"
+import { readStoryboardProtection, runFullPipeline } from "@adt/pipeline"
 import { createStageRunner } from "./stage-runner.js"
 import { reRenderPages } from "./page-edit-service.js"
 import { createBookEventBus } from "./book-event-bus.js"
@@ -100,8 +101,12 @@ describe("revised saved-content and per-page publication boundaries", () => {
 
   it("a targeted layout switch refuses a subset before provider calls", async () => {
     fs.appendFileSync(configPath, '\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n')
-    const before = history()
-    await expect(reRenderPages([{ ...options(), label, pageId: "p2" }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
+    const before = history(), s = store()
+    const snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(root, configPath, root, label))
+    s.close()
+    expect(snapshot.layoutSwitch).toBe(true)
+    const consent = { action: "layout-switch" as const, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: [] }
+    await expect(reRenderPages([{ ...options(), label, pageId: "p2", consent }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
     expect(history()).toEqual(before)
     expect(render).not.toHaveBeenCalled()
   })
