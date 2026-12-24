@@ -25,6 +25,20 @@ function occurrences(page: Page): Occurrences {
   return result
 }
 
+// Every parent of a node ID. Historical pages can repeat an ID, so removing
+// one occurrence must not look like a move of the other.
+function parents(page: Page) {
+  const result = new Map<string, Set<string>>()
+  const add = (nodes: ContentNodeData[], parent: string) => {
+    for (const { nodeId } of nodes) result.set(nodeId, (result.get(nodeId) ?? new Set()).add(parent))
+  }
+  for (const section of page.sections) {
+    add(section.nodes, section.sectionId)
+    for (const { nodeId, children } of walk(section.nodes)) if (children) add(children, nodeId)
+  }
+  return result
+}
+
 // Location is one field per identity. Sibling order is merged separately,
 // once each node has a parent. A three-way merge of nested arrays alone
 // interprets A→B and A→C as two independent insertions.
@@ -176,12 +190,17 @@ function resolveDependencies(
 export function rebaseSectioningDraft(base: Page, draft: Page, latest: Page, prefer: Choice = "draft") {
   if (draft === base || latest === base || draft === latest) return rebaseDraft(base, draft, latest, prefer)
   const [oldOwners, localOwners, savedOwners] = [base, draft, latest].map(occurrences)
+  const [baseParents, draftParents, latestParents] = [base, draft, latest].map(parents)
   let hasMove = false
   const ambiguousMoves = new Set<string>()
   const scoped = new Map<string, Set<string>>()
   for (const id of new Set([...oldOwners.keys(), ...localOwners.keys(), ...savedOwners.keys()])) {
     const [old, local, saved] = [oldOwners, localOwners, savedOwners].map(index => index.get(id) ?? [])
     if (old.length && [...local, ...saved].some(section => !old.includes(section))) hasMove = true
+    // A move inside one section keeps its section but gets a new parent.
+    const oldParents = baseParents.get(id)
+    if (oldParents && [draftParents, latestParents].some(index =>
+      [...index.get(id) ?? []].some(parent => !oldParents.has(parent)))) hasMove = true
     if ([old, local, saved].some(owners => owners.length > 1)) {
       // Historical pages can reuse an image ID. Keep unchanged occurrences
       // section-local and match the remaining unique moving occurrence by ID.

@@ -164,4 +164,42 @@ describe("Sectioning move conflict recovery", () => {
     expect(result.conflicts.length).toBeGreaterThan(0)
     expect(result.value).toEqual(prefer === "draft" ? draft : latest)
   })
+
+  describe("moves inside one section", () => {
+    const group = (nodeId: string, ...children: ContentNodeData[]) => ({ ...panel, nodeId, children })
+    const base = page([group("g1", heading), group("g2")])
+    const intoGroup = page([group("g1"), group("g2", heading)])
+
+    it.each(["draft", "latest"] as const)("keeps one copy when both editors move the same node: %s", prefer => {
+      const latest = page([heading, group("g1"), group("g2")])
+      const result = rebaseSectioningDraft(base, intoGroup, latest, prefer)
+      expect(result.conflicts).toContain(`/nodes/${heading.nodeId}/location`)
+      expect(result.value).toEqual(prefer === "draft" ? intoGroup : latest)
+    })
+
+    it.each(["draft", "latest"] as const)("keeps unrelated edits when resolving competing moves: %s", prefer => {
+      const withCaption = page([group("g1", heading), group("g2"), caption])
+      const draft = page([group("g1"), group("g2", heading), caption])
+      const revised = { ...caption, text: "Revised" }
+      const latest = page([heading, group("g1"), group("g2"), revised])
+      const result = rebaseSectioningDraft(withCaption, draft, latest, prefer)
+      expect(result.conflicts).toEqual([`/nodes/${heading.nodeId}/location`])
+      expect(result.value).toEqual(prefer === "draft" ? page([group("g1"), group("g2", heading), revised]) : latest)
+    })
+
+    it("combines an uncontested move with a text edit at the original location", () => {
+      const revised = { ...heading, text: "Revised" }
+      expect(rebaseSectioningDraft(base, intoGroup, page([group("g1", revised), group("g2")]))).toEqual({
+        conflicts: [], value: page([group("g1"), group("g2", revised)]),
+      })
+    })
+
+    it("does not treat removing one of two occurrences as a move", () => {
+      const revised = { ...heading, text: "Revised" }
+      const repeated = page([group("g1", heading), heading])
+      expect(rebaseSectioningDraft(repeated, page([group("g1"), heading]), page([group("g1", heading), revised]))).toEqual({
+        conflicts: [], value: page([group("g1"), revised]),
+      })
+    })
+  })
 })
