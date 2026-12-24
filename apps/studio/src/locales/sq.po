@@ -2355,6 +2355,12 @@ msgstr "tashmë aty"
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Fshi gjithashtu shërbimin e ndarjes dhe çdo libër të ndarë nga llogaria ime Cloudflare"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Rigjenero edhe faqet e redaktuara manualisht"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Rigjenero edhe faqet e krijuara para se të gjurmoheshin ndryshimet"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Përdoret edhe nga {readerNames}, përveç nëse ai ofrues ka çelësin e vet."
 
@@ -9059,6 +9065,9 @@ msgstr "Nuk u gjetën faqe"
 msgid "No pages in this book yet."
 msgstr "Ky libër ende nuk ka faqe."
 
+msgid "No pages will be regenerated with these choices."
+msgstr "Asnjë faqe nuk do të rigjenerohet me këto zgjedhje."
+
 msgid "No parts shared with you"
 msgstr "Asnjë pjesë nuk është ndarë me ju"
 
@@ -10294,6 +10303,12 @@ msgstr "Faqet {start}–{end} janë të zgjedhura."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Faqet {start}–{end} nga {numPages}"
 
+msgid "Pages edited manually"
+msgstr "Faqe të redaktuara manualisht"
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Faqe të redaktuara manualisht: {pageNumbers}"
+
 msgid "Pages have questions, blanks, matching or tick boxes for the reader."
 msgstr "Faqet kanë pyetje, vende bosh, ushtrime përputhjeje ose kuti për t'u shënuar nga lexuesi."
 
@@ -10305,6 +10320,12 @@ msgstr "Faqet në intervalin e zgjedhur"
 
 msgid "Pages in this part"
 msgstr "Faqe në këtë pjesë"
+
+msgid "Pages made before edits were tracked"
+msgstr "Faqe të krijuara para se të gjurmoheshin ndryshimet"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Faqe të krijuara para se të gjurmoheshin ndryshimet: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "Faqet përziejnë leximin dhe ushtrimet."
@@ -13850,6 +13871,9 @@ msgstr "Kalo në temën e errët"
 msgid "Switch to light theme"
 msgstr "Kalo në temën e ndritshme"
 
+msgid "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+msgstr "Ndryshimi i paraqitjes rindërton çdo faqe në intervalin e faqeve të këtij libri. Faqet zëvendësohen vetëm kur i gjithë rindërtimi përfundon me sukses."
+
 msgid "Switching presentation failed"
 msgstr "Ndryshimi i prezantimit dështoi"
 
@@ -15315,6 +15339,9 @@ msgstr "Kjo ID zëri nuk është në llogarinë tuaj ElevenLabs."
 msgid "Thorium Reader"
 msgstr "Thorium Reader"
 
+msgid "Tick a box above to regenerate those pages."
+msgstr "Shënoni një kuti më sipër për t’i rigjeneruar ato faqe."
+
 msgid "Time"
 msgstr "Koha"
 
@@ -15486,6 +15513,9 @@ msgstr "Përkthimi tingëllon natyrshëm"
 
 msgid "Translation uses the AI"
 msgstr "Përkthimi përdor AI"
+
+msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
+msgstr "Përkthimet, Easy Read dhe të folurit për tekstin e faqeve do të duhet të gjenerohen përsëri. Përshkrimet e imazheve ruhen."
 
 msgid "Transparent"
 msgstr "Transparent"

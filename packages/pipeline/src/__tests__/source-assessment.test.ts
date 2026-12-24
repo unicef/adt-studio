@@ -1139,6 +1139,18 @@ describe("assessSource: figure-geometry rules", () => {
       expect(tiles(gridOf(3, 3, 30, { gap: -gap }))).toMatchObject({ params: { tiles: 9, groups: 1 } })
     })
 
+    it("AC-19: a copy of a tile is found wherever it comes in the order", () => {
+      // A copy of the first tile, last by id: the two are not next to each other in any order.
+      expect(tiles([...gridOf(2, 2, 100), placed(id(5), 20, 100, 100, 100)])).toBeUndefined()
+    })
+
+    it("AC-19: a tile that starts a little inside the box still belongs to its group", () => {
+      // The bottom-left tile starts 1.5 pt in. It joins through its right-hand neighbour, and
+      // the edge it leaves uncovered is thinner than a hole.
+      const [first, second, , fourth] = gridOf(2, 2, 100) as [AssessmentImage, AssessmentImage, AssessmentImage, AssessmentImage]
+      expect(tiles([first, second, placed(id(3), 21.5, 200, 98.5, 100), fourth])).toMatchObject({ params: { tiles: 4, groups: 1 } })
+    })
+
     it("AC-19: a complete grid is reported with the widest gap between every pair of tiles", () => {
       expect(tiles(gridOf(2, 5, 30))).toMatchObject({ params: { tiles: 10, groups: 1 } })
       expect(tiles(gridOf(2, 5, 30, { gap: SOURCE_THRESHOLDS.tileGapPoints }))).toMatchObject({ params: { tiles: 10, groups: 1 } })
@@ -1175,6 +1187,11 @@ describe("assessSource: figure-geometry rules", () => {
       const nothing = placed(OVERLAY, 150, 150, 0, 0)
       const result = assessSource(input([page(1, { images: [body(), nothing] })]))
       expect(finding(result, "raster-overlay-split")).toBeUndefined()
+    })
+
+    it("AC-3: a page without dimensions still pairs its rasters, by their placements", () => {
+      const result = assessSource(input([page(1, { pageWidth: 0, pageHeight: 0, images: [body(), overlay()] })]))
+      expect(finding(result, "raster-overlay-split")).toMatchObject({ params: { pairs: 1 } })
     })
 
     it("AC-3: the plate test measures the part of the body that is on the page", () => {
@@ -1285,6 +1302,38 @@ describe("assessSource: signal-fed and document rules", () => {
     const both = assessSource(input([page(1), page(2, { signals: null }), sizeless(3)]))
     expect(both.summary.incomplete.filter((entry) => entry.kind === "page-geometry"))
       .toEqual([{ kind: "page-geometry", reason: "no-signals", pageIds: ["pg002", "pg003"] }])
+  })
+
+  it("AC-7: a page without a size keeps its rotation and page-box evidence", () => {
+    const sizeless = (n: number, overrides: Partial<SourcePageSignals> = {}) =>
+      page(n, { pageWidth: 0, pageHeight: 0, signals: signals(overrides) })
+    const unmeasured = (...pageIds: string[]) => [{ kind: "page-geometry", reason: "no-signals", pageIds }]
+    const incomplete = (result: SourceAssessment) => result.summary.incomplete.filter((entry) => entry.kind === "page-geometry")
+
+    // Among sized pages: the rotation is reported, the size is not.
+    const some = assessSource(input([page(1), page(2), sizeless(3, { rotate: 90 })]))
+    expect(finding(some, "page-geometry")).toMatchObject({
+      severity: "warning", pageIds: ["pg003"],
+      params: { size: 0, rotated: 1, boxes: 0, width: PAGE_WIDTH, height: PAGE_HEIGHT },
+    })
+    expect(incomplete(some)).toEqual(unmeasured("pg003"))
+
+    // No page has a size: there is no usual size to name, and the rest is still reported.
+    const rotated = assessSource(input([sizeless(1), sizeless(2, { rotate: 90 }), sizeless(3, { trimBoxDiffers: true })]))
+    expect(finding(rotated, "page-geometry")).toEqual({
+      id: "page-geometry", kind: "page-geometry", severity: "warning", pageIds: ["pg002"],
+      params: { size: 0, rotated: 1, boxes: 1 },
+      evidence: [{ pageId: "pg002" }],
+      recommendation: { type: "action", action: "normalise-pages" },
+    })
+    expect(incomplete(rotated)).toEqual(unmeasured("pg001", "pg002", "pg003"))
+    const boxed = assessSource(input([sizeless(1), sizeless(2, { cropBoxDiffers: true })]))
+    expect(finding(boxed, "page-geometry")).toMatchObject({ severity: "info", pageIds: ["pg002"], params: { size: 0, rotated: 0, boxes: 1 } })
+
+    // No size and nothing else to report: no finding, only the pages not measured.
+    const plain = assessSource(input([sizeless(1), sizeless(2)]))
+    expect(finding(plain, "page-geometry")).toBeUndefined()
+    expect(incomplete(plain)).toEqual(unmeasured("pg001", "pg002"))
   })
 
   it("AC-9: counts image decode failures without aborting extraction", () => {
