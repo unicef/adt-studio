@@ -18,6 +18,7 @@ import {
   PreviewStatus,
   PreviewViewportSwitch,
 } from "./PreviewParts"
+import { PreviewNotices } from "./PreviewNotices"
 import { PreviewContents } from "./PreviewReview"
 
 function Divider() {
@@ -42,7 +43,7 @@ function HeaderControls({
     <div className="flex shrink-0 items-center gap-1.5">
       <span className="flex items-center rounded-lg bg-muted/60 py-0.5 pl-2.5 pr-0.5">
         {session.frameSrc && <PreviewContents label={label} className="mr-1.5" />}
-        <PreviewStatus session={session} />
+        <PreviewStatus label={label} session={session} />
         <PreviewRebuildButton session={session} />
       </span>
       <Divider />
@@ -108,6 +109,7 @@ function PreviewDialog({ label, target, onClose }: { label: string; target: Prev
           <PreviewViewportSwitch session={session} />
           <HeaderControls label={label} session={session} full={full} onToggleFull={() => setFull((value) => !value)} onClose={onClose} />
         </div>
+        {!session.source.blocked && <PreviewNotices label={label} sourceChanged={session.source.pkg.sourceChanged} />}
         <div className="relative flex min-h-0 flex-1">
           <PreviewBody label={label} session={session} />
         </div>

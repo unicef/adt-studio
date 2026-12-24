@@ -19,7 +19,7 @@ vi.mock("@/hooks/use-book-tasks", () => ({
   bookTasksKey: (label: string) => ["books", label, "tasks"],
   useBookTasks: () => ({ getTask: () => undefined, runningTasks: mocks.running }),
 }))
-vi.mock("@/lib/packaging-warnings", () => ({ toastPackagingWarnings: mocks.warn }))
+vi.mock("@/lib/packaging-warnings", async () => ({ ...(await vi.importActual<object>("@/lib/packaging-warnings")), toastPackagingWarnings: mocks.warn }))
 vi.mock("@/hooks/use-books", () => ({ usePackageAdtStatus: () => ({ data: undefined }) }))
 
 const { ApiError } = await import("@/api/client")
@@ -92,11 +92,14 @@ describe("usePreviewPackage while another task holds the book", () => {
 })
 
 it("reads the accessibility findings again and says what was left out after a build", async () => {
-  const built = { status: "completed", version: "v2", warnings: [{ kind: "orphaned-rendering", pageId: "pg004" }] }
+  const left = { kind: "orphaned-rendering", pageId: "pg004" }
+  const built = { status: "completed", version: "v2", warnings: [left, { kind: "storyboard-source-changed", pageId: "pg002" }] }
   mocks.packageAdt.mockResolvedValueOnce(built)
-  const { client } = setup()
+  const { client, result } = setup()
   const invalidate = vi.spyOn(client, "invalidateQueries")
   await flush()
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["debug", "accessibility", "raven"] })
-  expect(mocks.warn).toHaveBeenCalledWith(built, undefined)
+  // Pages changed since the build are said in the preview itself, not in the pop-up too.
+  expect(mocks.warn).toHaveBeenCalledWith({ warnings: [left] }, undefined)
+  expect(result.current.sourceChanged).toBe(true)
 })

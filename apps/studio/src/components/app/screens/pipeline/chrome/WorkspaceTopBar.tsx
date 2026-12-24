@@ -7,7 +7,6 @@ import { MacOSTrafficLightSpacer } from "@/components/title-bar"
 import { TitleBarControls } from "@/components/title-bar/title-bar-controls"
 import { DRAG_REGION, NO_DRAG_REGION } from "@/constants"
 import { useAppLogo } from "@/hooks/use-app-logo"
-import { useBookRun } from "@/hooks/use-book-run"
 import { useBooks } from "@/hooks/use-books"
 import { cn } from "@/lib/utils"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
@@ -17,13 +16,12 @@ import { ShareButton } from "./bar/ShareButton"
 import { ImportedMark } from "./bar/ImportedMark"
 import { StatusRing } from "./bar/StatusRing"
 import { closePreviewSurface, useOpenPreviewTarget } from "@/components/app/screens/pipeline/preview/surfaces/previewSurface"
-import { useAllPagesPruned } from "@/hooks/use-all-pages-pruned"
+import { usePreviewRule } from "@/components/app/screens/pipeline/preview/usePreviewRule"
 import { ExportLauncher } from "@/components/app/screens/pipeline/export/surfaces/ExportLauncher"
 import { ExportMark } from "@/components/app/screens/pipeline/export/surfaces/ExportMark"
 import { PartsMark } from "@/components/app/screens/pipeline/parts/PartsMark"
 import { previewSectionId } from "@/components/app/screens/pipeline/shared/previewTarget"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
-import { useStoryboardStaleness } from "@/components/app/screens/pipeline/runs/useStoryboardStaleness"
 
 type SlotRef = (node: HTMLElement | null) => void
 
@@ -43,21 +41,14 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
   const { t } = useLingui()
   const logoSrc = useAppLogo()
   const nav = usePipelineNavigation(label)
-  const { stageState } = useBookRun()
-  const { allPruned } = useAllPagesPruned(label)
   const { data: books } = useBooks()
   const book = books?.find((candidate) => candidate.label === label)
   const title = book?.title || label
-  const previewReady = stageState("storyboard") === "done" && !allPruned
+  const { block, isPending, reason: waitText } = usePreviewRule(label)
+  const previewReady = !isPending && !block
   const waitId = useId()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const { pages } = usePipelineState(label)
-  const stale = useStoryboardStaleness(label, pages).isStale
-  const waitText = allPruned
-    ? t`Every page is pruned, so there is nothing to show yet.`
-    : stale
-      ? t`Some pages are out of date. Rebuild them from the storyboard first.`
-      : t`Available once all pages are built`
   const currentPageId = pathname.match(/\/pages\/([^/]+)/)?.[1] ?? null
   const router = useRouter()
   const previewOpen = !!useOpenPreviewTarget()

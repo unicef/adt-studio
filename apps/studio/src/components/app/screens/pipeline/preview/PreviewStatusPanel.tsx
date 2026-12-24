@@ -6,9 +6,11 @@ export interface PreviewStatusPanelProps {
   hex: string
   error: string | null
   onRetry: () => void
+  /** Nothing to preview: why. */
+  blocked?: string | null
 }
 
-export function PreviewStatusPanel({ hex, error, onRetry }: PreviewStatusPanelProps) {
+export function PreviewStatusPanel({ hex, error, onRetry, blocked }: PreviewStatusPanelProps) {
   const { t } = useLingui()
 
   return (
@@ -26,13 +28,13 @@ export function PreviewStatusPanel({ hex, error, onRetry }: PreviewStatusPanelPr
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              {!error && <Loader2 className="size-3.5 shrink-0 animate-spin" style={{ color: hex }} />}
+              {!error && !blocked && <Loader2 className="size-3.5 shrink-0 animate-spin" style={{ color: hex }} />}
               <span className="truncate text-[14px] font-bold tracking-[-0.01em]">
-                {error ? <Trans>Preview could not be built</Trans> : <Trans>Building the preview</Trans>}
+                {blocked ? <Trans>Nothing to show</Trans> : error ? <Trans>Preview could not be built</Trans> : <Trans>Building the preview</Trans>}
               </span>
             </div>
             <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
-              {error ?? (
+              {blocked ?? error ?? (
                 <Trans>
                   Packaging the book so the preview shows exactly what the reader gets.
                 </Trans>
@@ -41,7 +43,7 @@ export function PreviewStatusPanel({ hex, error, onRetry }: PreviewStatusPanelPr
           </div>
         </div>
 
-        {error && (
+        {error && !blocked && (
           <div className="px-4 py-3.5">
             <button
               type="button"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { Check, ExternalLink, Eye, Loader2, Maximize2, Minimize2, PencilLine, RotateCcw, X } from "lucide-react"
+import { Check, ExternalLink, Eye, Loader2, Maximize2, Minimize2, PencilLine, RotateCcw, TriangleAlert, X } from "lucide-react"
 import { PreviewViewportToggle } from "@/components/pipeline/components/PreviewViewportToggle"
 import { NO_DRAG_REGION } from "@/constants"
 import { cn } from "@/lib/utils"
@@ -9,6 +9,7 @@ import { PreviewStatusPanel } from "../PreviewStatusPanel"
 import { PreviewReview } from "./PreviewReview"
 import { PreviewViewport } from "./PreviewViewport"
 import { BookLine, BookThumb, useExportBook } from "@/components/app/screens/pipeline/export/surfaces/ExportParts"
+import { usePreviewGaps } from "./PreviewNotices"
 import type { PreviewSession } from "./usePreviewSession"
 import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
@@ -80,13 +81,14 @@ export function PreviewViewportSwitch({ session }: { session: PreviewSession }) 
   )
 }
 
-export function PreviewStatus({ session }: { session: PreviewSession }) {
+export function PreviewStatus({ label, session }: { label: string; session: PreviewSession }) {
   const { t } = useLingui()
-  const status = session.source.pkg.status
+  const { outOfDate } = usePreviewGaps(label, session.source.pkg.sourceChanged)
+  const status = session.source.blocked ? null : session.source.pkg.status
   return (
     <span
       aria-live="polite"
-      title={status === "packaging" ? t`Building the preview` : status === "ready" ? t`The preview matches your latest changes` : undefined}
+      title={status === "packaging" ? t`Building the preview` : status === "ready" && !outOfDate ? t`The preview matches your latest changes` : undefined}
       className={cn(
         "flex h-7 w-[86px] shrink-0 items-center justify-start gap-1.5 text-[12px] text-muted-foreground transition-colors duration-200",
       )}
@@ -95,6 +97,13 @@ export function PreviewStatus({ session }: { session: PreviewSession }) {
         <>
           <Loader2 className="size-3.5 shrink-0 animate-spin" />
           <Trans>Building…</Trans>
+        </>
+      ) : status === "ready" && outOfDate ? (
+        <>
+          <TriangleAlert className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="truncate">
+            <Trans>Out of date</Trans>
+          </span>
         </>
       ) : status === "ready" ? (
         <>
@@ -144,7 +153,7 @@ export function PreviewRebuildButton({ session }: { session: PreviewSession }) {
       label={<Trans>Rebuild</Trans>}
       hint={t`Rebuild the preview with your latest changes`}
       onClick={session.source.pkg.repackage}
-      disabled={session.source.pkg.status === "packaging"}
+      disabled={!!session.source.blocked || session.source.pkg.status === "packaging"}
     />
   )
 }
@@ -211,6 +220,7 @@ export function PreviewCloseButton({ onClose, hint, className }: { onClose: () =
 }
 
 export function PreviewBody({ label, session }: { label: string; session: PreviewSession }) {
+  if (session.source.blocked) return <PreviewStatusPanel hex={PREVIEW_ACCENT} blocked={session.source.blocked} error={null} onRetry={session.source.pkg.repackage} />
   if (session.source.pkg.error) {
     return <PreviewStatusPanel hex={PREVIEW_ACCENT} error={session.source.pkg.error} onRetry={session.source.pkg.repackage} />
   }

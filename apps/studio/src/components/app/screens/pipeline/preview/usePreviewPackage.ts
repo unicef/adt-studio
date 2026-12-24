@@ -4,7 +4,7 @@ import { useLingui } from "@lingui/react/macro"
 import { api, apiErrorCode } from "@/api/client"
 import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
 import { usePackageAdtStatus } from "@/hooks/use-books"
-import { toastPackagingWarnings } from "@/lib/packaging-warnings"
+import { readPackagingWarnings, toastPackagingWarnings } from "@/lib/packaging-warnings"
 
 export type PreviewPackageStatus = "packaging" | "ready" | "error"
 
@@ -12,6 +12,8 @@ export interface PreviewPackage {
   status: PreviewPackageStatus
   version: string | null
   error: string | null
+  /** This build shows pages built before the book changed: said in the preview itself, not in a pop-up. */
+  sourceChanged: boolean
   repackage: () => void
 }
 
@@ -41,6 +43,17 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
   const [pendingVersion, setPendingVersion] = useState<string | null>(null)
   // Attempts made while another task (Storyboard's own packaging, a run) holds the book.
   const [busyAttempts, setBusyAttempts] = useState(0)
+
+  const [sourceChanged, setSourceChanged] = useState(false)
+
+  const warn = useCallback(
+    (result: unknown) => {
+      const warnings = readPackagingWarnings(result)
+      setSourceChanged(warnings.some((warning) => warning.kind === "storyboard-source-changed"))
+      toastPackagingWarnings({ warnings: warnings.filter((warning) => warning.kind !== "storyboard-source-changed") }, i18n)
+    },
+    [i18n],
+  )
 
   const { data: packageStatus } = usePackageAdtStatus(label, {
     refetchInterval: pendingVersion && !version ? 1_000 : false,
@@ -76,7 +89,7 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
           } else {
             await settle(result.version ?? fallback)
             // Sections left out of the book: the build succeeds without them, so say it.
-            toastPackagingWarnings(result, i18n)
+            warn(result)
           }
         } catch (e) {
           // Another task holds the book (Storyboard packages it after a build): keep the building
@@ -91,7 +104,7 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
         }
       })()
     },
-    [label, settle, t, i18n, queryClient],
+    [label, settle, t, warn, queryClient],
   )
 
   const repackage = useCallback(() => {
@@ -132,12 +145,12 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
     if (task.status === "completed") {
       setTaskId(null)
       void settle(readPackageVersion(task.result) ?? pendingVersion ?? String(Date.now()))
-      toastPackagingWarnings(task.result, i18n)
+      warn(task.result)
     } else if (task.status === "failed") {
       setTaskId(null)
       setError(task.error ?? t`Packaging failed`)
     }
-  }, [taskId, getTask, settle, pendingVersion, t, i18n])
+  }, [taskId, getTask, settle, pendingVersion, t, warn])
 
   // Fallback completion signal: the task list can miss the transition when the
   // packaging finishes between polls, which would otherwise strand the spinner.
@@ -152,6 +165,7 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
     status: error ? "error" : version ? "ready" : "packaging",
     version,
     error,
+    sourceChanged,
     repackage,
   }
 }
