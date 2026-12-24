@@ -236,6 +236,8 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
           return result
         }),
         accept(actual, accepted) {
+          options.signal?.throwIfAborted()
+          writer?.assertActive()
           if (enablePromptPhases && pair && !isFixedLayoutBook(pair.captured.config)) {
             if (!phases) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "A checked rendering attempt is required before publication.")
             phases.assertPage(accepted.pageId)
@@ -296,7 +298,7 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
           if (disposed) throw new Error("Storyboard execution is unavailable")
           return getLanguage()
         },
-        get dependencies(): Dependencies { if (!dependencies) throw new Error("A no-work operation has no render dependencies"); return dependencies },
+        get dependencies(): Dependencies { if (disposed) throw new Error("Storyboard execution is unavailable"); if (!dependencies) throw new Error("A no-work operation has no render dependencies"); return dependencies },
         /** Memory-only terminal exclusion after a caller's current decision;
          * it cannot alter publication authority or revive the page later. */
         forgetDecodedCurrent(pageId: string) {
@@ -330,7 +332,13 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
           if (!positioned.success || !classified.success) throw new SectioningSafetyError("STORYBOARD_PAGE_INPUT_MISSING", `${pageId}; Required fixed-layout inputs are unavailable. Existing output is retained.`)
           const available = new Set(classified.data.images.filter(image => !image.isPruned).map(image => image.imageId))
           for (const item of positioned.data.drawItems) if (item.kind === "image" && available.has(item.imageId)) {
-            try { witnesses.forPage(pageId).digestImage(item.imageId) }
+            try {
+              const witness = witnesses.forPage(pageId)
+              // Reflowable execution can later need these exact image bytes.
+              // Original fixed-only work keeps its compact digest observation.
+              if (isFixedLayoutBook(publication.captured.config)) witness.digestImage(item.imageId)
+              else witness.image(item.imageId)
+            }
             catch (cause) {
               options.signal?.throwIfAborted()
               const error = new SectioningSafetyError("STORYBOARD_PAGE_INPUT_MISSING", `${pageId}; A required fixed-layout image is unavailable. Existing output is retained.`)
