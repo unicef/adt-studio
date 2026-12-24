@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { Eye, EyeOff } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RailThumb } from "./RailThumb"
-import { splitMatch, type RailEntry } from "./railModel"
+import { isAmber, splitMatch, type RailEntry } from "./railModel"
 
 /** Stage ink / tint (left-rail design §2.10): ink 78 % to black (dark 62 % to white), tint 8 % (dark 18 %). */
 export const RAIL_INK = "text-[color-mix(in_oklab,var(--rail-hex)_78%,black)] dark:text-[color-mix(in_oklab,var(--rail-hex)_62%,white)]"
@@ -85,7 +85,7 @@ export function RailCaption({ entry, mini }: { entry: RailEntry; mini: boolean }
 /** A ★: thumbnail, name line (name · flags · edited dot · count), state words or text, text (§3.1). */
 export function RailRow({ entry, selected, focused, needle, stateWord, name, setsize, posinset, shotWidth, onClick }: RailItemProps) {
   const hasThumb = entry.kind === "page" || !!entry.quiz || !!entry.thumb
-  const amber = entry.state === "failed" || entry.state === "stale"
+  const amber = isAmber(entry.state)
   return (
     <div
       role="option"

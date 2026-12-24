@@ -96,7 +96,9 @@ export function StoryboardRail({
       let state: RailState | undefined
       if (rebuild.rebuilding.has(page.pageId)) state = "running"
       else if (buildingState(page, storyboardRunning && !skippedPageIds.has(page.pageId))) state = "running"
-      else if (failedIds.has(page.pageId)) state = "failed"
+      // What the page itself says (`UnbuiltPage`, or the notice over the version it kept).
+      else if (!page.isDiscarded && skippedPageIds.has(page.pageId)) state = "skipped"
+      else if (failedIds.has(page.pageId) || (!page.hasRendering && !page.isDiscarded && page.sections.length > 0)) state = "failed"
       else if (outdatedPageIds.has(page.pageId)) state = "stale"
       state = sim?.get(page.pageId) ?? state
       const activity = page.sections.some((section) => section.isActivity && !section.isPruned)

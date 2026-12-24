@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual"
 import { prefersReducedMotion } from "@/lib/utils"
-import { typeAheadIndex, type RailEntry } from "./railModel"
+import { isAmber, typeAheadIndex, type RailEntry } from "./railModel"
 
 export type RailListLayout = "rows" | "strip" | "grid"
 
@@ -203,7 +203,7 @@ export function RailList({
     if (!track || entries.length < 2) return []
     const out: { index: number; kind: "amber" | "selected" }[] = []
     entries.forEach((entry, index) => {
-      if (entry.state === "failed" || entry.state === "stale") out.push({ index, kind: "amber" })
+      if (isAmber(entry.state)) out.push({ index, kind: "amber" })
     })
     if (selectedIndex >= 0) out.push({ index: selectedIndex, kind: "selected" })
     return out

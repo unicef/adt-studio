@@ -1,8 +1,8 @@
 import { useParams } from "@tanstack/react-router"
-import { AlertTriangle, Check, Eye, HelpCircle, Loader2, RefreshCw } from "lucide-react"
+import { AlertTriangle, Check, Eye, HelpCircle, Loader2, RefreshCw, SkipForward } from "lucide-react"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { cn } from "@/lib/utils"
-import type { RailEntry } from "./railModel"
+import { isAmber, type RailEntry } from "./railModel"
 import { STRIP_THUMB_FIT } from "./railSizes"
 
 /** Amber of the neighbour designs: `#f59e0b` disc in light, `#fbbf24` in dark. */
@@ -43,6 +43,8 @@ export function RailMark({ entry }: { entry: RailEntry }) {
         </>
       ) : state === "failed" ? (
         <AlertTriangle className="size-2.5" strokeWidth={2.75} />
+      ) : state === "skipped" ? (
+        <SkipForward className="size-2.5" strokeWidth={2.75} />
       ) : (
         <RefreshCw className="size-2.5" strokeWidth={2.75} />
       )}
@@ -79,7 +81,7 @@ export function RailThumb({ entry, shotWidth, strip, className }: { entry: RailE
   const thumb = entry.thumb
   const waiting = entry.state === "waiting"
   const running = entry.state === "running"
-  const amber = entry.state === "failed" || entry.state === "stale"
+  const amber = isAmber(entry.state)
   return (
     <span
       className={cn(

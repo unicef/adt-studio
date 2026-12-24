@@ -15,6 +15,8 @@ export function useRailWords(storyboard: boolean) {
           return t`Waiting`
         case "failed":
           return storyboard ? t`Not built` : t`Failed`
+        case "skipped":
+          return t`Skipped`
         case "stale":
           return t`Out of date`
         default:

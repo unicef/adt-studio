@@ -2,7 +2,10 @@ import type { ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
 
 /** One state per row, the first that applies in this order (left-rail design §2.2). */
-export type RailState = "running" | "waiting" | "failed" | "stale"
+export type RailState = "running" | "waiting" | "failed" | "skipped" | "stale"
+
+/** The states that ask the person to do something: amber in the list, its card and its scroll marks. */
+export const isAmber = (state: RailState | undefined): boolean => state === "failed" || state === "skipped" || state === "stale"
 
 export type RailThumbSource =
   | { pageId: string; sectionIndex: number | null; cacheKey?: string | number | null; layered?: boolean }

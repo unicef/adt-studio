@@ -4,7 +4,7 @@ import { useParams } from "@tanstack/react-router"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { cn } from "@/lib/utils"
 import { AMBER_TEXT, RAIL_INK } from "./RailRow"
-import type { RailEntry } from "./railModel"
+import { isAmber, type RailEntry } from "./railModel"
 import { shotWidthFor } from "./railSizes"
 
 function cardWidth(viewport: number): number {
@@ -47,7 +47,7 @@ export function RailPreviewCard({
   }, [entry.key])
   const top = Math.max(8, Math.min(anchor.top - 8, viewport.height - height - 8))
   const left = Math.min(anchor.right + 12, viewport.width - width - 8)
-  const amber = entry.state === "failed" || entry.state === "stale"
+  const amber = isAmber(entry.state)
 
   const thumb = entry.thumb && "pageId" in entry.thumb ? entry.thumb : null
   return createPortal(
