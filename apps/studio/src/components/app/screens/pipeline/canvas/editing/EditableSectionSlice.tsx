@@ -50,7 +50,7 @@ export function EditableSectionSlice({
     editing.sourceOverride(sectionIndex) ??
     page.data?.rendering?.sections.find((candidate) => candidate.sectionIndex === sectionIndex)?.html
   const selected = editing.selection?.sectionIndex === sectionIndex ? editing.selection.dataId : null
-  const { registerFrame, select, recordEdit, draftHtml, restoreDraft } = editing
+  const { registerFrame, select, focusSection, recordEdit, draftHtml, restoreDraft } = editing
   const draft = draftHtml(sectionIndex)
   const nodes = (editing.sectionTree as SectioningData | null)?.sections[sectionIndex]?.nodes
   const hiddenIds = useMemo(() => (nodes ? collectPrunedLeafIds(nodes) : []), [nodes])
@@ -133,7 +133,8 @@ export function EditableSectionSlice({
           prunedDataIds={hiddenIds}
           changedElements={changed}
           onSelectElement={(dataId, _rect, tagName) =>
-            select(dataId ? { sectionIndex, dataId, tagName } : null)
+            // A click beside the content picks the section itself.
+            dataId ? select({ sectionIndex, dataId, tagName }) : focusSection(sectionIndex)
           }
           onTextInput={(_dataId, fullHtml) => {
             beforeTyping.current ??= { html: draft }

@@ -11,14 +11,17 @@ import type { PageRebuild } from "@/components/app/screens/pipeline/runs/usePage
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { scrollBehavior } from "@/lib/utils"
 import { useCanvasEditing } from "../editing/CanvasEditing"
-import { currentSectionIndex, hasCustomActivity, withPendingPrune } from "../editing/sectioningDraft"
+import { currentSectionIndex, hasCustomActivity, isCustomActivity, withPendingPrune } from "../editing/sectioningDraft"
 import { AI_EDIT_KIND, AI_IMAGE_KIND, createdSectionIndexOf, finishedTasks, isGenerating, isRunning, staleTaskIds } from "./generateActivity"
 import { useAiFailure } from "./useAiFailure"
 import { RebuildPageDialog } from "./RebuildPageDialog"
+import { SectionActionDialog } from "./SectionActionDialog"
+import { useSectionActions, type MergeTarget, type SectionWork } from "./useSectionActions"
+import { useOpenHumanPanel } from "@/components/app/screens/pipeline/shared/rightPanelTab"
 
 export interface CompletionBanner {
   taskId: string
-  kind: "activity" | "image"
+  kind: "activity" | "image" | "duplicated"
   targetSectionIndex?: number
 }
 
@@ -46,6 +49,23 @@ interface StoryboardToolsValue {
   rebuilding: boolean
   rebuildBlocked: string | null
   openRebuild: () => void
+  /** The one section being rebuilt, when it isn't the whole page. */
+  rebuildingSection: number | null
+  /** The current section's own rebuild, asked for in the panel on the right. */
+  sectionRebuildBlocked: string | null
+  sectionRebuildOpen: boolean
+  /** The section is built by the AI, which takes instructions. */
+  sectionTakesInstruction: boolean
+  openSectionRebuild: () => void
+  closeSectionRebuild: () => void
+  rebuildSection: (instruction?: string) => void
+  /** Merge, duplicate and delete. They write at once, so the page must have no unsaved change. */
+  sectionActionsBlocked: string | null
+  sectionWork: SectionWork | null
+  mergeTargets: MergeTarget[]
+  askMerge: (target: MergeTarget) => void
+  askDelete: () => void
+  duplicateSection: () => void
   banner: CompletionBanner | null
   dismissBanner: () => void
   error: string | null
@@ -72,14 +92,20 @@ function defaultHtmlHeight(): number {
 export function StoryboardToolsProvider({
   label,
   page,
+  pages,
   storyboardRunning,
   rebuild,
+  onShowPanel,
   children,
 }: {
   label: string
   page: PipelinePage | null
+  /** The book's pages, in order: a section at the edge of its page can join the page beside it. */
+  pages: PipelinePage[]
   storyboardRunning: boolean
   rebuild: PageRebuild
+  /** Brings the panel on the right back when the canvas put it away. */
+  onShowPanel?: () => void
   children: ReactNode
 }) {
   const { t } = useLingui()
@@ -113,16 +139,47 @@ export function StoryboardToolsProvider({
   const rebuilding = !!pageId && rebuild.rebuilding.has(pageId)
   const pageNumber = page?.pageNumber ?? 0
 
+  const rebuildingSection = (rebuilding && pageId ? rebuild.rebuildingSections?.get(pageId) : undefined) ?? null
+  const openHuman = useOpenHumanPanel()
+  const [sectionRebuildOpen, setSectionRebuildOpen] = useState(false)
+  useEffect(() => setSectionRebuildOpen(false), [pageId, currentIndex])
+
   let rebuildBlocked: string | null = null
   if (!page?.hasRendering) rebuildBlocked = t`Available once this page is built`
   else if (page.isDiscarded) rebuildBlocked = t`It is left out of the book.`
-  else if (rebuilding) rebuildBlocked = t`Rebuilding page ${pageNumber}…`
+  else if (rebuilding) rebuildBlocked = rebuildingSection === null ? t`Rebuilding page ${pageNumber}…` : t`Rebuilding section ${rebuildingSection + 1}…`
   else if (rebuild.disabledReason) rebuildBlocked = rebuild.disabledReason
   else if (generating) rebuildBlocked = t`Wait for the activity to finish generating`
   else if (editing.lockReason) rebuildBlocked = editing.lockReason
   else if (editing.dirty || editing.saving) rebuildBlocked = t`Save or discard your changes first`
+  let sectionRebuildBlocked = current ? rebuildBlocked : t`This page has no sections yet`
+  if (!sectionRebuildBlocked && current?.isPruned) sectionRebuildBlocked = t`It is left out of the book.`
+  else if (!sectionRebuildBlocked && isCustomActivity(current?.sectionType)) sectionRebuildBlocked = t`This is a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
   // The renderer builds from the sections, which don't hold a custom activity's script (develop's guard).
-  else if (hasCustomActivity(page)) rebuildBlocked = t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
+  if (!rebuildBlocked && page && hasCustomActivity(page)) rebuildBlocked = t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
+
+  let sectionActionsBlocked: string | null = null
+  if (!current) sectionActionsBlocked = t`This page has no sections yet`
+  else if (storyboardRunning) sectionActionsBlocked = t`Wait for the storyboard to finish building`
+  else if (generating) sectionActionsBlocked = t`Wait for the activity to finish generating`
+  else if (editing.lockReason) sectionActionsBlocked = editing.lockReason
+  else if (editing.dirty || editing.saving) sectionActionsBlocked = t`Save or discard your changes first`
+  const clearNews = useCallback(() => {
+    setBanner(null)
+    setError(null)
+  }, [])
+  const tellDuplicated = useCallback(() => setBanner({ taskId: "duplicated", kind: "duplicated" }), [])
+  const actions = useSectionActions({
+    label,
+    page,
+    pages,
+    current,
+    blocked: sectionActionsBlocked,
+    rebuild,
+    onStart: clearNews,
+    onError: setError,
+    onDuplicated: tellDuplicated,
+  })
 
   // Before the news of the page is read: work that ended while another page was open is told when this one opens.
   useEffect(() => {
@@ -192,6 +249,26 @@ export function StoryboardToolsProvider({
     [focusSection],
   )
 
+  const byAI = useCallback((types: string[]) => !isFixedLayoutConfig(config?.merged) && pageIsBuiltByAI(config?.merged, types), [config?.merged])
+  const sectionTakesInstruction = !!current && byAI([current.sectionType])
+  const openSectionRebuild = useCallback(() => {
+    if (currentIndex === null) return
+    // The section's own controls show when none of its elements is picked.
+    focusSection(currentIndex)
+    onShowPanel?.()
+    openHuman()
+    setSectionRebuildOpen(true)
+  }, [currentIndex, focusSection, onShowPanel, openHuman])
+  const { rebuild: startRebuild } = rebuild
+  const rebuildSection = useCallback(
+    (instruction?: string) => {
+      if (!pageId || currentIndex === null || sectionRebuildBlocked) return
+      setSectionRebuildOpen(false)
+      startRebuild([pageId], instruction, currentIndex)
+    },
+    [pageId, currentIndex, sectionRebuildBlocked, startRebuild],
+  )
+
   const value = useMemo<StoryboardToolsValue>(
     () => ({
       label,
@@ -214,6 +291,19 @@ export function StoryboardToolsProvider({
       rebuilding,
       rebuildBlocked,
       openRebuild: () => pageId && setToRebuild({ pageId, pageNumber }),
+      rebuildingSection,
+      sectionRebuildBlocked,
+      sectionRebuildOpen,
+      sectionTakesInstruction,
+      openSectionRebuild,
+      closeSectionRebuild: () => setSectionRebuildOpen(false),
+      rebuildSection,
+      sectionActionsBlocked,
+      sectionWork: actions.work,
+      mergeTargets: actions.mergeTargets,
+      askMerge: actions.askMerge,
+      askDelete: actions.askDelete,
+      duplicateSection: actions.duplicate,
       banner,
       dismissBanner: () => setBanner(null),
       error,
@@ -222,7 +312,7 @@ export function StoryboardToolsProvider({
       view,
       highlighted,
     }),
-    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, aiEditing, imageGenerating, reportImageFailure, rebuilding, rebuildBlocked, pageId, pageNumber, banner, error, view, highlighted],
+    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, aiEditing, imageGenerating, reportImageFailure, rebuilding, rebuildBlocked, pageId, pageNumber, rebuildingSection, sectionRebuildBlocked, sectionRebuildOpen, sectionTakesInstruction, openSectionRebuild, rebuildSection, sectionActionsBlocked, actions, banner, error, view, highlighted],
   )
 
   return (
@@ -239,7 +329,7 @@ export function StoryboardToolsProvider({
       {toRebuild && toRebuild.pageId === pageId && (
         <RebuildPageDialog
           pageNumber={toRebuild.pageNumber}
-          takesInstruction={!isFixedLayoutConfig(config?.merged) && pageIsBuiltByAI(config?.merged, sections.filter((section) => !section.isPruned).map((section) => section.sectionType))}
+          takesInstruction={byAI(sections.filter((section) => !section.isPruned).map((section) => section.sectionType))}
           blocked={rebuildBlocked}
           onRebuild={(instruction) => {
             setToRebuild(null)
@@ -248,6 +338,7 @@ export function StoryboardToolsProvider({
           onClose={() => setToRebuild(null)}
         />
       )}
+      {actions.asking && <SectionActionDialog {...actions.asking} blocked={sectionActionsBlocked} onClose={actions.cancel} />}
     </StoryboardToolsContext>
   )
 }

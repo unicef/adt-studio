@@ -12,6 +12,7 @@ import {
   type RenderedSections,
   type SectioningTree,
   withLeavesHidden,
+  withSectionType,
 } from "./sectioningDraft"
 
 function tree(pruned: boolean[], types: string[] = []): SectioningTree {
@@ -162,5 +163,15 @@ describe("withLeavesHidden", () => {
   it("shows one piece of a hidden group and leaves the others hidden", () => {
     const tree = base([{ nodeId: "g", isPruned: true, children: [leaf("a"), leaf("b")] }, leaf("c", true)])
     expect(hiddenIn(withLeavesHidden(tree, 0, new Set(["a"]), false))).toEqual(["b", "c"])
+  })
+})
+
+describe("withSectionType", () => {
+  it("is a change that leaves the built page behind, until the type is put back", () => {
+    const saved = tree([false, false])
+    const next = withSectionType(saved, 1, "boxed_text")
+    expect(sectioningChanged(saved, next)).toBe(true)
+    expect(planRerender(saved, next, rendered([0, 1]), true)).toEqual({ rerender: [], renderingInSync: false })
+    expect(sectioningChanged(saved, withSectionType(next, 1, "text_only"))).toBe(false)
   })
 })

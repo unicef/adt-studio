@@ -10,7 +10,7 @@ export function GenerateActivityStatus() {
   const { t } = useLingui()
   const tools = useStoryboardTools()
   if (!tools) return null
-  const { page, generating, aiEditing, imageGenerating, rebuilding, banner, error, dismissBanner, dismissError, view } = tools
+  const { page, generating, aiEditing, imageGenerating, rebuilding, rebuildingSection, sectionWork, banner, error, dismissBanner, dismissError, view } = tools
   const pageNumber = page?.pageNumber ?? 0
   const target = banner?.targetSectionIndex
 
@@ -20,7 +20,7 @@ export function GenerateActivityStatus() {
         aria-hidden
         className={cn(
           "absolute inset-0 z-[8] bg-background/50 backdrop-blur-[1px] transition-opacity duration-300 motion-reduce:transition-none",
-          generating || aiEditing || imageGenerating || (rebuilding && page?.hasRendering) ? "opacity-100" : "pointer-events-none opacity-0",
+          generating || aiEditing || imageGenerating || sectionWork || (rebuilding && page?.hasRendering) ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
       {/* Under the canvas notice, which stays while the page is written. */}
@@ -45,7 +45,15 @@ export function GenerateActivityStatus() {
         {rebuilding && page?.hasRendering && (
           <div className={cn(card, "bg-card/95 pr-3.5")}>
             <Loader2 className="size-3.5 animate-spin text-violet-600 motion-reduce:animate-none dark:text-violet-400" />
-            <span className="font-medium">{t`Rebuilding page ${pageNumber}…`}</span>
+            <span className="font-medium">{rebuildingSection === null ? t`Rebuilding page ${pageNumber}…` : t`Rebuilding section ${rebuildingSection + 1}…`}</span>
+          </div>
+        )}
+        {sectionWork && !rebuilding && (
+          <div className={cn(card, "bg-card/95 pr-3.5")}>
+            <Loader2 className="size-3.5 animate-spin text-violet-600 motion-reduce:animate-none dark:text-violet-400" />
+            <span className="font-medium">
+              {sectionWork === "merge" ? t`Merging the sections…` : sectionWork === "duplicate" ? t`Duplicating the section…` : t`Deleting the section…`}
+            </span>
           </div>
         )}
         {error && (
@@ -70,7 +78,7 @@ export function GenerateActivityStatus() {
               <Check className="size-3" />
             </span>
             <span className="font-medium">
-              {banner.kind === "image" ? t`Image generated` : <Trans>Activity created on this page</Trans>}
+              {banner.kind === "duplicated" ? t`Duplicated. Images keep their audio.` : banner.kind === "image" ? t`Image generated` : <Trans>Activity created on this page</Trans>}
             </span>
             {target !== undefined && (
               <button

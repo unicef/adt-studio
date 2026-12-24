@@ -12,6 +12,7 @@ import { setRightPanelTab, useRightPanelTab, type RightTab } from "@/components/
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types"
 import { AiEditPanel, aiPanelAvailable, type AiEditPanelProps } from "./AiEditPanel"
 import { HumanEmpty } from "./HumanEmpty"
+import { SectionPanel } from "./SectionPanel"
 
 export interface RightPanelProps {
   label: string
@@ -116,7 +117,7 @@ export function RightPanel({ label, viewport, editingEnabled, ai, hidden = false
           </div>
 
           <div {...(both ? tabPanelProps(idBase, "edit") : {})} className={cn(bodyClassName, active === "edit" ? "flex" : "hidden")}>
-            {!selection && <HumanEmpty />}
+            {!selection && <SectionPanel label={label} fallback={<HumanEmpty />} />}
             <div
               className={cn(
                 "flex min-h-0 flex-1 [&>*]:w-full [&>*>div]:w-full [&>*>div]:border-l-0 [&>*>div]:bg-transparent",

@@ -8,7 +8,7 @@ import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-ke
 import { pageQueryOptions, usePage } from "@/hooks/use-pages"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { knownErrorMessage } from "@/lib/sectioning-error"
-import { nextPendingSectioning, sectioningChanged, withLeavesHidden, type SectioningTree } from "./sectioningDraft"
+import { nextPendingSectioning, sectioningChanged, withLeavesHidden, withSectionType, type SectioningTree } from "./sectioningDraft"
 import { buildStoryboardSave, hasChanges, type PendingChanges, type SaveVersions } from "./storyboardSave"
 
 export interface CanvasSelection {
@@ -45,6 +45,7 @@ interface CanvasEditingValue {
   hideLeaves: (sectionIndex: number, ids: ReadonlySet<string>, hidden: boolean) => void
   togglePruned: (sectionIndex: number) => void
   updateSectioning: (updater: (tree: SectioningTree) => SectioningTree) => void
+  setSectionType: (sectionIndex: number, sectionType: string) => void
   /** The section keeps the printed page's layout: the style controls don't apply to it. */
   fixedLayout: (sectionIndex: number) => boolean
   dirty: boolean
@@ -88,6 +89,7 @@ const DISABLED: CanvasEditingValue = {
   hideLeaves: () => {},
   togglePruned: () => {},
   updateSectioning: () => {},
+  setSectionType: () => {},
   fixedLayout: () => false,
   dirty: false,
   saving: false,
@@ -400,6 +402,16 @@ export function CanvasEditingProvider({
           if (!base) return pending
           const next = updater(base)
           return next === base ? pending : next
+        })
+      },
+      setSectionType: (sectionIndex, sectionType) => {
+        if (locked || saving) return
+        startEdit()
+        setPendingSectioning((pending) => {
+          const base = pending ?? savedSectioning
+          if (!base) return pending
+          const next = withSectionType(base, sectionIndex, sectionType)
+          return sectioningChanged(savedSectioning, next) ? next : null
         })
       },
       dirty,

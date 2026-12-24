@@ -3217,6 +3217,9 @@ msgstr "Mbahet një version i prerë"
 msgid "A cropped version of this image is used instead."
 msgstr "Në vend të saj përdoret një version i prerë i këtij imazhi."
 
+msgid "A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead."
+msgstr "Një aktivitet i personalizuar do ta humbte skriptin dhe nuk do t'i kontrollonte më përgjigjet. Për ta ruajtur, ndryshoje te Burimi HTML."
+
 msgid "a diagram, chart or map"
 msgstr "një diagram, grafik ose hartë"
 
@@ -4046,6 +4049,9 @@ msgstr "Shto në libër"
 msgid "Add to the page"
 msgstr "Shto në faqe"
 
+msgid "Add to this page"
+msgstr "Shto në këtë faqe"
+
 msgid "Add to your book"
 msgstr "Shto në librin tënd"
 
@@ -4802,6 +4808,9 @@ msgstr "Një aktivitet ku nxënësit i vendosin elementet në rendin e duhur."
 
 msgid "An activity where the learner underlines one or more words, phrases, or sentences directly in the text."
 msgstr "Një aktivitet ku nxënësi nënvizon një ose më shumë fjalë, fraza ose fjali drejtpërdrejt në tekst."
+
+msgid "An activity…"
+msgstr "Një aktivitet…"
 
 msgid "An added output · just finished"
 msgstr "Një rezultat i shtuar · sapo përfundoi"
@@ -5848,6 +5857,9 @@ msgstr "Kufij"
 msgid "Both"
 msgstr "Të dyja"
 
+msgid "Both pages are rebuilt"
+msgstr "Të dyja faqet rindërtohen"
+
 msgid "Both pages lose their rendering and will be re-rendered automatically."
 msgstr "Të dyja faqet humbin renderimin e tyre dhe do të ri-renderizohen automatikisht."
 
@@ -5943,9 +5955,6 @@ msgstr "Commit-i i ndërtimit"
 
 msgid "Build glossary"
 msgstr "Krijo glosarin"
-
-msgid "Build it again from its sections"
-msgstr "Ndërtoje sërish nga seksionet e saj"
 
 msgid "Build one set of variants on the shared step parts, apply everywhere."
 msgstr "Ndërto një set variantesh mbi pjesët e përbashkëta të hapave, apliko kudo."
@@ -7723,9 +7732,6 @@ msgstr "Mbulim"
 msgid "Covered"
 msgstr "Mbuluar"
 
-msgid "Create"
-msgstr "Krijo"
-
 msgid "Create a free account first"
 msgstr "Krijo një llogari falas së pari"
 
@@ -8222,6 +8228,12 @@ msgstr "Fshi kuizin"
 msgid "Delete section"
 msgstr "Fshi seksionin"
 
+msgid "Delete section {number}?"
+msgstr "Të fshihet seksioni {number}?"
+
+msgid "Delete section…"
+msgstr "Fshi seksionin…"
+
 msgid "Delete step"
 msgstr "Fshi hapin"
 
@@ -8246,6 +8258,9 @@ msgstr "Fshi videon"
 msgid "Delete video from book"
 msgstr "Fshi videon nga libri"
 
+msgid "Deleting the section…"
+msgstr "Po fshihet seksioni…"
+
 msgid "Deleting..."
 msgstr "Po fshihet..."
 
@@ -8264,8 +8279,8 @@ msgstr "Përshkruaj"
 msgid "Describe again"
 msgstr "Përshkruaj sërish"
 
-msgid "Describe it and an agent adds it to this page"
-msgstr "Përshkruaje dhe një agjent e shton në këtë faqe"
+msgid "Describe it and an agent adds it"
+msgstr "Përshkruaje dhe një agjent e shton"
 
 msgid "Describe pictures"
 msgstr "Përshkruaj figurat"
@@ -8662,6 +8677,9 @@ msgstr "Listë me zgjedhje"
 msgid "Duplicate"
 msgstr "Dupliko"
 
+msgid "Duplicate failed"
+msgstr "Dyfishimi dështoi"
+
 msgid "Duplicate section"
 msgstr "Dyfisho seksionin"
 
@@ -8676,6 +8694,12 @@ msgstr "dyfisho këtë seksion"
 
 msgid "Duplicate…"
 msgstr "Dyfisho…"
+
+msgid "Duplicated. Images keep their audio."
+msgstr "U dyfishua. Imazhet e ruajnë audion."
+
+msgid "Duplicating the section…"
+msgstr "Po dyfishohet seksioni…"
 
 msgid "Duration"
 msgstr "Kohëzgjatje"
@@ -9068,9 +9092,6 @@ msgstr "Redakto faqet e përbashkëta"
 
 msgid "Edit text and roles"
 msgstr "Redakto tekstin dhe rolet"
-
-msgid "Edit the markup of section {sectionNumber}"
-msgstr "Redakto markup-in e seksionit {sectionNumber}"
 
 msgid "Edit the selected item"
 msgstr "Ndrysho elementin e zgjedhur"
@@ -10449,6 +10470,9 @@ msgstr "për"
 msgid "For {0}, we recommend {1}."
 msgstr "Për {0}, rekomandojmë {1}."
 
+msgid "For example: leave more room to write under each question"
+msgstr "Për shembull: lër më shumë vend për të shkruar nën çdo pyetje"
+
 msgid "For example: put the picture beside the text"
 msgstr "Për shembull: vendose figurën pranë tekstit"
 
@@ -10647,9 +10671,6 @@ msgstr "Gjenero aktivitet"
 
 msgid "Generate again"
 msgstr "Do të rigjenerohet"
-
-msgid "Generate an activity…"
-msgstr "Gjenero një aktivitet…"
 
 msgid "Generate an open-ended reflection question about this page."
 msgstr "Gjenero një pyetje reflektimi me përgjigje të hapur për këtë faqe."
@@ -12136,6 +12157,9 @@ msgstr "Udhëzimi për t'u përdorur"
 msgid "Instructions"
 msgstr "Udhëzimet"
 
+msgid "Instructions are optional."
+msgstr "Udhëzimet janë opsionale."
+
 msgid "Instructions for the AI (optional)"
 msgstr "Udhëzime për IA-në (opsionale)"
 
@@ -12271,6 +12295,9 @@ msgstr "Nuk ka shtresë teksti, ndaj teksti i saj u lexua nga figura e faqes. Fu
 
 msgid "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
 msgstr "Ndërtohet sërish nga seksionet e saj dhe zëvendëson ndryshimet e bëra me dorë në faqe. Versioni i tanishëm mbetet në listën e versioneve."
+
+msgid "It is laid out again from its content. Changes you made to its look are replaced."
+msgstr "Paraqitet përsëri nga përmbajtja e vet. Ndryshimet që i ke bërë pamjes zëvendësohen."
 
 msgid "It is left out of the book."
 msgstr "Lihet jashtë librit."
@@ -13924,6 +13951,18 @@ msgstr "Bashko faqet {0} dhe {1} në një faqe të përbashkët"
 msgid "Merge part"
 msgstr "Bashko pjesën"
 
+msgid "Merge section {number} with section {otherNumber}?"
+msgstr "Të bashkohet seksioni {number} me seksionin {otherNumber}?"
+
+msgid "Merge section {number} with the first section of page {otherPage}?"
+msgstr "Të bashkohet seksioni {number} me seksionin e parë të faqes {otherPage}?"
+
+msgid "Merge section {number} with the last section of page {otherPage}?"
+msgstr "Të bashkohet seksioni {number} me seksionin e fundit të faqes {otherPage}?"
+
+msgid "Merge sections"
+msgstr "Bashko seksionet"
+
 msgid "Merge them back"
 msgstr "Bashkojini përsëri"
 
@@ -13935,6 +13974,12 @@ msgstr "bashkoni këtë seksion me seksionin e fundit të faqes së mëparshme"
 
 msgid "Merge with first section of next page"
 msgstr "Bashko me seksionin e parë të faqes tjetër"
+
+msgid "Merge with first section of page {otherPage}"
+msgstr "Bashko me seksionin e parë të faqes {otherPage}"
+
+msgid "Merge with last section of page {otherPage}"
+msgstr "Bashko me seksionin e fundit të faqes {otherPage}"
 
 msgid "Merge with last section of previous page"
 msgstr "Bashko me seksionin e fundit të faqes së mëparshme"
@@ -13971,6 +14016,9 @@ msgstr "Të bashkuara {left}–{right}"
 
 msgid "Merging spreads…"
 msgstr "Duke bashkuar fletët e dyfishta…"
+
+msgid "Merging the sections…"
+msgstr "Po bashkohen seksionet…"
 
 msgid "Merging…"
 msgstr "Po bashkohet…"
@@ -16831,6 +16879,9 @@ msgstr "Ose"
 msgid "or <0>choose a file</0>"
 msgstr "ose <0>zgjidhni një skedar</0>"
 
+msgid "Or click text or an image on the page."
+msgstr "Ose kliko një tekst a një imazh në faqe."
+
 msgid "or click to browse — TTF, OTF, WOFF, WOFF2 (max 15 MB)"
 msgstr "ose kliko për të shfletuar — TTF, OTF, WOFF, WOFF2 (maks. 15 MB)"
 
@@ -17389,6 +17440,9 @@ msgstr "Ndryshimet e faqes u ruajtën si version i ri."
 
 msgid "Page check"
 msgstr "Kontrolli i faqeve"
+
+msgid "Page colours"
+msgstr "Ngjyrat e faqes"
 
 msgid "Page coverage"
 msgstr "Mbulimi i faqeve"
@@ -19708,6 +19762,9 @@ msgstr "Rindërto faqen"
 msgid "Rebuild page {pageNumber}?"
 msgstr "Të rindërtohet faqja {pageNumber}?"
 
+msgid "Rebuild section {sectionNumber}"
+msgstr "Rindërto seksionin {sectionNumber}"
+
 msgid "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 msgstr "Rindërto {count} faqet e vjetëruara dhe lëri të tjerat të storyboard siç janë"
 
@@ -19720,14 +19777,24 @@ msgstr "Rindërto hapat nga përmbajtja aktuale e faqes"
 msgid "Rebuild this page…"
 msgstr "Rindërto këtë faqe…"
 
+msgid "Rebuild this section…"
+msgstr "Rindërto këtë seksion…"
+
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Të rindërtohet kjo veprimtari hap pas hapi nga faqja? Çdo ndryshim manual te hapat, përgjigjet ose reagimet do të zëvendësohet."
 
 msgid "Rebuilding page {pageNumber}…"
 msgstr "Po rindërtohet faqja {pageNumber}…"
 
+#. placeholder {0}: rebuildingSection + 1
+msgid "Rebuilding section {0}…"
+msgstr "Po rindërtohet seksioni {0}…"
+
 msgid "Rebuilding the pages failed."
 msgstr "Rindërtimi i faqeve dështoi."
+
+msgid "Rebuilding the section failed."
+msgstr "Rindërtimi i seksionit dështoi."
 
 msgid "Rebuilding this page"
 msgstr "Po rindërtohet kjo faqe"
@@ -21496,6 +21563,9 @@ msgstr "Seksioni {0} · {1}"
 msgid "Section {0} (pruned)"
 msgstr "Seksioni {0} (i shkurtuar)"
 
+msgid "Section {activity} is an activity. Its layout and answers may change."
+msgstr "Seksioni {activity} është aktivitet. Paraqitja dhe përgjigjet e tij mund të ndryshojnë."
+
 msgid "Section {number}"
 msgstr "Seksioni {number}"
 
@@ -21505,8 +21575,14 @@ msgstr "Seksioni {number} · {count} në pritje"
 msgid "Section {number} · {type}"
 msgstr "Seksioni {number} · {type}"
 
+msgid "Section {number}, activity"
+msgstr "Seksioni {number}, aktivitet"
+
 msgid "Section {position}"
 msgstr "Seksioni {position}"
+
+msgid "Section {sectionNumber}"
+msgstr "Seksioni {sectionNumber}"
 
 msgid "Section {sectionNumber} stays out of the book"
 msgstr "Seksioni {sectionNumber} mbetet jashtë librit"
@@ -21655,6 +21731,9 @@ msgstr "Seksionet janë ato që lexuesi shfleton — çdo hap i mëvonshëm ia b
 
 msgid "Sections of one page are split apart in the reading order."
 msgstr "Seksionet e një faqeje janë të ndara në rendin e leximit."
+
+msgid "Sections of this page"
+msgstr "Seksionet e kësaj faqeje"
 
 msgid "Sections show up in the left rail as each page is structured."
 msgstr "Seksionet shfaqen në kolonën e majtë sapo strukturohet secila faqe."
@@ -24353,6 +24432,9 @@ msgstr "AI i mban fjalët e tua dhe gjen më shumë. Mund t'i redaktosh të gjit
 msgid "The AI key was rejected"
 msgstr "Çelësi i AI u refuzua"
 
+msgid "The AI lays it out again. Changes you made to its look are replaced."
+msgstr "IA e paraqet përsëri. Ndryshimet që i ke bërë pamjes zëvendësohen."
+
 msgid "The AI looks at each left-out picture on its page and says whether a reader would miss it. It only suggests: nothing in the book changes until you choose."
 msgstr "AI shikon çdo figurë të lënë jashtë në faqen e saj dhe thotë nëse lexuesi do ta humbiste. Vetëm sugjeron: asgjë në libër nuk ndryshon derisa të zgjedhësh ti."
 
@@ -25108,6 +25190,12 @@ msgstr "Pamja e faqes mbetet dhe AI e shkruan tekstin e saj përsëri sipër, q�
 msgid "The page points to a file outside the archive."
 msgstr "Faqja tregon drejt një skedari jashtë arkivit."
 
+msgid "The page still shows the old type. Rebuild this section to see the new one."
+msgstr "Faqja ende e tregon llojin e vjetër. Rindërto këtë seksion për ta parë të riun."
+
+msgid "The page still shows the old type. Save, then rebuild this section to see the new one."
+msgstr "Faqja ende e tregon llojin e vjetër. Ruaj, pastaj rindërto këtë seksion për ta parë të riun."
+
 msgid "The page templates Storyboard fills in."
 msgstr "Shabllonet e faqeve që plotëson Storyboard."
 
@@ -25397,6 +25485,9 @@ msgstr "Zgjedhjet e ekranit që ekipi ende nuk i ka vendosur. Kalo kursorin mbi 
 
 msgid "the second half"
 msgstr "gjysma e dytë"
+
+msgid "The section on page {otherPage} is an activity. Its layout and answers may change."
+msgstr "Seksioni në faqen {otherPage} është aktivitet. Paraqitja dhe përgjigjet e tij mund të ndryshojnë."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "Seksioni u ndryshua pas konvertimit — përdor «Rindërto nga faqja» për të rifreskuar hapat."
@@ -25794,6 +25885,18 @@ msgstr "Janë në një gjuhë ose zë tjetër. Zgjidhe, pastaj përgjigju në li
 msgid "They are on many pages."
 msgstr "Ato janë në shumë faqe."
 
+msgid "They become one section, and both pages are rebuilt. This action cannot be undone."
+msgstr "Ato bëhen një seksion i vetëm dhe të dyja faqet rindërtohen. Ky veprim nuk mund të zhbëhet."
+
+msgid "They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them. This action cannot be undone."
+msgstr "Ato bëhen një seksion i vetëm dhe të dyja faqet e humbin paraqitjen. Pa një ofrues të IA-së, ekzekuto përsëri Storyboard për t'i ndërtuar. Ky veprim nuk mund të zhbëhet."
+
+msgid "They become one section, and the page is rebuilt with it. This action cannot be undone."
+msgstr "Ato bëhen një seksion i vetëm dhe faqja rindërtohet me të. Ky veprim nuk mund të zhbëhet."
+
+msgid "They become one section. Without an AI provider, run Storyboard again to lay it out as one. This action cannot be undone."
+msgstr "Ato bëhen një seksion i vetëm. Pa një ofrues të IA-së, ekzekuto përsëri Storyboard për ta paraqitur si një. Ky veprim nuk mund të zhbëhet."
+
 msgid "They become the editable source"
 msgstr "Ato bëhen burimi i redaktueshëm"
 
@@ -25817,6 +25920,9 @@ msgstr "Ato përkthejnë dhe lexojnë me zë gjithçka tjetër."
 
 msgid "Thinking…"
 msgstr "Duke menduar…"
+
+msgid "This action cannot be undone. To keep it but leave it out of the book, hide it with the eye button."
+msgstr "Ky veprim nuk mund të zhbëhet. Për ta ruajtur, por jashtë librit, fshihe me butonin e syrit."
 
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "Ky aktivitet nuk ka tekste apo përgjigje të adresueshme. Rigjeneroni atë ose përdorni \"Ndrysho paraqitjen\" për ta ndryshuar faqen drejtpërdrejt."
@@ -26038,6 +26144,9 @@ msgstr "Ky lloj imazhi nuk mbështetet. Ngarko një imazh PNG ose JPEG."
 
 msgid "This image wasn't translated for this language. Readers see the original."
 msgstr "Ky imazh nuk u përkthye për këtë gjuhë. Lexuesit shohin origjinalin."
+
+msgid "This is a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "Ky është aktivitet i personalizuar dhe rindërtimi do ta hiqte skriptin e tij. Përdor burimin HTML ose kërkoja ndryshimin IA-së."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Ky është një paraparim i opsioneve të zgjedhura për librin tuaj, çdo opsion ndikon paraparimimin në mënyra të ndryshme."

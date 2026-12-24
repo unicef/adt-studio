@@ -3215,6 +3215,9 @@ msgstr "A cropped version is kept"
 msgid "A cropped version of this image is used instead."
 msgstr "A cropped version of this image is used instead."
 
+msgid "A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead."
+msgstr "A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead."
+
 msgid "a diagram, chart or map"
 msgstr "a diagram, chart or map"
 
@@ -4044,6 +4047,9 @@ msgstr "Add to book"
 msgid "Add to the page"
 msgstr "Add to the page"
 
+msgid "Add to this page"
+msgstr "Add to this page"
+
 msgid "Add to your book"
 msgstr "Add to your book"
 
@@ -4800,6 +4806,9 @@ msgstr "An activity where learners arrange items into the correct order."
 
 msgid "An activity where the learner underlines one or more words, phrases, or sentences directly in the text."
 msgstr "An activity where the learner underlines one or more words, phrases, or sentences directly in the text."
+
+msgid "An activity…"
+msgstr "An activity…"
 
 msgid "An added output · just finished"
 msgstr "An added output · just finished"
@@ -5846,6 +5855,9 @@ msgstr "Borders"
 msgid "Both"
 msgstr "Both"
 
+msgid "Both pages are rebuilt"
+msgstr "Both pages are rebuilt"
+
 msgid "Both pages lose their rendering and will be re-rendered automatically."
 msgstr "Both pages lose their rendering and will be re-rendered automatically."
 
@@ -5941,9 +5953,6 @@ msgstr "Build commit"
 
 msgid "Build glossary"
 msgstr "Build glossary"
-
-msgid "Build it again from its sections"
-msgstr "Build it again from its sections"
 
 msgid "Build one set of variants on the shared step parts, apply everywhere."
 msgstr "Build one set of variants on the shared step parts, apply everywhere."
@@ -7721,9 +7730,6 @@ msgstr "Coverage"
 msgid "Covered"
 msgstr "Covered"
 
-msgid "Create"
-msgstr "Create"
-
 msgid "Create a free account first"
 msgstr "Create a free account first"
 
@@ -8220,6 +8226,12 @@ msgstr "Delete quiz"
 msgid "Delete section"
 msgstr "Delete section"
 
+msgid "Delete section {number}?"
+msgstr "Delete section {number}?"
+
+msgid "Delete section…"
+msgstr "Delete section…"
+
 msgid "Delete step"
 msgstr "Delete step"
 
@@ -8244,6 +8256,9 @@ msgstr "Delete video"
 msgid "Delete video from book"
 msgstr "Delete video from book"
 
+msgid "Deleting the section…"
+msgstr "Deleting the section…"
+
 msgid "Deleting..."
 msgstr "Deleting..."
 
@@ -8262,8 +8277,8 @@ msgstr "Describe"
 msgid "Describe again"
 msgstr "Describe again"
 
-msgid "Describe it and an agent adds it to this page"
-msgstr "Describe it and an agent adds it to this page"
+msgid "Describe it and an agent adds it"
+msgstr "Describe it and an agent adds it"
 
 msgid "Describe pictures"
 msgstr "Describe pictures"
@@ -8660,6 +8675,9 @@ msgstr "Dropdown"
 msgid "Duplicate"
 msgstr "Duplicate"
 
+msgid "Duplicate failed"
+msgstr "Duplicate failed"
+
 msgid "Duplicate section"
 msgstr "Duplicate section"
 
@@ -8674,6 +8692,12 @@ msgstr "duplicate this section"
 
 msgid "Duplicate…"
 msgstr "Duplicate…"
+
+msgid "Duplicated. Images keep their audio."
+msgstr "Duplicated. Images keep their audio."
+
+msgid "Duplicating the section…"
+msgstr "Duplicating the section…"
 
 msgid "Duration"
 msgstr "Duration"
@@ -9066,9 +9090,6 @@ msgstr "Edit spreads"
 
 msgid "Edit text and roles"
 msgstr "Edit text and roles"
-
-msgid "Edit the markup of section {sectionNumber}"
-msgstr "Edit the markup of section {sectionNumber}"
 
 msgid "Edit the selected item"
 msgstr "Edit the selected item"
@@ -10447,6 +10468,9 @@ msgstr "for"
 msgid "For {0}, we recommend {1}."
 msgstr "For {0}, we recommend {1}."
 
+msgid "For example: leave more room to write under each question"
+msgstr "For example: leave more room to write under each question"
+
 msgid "For example: put the picture beside the text"
 msgstr "For example: put the picture beside the text"
 
@@ -10645,9 +10669,6 @@ msgstr "Generate activity"
 
 msgid "Generate again"
 msgstr "Generate again"
-
-msgid "Generate an activity…"
-msgstr "Generate an activity…"
 
 msgid "Generate an open-ended reflection question about this page."
 msgstr "Generate an open-ended reflection question about this page."
@@ -12134,6 +12155,9 @@ msgstr "Instruction to use"
 msgid "Instructions"
 msgstr "Instructions"
 
+msgid "Instructions are optional."
+msgstr "Instructions are optional."
+
 msgid "Instructions for the AI (optional)"
 msgstr "Instructions for the AI (optional)"
 
@@ -12269,6 +12293,9 @@ msgstr "It has no text layer, so its text was read from the page picture. That w
 
 msgid "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
 msgstr "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
+
+msgid "It is laid out again from its content. Changes you made to its look are replaced."
+msgstr "It is laid out again from its content. Changes you made to its look are replaced."
 
 msgid "It is left out of the book."
 msgstr "It is left out of the book."
@@ -13922,6 +13949,18 @@ msgstr "Merge pages {0} and {1} into a spread"
 msgid "Merge part"
 msgstr "Merge part"
 
+msgid "Merge section {number} with section {otherNumber}?"
+msgstr "Merge section {number} with section {otherNumber}?"
+
+msgid "Merge section {number} with the first section of page {otherPage}?"
+msgstr "Merge section {number} with the first section of page {otherPage}?"
+
+msgid "Merge section {number} with the last section of page {otherPage}?"
+msgstr "Merge section {number} with the last section of page {otherPage}?"
+
+msgid "Merge sections"
+msgstr "Merge sections"
+
 msgid "Merge them back"
 msgstr "Merge them back"
 
@@ -13933,6 +13972,12 @@ msgstr "merge this section into the last section of the previous page"
 
 msgid "Merge with first section of next page"
 msgstr "Merge with first section of next page"
+
+msgid "Merge with first section of page {otherPage}"
+msgstr "Merge with first section of page {otherPage}"
+
+msgid "Merge with last section of page {otherPage}"
+msgstr "Merge with last section of page {otherPage}"
 
 msgid "Merge with last section of previous page"
 msgstr "Merge with last section of previous page"
@@ -13969,6 +14014,9 @@ msgstr "Merged {left}–{right}"
 
 msgid "Merging spreads…"
 msgstr "Merging spreads…"
+
+msgid "Merging the sections…"
+msgstr "Merging the sections…"
 
 msgid "Merging…"
 msgstr "Merging…"
@@ -16829,6 +16877,9 @@ msgstr "Or"
 msgid "or <0>choose a file</0>"
 msgstr "or <0>choose a file</0>"
 
+msgid "Or click text or an image on the page."
+msgstr "Or click text or an image on the page."
+
 msgid "or click to browse — TTF, OTF, WOFF, WOFF2 (max 15 MB)"
 msgstr "or click to browse — TTF, OTF, WOFF, WOFF2 (max 15 MB)"
 
@@ -17387,6 +17438,9 @@ msgstr "Page changes saved as a new version."
 
 msgid "Page check"
 msgstr "Page check"
+
+msgid "Page colours"
+msgstr "Page colours"
 
 msgid "Page coverage"
 msgstr "Page coverage"
@@ -19706,6 +19760,9 @@ msgstr "Rebuild page"
 msgid "Rebuild page {pageNumber}?"
 msgstr "Rebuild page {pageNumber}?"
 
+msgid "Rebuild section {sectionNumber}"
+msgstr "Rebuild section {sectionNumber}"
+
 msgid "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 msgstr "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 
@@ -19718,14 +19775,24 @@ msgstr "Rebuild the steps from the page's current content"
 msgid "Rebuild this page…"
 msgstr "Rebuild this page…"
 
+msgid "Rebuild this section…"
+msgstr "Rebuild this section…"
+
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 
 msgid "Rebuilding page {pageNumber}…"
 msgstr "Rebuilding page {pageNumber}…"
 
+#. placeholder {0}: rebuildingSection + 1
+msgid "Rebuilding section {0}…"
+msgstr "Rebuilding section {0}…"
+
 msgid "Rebuilding the pages failed."
 msgstr "Rebuilding the pages failed."
+
+msgid "Rebuilding the section failed."
+msgstr "Rebuilding the section failed."
 
 msgid "Rebuilding this page"
 msgstr "Rebuilding this page"
@@ -21494,6 +21561,9 @@ msgstr "Section {0} · {1}"
 msgid "Section {0} (pruned)"
 msgstr "Section {0} (pruned)"
 
+msgid "Section {activity} is an activity. Its layout and answers may change."
+msgstr "Section {activity} is an activity. Its layout and answers may change."
+
 msgid "Section {number}"
 msgstr "Section {number}"
 
@@ -21503,8 +21573,14 @@ msgstr "Section {number} · {count} waiting"
 msgid "Section {number} · {type}"
 msgstr "Section {number} · {type}"
 
+msgid "Section {number}, activity"
+msgstr "Section {number}, activity"
+
 msgid "Section {position}"
 msgstr "Section {position}"
+
+msgid "Section {sectionNumber}"
+msgstr "Section {sectionNumber}"
 
 msgid "Section {sectionNumber} stays out of the book"
 msgstr "Section {sectionNumber} stays out of the book"
@@ -21653,6 +21729,9 @@ msgstr "Sections are what the reader navigates — every later step attaches its
 
 msgid "Sections of one page are split apart in the reading order."
 msgstr "Sections of one page are split apart in the reading order."
+
+msgid "Sections of this page"
+msgstr "Sections of this page"
 
 msgid "Sections show up in the left rail as each page is structured."
 msgstr "Sections show up in the left rail as each page is structured."
@@ -24351,6 +24430,9 @@ msgstr "The AI keeps your words and finds more. You can edit every meaning after
 msgid "The AI key was rejected"
 msgstr "The AI key was rejected"
 
+msgid "The AI lays it out again. Changes you made to its look are replaced."
+msgstr "The AI lays it out again. Changes you made to its look are replaced."
+
 msgid "The AI looks at each left-out picture on its page and says whether a reader would miss it. It only suggests: nothing in the book changes until you choose."
 msgstr "The AI looks at each left-out picture on its page and says whether a reader would miss it. It only suggests: nothing in the book changes until you choose."
 
@@ -25106,6 +25188,12 @@ msgstr "The page picture stays, and the AI types its words again on top, so they
 msgid "The page points to a file outside the archive."
 msgstr "The page points to a file outside the archive."
 
+msgid "The page still shows the old type. Rebuild this section to see the new one."
+msgstr "The page still shows the old type. Rebuild this section to see the new one."
+
+msgid "The page still shows the old type. Save, then rebuild this section to see the new one."
+msgstr "The page still shows the old type. Save, then rebuild this section to see the new one."
+
 msgid "The page templates Storyboard fills in."
 msgstr "The page templates Storyboard fills in."
 
@@ -25395,6 +25483,9 @@ msgstr "The screen choices still open for the team. Hover an option for what it 
 
 msgid "the second half"
 msgstr "the second half"
+
+msgid "The section on page {otherPage} is an activity. Its layout and answers may change."
+msgstr "The section on page {otherPage} is an activity. Its layout and answers may change."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
@@ -25792,6 +25883,18 @@ msgstr "They are in another language or voice. Pick it, then answer them in the 
 msgid "They are on many pages."
 msgstr "They are on many pages."
 
+msgid "They become one section, and both pages are rebuilt. This action cannot be undone."
+msgstr "They become one section, and both pages are rebuilt. This action cannot be undone."
+
+msgid "They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them. This action cannot be undone."
+msgstr "They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them. This action cannot be undone."
+
+msgid "They become one section, and the page is rebuilt with it. This action cannot be undone."
+msgstr "They become one section, and the page is rebuilt with it. This action cannot be undone."
+
+msgid "They become one section. Without an AI provider, run Storyboard again to lay it out as one. This action cannot be undone."
+msgstr "They become one section. Without an AI provider, run Storyboard again to lay it out as one. This action cannot be undone."
+
 msgid "They become the editable source"
 msgstr "They become the editable source"
 
@@ -25815,6 +25918,9 @@ msgstr "They translate and read aloud everything else."
 
 msgid "Thinking…"
 msgstr "Thinking…"
+
+msgid "This action cannot be undone. To keep it but leave it out of the book, hide it with the eye button."
+msgstr "This action cannot be undone. To keep it but leave it out of the book, hide it with the eye button."
 
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
@@ -26036,6 +26142,9 @@ msgstr "This image type is not supported. Upload a PNG or JPEG image."
 
 msgid "This image wasn't translated for this language. Readers see the original."
 msgstr "This image wasn't translated for this language. Readers see the original."
+
+msgid "This is a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "This is a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "This is a preview of the options you have selected for your book, each option affects the preview in a different way."

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Trans } from "@lingui/react/macro"
-import { EyeOff, RotateCcw } from "lucide-react"
+import { EyeOff, ListChecks, RotateCcw } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCanvasEditing } from "./CanvasEditing"
 
@@ -40,11 +40,16 @@ export function SectionFrame({
   sectionIndex,
   pruned,
   highlighted,
+  current = false,
+  activity = false,
   children,
 }: {
   sectionIndex: number
   pruned: boolean
   highlighted: boolean
+  /** The section whose settings are in the panel on the right. */
+  current?: boolean
+  activity?: boolean
   children: ReactNode
 }) {
   return (
@@ -67,6 +72,14 @@ export function SectionFrame({
           highlighted ? "opacity-100" : "opacity-0",
         )}
       />
+      {current && (
+        <span aria-hidden className="pointer-events-none absolute inset-0 z-[11] shadow-[inset_0_0_0_2px_var(--chrome-hex)]">
+          <span className="absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-md bg-[var(--chrome-hex)] px-2 py-1 text-[11.5px] font-semibold text-white">
+            {activity && <ListChecks className="size-3.5" />}
+            <Trans>Section {sectionIndex + 1}</Trans>
+          </span>
+        </span>
+      )}
     </div>
   )
 }

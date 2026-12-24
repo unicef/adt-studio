@@ -29,6 +29,8 @@ import { useStoryboardTools } from "./tools/StoryboardToolsContext";
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types";
 import type { SectioningRun } from "@/components/app/screens/pipeline/runs/useSectioningRun";
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState";
+import { useRightPanelOpen } from "@/components/app/screens/pipeline/shared/panelFit";
+import { useRightPanelTab } from "@/components/app/screens/pipeline/shared/rightPanelTab";
 import { useDockMinimized } from "@/components/app/screens/pipeline/shared/workspacePrefs";
 
 const SECTION_FRAME_HEIGHT = 640;
@@ -139,7 +141,15 @@ export function PageCanvas({
   const { t } = useLingui();
   const scrollRef = useRef<HTMLDivElement>(null);
   const editing = useCanvasEditing();
-  const highlighted = useStoryboardTools()?.highlighted ?? null;
+  const tools = useStoryboardTools();
+  const highlighted = tools?.highlighted ?? null;
+  const [rightTab] = useRightPanelTab();
+  const [rightOpen] = useRightPanelOpen();
+  // With the section's settings on the right, the page shows which section they are for.
+  const settingsOf =
+    editing.enabled && !editing.selection && !compare && rightOpen && rightTab === "edit" && page.hasRendering
+      ? (tools?.current?.sectionIndex ?? null)
+      : null;
   const sections = withPendingPrune(page.sections, editing.pendingSectioning);
   const building =
     !!storyboardRunning && !page.hasRendering && !page.isDiscarded;
@@ -181,6 +191,8 @@ export function PageCanvas({
       sectionIndex={section.sectionIndex}
       pruned={section.isPruned}
       highlighted={highlighted === section.sectionIndex}
+      current={settingsOf === section.sectionIndex}
+      activity={(editing.sectionTree?.sections[section.sectionIndex]?.sectionType ?? section.sectionType).startsWith("activity_")}
     >
       {editing.enabled && page.hasRendering ? (
         <EditableSectionSlice

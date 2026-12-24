@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from "react"
 import * as Menu from "@radix-ui/react-dropdown-menu"
 import { useLingui } from "@lingui/react/macro"
-import { Check, Code, Eye, EyeOff, MoreHorizontal, Puzzle, RefreshCw } from "lucide-react"
+import { ArrowDownToLine, ArrowUpToLine, Check, Code, Copy, Eye, EyeOff, MoreHorizontal, Puzzle, RefreshCw, Trash2 } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { useCanvasEditing } from "../editing/CanvasEditing"
@@ -15,6 +15,7 @@ interface Tool {
   detail: string | null
   blocked: string | null
   pressed?: boolean
+  danger?: boolean
   run: () => void
 }
 
@@ -54,7 +55,7 @@ function useTools() {
     key: "html",
     icon: Code,
     label: t`HTML source`,
-    detail: current ? t`Edit the markup of section ${sectionNumber}` : null,
+    detail: null,
     blocked: htmlOpen ? null : !current || !currentHasHtml ? t`This section has no rendered HTML yet` : busy,
     pressed: htmlOpen,
     run: () => tools.setHtmlOpen(!htmlOpen),
@@ -63,27 +64,63 @@ function useTools() {
     key: "rebuild",
     icon: RefreshCw,
     label: t`Rebuild this page…`,
-    detail: t`Build it again from its sections`,
+    detail: null,
     blocked: tools.rebuildBlocked,
     run: tools.openRebuild,
   }
   const generate: Tool = {
     key: "generate",
     icon: Puzzle,
-    label: t`Generate an activity…`,
-    detail: t`Describe it and an agent adds it to this page`,
+    label: t`An activity…`,
+    detail: t`Describe it and an agent adds it`,
     blocked: !agentAvailable
       ? t`Connect an AI provider that can run agents in Settings`
       : busy ?? (editing.dirty || editing.saving ? t`Save or discard your changes first` : null),
     run: tools.openGenerate,
   }
 
+  const rebuildSection: Tool = {
+    key: "rebuild-section",
+    icon: RefreshCw,
+    label: t`Rebuild this section…`,
+    detail: null,
+    blocked: tools.sectionRebuildBlocked,
+    run: tools.openSectionRebuild,
+  }
+  const shared = tools.sectionActionsBlocked
+  const merges = tools.mergeTargets.map((target): Tool => {
+    const up = target.direction === "prev"
+    const otherPage = target.page?.pageNumber
+    return {
+      key: `merge-${target.direction}`,
+      icon: up ? ArrowUpToLine : ArrowDownToLine,
+      label: !target.page
+        ? up
+          ? t`Merge with previous`
+          : t`Merge with next`
+        : up
+          ? t`Merge with last section of page ${otherPage}`
+          : t`Merge with first section of page ${otherPage}`,
+      detail: target.page ? t`Both pages are rebuilt` : null,
+      blocked: shared,
+      run: () => tools.askMerge(target),
+    }
+  })
+  const duplicate: Tool = { key: "duplicate", icon: Copy, label: t`Duplicate`, detail: null, blocked: shared, run: tools.duplicateSection }
+  const remove: Tool = { key: "delete", icon: Trash2, label: t`Delete section…`, detail: null, blocked: shared, danger: true, run: tools.askDelete }
+
   return {
     prune,
     groups: [
-      { key: "section", label: t`This section`, tools: [html] },
-      { key: "page", label: t`This page`, tools: [rebuild] },
-      { key: "create", label: t`Create`, tools: [generate] },
+      { key: "page", label: t`This page`, tools: [rebuild], note: null },
+      {
+        key: "section",
+        label: current ? t`Section ${sectionNumber}` : t`This section`,
+        // One reason for merge, duplicate and delete: said once, under the group's name.
+        note: current ? shared : null,
+        tools: [rebuildSection, html, ...merges, ...(current ? [duplicate, remove] : [])],
+      },
+      { key: "create", label: t`Add to this page`, tools: [generate], note: null },
     ],
   }
 }
@@ -92,13 +129,13 @@ function GroupLabel({ children }: { children: ReactNode }) {
   return <Menu.Label className="px-2 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-muted-foreground">{children}</Menu.Label>
 }
 
-function ToolItem({ tool }: { tool: Tool }) {
-  const note = tool.blocked ?? tool.detail
+function ToolItem({ tool, said }: { tool: Tool; /** The reason already written above the group. */ said: string | null }) {
+  const note = tool.blocked && tool.blocked === said ? null : tool.blocked ?? tool.detail
   return (
     <Menu.Item className={itemClass} disabled={!!tool.blocked} title={tool.blocked ?? undefined} onSelect={tool.run}>
-      <tool.icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+      <tool.icon className={cn("mt-0.5 size-3.5 shrink-0", tool.danger ? "text-destructive" : "text-muted-foreground")} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span>{tool.label}</span>
+        <span className={cn(tool.danger && "text-destructive")}>{tool.label}</span>
         {note && (
           <span
             className={cn(
@@ -155,14 +192,15 @@ export function StoryboardTools() {
             sideOffset={8}
             collisionPadding={12}
             collisionBoundary={typeof document === "undefined" ? undefined : document.getElementById("pipeline-canvas")}
-            className="z-50 w-72 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
+            className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-[300px] overflow-y-auto rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
           >
             {groups.map((group, index) => (
               <Menu.Group key={group.key}>
                 {index > 0 && <Menu.Separator className="my-1 h-px bg-border" />}
                 <GroupLabel>{group.label}</GroupLabel>
+                {group.note && <p className="px-2 pb-1 text-[11.5px] leading-snug text-amber-700 dark:text-amber-400">{group.note}</p>}
                 {group.tools.map((tool) => (
-                  <ToolItem key={tool.key} tool={tool} />
+                  <ToolItem key={tool.key} tool={tool} said={group.note ?? null} />
                 ))}
               </Menu.Group>
             ))}

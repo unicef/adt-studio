@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import type { ReactNode } from "react"
+import { i18n } from "@lingui/core"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, tools: {} as Record<string, unknown>, page: {} as unknown }))
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }) }))
+vi.mock("@lingui/react/macro", () => ({
+  Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
+  useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) => String.raw({ raw: strings }, ...values) }),
+}))
+vi.mock("@/components/app/screens/pipeline/canvas/editing/CanvasEditing", () => ({ useCanvasEditing: () => state.editing }))
+vi.mock("@/components/app/screens/pipeline/canvas/tools/StoryboardToolsContext", () => ({ useStoryboardTools: () => state.tools }))
+vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({ data: undefined }) }))
+vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({ data: state.page }) }))
+const { SectionPanel, typeGroups } = await import("./SectionPanel")
+
+i18n.loadAndActivate({ locale: "en", messages: {} })
+
+const tree = (type: string) => ({ sections: [{ sectionType: type, backgroundColor: "#ffffff", textColor: "#111827", nodes: [] }] })
+const setup = (saved: string, now: string, built: string) => {
+  const current = { sectionId: "s0", sectionIndex: 0, sectionType: saved, isActivity: false, isPruned: false, textPreview: "" }
+  state.page = { sectioningTree: tree(saved), rendering: { sections: [{ sectionIndex: 0, sectionType: built, html: "<p/>" }] } }
+  state.editing = { enabled: true, sectionTree: tree(now), lockReason: null, saving: false }
+  state.tools = { page: { pageId: "pg1" }, current, sections: [current], sectionRebuildBlocked: null, sectionRebuildOpen: false, sectionTakesInstruction: true, openSectionRebuild: vi.fn(), closeSectionRebuild: vi.fn(), rebuildSection: vi.fn(), view: vi.fn() }
+}
+const show = () => render(<SectionPanel label="book" fallback={<p>empty</p>} />)
+beforeEach(() => setup("text_only", "text_only", "text_only"))
+afterEach(cleanup)
+
+it("says the page shows the old type until the section is rebuilt", () => {
+  show()
+  expect(screen.queryByText(/still shows the old type/)).toBeNull()
+  cleanup()
+  setup("text_only", "boxed_text", "text_only")
+  show()
+  expect(screen.getByText(/Save, then rebuild this section/)).toBeTruthy()
+  cleanup()
+  setup("boxed_text", "boxed_text", "text_only")
+  show()
+  expect(screen.getByText(/old type. Rebuild this section to see/)).toBeTruthy()
+  cleanup()
+  setup("text_only", "text_only", "fixed-layout-page")
+  show()
+  expect(screen.queryByText(/still shows the old type/)).toBeNull()
+})
+
+it("rebuilds the section with what was typed", () => {
+  state.tools.sectionRebuildOpen = true
+  show()
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: " more room " } })
+  fireEvent.click(screen.getByRole("button", { name: "Rebuild" }))
+  expect(state.tools.rebuildSection).toHaveBeenCalledWith("more room")
+})
+
+it("shows the empty panel on a page with no section", () => {
+  state.tools.current = null
+  show()
+  expect(screen.getByText("empty")).toBeTruthy()
+})
+
+it("offers the book's types, without the ones turned off, and always the current one", () => {
+  const groups = typeGroups({ text_only: "", boxed_text: "", activity_matching: "", activity_new: "", own_kind: "" }, ["boxed_text"], "credits")
+  expect(groups).toEqual([
+    { id: "content", types: ["text_only"] },
+    { id: "activities", types: ["activity_matching", "activity_new"] },
+    { id: "structure", types: ["credits"] },
+    { id: "other", types: ["own_kind"] },
+  ])
+})

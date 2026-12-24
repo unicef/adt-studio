@@ -3216,6 +3216,9 @@ msgstr "Зберігається обрізана версія"
 msgid "A cropped version of this image is used instead."
 msgstr "Натомість використовується обрізана версія цього зображення."
 
+msgid "A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead."
+msgstr "Власна вправа втратить свій скрипт і перестане перевіряти відповіді. Щоб зберегти її, змініть її в джерелі HTML."
+
 msgid "a diagram, chart or map"
 msgstr "діаграма, графік або карта"
 
@@ -4045,6 +4048,9 @@ msgstr "Додати до книги"
 msgid "Add to the page"
 msgstr "Додати на сторінку"
 
+msgid "Add to this page"
+msgstr "Додати на цю сторінку"
+
 msgid "Add to your book"
 msgstr "Додати до вашої книги"
 
@@ -4801,6 +4807,9 @@ msgstr "Завдання, у якому учні розташовують еле
 
 msgid "An activity where the learner underlines one or more words, phrases, or sentences directly in the text."
 msgstr "Завдання, у якому потрібно підкреслити одне чи кілька слів, словосполучень або речень безпосередньо в тексті."
+
+msgid "An activity…"
+msgstr "Вправа…"
 
 msgid "An added output · just finished"
 msgstr "Доданий результат · щойно завершено"
@@ -5847,6 +5856,9 @@ msgstr "Рамки"
 msgid "Both"
 msgstr "І те, й інше"
 
+msgid "Both pages are rebuilt"
+msgstr "Обидві сторінки буде перебудовано"
+
 msgid "Both pages lose their rendering and will be re-rendered automatically."
 msgstr "Обидві сторінки втратять верстку, і їх буде автоматично зверстано знову."
 
@@ -5942,9 +5954,6 @@ msgstr "Коміт збірки"
 
 msgid "Build glossary"
 msgstr "Створити глосарій"
-
-msgid "Build it again from its sections"
-msgstr "Побудувати її знову з її розділів"
 
 msgid "Build one set of variants on the shared step parts, apply everywhere."
 msgstr "Створити один набір варіантів на спільних частинах кроку та застосувати всюди."
@@ -7722,9 +7731,6 @@ msgstr "Охоплення"
 msgid "Covered"
 msgstr "З відео"
 
-msgid "Create"
-msgstr "Створити"
-
 msgid "Create a free account first"
 msgstr "Спершу створіть безкоштовний обліковий запис"
 
@@ -8221,6 +8227,12 @@ msgstr "Видалити тест"
 msgid "Delete section"
 msgstr "Видалити секцію"
 
+msgid "Delete section {number}?"
+msgstr "Видалити секцію {number}?"
+
+msgid "Delete section…"
+msgstr "Видалити секцію…"
+
 msgid "Delete step"
 msgstr "Видалити крок"
 
@@ -8245,6 +8257,9 @@ msgstr "Видалити відео"
 msgid "Delete video from book"
 msgstr "Видалити відео з книги"
 
+msgid "Deleting the section…"
+msgstr "Видалення секції…"
+
 msgid "Deleting..."
 msgstr "Видалення..."
 
@@ -8263,8 +8278,8 @@ msgstr "Описати"
 msgid "Describe again"
 msgstr "Описати знову"
 
-msgid "Describe it and an agent adds it to this page"
-msgstr "Опишіть це, і агент додасть це на сторінку"
+msgid "Describe it and an agent adds it"
+msgstr "Опишіть її, і агент її додасть"
 
 msgid "Describe pictures"
 msgstr "Описати зображення"
@@ -8661,6 +8676,9 @@ msgstr "Розкривний список"
 msgid "Duplicate"
 msgstr "Дублювати"
 
+msgid "Duplicate failed"
+msgstr "Не вдалося дублювати"
+
 msgid "Duplicate section"
 msgstr "Дублювати секцію"
 
@@ -8675,6 +8693,12 @@ msgstr "дублювати цю секцію"
 
 msgid "Duplicate…"
 msgstr "Дублювати…"
+
+msgid "Duplicated. Images keep their audio."
+msgstr "Дубльовано. Зображення зберігають своє аудіо."
+
+msgid "Duplicating the section…"
+msgstr "Дублювання секції…"
 
 msgid "Duration"
 msgstr "Тривалість"
@@ -9067,9 +9091,6 @@ msgstr "Редагувати розвороти"
 
 msgid "Edit text and roles"
 msgstr "Редагувати текст і ролі"
-
-msgid "Edit the markup of section {sectionNumber}"
-msgstr "Редагувати розмітку секції {sectionNumber}"
 
 msgid "Edit the selected item"
 msgstr "Редагувати вибраний елемент"
@@ -10448,6 +10469,9 @@ msgstr "для"
 msgid "For {0}, we recommend {1}."
 msgstr "Для набору «{0}» рекомендуємо варіант «{1}»."
 
+msgid "For example: leave more room to write under each question"
+msgstr "Наприклад: залиште більше місця для письма під кожним запитанням"
+
 msgid "For example: put the picture beside the text"
 msgstr "Наприклад: розмісти зображення поруч із текстом"
 
@@ -10646,9 +10670,6 @@ msgstr "Згенерувати завдання"
 
 msgid "Generate again"
 msgstr "Згенерувати знову"
-
-msgid "Generate an activity…"
-msgstr "Згенерувати завдання…"
 
 msgid "Generate an open-ended reflection question about this page."
 msgstr "Згенеруйте відкрите запитання для роздумів про цю сторінку."
@@ -12135,6 +12156,9 @@ msgstr "Вказівка для використання"
 msgid "Instructions"
 msgstr "Інструкції"
 
+msgid "Instructions are optional."
+msgstr "Інструкції необов'язкові."
+
 msgid "Instructions for the AI (optional)"
 msgstr "Вказівки для ШІ (необов’язково)"
 
@@ -12270,6 +12294,9 @@ msgstr "Не має текстового шару, тож текст прочи�
 
 msgid "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
 msgstr "Її буде побудовано знову з її розділів, і зміни, зроблені на сторінці вручну, буде замінено. Поточна версія залишиться у списку версій."
+
+msgid "It is laid out again from its content. Changes you made to its look are replaced."
+msgstr "Секцію буде зверстано знову з її вмісту. Ваші зміни вигляду буде замінено."
 
 msgid "It is left out of the book."
 msgstr "Виключено з книги."
@@ -13923,6 +13950,18 @@ msgstr "Об'єднати сторінки {0} і {1} в розворот"
 msgid "Merge part"
 msgstr "Об'єднати частину"
 
+msgid "Merge section {number} with section {otherNumber}?"
+msgstr "Об'єднати секцію {number} із секцією {otherNumber}?"
+
+msgid "Merge section {number} with the first section of page {otherPage}?"
+msgstr "Об'єднати секцію {number} з першою секцією сторінки {otherPage}?"
+
+msgid "Merge section {number} with the last section of page {otherPage}?"
+msgstr "Об'єднати секцію {number} з останньою секцією сторінки {otherPage}?"
+
+msgid "Merge sections"
+msgstr "Об'єднати секції"
+
 msgid "Merge them back"
 msgstr "Об'єднайте частини"
 
@@ -13934,6 +13973,12 @@ msgstr "об'єднати цю секцію з останньою секцією
 
 msgid "Merge with first section of next page"
 msgstr "Об'єднати з першою секцією наступної сторінки"
+
+msgid "Merge with first section of page {otherPage}"
+msgstr "Об'єднати з першою секцією сторінки {otherPage}"
+
+msgid "Merge with last section of page {otherPage}"
+msgstr "Об'єднати з останньою секцією сторінки {otherPage}"
 
 msgid "Merge with last section of previous page"
 msgstr "Об'єднати з останньою секцією попередньої сторінки"
@@ -13970,6 +14015,9 @@ msgstr "Об'єднано {left}–{right}"
 
 msgid "Merging spreads…"
 msgstr "Об'єднання розворотів…"
+
+msgid "Merging the sections…"
+msgstr "Об'єднання секцій…"
 
 msgid "Merging…"
 msgstr "Об'єднання…"
@@ -16830,6 +16878,9 @@ msgstr "Або"
 msgid "or <0>choose a file</0>"
 msgstr "або <0>виберіть файл</0>"
 
+msgid "Or click text or an image on the page."
+msgstr "Або клацніть текст чи зображення на сторінці."
+
 msgid "or click to browse — TTF, OTF, WOFF, WOFF2 (max 15 MB)"
 msgstr "або клацніть, щоб вибрати файли — TTF, OTF, WOFF, WOFF2 (макс. 15 МБ)"
 
@@ -17388,6 +17439,9 @@ msgstr "Зміни сторінки збережено як нову версі�
 
 msgid "Page check"
 msgstr "Перевірка сторінки"
+
+msgid "Page colours"
+msgstr "Кольори сторінки"
 
 msgid "Page coverage"
 msgstr "Охоплення сторінок"
@@ -19707,6 +19761,9 @@ msgstr "Перебудувати сторінку"
 msgid "Rebuild page {pageNumber}?"
 msgstr "Перебудувати сторінку {pageNumber}?"
 
+msgid "Rebuild section {sectionNumber}"
+msgstr "Перебудувати секцію {sectionNumber}"
+
 msgid "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 msgstr "Перебудувати {count} застарілих сторінок, а решту розкадрування залишити як є"
 
@@ -19719,14 +19776,24 @@ msgstr "Перебудувати кроки з поточного вмісту �
 msgid "Rebuild this page…"
 msgstr "Перебудувати цю сторінку…"
 
+msgid "Rebuild this section…"
+msgstr "Перебудувати цю секцію…"
+
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Перебудувати це покрокове завдання зі сторінки? Усі ручні зміни кроків, відповідей і відгуків буде замінено."
 
 msgid "Rebuilding page {pageNumber}…"
 msgstr "Перебудовуємо сторінку {pageNumber}…"
 
+#. placeholder {0}: rebuildingSection + 1
+msgid "Rebuilding section {0}…"
+msgstr "Перебудова секції {0}…"
+
 msgid "Rebuilding the pages failed."
 msgstr "Не вдалося перебудувати сторінки."
+
+msgid "Rebuilding the section failed."
+msgstr "Не вдалося перебудувати секцію."
 
 msgid "Rebuilding this page"
 msgstr "Перебудова цієї сторінки"
@@ -21495,6 +21562,9 @@ msgstr "Секція {0} · {1}"
 msgid "Section {0} (pruned)"
 msgstr "Секція {0} (вилучено)"
 
+msgid "Section {activity} is an activity. Its layout and answers may change."
+msgstr "Секція {activity} — це вправа. Її макет і відповіді можуть змінитися."
+
 msgid "Section {number}"
 msgstr "Секція {number}"
 
@@ -21504,8 +21574,14 @@ msgstr "Секція {number} · чекає: {count}"
 msgid "Section {number} · {type}"
 msgstr "Секція {number} · {type}"
 
+msgid "Section {number}, activity"
+msgstr "Секція {number}, вправа"
+
 msgid "Section {position}"
 msgstr "Секція {position}"
+
+msgid "Section {sectionNumber}"
+msgstr "Секція {sectionNumber}"
 
 msgid "Section {sectionNumber} stays out of the book"
 msgstr "Секція {sectionNumber} лишається поза книгою"
@@ -21654,6 +21730,9 @@ msgstr "Секції — це те, по чому навігує читач; у�
 
 msgid "Sections of one page are split apart in the reading order."
 msgstr "Секції однієї сторінки роз'єднано в порядку читання."
+
+msgid "Sections of this page"
+msgstr "Секції цієї сторінки"
 
 msgid "Sections show up in the left rail as each page is structured."
 msgstr "Секції з'являються на лівій панелі в міру структурування кожної сторінки."
@@ -24352,6 +24431,9 @@ msgstr "ШІ зберігає ваші слова й знаходить інші
 msgid "The AI key was rejected"
 msgstr "Ключ ШІ відхилено"
 
+msgid "The AI lays it out again. Changes you made to its look are replaced."
+msgstr "ШІ зверстає її знову. Ваші зміни вигляду буде замінено."
+
 msgid "The AI looks at each left-out picture on its page and says whether a reader would miss it. It only suggests: nothing in the book changes until you choose."
 msgstr "ШІ розглядає кожне пропущене зображення на його сторінці й каже, чи читачеві його бракуватиме. Він лише пропонує: у книзі нічого не змінюється, доки ви не виберете."
 
@@ -25107,6 +25189,12 @@ msgstr "Зображення сторінки залишається, а ШІ з
 msgid "The page points to a file outside the archive."
 msgstr "Сторінка посилається на файл поза архівом."
 
+msgid "The page still shows the old type. Rebuild this section to see the new one."
+msgstr "Сторінка ще показує старий тип. Перебудуйте цю секцію, щоб побачити новий."
+
+msgid "The page still shows the old type. Save, then rebuild this section to see the new one."
+msgstr "Сторінка ще показує старий тип. Збережіть, а потім перебудуйте цю секцію, щоб побачити новий."
+
 msgid "The page templates Storyboard fills in."
 msgstr "Шаблони сторінок, які заповнює «Розкадрування»."
 
@@ -25396,6 +25484,9 @@ msgstr "Вибори щодо екранів, які ще відкриті дл�
 
 msgid "the second half"
 msgstr "друга половина"
+
+msgid "The section on page {otherPage} is an activity. Its layout and answers may change."
+msgstr "Секція на сторінці {otherPage} — це вправа. Її макет і відповіді можуть змінитися."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "Секцію змінено після перетворення — натисніть «Перебудувати зі сторінки», щоб оновити кроки."
@@ -25793,6 +25884,18 @@ msgstr "Вони іншою мовою або іншим голосом. Виб�
 msgid "They are on many pages."
 msgstr "Вони є на багатьох сторінках."
 
+msgid "They become one section, and both pages are rebuilt. This action cannot be undone."
+msgstr "Вони стануть однією секцією, і обидві сторінки буде перебудовано. Цю дію не можна скасувати."
+
+msgid "They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them. This action cannot be undone."
+msgstr "Вони стануть однією секцією, і обидві сторінки втратять свій макет. Без постачальника ШІ запустіть «Розкадрування» знову, щоб їх побудувати. Цю дію не можна скасувати."
+
+msgid "They become one section, and the page is rebuilt with it. This action cannot be undone."
+msgstr "Вони стануть однією секцією, і сторінку буде перебудовано з нею. Цю дію не можна скасувати."
+
+msgid "They become one section. Without an AI provider, run Storyboard again to lay it out as one. This action cannot be undone."
+msgstr "Вони стануть однією секцією. Без постачальника ШІ запустіть «Розкадрування» знову, щоб зверстати її як одне ціле. Цю дію не можна скасувати."
+
 msgid "They become the editable source"
 msgstr "Вони стануть джерелом, яке можна редагувати"
 
@@ -25816,6 +25919,9 @@ msgstr "Вони перекладають і читають вголос усе 
 
 msgid "Thinking…"
 msgstr "Обмірковую…"
+
+msgid "This action cannot be undone. To keep it but leave it out of the book, hide it with the eye button."
+msgstr "Цю дію не можна скасувати. Щоб зберегти секцію, але не включати до книжки, сховайте її кнопкою з оком."
 
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "У цьому завданні немає тексту чи відповідей, які можна редагувати тут. Згенеруйте його знову або виберіть «Редагувати макет», щоб змінити сторінку безпосередньо."
@@ -26037,6 +26143,9 @@ msgstr "Цей тип зображення не підтримується. За
 
 msgid "This image wasn't translated for this language. Readers see the original."
 msgstr "Це зображення не перекладено для цієї мови. Читачі бачать оригінал."
+
+msgid "This is a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "Це власна вправа, і перебудова видалить її скрипт. Скористайтеся джерелом HTML або попросіть ШІ про зміну."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Це попередній перегляд параметрів, які ви вибрали для книги. Кожен параметр по-своєму впливає на перегляд."

@@ -229,7 +229,7 @@ export function PipelineWorkspace({
   return (
     <CanvasEditingProvider label={label} pageId={editingPageId} enabled={editingEnabled} lockReason={lockReason} onOpenPage={selectPage}>
     <StoryboardLeaveGuard page={activePage} storyboardRunning={storyboardActivity.isActive} />
-    <StoryboardToolsProvider label={label} page={editingPageId ? activePage : null} storyboardRunning={storyboardActivity.isActive} rebuild={pageRebuild}>
+    <StoryboardToolsProvider label={label} page={editingPageId ? activePage : null} pages={state.pages} storyboardRunning={storyboardActivity.isActive} rebuild={pageRebuild} onShowPanel={closeCompare}>
     <div {...chrome} className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
       {topChrome}
 

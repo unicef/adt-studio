@@ -3217,6 +3217,9 @@ msgstr "Une version recadrée est conservée"
 msgid "A cropped version of this image is used instead."
 msgstr "Une version recadrée de cette image est utilisée à la place."
 
+msgid "A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead."
+msgstr "Une activité personnalisée perdrait son script et ne vérifierait plus les réponses. Pour la garder, modifiez-la dans Source HTML."
+
 msgid "a diagram, chart or map"
 msgstr "un diagramme, un graphique ou une carte"
 
@@ -4046,6 +4049,9 @@ msgstr "Ajouter au livre"
 msgid "Add to the page"
 msgstr "Ajouter à la page"
 
+msgid "Add to this page"
+msgstr "Ajouter à cette page"
+
 msgid "Add to your book"
 msgstr "Ajouter à votre livre"
 
@@ -4802,6 +4808,9 @@ msgstr "Une activité dans laquelle les élèves placent des éléments dans le 
 
 msgid "An activity where the learner underlines one or more words, phrases, or sentences directly in the text."
 msgstr "Une activité où l'apprenant souligne un ou plusieurs mots, expressions ou phrases directement dans le texte."
+
+msgid "An activity…"
+msgstr "Une activité…"
 
 msgid "An added output · just finished"
 msgstr "Une sortie ajoutée · vient de se terminer"
@@ -5848,6 +5857,9 @@ msgstr "Bordures"
 msgid "Both"
 msgstr "Les deux"
 
+msgid "Both pages are rebuilt"
+msgstr "Les deux pages sont reconstruites"
+
 msgid "Both pages lose their rendering and will be re-rendered automatically."
 msgstr "Les deux pages perdent leur rendu et seront re-rendues automatiquement."
 
@@ -5943,9 +5955,6 @@ msgstr "Commit de compilation"
 
 msgid "Build glossary"
 msgstr "Créer le glossaire"
-
-msgid "Build it again from its sections"
-msgstr "La reconstruire à partir de ses sections"
 
 msgid "Build one set of variants on the shared step parts, apply everywhere."
 msgstr "Créer un jeu de variantes sur les parties d'étape communes, à appliquer partout."
@@ -7723,9 +7732,6 @@ msgstr "Couverture"
 msgid "Covered"
 msgstr "Couvert"
 
-msgid "Create"
-msgstr "Créer"
-
 msgid "Create a free account first"
 msgstr "Créez d'abord un compte gratuit"
 
@@ -8222,6 +8228,12 @@ msgstr "Supprimer le quiz"
 msgid "Delete section"
 msgstr "Supprimer section"
 
+msgid "Delete section {number}?"
+msgstr "Supprimer la section {number} ?"
+
+msgid "Delete section…"
+msgstr "Supprimer la section…"
+
 msgid "Delete step"
 msgstr "Supprimer l'étape"
 
@@ -8246,6 +8258,9 @@ msgstr "Supprimer video"
 msgid "Delete video from book"
 msgstr "Supprimer la vidéo du livre"
 
+msgid "Deleting the section…"
+msgstr "Suppression de la section…"
+
 msgid "Deleting..."
 msgstr "Suppression..."
 
@@ -8264,8 +8279,8 @@ msgstr "Décrire"
 msgid "Describe again"
 msgstr "Décrire à nouveau"
 
-msgid "Describe it and an agent adds it to this page"
-msgstr "Décrivez-le et un agent l'ajoute à cette page"
+msgid "Describe it and an agent adds it"
+msgstr "Décrivez-la et un agent l'ajoute"
 
 msgid "Describe pictures"
 msgstr "Décrire les images"
@@ -8662,6 +8677,9 @@ msgstr "Liste déroulante"
 msgid "Duplicate"
 msgstr "Dupliquer"
 
+msgid "Duplicate failed"
+msgstr "Échec de la duplication"
+
 msgid "Duplicate section"
 msgstr "Dupliquer la section"
 
@@ -8676,6 +8694,12 @@ msgstr "dupliquer cette section"
 
 msgid "Duplicate…"
 msgstr "Dupliquer…"
+
+msgid "Duplicated. Images keep their audio."
+msgstr "Dupliquée. Les images gardent leur audio."
+
+msgid "Duplicating the section…"
+msgstr "Duplication de la section…"
 
 msgid "Duration"
 msgstr "Durée"
@@ -9068,9 +9092,6 @@ msgstr "Modifier les fusions"
 
 msgid "Edit text and roles"
 msgstr "Modifier le texte et les rôles"
-
-msgid "Edit the markup of section {sectionNumber}"
-msgstr "Modifier le balisage de la section {sectionNumber}"
 
 msgid "Edit the selected item"
 msgstr "Modifier l'élément choisi"
@@ -10449,6 +10470,9 @@ msgstr "pour"
 msgid "For {0}, we recommend {1}."
 msgstr "Pour {0}, nous recommandons {1}."
 
+msgid "For example: leave more room to write under each question"
+msgstr "Par exemple : laissez plus de place pour écrire sous chaque question"
+
 msgid "For example: put the picture beside the text"
 msgstr "Par exemple : place l’image à côté du texte"
 
@@ -10647,9 +10671,6 @@ msgstr "Générer une activité"
 
 msgid "Generate again"
 msgstr "À générer à nouveau"
-
-msgid "Generate an activity…"
-msgstr "Générer une activité…"
 
 msgid "Generate an open-ended reflection question about this page."
 msgstr "Générer une question ouverte de réflexion sur cette page."
@@ -12136,6 +12157,9 @@ msgstr "Instruction à utiliser"
 msgid "Instructions"
 msgstr "Consignes"
 
+msgid "Instructions are optional."
+msgstr "Les instructions sont facultatives."
+
 msgid "Instructions for the AI (optional)"
 msgstr "Instructions pour l’IA (facultatif)"
 
@@ -12271,6 +12295,9 @@ msgstr "Elle n'a pas de couche de texte, son texte a donc été lu à partir de 
 
 msgid "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
 msgstr "Elle est reconstruite à partir de ses sections et remplace les modifications faites à la main sur la page. La version actuelle reste dans la liste des versions."
+
+msgid "It is laid out again from its content. Changes you made to its look are replaced."
+msgstr "Elle est remise en page à partir de son contenu. Vos modifications de son apparence sont remplacées."
 
 msgid "It is left out of the book."
 msgstr "Elle est écartée du livre."
@@ -13924,6 +13951,18 @@ msgstr "Fusionner les pages {0} et {1} en une fusion"
 msgid "Merge part"
 msgstr "Fusionner la partie"
 
+msgid "Merge section {number} with section {otherNumber}?"
+msgstr "Fusionner la section {number} avec la section {otherNumber} ?"
+
+msgid "Merge section {number} with the first section of page {otherPage}?"
+msgstr "Fusionner la section {number} avec la première section de la page {otherPage} ?"
+
+msgid "Merge section {number} with the last section of page {otherPage}?"
+msgstr "Fusionner la section {number} avec la dernière section de la page {otherPage} ?"
+
+msgid "Merge sections"
+msgstr "Fusionner les sections"
+
 msgid "Merge them back"
 msgstr "Les rassembler"
 
@@ -13935,6 +13974,12 @@ msgstr "fusionner cette section avec la dernière section de la page précédent
 
 msgid "Merge with first section of next page"
 msgstr "Fusionner avec la première section de la page suivante"
+
+msgid "Merge with first section of page {otherPage}"
+msgstr "Fusionner avec la première section de la page {otherPage}"
+
+msgid "Merge with last section of page {otherPage}"
+msgstr "Fusionner avec la dernière section de la page {otherPage}"
 
 msgid "Merge with last section of previous page"
 msgstr "Fusionner avec la dernière section de la page précédente"
@@ -13971,6 +14016,9 @@ msgstr "Fusionnées {left}–{right}"
 
 msgid "Merging spreads…"
 msgstr "Fusion des doubles pages…"
+
+msgid "Merging the sections…"
+msgstr "Fusion des sections…"
 
 msgid "Merging…"
 msgstr "Fusion…"
@@ -16831,6 +16879,9 @@ msgstr "Ou"
 msgid "or <0>choose a file</0>"
 msgstr "ou <0>choisissez un fichier</0>"
 
+msgid "Or click text or an image on the page."
+msgstr "Ou cliquez sur un texte ou une image de la page."
+
 msgid "or click to browse — TTF, OTF, WOFF, WOFF2 (max 15 MB)"
 msgstr "ou cliquez pour parcourir — TTF, OTF, WOFF, WOFF2 (max 15 Mo)"
 
@@ -17389,6 +17440,9 @@ msgstr "Les modifications de la page sont enregistrées comme une nouvelle versi
 
 msgid "Page check"
 msgstr "Vérification des pages"
+
+msgid "Page colours"
+msgstr "Couleurs de la page"
 
 msgid "Page coverage"
 msgstr "Couverture des pages"
@@ -19708,6 +19762,9 @@ msgstr "Reconstruire la page"
 msgid "Rebuild page {pageNumber}?"
 msgstr "Reconstruire la page {pageNumber} ?"
 
+msgid "Rebuild section {sectionNumber}"
+msgstr "Reconstruire la section {sectionNumber}"
+
 msgid "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 msgstr "Reconstruire les {count} pages obsolètes et laisser le reste du scénarimage tel quel"
 
@@ -19720,14 +19777,24 @@ msgstr "Reconstruire les étapes à partir du contenu actuel de la page"
 msgid "Rebuild this page…"
 msgstr "Reconstruire cette page…"
 
+msgid "Rebuild this section…"
+msgstr "Reconstruire cette section…"
+
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Reconstruire cette activité étape par étape à partir de la page ? Toutes les modifications manuelles des étapes, des réponses ou des retours seront remplacées."
 
 msgid "Rebuilding page {pageNumber}…"
 msgstr "Reconstruction de la page {pageNumber}…"
 
+#. placeholder {0}: rebuildingSection + 1
+msgid "Rebuilding section {0}…"
+msgstr "Reconstruction de la section {0}…"
+
 msgid "Rebuilding the pages failed."
 msgstr "La reconstruction des pages a échoué."
+
+msgid "Rebuilding the section failed."
+msgstr "Échec de la reconstruction de la section."
 
 msgid "Rebuilding this page"
 msgstr "Reconstruction de cette page"
@@ -21496,6 +21563,9 @@ msgstr "Section {0} · {1}"
 msgid "Section {0} (pruned)"
 msgstr "Section {0} (élagué)"
 
+msgid "Section {activity} is an activity. Its layout and answers may change."
+msgstr "La section {activity} est une activité. Sa mise en page et ses réponses peuvent changer."
+
 msgid "Section {number}"
 msgstr "Section {number}"
 
@@ -21505,8 +21575,14 @@ msgstr "Section {number} · {count} en attente"
 msgid "Section {number} · {type}"
 msgstr "Section {number} · {type}"
 
+msgid "Section {number}, activity"
+msgstr "Section {number}, activité"
+
 msgid "Section {position}"
 msgstr "Section {position}"
+
+msgid "Section {sectionNumber}"
+msgstr "Section {sectionNumber}"
 
 msgid "Section {sectionNumber} stays out of the book"
 msgstr "La section {sectionNumber} reste hors du livre"
@@ -21655,6 +21731,9 @@ msgstr "Les sections sont ce que le lecteur parcourt : chaque étape suivante y 
 
 msgid "Sections of one page are split apart in the reading order."
 msgstr "Les sections d’une même page sont séparées dans l’ordre de lecture."
+
+msgid "Sections of this page"
+msgstr "Sections de cette page"
 
 msgid "Sections show up in the left rail as each page is structured."
 msgstr "Les sections apparaissent dans la colonne de gauche à mesure que chaque page est structurée."
@@ -24353,6 +24432,9 @@ msgstr "L'IA garde vos mots et en trouve d'autres. Vous pourrez modifier chaque 
 msgid "The AI key was rejected"
 msgstr "La clé de l'IA a été refusée"
 
+msgid "The AI lays it out again. Changes you made to its look are replaced."
+msgstr "L'IA refait sa mise en page. Vos modifications de son apparence sont remplacées."
+
 msgid "The AI looks at each left-out picture on its page and says whether a reader would miss it. It only suggests: nothing in the book changes until you choose."
 msgstr "L'IA regarde chaque image écartée sur sa page et dit si un lecteur la regretterait. Elle ne fait que suggérer : rien ne change dans le livre tant que vous n'avez pas choisi."
 
@@ -25108,6 +25190,12 @@ msgstr "L'image de la page reste, et l'IA retape son texte par-dessus, pour qu'i
 msgid "The page points to a file outside the archive."
 msgstr "La page pointe vers un fichier hors de l’archive."
 
+msgid "The page still shows the old type. Rebuild this section to see the new one."
+msgstr "La page montre encore l'ancien type. Reconstruisez cette section pour voir le nouveau."
+
+msgid "The page still shows the old type. Save, then rebuild this section to see the new one."
+msgstr "La page montre encore l'ancien type. Enregistrez, puis reconstruisez cette section pour voir le nouveau."
+
 msgid "The page templates Storyboard fills in."
 msgstr "Les modèles de page que le Scénarimage remplit."
 
@@ -25397,6 +25485,9 @@ msgstr "Les choix d’écran encore ouverts pour l’équipe. Survolez une optio
 
 msgid "the second half"
 msgstr "la seconde moitié"
+
+msgid "The section on page {otherPage} is an activity. Its layout and answers may change."
+msgstr "La section de la page {otherPage} est une activité. Sa mise en page et ses réponses peuvent changer."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "La section a été modifiée après la conversion — utilisez « Reconstruire depuis la page » pour actualiser les étapes."
@@ -25794,6 +25885,18 @@ msgstr "Ils sont dans une autre langue ou une autre voix. Choisissez-la, puis r�
 msgid "They are on many pages."
 msgstr "Elles sont sur de nombreuses pages."
 
+msgid "They become one section, and both pages are rebuilt. This action cannot be undone."
+msgstr "Elles deviennent une seule section et les deux pages sont reconstruites. Cette action est irréversible."
+
+msgid "They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them. This action cannot be undone."
+msgstr "Elles deviennent une seule section et les deux pages perdent leur mise en page. Sans fournisseur d'IA, relancez le Scénarimage pour les reconstruire. Cette action est irréversible."
+
+msgid "They become one section, and the page is rebuilt with it. This action cannot be undone."
+msgstr "Elles deviennent une seule section et la page est reconstruite avec elle. Cette action est irréversible."
+
+msgid "They become one section. Without an AI provider, run Storyboard again to lay it out as one. This action cannot be undone."
+msgstr "Elles deviennent une seule section. Sans fournisseur d'IA, relancez le Scénarimage pour la mettre en page d'un seul tenant. Cette action est irréversible."
+
 msgid "They become the editable source"
 msgstr "Elles deviennent la source modifiable"
 
@@ -25817,6 +25920,9 @@ msgstr "Elles traduisent et lisent à haute voix tout le reste."
 
 msgid "Thinking…"
 msgstr "Réflexion en cours…"
+
+msgid "This action cannot be undone. To keep it but leave it out of the book, hide it with the eye button."
+msgstr "Cette action est irréversible. Pour la garder mais la laisser hors du livre, masquez-la avec le bouton œil."
 
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "Cette activité ne contient aucun texte ni aucune réponse adressable. Régénérez-la ou utilisez \"Modifier la mise en page\" pour modifier directement la page."
@@ -26038,6 +26144,9 @@ msgstr "Ce type d'image n'est pas pris en charge. Téléversez une image PNG ou 
 
 msgid "This image wasn't translated for this language. Readers see the original."
 msgstr "Cette image n'a pas été traduite pour cette langue. Les lecteurs voient l'originale."
+
+msgid "This is a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "C'est une activité personnalisée, et la reconstruire supprimerait son script. Utilisez la source HTML ou demandez la modification à l'IA."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Ceci est un aperçu des options que vous avez sélectionnées pour votre livre. Chaque option affecte l'aperçu de manière différente."

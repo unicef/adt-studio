@@ -1,39 +1,44 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 
-const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, renderType: "llm" }))
+const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, renderType: "llm", canRender: true, api: {} as Record<string, ReturnType<typeof vi.fn>> }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: () => "" }))
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
   useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "") }),
 }))
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: () => {} }) }))
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }) }))
 vi.mock("../editing/CanvasEditing", () => ({ useCanvasEditing: () => state.editing }))
-vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({}), useBookAgentAvailability: () => true }))
+vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({}), useBookAgentAvailability: () => true, useBookStructuredTextAvailability: () => state.canRender }))
 vi.mock("@/hooks/use-book-tasks", () => ({ useBookTasks: () => ({ tasks: [] }), bookTasksKey: () => [] }))
 vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({ data: { merged: { default_render_strategy: "own", render_strategies: { own: { render_type: state.renderType } } } } }) }))
 vi.mock("@/components/pipeline/stages/storyboard/components/GenerateActivityDialog", () => ({ GenerateActivityDialog: () => null }))
+vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({ data: { versions: { sectioning: 7 } } }) }))
+vi.mock("@/hooks/use-page-mutations", () => ({ invalidateStoryboardDependents: () => {} }))
+vi.mock("@/api/client", () => ({ api: state.api }))
 const { StoryboardToolsProvider } = await import("./StoryboardToolsContext")
 const { StoryboardTools } = await import("./StoryboardTools")
 
 beforeEach(() => {
-  state.editing = { dirty: false, saving: false, sectionHtml: () => "<p/>", focusSection: () => {} }
+  state.editing = { dirty: false, saving: false, sectionHtml: () => "<p/>", focusSection: vi.fn(), holdForRestore: vi.fn(() => true) }
   state.renderType = "llm"
+  state.canRender = true
+  for (const key of Object.keys(state.api)) delete state.api[key]
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
 })
 afterEach(cleanup)
 
-const open = (page: Partial<PipelinePage> = {}, disabledReason: string | null = null) => {
+const open = (page: Partial<PipelinePage> = {}, disabledReason: string | null = null, others: PipelinePage[] = []) => {
   const rebuild = vi.fn()
   const section = { sectionId: "s", sectionIndex: 0, sectionType: "text", isActivity: false, isPruned: false, textPreview: "" }
   const all = { pageId: "pg002", pageNumber: 2, hasRendering: true, isDiscarded: false, sections: [section], ...page } as PipelinePage
   render(
     <TooltipProvider>
-      <StoryboardToolsProvider label="book" page={all} storyboardRunning={false} rebuild={{ rebuild, rebuilding: new Set(), canRebuild: !disabledReason, disabledReason }}>
+      <StoryboardToolsProvider label="book" page={all} pages={[all, ...others]} storyboardRunning={false} rebuild={{ rebuild, rebuilding: new Set(), canRebuild: !disabledReason, disabledReason }}>
         <StoryboardTools />
       </StoryboardToolsProvider>
     </TooltipProvider>,
@@ -45,7 +50,7 @@ const item = () => screen.getByRole("menuitem", { name: /Rebuild this page/ })
 
 it("lists what exists, with Rebuild this page", () => {
   open()
-  expect(screen.getAllByRole("menuitem").map((entry) => entry.querySelector("span span")?.textContent)).toEqual(["HTML source", "Rebuild this page…", "Generate an activity…"])
+  expect(screen.getAllByRole("menuitem").map((entry) => entry.querySelector("span span")?.textContent)).toEqual(["Rebuild this page…", "Rebuild this section…", "HTML source", "Duplicate", "Delete section…", "An activity…"])
 })
 
 it("rebuilds the page with an optional instruction", () => {
@@ -77,4 +82,66 @@ it.each<[string, Partial<PipelinePage>, string | null, boolean]>([
   open(page, disabledReason)
   expect(item().getAttribute("aria-disabled")).toBe("true")
   expect(item().textContent).toContain(reason)
+})
+
+const part = (sectionIndex: number, sectionType = "text_only") => ({ sectionId: `s${sectionIndex}`, sectionIndex, sectionType, isActivity: sectionType.startsWith("activity_"), isPruned: false, textPreview: "" })
+const pick = (name: string | RegExp) => fireEvent.click(screen.getByRole("menuitem", { name }))
+const names = () => screen.getAllByRole("menuitem").map((entry) => entry.textContent)
+
+it("merges with the section beside it, then rebuilds only what they became", async () => {
+  state.editing.focusedSection = 1
+  state.api.mergeSection = vi.fn(async () => ({ mergedSectionIndex: 1 }))
+  const rebuild = open({ sections: [part(0), part(1, "activity_matching"), part(2)] })
+  pick("Merge with next")
+  expect(screen.getByRole("dialog").textContent).toContain("Merge section 2 with section 3?")
+  expect(screen.getByRole("dialog").textContent).toContain("Section 2 is an activity. Its layout and answers may change.")
+  expect(state.api.mergeSection).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "Merge sections" }))
+  await waitFor(() => expect(rebuild).toHaveBeenCalledWith(["pg002"], undefined, 1))
+  expect(state.api.mergeSection).toHaveBeenCalledWith("book", "pg002", 1, "next", true, 7)
+  expect(state.editing.holdForRestore).toHaveBeenLastCalledWith(false)
+})
+
+it("at the edge of the page, joins the page beside it and rebuilds both", async () => {
+  state.api.mergeSectionCrossPage = vi.fn(async () => ({}))
+  const next = { pageId: "pg003", pageNumber: 3, hasRendering: true, sections: [part(0, "activity_custom_1")] } as unknown as PipelinePage
+  const rebuild = open({ sections: [part(0)] }, null, [next])
+  expect(names().some((name) => name?.includes("Merge with previous"))).toBe(false)
+  pick(/Merge with first section of page 3/)
+  expect(screen.getByRole("dialog").textContent).toContain("A custom activity would lose its script")
+  fireEvent.click(screen.getByRole("button", { name: "Merge sections" }))
+  await waitFor(() => expect(rebuild).toHaveBeenCalledWith(["pg002", "pg003"]))
+  expect(state.api.mergeSectionCrossPage).toHaveBeenCalledWith("book", "pg002", 0, "next", 7)
+})
+
+it("without an AI provider a merge writes and starts nothing", async () => {
+  state.canRender = false
+  state.api.mergeSection = vi.fn(async () => ({ mergedSectionIndex: 0 }))
+  const rebuild = open({ sections: [part(0), part(1)] })
+  pick("Merge with next")
+  fireEvent.click(screen.getByRole("button", { name: "Merge sections" }))
+  await waitFor(() => expect(state.editing.focusSection).toHaveBeenCalledWith(0))
+  expect(state.api.mergeSection).toHaveBeenCalledWith("book", "pg002", 0, "next", false, 7)
+  expect(rebuild).not.toHaveBeenCalled()
+})
+
+it("deletes only after the question, and duplicates at once", async () => {
+  state.api.deleteSection = vi.fn(async () => ({ remainingSections: 1 }))
+  state.editing.focusedSection = 1
+  open({ sections: [part(0), part(1)] })
+  pick("Delete section…")
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }))
+  await waitFor(() => expect(state.editing.focusSection).toHaveBeenCalledWith(0))
+  expect(state.api.deleteSection).toHaveBeenCalledWith("book", "pg002", 1, 7)
+  cleanup()
+  state.api.cloneSection = vi.fn(async () => ({ clonedSectionIndex: 2 }))
+  open({ sections: [part(0), part(1)] })
+  pick("Duplicate")
+  await waitFor(() => expect(state.editing.focusSection).toHaveBeenCalledWith(2))
+})
+
+it("merge, duplicate and delete wait for unsaved changes, and say why once", () => {
+  state.editing.dirty = true
+  open({ sections: [part(0), part(1)] })
+  for (const name of ["Merge with next", "Duplicate", "Delete section…"]) expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBe("true")
 })

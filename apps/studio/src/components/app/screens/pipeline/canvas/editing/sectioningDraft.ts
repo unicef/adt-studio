@@ -15,6 +15,11 @@ export function togglePruned(base: SectioningTree, sectionIndex: number): Sectio
   }
 }
 
+export function withSectionType(base: SectioningTree, sectionIndex: number, sectionType: string): SectioningTree {
+  if (!base.sections[sectionIndex] || base.sections[sectionIndex].sectionType === sectionType) return base
+  return { ...base, sections: base.sections.map((section, index) => (index === sectionIndex ? { ...section, sectionType } : section)) }
+}
+
 /** Takes elements deleted on the page out of its sections, which a rebuild works from. */
 export function withoutNodes(base: SectioningTree, sectionIndex: number, nodeIds: readonly string[]): SectioningTree {
   const section = (base as SectioningData).sections[sectionIndex]
@@ -53,7 +58,7 @@ const sameNodes = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === J
 export function sectioningChanged(saved: SectioningTree | null, pending: SectioningTree | null): boolean {
   if (!pending) return false
   if (!saved || saved.sections.length !== pending.sections.length) return true
-  return pending.sections.some((section, index) => !!section.isPruned !== !!saved.sections[index]?.isPruned || !sameNodes(section.nodes, saved.sections[index]?.nodes))
+  return pending.sections.some((section, index) => !!section.isPruned !== !!saved.sections[index]?.isPruned || section.sectionType !== saved.sections[index]?.sectionType || !sameNodes(section.nodes, saved.sections[index]?.nodes))
 }
 
 export function nextPendingSectioning(
@@ -119,7 +124,9 @@ export function planRerender(
   const rerender = canRender
     ? needed.filter((index) => !isCustomActivity(pending?.sections[index]?.sectionType))
     : []
-  return { rerender, renderingInSync: rerender.length === needed.length }
+  // A page keeps its old look after a change of type, until the section is rebuilt.
+  const retyped = !!pending && !!saved && pending.sections.some((section, index) => section.sectionType !== saved.sections[index]?.sectionType && !rerender.includes(index))
+  return { rerender, renderingInSync: rerender.length === needed.length && !retyped }
 }
 
 export function currentSectionIndex(

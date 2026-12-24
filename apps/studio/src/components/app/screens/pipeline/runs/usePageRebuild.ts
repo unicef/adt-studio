@@ -14,9 +14,11 @@ const RE_RENDER_KIND = "re-render"
 const NO_IDS: ReadonlySet<string> = new Set()
 
 export interface PageRebuild {
-  /** The instruction guides the AI on a single page; the batch call takes none. */
-  rebuild: (pageIds: string[], instruction?: string) => void
+  /** The instruction guides the AI on a single page, or on one section of it; the batch call takes neither. */
+  rebuild: (pageIds: string[], instruction?: string, sectionIndex?: number) => void
   rebuilding: ReadonlySet<string>
+  /** The one section being rebuilt, by page, when it isn't the whole page. */
+  rebuildingSections?: ReadonlyMap<string, number>
   canRebuild: boolean
   disabledReason: string | null
 }
@@ -38,6 +40,7 @@ export function usePageRebuild(label: string): PageRebuild {
   const sim = useLabRebuildSim(label)
   const [submitting, setSubmitting] = useState<ReadonlySet<string>>(NO_IDS)
   const [batches, setBatches] = useState<Record<string, string[]>>({})
+  const [sectionOf, setSectionOf] = useState<ReadonlyMap<string, number>>(new Map())
   const settled = useRef(new Set<string>())
 
   const refresh = useCallback(() => {
@@ -78,7 +81,7 @@ export function usePageRebuild(label: string): PageRebuild {
         : null
 
   const rebuild = useCallback(
-    (pageIds: string[], instruction?: string) => {
+    (pageIds: string[], instruction?: string, sectionIndex?: number) => {
       const ids = pageIds.filter((id) => !rebuilding.has(id))
       if (ids.length === 0 || disabledReason) return
       if (sim) {
@@ -86,7 +89,13 @@ export function usePageRebuild(label: string): PageRebuild {
         return
       }
       setSubmitting((previous) => new Set([...previous, ...ids]))
-      const request = ids.length === 1 ? api.reRenderPage(label, ids[0], apiKey, undefined, instruction) : api.reRenderPages(label, ids, apiKey)
+      setSectionOf((previous) => {
+        const next = new Map(previous)
+        for (const id of ids) next.delete(id)
+        if (ids.length === 1 && sectionIndex !== undefined) next.set(ids[0], sectionIndex)
+        return next
+      })
+      const request = ids.length === 1 ? api.reRenderPage(label, ids[0], apiKey, sectionIndex, instruction) : api.reRenderPages(label, ids, apiKey)
       request
         .then((response) => {
           const taskId = response.taskId
@@ -95,7 +104,7 @@ export function usePageRebuild(label: string): PageRebuild {
           void queryClient.invalidateQueries({ queryKey: bookTasksKey(label) })
         })
         .catch((err: unknown) => {
-          toast.error(describeFailure(err, t`Rebuilding the pages failed.`))
+          toast.error(describeFailure(err, sectionIndex === undefined ? t`Rebuilding the pages failed.` : t`Rebuilding the section failed.`))
         })
         .finally(() => {
           setSubmitting((previous) => {
@@ -108,5 +117,5 @@ export function usePageRebuild(label: string): PageRebuild {
     [rebuilding, disabledReason, sim, label, apiKey, refresh, queryClient, describeFailure, t],
   )
 
-  return { rebuild, rebuilding, canRebuild: !disabledReason, disabledReason }
+  return { rebuild, rebuilding, rebuildingSections: sectionOf, canRebuild: !disabledReason, disabledReason }
 }
