@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import type { ReactNode } from "react"
 import type { BookPageDef } from "../../shared/bookpage/BookPageScreen"
@@ -26,6 +26,7 @@ vi.mock("../../shared/bookpage/BookPageScreen", () => ({
     )
   },
 }))
+const { toast } = await import("@/components/ui/sonner")
 const { SignLanguagePageByPage } = await import("./SignLanguagePageByPage")
 
 const section = (id: string, index: number, more = {}) => ({ sectionId: id, sectionIndex: index, sectionType: "text_only", isActivity: false, isPruned: false, textPreview: `words of ${id}`, ...more })
@@ -49,7 +50,10 @@ function show(videos: ReturnType<typeof video>[], pending: Partial<PendingUpload
 }
 const row = (key: string) => within(document.querySelector<HTMLElement>(`[data-text-row="${key}"]`)!)
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  spies.onAssign.mockResolvedValue(undefined)
+})
 afterEach(cleanup)
 
 it("lists every section that stays in the book, with or without a video", () => {
@@ -82,10 +86,22 @@ it("adds a video straight to a section, chosen or dropped", () => {
   expect(spies.onDropFiles).toHaveBeenCalledWith([file], "s2")
 })
 
-it("moves a video onto a section that has one: the old one is not placed any more", () => {
+it("moves a video onto a section that has one: the old one is not placed any more, once the new one is there", async () => {
   show([video("a", "s1"), video("b", "s3")])
   fireEvent.click(row("s3").getByRole("button", { name: "Section for b.mp4" }))
-  expect(spies.onAssign.mock.calls).toEqual([["a", null], ["b", "s1"]])
+  expect(spies.onAssign.mock.calls).toEqual([["b", "s1"]])
+  expect(toast).not.toHaveBeenCalled()
+  await waitFor(() => expect(toast).toHaveBeenCalledWith("“a.mp4” is not placed any more"))
+  expect(spies.onAssign.mock.calls).toEqual([["b", "s1"], ["a", null]])
+})
+
+it("leaves the old video on its section, and says nothing, when the new one can't be placed", async () => {
+  spies.onAssign.mockRejectedValue(new Error("busy"))
+  show([video("a", "s1"), video("b", "s3")])
+  fireEvent.click(row("s3").getByRole("button", { name: "Section for b.mp4" }))
+  await new Promise((done) => setTimeout(done, 20))
+  expect(spies.onAssign.mock.calls).toEqual([["b", "s1"]])
+  expect(toast).not.toHaveBeenCalled()
 })
 
 it("puts the videos that are not placed first, and offers them the first section without a video", () => {

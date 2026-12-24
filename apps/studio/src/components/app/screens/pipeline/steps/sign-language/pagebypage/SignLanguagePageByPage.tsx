@@ -23,7 +23,6 @@ import type { SignLanguageModel } from "../useSignLanguageModel"
 import type { PendingUpload } from "../useVideoUploads"
 import { NO_REVIEW } from "./noReview"
 import { AddVideo, PutOn, UploadLine, VideoLine, type VideoActions } from "./SectionVideos"
-import { useDeferredRemove } from "./useDeferredRemove"
 
 const UNPLACED = "unplaced"
 
@@ -52,8 +51,9 @@ export interface SignLanguagePageByPageProps {
   saveError: Error | null
   onUpload: (sectionId: string | null) => void
   onDropFiles: (files: File[], sectionId: string) => void
-  onAssign: (videoId: string, sectionId: string | null) => void
-  onRemove: (videoId: string, onError: () => void) => void
+  /** Rejects when it wasn't saved; the header says so. */
+  onAssign: (videoId: string, sectionId: string | null) => Promise<unknown>
+  onRemove: (videoId: string, name: string) => void
   onRemoveAll: () => void
   onManage: () => void
   onPlay: (video: SignLanguageVideo) => void
@@ -97,7 +97,6 @@ export function SignLanguagePageByPage({ stepProps, model, loading, canUpload, u
   const [onlyUnplaced, setOnlyUnplaced] = useState(false)
   const [search, setSearch] = useState("")
   const query = useDeferredValue(search).trim().toLocaleLowerCase()
-  const removal = useDeferredRemove(onRemove)
   // The book page the person was at last: a video that is not placed is offered to a section there.
   const [lastPage, setLastPage] = useState<string | null>(null)
   const onPage = useCallback((page: string | null) => {
@@ -117,7 +116,7 @@ export function SignLanguagePageByPage({ stepProps, model, loading, canUpload, u
     }
   }, [])
 
-  const videos = useMemo(() => model.videos.filter((video) => !removal.hidden.has(video.videoId)), [model.videos, removal.hidden])
+  const { videos } = model
   const unplaced = useMemo(() => videos.filter((video) => model.pageOf(video) === null), [videos, model])
   const unplacedUploads = pending.filter((item) => !item.target || !model.sectionById.has(item.target))
 
@@ -141,21 +140,25 @@ export function SignLanguagePageByPage({ stepProps, model, loading, canUpload, u
   const missing = places.filter((place) => place.videos.length === 0)
   const covered = places.length - missing.length
 
+  /** A section plays one video: the one that was there moves to "Not placed" (nothing is deleted), once the new one is on it. */
+  const place = async (video: SignLanguageVideo, sectionId: string | null, before: SignLanguageVideo[]) => {
+    await onAssign(video.videoId, sectionId)
+    for (const other of before) {
+      await onAssign(other.videoId, null)
+      toast(t`“${other.originalName}” is not placed any more`)
+    }
+  }
+
   const actions: VideoActions = {
     onUpload,
     onDrop: onDropFiles,
     onPlay,
     onRetry,
     onDismiss,
-    onRemove: (video) => removal.request(video.videoId, video.originalName),
+    onRemove: (video) => onRemove(video.videoId, video.originalName),
     onPlace: (video, sectionId) => {
-      // A section plays one video: the one that was there moves to "Not placed" (nothing is deleted).
-      for (const other of sectionId ? (byId.get(sectionId)?.videos ?? []) : [])
-        if (other.videoId !== video.videoId) {
-          onAssign(other.videoId, null)
-          toast(t`“${other.originalName}” is not placed any more`)
-        }
-      onAssign(video.videoId, sectionId)
+      const before = (sectionId ? (byId.get(sectionId)?.videos ?? []) : []).filter((other) => other.videoId !== video.videoId)
+      void place(video, sectionId, before).catch(() => undefined)
     },
   }
 

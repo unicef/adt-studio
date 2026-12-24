@@ -18,6 +18,8 @@ export interface SignLanguageModel {
   error: Error | null
   refetch: () => void
   videos: SignLanguageVideo[]
+  /** The book holds a video, though it may be one that waits to be deleted. */
+  hasVideos: boolean
   sections: SectionEntry[]
   sectionById: Map<string, SectionEntry>
   videoBySection: Map<string, SignLanguageVideo>
@@ -31,14 +33,19 @@ export interface SignLanguageModel {
   matches: (video: SignLanguageVideo, filter: VideoFilter) => boolean
 }
 
-export function useSignLanguageModel(label: string, pages: PageSummaryItem[] | undefined): SignLanguageModel {
+const NONE: ReadonlySet<string> = new Set()
+
+/** `hidden`: videos that wait to be deleted, gone from every list and count already. */
+export function useSignLanguageModel(label: string, pages: PageSummaryItem[] | undefined, hidden = NONE): SignLanguageModel {
   const { i18n } = useLingui()
   const query = useSignLanguageVideos(label)
 
-  const videos = useMemo(
+  const stored = useMemo(
     () => (query.data?.videos ?? []).filter((video) => !isGlossaryVideoSectionId(video.sectionId)),
     [query.data],
   )
+  const videos = useMemo(() => (hidden.size > 0 ? stored.filter((video) => !hidden.has(video.videoId)) : stored), [stored, hidden])
+  const hasVideos = stored.length > 0
   const sections = useMemo(() => buildSectionEntries(pages, i18n), [pages, i18n])
   const sectionById = useMemo(() => new Map(sections.map((section) => [section.sectionId, section])), [sections])
 
@@ -58,6 +65,7 @@ export function useSignLanguageModel(label: string, pages: PageSummaryItem[] | u
       error: query.error,
       refetch: () => void query.refetch(),
       videos,
+      hasVideos,
       sections,
       sectionById,
       videoBySection,
@@ -70,5 +78,5 @@ export function useSignLanguageModel(label: string, pages: PageSummaryItem[] | u
       isOrphan,
       matches,
     }
-  }, [query.isLoading, query.error, query.refetch, videos, sections, sectionById])
+  }, [query.isLoading, query.error, query.refetch, videos, hasVideos, sections, sectionById])
 }

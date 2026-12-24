@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { useAssignSignLanguageVideo, useUploadSignLanguageVideo } from "@/hooks/use-sign-language-videos"
 import type { SignLanguageVideo } from "@/api/client"
@@ -19,6 +19,8 @@ export interface PendingUpload {
   error: string | null
   retryable: boolean
   videoId: string | null
+  /** Uploaded and placed: shown only until the video list has it. */
+  done?: boolean
 }
 
 interface QueuedUpload {
@@ -71,10 +73,12 @@ export function useVideoUploads(label: string, videos: SignLanguageVideo[]): Vid
           job.videoId = data.videoId
           patch(job.id, { videoId: data.videoId })
         }
-        // A section plays one video: the one that was there moves to "Not placed", once the new file is in.
-        for (const video of job.target ? known.current : []) if (video.sectionId === job.target && video.videoId !== job.videoId) await assign.mutateAsync({ videoId: video.videoId, sectionId: null })
+        // A section plays one video: the one that was there moves to "Not placed", once the new one is on it.
+        const before = job.target ? known.current.filter((video) => video.sectionId === job.target && video.videoId !== job.videoId) : []
         if (job.target) await assign.mutateAsync({ videoId: job.videoId, sectionId: job.target })
+        for (const video of before) await assign.mutateAsync({ videoId: video.videoId, sectionId: null })
         files.current.delete(job.id)
+        patch(job.id, { done: true })
       } catch (error) {
         patch(job.id, { state: "failed", error: error instanceof Error ? error.message : String(error), retryable: true })
       }
@@ -129,6 +133,11 @@ export function useVideoUploads(label: string, videos: SignLanguageVideo[]): Vid
   }, [])
 
   const knownIds = useMemo(() => new Set(videos.map((video) => video.videoId)), [videos])
+  // Once listed it is an ordinary video: kept here, it would come back as "Adding…" when that video is removed.
+  useEffect(() => {
+    const listed = (item: PendingUpload) => !!item.done && !!item.videoId && knownIds.has(item.videoId)
+    setItems((list) => (list.some(listed) ? list.filter((item) => !listed(item)) : list))
+  }, [items, knownIds])
   const pending = useMemo(
     () => items.filter((item) => !(item.videoId && knownIds.has(item.videoId) && item.state !== "failed")),
     [items, knownIds],

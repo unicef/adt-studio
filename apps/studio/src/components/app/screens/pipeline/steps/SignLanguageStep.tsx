@@ -25,14 +25,17 @@ import { FirstUploadProvider } from "./sign-language/firstUpload"
 import { VIDEO_ACCEPT, useVideoUploads, type PendingUpload } from "./sign-language/useVideoUploads"
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
+import { useDeferredRemove } from "./sign-language/pagebypage/useDeferredRemove"
 import { SignLanguagePageByPage } from "./sign-language/pagebypage/SignLanguagePageByPage"
 
 export function SignLanguageStep(props: StepProps) {
   const { label, plugin, pages } = props
   const { t } = useLingui()
-  const model = useSignLanguageModel(label, pages)
-  const { videos, sections, covered, total } = model
   const remove = useDeleteSignLanguageVideo(label)
+  // Here, above the views: going from one view to the other keeps what waits, and its Undo.
+  const removal = useDeferredRemove((videoId, onError) => void remove.mutateAsync(videoId).catch(onError))
+  const model = useSignLanguageModel(label, pages, removal.hidden)
+  const { videos, hasVideos, sections, covered, total } = model
   const assign = useAssignSignLanguageVideo(label)
   const uploads = useVideoUploads(label, videos)
   const storyboardReady = useStageStatus("storyboard").isCompleted
@@ -75,7 +78,6 @@ export function SignLanguageStep(props: StepProps) {
 
   const assignVideo = useCallback((videoId: string, sectionId: string | null) => assign.mutate({ videoId, sectionId }), [assign])
   const deleteVideo = useCallback((videoId: string) => remove.mutate(videoId), [remove])
-  const removeLater = useCallback((videoId: string, onError: () => void) => remove.mutate(videoId, { onError }), [remove])
   const showUnplaced = useCallback(() => setFilter(NOT_PLACED), [])
   const openPage = useCallback(
     (pageId: string) => {
@@ -99,14 +101,14 @@ export function SignLanguageStep(props: StepProps) {
     },
     notes,
     onOpenPage: openPage,
-    hasOutput: videos.length > 0,
+    hasOutput: hasVideos,
     hintOpen: true,
   })
 
   const shown = useMemo(() => videos.filter((video) => model.matches(video, filter)), [videos, model, filter])
   const pendingShown = useMemo(() => uploads.pending.filter((item) => pendingMatches(item, filter)), [uploads.pending, pendingMatches, filter])
 
-  const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: videos.length > 0, error: model.error })
+  const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: hasVideos, error: model.error })
   const resultsView = useResultsView()
   const shape = useStageShape(props)
   const recovery = historyRecoveryView(props, model.error, model.refetch)
@@ -149,7 +151,7 @@ export function SignLanguageStep(props: StepProps) {
   // Lab `resultsview` "page" (the default): the page-by-page screen once there are videos or uploads on their way, and its skeleton while they
   // load if the step had videos the last time it was open; otherwise it loads on the landing's placeholder
   // (`StepLoading`), the screen a book with no videos settles on.
-  if (resultsView !== "current" && (videos.length > 0 || uploads.pending.length > 0 || (loading && shape !== "landing")))
+  if (resultsView !== "current" && (hasVideos || uploads.pending.length > 0 || (loading && shape !== "landing")))
     return (
       <>
         {fileField}
@@ -165,8 +167,8 @@ export function SignLanguageStep(props: StepProps) {
           saveError={(assign.error ?? remove.error) as Error | null}
           onUpload={pick}
           onDropFiles={uploads.add}
-          onAssign={assignVideo}
-          onRemove={removeLater}
+          onAssign={(videoId, sectionId) => assign.mutateAsync({ videoId, sectionId })}
+          onRemove={removal.request}
           onRemoveAll={() => setRemoveAllOpen(true)}
           onManage={() => setManageOpen(true)}
           onPlay={setPlaying}
@@ -177,7 +179,7 @@ export function SignLanguageStep(props: StepProps) {
       </>
     )
   if (loading) return <StepLoading {...props} shape="list" />
-  if (videos.length === 0 && uploads.pending.length === 0)
+  if (!hasVideos && uploads.pending.length === 0)
     return (
       <FirstUploadProvider value={pick}>
         {fileField}
