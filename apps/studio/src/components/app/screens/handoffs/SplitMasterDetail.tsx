@@ -1,15 +1,15 @@
 import { useState } from "react"
-import { Link } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ChevronRight, CheckCheck, Clock, BookOpen, FolderDown } from "lucide-react"
 import type { BookSummary } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { shownSplitStatus } from "@/components/parts/parts-utils"
 import { useSplitStatus } from "@/hooks/use-parts"
 import { BookCover } from "../../BookCover"
 import { toBookVM } from "../../data"
-import { useOpenBook } from "../../use-open-book"
+import { useOpenBook, useOpenBookParts } from "../../use-open-book"
 import {
   StatusBadge, SegBar, STATUS_META, partsOf, segmentsOf, fallbackSegments, approxMergedParts,
   type CoordinatorPart,
@@ -39,7 +39,8 @@ export function SplitMasterDetail({ books, locale }: SplitMasterDetailProps) {
 }
 
 function RailItem({ book, locale, active, onSelect }: { book: BookSummary; locale: string; active: boolean; onSelect: () => void }) {
-  const { data: status } = useSplitStatus(book.label)
+  const { data: stored } = useSplitStatus(book.label)
+  const status = stored && shownSplitStatus(stored)
   const vm = toBookVM(book, locale)
   const split = book.split!
   const parts = status ? partsOf(status) : null
@@ -74,16 +75,19 @@ function RailItem({ book, locale, active, onSelect }: { book: BookSummary; local
 function SplitDetail({ book, locale }: { book: BookSummary; locale: string }) {
   const openBookInPipeline = useOpenBook()
   const { t } = useLingui()
-  const { data: status, isLoading } = useSplitStatus(book.label)
+  const openParts = useOpenBookParts()
+  const { data: stored, isLoading } = useSplitStatus(book.label)
+  const status = stored && shownSplitStatus(stored)
   const vm = toBookVM(book, locale)
   const split = book.split!
-  const assembled = split.fullyMerged
+  const assembled = status ? status.fullyMerged : split.fullyMerged
   const parts = status ? partsOf(status) : null
   const segments = parts ? segmentsOf(parts) : fallbackSegments(split)
   const merged = parts ? parts.filter((p) => p.status === "merged").length : approxMergedParts(split)
   const total = parts ? parts.length : split.exportedParts
 
   const openBook = () => openBookInPipeline(book.label)
+  const manage = () => openParts(book.label)
 
   return (
     <div>
@@ -114,25 +118,15 @@ function SplitDetail({ book, locale }: { book: BookSummary; locale: string }) {
       {isLoading && !parts ? (
         <div className="border-t px-5 py-6 text-center text-xs text-muted-foreground"><Trans>Loading parts…</Trans></div>
       ) : (
-        (parts ?? []).map((part) => <PartRow key={`${part.range.startPage}-${part.range.endPage}`} part={part} onView={openBook} />)
+        (parts ?? []).map((part) => <PartRow key={`${part.range.startPage}-${part.range.endPage}`} part={part} onView={openBook} onImport={manage} />)
       )}
 
-      <MergeFooter merged={merged} total={total} assembled={assembled} onManage={openBook} />
+      <MergeFooter merged={merged} total={total} assembled={assembled} onManage={manage} />
     </div>
   )
 }
 
-function ImportPartButton() {
-  return (
-    <Button asChild size="sm" variant="outline">
-      <Link to="/books/import">
-        <FolderDown className="size-3.5" /> <Trans>Import returned .zip</Trans>
-      </Link>
-    </Button>
-  )
-}
-
-function PartRow({ part, onView }: { part: CoordinatorPart; onView: () => void }) {
+function PartRow({ part, onView, onImport }: { part: CoordinatorPart; onView: () => void; onImport: () => void }) {
   const { t } = useLingui()
   const { Icon, iconClass } = STATUS_META[part.status]
   return (
@@ -146,7 +140,8 @@ function PartRow({ part, onView }: { part: CoordinatorPart; onView: () => void }
         {part.status === "merged" ? (
           <Button size="sm" variant="outline" onClick={onView}><BookOpen className="size-3.5" /> <Trans>View in book</Trans></Button>
         ) : (
-          <ImportPartButton />
+          // Merged inside the book: the library's import would add the returned part as another book.
+          <Button size="sm" variant="outline" onClick={onImport}><FolderDown className="size-3.5" /> <Trans>Import returned .zip</Trans></Button>
         )}
       </div>
     </div>
@@ -167,13 +162,7 @@ function MergeFooter({ merged, total, assembled, onManage }: { merged: number; t
           </>
         )}
       </div>
-      {assembled ? (
-        <Button size="sm" variant="outline" onClick={onManage}><BookOpen className="size-3.5" /> <Trans>Manage in book</Trans></Button>
-      ) : (
-        <Button asChild size="sm" variant="outline">
-          <Link to="/books/import"><FolderDown className="size-3.5" /> <Trans>Import a part .zip</Trans></Link>
-        </Button>
-      )}
+      <Button size="sm" variant="outline" onClick={onManage}><BookOpen className="size-3.5" /> <Trans>Manage in book</Trans></Button>
     </div>
   )
 }

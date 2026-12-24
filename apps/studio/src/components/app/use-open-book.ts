@@ -2,6 +2,7 @@ import { useCallback } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { getPipelineUi, type PipelineUi } from "@/hooks/use-pipeline-ui"
 import { isDockSlug } from "@/components/app/screens/pipeline/shared/dockSlugs"
+import { openPartsWindow } from "@/components/app/screens/pipeline/parts/partsWindow"
 import { isStepSettingsSlug } from "@/components/app/screens/pipeline/settings/slugs"
 
 const WORKSPACE_STEPS: ReadonlySet<string> = new Set(["book", "storyboard"])
@@ -26,4 +27,22 @@ export function bookRoute(label: string, step = "book", ui: PipelineUi = getPipe
 export function useOpenBook(): (label: string, step?: string) => void {
   const navigate = useNavigate()
   return useCallback((label: string, step?: string) => void navigate(bookRoute(label, step)), [navigate])
+}
+
+/** Opens a book where its parts are exported and merged: with the Split & merge window, or on the classic page's panel. */
+export function useOpenBookParts(): (label: string) => void {
+  const openBook = useOpenBook()
+  return useCallback(
+    (label: string) => {
+      if (getPipelineUi() === "classic") focusClassicPartsPanel(label)
+      else openPartsWindow(label)
+      openBook(label)
+    },
+    [openBook],
+  )
+}
+
+/** The classic overview scrolls to its Split & merge panel once. */
+export function focusClassicPartsPanel(label: string) {
+  window.sessionStorage.setItem("adt:focus-parts", label)
 }

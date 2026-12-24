@@ -3,7 +3,8 @@ import { useState, useEffect, useRef, type CSSProperties } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Eye, ArrowLeft, ArrowRight, Zap, Loader2 } from "lucide-react"
 import { useStore } from "@tanstack/react-form"
-import { useOpenBook } from "@/components/app/use-open-book"
+import { focusClassicPartsPanel, useOpenBook } from "@/components/app/use-open-book"
+import { getPipelineUi } from "@/hooks/use-pipeline-ui"
 import { Button } from "@/components/ui/button"
 import { useBooks } from "@/hooks/use-books"
 import { useWizard } from "../core/WizardProvider"
@@ -202,8 +203,7 @@ export function BookCreationWizard({ onBackFromPresets }: { onBackFromPresets: (
   const { currentStep, setCurrentStep, stepDirection, previewFocus } = useWizard()
   const form = useWizardForm()
   const { createBook, willExtract, startExtract } = useBookCreation()
-  // Opens the book in whichever pipeline UI the user picked (the new one by default), not
-  // always the classic `/books/$label/$step` page that `useBookCreation().openBook` goes to.
+  // Opens the book in whichever pipeline UI the user picked (the new one by default).
   const openBook = useOpenBook()
   const { data: books, isPending: booksLoading } = useBooks()
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -292,10 +292,8 @@ export function BookCreationWizard({ onBackFromPresets }: { onBackFromPresets: (
           console.error("[wizard] extract kickoff failed:", pipelineError)
         }
       }
-      // When splitting, surface the Split & merge panel on the overview.
-      if (submitted.scope === "split" && typeof window !== "undefined") {
-        window.sessionStorage.setItem("adt:focus-parts", book.label)
-      }
+      // The new book screens show a split book's window by themselves; the classic overview scrolls to its panel.
+      if (submitted.scope === "split" && getPipelineUi() === "classic") focusClassicPartsPanel(book.label)
       openBook(book.label)
     } catch (error) {
       creatingRef.current = false

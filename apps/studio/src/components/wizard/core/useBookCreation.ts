@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { api } from "@/api/client"
-import { bookRoute } from "@/components/app/use-open-book"
+import { bookRoute, focusClassicPartsPanel } from "@/components/app/use-open-book"
 import { useApiKey } from "@/hooks/use-api-key"
 import { useCreateBook } from "@/hooks/use-books"
+import { getPipelineUi } from "@/hooks/use-pipeline-ui"
 import { buildConfigOverrides } from "./bookCreationConfig"
 import type { WizardFormValues } from "./wizardForm"
 
@@ -78,13 +79,9 @@ export function useBookCreation(): BookCreation {
   }
 
   function openBook(label: string, values: WizardFormValues) {
-    // When splitting, surface the Split & merge panel on the overview.
-    if (values.scope === "split" && typeof window !== "undefined") {
-      window.sessionStorage.setItem("adt:focus-parts", label)
-      // That panel is only on the classic overview.
-      navigate({ to: "/books/$label/$step", params: { label, step: "book" } })
-      return
-    }
+    // A split book opens on its parts: the new book screens show the window the first time by themselves,
+    // the classic overview has to be told to scroll to its panel.
+    if (values.scope === "split" && getPipelineUi() === "classic") focusClassicPartsPanel(label)
     void navigate(bookRoute(label))
   }
 
