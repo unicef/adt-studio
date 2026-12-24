@@ -1,4 +1,4 @@
-import { deleteNode } from "@adt/types"
+import { deleteNode, type ContentNodeData } from "@adt/types"
 import type { PageDetail, PageSummarySection } from "@/api/client"
 import { withSectionNodes, type SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
 
@@ -23,6 +23,21 @@ export function withoutNodes(base: SectioningTree, sectionIndex: number, nodeIds
   return nodes === section.nodes ? base : (withSectionNodes(base as SectioningData, sectionIndex, nodes) as SectioningTree)
 }
 
+/** Hides these texts and pictures in the page's sections, or shows them: out of a hidden group, whose others stay hidden. */
+export function withLeavesHidden(base: SectioningTree, sectionIndex: number, ids: ReadonlySet<string>, hidden: boolean): SectioningTree {
+  const section = (base as SectioningData).sections[sectionIndex]
+  if (!section) return base
+  const holds = (node: ContentNodeData): boolean => ids.has(node.nodeId) || !!node.children?.some(holds)
+  const walk = (nodes: ContentNodeData[], inherited: boolean): ContentNodeData[] =>
+    nodes.map((node) => {
+      const isPruned = inherited || !!node.isPruned
+      if (node.role) return { ...node, isPruned: ids.has(node.nodeId) ? hidden : isPruned }
+      if (!node.children || (isPruned && (hidden || !holds(node)))) return { ...node, isPruned }
+      return { ...node, isPruned: false, children: walk(node.children, isPruned) }
+    })
+  return withSectionNodes(base as SectioningData, sectionIndex, walk(section.nodes, false)) as SectioningTree
+}
+
 /** The HTML without these elements. A picture used twice in a section has the same id in both places. */
 export function withoutElements(html: string, dataIds: readonly string[]): string {
   const doc = new DOMParser().parseFromString(html, "text/html")
@@ -32,10 +47,13 @@ export function withoutElements(html: string, dataIds: readonly string[]): strin
   return doc.body.innerHTML
 }
 
+/** By value: a piece hidden and shown again is no change. */
+const sameNodes = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
+
 export function sectioningChanged(saved: SectioningTree | null, pending: SectioningTree | null): boolean {
   if (!pending) return false
   if (!saved || saved.sections.length !== pending.sections.length) return true
-  return pending.sections.some((section, index) => !!section.isPruned !== !!saved.sections[index]?.isPruned || section.nodes !== saved.sections[index]?.nodes)
+  return pending.sections.some((section, index) => !!section.isPruned !== !!saved.sections[index]?.isPruned || !sameNodes(section.nodes, saved.sections[index]?.nodes))
 }
 
 export function nextPendingSectioning(
@@ -79,6 +97,11 @@ export function isCustomActivity(sectionType: string | undefined): boolean {
 /** A rebuild makes the page from its sections, which don't hold a custom activity's script (develop's guard). */
 export function hasCustomActivity(page: { sections: readonly { sectionType?: string }[] }): boolean {
   return page.sections.some((section) => isCustomActivity(section.sectionType))
+}
+
+/** A page never built has no script to lose yet. */
+export function wouldLoseActivity(page: { hasRendering: boolean; sections: readonly { sectionType?: string }[] }): boolean {
+  return page.hasRendering && hasCustomActivity(page)
 }
 
 export interface RerenderPlan {

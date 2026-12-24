@@ -35,7 +35,7 @@ function useTools() {
     ? t`Wait for the storyboard to finish building`
     : generating
       ? t`Wait for the activity to finish generating`
-      : null
+      : editing.lockReason
 
   const prune: Tool = {
     key: "prune",
@@ -55,7 +55,7 @@ function useTools() {
     icon: Code,
     label: t`HTML source`,
     detail: current ? t`Edit the markup of section ${sectionNumber}` : null,
-    blocked: htmlOpen ? null : !current || !currentHasHtml ? t`This section has no rendered HTML yet` : generating ? busy : null,
+    blocked: htmlOpen ? null : !current || !currentHasHtml ? t`This section has no rendered HTML yet` : busy,
     pressed: htmlOpen,
     run: () => tools.setHtmlOpen(!htmlOpen),
   }

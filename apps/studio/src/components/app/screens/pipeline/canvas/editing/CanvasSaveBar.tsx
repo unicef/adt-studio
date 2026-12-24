@@ -7,7 +7,7 @@ import { useStoryboardTools } from "../tools/StoryboardToolsContext"
 
 export function CanvasSaveBar() {
   const { t } = useLingui()
-  const { dirty, saving, save, discard, keptPages, openPage } = useCanvasEditing()
+  const { dirty, saving, lockReason, save, discard, keptPages, openPage } = useCanvasEditing()
   const tools = useStoryboardTools()
   // Another page kept its changes because they couldn't be saved: this page's own bar comes first.
   const kept = keptPages[0]
@@ -60,7 +60,8 @@ export function CanvasSaveBar() {
             <button
               type="button"
               onClick={() => void save()}
-              disabled={saving}
+              disabled={saving || lockReason !== null}
+              title={lockReason ?? undefined}
               className="flex items-center gap-1.5 rounded-full bg-foreground px-3.5 py-1.5 font-semibold text-background transition-transform duration-150 hover:scale-[1.02] active:scale-95 disabled:opacity-70"
             >
               {saving && <Loader2 className="size-3.5 animate-spin" />}

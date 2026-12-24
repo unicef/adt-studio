@@ -1,7 +1,8 @@
+import { collectPrunedLeafIds } from "@adt/types"
 import type { PageDetail } from "@/api/client"
 import { backPropagateTextChanges } from "@/components/pipeline/stages/storyboard/lib/back-propagate-text"
 import type { SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
-import { planRerender, type SectioningTree } from "./sectioningDraft"
+import { planRerender, withoutElements, type SectioningTree } from "./sectioningDraft"
 
 /** What was changed on a page and not saved yet: the edited HTML by section, and the page's section tree. */
 export interface PendingChanges {
@@ -40,7 +41,7 @@ export function stripTransientIds(html: string): string {
  * changed (HTML by section, section tree) saves through it.
  *
  * Text typed on the page goes into its sections too (develop's back-propagation), or the next rebuild, which works
- * from the sections, would bring the old text back.
+ * from the sections, would bring the old text back. Pieces hidden in the sections leave the page (develop's prune).
  */
 export function buildStoryboardSave(
   page: Pick<PageDetail, "sectioningTree" | "rendering">,
@@ -62,13 +63,20 @@ export function buildStoryboardSave(
   const sectioning = pending.sectioning || tree !== before ? tree : null
   const plan = planRerender(saved, pending.sectioning, rendering?.sections, canRender)
   const htmlOf = new Map(edited.map((section) => [section.sectionIndex, section.html]))
+  for (const { sectionIndex, html } of rendering?.sections ?? []) {
+    const nodes = (pending.sectioning as SectioningData | null)?.sections[sectionIndex]?.nodes
+    if (!nodes) continue
+    const shown = htmlOf.get(sectionIndex) ?? html
+    const next = withoutElements(shown, collectPrunedLeafIds(nodes))
+    if (next !== shown) htmlOf.set(sectionIndex, next)
+  }
 
   return {
     body: {
       baseVersion: versions.sectioning,
       renderingBaseVersion: versions.rendering,
       ...(sectioning ? { sectioning, renderingInSync: plan.renderingInSync } : {}),
-      ...(rendering && edited.length > 0
+      ...(rendering && htmlOf.size > 0
         ? { rendering: { ...rendering, sections: rendering.sections.map((section) => (htmlOf.has(section.sectionIndex) ? { ...section, html: htmlOf.get(section.sectionIndex)! } : section)) } }
         : {}),
     },

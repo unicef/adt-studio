@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
+import { collectLeafNodes, collectPrunedLeafIds } from "@adt/types"
 import type { PageSummarySection } from "@/api/client"
 import { usePage } from "@/hooks/use-pages"
+import type { SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
 import { cn } from "@/lib/utils"
 import { STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins"
 import { useCanvasEditing } from "../CanvasEditing"
@@ -128,5 +130,10 @@ export function LayersTree({
 
 function SectionRoot({ node, index, sectionIndex, layout, focusKey }: { node: LayerNode; index: number; sectionIndex: number; layout: string; focusKey: string | null }) {
   const { t } = useLingui()
-  return <LayerRow node={{ ...node, preview: "" }} depth={0} sectionIndex={sectionIndex} focusKey={focusKey} title={t`Section ${index + 1}`} detail={layout || undefined} />
+  const nodes = (useCanvasEditing().sectionTree as SectioningData | null)?.sections[sectionIndex]?.nodes
+  const hideable = useMemo(() => {
+    const hidden = new Set(nodes ? collectPrunedLeafIds(nodes) : [])
+    return new Map((nodes ? collectLeafNodes(nodes) : []).map((leaf) => [leaf.nodeId, hidden.has(leaf.nodeId)]))
+  }, [nodes])
+  return <LayerRow hideable={hideable} node={{ ...node, preview: "" }} depth={0} sectionIndex={sectionIndex} focusKey={focusKey} title={t`Section ${index + 1}`} detail={layout || undefined} />
 }

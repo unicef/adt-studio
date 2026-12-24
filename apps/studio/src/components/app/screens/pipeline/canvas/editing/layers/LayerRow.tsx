@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro"
 import { ChevronRight, Eye, EyeOff } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCanvasEditing } from "../CanvasEditing"
-import { containsId, describe, type LayerNode } from "./model"
+import { containsId, describe, idsUnder, type LayerNode } from "./model"
 import { tweenScroll } from "./scrollTween"
 
 const INDENT = 14
@@ -60,6 +60,7 @@ export function LayerRow({
   detail,
   title,
   inSelection = false,
+  hideable,
 }: {
   node: LayerNode
   depth: number
@@ -68,14 +69,20 @@ export function LayerRow({
   detail?: string
   title?: string
   inSelection?: boolean
+  /** The section's texts and pictures, and whether each is hidden. */
+  hideable: ReadonlyMap<string, boolean>
 }) {
   const { t, i18n } = useLingui()
-  const { selection, select } = useCanvasEditing()
+  const { selection, select, locked, saving, hideLeaves, togglePruned, sectionTree } = useCanvasEditing()
   const { picked, pick } = useContext(PickedLayer)
   const isSelected = picked ? picked === node.key : !!node.dataId && selection?.sectionIndex === sectionIndex && selection.dataId === node.dataId
   const holdsSelection = !!selection && selection.sectionIndex === sectionIndex && containsId(node, selection.dataId)
   const [open, setOpen] = useState(true)
-  const [hidden, setHidden] = useState(false)
+  // The section's own row hides the section; any other hides the texts and pictures under it.
+  const isSection = node.tag === "section-root"
+  const leaves = idsUnder(node).filter((id) => hideable.has(id))
+  const hidden = isSection ? !!sectionTree?.sections[sectionIndex]?.isPruned : leaves.length > 0 && leaves.every((id) => hideable.get(id))
+  const canHide = isSection || leaves.length > 0
   const iconRef = useRef<SVGSVGElement>(null)
   const labelRef = useRef<HTMLSpanElement>(null)
   const rowRef = useRef<HTMLDivElement>(null)
@@ -218,14 +225,16 @@ export function LayerRow({
               hidden ? "bg-(--strip)" : "bg-transparent before:hidden group-hover/row:bg-(--strip) group-hover/row:before:block",
             )}
           >
-            <button
+            {canHide && <button
               type="button"
               tabIndex={-1}
+              disabled={locked || saving}
               aria-label={hidden ? t`Show layer` : t`Hide layer`}
               title={hidden ? t`Show layer` : t`Hide layer`}
               onClick={(event) => {
                 event.stopPropagation()
-                setHidden((value) => !value)
+                if (isSection) togglePruned(sectionIndex)
+                else hideLeaves(sectionIndex, new Set(leaves), !hidden)
               }}
               className={cn(
                 "grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-[6px]",
@@ -235,7 +244,7 @@ export function LayerRow({
               )}
             >
               {hidden ? <EyeOff className="size-3.5" strokeWidth={1.9} /> : <Eye className="size-3.5" strokeWidth={1.9} />}
-            </button>
+            </button>}
           </span>
         </span>
       </div>
@@ -247,7 +256,7 @@ export function LayerRow({
             className={cn("relative min-h-0 overflow-clip", grouped && "pb-1")}
           >
             {node.children.map((child) => (
-              <LayerRow key={child.key} node={child} depth={depth + 1} sectionIndex={sectionIndex} focusKey={focusKey} inSelection={inSelection || isSelected} />
+              <LayerRow key={child.key} node={child} depth={depth + 1} sectionIndex={sectionIndex} focusKey={focusKey} hideable={hideable} inSelection={inSelection || isSelected} />
             ))}
           </ul>
         </div>

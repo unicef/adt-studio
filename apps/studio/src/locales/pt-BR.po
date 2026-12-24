@@ -23255,9 +23255,6 @@ msgstr "A IA não soube dizer. Escolha um tipo."
 msgid "The AI crops stray text and empty space around each picture."
 msgstr "A IA corta o texto solto e o espaço vazio em volta de cada imagem."
 
-msgid "The AI edit could not start."
-msgstr "A edição por IA não pôde começar."
-
 msgid "The AI is having a think..."
 msgstr "A IA está pensando..."
 
@@ -27415,6 +27412,9 @@ msgstr "Você está prestes a instalar {0}. Livros ou configurações editados c
 
 msgid "You are looking at its last version. Try it again, or try all {n}."
 msgstr "Você está vendo a última versão. Tente de novo ou tente as {n}."
+
+msgid "You are looking at its last version. Try it again."
+msgstr "Você está vendo a última versão. Tente de novo."
 
 msgid "You are looking at version {version}"
 msgstr "Você está vendo a versão {version}"

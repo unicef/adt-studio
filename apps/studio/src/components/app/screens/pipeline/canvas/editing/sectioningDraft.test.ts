@@ -1,3 +1,4 @@
+import { collectPrunedLeafIds, type ContentNodeData } from "@adt/types"
 import { describe, expect, it } from "vitest"
 import type { PageSummarySection } from "@/api/client"
 import {
@@ -10,6 +11,7 @@ import {
   withPendingPrune,
   type RenderedSections,
   type SectioningTree,
+  withLeavesHidden,
 } from "./sectioningDraft"
 
 function tree(pruned: boolean[], types: string[] = []): SectioningTree {
@@ -144,5 +146,21 @@ describe("currentSectionIndex", () => {
   it("ignores indices that are not on the page", () => {
     expect(currentSectionIndex(sections, 7, 9)).toBe(0)
     expect(currentSectionIndex([], 0, 0)).toBeNull()
+  })
+})
+
+describe("withLeavesHidden", () => {
+  const leaf = (nodeId: string, isPruned = false) => ({ nodeId, role: "paragraph", text: nodeId, isPruned })
+  const base = (nodes: unknown[]) => ({ reasoning: "", sections: [{ sectionId: "s", sectionType: "content", isPruned: false, nodes }] }) as unknown as SectioningTree
+  const hiddenIn = (tree: SectioningTree) => collectPrunedLeafIds((tree.sections[0] as unknown as { nodes: ContentNodeData[] }).nodes)
+
+  it("hides pieces inside a group", () => {
+    const tree = base([{ nodeId: "g", isPruned: false, children: [leaf("a"), leaf("b")] }])
+    expect(hiddenIn(withLeavesHidden(tree, 0, new Set(["a"]), true))).toEqual(["a"])
+  })
+
+  it("shows one piece of a hidden group and leaves the others hidden", () => {
+    const tree = base([{ nodeId: "g", isPruned: true, children: [leaf("a"), leaf("b")] }, leaf("c", true)])
+    expect(hiddenIn(withLeavesHidden(tree, 0, new Set(["a"]), false))).toEqual(["b", "c"])
   })
 })

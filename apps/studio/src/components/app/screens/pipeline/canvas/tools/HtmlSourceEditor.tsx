@@ -121,7 +121,8 @@ export function HtmlSourceEditor({ sectionIndex }: { sectionIndex: number }) {
           backdrop.current.scrollLeft = event.currentTarget.scrollLeft
         }}
         onBlur={flush}
-        disabled={editing.locked}
+        disabled={editing.locked || editing.saving}
+        title={editing.lockReason ?? undefined}
         className={`${surfaceClass} absolute inset-0 h-full w-full resize-none overflow-auto border-0 bg-transparent text-transparent caret-foreground outline-none selection:bg-sky-500/25 disabled:opacity-60`}
       />
     </div>

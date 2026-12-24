@@ -12,6 +12,12 @@ const EMPTY_TASKS: TaskInfoResponse[] = []
 
 export const bookTasksKey = (label: string) => ["books", label, "tasks"] as const
 
+/** `errorIsKnown`: the error is one of ours, translated; otherwise it is the server's own text. */
+const translated = (task: TaskInfoResponse) => {
+  const error = sectioningErrorMessage(task.error)
+  return { ...task, error, errorIsKnown: error !== task.error, progressMessage: sectioningErrorMessage(task.progressMessage) }
+}
+
 // ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
@@ -25,7 +31,7 @@ export function useBookTasks(label: string) {
     refetchInterval: 5_000,
   })
 
-  const tasks = useMemo(() => data?.tasks.map((task) => ({ ...task, error: sectioningErrorMessage(task.error), progressMessage: sectioningErrorMessage(task.progressMessage) })) ?? EMPTY_TASKS, [data?.tasks])
+  const tasks = useMemo(() => data?.tasks.map(translated) ?? EMPTY_TASKS, [data?.tasks])
 
   const runningTasks = useMemo(
     () => tasks.filter((t) => t.status === "running" || t.status === "queued"),

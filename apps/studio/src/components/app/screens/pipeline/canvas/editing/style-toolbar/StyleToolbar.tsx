@@ -40,6 +40,7 @@ interface BarProps {
   target: StyleTarget
   available: number
   advanced: boolean
+  fixedLayout: boolean
   onAdvanced: () => void
   onEscape: () => void
 }
@@ -160,14 +161,16 @@ function Slot({ show, children }: { show: boolean; children: ReactNode }) {
 }
 
 function ToolbarFrame({
-  items,
+  items: all,
   label,
   available,
   advanced,
+  fixedLayout,
   onAdvanced,
   onEscape,
 }: Omit<BarProps, "target"> & { items: ToolbarItem[]; label: string }) {
   const ref = useRef<HTMLDivElement>(null)
+  const items = fixedLayout ? all.filter((item) => item.key === "delete") : all
   const [moreWidth, setMoreWidth] = useState(68)
   const metrics = { ...FIT_METRICS, more: advanced ? moreWidth : 0 }
   let fitted = fitToolbar(items, available, metrics)
@@ -374,6 +377,7 @@ export function StyleToolbar({
             target={shown.target}
             available={available}
             advanced={!humanVisible || panelHidden}
+            fixedLayout={style.fixedLayout}
             onAdvanced={() => {
               onShowPanel?.()
               openHuman()

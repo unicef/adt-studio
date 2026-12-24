@@ -8,7 +8,7 @@ import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-ke
 import { pageQueryOptions, usePage } from "@/hooks/use-pages"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { knownErrorMessage } from "@/lib/sectioning-error"
-import { nextPendingSectioning, type SectioningTree } from "./sectioningDraft"
+import { nextPendingSectioning, sectioningChanged, withLeavesHidden, type SectioningTree } from "./sectioningDraft"
 import { buildStoryboardSave, hasChanges, type PendingChanges, type SaveVersions } from "./storyboardSave"
 
 export interface CanvasSelection {
@@ -21,6 +21,10 @@ interface CanvasEditingValue {
   enabled: boolean
   pageId: string | null
   locked: boolean
+  /** Why the page can't be edited now: a build, an AI task on the page, a version being put back. */
+  lockReason: string | null
+  /** Holds the page still while a version is put back. Refused while there are changes a restore would drop. */
+  holdForRestore: (restoring: boolean) => boolean
   selection: CanvasSelection | null
   select: (selection: CanvasSelection | null) => void
   focusedSection: number | null
@@ -35,8 +39,14 @@ interface CanvasEditingValue {
   sectionHtml: (sectionIndex: number) => string | undefined
   sourceOverride: (sectionIndex: number) => string | undefined
   pendingSectioning: SectioningTree | null
+  /** The page's sections with the unsaved changes. */
+  sectionTree: SectioningTree | null
+  /** Hides texts and pictures of a section, or shows them again. */
+  hideLeaves: (sectionIndex: number, ids: ReadonlySet<string>, hidden: boolean) => void
   togglePruned: (sectionIndex: number) => void
   updateSectioning: (updater: (tree: SectioningTree) => SectioningTree) => void
+  /** The section keeps the printed page's layout: the style controls don't apply to it. */
+  fixedLayout: (sectionIndex: number) => boolean
   dirty: boolean
   saving: boolean
   save: () => Promise<void>
@@ -60,6 +70,8 @@ const DISABLED: CanvasEditingValue = {
   enabled: false,
   pageId: null,
   locked: false,
+  lockReason: null,
+  holdForRestore: () => true,
   selection: null,
   select: () => {},
   focusedSection: null,
@@ -72,8 +84,11 @@ const DISABLED: CanvasEditingValue = {
   sectionHtml: () => undefined,
   sourceOverride: () => undefined,
   pendingSectioning: null,
+  sectionTree: null,
+  hideLeaves: () => {},
   togglePruned: () => {},
   updateSectioning: () => {},
+  fixedLayout: () => false,
   dirty: false,
   saving: false,
   save: async () => {},
@@ -112,14 +127,14 @@ export function CanvasEditingProvider({
   label,
   pageId,
   enabled,
-  locked = false,
+  lockReason: lockedBy = null,
   onOpenPage,
   children,
 }: {
   label: string
   pageId: string | null
   enabled: boolean
-  locked?: boolean
+  lockReason?: string | null
   onOpenPage?: (pageId: string) => void
   children: React.ReactNode
 }) {
@@ -133,6 +148,9 @@ export function CanvasEditingProvider({
   const [drafts, setDrafts] = useState<Record<number, string>>({})
   const [overrides, setOverrides] = useState<Record<number, string>>({})
   const [pendingSectioning, setPendingSectioning] = useState<SectioningTree | null>(null)
+  const [restoring, setRestoring] = useState(false)
+  const lockReason = lockedBy ?? (restoring ? t`Wait for the current operation to finish.` : null)
+  const locked = lockReason !== null
   // Every save on its way, by page, and the pages left with changes. The refs decide; the counter draws them.
   const running = useRef(new Map<string, RunningSave>())
   const left = useRef(new Map<string, LeftPage>())
@@ -293,8 +311,8 @@ export function CanvasEditingProvider({
   }, [dirty])
 
   useEffect(() => {
-    if (!enabled) setSelection(null)
-  }, [enabled])
+    if (!enabled || locked) setSelection(null)
+  }, [enabled, locked])
 
   const savedSectioning = page.data?.sectioningTree ?? null
   const savedRendering = page.data?.rendering?.sections
@@ -317,9 +335,15 @@ export function CanvasEditingProvider({
       enabled,
       pageId,
       locked,
+      lockReason,
+      holdForRestore: (next) => {
+        if (next && hasChanges(pendingRef.current)) return false
+        setRestoring(next)
+        return true
+      },
       selection,
       select: (next) => {
-        setSelection(next)
+        setSelection(locked ? null : next)
         if (next) setFocusedSection(next.sectionIndex)
       },
       focusedSection,
@@ -334,7 +358,7 @@ export function CanvasEditingProvider({
       frame: (sectionIndex) => frames.current.get(sectionIndex) ?? null,
       recordEdit: (sectionIndex, html, options) => {
         // What is being saved is what was there when Save was pressed: a change made meanwhile would be half in it.
-        if (saving) return
+        if (locked || saving) return
         startEdit()
         setDrafts((previous) => ({ ...previous, [sectionIndex]: html }))
         if (options?.reload) setOverrides((previous) => ({ ...previous, [sectionIndex]: html }))
@@ -349,7 +373,20 @@ export function CanvasEditingProvider({
       sectionHtml: (sectionIndex) =>
         drafts[sectionIndex] ?? savedRendering?.find((section) => section.sectionIndex === sectionIndex)?.html,
       sourceOverride: (sectionIndex) => overrides[sectionIndex],
+      fixedLayout: (sectionIndex) =>
+        savedRendering?.find((section) => section.sectionIndex === sectionIndex)?.sectionType === "fixed-layout-page",
       pendingSectioning,
+      sectionTree: pendingSectioning ?? savedSectioning,
+      hideLeaves: (sectionIndex, ids, hidden) => {
+        if (locked || saving) return
+        startEdit()
+        setPendingSectioning((pending) => {
+          const base = pending ?? savedSectioning
+          if (!base) return pending
+          const next = withLeavesHidden(base, sectionIndex, ids, hidden)
+          return sectioningChanged(savedSectioning, next) ? next : null
+        })
+      },
       togglePruned: (sectionIndex) => {
         if (locked || saving) return
         startEdit()
@@ -389,7 +426,7 @@ export function CanvasEditingProvider({
         redraw()
       },
     }),
-    [enabled, pageId, locked, selection, focusedSection, drafts, overrides, pendingSectioning, savedSectioning, savedRendering, dirty, saving, savePage, discard, keptKey, openPage, redraw, startEdit, t],
+    [enabled, pageId, locked, lockReason, selection, focusedSection, drafts, overrides, pendingSectioning, savedSectioning, savedRendering, dirty, saving, savePage, discard, keptKey, openPage, redraw, startEdit, t],
   )
 
   return <CanvasEditingContext value={enabled ? value : DISABLED}>{children}</CanvasEditingContext>

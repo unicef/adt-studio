@@ -3,6 +3,7 @@ import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import { ArrowRight, Play, RefreshCw, RotateCcw, SkipForward } from "lucide-react"
 import { STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins"
+import { wouldLoseActivity } from "@/components/app/screens/pipeline/canvas/editing/sectioningDraft"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { StaleNotice } from "@/components/app/screens/pipeline/canvas/stale/useStaleNotice"
 import type { PageRetry } from "@/components/app/screens/pipeline/runs/usePageRetry"
@@ -53,13 +54,16 @@ export function StoryboardOutcomeFloat({
   let outcome: StageOutcome | null = null
   if (failure && pageFailed && page) {
     const pageId = page.pageId
-    const n = failure.pages.length
+    const guarded = new Set(pages.filter(wouldLoseActivity).map((p) => p.pageId))
+    const retryable = failure.pages.map((failed) => failed.pageId).filter((id) => !guarded.has(id))
+    const n = retryable.length
+    const blocked = rebuild.disabledReason ?? (guarded.has(pageId) ? customActivity : undefined)
     outcome = {
       ...failure,
       title: t`Page ${page.pageNumber} wasn't built`,
-      body: page.hasRendering ? t`You are looking at its last version. Try it again, or try all ${n}.` : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`,
-      action: { label: t`Try this page`, icon: RotateCcw, onClick: () => rebuild.rebuild([pageId]), disabled: !rebuild.canRebuild, disabledReason: rebuild.disabledReason ?? undefined },
-      extras: n > 1 ? [{ key: "all", label: t`Try all ${n}`, icon: RotateCcw, onClick: () => rebuild.rebuild(failure.pages.map((failed) => failed.pageId)) }] : [],
+      body: guarded.has(pageId) ? customActivity : page.hasRendering ? (n > 1 ? t`You are looking at its last version. Try it again, or try all ${n}.` : t`You are looking at its last version. Try it again.`) : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`,
+      action: { label: t`Try this page`, icon: RotateCcw, onClick: () => rebuild.rebuild([pageId]), disabled: !!blocked, disabledReason: blocked },
+      extras: n > 1 ? [{ key: "all", label: t`Try all ${n}`, icon: RotateCcw, onClick: () => rebuild.rebuild(retryable) }] : [],
     }
   } else if (page?.hasRendering && !page.isDiscarded && retry.skipped) {
     outcome = {

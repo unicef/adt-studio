@@ -23257,9 +23257,6 @@ msgstr "AI nuk mundi ta dallonte. Zgjidh një lloj."
 msgid "The AI crops stray text and empty space around each picture."
 msgstr "AI pret tekstin e tepërt dhe hapësirën bosh rreth çdo figure."
 
-msgid "The AI edit could not start."
-msgstr "Redaktimi me AI nuk mundi të niset."
-
 msgid "The AI is having a think..."
 msgstr "AI po mendon..."
 
@@ -27417,6 +27414,9 @@ msgstr "Jeni gati të instaloni {0}. Librat ose cilësimet e redaktuara me një 
 
 msgid "You are looking at its last version. Try it again, or try all {n}."
 msgstr "Po sheh versionin e saj të fundit. Provoje sërish, ose provo të {n}."
+
+msgid "You are looking at its last version. Try it again."
+msgstr "Po sheh versionin e saj të fundit. Provoje sërish."
 
 msgid "You are looking at version {version}"
 msgstr "Po sheh versionin {version}"

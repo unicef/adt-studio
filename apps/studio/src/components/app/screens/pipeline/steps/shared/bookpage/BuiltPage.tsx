@@ -104,6 +104,7 @@ export function BuiltPage({ label, page, ids, tones, badges, selectedId, onPick,
               key={index}
               label={label}
               html={section.html}
+              fontFamily={query.data?.reflowableFontFamily ?? undefined}
               pageKey={`${page.pageId}:${section.sectionIndex}`}
               name={{ page: page.pageNumber, part: index + 1 }}
               ids={ids}
@@ -125,6 +126,7 @@ const SHEET = "overflow-hidden rounded-[4px] border bg-white shadow-[0_4px_14px_
 function Section({
   label,
   html,
+  fontFamily,
   pageKey,
   name,
   ids,
@@ -136,6 +138,8 @@ function Section({
 }: {
   label: string
   html: string
+  /** The book's own reading font. */
+  fontFamily?: string
   pageKey: string
   name: { page: number; part: number }
   ids: readonly string[]
@@ -230,6 +234,7 @@ function Section({
           title={t`Page ${name.page}, part ${name.part}`}
           html={html}
           bookLabel={label}
+          bodyFontFamily={fontFamily}
           renderWidth={RENDER_WIDTH}
           onContentReady={onContentReady}
         />

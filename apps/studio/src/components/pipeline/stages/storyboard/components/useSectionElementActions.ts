@@ -29,6 +29,8 @@ export interface SectionElementAdapter {
   onError: (message: string, transient?: boolean) => void
   onCropped?: () => void
   onAiImageSubmitted?: (taskId: string, targetImageId: string) => void
+  /** The picture's generation couldn't be started. */
+  onAiImageFailed?: (error: unknown) => void
   toggleLeafPruned: (dataId: string) => void
   setLeafRole: (dataId: string, role: string) => void
   deleteElement?: (dataId: string) => void
@@ -146,6 +148,7 @@ export function useSectionElementActions(adapter: SectionElementAdapter) {
         if (result.taskId) latest.current.onAiImageSubmitted?.(result.taskId, targetId)
       } catch (err) {
         console.error("[ai-image] Task submission failed:", err)
+        latest.current.onAiImageFailed?.(err)
       }
     },
     [aiImageDialogTarget],

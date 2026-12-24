@@ -1,39 +1,17 @@
-import { useEffect, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { setLeafRole, toggleNodePruned } from "@adt/types"
 import { api, BASE_URL } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
-import { useBookTasks } from "@/hooks/use-book-tasks"
+import { bookTasksKey } from "@/hooks/use-book-tasks"
 import { usePage } from "@/hooks/use-pages"
 import { useSectionElementActions } from "@/components/pipeline/stages/storyboard/components/useSectionElementActions"
 import { selectedElementInfo, withSectionNodes, type SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
 import type { StyleEditorElementProps } from "@/components/pipeline/stages/storyboard/components/style-editor/ElementActions"
 import { useCanvasEditing } from "../CanvasEditing"
+import { useStoryboardTools } from "../../tools/StoryboardToolsContext"
 import type { SectioningTree } from "../sectioningDraft"
-
-function useAiImageRefresh(label: string, pageId: string | null) {
-  const queryClient = useQueryClient()
-  const { tasks } = useBookTasks(label)
-  const [taskId, setTaskId] = useState<string | null>(null)
-  const previous = useRef<string | null>(null)
-  const task = taskId ? (tasks.find((candidate) => candidate.taskId === taskId) ?? null) : null
-
-  useEffect(() => {
-    if (!task) {
-      previous.current = null
-      return
-    }
-    const before = previous.current
-    previous.current = task.status
-    if (before === "completed" || task.status !== "completed") return
-    void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
-    setTaskId(null)
-  }, [task, task?.status, label, pageId, queryClient])
-
-  return setTaskId
-}
 
 export function useCanvasElementActions(label: string, remove: (dataId: string) => void) {
   const { selection, pageId, locked, sectionHtml, recordEdit, pendingSectioning, updateSectioning, select } = useCanvasEditing()
@@ -48,7 +26,8 @@ export function useCanvasElementActions(label: string, remove: (dataId: string) 
     staleTime: 5 * 60 * 1000,
   })
   const textTypes = config.data?.merged?.role_types as Record<string, string> | undefined
-  const trackAiImage = useAiImageRefresh(label, pageId)
+  const queryClient = useQueryClient()
+  const tools = useStoryboardTools()
   const sectionIndex = selection?.sectionIndex ?? 0
   const tree = (pendingSectioning ?? page.data?.sectioningTree ?? null) as SectioningData | null
   const nodes = selection ? (tree?.sections[selection.sectionIndex]?.nodes ?? null) : null
@@ -78,7 +57,9 @@ export function useCanvasElementActions(label: string, remove: (dataId: string) 
     },
     onError: (message) => toast.error(message),
     onCropped: () => select(null),
-    onAiImageSubmitted: (taskId) => trackAiImage(taskId),
+    // The canvas follows the task: progress, the new picture, or why it failed.
+    onAiImageSubmitted: () => void queryClient.invalidateQueries({ queryKey: bookTasksKey(label) }),
+    onAiImageFailed: (error) => tools?.reportImageFailure(error),
     toggleLeafPruned: (dataId) => editNodes(dataId, (current) => toggleNodePruned(current, dataId)),
     setLeafRole: (dataId, role) => editNodes(dataId, (current) => setLeafRole(current, dataId, role)),
     deleteElement: remove,

@@ -7,6 +7,7 @@ import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-ke
 import { useBookRun } from "@/hooks/use-book-run"
 import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
+import { useAiFailure } from "@/components/app/screens/pipeline/canvas/tools/useAiFailure"
 import { useLabRebuildSim } from "@/components/app/lab/rebuildSim"
 
 const RE_RENDER_KIND = "re-render"
@@ -28,6 +29,7 @@ export interface PageRebuild {
 export function usePageRebuild(label: string): PageRebuild {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const describeFailure = useAiFailure()
   const { apiKey } = useApiKey()
   // Any AI provider the book can use, as develop's storyboard (not only an OpenAI key).
   const hasProvider = useBookStructuredTextAvailability(label)
@@ -51,10 +53,10 @@ export function usePageRebuild(label: string): PageRebuild {
       if (task.status !== "completed" && task.status !== "failed") continue
       settled.current.add(task.taskId)
       changed = true
-      if (task.status === "failed") toast.error(task.error ?? t`Rebuilding the pages failed.`)
+      if (task.status === "failed") toast.error(describeFailure(task, t`Rebuilding the pages failed.`))
     }
     if (changed) refresh()
-  }, [tasks, batches, refresh, t])
+  }, [tasks, batches, refresh, describeFailure, t])
 
   const rebuilding = useMemo(() => {
     const ids = new Set(submitting)
@@ -93,7 +95,7 @@ export function usePageRebuild(label: string): PageRebuild {
           void queryClient.invalidateQueries({ queryKey: bookTasksKey(label) })
         })
         .catch((err: unknown) => {
-          toast.error(err instanceof Error ? err.message : t`Rebuilding the pages failed.`)
+          toast.error(describeFailure(err, t`Rebuilding the pages failed.`))
         })
         .finally(() => {
           setSubmitting((previous) => {
@@ -103,7 +105,7 @@ export function usePageRebuild(label: string): PageRebuild {
           })
         })
     },
-    [rebuilding, disabledReason, sim, label, apiKey, refresh, queryClient, t],
+    [rebuilding, disabledReason, sim, label, apiKey, refresh, queryClient, describeFailure, t],
   )
 
   return { rebuild, rebuilding, canRebuild: !disabledReason, disabledReason }

@@ -75,19 +75,19 @@ function Probe() {
   return null
 }
 
-function mount() {
+function mount(lockReason: string | null = null) {
   const client = new QueryClient()
   for (const page of Object.values(pages)) client.setQueryData(["books", "raven", "pages", page.pageId], page)
-  const tree = (pageId: string | null) => (
+  const tree = (pageId: string | null, reason = lockReason) => (
     <QueryClientProvider client={client}>
-      <CanvasEditingProvider label="raven" pageId={pageId} enabled={!!pageId} onOpenPage={openPage}>
+      <CanvasEditingProvider label="raven" pageId={pageId} enabled={!!pageId} lockReason={reason} onOpenPage={openPage}>
         <Probe />
         <CanvasSaveBar />
       </CanvasEditingProvider>
     </QueryClientProvider>
   )
   const view = render(tree("pg1"))
-  return { client, open: (pageId: string | null) => view.rerender(tree(pageId)) }
+  return { client, open: (pageId: string | null) => view.rerender(tree(pageId)), lock: (reason: string | null) => view.rerender(tree("pg1", reason)) }
 }
 
 const texts = (call: { sectioning?: { sections: Array<{ nodes: Array<{ nodeId: string; text?: string }> }> } }) =>
@@ -292,5 +292,77 @@ describe("leaving a page while it is being saved", () => {
     await act(async () => finish({ sectioningVersion: 4, renderingVersion: 4 }))
     expect(saveStoryboard).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(editing.unsaved).toBe(false))
+  })
+})
+
+describe("while a build or AI work writes the page", () => {
+  const typed = html(["pg1_t0a", "Typed"], ["pg1_t0b", "Second 0"])
+
+  it("takes no change and lets go of the selection", () => {
+    const { lock } = mount()
+    act(() => editing.select({ sectionIndex: 0, dataId: "pg1_t0a", tagName: "p" }))
+    lock("Wait")
+    expect(editing.lockReason).toBe("Wait")
+    expect(editing.selection).toBeNull()
+    act(() => editing.select({ sectionIndex: 0, dataId: "pg1_t0a", tagName: "p" }))
+    act(() => editing.recordEdit(0, typed))
+    act(() => editing.togglePruned(0))
+    expect(editing.selection).toBeNull()
+    expect(editing.dirty).toBe(false)
+  })
+
+  it("keeps the changes made before it, and says why they can't be saved yet", () => {
+    const { lock } = mount()
+    act(() => editing.recordEdit(0, typed))
+    lock("Wait")
+    expect(editing.draftHtml(0)).toBe(typed)
+    const save = screen.getByRole("button", { name: /Save/ }) as HTMLButtonElement
+    expect(save.disabled || save.getAttribute("aria-disabled") === "true").toBe(true)
+    lock(null)
+    act(() => editing.recordEdit(0, typed))
+    expect(editing.dirty).toBe(true)
+  })
+
+  it("puts no version back over changes, and holds the page while it does", () => {
+    mount()
+    act(() => editing.recordEdit(0, typed))
+    expect(editing.holdForRestore(true)).toBe(false)
+    act(() => editing.discard())
+    act(() => void expect(editing.holdForRestore(true)).toBe(true))
+    expect(editing.locked).toBe(true)
+    act(() => void editing.holdForRestore(false))
+    expect(editing.locked).toBe(false)
+  })
+})
+
+it("knows a fixed-layout section, where the style controls do nothing", () => {
+  pages.pg1.rendering.sections[1].sectionType = "fixed-layout-page"
+  mount()
+  expect([0, 1].map((index) => editing.fixedLayout(index))).toEqual([false, true])
+  act(() => editing.select({ sectionIndex: 1, dataId: "pg1_t1a", tagName: "p" }))
+  expect(element.fixedLayout).toBe(true)
+})
+
+describe("hiding a piece of the page", () => {
+  const hide = (hidden: boolean) => act(() => editing.hideLeaves(0, new Set(["pg1_t0a"]), hidden))
+
+  it("takes it out of the page too when it is saved, with the versions level", async () => {
+    mount()
+    hide(true)
+    await act(() => editing.save())
+    const body = saveStoryboard.mock.calls[0][2]
+    expect(body.sectioning.sections[0].nodes.map((node: { isPruned: boolean }) => node.isPruned)).toEqual([true, false])
+    expect(body.rendering.sections[0].html).not.toContain("First 0")
+    expect(body.rendering.sections[0].html).toContain("Second 0")
+    expect(body.rendering.sections[1].html).toContain("First 1")
+    expect(body.renderingInSync).toBe(true)
+  })
+
+  it("is no change when it is shown again", () => {
+    mount()
+    hide(true)
+    expect(editing.dirty).toBe(true)
+    hide(false)
+    expect(editing.dirty).toBe(false)
   })
 })

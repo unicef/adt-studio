@@ -6,7 +6,7 @@ import { ElementActionsBlock } from "./element-actions/ElementActionsBlock"
 import { useCanvasElementActions } from "./element-actions/useCanvasElementActions"
 
 export function StyleSidePanel({ label, viewport, open, as }: { label: string; viewport: Viewport; open: boolean; as?: "aside" | "div" }) {
-  const { selection, kind, classes, typography, changeClasses, changeStyle, remove, deselect } = useSelectedElementStyle()
+  const { selection, kind, classes, typography, fixedLayout, changeClasses, changeStyle, remove, deselect } = useSelectedElementStyle()
   const elementActions = useCanvasElementActions(label, remove)
 
   return (
@@ -22,6 +22,7 @@ export function StyleSidePanel({ label, viewport, open, as }: { label: string; v
       computedTypography={typography}
       deviceView={viewport}
       bookLabel={label}
+      isFixedLayout={fixedLayout}
       onClassesChange={changeClasses}
       onStyleChange={changeStyle}
       {...elementActions.panelProps}

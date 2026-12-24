@@ -17,7 +17,7 @@ export function elementKindOf(selection: Pick<CanvasSelection, "dataId" | "tagNa
 }
 
 export function useSelectedElementStyle() {
-  const { selection, locked, frame, recordEdit, updateSectioning, select, sectionHtml } = useCanvasEditing()
+  const { selection, locked, fixedLayout, frame, recordEdit, updateSectioning, select, sectionHtml } = useCanvasEditing()
   const [classes, setClasses] = useState<string[] | null>(null)
   const [typography, setTypography] = useState<ComputedTypographyStyles | null>(null)
   const draft = selection ? sectionHtml(selection.sectionIndex) : undefined
@@ -78,6 +78,8 @@ export function useSelectedElementStyle() {
     kind: selection ? elementKindOf(selection) : null,
     classes,
     typography,
+    /** The class controls do nothing on such a page: its styles are written on the elements. */
+    fixedLayout: !!selection && fixedLayout(selection.sectionIndex),
     changeClasses,
     changeStyle,
     remove,

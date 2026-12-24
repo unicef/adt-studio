@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
+import { collectPrunedLeafIds } from "@adt/types"
 import { ImageOff } from "lucide-react"
 import type { PageSummarySection } from "@/api/client"
 import {
   BookPreviewFrame,
   type BookPreviewFrameHandle,
 } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
+import type { SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
 import { usePage } from "@/hooks/use-pages"
 import { cn } from "@/lib/utils"
 import { CAPTURE_WIDTH } from "../canvasLayout"
@@ -49,6 +51,8 @@ export function EditableSectionSlice({
   const selected = editing.selection?.sectionIndex === sectionIndex ? editing.selection.dataId : null
   const { registerFrame, select, recordEdit, draftHtml, restoreDraft } = editing
   const draft = draftHtml(sectionIndex)
+  const nodes = (editing.sectionTree as SectioningData | null)?.sections[sectionIndex]?.nodes
+  const hiddenIds = useMemo(() => (nodes ? collectPrunedLeafIds(nodes) : []), [nodes])
   // The section's draft before the text being typed now, put back when that edit is cancelled.
   const beforeTyping = useRef<{ html: string | undefined } | null>(null)
 
@@ -114,13 +118,15 @@ export function EditableSectionSlice({
           html={html}
           editedHtml={draft}
           bookLabel={label}
-          editable={!editing.saving}
+          bodyFontFamily={page.data?.reflowableFontFamily ?? undefined}
+          editable={!editing.locked && !editing.saving}
           renderWidth={CAPTURE_WIDTH[viewport]}
           maxScale={maxScale}
           applyBodyBackground
           autoRefreshCss
           onReady={onReady}
           selectedDataId={selected}
+          prunedDataIds={hiddenIds}
           onSelectElement={(dataId, _rect, tagName) =>
             select(dataId ? { sectionIndex, dataId, tagName } : null)
           }

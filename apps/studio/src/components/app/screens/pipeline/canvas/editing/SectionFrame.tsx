@@ -1,13 +1,12 @@
 import type { ReactNode } from "react"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { Trans } from "@lingui/react/macro"
 import { EyeOff, RotateCcw } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCanvasEditing } from "./CanvasEditing"
 
 function PrunedOverlay({ sectionNumber, sectionIndex }: { sectionNumber: number; sectionIndex: number }) {
-  const { t } = useLingui()
-  const { togglePruned, locked, saving } = useCanvasEditing()
-  const blocked = locked || saving
+  const { togglePruned, lockReason, saving } = useCanvasEditing()
+  const blocked = lockReason !== null || saving
   return (
     <div className="absolute inset-0 z-10 bg-background/40 bg-[repeating-linear-gradient(135deg,transparent_0_11px,color-mix(in_oklab,var(--foreground)_5%,transparent)_11px_12px)] animate-in fade-in duration-300 motion-reduce:animate-none">
       <div className="sticky top-6 mx-auto my-6 flex w-fit items-center gap-3 rounded-full border bg-card/95 py-1 pl-1 pr-1 shadow-[0_14px_36px_-16px_rgba(0,0,0,0.45)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none">
@@ -26,7 +25,7 @@ function PrunedOverlay({ sectionNumber, sectionIndex }: { sectionNumber: number;
           type="button"
           onClick={() => togglePruned(sectionIndex)}
           disabled={blocked}
-          title={locked ? t`Wait for the storyboard to finish building` : undefined}
+          title={lockReason ?? undefined}
           className="flex items-center gap-1.5 rounded-full bg-foreground px-3.5 py-1.5 text-[12px] font-semibold text-background transition-transform duration-150 hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:hover:scale-100 motion-reduce:transition-none"
         >
           <RotateCcw className="size-3.5" />

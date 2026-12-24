@@ -10,7 +10,7 @@ export function GenerateActivityStatus() {
   const { t } = useLingui()
   const tools = useStoryboardTools()
   if (!tools) return null
-  const { page, generating, rebuilding, banner, error, dismissBanner, dismissError, view } = tools
+  const { page, generating, aiEditing, imageGenerating, rebuilding, banner, error, dismissBanner, dismissError, view } = tools
   const pageNumber = page?.pageNumber ?? 0
   const target = banner?.targetSectionIndex
 
@@ -20,10 +20,11 @@ export function GenerateActivityStatus() {
         aria-hidden
         className={cn(
           "absolute inset-0 z-[8] bg-background/50 backdrop-blur-[1px] transition-opacity duration-300 motion-reduce:transition-none",
-          generating || (rebuilding && page?.hasRendering) ? "opacity-100" : "pointer-events-none opacity-0",
+          generating || aiEditing || imageGenerating || (rebuilding && page?.hasRendering) ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
-      <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-16 z-20 flex flex-col items-center gap-2 px-4">
+      {/* Under the canvas notice, which stays while the page is written. */}
+      <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-28 z-20 flex flex-col items-center gap-2 px-4">
         {generating && (
           <div className={cn(card, "bg-card/95 pr-3.5")}>
             <Loader2 className="size-3.5 animate-spin text-violet-600 motion-reduce:animate-none dark:text-violet-400" />
@@ -35,9 +36,14 @@ export function GenerateActivityStatus() {
             </span>
           </div>
         )}
+        {(aiEditing || imageGenerating) && (
+          <div className={cn(card, "bg-card/95 pr-3.5")}>
+            <Loader2 className="size-3.5 animate-spin text-violet-600 motion-reduce:animate-none dark:text-violet-400" />
+            <span className="font-medium">{aiEditing ? t`AI editing...` : t`Generating image...`}</span>
+          </div>
+        )}
         {rebuilding && page?.hasRendering && (
-          // Under the canvas notice, which stays while the page is rebuilt.
-          <div className={cn(card, "mt-12 bg-card/95 pr-3.5")}>
+          <div className={cn(card, "bg-card/95 pr-3.5")}>
             <Loader2 className="size-3.5 animate-spin text-violet-600 motion-reduce:animate-none dark:text-violet-400" />
             <span className="font-medium">{t`Rebuilding page ${pageNumber}…`}</span>
           </div>
@@ -64,7 +70,7 @@ export function GenerateActivityStatus() {
               <Check className="size-3" />
             </span>
             <span className="font-medium">
-              <Trans>Activity created on this page</Trans>
+              {banner.kind === "image" ? t`Image generated` : <Trans>Activity created on this page</Trans>}
             </span>
             {target !== undefined && (
               <button

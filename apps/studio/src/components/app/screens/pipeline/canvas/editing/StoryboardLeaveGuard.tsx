@@ -10,9 +10,9 @@ import { useCanvasEditing } from "./CanvasEditing"
  * the book or the window. Going from page to page doesn't ask, it saves. Needs a `FloatingSaveProvider` above; the
  * canvas shows its own save bar, so the shared one stays hidden.
  */
-export function StoryboardLeaveGuard({ page }: { page: PipelinePage | null }) {
+export function StoryboardLeaveGuard({ page, storyboardRunning }: { page: PipelinePage | null; storyboardRunning: boolean }) {
   const { t } = useLingui()
-  const { unsaved, dirty, saving, locked, keptPages, saveAll, discardAll } = useCanvasEditing()
+  const { unsaved, dirty, saving, keptPages, saveAll, discardAll } = useCanvasEditing()
   const numbers = [...new Set([...(dirty && page ? [page.pageNumber] : []), ...keptPages.map((kept) => kept.pageNumber)])].sort((a, b) => a - b)
 
   useFloatingSave({
@@ -23,7 +23,7 @@ export function StoryboardLeaveGuard({ page }: { page: PipelinePage | null }) {
     bar: false,
     scope: { workspace: true },
     // A run refuses saves until it ends.
-    saveDisabledReason: locked ? t`Wait for the storyboard to finish building` : undefined,
+    saveDisabledReason: storyboardRunning ? t`Wait for the storyboard to finish building` : undefined,
     labelKey: numbers.join(","),
     label:
       numbers.length > 0 ? (

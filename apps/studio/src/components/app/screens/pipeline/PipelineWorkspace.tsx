@@ -38,6 +38,7 @@ import { STORYBOARD_HEX } from "./shared/plugins"
 import { cn } from "@/lib/utils"
 import { CanvasEditingProvider } from "./canvas/editing/CanvasEditing"
 import { LayersTree } from "./canvas/editing/layers/LayersTree"
+import { useCanvasLock } from "./canvas/editing/useCanvasLock"
 import { StoryboardLeaveGuard } from "./canvas/editing/StoryboardLeaveGuard"
 import { CanvasSaveBar } from "./canvas/editing/CanvasSaveBar"
 import { StoryboardToolsProvider } from "./canvas/tools/StoryboardToolsContext"
@@ -163,8 +164,9 @@ export function PipelineWorkspace({
   const editingPageId = empty || activeQuiz ? null : activePage?.pageId ?? null
   const editingEnabled = !!editingPageId
 
-  const pageRetry = usePageRetry(activePage?.pageId ?? null, pageRebuild, storyboardActivity.isActive)
+  const pageRetry = usePageRetry(activePage, pageRebuild, storyboardActivity.isActive)
   const pageRebuilding = !!activePage && pageRebuild.rebuilding.has(activePage.pageId)
+  const lockReason = useCanvasLock({ label, pageId: editingPageId, storyboardRunning: storyboardActivity.isActive, rebuilding: pageRebuilding })
   // Nothing built and nothing on its way: the page says so, with Resume or Retry.
   const unbuilt =
     !!activePage &&
@@ -219,8 +221,8 @@ export function PipelineWorkspace({
   }
 
   return (
-    <CanvasEditingProvider label={label} pageId={editingPageId} enabled={editingEnabled} locked={storyboardActivity.isActive} onOpenPage={selectPage}>
-    <StoryboardLeaveGuard page={activePage} />
+    <CanvasEditingProvider label={label} pageId={editingPageId} enabled={editingEnabled} lockReason={lockReason} onOpenPage={selectPage}>
+    <StoryboardLeaveGuard page={activePage} storyboardRunning={storyboardActivity.isActive} />
     <StoryboardToolsProvider label={label} page={editingPageId ? activePage : null} storyboardRunning={storyboardActivity.isActive} rebuild={pageRebuild}>
     <div {...chrome} className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
       {topChrome}

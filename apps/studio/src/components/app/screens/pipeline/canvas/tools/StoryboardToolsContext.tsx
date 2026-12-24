@@ -12,11 +12,13 @@ import type { PipelinePage } from "@/components/app/screens/pipeline/shared/useP
 import { scrollBehavior } from "@/lib/utils"
 import { useCanvasEditing } from "../editing/CanvasEditing"
 import { currentSectionIndex, hasCustomActivity, withPendingPrune } from "../editing/sectioningDraft"
-import { createdSectionIndexOf, finishedTasks, isGenerating, staleTaskIds } from "./generateActivity"
+import { AI_EDIT_KIND, AI_IMAGE_KIND, createdSectionIndexOf, finishedTasks, isGenerating, isRunning, staleTaskIds } from "./generateActivity"
+import { useAiFailure } from "./useAiFailure"
 import { RebuildPageDialog } from "./RebuildPageDialog"
 
 export interface CompletionBanner {
   taskId: string
+  kind: "activity" | "image"
   targetSectionIndex?: number
 }
 
@@ -34,6 +36,11 @@ interface StoryboardToolsValue {
   setHtmlHeight: (height: number) => void
   agentAvailable: boolean
   generating: boolean
+  /** The AI is changing the open page, or drawing a picture for it. */
+  aiEditing: boolean
+  imageGenerating: boolean
+  /** An AI picture couldn't be started: shown where its result would be. */
+  reportImageFailure: (error: unknown) => void
   openGenerate: () => void
   /** The open page is being built again. */
   rebuilding: boolean
@@ -42,6 +49,8 @@ interface StoryboardToolsValue {
   banner: CompletionBanner | null
   dismissBanner: () => void
   error: string | null
+  /** Shows on the canvas a failure whose own place is not on screen. */
+  showError: (message: string) => void
   dismissError: () => void
   view: (sectionIndex: number) => void
   highlighted: number | null
@@ -97,6 +106,10 @@ export function StoryboardToolsProvider({
   const current = sections.find((section) => section.sectionIndex === currentIndex) ?? null
   const currentHasHtml = current ? !!editing.sectionHtml(current.sectionIndex) : false
   const generating = isGenerating(tasks, pageId)
+  const aiEditing = isRunning(tasks, pageId, AI_EDIT_KIND)
+  const imageGenerating = isRunning(tasks, pageId, AI_IMAGE_KIND)
+  const describeFailure = useAiFailure()
+  const reportImageFailure = useCallback((failure: unknown) => setError(describeFailure(failure, t`Generation failed`)), [describeFailure, t])
   const rebuilding = !!pageId && rebuild.rebuilding.has(pageId)
   const pageNumber = page?.pageNumber ?? 0
 
@@ -106,9 +119,16 @@ export function StoryboardToolsProvider({
   else if (rebuilding) rebuildBlocked = t`Rebuilding page ${pageNumber}…`
   else if (rebuild.disabledReason) rebuildBlocked = rebuild.disabledReason
   else if (generating) rebuildBlocked = t`Wait for the activity to finish generating`
+  else if (editing.lockReason) rebuildBlocked = editing.lockReason
   else if (editing.dirty || editing.saving) rebuildBlocked = t`Save or discard your changes first`
   // The renderer builds from the sections, which don't hold a custom activity's script (develop's guard).
   else if (hasCustomActivity(page)) rebuildBlocked = t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
+
+  // Before the news of the page is read: work that ended while another page was open is told when this one opens.
+  useEffect(() => {
+    setBanner(null)
+    setError(null)
+  }, [pageId])
 
   const announced = useRef<Set<string> | null>(null)
   useEffect(() => {
@@ -117,18 +137,16 @@ export function StoryboardToolsProvider({
     const seen = announced.current
     for (const task of finishedTasks(tasks, pageId, "failed", seen)) {
       seen.add(task.taskId)
-      setError(task.error ?? t`Agent task failed`)
+      setError(describeFailure(task, task.kind === AI_IMAGE_KIND ? t`Generation failed` : t`Activity generation failed`))
     }
     for (const task of finishedTasks(tasks, pageId, "completed", seen)) {
       seen.add(task.taskId)
-      setBanner({ taskId: task.taskId, targetSectionIndex: createdSectionIndexOf(task.result) })
+      const image = task.kind === AI_IMAGE_KIND
+      // The page has a new version with the picture in it.
+      if (image) void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", task.pageId] })
+      setBanner(image ? { taskId: task.taskId, kind: "image" } : { taskId: task.taskId, kind: "activity", targetSectionIndex: createdSectionIndexOf(task.result) })
     }
-  }, [tasks, pageId, t])
-
-  useEffect(() => {
-    setBanner(null)
-    setError(null)
-  }, [pageId])
+  }, [tasks, pageId, label, queryClient, describeFailure, t])
 
   useEffect(() => {
     if (highlighted === null) return
@@ -154,10 +172,10 @@ export function StoryboardToolsProvider({
         })
         .then(() => queryClient.invalidateQueries({ queryKey: bookTasksKey(label) }))
         .catch((err: unknown) => {
-          setError(err instanceof Error ? err.message : t`Activity generation failed`)
+          setError(describeFailure(err, t`Activity generation failed`))
         })
     },
-    [agentAvailable, pageId, label, apiKey, anthropicKey, googleKey, queryClient, t],
+    [agentAvailable, pageId, label, apiKey, anthropicKey, googleKey, queryClient, describeFailure, t],
   )
 
   const { focusSection } = editing
@@ -189,6 +207,9 @@ export function StoryboardToolsProvider({
       setHtmlHeight,
       agentAvailable,
       generating,
+      aiEditing,
+      imageGenerating,
+      reportImageFailure,
       openGenerate: () => setDialogOpen(true),
       rebuilding,
       rebuildBlocked,
@@ -196,11 +217,12 @@ export function StoryboardToolsProvider({
       banner,
       dismissBanner: () => setBanner(null),
       error,
+      showError: setError,
       dismissError: () => setError(null),
       view,
       highlighted,
     }),
-    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, rebuilding, rebuildBlocked, pageId, pageNumber, banner, error, view, highlighted],
+    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, aiEditing, imageGenerating, reportImageFailure, rebuilding, rebuildBlocked, pageId, pageNumber, banner, error, view, highlighted],
   )
 
   return (

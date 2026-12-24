@@ -1,5 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { useBookRun } from "@/hooks/use-book-run"
+import { wouldLoseActivity } from "@/components/app/screens/pipeline/canvas/editing/sectioningDraft"
+import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { PageRebuild } from "./usePageRebuild"
 
 export interface PageRetry {
@@ -16,9 +18,10 @@ export interface PageRetry {
  * Develop's "Resume this page" / "Retry this page". A skipped page goes through the saved skips, which the run
  * reads; a page that was never built and isn't skipped is rebuilt on its own.
  */
-export function usePageRetry(pageId: string | null, rebuild: PageRebuild, storyboardRunning: boolean): PageRetry {
+export function usePageRetry(page: PipelinePage | null, rebuild: PageRebuild, storyboardRunning: boolean): PageRetry {
   const { t } = useLingui()
   const { skippedPageIds, resumePages } = useBookRun()
+  const pageId = page?.pageId ?? null
   const skipped = !!pageId && skippedPageIds.has(pageId)
   const resuming = skipped && storyboardRunning
   return {
@@ -30,6 +33,8 @@ export function usePageRetry(pageId: string | null, rebuild: PageRebuild, storyb
       if (skipped) resumePages([pageId])
       else rebuild.rebuild([pageId])
     },
-    disabledReason: resuming ? null : rebuild.disabledReason ?? (rebuild.rebuilding.size > 0 ? t`Wait for the current operation to finish.` : null),
+    disabledReason: page && wouldLoseActivity(page)
+      ? t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
+      : resuming ? null : rebuild.disabledReason ?? (rebuild.rebuilding.size > 0 ? t`Wait for the current operation to finish.` : null),
   }
 }

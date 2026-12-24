@@ -59,6 +59,10 @@ export function buildTree(html: string, sectionIndex: number): LayerNode[] {
   return walk(doc.body)
 }
 
+export function idsUnder(node: LayerNode): string[] {
+  return [...(node.dataId ? [node.dataId] : []), ...node.children.flatMap(idsUnder)]
+}
+
 export function containsId(node: LayerNode, dataId: string): boolean {
   return node.dataId === dataId || node.children.some((child) => containsId(child, dataId))
 }

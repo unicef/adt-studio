@@ -23256,9 +23256,6 @@ msgstr "ШІ не зміг визначити. Виберіть вид."
 msgid "The AI crops stray text and empty space around each picture."
 msgstr "ШІ обрізає зайвий текст і порожній простір навколо кожного зображення."
 
-msgid "The AI edit could not start."
-msgstr "Не вдалося запустити редагування ШІ."
-
 msgid "The AI is having a think..."
 msgstr "ШІ розмірковує..."
 
@@ -27416,6 +27413,9 @@ msgstr "Ви збираєтеся встановити версію {0}. Кни�
 
 msgid "You are looking at its last version. Try it again, or try all {n}."
 msgstr "Ви бачите його останню версію. Спробуйте ще раз або спробуйте всі {n}."
+
+msgid "You are looking at its last version. Try it again."
+msgstr "Ви бачите його останню версію. Спробуйте ще раз."
 
 msgid "You are looking at version {version}"
 msgstr "Ви бачите версію {version}"

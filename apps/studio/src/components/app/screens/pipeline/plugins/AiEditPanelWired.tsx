@@ -1,5 +1,5 @@
 import { openBookSettingsSurface } from "@/components/app/screens/pipeline/book-settings/bookSettingsSurface"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
@@ -9,6 +9,12 @@ import { ArrowUp, Loader2, Sparkles } from "lucide-react"
 import { api, ApiError, type PageSummarySection } from "@/api/client"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
+import { useAiEditOutcomes } from "@/components/pipeline/stages/storyboard/components/use-ai-edit-outcomes"
+import { AiEditNotice } from "@/components/pipeline/stages/storyboard/components/AiEditNotice"
+import { useCanvasEditing } from "@/components/app/screens/pipeline/canvas/editing/CanvasEditing"
+import { useStoryboardTools } from "@/components/app/screens/pipeline/canvas/tools/StoryboardToolsContext"
+import { useRightPanelTab } from "@/components/app/screens/pipeline/shared/rightPanelTab"
+import { useAiFailure } from "@/components/app/screens/pipeline/canvas/tools/useAiFailure"
 import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
 import { useAiEditHistory, usePage } from "@/hooks/use-pages"
 import { cn } from "@/lib/utils"
@@ -77,6 +83,27 @@ export function AiEditPanelWired({
   )
   const busy = submitting || running
 
+  // An edit works from the saved page and writes a new one: not while the page is being written, nor over changes
+  // that aren't saved (develop's rule and words).
+  const { lockReason, dirty, saving } = useCanvasEditing()
+  const blocked = busy ? null : lockReason ? t`Task running...` : dirty || saving ? t`Save or discard your changes before AI editing` : null
+
+  const describeFailure = useAiFailure()
+  const described = useMemo(() => tasks.map((task) => (task.kind === "ai-edit" && task.status === "failed" ? { ...task, error: describeFailure(task, t`AI edit failed`) } : task)), [tasks, describeFailure, t])
+  // With the panel put away or on its other tab, the failure is said on the canvas.
+  const [tab] = useRightPanelTab()
+  const showOnCanvas = useStoryboardTools()?.showError
+  const inView = open && tab === "ai"
+  const onFailed = useCallback(
+    (message: string) => {
+      setError(message)
+      if (!inView) showOnCanvas?.(message)
+    },
+    [inView, showOnCanvas],
+  )
+  const { notice, dismissNotice, trackSubmission, reportResult } = useAiEditOutcomes({ tasks: described, pageId: pageId ?? "", sectionIndex: current, onFailed, setInstruction })
+  useEffect(() => setError(null), [pageId, current])
+
   const wasRunning = useRef(false)
   useEffect(() => {
     if (running) {
@@ -95,16 +122,22 @@ export function AiEditPanelWired({
 
   const submit = (text: string) => {
     const trimmed = text.trim()
-    if (!trimmed || !pageId || !canEdit || busy || !versions) return
+    if (!trimmed || !pageId || !canEdit || busy || blocked || !versions) return
     setError(null)
+    dismissNotice()
     setSubmitting(true)
+    const target = { pageId, sectionIndex: current, instruction: trimmed }
     setInstruction("")
     api
       .aiEditSection(label, pageId, current, trimmed, apiKey, undefined, versions.sectioning ?? 0, versions.rendering ?? 0)
-      .then(() => queryClient.invalidateQueries({ queryKey: bookTasksKey(label) }))
+      .then((response) => {
+        if (response.status === "submitted") trackSubmission(response.taskId, target)
+        else reportResult(response, target)
+        return queryClient.invalidateQueries({ queryKey: bookTasksKey(label) })
+      })
       .catch((err: unknown) => {
         setInstruction(trimmed)
-        setError(err instanceof Error ? err.message : t`The AI edit could not start.`)
+        setError(describeFailure(err, t`AI edit failed`))
         // Rejected as stale: load the page as the book has it now, so a second try is made against it.
         if (err instanceof ApiError && err.status === 409) void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
       })
@@ -137,7 +170,7 @@ export function AiEditPanelWired({
       <div
         className={cn(
           "flex items-center gap-2 rounded-[10px] border bg-card py-1.5 pl-3 pr-1.5 transition-[border-color,box-shadow] focus-within:border-brand-400 focus-within:shadow-[0_0_0_3px_var(--brand-50)]",
-          (!canEdit || empty) && "opacity-60",
+          (!canEdit || empty || blocked) && "opacity-60",
         )}
       >
         <Sparkles className="size-3.5 shrink-0 text-brand-600" />
@@ -146,10 +179,13 @@ export function AiEditPanelWired({
           type="text"
           value={instruction}
           onChange={(event) => setInstruction(event.target.value)}
-          disabled={!canEdit || empty || !pageId}
+          disabled={!canEdit || empty || !pageId || !!blocked}
+          title={blocked ?? undefined}
           placeholder={
             empty
               ? t`Available once this page is built`
+              : blocked
+              ? blocked
               : canEdit
                 ? t`Ask the AI to change ${sectionName}…`
                 : t`Set up an AI provider to edit with AI`
@@ -159,7 +195,7 @@ export function AiEditPanelWired({
         />
         <button
           type="submit"
-          disabled={!instruction.trim() || busy || !canEdit || !versions}
+          disabled={!instruction.trim() || busy || !!blocked || !canEdit || !versions}
           aria-label={t`Send`}
           className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-600 text-white transition-[opacity,transform] duration-150 hover:bg-brand-700 active:scale-95 disabled:opacity-35"
         >
@@ -227,8 +263,13 @@ export function AiEditPanelWired({
                   <Trans>Editing {sectionName}… the page refreshes when it is done.</Trans>
                 </div>
               )}
+              {notice && (
+                <div className="overflow-hidden rounded-xl border border-amber-200 *:border-b-0 dark:border-amber-900">
+                  <AiEditNotice notice={notice} onDismiss={dismissNotice} />
+                </div>
+              )}
               {error && (
-                <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11.5px] text-red-700 animate-in fade-in duration-200">
+                <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11.5px] text-red-700 animate-in fade-in duration-200">
                   {error}
                 </p>
               )}
@@ -242,7 +283,7 @@ export function AiEditPanelWired({
                     <button
                       key={suggestion.id ?? String(suggestion.message)}
                       type="button"
-                      disabled={!canEdit || busy}
+                      disabled={!canEdit || busy || !!blocked}
                       onClick={() => {
                         setInstruction(i18n._(suggestion))
                         inputRef.current?.focus()
