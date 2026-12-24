@@ -1,3 +1,8 @@
+import { storyboardInputSources } from "../services/storyboard-input-sources.js"
+import { readStoryboardProtection, assertStoryboardConsent, markStoryboardMerge, storyboardContentEqual } from "@adt/pipeline"
+import type { StoryboardMergeState } from "@adt/types"
+import { StoryboardRenderOrigin, StoryboardConsent, StoryboardRenderRequest } from "@adt/types"
+import type { ReviewApplicationContext } from "@adt/pipeline"
 import { SourceGeneratorStep } from "@adt/types"
 import { putSourceNodeData, preserveRenderedOwnership, withSourceGenerationTracking, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
 import { captureStoryboardSource, publishSynchronizedStoryboardText } from "@adt/pipeline"
@@ -78,7 +83,7 @@ import {
   persistStepCompletion,
 } from "@adt/pipeline"
 import { samplePageEdges, extractPages, computeGroups, countPdfPages } from "@adt/pdf"
-import { reRenderPage, reRenderPages, aiEditSection } from "../services/page-edit-service.js"
+import { reRenderPage, reRenderPages, prepareStoryboardRenderRequests, aiEditSection } from "../services/page-edit-service.js"
 import { readSkippedPageIds } from "../services/page-skips.js"
 import {
   getBookStyleguidesDir,
@@ -673,7 +678,7 @@ function saveStoryboardNode(
   node: "page-sectioning" | "web-rendering",
   itemId: string,
   data: unknown,
-  { renderingInSync = false, renderingChanged = false, movedIds, movedContentIds }: { renderingInSync?: boolean; renderingChanged?: boolean; movedIds?: ReadonlySet<string>; movedContentIds?: ReadonlySet<string> } = {}
+  { renderingInSync = false, renderingChanged = false, movedIds, movedContentIds, mergeState }: { renderingInSync?: boolean; renderingChanged?: boolean; movedIds?: ReadonlySet<string>; movedContentIds?: ReadonlySet<string>; mergeState?: StoryboardMergeState } = {}
 ): number {
   if (node === "page-sectioning") assertNoActivePipelineRun(storage)
   return storage.transaction(() => {
@@ -692,7 +697,7 @@ function saveStoryboardNode(
     const extractedImageIds = storage.getPageImages(itemId).map((image) => image.imageId)
     const parsed = node === "web-rendering" ? WebRenderingOutput.safeParse(data) : null
     const priorSectioning = node === "page-sectioning" ? PageSectioningOutput.safeParse(storage.getLatestNodeData(node, itemId)?.data) : null
-    const saved = parsed?.success ? {
+    let saved = parsed?.success ? {
       ...parsed.data,
       sections: withLegacyRenderingOwnership(storage, itemId, parsed.data).sections.map((section) => {
         const owner = renderedSectionId(section)
@@ -703,6 +708,23 @@ function saveStoryboardNode(
       [PageSectioningOutput.parse(data)], () => itemId,
       (before, after) => !renderingChanged && inputSignature(before.sections) === inputSignature(after.sections),
     )[0] : data
+    if (node === "web-rendering") {
+      const previous = WebRenderingOutput.safeParse(storage.getLatestNodeData(node, itemId)?.data)
+      if (mergeState) {
+        // Only the guarded structural transaction supplies this internal option.
+        saved = markStoryboardMerge({ ...(previous.success ? previous.data : {}), ...WebRenderingOutput.parse(saved) }, mergeState)
+      } else {
+        const { mergeState: _suppliedMarker, ...content } = WebRenderingOutput.parse(saved)
+        const normalized = previous.success ? { ...previous.data, sections: withLegacyRenderingOwnership(storage, itemId, previous.data).sections.map(section => {
+          const owner = renderedSectionId(section)
+          return owner ? { ...scopeLegacyActivityIds(section, owner), sectionId: owner } : section
+        }) } : undefined
+        // An effective nonmerge edit ends the committed operation. A genuine
+        // no-op may retain only the marker already selected on the server.
+        saved = previous.success && previous.data.mergeState && storyboardContentEqual(normalized, content)
+          ? { ...content, mergeState: previous.data.mergeState } : content
+      }
+    }
     const identities = node === "page-sectioning" ? PageSectioningOutput.parse(saved).sections.map(section => section.sectionId)
       : WebRenderingOutput.parse(saved).sections.flatMap(section => renderedSectionId(section) ?? section.sectionId ?? [])
     if (invalidPublicOutputIdentity(storage, itemId, identities) !== undefined) {
@@ -727,6 +749,14 @@ function saveStoryboardNode(
     // before writing, and only when this save actually introduces identities.
     const spent = introducedIds.length ? collectSpentContentIds(storage) : new Set<string>()
     const nextVersion = putSourceNodeData(storage, node, itemId, saved)
+    if (node === "page-sectioning" && !mergeState
+      && inputSignature(priorSectioning?.success ? priorSectioning.data.sections : null) !== inputSignature(PageSectioningOutput.parse(saved).sections)) {
+      const rendering = WebRenderingOutput.safeParse(storage.getLatestNodeData("web-rendering", itemId)?.data)
+      if (rendering.success && rendering.data.mergeState) {
+        const { mergeState: _endedOperation, ...retained } = rendering.data
+        putSourceNodeData(storage, "web-rendering", itemId, retained)
+      }
+    }
     const afterCatalog = buildTextCatalogSnapshot(storage, storage.getPages())
     const conflictsAfter = afterCatalog.conflicts ?? []
     const introduced = findIntroducedCatalogConflict(conflictsBefore, conflictsAfter)
@@ -753,6 +783,19 @@ function saveStoryboardNode(
       markStoryboardChainStale(storage, { includeStoryboard: !renderingInSync })
     }
     return nextVersion
+  })
+}
+
+/** Continuation is tied to the just-committed structural operation and exact
+ * resulting versions. A later edit cannot spend this merge exception. */
+function mergeContinuations(storage: Storage, label: string, booksDir: string, pageIds: string[], configPath?: string, promptsDir?: string): StoryboardRenderRequest[] {
+  const snapshot = readStoryboardProtection(storage, label, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, label))
+  return pageIds.map(pageId => {
+    const page = snapshot.pages.find(p => p.pageId === pageId)
+    const data = WebRenderingOutput.parse(storage.getLatestNodeData("web-rendering", pageId)?.data)
+    if (!page || !data.mergeState) throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: Merge state is unavailable." })
+    return { pageId, origin: { kind: "merge-render", scope: data.mergeState.scope }, sectionIds: data.mergeState.sectionIds,
+      consent: { action: "merge-render", inputReceipt: snapshot.inputReceipt, pages: [page], sectionIds: data.mergeState.sectionIds, operationId: data.mergeState.operationId } }
   })
 }
 
@@ -923,7 +966,8 @@ export function createPageRoutes(
   promptsDir: string,
   webAssetsDir: string,
   configPath?: string,
-  taskService?: TaskService
+  taskService?: TaskService,
+  reviewApplicationContext?: ReviewApplicationContext
 ): Hono {
   const app = new Hono()
   app.use("/books/:label/*", bookWriterMiddleware(booksDir))
@@ -1957,6 +2001,7 @@ export function createPageRoutes(
   // This is used by cross-page edits: the Storyboard step stays running until
   // requested pages settle; successful ordinary pages remain published on failure.
   app.post("/books/:label/pages/re-render", async (c) => {
+    const requestSignal = c.req.raw.signal
     const safeLabel = parseBookLabel(c.req.param("label"))
     const credentials = readProviderCredentials(c)
     // Validate credentials once, before submitting work. Per-page missing input
@@ -1967,7 +2012,7 @@ export function createPageRoutes(
     }
 
     const parsed = z
-      .object({ pageIds: z.array(z.string().min(1)).min(1).max(100) })
+      .object({ pageIds: z.array(z.string().min(1)).min(1).max(100), requests: z.array(StoryboardRenderRequest.strict()).max(100).optional(), consent: StoryboardConsent.optional() }).strict()
       .safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) {
       throw new HTTPException(400, {
@@ -1975,6 +2020,10 @@ export function createPageRoutes(
       })
     }
     const pageIds = [...new Set(parsed.data.pageIds)]
+    if (pageIds.length !== parsed.data.pageIds.length) throw new HTTPException(400, { message: "STORYBOARD_REQUEST_INVALID: Duplicate rendering scope" })
+    if (parsed.data.requests && (parsed.data.requests.length !== pageIds.length || parsed.data.requests.some(r => !pageIds.includes(r.pageId) || r.origin.scope !== "page" || r.sectionIds.length > 0) || new Set(parsed.data.requests.map(r => r.pageId)).size !== pageIds.length)) throw new HTTPException(400, { message: "STORYBOARD_REQUEST_INVALID: Invalid rendering scope" })
+    requestSignal.throwIfAborted()
+    const renderOptions = pageIds.map(pageId => ({ signal: taskService ? undefined : requestSignal, label: safeLabel, pageId, booksDir, promptsDir, webAssetsDir, reviewApplicationContext, configPath, credentials, consent: parsed.data.consent, ...parsed.data.requests?.find(r => r.pageId === pageId) }))
 
     const storage = createBookStorage(safeLabel, booksDir)
     try {
@@ -1987,6 +2036,8 @@ export function createPageRoutes(
       }
 
       assertNoActivePipelineRun(storage)
+      prepareStoryboardRenderRequests(storage, renderOptions)
+      requestSignal.throwIfAborted()
       storage.markStepStarted("web-rendering")
     } finally {
       storage.close()
@@ -2003,9 +2054,7 @@ export function createPageRoutes(
 
     const runReRenders = async () => {
       try {
-        const results = await reRenderPages(pageIds.map((pageId) => ({
-          label: safeLabel, pageId, booksDir, promptsDir, webAssetsDir, configPath, credentials,
-        })))
+        const results = await reRenderPages(renderOptions)
 
         const completedStorage = createBookStorage(safeLabel, booksDir)
         try {
@@ -2046,6 +2095,7 @@ export function createPageRoutes(
 
   // POST /books/:label/pages/:pageId/re-render — Re-render page with current pipeline data
   app.post("/books/:label/pages/:pageId/re-render", async (c) => {
+    const requestSignal = c.req.raw.signal
     const { label, pageId } = c.req.param()
     const safeLabel = parseBookLabel(label)
     const ReRenderQuery = z.object({
@@ -2063,17 +2113,11 @@ export function createPageRoutes(
 
     const credentials = readProviderCredentials(c)
 
-    // Optional prompt for LLM guidance during re-render
-    let prompt: string | undefined
-    try {
-      const body = await c.req.json()
-      const parsed = z.object({ prompt: z.string().optional() }).safeParse(body)
-      if (parsed.success) {
-        prompt = parsed.data.prompt
-      }
-    } catch {
-      // No body or not JSON — that's fine, prompt is optional
-    }
+    const body = z.object({ prompt: z.string().optional(), origin: StoryboardRenderOrigin.optional(), consent: StoryboardConsent.optional(), targetSectionId: z.string().min(1).optional() }).strict().safeParse(await c.req.json().catch(() => ({})))
+    if (!body.success) throw new HTTPException(400, { message: "STORYBOARD_REQUEST_INVALID: Invalid rendering request" })
+    requestSignal.throwIfAborted()
+    const { prompt, origin, consent, targetSectionId } = body.data
+    let admittedConsent = consent
 
     const storage = createBookStorage(safeLabel, booksDir)
     try {
@@ -2100,6 +2144,9 @@ export function createPageRoutes(
           })
         }
       }
+      assertNoActivePipelineRun(storage)
+      admittedConsent = prepareStoryboardRenderRequests(storage, [{ label: safeLabel, pageId, sectionIndex, prompt, origin, consent, targetSectionId, booksDir, promptsDir, webAssetsDir, reviewApplicationContext, configPath, credentials }])[0].consent
+      requestSignal.throwIfAborted()
     } finally {
       storage.close()
     }
@@ -2111,10 +2158,16 @@ export function createPageRoutes(
     const runReRender = async () => {
       try {
         return await reRenderPage({
+          // Submission connection lifetime does not own an accepted task.
+          signal: taskService ? undefined : requestSignal,
           label: safeLabel,
           pageId,
           sectionIndex,
           prompt,
+          origin,
+          consent: admittedConsent,
+          reviewApplicationContext,
+          targetSectionId,
           booksDir,
           promptsDir,
           webAssetsDir,
@@ -2705,8 +2758,8 @@ export function createPageRoutes(
     // opts out of marking the stage stale. Off by default for every other caller.
     const renderingInSync = c.req.query("renderingInSync") === "1"
 
-    const guard = AuthoredSaveGuard.safeParse(await c.req.json().catch(() => ({})))
-    if (!guard.success) throw new HTTPException(400, { message: "baseVersion is required for structural edits" })
+    const guard = AuthoredSaveGuard.extend({ storyboardConsent: StoryboardConsent }).safeParse(await c.req.json().catch(() => ({})))
+    if (!guard.success) throw new HTTPException(400, { message: `Invalid merge request: ${guard.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ")}` })
     const storage = createBookStorage(safeLabel, booksDir)
     try {
       assertNoActivePipelineRun(storage)
@@ -2743,6 +2796,11 @@ export function createPageRoutes(
 
         const keepIdx = direction === "next" ? idx : idx - 1
         const removeIdx = direction === "next" ? idx + 1 : idx
+
+        const mergeConsent = guard.data.storyboardConsent
+        assertStoryboardConsent(storage, safeLabel, booksDir, mergeConsent, "merge", configPath, storyboardInputSources(promptsDir, configPath, booksDir, safeLabel))
+        const owners = [sectioning.sections[keepIdx].sectionId, sectioning.sections[removeIdx].sectionId].sort()
+        if (mergeConsent.pages.length !== 1 || mergeConsent.pages[0].pageId !== pageId || JSON.stringify([...mergeConsent.sectionIds].sort()) !== JSON.stringify(owners)) throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: Merge scope changed." })
 
         // Combine: append remove section's nodes into keep section
         const newSections = [...sectioning.sections]
@@ -2819,15 +2877,19 @@ export function createPageRoutes(
         // Merging concatenates the two sections' HTML into the kept entry, so no
         // section is left without one — the caller's re-render replaces the naive
         // join with properly combined markup rather than filling a gap.
+        const mergeState: StoryboardMergeState | undefined = updatedRendering
+          ? { operationId: randomUUID(), scope: "section", pageIds: [pageId], sectionIds: [keepSection.sectionId] } : undefined
         const sectioningVersion = saveStoryboardNode(
           storage,
           "page-sectioning",
           pageId,
           updatedSectioning,
-          { renderingInSync: renderingInSync && updatedRendering !== null }
+          { renderingInSync: renderingInSync && updatedRendering !== null, mergeState }
         )
         if (updatedRendering) {
-          renderingVersion = saveStoryboardNode(storage, "web-rendering", pageId, updatedRendering)
+          renderingVersion = saveStoryboardNode(storage, "web-rendering", pageId, updatedRendering, {
+            mergeState,
+          })
         }
         // Both merged sections' entries are dropped: the kept section's content
         // changed (the stored extraction is stale) and the removed one is gone.
@@ -2838,6 +2900,7 @@ export function createPageRoutes(
         retireSectionIds(storage, retiredSectionIds)
 
         return c.json({
+          continuations: updatedRendering ? mergeContinuations(storage, safeLabel, booksDir, [pageId], configPath, promptsDir) : [],
           mergedSectionIndex: keepIdx,
           sectioningVersion,
           renderingVersion,
@@ -2874,8 +2937,8 @@ export function createPageRoutes(
       })
     }
     const { direction } = parsedQuery.data
-    const guard = AuthoredSaveGuard.extend({ targetBaseVersion: z.number().int().nonnegative().optional() }).safeParse(await c.req.raw.clone().json().catch(() => ({})))
-    if (!guard.success) throw new HTTPException(400, { message: "baseVersion is required for structural edits" })
+    const guard = AuthoredSaveGuard.extend({ storyboardConsent: StoryboardConsent, targetBaseVersion: z.number().int().nonnegative().optional() }).safeParse(await c.req.raw.clone().json().catch(() => ({})))
+    if (!guard.success) throw new HTTPException(400, { message: `Invalid merge request: ${guard.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ")}` })
     const storage = createBookStorage(safeLabel, booksDir)
     try {
       assertNoActivePipelineRun(storage)
@@ -2933,6 +2996,11 @@ export function createPageRoutes(
         // "next" → prepend nodes into first section of next page
         // "prev" → append nodes into last section of previous page
         const tgtIdx = direction === "next" ? 0 : tgtSectioning.sections.length - 1
+        const mergeConsent = guard.data.storyboardConsent
+        assertStoryboardConsent(storage, safeLabel, booksDir, mergeConsent, "merge", configPath, storyboardInputSources(promptsDir, configPath, booksDir, safeLabel))
+        if (mergeConsent.pages.length !== 2 || !mergeConsent.pages.some(p => p.pageId === pageId) || !mergeConsent.pages.some(p => p.pageId === targetPageId)
+          || JSON.stringify([...mergeConsent.sectionIds].sort()) !== JSON.stringify([movedSection.sectionId, tgtSectioning.sections[tgtIdx].sectionId].sort())) throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: Merge scope changed." })
+
         const newTgtSections = [...tgtSectioning.sections]
         if (direction === "next") {
           newTgtSections[tgtIdx] = {
@@ -2969,32 +3037,27 @@ export function createPageRoutes(
         // section's TOC entry, sign-language video and answer-text catalog keys.
         const retiredSectionIds = [movedSection.sectionId]
 
-        // Save updated sectionings
+        // Save updated sectionings and continuation markers as one operation.
+        const mergeState: StoryboardMergeState = { operationId: randomUUID(), scope: "page", pageIds: [pageId, targetPageId], sectionIds: [] }
         const srcVersion = saveStoryboardNode(
           storage,
           "page-sectioning",
           pageId,
-          { ...srcSectioning, sections: newSrcSections }
+          { ...srcSectioning, sections: newSrcSections },
+          { mergeState }
         )
         const tgtVersion = saveStoryboardNode(
           storage,
           "page-sectioning",
           targetPageId,
           { ...tgtSectioning, sections: newTgtSections },
-          { movedIds: sourceTextIds(movedSection), movedContentIds: sourceContentIds(movedSection) }
+          { movedIds: sourceTextIds(movedSection), movedContentIds: sourceContentIds(movedSection), mergeState }
         )
 
-        // Clear rendering for both pages (merged content invalidates existing renders)
-        let srcRenderVersion: number | null = null
-        let tgtRenderVersion: number | null = null
-        const srcRenderRow = storage.getLatestNodeData("web-rendering", pageId)
-        if (srcRenderRow) {
-          srcRenderVersion = saveStoryboardNode(storage, "web-rendering", pageId, { sections: [] })
-        }
-        const tgtRenderRow = storage.getLatestNodeData("web-rendering", targetPageId)
-        if (tgtRenderRow) {
-          tgtRenderVersion = saveStoryboardNode(storage, "web-rendering", targetPageId, { sections: [] })
-        }
+        // The structural commit survives a later rendering failure. Both
+        // placeholders carry operation evidence, never a generated baseline.
+        const srcRenderVersion = saveStoryboardNode(storage, "web-rendering", pageId, { sections: [] }, { mergeState })
+        const tgtRenderVersion = saveStoryboardNode(storage, "web-rendering", targetPageId, { sections: [] }, { mergeState })
 
         // Source: the moved section's entry goes away and later entries shift.
         // Target: the receiving section's content changed, so its entry is stale.
@@ -3007,6 +3070,7 @@ export function createPageRoutes(
         retireSectionIds(storage, retiredSectionIds)
 
         return c.json({
+          continuations: mergeContinuations(storage, safeLabel, booksDir, [pageId, targetPageId], configPath, promptsDir),
           sourcePageId: pageId,
           targetPageId,
           targetSectionIndex: tgtIdx,

@@ -8,7 +8,7 @@ import { serve } from "@hono/node-server"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { PIPELINE } from "@adt/types"
 import { createBookStorage, openBookDb, readSectioningLifecycle, writeSectioningLifecycle } from "@adt/storage"
-import { storyboardCoverage, getRenderSectioning, loadBookConfig } from "@adt/pipeline"
+import { storyboardCoverage, getRenderSectioning, loadBookConfig, readStoryboardProtection } from "@adt/pipeline"
 import { createBookRoutes } from "../routes/books.js"
 import { createStageRoutes } from "../routes/stages.js"
 import { createPageRoutes } from "../routes/pages.js"
@@ -17,6 +17,7 @@ import { createAdtPreviewRoutes } from "../routes/adt-preview.js"
 import { unzipSync } from "fflate"
 import { prepareExport } from "./export-service.js"
 import { errorHandler } from "../middleware/error-handler.js"
+import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { createStageRunner } from "./stage-runner.js"
 import { createTaskService } from "./task-service.js"
 import { createStageService } from "./stage-service.js"
@@ -47,6 +48,23 @@ const tree = (id: string, n = 1, source?: "ai" | "manual") => ({ source, reasoni
 })) })
 function history(node: string, id: string) { const s = store(); try { return s.getAllNodeVersions(node, id) } finally { s.close() } }
 const send = (route: string, body: unknown, method = "POST") => app.request(`/books/${label}/${route}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(route === "config" ? { config: body } : body) })
+function storyboardConsent(action: "stage" | "layout-switch" = "stage") {
+  const s = store()
+  try {
+    const snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(root, configPath, root, label))
+    expect(snapshot.layoutSwitch).toBe(action === "layout-switch")
+    return { action, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: [] }
+  } finally { s.close() }
+}
+
+function targetedConsent(action: "merge" | "section", pageId: string, sectionIds: string[]) {
+  const storage = store()
+  try {
+    const snapshot = readStoryboardProtection(storage, label, root, configPath, storyboardInputSources(root, configPath, root, label))
+    return { action, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === pageId), sectionIds }
+  } finally { storage.close() }
+}
+
 async function replacement(ids?: string[]) {
   const response = await app.request(`/books/${label}/step-status`)
   expect(response.status).toBe(200)
@@ -96,7 +114,7 @@ it.each([["dynamic", "page"], ["page", "dynamic"]])("RAC-8: %s to %s regeneratio
     ...tree("p2").sections[0], sectionId: "p2_new_section", nodes: [],
   }] }, "PUT")
   await edit("sections/0/clone")
-  await edit("sections/0/merge")
+  await edit("sections/0/merge", { storyboardConsent: targetedConsent("merge", "p2", (history("page-sectioning", "p2").at(-1)!.data as ReturnType<typeof tree>).sections.slice(0, 2).map(section => section.sectionId)) })
   await edit("sections/2", {}, "DELETE")
   expect((await run({ fromStage: "storyboard", toStage: "storyboard" })).status).toBe("completed")
   const storage = store()
@@ -287,7 +305,7 @@ it("history admission revalidates a queued replacement before reset", async () =
     await new Promise<void>(resolve => { release = resolve })
     throw new Error("Controlled predecessor failure")
   })
-  expect((await send("stages/run", { fromStage: "storyboard", toStage: "storyboard", pageErrorPolicy: "stop" })).status).toBe(200)
+  expect((await send("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: storyboardConsent(), pageErrorPolicy: "stop" })).status).toBe(200)
   await vi.waitFor(() => expect(release).toBeDefined())
   expect(await (await send("stages/run", { fromStage: "sectioning", toStage: "sectioning", ...consent })).json()).toMatchObject({ status: "queued" })
   // Inject physical corruption after enqueue, without using a supported writer
@@ -311,7 +329,7 @@ it("history admission leaves no-op Sectioning and usable Storyboard reads availa
   expect(rawHistoryState()).toEqual(before)
   expect((await app.request(`/books/${label}/pages`)).status).toBe(200)
   expect((await app.request(`/books/${label}/pages/p2`)).status).toBe(200)
-  expect((await run({ fromStage: "storyboard", toStage: "storyboard" })).status).toBe("completed")
+  expect((await run({ fromStage: "storyboard", toStage: "storyboard", storyboardConsent: storyboardConsent() })).status).toBe("completed")
   expect(renderPage).toHaveBeenCalledTimes(1)
   expect(history("web-rendering", "p2")).toHaveLength(2)
 })
@@ -348,7 +366,7 @@ it.each(["reflowable", "fixed", "reflowable-part", "fixed-part"])("verified reco
   expect((await send("config", { page_sectioning: { mode: "page" } }, "PUT")).status).toBe(200)
   expect((await run({ toStage: "sectioning", ...await replacement([target]) })).status).toBe("completed")
   expect((await send(`pages/${target}/sections/0/split`, { baseVersion: 3, beforeNodeIndex: 1 })).status).toBe(200)
-  expect((await run({ fromStage: "storyboard", toStage: "storyboard" })).status).toBe("completed")
+  expect((await run({ fromStage: "storyboard", toStage: "storyboard", ...(layout === "fixed" ? { storyboardConsent: storyboardConsent("layout-switch") } : {}) })).status).toBe("completed")
   const storage = store()
   try { expect(storyboardCoverage(storage, [target]).complete).toBe(true) } finally { storage.close() }
   expect(history("page-sectioning", neighbor)).toEqual(before[0])
@@ -454,7 +472,7 @@ it("RAC-2 RAC-3: older books render intentional By Page edits without lifecycle 
   fs.appendFileSync(configPath, "# inherited preference\n")
   await send("config", { page_sectioning: { mode: "page" } }, "PUT")
   fs.rmSync(path.join(dir, ".sectioning-lifecycle.json"))
-  expect((await run({ fromStage: "storyboard" })).status).toBe("completed")
+  expect((await run({ fromStage: "storyboard", storyboardConsent: storyboardConsent() })).status).toBe("completed")
   expect(sectionPage).not.toHaveBeenCalled()
   expect(renderPage).toHaveBeenCalledTimes(2)
   expect(history("page-sectioning", "p2")).toHaveLength(1)
@@ -475,6 +493,7 @@ it("queues Storyboard behind explicit reset and then permits a targeted rerender
   expect(history("web-rendering", "p2")[1].data).toBeNull()
   release()
   await vi.waitFor(() => expect(completions).toHaveLength(2), { timeout: 10_000 })
+  renderPage.mockImplementationOnce(async ({ sectioning }) => ({ sections: sectioning.sections.map((section: { sectionId: string; sectionType: string }, sectionIndex: number) => ({ sectionIndex, sectionType: section.sectionType, reasoning: "targeted update", html: `<section data-section-id="${section.sectionId}">Targeted HTML</section>` })) }))
   expect((await send("pages/p2/re-render", {})).status).toBe(200)
   expect(history("web-rendering", "p2")).toHaveLength(4)
   expect(history("web-rendering", "p7")).toHaveLength(3)
@@ -565,7 +584,7 @@ it.each([null, "null", "{broken json", JSON.stringify({ sections: "invalid" })])
   db.close()
   expect((await run({ toStage: "sectioning" })).status).toBe("completed")
   expect(sectionPage).not.toHaveBeenCalled()
-  expect((await run({ fromStage: "storyboard" })).status).toBe("completed")
+  expect((await run({ fromStage: "storyboard", storyboardConsent: storyboardConsent() })).status).toBe("completed")
   expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p7"])
   const status = await (await app.request(`/books/${label}/step-status`)).json()
   expect(status.coverage).toMatchObject({ complete: false, missingPages: ["p2"] })
@@ -577,7 +596,7 @@ it.each([null, "null", "{broken json", JSON.stringify({ sections: "invalid" })])
 
 it("RAC-12 RAC-13: partial section rendering stays usable but incomplete across page, library, stage and export disclosure", async () => {
   const s = store(); s.putNodeData("web-rendering", "p2", null); s.close()
-  const result = await app.request(`/books/${label}/pages/p2/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+  const result = await app.request(`/books/${label}/pages/p2/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin: { kind: "section-rerender", scope: "section" }, targetSectionId: "p2_sec001", consent: targetedConsent("section", "p2", ["p2_sec001"]) }) })
   expect(result.status, await result.clone().text()).toBe(200)
   const status = await (await app.request(`/books/${label}/step-status`)).json()
   expect(status.coverage.complete).toBe(false)
@@ -644,10 +663,11 @@ it("does not serve a pre-fix restamped fixed package even after the same ID beco
 })
 
 it("newly completed source output cannot complete an older partial package", async () => {
-  expect((await run({ fromStage: "storyboard" })).status).toBe("completed")
+  expect((await run({ fromStage: "storyboard", storyboardConsent: storyboardConsent() })).status).toBe("completed")
   const adt = path.join(dir, "adt")
   expect((await app.request(`/books/${label}/package-adt`, { method: "POST" })).status).toBe(200)
   const entries = JSON.parse(fs.readFileSync(path.join(adt, "content/pages.json"), "utf8")) as Array<{ section_id: string; href: string }>
+  expect(entries).toHaveLength(4)
   const manifest = path.join(adt, "content", "pages.json")
   fs.writeFileSync(manifest, JSON.stringify(entries.slice(0, 2)))
   const status = await (await app.request(`/books/${label}/package-adt/status`)).json()
@@ -678,7 +698,7 @@ it.each(["configuration", "outline", "image-filtering", "prompt", "page window"]
     if (pageId === "p2") await new Promise<void>(resolve => { release = resolve })
     throw new Error("Controlled predecessor failure")
   })
-  expect((await send("stages/run", { fromStage: "storyboard", toStage: "storyboard", pageErrorPolicy: "stop" })).status).toBe(200)
+  expect((await send("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: storyboardConsent(), pageErrorPolicy: "stop" })).status).toBe(200)
   await vi.waitFor(() => expect(release).toBeDefined())
   const queued = await send("stages/run", { fromStage: "sectioning", toStage: "sectioning", pageErrorPolicy: "stop", ...consent })
   expect(await queued.json()).toMatchObject({ status: "queued" })
@@ -742,7 +762,7 @@ it.each(["sync", "task"].flatMap(entry => ["missing", "json-null", "unreadable"]
   const retained = history("web-rendering", "p2")
   const tasks = createTaskService(bus, root)
   const target = new Hono().onError(errorHandler).route("/", createPageRoutes(root, root, undefined, configPath, entry === "task" ? tasks : undefined))
-  const response = await target.request(`/books/${label}/pages/re-render`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pageIds: ["p2", "p7"] }) })
+  const response = await target.request(`/books/${label}/pages/re-render`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pageIds: ["p2", "p7"], consent: storyboardConsent() }) })
   if (entry === "task") {
     expect(response.status).toBe(200)
     await vi.waitFor(() => expect(tasks.getActiveTasks(label)[0]?.status).toBe("failed"))
@@ -762,7 +782,7 @@ it.each(["sync", "task"].flatMap(entry => ["missing", "json-null", "unreadable"]
 it("fixed batch HTTP rendering uses valid positioned input without requiring semantic Sectioning", async () => {
   fs.appendFileSync(configPath, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
   const s = store(); s.putNodeData("page-sectioning", "p2", null); s.close()
-  const response = await send("pages/re-render", { pageIds: ["p2", "p7"] })
+  const response = await send("pages/re-render", { pageIds: ["p2", "p7"], consent: storyboardConsent("layout-switch") })
   expect(response.status, await response.clone().text()).toBe(200)
   expect(renderPage).not.toHaveBeenCalled()
   expect(history("fixed-layout-sectioning", "p2")).toHaveLength(1)
@@ -776,7 +796,12 @@ it.each(["first generation", "same-layout rerun"].flatMap(runKind => [false, tru
   async ({ runKind, cancel }) => {
     fs.appendFileSync(configPath, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
     if (runKind === "same-layout rerun") {
-      expect((await run({ fromStage: "storyboard" })).status).toBe("completed")
+      expect((await run({ fromStage: "storyboard", storyboardConsent: storyboardConsent("layout-switch") })).status).toBe("completed")
+      // A genuine new geometry input makes this an incremental commit, not an
+      // identical-output rerun whose protected publisher intentionally has no churn.
+      const s = store()
+      try { s.putNodeData("positioned-text", "p2", { drawItems: [], pageWidth: 5, pageHeight: 6, renderWidth: 8, renderHeight: 12 }) }
+      finally { s.close() }
     } else {
       const s = store()
       for (const id of ["p2", "p7"]) s.putNodeData("web-rendering", id, null)
@@ -1045,7 +1070,7 @@ it("aggregate page failures expose at most twenty IDs while retaining every page
   const errors: string[] = []
   const stop = bus.addListener(label, event => { if (event.type === "progress" && event.data.type === "step-error") errors.push(event.data.error) })
   renderPage.mockRejectedValue(new Error("controlled per-page failure detail"))
-  const result = await run({ fromStage: "storyboard", pageErrorPolicy: "stop" })
+  const result = await run({ fromStage: "storyboard", storyboardConsent: storyboardConsent(), pageErrorPolicy: "stop" })
   stop()
   expect(result.status).toBe("failed")
   expect(result.error).toContain("PIPELINE_PAGES_FAILED:")

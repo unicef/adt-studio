@@ -3,9 +3,10 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
-import { buildTextCatalogSnapshot, buildImageInventory, buildEasyReadSourceBlocks, resolveReadingOrder, packageAdtWeb, loadBookConfig, renderingOwnershipWarnings } from "@adt/pipeline"
-import type { PageSectioningOutput, WebRenderingOutput } from "@adt/types"
+import { buildTextCatalogSnapshot, buildImageInventory, buildEasyReadSourceBlocks, resolveReadingOrder, packageAdtWeb, loadBookConfig, renderingOwnershipWarnings, readStoryboardProtection } from "@adt/pipeline"
+import type { PageSectioningOutput, WebRenderingOutput, StoryboardConsent } from "@adt/types"
 import { createPageRoutes } from "./pages.js"
+import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import { createAdtPreviewRoutes } from "./adt-preview.js"
 import { createBookTools } from "@adt/agents"
 import { createOutputRoutes } from "./outputs.js"
@@ -335,18 +336,42 @@ it.each(["clone", "split", "merge", "delete"])("legacy custom content no longer 
     { ...rendering.sections[0], sectionIndex: 1, sectionId: "pg001_sec002", html: '<section data-section-id="pg001_sec002"><p data-id="neighbor-0">Neighbor 0</p><p data-id="neighbor-1">Neighbor 1</p></section>' },
     { ...rendering.sections[1], sectionIndex: 2, sectionId: "pg001_sec003", html: '<section data-section-id="pg001_sec003"><p data-id="text-B">Question B</p></section>' },
   ] })
+  const before = { source: db.getAllNodeVersions("page-sectioning", "pg001"), rendering: db.getAllNodeVersions("web-rendering", "pg001") }
+  let storyboardConsent: StoryboardConsent | undefined
+  if (operation === "merge") {
+    const snapshot = readStoryboardProtection(db, label, root, undefined, storyboardInputSources(path.resolve("prompts"), undefined, root, label))
+    storyboardConsent = { action: "merge", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === "pg001"), sectionIds: ["pg001_sec002", "pg001_sec003"] }
+  }
   db.close()
-  const response = await createPageRoutes(root, path.resolve("prompts"), path.resolve("assets")).request(`/books/${label}/pages/pg001/sections/1${operation === "delete" ? "" : `/${operation}`}`, {
-    method: operation === "delete" ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, ...editBody(operation === "split" ? { beforeNodeIndex: 1 } : {}),
+  const provider = vi.fn(() => { throw new Error("Structural edits must not generate") }); vi.stubGlobal("fetch", provider)
+  const app = createPageRoutes(root, path.resolve("prompts"), path.resolve("assets"))
+  if (operation === "merge") {
+    const denied = await app.request(`/books/${label}/pages/pg001/sections/1/merge`, { method: "POST", ...editBody() })
+    expect(denied.status).toBe(400)
+    expect(await denied.text()).toContain("storyboardConsent")
+    const unchanged = storage()
+    try {
+      expect(unchanged.getAllNodeVersions("page-sectioning", "pg001")).toEqual(before.source)
+      expect(unchanged.getAllNodeVersions("web-rendering", "pg001")).toEqual(before.rendering)
+    } finally { unchanged.close() }
+  }
+  const response = await app.request(`/books/${label}/pages/pg001/sections/1${operation === "delete" ? "" : `/${operation}`}`, {
+    method: operation === "delete" ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, ...editBody(operation === "split" ? { beforeNodeIndex: 1 } : operation === "merge" ? { storyboardConsent } : {}),
   })
-  expect(response.status).toBe(200)
+  expect(response.status, await response.clone().text()).toBe(200)
   const updated = storage()
   try {
     expect(resolveReadingOrder(updated).items.map(item => item.id)).toContain(id)
     expect(buildTextCatalogSnapshot(updated, updated.getPages()).entries.find(entry => entry.id === `${id}_ans_answer`)?.text).toBe("Retained answer")
     expect((updated.getLatestNodeData("web-rendering", "pg001")?.data as WebRenderingOutput).sections[0].html).toContain("window.preserved=true")
     expect((updated.getAllNodeVersions("web-rendering", "pg001").find(row => row.version === version)?.data as WebRenderingOutput).sections[0]).toEqual(old)
+    if (operation === "merge") {
+      const merged = updated.getLatestNodeData("page-sectioning", "pg001")!.data as PageSectioningOutput
+      expect(merged.sections.map(section => section.sectionId)).toEqual([id, "pg001_sec002"])
+      expect(merged.sections[1].nodes.map(node => node.nodeId)).toEqual(["neighbor-0", "neighbor-1", "text-B"])
+    }
   } finally { updated.close() }
+  expect(provider).not.toHaveBeenCalled()
 })
 
 it.each(["editor", "assistant"])("leaf-only activity reads preserve versions; %s edits retain manual answer translations", async mode => {

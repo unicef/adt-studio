@@ -4,10 +4,11 @@ import path from "node:path"
 import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, readSectioningLifecycle, writeSectioningLifecycle } from "@adt/storage"
-import { extractPDF, getRenderSectioning } from "@adt/pipeline"
+import { extractPDF, getRenderSectioning, readStoryboardProtection } from "@adt/pipeline"
 import { createPageRoutes } from "../routes/pages.js"
 import { createStageRoutes } from "../routes/stages.js"
 import { errorHandler } from "../middleware/error-handler.js"
+import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { createStageRunner } from "./stage-runner.js"
 import { createBookEventBus } from "./book-event-bus.js"
 import { createTaskService } from "./task-service.js"
@@ -35,6 +36,20 @@ const semantic = (page: number) => ({ reasoning: "retained", source: "manual", s
 const request = (app: Hono, suffix: string, body = {}) => app.request(`/books/${label}/pages/${suffix}`, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 })
+function changedViewport(pageId: string) {
+  const storage = store()
+  try {
+    const prior = storage.getLatestNodeData("positioned-text", pageId)!.data as { pageWidth: number }
+    storage.putNodeData("positioned-text", pageId, { ...prior, pageWidth: prior.pageWidth + 1 })
+  } finally { storage.close() }
+}
+function mergeConsent() {
+  const storage = store()
+  try {
+    const snapshot = readStoryboardProtection(storage, label, root, configPath, storyboardInputSources(path.join(repository, "prompts"), configPath, root, label))
+    return { action: "merge", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === "pg001"), sectionIds: ["pg001_sec009", "pg001_sec010"] }
+  } finally { storage.close() }
+}
 function routes(tasks?: ReturnType<typeof createTaskService>) {
   return new Hono().onError(errorHandler).route("/", createPageRoutes(root, path.join(repository, "prompts"), "", configPath, tasks))
 }
@@ -59,6 +74,7 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }) })
 
 it.each([false, true])("publishes an actual targeted fixed page through HTTP (background task: %s) without provider calls", async (background) => {
+  changedViewport("pg001")
   const before = history()
   const tasks = background ? createTaskService(createBookEventBus(), root) : undefined
   const response = await request(routes(tasks), "pg001/re-render")
@@ -68,11 +84,22 @@ it.each([false, true])("publishes an actual targeted fixed page through HTTP (ba
   const after = history()
   expect(after[1]).toEqual(before[1])
   expect(after[0]["page-sectioning"]).toEqual(before[0]["page-sectioning"])
-  for (const node of ["fixed-layout-sectioning", "web-rendering"]) {
-    expect(after[0][node]).toEqual([before[0][node][0], { ...before[0][node][0], version: 2 }])
-  }
+  expect(after[0]["fixed-layout-sectioning"][0]).toEqual(before[0]["fixed-layout-sectioning"][0])
+  expect(after[0]["fixed-layout-sectioning"][1].version).toBe(2)
+  expect(after[0]["fixed-layout-sectioning"][1].data).not.toEqual(before[0]["fixed-layout-sectioning"][0].data)
+  expect(after[0]["web-rendering"][0]).toEqual(before[0]["web-rendering"][0])
+  expect(after[0]["web-rendering"][0].data).toMatchObject({ source: "ai", renderTreeVersion: 1 })
+  const next = after[0]["web-rendering"][1]
+  expect(next.version).toBe(2)
+  expect(next.data).toMatchObject({ source: "ai", renderTreeVersion: 2 })
+  expect(next.data).not.toEqual(before[0]["web-rendering"][0].data)
   const s = store()
-  try { expect(getRenderSectioning(s, "pg001")?.sections[0].sectionType).toBe("fixed-layout-page") }
+  try {
+    expect(getRenderSectioning(s, "pg001")?.sections[0].sectionType).toBe("fixed-layout-page")
+    expect(s.getSelectedNodeVersion("fixed-layout-sectioning", "pg001")).toBe(2)
+    const snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(path.join(repository, "prompts"), configPath, root, label))
+    expect(snapshot.pages.find(page => page.pageId === "pg001")?.classification).toBe("ai")
+  }
   finally { s.close() }
   expect(transport).not.toHaveBeenCalled()
 })
@@ -83,7 +110,9 @@ it("runs fixed Storyboard through HTTP without requiring the unused LLM or visua
   const decisions = createPageErrorDecisions(bus)
   const service = createStageService(createStageRunner(), bus, decisions)
   let terminal: string | undefined
+  const published: string[] = []
   bus.addListener(label, event => {
+    if (event.type === "progress" && event.data.type === "step-progress" && event.data.publishedPageId) published.push(event.data.publishedPageId)
     if (event.type === "stage-run-complete" || event.type === "stage-run-cancelled") terminal = event.type
     if (event.type === "stage-run-error") terminal = event.error
   })
@@ -93,7 +122,8 @@ it("runs fixed Storyboard through HTTP without requiring the unused LLM or visua
   expect((await send("storyboard")).status).toBe(200)
   await vi.waitFor(() => expect(terminal, JSON.stringify(service.getStatus(label))).toBeDefined(), { timeout: 10_000 })
   expect(terminal).toBe("stage-run-complete")
-  expect(history()[0]["web-rendering"]).toHaveLength(2)
+  expect(published).toEqual(["pg001", "pg002"])
+  expect(history()[0]["web-rendering"]).toHaveLength(1)
   expect(transport).not.toHaveBeenCalled()
 })
 
@@ -131,6 +161,7 @@ it("manual section counts on an unselected page do not block targeted fixed rend
   invalid.sections.push({ ...invalid.sections[0], sectionId: "pg002_sec010" })
   s.putNodeData("page-sectioning", "pg002", invalid)
   s.close()
+  changedViewport("pg001")
   const before = history()
   const response = await request(routes(), "pg001/re-render")
   expect(response.status).toBe(200)
@@ -144,7 +175,8 @@ it.each([
   { suffix: "pg001/re-render", body: { prompt: "Rewrite the page" } },
 ])("rejects unsupported fixed-layout instructions without replacing output: $suffix $body", async ({ suffix, body }) => {
   const before = history()
-  const response = await request(routes(), suffix, body)
+  const requestBody = suffix.includes("sectionIndex") ? { ...body, origin: { kind: "section-rerender", scope: "section" }, targetSectionId: "pg001_sec009", consent: { ...mergeConsent(), action: "section", sectionIds: ["pg001_sec009"] } } : body
+  const response = await request(routes(), suffix, requestBody)
   expect(response.status).toBe(409)
   expect(await response.json()).toMatchObject({ code: "STORYBOARD_INPUT_CHANGED" })
   expect(history()).toEqual(before)
@@ -156,6 +188,7 @@ it("uses the active part window for targeted fixed publication and retains the o
     range: { startPage: 2, endPage: 2 }, pageCount: 3, fingerprint: {}, identityHash: "i", semanticsHash: "s", createdAt: "now", partLabelSuggestion: "part" }))
   const s = store(); s.putNodeData("page-sectioning", "pg001", null); s.close()
   writeSectioningLifecycle(dir, "page", true, true)
+  changedViewport("pg002")
   const before = history()
   expect((await request(routes(), "pg002/re-render")).status).toBe(200)
   expect(history()[0]).toEqual(before[0])
@@ -185,7 +218,7 @@ it.each(["clone", "split", "merge", "delete"] as const)("active fixed output per
   const app = routes()
   const act = (index: number, version: number) => app.request(`/books/${label}/pages/pg001/sections/${index}${operation === "delete" ? "" : `/${operation}`}`, {
     method: operation === "delete" ? "DELETE" : "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ baseVersion: version, ...(operation === "split" ? { beforeNodeIndex: 1 } : {}) }),
+    body: JSON.stringify({ baseVersion: version, ...(operation === "split" ? { beforeNodeIndex: 1 } : {}), ...(operation === "merge" ? { storyboardConsent: mergeConsent() } : {}) }),
   })
   // Existing version and bounds protections remain effective.
   expect((await act(0, baseVersion! - 1)).status).toBe(409)

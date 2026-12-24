@@ -8,8 +8,11 @@ import { usePages, usePage } from "@/hooks/use-pages"
 import { useStepHeader } from "../../components/StepViewRouter"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
+import { useActiveConfig } from "@/hooks/use-debug"
+import { isFixedLayoutConfig } from "@/lib/render-strategy"
 import { useBook } from "@/hooks/use-books"
 import { isImportedAdtStageRerunnable } from "../../stage-config"
+import { useStageRunConfirmation } from "../../components/use-stage-run-confirmation"
 import { StageRunCard } from "../../components/StageRunCard"
 import { LoadingState } from "../../components/LoadingState"
 import { StageEmptyState } from "../../components/StageEmptyState"
@@ -37,7 +40,6 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   const { setExtra, setOnLabelClick } = useStepHeader()
   const { stageState, queueRun, storyboardCoverage, sourceUpdateStages = [] } = useBookRun()
   const { apiKey } = useApiKey()
-  const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const { data: book } = useBook(bookLabel)
   const storyboardState = stageState("storyboard")
   const storyboardDone = storyboardState === "done"
@@ -62,10 +64,10 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   // Regenerating would overwrite the imported HTML this project is built on.
   const canRegenerate = isImportedAdtStageRerunnable("storyboard")
     || book?.workingSource !== "imported-adt"
-  const handleRunStoryboard = useCallback(() => {
-    if (!canRegenerate || !hasStructuredTextProvider || !sectioningReady || storyboardRunning) return
-    queueRun({ fromStage: "storyboard", toStage: "storyboard", apiKey })
-  }, [canRegenerate, hasStructuredTextProvider, sectioningReady, storyboardRunning, apiKey, queueRun])
+  const handleRunStoryboard = (options: Pick<import("@/api/client").RunStagesOptions, "storyboardConsent">) => {
+    if (!canRegenerate || !sectioningReady || storyboardRunning) return
+    queueRun({ fromStage: "storyboard", toStage: "storyboard", apiKey, ...options })
+  }
 
   const pageList = pages ?? []
   const { sectionIndex, setSectionIndex, skipNextResetRef } = useSectionNav()
@@ -440,16 +442,8 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
               Some pages or sections are missing Storyboard output. Existing pages remain available.
             </Trans>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 shrink-0 border-amber-300 bg-white px-3 text-xs text-amber-900 hover:bg-amber-100"
-            onClick={handleRunStoryboard}
-            disabled={!canRegenerate || !hasStructuredTextProvider || !sectioningReady || storyboardRunning}
-          >
-            <RotateCcw className="mr-1 h-3 w-3" />
-            <Trans>Re-run Storyboard</Trans>
-          </Button>
+          <CurrentStoryboardRunControl bookLabel={bookLabel} isRunning={storyboardRunning} completed={storyboardDone}
+            onRun={handleRunStoryboard} disabled={!canRegenerate || !sectioningReady || storyboardRunning} compact />
         </div>}
         {retainDraftContext && <div role="status" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           <Trans>Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section.</Trans>
@@ -472,12 +466,12 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   if (showRunCard && !retainDraftContext) {
     return (
       <div className="p-4">
-        <StageRunCard
-          stageSlug="storyboard"
+        <CurrentStoryboardRunControl
+          bookLabel={bookLabel}
           isRunning={storyboardRunning}
           completed={storyboardDone}
           onRun={handleRunStoryboard}
-          disabled={!canRegenerate || !hasStructuredTextProvider || !sectioningReady || storyboardRunning}
+          disabled={!canRegenerate || !sectioningReady || storyboardRunning}
         />
       </div>
     )
@@ -564,12 +558,12 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     return (
       <div className="p-4">
         {ownershipWarning}
-        <StageRunCard
-          stageSlug="storyboard"
+        <CurrentStoryboardRunControl
+          bookLabel={bookLabel}
           isRunning={storyboardRunning}
           completed={storyboardDone}
           onRun={handleRunStoryboard}
-          disabled={!canRegenerate || !hasStructuredTextProvider || !sectioningReady || storyboardRunning}
+          disabled={!canRegenerate || !sectioningReady || storyboardRunning}
         />
       </div>
     )
@@ -606,4 +600,32 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     />
     </>
   )
+}
+
+function CurrentStoryboardRunControl({ bookLabel, isRunning, completed, onRun, disabled, compact = false }: {
+  bookLabel: string
+  isRunning: boolean
+  completed: boolean
+  compact?: boolean
+  onRun: (options: Pick<import("@/api/client").RunStagesOptions, "storyboardConsent">) => void
+  disabled: boolean
+}) {
+  const hasProvider = useBookStructuredTextAvailability(bookLabel)
+  const { data: activeConfig } = useActiveConfig(bookLabel)
+  const { isCancelling } = useBookRun()
+  const unavailable = disabled || isCancelling || (!hasProvider && !isFixedLayoutConfig(activeConfig?.merged))
+  const confirmation = useStageRunConfirmation({ bookLabel, stage: "storyboard", currentStoryboard: true, available: !unavailable, colorClass: "bg-violet-600" })
+  const start = () => { void confirmation.requestRun(options => onRun(options)) }
+  return <>
+    {compact ? <Button size="sm" variant="outline" className="h-7 shrink-0 border-amber-300 bg-white px-3 text-xs text-amber-900 hover:bg-amber-100"
+      onClick={start} disabled={unavailable || !!confirmation.disabledReason}>
+      <RotateCcw className="mr-1 h-3 w-3" /><Trans>Re-run Storyboard</Trans>
+    </Button> : <StageRunCard stageSlug="storyboard" isRunning={isRunning} completed={completed}
+      onRun={start}
+      disabled={unavailable || !!confirmation.disabledReason} disabledReason={confirmation.disabledReason}>
+      {confirmation.notice}
+    </StageRunCard>}
+    {compact && confirmation.notice}
+    {confirmation.dialog}
+  </>
 }

@@ -1,3 +1,4 @@
+import { StoryboardGlobalPromptAmbiguityDetail, STORYBOARD_INPUT_DETAIL_MARKER } from "@adt/types"
 import { i18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 
@@ -16,8 +17,9 @@ export function needsHistoryRecovery(error?: string | null, code?: string | null
 
 /** HTTP codes and persisted/SSE code-prefixed errors use the same translations.
  * Provider diagnostics keep their existing presentation when no code matches. */
-export function sectioningErrorMessage(error?: string, code?: string): string | undefined {
-  const selected = code ?? error?.match(/\b(HISTORY_RECOVERY_BOOK_MISSING|HISTORY_RECOVERY_AUDIT_MISSING|HISTORY_RECOVERY_STALE|HISTORY_RECOVERY_UNVERIFIED|HISTORY_RECOVERY_REQUEST_CONFLICT|HISTORY_RECOVERY_NOT_NEEDED|HISTORY_RECOVERY_REQUEST_INVALID|HISTORY_REPAIR_REQUIRED|PACKAGE_RECOVERY_UNSAFE|STORYBOARD_REQUEST_INVALID|STORYBOARD_PAGE_OUTSIDE_WINDOW|PACKAGE_FILES_INCOMPLETE|PACKAGE_INPUTS_CHANGED|BOOK_CONFIG_INVALID|SECTIONING_WINDOW_INVALID|PIPELINE_PAGES_FAILED|BOOK_BUSY|STORYBOARD_INPUT_CHANGED|STORYBOARD_PUBLICATION_INCOMPLETE|STORYBOARD_PAGE_INPUT_MISSING|SECTIONING_INPUT_UNREADABLE|SECTIONING_REGENERATION_BLOCKED|UNSAFE_RESUME_UNAVAILABLE|VERSION_CONFLICT|REPLACEMENT_CONFIRMATION_INVALID|EXTRACTION_LEGACY|EXTRACTION_INCOMPLETE|EXTRACTION_SOURCE_CHANGED|EXTRACTION_INPUTS_CHANGED|EXTRACTION_ASSETS_INVALID|EXTRACTION_INPUT_INVALID|EXTRACTION_RERUN_STALE|EXTRACTION_PART_SETTINGS_CHANGED|IMAGE_TYPE_UNSUPPORTED|IMAGE_DIMENSIONS_UNREADABLE)\b/)?.[1]
+export function sectioningErrorMessage(error?: string, code?: string, details?: unknown): string | undefined {
+  const diagnostic = error?.split(STORYBOARD_INPUT_DETAIL_MARKER, 1)[0]
+  const selected = code ?? diagnostic?.match(/\b(HISTORY_RECOVERY_BOOK_MISSING|HISTORY_RECOVERY_AUDIT_MISSING|HISTORY_RECOVERY_STALE|HISTORY_RECOVERY_UNVERIFIED|HISTORY_RECOVERY_REQUEST_CONFLICT|HISTORY_RECOVERY_NOT_NEEDED|HISTORY_RECOVERY_REQUEST_INVALID|HISTORY_REPAIR_REQUIRED|PACKAGE_RECOVERY_UNSAFE|STORYBOARD_REQUEST_INVALID|STORYBOARD_PAGE_OUTSIDE_WINDOW|PACKAGE_FILES_INCOMPLETE|PACKAGE_INPUTS_CHANGED|BOOK_CONFIG_INVALID|SECTIONING_WINDOW_INVALID|PIPELINE_PAGES_FAILED|BOOK_BUSY|STORYBOARD_INPUT_CHANGED|STORYBOARD_PUBLICATION_INCOMPLETE|STORYBOARD_PAGE_INPUT_MISSING|SECTIONING_INPUT_UNREADABLE|SECTIONING_REGENERATION_BLOCKED|UNSAFE_RESUME_UNAVAILABLE|VERSION_CONFLICT|REPLACEMENT_CONFIRMATION_INVALID|EXTRACTION_LEGACY|EXTRACTION_INCOMPLETE|EXTRACTION_SOURCE_CHANGED|EXTRACTION_INPUTS_CHANGED|EXTRACTION_ASSETS_INVALID|EXTRACTION_INPUT_INVALID|EXTRACTION_RERUN_STALE|EXTRACTION_PART_SETTINGS_CHANGED|IMAGE_TYPE_UNSUPPORTED|IMAGE_DIMENSIONS_UNREADABLE)\b/)?.[1]
   switch (selected) {
     case "HISTORY_RECOVERY_BOOK_MISSING": return i18n._(msg`The book could not be found. Return to the Library and open it again.`)
     case "HISTORY_RECOVERY_AUDIT_MISSING": return i18n._(msg`This recovery record could not be found. Inspect the book history again.`)
@@ -69,6 +71,25 @@ export function sectioningErrorMessage(error?: string, code?: string): string | 
     }
     case "BOOK_BUSY": return i18n._(msg`This book may still be in use. Finish any active work and close other book apps, then retry. If it stays unavailable, go to Library, select this book, and choose Recover a copy. If recovery is also refused, restart your computer and try again.`)
     case "STORYBOARD_INPUT_CHANGED": {
+      const marker = error?.indexOf(STORYBOARD_INPUT_DETAIL_MARKER) ?? -1
+      let suffix: unknown
+      let invalidSuffix = false
+      if (marker >= 0) {
+        try {
+          if (error!.indexOf(STORYBOARD_INPUT_DETAIL_MARKER, marker + STORYBOARD_INPUT_DETAIL_MARKER.length) >= 0) throw new Error()
+          suffix = JSON.parse(error!.slice(marker + STORYBOARD_INPUT_DETAIL_MARKER.length))
+        } catch { invalidSuffix = true }
+      }
+      const explicit = details === undefined ? undefined : StoryboardGlobalPromptAmbiguityDetail.safeParse(details)
+      const encoded = marker < 0 ? undefined : StoryboardGlobalPromptAmbiguityDetail.safeParse(suffix)
+      const valid = !invalidSuffix && (!explicit || explicit.success) && (!encoded || encoded.success)
+      const detail = explicit?.success ? explicit.data : encoded?.success ? encoded.data : undefined
+      if (valid && detail && (!explicit?.success || !encoded?.success || explicit.data.promptName === encoded.data.promptName)) {
+        const { promptName } = detail
+        return i18n._(msg`The GLOBAL prompt ${promptName} could not be verified for this run. Run again to use its current version.`)
+      }
+      if (marker >= 0 || details !== undefined) return i18n._(msg`Storyboard inputs changed or the requested scope is incompatible with this layout. Refresh the saved content and render the affected pages again.`)
+
       const pages = error?.match(/STORYBOARD_INPUT_CHANGED:\s*([^;]*)/)?.[1]?.trim() ?? ""
       const total = error?.match(/; total=(\d+)/)?.[1]
       if (total) return i18n._(msg`Storyboard inputs changed on ${total} page(s) (showing up to 20): ${pages}. Refresh the saved content before retrying. Previous output is retained.`)
@@ -107,6 +128,6 @@ export function sectioningErrorMessage(error?: string, code?: string): string | 
     case "REPLACEMENT_CONFIRMATION_INVALID": return i18n._(msg`Review the affected pages and their current versions, then explicitly confirm replacement and the Storyboard reset.`)
     case "IMAGE_TYPE_UNSUPPORTED": return i18n._(msg`This image type is not supported. Upload a PNG or JPEG image.`)
     case "IMAGE_DIMENSIONS_UNREADABLE": return i18n._(msg`The image's dimensions could not be read. Upload a valid PNG or JPEG image.`)
-    default: return error
+    default: return error?.includes(STORYBOARD_INPUT_DETAIL_MARKER) ? i18n._(msg`Saved content could not be verified. Try again.`) : error
   }
 }

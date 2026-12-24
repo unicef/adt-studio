@@ -1,10 +1,11 @@
+import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, openBookDb, withBookWriter } from "@adt/storage"
-import { reconcileTextCatalog, packageAdtWeb, loadBookConfig } from "@adt/pipeline"
+import { reconcileTextCatalog, packageAdtWeb, loadBookConfig, readStoryboardProtection } from "@adt/pipeline"
 import { PIPELINE } from "@adt/types"
 import { createPageRoutes } from "./pages.js"
 import { createTextCatalogRoutes } from "./text-catalog.js"
@@ -46,6 +47,13 @@ async function send(url: string, body: unknown, method = "PUT") {
   return app.request(`/books/${label}/${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
 }
 async function json(url: string) { const response = await app.request(`/books/${label}/${url}`); expect(response.status, await response.clone().text()).toBe(200); return response.json() }
+function mergeConsent(pageIds: string[], sectionIds: string[]) {
+  const storage = book()
+  try {
+    const snapshot = readStoryboardProtection(storage, label, root, configPath, storyboardInputSources(prompts, configPath, root, label))
+    return { action: "merge", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => pageIds.includes(page.pageId)), sectionIds }
+  } finally { storage.close() }
+}
 async function sectioningConsent() {
   return (await json("step-status")).protectedWork.filter((record: { node: string }) => record.node === "page-sectioning")
     .map(({ pageNumber: _, ...record }: Record<string, unknown>) => record)
@@ -302,7 +310,7 @@ it("requires versions, returns the current version on conflict, rejects a concur
 })
 
 it("protects the empty page after deletion and both pages after a cross-page merge", async () => {
-  expect((await send("pages/pg001/sections/0/merge-cross-page?direction=next", { baseVersion: 1, targetBaseVersion: 1 }, "POST")).status).toBe(200)
+  expect((await send("pages/pg001/sections/0/merge-cross-page?direction=next", { baseVersion: 1, targetBaseVersion: 1, storyboardConsent: mergeConsent(["pg001", "pg002"], ["pg001_sec001", "pg002_sec001"]) }, "POST")).status).toBe(200)
   expect(read("page-sectioning", "pg001")!.data).toMatchObject({ source: "manual", sections: [] })
   expect(read("page-sectioning", "pg002")!.data).toMatchObject({ source: "manual" })
   const moved = JSON.stringify([read("page-sectioning", "pg001")!.data, read("page-sectioning", "pg002")!.data])
@@ -593,7 +601,8 @@ it.each(["clone", "split", "merge"])("guards and stamps %s as a whole manual pag
   db.close()
   for (const id of ["pg002", "pg003"]) expect((await send(`pages/${id}/sectioning`, { ...read("page-sectioning", id)!.data as object, sections: [{ ...section(id, "Saved page text"), textColor: "#111111" }], baseVersion: 1 })).status).toBe(200)
   const url = `pages/pg001/sections/0/${operation}${operation === "merge" ? "?direction=next" : ""}`
-  const details = operation === "split" ? { beforeNodeIndex: 1 } : {}
+  const details = operation === "split" ? { beforeNodeIndex: 1 } : operation === "merge"
+    ? { storyboardConsent: mergeConsent(["pg001"], ["pg001_sec001", "pg001_sec002"]) } : {}
   expect((await send(url, details, "POST")).status).toBe(400)
   expect((await send(url, { ...details, baseVersion: 1 }, "POST")).status).toBe(409)
   expect(read("page-sectioning", "pg001")!.version).toBe(2)
@@ -608,7 +617,7 @@ it.each(["clone", "split", "merge"])("guards and stamps %s as a whole manual pag
 
 it("rejects a stale target page before a cross-page merge mutates either page", async () => {
   const before = [read("page-sectioning", "pg001"), read("page-sectioning", "pg002")]
-  const response = await send("pages/pg001/sections/0/merge-cross-page?direction=next", { baseVersion: 1, targetBaseVersion: 0 }, "POST")
+  const response = await send("pages/pg001/sections/0/merge-cross-page?direction=next", { baseVersion: 1, targetBaseVersion: 0, storyboardConsent: mergeConsent(["pg001", "pg002"], ["pg001_sec001", "pg002_sec001"]) }, "POST")
   expect(response.status).toBe(409)
   expect(await response.json()).toMatchObject({ currentVersion: 1 })
   expect([read("page-sectioning", "pg001"), read("page-sectioning", "pg002")]).toEqual(before)

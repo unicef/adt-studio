@@ -1,7 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Trans } from "@lingui/react/macro"
 import { AlertCircle, RefreshCw } from "lucide-react"
 import { api, type RunStagesOptions } from "@/api/client"
+import { isFixedLayoutConfig } from "@/lib/render-strategy"
 import { Button } from "@/components/ui/button"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
@@ -20,7 +21,9 @@ function UpdateNotice({ bookLabel, stage }: { bookLabel: string; stage: string }
   const queryClient = useQueryClient()
   const { isRunning, isCancelling, queueRun } = useBookRun()
   const { apiKey } = useApiKey()
-  const hasProvider = useBookStructuredTextAvailability(bookLabel)
+  const hasStructuredProvider = useBookStructuredTextAvailability(bookLabel)
+  const { data: activeConfig } = useQuery({ queryKey: ["debug", "config", bookLabel], queryFn: () => api.getActiveConfig(bookLabel), enabled: stage === "storyboard" })
+  const hasProvider = hasStructuredProvider || (stage === "storyboard" && isFixedLayoutConfig(activeConfig?.merged))
   const hasUnsavedChanges = useHasUnsavedChanges()
   const keep = useMutation({
     mutationFn: () => api.keepSourceGeneration(bookLabel, stage),
@@ -28,9 +31,9 @@ function UpdateNotice({ bookLabel, stage }: { bookLabel: string; stage: string }
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["books", bookLabel] }),
   })
   const busy = isRunning || isCancelling || hasUnsavedChanges || keep.isPending
-  const confirmation = useStageRunConfirmation({ bookLabel, stage, available: !busy && hasProvider, colorClass: "bg-amber-600 hover:bg-amber-700" })
+  const confirmation = useStageRunConfirmation({ bookLabel, stage, currentStoryboard: stage === "storyboard", available: !busy && hasProvider, colorClass: "bg-amber-600 hover:bg-amber-700" })
   const rerunDisabled = busy || !hasProvider || !!confirmation.disabledReason
-  const queue = (options: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements"> = {}) =>
+  const queue = (options: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements" | "storyboardConsent"> = {}) =>
     queueRun({ fromStage: stage, toStage: stage, apiKey, viewAfter: true, ...options })
   const rerun = () => {
     if (rerunDisabled) return

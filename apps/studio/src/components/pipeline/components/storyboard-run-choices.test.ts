@@ -42,3 +42,28 @@ it("SB-AC-9: older compatible snapshots still omit no-content pages from protect
   expect(storyboardChoiceGroups(state).unknown.map(p => p.pageId)).toEqual(["p2"])
   expect(storyboardChoiceWorkCount(state, true, true)).toBe(3)
 })
+
+it("uses the server projection when retained classifications differ from eligible replacement work", () => {
+  const state = snapshot(); state.workProjection!.manual = []; state.workProjection!.replacementWork.manual = []
+  const frozen = structuredClone(state)
+  expect(storyboardChoiceGroups(state).manual).toEqual([])
+  expect(storyboardChoiceGroups(state).unknown.map(p => p.pageId)).toEqual(["p2"])
+  expect(storyboardChoiceWorkCount(state, true, false)).toBe(1)
+  expect(state).toEqual(frozen)
+})
+it("keeps legacy full-layout work count without adding checked replacement groups", () => {
+  const state = snapshot(); delete state.workProjection; state.layoutSwitch = true; state.workCount = 2
+  expect(storyboardChoiceWorkCount(state, true, true)).toBe(2)
+})
+it("does not classify absent manual output as a protected replacement", () => {
+  const state = snapshot(); delete state.workProjection; state.pages[0].exists = false
+  expect(storyboardChoiceGroups(state).manual).toEqual([])
+  expect(storyboardChoiceWorkCount(state, true, true)).toBe(2)
+})
+it("counts ordinary and chosen replacement work by their page-ID union", () => {
+  const state = snapshot()
+  state.workProjection!.work = [{ pageId: "p1", sectionIds: ["missing"] }]
+  expect(storyboardChoiceWorkCount(state, false, false)).toBe(1)
+  expect(storyboardChoiceWorkCount(state, true, false)).toBe(1)
+  expect(storyboardChoiceWorkCount(state, true, true)).toBe(2)
+})

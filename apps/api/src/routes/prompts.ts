@@ -1,3 +1,4 @@
+import { withPromptMutationWriters } from "../utils/prompt-mutation-writer.js"
 import path from "node:path"
 import fs from "node:fs"
 import { Hono } from "hono"
@@ -79,8 +80,10 @@ export function createPromptRoutes(
       if (!models.includes(modelId)) models.push(modelId)
     }
 
-    writePromptModels(promptsDir, models)
-    return c.json({ models })
+    return withPromptMutationWriters(booksDir, [{ path: path.join(promptsDir, PROMPT_MODELS_FILE) }], () => {
+        writePromptModels(promptsDir, models)
+        return c.json({ models })
+    })
   })
 
   // GET /prompts - list global prompt template names and model variants
@@ -132,13 +135,16 @@ export function createPromptRoutes(
       return c.json({ error: "Prompt version not found" }, 404)
     }
 
-    writeCurrentPromptVersion(versionDir, version)
-    const prompt = readPrompt({ promptsDir, name, modelId })
-    if (!prompt) {
-      return c.json({ error: "Prompt not found" }, 404)
-    }
+    return withPromptMutationWriters(booksDir, [{ path: versionPath }, { path: path.join(versionDir, PROMPT_CURRENT_VERSION_FILE) }], () => {
+      if (!fs.existsSync(versionPath)) return c.json({ error: "Prompt version not found" }, 404)
+      writeCurrentPromptVersion(versionDir, version)
+      const prompt = readPrompt({ promptsDir, name, modelId })
+      if (!prompt) {
+        return c.json({ error: "Prompt not found" }, 404)
+      }
 
-    return c.json(prompt)
+      return c.json(prompt)
+    })
   })
 
   // GET /prompts/:name - read global prompt template content
@@ -182,11 +188,13 @@ export function createPromptRoutes(
 
     const resolvedName = promptNameForResolvedModel(name, modelId)
     const versionDir = path.join(promptsDir, PROMPT_VERSIONS_DIR, resolvedName)
-    fs.mkdirSync(versionDir, { recursive: true })
     const version = createPromptVersionName(versionDir)
-    fs.writeFileSync(path.join(versionDir, version), body.content, "utf-8")
-    writeCurrentPromptVersion(versionDir, version)
-    return c.json({ name, resolvedName, content: body.content, source: "global", modelId, version })
+    return withPromptMutationWriters(booksDir, [{ path: versionDir }, { path: path.join(versionDir, version) }, { path: path.join(versionDir, PROMPT_CURRENT_VERSION_FILE) }], () => {
+      fs.mkdirSync(versionDir, { recursive: true })
+      fs.writeFileSync(path.join(versionDir, version), body.content, "utf-8")
+      writeCurrentPromptVersion(versionDir, version)
+      return c.json({ name, resolvedName, content: body.content, source: "global", modelId, version })
+    })
   })
 
   // DELETE /prompts/:name - reset global prompt to its shipped flat-file default
@@ -206,16 +214,18 @@ export function createPromptRoutes(
 
     const resolvedName = promptNameForResolvedModel(name, modelId)
     const versionDir = path.join(promptsDir, PROMPT_VERSIONS_DIR, resolvedName)
-    if (fs.existsSync(versionDir)) {
-      fs.rmSync(versionDir, { recursive: true, force: true })
-    }
+    return withPromptMutationWriters(booksDir, [{ path: versionDir, entry: true, removeTree: true }], () => {
+      if (fs.existsSync(versionDir)) {
+        fs.rmSync(versionDir, { recursive: true, force: true })
+      }
 
-    const prompt = readPrompt({ promptsDir, name, modelId })
-    if (!prompt) {
-      return c.json({ error: "Prompt not found" }, 404)
-    }
+      const prompt = readPrompt({ promptsDir, name, modelId })
+      if (!prompt) {
+        return c.json({ error: "Prompt not found" }, 404)
+      }
 
-    return c.json(prompt)
+      return c.json(prompt)
+    })
   })
 
   // GET /books/:label/prompts/:name/versions - list versioned book prompt overrides
@@ -451,8 +461,10 @@ export function createPromptRoutes(
       return c.json({ error: "Template not found" }, 404)
     }
 
-    fs.writeFileSync(filePath, body.content, "utf-8")
-    return c.json({ name, content: body.content })
+    return withPromptMutationWriters(booksDir, [{ path: filePath }], () => {
+        fs.writeFileSync(filePath, body.content, "utf-8")
+        return c.json({ name, content: body.content })
+    })
   })
 
   // GET /books/:label/templates/:name - read book override, fall back to global

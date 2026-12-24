@@ -1,3 +1,4 @@
+import { useStoryboardMergeConsent } from "@/hooks/use-storyboard-merge-consent"
 import { useGuardedDraft } from "@/hooks/use-guarded-draft"
 import { DraftConflict } from "../../components/DraftConflict"
 import { AuthorshipBadge } from "../../components/AuthorshipBadge"
@@ -109,6 +110,11 @@ function SectioningPageSession({
     if (!latest.sectioningTree) throw new Error(t`Saved content is unavailable; your draft is retained`)
     return { value: latest.sectioningTree as PageSectioningOutput, version: latest.versions.sectioning ?? 0 }
   }, rebaseSectioningDraft)
+  const currentPage = useRef(page)
+  currentPage.current = page
+  const prepareMerge = useStoryboardMergeConsent(bookLabel, pageId)
+  const mergeRequest = useRef(0)
+  const mergeInFlight = useRef(false)
   const pendingBySectionId = Object.fromEntries((draft.pending?.sections ?? []).filter((section) => JSON.stringify(section) !== JSON.stringify(page.sectioningTree?.sections.find((s) => s.sectionId === section.sectionId))).map((s) => [s.sectionId, s]))
   const [dragSource, setDragSource] = useState<SectionDrag | null>(null)
   const [saving, setSaving] = useState(false)
@@ -129,6 +135,7 @@ function SectioningPageSession({
     icon: ComponentType<{ className?: string }>
     colorClass: string
     run: () => void
+    cancel?: () => void
   }
   const [pendingOp, setPendingOp] = useState<PendingOp | null>(null)
 
@@ -169,6 +176,7 @@ function SectioningPageSession({
   }, [draft, page.sectioningTree])
 
   const handleDiscard = useCallback(() => {
+    ++mergeRequest.current
     draft.setPending(null)
     setSaveError(null)
   }, [draft])
@@ -178,6 +186,7 @@ function SectioningPageSession({
     if (draft.conflict) return Promise.reject(new Error(t`Resolve conflicting edits before saving`))
     if (!dirty) return Promise.resolve()
     if (savePromiseRef.current) return savePromiseRef.current
+    ++mergeRequest.current
 
     const savePromise = (async () => {
       setSaving(true)
@@ -245,6 +254,7 @@ function SectioningPageSession({
    */
   const requestSave = useCallback(() => {
     if (!active.current || !dirty || saving) return
+    ++mergeRequest.current
     if (downstreamRef.current.length > 0) {
       setPendingOp({
         title: t`Save section changes?`,
@@ -267,6 +277,9 @@ function SectioningPageSession({
   const requestStructuralOp = useCallback(
     (op: PendingOp) => {
       if (!active.current || saving || structuralBusy) return
+      // A new deliberate action retires any older asynchronous merge preview,
+      // even if this newer confirmation is subsequently cancelled.
+      ++mergeRequest.current
       if (dirty) {
         setSaveError(t`Save or discard your edits first`)
         return
@@ -322,13 +335,13 @@ function SectioningPageSession({
   const structuralDisabled = saving || structuralBusy || dirty
 
   const runStructural = useCallback(
-    async (op: () => Promise<string | null>) => {
-      if (!active.current || saving || structuralBusy) return
+    async (op: () => Promise<string | null>, ownsResponse = () => active.current) => {
+      if (!active.current || saving || structuralBusy || !ownsResponse()) return
       setStructuralBusy(true)
       setSaveError(null)
       try {
         const otherPageId = await op()
-        if (active.current) draft.setPending(null)
+        if (ownsResponse()) draft.setPending(null)
         await queryClient.invalidateQueries({
           queryKey: ["books", bookLabel, "pages", pageId],
         })
@@ -349,7 +362,7 @@ function SectioningPageSession({
         })
         invalidateStoryboardDependents(queryClient, bookLabel)
       } catch (err) {
-        if (active.current) setSaveError(err instanceof Error ? err.message : t`Operation failed`)
+        if (ownsResponse()) setSaveError(err instanceof Error ? err.message : t`Operation failed`)
       } finally {
         if (active.current) setStructuralBusy(false)
       }
@@ -357,23 +370,53 @@ function SectioningPageSession({
     [saving, structuralBusy, queryClient, bookLabel, pageId, t, draft]
   )
 
-  const handleMergeSection = (sectionIndex: number, direction: "next" | "prev") =>
-    runStructural(async () => {
-      await api.mergeSection(bookLabel, pageId, sectionIndex, direction, false, page.versions.sectioning ?? 0)
-      return null
-    })
+  const requestMerge = async (sectionIndex: number, direction: "next" | "prev", crossPage: boolean) => {
+    if (!active.current || saving || structuralBusy || mergeInFlight.current) return
+    const pending = draft.getPending()
+    if (dirty || (pending && JSON.stringify(pending) !== JSON.stringify(page.sectioningTree))) {
+      setSaveError(t`Save or discard your edits first`)
+      return
+    }
+    const request = ++mergeRequest.current
+    const sourceVersion = page.versions.sectioning ?? 0
+    const renderingVersion = page.versions.rendering ?? 0
+    const ownsResponse = () => active.current && mergeRequest.current === request
+      && draft.getPending() === pending
+      && (currentPage.current.versions.sectioning ?? 0) === sourceVersion
+      && (currentPage.current.versions.rendering ?? 0) === renderingVersion
+    setSaveError(null)
+    setPendingOp(null)
+    try {
+      const prepared = await prepareMerge(pageId, sectionIndex, direction, crossPage, page)
+      if (!ownsResponse()) return
+      const mergeAction = crossPage
+        ? direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page`
+        : direction === "prev" ? t`merge with previous section` : t`merge with next section`
+      setPendingOp({ title: t`Confirm merge`, description: [t`Are you sure you want to ${mergeAction}?`, prepared.disclosure].join(" "),
+        confirmLabel: t`Continue`, icon: Merge, colorClass: "bg-sky-600 hover:bg-sky-700",
+        cancel: () => { if (mergeRequest.current === request) ++mergeRequest.current },
+        run: () => {
+          if (!ownsResponse() || mergeInFlight.current) return
+          mergeInFlight.current = true
+          void runStructural(async () => {
+            const consent = prepared.consent
+            const originalVersion = consent.pages.find(original => original.pageId === pageId)!.sourceVersion
+            if (crossPage) {
+              const result = await api.mergeSectionCrossPage(bookLabel, pageId, sectionIndex, direction, originalVersion, prepared.targetBaseVersion, consent)
+              return result.targetPageId
+            }
+            await api.mergeSection(bookLabel, pageId, sectionIndex, direction, false, originalVersion, consent)
+            return null
+          }, ownsResponse).finally(() => { mergeInFlight.current = false })
+        },
+      })
+    } catch (error) {
+      if (ownsResponse() && !(error instanceof DOMException && error.name === "AbortError")) setSaveError(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`)
+    }
+  }
 
-  const handleMergeCrossPage = (sectionIndex: number, direction: "next" | "prev") =>
-    runStructural(async () => {
-      const result = await api.mergeSectionCrossPage(
-        bookLabel,
-        pageId,
-        sectionIndex,
-        direction,
-        page.versions.sectioning ?? 0
-      )
-      return result.targetPageId
-    })
+  const handleMergeSection = (sectionIndex: number, direction: "next" | "prev") => requestMerge(sectionIndex, direction, false)
+  const handleMergeCrossPage = (sectionIndex: number, direction: "next" | "prev") => requestMerge(sectionIndex, direction, true)
 
   const handleCloneSection = (sectionIndex: number) =>
     runStructural(async () => {
@@ -385,18 +428,6 @@ function SectioningPageSession({
     runStructural(async () => {
       await api.deleteSection(bookLabel, pageId, sectionIndex, page.versions.sectioning ?? 0)
       return null
-    })
-
-  // Entry point for the footer "Merge" menu — the dropdown supplies the action
-  // phrase ("merge with next section") used in the confirmation sentence.
-  const requestSectionMerge = (label: string, action: () => void) =>
-    requestStructuralOp({
-      title: t`Confirm merge`,
-      description: t`Are you sure you want to ${label}? This action cannot be undone.`,
-      confirmLabel: t`Continue`,
-      icon: Merge,
-      colorClass: "bg-sky-600 hover:bg-sky-700",
-      run: action,
     })
 
   const requestSplitSection = (
@@ -581,7 +612,7 @@ function SectioningPageSession({
                     }
                     onClone={() => requestCloneSection(idx)}
                     onDelete={() => requestDeleteSection(idx)}
-                    onConfirmMerge={requestSectionMerge}
+                    onConfirmMerge={(_label, action) => action()}
                     disabled={structuralDisabled}
                     disabledReason={
                       dirty
@@ -623,10 +654,7 @@ function SectioningPageSession({
                           {
                             label: t`Merge with previous`,
                             onClick: () =>
-                              requestSectionMerge(
-                                t`merge with previous section`,
-                                () => void handleMergeSection(idx, "prev")
-                              ),
+                              void handleMergeSection(idx, "prev"),
                           },
                         ]
                       : hasPrevPage
@@ -634,10 +662,7 @@ function SectioningPageSession({
                             {
                               label: t`Merge with last section of previous page`,
                               onClick: () =>
-                                requestSectionMerge(
-                                  t`merge this section into the last section of the previous page`,
-                                  () => void handleMergeCrossPage(idx, "prev")
-                                ),
+                                void handleMergeCrossPage(idx, "prev"),
                             },
                           ]
                         : []),
@@ -646,10 +671,7 @@ function SectioningPageSession({
                           {
                             label: t`Merge with next`,
                             onClick: () =>
-                              requestSectionMerge(
-                                t`merge with next section`,
-                                () => void handleMergeSection(idx, "next")
-                              ),
+                              void handleMergeSection(idx, "next"),
                           },
                         ]
                       : hasNextPage
@@ -657,10 +679,7 @@ function SectioningPageSession({
                             {
                               label: t`Merge with first section of next page`,
                               onClick: () =>
-                                requestSectionMerge(
-                                  t`merge this section into the first section of the next page`,
-                                  () => void handleMergeCrossPage(idx, "next")
-                                ),
+                                void handleMergeCrossPage(idx, "next"),
                             },
                           ]
                         : []),
@@ -679,7 +698,7 @@ function SectioningPageSession({
         onOpenChange={(next) => {
           // Cancelling applies nothing: pending edits stay pending and no
           // structural op runs, so the book is never left half-changed.
-          if (!next) setPendingOp(null)
+          if (!next) { pendingOp.cancel?.(); setPendingOp(null) }
         }}
         affectedStages={downstreamAffected}
         headerStageSlug="sectioning"

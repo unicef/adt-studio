@@ -1,10 +1,11 @@
+import { storyboardInputSources } from "./storyboard-input-sources.js"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage, writeSectioningLifecycle } from "@adt/storage"
-import { runFullPipeline } from "@adt/pipeline"
+import { readStoryboardProtection, runFullPipeline } from "@adt/pipeline"
 import { createStageRunner } from "./stage-runner.js"
 import { reRenderPages } from "./page-edit-service.js"
 import { createBookEventBus } from "./book-event-bus.js"
@@ -14,7 +15,7 @@ import { createStageRoutes } from "../routes/stages.js"
 import { createPageRoutes } from "../routes/pages.js"
 import { errorHandler } from "../middleware/error-handler.js"
 
-const render = vi.hoisted(() => vi.fn(async () => ({ sections: [] })))
+const render = vi.hoisted(() => vi.fn<typeof import("@adt/pipeline").renderPage>(async () => ({ sections: [] })))
 vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage: render }))
 let root: string
 let dir: string
@@ -36,7 +37,7 @@ beforeEach(() => {
     const tree = output(n === 7 ? 2 : 1)
     for (const section of tree.sections) section.sectionId = section.sectionId.replace("p2_", `p${n}_`)
     s.putNodeData("page-sectioning", `p${n}`, tree)
-    s.putNodeData("web-rendering", `p${n}`, rendered({ sectioning: tree }))
+    s.putNodeData("web-rendering", `p${n}`, rendered({ sectioning: tree }, "Current output"))
   }
   s.close()
   writeSectioningLifecycle(dir, "page", true)
@@ -45,8 +46,8 @@ beforeEach(() => {
 })
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
-function rendered(input: { sectioning: ReturnType<typeof output> }) {
-  return { sections: input.sectioning.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "fixture", html: `<section data-section-id="${section.sectionId}">Current output</section>` })) }
+function rendered(input: Pick<Parameters<typeof import("@adt/pipeline").renderPage>[0], "sectioning">, content = "Fresh output") {
+  return { source: "ai" as const, sections: input.sectioning.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "fixture", html: `<section data-section-id="${section.sectionId}">${content}</section>` })) }
 }
 function app() { return new Hono().onError(errorHandler).route("/", createPageRoutes(root, root, undefined, configPath)) }
 
@@ -100,8 +101,12 @@ describe("revised saved-content and per-page publication boundaries", () => {
 
   it("a targeted layout switch refuses a subset before provider calls", async () => {
     fs.appendFileSync(configPath, '\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n')
-    const before = history()
-    await expect(reRenderPages([{ ...options(), label, pageId: "p2" }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
+    const before = history(), s = store()
+    const snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(root, configPath, root, label))
+    s.close()
+    expect(snapshot.layoutSwitch).toBe(true)
+    const consent = { action: "layout-switch" as const, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: [] }
+    await expect(reRenderPages([{ ...options(), label, pageId: "p2", consent }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
     expect(history()).toEqual(before)
     expect(render).not.toHaveBeenCalled()
   })

@@ -1,6 +1,7 @@
+import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import { createHistoryRecoveryRoutes } from "./history-recovery.js"
 import { readSectioningLifecycle, recoverSectioningTransition } from "@adt/storage"
-import { BookConfigError, effectiveSectioningMode, publishedAdtDirectory } from "@adt/pipeline"
+import { BookConfigError, effectiveSectioningMode, publishedAdtDirectory, prepareStoryboardContextEvidence } from "@adt/pipeline"
 import { getStageClearNodes, getStageClearOrder, type SetupRecommendationWarning } from "@adt/types"
 import { bookWriterMiddleware } from "../middleware/book-writer.js"
 import fs from "node:fs"
@@ -18,6 +19,7 @@ import {
   parseBookLabel,
   PIPELINE,
   BookMetadata,
+  StoryboardContextPreparationRequest,
   BookRecoveryCopyRequest,
   SourceGeneratorStep,
   LLMModelId,
@@ -514,6 +516,23 @@ export function createBookRoutes(
         || storage.getStepRuns().some((row) => steps.includes(row.step as never) && ["done", "skipped"].includes(row.status))
       const lifecycle = readSectioningLifecycle(bookDir)
       return c.json({ effectiveMode, hasOutput, preferenceChanged: hasOutput && (!lifecycle?.sectioningReady || lifecycle.mode !== effectiveMode) })
+    } finally { storage.close() }
+  })
+
+  // Explicit initial-context evidence for a previously observed rendering scope.
+  app.post("/books/:label/storyboard-protection", async c => {
+    const label = parseBookLabel(c.req.param("label"))
+    const parsed = StoryboardContextPreparationRequest.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) throw new HTTPException(400, { message: "Invalid Storyboard preparation request" })
+    const { intent } = parsed.data
+    if (intent.kind === "targeted" && !["page-rerender", "section-rerender", "activity-regenerate"].includes(intent.request.origin.kind)) {
+      throw new HTTPException(400, { message: "Invalid Storyboard preparation origin" })
+    }
+    const storage = createBookStorage(label, booksDir)
+    try {
+      const admission = await prepareStoryboardContextEvidence(storage, label, booksDir, configPath,
+        storyboardInputSources(promptsDir, configPath, booksDir, label), { intent, signal: c.req.raw.signal })
+      return c.json(admission.snapshot)
     } finally { storage.close() }
   })
 

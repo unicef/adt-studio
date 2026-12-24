@@ -103,3 +103,35 @@ it("links only recoverable history damage to History recovery", () => {
   expect(needsHistoryRecovery(sectioningErrorMessage("VERSION_CONFLICT: x"), "VERSION_CONFLICT")).toBe(false)
   expect(needsHistoryRecovery(null)).toBe(false)
 })
+
+const globalDetail = { kind: "global-prompt-ambiguous", promptName: "nested/Global prompt.液体" }
+const detailMarker = "; storyboard-input-detail="
+const globalError = (detail: unknown = globalDetail) => "STORYBOARD_INPUT_CHANGED: internal diagnostic" + detailMarker + JSON.stringify(detail)
+it("maps HTTP and page-prefixed persisted diagnostics to the same safe logical-name guidance", () => {
+  const http = sectioningErrorMessage("private diagnostic", "STORYBOARD_INPUT_CHANGED", globalDetail)
+  expect(http).toBe(sectioningErrorMessage("page p1: " + globalError()))
+  expect(http).toContain("GLOBAL prompt nested/Global prompt.液体")
+  expect(http).toContain("Run again to use its current version")
+  expect(http).not.toContain(detailMarker)
+  expect(http).not.toContain("internal diagnostic")
+})
+it.each([
+  { kind: "future", promptName: "render_page" },
+  { ...globalDetail, promptName: "/private/secret" },
+  { ...globalDetail, captured: {} },
+])("rejects unsafe or unrecognized detail %j without exposing the suffix", detail => {
+  const result = sectioningErrorMessage(globalError(detail))
+  expect(result).toBe(sectioningErrorMessage(undefined, "STORYBOARD_INPUT_CHANGED"))
+  expect(result).not.toContain(detailMarker)
+  expect(result).not.toContain("secret")
+})
+it.each([globalError() + " trailing", globalError() + detailMarker + JSON.stringify(globalDetail), "STORYBOARD_INPUT_CHANGED: x" + detailMarker + "{"])("malformed or repeated suffix uses generic guidance: %s", diagnostic => {
+  expect(sectioningErrorMessage(diagnostic)).toBe(sectioningErrorMessage(undefined, "STORYBOARD_INPUT_CHANGED"))
+})
+it("refuses conflicts and never treats arbitrary JSON as a code-qualified diagnostic", () => {
+  expect(sectioningErrorMessage(globalError(), "STORYBOARD_INPUT_CHANGED", { ...globalDetail, promptName: "other" })).toBe(sectioningErrorMessage(undefined, "STORYBOARD_INPUT_CHANGED"))
+  expect(sectioningErrorMessage(globalError(), "STORYBOARD_INPUT_CHANGED", {})).toBe(sectioningErrorMessage(undefined, "STORYBOARD_INPUT_CHANGED"))
+  const wrong = sectioningErrorMessage("provider failed" + detailMarker + JSON.stringify({ ...globalDetail, promptName: "STORYBOARD_INPUT_CHANGED" }))
+  expect(wrong).not.toContain(detailMarker)
+  expect(wrong).not.toContain("GLOBAL prompt")
+})

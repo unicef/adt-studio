@@ -190,7 +190,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     let details: unknown
     try {
       const parsed = JSON.parse(text) as { error?: string; code?: string; details?: unknown }
-      message = sectioningErrorMessage(parsed.error, parsed.code)
+      message = sectioningErrorMessage(parsed.error, parsed.code, parsed.details)
       code = typeof parsed.code === "string" ? parsed.code : null
       details = parsed.details
     } catch {
@@ -406,6 +406,7 @@ export interface StageRunProviderCredentials {
 }
 
 export interface RunStagesOptions {
+  storyboardConsent?: import("@adt/types").StoryboardConsent
   replaceManual?: boolean
   protectedReplacements?: import("@adt/types").AuthoredReplacement[]
   outputScope?: OutputRunScope
@@ -1726,15 +1727,17 @@ export const api = {
     sectionIndex: number,
     direction: "next" | "prev" = "next",
     renderingInSync: boolean,
-    baseVersion: number
+    baseVersion: number,
+    storyboardConsent?: import("@adt/types").StoryboardConsent
   ) =>
     request<{
+      continuations: import("@adt/types").StoryboardRenderRequest[]
       mergedSectionIndex: number
       sectioningVersion: number
       renderingVersion: number | null
     }>(
       `/books/${label}/pages/${pageId}/sections/${sectionIndex}/merge?direction=${direction}${renderingInSync ? "&renderingInSync=1" : ""}`,
-      { method: "POST", body: JSON.stringify({ baseVersion }) }
+      { method: "POST", body: JSON.stringify({ baseVersion, storyboardConsent }) }
     ),
 
   /** Moves a section across a page boundary and empties both renderings. The
@@ -1745,7 +1748,8 @@ export const api = {
     sectionIndex: number,
     direction: "next" | "prev",
     baseVersion: number,
-    targetBaseVersion?: number
+    targetBaseVersion?: number,
+    storyboardConsent?: import("@adt/types").StoryboardConsent
   ) => {
     // The source guard is the displayed version. Load the adjacent page before
     // this immediate structural action if it is not already visible/cached.
@@ -1757,6 +1761,7 @@ export const api = {
       targetBaseVersion = (await api.getPage(label, target.pageId)).versions.sectioning ?? 0
     }
     return request<{
+      continuations: import("@adt/types").StoryboardRenderRequest[]
       sourcePageId: string
       targetPageId: string
       targetSectionIndex: number
@@ -1766,7 +1771,7 @@ export const api = {
       targetRenderingVersion: number | null
     }>(
       `/books/${label}/pages/${pageId}/sections/${sectionIndex}/merge-cross-page?direction=${direction}`,
-      { method: "POST", body: JSON.stringify({ baseVersion, targetBaseVersion }) }
+      { method: "POST", body: JSON.stringify({ baseVersion, targetBaseVersion, storyboardConsent }) }
     )
   },
 
@@ -1780,24 +1785,24 @@ export const api = {
       body: JSON.stringify({ baseVersion }),
     }),
 
-  reRenderPage: async (label: string, pageId: string, apiKey: string, sectionIndex?: number, prompt?: string) =>
+  reRenderPage: async (label: string, pageId: string, apiKey: string, sectionIndex?: number, prompt?: string, options?: { origin?: import("@adt/types").StoryboardRenderOrigin; consent?: import("@adt/types").StoryboardConsent; targetSectionId?: string }) =>
     request<{ taskId?: string; status?: string; version?: number; rendering?: { sections: SectionRendering[] } }>(
       `/books/${label}/pages/${pageId}/re-render${sectionIndex !== undefined ? `?sectionIndex=${sectionIndex}` : ""}`,
       {
         method: "POST",
         headers: await buildApiHeaders(apiKey),
-        ...(prompt ? { body: JSON.stringify({ prompt }) } : {}),
+        ...((prompt || options) ? { body: JSON.stringify({ ...(prompt ? { prompt } : {}), ...options }) } : {}),
         signal: AbortSignal.timeout(30_000), // Just submitting a task now
       }
     ),
 
-  reRenderPages: async (label: string, pageIds: string[], apiKey: string) =>
+  reRenderPages: async (label: string, pageIds: string[], apiKey: string, preservation?: { requests?: import("@adt/types").StoryboardRenderRequest[]; consent?: import("@adt/types").StoryboardConsent }) =>
     request<{ taskId?: string; status?: string; results?: unknown[] }>(
       `/books/${label}/pages/re-render`,
       {
         method: "POST",
         headers: await buildApiHeaders(apiKey),
-        body: JSON.stringify({ pageIds }),
+        body: JSON.stringify({ pageIds, ...preservation }),
         signal: AbortSignal.timeout(30_000),
       }
     ),
@@ -2326,8 +2331,11 @@ export const api = {
       { method: "POST" },
     ),
 
-  getStepStatus: (label: string, signal?: AbortSignal) =>
+  prepareStoryboardContext: (label: string, intent: import("@adt/types").StoryboardContextPreparationIntent, signal?: AbortSignal) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ intent }), signal }),
+
+  getStepStatus: (label: string, signal?: AbortSignal, storyboardProtection = false) =>
     request<{
+      storyboardProtection?: import("@adt/types").StoryboardProtectionSnapshot
       sourceUpdateStages: string[]
       stages: Record<string, string>
       steps: Record<string, string>
@@ -2345,7 +2353,7 @@ export const api = {
       extractRerun?: import("@adt/types").ExtractRerunStatus
       /** What a replace would discard; null unless `replace` is offered. */
       extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
-    }>(`/books/${label}/step-status`, { signal }),
+    }>(`/books/${label}/step-status${storyboardProtection ? "?storyboardProtection=true" : ""}`, { signal }),
 
   getTTS: (label: string) =>
     request<TTSResponse>(`/books/${label}/tts`),
@@ -2703,7 +2711,7 @@ export const api = {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({ error: res.statusText }))
-      throw new ApiError(sectioningErrorMessage(body.error, body.code) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
+      throw new ApiError(sectioningErrorMessage(body.error, body.code, body.details) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
     }
     const buf = await res.arrayBuffer()
     return new Blob([buf], { type: "application/zip" })
@@ -2723,7 +2731,7 @@ export const api = {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({ error: res.statusText }))
-      throw new ApiError(sectioningErrorMessage(body.error, body.code) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
+      throw new ApiError(sectioningErrorMessage(body.error, body.code, body.details) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
     }
     const buf = await res.arrayBuffer()
     return new Blob([buf], { type: "application/zip" })
