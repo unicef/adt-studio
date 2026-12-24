@@ -1,5 +1,6 @@
 import { OutputReviewPanel } from "./output-review/OutputReviewPanel"
 import { buildReviewPlan, hasOutputConflict, identityKey, outputLocationCount, reviewGuard, reviewRunOptions } from "./output-review/review-plan"
+import { useReviewWords } from "./output-review/useReviewWords"
 import { useEffect, useState, type ReactNode } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
@@ -54,6 +55,7 @@ function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = f
   bookLabel: string; output: OutputStatus; outputs: OutputStatus[]; reviewTargets?: OutputStatus[]; dirty?: boolean; disclosure?: boolean; detail?: boolean; compact?: boolean; inline?: boolean; edited?: boolean; description?: string; outOfSyncLabel?: string; replaceLabel?: string
 }) {
   const { t } = useLingui()
+  const words = useReviewWords()
   const { apiKey } = useApiKey()
   const queryClient = useQueryClient()
   const dirtyEntries = useFloatingSaveDirtyEntries()
@@ -87,15 +89,8 @@ function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = f
   const count = plan.replace.length
   const fallback = output.identity.kind === "preparation" && warnings.some((warning) => !warning.source && warning.reason.startsWith("preparation-"))
   const upstream = outputs.filter((item) => warnings.some(({ source }) => source && item.identity.kind === source.kind && item.identity.id === source.id && item.identity.language === source.language && item.identity.voiceSlot === source.voiceSlot))
-  const label = output.identity.kind === "translation" ? t`Translation` : output.identity.kind === "preparation" ? t`Speech text` : output.identity.kind === "audio" ? t`Audio` : output.identity.kind === "caption" ? t`Caption` : output.identity.kind === "easy-read" ? t`Easy Read` : output.identity.kind === "timestamps" ? t`Timestamps` : t`Image translation`
-  const reasons = [...new Set(warnings.map((warning) => warning.reason === "legacy" ? t`Freshness is unknown. Existing content has been kept.`
-    : warning.reason === "output-conflict" ? t`Multiple retained outputs share this ID. Save one reviewed value or explicitly replace it. Earlier versions remain in history.`
-    : warning.reason === "source-conflict" ? t`Conflicting source text uses this ID. Resolve the source conflict before accepting dependent output.`
-    : warning.reason === "source-changed" ? t`Source changed. Your edit has been kept.`
-    : warning.reason === "preparation-failed" ? t`Text preparation failed. Speech text uses the original text.`
-    : warning.reason === "preparation-outdated" ? t`Text preparation is outdated. Speech text uses the original text.`
-    : warning.reason === "preparation-missing" ? t`Text preparation is missing. Speech text uses the original text.`
-    : t`An input needs review.`))]
+  const label = words.kind(output)
+  const reasons = words.reasons(output)
   const content = <div className={compact || inline ? "space-y-2 text-xs" : "rounded border border-amber-200/70 bg-amber-50/40 px-2 py-1 text-xs"}>
     <div className="flex flex-wrap items-center gap-2">
       <span className="font-medium">{label}</span>

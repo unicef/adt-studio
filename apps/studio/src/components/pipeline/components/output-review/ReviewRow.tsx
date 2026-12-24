@@ -3,18 +3,17 @@ import { useLingui } from "@lingui/react/macro"
 import { ChevronDown, ChevronRight } from "lucide-react"
 import { OUTPUT_KIND_TO_STAGE, type OutputStatus } from "@adt/types"
 import { getStageLabelI18n } from "../../pipeline-i18n"
-import { reviewStatus } from "./review-status"
+import { useReviewWords } from "./useReviewWords"
 
 export function ReviewRow({ output, category, language, children }: { output: OutputStatus; category: string; language?: string; children: ReactNode }) {
   const { t } = useLingui()
+  const words = useReviewWords()
   const [open, setOpen] = useState(false)
   const id = useId()
-  const kind = output.identity.kind
-  const label = kind === "translation" ? t`Translation` : kind === "preparation" ? t`Speech text` : kind === "audio" ? t`Audio` : kind === "caption" ? t`Caption` : kind === "easy-read" ? t`Easy Read` : kind === "timestamps" ? t`Timestamps` : t`Image translation`
+  const label = words.kind(output)
   const sourceStages = [...new Set(output.warnings.flatMap((warning) => warning.source ? [OUTPUT_KIND_TO_STAGE[warning.source.kind]] : []))]
   const sources = sourceStages.map(getStageLabelI18n).join(", ")
-  const issue = reviewStatus(output)
-  const status = issue === "missing" ? t`Missing` : issue === "update" ? t`Out of sync` : issue === "review" ? t`Needs review` : t`Warning`
+  const status = words.status(output)
   const text = output.sourceText || output.text || output.identity.id
   return <div>
     <button type="button" className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted/50" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={id}>

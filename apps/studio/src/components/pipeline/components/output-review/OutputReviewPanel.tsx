@@ -1,25 +1,14 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { AlertCircle, ChevronDown, ChevronRight, ChevronUp } from "lucide-react"
 import type { CatalogConflict, OutputStatus } from "@adt/types"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { getEntryCategory } from "../../stages/languages/lib/catalog-entries"
 import { ReviewActions } from "./ReviewActions"
 import { ReviewRow } from "./ReviewRow"
-import { identityKey, needsAttention } from "./review-plan"
-import { reviewStatus } from "./review-status"
-
-// Older projections expose only flat memberships. A single page is unambiguous;
-// for multiple pages, keep page-only/section-only filtering but never invent pairs.
-function sectionsOnPage(output: OutputStatus | CatalogConflict, page: string): string[] {
-  if (!page) return output.sectionIds
-  if (output.locations) return output.locations.flatMap((location) => location.pageId === page && location.sectionId ? [location.sectionId] : [])
-  return output.pageIds.length === 1 && output.pageIds[0] === page ? output.sectionIds : []
-}
-function matchesLocation(output: OutputStatus | CatalogConflict, page: string, section: string): boolean {
-  return (!page || output.pageIds.includes(page)) && (!section || sectionsOnPage(output, page).includes(section))
-}
+import { identityKey } from "./review-plan"
+import { useReviewFilters } from "./useReviewFilters"
+import { useReviewWords } from "./useReviewWords"
 
 /** `onCollapsedChange` opts the box into collapsing; without it the box is
  * always full. Collapsing is presentation only: the full box stays mounted
@@ -32,13 +21,13 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
   conflicts?: CatalogConflict[]
   renderDetail: (output: OutputStatus) => ReactNode
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
+  const words = useReviewWords()
   const [open, setOpen] = useState(defaultOpen)
-  const [category, setCategory] = useState("")
-  const [language, setLanguage] = useState("")
-  const [status, setStatus] = useState("")
-  const [page, setPage] = useState("")
-  const [section, setSection] = useState("")
+  const {
+    category, language, status, page, section, setCategory, setLanguage, setStatus, setPage, setSection, clear: clearFilters,
+    filtered, group, categories, languages, pages, sections, issues, visible, visibleConflicts, count, total,
+  } = useReviewFilters({ outputs, catalog, conflicts })
   const id = useId()
   const fullId = useId()
   const collapsed = !!onCollapsedChange && collapsedPreference
@@ -53,54 +42,17 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
     moveFocus.current = false
     ;(collapsed ? reviewButton : collapseButton).current?.focus()
   }, [collapsed])
-  const clearFilters = () => { setCategory(""); setLanguage(""); setStatus(""); setPage(""); setSection("") }
   // Filters are kept across a collapse: clearing them would change the scope
   // key and so dismiss a pending Replace confirmation in the hidden box.
   const setCollapsed = (value: boolean) => {
     moveFocus.current = true
     onCollapsedChange?.(value)
   }
-  // The catalog statuses carry the source locations, including the
-  // `element-audio` role; that is the artifact-aware signal for grouping.
-  const authoredElementAudioIds = useMemo(
-    () =>
-      new Set(
-        catalog
-          .filter((item) => item.locations?.some((location) => location.role === "element-audio"))
-          .map((item) => item.identity.id),
-      ),
-    [catalog],
-  )
-  const affected = outputs.filter(needsAttention)
-  const group = (output: OutputStatus) => output.group ?? getEntryCategory(output.identity.id, authoredElementAudioIds)
-  const categories = [...new Set([...affected.map(group), ...conflicts.map((item) => getEntryCategory(item.id, authoredElementAudioIds))])].sort()
-  const languages = [...new Set(affected.flatMap((output) => output.identity.language ? [output.identity.language] : []))].sort()
-  const pages = [...new Set([...affected, ...conflicts].flatMap((output) => output.pageIds))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-  const sections = [...new Set([...affected, ...conflicts].flatMap((output) => sectionsOnPage(output, page)))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-  const categoryLabel = (value: string) => value === "glossary" ? t`Glossary` : value === "quizzes" ? t`Quizzes` : value === "captions" ? t`Captions` : value === "easy-read" ? t`Easy Read` : value === "answers" ? t`Answers` : t`Page text`
-  const languageLabel = (value: string) => {
-    try { return new Intl.DisplayNames([i18n.locale || "en"], { type: "language" }).of(value) ?? value } catch { return value }
-  }
-  const scoped = affected.filter((output) => (!category || group(output) === category) && (!language || output.identity.language === language) &&
-    matchesLocation(output, page, section))
-  const scopedConflicts = conflicts.filter((item) => (!category || getEntryCategory(item.id, authoredElementAudioIds) === category) &&
-    matchesLocation(item, page, section))
-  const issues = [
-    { value: "update", label: t`Out of sync`, description: t`Generated content needs updating.` },
-    { value: "review", label: t`Needs review`, description: t`Decide whether to keep or replace protected content.` },
-    { value: "warning", label: t`Warnings`, description: t`A linked source or speech preparation needs attention.` },
-    { value: "missing", label: t`Missing`, description: t`Content has not been generated or is unavailable.` },
-  ].map((issue) => ({ ...issue, count: scoped.filter((output) => reviewStatus(output) === issue.value).length + (issue.value === "warning" ? scopedConflicts.length : 0) }))
-  const visible = scoped.filter((output) => !status || reviewStatus(output) === status)
-  const visibleConflicts = !status || status === "warning" ? scopedConflicts : []
-  const filtered = !!(category || language || status || page || section)
-  const count = visible.length + visibleConflicts.length
-  // The collapsed row always shows the stage's whole count, matching the
+  // The collapsed row always shows the stage's whole count (`total`), matching the
   // sidebar, whatever filters this window holds and however it was collapsed.
-  const total = affected.length + conflicts.length
   // One message for both rows, so the catalogs hold a single string.
   const attention = (count: number) => t`Items needing attention: ${count}`
-  if (!affected.length && !conflicts.length) return null
+  if (!total) return null
   const heading = <div className="space-y-1.5">
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <AlertCircle className="h-4 w-4 text-amber-600" />
@@ -142,12 +94,12 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
     {open && <div id={id} className="border-t">
       <div className="flex flex-wrap items-center gap-2 border-b bg-muted/20 px-3 py-2 text-xs">
         <select aria-label={t`Content type`} className="h-8 rounded border bg-background px-2" value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value="">{t`All content`}</option>{categories.map((value) => <option key={value} value={value}>{categoryLabel(value)}</option>)}
+          <option value="">{t`All content`}</option>{categories.map((value) => <option key={value} value={value}>{words.category(value)}</option>)}
         </select>
         <select aria-label={t`Language`} className="h-8 rounded border bg-background px-2" value={language} onChange={(event) => setLanguage(event.target.value)}>
-          <option value="">{t`All languages`}</option>{languages.map((value) => <option key={value} value={value}>{languageLabel(value)}</option>)}
+          <option value="">{t`All languages`}</option>{languages.map((value) => <option key={value} value={value}>{words.language(value)}</option>)}
         </select>
-        <select aria-label={t`Page`} className="h-8 rounded border bg-background px-2" value={page} onChange={(event) => { setPage(event.target.value); setSection("") }}>
+        <select aria-label={t`Page`} className="h-8 rounded border bg-background px-2" value={page} onChange={(event) => { setPage(event.target.value) }}>
           <option value="">{t`All pages`}</option>{pages.map((value) => <option key={value} value={value}>{value}</option>)}
         </select>
         <select aria-label={t`Section`} className="h-8 rounded border bg-background px-2" value={section} onChange={(event) => setSection(event.target.value)}>
@@ -164,7 +116,7 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
           <p>{t`Different texts share this ID. The first text in reading order is used. Give different content distinct IDs in the source.`}</p>
           <p className="font-mono text-muted-foreground">{pageIds.join(", ")}</p>
         </div>)}
-        {visible.map((output) => <ReviewRow key={identityKey(output.identity)} output={output} category={categoryLabel(group(output))} language={output.identity.language && languageLabel(output.identity.language)}>{renderDetail(output)}</ReviewRow>)}
+        {visible.map((output) => <ReviewRow key={identityKey(output.identity)} output={output} category={words.category(group(output))} language={output.identity.language && words.language(output.identity.language)}>{renderDetail(output)}</ReviewRow>)}
         {!visible.length && !visibleConflicts.length && <p className="px-3 py-5 text-sm text-muted-foreground">{t`No items need attention with these filters.`}</p>}
       </div>
     </div>}
