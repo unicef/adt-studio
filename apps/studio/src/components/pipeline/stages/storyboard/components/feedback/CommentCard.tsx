@@ -2,7 +2,8 @@ import { useEffect, useRef, type RefObject } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
 import { CommentThread } from "./CommentThread"
-import { isPlaced, type CommentPin, type SectionComments } from "./use-section-comments"
+import { isPlaced, type CommentPin } from "./storyboard-pins"
+import type { SectionComments } from "./use-section-comments"
 
 const CARD_WIDTH = 320
 /** Room kept for the card's height when it has to sit near the preview's bottom edge. */

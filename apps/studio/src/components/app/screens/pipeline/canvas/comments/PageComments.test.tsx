@@ -99,6 +99,24 @@ describe("the page's comments", () => {
     expect(state.reply.mutateAsync).toHaveBeenLastCalledWith({ parentId: "c1", pageSectionId: "b", body: "Done" })
   })
 
+  it("keeps a reply being written while another comment is read, until it is sent", async () => {
+    show()
+    await settle()
+    fireEvent.click(screen.getByText("Too long"))
+    const field = () => screen.getByRole("textbox") as HTMLTextAreaElement
+    fireEvent.change(field(), { target: { value: "Half a" } })
+    fireEvent.click(screen.getByRole("button", { name: "Next comment" }))
+    expect(field().value).toBe("")
+    fireEvent.keyDown(field(), { key: "Escape" })
+    fireEvent.click(screen.getByText("Too long"))
+    expect(field().value).toBe("Half a")
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }))
+    await waitFor(() => expect(field().value).toBe(""))
+    fireEvent.keyDown(field(), { key: "Escape" })
+    fireEvent.click(screen.getByText("Too long"))
+    expect(field().value).toBe("")
+  })
+
   it("resolves only after the time to undo", async () => {
     show()
     await settle()

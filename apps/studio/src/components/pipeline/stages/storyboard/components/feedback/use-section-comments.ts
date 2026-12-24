@@ -14,7 +14,7 @@ import {
 import { useHeldResolve } from "@/components/pipeline/stages/publish/dashboard/use-held-resolve"
 import type { BookPreviewFrameHandle } from "../BookPreviewFrame"
 import { useSectionNav } from "@/routes/books.$label"
-import { placePins, type PlacedPin, type UnplacedPin } from "./storyboard-pins"
+import { placePins, type CommentPin } from "./storyboard-pins"
 import { useCommentsMode } from "./use-comments-mode"
 import { nextCommented, useBookComments, type CommentedSection } from "./use-book-comments"
 
@@ -28,12 +28,6 @@ const SETTLE_MS = 900
 /** A preview whose document never reports "complete" — an image that keeps loading — still
  *  settles, this long after its document first appeared. */
 const SETTLE_LIMIT_MS = 3000
-
-export type CommentPin = PlacedPin | UnplacedPin
-
-export function isPlaced(pin: CommentPin): pin is PlacedPin {
-  return "x" in pin
-}
 
 /**
  * Everything the storyboard's comment layer knows about the section on screen: its threads, where

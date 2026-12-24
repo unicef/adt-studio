@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { PUBLISH_AUTHOR_DEFAULT_NAME } from "@adt/types"
 import { buildThreads, type FeedbackThread } from "@/components/publication-feedback/lib/threads"
@@ -73,6 +73,8 @@ export interface PageCommentsValue {
   select: (threadId: string | null) => void
   step: (by: number) => void
   reply: (thread: FeedbackThread, body: string) => Promise<void>
+  /** Replies being written, by comment: they stay while another comment, or the list, is open. */
+  drafts: Map<string, string>
   held: ReturnType<typeof useHeldResolve>
   reopen: (threadId: string) => void
 }
@@ -169,7 +171,7 @@ export function PageCommentsProvider({
 
   // ── where they are on the page ──
   const settling = useRef(new Map<number, Settling>())
-  useEffect(() => settling.current.clear(), [pageId])
+  useLayoutEffect(() => settling.current.clear(), [pageId])
   const measure = useCallback((): Layout => {
     const now = Date.now()
     const placed: PagePin[] = []
@@ -203,7 +205,8 @@ export function PageCommentsProvider({
   }, [threads, frame, liveVersion])
 
   const [layout, setLayout] = useState<Layout>(NO_LAYOUT)
-  useEffect(() => {
+  // Before the page is painted: another page would show the comments of the one before for a moment.
+  useLayoutEffect(() => {
     if (!on || threads.length === 0) {
       setLayout(NO_LAYOUT)
       return
@@ -245,6 +248,7 @@ export function PageCommentsProvider({
     [label, queryClient, sendResolve],
   )
   const held = useHeldResolve(resolve)
+  const [drafts] = useState(() => new Map<string, string>())
   const reopen = useCallback((id: string) => void resolve(id, false).catch(() => undefined), [resolve])
   const reply = useCallback(
     async (thread: FeedbackThread, body: string) => {
@@ -262,9 +266,9 @@ export function PageCommentsProvider({
   const loading = published && comments.isPending
   const failed = comments.isError && comments.data === undefined
   const value = useMemo<PageCommentsValue>(
-    () => ({ published, on, open, loading, failed, total: book.total, commented, next, goToPage, pins, waiting, selected: pins[index] ?? null, index, select, step, reply, held, reopen }),
+    () => ({ published, on, open, loading, failed, total: book.total, commented, next, goToPage, pins, waiting, selected: pins[index] ?? null, index, select, step, reply, drafts, held, reopen }),
     // `held` is a new object at every render; what it says is in its sets.
-    [published, on, open, loading, failed, book.total, commented, next, goToPage, pins, waiting, index, select, step, reply, held.held, held.failed, reopen],
+    [published, on, open, loading, failed, book.total, commented, next, goToPage, pins, waiting, index, select, step, reply, drafts, held.held, held.failed, reopen],
   )
   return <PageCommentsContext.Provider value={value}>{children}</PageCommentsContext.Provider>
 }

@@ -45,6 +45,12 @@ export interface UnplacedPin {
   reason: "page-level" | "unresolvable" | "measuring"
 }
 
+export type CommentPin = PlacedPin | UnplacedPin
+
+export function isPlaced(pin: CommentPin): pin is PlacedPin {
+  return "x" in pin
+}
+
 export interface PlacementResult {
   placed: PlacedPin[]
   unplaced: UnplacedPin[]

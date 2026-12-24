@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
-import { Avatar } from "./CommentThread"
-import { clusterPins, type PinCluster } from "./storyboard-pins"
-import { isPlaced, type SectionComments } from "./use-section-comments"
+import { Avatar } from "./Avatar"
+import { clusterPins, isPlaced, type CommentPin, type PinCluster, type PlacedPin } from "./storyboard-pins"
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a media query, not user text
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 
-export type PinLayerComments = Pick<SectionComments, "placed" | "selected" | "select">
+export interface PinLayerComments {
+  placed: PlacedPin[]
+  selected: CommentPin | null
+  select: (threadId: string | null) => void
+}
 
 /**
  * The pins, drawn over the preview. Pins that would cover each other become one marker with a
@@ -104,7 +107,7 @@ export function PinLayer({
   )
 }
 
-function Pin({ comments, pin, selected }: { comments: PinLayerComments; pin: SectionComments["placed"][number]; selected: boolean }) {
+function Pin({ comments, pin, selected }: { comments: PinLayerComments; pin: PlacedPin; selected: boolean }) {
   const { t } = useLingui()
   return (
     <button

@@ -112,7 +112,7 @@ export function CommentReader({ pin, comments }: { pin: PagePin; comments: PageC
                 ))}
               </ol>
             )}
-            <ReplyBox key={root.id} pin={pin} onSend={comments.reply} />
+            <ReplyBox key={root.id} pin={pin} onSend={comments.reply} drafts={comments.drafts} />
           </div>
 
           <div className="border-t pt-3">
@@ -124,9 +124,10 @@ export function CommentReader({ pin, comments }: { pin: PagePin; comments: PageC
   )
 }
 
-function ReplyBox({ pin, onSend }: { pin: PagePin; onSend: PageCommentsValue["reply"] }) {
+function ReplyBox({ pin, onSend, drafts }: { pin: PagePin; onSend: PageCommentsValue["reply"]; drafts: PageCommentsValue["drafts"] }) {
   const { t } = useLingui()
-  const [body, setBody] = useState("")
+  const { id } = pin.thread.root
+  const [body, setBody] = useState(() => drafts.get(id) ?? "")
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
   const author = pin.thread.root.author_name
@@ -137,6 +138,7 @@ function ReplyBox({ pin, onSend }: { pin: PagePin; onSend: PageCommentsValue["re
     setFailed(false)
     try {
       await onSend(pin.thread, text)
+      drafts.delete(id)
       setBody("")
     } catch {
       setFailed(true)
@@ -154,6 +156,7 @@ function ReplyBox({ pin, onSend }: { pin: PagePin; onSend: PageCommentsValue["re
         aria-label={t`Reply to ${author}`}
         onChange={(event) => {
           setBody(event.target.value)
+          drafts.set(id, event.target.value)
           setFailed(false)
         }}
         onKeyDown={(event) => {

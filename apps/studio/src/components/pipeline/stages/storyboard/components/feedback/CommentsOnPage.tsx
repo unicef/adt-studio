@@ -2,11 +2,12 @@ import { useState, type RefObject } from "react"
 import { Plural, Trans } from "@lingui/react/macro"
 import { ChevronDown, FileText, MapPinOff } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Avatar } from "./CommentThread"
+import { Avatar } from "./Avatar"
 import { CommentCard } from "./CommentCard"
 import { PinLayer } from "./PinLayer"
 import { SectionNotes } from "./SectionNotes"
-import { isPlaced, type SectionComments } from "./use-section-comments"
+import { isPlaced } from "./storyboard-pins"
+import type { SectionComments } from "./use-section-comments"
 
 /**
  * The Storyboard's comments, on the page. Nothing but the page: pins where readers left them, and the open comment as a

@@ -3,9 +3,10 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { Check, ChevronLeft, ChevronRight, FileText, Image as ImageIcon, Loader2, MapPin, MapPinOff, RotateCcw, SendHorizontal, Undo2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { RelativeTime } from "@/components/publication-feedback/RelativeTime"
-import { initialOf } from "@/components/publication-feedback/lib/initial"
 import { cn } from "@/lib/utils"
-import { isPlaced, type CommentPin, type SectionComments } from "./use-section-comments"
+import { Avatar } from "./Avatar"
+import { isPlaced, type CommentPin } from "./storyboard-pins"
+import type { SectionComments } from "./use-section-comments"
 
 /** The modifier for "send", as the keyboard in front of the author labels it. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- key names, not user text
@@ -301,20 +302,4 @@ function Status({ resolved }: { resolved: boolean }) {
     )
   }
   return null
-}
-
-export function Avatar({ name, color, small = false, className }: { name: string; color: string; small?: boolean; className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      style={{ backgroundColor: color }}
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-full rounded-bl-none font-bold text-white",
-        small ? "mt-0.5 size-5 text-[10px]" : "size-7 text-xs",
-        className,
-      )}
-    >
-      {initialOf(name)}
-    </span>
-  )
 }
