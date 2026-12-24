@@ -66,6 +66,29 @@ it("prompt evidence stays held and static while dynamic dependencies remain unce
   expect(() => options.dependencies.screenshotRuntime("en")).toThrow("needs a review descriptor")
 })
 
+it("one mixed capture certifies the static request independently of its dynamic neighbor", () => {
+  const { prompts, config, capture } = fixture()
+  const dynamicPath = path.join(prompts, "dynamic.liquid")
+  fs.writeFileSync(dynamicPath, '{% chat role: "user" %}First {% include selected %}{% endchat %}')
+  const mixedConfig: AppConfig = { ...config, section_render_strategies: { activity_multiple_choice: "dynamic" },
+    render_strategies: { ...config.render_strategies, dynamic: { render_type: "llm", config: { prompt: "dynamic" } } } }
+  const mixed = capture(mixedConfig)
+  expect(mixed.captured.complete).toBe(false)
+  expect(mixed.captured.prompts.complete).toBe(false)
+  const staticRequest = mixed.promptDigest("render", "openai:gpt-4o")
+  const dynamicRequest = mixed.promptDigest("dynamic", "openai:gpt-4o")
+  expect(staticRequest.certified).toBe(true)
+  expect(dynamicRequest.certified).toBe(false)
+  expect(staticRequest).toEqual(capture(config).promptDigest("render", "openai:gpt-4o"))
+  fs.writeFileSync(dynamicPath, '{% chat role: "user" %}Changed {% include selected %}{% endchat %}')
+  const next = capture(mixedConfig)
+  expect(next.captured.complete).toBe(false)
+  expect(next.promptDigest("render", "openai:gpt-4o")).toEqual(staticRequest)
+  expect(next.promptDigest("dynamic", "openai:gpt-4o")).toMatchObject({ certified: false })
+  expect(next.promptDigest("dynamic", "openai:gpt-4o").digest).not.toBe(dynamicRequest.digest)
+  expect(mixed.promptDigest("dynamic", "openai:gpt-4o")).toEqual(dynamicRequest)
+})
+
 it("template recipes need no model credentials and retain captured template bytes", () => {
   const { root, config, capture, options } = fixture()
   fs.mkdirSync(path.join(root, "templates"))
