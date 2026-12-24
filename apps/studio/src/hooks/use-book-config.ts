@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient, useIsMutating } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import { isRunConfirmationQuery } from "./run-confirmation-query"
+import { useLingui } from "@lingui/react/macro"
 
 const configMutationKey = ["book-config-update"]
 
@@ -21,9 +22,10 @@ export function useBookConfig(label: string) {
 
 export function useUpdateBookConfig({ withReceipt = false } = {}) {
   const queryClient = useQueryClient()
+  const { t } = useLingui()
   return useMutation({
     mutationKey: configMutationKey,
-    mutationFn: ({
+    mutationFn: async ({
       label,
       config,
     }: {
@@ -31,7 +33,7 @@ export function useUpdateBookConfig({ withReceipt = false } = {}) {
       config: Record<string, unknown>
     }) => withReceipt ? api.updateBookConfigWithReceipt(label, config) : api.updateBookConfig(label, config),
     onSuccess: async (data, { label }) => {
-      if ("activeConfig" in data) {
+      if ("activeConfig" in data && data.activeConfig) {
         // Stop pre-Save reads before publishing the receipt to both caches.
         // A delayed/failed GET must not reset acknowledged fields when the
         // caller clears its draft, nor overwrite them on its next Save.
@@ -41,6 +43,12 @@ export function useUpdateBookConfig({ withReceipt = false } = {}) {
         ])
         queryClient.setQueryData(["book-config", label], { config: data.config })
         queryClient.setQueryData(["debug", "config", label], data.activeConfig)
+      }
+      if (("savedState" in data && data.savedState === "unavailable") || ("storyboardProtectionUnavailable" in data && data.storyboardProtectionUnavailable)) {
+        // The write succeeded, but no caller may queue a follow-up operation
+        // from an unavailable baseline. Verified config above may still seed
+        // caches when only protection could not be read.
+        throw new Error(t`Settings were saved. Review replacement again using the updated configuration and page window.`)
       }
     },
     onSettled: (data, _error, { label }) => {
@@ -61,7 +69,7 @@ export function useUpdateBookConfig({ withReceipt = false } = {}) {
         queryClient.invalidateQueries({ queryKey: ["debug"], predicate: query => query.queryKey[2] === label && query.queryKey[1] !== "config" }),
       ])
       // The validated receipt already supplies both authoritative projections.
-      return data && "activeConfig" in data ? undefined : authoritative
+      return data && "activeConfig" in data && data.activeConfig ? undefined : authoritative
     },
   })
 }

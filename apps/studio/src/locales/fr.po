@@ -2374,6 +2374,12 @@ msgstr "déjà là"
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Supprimer aussi le service de partage et tous les livres partagés de mon compte Cloudflare"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Régénérer aussi les pages modifiées manuellement"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Régénérer aussi les pages créées avant le suivi des modifications"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Également utilisée par {readerNames}, sauf si ce fournisseur possède sa propre clé."
 
@@ -9108,6 +9114,9 @@ msgstr "Aucune page trouvée"
 msgid "No pages in this book yet."
 msgstr "Ce livre ne contient pas encore de pages."
 
+msgid "No pages will be regenerated with these choices."
+msgstr "Aucune page ne sera régénérée avec ces choix."
+
 msgid "No parts shared with you"
 msgstr "Aucune partie partagée avec vous"
 
@@ -10379,6 +10388,12 @@ msgstr "Les pages {start} à {end} sont sélectionnées."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Pages {start}–{end} sur {numPages}"
 
+msgid "Pages edited manually"
+msgstr "Pages modifiées manuellement"
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Pages modifiées manuellement : {pageNumbers}"
+
 msgid "Pages have questions, blanks, matching or tick boxes for the reader."
 msgstr "Les pages ont des questions, des blancs, des exercices à relier ou des cases à cocher pour le lecteur."
 
@@ -10390,6 +10405,12 @@ msgstr "Pages de la plage sélectionnée"
 
 msgid "Pages in this part"
 msgstr "Pages de cette partie"
+
+msgid "Pages made before edits were tracked"
+msgstr "Pages créées avant le suivi des modifications"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Pages créées avant le suivi des modifications : {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "Les pages mêlent lecture et exercices."
@@ -13961,6 +13982,9 @@ msgstr "Passer au thème sombre"
 msgid "Switch to light theme"
 msgstr "Passer au thème clair"
 
+msgid "Switching layout rebuilds every page in this book's page range. The pages are replaced only when the whole rebuild succeeds."
+msgstr "Changer de mise en page reconstruit toutes les pages de la plage de pages de ce livre. Les pages ne sont remplacées que lorsque toute la reconstruction réussit."
+
 msgid "Switching presentation failed"
 msgstr "Échec du changement de présentation"
 
@@ -15486,6 +15510,9 @@ msgstr "Cet identifiant de voix ne figure pas dans votre compte ElevenLabs."
 msgid "Thorium Reader"
 msgstr "Thorium Reader"
 
+msgid "Tick a box above to regenerate those pages."
+msgstr "Cochez une case ci-dessus pour régénérer ces pages."
+
 msgid "Time"
 msgstr "Temps"
 
@@ -15657,6 +15684,9 @@ msgstr "La traduction semble naturelle"
 
 msgid "Translation uses the AI"
 msgstr "La traduction utilise l'IA"
+
+msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
+msgstr "Les traductions, la Lecture Facile et la synthèse vocale du texte des pages devront être générées à nouveau. Les légendes des images sont conservées."
 
 msgid "Transparent"
 msgstr "Transparent"
