@@ -1247,7 +1247,8 @@ const pageGeometry: SourceRule = {
     const sizeless = (page: PageAssessmentInput) => !(page.pageWidth > 0 && page.pageHeight > 0)
     const unmeasured = pages.filter((facts) => facts.page.signals === null || sizeless(facts.page)).map((facts) => facts.page.pageId)
     const incomplete: IncompleteEntry[] = unmeasured.length ? [{ kind: "page-geometry", reason: "no-signals", pageIds: unmeasured }] : []
-    // The usual page: the most frequent size to the point, the earliest on a tie.
+    // The usual page: the most frequent size to the point, the earliest on a tie. Null when no
+    // page has a size: then only the size comparison is skipped, not the rotation or the boxes.
     const sizes = new Map<string, { width: number; height: number; count: number }>()
     for (const { page } of pages) {
       if (sizeless(page)) continue
@@ -1258,15 +1259,14 @@ const pageGeometry: SourceRule = {
     }
     const usual = [...sizes.values()].reduce<{ width: number; height: number; count: number } | null>(
       (most, size) => (most === null || size.count > most.count ? size : most), null)
-    if (!usual) return { incomplete }
 
     const near = (value: number, target: number) => Math.abs(value - target) <= SOURCE_THRESHOLDS.pageGeometryDeviation * target
     // Once spreads are in use, a merged pair is twice a single page wide, and that is no deviation.
     const spreads = input.settings.spreadMode || input.settings.spreadPairs.length > 0
-    const fits = (page: PageAssessmentInput) => near(page.pageHeight, usual.height) && (
+    const fits = (page: PageAssessmentInput, usual: { width: number; height: number }) => near(page.pageHeight, usual.height) && (
       near(page.pageWidth, usual.width)
       || (spreads && (near(page.pageWidth, usual.width * 2) || near(page.pageWidth * 2, usual.width))))
-    const sized = pages.filter((facts) => !sizeless(facts.page) && !fits(facts.page))
+    const sized = usual === null ? [] : pages.filter((facts) => !sizeless(facts.page) && !fits(facts.page, usual))
     const rotated = pages.filter((facts) => facts.page.signals !== null && facts.page.signals.rotate !== 0)
     const boxed = pages.filter((facts) => facts.page.signals?.cropBoxDiffers || facts.page.signals?.trimBoxDiffers)
     const deviating = pages.filter((facts) => sized.includes(facts) || rotated.includes(facts))
@@ -1279,7 +1279,10 @@ const pageGeometry: SourceRule = {
         id: "page-geometry", kind: "page-geometry",
         severity: deviating.length > 0 ? "warning" : "info",
         pageIds: listed.map((facts) => facts.page.pageId),
-        params: { size: sized.length, rotated: rotated.length, boxes: boxed.length, width: round(usual.width, 1), height: round(usual.height, 1) },
+        params: {
+          size: sized.length, rotated: rotated.length, boxes: boxed.length,
+          ...(usual === null ? {} : { width: round(usual.width, 1), height: round(usual.height, 1) }),
+        },
         evidence: pageEvidence(listed),
         recommendation: { type: "action", action: "normalise-pages" },
       }],
