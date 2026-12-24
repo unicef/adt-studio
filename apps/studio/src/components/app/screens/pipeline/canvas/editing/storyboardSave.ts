@@ -1,0 +1,77 @@
+import type { PageDetail } from "@/api/client"
+import { backPropagateTextChanges } from "@/components/pipeline/stages/storyboard/lib/back-propagate-text"
+import type { SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
+import { planRerender, type SectioningTree } from "./sectioningDraft"
+
+/** What was changed on a page and not saved yet: the edited HTML by section, and the page's section tree. */
+export interface PendingChanges {
+  drafts: Record<number, string>
+  sectioning: SectioningTree | null
+}
+
+/** The page's versions when its first pending change was made: the save's edit guard. */
+export interface SaveVersions {
+  sectioning: number
+  rendering: number
+}
+
+export interface StoryboardSave {
+  body: {
+    baseVersion: number
+    renderingBaseVersion: number
+    sectioning?: SectioningTree
+    renderingInSync?: boolean
+    rendering?: NonNullable<PageDetail["rendering"]>
+  }
+  /** Sections put back in the page that have no HTML yet: built after the save. */
+  rerender: number[]
+}
+
+export function hasChanges({ drafts, sectioning }: PendingChanges): boolean {
+  return Object.keys(drafts).length > 0 || sectioning !== null
+}
+
+export function stripTransientIds(html: string): string {
+  return html.replace(/\s+data-id="_el\d+"/g, "")
+}
+
+/**
+ * The one request that saves a page's pending changes. Knows nothing of the canvas: any editor that can say what
+ * changed (HTML by section, section tree) saves through it.
+ *
+ * Text typed on the page goes into its sections too (develop's back-propagation), or the next rebuild, which works
+ * from the sections, would bring the old text back.
+ */
+export function buildStoryboardSave(
+  page: Pick<PageDetail, "sectioningTree" | "rendering">,
+  pending: PendingChanges,
+  versions: SaveVersions,
+  canRender: boolean,
+): StoryboardSave {
+  const saved = page.sectioningTree
+  const rendering = page.rendering
+  const edited = rendering
+    ? rendering.sections.flatMap((section) => {
+        const draft = pending.drafts[section.sectionIndex]
+        return draft === undefined ? [] : [{ sectionIndex: section.sectionIndex, html: stripTransientIds(draft), savedHtml: section.html }]
+      })
+    : []
+
+  const before = pending.sectioning ?? saved
+  const tree = before && edited.reduce((base, { sectionIndex, html, savedHtml }) => backPropagateTextChanges(base, sectionIndex, html, savedHtml), before as SectioningData) as SectioningTree
+  const sectioning = pending.sectioning || tree !== before ? tree : null
+  const plan = planRerender(saved, pending.sectioning, rendering?.sections, canRender)
+  const htmlOf = new Map(edited.map((section) => [section.sectionIndex, section.html]))
+
+  return {
+    body: {
+      baseVersion: versions.sectioning,
+      renderingBaseVersion: versions.rendering,
+      ...(sectioning ? { sectioning, renderingInSync: plan.renderingInSync } : {}),
+      ...(rendering && edited.length > 0
+        ? { rendering: { ...rendering, sections: rendering.sections.map((section) => (htmlOf.has(section.sectionIndex) ? { ...section, html: htmlOf.get(section.sectionIndex)! } : section)) } }
+        : {}),
+    },
+    rerender: plan.rerender,
+  }
+}

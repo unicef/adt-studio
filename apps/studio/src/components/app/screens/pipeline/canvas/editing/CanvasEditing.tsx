@@ -7,7 +7,8 @@ import { toast } from "@/components/ui/sonner"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { pageQueryOptions, usePage } from "@/hooks/use-pages"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
-import { nextPendingSectioning, planRerender, type SectioningTree } from "./sectioningDraft"
+import { nextPendingSectioning, type SectioningTree } from "./sectioningDraft"
+import { buildStoryboardSave, hasChanges, type PendingChanges, type SaveVersions } from "./storyboardSave"
 
 export interface CanvasSelection {
   sectionIndex: number
@@ -65,24 +66,9 @@ export function useCanvasEditing(): CanvasEditingValue {
   return useContext(CanvasEditingContext)
 }
 
-export function stripTransientIds(html: string): string {
-  return html.replace(/\s+data-id="_el\d+"/g, "")
-}
-
-interface PendingChanges {
-  drafts: Record<number, string>
-  sectioning: SectioningTree | null
-}
-
 /** The page's sectioning and rendering versions when its first pending change was made: the save's edit guard. */
-interface EditBase {
+interface EditBase extends SaveVersions {
   pageId: string
-  sectioning: number
-  rendering: number
-}
-
-function hasChanges({ drafts, sectioning }: PendingChanges): boolean {
-  return Object.keys(drafts).length > 0 || sectioning !== null
 }
 
 export function CanvasEditingProvider({
@@ -135,40 +121,20 @@ export function CanvasEditingProvider({
         base && base.pageId === targetPageId
           ? base
           : { sectioning: detail.versions.sectioning ?? 0, rendering: detail.versions.rendering ?? 0 }
-      const rendering = detail.rendering
-      const editsHtml = Object.keys(pending.drafts).length > 0 && !!rendering
-      const plan = pending.sectioning
-        ? planRerender(detail.sectioningTree, pending.sectioning, rendering?.sections, renderRef.current.canRender)
-        : null
+      const { body, rerender } = buildStoryboardSave(detail, pending, guard, renderRef.current.canRender)
       setSaving(true)
       try {
-        const saved = await api.saveStoryboard(label, targetPageId, {
-          baseVersion: guard.sectioning,
-          renderingBaseVersion: guard.rendering,
-          ...(pending.sectioning && plan ? { sectioning: pending.sectioning, renderingInSync: plan.renderingInSync } : {}),
-          ...(editsHtml
-            ? {
-                rendering: {
-                  ...rendering,
-                  sections: rendering.sections.map((section) =>
-                    pending.drafts[section.sectionIndex] === undefined
-                      ? section
-                      : { ...section, html: stripTransientIds(pending.drafts[section.sectionIndex]) },
-                  ),
-                },
-              }
-            : {}),
-        })
+        const saved = await api.saveStoryboard(label, targetPageId, body)
         await queryClient.invalidateQueries({ queryKey: ["books", label, "pages", targetPageId] })
         await queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
         invalidateStoryboardDependents(queryClient, label)
         if (silent) {
           toast.success(pending.sectioning ? t`Page changes saved as a new version.` : t`Style changes saved as a new version.`)
         }
-        if (plan && plan.rerender.length > 0) {
+        if (rerender.length > 0) {
           const { apiKey: key } = renderRef.current
           void (async () => {
-            for (const sectionIndex of plan.rerender) {
+            for (const sectionIndex of rerender) {
               const failed = await api
                 .reRenderPage(label, targetPageId, key, sectionIndex)
                 .then(() => false)
@@ -180,7 +146,7 @@ export function CanvasEditingProvider({
               // Guarded on the sectioning this save wrote: a newer change since is not touched.
               await api
                 .saveStoryboard(label, targetPageId, {
-                  sectioning: pending.sectioning,
+                  sectioning: body.sectioning,
                   renderingInSync: false,
                   baseVersion: saved.sectioningVersion ?? 0,
                 })

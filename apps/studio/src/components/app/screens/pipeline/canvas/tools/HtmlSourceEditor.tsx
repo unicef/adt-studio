@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
-import { stripTransientIds, useCanvasEditing } from "../editing/CanvasEditing"
+import { useCanvasEditing } from "../editing/CanvasEditing"
+import { stripTransientIds } from "../editing/storyboardSave"
 import { htmlSourceCodec, tokenizeHtml, type HtmlToken } from "./htmlSource"
 
 const TYPING_DEBOUNCE_MS = 200
