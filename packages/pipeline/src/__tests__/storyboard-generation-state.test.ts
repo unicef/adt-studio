@@ -160,8 +160,8 @@ it("AC-26: repeated tombstones and changed evidence do not duplicate content", (
 
 
 it("AC-17: AC-24: deleting and recreating a page cannot borrow or collide with its retired recipe versions", () => {
-  const putPage = (text: string) => storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text, images: [], pageImage: {
-    imageId: "p1_page", buffer: Buffer.from(text), hash: text, width: 1, height: 1, format: "png",
+  const putPage = (text: string) => storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text, images: [], positionedText: { drawItems: [], pageWidth: 1, pageHeight: 1, renderWidth: 1, renderHeight: 1 }, pageImage: {
+    pageId: "p1", imageId: "p1_page", buffer: Buffer.from(text), hash: text, width: 1, height: 1, format: "png",
   } })
   putPage("original page")
   storage.putNodeData("web-rendering", "p2", WebRenderingOutput.parse({ sections: [] }))

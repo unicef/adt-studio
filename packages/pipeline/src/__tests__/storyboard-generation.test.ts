@@ -54,7 +54,8 @@ describe("Storyboard consumed-input receipts", () => {
       availableImageIds: new Set(["i1"]) }).sections[0]
     const options = { pageId: "p1", section, referenceWidth: 100, imageUrlPrefix: "/images", imageDigests: new Map([["i1", inputSignature("pixels")]]) }
     const first = buildFixedStoryboardGenerationRecipe(options)
-    expect(buildFixedStoryboardGenerationRecipe({ ...options, section: { ...section, reasoning: "ignored diagnostics" } })).toEqual(first)
+    const withDiagnostics = { ...section, reasoning: "ignored diagnostics" }
+    expect(buildFixedStoryboardGenerationRecipe({ ...options, section: withDiagnostics })).toEqual(first)
     expect(buildFixedStoryboardGenerationRecipe({ ...options, referenceWidth: 200 }).signature).not.toBe(first.signature)
     expect(buildFixedStoryboardGenerationRecipe({ ...options, imageDigests: new Map([["i1", inputSignature("changed pixels")]]) }).signature).not.toBe(first.signature)
     expect(() => buildFixedStoryboardGenerationRecipe({ ...options, imageDigests: new Map() })).toThrow("image recipe")
