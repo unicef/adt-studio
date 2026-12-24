@@ -28,6 +28,7 @@ import {
 } from "@adt/pipeline"
 import type { SectionIdRetirementResult } from "@adt/pipeline"
 import { isImportedAdtProjectLabel } from "../services/adt-import/source.js"
+import { derivedExtractWarning } from "../services/source-assessment.js"
 import type { StageService } from "../services/stage-service.js"
 import type { BookEventBus, BookSSEEvent } from "../services/book-event-bus.js"
 import type { PageErrorDecisions } from "../services/page-error-decisions.js"
@@ -543,6 +544,15 @@ export function createStageRoutes(
             if (row.warnings) stepWarnings[step.name] = row.warnings
           }
         }
+      }
+
+      // The Extract step's warning from the book's source assessment, after the
+      // warnings the step recorded. Derived on every read, whoever completed the
+      // step, so the pill counts from the same version as every other surface.
+      // A book whose working source is not a PDF has no assessment to show.
+      if (storage && steps["extract"] === "done" && !isImportedAdtProjectLabel(safeLabel, booksDir)) {
+        const derived = derivedExtractWarning(storage)
+        if (derived) stepWarnings["extract"] = [...(stepWarnings["extract"] ?? []), derived]
       }
 
       const savedSkips = storage ? readSkippedPageIds(storage) : []
