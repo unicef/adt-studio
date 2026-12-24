@@ -516,6 +516,10 @@ msgstr "{0, plural, one {# question restante} other {# questions restantes}}"
 msgid "{0, plural, one {# question} other {# questions}}"
 msgstr "{0, plural, one {# question} other {# questions}}"
 
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# quiz} other {# quizzes}}"
+msgstr "{0, plural, one {# quiz} other {# quiz}}"
+
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
 msgstr "{0, plural, one {# réponse} other {# réponses}}"
@@ -1407,6 +1411,9 @@ msgstr "{count, plural, one {Remplacer votre modification par un nouveau texte ?
 msgid "{count, plural, one {Replace your edit with a new translation?} other {Replace your # edits with new translations?}}"
 msgstr "{count, plural, one {Remplacer votre modification par une nouvelle traduction ?} other {Remplacer vos # modifications par de nouvelles traductions ?}}"
 
+msgid "{count, plural, one {The AI writes # new quiz.} other {The AI writes # new quizzes.}}"
+msgstr "{count, plural, one {L'IA écrit # nouveau quiz.} other {L'IA écrit # nouveaux quiz.}}"
+
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {la première version que vous avez partagée} other {# versions partagées}}"
 
@@ -1652,6 +1659,12 @@ msgstr "{kept, plural, one {# image conservée} other {# images conservées}}"
 
 msgid "{kept, plural, one {No description for # picture.} other {No descriptions for # pictures.}}"
 msgstr "{kept, plural, one {Aucune description pour # image.} other {Aucune description pour # images.}}"
+
+msgid "{keptCount, plural, one {# quiz, yours or from an older version, stays as it is, and no new quiz is written for its pages.} other {# quizzes, yours or from an older version, stay as they are, and no new quiz is written for their pages.}}"
+msgstr "{keptCount, plural, one {# quiz, le vôtre ou d'une ancienne version, reste tel quel, et aucun nouveau quiz n'est écrit pour ses pages.} other {# quiz, les vôtres ou d'une ancienne version, restent tels quels, et aucun nouveau quiz n'est écrit pour leurs pages.}}"
+
+msgid "{keptCount, plural, one {Yours stays as it is, and no new quiz is written for its pages.} other {Your # quizzes stay as they are, and no new quiz is written for their pages.}}"
+msgstr "{keptCount, plural, one {Le vôtre reste tel quel, et aucun nouveau quiz n'est écrit pour ses pages.} other {Vos # quiz restent tels quels, et aucun nouveau quiz n'est écrit pour leurs pages.}}"
 
 msgid "{label} (unsaved changes)"
 msgstr "{label} (modifications non enregistrées)"
@@ -2337,9 +2350,6 @@ msgstr "{total, plural, one {# image décrite} other {# images décrites}}"
 
 msgid "{total, plural, one {# picture} other {# pictures}}"
 msgstr "{total, plural, one {# image} other {# images}}"
-
-msgid "{total, plural, one {# question} other {# questions}} · {every, plural, one {one after every page} other {one every # pages}}"
-msgstr "{total, plural, one {# question} other {# questions}} · {every, plural, one {une après chaque page} other {une toutes les # pages}}"
 
 msgid "{total, plural, one {# string} other {# strings}} · {untranslated} untranslated"
 msgstr "{total, plural, one {# chaîne} other {# chaînes}} · {untranslated} non traduites"
@@ -4344,8 +4354,8 @@ msgstr "L'IA a écrit une courte description de chaque image, pour que les lecte
 msgid "AI wrote these questions from the pages listed under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Saving creates a new version, so you can always go back."
 msgstr "L'IA a écrit ces questions à partir des pages indiquées sous chacune. Modifiez une question, une réponse ou un retour, changez la bonne réponse ou supprimez une question. Enregistrer crée une nouvelle version, vous pouvez donc toujours revenir en arrière."
 
-msgid "AI wrote these questions from the pages under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Save makes a new version, so you can always go back."
-msgstr "L’IA a rédigé ces questions à partir des pages indiquées sous chacune. Modifiez une question, une réponse ou un retour, changez la bonne réponse ou retirez une question. Enregistrer crée une nouvelle version : vous pouvez toujours revenir en arrière."
+msgid "AI wrote these questions from the pages named beside each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Save makes a new version, so you can always go back."
+msgstr "L'IA a écrit ces questions à partir des pages indiquées à côté de chacune. Modifiez une question, une réponse ou un retour, changez la bonne réponse ou retirez une question. Enregistrer crée une nouvelle version : vous pouvez toujours revenir en arrière."
 
 msgid "AI-powered"
 msgstr "Assisté par IA"
@@ -5136,6 +5146,9 @@ msgstr "Quatrième de couverture"
 
 msgid "Back Cover"
 msgstr "Quatrième de couverture"
+
+msgid "Back from the version history after that"
+msgstr "Ensuite, à récupérer dans l'historique des versions"
 
 msgid "Back goes to the storyboard's last page; nothing happens when a run ends."
 msgstr "Retour mène à la dernière page du scénarimage ; rien ne se passe à la fin d'une exécution."
@@ -10212,6 +10225,9 @@ msgstr "de {pageInText} · {0}"
 msgid "From a single PDF, every edition gains the ways different readers need to reach it."
 msgstr "À partir d'un seul PDF, chaque édition obtient les moyens dont différents lecteurs ont besoin pour y accéder."
 
+msgid "From an older version, kept"
+msgstr "D'une ancienne version, gardé"
+
 msgid "From attached fonts · Body text"
 msgstr "Depuis les polices jointes · Corps du texte"
 
@@ -10577,9 +10593,6 @@ msgstr "Aller à la page ou chercher du texte"
 msgid "Go to question"
 msgstr "Aller à la question"
 
-msgid "Go to question {position}, after page {after}"
-msgstr "Aller à la question {position}, après la page {after}"
-
 msgid "Go to Storyboard"
 msgstr "Aller au Storyboard"
 
@@ -10593,8 +10606,8 @@ msgstr "Aller aux vidéos hors page"
 msgid "Goes on {0}"
 msgstr "Va sur {0}"
 
-msgid "Gone when you save · back from version history after that"
-msgstr "Disparaît à l’enregistrement · récupérable ensuite depuis l’historique des versions"
+msgid "Gone when you save"
+msgstr "Disparaît à l'enregistrement"
 
 msgid "Good afternoon"
 msgstr "Bon après-midi"
@@ -14180,6 +14193,9 @@ msgstr "Nouveau ici ? Appuyez sur ? pour voir comment ça marche et les touches.
 msgid "New picture"
 msgstr "Nouvelle image"
 
+msgid "New quizzes show up here as they are written. Editing is paused until it finishes."
+msgstr "Les nouveaux quiz apparaissent ici au fur et à mesure. La modification est en pause jusqu'à la fin."
+
 msgid "New results appear below as they finish."
 msgstr "Les nouveaux résultats apparaissent ci-dessous au fur et à mesure."
 
@@ -16082,9 +16098,9 @@ msgstr "Ouvrez Sorties : chaque sortie facultative est listée avec une descript
 msgid "Open page"
 msgstr "Ouvrir la page"
 
-#. placeholder {0}: after ?? "?"
-#. placeholder {0}: ctx.pageNumbers.get(pageId) ?? "?"
 #. placeholder {0}: first.pageNumber
+#. placeholder {0}: firstEmpty.pageNumber
+#. placeholder {0}: firstPruned.pageNumber
 msgid "Open page {0}"
 msgstr "Ouvrir la page {0}"
 
@@ -18439,8 +18455,14 @@ msgstr "Q{0}"
 msgid "Q{position}"
 msgstr "Q{position}"
 
+msgid "Q{position} is shown after this page"
+msgstr "Q{position} s'affiche après cette page"
+
 msgid "Q{position} removed"
 msgstr "Q{position} retirée"
+
+msgid "Q{position} was written from this page"
+msgstr "Q{position} a été écrite à partir de cette page"
 
 msgid "Quality"
 msgstr "Qualité"
@@ -21188,6 +21210,10 @@ msgstr "Voir ou modifier les instructions de l'IA"
 msgid "See page {0}"
 msgstr "Voir la page {0}"
 
+#. placeholder {0}: page.pageNumber
+msgid "See page {0} larger"
+msgstr "Voir la page {0} en plus grand"
+
 msgid "See pages"
 msgstr "Voir les pages"
 
@@ -21867,6 +21893,10 @@ msgstr "Afficher seulement les pages à vérifier"
 msgid "Show only the terms you added manually"
 msgstr "Afficher uniquement les termes que vous avez ajoutés manuellement"
 
+#. placeholder {0}: source.pageNumber
+msgid "Show page {0}"
+msgstr "Afficher la page {0}"
+
 msgid "Show page {page} larger"
 msgstr "Agrandir la page {page}"
 
@@ -21982,10 +22012,6 @@ msgstr "Affichage : {0}"
 
 msgid "Shown across the library and in the exported book."
 msgstr "Affiché dans la bibliothèque et dans le livre exporté."
-
-#. placeholder {0}: after ?? "?"
-msgid "Shown after page {0}"
-msgstr "Affiché après la page {0}"
 
 msgid "Shown after page {afterNumber}"
 msgstr "Affiché après la page {afterNumber}"
@@ -23917,6 +23943,9 @@ msgstr "La barre du livre est pleine ; la barre des extras est plus claire, tran
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "Le livre a changé depuis l’inspection. Inspectez à nouveau son historique et examinez les versions concernées avant de confirmer la récupération."
 
+msgid "The book changed after these quizzes were written"
+msgstr "Le livre a changé après l'écriture de ces quiz"
+
 msgid "The book changed after these words were found"
 msgstr "Le livre a changé après la recherche de ces mots"
 
@@ -24475,6 +24504,9 @@ msgstr "La page pointe vers un fichier hors de l’archive."
 
 msgid "The page templates Storyboard fills in."
 msgstr "Les modèles de page que le Scénarimage remplit."
+
+msgid "The page this quiz is shown after isn't in the book any more."
+msgstr "La page après laquelle ce quiz s'affiche n'est plus dans le livre."
 
 msgid "The page uses a custom stylesheet instead of the bundled styles."
 msgstr "La page utilise une feuille de style personnalisée au lieu des styles fournis."
@@ -25086,6 +25118,12 @@ msgstr "Ces pages ont été extraites une à une. Si une illustration s'étend s
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "Ces pages du PDF montrent déjà deux pages en vis-à-vis côte à côte, donc chacune reste un écran telle quelle. Rien n'est réuni."
+
+msgid "These quizzes stay here until the new ones are saved. Editing is paused until it finishes."
+msgstr "Ces quiz restent ici jusqu'à l'enregistrement des nouveaux. La modification est en pause jusqu'à la fin."
+
+msgid "These quizzes stay here until the new ones are saved. Yours are left alone. Editing is paused until it finishes."
+msgstr "Ces quiz restent ici jusqu'à l'enregistrement des nouveaux. Les vôtres ne changent pas. La modification est en pause jusqu'à la fin."
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Ces étapes sont facultatives. Elles ne dépendent pas les unes des autres — exécutez-les dans n'importe quel ordre une fois le pipeline principal terminé."
@@ -26408,6 +26446,9 @@ msgstr "Annuler la saisie, puis revenir"
 
 msgid "Undo what you typed in a box"
 msgstr "Annuler ce que vous avez tapé dans une zone"
+
+msgid "Undo: put question {position} back"
+msgstr "Annuler : remettre la question {position}"
 
 msgid "UNICEF"
 msgstr "UNICEF"
@@ -27880,6 +27921,9 @@ msgstr "Rédaction d’un résumé du livre"
 msgid "Writing a summary of the book…"
 msgstr "Rédaction d’un résumé du livre…"
 
+msgid "Writing again keeps the quizzes you edited. Keep as is accepts these for the book as it is now."
+msgstr "Réécrire garde les quiz que vous avez modifiés. Garder tel quel accepte ceux-ci pour le livre tel qu'il est maintenant."
+
 msgid "Writing Easy Read text…"
 msgstr "Rédaction du texte Lecture Facile…"
 
@@ -27895,6 +27939,12 @@ msgstr "Rédaction d’un texte plus simple"
 msgid "Writing the glossary…"
 msgstr "Rédaction du glossaire…"
 
+msgid "Writing the quizzes again…"
+msgstr "Réécriture des quiz…"
+
+msgid "Writing the quizzes…"
+msgstr "Écriture des quiz…"
+
 msgid "Writing…"
 msgstr "Écriture…"
 
@@ -27906,6 +27956,9 @@ msgstr "Écrit par l'IA"
 
 msgid "Written descriptions of every picture, read out by screen readers."
 msgstr "Des descriptions écrites de chaque image, lues par les lecteurs d'écran."
+
+msgid "Written from page {range}"
+msgstr "Écrit à partir de la page {range}"
 
 msgid "Written from pages {range}"
 msgstr "Rédigé à partir des pages {range}"

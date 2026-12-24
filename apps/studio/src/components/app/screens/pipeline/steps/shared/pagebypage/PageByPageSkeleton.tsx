@@ -5,7 +5,7 @@ import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { cn } from "@/lib/utils"
 import { BookPageColumnsSkeleton } from "../bookpage/BookPageScreen"
 import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguageGroupsSkeleton"
-import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCardsSkeleton"
+import { QuizzesSkeleton } from "../../quizzes/idea3/QuizzesLayout"
 import { GlossaryBSkeleton } from "../../glossary/ideaB/GlossaryBLayout"
 import { ContentsSkeleton } from "../../toc/ideaA/ContentsSkeleton"
 import { ResultsFrame } from "../results/ResultsFrame"
@@ -39,7 +39,7 @@ const SHAPES: Record<string, Shape> = {
   translate: { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 1, picker: true, quiet: true, searchWidth: 32, actions: [90, 132, 48] },
   speech: { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 1, picker: true, quiet: true, searchWidth: 32, actions: [90, 156, 48] },
   "sign-language": { groups: () => <SignLanguageGroupsSkeleton />, chips: 1, searchWidth: 200, actions: [140] },
-  quizzes: { groups: () => <QuizCardsSkeleton />, chips: 1, searchWidth: 250, actions: [104, 120, 52] },
+  quizzes: { groups: () => null, body: () => <QuizzesSkeleton />, chips: 0, quiet: true, searchWidth: 32, actions: [90, 98, 114, 48] },
   glossary: { groups: () => null, body: () => <GlossaryBSkeleton />, chips: 0, quiet: true, searchWidth: 32, actions: [90, 106, 152, 41] },
   toc: { groups: () => null, body: () => <ContentsSkeleton />, chips: 0, searchWidth: 200, actions: [118, 108, 116, 41] },
 }

@@ -6,7 +6,7 @@ vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => (
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ t: (strings: TemplateStringsArray) => strings.join("") }) }))
 
 const { causeOf, pagesIn, hasItemMarks } = await import("./describeOutcome")
-const { outcomePriority } = await import("./outcome")
+const { looksStopped, outcomePriority } = await import("./outcome")
 
 const pages = [
   { pageId: "pg001", pageNumber: 1 },
@@ -68,5 +68,19 @@ describe("outcomePriority", () => {
     expect(outcomePriority([make("nothing"), make("stopped")]).outcome?.kind).toBe("stopped")
     expect(outcomePriority([make("stopped"), make("busy")]).outcome?.kind).toBe("busy")
     expect(outcomePriority([make("busy"), make("failed")]).outcome?.kind).toBe("failed")
+  })
+})
+
+describe("looksStopped", () => {
+  const idle = { hasOutput: true, task: false, sourceChanged: false, cancelled: false }
+  it("is an idle stage with some results, or one the person cancelled", () => {
+    expect(looksStopped(idle)).toBe(true)
+    expect(looksStopped({ ...idle, task: true })).toBe(false)
+    expect(looksStopped({ ...idle, hasOutput: false, cancelled: true })).toBe(true)
+  })
+
+  it("is not a finished stage whose book changed since", () => {
+    expect(looksStopped({ ...idle, sourceChanged: true })).toBe(false)
+    expect(looksStopped({ ...idle, hasOutput: false, sourceChanged: true, cancelled: true })).toBe(true)
   })
 })

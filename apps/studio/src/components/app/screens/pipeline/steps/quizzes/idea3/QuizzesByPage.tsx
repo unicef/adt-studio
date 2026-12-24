@@ -1,6 +1,5 @@
 import { DraftConflict } from "@/components/pipeline/components/DraftConflict"
-import { SourceGenerationNotice } from "@/components/pipeline/components/SourceGenerationNotice"
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Plus, RefreshCw } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
@@ -8,12 +7,18 @@ import type { QuizzesResponse } from "@/api/client"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { PageLightbox } from "@/components/pipeline/components/PageLightbox"
 import { AddQuizDialog } from "@/components/pipeline/stages/quizzes/AddQuizDialog"
+import { useDockMinimized } from "@/components/app/screens/pipeline/shared/workspacePrefs"
+import { cn } from "@/lib/utils"
+import { Announcer } from "../../shared/bookpage/announce"
+import { bookPageVars, STEP_INK_VARS } from "../../shared/bookpage/columns"
+import { StepLine, type StepLineCopy } from "../../shared/bookpage/StepLine"
+import { useKeepFocus } from "../../shared/bookpage/useKeepFocus"
+import { useUnfinished } from "../../shared/bookpage/useUnfinished"
 import type { StepProps } from "../../shared/types"
 import type { StageSurface } from "../../shared/useStageSurface"
 import { NoMatches } from "../../shared/list/NoMatches"
-import { PageByPageScreen } from "../../shared/pagebypage/PageByPageScreen"
-import { type PageListEntry } from "../../shared/pagebypage/PageList"
-import { PageThumb } from "../../shared/pagebypage/PageThumb"
+import { OneRowShell } from "../../shared/pagebypage/OneRowShell"
+import { usePageLink } from "../../shared/pagebypage/pageLink"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
 import type { FilterChip } from "../../shared/pagebypage/FilterChips"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
@@ -24,17 +29,35 @@ import type { QuizRowContext } from "../QuizRowItem"
 import type { QuizEdits } from "../useQuizEdits"
 import type { ListedQuiz } from "../useQuizList"
 import { QuizCard, RemovedQuizRow } from "./QuizCard"
-import { QuizCardsSkeleton } from "./QuizCardsSkeleton"
+import { QuizNav } from "./QuizNav"
+import { QuizPage } from "./QuizPage"
+import { QUIZ_COLUMNS, QuizCardsSkeleton, QuizListSkeleton, QuizPageSkeleton } from "./QuizzesLayout"
+import { useQuizReading } from "./useQuizReading"
 import { WriteAgainDialog } from "./WriteAgainDialog"
 import { visibleQuizzes } from "./visibleQuizzes"
 
 type Chip = "edited"
+const NO_ROWS: readonly string[] = []
+const NO_NEEDS: ReadonlySet<string> = new Set()
+/** The page waits this long while the quizzes scroll by. */
+const FOLLOW_MS = 120
+
+/** `value` once it has stopped changing. */
+function useSettledKey(value: string | null): string | null {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    if (settled === null) return setSettled(value)
+    const timer = window.setTimeout(() => setSettled(value), FOLLOW_MS)
+    return () => window.clearTimeout(timer)
+  }, [value, settled])
+  return settled
+}
 
 /**
- * Quizzes · Idea 3 (Design source 10926:11533; user, 11 Dec: "lets do the idea 3"): one header row, "Quizzes by
- * page" on the left (one row per quiz, a pencil on edited ones, follows the scroll) and one card per quiz with its
- * answers side by side. Same features as today: edit in the card, remove with Undo until Save, the Save / Discard
- * bar, Add quiz, versions, Write again (it asks first and names what it writes again).
+ * Quizzes around the book page (24d-14, 23 Dec): the quizzes in the page list's place, every quiz in one scrolling
+ * column (B2), and between them the page the quiz being read is shown after. Edits wait for Save, a removed quiz
+ * keeps its place with Undo until then, and Write again keeps what the person edited. The server only knows that the
+ * whole set is older than the book, so that is one line under the page.
  */
 export function QuizzesByPage({
   stepProps,
@@ -55,45 +78,62 @@ export function QuizzesByPage({
   ctx: QuizRowContext
   hasProvider: boolean
 }) {
-  const { label, plugin } = stepProps
+  const { label, plugin, pages } = stepProps
   const { t } = useLingui()
+  const [dockMinimized] = useDockMinimized()
+  const unfinished = useUnfinished(stepProps)
+  // The page shown follows the quiz: a page link is only dropped.
+  usePageLink(null, null, false)
   const [search, setSearch] = useState("")
   const [chip, setChip] = useState<Chip | null>(null)
   const [showAdd, setShowAdd] = useState(false)
   const [askAgain, setAskAgain] = useState(false)
   const [lightbox, setLightbox] = useState<string | null>(null)
-  const cardCtx = useMemo<QuizRowContext>(() => ({ ...ctx, onOpenThumb: setLightbox }), [ctx])
+  // Remove and Undo take their own button away: the keyboard goes to what comes in its place.
+  const lastTouched = useRef<string | null>(null)
+  // Edited: in this session, or before and saved.
+  const isEditedQuiz = ctx.isEdited
+  const removeQuiz = ctx.onRemove
+  const undoQuiz = ctx.onUndo
+  const cardCtx = useMemo<QuizRowContext>(
+    () => ({
+      ...ctx,
+      onOpenThumb: setLightbox,
+      isEdited: (quiz) => quiz.source === "manual" || isEditedQuiz(quiz),
+      onRemove: (key) => {
+        lastTouched.current = key
+        removeQuiz(key)
+      },
+      onUndo: (key) => {
+        lastTouched.current = key
+        undoQuiz(key)
+      },
+    }),
+    [ctx, isEditedQuiz, removeQuiz, undoQuiz],
+  )
 
   const live = rows.filter((row) => !row.removed)
   const total = live.length
   // A re-run keeps every quiz that is not AI-written (edited manually, or older and protected), as develop's server does.
   const keptCount = live.filter((row) => row.quiz.source !== "ai").length
-  const isEdited = useCallback((row: ListedQuiz) => ctx.isEdited(row.quiz), [ctx])
+  const isEdited = useCallback((row: ListedQuiz) => cardCtx.isEdited(row.quiz), [cardCtx])
   const editedCount = live.filter(isEdited).length
   const edited = chip === "edited"
   const shown = useMemo(() => visibleQuizzes(rows, { edited, search, isEdited }), [rows, edited, search, isEdited])
   const every = data?.quizzes?.pagesPerQuiz ?? 1
 
-  const entries = useMemo<PageListEntry[] | null>(
-    () =>
-      loading
-        ? null
-        : shown
-            .filter((row) => !row.removed)
-            .map(({ quiz, position }) => {
-              const after = ctx.pageNumbers.get(quiz.afterPageId) ?? "?"
-              return {
-                key: quiz.quizId,
-                title: <Trans>After page {after}</Trans>,
-                sub: t`Q${position}`,
-                thumb: <PageThumb label={label} pageId={quiz.afterPageId} hasPicture />,
-                short: t`Q${position}`,
-                goLabel: t`Go to question ${position}, after page ${after}`,
-                edited: ctx.isEdited(quiz),
-              }
-            }),
-    [loading, shown, ctx, label, t],
-  )
+  const listed = useMemo(() => shown.filter((row) => !row.removed), [shown])
+  const keys = useMemo(() => listed.map((row) => row.quiz.quizId), [listed])
+  const screen = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  useKeepFocus(screen, NO_ROWS, NO_NEEDS)
+  const reading = useQuizReading(scroller, keys)
+  const pageKey = useSettledKey(reading.active)
+  const at = Math.max(0, listed.findIndex((row) => row.quiz.quizId === pageKey))
+  const read = listed[at]
+  const before = listed[at - 1]?.quiz.afterPageId
+  const next = listed[at + 1]?.quiz.afterPageId
+  const neighbours = useMemo(() => [next, before].filter((pageId) => pageId !== undefined), [next, before])
 
   const addDisabledReason = ctx.locked
     ? t`Wait for the quizzes to finish generating.`
@@ -109,103 +149,107 @@ export function QuizzesByPage({
   const version = data?.version ?? null
   const historyVersion = data?.historyVersion ?? null
 
-  let body
-  if (loading) body = <QuizCardsSkeleton />
-  else if (shown.length === 0)
-    body = (
-      <NoMatches
-        query={search}
-        noun={t`questions`}
-        total={total}
-        filtered={edited}
-        reason={edited ? t`You haven't changed any question yet.` : undefined}
-        onClear={() => {
-          setSearch("")
-          setChip(null)
-        }}
-      />
-    )
-  else
-    body = shown.map((row) =>
-      row.removed ? (
-        <RemovedQuizRow key={row.quiz.quizId} quiz={row.quiz} position={row.position} locked={ctx.locked} onUndo={() => ctx.onUndo(row.quiz.quizId)} />
-      ) : (
-        <QuizCard key={row.quiz.quizId} quiz={row.quiz} position={row.position} ctx={cardCtx} />
-      ),
-    )
+  const count = total - keptCount
+  const streaming = data?.live === true
+  const allMine = live.every((row) => row.quiz.source !== undefined)
+  const copy: StepLineCopy = {
+    title: t`The book changed after these quizzes were written`,
+    note: t`Writing again keeps the quizzes you edited. Keep as is accepts these for the book as it is now.`,
+    again: t`Write again`,
+    running: streaming ? t`Writing the quizzes…` : t`Writing the quizzes again…`,
+    runningNote: streaming
+      ? t`New quizzes show up here as they are written. Editing is paused until it finishes.`
+      : keptCount > 0
+        ? t`These quizzes stay here until the new ones are saved. Yours are left alone. Editing is paused until it finishes.`
+        : t`These quizzes stay here until the new ones are saved. Editing is paused until it finishes.`,
+  }
+  const kept = allMine
+    ? t`${plural(keptCount, { one: "Yours stays as it is, and no new quiz is written for its pages.", other: "Your # quizzes stay as they are, and no new quiz is written for their pages." })}`
+    : t`${plural(keptCount, { one: "# quiz, yours or from an older version, stays as it is, and no new quiz is written for its pages.", other: "# quizzes, yours or from an older version, stay as they are, and no new quiz is written for their pages." })}`
+  const question =
+    keptCount > 0
+      ? {
+          title: t`Write the quizzes again?`,
+          body: count > 0 ? `${t`${plural(count, { one: "The AI writes # new quiz.", other: "The AI writes # new quizzes." })}`} ${kept}` : kept,
+          confirm: count > 0 ? t`Write ${count} again` : t`Write again`,
+        }
+      : null
+
+  const noMatches = (
+    <NoMatches
+      query={search}
+      noun={t`questions`}
+      total={total}
+      filtered={edited}
+      reason={edited ? t`You haven't changed any question yet.` : undefined}
+      onClear={() => {
+        setSearch("")
+        setChip(null)
+      }}
+    />
+  )
 
   return (
-    <PageByPageScreen
-      stepProps={stepProps}
-      def={{
-        // The list is of quizzes, not pages, and where a page link should land is not decided: it is only dropped.
-        pageLinks: false,
-        title: getStageLabelI18n("quizzes"),
-        count: loading ? undefined : t`${plural(total, { one: "# question", other: "# questions" })} · ${plural(every, { one: "one after every page", other: "one every # pages" })}`,
-        help: {
-          title: t`How quizzes work`,
-          body: t`AI wrote these questions from the pages under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Save makes a new version, so you can always go back.`,
-        },
-        search: {
-          value: search,
-          onChange: setSearch,
-          placeholder: t`Search questions and answers`,
-          matches: search.trim() ? { shown: shown.length, total } : undefined,
-        },
-        chips: { options: chips, value: chip, onChange: setChip, ariaLabel: t`Show questions` },
-        actions: (
-          <HeaderButton icon={Plus} tip={addDisabledReason ?? t`Add quiz`} onClick={() => setShowAdd(true)} disabled={!!addDisabledReason}>
-            <Trans>Add quiz</Trans>
-          </HeaderButton>
-        ),
-        rerun: (
-          <HeaderButton
-            icon={RefreshCw}
-            tip={edits.dirty ? t`Save or discard your edits first.` : t`Write again`}
-            onClick={() => setAskAgain(true)}
-            disabled={againDisabled}
-          >
-            <Trans>Write again</Trans>
-          </HeaderButton>
-        ),
-        after: (
-          <StepVersionPicker
-            label={label}
-            step="quiz-generation"
-            currentVersion={version}
-            historyVersion={historyVersion}
-            currentVersionInactive={version == null && historyVersion != null}
-            isSaving={edits.saving}
-            dirty={edits.dirty}
-            onRestored={edits.discard}
-            diff={versionDiff}
-            triggerClassName={PAGE_PICKER}
-            pending={loading}
-          />
-        ),
-        notice: (
+    <Announcer>
+      <OneRowShell
+        stepProps={stepProps}
+        header={{
+          title: getStageLabelI18n("quizzes"),
+          count: null,
+          quiet: true,
+          help: {
+            title: t`How quizzes work`,
+            body: t`AI wrote these questions from the pages named beside each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Save makes a new version, so you can always go back.`,
+          },
+          search: {
+            value: search,
+            onChange: setSearch,
+            placeholder: t`Search questions and answers`,
+            matches: search.trim() ? { shown: listed.length, total } : undefined,
+          },
+          searchWidth: 230,
+          chips: { options: chips, value: chip, onChange: setChip, ariaLabel: t`Show questions` },
+          actions: (
+            <HeaderButton icon={Plus} tip={addDisabledReason ?? t`Add quiz`} onClick={() => setShowAdd(true)} disabled={!!addDisabledReason}>
+              <Trans>Add quiz</Trans>
+            </HeaderButton>
+          ),
+          rerun: (
+            <HeaderButton icon={RefreshCw} tip={edits.dirty ? t`Save or discard your edits first.` : t`Write again`} onClick={() => setAskAgain(true)} disabled={againDisabled}>
+              <Trans>Write again</Trans>
+            </HeaderButton>
+          ),
+          after: (
+            <StepVersionPicker
+              label={label}
+              step="quiz-generation"
+              currentVersion={version}
+              historyVersion={historyVersion}
+              currentVersionInactive={version == null && historyVersion != null}
+              isSaving={edits.saving}
+              dirty={edits.dirty}
+              onRestored={edits.discard}
+              diff={versionDiff}
+              triggerClassName={PAGE_PICKER}
+              pending={loading}
+            />
+          ),
+        }}
+        notice={
           <>
-          {edits.conflict && <DraftConflict error={edits.saveError?.message ?? null} paths={edits.conflict.paths} onResolve={edits.conflict.resolve} />}
-          {/* E3 (board card 12): develop's "Generated before your latest edits" with Re-run / Keep existing content. */}
-          <SourceGenerationNotice bookLabel={label} stage="quizzes" follow={false} look="band" />
-          <ResultsStatusRow
-            look="notice"
-            loading={loading}
-            label={label}
-            slug={plugin.slug}
-            hex={plugin.hex}
-            streams={data?.live === true}
-            outcome={{ pages: stepProps.pages, retry: surface.retry, onOpenPage: () => {} }}
-          />
+            {edits.conflict && <DraftConflict error={edits.saveError?.message ?? null} paths={edits.conflict.paths} onResolve={edits.conflict.resolve} />}
+            <ResultsStatusRow
+              look="notice"
+              loading={loading}
+              label={label}
+              slug={plugin.slug}
+              hex={plugin.hex}
+              streams={streaming}
+              outcome={{ pages, retry: surface.retry, onOpenPage: setLightbox }}
+            />
           </>
-        ),
-        flashOnGo: true,
-        entries,
-        listTitle: <Trans>Quizzes by page</Trans>,
-        listCount: loading ? undefined : total,
-        listLabel: t`Quizzes by page`,
-        children: body,
-        extra: (
+        }
+        extra={
           <>
             {surface.dialogs}
             <PageLightbox
@@ -217,10 +261,44 @@ export function QuizzesByPage({
               }}
             />
             <AddQuizDialog open={showAdd} onOpenChange={setShowAdd} bookLabel={label} onCreated={() => setShowAdd(false)} />
-            <WriteAgainDialog open={askAgain} onOpenChange={setAskAgain} count={total - keptCount} kept={keptCount} every={every} onConfirm={surface.retry.run} />
+            <WriteAgainDialog open={askAgain} onOpenChange={setAskAgain} count={count} kept={keptCount} every={every} onConfirm={surface.retry.run} />
           </>
-        ),
-      }}
-    />
+        }
+      >
+        <div ref={screen} data-book-page-screen="" style={bookPageVars(dockMinimized)} className={cn(STEP_INK_VARS, QUIZ_COLUMNS)}>
+          {loading ? <QuizListSkeleton /> : <QuizNav rows={listed} activeKey={reading.active} onGo={reading.go} every={every} ctx={cardCtx} />}
+          <div className="flex min-h-0 min-w-0 flex-col pb-[var(--dock-room)]">
+            {loading ? (
+              <QuizPageSkeleton />
+            ) : (
+              <>
+                {read && <QuizPage quiz={read.quiz} position={read.position} pages={pages} ctx={cardCtx} neighbours={neighbours} />}
+                <StepLine label={label} stage="quizzes" running={ctx.locked} unfinished={unfinished} copy={copy} question={question} />
+              </>
+            )}
+          </div>
+          <div ref={scroller} className="[container-type:size] min-h-0 min-w-0 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]">
+            {loading ? (
+              <QuizCardsSkeleton />
+            ) : shown.length === 0 ? (
+              noMatches
+            ) : (
+              <div className="flex flex-col gap-2">
+                {shown.map((row, index) => (
+                  // The last one has room under it, so it too can come to the top and show its page.
+                  <div key={row.quiz.quizId} className={cn(index === shown.length - 1 && "min-h-[100cqh] pb-[calc(var(--dock-room)+16px)]")}>
+                    {row.removed ? (
+                      <RemovedQuizRow quiz={row.quiz} position={row.position} locked={ctx.locked} justRemoved={lastTouched.current === row.quiz.quizId} onUndo={() => cardCtx.onUndo(row.quiz.quizId)} />
+                    ) : (
+                      <QuizCard quiz={row.quiz} position={row.position} ctx={cardCtx} active={row.quiz.quizId === reading.active} justRestored={lastTouched.current === row.quiz.quizId} onPick={reading.pick} />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </OneRowShell>
+    </Announcer>
   )
 }

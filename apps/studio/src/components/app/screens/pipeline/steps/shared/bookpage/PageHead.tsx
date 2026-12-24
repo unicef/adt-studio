@@ -2,12 +2,13 @@ import type { ReactNode } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
 /** Over the page: its name, why it shows, and the arrows to the next place. */
-export function PageHead({ title, sub, previous, next }: { title: ReactNode; sub: ReactNode; previous?: PageStep; next?: PageStep }) {
+export function PageHead({ title, sub, previous, next, actions }: { title: ReactNode; sub: ReactNode; previous?: PageStep; next?: PageStep; actions?: ReactNode }) {
   return (
     <header className="flex h-10 shrink-0 items-center gap-2 px-2">
       <h2 className="text-[16px] font-semibold whitespace-nowrap text-foreground">{title}</h2>
       <span className="min-w-0 truncate text-[14px] text-muted-foreground tabular-nums">{sub}</span>
       <span className="flex-1" />
+      {actions}
       {previous && (
         <StepButton label={previous.label} disabled={!previous.go} onClick={() => previous.go?.()}>
           <ChevronLeft className="size-4" />

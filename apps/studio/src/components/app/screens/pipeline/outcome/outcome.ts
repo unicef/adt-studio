@@ -110,3 +110,12 @@ export const TONE_DOT: Record<OutcomeTone, string> = {
   attention: cn("bg-[#d97706] dark:bg-[#fbbf24]"),
   neutral: cn("bg-muted-foreground"),
 }
+
+/**
+ * An idle stage whose run stopped before the end. The server also marks a stage idle when the book changed after it
+ * finished (Quizzes, Glossary, Contents): with its results there, that one finished, and its own line says what changed.
+ */
+export function looksStopped({ hasOutput, task, sourceChanged, cancelled }: { hasOutput: boolean; task: boolean; sourceChanged: boolean; cancelled: boolean }): boolean {
+  if (hasOutput && sourceChanged) return false
+  return (hasOutput && !task) || cancelled
+}

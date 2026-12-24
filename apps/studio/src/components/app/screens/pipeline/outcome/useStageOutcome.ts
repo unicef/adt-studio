@@ -28,7 +28,7 @@ import { useRunHeld } from "@/components/app/screens/pipeline/runs/view/useRunHo
 import type { PageSummaryItem } from "@/api/client"
 import { pagesIn, useDescribeFailure } from "./describeOutcome"
 import { hasNothingState, useNothingFound, type NothingFacts } from "./nothingFound"
-import { outcomePriority, type StageOutcome } from "./outcome"
+import { looksStopped, outcomePriority, type StageOutcome } from "./outcome"
 
 export interface OutcomeRetry {
   run: () => void
@@ -111,7 +111,7 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
   const { t, i18n } = useLingui()
   const on = enabled
   const nav = usePipelineNavigation(label)
-  const { stageState, stepState, stepWarnings } = useBookRun()
+  const { stageState, stepState, stepWarnings, sourceUpdateStages = [] } = useBookRun()
   // The polled run status is not on the context; read it from the step-status cache (kept fresh by useBookRun).
   const statusData = useQueryClient().getQueryData<{ runStatus?: string }>(["books", label, "step-status"])
   const runStatus = statusData?.runStatus
@@ -262,7 +262,16 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
           sub: failure.body,
         },
       })
-    } else if (state === "idle" && statusKnown && ((hasOutput && !TASK_STAGES.has(slug)) || (runStatus === "cancelled" && upstreamDone(stageStateKey(slug), stepState)))) {
+    } else if (
+      state === "idle" &&
+      statusKnown &&
+      looksStopped({
+        hasOutput,
+        task: TASK_STAGES.has(slug),
+        sourceChanged: sourceUpdateStages.includes(stageStateKey(slug)),
+        cancelled: runStatus === "cancelled" && upstreamDone(stageStateKey(slug), stepState),
+      })
+    ) {
       const resume = options.resume ?? retry
       const count = progress && progress.total > 0 && progress.done < progress.total ? countText(i18n, progress.done, progress.total, "page") : null
       list.push({

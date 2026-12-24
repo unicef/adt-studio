@@ -516,6 +516,10 @@ msgstr "{0, plural, one {ka mbetur # pyetje} other {kanë mbetur # pyetje}}"
 msgid "{0, plural, one {# question} other {# questions}}"
 msgstr "{0, plural, one {# pyetje} other {# pyetje}}"
 
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# quiz} other {# quizzes}}"
+msgstr "{0, plural, one {# kuiz} other {# kuize}}"
+
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
 msgstr "{0, plural, one {# përgjigje} other {# përgjigje}}"
@@ -1407,6 +1411,9 @@ msgstr "{count, plural, one {Të zëvendësohet ndryshimi yt me një tekst të r
 msgid "{count, plural, one {Replace your edit with a new translation?} other {Replace your # edits with new translations?}}"
 msgstr "{count, plural, one {Të zëvendësohet ndryshimi yt me një përkthim të ri?} other {Të zëvendësohen # ndryshimet e tua me përkthime të reja?}}"
 
+msgid "{count, plural, one {The AI writes # new quiz.} other {The AI writes # new quizzes.}}"
+msgstr "{count, plural, one {IA shkruan # kuiz të ri.} other {IA shkruan # kuize të reja.}}"
+
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {versioni i parë që keni ndarë} other {# versione të ndara}}"
 
@@ -1652,6 +1659,12 @@ msgstr "{kept, plural, one {# figurë e mbajtur} other {# figura të mbajtura}}"
 
 msgid "{kept, plural, one {No description for # picture.} other {No descriptions for # pictures.}}"
 msgstr "{kept, plural, one {Asnjë përshkrim për # imazh.} other {Asnjë përshkrim për # imazhe.}}"
+
+msgid "{keptCount, plural, one {# quiz, yours or from an older version, stays as it is, and no new quiz is written for its pages.} other {# quizzes, yours or from an older version, stay as they are, and no new quiz is written for their pages.}}"
+msgstr "{keptCount, plural, one {# kuiz, i yti ose nga një version më i vjetër, mbetet siç është, dhe për faqet e tij nuk shkruhet asnjë kuiz i ri.} other {# kuize, të tuat ose nga një version më i vjetër, mbeten siç janë, dhe për faqet e tyre nuk shkruhet asnjë kuiz i ri.}}"
+
+msgid "{keptCount, plural, one {Yours stays as it is, and no new quiz is written for its pages.} other {Your # quizzes stay as they are, and no new quiz is written for their pages.}}"
+msgstr "{keptCount, plural, one {I yti mbetet siç është, dhe për faqet e tij nuk shkruhet asnjë kuiz i ri.} other {# kuizet e tua mbeten siç janë, dhe për faqet e tyre nuk shkruhet asnjë kuiz i ri.}}"
 
 msgid "{label} (unsaved changes)"
 msgstr "{label} (ndryshime të paruajtura)"
@@ -2337,9 +2350,6 @@ msgstr "{total, plural, one {# figurë e përshkruar} other {# figura të përsh
 
 msgid "{total, plural, one {# picture} other {# pictures}}"
 msgstr "{total, plural, one {# figurë} other {# figura}}"
-
-msgid "{total, plural, one {# question} other {# questions}} · {every, plural, one {one after every page} other {one every # pages}}"
-msgstr "{total, plural, one {# pyetje} other {# pyetje}} · {every, plural, one {një pas çdo faqeje} other {një çdo # faqe}}"
 
 msgid "{total, plural, one {# string} other {# strings}} · {untranslated} untranslated"
 msgstr "{total, plural, one {# varg} other {# vargje}} · {untranslated} të papërkthyera"
@@ -4344,8 +4354,8 @@ msgstr "AI shkroi një përshkrim të shkurtër për çdo figurë, që lexuesit 
 msgid "AI wrote these questions from the pages listed under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Saving creates a new version, so you can always go back."
 msgstr "AI i shkroi këto pyetje nga faqet e listuara nën secilën. Redakto çdo pyetje, përgjigje ose koment, ndrysho përgjigjen e saktë ose hiq një pyetje. Ruajtja krijon një version të ri, kështu që mund të kthehesh gjithmonë."
 
-msgid "AI wrote these questions from the pages under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Save makes a new version, so you can always go back."
-msgstr "IA i shkroi këto pyetje nga faqet e treguara te secila. Ndrysho çdo pyetje, përgjigje ose koment, ndrysho përgjigjen e saktë ose hiq një pyetje. Ruajtja krijon një version të ri, që të mund të kthehesh gjithmonë pas."
+msgid "AI wrote these questions from the pages named beside each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Save makes a new version, so you can always go back."
+msgstr "IA i shkroi këto pyetje nga faqet që tregohen pranë secilës. Ndrysho çdo pyetje, përgjigje ose koment, ndërro përgjigjen e saktë ose hiq një pyetje. Ruajtja krijon një version të ri, kështu që mund të kthehesh gjithmonë."
 
 msgid "AI-powered"
 msgstr "I fuqizuar nga AI"
@@ -5136,6 +5146,9 @@ msgstr "Kopertina e pasme"
 
 msgid "Back Cover"
 msgstr "Kapaku i pasëm"
+
+msgid "Back from the version history after that"
+msgstr "Pas kësaj, kthehet nga historiku i versioneve"
 
 msgid "Back goes to the storyboard's last page; nothing happens when a run ends."
 msgstr "Mbrapa të çon te faqja e fundit e storyboard-it; asgjë nuk ndodh kur mbaron një ekzekutim."
@@ -10212,6 +10225,9 @@ msgstr "nga {pageInText} · {0}"
 msgid "From a single PDF, every edition gains the ways different readers need to reach it."
 msgstr "Nga një PDF i vetëm, çdo botim fiton mënyrat që lexuesit e ndryshëm kanë nevojë për ta arritur atë."
 
+msgid "From an older version, kept"
+msgstr "Nga një version më i vjetër, i ruajtur"
+
 msgid "From attached fonts · Body text"
 msgstr "Nga fontet e bashkëngjitura · Teksti kryesor"
 
@@ -10577,9 +10593,6 @@ msgstr "Shko te faqja ose gjej tekst"
 msgid "Go to question"
 msgstr "Shko te pyetja"
 
-msgid "Go to question {position}, after page {after}"
-msgstr "Shko te pyetja {position}, pas faqes {after}"
-
 msgid "Go to Storyboard"
 msgstr "Shko te Storyboard"
 
@@ -10593,8 +10606,8 @@ msgstr "Shko te videot që nuk janë në një faqe"
 msgid "Goes on {0}"
 msgstr "Shkon te {0}"
 
-msgid "Gone when you save · back from version history after that"
-msgstr "Zhduket kur ruan · pas kësaj kthehet nga historia e versioneve"
+msgid "Gone when you save"
+msgstr "Hiqet kur ruan"
 
 msgid "Good afternoon"
 msgstr "Mirëdita"
@@ -14180,6 +14193,9 @@ msgstr "I ri këtu? Shtyp ? për të parë si funksionon dhe tastet."
 msgid "New picture"
 msgstr "Figurë e re"
 
+msgid "New quizzes show up here as they are written. Editing is paused until it finishes."
+msgstr "Kuizet e reja shfaqen këtu sapo shkruhen. Redaktimi është në pauzë derisa të përfundojë."
+
 msgid "New results appear below as they finish."
 msgstr "Rezultatet e reja shfaqen më poshtë sapo përfundojnë."
 
@@ -16082,9 +16098,9 @@ msgstr "Hap Rezultatet: çdo rezultat opsional listohet me një përshkrim njër
 msgid "Open page"
 msgstr "Hap faqen"
 
-#. placeholder {0}: after ?? "?"
-#. placeholder {0}: ctx.pageNumbers.get(pageId) ?? "?"
 #. placeholder {0}: first.pageNumber
+#. placeholder {0}: firstEmpty.pageNumber
+#. placeholder {0}: firstPruned.pageNumber
 msgid "Open page {0}"
 msgstr "Hap faqen {0}"
 
@@ -18439,8 +18455,14 @@ msgstr "P{0}"
 msgid "Q{position}"
 msgstr "P{position}"
 
+msgid "Q{position} is shown after this page"
+msgstr "P{position} shfaqet pas kësaj faqeje"
+
 msgid "Q{position} removed"
 msgstr "P{position} u hoq"
+
+msgid "Q{position} was written from this page"
+msgstr "P{position} u shkrua nga kjo faqe"
 
 msgid "Quality"
 msgstr "Cilësi"
@@ -21188,6 +21210,10 @@ msgstr "Shiko ose ndrysho udhëzimet e AI-së"
 msgid "See page {0}"
 msgstr "Shiko faqen {0}"
 
+#. placeholder {0}: page.pageNumber
+msgid "See page {0} larger"
+msgstr "Shiko faqen {0} më të madhe"
+
 msgid "See pages"
 msgstr "Shihni faqet"
 
@@ -21867,6 +21893,10 @@ msgstr "Shfaq vetëm faqet për t'u kontrolluar"
 msgid "Show only the terms you added manually"
 msgstr "Shfaq vetëm termat që shtuat manualisht"
 
+#. placeholder {0}: source.pageNumber
+msgid "Show page {0}"
+msgstr "Shfaq faqen {0}"
+
 msgid "Show page {page} larger"
 msgstr "Shfaq faqen {page} më të madhe"
 
@@ -21982,10 +22012,6 @@ msgstr "Po shfaqet: {0}"
 
 msgid "Shown across the library and in the exported book."
 msgstr "Shfaqet në bibliotekë dhe në librin e eksportuar."
-
-#. placeholder {0}: after ?? "?"
-msgid "Shown after page {0}"
-msgstr "Shfaqet pas faqes {0}"
 
 msgid "Shown after page {afterNumber}"
 msgstr "Shfaqur pas faqes {afterNumber}"
@@ -23917,6 +23943,9 @@ msgstr "Shiriti i librit është i plotë; shiriti i ekstrave është më i leht
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "Libri ndryshoi pas inspektimit. Inspektoni përsëri historikun dhe shqyrtoni versionet e prekura para se të konfirmoni rikuperimin."
 
+msgid "The book changed after these quizzes were written"
+msgstr "Libri ndryshoi pasi u shkruan këto kuize"
+
 msgid "The book changed after these words were found"
 msgstr "Libri ndryshoi pasi u gjetën këto fjalë"
 
@@ -24475,6 +24504,9 @@ msgstr "Faqja tregon drejt një skedari jashtë arkivit."
 
 msgid "The page templates Storyboard fills in."
 msgstr "Shabllonet e faqeve që plotëson Storyboard."
+
+msgid "The page this quiz is shown after isn't in the book any more."
+msgstr "Faqja pas së cilës shfaqet ky kuiz nuk është më në libër."
 
 msgid "The page uses a custom stylesheet instead of the bundled styles."
 msgstr "Faqja përdor një fletë stilesh të vetën në vend të stileve të përfshira."
@@ -25086,6 +25118,12 @@ msgstr "Këto faqe u ekstraktuan një nga një. Nëse një ilustrim shtrihet në
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "Këto faqe të PDF-së tregojnë tashmë dy faqe përballë krah për krah, prandaj secila mbetet një ekran siç është. Nuk bashkohet asgjë."
+
+msgid "These quizzes stay here until the new ones are saved. Editing is paused until it finishes."
+msgstr "Këto kuize mbeten këtu derisa të ruhen të rejat. Redaktimi është në pauzë derisa të përfundojë."
+
+msgid "These quizzes stay here until the new ones are saved. Yours are left alone. Editing is paused until it finishes."
+msgstr "Këto kuize mbeten këtu derisa të ruhen të rejat. Të tuat nuk preken. Redaktimi është në pauzë derisa të përfundojë."
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Këto faza janë opsionale. Ato nuk varen nga njëra-tjetra — ekzekuto cilëndo prej tyre në çfarëdo rendi pasi të jetë plotësuar tubi kryesor."
@@ -26408,6 +26446,9 @@ msgstr "Zhbëj shkrimin, pastaj kthehu"
 
 msgid "Undo what you typed in a box"
 msgstr "Zhbëj atë që shkrove në një kuti"
+
+msgid "Undo: put question {position} back"
+msgstr "Zhbëj: ktheje pyetjen {position}"
 
 msgid "UNICEF"
 msgstr "UNICEF"
@@ -27880,6 +27921,9 @@ msgstr "Po shkruhet një përmbledhje e librit"
 msgid "Writing a summary of the book…"
 msgstr "Po shkruhet një përmbledhje e librit…"
 
+msgid "Writing again keeps the quizzes you edited. Keep as is accepts these for the book as it is now."
+msgstr "Shkrimi sërish i ruan kuizet që ke ndryshuar. Mbaje siç është i pranon këto për librin siç është tani."
+
 msgid "Writing Easy Read text…"
 msgstr "Po shkruhet teksti Easy Read…"
 
@@ -27895,6 +27939,12 @@ msgstr "Po shkruhet tekst më i thjeshtë"
 msgid "Writing the glossary…"
 msgstr "Po shkruhet glosari…"
 
+msgid "Writing the quizzes again…"
+msgstr "Duke shkruar kuizet sërish…"
+
+msgid "Writing the quizzes…"
+msgstr "Duke shkruar kuizet…"
+
 msgid "Writing…"
 msgstr "Duke shkruar…"
 
@@ -27906,6 +27956,9 @@ msgstr "Shkruar nga AI"
 
 msgid "Written descriptions of every picture, read out by screen readers."
 msgstr "Përshkrime të shkruara për çdo figurë, që lexohen nga lexuesit e ekranit."
+
+msgid "Written from page {range}"
+msgstr "Shkruar nga faqja {range}"
 
 msgid "Written from pages {range}"
 msgstr "Shkruar nga faqet {range}"

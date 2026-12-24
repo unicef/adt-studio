@@ -515,6 +515,10 @@ msgstr "{0, plural, one {Залишилося # запитання} few {Зал�
 msgid "{0, plural, one {# question} other {# questions}}"
 msgstr "{0, plural, one {# запитання} few {# запитання} many {# запитань} other {# запитання}}"
 
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# quiz} other {# quizzes}}"
+msgstr "{0, plural, one {# тест} few {# тести} many {# тестів} other {# тесту}}"
+
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
 msgstr "{0, plural, one {# відповідь} few {# відповіді} many {# відповідей} other {# відповіді}}"
@@ -1406,6 +1410,9 @@ msgstr "{count, plural, one {Замінити вашу правку новим �
 msgid "{count, plural, one {Replace your edit with a new translation?} other {Replace your # edits with new translations?}}"
 msgstr "{count, plural, one {Замінити вашу правку новим перекладом?} few {Замінити ваші # правки новими перекладами?} many {Замінити ваші # правок новими перекладами?} other {Замінити ваші # правки новими перекладами?}}"
 
+msgid "{count, plural, one {The AI writes # new quiz.} other {The AI writes # new quizzes.}}"
+msgstr "{count, plural, one {ШІ напише # новий тест.} few {ШІ напише # нові тести.} many {ШІ напише # нових тестів.} other {ШІ напише # нового тесту.}}"
+
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, =1 {це перша версія, якою ви поділилися} one {ви поділилися # версією} few {ви поділилися # версіями} many {ви поділилися # версіями} other {ви поділилися # версії}}"
 
@@ -1651,6 +1658,12 @@ msgstr "{kept, plural, one {# зображення залишено} few {# зо
 
 msgid "{kept, plural, one {No description for # picture.} other {No descriptions for # pictures.}}"
 msgstr "{kept, plural, one {Немає опису для # зображення.} few {Немає описів для # зображень.} many {Немає описів для # зображень.} other {Немає описів для # зображень.}}"
+
+msgid "{keptCount, plural, one {# quiz, yours or from an older version, stays as it is, and no new quiz is written for its pages.} other {# quizzes, yours or from an older version, stay as they are, and no new quiz is written for their pages.}}"
+msgstr "{keptCount, plural, one {# тест, ваш або зі старішої версії, залишається без змін, і для його сторінок нових тестів не буде.} few {# тести, ваші або зі старішої версії, залишаються без змін, і для їхніх сторінок нових тестів не буде.} many {# тестів, ваших або зі старішої версії, залишаються без змін, і для їхніх сторінок нових тестів не буде.} other {# тесту, ваші або зі старішої версії, залишаються без змін, і для їхніх сторінок нових тестів не буде.}}"
+
+msgid "{keptCount, plural, one {Yours stays as it is, and no new quiz is written for its pages.} other {Your # quizzes stay as they are, and no new quiz is written for their pages.}}"
+msgstr "{keptCount, plural, one {Ваш # тест залишається без змін, і для його сторінок нових тестів не буде.} few {Ваші # тести залишаються без змін, і для їхніх сторінок нових тестів не буде.} many {Ваші # тестів залишаються без змін, і для їхніх сторінок нових тестів не буде.} other {Ваші # тесту залишаються без змін, і для їхніх сторінок нових тестів не буде.}}"
 
 msgid "{label} (unsaved changes)"
 msgstr "{label} (незбережені зміни)"
@@ -2336,9 +2349,6 @@ msgstr "{total, plural, one {# зображення описано} few {# зо�
 
 msgid "{total, plural, one {# picture} other {# pictures}}"
 msgstr "{total, plural, one {# зображення} few {# зображення} many {# зображень} other {# зображення}}"
-
-msgid "{total, plural, one {# question} other {# questions}} · {every, plural, one {one after every page} other {one every # pages}}"
-msgstr "{total, plural, one {# запитання} few {# запитання} many {# запитань} other {# запитання}} · {every, plural, one {один після кожної сторінки} few {один після кожних # сторінок} many {один після кожних # сторінок} other {один після кожних # сторінок}}"
 
 msgid "{total, plural, one {# string} other {# strings}} · {untranslated} untranslated"
 msgstr "{total, plural, one {# рядок} few {# рядки} many {# рядків} other {# рядки}} · неперекладених: {untranslated}"
@@ -4343,8 +4353,8 @@ msgstr "ШІ написав короткий опис кожного зобра�
 msgid "AI wrote these questions from the pages listed under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Saving creates a new version, so you can always go back."
 msgstr "ШІ написав ці запитання за сторінками, перерахованими під кожним. Відредагуйте будь-яке запитання, відповідь чи відгук, змініть правильну відповідь або видаліть запитання. Збереження створює нову версію, тож ви завжди можете повернутися."
 
-msgid "AI wrote these questions from the pages under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Save makes a new version, so you can always go back."
-msgstr "ШІ написав ці запитання за сторінками під кожним. Відредагуйте будь-яке запитання, відповідь чи відгук, змініть правильну відповідь або видаліть запитання. Збереження створює нову версію, тож ви завжди можете повернутися."
+msgid "AI wrote these questions from the pages named beside each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Save makes a new version, so you can always go back."
+msgstr "ШІ написав ці запитання за сторінками, вказаними поруч із кожним. Редагуйте запитання, відповіді чи пояснення, змінюйте правильну відповідь або вилучайте запитання. Збереження створює нову версію, тож завжди можна повернутися."
 
 msgid "AI-powered"
 msgstr "На основі ШІ"
@@ -5135,6 +5145,9 @@ msgstr "Задня обкладинка"
 
 msgid "Back Cover"
 msgstr "Задня обкладинка"
+
+msgid "Back from the version history after that"
+msgstr "Після цього можна повернути з історії версій"
 
 msgid "Back goes to the storyboard's last page; nothing happens when a run ends."
 msgstr "«Назад» веде до останньої сторінки розкадрування; коли запуск завершується, нічого не відбувається."
@@ -10211,6 +10224,9 @@ msgstr "з {pageInText} · {0}"
 msgid "From a single PDF, every edition gains the ways different readers need to reach it."
 msgstr "З одного PDF кожне видання отримує всі формати, яких потребують різні читачі."
 
+msgid "From an older version, kept"
+msgstr "Зі старішої версії, збережено"
+
 msgid "From attached fonts · Body text"
 msgstr "З доданих шрифтів · Основний текст"
 
@@ -10576,9 +10592,6 @@ msgstr "Перейти до сторінки або знайти текст"
 msgid "Go to question"
 msgstr "Перейти до запитання"
 
-msgid "Go to question {position}, after page {after}"
-msgstr "Перейти до запитання {position}, після сторінки {after}"
-
 msgid "Go to Storyboard"
 msgstr "Перейти до етапу «Розкадрування»"
 
@@ -10592,8 +10605,8 @@ msgstr "Перейти до відео, яких немає на сторінц�
 msgid "Goes on {0}"
 msgstr "Розміщується на {0}"
 
-msgid "Gone when you save · back from version history after that"
-msgstr "Зникне після збереження · потім повернеться з історії версій"
+msgid "Gone when you save"
+msgstr "Зникне після збереження"
 
 msgid "Good afternoon"
 msgstr "Добрий день"
@@ -14179,6 +14192,9 @@ msgstr "Вперше тут? Натисніть ?, щоб дізнатися, я
 msgid "New picture"
 msgstr "Нове зображення"
 
+msgid "New quizzes show up here as they are written. Editing is paused until it finishes."
+msgstr "Нові тести з'являються тут у міру написання. Редагування призупинено до завершення."
+
 msgid "New results appear below as they finish."
 msgstr "Нові результати з'являються нижче в міру завершення."
 
@@ -16081,9 +16097,9 @@ msgstr "Відкрийте «Результати»: тут усі додатк�
 msgid "Open page"
 msgstr "Відкрити сторінку"
 
-#. placeholder {0}: after ?? "?"
-#. placeholder {0}: ctx.pageNumbers.get(pageId) ?? "?"
 #. placeholder {0}: first.pageNumber
+#. placeholder {0}: firstEmpty.pageNumber
+#. placeholder {0}: firstPruned.pageNumber
 msgid "Open page {0}"
 msgstr "Відкрити сторінку {0}"
 
@@ -18438,8 +18454,14 @@ msgstr "З{0}"
 msgid "Q{position}"
 msgstr "З{position}"
 
+msgid "Q{position} is shown after this page"
+msgstr "З{position} показується після цієї сторінки"
+
 msgid "Q{position} removed"
 msgstr "З{position} вилучено"
+
+msgid "Q{position} was written from this page"
+msgstr "З{position} написано за цією сторінкою"
 
 msgid "Quality"
 msgstr "Якість"
@@ -21187,6 +21209,10 @@ msgstr "Переглянути або змінити інструкції для
 msgid "See page {0}"
 msgstr "Переглянути сторінку {0}"
 
+#. placeholder {0}: page.pageNumber
+msgid "See page {0} larger"
+msgstr "Переглянути сторінку {0} більшою"
+
 msgid "See pages"
 msgstr "Переглянути сторінки"
 
@@ -21866,6 +21892,10 @@ msgstr "Показати лише сторінки для перевірки"
 msgid "Show only the terms you added manually"
 msgstr "Показати лише терміни, які ви додали вручну"
 
+#. placeholder {0}: source.pageNumber
+msgid "Show page {0}"
+msgstr "Показати сторінку {0}"
+
 msgid "Show page {page} larger"
 msgstr "Збільшити сторінку {page}"
 
@@ -21981,10 +22011,6 @@ msgstr "Показано: {0}"
 
 msgid "Shown across the library and in the exported book."
 msgstr "Показується в бібліотеці й в експортованій книзі."
-
-#. placeholder {0}: after ?? "?"
-msgid "Shown after page {0}"
-msgstr "Показується після сторінки {0}"
 
 msgid "Shown after page {afterNumber}"
 msgstr "Показується після сторінки {afterNumber}"
@@ -23916,6 +23942,9 @@ msgstr "Панель книги суцільна; панель додатків 
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "Книга змінилася після перевірки. Перевірте її історію ще раз і перегляньте версії, яких це стосується, перш ніж підтверджувати відновлення."
 
+msgid "The book changed after these quizzes were written"
+msgstr "Книга змінилася після написання цих тестів"
+
 msgid "The book changed after these words were found"
 msgstr "Книга змінилася після пошуку цих слів"
 
@@ -24474,6 +24503,9 @@ msgstr "Сторінка посилається на файл поза архі�
 
 msgid "The page templates Storyboard fills in."
 msgstr "Шаблони сторінок, які заповнює «Розкадрування»."
+
+msgid "The page this quiz is shown after isn't in the book any more."
+msgstr "Сторінки, після якої показується цей тест, у книзі вже немає."
 
 msgid "The page uses a custom stylesheet instead of the bundled styles."
 msgstr "Сторінка використовує власну таблицю стилів замість вбудованих стилів."
@@ -25085,6 +25117,12 @@ msgstr "Ці сторінки видобуто по одній. Якщо ілю�
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "На цих сторінках PDF уже видно дві сторінки розвороту поруч, тож кожна з них залишається одним екраном як є. Нічого не об'єднується."
+
+msgid "These quizzes stay here until the new ones are saved. Editing is paused until it finishes."
+msgstr "Ці тести залишаються тут, доки не збережуться нові. Редагування призупинено до завершення."
+
+msgid "These quizzes stay here until the new ones are saved. Yours are left alone. Editing is paused until it finishes."
+msgstr "Ці тести залишаються тут, доки не збережуться нові. Ваші не змінюються. Редагування призупинено до завершення."
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Ці етапи необов'язкові. Вони не залежать один від одного — запускайте будь-які з них у довільному порядку, щойно завершиться основний конвеєр."
@@ -26407,6 +26445,9 @@ msgstr "Скасувати введене, потім повернутися"
 
 msgid "Undo what you typed in a box"
 msgstr "Скасувати те, що ви ввели в полі"
+
+msgid "Undo: put question {position} back"
+msgstr "Скасувати: повернути запитання {position}"
 
 msgid "UNICEF"
 msgstr "ЮНІСЕФ"
@@ -27879,6 +27920,9 @@ msgstr "Пишемо короткий виклад книги"
 msgid "Writing a summary of the book…"
 msgstr "Пишемо короткий виклад книги…"
 
+msgid "Writing again keeps the quizzes you edited. Keep as is accepts these for the book as it is now."
+msgstr "Повторне написання зберігає відредаговані вами тести. «Залишити як є» приймає ці тести для книги, якою вона є зараз."
+
 msgid "Writing Easy Read text…"
 msgstr "Пишемо текст для легкого читання…"
 
@@ -27894,6 +27938,12 @@ msgstr "Написання простішого тексту"
 msgid "Writing the glossary…"
 msgstr "Пишемо глосарій…"
 
+msgid "Writing the quizzes again…"
+msgstr "Повторне написання тестів…"
+
+msgid "Writing the quizzes…"
+msgstr "Написання тестів…"
+
 msgid "Writing…"
 msgstr "Написання…"
 
@@ -27905,6 +27955,9 @@ msgstr "Написано ШІ"
 
 msgid "Written descriptions of every picture, read out by screen readers."
 msgstr "Письмові описи кожного зображення, які озвучують зчитувачі екрана."
+
+msgid "Written from page {range}"
+msgstr "Написано за сторінкою {range}"
 
 msgid "Written from pages {range}"
 msgstr "Написано зі сторінок {range}"
