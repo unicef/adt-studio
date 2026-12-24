@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural, select } from "@lingui/core/macro"
-import { ChevronDown, Layers, Library, Settings, ShieldAlert, SlidersHorizontal, Terminal, MessagesSquare } from "lucide-react"
+import { ChevronDown, Layers, Library, Scissors, Settings, ShieldAlert, SlidersHorizontal, Terminal, MessagesSquare } from "lucide-react"
 import { BookCover } from "@/components/app/BookCover"
 import { Kbd, MOD_KEY } from "@/components/app/ui/Kbd"
 import { deriveCover } from "@/components/app/data"
@@ -19,6 +19,8 @@ import { useBooks } from "@/hooks/use-books"
 import { cn } from "@/lib/utils"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 import { usePipelineDebug } from "@/components/app/screens/pipeline/debug/debugDock"
+import { openPartsWindow } from "@/components/app/screens/pipeline/parts/partsWindow"
+import { usePartsMark } from "@/components/app/screens/pipeline/parts/usePartsMark"
 import { useBarSettings } from "../PipelineChrome"
 import { rememberCoverUrl } from "@/components/app/ui/warmChromeImages"
 
@@ -59,6 +61,7 @@ export function BookMenu({ label }: { label: string }) {
   const waiting = useFeedbackBadge(label).unresolvedCount
   const waitingText = waiting === 0 ? null : waiting === 1 ? t`1 comment waiting for you` : t`${waiting} comments waiting for you`
   const marks = [rejectedText, waitingText].filter(Boolean).join(". ")
+  const parts = usePartsMark(label)
   const inMenu = screenSettings && screenSettings.label !== t`Storyboard settings`
   const coverSrc = book ? deriveCover(book).src : undefined
   useEffect(() => {
@@ -76,6 +79,7 @@ export function BookMenu({ label }: { label: string }) {
       <PopoverTrigger asChild>
         <button
           type="button"
+          data-book-menu=""
           style={NO_DRAG_REGION}
           title={marks ? `${title}. ${marks}` : title}
           aria-label={marks ? `${t`Book menu: ${title}`}. ${marks}` : t`Book menu: ${title}`}
@@ -136,6 +140,22 @@ export function BookMenu({ label }: { label: string }) {
             </button>
           )}
           {(rejectedText || waitingText) && <div className="my-1 h-px bg-border" />}
+          {parts.hasWindow && (
+            <>
+              <button type="button" className={itemClassName} onClick={pick(() => openPartsWindow(label))}>
+                <Scissors className="size-3.5 text-muted-foreground" />
+                <Trans>Split & merge</Trans>
+                {!parts.complete && parts.total > 0 && (
+                  <span className="ml-auto text-[12px] text-muted-foreground tabular-nums">
+                    <Trans>
+                      {parts.merged} of {parts.total}
+                    </Trans>
+                  </span>
+                )}
+              </button>
+              <div className="my-1 h-px bg-border" />
+            </>
+          )}
           {inMenu && screenSettings && (
             <>
               <button type="button" className={cn(itemClassName, "font-medium")} onClick={pick(screenSettings.onOpen)}>

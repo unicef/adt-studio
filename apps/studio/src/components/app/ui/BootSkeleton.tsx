@@ -284,7 +284,7 @@ function BootChrome({ label, children }: { label: string; children: React.ReactN
   const bookRun = useBookRunStatus(label)
   return (
     <BookRunProvider value={bookRun}>
-      <PipelineChrome label={label}>{children}</PipelineChrome>
+      <PipelineChrome label={label} boot>{children}</PipelineChrome>
     </BookRunProvider>
   )
 }

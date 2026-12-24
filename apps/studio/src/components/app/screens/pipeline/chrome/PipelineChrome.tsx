@@ -18,6 +18,7 @@ import { WorkspaceTopBar } from "./WorkspaceTopBar"
 import { BarLocation, type BarLocationData } from "./bar/BarLocation"
 import { ExportWatcherProvider, useExportWatcherSetup } from "@/hooks/use-export-watcher"
 import { BookSettingsHost } from "@/components/app/screens/pipeline/book-settings/BookSettingsDialog"
+import { PartsWindowHost } from "@/components/app/screens/pipeline/parts/PartsWindow"
 import { PreviewHost } from "@/components/app/screens/pipeline/preview/surfaces/PreviewHost"
 
 export interface TopBarTone {
@@ -175,7 +176,8 @@ function PersistentDock({ label, section }: { label: string; section: string | u
   )
 }
 
-export function PipelineChrome({ label, children }: { label: string; children: ReactNode }) {
+/** `boot`: the chrome drawn while the book is still loading. It is replaced by the loaded one, so it opens no window. */
+export function PipelineChrome({ label, boot = false, children }: { label: string; boot?: boolean; children: ReactNode }) {
   const [left, setLeft] = useState<HTMLElement | null>(null)
   const [center, setCenter] = useState<HTMLElement | null>(null)
   const [right, setRight] = useState<HTMLElement | null>(null)
@@ -206,6 +208,7 @@ export function PipelineChrome({ label, children }: { label: string; children: R
         <PersistentDock label={label} section={section} />
         <PreviewHost label={label} />
         <BookSettingsHost label={label} />
+        {!boot && <PartsWindowHost key={label} label={label} />}
       </div>
     </ExportWatcherProvider>
     </ChromeContext.Provider>

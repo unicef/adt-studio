@@ -18,6 +18,7 @@ import { closePreviewSurface, useOpenPreviewTarget } from "@/components/app/scre
 import { useAllPagesPruned } from "@/hooks/use-all-pages-pruned"
 import { ExportLauncher } from "@/components/app/screens/pipeline/export/surfaces/ExportLauncher"
 import { ExportProgressRing } from "@/components/app/screens/pipeline/export/surfaces/ExportProgressRing"
+import { PartsMark } from "@/components/app/screens/pipeline/parts/PartsMark"
 import { previewSectionId } from "@/components/app/screens/pipeline/shared/previewTarget"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { useStoryboardStaleness } from "@/components/app/screens/pipeline/runs/useStoryboardStaleness"
@@ -87,6 +88,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
           <KeptImage src={logoSrc} alt="" className="size-6 rounded-[7px] shadow-[0_2px_6px_rgba(43,127,255,0.35)]" />
         </Link>
         <BookMenu label={label} />
+        <PartsMark label={label} exportReady={previewReady} waitText={waitText} />
       </div>
 
       {/* The location column has a fixed width, so a stage name of another length never moves the columns beside it. */}

@@ -1692,6 +1692,9 @@ msgstr "Зображень: {matching} із {0}"
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {Об'єднано сторінок: 0 із {total}} one {Об'єднано сторінок: # із {total}} few {Об'єднано сторінок: # із {total}} many {Об'єднано сторінок: # із {total}} other {Об'єднано сторінок: # із {total}}}"
 
+msgid "{merged} of {total} merged"
+msgstr "Об'єднано {merged} із {total}"
+
 msgid "{merged} of {total} parts merged back"
 msgstr "Об'єднано частин: {merged} із {total}"
 
@@ -4336,6 +4339,7 @@ msgid "All"
 msgstr "Усі"
 
 #. placeholder {0}: status.pageCount
+#. placeholder {0}: status?.pageCount ?? 0
 msgid "All {0} pages merged in"
 msgstr "Об'єднано всі сторінки: {0}"
 
@@ -8063,6 +8067,9 @@ msgstr "Відмінності"
 msgid "Diff against fallback"
 msgstr "Відмінності від типового промпту"
 
+msgid "Different settings in:"
+msgstr "Інші налаштування в:"
+
 msgid "Different texts share this ID. The first text in reading order is used. Give different content distinct IDs in the source."
 msgstr "Різні тексти мають цей самий ID. Використовується перший текст за порядком читання. Призначте різному вмісту окремі ID у джерелі."
 
@@ -8779,6 +8786,9 @@ msgstr "Редагування призупинено, доки не буде г
 
 msgid "Editing is paused while this stage runs."
 msgstr "Редагування призупинено, поки виконується цей етап."
+
+msgid "Editing language"
+msgstr "Мова редагування"
 
 msgid "Editing Language"
 msgstr "Мова редагування"
@@ -11335,7 +11345,9 @@ msgid "Imported HTML already provides this stage's output. Open it to learn more
 msgstr "Імпортований HTML уже містить результат цього етапу. Відкрийте етап, щоб дізнатися більше."
 
 #. placeholder {0}: partInfo.range.startPage
+#. placeholder {0}: range.startPage
 #. placeholder {1}: partInfo.range.endPage
+#. placeholder {1}: range.endPage
 msgid "Imported part · pages {0}–{1}"
 msgstr "Імпортована частина · сторінки {0}–{1}"
 
@@ -16929,6 +16941,11 @@ msgstr "частина"
 msgid "Part"
 msgstr "Частина"
 
+#. placeholder {0}: range.startPage
+#. placeholder {1}: range.endPage
+msgid "Part · pages {0}–{1}"
+msgstr "Частина · сторінки {0}–{1}"
+
 #. placeholder {0}: planStart.index + 1
 msgid "Part {0}"
 msgstr "Частина {0}"
@@ -20896,6 +20913,7 @@ msgstr "Вибране зображення"
 msgid "Selected item"
 msgstr "Вибраний елемент"
 
+#. placeholder {0}: fmtRange(range)
 #. placeholder {0}: fmtRange(w)
 msgid "Selected pages {0}."
 msgstr "Вибрано сторінки {0}."
@@ -23500,6 +23518,9 @@ msgstr "Мова книги залишається тією, яку знайде
 msgid "The book stays in its own language, so nothing is translated."
 msgstr "Мова книги не змінюється, тож нічого не перекладається."
 
+msgid "The book summary couldn't be regenerated. Try again."
+msgstr "Не вдалося згенерувати короткий виклад книги знову. Спробуйте ще раз."
+
 msgid "The book summary covers the whole book — regenerate it on the assembled book once you've merged your last part."
 msgstr "Короткий виклад охоплює всю книгу — згенеруйте його знову на зібраній книзі, коли об'єднаєте останню частину."
 
@@ -25037,6 +25058,12 @@ msgstr "Ця частина приєднується до останньої ч�
 
 msgid "This part joins the last part of the page before. Two pages change, so Undo is not offered; you can split it again afterwards."
 msgstr "Ця частина приєднується до останньої частини попередньої сторінки. Змінюються дві сторінки, тому «Скасувати» недоступне; потім її можна розділити знову."
+
+msgid "This part was extracted from a different PDF, spread mode, or schema version than the target book. Page ids do not line up, so it cannot be merged."
+msgstr "Цю частину видобуто з іншого PDF, з іншим режимом розворотів або іншою версією схеми, ніж у цільовій книзі. Ідентифікатори сторінок не збігаються, тому її не можна об'єднати."
+
+msgid "This part was processed with different prompts, models, or editing language than the target book. Pages still align, but their generated structure may differ."
+msgstr "Цю частину оброблено з іншими промптами, моделями або мовою редагування, ніж у цільовій книзі. Сторінки все ще збігаються, але їхня згенерована структура може відрізнятися."
 
 msgid "This part's extraction settings no longer match the book it was split from, so it could not be merged back. Nothing was changed. Restore the part's spread, figure extraction and watermark settings, then retry."
 msgstr "Налаштування видобування цієї частини більше не збігаються з налаштуваннями книги, від якої її відокремлено, тому об'єднати її назад не вдалося. Нічого не змінено. Відновіть налаштування розворотів, видобування рисунків і водяних знаків для цієї частини, а потім повторіть спробу."
