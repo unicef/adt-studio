@@ -8885,6 +8885,9 @@ msgstr "Aktivizo normalizimin e tekstit"
 msgid "End"
 msgstr "Fundi"
 
+msgid "End of “{word}”"
+msgstr "Fundi i “{word}”"
+
 msgid "End of book"
 msgstr "Fundi i librit"
 
@@ -22341,6 +22344,9 @@ msgstr "Fillo një <0>libër të ri</0> nga një PDF burimor — ADT Studio krij
 
 msgid "Start a reviewer session"
 msgstr "Fillo një sesion rishikimi"
+
+msgid "Start of “{word}”"
+msgstr "Fillimi i “{word}”"
 
 msgid "Start of an equal-split window"
 msgstr "Fillimi i një dritareje me ndarje të barabartë"

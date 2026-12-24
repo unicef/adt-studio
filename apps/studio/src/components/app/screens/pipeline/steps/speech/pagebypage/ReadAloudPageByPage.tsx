@@ -522,7 +522,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
                     timestamps={timing}
                     onSave={(words, duration, guard) => onSaveTimestamps(timingFor, words, duration, guard)}
                     isSaving={busy.savingTimestamps === timingFor}
-                    columns={4}
+                    columns={2}
                     accent={plugin.hex}
                     disabled={ability.locked}
                     defaultExpanded

@@ -8884,6 +8884,9 @@ msgstr "Увімкнути нормалізацію тексту"
 msgid "End"
 msgstr "Кінець"
 
+msgid "End of “{word}”"
+msgstr "Кінець «{word}»"
+
 msgid "End of book"
 msgstr "Кінець книги"
 
@@ -22340,6 +22343,9 @@ msgstr "Почніть <0>нову книгу</0> з оригінального 
 
 msgid "Start a reviewer session"
 msgstr "Почніть сеанс рецензента"
+
+msgid "Start of “{word}”"
+msgstr "Початок «{word}»"
 
 msgid "Start of an equal-split window"
 msgstr "Початок одного з рівних діапазонів"

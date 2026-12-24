@@ -8883,6 +8883,9 @@ msgstr "Ativar a normalização de texto"
 msgid "End"
 msgstr "Fim"
 
+msgid "End of “{word}”"
+msgstr "Fim de “{word}”"
+
 msgid "End of book"
 msgstr "Fim do livro"
 
@@ -22339,6 +22342,9 @@ msgstr "Inicie um <0>novo livro</0> a partir de um PDF de origem — o ADT Studi
 
 msgid "Start a reviewer session"
 msgstr "Iniciar uma sessão de revisor"
+
+msgid "Start of “{word}”"
+msgstr "Início de “{word}”"
 
 msgid "Start of an equal-split window"
 msgstr "Início de uma janela de divisão igual"

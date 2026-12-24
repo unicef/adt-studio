@@ -14,6 +14,7 @@ function TimecodeInput({
   min = 0,
   max = Number.POSITIVE_INFINITY,
   title,
+  label,
   className,
 }: {
   value: number;
@@ -21,6 +22,7 @@ function TimecodeInput({
   min?: number;
   max?: number;
   title?: string;
+  label?: string;
   className?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -85,6 +87,7 @@ function TimecodeInput({
           }
         }}
         title={title}
+        aria-label={label}
         className={cn(className, flash && "!text-red-500 !border-red-500/60")}
       />
       <span className="inline-flex flex-col -ml-0.5 shrink-0">
@@ -282,6 +285,7 @@ export function WordTimestampViewer({
                 <div key={colIdx} className={cn(colIdx > 0 && "border-l")}>
                   {chunk.map((w, rowIdx) => {
                     const globalIdx = colIdx * rowCount + rowIdx;
+                    const word = w.word;
                     const prevEnd =
                       globalIdx > 0 ? words[globalIdx - 1].end : 0;
                     const nextStart =
@@ -305,6 +309,7 @@ export function WordTimestampViewer({
                           min={prevEnd}
                           max={w.end}
                           title={t`Start`}
+                          label={t`Start of “${word}”`}
                           className={inputClass}
                         />
                         <TimecodeInput
@@ -313,6 +318,7 @@ export function WordTimestampViewer({
                           min={w.start}
                           max={nextStart}
                           title={t`End`}
+                          label={t`End of “${word}”`}
                           className={inputClass}
                         />
                       </div>
