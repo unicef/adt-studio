@@ -13,7 +13,10 @@ export interface ClipError {
   message: string
 }
 
-const errorKey = (slot: VoiceSlot, textId: string) => `${slot}:${textId}`
+/** Where an action was started. The person can switch language while it runs, and a clip has the same id in all of them. */
+export interface Started {
+  scope: string
+}
 
 /**
  * Per-clip audio actions for one language and narrator voice: create, upload a
@@ -31,22 +34,25 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
   const { apiKey, geminiKey, elevenLabsKey, azureKey, azureRegion } = useApiKey()
   const [errors, setErrors] = useState<Record<string, ClipError>>({})
 
-  const clearError = useCallback(
-    (textId: string) =>
+  const scope = `${language}\n${slot}`
+  const started = useCallback(
+    (textId: string): Started => {
       setErrors((prev) => {
-        const key = errorKey(slot, textId)
+        const key = `${scope}\n${textId}`
         if (!(key in prev)) return prev
         const next = { ...prev }
         delete next[key]
         return next
-      }),
-    [slot],
+      })
+      return { scope }
+    },
+    [scope],
   )
 
   const recordError = useCallback(
-    (textId: string, kind: ClipErrorKind, error: unknown) =>
-      setErrors((prev) => ({ ...prev, [errorKey(slot, textId)]: { kind, message: error instanceof Error ? error.message : String(error) } })),
-    [slot],
+    (from: Started | undefined, textId: string, kind: ClipErrorKind, error: unknown) =>
+      setErrors((prev) => ({ ...prev, [`${from?.scope ?? scope}\n${textId}`]: { kind, message: error instanceof Error ? error.message : String(error) } })),
+    [scope],
   )
 
   const timestamps = useQuery({
@@ -68,19 +74,19 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ["books", label, "tts"] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] }),
-        queryClient.invalidateQueries({ queryKey: ["books", label, "tts-timestamps", language] }),
+        queryClient.invalidateQueries({ queryKey: ["books", label, "tts-timestamps"] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"] }),
       ]),
-    [queryClient, label, language],
+    [queryClient, label],
   )
 
   const invalidateTimestamps = useCallback(
     () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["books", label, "tts-timestamps", language] }),
+        queryClient.invalidateQueries({ queryKey: ["books", label, "tts-timestamps"] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] }),
       ]),
-    [queryClient, label, language],
+    [queryClient, label],
   )
 
   const generate = useMutation({
@@ -91,9 +97,9 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
         azure: azureKey && azureRegion ? { key: azureKey, region: azureRegion } : undefined,
         elevenLabsApiKey: elevenLabsKey || undefined,
       }),
-    onMutate: clearError,
+    onMutate: started,
     onSuccess: invalidateAudio,
-    onError: (error, textId) => recordError(textId, "generate", error),
+    onError: (error, textId, from) => recordError(from, textId, "generate", error),
   })
 
   const upload = useMutation({
@@ -112,16 +118,16 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
         contentHash: baseline.contentHash,
       })
     },
-    onMutate: ({ textId }) => clearError(textId),
+    onMutate: ({ textId }) => started(textId),
     onSuccess: invalidateAudio,
-    onError: (error, { textId }) => recordError(textId, "upload", error),
+    onError: (error, { textId }, from) => recordError(from, textId, "upload", error),
   })
 
   const transcribe = useMutation({
     mutationFn: (textId: string) => api.transcribeOne(label, textId, language, slot, apiKey),
-    onMutate: clearError,
+    onMutate: started,
     onSuccess: invalidateTimestamps,
-    onError: (error, textId) => recordError(textId, "transcribe", error),
+    onError: (error, textId, from) => recordError(from, textId, "transcribe", error),
   })
 
   // `guard` is the timing's version and audio identity as the Word timing editor opened it (WordTimestampViewer): the
@@ -129,9 +135,9 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
   const saveTimestamps = useMutation({
     mutationFn: ({ textId, words, duration, guard }: { textId: string; words: WordTimestamp[]; duration: number; guard: WordTimestampEditGuard }) =>
       api.saveWordTimestamps(label, language, textId, { ...guard, words, duration, voiceSlot: slot }),
-    onMutate: ({ textId }) => clearError(textId),
+    onMutate: ({ textId }) => started(textId),
     onSuccess: invalidateTimestamps,
-    onError: (error, { textId }) => recordError(textId, "timing", error),
+    onError: (error, { textId }, from) => recordError(from, textId, "timing", error),
   })
 
   const transcribeAll = useMutation({
@@ -144,12 +150,21 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
     onSuccess: invalidateAudio,
   })
 
-  const errorFor = useCallback((textId: string) => errors[errorKey(slot, textId)], [errors, slot])
+  const errorFor = useCallback((textId: string) => errors[`${scope}\n${textId}`], [errors, scope])
+
+  // What is being done to a clip of this language and voice.
+  const here = (action: { isPending: boolean; context: Started | undefined }) => action.isPending && action.context?.scope === scope
+  const generating = here(generate) ? generate.variables : undefined
+  const uploading = here(upload) ? upload.variables?.textId : undefined
+  const transcribing = here(transcribe) ? transcribe.variables : undefined
+  const savingTimestamps = here(saveTimestamps) ? saveTimestamps.variables?.textId : undefined
+  const busy = useMemo(() => ({ generating, uploading, transcribing, savingTimestamps }), [generating, uploading, transcribing, savingTimestamps])
 
   return {
     timestampsById,
     timingFailed: timestamps.data?.failed,
     errorFor,
+    busy,
     generate,
     upload,
     transcribe,

@@ -135,21 +135,7 @@ export function SpeechStep(props: StepProps) {
     [providers, language, slot, locked, lockReason, t],
   )
 
-  const busy = useMemo(
-    () => ({
-      generating: audio.generate.isPending ? audio.generate.variables : undefined,
-      uploading: audio.upload.isPending ? audio.upload.variables?.textId : undefined,
-      transcribing: audio.transcribe.isPending ? audio.transcribe.variables : undefined,
-      savingTimestamps: audio.saveTimestamps.isPending ? audio.saveTimestamps.variables?.textId : undefined,
-    }),
-    [
-      audio.generate.isPending, audio.generate.variables,
-      audio.upload.isPending, audio.upload.variables,
-      audio.transcribe.isPending, audio.transcribe.variables,
-      audio.saveTimestamps.isPending, audio.saveTimestamps.variables,
-    ],
-  )
-
+  const { busy } = audio
   const uploadOne = audio.upload.mutate
   const saveTimestampsOne = audio.saveTimestamps.mutateAsync
   const handleUpload = useCallback((textId: string, file: File) => uploadOne({ textId, file }), [uploadOne])

@@ -15,16 +15,13 @@ export function useTranslationSaveSource(save: TranslationSave): SaveSource {
     }
   }, [save.rows])
   const saving = [...save.rows.values()].some((row) => row.state === "saving")
-  const failedId = [...save.rows.entries()].find(([, row]) => row.state === "failed" && !row.conflict)?.[0] ?? null
-  const { undo, retry } = save
+  const { undo, failedAnywhere } = save
   const lastChange = useMemo(
     () => (lastSaved && save.rows.get(lastSaved.id)?.state === "saved" ? { at: lastSaved.at, kind: "saved" as const, undo: () => undo(lastSaved.id) } : null),
     [lastSaved, save.rows, undo],
   )
   return useMemo(
-    () => ({ saving, saveError: save.error, lastChange, retry: failedId ? () => retry(failedId) : undefined }),
-    [saving, save.error, lastChange, failedId, retry],
+    () => ({ saving, saveError: save.error ?? failedAnywhere?.error ?? null, lastChange, retry: failedAnywhere?.retry }),
+    [saving, save.error, lastChange, failedAnywhere],
   )
 }
-
-/** The pane for one text (A): book text, translation, the review's suggestion, other languages, its neighbours. */
