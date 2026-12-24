@@ -7,6 +7,8 @@ import type { OutputStatus } from "@adt/types"
 import type { PageDetail } from "@/api/client"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useOptionalStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
+import { needsAttention } from "@/components/pipeline/components/output-review/review-plan"
+import { useOutputs } from "@/hooks/use-outputs"
 import { pageQueryOptions } from "@/hooks/use-pages"
 import type { StepProps } from "../../shared/types"
 import type { StageSurface } from "../../shared/useStageSurface"
@@ -52,13 +54,35 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
   const running = useOptionalStageActivity("captions")?.isActive ?? false
 
   const pageIds = useMemo(() => new Set(pages.map((page) => page.pageId)), [pages])
-  const hasRow = useCallback((output: OutputStatus) => homeOf(output, pageIds) !== null, [pageIds])
+  // A decorative picture has nothing to describe, so it never asks for anything and Update leaves it alone. The review
+  // doesn't say which ones are decorative: their pages do. Until such a page is in, its pictures wait.
+  const catalog = useOutputs(label).data?.outputs
+  const withDecorative = useMemo(() => {
+    const some = new Set(pages.filter((page) => page.decorativeCount > 0).map((page) => page.pageId))
+    const wanted = new Set<string>()
+    for (const output of catalog ?? []) {
+      const home = output.identity.kind === "caption" && needsAttention(output) ? homeOf(output, pageIds) : null
+      if (home && some.has(home)) wanted.add(home)
+    }
+    return wanted
+  }, [catalog, pages, pageIds])
+  const details = usePageDetails(label, pages, open, withDecorative)
+  const hasRow = useCallback(
+    (output: OutputStatus) => {
+      const home = homeOf(output, pageIds)
+      if (home === null) return false
+      if (!needsAttention(output)) return true
+      const detail = details.get(home)
+      if (!detail) return !withDecorative.has(home)
+      return !detail.imageCaptioning?.captions.some((entry) => entry.imageId === output.identity.id && entry.decorative === true)
+    },
+    [pageIds, details, withDecorative],
+  )
   const review = useStageReview(label, "captions", { shows: hasRow })
   const { byKey, isWriting } = review
   const texts = useTextCatalog(label).data?.entries
   const textOf = useMemo(() => new Map((texts ?? []).map((entry) => [entry.id, entry.text])), [texts])
 
-  const details = usePageDetails(label, pages, open)
   // A run that stopped marks every page without descriptions; the review knows which of them have no picture to describe.
   const listAnyway = useCallback((pageId: string) => !review.ready && isFailed(pageId), [review.ready, isFailed])
   const book = useMemo(() => bookPictures(pages, byKey.values(), details, listAnyway), [pages, byKey, details, listAnyway])

@@ -47,6 +47,7 @@ export function NeedYou({
   onPick,
   review,
   copy,
+  unfinished,
 }: {
   label: string
   stage: StageName
@@ -55,6 +56,8 @@ export function NeedYou({
   onPick: (key: string) => void
   review: StageReview
   copy: NeedYouCopy
+  /** The last run failed or stopped: the notice at the top says so, and an empty list doesn't mean all is well. */
+  unfinished: boolean
 }) {
   const { t } = useLingui()
   const listId = useId()
@@ -80,7 +83,8 @@ export function NeedYou({
     </p>
   )
 
-  if (rows.length === 0 && !updating)
+  if (rows.length === 0 && !updating) {
+    if (unfinished) return error ? <Shell>{error}</Shell> : null
     return (
       <Shell>
         <div role="status" className="flex h-[52px] items-center gap-2 text-[15px] font-semibold text-foreground">
@@ -90,6 +94,7 @@ export function NeedYou({
         {error}
       </Shell>
     )
+  }
 
   const note = updating
     ? edits > 0

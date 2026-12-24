@@ -6,7 +6,7 @@ import type { StageReview } from "../review/useStageReview"
 import type { BookPageDef, BookPageGroup, PageItem } from "./BookPageScreen"
 import type { BuiltPageProps } from "./BuiltPage"
 
-const state = vi.hoisted(() => ({ built: null as unknown, run: null as unknown }))
+const state = vi.hoisted(() => ({ built: null as unknown, run: null as unknown, outcome: null as unknown }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: (count: number, forms: { one: string; other: string }) => (count === 1 ? forms.one : forms.other).replace("#", String(count)) }))
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -24,11 +24,13 @@ vi.mock("../pagebypage/useRoomy", () => ({ useRoomy: () => true }))
 vi.mock("@/components/app/screens/pipeline/shared/workspacePrefs", () => ({ useDockMinimized: () => [false] }))
 vi.mock("@/components/app/screens/pipeline/runs/useRunActivity", () => ({ useStageActivity: () => ({ isActive: false }) }))
 vi.mock("@/hooks/use-outputs", () => ({ useOutputSummary: () => ({ isSuccess: false }) }))
+vi.mock("@/components/app/screens/pipeline/outcome/useStageOutcome", () => ({ useStageOutcome: () => ({ outcome: state.outcome }) }))
 const { BookPageScreen } = await import("./BookPageScreen")
 
 beforeEach(() => {
   vi.stubGlobal("CSS", { escape: (value: string) => value })
   localStorage.clear()
+  state.outcome = null
   Element.prototype.scrollIntoView = () => {}
 })
 afterEach(cleanup)
@@ -45,7 +47,7 @@ const def = (more: Partial<BookPageDef<string>> = {}): BookPageDef<string> => ({
   ...more,
 })
 const show = (more?: Partial<BookPageDef<string>>) => {
-  const ui = (now?: Partial<BookPageDef<string>>) => <BookPageScreen stepProps={{ label: "book" } as never} def={def(now)} />
+  const ui = (now?: Partial<BookPageDef<string>>) => <BookPageScreen stepProps={{ label: "book", plugin: { slug: "translate" }, pages: [] } as never} def={def(now)} />
   const view = render(ui(more))
   return (now?: Partial<BookPageDef<string>>) => view.rerender(ui(now))
 }
@@ -130,4 +132,17 @@ it("frames every picture, and can show something else in the page's place", () =
   expect(screen.queryByRole("region", { name: "What needs you" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "larger pg1 b" }))
   expect(selected()).toBe("row a")
+})
+
+it("doesn't say nothing is left while the last run failed or stopped", () => {
+  const settled = { needs: [page(1, [item("a")])], review: review({ plan: { update: [], keep: [], replace: [] }, updates: 0 }) }
+  for (const kind of ["partial", "failed", "stopped"]) {
+    state.outcome = { kind }
+    show(settled)
+    expect(screen.queryByText("Nothing left to check"), kind).toBeNull()
+    cleanup()
+  }
+  state.outcome = { kind: "warning" }
+  show(settled)
+  expect(screen.getByRole("status").textContent).toBe("Nothing left to check")
 })

@@ -14,6 +14,8 @@ import { usePageLink } from "../pagebypage/pageLink"
 import { useRoomy } from "../pagebypage/useRoomy"
 import type { StageReview } from "../review/useStageReview"
 import { BuiltPage, type FrameBadge, type FrameTone } from "./BuiltPage"
+import type { OutcomeKind } from "@/components/app/screens/pipeline/outcome/outcome"
+import { useStageOutcome } from "@/components/app/screens/pipeline/outcome/useStageOutcome"
 import { NeedYou, type NeedYouCopy, type NeedYouRow } from "./NeedYou"
 import { PageWordList, type WordListPage } from "./PageWordList"
 
@@ -79,6 +81,8 @@ export interface BookPageDef<T extends string> {
   extra?: ReactNode
 }
 
+const UNFINISHED: ReadonlySet<OutcomeKind> = new Set<OutcomeKind>(["failed", "busy", "partial", "stopped"])
+
 interface Selection {
   scope: string
   page: string | null
@@ -95,6 +99,8 @@ interface Selection {
 export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps: StepProps; def: BookPageDef<T> }) {
   const { t } = useLingui()
   const { label } = stepProps
+  const { outcome } = useStageOutcome({ label, slug: stepProps.plugin.slug, pages: stepProps.pages, hasOutput: true, silent: true })
+  const unfinished = !!outcome && UNFINISHED.has(outcome.kind)
   const { groups, needs, scope } = def
   const [dockMinimized] = useDockMinimized()
   const speechRunning = useStageActivity("speech").isActive
@@ -229,7 +235,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
               ) : (
                 <div className="mx-2 mb-3 flex min-h-40 shrink items-center justify-center rounded-lg border border-dashed px-8 text-center text-[13.5px] text-balance text-muted-foreground">{group ? def.noPage : null}</div>
               )}
-              {def.review.ready && <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.review} copy={def.copy} />}
+              {def.review.ready && <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.review} copy={def.copy} unfinished={unfinished} />}
             </>
           )}
         </div>

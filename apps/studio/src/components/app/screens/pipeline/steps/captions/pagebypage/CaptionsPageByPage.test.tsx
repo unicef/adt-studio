@@ -59,7 +59,7 @@ const setup = (failed: string[] = []) => {
   return client
 }
 
-it("lists every picture, also of pages that no run has described, and agrees with Update", () => {
+it("lists every picture, also of pages that no run has described, and agrees with Update", async () => {
   state.outputs = [
     output("pg001_im001"),
     output("pg001_im002", { manual: true, protected: true, current: false, warnings: [{ reason: "source-changed" }] }),
@@ -69,6 +69,8 @@ it("lists every picture, also of pages that no run has described, and agrees wit
   ]
   // Page 4 has no picture: a run that stopped has nothing to describe there.
   setup(["pg003", "pg004"])
+  // Page 1 has a decorative picture and one to check: the page is read to tell which is which.
+  await waitFor(() => expect(def().copy.title).toBe("3 descriptions need you"))
   const { groups, needs, copy, review } = def()
   expect(groups?.map((group) => [group.title, group.sub, group.marks.map((mark) => `${mark.kind}: ${mark.words}`)])).toEqual([
     ["Page 1", "2 pictures", ["check: 1 to check"]],
@@ -76,7 +78,7 @@ it("lists every picture, also of pages that no run has described, and agrees wit
     ["Page 3", "1 picture", ["failed: Not described"]],
   ])
   expect(needs.flatMap((group) => group.items.flatMap((item) => (item.need ? [`${item.key}: ${item.need.text}, ${item.need.mark.words}`] : [])))).toEqual([
-    "pg001|pg001_im002: Picture 2, Check your edit",
+    "pg001|pg001_im002: A hyena, Check your edit",
     "pg002|pg002_im001: A raven, Out of date",
     "pg003|pg003_im001: Picture 1, Couldn't describe",
   ])
@@ -112,4 +114,15 @@ it("doesn't say Not described of a failed page that kept its descriptions", () =
   state.outputs = [output("pg001_im001"), output("pg001_im002"), output("pg002_im001")]
   setup(["pg002"])
   expect(def().groups?.find((group) => group.key === "pg002")?.marks).toEqual([{ kind: "failed", words: "Failed" }])
+})
+
+it("asks nothing for a decorative picture, and Update leaves it alone", async () => {
+  // Page 1's first picture is decorative; its second was written with an older prompt too.
+  state.outputs = [output("pg001_im001", { current: false, updateNeeded: true }), output("pg001_im002", { current: false, updateNeeded: true }), output("pg002_im001")]
+  setup()
+  // Before page 1 is in, which of its pictures are decorative isn't known: none of them asks yet.
+  expect(def().review.updates).toBe(0)
+  await waitFor(() => expect(def().needs.flatMap((group) => group.items.flatMap((item) => (item.need ? [item.key] : [])))).toEqual(["pg001|pg001_im002"]))
+  expect(def().review.plan.update.map((item) => item.identity.id)).toEqual(["pg001_im002"])
+  expect(def().groups?.[0].sub).toBe("2 pictures")
 })
