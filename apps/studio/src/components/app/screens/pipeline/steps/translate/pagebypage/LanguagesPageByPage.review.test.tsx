@@ -24,7 +24,7 @@ vi.mock("@/components/app/screens/pipeline/runs/useRunActivity", () => ({ useSta
 vi.mock("@/components/app/screens/pipeline/runs/useRerunConfirm", () => ({ useRerunConfirm: () => ({ request: () => {}, canRun: true, disabledReason: null, dialogs: null }) }))
 vi.mock("@/components/app/screens/pipeline/runs/useStageRerun", () => ({ useStageRerun: () => ({}) }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "key" }) }))
-vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ isRunning: state.running }) }))
+vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ stageState: () => "done", isRunning: state.running }) }))
 vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSaveDirtyEntries: () => [] }))
 const flagged = (id: string, more = {}) => ({ identity: { kind: "translation", id, language: "fr" }, signature: "s", contentHash: "c", usable: true, current: false, protected: false, manual: false, excluded: false, missing: false, updateNeeded: true, warnings: [], pageIds: ["pg001"], sectionIds: [], ...more })
 const outputs = [flagged("pg001_t1"), flagged("pg001_t2", { missing: true, updateNeeded: false }), flagged("pg002_t1", { missing: true, updateNeeded: false }), flagged("pg003_t1"),

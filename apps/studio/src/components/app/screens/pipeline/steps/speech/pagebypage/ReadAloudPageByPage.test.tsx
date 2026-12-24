@@ -19,7 +19,7 @@ vi.mock("./useSpeechTextSave", () => ({ useSpeechTextSave: () => ({ rows: new Ma
 vi.mock("@/components/pipeline/stages/languages/components/WordTimestampViewer", () => ({ WordTimestampViewer: () => null }))
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (value: string) => value }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "key" }) }))
-vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ isRunning: false }) }))
+vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ stageState: () => "done", isRunning: false }) }))
 vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSaveDirtyEntries: () => [] }))
 vi.mock("@/hooks/use-outputs", () => ({ useOutputs: () => ({ data: { outputs: state.outputs, missingStages: ["speech"] } }) }))
 const { ReadAloudPageByPage } = await import("./ReadAloudPageByPage")

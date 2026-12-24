@@ -18,7 +18,7 @@ export function useReviewActions(bookLabel: string, outputs: OutputStatus[], cat
   const client = useQueryClient()
   const dirty = useFloatingSaveDirtyEntries().length > 0
   const { isRunning } = useBookRun()
-  const { updating, accepted } = useOutputReviewRun(bookLabel)
+  const { updating, active, accepted } = useOutputReviewRun(bookLabel)
   const all = buildReviewPlan(outputs, catalog)
   const mutation = useMutation({
     mutationKey: ["books", bookLabel, "output-review"],
@@ -44,5 +44,5 @@ export function useReviewActions(bookLabel: string, outputs: OutputStatus[], cat
       if (error || reviewActionOf(request) === "keep") return client.invalidateQueries({ queryKey: ["books", bookLabel] })
     },
   })
-  return { plan: all, mutation, updating, dirty, isRunning, disabled: dirty || isRunning || mutation.isPending }
+  return { plan: all, mutation, updating, active, dirty, isRunning, disabled: dirty || isRunning || mutation.isPending }
 }

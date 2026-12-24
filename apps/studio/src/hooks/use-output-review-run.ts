@@ -35,8 +35,11 @@ export function useOutputReviewRun(bookLabel: string) {
     staleTime: 0,
     refetchOnWindowFocus: true,
   })
+  const active = pending || ownsActiveRun(status)
   return {
-    updating: pending || ownsActiveRun(status) || (ids.length > 0 && !status),
+    /** An accepted action is known to be running; `updating` also covers the moment its status is still being read. */
+    active,
+    updating: active || (ids.length > 0 && !status),
     accepted: async (id: string) => {
       client.setQueryData<string[]>(key, (previous = []) => [...new Set([...previous, id])])
       await Promise.all([

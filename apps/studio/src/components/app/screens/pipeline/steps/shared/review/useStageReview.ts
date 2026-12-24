@@ -5,6 +5,7 @@ import { stageOutputs } from "@/components/pipeline/components/OutputReview"
 import { buildReviewPlan, identityKey, needsAttention } from "@/components/pipeline/components/output-review/review-plan"
 import { reviewStatus } from "@/components/pipeline/components/output-review/review-status"
 import { useReviewActions, type ReviewAction } from "@/components/pipeline/components/output-review/useReviewActions"
+import { useBookRun } from "@/hooks/use-book-run"
 import { useOutputs } from "@/hooks/use-outputs"
 import { normalizeLocale } from "@/lib/languages"
 
@@ -29,6 +30,9 @@ interface UpdateTargets {
 
 const ownOutputs = (outputs: OutputStatus[], stage: StageName) => outputs.filter((output) => !output.excluded && output.identity.kind !== "preparation" && OUTPUT_KIND_TO_STAGE[output.identity.kind] === stage)
 
+/** What the server makes in a run of the whole step: never a person's edit, nor older content (it is protected too). */
+const madeByStageRun = (output: OutputStatus) => !output.protected && (output.missing || output.updateNeeded)
+
 type IssueStatus = ReturnType<typeof reviewStatus>
 /** An item with several outputs (a clip's audio and word timing) counts once, under its first issue here. */
 const ISSUE_ORDER: IssueStatus[] = ["update", "missing", "review", "warning"]
@@ -52,7 +56,7 @@ export function useStageReview(label: string, stage: StageName, { language, voic
   }, [language, voiceSlot])
   const outputs = useMemo(() => (shows ? ownOutputs(data?.outputs ?? NONE, stage).filter(shows) : stageOutputs(data, stage)).filter(inScope), [data, stage, inScope, shows])
   const affected = useMemo(() => outputs.filter(needsAttention), [outputs])
-  const { plan: stagePlan, mutation, updating: anyUpdating, dirty, isRunning, disabled } = useReviewActions(label, affected, catalog)
+  const { plan: stagePlan, mutation, updating: anyUpdating, active: anyActive, dirty, isRunning, disabled } = useReviewActions(label, affected, catalog)
 
   // A clip's audio and word timing are one item; elsewhere each output is one.
   const itemOf = useCallback((output: OutputStatus) => (stage === "speech" ? output.identity.id : identityKey(output.identity)), [stage])
@@ -98,9 +102,21 @@ export function useStageReview(label: string, stage: StageName, { language, voic
     return byItem
   }, [affected, preparations, itemOf, stage])
 
-  const updating = anyUpdating && (!targets || targets.scope === scope)
-  const targetItems = updating ? new Set(targets?.items ?? stagePlan.update.map(itemOf)) : null
-  const writing = affected.filter((output) => targetItems?.has(itemOf(output)))
+  // The step's own run (the header's button, "… missing", another window) redoes what is missing or out of date, in every
+  // language. An update's last moments still show the step running: they are not such a run.
+  const state = useBookRun().stageState(stage)
+  const stageActive = state === "running" || state === "queued"
+  const [ofUpdate, setOfUpdate] = useState(false)
+  if (ofUpdate !== (stageActive && (ofUpdate || anyActive))) setOfUpdate(!ofUpdate)
+  const redone = useMemo(
+    () => (stageActive && !anyUpdating && !ofUpdate ? new Set([...affected, ...preparations].filter(madeByStageRun).map(itemOf)) : null),
+    [stageActive, anyUpdating, ofUpdate, affected, preparations, itemOf],
+  )
+
+  const updatingHere = anyUpdating && (!targets || targets.scope === scope)
+  const targetItems = updatingHere ? new Set(targets?.items ?? stagePlan.update.map(itemOf)) : redone
+  const writing = new Set(affected.map(itemOf).filter((key) => targetItems?.has(key))).size
+  const updating = updatingHere || (redone !== null && writing > 0)
   const mine = last?.scope === scope ? last : null
   const settled = mine && !updating && !mutation.isPending ? [...mine.items].filter((key) => !issues.has(key)).length : 0
 
@@ -120,14 +136,14 @@ export function useStageReview(label: string, stage: StageName, { language, voic
     keeps: keepable ? new Set(keepable.map(itemOf)).size : stagePlan.keep.length,
     /** Every output in scope by its kind and id (`outputKey`), whether or not it needs attention. */
     byKey,
-    /** Whether the running update writes this output again. */
+    /** Whether the update or the step's own run going on now writes this output again. */
     isWriting: (output: OutputStatus) => !!targetItems?.has(itemOf(output)) && needsAttention(output),
     /** What Keep, Update and Replace would touch for one item on its own. */
     planOf: (only: OutputStatus[]) => buildReviewPlan(only, catalog, true),
     run,
     updating,
     applying: mutation.isPending && !updating,
-    writing: new Set(writing.map(itemOf)).size,
+    writing,
     /** What the last action here settled: these items no longer need attention. */
     done: mine && settled > 0 ? { action: mine.action, count: settled } : null,
     error: mutation.error,
