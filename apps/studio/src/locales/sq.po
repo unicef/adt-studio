@@ -719,6 +719,10 @@ msgstr "{0, plural, one {Po rindërtohet # faqe…} other {Po rindërtohen # faq
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Shqyrto # koment} other {Shqyrto # komente}}"
 
+#. placeholder {0}: Math.min(rest, MORE)
+msgid "{0, plural, one {Show # more} other {Show # more}}"
+msgstr "{0, plural, one {Shfaq edhe #} other {Shfaq edhe #}}"
+
 #. placeholder {0}: leftOut.ai.unsure
 msgid "{0, plural, one {The AI isn't sure about # picture} other {The AI isn't sure about # pictures}}"
 msgstr "{0, plural, one {AI nuk është i sigurt për # figurë} other {AI nuk është i sigurt për # figura}}"
@@ -1182,6 +1186,10 @@ msgstr "{0}: “{1}”"
 msgid "{0}: which variety?"
 msgstr "{0}: cili variant?"
 
+#. placeholder {0}: progress.stepLabel
+msgid "{0}…"
+msgstr "{0}…"
+
 #. placeholder {0}: String(generatedAudioCount)
 #. placeholder {1}: String(speakableEntries.length)
 msgid "{0}/{1} audio"
@@ -1455,6 +1463,9 @@ msgstr "{count, plural, one {versioni i parë që keni ndarë} other {# versione
 
 msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
 msgstr "{count, plural, one {Po përkthehet # tekst…} other {Po përkthehen # tekste…}}"
+
+msgid "{count, plural, one {Write # again} other {Write # again}}"
+msgstr "{count, plural, one {Rishkruaj #} other {Rishkruaj #}}"
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Po shkruhet # tekst…} other {Po shkruhen # tekste…}}"
@@ -22096,10 +22107,6 @@ msgstr "Duhet mbajtur"
 
 msgid "Show"
 msgstr "Shfaq"
-
-#. placeholder {0}: Math.min(rest, MORE)
-msgid "Show {0} more"
-msgstr "Shfaq edhe {0}"
 
 msgid "Show {baseLanguageName}"
 msgstr "Shfaq {baseLanguageName}"

@@ -249,7 +249,7 @@ export function patchCatalog(
   isBase: boolean,
   id: string,
   text: string,
-  /** Translations: who wrote the text ("manual" for an edit; Undo puts the earlier source back). */
+  /** Translations: who wrote the text ("manual" for a person's edit). */
   source?: TextCatalogEntry["source"],
 ): TextCatalogResponse {
   if (isBase) return { ...catalog, entries: patchEntries(catalog.entries, id, text) }

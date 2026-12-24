@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import { SELECTED } from "../../shared/bookpage/marks"
 import type { GlossaryRow } from "../glossaryRows"
 import type { GlossarySort } from "../SortMenu"
-import type { WordOrigin } from "./wordSentences"
+import { wordOrigin, type WordOrigin } from "./wordSentences"
 
 const ROW =
   "flex h-[50px] w-full min-w-0 flex-col justify-center rounded-[10px] px-2.5 text-left transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
@@ -63,7 +63,6 @@ export function WordList({
   rows,
   selectedKey,
   onSelect,
-  originOf,
   countOf,
   sort,
   onSort,
@@ -72,7 +71,6 @@ export function WordList({
   rows: readonly GlossaryRow[]
   selectedKey: string | null
   onSelect: (key: string) => void
-  originOf: (row: GlossaryRow) => WordOrigin
   countOf: (row: GlossaryRow) => number | undefined
   sort: GlossarySort
   onSort: (sort: GlossarySort) => void
@@ -127,7 +125,7 @@ export function WordList({
             <WordRow
               key={row._key}
               row={row}
-              origin={originOf(row)}
+              origin={wordOrigin(row)}
               count={countOf(row)}
               selected={row._key === selectedKey}
               tabbable={row._key === tabKey}

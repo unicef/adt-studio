@@ -83,11 +83,9 @@ export function GlossaryB({
   const [lastKey, setLastKey] = useState<string | null>(null)
   const book = useBookTexts(label)
 
-  const editedKeys = edits.editedKeys
-  const originOf = useCallback((row: GlossaryRow) => wordOrigin(row, editedKeys.has(row._key)), [editedKeys])
   const ordered = useMemo(() => buildGlossaryList(rows, occurrences, "inline", { search: "", filter: "all", mineOnly: false, sort }).main, [rows, occurrences, sort])
-  const shown = useMemo(() => visibleWords(ordered, { chip, search, originOf }), [ordered, chip, search, originOf])
-  const counts = useMemo(() => chipCounts(rows, originOf), [rows, originOf])
+  const shown = useMemo(() => visibleWords(ordered, { chip, search }), [ordered, chip, search])
+  const counts = useMemo(() => chipCounts(rows), [rows])
   const selected = shown.find((row) => row._key === picked) ?? shown[0] ?? null
   // The word that shows stays the one shown when the order changes or, in a first run, other words arrive before it.
   const selectedKey = selected?._key ?? null
@@ -118,7 +116,7 @@ export function GlossaryB({
   }
 
   // The server never gives a removed word's id out again: with its old one, it would come back as an AI word.
-  const putBack = (row: GlossaryRow, before: string | null) => {
+  const putBack = (row: GlossaryRow, before: string[]) => {
     const id = createManualId()
     edits.insert({ ...row, id, _key: id }, before)
     setPicked(id)
@@ -227,7 +225,7 @@ export function GlossaryB({
         {loading ? (
           <WordListSkeleton />
         ) : (
-          <WordList rows={shown} selectedKey={selectedKey} onSelect={setPicked} originOf={originOf} countOf={countOf} sort={sort} onSort={setSort} empty={noMatches} />
+          <WordList rows={shown} selectedKey={selectedKey} onSelect={setPicked} countOf={countOf} sort={sort} onSort={setSort} empty={noMatches} />
         )}
         <div className="flex min-h-0 min-w-0 flex-col pb-[var(--dock-room)]">
           {loading ? (
@@ -247,7 +245,7 @@ export function GlossaryB({
               <WordPane
                 label={label}
                 row={selected}
-                origin={originOf(selected)}
+                origin={wordOrigin(selected)}
                 locked={ctx.locked}
                 lockedReason={addDisabledReason}
                 found={found}
@@ -270,7 +268,7 @@ export function GlossaryB({
                   // Same as a removed contents entry: the word goes at once, a toast's Undo puts it back in place.
                   const removed = selected
                   const index = rows.findIndex((row) => row._key === removed._key)
-                  const before = index > 0 ? rows[index - 1]._key : null
+                  const before = rows.slice(0, index).map((row) => row._key).reverse()
                   setLastKey(null)
                   edits.removeTerm(removed._key)
                   toast(t`“${removed.word}” deleted`, { action: { label: t`Undo`, onClick: () => putBack(removed, before) } })

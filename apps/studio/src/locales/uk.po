@@ -718,6 +718,10 @@ msgstr "{0, plural, one {Перебудовуємо # сторінку…} few {
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Переглянути # коментар} few {Переглянути # коментарі} many {Переглянути # коментарів} other {Переглянути # коментаря}}"
 
+#. placeholder {0}: Math.min(rest, MORE)
+msgid "{0, plural, one {Show # more} other {Show # more}}"
+msgstr "{0, plural, one {Показати ще #} few {Показати ще #} many {Показати ще #} other {Показати ще #}}"
+
 #. placeholder {0}: leftOut.ai.unsure
 msgid "{0, plural, one {The AI isn't sure about # picture} other {The AI isn't sure about # pictures}}"
 msgstr "{0, plural, one {ШІ не впевнений щодо # зображення} few {ШІ не впевнений щодо # зображень} many {ШІ не впевнений щодо # зображень} other {ШІ не впевнений щодо # зображень}}"
@@ -1181,6 +1185,10 @@ msgstr "{0}: «{1}»"
 msgid "{0}: which variety?"
 msgstr "{0}: який варіант?"
 
+#. placeholder {0}: progress.stepLabel
+msgid "{0}…"
+msgstr "{0}…"
+
 #. placeholder {0}: String(generatedAudioCount)
 #. placeholder {1}: String(speakableEntries.length)
 msgid "{0}/{1} audio"
@@ -1454,6 +1462,9 @@ msgstr "{count, plural, =1 {це перша версія, якою ви поді
 
 msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
 msgstr "{count, plural, one {Переклад: # текст…} few {Переклад: # тексти…} many {Переклад: # текстів…} other {Переклад: # тексту…}}"
+
+msgid "{count, plural, one {Write # again} other {Write # again}}"
+msgstr "{count, plural, one {Написати # знову} few {Написати # знову} many {Написати # знову} other {Написати # знову}}"
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Написання: # текст…} few {Написання: # тексти…} many {Написання: # текстів…} other {Написання: # тексту…}}"
@@ -22095,10 +22106,6 @@ msgstr "Слід залишити"
 
 msgid "Show"
 msgstr "Показати"
-
-#. placeholder {0}: Math.min(rest, MORE)
-msgid "Show {0} more"
-msgstr "Показати ще {0}"
 
 msgid "Show {baseLanguageName}"
 msgstr "Показати {baseLanguageName}"

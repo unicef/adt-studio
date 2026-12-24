@@ -11,7 +11,6 @@ import { STAGES } from "@/components/pipeline/stage-config"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { usePages } from "@/hooks/use-pages"
 import {
-  useUploadSignLanguageVideo,
   useAssignSignLanguageVideo,
   useDeleteSignLanguageVideo,
 } from "@/hooks/use-sign-language-videos"
@@ -26,7 +25,7 @@ import { SignLanguageManage } from "../sign-language/SignLanguageManage"
 import { UnassignedPool } from "../sign-language/UnassignedPool"
 import { VideoPlayerDialog } from "../sign-language/VideoPlayerDialog"
 import { useSignLanguageModel } from "../sign-language/useSignLanguageModel"
-import { VIDEO_ACCEPT } from "../sign-language/useVideoUploads"
+import { useFirstUpload } from "../sign-language/firstUpload"
 
 const FALLBACK_HEX = "#0891b2"
 
@@ -36,13 +35,11 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
   const nav = usePipelineNavigation(bookLabel)
 
   const { data: pages } = usePages(bookLabel)
-  const uploadMutation = useUploadSignLanguageVideo(bookLabel)
+  const pickVideos = useFirstUpload()
   const assignMutation = useAssignSignLanguageVideo(bookLabel)
   const deleteMutation = useDeleteSignLanguageVideo(bookLabel)
 
   const videosId = useId()
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const targetSectionRef = useRef<string | null>(null)
   const [playingVideo, setPlayingVideo] = useState<SignLanguageVideo | null>(null)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false)
@@ -52,32 +49,7 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
   const { videos, sections: sectionEntries } = model
   const unassignedVideos = useMemo(() => videos.filter((v) => !v.sectionId), [videos])
 
-  const canUpload = storyboardReady && !uploadMutation.isPending
   const uploadReason = !storyboardReady ? <Trans>Run {getStageLabelI18n("storyboard")} first. Videos go on the sections it makes.</Trans> : null
-
-  const handleUploadForSection = (sectionId: string | null) => {
-    targetSectionRef.current = sectionId
-    fileInputRef.current?.click()
-  }
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files || files.length === 0) return
-    const target = targetSectionRef.current
-    targetSectionRef.current = null
-
-    const fileList = target ? [files[0]] : Array.from(files)
-    for (const file of fileList) {
-      uploadMutation.mutate(file, {
-        onSuccess: (data) => {
-          if (target && data?.videoId) {
-            assignMutation.mutate({ videoId: data.videoId, sectionId: target })
-          }
-        },
-      })
-    }
-    e.target.value = ""
-  }
 
   const handleAssign = (videoId: string, sectionId: string | null) => {
     assignMutation.mutate({ videoId, sectionId })
@@ -105,8 +77,8 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
       footerAction={{
         label: <Trans>Add videos</Trans>,
         icon: Upload,
-        onClick: () => handleUploadForSection(null),
-        disabled: !canUpload,
+        onClick: () => pickVideos(null),
+        disabled: !storyboardReady,
         status: uploadReason ?? <Trans>No AI · one video per part</Trans>,
       }}
       rerunLabel={null}
@@ -115,15 +87,6 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
         <SignLanguageNrCanvas bookLabel={bookLabel} concept="a" videos={videos} />
       }
     >
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={VIDEO_ACCEPT}
-        multiple
-        className="hidden"
-        onChange={handleFileChange}
-      />
-
       {!storyboardReady && (
         <ProblemNotice
           level="partial"
@@ -174,10 +137,10 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
                   covered={model.covered}
                   total={model.total}
                   nextMissing={model.nextMissing}
-                  nextUploading={uploadMutation.isPending}
-                  canUpload={canUpload}
+                  nextUploading={false}
+                  canUpload={storyboardReady}
                   uploadReason={uploadReason}
-                  onAddNext={handleUploadForSection}
+                  onAddNext={pickVideos}
                   onManage={() => setManageOpen(true)}
                 />
               )}
@@ -194,9 +157,9 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
         model={model}
         open={manageOpen}
         onOpenChange={setManageOpen}
-        uploading={uploadMutation.isPending}
+        uploading={false}
         deletingId={pendingDeleteId}
-        onUpload={handleUploadForSection}
+        onUpload={pickVideos}
         onAssign={handleAssign}
         onDelete={handleDelete}
         onPlay={setPlayingVideo}

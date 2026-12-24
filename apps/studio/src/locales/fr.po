@@ -719,6 +719,10 @@ msgstr "{0, plural, one {Reconstruction de # page…} other {Reconstruction de #
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Lire # commentaire} other {Lire # commentaires}}"
 
+#. placeholder {0}: Math.min(rest, MORE)
+msgid "{0, plural, one {Show # more} other {Show # more}}"
+msgstr "{0, plural, one {Afficher # de plus} other {Afficher # de plus}}"
+
 #. placeholder {0}: leftOut.ai.unsure
 msgid "{0, plural, one {The AI isn't sure about # picture} other {The AI isn't sure about # pictures}}"
 msgstr "{0, plural, one {L'IA hésite pour # image} other {L'IA hésite pour # images}}"
@@ -1182,6 +1186,10 @@ msgstr "{0} : « {1} »"
 msgid "{0}: which variety?"
 msgstr "{0} : quelle variante ?"
 
+#. placeholder {0}: progress.stepLabel
+msgid "{0}…"
+msgstr "{0}…"
+
 #. placeholder {0}: String(generatedAudioCount)
 #. placeholder {1}: String(speakableEntries.length)
 msgid "{0}/{1} audio"
@@ -1455,6 +1463,9 @@ msgstr "{count, plural, one {la première version que vous avez partagée} other
 
 msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
 msgstr "{count, plural, one {Traduction de # texte…} other {Traduction de # textes…}}"
+
+msgid "{count, plural, one {Write # again} other {Write # again}}"
+msgstr "{count, plural, one {Réécrire #} other {Réécrire #}}"
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Rédaction de # texte…} other {Rédaction de # textes…}}"
@@ -22096,10 +22107,6 @@ msgstr "À conserver"
 
 msgid "Show"
 msgstr "Afficher"
-
-#. placeholder {0}: Math.min(rest, MORE)
-msgid "Show {0} more"
-msgstr "Afficher {0} de plus"
 
 msgid "Show {baseLanguageName}"
 msgstr "Afficher {baseLanguageName}"

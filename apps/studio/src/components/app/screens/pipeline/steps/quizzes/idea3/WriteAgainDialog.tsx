@@ -65,7 +65,7 @@ export function WriteAgainDialog({
           <AlertDialogCancel>
             <Trans>Cancel</Trans>
           </AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{count > 0 ? t`Write ${count} again` : t`Write again`}</AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm}>{count > 0 ? t`${plural(count, { one: "Write # again", other: "Write # again" })}` : t`Write again`}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

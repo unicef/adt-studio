@@ -58,7 +58,7 @@ export function useGlossaryEdits(label: string, doc: GlossaryOutput | null | und
   const addTerm = useCallback(
     (item: GlossaryItem) => {
       const key = item.id ?? `new-${Date.now()}`
-      insert({ ...item, source: "manual", _key: key }, null)
+      insert({ ...item, source: "manual", _key: key })
       return key
     },
     [insert],

@@ -8,9 +8,18 @@ export function useAutoSaveDraft(value: string, onCommit: (next: string) => void
   const [draft, setDraft] = useState(value)
   const [focused, setFocused] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
+  // The saved text when the box was left with a new one. It takes a moment to change: the typed one stays until then.
+  const replaced = useRef<string | null>(null)
   // The saved text changes (another box, a rerun, Undo): follow it unless the person is typing here.
   useEffect(() => {
-    if (!focused) setDraft(value)
+    if (focused) return
+    const follow = () => {
+      replaced.current = null
+      setDraft(value)
+    }
+    if (replaced.current !== value) return follow()
+    const timer = setTimeout(follow, 100)
+    return () => clearTimeout(timer)
   }, [value, focused])
   const box = {
     ref,
@@ -19,7 +28,9 @@ export function useAutoSaveDraft(value: string, onCommit: (next: string) => void
     onFocus: () => setFocused(true),
     onBlur: () => {
       setFocused(false)
-      if (draft !== value) onCommit(draft)
+      if (draft === value) return
+      replaced.current = value
+      onCommit(draft)
     },
     onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
       if (event.key === "Escape" && draft !== value) {

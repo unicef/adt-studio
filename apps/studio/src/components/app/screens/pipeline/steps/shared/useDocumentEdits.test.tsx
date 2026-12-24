@@ -101,6 +101,17 @@ describe("useDocumentEdits", () => {
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ items: base.items }), undefined)
   })
 
+  it("puts a removed item back in its place, also the first one or one whose neighbour is gone too", () => {
+    const { result } = setup(base)
+    act(() => result.current.edits.remove("a"))
+    act(() => result.current.edits.insert({ id: "a", word: "alpha" }, []))
+    expect(result.current.edits.items.map((item) => item.id)).toEqual(["a", "b"])
+    act(() => result.current.edits.insert({ id: "d", word: "delta" }, ["c", "a"]))
+    expect(result.current.edits.items.map((item) => item.id)).toEqual(["a", "d", "b"])
+    act(() => result.current.edits.insert({ id: "e", word: "epsilon" }))
+    expect(result.current.edits.items.map((item) => item.id)).toEqual(["a", "d", "b", "e"])
+  })
+
   it("keeps every fast successive edit instead of rebuilding from the server copy", () => {
     const { result } = setup(base)
     act(() => {
@@ -412,7 +423,7 @@ describe("useDocumentEdits", () => {
   it("refuses to insert a second item with an existing key", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined)
     const { result } = setup(base)
-    act(() => result.current.edits.insert({ id: "a", word: "dup" }, null))
+    act(() => result.current.edits.insert({ id: "a", word: "dup" }))
     expect(result.current.edits.items).toEqual(base.items)
     expect(error).toHaveBeenCalledWith(expect.stringMatching(/duplicate key/))
     error.mockRestore()

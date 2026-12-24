@@ -8,8 +8,9 @@ export function toRows(doc: GlossaryOutput): GlossaryRow[] {
   return doc.items.map((item, index) => ({ ...item, _key: item.id ?? `k${index}` }))
 }
 
+/** What makes an AI word the person's, so that finding words again keeps it. A picture or hiding a word doesn't (develop's rule). */
 function sameText(a: GlossaryItem, b: GlossaryItem): boolean {
-  return a.word === b.word && a.definition === b.definition && a.emojis.join("|") === b.emojis.join("|")
+  return a.word === b.word && a.definition === b.definition && a.emojis.join("|") === b.emojis.join("|") && a.variations.join("|") === b.variations.join("|")
 }
 
 export function fromRows(doc: GlossaryOutput, rows: GlossaryRow[]): GlossaryOutput {

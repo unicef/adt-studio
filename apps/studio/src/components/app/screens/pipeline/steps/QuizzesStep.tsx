@@ -85,7 +85,7 @@ export function QuizzesStep(props: StepProps) {
   const undo = useCallback(
     (key: string) => {
       const quiz = serverQuizzes.find((entry) => entry.quizId === key)
-      if (quiz) insert(quiz, restoreAfter(key))
+      if (quiz) insert(quiz, restoreAfter(key) ?? [])
     },
     [serverQuizzes, insert, restoreAfter],
   )

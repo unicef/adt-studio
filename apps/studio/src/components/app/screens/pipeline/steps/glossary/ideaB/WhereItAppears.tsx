@@ -84,7 +84,7 @@ export function WhereItAppears({ found, loading, sentence: current, onPlace }: {
               onClick={() => setAsked(limit + MORE)}
               className="mt-2 self-start rounded text-[13.5px] font-semibold text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              {t`Show ${Math.min(rest, MORE)} more`}
+              {t`${plural(Math.min(rest, MORE), { one: "Show # more", other: "Show # more" })}`}
             </button>
           )}
         </>

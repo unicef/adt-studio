@@ -28,7 +28,7 @@ export function HeaderMeter({ progress, compact = false }: { progress: RunProgre
   const stopping = progress.phase === "cancelling"
   const hasCount = progress.done != null && progress.total != null
   const count = hasCount ? countText(i18n, progress.done ?? 0, progress.total ?? 0, progress.unit) : null
-  const title = queued ? t`Waiting for ${progress.waitingFor?.label ?? t`another stage`}` : stopping ? t`Stopping…` : `${progress.stepLabel}…`
+  const title = queued ? t`Waiting for ${progress.waitingFor?.label ?? t`another stage`}` : stopping ? t`Stopping…` : t`${progress.stepLabel}…`
   return (
     <div
       data-run-meter=""

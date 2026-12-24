@@ -56,7 +56,7 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
   const status = (
     <ResultsStatusRow
       look="notice"
-      loading={items === null}
+      loading={items === null && !def.problem}
       label={label}
       slug={plugin.slug}
       hex={def.hex}
@@ -102,7 +102,9 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
   // RV06: the columns never depend on the item count (the boot skeleton can't know it, so a count-based width
   // moved the list once the data arrived).
   const pane: ReactNode = selected ? def.renderPane(selected) : items === null ? <PaneSkeleton /> : null
-  const content = (
+  const content = def.problem ? (
+    <div className="h-full overflow-y-auto pt-4 pb-24">{def.problem}</div>
+  ) : (
     <div className="grid h-full min-h-0 gap-3" style={{ gridTemplateColumns: DESK_COLUMNS }}>
       <div className="relative min-h-0 min-w-0">{list}</div>
       <div data-results-pane="" role="region" aria-label={t`Selected item`} className="min-h-0 min-w-0 pb-24">

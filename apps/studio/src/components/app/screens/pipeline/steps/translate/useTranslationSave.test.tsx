@@ -75,6 +75,20 @@ it("lets the newer text stand without saving anything", async () => {
   expect(saved()[0]).toBe("Uno, suyo")
 })
 
+it("lists the text saved last at the end, with the time of that save", async () => {
+  book = catalog(1, texts("Uno", "Dos"))
+  const { result } = setup()
+  const isSaved = (id: string, text: string) => waitFor(() => expect(result.current.rows.get(id)).toMatchObject({ state: "saved", text }))
+  act(() => result.current.save("t1", "Uno 1", "Uno"))
+  await isSaved("t1", "Uno 1")
+  act(() => result.current.save("t2", "Dos 1", "Dos"))
+  await isSaved("t2", "Dos 1")
+  act(() => result.current.save("t1", "Uno 2", "Uno 1"))
+  await isSaved("t1", "Uno 2")
+  expect([...result.current.rows.keys()]).toEqual(["t2", "t1"])
+  expect(result.current.rows.get("t1")!.at).toBeGreaterThanOrEqual(result.current.rows.get("t2")!.at!)
+})
+
 it("does not save by itself over a book text that changed since", async () => {
   book = catalog(4, texts("Uno", "Dos"), "s2")
   const { result } = setup()

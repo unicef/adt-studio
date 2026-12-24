@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
@@ -16,6 +17,7 @@ import { useStageSurface } from "./shared/useStageSurface"
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
 import { AccessibilityResults } from "./validation/results/AccessibilityResults"
+import { AllPrunedProblem, UnreadableReportProblem } from "./validation/results/CheckProblem"
 import { useKeptSections } from "./landing/book-canvas/useKeptSections"
 import { AccessibilityReport } from "./validation/AccessibilityReport"
 import { RecheckButton } from "./validation/RecheckButton"
@@ -54,7 +56,13 @@ export function ValidationStep(props: StepProps) {
     hasOutput,
   })
 
-  const loading = useStepLoading(props, { isLoading: assessment.isLoading || pruned.isLoading, hasOutput, error: assessment.error ?? pruned.error })
+  // Reading a broken report again (each screen that opens does) keeps the message: a placeholder in its place would open
+  // the screen anew, which reads it again, without end.
+  const [lastReadError, setLastReadError] = useState<string | null>(null)
+  const errorNow = assessment.error ? assessment.error.message || t`The report couldn't be read.` : null
+  if (errorNow && errorNow !== lastReadError) setLastReadError(errorNow)
+  const readError = report || assessment.isSuccess ? null : lastReadError
+  const loading = useStepLoading(props, { isLoading: (assessment.isLoading && !readError) || pruned.isLoading, hasOutput, error: assessment.error ?? pruned.error })
   const shape = useStageShape(props)
   const loadingView = useStepLoadingView(props, { shape: "report" })
   const runningView = useStepRunningView({ ...props, stage: run.activity, outcome })
@@ -100,14 +108,20 @@ export function ValidationStep(props: StepProps) {
     return <StepShell {...props} {...emptyView} />
   }
   // Lab `resultsview` "page": the one results screen (its own skeleton while the report loads).
-  if (resultsView !== "current" && !blocked && ((loading && isResultsShape(shape)) || report))
+  const problem = loading ? undefined : blocked ? (
+    <AllPrunedProblem onOpenStoryboard={openStoryboard} />
+  ) : readError && !run.active ? (
+    <UnreadableReportProblem error={readError} onCheck={run.run} disabled={!canCheck} />
+  ) : undefined
+  if (resultsView !== "current" && ((loading && isResultsShape(shape)) || report || problem))
     return (
       <AccessibilityResults
         stepProps={props}
         assessment={report}
         loading={loading}
         activity={run.activity}
-        error={run.error}
+        error={blocked ? null : run.error}
+        problem={problem}
         notes={warningNote ? [warningNote] : []}
         canCheck={canCheck}
         onCheck={run.run}
@@ -119,7 +133,6 @@ export function ValidationStep(props: StepProps) {
 
   if (!report) {
     if (run.active) return <StepShell {...props} {...runningView} />
-    const readError = assessment.error ? assessment.error.message || t`The report couldn't be read.` : null
     // A first check that failed is the landing with the outcome in its run slot.
     if (!blocked && !readError && (outcomeView || !run.error)) return <StepShell {...props} {...emptyView} />
     return (

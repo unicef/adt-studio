@@ -47,9 +47,9 @@ export type WordOrigin = "added" | "edited" | "ai"
 // words may have no id at all, so the id is the only sign of an added word.
 const MANUAL_ID = /^gl_manual_/
 
-export function wordOrigin(row: Pick<GlossaryRow, "id" | "source">, editedNow = false): WordOrigin {
+export function wordOrigin(row: Pick<GlossaryRow, "id" | "source">): WordOrigin {
   if (row.id && MANUAL_ID.test(row.id)) return "added"
-  return row.source === "manual" || editedNow ? "edited" : "ai"
+  return row.source === "manual" ? "edited" : "ai"
 }
 
 function escapeRegExp(value: string): string {

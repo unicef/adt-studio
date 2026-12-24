@@ -136,7 +136,7 @@ export function ContentsA({
   }
   const remove = (entry: TocEntry) => {
     const index = entries.findIndex((candidate) => candidate.id === entry.id)
-    const before = index > 0 ? entries[index - 1].id : null
+    const before = entries.slice(0, index).map((candidate) => candidate.id).reverse()
     const next = shown[at + 1] ?? shown[at - 1]
     if (next) select(next.id, "title")
     setLastKey(null)

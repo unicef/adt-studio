@@ -34,6 +34,12 @@ describe("glossary rows", () => {
     expect(fromRows(doc, [withTextEdit(withTextEdit(alpha, { word: "x" }), { word: "alpha" }), beta]).items[0].source).toBe("ai")
   })
 
+  it("marks a word as yours when its other forms change, not for a picture or hiding it", () => {
+    const [alpha, beta] = toRows(doc)
+    expect(fromRows(doc, [{ ...alpha, variations: ["alphas", "alphabet"] }, beta]).items[0].source).toBe("manual")
+    expect(fromRows(doc, [{ ...alpha, imageId: "img" }, beta]).items[0].source).toBe("ai")
+  })
+
   it("tells pruning and restoring apart from edits", () => {
     const [alpha] = toRows(doc)
     expect(classifyTerm(alpha, { ...alpha, pruned: true })).toBe("pruned")

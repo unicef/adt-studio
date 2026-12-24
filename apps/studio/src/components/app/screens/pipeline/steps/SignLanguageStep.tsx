@@ -21,6 +21,7 @@ import { VideoPlayerDialog } from "./sign-language/VideoPlayerDialog"
 import { ALL_VIDEOS, NOT_PLACED, useSignLanguageModel, type VideoFilter } from "./sign-language/useSignLanguageModel"
 import { useSignLanguageNotes } from "./sign-language/useSignLanguageNotes"
 import { useSignLanguageRail } from "./sign-language/useSignLanguageRail"
+import { FirstUploadProvider } from "./sign-language/firstUpload"
 import { VIDEO_ACCEPT, useVideoUploads, type PendingUpload } from "./sign-language/useVideoUploads"
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
@@ -113,24 +114,28 @@ export function SignLanguageStep(props: StepProps) {
   const shape = useStageShape(props)
   const recovery = historyRecoveryView(props, model.error, model.refetch)
   if (recovery) return <StepShell {...props} {...recovery} />
-  // Lab `resultsview` "page" (the default): the page-by-page screen once there are videos, and its skeleton while they
+  // Always mounted with the step: the start page, the pages and the dialogs all pick files through it.
+  const fileField = (
+    <input
+      ref={fileInput}
+      type="file"
+      accept={VIDEO_ACCEPT}
+      multiple
+      aria-label={t`Upload sign language videos`}
+      className="hidden"
+      onChange={(event) => {
+        onFiles(Array.from(event.target.files ?? []))
+        event.target.value = ""
+      }}
+    />
+  )
+  // Lab `resultsview` "page" (the default): the page-by-page screen once there are videos or uploads on their way, and its skeleton while they
   // load if the step had videos the last time it was open; otherwise it loads on the landing's placeholder
   // (`StepLoading`), the screen a book with no videos settles on.
-  if (resultsView !== "current" && (videos.length > 0 || (loading && shape !== "landing")))
+  if (resultsView !== "current" && (videos.length > 0 || uploads.pending.length > 0 || (loading && shape !== "landing")))
     return (
       <>
-        <input
-          ref={fileInput}
-          type="file"
-          accept={VIDEO_ACCEPT}
-          multiple
-          aria-label={t`Upload sign language videos`}
-          className="hidden"
-          onChange={(event) => {
-            onFiles(Array.from(event.target.files ?? []))
-            event.target.value = ""
-          }}
-        />
+        {fileField}
         <SignLanguagePageByPage
           stepProps={props}
           model={model}
@@ -152,7 +157,13 @@ export function SignLanguageStep(props: StepProps) {
       </>
     )
   if (loading) return <StepLoading {...props} shape="list" />
-  if (videos.length === 0 && uploads.pending.length === 0) return <StepEmpty {...props} prerequisites={[]} onRun={() => pick(null)} onManual={() => pick(null)} />
+  if (videos.length === 0 && uploads.pending.length === 0)
+    return (
+      <FirstUploadProvider value={pick}>
+        {fileField}
+        <StepEmpty {...props} prerequisites={[]} onRun={() => pick(null)} onManual={() => pick(null)} />
+      </FirstUploadProvider>
+    )
 
   const coverage = t`${covered} of ${plural(total, { one: "# section", other: "# sections" })} covered`
   const count =
@@ -184,18 +195,7 @@ export function SignLanguageStep(props: StepProps) {
         titleExtra={surface.help}
         actions={<SignLanguageHeaderActions canUpload={canUpload} uploadReason={uploadReason} onUpload={() => pick(null)} onRemoveAll={() => setRemoveAllOpen(true)} />}
       >
-        <input
-          ref={fileInput}
-          type="file"
-          accept={VIDEO_ACCEPT}
-          multiple
-          aria-label={t`Upload sign language videos`}
-          className="hidden"
-          onChange={(event) => {
-            onFiles(Array.from(event.target.files ?? []))
-            event.target.value = ""
-          }}
-        />
+        {fileField}
 
         {surface.top}
 

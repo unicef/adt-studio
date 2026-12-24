@@ -50,6 +50,8 @@ export interface StageResultsDef<T> {
   rowEm?: number
   /** The pane for the selected item. */
   renderPane: (item: T) => ReactNode
+  /** Shown instead of the list and the pane: the step can't show any results (nothing to check, an unreadable report). */
+  problem?: ReactNode
   /** Shown instead of the list when a filter or search leaves nothing. */
   noMatches?: ReactNode
 }

@@ -11,17 +11,18 @@ export interface RowSave {
   state: RowSaveState
   previous: string
   text: string
-  /** Who wrote the text before this save, so Undo puts it back ("Edited by you" goes with it). */
-  previousSource?: "ai" | "manual"
+  /** When it was saved. */
+  at?: number
   /** Someone else's save changed this text too: `previous` is theirs, and the person picks which to keep. */
   conflict?: boolean
 }
 
 export interface TranslationSave {
+  /** The text saved last is the last "saved" row. */
   rows: ReadonlyMap<string, RowSave>
   error: Error | null
-  /** Saves a text; `source` is "manual" (a person's edit) unless Undo puts an earlier one back. */
-  save: (id: string, text: string, previous: string, source?: "ai" | "manual") => void
+  /** Saves a text as the person's, also when Undo puts an earlier one back (the server's rule for any changed text). */
+  save: (id: string, text: string, previous: string) => void
   undo: (id: string) => void
   retry: (id: string) => void
   /** Settles a conflict: "draft" saves the person's text over the newer one, "latest" lets it go. */
@@ -80,8 +81,9 @@ export function useTranslationSave(label: string, language: string, isBase: bool
     (target: Target, id: string, next: RowSave | null) =>
       change(target, (current) => {
         const map = new Map(current.rows)
+        // Deleted first, so that the row goes to the end: a Map keeps the place of a key it has.
+        map.delete(id)
         if (next) map.set(id, next)
-        else map.delete(id)
         return { rows: map }
       }),
     [change],
@@ -100,7 +102,7 @@ export function useTranslationSave(label: string, language: string, isBase: bool
   }, [queryClient, label, catalogKey])
 
   const saveIn = useCallback(
-    function commit(target: Target, id: string, text: string, previous: string, source: "ai" | "manual" = "manual") {
+    function commit(target: Target, id: string, text: string, previous: string) {
       const { language, isBase } = target
       const fade = timerKey(language, id)
       window.clearTimeout(timers.current.get(fade))
@@ -115,13 +117,11 @@ export function useTranslationSave(label: string, language: string, isBase: bool
         return
       }
       const { itemId, entries: _shownEntries, ...guard } = editState
-      const stored = entriesFor(shown, language, isBase).find((entry) => entry.id === id)
-      const previousSource = stored?.source ?? "ai"
       queryClient.setQueryData<TextCatalogResponse | null>(catalogKey, (current) =>
-        current ? patchCatalog(current, language, isBase, id, text, isBase ? undefined : source) : current,
+        current ? patchCatalog(current, language, isBase, id, text, isBase ? undefined : "manual") : current,
       )
       const entries = entriesFor(queryClient.getQueryData<TextCatalogResponse | null>(catalogKey), language, isBase)
-      setRow(target, id, { state: "saving", previous, text, previousSource })
+      setRow(target, id, { state: "saving", previous, text })
       setError(target, null)
       pending.current += 1
       chain.current = chain.current
@@ -137,7 +137,7 @@ export function useTranslationSave(label: string, language: string, isBase: bool
         .then(
           (result) => {
             acked.current.set(language, result.version)
-            setRow(target, id, { state: "saved", previous, text, previousSource })
+            setRow(target, id, { state: "saved", previous, text, at: Date.now() })
             timers.current.set(
               fade,
               window.setTimeout(() => {
@@ -148,7 +148,7 @@ export function useTranslationSave(label: string, language: string, isBase: bool
           },
           async (failure: unknown) => {
             const fail = (row: Pick<RowSave, "previous" | "conflict">) => {
-              setRow(target, id, { state: "failed", text, previousSource, ...row })
+              setRow(target, id, { state: "failed", text, ...row })
               setError(target, failure instanceof Error ? failure : new Error(String(failure)))
             }
             if (!(failure instanceof ApiError) || failure.status !== 409) return fail({ previous })
@@ -163,7 +163,7 @@ export function useTranslationSave(label: string, language: string, isBase: bool
             if (theirs !== previous && theirs !== text) return fail({ previous: theirs, conflict: true })
             // Only other texts changed, and this one still answers the same source: it is saved on top of them.
             const onlyOthers = now.baseVersion !== guard.baseVersion && now.sourceVersion === guard.sourceVersion && now.sourceSignature === guard.sourceSignature
-            if (onlyOthers) return commit(target, id, text, theirs, source)
+            if (onlyOthers) return commit(target, id, text, theirs)
             fail({ previous })
           },
         )
@@ -173,13 +173,13 @@ export function useTranslationSave(label: string, language: string, isBase: bool
   )
 
   const target = useMemo<Target>(() => ({ language, isBase }), [language, isBase])
-  const save = useCallback<TranslationSave["save"]>((id, text, previous, source) => saveIn(target, id, text, previous, source), [saveIn, target])
+  const save = useCallback<TranslationSave["save"]>((id, text, previous) => saveIn(target, id, text, previous), [saveIn, target])
 
   const undo = useCallback(
     (id: string) => {
       const row = rows.get(id)
       if (!row) return
-      save(id, row.previous, row.text, row.previousSource ?? "ai")
+      save(id, row.previous, row.text)
     },
     [rows, save],
   )

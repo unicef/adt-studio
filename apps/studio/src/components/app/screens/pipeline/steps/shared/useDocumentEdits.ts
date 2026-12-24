@@ -78,7 +78,11 @@ export interface DocumentEdits<TItem> {
   saveError: Error | null
   editedKeys: ReadonlySet<string>
   update: (key: string, patch: ItemPatch<TItem>) => void
-  insert: (item: TItem, afterKey: string | null) => void
+  /**
+   * At the end, or after `after`. To put a removed item back, `after` is the keys that were before it, nearest first:
+   * it goes after the first one still there, or to the start.
+   */
+  insert: (item: TItem, after?: string | readonly string[]) => void
   remove: (key: string) => void
   discard: () => void
   save: () => Promise<void>
@@ -225,7 +229,7 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
   )
 
   const insert = useCallback(
-    (item: TItem, afterKey: string | null) => {
+    (item: TItem, after?: string | readonly string[]) => {
       const key = keyOf(item)
       const current = draftRef.current ?? serverRef.current
       if (current.some((entry) => keyOf(entry) === key)) {
@@ -233,8 +237,10 @@ export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unkn
         return
       }
       mutate((list) => {
-        const index = afterKey === null ? -1 : list.findIndex((entry) => keyOf(entry) === afterKey)
-        if (index < 0) return [...list, item]
+        const keys = list.map(keyOf)
+        const near = (typeof after === "string" ? [after] : after)?.find((candidate) => keys.includes(candidate))
+        if (near === undefined && !Array.isArray(after)) return [...list, item]
+        const index = near === undefined ? -1 : keys.indexOf(near)
         return [...list.slice(0, index + 1), item, ...list.slice(index + 1)]
       })
     },

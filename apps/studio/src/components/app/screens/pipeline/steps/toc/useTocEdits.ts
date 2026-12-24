@@ -60,7 +60,7 @@ export function useTocEdits(label: string, doc: TocGenerationOutput | null | und
   const addAfter = useCallback(
     (afterId: string | null, level: number) => {
       const id = `toc_new_${Date.now()}`
-      insert({ id, title: t`New entry`, sectionId: "", href: "", chapterId: "", level }, afterId)
+      insert({ id, title: t`New entry`, sectionId: "", href: "", chapterId: "", level }, afterId ?? undefined)
       return id
     },
     [insert, t],

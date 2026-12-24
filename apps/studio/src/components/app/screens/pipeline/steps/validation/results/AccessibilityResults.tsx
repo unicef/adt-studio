@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { ExternalLink, FileText, RotateCcw } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
@@ -115,6 +115,8 @@ export interface AccessibilityResultsProps {
   onCheck: () => void
   reviewerEnabled: boolean
   sessionCount: number
+  /** In place of the findings: every page is pruned, or the last report can't be read. */
+  problem?: ReactNode
 }
 
 /**
@@ -122,7 +124,7 @@ export interface AccessibilityResultsProps {
  * · pages), scope Automatic | By hand in the toolbar (instead of the rail tabs), filters by severity and a
  * Type menu. A: what the rule means, how to fix it and its pages in the pane; B: the finding cards. Read-only.
  */
-export function AccessibilityResults({ stepProps, assessment, loading, activity, error, notes, canCheck, onCheck, reviewerEnabled, sessionCount }: AccessibilityResultsProps) {
+export function AccessibilityResults({ stepProps, assessment, loading, activity, error, notes, canCheck, onCheck, reviewerEnabled, sessionCount, problem }: AccessibilityResultsProps) {
   const { label, plugin, pages, frame } = stepProps
   const { t, i18n } = useLingui()
   const [scope, setScope] = useState<Scope>("automatic")
@@ -161,13 +163,14 @@ export function AccessibilityResults({ stepProps, assessment, loading, activity,
     slug: plugin.slug,
     hex: plugin.hex,
     title: getStageLabelI18n("validation"),
-    count: t`${plural(findings.length, { one: "# finding", other: "# findings" })}`,
+    problem,
+    count: problem ? null : t`${plural(findings.length, { one: "# finding", other: "# findings" })}`,
     help: {
       title: t`How the accessibility check works`,
       body: t`We package the book and run automatic accessibility checks on every page. Problems are things to fix; items to check are ones the checker couldn't decide on, so look at those yourself. Fix problems in the stage they come from, then check again.`,
     },
-    search: byHand ? undefined : { value: search, onChange: setSearch, placeholder: t`Search findings…`, matches: needle ? { shown: shown.length, total: findings.length } : undefined },
-    chips: byHand ? undefined : { options: loading ? kindChips.map((chip) => ({ ...chip, count: undefined })) : kindChips, value: kind === "all" ? null : kind, onChange: (next) => setKind((next as FindingKind | null) ?? "all"), ariaLabel: t`Show by severity` },
+    search: byHand || problem ? undefined : { value: search, onChange: setSearch, placeholder: t`Search findings…`, matches: needle ? { shown: shown.length, total: findings.length } : undefined },
+    chips: byHand || problem ? undefined : { options: loading ? kindChips.map((chip) => ({ ...chip, count: undefined })) : kindChips, value: kind === "all" ? null : kind, onChange: (next) => setKind((next as FindingKind | null) ?? "all"), ariaLabel: t`Show by severity` },
     rerun: (
       <HeaderButton main icon={RotateCcw} tip={t`Check again`} onClick={onCheck} disabled={!canCheck}>
         <Trans>Check again</Trans>
@@ -178,7 +181,7 @@ export function AccessibilityResults({ stepProps, assessment, loading, activity,
       notes,
       outcome: { pages, activity, error: error ?? undefined, failed: error ? true : undefined, retry: { run: onCheck, canRun: canCheck } },
     },
-    toolbarLeft: reviewerEnabled ? (
+    toolbarLeft: reviewerEnabled && !problem ? (
           <ScopeSwitch
             options={[
               { value: "automatic" as const, label: t`Automatic`, count: findings.length },
@@ -189,8 +192,8 @@ export function AccessibilityResults({ stepProps, assessment, loading, activity,
             ariaLabel={t`Which checks`}
           />
     ) : undefined,
-    toolbarRight: !byHand && categories.length > 1 ? <OptionMenu label={<Trans>Type</Trans>} options={typeOptions} value={type} onChange={setType} ariaLabel={t`Kind of problem`} /> : undefined,
-    toolbarCount: byHand ? undefined : t`${shown.length} of ${findings.length}`,
+    toolbarRight: !byHand && !problem && categories.length > 1 ? <OptionMenu label={<Trans>Type</Trans>} options={typeOptions} value={type} onChange={setType} ariaLabel={t`Kind of problem`} /> : undefined,
+    toolbarCount: byHand || problem ? undefined : t`${shown.length} of ${findings.length}`,
     items: loading || !report ? null : byHand ? [] : shown,
     skeletonCount: 8,
     keyOf,
