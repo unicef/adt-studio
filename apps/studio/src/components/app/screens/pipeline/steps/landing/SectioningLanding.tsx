@@ -6,8 +6,10 @@ import { RunErrorNotice } from "../shared/RunErrorNotice"
 import { CascadeWarning } from "@/components/pipeline/components/CascadeWarning"
 import { LandingPageWarning } from "@/components/pipeline/components/LandingPageWarning"
 import { SettingsCard, SettingsField } from "./ui/SettingsCard"
-import { SettingExplainer } from "./ui/SettingExplainer"
 import { ToggleCard } from "./ui/ToggleCard"
+import { guideTextId } from "./guides/guide"
+import { SettingGuide } from "./guides/SettingGuide"
+import { activitiesGuide, splitGuide } from "./guides/content/sectioning"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePages } from "@/hooks/use-pages"
@@ -17,7 +19,6 @@ import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
 import { useSectioningModeConfirmation } from "@/hooks/use-sectioning-mode-confirmation"
 import { usePersistConfig } from "@/hooks/use-persist-config"
-import { SectioningModeVisual } from "@/components/pipeline/stages/sectioning/components/SectioningModeVisual"
 import { resolveSectioningStartStage } from "@/components/pipeline/stages/sectioning/SectioningLandingPage.helpers"
 import { SectioningLandingCanvas } from "../sectioning/SectioningLandingCanvas"
 import { SectioningNrCanvas } from "./nr-canvas/stages/Sectioning"
@@ -104,8 +105,8 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
 
   const modeOptions = useMemo(
     () => [
-      { value: "dynamic" as const, label: t`Dynamic` },
-      { value: "page" as const, label: t`By Page` },
+      { value: "dynamic" as const, label: t`By activity`, describedBy: guideTextId(splitGuide, "dynamic") },
+      { value: "page" as const, label: t`One part per page`, describedBy: guideTextId(splitGuide, "page") },
     ],
     [t],
   )
@@ -167,38 +168,35 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
       }
     >
       <SettingsCard>
-        <SettingsField
-          label={<Trans>Sectioning Mode</Trans>}
-          labelAction={
-            <SettingExplainer
-              visual={<SectioningModeVisual />}
+        <SettingGuide guide={splitGuide} value={sectioningMode}>
+          <SettingsField
+            label={<Trans>How to split</Trans>}
+            hint={
+              sectioningMode === "page" ? (
+                <Trans>
+                  Treat each page as a single section. Best for storybooks and
+                  self-contained pages.
+                </Trans>
+              ) : (
+                <Trans>
+                  Keep pages whole by default, but split when distinct activity
+                  types are detected on the same page.
+                </Trans>
+              )
+            }
+          >
+            <SegmentedControl
+              options={modeOptions.map((option) => ({ ...option, disabled: modeConfirmation.busy }))}
+              value={sectioningMode}
+              onValueChange={handleModeChange}
             />
-          }
-          hint={
-            sectioningMode === "page" ? (
-              <Trans>
-                Treat each page as a single section. Best for storybooks and
-                self-contained pages.
-              </Trans>
-            ) : (
-              <Trans>
-                Keep pages whole by default, but split when distinct activity
-                types are detected on the same page.
-              </Trans>
-            )
-          }
-        >
-          <SegmentedControl
-            options={modeOptions.map((option) => ({ ...option, disabled: modeConfirmation.busy }))}
-            value={sectioningMode}
-            onValueChange={handleModeChange}
-          />
-        </SettingsField>
+          </SettingsField>
+        </SettingGuide>
       </SettingsCard>
       {modeConfirmation.dialog}
 
       <ToggleCard
-        title={<Trans>Activity Detection</Trans>}
+        title={<Trans>Find activities</Trans>}
         description={
           <Trans>
             Detects exercises and quizzes embedded in the book and classifies
@@ -209,6 +207,7 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
         checked={activitiesEnabled}
         disabled={activityNames.length === 0}
         onCheckedChange={handleActivityDetectionChange}
+        guide={activitiesGuide(activitiesEnabled)}
       />
     </StepLandingShell>
   )

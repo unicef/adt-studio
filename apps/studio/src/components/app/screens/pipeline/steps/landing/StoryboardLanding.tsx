@@ -4,14 +4,15 @@ import { plural } from "@lingui/core/macro"
 import { StepLandingShell } from "./StepLandingShell"
 import { useKeptSections } from "./book-canvas/useKeptSections"
 import { SettingsCard, SettingsField } from "./ui/SettingsCard"
-import { SettingExplainer } from "./ui/SettingExplainer"
 import { RichSelectItem } from "./ui/RichSelectItem"
+import { guideTextId } from "./guides/guide"
+import { SettingGuide } from "./guides/SettingGuide"
+import { isLayoutId, layoutGuide } from "./guides/content/storyboard"
 import { RunErrorNotice } from "../shared/RunErrorNotice"
 import { CascadeWarning } from "@/components/pipeline/components/CascadeWarning"
 import {
   LAYOUTS,
   LayoutKindChip,
-  RenderStrategyVisual,
   type LayoutEntry,
 } from "@/components/pipeline/stages/storyboard/components/RenderStrategyVisual"
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -59,6 +60,7 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
   }, [activeConfigData])
 
   const current = LAYOUTS.find((entry) => entry.id === strategy)
+  const guideValue = current && isLayoutId(current.id) ? current.id : undefined
   const strategyName = current ? i18n._(current.label) : t`the default layout`
 
   const handleStrategyChange = (value: string) => {
@@ -115,42 +117,44 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
       }
     >
       <SettingsCard>
-        <SettingsField
-          label={<Trans>Layout</Trans>}
-          labelAction={<SettingExplainer visual={<RenderStrategyVisual ids={available.map((entry) => entry.id)} />} />}
-          hint={current ? i18n._(current.description) : <Trans>Used for every part of the book that has no layout of its own.</Trans>}
-          htmlFor="storyboard-render-strategy"
-        >
-          <Select value={strategy} onValueChange={handleStrategyChange}>
-            <SelectTrigger id="storyboard-render-strategy" className="h-10 w-full">
-              <SelectValue placeholder={t`Pick a layout`}>
-                {current && (
-                  <span className="flex items-center gap-2">
-                    <current.Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
-                    {i18n._(current.label)}
-                    <LayoutKindChip usesAi={current.usesAi} />
-                  </span>
-                )}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent align="start" className="w-[var(--radix-select-trigger-width)] min-w-[320px]">
-              {available.map((entry) => (
-                <RichSelectItem
-                  key={entry.id}
-                  value={entry.id}
-                  Icon={entry.Icon}
-                  label={
-                    <span className="flex items-center gap-1.5">
-                      {i18n._(entry.label)}
-                      <LayoutKindChip usesAi={entry.usesAi} />
+        <SettingGuide guide={layoutGuide} value={guideValue}>
+          <SettingsField
+            label={<Trans>Layout</Trans>}
+            hint={current ? i18n._(current.description) : <Trans>Used for every part of the book that has no layout of its own.</Trans>}
+            htmlFor="storyboard-render-strategy"
+          >
+            <Select value={strategy} onValueChange={handleStrategyChange}>
+              <SelectTrigger id="storyboard-render-strategy" aria-describedby={guideValue && guideTextId(layoutGuide, guideValue)} className="h-10 w-full">
+                <SelectValue placeholder={t`Pick a layout`}>
+                  {current && (
+                    <span className="flex items-center gap-2">
+                      <current.Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+                      {i18n._(current.label)}
+                      <LayoutKindChip usesAi={current.usesAi} />
                     </span>
-                  }
-                  description={i18n._(entry.description)}
-                />
-              ))}
-            </SelectContent>
-          </Select>
-        </SettingsField>
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start" className="w-[var(--radix-select-trigger-width)] min-w-[320px]">
+                {available.map((entry) => (
+                  <RichSelectItem
+                    key={entry.id}
+                    value={entry.id}
+                    Icon={entry.Icon}
+                    label={
+                      <span className="flex items-center gap-1.5">
+                        {i18n._(entry.label)}
+                        <LayoutKindChip usesAi={entry.usesAi} />
+                      </span>
+                    }
+                    description={i18n._(entry.description)}
+                    describedBy={isLayoutId(entry.id) ? guideTextId(layoutGuide, entry.id) : undefined}
+                  />
+                ))}
+              </SelectContent>
+            </Select>
+          </SettingsField>
+        </SettingGuide>
       </SettingsCard>
     </StepLandingShell>
   )
