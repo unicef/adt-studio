@@ -1,11 +1,15 @@
 import { createHash } from "node:crypto"
-import { ReviewDescriptor, STORYBOARD_REVIEW_SCOPE_DEFINITION, type ScreenshotResourceRole } from "@adt/types"
+import { ReviewDescriptor, STORYBOARD_REVIEW_SCOPE_DEFINITION, type ScreenshotResourceRole, type ReviewApplicationIdentity, type ReviewReuseCapability } from "@adt/types"
 
 export interface ReviewResourceFacts {
   entries: ReadonlyArray<{ role: ScreenshotResourceRole; name: string; sha256: string | null; bytes: number }>
   namespaces: ReadonlyArray<{ name: string; entries: readonly string[] }>
   toolchain: Readonly<Record<string, string | null>>
   gaps: readonly string[]
+  /** The reuse capability of the application context the facts were read under. */
+  reviewReuse: ReviewReuseCapability
+  /** What that context adds to the identity. Absent means nothing is added. */
+  application?: ReviewApplicationIdentity
 }
 
 export const sha256 = (data: Buffer | string): string => createHash("sha256").update(data).digest("hex")
@@ -21,9 +25,19 @@ export function deepFreeze<T>(value: T): T {
 
 /**
  * The one canonical projection of review resources to a descriptor. It is a
- * pure function of names, content hashes, namespace membership and toolchain
- * versions: no path, timestamp or caller-supplied digest goes in. Both readers
- * call it, so equal bytes give equal digests whichever of them read them.
+ * pure function of names, content hashes, namespace membership, toolchain
+ * versions and the application identity: no path, timestamp or caller-supplied
+ * digest goes in. Both readers call it, so equal bytes under one context give
+ * equal digests whichever of them read them.
+ *
+ * The application identity is added to the held-resource facts and replaces
+ * none of them. A shipped-compatible context with no supplied identity and no
+ * provenance adds nothing, so its digest is the held bytes alone (source map
+ * bytes or absence included). Anything else — a supplied identity, a build
+ * provenance, or a custom configuration with neither — is hashed in beside
+ * them, so evidence made under one application identity never matches another.
+ * A custom configuration without identity still has a digest: its bytes are
+ * complete. It is `reviewReuse` that says its reviews certify nothing later.
  */
 export function projectReviewDescriptor(facts: ReviewResourceFacts): ReviewDescriptor {
   const entries = facts.entries
@@ -35,6 +49,24 @@ export function projectReviewDescriptor(facts: ReviewResourceFacts): ReviewDescr
   const toolchain = Object.fromEntries(Object.entries(facts.toolchain).sort(([a], [b]) => byText(a, b)))
   const gaps = [...new Set(facts.gaps)]
   const complete = gaps.length === 0
+  const reviewReuse = facts.reviewReuse
+  const suppliedIdentity = facts.application?.suppliedIdentity ?? null
+  const buildProvenance = facts.application?.buildProvenance ?? null
+  if (reviewReuse.reusable && reviewReuse.identityKind === "supplied-custom" && suppliedIdentity === null) {
+    throw new TypeError("A supplied-custom reuse capability needs the supplied identity it holds under")
+  }
+  if (!reviewReuse.reusable && reviewReuse.reason === "custom-application-code-without-identity" && suppliedIdentity !== null) {
+    throw new TypeError("A supplied identity cannot accompany an unidentified reuse capability")
+  }
+  const shippedBytesOnly = reviewReuse.reusable && reviewReuse.identityKind === "shipped-bytes" &&
+    suppliedIdentity === null && buildProvenance === null
+  const application = shippedBytesOnly ? {} : {
+    application: {
+      identityKind: reviewReuse.reusable ? reviewReuse.identityKind : "unidentified-custom",
+      suppliedIdentity,
+      buildProvenance,
+    },
+  }
   return deepFreeze(ReviewDescriptor.parse({
     definition: STORYBOARD_REVIEW_SCOPE_DEFINITION,
     complete,
@@ -44,12 +76,14 @@ export function projectReviewDescriptor(facts: ReviewResourceFacts): ReviewDescr
         entries: entries.map(entry => [entry.role, entry.name, entry.sha256, entry.bytes]),
         namespaces: namespaces.map(namespace => [namespace.name, namespace.entries]),
         toolchain,
+        ...application,
       }))
       : null,
     gaps,
     entries,
     namespaces,
     toolchain,
+    reviewReuse,
   }))
 }
 
@@ -67,7 +101,7 @@ export interface Directive {
 
 const DIRECTIVE_NAMES = new Set(["import", "reference", "source", "plugin", "config", "tailwind"])
 
-function skipString(css: string, start: number): number {
+export function skipString(css: string, start: number): number {
   const quote = css[start]
   let i = start + 1
   while (i < css.length) {
@@ -95,6 +129,12 @@ export function scanStylesheetDirectives(css: string): Directive[] {
       const name = match?.[1].toLowerCase()
       if (!match || !name || !DIRECTIVE_NAMES.has(name)) {
         i += 1
+        continue
+      }
+      // Tailwind recognizes its JavaScript directives case-sensitively.
+      // Unknown uppercase spellings remain CSS for the compiler to handle.
+      if ((name === "plugin" || name === "config") && match[1] !== name) {
+        i += match[0].length
         continue
       }
       const start = i + match[0].length

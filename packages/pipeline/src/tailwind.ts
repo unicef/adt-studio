@@ -2,7 +2,7 @@ import { createRequire } from "node:module"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
+import { pathToFileURL, fileURLToPath } from "node:url"
 
 /**
  * Tailwind v4 resolves `@import "tailwindcss"` relative to the postcss `from`
@@ -129,8 +129,13 @@ export interface TailwindCompileResult {
  */
 export async function compileTailwindCss(
   input: string,
-  options: { from: string; base: string },
+  options: { from: string; base: string; heldSources?: {
+    roots: readonly string[]
+    generatedNegations: readonly { pattern: string; negated: boolean }[]
+    required: readonly { pattern: string; negated: boolean }[]
+  } },
 ): Promise<TailwindCompileResult> {
+  if (options.heldSources) return compileHeldApplicationCss(input, options, options.heldSources)
   const postcss = (await import("postcss")).default
   const tailwindcss = (await import("@tailwindcss/postcss")).default
   const result = await postcss([tailwindcss({ base: options.base, optimize: false })]).process(input, { from: options.from })
@@ -141,6 +146,95 @@ export async function compileTailwindCss(
     else if (message.type === "dir-dependency" && typeof message.dir === "string") dirDependencies.add(path.resolve(message.dir))
   }
   return { css: result.css, dependencies: [...dependencies], dirDependencies: [...dirDependencies] }
+}
+
+/** Context-only bridge: remove fixed application declarations before the
+ * installed native scanner is constructed. The PostCSS wrapper has no source
+ * filtering hook. Compiler discovery is not arbitrary-module read closure. */
+async function compileHeldApplicationCss(
+  input: string,
+  options: { from: string; base: string },
+  held: { roots: readonly string[]; generatedNegations: readonly { pattern: string; negated: boolean }[]; required: readonly { pattern: string; negated: boolean }[] },
+): Promise<TailwindCompileResult> {
+  const here = createRequire(import.meta.url)
+  const postcssRequire = createRequire(here.resolve("@tailwindcss/postcss"))
+  const nodeEntry = postcssRequire.resolve("@tailwindcss/node")
+  type Source = { base: string; pattern: string; negated: boolean }
+  const { compile, Polyfills, Features } = await import(pathToFileURL(nodeEntry).href) as {
+    Polyfills: { All: number; AtProperty: number }
+    Features: { Utilities: number }
+    compile(input: string, options: { base: string; from: string; shouldRewriteUrls: boolean; polyfills: number; onDependency(file: string): void }): Promise<{
+      root: "none" | { base: string; pattern: string } | null
+      sources: Source[]
+      features: number
+      build(candidates: string[]): string
+    }>
+  }
+  const { Scanner } = await import(pathToFileURL(postcssRequire.resolve("@tailwindcss/oxide")).href) as {
+    Scanner: new (options: { sources: Source[] }) => { scan(): string[]; files: string[]; globs: Array<{ base: string; pattern: string }> }
+  }
+  const dependencies = new Set<string>()
+  const compiled = await compile(input, { base: path.dirname(options.from), from: options.from,
+    shouldRewriteUrls: true, polyfills: options.from.endsWith(".module.css") ? Polyfills.All ^ Polyfills.AtProperty : Polyfills.All,
+    onDependency: file => { dependencies.add(path.resolve(file)) } })
+  if (compiled.features & Features.Utilities && compiled.root !== "none") throw new Error("the implicit base-directory scan was not switched off")
+  const absolute = (source: { base: string; pattern: string; negated: boolean }) => ({
+    pattern: toPosix(path.isAbsolute(source.pattern) ? source.pattern : path.resolve(source.base, source.pattern)),
+    negated: source.negated,
+  })
+  const key = (source: { pattern: string; negated: boolean }) => JSON.stringify([source.pattern, source.negated])
+  const observed = compiled.sources.map(absolute)
+  // Fixed config declarations and the collection's generated live-location
+  // negations are accounted separately from rewritten held declarations.
+  // Negation and multiplicity matter: a getter cannot add/toggle an already
+  // known pattern and have the extra declaration silently filtered away.
+  const expected = new Map<string, number>()
+  const patterns = new Set<string>()
+  for (const source of [...held.required, ...held.generatedNegations]) {
+    expected.set(key(source), (expected.get(key(source)) ?? 0) + 1)
+    patterns.add(source.pattern)
+  }
+  for (const source of observed.filter(source => patterns.has(source.pattern))) {
+    const remaining = expected.get(key(source)) ?? 0
+    if (remaining === 0) throw new Error("the application declared different class sources than at process initialization")
+    expected.set(key(source), remaining - 1)
+  }
+  if ([...expected.values()].some(count => count !== 0)) {
+    throw new Error("the application declared different class sources than at process initialization")
+  }
+  const sources = compiled.sources.filter(source => !patterns.has(absolute(source).pattern))
+  // All remaining declarations must point into the private snapshot or page
+  // staging. Changed application declarations cannot reach the scanner first.
+  for (const source of sources) {
+    const at = absolute(source).pattern
+    const parts = at.split("/")
+    const firstGlob = parts.findIndex(part => /[*?{}[\]!]/.test(part))
+    const prefix = (firstGlob < 0 ? parts : parts.slice(0, firstGlob)).join("/")
+    let target = path.resolve(prefix || "/")
+    const missing: string[] = []
+    for (;;) {
+      try { target = path.join(fs.realpathSync(target), ...missing.reverse()); break }
+      catch (error) {
+        if (!["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
+        const parent = path.dirname(target)
+        if (parent === target) throw error
+        missing.push(path.basename(target)); target = parent
+      }
+    }
+    if (!held.roots.some(root => target === root || path.relative(root, target) !== ".." &&
+      !path.relative(root, target).startsWith(`..${path.sep}`) && !path.isAbsolute(path.relative(root, target)))) {
+      throw new Error("the application declared different class sources than at process initialization")
+    }
+  }
+  const scanner = new Scanner({ sources })
+  const candidates = compiled.features & Features.Utilities ? scanner.scan() : []
+  for (const file of scanner.files) dependencies.add(path.resolve(file))
+  const dirDependencies = new Set<string>()
+  for (const glob of scanner.globs) {
+    if (glob.pattern === "") dependencies.add(path.resolve(glob.base))
+    else dirDependencies.add(path.resolve(glob.base))
+  }
+  return { css: compiled.build(candidates), dependencies: [...dependencies], dirDependencies: [...dirDependencies] }
 }
 
 /**

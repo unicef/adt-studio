@@ -1,3 +1,4 @@
+import { startContext, contextOf } from "./review-context-test-source.js"
 import { createRequire } from "node:module"
 import fs from "node:fs"
 import os from "node:os"
@@ -40,9 +41,10 @@ describe("review resource activation qualification", () => {
     const live = await buildPreviewTailwindCss('<p class="p-4">x</p>', assets)
     expect(live).toContain("173px")
     const source = defaultReviewResourceSource(assets)
-    const descriptor = readStoryboardReviewDescriptor(source, { maxFiles: 5000, maxBytes: 128 * 1024 * 1024 })
+    await startContext(source)
+    const descriptor = readStoryboardReviewDescriptor(source, { maxFiles: 5000, maxBytes: 128 * 1024 * 1024 }, contextOf(source))
     expect(descriptor.gaps).toEqual([])
-    const prepared = await prepareStoryboardReviewResources(source, descriptor, { contentStagingDir: path.join(root, "books", "book", ".cache", "review") })
+    const prepared = await prepareStoryboardReviewResources(source, descriptor, { applicationContext: contextOf(source), contentStagingDir: path.join(root, "books", "book", ".cache", "review") })
     handles.push(prepared)
     expect(await prepared.resources.buildTailwindCss('<p class="p-4">x</p>')).toContain("173px")
   })
@@ -58,7 +60,8 @@ describe("review resource activation qualification", () => {
     const member = path.join(runtime, "page.html")
     fs.writeFileSync(member, '<p class="p-4">x</p>')
     const source = { ...defaultReviewResourceSource(assets), runtimeSourceDir: runtime }
-    const expected = readStoryboardReviewDescriptor(source, { maxFiles: 5000, maxBytes: 128 * 1024 * 1024 })
+    await startContext(source)
+    const expected = readStoryboardReviewDescriptor(source, { maxFiles: 5000, maxBytes: 128 * 1024 * 1024 }, contextOf(source))
     expect(expected.complete).toBe(true)
     const selected = target === "runtime" ? runtime : target === "stylesheet" ? source.entryCssPath
       : target === "font" ? source.inlineFontPaths[0] : member
@@ -75,14 +78,14 @@ describe("review resource activation qualification", () => {
         return Reflect.apply(realpath, fs, [file, ...args])
       }) as typeof fs.realpathSync)
     }
-    const descriptor = readStoryboardReviewDescriptor(source, { maxFiles: 5000, maxBytes: 128 * 1024 * 1024 })
+    const descriptor = readStoryboardReviewDescriptor(source, { maxFiles: 5000, maxBytes: 128 * 1024 * 1024 }, contextOf(source))
     expect(descriptor.complete).toBe(false)
     expect(descriptor.digest).toBeNull()
     expect(descriptor.gaps).toContain(`resource path could not be inspected (${code})`)
-    await expect(prepareStoryboardReviewResources(source, descriptor, {
+    await expect(prepareStoryboardReviewResources(source, descriptor, { applicationContext: contextOf(source),
       contentStagingDir: path.join(root, "book", ".cache", "review"),
     })).rejects.toMatchObject({ reason: "expected-incomplete" })
-    await expect(prepareStoryboardReviewResources(source, expected, {
+    await expect(prepareStoryboardReviewResources(source, expected, { applicationContext: contextOf(source),
       contentStagingDir: path.join(root, "book", ".cache", "review"),
     })).rejects.toMatchObject({ reason: "incomplete" })
   })
@@ -99,9 +102,10 @@ describe("review resource activation qualification", () => {
     fs.mkdirSync(runtime)
     fs.writeFileSync(path.join(runtime, "page.html"), '<p class="p-4">x</p>')
     const source = { ...defaultReviewResourceSource(assets), runtimeSourceDir: runtime }
-    const descriptor = readStoryboardReviewDescriptor(source, { maxFiles: 5000, maxBytes: 128 * 1024 * 1024 })
+    await startContext(source)
+    const descriptor = readStoryboardReviewDescriptor(source, { maxFiles: 5000, maxBytes: 128 * 1024 * 1024 }, contextOf(source))
     const staging = path.join(root, "book", ".cache", "review")
-    const prepared = await prepareStoryboardReviewResources(source, descriptor, { contentStagingDir: staging })
+    const prepared = await prepareStoryboardReviewResources(source, descriptor, { applicationContext: contextOf(source), contentStagingDir: staging })
     handles.push(prepared)
     // Run the real compiler first; fail only the following dependency audit.
     let selected: string | undefined
