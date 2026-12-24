@@ -149,8 +149,8 @@ function Section({
     latest.current()
     const timer = setTimeout(() => latest.current(), SETTLE_MS)
     const doc = frame.current?.getDocument()
-    // The frame is as tall as its page: a scroll bar from before it was measured would leave a strip on the right.
-    if (doc) doc.documentElement.style.overflow = "hidden"
+    // The page keeps room for a scroll bar, but the frame is as tall as its page: without this there is a strip on the right.
+    if (doc) doc.documentElement.style.scrollbarGutter = "auto"
     const main = doc?.querySelector("main")
     const observer = new ResizeObserver(() => latest.current())
     if (main) observer.observe(main)
