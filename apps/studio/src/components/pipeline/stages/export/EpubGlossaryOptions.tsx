@@ -34,7 +34,7 @@ export function EpubGlossaryOptions({
   // The accent tone sits in the redesigned Export dialog: theme tokens and its
   // sentence-case subheads, so it reads the same in light and dark.
   const heading = accent
-    ? "text-[12.5px] font-semibold text-foreground"
+    ? "text-[13px] font-semibold text-foreground"
     : "text-[11px] font-semibold text-slate-400 uppercase tracking-wider";
   const { t } = useLingui();
   const { data: configData } = useBookConfig(bookLabel);
@@ -122,8 +122,8 @@ export function EpubGlossaryOptions({
   return (
     <div
       className={cn(
-        "space-y-2 rounded-lg p-3",
-        accent ? "bg-muted/50" : "ml-10 mr-2 mt-1 border border-slate-200 bg-slate-50/60",
+        "space-y-2",
+        accent ? "rounded-xl bg-muted/60 p-3" : "rounded-lg p-3 ml-10 mr-2 mt-1 border border-slate-200 bg-slate-50/60",
       )}
     >
       <h5 className={heading}>
@@ -132,7 +132,7 @@ export function EpubGlossaryOptions({
       <div
         role="radiogroup"
         aria-label={t`Glossary format`}
-        className="space-y-1"
+        className={accent ? "space-y-2" : "space-y-1"}
       >
         {modeOptions.map((option) => {
           const checked = mode === option.value;
@@ -145,11 +145,13 @@ export function EpubGlossaryOptions({
               disabled={disabled}
               onClick={() => save({ mode: option.value })}
               className={cn(
-                "flex w-full items-start gap-2 rounded-md border px-2.5 py-2 text-left transition-colors",
-                accent && "outline-none focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50",
+                "flex w-full items-start border text-left transition-colors",
+                accent
+                  ? "gap-2.5 rounded-lg px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-(--export)/60"
+                  : "gap-2 rounded-md px-2.5 py-2",
                 accent
                   ? checked
-                    ? "border-(--accent)/50 bg-[color-mix(in_oklab,var(--accent)_8%,transparent)]"
+                    ? "border-(--export)/60 bg-(--export-wash)"
                     : "bg-card hover:bg-muted"
                   : checked
                     ? "border-lime-400 bg-lime-50"
@@ -160,21 +162,22 @@ export function EpubGlossaryOptions({
               <span
                 aria-hidden
                 className={cn(
-                  "mt-0.5 h-3 w-3 shrink-0 rounded-full border",
+                  "mt-0.5 shrink-0 rounded-full border",
+                  accent ? "size-4" : "h-3 w-3",
                   accent
                     ? checked
-                      ? "border-(--accent-solid) bg-(--accent-solid)"
-                      : "border-muted-foreground/40 bg-card"
+                      ? "border-[5px] border-(--export) bg-background"
+                      : "border-muted-foreground/45 bg-background"
                     : checked
                       ? "border-lime-600 bg-lime-500"
                       : "border-slate-300 bg-white",
                 )}
               />
               <span className="min-w-0">
-                <span className={cn("block text-xs font-medium", accent ? "text-foreground" : "text-slate-800")}>
+                <span className={cn("block", accent ? "text-[13px] leading-[18px] font-semibold text-foreground" : "text-xs font-medium text-slate-800")}>
                   {option.label}
                 </span>
-                <span className={cn("block text-[11px] leading-snug", accent ? "text-muted-foreground" : "text-slate-500")}>
+                <span className={cn("block", accent ? "text-[12px] leading-4 text-muted-foreground" : "text-[11px] leading-snug text-slate-500")}>
                   {option.description}
                 </span>
               </span>
@@ -188,7 +191,7 @@ export function EpubGlossaryOptions({
           <h5 className={heading}>
             <Trans>Glossary page placement</Trans>
           </h5>
-          <p className={cn("text-[11px] leading-snug", accent ? "text-muted-foreground" : "text-slate-500")}>
+          <p className={cn(accent ? "text-[12px] leading-4 text-muted-foreground" : "text-[11px] leading-snug text-slate-500")}>
             <Trans>
               Each glossary page collects the terms used since the previous
               one.

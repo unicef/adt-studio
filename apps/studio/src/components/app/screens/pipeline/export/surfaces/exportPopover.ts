@@ -12,10 +12,6 @@ export function openExportPopover(label: string) {
   setOpenFor(label)
 }
 
-export function cancelExportPopover(label: string) {
-  if (openFor === label) setOpenFor(null)
-}
-
 function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
@@ -24,4 +20,9 @@ function subscribe(listener: () => void) {
 export function useExportPopoverOpen(label: string): [boolean, (next: boolean) => void] {
   const open = useSyncExternalStore(subscribe, () => openFor === label)
   return [open, (next) => setOpenFor(next ? label : null)]
+}
+
+/** The bar's Export button takes the focus back from the window and from the mark beside it. */
+export function focusExportButton() {
+  document.querySelector<HTMLElement>("[data-export-button]")?.focus()
 }

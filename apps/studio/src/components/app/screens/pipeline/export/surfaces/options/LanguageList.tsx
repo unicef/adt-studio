@@ -4,10 +4,11 @@ import { GripVertical } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { getDisplayName } from "@/lib/languages"
+import { EXPORT_LINK } from "../ExportParts"
 import { ACCENT_SWITCH } from "./optionMeta"
 import type { ExportOptions } from "./useExportOptions"
 
-const ROW_STEP = 44
+const ROW_STEP = 43
 
 function useFlip(order: string) {
   const container = useRef<HTMLDivElement>(null)
@@ -50,13 +51,22 @@ interface Drag {
   dy: number
 }
 
-export function LanguageList({ options, disabled }: { options: ExportOptions; disabled: boolean }) {
+export function LanguageList({ options, newLanguages, disabled }: { options: ExportOptions; newLanguages: readonly string[]; disabled: boolean }) {
   const { t } = useLingui()
   const { included, excluded, opensIn, bookLanguage } = options.languages
   const { container, capture } = useFlip(`${included.join(",")}|${excluded.join(",")}`)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [returning, setReturning] = useState<string | null>(null)
+  const [moved, setMoved] = useState("")
   const hintId = useId()
+  const isNew = (lang: string) => newLanguages.includes(lang)
+  const moveByKey = (lang: string, to: number) => {
+    if (to < 0 || to >= included.length) return
+    options.moveLanguage(lang, to)
+    const name = getDisplayName(lang)
+    const position = to + 1
+    setMoved(t`${name}: ${position} of ${included.length}`)
+  }
 
   useEffect(() => {
     if (!returning) return
@@ -96,7 +106,7 @@ export function LanguageList({ options, disabled }: { options: ExportOptions; di
 
   return (
     <div className={cn("flex flex-col gap-2", ACCENT_SWITCH)}>
-      <p id={hintId} className="text-[11.5px] leading-relaxed text-muted-foreground">
+      <p id={hintId} className="text-[12.5px] leading-[18px] text-muted-foreground">
         {opensIn !== bookLanguage ? (
           <Trans>
             {bookName} is left out, so the book opens in <span className="font-medium text-foreground">{opensName}</span>.
@@ -114,7 +124,10 @@ export function LanguageList({ options, disabled }: { options: ExportOptions; di
           </Trans>
         )}
       </p>
-      <div ref={container} className="relative flex flex-col gap-1" aria-describedby={hintId}>
+      <span role="status" className="sr-only">
+        {moved}
+      </span>
+      <div ref={container} className="relative flex flex-col gap-[5px]" aria-describedby={hintId}>
         {included.map((lang, index) => {
           const dragging = drag?.lang === lang
           return (
@@ -122,8 +135,8 @@ export function LanguageList({ options, disabled }: { options: ExportOptions; di
               <div
                 style={{ transform: `translateY(${dragging ? drag.dy : shiftOf(index)}px)` }}
                 className={cn(
-                  "flex h-10 items-center gap-2 rounded-lg border bg-card pl-1.5 pr-2 transition-[box-shadow,border-color] duration-200 ease-out",
-                  dragging && "border-(--accent)/30 shadow-[0_8px_20px_-12px_rgba(0,0,0,0.35)]",
+                  "flex h-[38px] items-center gap-2 rounded-lg border bg-card pr-2.5 pl-1 transition-[box-shadow,border-color] duration-200 ease-out",
+                  dragging && "border-(--export)/40 shadow-[0_8px_20px_-12px_rgba(0,0,0,0.35)]",
                   drag && !dragging && "transition-[transform,box-shadow,border-color] duration-150",
                   returning === lang && "transition-[transform,box-shadow,border-color] duration-150",
                 )}
@@ -139,20 +152,25 @@ export function LanguageList({ options, disabled }: { options: ExportOptions; di
                     onKeyDown={(event) => {
                       if (event.key === "ArrowUp") {
                         event.preventDefault()
-                        options.moveLanguage(lang, index - 1)
+                        moveByKey(lang, index - 1)
                       }
                       if (event.key === "ArrowDown") {
                         event.preventDefault()
-                        options.moveLanguage(lang, index + 1)
+                        moveByKey(lang, index + 1)
                       }
                     }}
-                    className="grid h-8 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50 transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:cursor-default disabled:opacity-30"
+                    className="grid h-8 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-(--export)/60 transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:cursor-default disabled:opacity-30"
                   >
                     <GripVertical className="size-4" />
                   </button>
                 <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{getDisplayName(lang)}</span>
+                {isNew(lang) && (
+                  <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 text-[12px] leading-5 font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">
+                    <Trans>New since your last export</Trans>
+                  </span>
+                )}
                 {lang === opensIn && (
-                  <span className="shrink-0 rounded-full bg-[color-mix(in_oklab,var(--accent)_12%,transparent)] px-2 py-0.5 text-[10.5px] font-medium text-(--accent-solid) dark:text-[color-mix(in_oklab,var(--accent)_60%,white)]">
+                  <span className="shrink-0 rounded-full bg-violet-100 px-2.5 text-[12px] leading-5 font-semibold text-violet-800 dark:bg-violet-500/25 dark:text-violet-200">
                     <Trans>Opens in</Trans>
                   </span>
                 )}
@@ -169,10 +187,10 @@ export function LanguageList({ options, disabled }: { options: ExportOptions; di
         })}
         {excluded.map((lang) => (
           <div key={lang} data-lang-row={lang}>
-            <div className="flex h-10 items-center gap-2 rounded-lg border border-dashed pl-1.5 pr-2 text-muted-foreground">
+            <div className="flex h-[38px] items-center gap-2 rounded-lg border border-dashed border-muted-foreground/40 pr-2.5 pl-1 text-muted-foreground">
               <span className="w-6 shrink-0" />
               <span className="min-w-0 flex-1 truncate text-[13px]">{getDisplayName(lang)}</span>
-              <span className="shrink-0 text-[11px]">
+              <span className="shrink-0 text-[12.5px]">
                 <Trans>Left out</Trans>
               </span>
               <Switch
@@ -191,19 +209,9 @@ export function LanguageList({ options, disabled }: { options: ExportOptions; di
 }
 
 export function ResetLanguageOrder({ options }: { options: ExportOptions }) {
-  const customized = options.languages.customized
+  if (!options.languages.customized) return null
   return (
-    <button
-      type="button"
-      onClick={options.resetLanguages}
-      disabled={!customized}
-      aria-hidden={!customized}
-      tabIndex={customized ? 0 : -1}
-      className={cn(
-        "rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-(--accent-solid) outline-none focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50 dark:text-[color-mix(in_oklab,var(--accent)_60%,white)] transition-opacity duration-200 hover:bg-[color-mix(in_oklab,var(--accent)_10%,transparent)]",
-        !customized && "pointer-events-none opacity-0",
-      )}
-    >
+    <button type="button" onClick={options.resetLanguages} className={EXPORT_LINK}>
       <Trans>Use the book's order</Trans>
     </button>
   )

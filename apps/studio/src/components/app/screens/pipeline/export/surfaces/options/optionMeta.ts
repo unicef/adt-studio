@@ -1,9 +1,10 @@
 import { useLingui } from "@lingui/react/macro"
 import { Circle, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { STAGES } from "@/components/pipeline/stage-config"
 
-export const ACCENT_SWITCH = cn("[&_[role=switch][data-state=checked]]:bg-(--accent)")
+export const ACCENT_SWITCH = cn("[&_[role=switch][data-state=checked]]:bg-(--export-solid) [&_[role=switch]]:h-5 [&_[role=switch]]:w-[34px] [&_[role=switch]_span]:size-4 [&_[role=switch][data-state=checked]_span]:translate-x-3.5")
 
 export interface StageLook {
   icon: LucideIcon
@@ -18,15 +19,8 @@ export function stageLook(slug: string): StageLook {
 export function useOptionText() {
   const { t } = useLingui()
   return {
-    name: {
-      glossary: t`Glossary`,
-      speech: t`Read aloud`,
-      quizzes: t`Quizzes`,
-      "sign-language": t`Sign language`,
-      captions: t`Image descriptions`,
-      toc: t`Table of contents`,
-      "easy-read": t`Easy Read`,
-    } as Record<string, string>,
+    /** The step's own name, as everywhere else. */
+    name: getStageLabelI18n,
     hint: {
       glossary: t`Tap a word to see what it means`,
       speech: t`Narration for every page`,

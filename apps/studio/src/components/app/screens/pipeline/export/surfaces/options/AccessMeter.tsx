@@ -1,31 +1,32 @@
 import { useId } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useNavigate } from "@tanstack/react-router"
-import { ArrowUpRight, Check } from "lucide-react"
+import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { tint } from "@/components/app/screens/pipeline/shared/tint"
+import { EXPORT_FOCUS } from "../ExportParts"
 import { stageLook, useOptionText } from "./optionMeta"
 import type { ExportOptions } from "./useExportOptions"
 
+const RADIUS = 34
+const LENGTH = 2 * Math.PI * RADIUS
+const GAP = 16
+
 function ReadyRing({ done, total }: { done: number; total: number }) {
-  const r = 30
-  const c = 2 * Math.PI * r
-  const gap = 7
-  const seg = c / total - gap
+  const arc = LENGTH / total - GAP
   return (
-    <svg viewBox="0 0 80 80" className="size-full -rotate-90" aria-hidden>
+    <svg viewBox="0 0 80 80" className="size-9 shrink-0 -rotate-90" aria-hidden>
       {Array.from({ length: total }, (_, index) => (
         <circle
           key={index}
           cx="40"
           cy="40"
-          r={r}
+          r={RADIUS}
           fill="none"
-          strokeWidth="10"
+          strokeWidth="7"
           strokeLinecap="round"
-          strokeDasharray={`${seg} ${c - seg}`}
-          strokeDashoffset={-index * (seg + gap)}
-          className={cn("transition-colors duration-300", index < done ? "stroke-emerald-500" : "stroke-muted")}
+          strokeDasharray={`${arc} ${LENGTH - arc}`}
+          strokeDashoffset={-index * (arc + GAP)}
+          className={index < done ? "stroke-emerald-600 dark:stroke-emerald-400" : "stroke-muted-foreground/30"}
         />
       ))}
     </svg>
@@ -40,57 +41,51 @@ export function AccessMeter({ options, label, onNavigate }: { options: ExportOpt
   const done = options.readiness.filter((item) => item.done).length
   const total = options.readiness.length
   return (
-    <div role="group" className="flex flex-col gap-3" aria-labelledby={id}>
+    <div role="group" className="flex flex-col gap-2.5" aria-labelledby={id}>
       <div className="flex items-center gap-3">
-        <span className="relative grid size-12 shrink-0 place-items-center">
-          <ReadyRing done={done} total={total} />
-          <span className="absolute text-[12px] font-semibold tabular-nums">
-            {done}/{total}
-          </span>
-        </span>
-        <span className="flex flex-col">
-          <span id={id} className="text-[13px] font-semibold">
+        <ReadyRing done={done} total={total} />
+        <span className="flex flex-col text-[13px] leading-[17px]">
+          <span id={id} className="font-semibold">
             <Trans>Accessibility</Trans>
           </span>
-          <span className="text-[12px] text-muted-foreground">
+          <span className="text-[12.5px] text-muted-foreground">
             {done === total ? t`Every step is ready` : t`${done} of ${total} ready. The others help readers with disabilities.`}
           </span>
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <ul className="flex flex-wrap gap-2">
         {options.readiness.map((item) => {
           const look = stageLook(item.slug)
-          const Icon = look.icon
-          return item.done ? (
-            <span key={item.slug} className="flex h-10 items-center gap-2.5 rounded-xl bg-muted/40 px-3 text-[12.5px]">
-              <Check className="size-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2.5} />
-              {text.name[item.slug]}
-            </span>
-          ) : (
-            <button
-              key={item.slug}
-              type="button"
-              onClick={() => {
-                onNavigate()
-                void navigate({ to: "/pipeline/$label/$step", params: { label, step: item.slug } })
-              }}
-              aria-label={t`${text.name[item.slug]} has not run yet. Opens that step and closes Export.`}
-              className="group flex h-10 items-center gap-2.5 rounded-xl border border-dashed px-3 text-left text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50 transition-colors hover:border-solid hover:bg-muted/50"
-            >
-              <span className="grid size-5 place-items-center rounded-md" style={{ backgroundColor: tint(look.hex, 0.16), color: look.hex }}>
-                <Icon className="size-3" aria-hidden />
-              </span>
-              <span className="flex-1 truncate font-medium">{text.name[item.slug]}</span>
-              <span className="flex items-center gap-0.5 text-[11.5px] text-muted-foreground">
-                <Trans>Not run</Trans>
-                <ArrowUpRight className="size-3 transition-transform duration-200 group-hover:-translate-y-px group-hover:translate-x-px" />
-              </span>
-            </button>
+          return (
+            <li key={item.slug}>
+              {item.done ? (
+                <span className="flex h-[34px] items-center gap-2 rounded-lg bg-muted/70 px-3 text-[13px]">
+                  <Check aria-hidden className="size-3.5 text-emerald-700 dark:text-emerald-400" strokeWidth={2.5} />
+                  {text.name(item.slug)}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigate()
+                    void navigate({ to: "/pipeline/$label/$step", params: { label, step: item.slug } })
+                  }}
+                  aria-label={t`${text.name(item.slug)} has not run yet. Opens that step and closes Export.`}
+                  className={cn("flex h-[34px] items-center gap-2 rounded-lg border border-dashed border-muted-foreground/40 px-3 text-[13px] transition-colors hover:border-solid hover:bg-muted/50", EXPORT_FOCUS)}
+                >
+                  <look.icon aria-hidden className="size-3.5" style={{ color: look.hex }} />
+                  {text.name(item.slug)}
+                  <span className="text-muted-foreground">
+                    <Trans>Not run</Trans>
+                  </span>
+                </button>
+              )}
+            </li>
           )
         })}
-      </div>
+      </ul>
       {done < total && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[12.5px] text-muted-foreground">
           <Trans>Opening a step closes Export. Your choices are kept.</Trans>
         </p>
       )}

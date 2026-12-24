@@ -19,7 +19,8 @@ import { StatusRing } from "./bar/StatusRing"
 import { closePreviewSurface, useOpenPreviewTarget } from "@/components/app/screens/pipeline/preview/surfaces/previewSurface"
 import { useAllPagesPruned } from "@/hooks/use-all-pages-pruned"
 import { ExportLauncher } from "@/components/app/screens/pipeline/export/surfaces/ExportLauncher"
-import { ExportProgressRing } from "@/components/app/screens/pipeline/export/surfaces/ExportProgressRing"
+import { ExportMark } from "@/components/app/screens/pipeline/export/surfaces/ExportMark"
+import { useExportRule } from "@/components/app/screens/pipeline/export/useExportRule"
 import { PartsMark } from "@/components/app/screens/pipeline/parts/PartsMark"
 import { previewSectionId } from "@/components/app/screens/pipeline/shared/previewTarget"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
@@ -43,8 +44,9 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
   const { t } = useLingui()
   const logoSrc = useAppLogo()
   const nav = usePipelineNavigation(label)
-  const { stageState, isStatusLoading } = useBookRun()
+  const { stageState } = useBookRun()
   const { allPruned } = useAllPagesPruned(label)
+  const exportRule = useExportRule(label)
   const { data: books } = useBooks()
   const book = books?.find((candidate) => candidate.label === label)
   const title = book?.title || label
@@ -91,7 +93,9 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
           <KeptImage src={logoSrc} alt="" className="size-6 rounded-[7px] shadow-[0_2px_6px_rgba(43,127,255,0.35)]" />
         </Link>
         <BookMenu label={label} />
-        <PartsMark label={label} exportReady={previewReady} waitText={waitText} />
+        <PartsMark label={label} exportReady={!exportRule.block && !exportRule.isPending && !exportRule.isError}
+          waitText={exportRule.block === "all-pruned" ? t`Every page is pruned. Restore at least one section first.` : t`Available once a page is built`}
+        />
         {book?.workingSource === "imported-adt" && <ImportedMark pageCount={book.pageCount} />}
       </div>
 
@@ -106,7 +110,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
           ref={slotRefs.right}
           className="flex items-center gap-1.5 whitespace-nowrap has-[*]:after:ml-1.5 has-[*]:after:h-5 has-[*]:after:w-px has-[*]:after:bg-border has-[*]:after:content-['']"
         />
-        <ExportProgressRing label={label} />
+        <ExportMark label={label} />
         <StatusRing label={label} />
         <button
           type="button"
@@ -133,10 +137,6 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
         <ExportLauncher
           key={label}
           label={label}
-          ready={previewReady}
-          settled={!isStatusLoading}
-          describedBy={previewReady ? undefined : waitId}
-          waitTitle={previewReady ? undefined : waitText}
           className={EXPORT_BUTTON}
         />
         {!previewReady && (

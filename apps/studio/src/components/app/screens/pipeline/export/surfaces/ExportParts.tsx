@@ -1,47 +1,28 @@
-import type { CSSProperties, ReactNode } from "react"
-import { BookOpen, Loader2 } from "lucide-react"
+import type { ReactNode } from "react"
+import type { LucideIcon } from "lucide-react"
+import { BookOpen, CircleAlert, FileDown, Loader2, RotateCw, TriangleAlert } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { cn } from "@/lib/utils"
 import { useBook } from "@/hooks/use-books"
+import { exportFileExtension } from "@/hooks/use-export-watcher"
 import { usePages, usePageImage } from "@/hooks/use-pages"
 import { useExportLanguages } from "@/components/pipeline/stages/export/ExportDialog"
 import type { ExportFormat } from "@/components/pipeline/stages/export/export-formats"
-import { STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins"
 import type { ExportFlow } from "./useExportFlow"
 
-const FORMAT_HEX: Record<ExportFormat, string> = {
-  project: "#059669",
-  adt: "#0284c7",
-  scorm: "#d97706",
-  webpub: "#2563eb",
-  epub: "#9333ea",
-  pnld: "#0d9488",
-}
+/** One colour for every format, in light and dark: marks, solid buttons, text on the page, and the wash behind a choice. */
+export const EXPORT_LOOK = cn(
+  "[--export:var(--color-violet-600)] [--export-solid:var(--color-violet-700)] [--export-ink:var(--color-violet-700)] [--export-wash:var(--color-violet-50)] [--export-line:var(--color-violet-200)]",
+  "dark:[--export:var(--color-violet-500)] dark:[--export-ink:var(--color-violet-400)] dark:[--export-wash:color-mix(in_oklab,var(--color-violet-500)_18%,var(--card))] dark:[--export-line:color-mix(in_oklab,var(--color-violet-500)_45%,transparent)]",
+)
 
-const FORMAT_SOLID: Record<ExportFormat, string> = {
-  project: "#047857",
-  adt: "#0369a1",
-  scorm: "#b45309",
-  webpub: "#1d4ed8",
-  epub: "#7e22ce",
-  pnld: "#0f766e",
-}
+export const EXPORT_FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-(--export)/60"
 
-/* eslint-disable lingui/no-unlocalized-strings */
-const FORMAT_EXT: Record<ExportFormat, string> = {
-  project: ".zip",
-  adt: ".zip",
-  scorm: ".zip",
-  webpub: ".webpub",
-  epub: ".epub",
-  pnld: ".zip",
-}
-/* eslint-enable lingui/no-unlocalized-strings */
-
-export function accentStyle(format: ExportFormat): CSSProperties {
-  return { "--accent": FORMAT_HEX[format], "--accent-solid": FORMAT_SOLID[format], "--frame": STORYBOARD_HEX } as CSSProperties
-}
+export const EXPORT_LINK = cn(
+  "shrink-0 rounded-md text-[13px] font-semibold text-(--export-ink) transition-colors hover:underline",
+  EXPORT_FOCUS,
+)
 
 export function useFormatMeta(flow: ExportFlow, format: ExportFormat) {
   const { t } = useLingui()
@@ -65,7 +46,7 @@ export function useFormatMeta(flow: ExportFlow, format: ExportFormat) {
   }
   return {
     ...flow.formats[format],
-    ext: FORMAT_EXT[format],
+    ext: exportFileExtension(format),
     bestFor: bestFor[format],
     summary: summary[format],
   }
@@ -109,21 +90,39 @@ export function BookLine({ label, className }: { label: string; className?: stri
   )
 }
 
-export function FormatBadge({ flow, format }: { flow: ExportFlow; format: ExportFormat }) {
-  const config = flow.formats[format]
-  if (!config.badge) return null
+const NOTICE_TONES = {
+  info: { box: "border-(--export-line) bg-(--export-wash) text-violet-900 dark:text-violet-300", icon: "text-(--export-ink)" },
+  warning: { box: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200", icon: "text-amber-700 dark:text-amber-400" },
+  error: { box: "border-red-300 bg-red-50 text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200", icon: "text-red-700 dark:text-red-400" },
+} as const
+
+export function ExportNotice({
+  tone,
+  icon,
+  title,
+  children,
+  action,
+  id,
+  role,
+}: {
+  tone: keyof typeof NOTICE_TONES
+  icon?: LucideIcon
+  title?: ReactNode
+  children?: ReactNode
+  action?: ReactNode
+  id?: string
+  role?: "alert" | "status"
+}) {
+  const Icon = icon ?? (tone === "error" ? CircleAlert : TriangleAlert)
   return (
-    <span
-      className={cn(
-        "rounded border px-1.5 py-px text-[9px] font-semibold uppercase leading-none tracking-wider",
-        config.textColor,
-        config.bgLight,
-        config.borderColor,
-        "dark:border-white/15 dark:bg-white/[0.06] dark:text-foreground/75",
-      )}
-    >
-      {config.badge}
-    </span>
+    <div id={id} role={role} className={cn("flex items-start gap-3 rounded-xl border px-3.5 py-2.5 text-[13px] leading-[18px]", NOTICE_TONES[tone].box)}>
+      <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", NOTICE_TONES[tone].icon)} />
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        {title && <p className="font-semibold">{title}</p>}
+        {children && <p>{children}</p>}
+      </div>
+      {action && <div className="shrink-0 self-center">{action}</div>}
+    </div>
   )
 }
 
@@ -131,53 +130,58 @@ export function AccentButton({
   children,
   onClick,
   disabled,
+  busy,
   className,
   icon,
-  "aria-busy": ariaBusy,
 }: {
   children: ReactNode
   onClick: () => void
   disabled?: boolean
+  /** Working: it keeps the colour, lighter, and says so. */
+  busy?: boolean
   className?: string
   icon?: ReactNode
-  "aria-busy"?: boolean
 }) {
   return (
     <button
       type="button"
-      aria-busy={ariaBusy}
-      disabled={disabled}
+      aria-busy={busy || undefined}
+      disabled={disabled || busy}
       onClick={onClick}
       className={cn(
-        "flex h-9 items-center justify-center gap-2 rounded-lg bg-(--accent-solid) px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.15),0_6px_16px_-8px_var(--accent)] outline-none transition-[background-color,box-shadow,opacity,scale] duration-200 ease-out hover:brightness-110 focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] disabled:opacity-60 motion-reduce:active:scale-100",
+        "flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-[13px] font-semibold transition-[background-color,scale] duration-200 ease-out active:scale-[0.98] motion-reduce:active:scale-100",
+        EXPORT_FOCUS,
+        "focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        busy
+          ? "bg-violet-200 text-violet-800 dark:bg-(--export-wash) dark:text-violet-300"
+          : disabled
+            ? "bg-muted text-muted-foreground"
+            : "bg-(--export-solid) text-white hover:brightness-110",
         className,
       )}
     >
-      {icon}
+      {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : icon}
       {children}
     </button>
   )
 }
 
-export function ExportGoButton({ flow, onDone, className }: { flow: ExportFlow; onDone?: () => void; className?: string }) {
-  const meta = useFormatMeta(flow, flow.format)
+export function ExportGoButton({ flow, onDone }: { flow: ExportFlow; onDone: () => void }) {
+  const { ext } = useFormatMeta(flow, flow.format)
   const loading = !flow.ready && !flow.loadFailed
-  const busy = flow.watcher.isPreparing || loading
   const failed = flow.watcher.error?.format === flow.format
-  const Icon = meta.icon
+  const Icon = failed ? RotateCw : FileDown
   return (
     <AccentButton
-      disabled={busy || !flow.ready}
-      aria-busy={busy || undefined}
+      busy={flow.watcher.isPreparing || loading}
+      disabled={!flow.ready}
       onClick={() => {
         flow.start()
-        onDone?.()
+        onDone()
       }}
-      className={className}
-      icon={busy ? <Loader2 className="size-4 animate-spin" /> : <Icon className="size-4" />}
+      icon={<Icon aria-hidden className="size-4" />}
     >
-      {loading ? <Trans>Loading export...</Trans> : busy ? <Trans>Preparing…</Trans> : failed ? <Trans>Try again</Trans> : <Trans>Export</Trans>}
-      <span className="font-mono text-[11px] font-medium opacity-75">{meta.ext}</span>
+      {flow.watcher.isPreparing ? <Trans>Preparing…</Trans> : loading ? <Trans>Loading export...</Trans> : failed ? <Trans>Try again</Trans> : <Trans>Export {ext}</Trans>}
     </AccentButton>
   )
 }

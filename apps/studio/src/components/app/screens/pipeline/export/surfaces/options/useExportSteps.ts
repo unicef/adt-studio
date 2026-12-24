@@ -1,7 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
-import { getDisplayName } from "@/lib/languages"
 import { useFormatMeta } from "../ExportParts"
 import { useOptionText } from "./optionMeta"
 import type { ExportOptions } from "./useExportOptions"
@@ -12,10 +11,7 @@ export type StepKey = "format" | "content" | "review"
 export interface ExportStep {
   key: StepKey
   title: string
-  value: string
-  detail?: string
   short: string
-  muted?: boolean
 }
 
 export const STEP_ORDER: StepKey[] = ["format", "content", "review"]
@@ -24,13 +20,22 @@ export function useExportSteps(flow: ExportFlow, options: ExportOptions) {
   const { t } = useLingui()
   const text = useOptionText()
   const meta = useFormatMeta(flow, flow.format)
-  const [step, setStepState] = useState<StepKey>("format")
-  const [reached, setReached] = useState(0)
+  const { isPreparing, error } = flow.watcher
+  const goReview = isPreparing || !!error
+  const [step, setStepState] = useState<StepKey>(goReview ? "review" : "format")
+  const [reached, setReached] = useState(goReview ? STEP_ORDER.length - 1 : 0)
   const [direction, setDirection] = useState<1 | -1>(1)
 
-  const on = options.features.filter((feature) => feature.on).map((feature) => text.name[feature.slug])
-  const { opensIn, included, all } = options.languages
-  const languages = all.length > 1 && opensIn ? t`Opens in ${getDisplayName(opensIn)}` : undefined
+  // Review says why an export failed, whichever step is open when it does.
+  useEffect(() => {
+    if (!error) return
+    setReached(STEP_ORDER.length - 1)
+    setStepState("review")
+  }, [error])
+
+  const on = options.features.filter((feature) => feature.on).map((feature) => text.name(feature.slug))
+  const { included, all } = options.languages
+  const loading = !flow.ready && !flow.loadFailed
   const done = options.readiness.filter((item) => item.done).length
 
   const featureCount = on.length
@@ -40,23 +45,16 @@ export function useExportSteps(flow: ExportFlow, options: ExportOptions) {
       ? t`${plural(featureCount, { one: "# feature", other: "# features" })} · ${plural(languageCount, { one: "# language", other: "# languages" })}`
       : featureCount > 0
         ? t`${plural(featureCount, { one: "# feature", other: "# features" })}`
-        : t`Text and images`
+        : flow.loadFailed
+          ? ""
+          : t`Text and images`
   const steps: ExportStep[] = [
-    { key: "format", title: t`Format`, value: meta.label, short: meta.label },
-    options.isProject
-      ? { key: "content", title: t`What goes in`, value: t`Nothing to choose`, short: t`Nothing to choose`, muted: true }
-      : {
-          key: "content",
-          title: t`What goes in`,
-          value: on.length > 0 ? on.join(", ") : t`Text and images`,
-          detail: languages,
-          short: contentShort,
-        },
+    { key: "format", title: t`Format`, short: meta.label },
+    { key: "content", title: t`What goes in`, short: loading ? t`Loading…` : options.isProject ? t`Nothing to choose` : contentShort },
     {
       key: "review",
       title: t`Review`,
-      value: options.isProject ? t`Ready to export` : t`${done} of ${options.readiness.length} accessibility steps done`,
-      short: options.isProject ? t`Ready to export` : t`${done} of ${options.readiness.length} ready`,
+      short: loading ? t`Loading…` : options.isProject ? t`Ready to export` : t`${done} of ${options.readiness.length} ready`,
     },
   ]
 
