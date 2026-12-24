@@ -10143,6 +10143,9 @@ msgstr "Сторінки {start}–{end} із {numPages}"
 msgid "Pages edited manually"
 msgstr "Сторінки, відредаговані вручну"
 
+msgid "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+msgstr "Сторінки, відредаговані вручну, і сторінки, створені до початку відстеження змін, зберігаються, якщо ви не виберете їх повторну генерацію."
+
 msgid "Pages edited manually: {pageNumbers}"
 msgstr "Сторінки, відредаговані вручну: {pageNumbers}"
 

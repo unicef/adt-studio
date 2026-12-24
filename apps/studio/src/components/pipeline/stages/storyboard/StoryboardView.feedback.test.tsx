@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(), open: vi.fn(), header: vi.fn(),
 }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: {children: React.ReactNode}) => <>{children}</>, useLingui: () => ({ t: (s: TemplateStringsArray) => s.join("") }) }))
+vi.mock("../../pipeline-i18n", () => ({ getStageLabelI18n: (stage: string) => stage }))
 vi.mock("@tanstack/react-router", () => ({ useSearch: () => state.search, useNavigate: () => state.navigate }))
 vi.mock("@/hooks/use-pages", () => ({
   usePages: () => ({ data: [{ pageId: "pg001", pageNumber: 1, hasRendering: true, sectionCount: state.ids.length, sections: state.ids.map((sectionId, sectionIndex) => ({ sectionId, sectionIndex })) }] }),
