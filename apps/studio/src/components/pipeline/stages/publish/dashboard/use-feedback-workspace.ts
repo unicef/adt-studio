@@ -6,9 +6,9 @@ import { useHeldResolve } from "./use-held-resolve"
 
 /** The Feedback tab's state: which comments are shown, which one is open, and the
  *  resolve-with-undo. */
-export function useFeedbackWorkspace(data: DashboardData) {
+export function useFeedbackWorkspace(data: DashboardData, initialSort: FeedbackSort = "newest") {
   const [view, setView] = useState<FeedbackView>("waiting")
-  const [sort, setSort] = useState<FeedbackSort>("newest")
+  const [sort, setSort] = useState<FeedbackSort>(initialSort)
   const [query, setQuery] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const { hold, undo, held, failed } = useHeldResolve(data.resolve)

@@ -172,7 +172,7 @@ describe("SharingHandout", () => {
       fireEvent.click(screen.getByRole("button", { name: /copy message/i }))
     })
     const message = writeText.mock.calls[0][0] as string
-    expect(message).toContain("Raven and the Sun is ready to read.")
+    expect(message).toContain("Raven and the Sun\nOpen: ")
     expect(message).toContain(`Open: ${URL}`)
     expect(message).toContain("Access code: 3MAKEX")
     expect(message).toContain("stops working on")

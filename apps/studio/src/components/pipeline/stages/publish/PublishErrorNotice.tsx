@@ -9,7 +9,7 @@ import { PublishingSettingsLink } from "./PublishingSettingsLink"
 
 const MAX_MEGABYTES = Math.round(PUBLICATION_SNAPSHOT_MAX_BYTES / (1024 * 1024))
 
-function title(failure: PublishFailure): ReactNode {
+export function publishFailureTitle(failure: PublishFailure): ReactNode {
   switch (failure.code) {
     case "publish_not_connected":
       return <Trans>Sharing isn't connected yet</Trans>
@@ -38,7 +38,7 @@ function title(failure: PublishFailure): ReactNode {
   }
 }
 
-function body(failure: PublishFailure): ReactNode {
+export function publishFailureBody(failure: PublishFailure): ReactNode {
   switch (failure.code) {
     case "publish_not_connected":
       return (
@@ -131,7 +131,7 @@ function body(failure: PublishFailure): ReactNode {
   }
 }
 
-function action(failure: PublishFailure): ReactNode {
+export function publishFailureAction(failure: PublishFailure): ReactNode {
   if (failure.code === "reconnect_required") {
     return (
       <PublishingSettingsLink variant="outline" size="sm" className="self-start">
@@ -172,11 +172,11 @@ export function PublishErrorNotice({ failure, children }: PublishErrorNoticeProp
     >
       <span className="flex items-center gap-2 text-sm font-medium text-foreground">
         <AlertTriangle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
-        {title(failure)}
+        {publishFailureTitle(failure)}
       </span>
-      <p className="text-sm leading-6 text-muted-foreground">{body(failure)}</p>
+      <p className="text-sm leading-6 text-muted-foreground">{publishFailureBody(failure)}</p>
       {showDetail && <p className="text-xs leading-5 text-muted-foreground">{failure.detail}</p>}
-      {action(failure)}
+      {publishFailureAction(failure)}
       {children}
     </div>
   )

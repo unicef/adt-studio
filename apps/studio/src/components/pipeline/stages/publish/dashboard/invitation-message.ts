@@ -8,8 +8,7 @@ export function useInvitationMessage(link: DashLink): string {
   const { i18n, t } = useLingui()
   return useMemo(() => {
     const lines = [
-      t`${link.title} is ready to read.`,
-      "",
+      link.title,
       t`Open: ${link.url}`,
       ...(link.accessCode === null ? [] : [t`Access code: ${link.accessCode}`]),
       ...(link.expiresAt === null
