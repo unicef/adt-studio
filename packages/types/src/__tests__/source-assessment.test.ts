@@ -99,6 +99,9 @@ describe("SourceAssessment", () => {
       truncated: ["raster-occluded"],
     }
     expect(SourcePageSignals.safeParse(signals).success).toBe(true)
+    // The text-stamp count is optional: a version written before PR 3c has none.
+    expect(SourcePageSignals.parse({ ...signals, textWatermarkSignatures: 2 }).textWatermarkSignatures).toBe(2)
+    expect(SourcePageSignals.safeParse({ ...signals, textWatermarkSignatures: 1.5 }).success).toBe(false)
 
     const base = minimalAssessment()
     const parsed = SourceAssessment.safeParse({

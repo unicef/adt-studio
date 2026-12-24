@@ -25,6 +25,7 @@ import {
   retireSectionIds,
   NOTHING_RETIRED,
   PAGE_SECTIONING_NODE,
+  assertSourcePdfNotLocked,
 } from "@adt/pipeline"
 import type { SectionIdRetirementResult } from "@adt/pipeline"
 import { isImportedAdtProjectLabel } from "../services/adt-import/source.js"
@@ -253,6 +254,14 @@ export function createStageRoutes(
 
     const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, extraction, restorePageIds } = parsed.data
     const credentials = readProviderCredentials(c)
+
+    // SPEC-0021 AC-10: the worker's admission refuses a PDF that needs a password, but only
+    // after this route has answered. Checked here first, so the request gets the code as a
+    // 409 and no run, step row or cleared data exists. A resume extracts nothing.
+    if (fromStage === "extract" && extraction?.action !== "resume") {
+      const safeLabel = parseBookLabel(label)
+      assertSourcePdfNotLocked(path.join(path.resolve(booksDir), safeLabel, `${safeLabel}.pdf`))
+    }
 
     const fromIndex = STAGE_ORDER.indexOf(fromStage)
     const toIndex = STAGE_ORDER.indexOf(toStage)

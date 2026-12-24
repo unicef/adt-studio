@@ -275,6 +275,21 @@ function bboxSubstantiallyOverlaps(a: WatermarkBBox, b: WatermarkBBox): boolean 
  * single op ("FOR ONLINE READING ONLY") and word-by-word ops ("FOR",
  * "ONLINE", …) without ever dropping a line that carries real content.
  */
+/** The signatures whose box touches `bbox`, within the match tolerance: the
+ *  only ones `isWatermarkLine` matches a line against. */
+export function watermarkSignaturesNear(
+  bbox: WatermarkBBox,
+  watermarks: readonly WatermarkSignature[],
+): WatermarkSignature[] {
+  return watermarks.filter((sig) => {
+    const [x0, y0, x1, y1] = sig.bbox;
+    return x1 >= bbox[0] - MATCH_BBOX_TOLERANCE
+      && x0 <= bbox[2] + MATCH_BBOX_TOLERANCE
+      && y1 >= bbox[1] - MATCH_BBOX_TOLERANCE
+      && y0 <= bbox[3] + MATCH_BBOX_TOLERANCE;
+  });
+}
+
 export function isWatermarkLine(
   line: string,
   bbox: WatermarkBBox | undefined,
@@ -282,13 +297,7 @@ export function isWatermarkLine(
 ): boolean {
   if (!bbox) return false;
 
-  const candidates = watermarks.filter((sig) => {
-    const [x0, y0, x1, y1] = sig.bbox;
-    return x1 >= bbox[0] - MATCH_BBOX_TOLERANCE
-      && x0 <= bbox[2] + MATCH_BBOX_TOLERANCE
-      && y1 >= bbox[1] - MATCH_BBOX_TOLERANCE
-      && y0 <= bbox[3] + MATCH_BBOX_TOLERANCE;
-  });
+  const candidates = watermarkSignaturesNear(bbox, watermarks);
   if (candidates.length === 0) return false;
 
   let rest = line.replace(/\s+/g, "");

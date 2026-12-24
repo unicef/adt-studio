@@ -148,6 +148,13 @@ export const SourcePageSignals = z.object({
   annotations: z.number().int(),
   /** Signal passes that hit their work budget on this page. */
   truncated: z.array(z.enum(["raster-occluded"])),
+  /**
+   * Text-layer stamp signatures found on this page. Written only when the
+   * extraction ran with watermark removal off: with removal on, the page's
+   * extraction debug record holds what was removed. Absent on a version written
+   * before the extractor counted them.
+   */
+  textWatermarkSignatures: z.number().int().optional(),
 })
 export type SourcePageSignals = z.infer<typeof SourcePageSignals>
 

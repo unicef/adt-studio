@@ -18,7 +18,7 @@ it("starts bundled extraction admission with an asynchronous PDF dependency", as
       // a server: an extraction/admission cycle must not deadlock startup.
       plugins: [{ name: "pdf-runtime-boundary", setup(builder) {
         builder.onResolve({ filter: /^@adt\/pdf$/ }, () => ({ path: "pdf", namespace: "fixture" }))
-        builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: `await Promise.resolve(); export const countPdfPages = () => 1; export const computeGroups = () => []; export const extractPdfStream = () => []; export const samplePageEdges = () => ({});` }))
+        builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: `await Promise.resolve(); export const countPdfPages = () => 1; export const computeGroups = () => []; export const extractPdfStream = () => []; export const samplePageEdges = () => ({}); export class PdfPasswordRequiredError extends Error {}` }))
         builder.onResolve({ filter: /^@adt\/storage$/ }, () => ({ path: createRequire(import.meta.url).resolve("@adt/storage"), external: true }))
       }}],
     })

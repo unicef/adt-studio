@@ -11,6 +11,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { SourcePageSignals } from "@adt/types";
 import type { BBox, StreamOp } from "./page-stream-recorder.js";
+import { extractFilteredTextFromStructuredText } from "./fm-sinhala.js";
+import { isWatermarkLine, watermarkSignaturesNear, type WatermarkSignature } from "./watermarks.js";
 
 // ── Counters at the sites that drop or keep content ─────────────────────────
 
@@ -337,6 +339,51 @@ export interface PageSignalsPart {
   region: BBox;
 }
 
+/** A page's text as mupdf structures it, with the page's origin in that text's coordinates. */
+export interface StampSearchPart {
+  stext: Parameters<typeof extractFilteredTextFromStructuredText>[0];
+  origin: readonly [x: number, y: number];
+}
+
+/**
+ * How many of the document's text-stamp signatures are found on a page (on
+ * either page of a spread). A line counts when watermark removal would drop
+ * it (`isWatermarkLine`); a signature counts when its text is in such a line.
+ * Nothing is removed.
+ *
+ * `undefined` when there is nothing to count against: detection did not run
+ * for this extraction (removal is on, and the debug record holds the result),
+ * or it failed. Never throws.
+ */
+export function countTextWatermarkSignatures(
+  parts: readonly StampSearchPart[],
+  signatures: readonly WatermarkSignature[] | null | undefined,
+): number | undefined {
+  if (!signatures) return undefined;
+  if (signatures.length === 0) return 0;
+  try {
+    // A signature is counted once per page, however many of its lines the page has.
+    const found = new Set<WatermarkSignature>();
+    for (const { stext, origin } of parts) {
+      extractFilteredTextFromStructuredText(stext, ({ rawText, bbox }) => {
+        const onPage = bbox && ([bbox[0] - origin[0], bbox[1] - origin[1], bbox[2] - origin[0], bbox[3] - origin[1]] as [number, number, number, number]);
+        if (onPage && isWatermarkLine(rawText, onPage, signatures as WatermarkSignature[])) {
+          // The signatures removal would match the line against: near it, and in its text.
+          const line = rawText.replace(/\s+/g, "");
+          for (const signature of watermarkSignaturesNear(onPage, signatures)) {
+            if (signature.text.length > 0 && line.includes(signature.text)) found.add(signature);
+          }
+        }
+        return false;
+      });
+    }
+    return found.size;
+  } catch (err) {
+    console.warn("[pdf] text watermarks could not be counted on a page, continuing without the count:", err instanceof Error ? err.message : err);
+    return undefined;
+  }
+}
+
 /** What extraction holds for a page (or for the two pages of a spread) when it is done. */
 export interface PageSignalsInput {
   pageId: string;
@@ -353,6 +400,8 @@ export interface PageSignalsInput {
   rasters: ReadonlyArray<{ imageId: string; bounds?: Bounds; streamSeqno?: number }>;
   /** The page's figures with the rasters each one covers. */
   figures: ReadonlyArray<{ bounds?: Bounds; coveredRasterImageIds: readonly string[] }>;
+  /** The text-stamp signatures found on the page; undefined when they were not counted. */
+  textWatermarkSignatures?: number;
 }
 
 /**
@@ -411,6 +460,7 @@ export function buildPageSignals(input: PageSignalsInput): SourcePageSignals | n
       rasters: input.rasters.flatMap((raster) => facts.get(raster.imageId) ?? []),
       annotations: boxes.reduce((total, page) => total + page.annotations, 0),
       truncated: occlusion.truncated ? ["raster-occluded"] : [],
+      ...(input.textWatermarkSignatures !== undefined ? { textWatermarkSignatures: input.textWatermarkSignatures } : {}),
     };
   } catch (err) {
     console.warn(`[pdf] source signals failed on ${input.pageId}, continuing without them:`, err instanceof Error ? err.message : err);
