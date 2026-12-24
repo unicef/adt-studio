@@ -120,7 +120,7 @@ export function RailFilterLine({
           onClick={() => onChange(value === "comments" ? "all" : "comments")}
           className={cn(
             "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            value === "comments" ? "bg-foreground text-background dark:text-neutral-900" : "border bg-card text-foreground hover:bg-muted",
+            value === "comments" ? "bg-foreground text-background" : "border bg-card text-foreground hover:bg-muted",
           )}
         >
           <MessageCircle aria-hidden className="size-3" />

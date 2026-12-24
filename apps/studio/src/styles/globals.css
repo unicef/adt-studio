@@ -978,6 +978,10 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   --background: transparent;
   color: var(--foreground);
 }
+/* `--background` is see-through in these panels, so text in that colour on a foreground-coloured button needs a real one. */
+.dark [data-chrome-panels="arc"] :is([data-chrome="topbar"], [data-chrome="rail"], [data-chrome="ai"], [aria-label="Book setup"]) .text-background {
+  color: oklch(0.17 0.004 260);
+}
 
 [data-chrome-panels="arc"] :is([data-chrome="topbar"], [data-chrome="topbar"][data-stage]) {
   background: transparent !important;
