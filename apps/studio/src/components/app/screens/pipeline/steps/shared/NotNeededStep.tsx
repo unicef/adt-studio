@@ -11,7 +11,10 @@ export function NotNeededStep({ label, plugin, frame }: StepProps) {
   if (!stage || !isImportedAdtUnavailableStage(plugin.slug)) return null
   return (
     <PluginWorkspace label={label} plugin={plugin} rail={null} railEmpty onBack={frame.onBack} bodyViewportClassName={FULL_BODY_CLASSNAME}>
-      <NotNeededPanel stage={stage} slug={plugin.slug} storyboard={{ to: "/pipeline/$label", params: { label } }} />
+      {/* Its own card on the grey panel, so the step's content card stays flat (`data-landing-card`); clear of the dock. */}
+      <div data-landing-card className="flex h-full w-full pb-24">
+        <NotNeededPanel stage={stage} slug={plugin.slug} storyboard={{ to: "/pipeline/$label", params: { label } }} />
+      </div>
     </PluginWorkspace>
   )
 }

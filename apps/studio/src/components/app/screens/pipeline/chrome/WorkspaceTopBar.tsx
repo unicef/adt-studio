@@ -14,6 +14,7 @@ import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/
 import { SkipToCanvas } from "./SkipToCanvas"
 import { BookMenu } from "./bar/BookMenu"
 import { ShareButton } from "./bar/ShareButton"
+import { ImportedMark } from "./bar/ImportedMark"
 import { StatusRing } from "./bar/StatusRing"
 import { closePreviewSurface, useOpenPreviewTarget } from "@/components/app/screens/pipeline/preview/surfaces/previewSurface"
 import { useAllPagesPruned } from "@/hooks/use-all-pages-pruned"
@@ -45,7 +46,8 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
   const { stageState, isStatusLoading } = useBookRun()
   const { allPruned } = useAllPagesPruned(label)
   const { data: books } = useBooks()
-  const title = books?.find((candidate) => candidate.label === label)?.title || label
+  const book = books?.find((candidate) => candidate.label === label)
+  const title = book?.title || label
   const previewReady = stageState("storyboard") === "done" && !allPruned
   const waitId = useId()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -90,6 +92,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
         </Link>
         <BookMenu label={label} />
         <PartsMark label={label} exportReady={previewReady} waitText={waitText} />
+        {book?.workingSource === "imported-adt" && <ImportedMark pageCount={book.pageCount} />}
       </div>
 
       {/* The location column has a fixed width, so a stage name of another length never moves the columns beside it. */}

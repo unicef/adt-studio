@@ -6,6 +6,7 @@ import { SolidHover, solidIconClassName } from "./hoverFx"
 const glyphClassName = "absolute -right-1.5 -bottom-1.5 grid size-[15px] place-items-center rounded-full ring-[1.5px] ring-[var(--dock-surface)]"
 
 function StatusGlyph({ item, attention }: { item: DockItem; attention: boolean }) {
+  if (item.notNeeded) return null
   if (item.state === "running" || item.state === "queued")
     return (
       <span aria-hidden className={cn(glyphClassName, "bg-sky-600 text-white")}>
@@ -42,11 +43,14 @@ export function InBookTile({ item, attention }: { item: DockItem; attention: boo
     <span
       className={cn(
         "relative grid size-8 place-items-center rounded-[10px] border",
-        "border-[color-mix(in_srgb,var(--tint)_45%,transparent)] bg-[color-mix(in_srgb,var(--tint)_16%,transparent)]",
+        // An imported ADT already has what this step makes: nothing was done here, and nothing is to do.
+        item.notNeeded
+          ? "border-border bg-muted"
+          : "border-[color-mix(in_srgb,var(--tint)_45%,transparent)] bg-[color-mix(in_srgb,var(--tint)_16%,transparent)]",
       )}
     >
       <SolidHover />
-      <item.icon className={cn("size-[18px]", solidIconClassName)} strokeWidth={1.9} style={{ ["--icon" as string]: item.hex }} />
+      <item.icon className={cn("size-[18px]", solidIconClassName)} strokeWidth={1.9} style={{ ["--icon" as string]: item.notNeeded ? "var(--muted-foreground)" : item.hex }} />
       <StatusGlyph item={item} attention={attention} />
     </span>
   )

@@ -266,14 +266,15 @@ export function PipelineWorkspace({
           )}
 
         <main id="pipeline-canvas" tabIndex={-1} aria-label={t`Page canvas`} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
-        {storyboardRun.imported && <ImportedPagesNote />}
         <div
           data-chrome="center"
           className={cn(
             "relative flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-hidden transition-[background-color] duration-300",
             "bg-accent",
+            storyboardRun.imported && "[--canvas-float-top:104px] [--canvas-top:11px]",
           )}
         >
+          {storyboardRun.imported && <ImportedPagesNote />}
           {/* FE01: the outcome floats over the canvas from the moment it is known, whatever the page is doing. */}
           {!showEmptyPanel && (
             <StoryboardOutcomeFloat label={label} pages={state.pages} page={activeQuiz ? null : activePage} rerun={storyboardRerun} stale={staleNotice} retry={pageRetry} />

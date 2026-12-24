@@ -153,7 +153,7 @@ export function StoryboardOutcomeFloat({
             ? outcome.title
             : t`Not built`
   return (
-    <div ref={floatRef} className="pointer-events-none absolute inset-x-0 top-14 z-20 flex justify-center px-[22px] *:pointer-events-auto">
+    <div ref={floatRef} className="pointer-events-none absolute inset-x-0 top-(--canvas-float-top,3.5rem) z-20 flex justify-center px-[22px] *:pointer-events-auto">
       {folded ? (
         <OutcomeNotice outcome={outcome} shape="chip" hex={STORYBOARD_HEX} chipLabel={chipLabel} className="shadow-[0_10px_24px_-14px_rgba(0,0,0,0.45)]" />
       ) : (

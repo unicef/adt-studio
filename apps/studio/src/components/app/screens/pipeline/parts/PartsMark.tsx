@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Download, Scissors } from "lucide-react"
 import { useBookParts } from "@/components/parts/useBookParts"
+import { TITLE_MARK, TITLE_MARK_POPOVER } from "@/components/app/screens/pipeline/chrome/bar/titleMark"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { NO_DRAG_REGION } from "@/constants"
@@ -10,9 +11,6 @@ import { cn } from "@/lib/utils"
 import { PRIMARY_BUTTON } from "./partsLook"
 import { openPartsWindow } from "./partsWindow"
 import { partsMarkState } from "./usePartsMark"
-
-const MARK =
-  "flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-2.5 text-[12px] font-semibold whitespace-nowrap text-brand-800 tabular-nums outline-none transition-colors animate-in fade-in-0 duration-200 hover:bg-brand-100 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:animate-none"
 
 export interface PartsMarkProps {
   label: string
@@ -44,7 +42,7 @@ export function PartsMark({ label, exportReady, waitText }: PartsMarkProps) {
       aria-label={total > 0 ? `${text}. ${t`Split & merge`}` : text}
       title={t`Split & merge`}
       onClick={() => openPartsWindow(label)}
-      className={MARK}
+      className={TITLE_MARK}
     >
       <Scissors aria-hidden className="size-3.5" />
       {text}
@@ -59,14 +57,14 @@ function ImportedPartMark({ range, exportReady, waitText }: { range: { startPage
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" style={NO_DRAG_REGION} className={cn(MARK, open && "bg-brand-100")}>
+        <button type="button" style={NO_DRAG_REGION} className={cn(TITLE_MARK, open && "bg-brand-100")}>
           <Scissors aria-hidden className="size-3.5" />
           <Trans>
             Part · pages {range.startPage}–{range.endPage}
           </Trans>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={8} aria-labelledby="imported-part-title" className="flex w-[340px] flex-col gap-1.5 rounded-xl p-[18px]">
+      <PopoverContent align="start" sideOffset={8} aria-labelledby="imported-part-title" className={cn(TITLE_MARK_POPOVER, "w-[340px]")}>
         <h2 id="imported-part-title" className="flex items-center gap-2 text-[14px] font-semibold">
           <Scissors aria-hidden className="size-4 text-muted-foreground" />
           <Trans>
