@@ -196,7 +196,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
               ) : (
                 <div className="mx-2 mb-3 flex min-h-40 shrink items-center justify-center rounded-lg border border-dashed px-8 text-center text-[13.5px] text-balance text-muted-foreground">{group ? def.noPage : null}</div>
               )}
-              <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.review} copy={def.copy} />
+              {def.review.ready && <NeedYou label={label} stage={def.stage} rows={needRows} selectedKey={selection.key} onPick={pickNeed} review={def.review} copy={def.copy} />}
             </>
           )}
         </div>

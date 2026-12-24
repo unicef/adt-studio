@@ -314,10 +314,6 @@ msgstr "{0, plural, one {# tekst i ri për t'u përkthyer} other {# tekste të r
 msgid "{0, plural, one {# not sure} other {# not sure}}"
 msgstr "{0, plural, one {# i pasigurt} other {# të pasigurta}}"
 
-#. placeholder {0}: choice.untranslated
-msgid "{0, plural, one {# not translated} other {# not translated}}"
-msgstr "{0, plural, one {# pa përkthim} other {# pa përkthim}}"
-
 #. placeholder {0}: notes.length
 msgid "{0, plural, one {# note} other {# notes}}"
 msgstr "{0, plural, one {# shënim} other {# shënime}}"
@@ -584,7 +580,6 @@ msgstr "{0, plural, one {# herë} other {# herë}}, {1, plural, one {në # faqe}
 msgid "{0, plural, one {# to bring back} other {# to bring back}}"
 msgstr "{0, plural, one {# për t'u rikthyer} other {# për t'u rikthyer}}"
 
-#. placeholder {0}: choice.toCheck
 #. placeholder {0}: toCheck.count
 msgid "{0, plural, one {# to check} other {# to check}}"
 msgstr "{0, plural, one {# për t’u kontrolluar} other {# për t’u kontrolluar}}"
@@ -1301,6 +1296,9 @@ msgstr "{count, plural, one {# rresht teksti} other {# rreshta teksti}}"
 
 msgid "{count, plural, one {# line} other {# lines}}"
 msgstr "{count, plural, one {# rresht} other {# rreshta}}"
+
+msgid "{count, plural, one {# not translated} other {# not translated}}"
+msgstr "{count, plural, one {# pa përkthim} other {# pa përkthim}}"
 
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# koment i hapur} other {# komente të hapura}}"
@@ -10047,8 +10045,8 @@ msgstr "Nuk dihet nëse është i përditësuar. Përmbajtja ekzistuese është 
 msgid "From"
 msgstr "Nga"
 
-msgid "From {from}"
-msgstr "Nga: {from}"
+msgid "From {baseName}"
+msgstr "Nga: {baseName}"
 
 #. placeholder {0}: words.kind(part.section.sectionType)
 msgid "from {pageInText} · {0}"
@@ -25340,8 +25338,8 @@ msgctxt "CSS transform"
 msgid "Translate"
 msgstr "Translim"
 
-msgid "Translate {untranslatedCount} missing"
-msgstr "Përkthe {untranslatedCount} që mungojnë"
+msgid "Translate {missingCount} missing"
+msgstr "Përkthe {missingCount} që mungojnë"
 
 msgid "Translate again"
 msgstr "Përkthe përsëri"
@@ -27455,6 +27453,9 @@ msgstr "Nuk keni ndarë asnjë libër"
 
 msgid "You land on Extract (not an empty storyboard). The \"Setting up\" bar shows Extraction running."
 msgstr "Zbret te Nxjerr (jo te një storyboard bosh). Shiriti \"Po konfigurohet\" shfaq nxjerrjen në ekzekutim."
+
+msgid "You left this empty"
+msgstr "E le bosh"
 
 msgid "You only had to do that once. To share a book, open it and go to its Sharing step."
 msgstr "Kjo duhej bërë vetëm një herë. Për të ndarë një libër, hapeni dhe shkoni te hapi i tij Ndarja."

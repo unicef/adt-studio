@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import type { OutputKind, OutputStatus, StageName } from "@adt/types"
+import { OUTPUT_KIND_TO_STAGE, type OutputKind, type OutputStatus, type StageName } from "@adt/types"
 import { stageOutputs } from "@/components/pipeline/components/OutputReview"
 import { buildReviewPlan, identityKey, needsAttention } from "@/components/pipeline/components/output-review/review-plan"
 import { reviewStatus } from "@/components/pipeline/components/output-review/review-status"
@@ -16,7 +16,10 @@ export interface ReviewScope {
   voiceSlot?: string
   /** Default: every kind the stage makes. */
   kinds?: readonly OutputKind[]
-  /** Leaves out the outputs the screen has no row for, so Update never writes something that isn't listed. */
+  /**
+   * The outputs the screen has a row for. Update then writes exactly what the screen lists: nothing without a row, and
+   * every missing item, also in a step that hasn't run here yet (develop only counts those after its first run).
+   */
   shows?: (output: OutputStatus) => boolean
 }
 
@@ -25,6 +28,8 @@ interface UpdateTargets {
   scope: string
   items: string[]
 }
+
+const ownOutputs = (outputs: OutputStatus[], stage: StageName) => outputs.filter((output) => !output.excluded && output.identity.kind !== "preparation" && OUTPUT_KIND_TO_STAGE[output.identity.kind] === stage)
 
 type IssueStatus = ReturnType<typeof reviewStatus>
 /** An item with several outputs (a clip's audio and word timing) counts once, under its first issue here. */
@@ -47,7 +52,7 @@ export function useStageReview(label: string, stage: StageName, { language, voic
     return ({ identity }: OutputStatus) =>
       (!wanted || !identity.language || localeKey(identity.language) === wanted) && (!voiceSlot || !identity.voiceSlot || identity.voiceSlot === voiceSlot)
   }, [language, voiceSlot])
-  const outputs = useMemo(() => stageOutputs(data, stage).filter((output) => inScope(output) && (!shows || shows(output))), [data, stage, inScope, shows])
+  const outputs = useMemo(() => (shows ? ownOutputs(data?.outputs ?? NONE, stage).filter(shows) : stageOutputs(data, stage)).filter(inScope), [data, stage, inScope, shows])
   const affected = useMemo(() => outputs.filter(needsAttention), [outputs])
   const { plan: stagePlan, mutation, updating: anyUpdating, dirty, isRunning, disabled } = useReviewActions(label, affected, catalog)
 
@@ -120,6 +125,8 @@ export function useStageReview(label: string, stage: StageName, { language, voic
   const onPage = useCallback((pageId: string) => flagged.filter((output) => output.pageIds.includes(pageId)).length, [flagged])
 
   return {
+    /** The outputs are loaded: before that, nothing is known to need the person. */
+    ready: !!data,
     scope,
     /** Each item that may need attention, with its one issue. */
     issues,
@@ -130,8 +137,8 @@ export function useStageReview(label: string, stage: StageName, { language, voic
     byKey,
     /** Whether the running update writes this output again. */
     isWriting: (output: OutputStatus) => !!targetItems?.has(itemOf(output)) && needsAttention(output),
-    /** What Keep, Update and Replace would touch for one output on its own. */
-    planOf: (output: OutputStatus) => buildReviewPlan([output], catalog, true),
+    /** What Keep, Update and Replace would touch for one item on its own. */
+    planOf: (only: OutputStatus[]) => buildReviewPlan(only, catalog, true),
     run,
     updating,
     applying: mutation.isPending && !updating,

@@ -2,19 +2,13 @@ import { useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { ItemState, reasonOf, type ItemStateCopy } from "../../shared/bookpage/ItemState"
 import { BusyWords, EditedWords, PlainText, SaveLine, StateLine, TextRow, useTypedHere, type SaveState } from "../../shared/bookpage/TextRow"
+import { isShortPair } from "../../shared/bookpage/shortPair"
 import { textName } from "../../shared/pagebypage/itemNames"
 import type { StageReview } from "../../shared/review/useStageReview"
 import type { OutputStatus } from "@adt/types"
 import { isUntranslated, type TranslateRow } from "../translateState"
 import { entryPlace } from "../entryPlace"
 import { placeTag } from "./placeTag"
-
-/** Two texts this short sit side by side on one line. */
-const SHORT = 26
-
-export function isShortPair(row: Pick<TranslateRow, "source" | "target" | "isImage">): boolean {
-  return !row.isImage && row.source.length <= SHORT && row.target.length <= SHORT && !/\n/.test(row.source + row.target)
-}
 
 export interface TranslationRowProps {
   label: string
@@ -90,7 +84,7 @@ export function TranslationRow({ label, rowKey, row, index, count, language, edi
       name={name}
       selected={selected}
       onSelect={onSelect}
-      short={isShortPair(row)}
+      short={!row.isImage && isShortPair(row.source, row.target)}
       source={tag ? `${i18n._(tag)}. ${row.source}` : row.source}
       footer={footer}
     >

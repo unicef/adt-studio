@@ -153,6 +153,10 @@ it("gives the dock every step with something to review, and not a step that neve
   const some = { updates: 1, warnings: 0, missing: 0 }
   calls.summary = { missingStages: ["translate"], stages: { translate: { updates: 0, warnings: 0, missing: 2 }, speech: { updates: 0, warnings: 0, missing: 9 } }, stagesWithoutMissing: { "easy-read": some, captions: { ...some, updates: 0 } } }
   const Dock = () => <p>{useStagesToReview("book").join()}</p>
-  const { container } = render(<Dock />)
-  expect(container.textContent).toBe("easy-read,translate")
+  calls.outputs = [translation("t1", "fr", { missing: true, updateNeeded: false, sourceText: "words" })]
+  expect(render(<Dock />).container.textContent).toBe("easy-read,translate")
+  cleanup()
+  // A picture without a description yet: its translation has nothing to work from, and the screen doesn't list it.
+  calls.outputs = [translation("pg001_im001", "fr", { missing: true, updateNeeded: false, sourceText: "" })]
+  expect(render(<Dock />).container.textContent).toBe("easy-read")
 })

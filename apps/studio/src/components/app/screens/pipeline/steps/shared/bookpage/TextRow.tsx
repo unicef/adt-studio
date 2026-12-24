@@ -171,9 +171,9 @@ export function EditedWords() {
 }
 
 /** Asks before the person's own edit is written over; the button says what the step does ("Translate again"). */
-export function ReplaceEdit({ mine, body, again, disabled, onReplace, onCancel }: { /** The person wrote it (older books don't always say who did). */ mine: boolean; body: string; again: string; disabled?: boolean; onReplace: () => void; onCancel: () => void }) {
+export function ReplaceEdit({ mine, title: own, body, again, disabled, onReplace, onCancel }: { /** The person wrote it (older books don't always say who did). */ mine: boolean; title?: string; body: string; again: string; disabled?: boolean; onReplace: () => void; onCancel: () => void }) {
   const { t } = useLingui()
-  const title = mine ? t`Replace your edit?` : t`Replace this text?`
+  const title = own ?? (mine ? t`Replace your edit?` : t`Replace this text?`)
   const first = useRef<HTMLButtonElement>(null)
   useEffect(() => first.current?.focus(), [])
   return (

@@ -31,6 +31,8 @@ const outputs = [flagged("pg001_t1"), flagged("pg001_t2", { missing: true, updat
   // The picture has no description yet, so the screen has no row for its translation.
   flagged("pg003_im001", { missing: true, updateNeeded: false }), flagged("pg003_im002", { identity: { kind: "image-translation", id: "pg003_im002", language: "fr" }, pageIds: ["pg003"] })]
 vi.mock("@/hooks/use-outputs", () => ({ useOutputs: () => ({ data: { outputs, missingStages: ["translate"] } }) }))
+// "pg001_t3" was translated and then cleared by the person: theirs, so Update leaves it alone.
+outputs.push(flagged("pg001_t3", { missing: true, updateNeeded: false, usable: false, manual: true, protected: true, text: "" }))
 const { LanguagesPageByPage } = await import("./LanguagesPageByPage")
 
 afterEach(cleanup)
@@ -40,7 +42,7 @@ const props = {
   stepProps: { label: "book", plugin: { slug: "translate", hex: "#000" }, pages: [1, 2, 3].map((n) => ({ pageId: `pg00${n}`, pageNumber: n, imageCount: 0 })), frame: {} },
   data: {
     languages: ["en", "fr"], baseLanguage: "en", easyRead: [], translatedImages: new Map([["pg003_im002::fr", "pg003_im002_tr_fr"]]),
-    catalog: { entries: ["pg001_t1", "pg001_t2", "pg002_t1", "pg003_t1"].map(text), translations: { fr: { version: 1, entries: [text("pg001_t1"), text("pg003_t1")] } } },
+    catalog: { entries: ["pg001_t1", "pg001_t2", "pg001_t3", "pg002_t1", "pg003_t1"].map(text), translations: { fr: { version: 1, entries: [text("pg001_t1"), { id: "pg001_t3", text: "", source: "manual" }, text("pg003_t1")] } } },
   },
   done: true, loading: false,
 } as unknown as Parameters<typeof LanguagesPageByPage>[0]
@@ -52,17 +54,18 @@ const show = () => {
 it("says in words what each page needs, pictures too", () => {
   const { groups } = show()
   expect(groups?.map((group) => [group.title, group.sub, group.marks.map((mark) => `${mark.kind}: ${mark.words}`)])).toEqual([
-    ["Page 1", "2 texts", ["check: 1 to check", "missing: 1 not translated"]],
+    ["Page 1", "3 texts", ["check: 2 to check", "missing: 1 not translated"]],
     ["Page 2", "1 text", ["missing: 1 not translated"]],
     ["Page 3", "1 text, 1 picture", ["check: 2 to check"]],
   ])
 })
 
-it("lists what Update writes, and nothing that has no row", () => {
+it("lists what Update writes and the person's own edits, and nothing that has no row", () => {
   const { needs, review, copy } = show()
   const listed = needs.flatMap((group) => group.items.filter((item) => item.need).map((item) => item.key))
-  expect(listed).toEqual(["text:pg001_t1", "text:pg001_t2", "text:pg002_t1", "picture:pg003_im002", "text:pg003_t1"])
-  expect(copy.title).toBe("4 texts and 1 picture need you")
+  expect(listed).toEqual(["text:pg001_t1", "text:pg001_t2", "text:pg001_t3", "text:pg002_t1", "picture:pg003_im002", "text:pg003_t1"])
+  expect(copy.title).toBe("5 texts and 1 picture need you")
+  // Changed and missing are written, the cleared text is not; the picture without a description is in neither.
   expect(review.updates).toBe(5)
-  expect(review.plan.update.map((output) => output.identity.id)).not.toContain("pg003_im001")
+  expect(review.plan.update.map((output) => output.identity.id).sort()).toEqual(["pg001_t1", "pg001_t2", "pg002_t1", "pg003_im002", "pg003_t1"])
 })

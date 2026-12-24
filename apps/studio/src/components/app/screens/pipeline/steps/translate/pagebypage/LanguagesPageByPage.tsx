@@ -9,13 +9,14 @@ import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerun
 import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import type { OutputStatus } from "@adt/types"
 import { useOutputs } from "@/hooks/use-outputs"
-import { stageOutputs } from "@/components/pipeline/components/OutputReview"
 import type { StepProps } from "../../shared/types"
 import { NoMatches } from "../../shared/list/NoMatches"
 import { BookPageScreen, type BookPageGroup, type PageItem } from "../../shared/bookpage/BookPageScreen"
 import { reasonOf, useReasonWords, type ItemStateCopy, type ReasonKind } from "../../shared/bookpage/ItemState"
 import type { NeedYouCopy } from "../../shared/bookpage/NeedYou"
+import { ChoicePicker, type Choice } from "../../shared/bookpage/ChoicePicker"
 import type { PageMark } from "../../shared/bookpage/marks"
+import { marksOf } from "../../shared/bookpage/pageMarks"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
 import { usePageByPageHelp } from "../../shared/pagebypage/help"
@@ -26,10 +27,9 @@ import { useReportSave } from "../../shared/results/SaveTick"
 import { localeKey, outputKey, useStageReview } from "../../shared/review/useStageReview"
 import { languageName } from "../languageName"
 import { useTranslationSaveSource } from "../useTranslationSaveSource"
-import { buildRows, countTranslated, isBaseLanguage, isUntranslated, sourceEntriesOf, type TranslateRow } from "../translateState"
+import { buildRows, isBaseLanguage, isUntranslated, sourceEntriesOf, type TranslateRow } from "../translateState"
 import type { useTranslateData } from "../useTranslateData"
 import { useTranslationSave } from "../useTranslationSave"
-import { LanguagePicker, type LanguageChoice } from "./LanguagePicker"
 import { PictureRow } from "./PictureRow"
 import { TranslationRow } from "./TranslationRow"
 
@@ -127,13 +127,15 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   )
 
   const translating = t`Translating…`
+  const toCheckWords = (count: number) => t`${plural(count, { one: "# to check", other: "# to check" })}`
+  const untranslatedWords = (count: number) => t`${plural(count, { one: "# not translated", other: "# not translated" })}`
   const { isWriting, byKey } = review
   const groupsOf = (keepText: (row: TranslateRow) => boolean, keepPicture: (picture: Picture) => boolean): BookPageGroup[] =>
     byPage.flatMap(({ key, page, rows: pageRows, pictures: pagePictures }) => {
       const itemOf = (itemKey: string, placeId: string, text: string, reason: ReasonKind | null, words: (reason: ReasonKind) => string, output: Parameters<typeof isWriting>[0] | undefined): PageItem => ({
         key: itemKey,
         placeId,
-        need: !reason
+        need: !reason || !output
           ? null
           : { text, mark: (output && isWriting(output)) || (locked && reason === "missing") ? { kind: "busy", words: translating } : { kind: reason === "missing" ? "missing" : "check", words: words(reason) } },
       })
@@ -154,12 +156,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
       }
       items.unshift(...shownPictures.filter((picture) => !placed.has(picture.id)).map(pictureItem))
       if (items.length === 0) return []
-      const count = (kind: PageMark["kind"]) => items.filter((item) => item.need?.mark.kind === kind).length
-      const [check, missing, busy] = [count("check"), count("missing"), count("busy")]
-      const marks: PageMark[] = []
-      if (check > 0) marks.push({ kind: "check", count: check, words: t`${plural(check, { one: "# to check", other: "# to check" })}` })
-      if (missing > 0) marks.push({ kind: "missing", count: missing, words: t`${plural(missing, { one: "# not translated", other: "# not translated" })}` })
-      if (busy > 0) marks.push({ kind: "busy", count: busy, words: translating })
+      const marks = marksOf(items, { check: toCheckWords, missing: untranslatedWords, busy: () => translating })
       const texts = t`${plural(shownRows.length, { one: "# text", other: "# texts" })}`
       const pictureCount = shownPictures.length
       return [
@@ -190,29 +187,32 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   }, [byPage])
 
   // What each language still needs, for the picker.
-  const choices = useMemo<LanguageChoice[]>(() => {
+  const choices = useMemo<Choice<string>[]>(() => {
     const sourceIds = new Set(sourceEntriesOf(catalog, easyRead).map((entry) => entry.id))
-    const toCheck = new Map<string, number>()
-    const missingPictures = new Map<string, number>()
-    for (const output of stageOutputs(outputs, "translate")) {
-      if (!output.identity.language || !needsAttention(output)) continue
-      const code = localeKey(output.identity.language)
-      if (!output.missing) toCheck.set(code, (toCheck.get(code) ?? 0) + 1)
-      else if (output.identity.kind === "image-translation") missingPictures.set(code, (missingPictures.get(code) ?? 0) + 1)
+    const needs = new Map<string, { check: number; missing: number }>()
+    for (const output of outputs?.outputs ?? []) {
+      const { kind, id, language: code } = output.identity
+      if (!code || output.excluded || !needsAttention(output) || (kind === "translation" ? !sourceIds.has(id) : kind !== "image-translation")) continue
+      const own = needs.get(localeKey(code)) ?? { check: 0, missing: 0 }
+      own[reasonOf(output, false) === "missing" ? "missing" : "check"] += 1
+      needs.set(localeKey(code), own)
     }
-    return targets.map((code) => ({
-      code,
-      name: languageName(code, i18n.locale),
-      toCheck: toCheck.get(localeKey(code)) ?? 0,
-      untranslated: catalog ? sourceIds.size - countTranslated(sourceIds, catalog.translations[code]?.entries) + (missingPictures.get(localeKey(code)) ?? 0) : 0,
-    }))
-  }, [catalog, easyRead, outputs, targets, i18n.locale])
+    return targets.map((code) => {
+      const { check, missing } = needs.get(localeKey(code)) ?? { check: 0, missing: 0 }
+      const marks: PageMark[] = []
+      if (check > 0) marks.push({ kind: "check", words: t`${plural(check, { one: "# to check", other: "# to check" })}` })
+      if (missing > 0) marks.push({ kind: "missing", words: t`${plural(missing, { one: "# not translated", other: "# not translated" })}` })
+      return { value: code, name: languageName(code, i18n.locale), short: code.toUpperCase(), marks, settled: outputs ? t`All translated` : undefined }
+    })
+  }, [catalog, easyRead, outputs, targets, i18n.locale, t])
 
   const onSave = useCallback((row: TranslateRow, text: string) => save.save(row.id, text, row.target), [save])
   const translateMissing = useMemo(() => ({ run: confirm.request, disabled: !confirm.canRun, reason: confirm.disabledReason ?? undefined }), [confirm.request, confirm.canRun, confirm.disabledReason])
   const lockedReason = t`Wait for ${getStageLabelI18n("translate")} to finish.`
   const editedCount = editedIds.size
   const untranslatedCount = rows.filter(isUntranslated).length
+  // A text the person cleared stays theirs: a run leaves it alone.
+  const missingCount = rows.filter((row) => reasonOfText(row) === "missing").length
 
   const versionDiff = useMemo(() => translationVersionDiff(t, new Map((catalog?.entries ?? []).map((entry) => [entry.id, entry.text]))), [catalog, t])
   const version = catalog?.translations[language]?.version ?? null
@@ -310,10 +310,11 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
           },
           picker:
             targets.length > 0 ? (
-              <LanguagePicker
+              <ChoicePicker
                 choices={choices}
                 value={language}
-                from={baseName}
+                heading={<Trans>From {baseName}</Trans>}
+                ariaLabel={t`Language to check`}
                 onChange={(code) => {
                   setPicked(code)
                   setFilter("all")
@@ -329,21 +330,21 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
             onChange: (next) => setFilter(next ?? "all"),
             ariaLabel: t`Show texts`,
           },
-          actions: done && untranslatedCount > 0 && (
+          actions: done && missingCount > 0 && (
             <HeaderButton
               main
               icon={Languages}
-              badge={untranslatedCount}
-              tip={t`Translate ${untranslatedCount} missing`}
+              badge={missingCount}
+              tip={t`Translate ${missingCount} missing`}
               onClick={confirm.request}
               disabled={!confirm.canRun}
               title={confirm.disabledReason ?? t`Translates only the texts that aren't translated yet. Your translations and edits are kept.`}
             >
-              <Trans>Translate {untranslatedCount} missing</Trans>
+              <Trans>Translate {missingCount} missing</Trans>
             </HeaderButton>
           ),
           rerun: (
-            <HeaderButton main={!(done && untranslatedCount > 0)} icon={RefreshCw} tip={again} onClick={confirm.request} disabled={!confirm.canRun}>
+            <HeaderButton main={!(done && missingCount > 0)} icon={RefreshCw} tip={again} onClick={confirm.request} disabled={!confirm.canRun}>
               <Trans>Translate again</Trans>
             </HeaderButton>
           ),

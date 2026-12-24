@@ -36,7 +36,7 @@ afterEach(cleanup)
 const item = (key: string, need = false): PageItem => ({ key, placeId: key, need: need ? { text: `words of ${key}`, mark: { kind: "check", words: "English changed" } } : null })
 const page = (n: number, items: PageItem[]): BookPageGroup => ({ key: `pg${n}`, page: { pageId: `pg${n}`, pageNumber: n } as BookPageGroup["page"], title: `Page ${n}`, sub: "", short: String(n), marks: [], items })
 const all = [page(1, [item("a"), item("b")]), page(2, [item("c"), item("d", true), item("e", true)]), page(3, [item("f", true)])]
-const review = (more: object = {}) => ({ plan: { update: [{}, {}], keep: [], replace: [] }, updates: 2, done: null, updating: false, disabled: false, run: vi.fn(), writing: 0, error: null, ...more }) as unknown as StageReview
+const review = (more: object = {}) => ({ ready: true, plan: { update: [{}, {}], keep: [], replace: [] }, updates: 2, done: null, updating: false, disabled: false, run: vi.fn(), writing: 0, error: null, ...more }) as unknown as StageReview
 
 const def = (more: Partial<BookPageDef<string>> = {}): BookPageDef<string> => ({
   stage: "translate", header: {} as never, groups: all, needs: all, summary: null, listLabel: "Pages", scope: "fr", onShowAll: vi.fn(), review: review(), empty: "Nothing matches", noPage: null,

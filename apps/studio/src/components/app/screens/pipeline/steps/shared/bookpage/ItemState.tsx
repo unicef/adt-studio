@@ -8,12 +8,17 @@ import type { StageReview } from "../review/useStageReview"
 import { ACTION, Mark, STEP_INK } from "./marks"
 import { EditedWords, ReplaceEdit, StateLine } from "./TextRow"
 
-export type ReasonKind = "missing" | "edit" | "changed" | "unsure" | "copies" | "source"
+export type ReasonKind = "missing" | "emptied" | "edit" | "changed" | "unsure" | "copies" | "source"
 
-/** Why an output needs the person, from develop's output review; null when it doesn't. */
+/**
+ * Why an output needs the person, from develop's output review; null when it doesn't. The review decides, so the list,
+ * the number on Update and what Update writes agree; `missing` is for an item it doesn't know.
+ */
 export function reasonOf(output: OutputStatus | undefined, missing: boolean): ReasonKind | null {
-  if (missing || output?.missing) return "missing"
-  if (!output || !needsAttention(output)) return null
+  if (!output) return missing ? "missing" : null
+  if (!needsAttention(output)) return null
+  // The person cleared it: it is their edit, so Update leaves it alone.
+  if (output.missing) return output.protected ? "emptied" : "missing"
   const has = (reason: string) => output.warnings.some((warning) => !warning.source && warning.reason === reason)
   if (has("output-conflict")) return "copies"
   if (output.manual && (output.updateNeeded || has("source-changed") || has("legacy"))) return "edit"
@@ -29,6 +34,8 @@ export function useReasonWords(own: { changed: string; missing: string }) {
     switch (reason) {
       case "missing":
         return own.missing
+      case "emptied":
+        return t`You left this empty`
       case "edit":
         return t`Check your edit`
       case "changed":
@@ -51,6 +58,9 @@ export interface ItemStateCopy {
   again: string
   /** "A new translation replaces what you wrote." */
   replaceBody: string
+  /** Default "Keep my edit" / "Replace your edit?": a recording has its own words. */
+  keep?: string
+  replaceTitle?: string
 }
 
 /**
@@ -61,6 +71,7 @@ export interface ItemStateCopy {
 export function ItemState({
   label,
   output,
+  targets = output && [output],
   reason,
   review,
   copy,
@@ -71,6 +82,8 @@ export function ItemState({
 }: {
   label: string
   output: OutputStatus | undefined
+  /** What the buttons act on, when the item is more than one output (a clip's audio and its word timing). */
+  targets?: OutputStatus[]
   reason: ReasonKind | null
   review: StageReview
   copy: ItemStateCopy
@@ -92,29 +105,34 @@ export function ItemState({
       </StateLine>
     )
   }
-  const plan = output && review.planOf(output)
+  const plan = targets && review.planOf(targets)
   const disabled = locked || review.disabled
   const why = review.dirty ? t`Save or cancel your draft first.` : undefined
   const mark = <Mark kind={reason === "missing" ? "missing" : "check"}>{copy.reason}</Mark>
   const keep = plan && plan.keep.length > 0 && (
-    <button type="button" className={cn(ACTION, "text-foreground")} disabled={disabled} title={why} onClick={() => review.run("keep", [output])}>
-      {output.manual ? t`Keep my edit` : t`Keep as is`}
+    <button type="button" className={cn(ACTION, "text-foreground")} disabled={disabled} title={why} onClick={() => review.run("keep", targets)}>
+      {output?.manual ? (copy.keep ?? t`Keep my edit`) : t`Keep as is`}
     </button>
   )
   const own = !!output && plan?.replace.some((item) => item.identity.id === output.identity.id && item.identity.kind === output.identity.kind)
   const make =
-    reason === "missing" ? (
+    // Nothing is lost by writing over an empty text, so it doesn't ask first.
+    reason === "emptied" && targets ? (
+      <button type="button" className={cn(ACTION, STEP_INK)} disabled={disabled} title={why} onClick={() => review.run("replace", targets)}>
+        {copy.make}
+      </button>
+    ) : reason === "missing" ? (
       <button
         type="button"
         className={cn(ACTION, STEP_INK)}
         disabled={locked || (plan && plan.update.length > 0 ? review.disabled : makeDisabled)}
         title={why ?? makeReason}
-        onClick={() => (plan && plan.update.length > 0 ? review.run("update", [output]) : onMakeMissing())}
+        onClick={() => (plan && plan.update.length > 0 ? review.run("update", targets) : onMakeMissing())}
       >
         {copy.make}
       </button>
     ) : plan && (own || plan.update.length > 0) ? (
-      <button type="button" className={cn(ACTION, STEP_INK)} disabled={disabled} title={why} aria-expanded={own ? asking : undefined} onClick={() => (own ? setAsking(!asking) : review.run("update", [output]))}>
+      <button type="button" className={cn(ACTION, STEP_INK)} disabled={disabled} title={why} aria-expanded={own ? asking : undefined} onClick={() => (own ? setAsking(!asking) : review.run("update", targets))}>
         {copy.again}
       </button>
     ) : null
@@ -140,16 +158,17 @@ export function ItemState({
           </>
         )}
       </StateLine>
-      {asking && own && (
+      {asking && own && output && (
         <ReplaceEdit
           mine={output.manual}
+          title={copy.replaceTitle}
           body={copy.replaceBody}
           again={copy.again}
           disabled={disabled}
           onCancel={() => setAsking(false)}
           onReplace={() => {
             setAsking(false)
-            review.run("replace", [output])
+            review.run("replace", targets)
           }}
         />
       )}

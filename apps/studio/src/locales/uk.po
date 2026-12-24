@@ -313,10 +313,6 @@ msgstr "{0, plural, one {# новий текст для перекладу} few 
 msgid "{0, plural, one {# not sure} other {# not sure}}"
 msgstr "{0, plural, one {# сумнівне} few {# сумнівні} many {# сумнівних} other {# сумнівні}}"
 
-#. placeholder {0}: choice.untranslated
-msgid "{0, plural, one {# not translated} other {# not translated}}"
-msgstr "{0, plural, one {# не перекладено} few {# не перекладено} many {# не перекладено} other {# не перекладено}}"
-
 #. placeholder {0}: notes.length
 msgid "{0, plural, one {# note} other {# notes}}"
 msgstr "{0, plural, one {# примітка} few {# примітки} many {# приміток} other {# примітки}}"
@@ -583,7 +579,6 @@ msgstr "{0, plural, one {# раз} few {# рази} many {# разів} other {#
 msgid "{0, plural, one {# to bring back} other {# to bring back}}"
 msgstr "{0, plural, one {# повернути} few {# повернути} many {# повернути} other {# повернути}}"
 
-#. placeholder {0}: choice.toCheck
 #. placeholder {0}: toCheck.count
 msgid "{0, plural, one {# to check} other {# to check}}"
 msgstr "{0, plural, one {# для перевірки} few {# для перевірки} many {# для перевірки} other {# для перевірки}}"
@@ -1300,6 +1295,9 @@ msgstr "{count, plural, one {# рядок тексту} few {# рядки тек
 
 msgid "{count, plural, one {# line} other {# lines}}"
 msgstr "{count, plural, one {# рядок} few {# рядки} many {# рядків} other {# рядки}}"
+
+msgid "{count, plural, one {# not translated} other {# not translated}}"
+msgstr "{count, plural, one {# не перекладено} few {# не перекладено} many {# не перекладено} other {# не перекладено}}"
 
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# відкритий коментар} few {# відкриті коментарі} many {# відкритих коментарів} other {# відкритого коментаря}}"
@@ -10046,8 +10044,8 @@ msgstr "Актуальність невідома. Наявний вміст з�
 msgid "From"
 msgstr "Від"
 
-msgid "From {from}"
-msgstr "Мова оригіналу: {from}"
+msgid "From {baseName}"
+msgstr "Мова оригіналу: {baseName}"
 
 #. placeholder {0}: words.kind(part.section.sectionType)
 msgid "from {pageInText} · {0}"
@@ -25339,8 +25337,8 @@ msgctxt "CSS transform"
 msgid "Translate"
 msgstr "Зміщення"
 
-msgid "Translate {untranslatedCount} missing"
-msgstr "Перекласти відсутні: {untranslatedCount}"
+msgid "Translate {missingCount} missing"
+msgstr "Перекласти відсутні: {missingCount}"
 
 msgid "Translate again"
 msgstr "Перекласти знову"
@@ -27454,6 +27452,9 @@ msgstr "Ви ще не розділили жодної книги"
 
 msgid "You land on Extract (not an empty storyboard). The \"Setting up\" bar shows Extraction running."
 msgstr "Ви потрапляєте на «Видобування» (а не на порожнє розкадрування). Панель «Налаштування» показує, що видобування триває."
+
+msgid "You left this empty"
+msgstr "Ви залишили це порожнім"
 
 msgid "You only had to do that once. To share a book, open it and go to its Sharing step."
 msgstr "Це потрібно було зробити лише один раз. Щоб поділитися книгою, відкрийте її та перейдіть до етапу «Спільний доступ»."

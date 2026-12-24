@@ -312,10 +312,6 @@ msgstr "{0, plural, one {# texto novo para traduzir} other {# textos novos para 
 msgid "{0, plural, one {# not sure} other {# not sure}}"
 msgstr "{0, plural, one {# sem certeza} other {# sem certeza}}"
 
-#. placeholder {0}: choice.untranslated
-msgid "{0, plural, one {# not translated} other {# not translated}}"
-msgstr "{0, plural, one {# não traduzido} other {# não traduzidos}}"
-
 #. placeholder {0}: notes.length
 msgid "{0, plural, one {# note} other {# notes}}"
 msgstr "{0, plural, one {# nota} other {# notas}}"
@@ -582,7 +578,6 @@ msgstr "{0, plural, one {# vez} other {# vezes}}, {1, plural, one {em # página}
 msgid "{0, plural, one {# to bring back} other {# to bring back}}"
 msgstr "{0, plural, one {# para trazer de volta} other {# para trazer de volta}}"
 
-#. placeholder {0}: choice.toCheck
 #. placeholder {0}: toCheck.count
 msgid "{0, plural, one {# to check} other {# to check}}"
 msgstr "{0, plural, one {# para verificar} other {# para verificar}}"
@@ -1299,6 +1294,9 @@ msgstr "{count, plural, one {# linha de texto} other {# linhas de texto}}"
 
 msgid "{count, plural, one {# line} other {# lines}}"
 msgstr "{count, plural, one {# linha} other {# linhas}}"
+
+msgid "{count, plural, one {# not translated} other {# not translated}}"
+msgstr "{count, plural, one {# não traduzido} other {# não traduzidos}}"
 
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# comentário aberto} other {# comentários abertos}}"
@@ -10045,8 +10043,8 @@ msgstr "Não se sabe se está atualizado. O conteúdo existente foi mantido."
 msgid "From"
 msgstr "De"
 
-msgid "From {from}"
-msgstr "Do {from}"
+msgid "From {baseName}"
+msgstr "Do {baseName}"
 
 #. placeholder {0}: words.kind(part.section.sectionType)
 msgid "from {pageInText} · {0}"
@@ -25338,8 +25336,8 @@ msgctxt "CSS transform"
 msgid "Translate"
 msgstr "Transladar"
 
-msgid "Translate {untranslatedCount} missing"
-msgstr "Traduzir {untranslatedCount} que faltam"
+msgid "Translate {missingCount} missing"
+msgstr "Traduzir {missingCount} que faltam"
 
 msgid "Translate again"
 msgstr "Traduzir novamente"
@@ -27453,6 +27451,9 @@ msgstr "Você não dividiu nenhum livro"
 
 msgid "You land on Extract (not an empty storyboard). The \"Setting up\" bar shows Extraction running."
 msgstr "Você cai na Extração (não em um storyboard vazio). A barra \"Configurando\" mostra a Extração em execução."
+
+msgid "You left this empty"
+msgstr "Você deixou vazio"
 
 msgid "You only had to do that once. To share a book, open it and go to its Sharing step."
 msgstr "Você só precisava fazer isso uma vez. Para compartilhar um livro, abra-o e vá até a etapa Compartilhamento."

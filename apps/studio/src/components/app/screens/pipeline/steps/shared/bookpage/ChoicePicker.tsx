@@ -1,0 +1,71 @@
+import { useState, type ReactNode } from "react"
+import { ChevronDown } from "lucide-react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { cn } from "@/lib/utils"
+import { FOLD, useHeaderFold } from "../pagebypage/headerFold"
+import { Mark, type PageMark } from "./marks"
+
+export interface Choice<T extends string> {
+  value: T
+  name: string
+  /** What the button shows once the header is narrow ("PT-BR"). */
+  short?: string
+  /** What it still needs, under its name. */
+  marks?: readonly PageMark[]
+  /** Under its name when it needs nothing ("All translated"). */
+  settled?: string
+}
+
+/** The language (or voice) being checked; the menu says under each one what it still needs. */
+export function ChoicePicker<T extends string>({ choices, value, heading, ariaLabel, onChange }: { choices: readonly Choice<T>[]; value: T; heading?: ReactNode; ariaLabel: string; onChange: (value: T) => void }) {
+  const [open, setOpen] = useState(false)
+  const narrow = useHeaderFold() >= FOLD.picker
+  const current = choices.find((choice) => choice.value === value)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={ariaLabel}
+          className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-muted pr-2.5 pl-3 text-[13.5px] font-semibold whitespace-nowrap text-foreground transition-colors hover:bg-muted-foreground/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <span className="max-w-[14em] truncate">{(narrow && current?.short) || current?.name}</span>
+          <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={6} className="w-[310px] rounded-xl p-1.5">
+        {heading && <p className="px-2.5 pt-1 pb-1.5 text-[12.5px] text-muted-foreground">{heading}</p>}
+        <div role="listbox" aria-label={ariaLabel} className="flex max-h-[55vh] flex-col overflow-y-auto">
+          {choices.map((choice) => (
+            <button
+              key={choice.value}
+              type="button"
+              role="option"
+              aria-selected={choice.value === value}
+              onClick={() => {
+                onChange(choice.value)
+                setOpen(false)
+              }}
+              className={cn(
+                "flex min-h-10 flex-col justify-center gap-0.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+                choice.value === value && "bg-muted",
+              )}
+            >
+              <span className="truncate text-[14px] text-foreground">{choice.name}</span>
+              {(choice.marks || choice.settled) && (
+                <span className="flex flex-wrap gap-x-3 text-[13px]">
+                  {choice.marks?.map((mark) => (
+                    <Mark key={mark.kind} kind={mark.kind}>
+                      {mark.words}
+                    </Mark>
+                  ))}
+                  {!choice.marks?.length && <span className="text-muted-foreground">{choice.settled}</span>}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
