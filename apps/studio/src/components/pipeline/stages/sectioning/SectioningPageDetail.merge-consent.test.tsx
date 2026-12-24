@@ -28,9 +28,9 @@ vi.mock("@/components/pipeline/stages/storyboard/components/SectionActionsDropdo
   <button disabled={disabled} onClick={() => onConfirmMerge("merge with next page", () => onMergeCrossPage("next"))}>Merge cross {sectionIndex}</button>
 </> }))
 import { SectioningPageDetail } from "./SectioningPageDetail"
-const section = (id: string, text: string): PageSectioningSection => ({ sectionId: id, sectionType: "text", isPruned: false, nodes: [{ nodeId: `${id}_text`, role: "text", text, isPruned: false }] })
-const source = (): PageDetail => ({ pageId: "p1", pageNumber: 1, versions: { sectioning: 3, rendering: 4 }, sectioningTree: { reasoning: "fixture", sections: [section("p1_s1", "Saved first"), section("p1_s2", "Saved second")] }, rendering: { sections: [0, 1].map(index => ({ sectionId: `p1_s${index + 1}`, sectionIndex: index, sectionType: "text", reasoning: "saved", html: `<section data-section-id="p1_s${index + 1}">Retained</section>` })) } } as PageDetail)
-const neighbor = (): PageDetail => ({ ...source(), pageId: "p2", pageNumber: 2, versions: { sectioning: 5, rendering: 6 }, sectioningTree: { reasoning: "neighbor", sections: [section("p2_s1", "Saved neighbor")] }, rendering: { sections: [{ sectionId: "p2_s1", sectionIndex: 0, sectionType: "text", reasoning: "neighbor", html: '<section data-section-id="p2_s1">Neighbor</section>' }] } } as PageDetail)
+const section = (id: string, text: string, pageNumber = 1): PageSectioningSection => ({ sectionId: id, sectionType: "text", backgroundColor: "white", textColor: "black", pageNumber, isPruned: false, nodes: [{ nodeId: `${id}_text`, role: "text", text, isPruned: false }] })
+const source = (): PageDetail => ({ pageId: "p1", pageNumber: 1, versions: { imageClassification: null, imageCropping: null, imageCaptioning: null, sectioning: 3, rendering: 4 }, sectioningTree: { reasoning: "fixture", sections: [section("p1_s1", "Saved first"), section("p1_s2", "Saved second")] }, rendering: { sections: [0, 1].map(index => ({ sectionId: `p1_s${index + 1}`, sectionIndex: index, sectionType: "text", reasoning: "saved", html: `<section data-section-id="p1_s${index + 1}">Retained</section>` })) } } as PageDetail)
+const neighbor = (): PageDetail => ({ ...source(), pageId: "p2", pageNumber: 2, versions: { ...source().versions, sectioning: 5, rendering: 6 }, sectioningTree: { reasoning: "neighbor", sections: [section("p2_s1", "Saved neighbor", 2)] }, rendering: { sections: [{ sectionId: "p2_s1", sectionIndex: 0, sectionType: "text", reasoning: "neighbor", html: '<section data-section-id="p2_s1">Neighbor</section>' }] } } as PageDetail)
 const protection = (): StoryboardProtectionSnapshot => ({ targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "a".repeat(64), configurationReceipt: "b".repeat(64), pages: [source(), neighbor()].map(page => ({ pageId: page.pageId, pageNumber: page.pageNumber, exists: true, classification: "manual", sourceVersion: page.versions.sectioning!, renderingVersion: page.versions.rendering!, treeVersion: 0, activityVersion: 0, sectionIds: page.sectioningTree!.sections.map(s => s.sectionId), receipt: "c".repeat(64), contentReceipt: "d".repeat(64) })), workCount: 0 })
 let client: QueryClient
 beforeEach(() => {
@@ -136,7 +136,7 @@ it("does not confirm a preparation after the displayed source version changes", 
   const pending = deferred<unknown>(); state.status.mockReturnValue(pending.promise)
   const show = mount(); start(false)
   await waitFor(() => expect(state.status).toHaveBeenCalledTimes(1))
-  show("book", { ...source(), versions: { sectioning: 4, rendering: 4 } })
+  show("book", { ...source(), versions: { ...source().versions, sectioning: 4, rendering: 4 } })
   await act(async () => pending.resolve({ storyboardProtection: protection() }))
   expect(screen.queryByRole("dialog")).toBeNull(); expect(state.merge).not.toHaveBeenCalled()
 })
