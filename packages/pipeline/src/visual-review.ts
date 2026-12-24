@@ -1,6 +1,7 @@
 import { visualReviewLLMSchema, DEFAULT_LLM_MODEL_ID, type AppConfig, type ReasoningEffort } from "@adt/types"
 import type { LLMModel, Message, ContentPart } from "@adt/llm"
 import { buildScreenshotHtml } from "./screenshot-html.js"
+import type { ScreenshotReviewResources } from "./screenshot-resources.js"
 import { SCREENSHOT_VIEWPORTS, getViewportBreakpoints, type ScreenshotRenderer } from "./screenshot.js"
 import { encodeLegacyEntities } from "./html-serialize.js"
 
@@ -13,7 +14,20 @@ export function resolveVisualReviewModelId(config: AppConfig): string {
 export interface VisualReviewDeps {
   llmModel: LLMModel
   screenshotRenderer: ScreenshotRenderer
+  /** Web assets directory, read on every iteration when no
+   *  `screenshotResources` handle is given. */
   webAssetsDir: string
+  /**
+   * Stylesheet, font and class-scan resources captured once by
+   * `prepareStoryboardReviewResources`. Every iteration then builds its
+   * screenshot from these same bytes and the web assets directory is never
+   * read. A handle that is not frozen fails the review with
+   * `ScreenshotResourcesNotFrozenError` before any prompt is rendered or
+   * request sent; it does not fall back to the directory.
+   * The handle only decides what the screenshots are built from: it adds
+   * nothing to the review request, so request and cache identity are unchanged.
+   */
+  screenshotResources?: ScreenshotReviewResources
   storeScreenshot?: (base64: string) => void
   /** Book typography CSS so review screenshots use the same pinned sizes the
    *  packaged book does (avoids the reviewer fighting the shared scale). */
@@ -188,6 +202,8 @@ export async function runVisualReviewLoop(
   } = options
 
   throwIfAborted(signal)
+  // An incomplete capture is refused here, before any prompt or request.
+  deps.screenshotResources?.assertFrozen()
   const initialMessages = await deps.llmModel.renderPrompt(promptName, {
     ...(promptContext ?? {}),
     viewports: getViewportBreakpoints(),
@@ -212,6 +228,7 @@ export async function runVisualReviewLoop(
       label,
       images,
       webAssetsDir: deps.webAssetsDir,
+      screenshotResources: deps.screenshotResources,
       typographyCss: deps.typographyCss,
       language: deps.language,
     })

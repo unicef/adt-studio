@@ -10,6 +10,7 @@ import type { ScreenshotRenderer } from "./screenshot.js"
 import { buildLlmRenderPromptContext } from "./llm-render-context.js"
 import type { RenderConfig, RenderExecutionOptions, RenderNode, RenderSectionInput } from "./web-rendering.js"
 import { runVisualReviewLoop } from "./visual-review.js"
+import type { ScreenshotReviewResources } from "./screenshot-resources.js"
 import { buildTypographyCss, typographyPreservationErrors } from "./typography.js"
 import {
   repairTableOfContentsLayout,
@@ -30,7 +31,15 @@ export function resolveVisualReviewPrompt(configured: string, hasInstructions: b
 /** Dependencies for the optional visual refinement loop. */
 export interface VisualRefinementDeps {
   screenshotRenderer: ScreenshotRenderer
+  /** Web assets directory, read on every review iteration when no
+   *  `screenshotResources` handle is given. */
   webAssetsDir: string
+  /**
+   * Screenshot resources captured once for this run. Review screenshots are
+   * then built only from the handle. A handle that is not frozen fails the
+   * section with `ScreenshotResourcesNotFrozenError` before any LLM request.
+   */
+  screenshotResources?: ScreenshotReviewResources
   /** Resolve an LLM model for visual review (may differ from the generation model). */
   llmModel: LLMModel
   /** Persist a screenshot (base64 PNG) so it can be resolved in the LLM log UI. */
@@ -55,6 +64,10 @@ export async function renderSectionLlm(
   visualRefinement?: VisualRefinementDeps,
   options: RenderExecutionOptions = {},
 ): Promise<SectionRendering> {
+  // A run admitted on captured screenshot resources must not start, let alone
+  // pay for a rendering, when that capture is incomplete.
+  if (visualRefinement && config.visualRefinement?.enabled) visualRefinement.screenshotResources?.assertFrozen()
+
   const isActivity = config.renderType === "activity"
   const taskType = isActivity ? "activity-rendering" : "web-rendering"
   const { section, context: renderContext } = input
@@ -106,6 +119,7 @@ export async function renderSectionLlm(
         llmModel: phaseModel("review", visualRefinement.llmModel),
         screenshotRenderer: visualRefinement.screenshotRenderer,
         webAssetsDir: visualRefinement.webAssetsDir,
+        screenshotResources: visualRefinement.screenshotResources,
         storeScreenshot: visualRefinement.storeScreenshot,
         typographyCss: buildTypographyCss(input.typography ?? DEFAULT_TYPOGRAPHY),
         language: visualRefinement.language,
