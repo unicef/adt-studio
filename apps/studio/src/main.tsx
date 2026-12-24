@@ -25,6 +25,7 @@ import { routeTree } from "./routeTree.gen"
 import "./styles/globals.css"
 import { LOCALES, activateLocale, getStoredLocale, matchSupportedLocale } from "./i18n/locales"
 import type { AppLocale } from "./i18n/locales"
+import { routerOrigin } from "./lib/router-origin"
 export { LOCALES, type AppLocale } from "./i18n/locales"
 import { scan } from "react-scan"
 
@@ -89,7 +90,8 @@ const router = createRouter({
       return url
     },
   },
-    history: createBrowserHistory(),
+  history: createBrowserHistory(),
+  origin: routerOrigin(),
   defaultPreload: "intent",
   defaultPendingComponent: AppBootSkeleton,
   defaultPendingMs: 120,
