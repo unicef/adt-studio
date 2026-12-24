@@ -29,10 +29,11 @@ import { visibleCaptions } from "./captionMatch"
 import { LargerPicture } from "./LargerPicture"
 import { imageIdOf, pictureKey } from "./pictureKey"
 import { usePageDetails } from "./usePageDetails"
+import { pageNumbersOf, pageQueryMatcher } from "../../shared/list/pageJump"
 import { usePageWords } from "../../shared/list/pageWords"
 import { AgainButton } from "../../shared/pagebypage/AgainButton"
 
-type Chip = Exclude<CaptionFilter, "all" | "captioned">
+type Chip = Exclude<CaptionFilter, "all">
 const hitsOf = (detail: PageDetail, query: string) => visibleCaptions(detail.imageCaptioning?.captions ?? [], "all", query).length
 
 /**
@@ -94,6 +95,11 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
   const toDescribe = book.reduce((sum, page) => sum + undescribedOn(page), 0)
   const searchResult = useBatchedPageSearch(label, bookPages, search, hitsOf)
   const query = searchResult.active ? search : ""
+  // The search also finds a page by its number or its words (develop's page jumper): such a page shows all its pictures.
+  // A number that is a page's finds only that page, not every ID with the digit in it.
+  const pageFound = useMemo(() => (query ? pageQueryMatcher(bookPages, query, (page) => page.textPreview ?? "") : () => false), [bookPages, query])
+  const byNumber = /^\d+$/.test(query.trim()) && bookPages.some((page) => pageNumbersOf(page).includes(Number(query)))
+  const queryOn = (page: PicturePage["page"]) => (pageFound(page) ? "" : query)
   const active: CaptionFilter = filter === "failed" && failedCount === 0 ? "all" : filter
   const pictureFilter: CaptionFilter = active === "failed" ? "all" : active
 
@@ -103,14 +109,14 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
   if (kept.current.filter !== active || kept.current.query !== query) kept.current = { filter: active, query, pages: new Set(), pictures: new Set() }
   const plain = active === "all" && !query
   const matches = (of: PicturePage) =>
-    (active === "describe" ? undescribedOn(of) > 0 : pageMatchesCaptionFilter(of.page, active, isFailed)) && (!searchResult.active || searchResult.matchesOn(of.page.pageId) > 0)
+    (active === "describe" ? undescribedOn(of) > 0 : pageMatchesCaptionFilter(of.page, active, isFailed)) && (!searchResult.active || pageFound(of.page) || (!byNumber && searchResult.matchesOn(of.page.pageId) > 0))
   const shownOn = (of: PicturePage): Picture[] => {
-    const matching = new Set(picturesShown(of.pictures, pictureFilter, query).map((picture) => picture.id))
+    const matching = new Set(picturesShown(of.pictures, pictureFilter, queryOn(of.page)).map((picture) => picture.id))
     return of.pictures.filter((picture) => matching.has(picture.id) || (of.page.pageId === open && kept.current.pictures.has(pictureKey(open, picture.id))))
   }
   /** How many pictures of a page the filters show; an unloaded page's summary knows it too. */
   const countOn = (of: PicturePage) =>
-    of.loaded ? shownOn(of).length : searchResult.active ? searchResult.matchesOn(of.page.pageId) : active === "describe" ? undescribedOn(of) : plain || active === "failed" ? of.total : captionCountFor(of.page, active)
+    of.loaded ? shownOn(of).length : searchResult.active && !pageFound(of.page) ? searchResult.matchesOn(of.page.pageId) : active === "describe" ? undescribedOn(of) : plain || active === "failed" ? of.total : captionCountFor(of.page, active)
   const shownPages = loading ? [] : plain ? book : book.filter((of) => matches(of) || (of.page.pageId === open && kept.current.pages.has(open)))
 
   const reasonWords = useReasonWords({ missing: t`Not described` })
@@ -184,6 +190,7 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
   }, [])
   const chips: FilterChip<Chip>[] = [
     { value: "describe", label: t`To describe`, count: loading ? undefined : toDescribe },
+    { value: "captioned", label: t`Captioned`, count: loading ? undefined : stats.described },
     { value: "decorative", label: t`Decorative`, count: loading ? undefined : stats.decorative },
     { value: "edited", label: t`Edited by you`, count: loading ? undefined : stats.edited },
     ...(failedCount > 0 ? [{ value: "failed" as const, label: t`Failed`, count: failedCount, tone: "attention" as const }] : []),
@@ -225,7 +232,7 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
           const of = shownPages[at]
           const detail = await client.fetchQuery(pageQueryOptions(label, of.page.pageId))
           const [now] = bookPictures([of.page], of.pictures.flatMap((known) => known.output ?? []), new Map([[of.page.pageId, detail]]), isFailed)
-          const found = picturesShown(now?.pictures ?? [], pictureFilter, query).at(dir === 1 ? 0 : -1)
+          const found = picturesShown(now?.pictures ?? [], pictureFilter, queryOn(of.page)).at(dir === 1 ? 0 : -1)
           if (found) return pick(of.page.pageId, pictureKey(of.page.pageId, found.id))
         }
       } catch {
@@ -262,11 +269,11 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
           search: {
             value: search,
             onChange: setSearch,
-            placeholder: t`Search descriptions`,
-            matches: searchResult.active ? { shown: searchResult.shown, total } : undefined,
+            placeholder: t`Search descriptions, pages, IDs`,
+            matches: searchResult.active ? { shown: shownPictures, total } : undefined,
           },
           searchWidth: 250,
-          chips: { options: chips, value: active === "all" || active === "captioned" ? null : active, onChange: (next) => changeFilter(next ?? "all"), ariaLabel: t`Show pictures` },
+          chips: { options: chips, value: active === "all" ? null : active, onChange: (next) => changeFilter(next ?? "all"), ariaLabel: t`Show pictures` },
           rerun: (
             <AgainButton stage="captions" review={review} tip={again} run={retry.run} disabled={!retry.canRun}>
               <Trans>Describe again</Trans>
@@ -325,7 +332,9 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
             reason={
               active === "describe"
                 ? t`Every picture has a description.`
-                : active === "decorative"
+                : active === "captioned"
+                  ? t`No picture has a description yet.`
+                  : active === "decorative"
                   ? t`No picture is marked decorative.`
                   : active === "edited"
                     ? t`You haven't changed any description yet.`

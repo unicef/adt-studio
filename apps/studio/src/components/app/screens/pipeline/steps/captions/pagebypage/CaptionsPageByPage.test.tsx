@@ -126,3 +126,24 @@ it("asks nothing for a decorative picture, and Update leaves it alone", async ()
   expect(def().review.plan.update.map((item) => item.identity.id)).toEqual(["pg001_im002"])
   expect(def().groups?.[0].sub).toBe("2 pictures")
 })
+
+it("finds a page by its number, with all its pictures, and an ID by its words", async () => {
+  state.outputs = [output("pg001_im001"), output("pg001_im002"), output("pg002_im001")]
+  setup()
+  act(() => def().onPage?.("pg001"))
+  act(() => def().header.search?.onChange("1"))
+  // Every picture's ID has a 1 in it: only page 1 answers to its number.
+  await waitFor(() => expect(def().groups?.map((group) => group.key)).toEqual(["pg001"]))
+  await waitFor(() => expect(items(1)).toHaveLength(2))
+  act(() => def().header.search?.onChange("pg002_im"))
+  await waitFor(() => expect(def().groups?.map((group) => group.key)).toEqual(["pg002"]))
+})
+
+it("shows only the pictures that have a description", async () => {
+  state.outputs = [output("pg001_im001"), output("pg001_im002"), output("pg002_im001")]
+  setup()
+  act(() => def().onPage?.("pg001"))
+  act(() => def().header.chips?.onChange("captioned"))
+  await waitFor(() => expect(items(1).map((item) => item.key)).toEqual(["pg001|pg001_im002"]))
+  expect(def().header.chips?.value).toBe("captioned")
+})

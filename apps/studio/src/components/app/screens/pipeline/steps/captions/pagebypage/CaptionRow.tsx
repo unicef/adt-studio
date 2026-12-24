@@ -109,7 +109,11 @@ export function CaptionRow({
       selected={selected}
       onSelect={onSelect}
       lead={<Thumb label={label} imageId={id} seeLarger={t`See ${name} larger`} onLarger={() => onLarger(rowKey)} />}
-      source={name}
+      source={
+        <>
+          {name} · <span className="font-mono text-[0.92em]">{id}</span>
+        </>
+      }
       footer={
         <>
           {footer}
