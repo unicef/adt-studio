@@ -194,11 +194,23 @@ describe("Sectioning move conflict recovery", () => {
       })
     })
 
-    it("does not treat removing one of two occurrences as a move", () => {
+    it("combines a move with a text edit when another section repeats the ID", () => {
       const revised = { ...heading, text: "Revised" }
-      const repeated = page([group("g1", heading), heading])
-      expect(rebaseSectioningDraft(repeated, page([group("g1"), heading]), page([group("g1", heading), revised]))).toEqual({
-        conflicts: [], value: page([group("g1"), revised]),
+      const repeated = page([heading, group("g1")], [heading])
+      const draft = page([group("g1", heading)], [heading])
+      const latest = page([revised, group("g1")], [heading])
+      expect(rebaseSectioningDraft(repeated, draft, latest)).toEqual({
+        conflicts: [], value: page([group("g1", revised)], [heading]),
+      })
+    })
+
+    it("keeps an edit on its own copy when the section repeats the moved ID", () => {
+      const revised = { ...heading, text: "Revised" }
+      const repeated = page([group("g1", heading), heading, group("g2")])
+      const draft = page([group("g1"), heading, group("g2", heading)])
+      const latest = page([group("g1", heading), revised, group("g2")])
+      expect(rebaseSectioningDraft(repeated, draft, latest)).toEqual({
+        conflicts: [], value: page([group("g1"), revised, group("g2", heading)]),
       })
     })
   })
