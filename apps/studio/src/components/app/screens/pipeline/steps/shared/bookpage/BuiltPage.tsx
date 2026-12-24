@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { EyeOff } from "lucide-react"
+import { CircleDashed, EyeOff } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { getPageThumbnailUrl } from "@/api/client"
 import { BookPreviewFrame, type BookPreviewFrameHandle } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
@@ -27,6 +27,14 @@ export interface FrameBadge {
   decorative: boolean
 }
 
+/** A step about whole sections: each one is picked as a whole, and says its name. */
+export interface WholeSection {
+  id: string
+  name: string
+  /** It still needs something: the name has the dashed circle. */
+  missing: boolean
+}
+
 export interface BuiltPageProps {
   label: string
   page: PipelinePage
@@ -36,6 +44,8 @@ export interface BuiltPageProps {
   tones: ReadonlyMap<string, FrameTone>
   badges?: ReadonlyMap<string, FrameBadge>
   selectedId: string | null
+  /** By the section's place on the page: in place of the frames around its texts. */
+  whole?: ReadonlyMap<number, WholeSection>
   /** The selected text's frame goes around this word of it. */
   word?: WordPlace | null
   onPick: (id: string) => void
@@ -49,7 +59,7 @@ export interface BuiltPageProps {
  * It reads the same section HTML as the Storyboard canvas (`BookPreviewFrame`), so it is the same page in the desktop
  * app, where the preview's own address is another origin and could not be read.
  */
-export function BuiltPage({ label, page, ids, tones, badges, selectedId, word, onPick, neighbours }: BuiltPageProps) {
+export function BuiltPage({ label, page, ids, tones, badges, selectedId, whole, word, onPick, neighbours }: BuiltPageProps) {
   const { t } = useLingui()
   const scroller = useRef<HTMLDivElement>(null)
   const query = usePage(label, page.pageId)
@@ -116,6 +126,7 @@ export function BuiltPage({ label, page, ids, tones, badges, selectedId, word, o
               word={word}
               onPick={onPick}
               reveal={reveal}
+              whole={whole?.get(section.sectionIndex)}
             />
           ))
         )}
@@ -141,6 +152,7 @@ function Section({
   word,
   onPick,
   reveal,
+  whole,
 }: {
   label: string
   html: string
@@ -155,6 +167,7 @@ function Section({
   word?: WordPlace | null
   onPick: (id: string) => void
   reveal: (element: HTMLElement) => void
+  whole?: WholeSection
 }) {
   const { t } = useLingui()
   const frame = useRef<BookPreviewFrameHandle>(null)
@@ -225,6 +238,10 @@ function Section({
     if (selectedHere && selected.current) reveal(selected.current)
     // Another place of the word in the same text is brought into view too, once it is measured.
   }, [selectedHere, selectedId, current?.word, reveal])
+  const wholeSelected = !!whole && whole.id === selectedId
+  useEffect(() => {
+    if (wholeSelected && shown && box.current) reveal(box.current)
+  }, [wholeSelected, shown, reveal])
 
   const at = (event: MouseEvent<HTMLDivElement>) => {
     if (!current) return null
@@ -251,6 +268,15 @@ function Section({
           onContentReady={onContentReady}
         />
       </div>
+      {whole && (
+        // The section's name is on the right too, where the keyboard picks it.
+        <div aria-hidden data-section-frame={wholeSelected ? "selected" : "plain"} onClick={() => onPick(whole.id)} className={cn("absolute inset-0 z-[5] cursor-pointer rounded-[4px]", wholeSelected && "border-[2.5px] border-[color:var(--step-ink-on-paper)]")}>
+          <span className={cn("absolute top-1.5 right-1.5 flex h-6 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-semibold text-white", wholeSelected ? "bg-[color:var(--step-ink-on-paper)]" : "bg-zinc-800/85")}>
+            {whole.missing && <CircleDashed className="size-3.5" />}
+            {whole.name}
+          </span>
+        </div>
+      )}
       <div
         aria-hidden
         data-page-frames=""

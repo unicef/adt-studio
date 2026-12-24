@@ -7,7 +7,7 @@ import { useOutputs } from "@/hooks/use-outputs"
 import { usePageNames } from "@/components/app/screens/pipeline/export/surfaces/options/usePageNames"
 
 /** Faults in the book's own texts that no run mends, as develop says them over its review list. */
-export function CatalogNotices({ label, stage }: { label: string; stage: StageName }) {
+export function CatalogNotices({ label, stage }: { label: string; stage: StageName | "sign-language" }) {
   const { t } = useLingui()
   const names = usePageNames(label)
   const { data } = useOutputs(label)

@@ -18,7 +18,7 @@ import { useUnfinished } from "./useUnfinished"
 import { useKeepFocus } from "./useKeepFocus"
 import { bookPageVars, dockRoom, STEP_INK_VARS } from "./columns"
 import { StepButton } from "./PageHead"
-import { BuiltPage, type FrameBadge, type FrameTone } from "./BuiltPage"
+import { BuiltPage, type FrameBadge, type FrameTone, type WholeSection } from "./BuiltPage"
 import { NeedYou, type NeedYouCheck, type NeedYouCopy, type NeedYouRow } from "./NeedYou"
 import { CatalogNotices } from "./CatalogNotices"
 import { PageWordList, type WordListPage } from "./PageWordList"
@@ -52,10 +52,14 @@ export interface MiddleAt {
 
 export interface BookPageGroup extends WordListPage {
   items: readonly PageItem[]
+  /** Beside its name over its texts, when that isn't `sub` ("3 sections"). */
+  about?: string
+  /** Its items are whole sections, by their place on the page. */
+  whole?: ReadonlyMap<number, WholeSection>
 }
 
 export interface BookPageDef<T extends string> {
-  stage: AgainStage
+  stage: AgainStage | "sign-language"
   header: OneRowHeaderDef<T>
   notice?: ReactNode
   /** null while loading. The pages with something to show, in book order (search and filters applied). */
@@ -224,7 +228,8 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
     [groups, index],
   )
   const loading = groups === null
-  const words = useAgainWords(def.stage)
+  // Sign language never runs, so its words are never said.
+  const words = useAgainWords(def.stage === "sign-language" ? "captions" : def.stage)
   const { runWork } = def.review
   const screen = useRef<HTMLDivElement>(null)
   useKeepFocus(
@@ -251,7 +256,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
           ) : (
             <>
               {group?.page ? (
-                <BuiltPage label={label} page={group.page as PipelinePage} ids={placeIds} tones={tones} badges={badges} selectedId={selectedPlace} onPick={onPickPlace} neighbours={neighbours} />
+                <BuiltPage label={label} page={group.page as PipelinePage} ids={placeIds} tones={tones} badges={badges} selectedId={selectedPlace} whole={group.whole} onPick={onPickPlace} neighbours={neighbours} />
               ) : (
                 <div className="mx-2 mb-3 flex min-h-40 shrink items-center justify-center rounded-lg border border-dashed px-8 text-center text-[13.5px] text-balance text-muted-foreground">{group ? def.noPage : null}</div>
               )}
@@ -265,7 +270,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
           {group && (
             <header className="flex h-10 shrink-0 items-center gap-2 px-3.5">
               <h2 className="text-[16px] font-semibold text-foreground">{group.title}</h2>
-              <span className="text-[14px] text-muted-foreground tabular-nums">{group.sub}</span>
+              <span className="text-[14px] text-muted-foreground tabular-nums">{group.about ?? group.sub}</span>
               <span className="flex-1" />
               {def.renderPage && <span ref={setHeaderSlot} className="flex shrink-0 items-center" />}
               <StepButton label={t`Previous page`} disabled={index <= 0} onClick={() => goPage(groups![index - 1].key)}>

@@ -129,6 +129,26 @@ export function SignLanguageStep(props: StepProps) {
       }}
     />
   )
+  const deletingId = remove.isPending ? (remove.variables ?? null) : null
+  const dialogs = (
+    <>
+      <SignLanguageManage
+        label={label}
+        hex={plugin.hex}
+        model={model}
+        open={manageOpen}
+        onOpenChange={setManageOpen}
+        uploading={uploads.busy}
+        deletingId={deletingId}
+        onUpload={(sectionId) => pick(sectionId)}
+        onAssign={assignVideo}
+        onDelete={deleteVideo}
+        onPlay={setPlaying}
+      />
+      <RemoveAllDialog label={label} videos={videos} open={removeAllOpen} onOpenChange={setRemoveAllOpen} />
+      <VideoPlayerDialog label={label} video={playing} onClose={() => setPlaying(null)} />
+    </>
+  )
   // Lab `resultsview` "page" (the default): the page-by-page screen once there are videos or uploads on their way, and its skeleton while they
   // load if the step had videos the last time it was open; otherwise it loads on the landing's placeholder
   // (`StepLoading`), the screen a book with no videos settles on.
@@ -147,12 +167,15 @@ export function SignLanguageStep(props: StepProps) {
           assigningId={assign.isPending ? (assign.variables?.videoId ?? null) : null}
           saveError={(assign.error ?? remove.error) as Error | null}
           onUpload={pick}
+          onDropFiles={uploads.add}
           onAssign={assignVideo}
           onRemove={removeLater}
           onRemoveAll={() => setRemoveAllOpen(true)}
+          onManage={() => setManageOpen(true)}
+          onPlay={setPlaying}
           onRetry={uploads.retry}
           onDismiss={uploads.dismiss}
-          dialogs={<RemoveAllDialog label={label} videos={videos} open={removeAllOpen} onOpenChange={setRemoveAllOpen} />}
+          dialogs={dialogs}
         />
       </>
     )
@@ -170,7 +193,6 @@ export function SignLanguageStep(props: StepProps) {
     filter === ALL_VIDEOS
       ? t`${plural(videos.length, { one: "# video", other: "# videos" })}`
       : t`${shown.length} of ${plural(videos.length, { one: "# video", other: "# videos" })}`
-  const deletingId = remove.isPending ? (remove.variables ?? null) : null
   const actionError = assign.error ? { title: t`Couldn't move the video`, error: assign.error } : remove.error ? { title: t`Couldn't remove the video`, error: remove.error } : null
 
   return (
@@ -238,21 +260,7 @@ export function SignLanguageStep(props: StepProps) {
         )}
       </StepBody>
 
-      <SignLanguageManage
-        label={label}
-        hex={plugin.hex}
-        model={model}
-        open={manageOpen}
-        onOpenChange={setManageOpen}
-        uploading={uploads.busy}
-        deletingId={deletingId}
-        onUpload={(sectionId) => pick(sectionId)}
-        onAssign={assignVideo}
-        onDelete={deleteVideo}
-        onPlay={setPlaying}
-      />
-      <RemoveAllDialog label={label} videos={videos} open={removeAllOpen} onOpenChange={setRemoveAllOpen} />
-      <VideoPlayerDialog label={label} video={playing} onClose={() => setPlaying(null)} />
+      {dialogs}
     </StepShell>
   )
 }

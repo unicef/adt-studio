@@ -80,6 +80,10 @@ msgstr "«{0}»"
 msgid "“{0}” deleted"
 msgstr "“{0}” eliminada"
 
+#. placeholder {0}: other.originalName
+msgid "“{0}” is not placed any more"
+msgstr "“{0}” ya no está en ninguna sección"
+
 msgid "“{name}” removed"
 msgstr "«{name}» quitado"
 
@@ -467,6 +471,10 @@ msgstr "{0, plural, one {# página} other {# páginas}}"
 msgid "{0, plural, one {# page} other {# pages}} · {shownPictures, plural, one {# picture} other {# pictures}}"
 msgstr "{0, plural, one {# página} other {# páginas}} · {shownPictures, plural, one {# imagen} other {# imágenes}}"
 
+#. placeholder {0}: shownPages.length
+msgid "{0, plural, one {# page} other {# pages}} · {shownSections, plural, one {# section} other {# sections}}"
+msgstr "{0, plural, one {# página} other {# páginas}} · {shownSections, plural, one {# sección} other {# secciones}}"
+
 #. placeholder {0}: adt.pageCount
 msgid "{0, plural, one {# page} other {# pages}} and {imageCount, plural, one {# image} other {# images}} read"
 msgstr "{0, plural, one {# página} other {# páginas}} y {imageCount, plural, one {# imagen} other {# imágenes}} leídas"
@@ -573,9 +581,13 @@ msgstr "{0, plural, one {# comentario resuelto} other {# comentarios resueltos}}
 msgid "{0, plural, one {# rule} other {# rules}}"
 msgstr "{0, plural, one {# regla} other {# reglas}}"
 
+#. placeholder {0}: missing.length
+msgid "{0, plural, one {# section has no video} other {# sections have no video}}"
+msgstr "{0, plural, one {# sección no tiene video} other {# secciones no tienen video}}"
+
 #. placeholder {0}: active.sections
+#. placeholder {0}: own.length
 #. placeholder {0}: p.sectionCount
-#. placeholder {0}: sections.length
 msgid "{0, plural, one {# section} other {# sections}}"
 msgstr "{0, plural, one {# sección} other {# secciones}}"
 
@@ -653,7 +665,6 @@ msgstr "{0, plural, one {# por revisar} other {# por revisar}}"
 msgid "{0, plural, one {# type} other {# types}}"
 msgstr "{0, plural, one {# tipo} other {# tipos}}"
 
-#. placeholder {0}: group.videos.length
 #. placeholder {0}: videos.length
 msgid "{0, plural, one {# video} other {# videos}}"
 msgstr "{0, plural, one {# video} other {# videos}}"
@@ -1743,6 +1754,9 @@ msgstr "{every, plural, one {Cada # página} other {Cada # páginas}}"
 msgid "{every, plural, one {one after every page} other {one every # pages}}"
 msgstr "{every, plural, one {una después de cada página} other {una cada # páginas}}"
 
+msgid "{failed, plural, one {# not added} other {# not added}}"
+msgstr "{failed, plural, one {# no añadido} other {# no añadidos}}"
+
 msgid "{failed, plural, one {The last update didn't finish for # book — trying again is safe.} other {The last update didn't finish for # books — trying again is safe.}}"
 msgstr "{failed, plural, one {La última actualización no terminó para # libro; puedes volver a intentarlo sin riesgo.} other {La última actualización no terminó para # libros; puedes volver a intentarlo sin riesgo.}}"
 
@@ -2682,6 +2696,9 @@ msgstr "{warnCount, plural, one {# página recuperada a partir de imágenes} oth
 
 msgid "{warnCount, plural, one {# page was read from images} other {# pages were read from images}}"
 msgstr "{warnCount, plural, one {# página se leyó a partir de imágenes} other {# páginas se leyeron a partir de imágenes}}"
+
+msgid "{without, plural, one {# without video} other {# without video}}"
+msgstr "{without, plural, one {# sin video} other {# sin video}}"
 
 msgid "{withoutEditor} of them keep their own scripts: Studio’s activity editor can’t edit them"
 msgstr "{withoutEditor} conservan sus propios scripts: el editor de actividades de Studio no puede editarlas"
@@ -3939,6 +3956,9 @@ msgstr "Agregar un tipo"
 msgid "Add a video"
 msgstr "Añadir un video"
 
+msgid "Add a video to {name}"
+msgstr "Añadir un video a {name}"
+
 msgid "Add a word and its definition."
 msgstr "Agrega una palabra y su definición."
 
@@ -4200,6 +4220,12 @@ msgstr "Agregar idiomas además del original no es compatible con Diseño Fijo. 
 
 msgid "Adding sign language…"
 msgstr "Agregando lengua de señas…"
+
+msgid "Adding to this section…"
+msgstr "Añadiendo a esta sección…"
+
+msgid "Adding…"
+msgstr "Añadiendo…"
 
 msgid "Additional instruction (optional)"
 msgstr "Instrucción adicional (opcional)"
@@ -5002,6 +5028,9 @@ msgstr "Otro idioma traduce el libro a ese idioma."
 
 msgid "Another language…"
 msgstr "Otro idioma…"
+
+msgid "Another place…"
+msgstr "Otro lugar…"
 
 msgid "Another program on this computer is already signing in to Cloudflare. Close it and try again."
 msgstr "Otro programa en este ordenador ya está iniciando sesión en Cloudflare. Ciérralo e inténtalo de nuevo."
@@ -7692,6 +7721,9 @@ msgstr "No se pudo iniciar {0}: {detail}"
 msgid "Could not start {0}."
 msgstr "No se pudo iniciar {0}."
 
+msgid "Couldn't add the video"
+msgstr "No se pudo añadir el video"
+
 msgid "Couldn't add word timing"
 msgstr "No se pudo añadir la sincronización de palabras"
 
@@ -8822,6 +8854,12 @@ msgstr "Suelta aquí un archivo ZIP"
 msgid "Drop in a textbook PDF and we'll extract pages, generate accessible captions, build storyboards, and assemble quizzes — every step inspectable, every result versioned."
 msgstr "Sube el PDF de un libro de texto y extraeremos las páginas, generaremos descripciones accesibles, crearemos guiones gráficos y montaremos cuestionarios: cada paso es inspeccionable y cada resultado queda versionado."
 
+msgid "Drop it here or choose a file"
+msgstr "Suéltalo aquí o elige un archivo"
+
+msgid "Drop it to add it here"
+msgstr "Suéltalo para añadirlo aquí"
+
 msgid "Drop PDF here"
 msgstr "Suelta el PDF aquí"
 
@@ -9722,9 +9760,6 @@ msgstr "Todas las partes quedan fuera del libro."
 
 msgid "Every part of this page goes into the book."
 msgstr "Todas las partes de esta página van al libro."
-
-msgid "Every part of this page has a video."
-msgstr "Cada parte de esta página ya tiene un video."
 
 msgid "Every picture gets a description readers can hear."
 msgstr "Cada imagen recibe una descripción que los lectores pueden escuchar."
@@ -11073,7 +11108,6 @@ msgstr "Ir"
 
 #. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(stage)
-#. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
 msgid "Go to {0}"
 msgstr "Ir a {0}"
 
@@ -11115,9 +11149,6 @@ msgstr "Ir al Storyboard"
 
 msgid "Go to the next out-of-date page"
 msgstr "Ir a la siguiente página desactualizada"
-
-msgid "Go to the videos not on a page"
-msgstr "Ir a los videos que no están en una página"
 
 #. placeholder {0}: target.sectionLabel
 msgid "Goes on {0}"
@@ -12680,9 +12711,6 @@ msgstr "su idioma original"
 msgid "Its page on one side, the conversation and a reply box on the other."
 msgstr "Su página a un lado; la conversación y un cuadro de respuesta al otro."
 
-msgid "Its part was removed"
-msgstr "Su parte se eliminó"
-
 msgid "Its parts are kept"
 msgstr "Sus partes se conservan"
 
@@ -12697,6 +12725,9 @@ msgstr "Su sección queda fuera del libro"
 
 msgid "Its section was removed"
 msgstr "Su sección se eliminó"
+
+msgid "Its section was removed. Readers don't see it."
+msgstr "Se quitó su sección. Los lectores no lo ven."
 
 msgid "Its steps are from before."
 msgstr "Sus pasos son de antes."
@@ -14611,6 +14642,9 @@ msgstr "Mover a la parte anterior"
 msgid "Move up"
 msgstr "Mover hacia arriba"
 
+msgid "Move…"
+msgstr "Mover…"
+
 #. placeholder {0}: to + 1
 msgid "Moved to part {0}"
 msgstr "Movido a la parte {0}"
@@ -15796,6 +15830,12 @@ msgstr "Sin versiones"
 msgid "No versions found for {node} / {itemId}"
 msgstr "No se encontraron versiones para {node} / {itemId}"
 
+msgid "No video"
+msgstr "Sin video"
+
+msgid "No video yet"
+msgstr "Aún sin video"
+
 msgid "No videos assigned yet"
 msgstr "Aún no hay videos asignados"
 
@@ -15867,6 +15907,9 @@ msgstr "Normalizado"
 
 msgid "Not a meaningful image"
 msgstr "No es una imagen significativa"
+
+msgid "Not added"
+msgstr "No añadido"
 
 msgid "Not added to the book"
 msgstr "No se añadió al libro"
@@ -16014,9 +16057,6 @@ msgstr "No elegida"
 
 msgid "Not placed"
 msgstr "Sin página"
-
-msgid "Not placed yet"
-msgstr "Aún sin página"
 
 msgid "Not playing"
 msgstr "No se está reproduciendo"
@@ -17742,9 +17782,6 @@ msgstr "Diálogo de página fallida: Omitir como acción principal, mostrar \"P�
 msgid "Page for {0}"
 msgstr "Página de {0}"
 
-msgid "Page for {name}"
-msgstr "Página de {name}"
-
 msgid "Page grouping"
 msgstr "Agrupación de páginas"
 
@@ -17942,6 +17979,9 @@ msgstr "Páginas y capas"
 msgid "Pages and their comments"
 msgstr "Páginas y sus comentarios"
 
+msgid "Pages and their sections"
+msgstr "Páginas y sus secciones"
+
 msgid "Pages edited manually"
 msgstr "Páginas editadas manualmente"
 
@@ -18029,9 +18069,6 @@ msgstr "Páginas con secciones"
 
 msgid "Pages with text"
 msgstr "Páginas con texto"
-
-msgid "Pages with videos"
-msgstr "Páginas con videos"
 
 #. placeholder {0}: pages.length
 msgid "Pages, {0}"
@@ -18721,6 +18758,9 @@ msgstr "Reproducir el original de {name}"
 msgid "Play video"
 msgstr "Reproducir video"
 
+msgid "Plays on this section"
+msgstr "Se reproduce en esta sección"
+
 msgid "Plays the last second so the finish shows"
 msgstr "Reproduce el último segundo para que se vea el final"
 
@@ -19208,11 +19248,12 @@ msgstr "Ponerla en el libro"
 msgid "Put it on any website, or open it on a computer without internet."
 msgstr "Ponlo en cualquier sitio web o ábrelo en una computadora sin internet."
 
-msgid "Put on a new page"
-msgstr "Poner en una página nueva"
+msgid "Put on page {targetPage}"
+msgstr "Poner en la página {targetPage}"
 
-msgid "Put on a page"
-msgstr "Poner en una página"
+#. placeholder {0}: target.number
+msgid "Put on page {targetPage}, section {0}"
+msgstr "Poner en la página {targetPage}, sección {0}"
 
 #. placeholder {0}: index + 1
 msgid "Put part {0} back in the book?"
@@ -19781,8 +19822,11 @@ msgstr "Los lectores no pueden abrir el enlace hasta que reanudes el uso compart
 msgid "Readers choose"
 msgstr "Los lectores eligen"
 
-msgid "Readers don't see these yet. Put each one on a page."
-msgstr "Los lectores aún no los ven. Pon cada uno en una página."
+msgid "Readers don't see it yet"
+msgstr "Los lectores aún no lo ven"
+
+msgid "Readers don't see it: another video plays on this section"
+msgstr "Los lectores no lo ven: en esta sección se reproduce otro video"
 
 msgid "Readers don't see your latest edits"
 msgstr "Los lectores no ven tus últimos cambios"
@@ -20486,6 +20530,9 @@ msgstr "data-id repetido con contenido distinto"
 msgid "Replace"
 msgstr "Reemplazar"
 
+msgid "Replace {name}"
+msgstr "Reemplazar {name}"
+
 msgid "Replace archive"
 msgstr "Reemplazar el archivo"
 
@@ -20534,9 +20581,6 @@ msgstr "Reemplazar este archivo de audio"
 msgid "Replace this text?"
 msgstr "¿Reemplazar este texto?"
 
-msgid "Replace video…"
-msgstr "Reemplazar video…"
-
 msgid "Replace with your own recording"
 msgstr "Reemplazar con tu propia grabación"
 
@@ -20548,6 +20592,9 @@ msgstr "Reemplaza tus cambios superpuestos por los últimos valores guardados."
 
 msgid "Replace your recording?"
 msgstr "¿Reemplazar tu grabación?"
+
+msgid "Replace…"
+msgstr "Reemplazar…"
 
 msgid "replaced by a crop"
 msgstr "reemplazada por un recorte"
@@ -21822,8 +21869,8 @@ msgstr "Buscar términos…"
 msgid "Search text or translation…"
 msgstr "Buscar texto o traducción…"
 
-msgid "Search videos"
-msgstr "Buscar videos"
+msgid "Search videos, texts, pages"
+msgstr "Buscar videos, textos, páginas"
 
 msgid "Search voices"
 msgstr "Buscar voces"
@@ -21957,6 +22004,9 @@ msgstr "Volver a seccionar"
 
 msgid "Section duplicated. Its images keep their authored element audio."
 msgstr "Sección duplicada. Sus imágenes conservan el audio autorado del elemento."
+
+msgid "Section for {name}"
+msgstr "Sección de {name}"
 
 msgid "Section heading"
 msgstr "Encabezado de sección"
@@ -26308,8 +26358,8 @@ msgstr "Estos títulos se convierten en el menú del libro. Haz clic en uno para
 msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Saving creates a new version, so you can always go back."
 msgstr "Estos títulos se convierten en el menú de navegación del libro. Renómbralos, cambia su nivel, enlaza cada uno con una sección o añade los tuyos. Al guardar se crea una nueva versión, así que siempre puedes volver atrás."
 
-msgid "These videos aren't on a page yet"
-msgstr "Estos videos aún no están en una página"
+msgid "These videos aren't on a section yet, so readers don't see them."
+msgstr "Estos videos aún no están en una sección, así que los lectores no los ven."
 
 msgid "These words stay here until the new list is saved. Editing is paused until it finishes."
 msgstr "Estas palabras siguen aquí hasta que se guarde la lista nueva. La edición está en pausa hasta que termine."
@@ -28015,6 +28065,9 @@ msgstr "Usa un número del 1 al {maxPagesPerQuiz}."
 msgid "Use a reviewer checklist"
 msgstr "Usar una lista de verificación del revisor"
 
+msgid "Use a video that is not placed on {name}"
+msgstr "Usar en {name} un video sin página"
+
 msgid "Use a whole number of 1 or more."
 msgstr "Usa un número entero de 1 o más."
 
@@ -28036,6 +28089,9 @@ msgstr "Úsala en el libro. Guarda una nueva versión de la página {0}."
 
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Usa la sintaxis de Liquid para interpolar variables, recorrer arrays e incluir instrucciones condicionalmente en este prompt."
+
+msgid "Use one not placed…"
+msgstr "Usar uno sin página…"
 
 #. placeholder {0}: page.pageNumber
 msgid "Use page {0} for the quiz"
@@ -28506,6 +28562,9 @@ msgstr "Esperando la ejecución"
 
 msgid "Waiting for the running stage to finish"
 msgstr "Esperando a que termine la etapa en ejecución"
+
+msgid "Waiting for the video before it…"
+msgstr "Esperando al video anterior…"
 
 msgid "Waiting for you"
 msgstr "Esperándote a ti"

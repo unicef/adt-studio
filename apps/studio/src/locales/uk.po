@@ -81,6 +81,10 @@ msgstr "«{0}»"
 msgid "“{0}” deleted"
 msgstr "«{0}» видалено"
 
+#. placeholder {0}: other.originalName
+msgid "“{0}” is not placed any more"
+msgstr "«{0}» більше не розміщено"
+
 msgid "“{name}” removed"
 msgstr "«{name}» вилучено"
 
@@ -468,6 +472,10 @@ msgstr "{0, plural, one {# сторінка} few {# сторінки} many {# с
 msgid "{0, plural, one {# page} other {# pages}} · {shownPictures, plural, one {# picture} other {# pictures}}"
 msgstr "{0, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}} · {shownPictures, plural, one {# зображення} few {# зображення} many {# зображень} other {# зображення}}"
 
+#. placeholder {0}: shownPages.length
+msgid "{0, plural, one {# page} other {# pages}} · {shownSections, plural, one {# section} other {# sections}}"
+msgstr "{0, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}} · {shownSections, plural, one {# секція} few {# секції} many {# секцій} other {# секції}}"
+
 #. placeholder {0}: adt.pageCount
 msgid "{0, plural, one {# page} other {# pages}} and {imageCount, plural, one {# image} other {# images}} read"
 msgstr "Прочитано {0, plural, one {# сторінку} few {# сторінки} many {# сторінок} other {# сторінки}} і {imageCount, plural, one {# зображення} few {# зображення} many {# зображень} other {# зображення}}"
@@ -574,9 +582,13 @@ msgstr "{0, plural, one {# вирішений коментар} few {# вирі�
 msgid "{0, plural, one {# rule} other {# rules}}"
 msgstr "{0, plural, one {# правило} few {# правила} many {# правил} other {# правила}}"
 
+#. placeholder {0}: missing.length
+msgid "{0, plural, one {# section has no video} other {# sections have no video}}"
+msgstr "{0, plural, one {# секція без відео} few {# секції без відео} many {# секцій без відео} other {# секції без відео}}"
+
 #. placeholder {0}: active.sections
+#. placeholder {0}: own.length
 #. placeholder {0}: p.sectionCount
-#. placeholder {0}: sections.length
 msgid "{0, plural, one {# section} other {# sections}}"
 msgstr "{0, plural, one {# секція} few {# секції} many {# секцій} other {# секції}}"
 
@@ -654,7 +666,6 @@ msgstr "{0, plural, one {# для перегляду} few {# для перегл
 msgid "{0, plural, one {# type} other {# types}}"
 msgstr "{0, plural, one {# тип} few {# типи} many {# типів} other {# типи}}"
 
-#. placeholder {0}: group.videos.length
 #. placeholder {0}: videos.length
 msgid "{0, plural, one {# video} other {# videos}}"
 msgstr "{0, plural, one {# відео} few {# відео} many {# відео} other {# відео}}"
@@ -1744,6 +1755,9 @@ msgstr "{every, plural, one {Кожну # сторінку} few {Кожні # с
 msgid "{every, plural, one {one after every page} other {one every # pages}}"
 msgstr "{every, plural, one {один після кожної сторінки} few {один після кожних # сторінок} many {один після кожних # сторінок} other {один після кожних # сторінок}}"
 
+msgid "{failed, plural, one {# not added} other {# not added}}"
+msgstr "{failed, plural, one {# не додано} few {# не додано} many {# не додано} other {# не додано}}"
+
 msgid "{failed, plural, one {The last update didn't finish for # book — trying again is safe.} other {The last update didn't finish for # books — trying again is safe.}}"
 msgstr "{failed, plural, one {Останнє оновлення не завершилося для # книги — можна безпечно спробувати ще раз.} few {Останнє оновлення не завершилося для # книг — можна безпечно спробувати ще раз.} many {Останнє оновлення не завершилося для # книг — можна безпечно спробувати ще раз.} other {Останнє оновлення не завершилося для # книги — можна безпечно спробувати ще раз.}}"
 
@@ -2683,6 +2697,9 @@ msgstr "{warnCount, plural, one {# сторінку відновлено із з
 
 msgid "{warnCount, plural, one {# page was read from images} other {# pages were read from images}}"
 msgstr "{warnCount, plural, one {# сторінку прочитано із зображень} few {# сторінки прочитано із зображень} many {# сторінок прочитано із зображень} other {# сторінки прочитано із зображень}}"
+
+msgid "{without, plural, one {# without video} other {# without video}}"
+msgstr "{without, plural, one {# без відео} few {# без відео} many {# без відео} other {# без відео}}"
 
 msgid "{withoutEditor} of them keep their own scripts: Studio’s activity editor can’t edit them"
 msgstr "Із них зберігають власні скрипти: {withoutEditor}. Редагувати їх у редакторі завдань Studio не можна"
@@ -3940,6 +3957,9 @@ msgstr "Додати тип"
 msgid "Add a video"
 msgstr "Додати відео"
 
+msgid "Add a video to {name}"
+msgstr "Додати відео: {name}"
+
 msgid "Add a word and its definition."
 msgstr "Додайте слово та його визначення."
 
@@ -4201,6 +4221,12 @@ msgstr "Додавання мов, крім мови оригіналу, нес�
 
 msgid "Adding sign language…"
 msgstr "Додаємо жестову мову…"
+
+msgid "Adding to this section…"
+msgstr "Додаємо до цієї секції…"
+
+msgid "Adding…"
+msgstr "Додаємо…"
 
 msgid "Additional instruction (optional)"
 msgstr "Додаткова інструкція (необов'язково)"
@@ -5003,6 +5029,9 @@ msgstr "Якщо вибрати іншу мову, книгу буде пере�
 
 msgid "Another language…"
 msgstr "Інша мова…"
+
+msgid "Another place…"
+msgstr "Інше місце…"
 
 msgid "Another program on this computer is already signing in to Cloudflare. Close it and try again."
 msgstr "Інша програма на цьому комп'ютері вже виконує вхід у Cloudflare. Закрийте її та спробуйте ще раз."
@@ -7693,6 +7722,9 @@ msgstr "Не вдалося запустити етап «{0}»: {detail}"
 msgid "Could not start {0}."
 msgstr "Не вдалося запустити етап «{0}»."
 
+msgid "Couldn't add the video"
+msgstr "Не вдалося додати відео"
+
 msgid "Couldn't add word timing"
 msgstr "Не вдалося додати часові мітки слів"
 
@@ -8823,6 +8855,12 @@ msgstr "Перетягніть ZIP-архів сюди"
 msgid "Drop in a textbook PDF and we'll extract pages, generate accessible captions, build storyboards, and assemble quizzes — every step inspectable, every result versioned."
 msgstr "Додайте PDF підручника, і ми видобудемо сторінки, згенеруємо доступні описи зображень, створимо розкадрування та складемо тести — кожен крок можна перевірити, а кожен результат має версії."
 
+msgid "Drop it here or choose a file"
+msgstr "Перетягніть сюди або виберіть файл"
+
+msgid "Drop it to add it here"
+msgstr "Відпустіть, щоб додати сюди"
+
 msgid "Drop PDF here"
 msgstr "Відпустіть PDF тут"
 
@@ -9723,9 +9761,6 @@ msgstr "Кожну частину виключено з книги."
 
 msgid "Every part of this page goes into the book."
 msgstr "Кожна частина цієї сторінки потрапляє до книги."
-
-msgid "Every part of this page has a video."
-msgstr "Кожна частина цієї сторінки має відео."
 
 msgid "Every picture gets a description readers can hear."
 msgstr "Кожне зображення отримує опис, який можуть почути читачі."
@@ -11074,7 +11109,6 @@ msgstr "Перейти"
 
 #. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(stage)
-#. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
 msgid "Go to {0}"
 msgstr "Перейти: {0}"
 
@@ -11116,9 +11150,6 @@ msgstr "Перейти до етапу «Розкадрування»"
 
 msgid "Go to the next out-of-date page"
 msgstr "Перейти до наступної застарілої сторінки"
-
-msgid "Go to the videos not on a page"
-msgstr "Перейти до відео, яких немає на сторінці"
 
 #. placeholder {0}: target.sectionLabel
 msgid "Goes on {0}"
@@ -12681,9 +12712,6 @@ msgstr "мова оригіналу"
 msgid "Its page on one side, the conversation and a reply box on the other."
 msgstr "З одного боку — сторінка, з іншого — обговорення та поле для відповіді."
 
-msgid "Its part was removed"
-msgstr "Його частину вилучено"
-
 msgid "Its parts are kept"
 msgstr "Його частини збережено"
 
@@ -12698,6 +12726,9 @@ msgstr "Його секцію не включено до книги"
 
 msgid "Its section was removed"
 msgstr "Його секцію вилучено"
+
+msgid "Its section was removed. Readers don't see it."
+msgstr "Його секцію вилучено. Читачі його не бачать."
 
 msgid "Its steps are from before."
 msgstr "Його кроки зроблено раніше."
@@ -14612,6 +14643,9 @@ msgstr "Перемістити до попередньої частини"
 msgid "Move up"
 msgstr "Перемістити вгору"
 
+msgid "Move…"
+msgstr "Перемістити…"
+
 #. placeholder {0}: to + 1
 msgid "Moved to part {0}"
 msgstr "Переміщено до частини {0}"
@@ -15797,6 +15831,12 @@ msgstr "Версій немає"
 msgid "No versions found for {node} / {itemId}"
 msgstr "Версій для {node} / {itemId} не знайдено"
 
+msgid "No video"
+msgstr "Немає відео"
+
+msgid "No video yet"
+msgstr "Ще немає відео"
+
 msgid "No videos assigned yet"
 msgstr "Ще не призначено жодного відео"
 
@@ -15868,6 +15908,9 @@ msgstr "Нормалізовано"
 
 msgid "Not a meaningful image"
 msgstr "Не змістовне зображення"
+
+msgid "Not added"
+msgstr "Не додано"
 
 msgid "Not added to the book"
 msgstr "Не додано до книги"
@@ -16015,9 +16058,6 @@ msgstr "Не вибрано"
 
 msgid "Not placed"
 msgstr "Не розміщено"
-
-msgid "Not placed yet"
-msgstr "Ще не розміщено"
 
 msgid "Not playing"
 msgstr "Не відтворюється"
@@ -17743,9 +17783,6 @@ msgstr "Діалог про помилку сторінки: «Пропусти�
 msgid "Page for {0}"
 msgstr "Сторінка для {0}"
 
-msgid "Page for {name}"
-msgstr "Сторінка для {name}"
-
 msgid "Page grouping"
 msgstr "Групування сторінок"
 
@@ -17943,6 +17980,9 @@ msgstr "Сторінки та шари"
 msgid "Pages and their comments"
 msgstr "Сторінки та коментарі до них"
 
+msgid "Pages and their sections"
+msgstr "Сторінки та їхні секції"
+
 msgid "Pages edited manually"
 msgstr "Сторінки, відредаговані вручну"
 
@@ -18030,9 +18070,6 @@ msgstr "Сторінки із секціями"
 
 msgid "Pages with text"
 msgstr "Сторінки з текстом"
-
-msgid "Pages with videos"
-msgstr "Сторінки з відео"
 
 #. placeholder {0}: pages.length
 msgid "Pages, {0}"
@@ -18722,6 +18759,9 @@ msgstr "Відтворити оригінал: {name}"
 msgid "Play video"
 msgstr "Відтворити відео"
 
+msgid "Plays on this section"
+msgstr "Відтворюється в цій секції"
+
 msgid "Plays the last second so the finish shows"
 msgstr "Відтворює останню секунду, щоб було видно завершення"
 
@@ -19209,11 +19249,12 @@ msgstr "Додати до книги"
 msgid "Put it on any website, or open it on a computer without internet."
 msgstr "Розмістіть її на будь-якому сайті або відкрийте на комп'ютері без інтернету."
 
-msgid "Put on a new page"
-msgstr "Помістити на нову сторінку"
+msgid "Put on page {targetPage}"
+msgstr "Додати на сторінку {targetPage}"
 
-msgid "Put on a page"
-msgstr "Помістити на сторінку"
+#. placeholder {0}: target.number
+msgid "Put on page {targetPage}, section {0}"
+msgstr "Додати на сторінку {targetPage}, секція {0}"
 
 #. placeholder {0}: index + 1
 msgid "Put part {0} back in the book?"
@@ -19782,8 +19823,11 @@ msgstr "Читачі не зможуть відкрити посилання, д
 msgid "Readers choose"
 msgstr "Читачі вибирають"
 
-msgid "Readers don't see these yet. Put each one on a page."
-msgstr "Читачі ще їх не бачать. Помістіть кожне на сторінку."
+msgid "Readers don't see it yet"
+msgstr "Читачі його ще не бачать"
+
+msgid "Readers don't see it: another video plays on this section"
+msgstr "Читачі його не бачать: у цій секції відтворюється інше відео"
 
 msgid "Readers don't see your latest edits"
 msgstr "Читачі не бачать ваших останніх правок"
@@ -20487,6 +20531,9 @@ msgstr "Повторюваний data-id з різним вмістом"
 msgid "Replace"
 msgstr "Замінити"
 
+msgid "Replace {name}"
+msgstr "Замінити {name}"
+
 msgid "Replace archive"
 msgstr "Замінити архів"
 
@@ -20535,9 +20582,6 @@ msgstr "Замінити цей аудіофайл"
 msgid "Replace this text?"
 msgstr "Замінити цей текст?"
 
-msgid "Replace video…"
-msgstr "Замінити відео…"
-
 msgid "Replace with your own recording"
 msgstr "Замінити власним записом"
 
@@ -20549,6 +20593,9 @@ msgstr "Замінити ваші зміни, що перетинаються, �
 
 msgid "Replace your recording?"
 msgstr "Замінити ваш запис?"
+
+msgid "Replace…"
+msgstr "Замінити…"
 
 msgid "replaced by a crop"
 msgstr "замінено обрізаним"
@@ -21823,8 +21870,8 @@ msgstr "Шукати терміни…"
 msgid "Search text or translation…"
 msgstr "Шукати текст або переклад…"
 
-msgid "Search videos"
-msgstr "Шукати відео"
+msgid "Search videos, texts, pages"
+msgstr "Пошук відео, текстів, сторінок"
 
 msgid "Search voices"
 msgstr "Пошук голосів"
@@ -21958,6 +22005,9 @@ msgstr "Розділити на секції знову"
 
 msgid "Section duplicated. Its images keep their authored element audio."
 msgstr "Секцію дубльовано. Її зображення зберігають авторське аудіо елемента."
+
+msgid "Section for {name}"
+msgstr "Секція для {name}"
 
 msgid "Section heading"
 msgstr "Заголовок секції"
@@ -26309,8 +26359,8 @@ msgstr "Ці заголовки стають меню книги. Натисні
 msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Saving creates a new version, so you can always go back."
 msgstr "Ці заголовки стають навігаційним меню книги. Перейменуйте їх, змініть рівень, пов'яжіть кожен із секцією або додайте власні. Збереження створює нову версію, тож завжди можна повернутися."
 
-msgid "These videos aren't on a page yet"
-msgstr "Цих відео ще немає на сторінці"
+msgid "These videos aren't on a section yet, so readers don't see them."
+msgstr "Ці відео ще не в секції, тому читачі їх не бачать."
 
 msgid "These words stay here until the new list is saved. Editing is paused until it finishes."
 msgstr "Ці слова залишаються тут, доки не буде збережено новий список. Редагування призупинено до завершення."
@@ -28016,6 +28066,9 @@ msgstr "Введіть число від 1 до {maxPagesPerQuiz}."
 msgid "Use a reviewer checklist"
 msgstr "Використовувати контрольний список рецензента"
 
+msgid "Use a video that is not placed on {name}"
+msgstr "Використати нерозміщене відео: {name}"
+
 msgid "Use a whole number of 1 or more."
 msgstr "Введіть ціле число від 1."
 
@@ -28037,6 +28090,9 @@ msgstr "Використати в книзі. Зберігає нову верс
 
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Використовуйте синтаксис Liquid, щоб підставляти змінні, перебирати масиви й додавати інструкції за умови в цьому промпті."
+
+msgid "Use one not placed…"
+msgstr "Узяти нерозміщене…"
 
 #. placeholder {0}: page.pageNumber
 msgid "Use page {0} for the quiz"
@@ -28507,6 +28563,9 @@ msgstr "Очікування запуску"
 
 msgid "Waiting for the running stage to finish"
 msgstr "Очікування завершення поточного етапу"
+
+msgid "Waiting for the video before it…"
+msgstr "Очікує на попереднє відео…"
 
 msgid "Waiting for you"
 msgstr "Очікує на вас"

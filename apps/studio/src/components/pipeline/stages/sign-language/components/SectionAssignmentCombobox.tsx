@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState, type ReactElement } from "react"
 import { Check, ChevronsUpDown, Search } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Input } from "@/components/ui/input"
@@ -16,6 +16,8 @@ interface SectionAssignmentComboboxProps {
   ariaLabel?: string
   accent?: string
   className?: string
+  /** A button of the screen's own in place of the field. */
+  trigger?: ReactElement
 }
 
 function matchesQuery(section: SectionEntry, query: string): boolean {
@@ -36,6 +38,7 @@ export function SectionAssignmentCombobox({
   ariaLabel,
   accent,
   className,
+  trigger,
 }: SectionAssignmentComboboxProps) {
   const { t } = useLingui()
   const [open, setOpen] = useState(false)
@@ -76,7 +79,7 @@ export function SectionAssignmentCombobox({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <button
+        {trigger ?? <button
           type="button"
           disabled={disabled}
           aria-label={ariaLabel}
@@ -102,7 +105,7 @@ export function SectionAssignmentCombobox({
         >
           <span className={cn("truncate", controlled && !current && "text-muted-foreground")}>{triggerText}</span>
           <ChevronsUpDown className="ml-auto h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden />
-        </button>
+        </button>}
       </PopoverTrigger>
       <PopoverContent
         align="end"

@@ -46,6 +46,8 @@ export interface NeedYouCheck {
   /** While it runs: 0 to 100, or null when it doesn't say how far it is. */
   progress?: number | null
   /** The rows the check found something in, for "Next issue". */
+  /** In place of `issues`, for a step that has its own word and order for the next one ("Next missing"). */
+  next?: { label: string; after: (key: string | null) => string | undefined }
   issues?: readonly string[]
   /** "Review again"; `main` when it is what the person came for. */
   again?: { label: string; run: () => void; disabled: boolean; main?: boolean }
@@ -71,7 +73,7 @@ export function NeedYou({
   unfinished,
 }: {
   label: string
-  stage: StageName
+  stage: StageName | "sign-language"
   rows: readonly NeedYouRow[]
   selectedKey: string | null
   onPick: (key: string) => void
@@ -83,7 +85,11 @@ export function NeedYou({
 }) {
   const { t } = useLingui()
   const listId = useId()
-  const [folded, setFolded] = useStageAttentionCollapsed(label, stage)
+  // Sign language isn't a stage the pipeline runs, so its fold isn't kept with the others: it lasts while the screen is open.
+  const isStage = stage !== "sign-language"
+  const kept = useStageAttentionCollapsed(label, isStage ? stage : undefined)
+  const here = useState(false)
+  const [folded, setFolded] = isStage ? kept : here
   const [confirming, setConfirming] = useState(false)
   const { plan, done, updating, disabled } = review
   const updates = plan.update.length > 0 ? review.updates : 0
@@ -165,7 +171,8 @@ export function NeedYou({
   const reviewing = check?.progress !== undefined
   const issues = check?.issues ?? []
   const nextIssue = issues[(issues.indexOf(selectedKey ?? "") + 1) % issues.length]
-  const next = nextIssue !== selectedKey ? nextIssue : undefined
+  const next = check?.next ? check.next.after(selectedKey) : nextIssue !== selectedKey ? nextIssue : undefined
+  const nextLabel = check?.next?.label ?? t`Next issue`
   // Beside Update and Keep there is no room left for the title: then "Next issue" goes to the review's own line.
   const crowded = updates > 0 || keeps > 0 || edits > 0
   const natural = HEAD + rows.length * ROW + (note ? 26 : 0) + (check?.note ? 26 : 0) + (reviewing ? 26 : 0) + 8
@@ -209,7 +216,7 @@ export function NeedYou({
             )}
             {next && !crowded && (
               <Button size="sm" variant="outline" className={HEAD_BUTTON} onClick={() => pickRow(next)}>
-                <Trans>Next issue</Trans>
+                {nextLabel}
               </Button>
             )}
             {check?.again && <CheckAgain {...check.again} />}
@@ -223,7 +230,7 @@ export function NeedYou({
             <p>{check.note}</p>
             {next && crowded && !updating && (
               <button type="button" className={cn(ACTION, "text-foreground")} onClick={() => pickRow(next)}>
-                <Trans>Next issue</Trans>
+                {nextLabel}
               </button>
             )}
           </div>

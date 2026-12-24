@@ -1,40 +1,42 @@
-import { useCallback, useDeferredValue, useMemo, useRef, useState, type ReactNode } from "react"
-import { Plus, Trash2, Upload, Video } from "lucide-react"
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react"
+import { ListTree, Trash2, Upload } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
-import type { SignLanguageVideo } from "@/api/client"
+import type { PageSummarySection, SignLanguageVideo } from "@/api/client"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
-import { cn } from "@/lib/utils"
+import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { getSectionTypeLabel } from "@/lib/section-constants"
+import { toast } from "@/components/ui/sonner"
 import type { StepProps } from "../../shared/types"
 import { NoMatches } from "../../shared/list/NoMatches"
-import { PageByPageScreen } from "../../shared/pagebypage/PageByPageScreen"
-import { PageGroup } from "../../shared/pagebypage/PageGroup"
-import { type PageListEntry } from "../../shared/pagebypage/PageList"
-import { PageThumb } from "../../shared/pagebypage/PageThumb"
+import { pageQueryMatcher } from "../../shared/list/pageJump"
+import { usePageWords } from "../../shared/list/pageWords"
+import { BookPageScreen, type BookPageGroup, type PageItem } from "../../shared/bookpage/BookPageScreen"
+import type { PageMark } from "../../shared/bookpage/marks"
+import { TextRow } from "../../shared/bookpage/TextRow"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
+import { useReportSave } from "../../shared/results/SaveTick"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
 import { usePageByPageHelp } from "../../shared/pagebypage/help"
-import { useReportSave } from "../../shared/results/SaveTick"
-import { PendingUploadCard } from "../PendingUploadCard"
+import { firstWords } from "../../toc/sectionLabels"
 import type { SignLanguageModel } from "../useSignLanguageModel"
 import type { PendingUpload } from "../useVideoUploads"
-import { SignLanguageGroupsSkeleton } from "./SignLanguageGroupsSkeleton"
+import { NO_REVIEW } from "./noReview"
+import { AddVideo, PutOn, UploadLine, VideoLine, type VideoActions } from "./SectionVideos"
 import { useDeferredRemove } from "./useDeferredRemove"
-import { VideoCard, type VideoCardActions } from "./VideoCard"
-import { VIDEO_GRID } from "./videoGrid"
-import { usePageWords } from "../../shared/list/pageWords"
-
-type SignFilter = "all" | "unplaced"
 
 const UNPLACED = "unplaced"
 
-interface SignGroup {
-  key: string
-  pageId: string | null
-  pageNumber: number | null
-  hasPicture: boolean
+/** One section of a page, with what is on it. */
+interface SectionPlace {
+  section: PageSummarySection
+  page: PipelinePage
+  /** Its place on the page, counted from 1. */
+  number: number
+  words: string
+  /** The one readers see is last. */
   videos: SignLanguageVideo[]
-  pending: PendingUpload[]
+  uploads: PendingUpload[]
 }
 
 export interface SignLanguagePageByPageProps {
@@ -48,279 +50,321 @@ export interface SignLanguagePageByPageProps {
   assigningId: string | null
   saveError: Error | null
   onUpload: (sectionId: string | null) => void
+  onDropFiles: (files: File[], sectionId: string) => void
   onAssign: (videoId: string, sectionId: string | null) => void
   onRemove: (videoId: string, onError: () => void) => void
   onRemoveAll: () => void
+  onManage: () => void
+  onPlay: (video: SignLanguageVideo) => void
   onRetry: (id: string) => void
   onDismiss: (id: string) => void
   dialogs: ReactNode
 }
 
-/** "Not placed" in the page list and its group header: a dashed page with a video mark. */
-function UnplacedThumb({ size }: { size: "list" | "header" }) {
+const waits = (upload: PendingUpload) => upload.state !== "failed"
+
+/** Inside the header's save state, so a move that failed says so there. */
+function SaveReport({ saving, saveError }: { saving: boolean; saveError: Error | null }) {
+  useReportSave({ saving, saveError })
+  return null
+}
+
+/** "12 of 65 sections covered". */
+function Coverage({ covered, total }: { covered: number; total: number }) {
+  const { t } = useLingui()
+  const words = t`${covered} of ${plural(total, { one: "# section", other: "# sections" })} covered`
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "grid shrink-0 place-items-center rounded-[3px] border border-dashed border-[color:var(--chrome-hex)] text-[color:var(--chrome-hex)]",
-        "aspect-[3/4] w-auto",
-        size === "list" ? "h-[var(--pt-h,52px)]" : "h-[var(--pt-h,28px)]",
-      )}
-    >
-      <Video className="size-[max(10px,30%)]" />
-    </span>
+    <div className="flex shrink-0 items-center gap-2.5 text-[13.5px] whitespace-nowrap text-muted-foreground tabular-nums">
+      <span role="progressbar" aria-label={t`Sections with a video`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={covered} aria-valuetext={words} className="h-1.5 w-24 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--chrome-hex)_18%,var(--card))]">
+        <span className="block h-full rounded-full bg-[color:var(--chrome-hex)] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${total > 0 ? (covered / total) * 100 : 0}%` }} />
+      </span>
+      <span aria-hidden>{words}</span>
+    </div>
   )
 }
 
 /**
- * Sign language, page by page (results figma 10792:4590): the videos not on a page first ("Readers don't see
- * these yet"), then each page with its videos and "+ Add video". A video's page is changed in place; Remove
- * waits six seconds with Undo before the file is deleted; Replace video… puts the new file on the same part and
- * moves the old one to "Not placed".
+ * Sign language around the book page (round 10): every page with its sections, with or without a video. A video is
+ * added straight to a section (a file chosen or dropped there, or one that is not placed), and the list under the page
+ * goes through the sections that have none. Remove waits six seconds with Undo before the file is deleted.
  */
-export function SignLanguagePageByPage({
-  stepProps,
-  model,
-  loading,
-  canUpload,
-  uploadReason,
-  uploading,
-  pending,
-  assigningId,
-  saveError,
-  onUpload,
-  onAssign,
-  onRemove,
-  onRemoveAll,
-  onRetry,
-  onDismiss,
-  dialogs,
-}: SignLanguagePageByPageProps) {
+export function SignLanguagePageByPage({ stepProps, model, loading, canUpload, uploadReason, uploading, pending, assigningId, saveError, onUpload, onDropFiles, onAssign, onRemove, onRemoveAll, onManage, onPlay, onRetry, onDismiss, dialogs }: SignLanguagePageByPageProps) {
   const { label, plugin, pages } = stepProps
   const { t } = useLingui()
   const pageWords = usePageWords()
-  const pageByPageHelp = usePageByPageHelp("sign-language")
-  const [filter, setFilter] = useState<SignFilter>("all")
+  const help = usePageByPageHelp("sign-language")
+  const [onlyUnplaced, setOnlyUnplaced] = useState(false)
   const [search, setSearch] = useState("")
   const query = useDeferredValue(search).trim().toLocaleLowerCase()
   const removal = useDeferredRemove(onRemove)
-  useReportSave({ saving: !!assigningId || uploading, saveError })
-
-  const videos = useMemo(() => model.videos.filter((video) => !removal.hidden.has(video.videoId)), [model.videos, removal.hidden])
-  const unplaced = videos.filter((video) => model.pageOf(video) === null)
-
-  const playingRef = useRef<HTMLVideoElement | null>(null)
-  const onPlaying = useCallback((element: HTMLVideoElement) => {
-    if (playingRef.current && playingRef.current !== element) playingRef.current.pause()
-    playingRef.current = element
+  // The book page the person was at last: a video that is not placed is offered to a section there.
+  const [lastPage, setLastPage] = useState<string | null>(null)
+  const onPage = useCallback((page: string | null) => {
+    if (page && page !== UNPLACED) setLastPage(page)
   }, [])
 
-  const actions = useMemo<VideoCardActions>(
-    () => ({
-      onAssign,
-      onReplace: (video) => {
-        // The new file goes on the same part; the old video moves to "Not placed" (nothing is deleted).
-        if (!video.sectionId) return
-        const sectionId = video.sectionId
-        onAssign(video.videoId, null)
-        onUpload(sectionId)
-      },
-      onRemove: (video) => removal.request(video.videoId, video.originalName),
-      onPlaying,
-    }),
-    [onAssign, onUpload, removal, onPlaying],
-  )
+  // A file dropped beside a section would open in place of the app.
+  useEffect(() => {
+    const ignore = (event: globalThis.DragEvent) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault()
+    }
+    window.addEventListener("dragover", ignore)
+    window.addEventListener("drop", ignore)
+    return () => {
+      window.removeEventListener("dragover", ignore)
+      window.removeEventListener("drop", ignore)
+    }
+  }, [])
 
-  // Not placed first, then the pages with videos (or uploads on their way), in book order.
-  const groups = useMemo(() => {
-    const byPage = new Map<number, SignGroup>()
-    const pageByNumber = new Map(pages.map((page) => [page.pageNumber, page]))
-    const groupFor = (pageNumber: number) => {
-      let group = byPage.get(pageNumber)
-      if (!group) {
-        const page = pageByNumber.get(pageNumber)
-        group = { key: page?.pageId ?? `page-${pageNumber}`, pageId: page?.pageId ?? null, pageNumber, hasPicture: (page?.imageCount ?? 0) > 0, videos: [], pending: [] }
-        byPage.set(pageNumber, group)
-      }
-      return group
-    }
-    const notPlaced: SignGroup = { key: UNPLACED, pageId: null, pageNumber: null, hasPicture: false, videos: [], pending: [] }
-    for (const video of videos) {
-      const page = model.pageOf(video)
-      if (page === null) notPlaced.videos.push(video)
-      else groupFor(page).videos.push(video)
-    }
-    for (const item of pending) {
-      const page = item.target ? model.sectionById.get(item.target)?.pageNumber : undefined
-      if (page === undefined) notPlaced.pending.push(item)
-      else groupFor(page).pending.push(item)
-    }
-    const list = [...byPage.values()].sort((a, b) => (a.pageNumber ?? 0) - (b.pageNumber ?? 0))
-    return notPlaced.videos.length > 0 || notPlaced.pending.length > 0 ? [notPlaced, ...list] : list
-  }, [videos, pending, pages, model])
+  const videos = useMemo(() => model.videos.filter((video) => !removal.hidden.has(video.videoId)), [model.videos, removal.hidden])
+  const unplaced = useMemo(() => videos.filter((video) => model.pageOf(video) === null), [videos, model])
+  const unplacedUploads = pending.filter((item) => !item.target || !model.sectionById.has(item.target))
 
-  const matches = useCallback((video: SignLanguageVideo) => !query || video.originalName.toLocaleLowerCase().includes(query), [query])
-  const shown = useMemo(
+  const places = useMemo(
     () =>
-      groups
-        .filter((group) => filter === "all" || group.key === UNPLACED)
-        .map((group) => ({ ...group, videos: group.videos.filter(matches), pending: query ? [] : group.pending }))
-        .filter((group) => group.videos.length > 0 || group.pending.length > 0),
-    [groups, filter, matches, query],
-  )
-  const shownCount = shown.reduce((sum, group) => sum + group.videos.length, 0)
-
-  /** The first part of a page with no video yet ("+ Add video" puts the new one there). */
-  const freePartOf = useCallback(
-    (pageNumber: number) => model.sections.find((section) => section.pageNumber === pageNumber && !model.videoBySection.has(section.sectionId)) ?? null,
-    [model.sections, model.videoBySection],
-  )
-
-  const videosLabel = (count: number) => t`${plural(count, { one: "# video", other: "# videos" })}`
-  const entries = useMemo<PageListEntry[] | null>(
-    () =>
-      loading
-        ? null
-        : shown.map((group) => ({
-            key: group.key,
-            title: group.pageNumber === null ? <Trans>Not placed</Trans> : pageWords.page({ pageId: group.pageId ?? "", pageNumber: group.pageNumber }),
-            sub: t`${plural(group.videos.length, { one: "# video", other: "# videos" })}`,
-            thumb: group.pageNumber === null ? <UnplacedThumb size="list" /> : group.pageId ? <PageThumb label={label} pageId={group.pageId} hasPicture={group.hasPicture} /> : <UnplacedThumb size="list" />,
-            goLabel: group.pageNumber === null ? t`Go to the videos not on a page` : t`Go to ${pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })}`,
-            short: group.pageNumber === null ? "—" : String(group.pageNumber),
-            ...(group.pageNumber === null ? { status: "partial" as const, statusLabel: t`These videos aren't on a page yet` } : {}),
-            edited: false,
+      pages.flatMap((page) =>
+        page.sections
+          .filter((section) => !section.isPruned)
+          .map((section, index): SectionPlace => ({
+            section,
+            page,
+            number: index + 1,
+            words: firstWords(section.textPreview, 120) ?? "",
+            videos: videos.filter((video) => video.sectionId === section.sectionId),
+            uploads: pending.filter((item) => item.target === section.sectionId),
           })),
-    [loading, shown, label, t, pageWords],
+      ),
+    [pages, videos, pending],
   )
+  const byId = useMemo(() => new Map(places.map((place) => [place.section.sectionId, place])), [places])
+  const missing = places.filter((place) => place.videos.length === 0)
+  const covered = places.length - missing.length
 
+  const actions: VideoActions = {
+    onUpload,
+    onDrop: onDropFiles,
+    onPlay,
+    onRetry,
+    onDismiss,
+    onRemove: (video) => removal.request(video.videoId, video.originalName),
+    onPlace: (video, sectionId) => {
+      // A section plays one video: the one that was there moves to "Not placed" (nothing is deleted).
+      for (const other of sectionId ? (byId.get(sectionId)?.videos ?? []) : [])
+        if (other.videoId !== video.videoId) {
+          onAssign(other.videoId, null)
+          toast(t`“${other.originalName}” is not placed any more`)
+        }
+      onAssign(video.videoId, sectionId)
+    },
+  }
 
-  let body: ReactNode
-  if (loading) body = <SignLanguageGroupsSkeleton />
-  else if (shown.length === 0)
-    body = (
-      <NoMatches
-        query={search}
-        noun={t`videos`}
-        total={videos.length}
-        filtered={filter !== "all"}
-        reason={filter === "unplaced" ? t`Every video is on a page.` : undefined}
-        onClear={() => {
-          setSearch("")
-          setFilter("all")
-        }}
-        clearLabel={t`Show all videos`}
-      />
-    )
-  else
-    body = shown.map((group) => {
-      const free = group.pageNumber !== null ? freePartOf(group.pageNumber) : null
-      const isUnplaced = group.key === UNPLACED
-      return (
-        <PageGroup
-          key={group.key}
-          anchor={group.key}
-          thumb={isUnplaced || !group.pageId ? <UnplacedThumb size="header" /> : <PageThumb label={label} pageId={group.pageId} hasPicture={group.hasPicture} size="header" />}
-          title={
-            isUnplaced ? (
-              <span className="inline-flex items-center gap-2">
-                <span aria-hidden className="size-1.5 rounded-full bg-[#f59e0b]" />
-                <Trans>Not placed</Trans>
-              </span>
-            ) : (
-              pageWords.page({ pageId: group.pageId ?? "", pageNumber: group.pageNumber ?? 0 })
-            )
-          }
-          sub={
-            isUnplaced ? (
-              <>
-                {videosLabel(group.videos.length)}
-                <span className="ml-3 text-[12.5px]">
-                  <Trans>Readers don't see these yet. Put each one on a page.</Trans>
-                </span>
-              </>
-            ) : (
-              videosLabel(group.videos.length)
-            )
-          }
-          right={
-            !isUnplaced && (
-              <button
-                type="button"
-                onClick={() => free && onUpload(free.sectionId)}
-                disabled={!canUpload || !free}
-                title={!canUpload && typeof uploadReason === "string" ? uploadReason : !free ? t`Every part of this page has a video.` : undefined}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
-              >
-                <Plus aria-hidden className="size-3.5" />
-                <Trans>Add video</Trans>
-              </button>
-            )
-          }
-        >
-          <div className={VIDEO_GRID}>
-            {group.videos.map((video) => (
-              <VideoCard
-                key={video.videoId}
-                label={label}
-                video={video}
-                sections={model.sections}
-                placed={!isUnplaced}
-                orphan={model.isOrphan(video)}
-                assigning={assigningId === video.videoId}
-                actions={actions}
-              />
-            ))}
-            {group.pending.map((item) => (
-              <PendingUploadCard
-                key={item.id}
-                item={item}
-                hex={plugin.hex}
-                target={item.target ? (model.sectionById.get(item.target) ?? null) : null}
-                onRetry={onRetry}
-                onDismiss={onDismiss}
-              />
-            ))}
-          </div>
-        </PageGroup>
-      )
+  const has = (video: { originalName: string }) => video.originalName.toLocaleLowerCase().includes(query)
+  const pageFound = useMemo(() => (query ? pageQueryMatcher(pages, query, () => "") : () => true), [pages, query])
+  const byNumber = /^\d+$/.test(query) && pages.some(pageFound)
+  const finds = (place: SectionPlace) => pageFound(place.page) || (!byNumber && (place.words.toLocaleLowerCase().includes(query) || place.section.sectionId.toLocaleLowerCase().includes(query) || place.videos.some(has)))
+  const matchingUnplaced = query ? unplaced.filter(has) : unplaced
+  const matchingUploads = query ? [] : unplacedUploads
+
+  const sectionName = (place: SectionPlace) => t`Section ${place.number}`
+  const alone = (place: SectionPlace) => place.page.sections.filter((section) => !section.isPruned).length === 1
+  const itemOf = (place: SectionPlace): PageItem => {
+    const { sectionId } = place.section
+    const name = sectionName(place)
+    return {
+      key: sectionId,
+      placeId: sectionId,
+      need:
+        place.videos.length > 0
+          ? null
+          : {
+              text: alone(place) ? place.words || name : [name, place.words].filter(Boolean).join(" · "),
+              mark: place.uploads.some(waits) ? { kind: "busy", words: t`Adding…` } : place.uploads.length > 0 ? { kind: "failed", words: t`Not added` } : { kind: "missing", words: t`No video` },
+            },
+    }
+  }
+  const marksOf = (own: SectionPlace[]): PageMark[] => {
+    const without = own.filter((place) => place.videos.length === 0).length
+    const uploads = own.flatMap((place) => place.uploads)
+    const adding = uploads.filter(waits).length
+    const failed = uploads.length - adding
+    return [
+      ...(failed > 0 ? [{ kind: "failed" as const, count: failed, words: t`${plural(failed, { one: "# not added", other: "# not added" })}` }] : []),
+      ...(without > 0 ? [{ kind: "missing" as const, count: without, words: without === own.length ? t`No video yet` : t`${plural(without, { one: "# without video", other: "# without video" })}` }] : []),
+      ...(adding > 0 ? [{ kind: "busy" as const, count: adding, words: t`Adding…` }] : []),
+    ]
+  }
+  const videosLabel = (count: number) => t`${plural(count, { one: "# video", other: "# videos" })}`
+  const pageGroups = (shown: (place: SectionPlace) => boolean): BookPageGroup[] =>
+    pages.flatMap((page) => {
+      const own = places.filter((place) => place.page.pageId === page.pageId)
+      const items = own.filter(shown).map(itemOf)
+      if (items.length === 0) return []
+      return [
+        {
+          key: page.pageId,
+          page,
+          title: pageWords.page(page),
+          short: String(page.pageNumber),
+          sub: videosLabel(own.reduce((sum, place) => sum + place.videos.length, 0)),
+          about: t`${plural(own.length, { one: "# section", other: "# sections" })}`,
+          marks: marksOf(own),
+          items,
+          whole: new Map(own.map((place) => [place.section.sectionIndex, { id: place.section.sectionId, name: sectionName(place), missing: place.videos.length === 0 }])),
+        },
+      ]
     })
+  const unplacedCount = matchingUnplaced.length + matchingUploads.length
+  const unplacedGroup: BookPageGroup = {
+    key: UNPLACED,
+    page: null,
+    title: t`Not placed`,
+    short: "–",
+    sub: videosLabel(matchingUnplaced.length),
+    marks: matchingUnplaced.length > 0 ? [{ kind: "check", count: matchingUnplaced.length, words: videosLabel(matchingUnplaced.length) }] : matchingUploads.some(waits) ? [{ kind: "busy", words: t`Adding…` }] : [],
+    items: [...matchingUnplaced.map((video) => video.videoId), ...matchingUploads.map((item) => item.id)].map((id) => ({ key: id, placeId: id, need: null })),
+  }
+  const needs = loading ? [] : pageGroups(() => true)
+  const shownPages = onlyUnplaced ? [] : query ? pageGroups(finds) : needs
+  const groups = loading ? null : unplacedCount > 0 ? [unplacedGroup, ...shownPages] : shownPages
+  const shownSections = shownPages.reduce((sum, group) => sum + group.items.length, 0)
+
+  const target = missing.find((place) => place.page.pageId === lastPage && place.uploads.length === 0) ?? missing.find((place) => place.uploads.length === 0)
+  const targetPage = target?.page.pageNumber
+  const targetName = target && (alone(target) ? t`Put on page ${targetPage}` : t`Put on page ${targetPage}, section ${target.number}`)
+
+  const renderItem = (key: string, selected: boolean, select: (key: string) => void) => {
+    const video = unplaced.find((candidate) => candidate.videoId === key)
+    const upload = unplacedUploads.find((candidate) => candidate.id === key)
+    if (video)
+      return (
+        <TextRow key={key} rowKey={key} name={video.originalName} selected={selected} onSelect={select} source={null}>
+          <VideoLine label={label} video={video} placed={false} sections={model.sections} busy={assigningId === key} actions={actions} note={model.isOrphan(video) ? <Trans>Its section was removed. Readers don't see it.</Trans> : <Trans>Readers don't see it yet</Trans>}>
+            {target && targetName ? <PutOn video={video} name={targetName} sectionId={target.section.sectionId} busy={assigningId === key} actions={actions} /> : null}
+          </VideoLine>
+        </TextRow>
+      )
+    if (upload)
+      return (
+        <TextRow key={key} rowKey={key} name={upload.name} selected={selected} onSelect={select} source={null}>
+          <UploadLine item={upload} actions={actions} />
+        </TextRow>
+      )
+    const place = byId.get(key)
+    if (!place) return null
+    const name = sectionName(place)
+    const type = getSectionTypeLabel(place.section.sectionType)
+    return (
+      <TextRow
+        key={key}
+        rowKey={key}
+        name={name}
+        selected={selected}
+        onSelect={select}
+        source={
+          <>
+            <b className="font-semibold text-foreground">{name}</b>
+            {type && ` · ${type}`}
+          </>
+        }
+        footer={
+          <>
+            {place.videos.map((on, index) => (
+              <VideoLine
+                key={on.videoId}
+                label={label}
+                video={on}
+                placed
+                sections={model.sections}
+                busy={assigningId === on.videoId}
+                actions={actions}
+                note={index === place.videos.length - 1 ? <Trans>Plays on this section</Trans> : <Trans>Readers don't see it: another video plays on this section</Trans>}
+              />
+            ))}
+            {place.uploads.map((item) => (
+              <UploadLine key={item.id} item={item} actions={actions} />
+            ))}
+            {place.videos.length === 0 && place.uploads.length === 0 && (
+              <AddVideo sectionId={key} name={name} unplaced={unplaced} selected={selected} canUpload={canUpload} uploadReason={typeof uploadReason === "string" ? uploadReason : undefined} actions={actions} />
+            )}
+          </>
+        }
+      >
+        <p dir="auto" className="line-clamp-2 text-[16px] leading-6 text-foreground">
+          {place.words}
+        </p>
+      </TextRow>
+    )
+  }
+
+  // From where the person is, so adding a video and going on never jumps back to the start of the book.
+  const nextMissing = (key: string | null) => {
+    const at = places.findIndex((place) => (key ? place.section.sectionId === key : place.page.pageId === lastPage))
+    const free = (place: SectionPlace) => place.videos.length === 0 && place.uploads.length === 0
+    const next = [...places.slice(key ? at + 1 : Math.max(at, 0)), ...places].find(free)?.section.sectionId
+    return next === key ? undefined : next
+  }
+  const showAll = () => {
+    setSearch("")
+    setOnlyUnplaced(false)
+  }
 
   return (
-    <PageByPageScreen
+    <BookPageScreen
       stepProps={stepProps}
       def={{
-        title: getStageLabelI18n("sign-language"),
-        count: loading ? undefined : t`${plural(videos.length, { one: "# video", other: "# videos" })}`,
-        help: pageByPageHelp,
-        search: { value: search, onChange: setSearch, placeholder: t`Search videos`, matches: query ? { shown: shownCount, total: videos.length } : undefined },
-        searchWidth: 200,
-        chips: {
-          options: [{ value: "unplaced" as const, label: t`Not placed`, count: loading ? undefined : unplaced.length }],
-          value: filter === "all" ? null : filter,
-          onChange: (next) => setFilter(next ?? "all"),
-          ariaLabel: t`Show videos`,
+        stage: "sign-language",
+        scope: "book",
+        header: {
+          title: getStageLabelI18n("sign-language"),
+          help,
+          picker: loading ? undefined : <Coverage covered={covered} total={places.length} />,
+          search: { value: search, onChange: setSearch, placeholder: t`Search videos, texts, pages`, matches: query ? { shown: onlyUnplaced ? 0 : shownSections, total: places.length } : undefined },
+          chips: {
+            options: [{ value: UNPLACED, label: t`Not placed`, count: loading ? undefined : unplaced.length }],
+            value: onlyUnplaced ? UNPLACED : null,
+            onChange: (next) => setOnlyUnplaced(next !== null),
+            ariaLabel: t`Show videos`,
+          },
+          actions: (
+            <>
+              <HeaderButton icon={ListTree} tip={t`Manage all sections`} onClick={onManage} disabled={loading}>
+                <Trans>Manage all sections</Trans>
+              </HeaderButton>
+              <HeaderButton main icon={Upload} tip={t`Upload videos`} onClick={() => onUpload(null)} disabled={!canUpload} title={!canUpload && typeof uploadReason === "string" ? uploadReason : undefined}>
+                <Trans>Upload videos</Trans>
+              </HeaderButton>
+            </>
+          ),
+          menu: [{ icon: Trash2, label: <Trans>Remove all videos…</Trans>, onClick: onRemoveAll, danger: true, disabled: loading || videos.length === 0 }],
         },
-        actions: (
-          <HeaderButton
-            main
-            icon={Upload}
-            tip={t`Upload videos`}
-            onClick={() => onUpload(null)}
-            disabled={!canUpload}
-            title={!canUpload && typeof uploadReason === "string" ? uploadReason : undefined}
-          >
-            <Trans>Upload videos</Trans>
-          </HeaderButton>
-        ),
-        menu: [{ icon: Trash2, label: <Trans>Remove all videos…</Trans>, onClick: onRemoveAll, danger: true, disabled: loading || videos.length === 0 }],
         notice: <ResultsStatusRow look="notice" loading={loading} label={label} slug={plugin.slug} hex={plugin.hex} outcome={{ pages }} />,
-        entries,
-        listCount: shown.length,
-        listLegendLabels: { partial: t`Not placed yet` },
-        listLabel: t`Pages with videos`,
-        children: body,
-        extra: dialogs,
+        groups,
+        needs,
+        summary: loading ? null : t`${plural(shownPages.length, { one: "# page", other: "# pages" })} · ${plural(shownSections, { one: "# section", other: "# sections" })}`,
+        listLabel: t`Pages and their sections`,
+        onShowAll: showAll,
+        onPage,
+        review: NO_REVIEW,
+        copy: {
+          title: t`${plural(missing.length, { one: "# section has no video", other: "# sections have no video" })}`,
+          settled: t`Every section has a video`,
+          updating: String,
+          updated: String,
+          replaceTitle: String,
+          again: "",
+        },
+        check: { next: { label: t`Next missing`, after: nextMissing } },
+        renderItem,
+        empty: (
+          <NoMatches query={search} noun={t`videos`} total={videos.length} filtered={onlyUnplaced} reason={onlyUnplaced ? t`Every video is on a page.` : undefined} onClear={showAll} clearLabel={t`Show all videos`} />
+        ),
+        noPage: <Trans>These videos aren't on a section yet, so readers don't see them.</Trans>,
+        extra: (
+          <>
+            <SaveReport saving={!!assigningId || uploading} saveError={saveError} />
+            {dialogs}
+          </>
+        ),
       }}
     />
   )

@@ -50,6 +50,8 @@ export function useVideoUploads(label: string, videos: SignLanguageVideo[]): Vid
   const files = useRef(new Map<string, QueuedUpload>())
   const queue = useRef<QueuedUpload[]>([])
   const running = useRef(false)
+  const known = useRef(videos)
+  known.current = videos
   const counter = useRef(0)
 
   const patch = useCallback((id: string, next: Partial<PendingUpload>) => {
@@ -69,6 +71,8 @@ export function useVideoUploads(label: string, videos: SignLanguageVideo[]): Vid
           job.videoId = data.videoId
           patch(job.id, { videoId: data.videoId })
         }
+        // A section plays one video: the one that was there moves to "Not placed", once the new file is in.
+        for (const video of job.target ? known.current : []) if (video.sectionId === job.target && video.videoId !== job.videoId) await assign.mutateAsync({ videoId: video.videoId, sectionId: null })
         if (job.target) await assign.mutateAsync({ videoId: job.videoId, sectionId: job.target })
         files.current.delete(job.id)
       } catch (error) {
@@ -124,10 +128,10 @@ export function useVideoUploads(label: string, videos: SignLanguageVideo[]): Vid
     setItems((list) => list.filter((item) => item.id !== id))
   }, [])
 
-  const known = useMemo(() => new Set(videos.map((video) => video.videoId)), [videos])
+  const knownIds = useMemo(() => new Set(videos.map((video) => video.videoId)), [videos])
   const pending = useMemo(
-    () => items.filter((item) => !(item.videoId && known.has(item.videoId) && item.state !== "failed")),
-    [items, known],
+    () => items.filter((item) => !(item.videoId && knownIds.has(item.videoId) && item.state !== "failed")),
+    [items, knownIds],
   )
   const busy = pending.some((item) => item.state !== "failed")
   const uploadingTarget = useCallback(
