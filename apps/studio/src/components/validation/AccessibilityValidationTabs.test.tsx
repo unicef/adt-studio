@@ -184,6 +184,22 @@ describe("AccessibilityOverviewTab", () => {
     })
   })
 
+  it("shows how often a finding occurs on a page, beside the page", async () => {
+    const first = assessment.pages[0]
+    const violations = first.violations
+    first.violations = [...violations, violations[0]]
+    try {
+      const { AccessibilityOverviewTab } = await import("./AccessibilityValidationTabs")
+      render(<AccessibilityOverviewTab label="demo-book" />)
+
+      // Twice on the first page; a finding that occurs once on a page shows the page alone.
+      expect(screen.getByRole("button", { name: /^Page 1\s*\(2\)$/ })).toBeTruthy()
+      expect(screen.getAllByRole("button", { name: /^Page \d+$/ }).length).toBeGreaterThan(0)
+    } finally {
+      first.violations = violations
+    }
+  })
+
   it("labels affected pages by reading position, not the printed page number", async () => {
     const { AccessibilityOverviewTab } = await import("./AccessibilityValidationTabs")
     render(<AccessibilityOverviewTab label="demo-book" />)

@@ -38,6 +38,10 @@ import type {
   ReviewerValidationInstruction,
   ReviewerValidationSection,
   ReviewerValidationSession,
+  SourceAssessment,
+  SourceFinding,
+  SourceFindingKind,
+  SourceSeverity,
   TranslationEvaluationResult,
   ProvidersResponse,
   ModelDiscoveryResponse,
@@ -599,6 +603,10 @@ export interface PageSummaryItem {
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
   extractionWarning: ExtractionWarning | null
+  /** The page's source findings: their kinds and the worst severity (null for a page
+   *  without findings). Absent when the book has no assessment that describes its
+   *  stored pages (SPEC-0021). */
+  sourceFindings?: { kinds: SourceFindingKind[]; severity: SourceSeverity | null }
 }
 
 export interface SectionRendering {
@@ -652,6 +660,9 @@ export type AiEditResult =
 
 export interface PageDetail {
   sectioningSynchronization?: import("@adt/types").SectioningSynchronization | null
+  /** The source findings that name this page. Absent when the book has no assessment
+   *  that describes its stored pages (SPEC-0021). */
+  sourceFindings?: SourceFinding[]
   captionSourceSignature: string
   pageId: string
   pageNumber: number
@@ -1111,6 +1122,14 @@ export interface VersionListResponse {
 export interface AccessibilityAssessmentResponse {
   version: number | null
   assessment: AccessibilityAssessmentOutput | null
+}
+
+/** `GET /books/:label/source-assessment` (SPEC-0021): the latest version, and whether
+ *  it still describes the stored pages. All null for a book without an assessment. */
+export interface SourceAssessmentResponse {
+  version: number | null
+  assessment: SourceAssessment | null
+  freshness: "current" | "pages-changed" | null
 }
 
 export interface ReviewerValidationCatalogResponse {
@@ -2011,6 +2030,9 @@ export const api = {
 
   getAccessibilityAssessment: (label: string) =>
     request<AccessibilityAssessmentResponse>(`/books/${label}/debug/accessibility`),
+
+  getSourceAssessment: (label: string, signal?: AbortSignal) =>
+    request<SourceAssessmentResponse>(`/books/${label}/source-assessment`, { signal }),
 
   getReviewerValidationCatalog: (label: string) =>
     request<ReviewerValidationCatalogResponse>(`/books/${label}/validation/catalog`),
