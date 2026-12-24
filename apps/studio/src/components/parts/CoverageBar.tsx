@@ -1,7 +1,7 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import type { SplitStatus } from "../../api/client"
 import { cn } from "../../lib/utils"
-import { computeCoverageSegments, fmtRange, type CoverageState } from "./parts-utils"
+import { computeCoverageSegments, countPages, fmtRange, type CoverageState } from "./parts-utils"
 
 const SEGMENT_FILL: Record<CoverageState, string> = {
   merged: "bg-emerald-500",
@@ -20,12 +20,12 @@ const DOT_FILL: Record<CoverageState, string> = {
  * back in (done), exported but still out for processing, and not split yet.
  * Turns the scattered range badges into one glanceable picture of progress.
  */
-export function CoverageBar({ status }: { status: SplitStatus }) {
+export function CoverageBar({ status, titleClassName }: { status: SplitStatus; titleClassName?: string }) {
   const { t } = useLingui()
   const segments = computeCoverageSegments(status)
   if (segments.length === 0) return null
 
-  const merged = status.mergedRanges.reduce((n, r) => n + (r.endPage - r.startPage + 1), 0)
+  const merged = countPages(status.mergedRanges)
   const total = status.pageCount
   const labelFor: Record<CoverageState, string> = {
     merged: t`Merged`,
@@ -36,7 +36,7 @@ export function CoverageBar({ status }: { status: SplitStatus }) {
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <span className={titleClassName ?? "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"}>
           <Trans>Book coverage</Trans>
         </span>
         <span className="text-xs tabular-nums text-muted-foreground">
@@ -49,7 +49,11 @@ export function CoverageBar({ status }: { status: SplitStatus }) {
         </span>
       </div>
 
-      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
+      <div
+        role="img"
+        aria-label={segments.map((seg) => `${labelFor[seg.state]}: ${fmtRange(seg)}`).join(", ")}
+        className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
+      >
         {segments.map((seg) => (
           <div
             key={`${seg.state}-${seg.startPage}`}

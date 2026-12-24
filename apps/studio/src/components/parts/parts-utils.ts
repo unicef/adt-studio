@@ -1,9 +1,27 @@
-import type { PageRange } from "../../api/client"
+import type { PageRange, SplitStatus } from "../../api/client"
 
 export const fmtRange = (r: PageRange) =>
   r.startPage === r.endPage ? `${r.startPage}` : `${r.startPage}–${r.endPage}`
 
 export const rangeKey = (r: PageRange) => `${r.startPage}-${r.endPage}`
+
+export const countPages = (ranges: PageRange[]) => ranges.reduce((n, r) => n + (r.endPage - r.startPage + 1), 0)
+
+/**
+ * The status to show people. The server counts every page present in the book as merged, so a book that was read
+ * whole here and then partly handed out comes back as fully merged while its parts are still out. When its ledger
+ * says no part was ever merged, nothing has been merged back yet. (After the first merge the server's count is all
+ * there is: it does not say which parts returned.)
+ */
+export function shownSplitStatus(status: SplitStatus): SplitStatus {
+  if (!status.fullyMerged || status.hasMergeActivity || status.exported.length === 0) return status
+  return {
+    ...status,
+    mergedRanges: [],
+    missingRanges: [{ startPage: 1, endPage: status.pageCount }],
+    fullyMerged: false,
+  }
+}
 
 /** Per-page lifecycle state, in pipeline order. */
 export type CoverageState = "merged" | "exported" | "pending"

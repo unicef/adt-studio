@@ -2,20 +2,18 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { Scissors, Combine, Upload, AlertTriangle, CheckCircle2, Loader2, Sparkles, ArrowRight, FileArchive, X, Info } from "lucide-react"
 import { useBook, useRegenerateBookSummary } from "../../hooks/use-books"
-import { usePartInfo, usePreviewMerge, useMergePart, useSplitStatus } from "../../hooks/use-parts"
 import { useApiKey, useBookStructuredTextAvailability } from "../../hooks/use-api-key"
-import { useActiveConfig } from "../../hooks/use-debug"
-import { useSourcePdfInfo } from "../../hooks/use-source-pdf-info"
-import { type MergePreview, type MergeResult, type SplitStatus } from "../../api/client"
+import { type MergePreview, type SplitStatus } from "../../api/client"
 import { Button } from "../ui/button"
 import { Badge } from "../ui/badge"
-import { cn, isZipFile } from "../../lib/utils"
-import { useFriendlyArchiveError } from "../../hooks/use-archive-error"
+import { cn } from "../../lib/utils"
 import { Collapsible } from "../ui/collapsible"
 import { fmtRange } from "./parts-utils"
 import { CoverageBar } from "./CoverageBar"
 import { ExportPartControls, useExportPartState } from "./ExportPartControls"
 import { SplitPreviewDialog } from "./SplitPreviewDialog"
+import { useBookParts, waitsForPageOne } from "./useBookParts"
+import { useMergePartFlow } from "./useMergePartFlow"
 
 /**
  * Split a book into page-range "parts" for independent processing, and merge
@@ -23,27 +21,9 @@ import { SplitPreviewDialog } from "./SplitPreviewDialog"
  */
 export function BookPartsPanel({ bookLabel }: { bookLabel: string }) {
   const { data: book } = useBook(bookLabel)
-  const { data: partInfo, isLoading: partInfoLoading } = usePartInfo(bookLabel)
-  const { data: pdfInfo, isLoading: pdfInfoLoading } = useSourcePdfInfo(bookLabel)
-  const { data: splitStatus, isLoading: splitStatusLoading } = useSplitStatus(bookLabel)
-  const { data: activeConfig, isLoading: configLoading } = useActiveConfig(bookLabel)
-  const spreadMode = activeConfig?.merged?.spread_mode === true
-  // Base the export range on the full source PDF (works before extraction and
-  // isn't capped when the book was extracted with a window). Fall back to the
-  // extracted page count.
-  const pageCount = splitStatus?.pageCount ?? pdfInfo?.pageCount ?? book?.pageCount ?? 0
-  const loading =
-    partInfoLoading || pdfInfoLoading || splitStatusLoading || configLoading
-
-  // Only books in the split/merge world show the panel: those the user chose to
-  // split (`split_mode`), those with real split activity (exported parts or
-  // merged-in parts, tracked in the ledger — not inferred from pages present,
-  // which every extracted book has), and imported parts.
-  const splitMode = activeConfig?.merged?.split_mode === true
-  const hasSplitActivity =
-    !!splitStatus &&
-    (splitStatus.exported.length > 0 || splitStatus.hasMergeActivity)
-  const relevant = !!partInfo || splitMode || hasSplitActivity
+  const parts = useBookParts(bookLabel)
+  const { loading, relevant, partInfo, status: splitStatus, started: hasSplitActivity, spreadMode } = parts
+  const pageCount = parts.pageCount || (book?.pageCount ?? 0)
 
   // The wizard leaves a one-shot flag to scroll to and briefly highlight this
   // panel after finishing with the "split into parts" intent.
@@ -62,14 +42,7 @@ export function BookPartsPanel({ bookLabel }: { bookLabel: string }) {
 
   if (loading || !relevant) return null
 
-  // Book metadata (title, authors) is only carried in by the part that contains
-  // page 1, so a split book stays untitled until that part is merged. Nudge the
-  // user while page 1 is still missing and the book has no title yet.
-  const page1Merged = !!splitStatus?.mergedRanges.some(
-    (r) => r.startPage <= 1 && r.endPage >= 1,
-  )
-  const showPageOneHint =
-    !!splitStatus && splitStatus.exported.length > 0 && !page1Merged && !book?.title
+  const showPageOneHint = waitsForPageOne(splitStatus, book?.title)
 
   return (
     <section
@@ -103,7 +76,7 @@ export function BookPartsPanel({ bookLabel }: { bookLabel: string }) {
         </p>
       ) : (
         <>
-          {hasSplitActivity && (
+          {hasSplitActivity && splitStatus && (
             <div className="flex flex-col gap-3 border-b border-border/60 px-6 py-4">
               <CoverageBar status={splitStatus} />
               {showPageOneHint && (
@@ -232,85 +205,12 @@ function ExportPart({
 function MergePart({ bookLabel, status }: { bookLabel: string; status: SplitStatus | undefined }) {
   const { t } = useLingui()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [file, setFile] = useState<File | null>(null)
-  const [preview, setPreview] = useState<MergePreview | null>(null)
-  const [acknowledge, setAcknowledge] = useState(false)
-  const [result, setResult] = useState<MergeResult | null>(null)
-  const [selectError, setSelectError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
-  // Lets the user reopen the picker to merge again after the book is complete.
-  const [mergeAnother, setMergeAnother] = useState(false)
-
-  const previewMutation = usePreviewMerge(bookLabel)
-  const mergeMutation = useMergePart(bookLabel)
+  const flow = useMergePartFlow(bookLabel, status)
+  const { stage, file, preview, result, needsAcknowledge: needsAck, selectError, previewError, mergeError, reset } = flow
   const regenerateSummary = useRegenerateBookSummary()
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
-
-  const reset = () => {
-    setFile(null)
-    setPreview(null)
-    setAcknowledge(false)
-    setResult(null)
-    setSelectError(null)
-    setMergeAnother(false)
-    previewMutation.reset()
-    mergeMutation.reset()
-    if (fileRef.current) fileRef.current.value = ""
-  }
-
-  const onSelectFile = (selected: File | null) => {
-    setPreview(null)
-    setResult(null)
-    setAcknowledge(false)
-    setSelectError(null)
-    previewMutation.reset()
-    mergeMutation.reset()
-    if (selected && !isZipFile(selected)) {
-      setFile(null)
-      setSelectError(t`Select a .zip project archive exported from ADT Studio.`)
-      if (fileRef.current) fileRef.current.value = ""
-      return
-    }
-    setFile(selected)
-    if (selected) {
-      previewMutation.mutate(selected, {
-        onSuccess: (p) => setPreview(p),
-        // A bad part clears the picker (the dropzone returns to its empty state)
-        // while the error stays visible, so the user can drop another file.
-        onError: () => {
-          setFile(null)
-          if (fileRef.current) fileRef.current.value = ""
-        },
-      })
-    }
-  }
-
-  const onMerge = () => {
-    if (!file) return
-    mergeMutation.mutate(
-      { zip: file, acknowledge },
-      { onSuccess: (r) => setResult(r) },
-    )
-  }
-
-  const needsAck = preview && !preview.blocked && !preview.semanticsMatch
-  const canMerge = preview && !preview.blocked && (!needsAck || acknowledge)
-  const previewError = useFriendlyArchiveError(
-    previewMutation.error instanceof Error ? previewMutation.error.message : null,
-  )
-  const mergeError = useFriendlyArchiveError(
-    mergeMutation.error instanceof Error ? mergeMutation.error.message : null,
-  )
-
-  // A split book with every page merged back is done — show that plainly
-  // instead of an empty picker, but let the user reopen it to re-merge.
-  const showCompletion =
-    !!status &&
-    status.exported.length > 0 &&
-    status.fullyMerged &&
-    !file &&
-    !mergeAnother
 
   return (
     <div className="flex flex-col gap-4 bg-card p-6">
@@ -334,11 +234,15 @@ function MergePart({ bookLabel, status }: { bookLabel: string; status: SplitStat
         type="file"
         accept=".zip"
         className="hidden"
-        onChange={(e) => onSelectFile(e.target.files?.[0] ?? null)}
+        onChange={(e) => {
+          flow.select(e.target.files?.[0] ?? null)
+          // The same file can be chosen again.
+          e.target.value = ""
+        }}
       />
 
       <div className="flex flex-1 flex-col">
-      {showCompletion ? (
+      {stage === "complete" ? (
         <StatusPanel tone="success" className="flex flex-col gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="h-4 w-4" />
@@ -355,7 +259,7 @@ function MergePart({ bookLabel, status }: { bookLabel: string; status: SplitStat
             variant="outline"
             size="sm"
             className="self-start"
-            onClick={() => setMergeAnother(true)}
+            onClick={flow.startAnother}
           >
             <Upload className="mr-1.5 h-4 w-4" />
             <Trans>Merge another part</Trans>
@@ -444,7 +348,7 @@ function MergePart({ bookLabel, status }: { bookLabel: string; status: SplitStat
             onDrop={(e) => {
               e.preventDefault()
               setDragOver(false)
-              onSelectFile(e.dataTransfer.files?.[0] ?? null)
+              flow.select(e.dataTransfer.files?.[0] ?? null)
             }}
           >
             {file ? (
@@ -503,7 +407,7 @@ function MergePart({ bookLabel, status }: { bookLabel: string; status: SplitStat
             )}
           </div>
 
-          <Collapsible shown={previewMutation.isPending}>
+          <Collapsible shown={flow.isAnalyzing}>
             <p className="flex items-center gap-2 pt-3 text-xs text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
               <Trans>Analyzing part…</Trans>
@@ -529,8 +433,8 @@ function MergePart({ bookLabel, status }: { bookLabel: string; status: SplitStat
               <label className="flex items-start gap-2 pt-3 text-xs text-foreground">
                 <input
                   type="checkbox"
-                  checked={acknowledge}
-                  onChange={(e) => setAcknowledge(e.target.checked)}
+                  checked={flow.acknowledge}
+                  onChange={(e) => flow.setAcknowledge(e.target.checked)}
                   className="mt-0.5"
                 />
                 <span>
@@ -554,12 +458,12 @@ function MergePart({ bookLabel, status }: { bookLabel: string; status: SplitStat
               <div className="pt-3">
                 <Button
                   type="button"
-                  disabled={!canMerge || mergeMutation.isPending}
-                  onClick={onMerge}
+                  disabled={!flow.canMerge || flow.isMerging}
+                  onClick={flow.merge}
                   title={preview.blocked ? t`This part cannot be merged` : undefined}
                 >
                   <Combine className="mr-1.5 h-4 w-4" />
-                  {mergeMutation.isPending ? <Trans>Merging…</Trans> : <Trans>Merge part</Trans>}
+                  {flow.isMerging ? <Trans>Merging…</Trans> : <Trans>Merge part</Trans>}
                 </Button>
               </div>
             )}
