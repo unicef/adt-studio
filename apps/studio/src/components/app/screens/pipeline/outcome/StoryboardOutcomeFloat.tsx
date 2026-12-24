@@ -47,6 +47,8 @@ export function StoryboardOutcomeFloat({
   const rebuild = stale.rebuild
   const pageFailed = !!page && !!failure?.pages.some((failed) => failed.pageId === page.pageId)
   const outdated = stale.outdatedIds.length
+  const customActivity = t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
+  const customActivities = outdated === 1 ? customActivity : t`These pages have a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
 
   let outcome: StageOutcome | null = null
   if (failure && pageFailed && page) {
@@ -88,16 +90,27 @@ export function StoryboardOutcomeFloat({
   } else if (outdated > 0 || stale.pageOutdated) {
     const nextId = stale.nextId
     const current = stale.pageOutdated && stale.page
+    const targets = current && stale.page ? stale.rebuildIds.filter((id) => id === stale.page?.pageId) : stale.rebuildIds
+    const leftOut = current ? 0 : outdated - targets.length
+    const reason = current || outdated === 1 ? t`Sectioning changed after it was built.` : t`Sectioning changed after they were built.`
+    const noTarget = current ? customActivity : customActivities
+    const blocked = rebuild.disabledReason ?? (targets.length > 0 ? undefined : noTarget)
     outcome = {
       slug: "storyboard",
       kind: "stale",
       tone: "attention",
       icon: RefreshCw,
       title: current && stale.page ? t`Page ${stale.page.pageNumber} is out of date` : t`${plural(outdated, { one: "# page is out of date", other: "# pages are out of date" })}`,
-      body: current ? t`Sectioning changed after it was built.` : t`Sectioning changed after they were built.`,
+      // The line is cut in a narrow window: what the person must know comes first.
+      body:
+        targets.length === 0
+          ? noTarget
+          : leftOut > 0
+            ? t`${plural(leftOut, { one: "# page is left out: it has a custom activity, and rebuilding would remove its script.", other: "# pages are left out: they have a custom activity, and rebuilding would remove its script." })}`
+            : reason,
       action: current && stale.page
-        ? { label: t`Rebuild page`, icon: RefreshCw, onClick: () => rebuild.rebuild([stale.page!.pageId]), disabled: !!rebuild.disabledReason, disabledReason: rebuild.disabledReason ?? undefined }
-        : { label: t`${plural(outdated, { one: "Rebuild # page", other: "Rebuild # pages" })}`, icon: RefreshCw, onClick: () => rebuild.rebuild(stale.outdatedIds), disabled: !!rebuild.disabledReason, disabledReason: rebuild.disabledReason ?? undefined },
+        ? { label: t`Rebuild page`, icon: RefreshCw, onClick: () => rebuild.rebuild(targets), disabled: !!blocked, disabledReason: blocked }
+        : { label: t`${plural(targets.length || outdated, { one: "Rebuild # page", other: "Rebuild # pages" })}`, icon: RefreshCw, onClick: () => rebuild.rebuild(targets), disabled: !!blocked, disabledReason: blocked },
       extras: nextId ? [{ key: "next", label: t`Next page`, icon: ArrowRight, onClick: () => stale.onSelectPage(nextId) }] : [],
       details: null,
       pages: [],

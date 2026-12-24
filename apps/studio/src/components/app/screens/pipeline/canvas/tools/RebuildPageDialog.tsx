@@ -9,7 +9,7 @@ export const MORE_TOOLS_ID = "storyboard-more-tools"
 
 export interface RebuildPageDialogProps {
   pageNumber: number
-  /** A fixed-layout page is built from its positions, without AI: there is nothing to instruct. */
+  /** A fixed-layout page, or one built from templates, is built without AI: there is nothing to instruct. */
   takesInstruction: boolean
   blocked: string | null
   onRebuild: (instruction: string | undefined) => void

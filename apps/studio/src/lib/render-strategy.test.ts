@@ -4,6 +4,7 @@ import {
   listDefaultRenderStrategies,
   listSelectableRenderStrategies,
   normalizeDefaultRenderStrategy,
+  pageIsBuiltByAI,
 } from "./render-strategy"
 
 describe("listSelectableRenderStrategies", () => {
@@ -212,5 +213,30 @@ describe("normalizeDefaultRenderStrategy", () => {
     }
 
     expect(normalizeDefaultRenderStrategy("dynamic", strategies)).toBe("")
+  })
+})
+
+describe("pageIsBuiltByAI", () => {
+  const merged = {
+    default_render_strategy: "two_column",
+    render_strategies: { two_column: { render_type: "template" }, llm: { render_type: "llm" }, quiz: { render_type: "activity" } },
+    section_render_strategies: { chart: "llm", activity_quiz: "quiz" },
+  }
+
+  it("is false when every section comes from a template", () => {
+    expect(pageIsBuiltByAI(merged, ["text", "images"])).toBe(false)
+  })
+
+  it("is true when one section has a strategy of its own that calls a model", () => {
+    expect(pageIsBuiltByAI(merged, ["text", "chart"])).toBe(true)
+    expect(pageIsBuiltByAI(merged, ["activity_quiz"])).toBe(true)
+  })
+
+  it("ignores the activity strategies when the book has no activities", () => {
+    expect(pageIsBuiltByAI({ ...merged, generate_activities: false }, ["activity_quiz"])).toBe(false)
+  })
+
+  it("is true without a strategy: the server's default is the AI", () => {
+    expect(pageIsBuiltByAI(undefined, ["text"])).toBe(true)
   })
 })

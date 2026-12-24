@@ -165,7 +165,7 @@ export function OutcomeNotice({
         <h3 id={titleId} className="shrink-0 text-[13px] font-semibold whitespace-nowrap text-foreground min-[2400px]:text-[15px]">
           {outcome.title}
         </h3>
-        <p className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground @max-[620px]/outcome:hidden min-[2400px]:text-[14px]">{outcome.body}</p>
+        <p className="line-clamp-2 min-w-0 flex-1 text-[12px] leading-4 text-muted-foreground @max-[620px]/outcome:hidden min-[2400px]:text-[14px]">{outcome.body}</p>
         <span className="hidden flex-1 @max-[620px]/outcome:block" />
         <Extras outcome={outcome} className="@max-[760px]/outcome:hidden" />
         {details}

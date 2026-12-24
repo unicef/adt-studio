@@ -72,6 +72,24 @@ export function isFixedLayoutConfig(
   return false
 }
 
+/**
+ * Whether the AI builds a page, so that an instruction for it can do something: one of its sections resolves to a
+ * strategy that calls a model. Mirrors the server's `buildRenderStrategyResolver`
+ * (packages/pipeline/src/web-rendering.ts); templates and fixed layout build from the sections alone.
+ */
+export function pageIsBuiltByAI(merged: Record<string, unknown> | undefined | null, sectionTypes: readonly string[]): boolean {
+  const record = (value: unknown) => (value && typeof value === "object" ? value : {}) as Record<string, unknown>
+  const strategies = record(merged?.render_strategies) as RenderStrategyMap
+  const bySection = record(merged?.section_render_strategies)
+  const activities = merged?.generate_activities !== false
+  const byDefault = strategies[String(merged?.default_render_strategy ?? "")]
+  return sectionTypes.some((type) => {
+    const own = activities || !type.startsWith("activity_") ? strategies[String(bySection[type] ?? "")] : undefined
+    const renderType = (own ?? byDefault)?.render_type ?? "llm"
+    return renderType !== "template" && renderType !== "fixed_layout"
+  })
+}
+
 export function normalizeDefaultRenderStrategy(
   requested: string | null | undefined,
   strategies: RenderStrategyMap

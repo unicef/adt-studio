@@ -5,12 +5,13 @@ import { api, type PageSummarySection } from "@/api/client"
 import { GenerateActivityDialog, type ActivityGenMode } from "@/components/pipeline/stages/storyboard/components/GenerateActivityDialog"
 import { useApiKey, useBookAgentAvailability } from "@/hooks/use-api-key"
 import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
-import { useIsFixedLayout } from "@/hooks/use-fixed-layout"
+import { useActiveConfig } from "@/hooks/use-debug"
+import { isFixedLayoutConfig, pageIsBuiltByAI } from "@/lib/render-strategy"
 import type { PageRebuild } from "@/components/app/screens/pipeline/runs/usePageRebuild"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { scrollBehavior } from "@/lib/utils"
 import { useCanvasEditing } from "../editing/CanvasEditing"
-import { currentSectionIndex, isCustomActivity, withPendingPrune } from "../editing/sectioningDraft"
+import { currentSectionIndex, hasCustomActivity, withPendingPrune } from "../editing/sectioningDraft"
 import { createdSectionIndexOf, finishedTasks, isGenerating, staleTaskIds } from "./generateActivity"
 import { RebuildPageDialog } from "./RebuildPageDialog"
 
@@ -82,7 +83,7 @@ export function StoryboardToolsProvider({
   const [htmlHeight, setHtmlHeight] = useState(defaultHtmlHeight)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [toRebuild, setToRebuild] = useState<{ pageId: string; pageNumber: number } | null>(null)
-  const fixedLayout = useIsFixedLayout(label)
+  const { data: config } = useActiveConfig(label)
   const [banner, setBanner] = useState<CompletionBanner | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [highlighted, setHighlighted] = useState<number | null>(null)
@@ -107,7 +108,7 @@ export function StoryboardToolsProvider({
   else if (generating) rebuildBlocked = t`Wait for the activity to finish generating`
   else if (editing.dirty || editing.saving) rebuildBlocked = t`Save or discard your changes first`
   // The renderer builds from the sections, which don't hold a custom activity's script (develop's guard).
-  else if (page.sections.some((section) => isCustomActivity(section.sectionType))) rebuildBlocked = t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
+  else if (hasCustomActivity(page)) rebuildBlocked = t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
 
   const announced = useRef<Set<string> | null>(null)
   useEffect(() => {
@@ -216,7 +217,7 @@ export function StoryboardToolsProvider({
       {toRebuild && toRebuild.pageId === pageId && (
         <RebuildPageDialog
           pageNumber={toRebuild.pageNumber}
-          takesInstruction={!fixedLayout}
+          takesInstruction={!isFixedLayoutConfig(config?.merged) && pageIsBuiltByAI(config?.merged, sections.filter((section) => !section.isPruned).map((section) => section.sectionType))}
           blocked={rebuildBlocked}
           onRebuild={(instruction) => {
             setToRebuild(null)

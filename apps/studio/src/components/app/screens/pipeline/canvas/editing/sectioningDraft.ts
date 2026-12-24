@@ -57,6 +57,11 @@ export function isCustomActivity(sectionType: string | undefined): boolean {
   return sectionType?.startsWith("activity_custom") ?? false
 }
 
+/** A rebuild makes the page from its sections, which don't hold a custom activity's script (develop's guard). */
+export function hasCustomActivity(page: { sections: readonly { sectionType?: string }[] }): boolean {
+  return page.sections.some((section) => isCustomActivity(section.sectionType))
+}
+
 export interface RerenderPlan {
   rerender: number[]
   renderingInSync: boolean

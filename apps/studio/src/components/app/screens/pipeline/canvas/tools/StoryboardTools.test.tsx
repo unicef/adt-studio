@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 
-const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, fixed: false }))
+const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, renderType: "llm" }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: () => "" }))
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -15,14 +15,14 @@ vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQue
 vi.mock("../editing/CanvasEditing", () => ({ useCanvasEditing: () => state.editing }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({}), useBookAgentAvailability: () => true }))
 vi.mock("@/hooks/use-book-tasks", () => ({ useBookTasks: () => ({ tasks: [] }), bookTasksKey: () => [] }))
-vi.mock("@/hooks/use-fixed-layout", () => ({ useIsFixedLayout: () => state.fixed }))
+vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({ data: { merged: { default_render_strategy: "own", render_strategies: { own: { render_type: state.renderType } } } } }) }))
 vi.mock("@/components/pipeline/stages/storyboard/components/GenerateActivityDialog", () => ({ GenerateActivityDialog: () => null }))
 const { StoryboardToolsProvider } = await import("./StoryboardToolsContext")
 const { StoryboardTools } = await import("./StoryboardTools")
 
 beforeEach(() => {
   state.editing = { dirty: false, saving: false, sectionHtml: () => "<p/>", focusSection: () => {} }
-  state.fixed = false
+  state.renderType = "llm"
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
 })
 afterEach(cleanup)
@@ -57,8 +57,8 @@ it("rebuilds the page with an optional instruction", () => {
   expect(screen.queryByRole("dialog")).toBeNull()
 })
 
-it("asks for no instruction on a fixed-layout book, where the server refuses one", () => {
-  state.fixed = true
+it.each(["fixed_layout", "template"])("asks for no instruction where it would do nothing: %s", (renderType) => {
+  state.renderType = renderType
   const rebuild = open()
   fireEvent.click(item())
   expect(screen.queryByRole("textbox")).toBeNull()
