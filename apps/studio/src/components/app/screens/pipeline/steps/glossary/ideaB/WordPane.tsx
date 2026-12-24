@@ -176,11 +176,9 @@ export function WordPane(props: WordPaneProps) {
       <div className="pt-3">
         <WhereItAppears found={props.found} loading={props.textsLoading} sentence={props.found.places.at(props.place)?.sentence ?? null} onPlace={props.onPlace} />
       </div>
-      {props.videos.length > 0 && (
-        <div className="pt-3">
-          <GlossarySignVideo plain label={label} textId={props.textId} video={props.video} videos={props.videos} muted={hidden} blockedReason={props.videoBlockedReason} />
-        </div>
-      )}
+      <div className="pt-3">
+        <GlossarySignVideo plain label={label} textId={props.textId} video={props.video} videos={props.videos} muted={hidden} blockedReason={props.videoBlockedReason} />
+      </div>
       {pickPicture && (
         <GlossaryImagePickerDialog
           bookLabel={label}
