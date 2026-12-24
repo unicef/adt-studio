@@ -9243,6 +9243,9 @@ msgstr "Empty section"
 msgid "Empty section — add a container below to start"
 msgstr "Empty section — add a container below to start"
 
+msgid "Empty: it makes no page in the book"
+msgstr "Empty: it makes no page in the book"
+
 msgid "en"
 msgstr "en"
 

@@ -102,6 +102,12 @@ export function countsOf(section: PartSection) {
   }
 }
 
+/** Whether Storyboard makes a page of it, as the server decides (`packages/pipeline/src/renderable-content.ts`): an emptied part, or one with only left-out blocks, is skipped. */
+export function makesPage(section: PartSection): boolean {
+  const included = (node: ContentNode): boolean => !node.isPruned && (!!node.role || (!!node.structure && !!node.children?.some(included)))
+  return !section.isPruned && section.nodes.some(included)
+}
+
 const hasPicture = (block: PartBlock) => block.pictures.length > 0 || block.kind === "picture" || block.kind === "picture-text"
 
 /**

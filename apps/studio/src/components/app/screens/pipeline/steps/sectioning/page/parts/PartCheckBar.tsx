@@ -48,8 +48,9 @@ export function PartCheckBar({ data, nav, pageName, short = false, keys = false,
         {t`Try again`}
       </Button>
     ) : null
-  } else if (data.edits.pendingOp) {
-    // A question is open (what a save costs): nothing saves until it is answered, so nothing spins (SF09).
+  } else if (data.edits.pendingOp || (data.edits.conflict && !data.edits.saving)) {
+    // A question is open (what a save costs, or whose change to keep): nothing saves until it is answered, so nothing
+    // spins (SF09).
     state = "waiting"
     title = t`Waiting for you`
     sub = t`Nothing is saved until you answer.`

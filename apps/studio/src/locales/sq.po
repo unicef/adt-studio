@@ -9245,6 +9245,9 @@ msgstr "Seksion bosh"
 msgid "Empty section — add a container below to start"
 msgstr "Seksion bosh — shtoni një kontejner më poshtë për të filluar"
 
+msgid "Empty: it makes no page in the book"
+msgstr "Bosh: nuk krijon faqe në libër"
+
 msgid "en"
 msgstr "en"
 

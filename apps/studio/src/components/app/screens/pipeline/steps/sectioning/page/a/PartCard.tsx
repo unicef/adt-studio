@@ -79,6 +79,7 @@ export const PartCard = memo(function PartCard({
   const [over, setOver] = useState(false)
   const landing = over ? dropEdge : null
   const textBlocks = part.blocks.filter((block) => block.pictures.length === 0).length
+  const empty = !out && !part.bookPage
   return (
     <article
       data-part-card={part.index}
@@ -127,13 +128,13 @@ export const PartCard = memo(function PartCard({
         <PartMoreMenu label={t`More for part ${part.index + 1}`} items={menu} size="sm" width="w-60" />
       </div>
       <div className="flex h-[18px] min-w-0 items-center gap-2 pl-0.5 text-[11.5px] text-muted-foreground">
-        <span className="min-w-0 truncate">{words.contents(part.lines, part.pictures)}</span>
-        <span className={cn("ml-auto flex shrink-0 items-center gap-1", !out && "font-medium text-foreground/80")}>
+        <span className="min-w-0 truncate">{empty ? t`Empty: it makes no page in the book` : words.contents(part.lines, part.pictures)}</span>
+        {!empty && <span className={cn("ml-auto flex shrink-0 items-center gap-1", !out && "font-medium text-foreground/80")}>
           <ArrowRight className="size-3" aria-hidden />
           {part.bookPage ? words.storyboardPage(part.bookPage) : words.notInBook}
-        </span>
+        </span>}
       </div>
-      {open ? (
+      {part.blocks.length === 0 ? null : open ? (
         <BlockList
           label={label}
           part={part}

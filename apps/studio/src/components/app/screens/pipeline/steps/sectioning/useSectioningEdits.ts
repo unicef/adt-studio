@@ -830,21 +830,24 @@ export function useSectioningEdits(
     [lastSnapshot, captureEditBase],
   )
 
+  const unsaved = !!failedPending || !!latestPending
   useFloatingSave({
     id: `sectioning:${pageId}`,
     stage: "sectioning",
-    resetStages: downstreamAffected,
-    // Page view: its own check bar shows the save state; only waiting changes (mode "apply") guard leaving.
-    dirty: autoSave ? drafting && dirty : dirty,
+    resetStages: unsaved ? undefined : downstreamAffected,
+    // Page view: its own check bar shows the save state; waiting changes (mode "apply") and a change that was not
+    // saved (failed, or somebody else's save came first) guard leaving.
+    dirty: autoSave ? (drafting && dirty) || unsaved : dirty,
     bar: autoSave ? false : undefined,
     saving,
-    label: pendingLabel,
-    labelKey: pendingLabelKey,
-    onSave: requestSave,
+    label: unsaved ? undefined : pendingLabel,
+    labelKey: unsaved ? undefined : pendingLabelKey,
+    // A change that was not saved is answered on the page (Try again, or which side to keep): only Stay or Discard here.
+    onSave: unsaved ? undefined : requestSave,
     // Awaited by the unsaved-changes guard's "Save & leave" — already a
     // deliberate confirmation, so it saves directly without a second dialog.
-    onSaveStay: performSave,
-    onDiscard: handleDiscard,
+    onSaveStay: unsaved ? undefined : performSave,
+    onDiscard: unsaved ? dismissError : handleDiscard,
     saveDisabledReason: structuralBusy
       ? t`Please wait for the current operation to finish`
       : undefined,

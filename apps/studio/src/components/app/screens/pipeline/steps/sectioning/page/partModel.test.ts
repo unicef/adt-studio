@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ContentNode } from "@/api/client"
-import { blocksOf, likelySeam, suggestedFix, type PartSection } from "./partModel"
+import { blocksOf, likelySeam, makesPage, suggestedFix, type PartSection } from "./partModel"
 
 const text = (nodeId: string, value: string, role = "text"): ContentNode => ({ nodeId, role, text: value, isPruned: false }) as ContentNode
 const group = (nodeId: string, children: ContentNode[], structure = "group"): ContentNode => ({ nodeId, structure, children, isPruned: false }) as ContentNode
@@ -41,5 +41,15 @@ describe("suggestedFix", () => {
   it("names a picture-only half", () => {
     const picture: PartSection = { ...spread, nodes: [text("q1", "Words"), group("q2", [{ nodeId: "im3", role: "image", isPruned: false } as ContentNode], "image_group")] }
     expect(suggestedFix([part(picture)], () => false)).toMatchObject({ half: "picture", kind: "images_only" })
+  })
+})
+
+describe("makesPage", () => {
+  const text = { nodeId: "a", role: "text", text: "Hi", isPruned: false }
+  const part = (nodes: object[], isPruned = false) => ({ sectionId: "s", sectionType: "text_only", isPruned, nodes }) as unknown as Parameters<typeof makesPage>[0]
+  it("skips a part that is empty, left out, or holds only left-out blocks", () => {
+    expect(makesPage(part([text]))).toBe(true)
+    expect(makesPage(part([{ nodeId: "g", structure: "list", isPruned: false, children: [text] }]))).toBe(true)
+    expect([part([]), part([text], true), part([{ ...text, isPruned: true }]), part([{ nodeId: "g", structure: "list", isPruned: false, children: [{ ...text, isPruned: true }] }])].map(makesPage)).toEqual([false, false, false, false])
   })
 })

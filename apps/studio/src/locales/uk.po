@@ -9244,6 +9244,9 @@ msgstr "Порожня секція"
 msgid "Empty section — add a container below to start"
 msgstr "Порожня секція — щоб почати, додайте контейнер нижче"
 
+msgid "Empty: it makes no page in the book"
+msgstr "Порожня: не створює сторінки в книзі"
+
 msgid "en"
 msgstr "en"
 

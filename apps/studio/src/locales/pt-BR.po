@@ -9243,6 +9243,9 @@ msgstr "Seção vazia"
 msgid "Empty section — add a container below to start"
 msgstr "Seção vazia — adicione um contêiner abaixo para começar"
 
+msgid "Empty: it makes no page in the book"
+msgstr "Vazia: não cria página no livro"
+
 msgid "en"
 msgstr "en"
 

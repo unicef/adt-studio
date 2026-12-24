@@ -7,7 +7,8 @@ import type { PageDetail } from "@/api/client"
 
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ i18n: { locale: "en" }, t: (strings: TemplateStringsArray) => strings.join("") }), Trans: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: () => "" }))
-vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSave: () => {}, PendingChip: () => null }))
+const leave = vi.hoisted(() => ({ entry: null as unknown }))
+vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSave: (entry: unknown) => { leave.entry = entry }, PendingChip: () => null }))
 vi.mock("@/hooks/use-downstream-with-output", () => ({ useDownstreamWithOutput: () => [] }))
 
 const { api, ApiError } = await import("@/api/client")
@@ -138,4 +139,39 @@ it("says nothing when the other person already made the same change", async () =
   await waitFor(() => expect(vi.mocked(api.updateSectioning)).toHaveBeenCalled())
   await waitFor(() => expect([result.current.dirty, result.current.saving]).toEqual([false, false]))
   expect([result.current.saveError, result.current.conflict, result.current.mergedSections[0].sectionType]).toEqual([null, null, "cover"])
+})
+
+const guard = () => leave.entry as { dirty: boolean; onSave?: unknown; onSaveStay?: unknown; onDiscard: () => void }
+
+it("asks before leaving while a conflict waits, and only offers to discard it", async () => {
+  book = pageAt(5, [section("s1", "credits"), section("s2", "text")])
+  const { result } = setup()
+  expect(guard().dirty).toBe(false)
+  act(() => result.current.changeSection(section("s1", "cover") as never, { now: true }))
+  await waitFor(() => expect(result.current.conflict).not.toBeNull())
+  expect([guard().dirty, guard().onSave, guard().onSaveStay]).toEqual([true, undefined, undefined])
+  act(() => guard().onDiscard())
+  expect([guard().dirty, result.current.conflict, result.current.saveError]).toEqual([false, null, null])
+  expect(inBook()).toEqual(["credits", "text"])
+})
+
+it("asks before leaving with a change that was not saved, until it is", async () => {
+  book = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  const { result } = setup()
+  vi.mocked(api.updateSectioning).mockRejectedValueOnce(new TypeError("Failed to fetch"))
+  act(() => result.current.changeSection(section("s1", "cover") as never, { now: true }))
+  await waitFor(() => expect(result.current.canRetry).toBe(true))
+  expect(guard().dirty).toBe(true)
+  act(() => result.current.saveNow())
+  await waitFor(() => expect(inBook()).toEqual(["cover", "text"]))
+  await waitFor(() => expect(guard().dirty).toBe(false))
+})
+
+it("does not ask about a refused split: nothing is waiting", async () => {
+  book = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  vi.spyOn(api, "splitSection").mockRejectedValue(new ApiError("Content changed.", 409))
+  const { result } = setup()
+  act(() => result.current.splitNow(0, { beforeNodeIndex: 1 }))
+  await waitFor(() => expect(result.current.structuralFailure).not.toBeNull())
+  expect(guard().dirty).toBe(false)
 })

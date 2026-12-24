@@ -9,7 +9,7 @@ import { useEditableActivities } from "@/hooks/use-editable-activities"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { useSectioningEdits, type SectioningEdits } from "../useSectioningEdits"
 import type { CheckNav } from "../../shared/page-view/checkNav"
-import { blocksOf, countsOf, likelySeam, suggestedFix, type PartBlock, type SuggestedFix } from "./partModel"
+import { blocksOf, countsOf, likelySeam, makesPage, suggestedFix, type PartBlock, type SuggestedFix } from "./partModel"
 import { moveBetweenSections } from "@/components/pipeline/stages/sectioning/move-between-sections"
 import { consequencesOf } from "./saveModel"
 import { usePartWords } from "./partWords"
@@ -115,7 +115,7 @@ export function usePartsPage({
         pictures: counts.pictures,
         pictureIds: counts.pictureIds,
         first: counts.first,
-        bookPage: section.isPruned ? null : ++inBook,
+        bookPage: makesPage(section) ? ++inBook : null,
         seam: likelySeam(section),
       }
     })

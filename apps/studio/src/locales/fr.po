@@ -9245,6 +9245,9 @@ msgstr "Section vide"
 msgid "Empty section — add a container below to start"
 msgstr "Section vide — ajouter un conteneur ci-dessous pour commencer"
 
+msgid "Empty: it makes no page in the book"
+msgstr "Vide : elle ne crée aucune page dans le livre"
+
 msgid "en"
 msgstr "en"
 

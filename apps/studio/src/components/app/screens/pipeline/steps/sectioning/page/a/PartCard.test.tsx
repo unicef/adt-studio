@@ -70,3 +70,9 @@ it("drags a block, and takes one dropped from another part", () => {
   fireEvent.drop(card(), { dataTransfer })
   expect([onDropBlock.mock.calls.length, card().getAttribute("data-drop")]).toEqual([1, null])
 })
+
+it("says an emptied part makes no page, instead of counting its blocks", () => {
+  const { container } = render(<PartCard {...props({ part: { ...props({}).part, blocks: [], lines: 0, first: "", bookPage: null } })} />)
+  expect(screen.getByText("Empty: it makes no page in the book")).toBeTruthy()
+  expect(container.textContent).not.toMatch(/0 blocks|Not in the book/)
+})
