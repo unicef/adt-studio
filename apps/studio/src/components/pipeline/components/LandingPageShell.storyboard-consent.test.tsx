@@ -3,7 +3,7 @@ import React from "react"
 import { afterEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import type { StoryboardPageProtection, StoryboardProtectionSnapshot } from "@adt/types"
+import { StoryboardProtectionSnapshot as SnapshotSchema, type StoryboardPageProtection, type StoryboardProtectionSnapshot } from "@adt/types"
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>, useLingui: () => ({ t: (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, x, i) => a + x + (v[i] ?? ""), ""), i18n: { _: (d: { id: string }) => d.id } }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s.join("") }) }))
 vi.mock("@lingui/core", () => ({ i18n: { _: (d: { id: string }) => d.id } }))
@@ -181,4 +181,23 @@ it("does not borrow current Storyboard authority for a landing run that starts a
   expect(calls.slice(start).some(call => call.path.includes("storyboardProtection=true"))).toBe(false)
   expect(prepareCalls(calls)).toEqual([])
   expect(runCalls(calls)[0].body?.storyboardConsent).toBeUndefined()
+})
+
+it("opens and submits full-window layout-switch consent for an all-AI book without protected groups", async () => {
+  const pages = [3, 7, 9].map(id => page(id, "ai"))
+  const initial: StoryboardProtectionSnapshot = { ...snapshot(3), pages, targetLayout: "fixed", layoutSwitch: true,
+    workProjection: { work: pages.map(page => ({ pageId: page.pageId })), manual: [], unknown: [], workCount: 3, replacementWork: { manual: [], unknown: [] } } }
+  expect(SnapshotSchema.parse(initial)).toEqual(initial)
+  expect(initial.pages.every(page => page.classification === "ai" && page.exists)).toBe(true)
+  const { calls } = setup(initial)
+  const dialog = await open()
+  expect(within(dialog).queryByRole("checkbox")).toBeNull()
+  expect(within(dialog).getByText(/Switching layout rebuilds every page/)).toBeTruthy()
+  expect(prepareCalls(calls)).toEqual([]); expect(runCalls(calls)).toEqual([])
+  fireEvent.click(within(dialog).getByRole("button", { name: "Re-run" }))
+  await waitFor(() => expect(runCalls(calls)).toHaveLength(1))
+  const original = { action: "layout-switch", inputReceipt: initial.inputReceipt, configurationReceipt: initial.configurationReceipt, pages, sectionIds: [] }
+  expect(prepareCalls(calls)).toHaveLength(1)
+  expect(prepareCalls(calls)[0].body).toEqual({ intent: { kind: "stage", priorConsent: original } })
+  expect(runCalls(calls)[0].body).toEqual({ fromStage: "storyboard", toStage: "storyboard", storyboardConsent: { ...original, contextClosures: [{ definition: "storyboard-context-closure-v1", pageId: "p7", requestDigest: "f".repeat(64), closureDigest: "0".repeat(64) }] } })
 })
