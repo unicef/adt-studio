@@ -17654,6 +17654,9 @@ msgstr "Faqja {heroLast}"
 msgid "Page {heroPage} is read · {0, plural, one {# picture} other {# pictures}} · {1, plural, one {# word} other {# words}}"
 msgstr "Faqja {heroPage} u lexua · {0, plural, one {# figurë} other {# figura}} · {1, plural, one {# fjalë} other {# fjalë}}"
 
+msgid "Page {kept} has changes that couldn't be saved. Open it to save or discard them first."
+msgstr "Faqja {kept} ka ndryshime që nuk u ruajtën dot. Hapeni fillimisht për t'i ruajtur ose hedhur poshtë."
+
 msgid "Page {missing} has no images here."
 msgstr "Faqja {missing} nuk ka imazhe këtu."
 

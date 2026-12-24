@@ -19,6 +19,8 @@ export interface MergeTarget {
   /** Set when the other section is on the page beside this one. */
   page?: PipelinePage
   section: PageSummarySection
+  /** Why it can't be joined now, though this page is free. */
+  blocked?: string
 }
 
 export interface SectionQuestion {
@@ -74,7 +76,7 @@ export function useSectionActions({
 }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
-  const { holdForRestore, focusSection } = useCanvasEditing()
+  const { holdForRestore, focusSection, keptPages } = useCanvasEditing()
   const describeFailure = useAiFailure()
   const canRender = useBookStructuredTextAvailability(label)
   const pageId = page?.pageId ?? ""
@@ -83,7 +85,15 @@ export function useSectionActions({
   const [asking, setAsking] = useState<(SectionQuestion & { pageId: string }) | null>(null)
   const shown = useRef(pageId)
   shown.current = pageId
-  const mergeTargets = useMemo(() => mergeTargetsOf(pages, page, current), [pages, page, current])
+  const mergeTargets = useMemo(
+    () =>
+      mergeTargetsOf(pages, page, current).map((target) => {
+        // The merge writes a new version of the other page too: what it keeps could then never be saved.
+        const kept = keptPages.find((each) => each.pageId === target.page?.pageId)?.pageNumber
+        return kept === undefined ? target : { ...target, blocked: t`Page ${kept} has changes that couldn't be saved. Open it to save or discard them first.` }
+      }),
+    [pages, page, current, keptPages, t],
+  )
 
   /** `act` writes and says which section to stand on. The page can't be edited until it is read again. */
   const run = useCallback(

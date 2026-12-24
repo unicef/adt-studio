@@ -35,7 +35,7 @@ const { StoryboardToolsProvider } = await import("./StoryboardToolsContext")
 const { StoryboardTools } = await import("./StoryboardTools")
 
 beforeEach(() => {
-  state.editing = { dirty: false, saving: false, sectionHtml: () => "<p/>", focusSection: vi.fn(), holdForRestore: vi.fn(() => true) }
+  state.editing = { keptPages: [], dirty: false, saving: false, sectionHtml: () => "<p/>", focusSection: vi.fn(), holdForRestore: vi.fn(() => true) }
   state.renderType = "llm"
   state.canRender = true
   for (const key of Object.keys(state.api)) delete state.api[key]
@@ -123,6 +123,22 @@ it("at the edge of the page, joins the page beside it and rebuilds both", async 
   fireEvent.click(screen.getByRole("button", { name: "Merge sections" }))
   await waitFor(() => expect(rebuild).toHaveBeenCalledWith(["pg002", "pg003"]))
   expect(state.api.mergeSectionCrossPage).toHaveBeenCalledWith("book", "pg002", 0, "next", 7)
+})
+
+it("doesn't join a page that keeps changes that couldn't be saved, and says why", () => {
+  state.editing.keptPages = [{ pageId: "pg003", pageNumber: 3 }]
+  const next = { pageId: "pg003", pageNumber: 3, hasRendering: true, sections: [part(0)] } as unknown as PipelinePage
+  open({ sections: [part(0), part(1)] }, null, [next])
+  expect(screen.getByRole("menuitem", { name: "Merge with next" }).getAttribute("aria-disabled")).toBeNull()
+  cleanup()
+  open({ sections: [part(0)] }, null, [next])
+  const merge = screen.getByRole("menuitem", { name: /Merge with first section of page 3/ })
+  expect(merge.getAttribute("aria-disabled")).toBe("true")
+  expect(merge.textContent).toContain("Page 3 has changes that couldn't be saved. Open it to save or discard them first.")
+  fireEvent.click(merge)
+  expect(screen.queryByRole("dialog")).toBeNull()
+  // This page's own actions go on.
+  expect(screen.getByRole("menuitem", { name: "Duplicate" }).getAttribute("aria-disabled")).toBeNull()
 })
 
 it("says when joined content leaves the book, comes back, or leaves its page empty", () => {

@@ -112,7 +112,7 @@ function useTools() {
           ? t`Merge with last section of page ${otherPage}`
           : t`Merge with first section of page ${otherPage}`,
       detail: target.page ? t`Both pages are rebuilt` : null,
-      blocked: shared,
+      blocked: shared ?? target.blocked ?? null,
       run: () => tools.askMerge(target),
     }
   })

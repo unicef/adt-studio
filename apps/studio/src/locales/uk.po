@@ -17653,6 +17653,9 @@ msgstr "Сторінка {heroLast}"
 msgid "Page {heroPage} is read · {0, plural, one {# picture} other {# pictures}} · {1, plural, one {# word} other {# words}}"
 msgstr "Сторінку {heroPage} прочитано · {0, plural, one {# зображення} few {# зображення} many {# зображень} other {# зображення}} · {1, plural, one {# слово} few {# слова} many {# слів} other {# слова}}"
 
+msgid "Page {kept} has changes that couldn't be saved. Open it to save or discard them first."
+msgstr "На сторінці {kept} є зміни, які не вдалося зберегти. Спершу відкрийте її, щоб зберегти або відхилити їх."
+
 msgid "Page {missing} has no images here."
 msgstr "На сторінці {missing} тут немає зображень."
 

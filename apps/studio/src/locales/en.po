@@ -17652,6 +17652,9 @@ msgstr "Page {heroLast}"
 msgid "Page {heroPage} is read · {0, plural, one {# picture} other {# pictures}} · {1, plural, one {# word} other {# words}}"
 msgstr "Page {heroPage} is read · {0, plural, one {# picture} other {# pictures}} · {1, plural, one {# word} other {# words}}"
 
+msgid "Page {kept} has changes that couldn't be saved. Open it to save or discard them first."
+msgstr "Page {kept} has changes that couldn't be saved. Open it to save or discard them first."
+
 msgid "Page {missing} has no images here."
 msgstr "Page {missing} has no images here."
 
