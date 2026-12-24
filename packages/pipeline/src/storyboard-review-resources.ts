@@ -19,10 +19,20 @@
  * the stylesheet names with `@source`. Tailwind's implicit scan of the base
  * directory is switched off for these builds (`source(none)`), so nothing
  * outside the declaration can contribute a class. What cannot be declared
- * exactly — a JavaScript plugin or an import
- * form this module does not resolve the way the compiler does — is a gap: the
- * descriptor has no digest, and nothing is prepared or reused. There is no
- * fallback to reading the live directory.
+ * exactly — an import form this module does not resolve the way the compiler
+ * does — is a gap: the descriptor has no digest, and nothing is prepared or
+ * reused. There is no fallback to reading the live directory.
+ *
+ * Both readers take the process's `ReviewApplicationContext`
+ * (`review-application-context.ts`) explicitly. It was created for one review
+ * source and classified that source's stylesheet once, at startup; neither
+ * reader classifies or compiles to observe. Application code the stylesheet
+ * names (`@plugin`, `@config`) is not a held resource: under a context that
+ * classified the stylesheet as custom it is run from where it is installed,
+ * and under any other context it is a gap. Whether reviews made this way may
+ * be reused is the descriptor's `reviewReuse`, which is independent of
+ * `complete` and `digest`: those still mean only that every required byte was
+ * captured and is consistent.
  *
  * The legacy preview path (`buildPreviewTailwindCss`) is not touched by any
  * of this and keeps scanning the web assets directory.
@@ -33,15 +43,14 @@ import {
   REVIEW_READ_BUDGET_CEILING,
   STORYBOARD_REVIEW_SCOPE_DEFINITION,
   ReviewDescriptor,
+  ReviewReadBudget,
   ReviewResourceSource,
   SCREENSHOT_RESOURCE_EVIDENCE_DEFINITION,
   ScreenshotResourceEvidence,
   type AppConfig,
 } from "@adt/types"
 import {
-  DEFAULT_TAILWIND_INPUT_CSS,
   appendTypographyCss,
-  compileTailwindCss,
   previewSourceDirectives,
 } from "./tailwind.js"
 import {
@@ -52,9 +61,16 @@ import {
 } from "./screenshot-resources.js"
 
 import { deepFreeze, projectReviewDescriptor } from "./review-resource-facts.js"
-import { ReviewResourceCollection, itemKey, isInside, realpathOrNull, type Rewrite, type SnapshotLayout } from "./review-resource-collection.js"
-export { defaultReviewResourceSource, readStoryboardReviewDescriptor } from "./review-resource-collection.js"
+import { boundApplication, normalizeBudget, ReviewResourceCollection, itemKey, isInside, realpathOrNull, type Rewrite, type SnapshotLayout } from "./review-resource-collection.js"
+export { createReviewApplicationContext, defaultReviewResourceSource } from "./review-resource-collection.js"
 export { projectReviewDescriptor, scanStylesheetDirectives, type ReviewResourceFacts } from "./review-resource-facts.js"
+
+import {
+  ReviewApplicationContextError,
+  boundReviewSource,
+  type ReviewApplicationContext,
+  type ReviewApplicationInternals,
+} from "./review-application-context.js"
 
 export interface PreparedReviewResources {
   /** Computed from the bytes the handle holds, never copied from a caller. */
@@ -104,6 +120,38 @@ function applyRewrites(css: string, rewrites: readonly Rewrite[], layout: Snapsh
   }
   return out
 }
+
+/* -------------------------------------------------------------- describe */
+
+/**
+ * Evidence of the review resources as they are now. Synchronous and bounded:
+ * each declared file is read once and hashed, and the bytes are not kept. No
+ * compiler, browser or provider runs, nothing is written, and no directory is
+ * listed except the runtime source tree and directories the stylesheet itself
+ * names with `@source`.
+ *
+ * A budget above `REVIEW_READ_BUDGET_CEILING` is treated as the ceiling.
+ *
+ * `applicationContext` is the process's context and has to be the one created
+ * for `source`; anything else throws `ReviewApplicationContextError`. The
+ * stylesheet is not classified here: the descriptor carries the context's
+ * reuse capability as `reviewReuse`.
+ */
+export function readStoryboardReviewDescriptor(
+  source: ReviewResourceSource,
+  budget: ReviewReadBudget,
+  applicationContext: ReviewApplicationContext,
+): ReviewDescriptor {
+  const bound = boundReviewSource(applicationContext, source)
+  const collection = new ReviewResourceCollection(bound.source, normalizeBudget(budget), false, boundApplication(bound))
+  const descriptor = projectReviewDescriptor(collection.facts())
+  descriptorContexts.set(descriptor, applicationContext)
+  return descriptor
+}
+
+/** The context each descriptor of this process was read under, by object
+ * identity. Serialized/projected evidence is not authority to prepare or validate. */
+const descriptorContexts = new WeakMap<object, ReviewApplicationContext>()
 
 /** What only an implicit scan of the base directory can find. An empty base
  * directory would prove nothing: the compiler does not report scanning it. */
@@ -159,13 +207,35 @@ class HeldReviewResources {
   readonly layout: SnapshotLayout
   readonly copies: FrozenCopy[] = []
   readonly entryCss: string
-  readonly bundleMapPath: string
   readonly bundlePath: string
+  readonly bundleMapPath: string
   readonly scansContent: boolean
   readonly requiredSources: string[]
+  /** Application code the stylesheet names, where it really is. Not held. */
+  readonly applicationCode: ReadonlySet<string>
+  /** Live roots of application-declared sources this handle holds copies of. */
+  readonly replacedSourceDirs: ReadonlySet<string>
   released = false
 
-  constructor(collection: ReviewResourceCollection, readonly contentStagingDir: string) {
+  constructor(
+    collection: ReviewResourceCollection,
+    readonly contentStagingDir: string,
+    private readonly application: ReviewApplicationInternals,
+  ) {
+    this.applicationCode = new Set([...collection.applicationCode].map(file => {
+      try {
+        return realpathOrNull(file) ?? file
+      } catch {
+        return file
+      }
+    }))
+    this.replacedSourceDirs = new Set([...collection.replacedSourceTargets].map(location => {
+      try {
+        return realpathOrNull(location) ?? location
+      } catch {
+        return location
+      }
+    }))
     this.layout = createSnapshotLayout(contentStagingDir)
     const layout = this.layout
     this.scansContent = collection.scansContent
@@ -312,7 +382,9 @@ class HeldReviewResources {
     try {
       fs.writeFileSync(staged, content)
       const directives = previewSourceDirectives(staged, layout.runtimeDir, this.bundlePath, this.bundleMapPath)
-      const result = await compileTailwindCss(`${directives}\n${this.entryCss}`, { from, base: layout.baseDir })
+      // The context's compiler capability. Whatever application code it may
+      // run, its inputs here are the held copies and the staged page only.
+      const result = await this.application.compile(`${directives}\n${this.entryCss}`, { from, base: layout.baseDir, heldSourceRoots: [layout.root, stageDir] })
       const problems: string[] = []
       const real = (file: string): string => {
         try {
@@ -343,6 +415,11 @@ class HeldReviewResources {
       }
       for (const file of read) {
         if (file === staged || copies.has(file) || inBase(file)) continue
+        // Application code the stylesheet names is declared, and is the only
+        // file outside the held copies a build may report. Any other file the
+        // compiler reports reading is refused. What application code reads
+        // without the compiler reporting it is not seen here.
+        if (this.applicationCode.has(file)) continue
         // A source named for something absent (no base bundle, no runtime
         // sources) still points at its place in the private directory.
         if (!fs.existsSync(file) && isInside(layout.root, file)) continue
@@ -350,6 +427,11 @@ class HeldReviewResources {
       }
       for (const dir of scannedDirs) {
         if (inBase(dir)) continue
+        // An application-declared source is excluded by the held stylesheet,
+        // which names its copy instead. The compiler still lists the excluded
+        // location as a glob root. Listing is all that is let through: a file
+        // it actually read from there is reported above and refused.
+        if ([...this.replacedSourceDirs].some(replaced => dir === replaced || isInside(replaced, dir))) continue
         if (!(dir === layout.root || isInside(layout.root, dir) || dir === stageDir || isInside(stageDir, dir))) {
           problems.push(`scanned ${path.basename(dir)}, which is not a declared resource`)
         }
@@ -377,6 +459,9 @@ const summarize = (items: readonly string[]): string =>
 
 /** Digest each handle of this module was certified with, by object identity. */
 const certifiedDigests = new WeakMap<object, string>()
+/** The exact context each handle was prepared under. */
+const handleContexts = new WeakMap<object, ReviewApplicationContext>()
+const handleDescriptors = new WeakMap<object, ReviewDescriptor>()
 const heldByHandle = new WeakMap<object, HeldReviewResources>()
 
 class SourceScopedReviewResources implements ScreenshotReviewResources {
@@ -442,15 +527,22 @@ class SourceScopedReviewResources implements ScreenshotReviewResources {
 export async function prepareStoryboardReviewResources(
   source: ReviewResourceSource,
   expected: ReviewDescriptor,
-  options: { contentStagingDir: string; signal?: AbortSignal },
+  options: { contentStagingDir: string; applicationContext: ReviewApplicationContext; signal?: AbortSignal },
 ): Promise<PreparedReviewResources> {
   options.signal?.throwIfAborted()
+  // The pairing is checked before anything is read. A wrong or missing
+  // context is a caller error and says nothing about the resources.
+  const bound = boundReviewSource(options.applicationContext, source)
+  const expectedContext = descriptorContexts.get(expected)
+  if (expectedContext !== options.applicationContext) {
+    throw new ReviewApplicationContextError("foreign-context",
+      "the expected descriptor was read under another review application context")
+  }
   if (!expected.complete || expected.digest === null) {
     throw new ReviewResourcesUnavailableError("expected-incomplete",
       `the expected descriptor is incomplete (${summarize(expected.gaps)})`, expected.gaps)
   }
-  const parsedSource = ReviewResourceSource.parse(source)
-  const collection = new ReviewResourceCollection(parsedSource, { ...REVIEW_READ_BUDGET_CEILING }, true)
+  const collection = new ReviewResourceCollection(bound.source, { ...REVIEW_READ_BUDGET_CEILING }, true, boundApplication(bound))
   const descriptor = projectReviewDescriptor(collection.heldFacts())
   if (!descriptor.complete || descriptor.digest === null) {
     throw new ReviewResourcesUnavailableError("incomplete", summarize(descriptor.gaps), descriptor.gaps)
@@ -482,7 +574,15 @@ export async function prepareStoryboardReviewResources(
   })) {
     throw new ReviewResourcesUnavailableError("incomplete", "book-local staging overlaps a declared source tree")
   }
-  const held = new HeldReviewResources(collection, staging)
+  // Application code is run where it is installed. It may not be something
+  // inside the book's staging area, where only held book inputs belong.
+  if ([...collection.applicationCode].some(file => {
+    const at = canonicalLocation(file)
+    return [snapshotParent, staging].some(location => at === location || isInside(location, at))
+  })) {
+    throw new ReviewResourcesUnavailableError("incomplete", "the stylesheet names application code inside book-local staging")
+  }
+  const held = new HeldReviewResources(collection, staging, bound.internals)
   try {
     let probe: { css: string; problems: string[] }
     try {
@@ -519,6 +619,9 @@ export async function prepareStoryboardReviewResources(
   registerScreenshotReviewResources(handle)
   certifiedDigests.set(handle, descriptor.digest)
   heldByHandle.set(handle, held)
+  descriptorContexts.set(descriptor, options.applicationContext)
+  handleContexts.set(handle, options.applicationContext)
+  handleDescriptors.set(handle, descriptor)
   return Object.freeze({ descriptor, resources: handle })
 }
 
@@ -555,7 +658,8 @@ export function storyboardReviewEnabled(config: AppConfig): boolean {
  * what a review would be compiled from now? `currentDescriptor` is the
  * caller's fresh bounded descriptor; this function reads nothing itself.
  *
- * Throws `ReviewResourcesUnavailableError` and never repairs: a stale
+ * Throws `ReviewResourcesUnavailableError` for resource failures or
+ * `ReviewApplicationContextError` for invalid authority, and never repairs: a stale
  * preparation is prepared again by the caller, outside the writer.
  */
 export function validatePreparedReviewResources(
@@ -575,11 +679,18 @@ export function validatePreparedReviewResources(
   }
   // The handle's own digest is the authority; the descriptor beside it has to
   // be the one it was certified with.
-  if (prepared.descriptor.digest !== certified) {
+  if (prepared.descriptor !== handleDescriptors.get(prepared.resources) || prepared.descriptor.digest !== certified) {
     throw new ReviewResourcesUnavailableError("changed", "the prepared descriptor is not the one the handle was certified with")
   }
   if (!currentDescriptor) {
     throw new ReviewResourcesUnavailableError("incomplete", "no current descriptor was supplied to validate against")
+  }
+  // The preparation is bound to the exact context it was made under. A
+  // descriptor read under another one does not speak for it, equal or not.
+  const currentContext = descriptorContexts.get(currentDescriptor)
+  if (currentContext !== handleContexts.get(prepared.resources)) {
+    throw new ReviewApplicationContextError("foreign-context",
+      "the current descriptor was read under another review application context than the preparation")
   }
   if (!currentDescriptor.complete || currentDescriptor.digest === null) {
     throw new ReviewResourcesUnavailableError("incomplete",
