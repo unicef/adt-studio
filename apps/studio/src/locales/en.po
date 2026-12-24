@@ -563,8 +563,11 @@ msgstr "{0, plural, one {# term} other {# terms}}"
 msgid "{0, plural, one {# text block} other {# text blocks}}"
 msgstr "{0, plural, one {# text block} other {# text blocks}}"
 
-#. placeholder {0}: book.total
-#. placeholder {0}: page.entries.length
+#. placeholder {0}: listed.size
+msgid "{0, plural, one {# text needs you} other {# texts need you}}"
+msgstr "{0, plural, one {# text needs you} other {# texts need you}}"
+
+#. placeholder {0}: items.length
 #. placeholder {0}: shownRows.length
 msgid "{0, plural, one {# text} other {# texts}}"
 msgstr "{0, plural, one {# text} other {# texts}}"
@@ -1298,6 +1301,9 @@ msgstr "{count, plural, one {# line} other {# lines}}"
 msgid "{count, plural, one {# not translated} other {# not translated}}"
 msgstr "{count, plural, one {# not translated} other {# not translated}}"
 
+msgid "{count, plural, one {# not written} other {# not written}}"
+msgstr "{count, plural, one {# not written} other {# not written}}"
+
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# open comment} other {# open comments}}"
 
@@ -1325,17 +1331,11 @@ msgstr "{count, plural, one {# question} other {# questions}}"
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 
-msgid "{count, plural, one {# text is marked current. Nothing was regenerated.} other {# texts are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# text is marked current. Nothing was regenerated.} other {# texts are marked current. Nothing was regenerated.}}"
-
 msgid "{count, plural, one {# text was translated.} other {# texts were translated.}}"
 msgstr "{count, plural, one {# text was translated.} other {# texts were translated.}}"
 
 msgid "{count, plural, one {# text was written.} other {# texts were written.}}"
 msgstr "{count, plural, one {# text was written.} other {# texts were written.}}"
-
-msgid "{count, plural, one {# text} other {# texts}}"
-msgstr "{count, plural, one {# text} other {# texts}}"
 
 msgid "{count, plural, one {# time} other {# times}}"
 msgstr "{count, plural, one {# time} other {# times}}"
@@ -1381,6 +1381,9 @@ msgstr "{count, plural, one {Making # clip…} other {Making # clips…}}"
 
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
+
+msgid "{count, plural, one {Replace your edit with a new text?} other {Replace your # edits with new texts?}}"
+msgstr "{count, plural, one {Replace your edit with a new text?} other {Replace your # edits with new texts?}}"
 
 msgid "{count, plural, one {Replace your edit with a new translation?} other {Replace your # edits with new translations?}}"
 msgstr "{count, plural, one {Replace your edit with a new translation?} other {Replace your # edits with new translations?}}"
@@ -2284,9 +2287,6 @@ msgstr "{toReview, plural, one {# clip may need attention} other {# clips may ne
 msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
 msgstr "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
 
-msgid "{toReview, plural, one {# text may need attention} other {# texts may need attention}}"
-msgstr "{toReview, plural, one {# text may need attention} other {# texts may need attention}}"
-
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# comment waiting} other {# comments waiting}}"
 
@@ -3069,6 +3069,9 @@ msgstr "A navigable list of chapters and sections, so readers and assistive tech
 
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
+
+msgid "A new text replaces what you wrote."
+msgstr "A new text replaces what you wrote."
 
 msgid "A new translation replaces what you wrote."
 msgstr "A new translation replaces what you wrote."
@@ -7286,9 +7289,6 @@ msgstr "Couldn't use your recording"
 
 msgid "Couldn't write"
 msgstr "Couldn't write"
-
-msgid "Couldn't write this page"
-msgstr "Couldn't write this page"
 
 msgid "Counting occurrences…"
 msgstr "Counting occurrences…"
@@ -15073,6 +15073,9 @@ msgstr "Not used by any layout."
 msgid "Not used by any term"
 msgstr "Not used by any term"
 
+msgid "Not written"
+msgstr "Not written"
+
 msgid "Not written yet"
 msgstr "Not written yet"
 
@@ -16036,6 +16039,9 @@ msgstr "Original"
 
 msgid "Original book"
 msgstr "Original book"
+
+msgid "Original changed"
+msgstr "Original changed"
 
 msgid "Original evidence or record continuity cannot be verified"
 msgstr "Original evidence or record continuity cannot be verified"
@@ -19154,6 +19160,9 @@ msgstr "Replace the audio of {name}"
 
 msgid "Replace these pages and reset their Storyboard"
 msgstr "Replace these pages and reset their Storyboard"
+
+msgid "Replace these texts?"
+msgstr "Replace these texts?"
 
 msgid "Replace this audio file"
 msgstr "Replace this audio file"
@@ -25050,6 +25059,12 @@ msgstr "This replaces the edits below and updates what was made from them, such 
 msgid "This replaces the manually edited or legacy table of contents. Its saved version remains in history."
 msgstr "This replaces the manually edited or legacy table of contents. Its saved version remains in history."
 
+msgid "This replaces the text below and updates what was made from it, such as its audio."
+msgstr "This replaces the text below and updates what was made from it, such as its audio."
+
+msgid "This replaces the texts below and updates what was made from them, such as their audio."
+msgstr "This replaces the texts below and updates what was made from them, such as their audio."
+
 msgid "This restores the default fallback font across every page and clears per-element font overrides and the book-wide font selection. Attached fonts stay in the list. Rollback is available per page from version history."
 msgstr "This restores the default fallback font across every page and clears per-element font overrides and the book-wide font selection. Attached fonts stay in the list. Rollback is available per page from version history."
 
@@ -27194,6 +27209,9 @@ msgstr "Wraps 'Edit this image' requests. The AI receives the original image alo
 msgid "Wraps 'Generate new' requests. Supports user_prompt, style, and image_type variables. Uses Liquid syntax for conditionals."
 msgstr "Wraps 'Generate new' requests. Supports user_prompt, style, and image_type variables. Uses Liquid syntax for conditionals."
 
+msgid "Write"
+msgstr "Write"
+
 msgid "Write {count} again"
 msgstr "Write {count} again"
 
@@ -27284,6 +27302,9 @@ msgstr "Writing simpler text"
 
 msgid "Writing the glossary…"
 msgstr "Writing the glossary…"
+
+msgid "Writing…"
+msgstr "Writing…"
 
 msgid "Written again · {count, plural, one {# quiz} other {# quizzes}}"
 msgstr "Written again · {count, plural, one {# quiz} other {# quizzes}}"
@@ -27641,9 +27662,6 @@ msgstr "Your edits were kept: keep them, or replace them with new audio."
 
 msgid "Your edits were kept: keep them, or replace them with new descriptions."
 msgstr "Your edits were kept: keep them, or replace them with new descriptions."
-
-msgid "Your edits were kept: keep them, or replace them with new texts."
-msgstr "Your edits were kept: keep them, or replace them with new texts."
 
 msgid "Your font has been applied to captions."
 msgstr "Your font has been applied to captions."

@@ -565,8 +565,11 @@ msgstr "{0, plural, one {# terme} other {# termes}}"
 msgid "{0, plural, one {# text block} other {# text blocks}}"
 msgstr "{0, plural, one {# bloc de texte} other {# blocs de texte}}"
 
-#. placeholder {0}: book.total
-#. placeholder {0}: page.entries.length
+#. placeholder {0}: listed.size
+msgid "{0, plural, one {# text needs you} other {# texts need you}}"
+msgstr "{0, plural, one {# texte requiert votre attention} other {# textes requièrent votre attention}}"
+
+#. placeholder {0}: items.length
 #. placeholder {0}: shownRows.length
 msgid "{0, plural, one {# text} other {# texts}}"
 msgstr "{0, plural, one {# texte} other {# textes}}"
@@ -1300,6 +1303,9 @@ msgstr "{count, plural, one {# ligne} other {# lignes}}"
 msgid "{count, plural, one {# not translated} other {# not translated}}"
 msgstr "{count, plural, one {# non traduit} other {# non traduits}}"
 
+msgid "{count, plural, one {# not written} other {# not written}}"
+msgstr "{count, plural, one {# pas encore écrit} other {# pas encore écrits}}"
+
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# commentaire ouvert} other {# commentaires ouverts}}"
 
@@ -1327,17 +1333,11 @@ msgstr "{count, plural, one {# question} other {# questions}}"
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# étape en cours} other {# étapes en cours ou en attente}} — afficher la progression"
 
-msgid "{count, plural, one {# text is marked current. Nothing was regenerated.} other {# texts are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# texte est marqué à jour. Rien n'a été régénéré.} other {# textes sont marqués à jour. Rien n'a été régénéré.}}"
-
 msgid "{count, plural, one {# text was translated.} other {# texts were translated.}}"
 msgstr "{count, plural, one {# texte a été traduit.} other {# textes ont été traduits.}}"
 
 msgid "{count, plural, one {# text was written.} other {# texts were written.}}"
 msgstr "{count, plural, one {# texte a été rédigé.} other {# textes ont été rédigés.}}"
-
-msgid "{count, plural, one {# text} other {# texts}}"
-msgstr "{count, plural, one {# texte} other {# textes}}"
 
 msgid "{count, plural, one {# time} other {# times}}"
 msgstr "{count, plural, one {# fois} other {# fois}}"
@@ -1383,6 +1383,9 @@ msgstr "{count, plural, one {Création de # extrait…} other {Création de # ex
 
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, one {Seule cette page est convertie.} other {Seules ces # pages sont converties.}}"
+
+msgid "{count, plural, one {Replace your edit with a new text?} other {Replace your # edits with new texts?}}"
+msgstr "{count, plural, one {Remplacer votre modification par un nouveau texte ?} other {Remplacer vos # modifications par de nouveaux textes ?}}"
 
 msgid "{count, plural, one {Replace your edit with a new translation?} other {Replace your # edits with new translations?}}"
 msgstr "{count, plural, one {Remplacer votre modification par une nouvelle traduction ?} other {Remplacer vos # modifications par de nouvelles traductions ?}}"
@@ -2286,9 +2289,6 @@ msgstr "{toReview, plural, one {# extrait peut nécessiter votre attention} othe
 msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
 msgstr "{toReview, plural, one {# description peut nécessiter votre attention} other {# descriptions peuvent nécessiter votre attention}}"
 
-msgid "{toReview, plural, one {# text may need attention} other {# texts may need attention}}"
-msgstr "{toReview, plural, one {# texte peut nécessiter votre attention} other {# textes peuvent nécessiter votre attention}}"
-
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# commentaire en attente} other {# commentaires en attente}}"
 
@@ -3071,6 +3071,9 @@ msgstr "Une liste navigable des chapitres et sections, pour que les lecteurs et 
 
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Une nouvelle section d'activité sera ajoutée à la page {anchorPageNumber} ({anchorPageId}). L'agent peut lire d'autres pages du livre pour reproduire leur mise en page."
+
+msgid "A new text replaces what you wrote."
+msgstr "Un nouveau texte remplace ce que vous avez écrit."
 
 msgid "A new translation replaces what you wrote."
 msgstr "Une nouvelle traduction remplace ce que vous avez écrit."
@@ -7288,9 +7291,6 @@ msgstr "Impossible d’utiliser votre enregistrement"
 
 msgid "Couldn't write"
 msgstr "Écriture impossible"
-
-msgid "Couldn't write this page"
-msgstr "Impossible d’écrire cette page"
 
 msgid "Counting occurrences…"
 msgstr "Comptage des occurrences…"
@@ -15075,6 +15075,9 @@ msgstr "N'est utilisé par aucune disposition."
 msgid "Not used by any term"
 msgstr "Utilisé par aucun terme"
 
+msgid "Not written"
+msgstr "Pas encore écrit"
+
 msgid "Not written yet"
 msgstr "Pas encore rédigé"
 
@@ -16038,6 +16041,9 @@ msgstr "Original"
 
 msgid "Original book"
 msgstr "Livre original"
+
+msgid "Original changed"
+msgstr "Texte d'origine modifié"
 
 msgid "Original evidence or record continuity cannot be verified"
 msgstr "Les preuves d’origine ou la continuité de l’enregistrement ne peuvent pas être vérifiées"
@@ -19156,6 +19162,9 @@ msgstr "Remplacer l’audio de {name}"
 
 msgid "Replace these pages and reset their Storyboard"
 msgstr "Remplacer ces pages et réinitialiser leur Scénarimage"
+
+msgid "Replace these texts?"
+msgstr "Remplacer ces textes ?"
 
 msgid "Replace this audio file"
 msgstr "Remplacer ce fichier audio"
@@ -25052,6 +25061,12 @@ msgstr "Cela remplace les modifications ci-dessous et met à jour ce qui en est 
 msgid "This replaces the manually edited or legacy table of contents. Its saved version remains in history."
 msgstr "Cette action remplace la table des matières modifiée manuellement ou héritée. Sa version enregistrée reste dans l’historique."
 
+msgid "This replaces the text below and updates what was made from it, such as its audio."
+msgstr "Cela remplace le texte ci-dessous et met à jour ce qui en est issu, comme son audio."
+
+msgid "This replaces the texts below and updates what was made from them, such as their audio."
+msgstr "Cela remplace les textes ci-dessous et met à jour ce qui en est issu, comme leur audio."
+
 msgid "This restores the default fallback font across every page and clears per-element font overrides and the book-wide font selection. Attached fonts stay in the list. Rollback is available per page from version history."
 msgstr "Cela restaure la police par défaut sur toutes les pages et efface les réglages de police par élément ainsi que la sélection de police pour tout le livre. Les polices jointes restent dans la liste. La restauration est disponible par page dans l'historique des versions."
 
@@ -27196,6 +27211,9 @@ msgstr "Encapsule les requêtes « Modifier cette image ». L'IA reçoit l'image
 msgid "Wraps 'Generate new' requests. Supports user_prompt, style, and image_type variables. Uses Liquid syntax for conditionals."
 msgstr "Encapsule les requêtes « Générer nouveau ». Prend en charge les variables user_prompt, style et image_type. Utilise la syntaxe Liquid pour les conditions."
 
+msgid "Write"
+msgstr "Écrire"
+
 msgid "Write {count} again"
 msgstr "Réécrire {count}"
 
@@ -27286,6 +27304,9 @@ msgstr "Rédaction d’un texte plus simple"
 
 msgid "Writing the glossary…"
 msgstr "Rédaction du glossaire…"
+
+msgid "Writing…"
+msgstr "Écriture…"
 
 msgid "Written again · {count, plural, one {# quiz} other {# quizzes}}"
 msgstr "Réécrits · {count, plural, one {# quiz} other {# quiz}}"
@@ -27643,9 +27664,6 @@ msgstr "Vos modifications ont été conservées : gardez-les ou remplacez-les pa
 
 msgid "Your edits were kept: keep them, or replace them with new descriptions."
 msgstr "Vos modifications ont été conservées : gardez-les ou remplacez-les par de nouvelles descriptions."
-
-msgid "Your edits were kept: keep them, or replace them with new texts."
-msgstr "Vos modifications ont été conservées : gardez-les ou remplacez-les par de nouveaux textes."
 
 msgid "Your font has been applied to captions."
 msgstr "Votre police a été appliquée aux légendes."

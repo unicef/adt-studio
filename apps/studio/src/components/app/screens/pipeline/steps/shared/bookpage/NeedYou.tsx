@@ -62,6 +62,9 @@ export function NeedYou({
   const updates = plan.update.length > 0 ? review.updates : 0
   const edits = plan.replace.length
   const keeps = plan.keep.length
+  // Older books don't say who wrote a text: those are protected too, but they aren't "your edits".
+  const mine = plan.replace.some((output) => output.manual)
+  const replaceTitle = mine ? copy.replaceTitle(edits) : edits > 1 ? t`Replace these texts?` : t`Replace this text?`
   const asking = confirming && edits > 0 && updates === 0 && !updating
   const open = !folded
   const list = useRef<HTMLUListElement>(null)
@@ -136,7 +139,7 @@ export function NeedYou({
                 setConfirming(true)
                 setFolded(false)
               }}>
-                {edits > 1 ? <Trans>Replace edits…</Trans> : <Trans>Replace edit…</Trans>}
+                {!mine ? `${copy.again}…` : edits > 1 ? <Trans>Replace edits…</Trans> : <Trans>Replace edit…</Trans>}
               </Button>
             )}
           </>
@@ -145,10 +148,16 @@ export function NeedYou({
       <div id={listId} hidden={!open} className={cn("min-h-0 flex-col", open && "flex")}>
         {note && <p className="shrink-0 pb-1.5 pl-[22px] text-[13px] text-muted-foreground">{note}</p>}
         {asking ? (
-          <div role="group" aria-label={copy.replaceTitle(edits)} className="flex min-h-0 flex-col gap-2 rounded-xl bg-muted p-3.5 text-[13.5px]">
-            <p className="font-semibold text-foreground">{copy.replaceTitle(edits)}</p>
+          <div role="group" aria-label={replaceTitle} className="flex min-h-0 flex-col gap-2 rounded-xl bg-muted p-3.5 text-[13.5px]">
+            <p className="font-semibold text-foreground">{replaceTitle}</p>
             <p className="text-foreground">
-              {edits > 1 ? (
+              {!mine ? (
+                edits > 1 ? (
+                  <Trans>This replaces the texts below and updates what was made from them, such as their audio.</Trans>
+                ) : (
+                  <Trans>This replaces the text below and updates what was made from it, such as its audio.</Trans>
+                )
+              ) : edits > 1 ? (
                 <Trans>This replaces the edits below and updates what was made from them, such as their audio.</Trans>
               ) : (
                 <Trans>This replaces the edit below and updates what was made from it, such as its audio.</Trans>

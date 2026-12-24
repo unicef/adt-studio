@@ -82,6 +82,7 @@ export function useEasyReadEdits(label: string, options: { locked?: boolean; acc
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ["books", label, "easy-read"] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "text-catalog"] }),
+        queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "tts"] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"] }),
         queryClient.invalidateQueries({ queryKey: ["package-adt-status", label] }),

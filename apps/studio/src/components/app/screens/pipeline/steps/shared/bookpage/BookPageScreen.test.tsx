@@ -94,12 +94,18 @@ it("folds the list for this book and step, and remembers it", () => {
 
 it("asks before it replaces edits, with the step's own words", () => {
   const run = vi.fn()
-  show({ review: review({ plan: { update: [], keep: [{}], replace: [{ identity: { kind: "translation", id: "d" }, text: "my words" }] }, updates: 0, run }) })
+  show({ review: review({ plan: { update: [], keep: [{}], replace: [{ identity: { kind: "translation", id: "d" }, manual: true, text: "my words" }] }, updates: 0, run }) })
   expect(screen.getByRole("button", { name: "Keep 1 as is" })).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "Replace edit…" }))
   expect(run).not.toHaveBeenCalled()
   fireEvent.click(within(screen.getByRole("group", { name: /Replace your edit/ })).getByRole("button", { name: "Translate again" }))
   expect(run).toHaveBeenCalledWith("replace")
+})
+
+it("doesn't call an older book's texts the person's edits", () => {
+  show({ review: review({ plan: { update: [], keep: [], replace: [{ identity: { kind: "translation", id: "d" }, manual: false, text: "older words" }] }, updates: 0 }) })
+  fireEvent.click(screen.getByRole("button", { name: "Translate again…" }))
+  expect(screen.getByRole("group", { name: "Replace this text?" }).textContent).toContain("This replaces the text below")
 })
 
 it("says so when nothing is left", () => {

@@ -4,7 +4,6 @@ import { useLingui } from "@lingui/react/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { cn } from "@/lib/utils"
 import { CaptionsGroupsSkeleton } from "../../captions/pagebypage/CaptionsPageGroup"
-import { EasyReadGroupsSkeleton } from "../../easy-read/pagebypage/EasyReadSkeleton"
 import { BookPageColumnsSkeleton } from "../bookpage/BookPageScreen"
 import { ReadAloudGroupsSkeleton } from "../../speech/pagebypage/ReadAloudPageGroup"
 import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguageGroupsSkeleton"
@@ -24,7 +23,7 @@ interface Shape {
   groups: () => ReactNode
   /** Chip placeholders (the chips a loaded screen usually shows). */
   chips: number
-  /** A picker right after the count (Languages, Read aloud). */
+  /** A picker right after the title (Languages, Read aloud). */
   picker?: boolean
   searchWidth: number
   /** The loaded header folds its search to an icon at the smallest window (Languages, Read aloud in English). */
@@ -40,7 +39,7 @@ interface Shape {
 /** The steps built page by page, with their groups' placeholder and their header's shape. */
 const SHAPES: Record<string, Shape> = {
   captions: { groups: () => <CaptionsGroupsSkeleton />, chips: 2, searchWidth: 250, actions: [132] },
-  "easy-read": { groups: () => <EasyReadGroupsSkeleton />, chips: 1, searchWidth: 280, actions: [116, 52] },
+  "easy-read": { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 0, quiet: true, searchWidth: 32, actions: [90, 110, 48] },
   translate: { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 1, picker: true, quiet: true, searchWidth: 32, actions: [90, 132, 48] },
   speech: { groups: () => <ReadAloudGroupsSkeleton />, chips: 3, picker: true, searchWidth: 200, foldSearch: true, actions: [156, 52] },
   "sign-language": { groups: () => <SignLanguageGroupsSkeleton />, chips: 1, searchWidth: 200, actions: [140] },
