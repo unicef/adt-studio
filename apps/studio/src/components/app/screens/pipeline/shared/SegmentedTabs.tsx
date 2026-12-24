@@ -8,6 +8,8 @@ export interface SegmentedTab<T extends string> {
   ariaLabel?: string
   disabled?: boolean
   hint?: string
+  /** Its content isn't a panel of its own (`tabPanelProps`), so there is nothing to point at. */
+  noPanel?: boolean
 }
 
 export interface SegmentedTabsProps<T extends string> {
@@ -67,7 +69,7 @@ export function SegmentedTabs<T extends string>({ tabs, value, onChange, idBase,
             type="button"
             role="tab"
             id={tabId(idBase, tab.value)}
-            aria-controls={tabPanelId(idBase, tab.value)}
+            aria-controls={active && !tab.noPanel ? tabPanelId(idBase, tab.value) : undefined}
             aria-selected={active}
             aria-label={tab.ariaLabel}
             aria-disabled={tab.disabled || undefined}

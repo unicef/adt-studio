@@ -1,9 +1,9 @@
 import { QueryClient } from "@tanstack/react-query"
 import { describe, expect, it, vi } from "vitest"
 
-const { getStepStatus } = vi.hoisted(() => ({ getStepStatus: vi.fn() }))
-vi.mock("@/api/client", () => ({ api: { getStepStatus } }))
-import { consumeEntryGateSkip, entryStage, readEntryStatus, skipEntryGateOnce } from "./entryGate"
+const { getStepStatus, getBook } = vi.hoisted(() => ({ getStepStatus: vi.fn(), getBook: vi.fn() }))
+vi.mock("@/api/client", () => ({ api: { getStepStatus, getBook } }))
+import { consumeEntryGateSkip, entryStage, readEntryBook, readEntryStatus, skipEntryGateOnce } from "./entryGate"
 
 describe("entryStage — where a book opens", () => {
   it("a new book (nothing run) opens on Extract", () => {
@@ -25,6 +25,21 @@ describe("entryStage — where a book opens", () => {
   it("once both are done the book opens on the storyboard, built or not", () => {
     expect(entryStage({ extract: "done", sectioning: "done", storyboard: "idle" })).toBeNull()
     expect(entryStage({ extract: "done", sectioning: "done", storyboard: "done" })).toBeNull()
+  })
+})
+
+describe("an imported ADT", () => {
+  it("opens on the storyboard: Extract and Sectioning never run on it", () => {
+    expect(entryStage({ extract: "idle", sectioning: "idle" }, { workingSource: "imported-adt" })).toBeNull()
+    expect(entryStage({ extract: "idle", sectioning: "idle" }, { workingSource: "pdf" })).toBe("extract")
+  })
+
+  it("is read from the server when the cached list doesn't have it yet, as right after the import", async () => {
+    const client = new QueryClient()
+    client.setQueryData(["books"], [{ label: "other", workingSource: "pdf" }])
+    getBook.mockResolvedValue({ label: "raven", workingSource: "imported-adt" })
+    await expect(readEntryBook(client, "raven")).resolves.toMatchObject({ workingSource: "imported-adt" })
+    expect(getBook).toHaveBeenCalledWith("raven")
   })
 })
 

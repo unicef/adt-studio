@@ -171,6 +171,7 @@ export function StoryboardRail({
       tabs={[
         {
           value: "pages",
+          noPanel: true,
           ariaLabel: t`Pages, ${pageCount}`,
           label: (
             <>

@@ -28,7 +28,7 @@ import { useSharingScreen, type SharingScreenState } from "./useSharingScreen"
 
 /** The book page's inks: the colour as text on the book's own paper, and with the theme. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS, not UI text
-const INKS = { "--step-ink-on-paper": "color-mix(in oklab, var(--chrome-hex) 86%, black)" }
+const INKS = { "--step-ink-on-paper": "color-mix(in oklab, var(--chrome-hex) 80%, black)" }
 
 /**
  * Sharing, inside the book: a link for readers, what they wrote and who joined. Opened from Share in the book's bar.

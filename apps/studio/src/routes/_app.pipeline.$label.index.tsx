@@ -6,7 +6,7 @@ import { PREVIEW_PARAM } from "@/components/app/screens/pipeline/preview/surface
 import { BOOK_SETTINGS_PARAM } from "@/components/app/screens/pipeline/book-settings/bookSettingsSurface"
 import { ensurePages } from "@/components/app/screens/pipeline/shared/ensurePages"
 import { pagesQueryOptions } from "@/hooks/use-pages"
-import { consumeEntryGateSkip, entryStage, readEntryStatus } from "@/components/app/screens/pipeline/shared/entryGate"
+import { consumeEntryGateSkip, entryStage, readEntryBook, readEntryStatus } from "@/components/app/screens/pipeline/shared/entryGate"
 
 /** The windows that open over any screen (Preview, Book settings) survive the way to the page or step. */
 const keepOverlays = ((previous: Record<string, unknown>) =>
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_app/pipeline/$label/")({
       // One source decides where the book opens: the run status (the same data the stages read), awaited
       // before anything is drawn, so a slow server can't send the same book to a different stage each time.
       const status = await readEntryStatus(context.queryClient, params.label)
-      const foundation = entryStage(status.stages)
+      const foundation = entryStage(status.stages) && entryStage(status.stages, await readEntryBook(context.queryClient, params.label))
       if (foundation) {
         throw redirect({
           to: "/pipeline/$label/$step",
