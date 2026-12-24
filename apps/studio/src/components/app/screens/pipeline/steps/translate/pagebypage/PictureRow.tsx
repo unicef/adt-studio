@@ -4,7 +4,7 @@ import type { OutputStatus } from "@adt/types"
 import { ItemState, reasonOf, type ItemStateCopy } from "../../shared/bookpage/ItemState"
 import { BusyWords, StateLine, TextRow } from "../../shared/bookpage/TextRow"
 import type { StageReview } from "../../shared/review/useStageReview"
-import { pictureUrl } from "../../captions/pagebypage/CaptionCard"
+import { pictureUrl } from "../../captions/pagebypage/pictureUrl"
 
 /** A picture of the book beside its translated one, with what it needs under them. */
 export function PictureRow({

@@ -416,6 +416,10 @@ msgstr "{0, plural, one {# page, pas encore découpée} other {# pages, pas enco
 msgid "{0, plural, one {# page} other {# pages}}"
 msgstr "{0, plural, one {# page} other {# pages}}"
 
+#. placeholder {0}: shownPages.length
+msgid "{0, plural, one {# page} other {# pages}} · {shownPictures, plural, one {# picture} other {# pictures}}"
+msgstr "{0, plural, one {# page} other {# pages}} · {shownPictures, plural, one {# image} other {# images}}"
+
 #. placeholder {0}: adt.pageCount
 msgid "{0, plural, one {# page} other {# pages}} and {imageCount, plural, one {# image} other {# images}} read"
 msgstr "{0, plural, one {# page lue} other {# pages lues}} et {imageCount, plural, one {# image lue} other {# images lues}}"
@@ -446,10 +450,6 @@ msgstr "{0, plural, one {# partie} other {# parties}}"
 msgid "{0, plural, one {# picture chosen} other {# pictures chosen}}"
 msgstr "{0, plural, one {# image choisie} other {# images choisies}}"
 
-#. placeholder {0}: page.uncaptionedCount
-msgid "{0, plural, one {# picture has no description yet} other {# pictures have no description yet}}"
-msgstr "{0, plural, one {# image n’a pas encore de description} other {# images n’ont pas encore de description}}"
-
 #. placeholder {0}: leftOut.kept
 msgid "{0, plural, one {# picture on this page is already kept.} other {# pictures on this page are already kept.}}"
 msgstr "{0, plural, one {# image de cette page est déjà conservée.} other {# images de cette page sont déjà conservées.}}"
@@ -462,13 +462,8 @@ msgstr "{0, plural, one {# image à décider sur cette page} other {# images à 
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr "{0, plural, one {# image à décider} other {# images à décider}}"
 
-#. placeholder {0}: page.uncaptionedCount
-msgid "{0, plural, one {# picture waiting for its description} other {# pictures waiting for their descriptions}}"
-msgstr "{0, plural, one {# image en attente de sa description} other {# images en attente de leurs descriptions}}"
-
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: part.pictures
-#. placeholder {0}: stats.total
 msgid "{0, plural, one {# picture} other {# pictures}}"
 msgstr "{0, plural, one {# image} other {# images}}"
 
@@ -1262,14 +1257,8 @@ msgstr "{count, plural, one {# extrait n'a pas pu être créé} other {# extrait
 msgid "{count, plural, one {# clip was made.} other {# clips were made.}}"
 msgstr "{count, plural, one {# extrait a été créé.} other {# extraits ont été créés.}}"
 
-msgid "{count, plural, one {# description is marked current. Nothing was regenerated.} other {# descriptions are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# description est marquée à jour. Rien n'a été régénéré.} other {# descriptions sont marquées à jour. Rien n'a été régénéré.}}"
-
-msgid "{count, plural, one {# description was updated.} other {# descriptions were updated.}}"
-msgstr "{count, plural, one {# description a été mise à jour.} other {# descriptions ont été mises à jour.}}"
-
-msgid "{count, plural, one {# description} other {# descriptions}}"
-msgstr "{count, plural, one {# description} other {# descriptions}}"
+msgid "{count, plural, one {# description was written.} other {# descriptions were written.}}"
+msgstr "{count, plural, one {# description a été écrite.} other {# descriptions ont été écrites.}}"
 
 msgid "{count, plural, one {# entry} other {# entries}}"
 msgstr "{count, plural, one {# entrée} other {# entrées}}"
@@ -1296,6 +1285,9 @@ msgstr "{count, plural, one {# ligne} other {# lignes}}"
 
 msgid "{count, plural, one {# no audio} other {# no audio}}"
 msgstr "{count, plural, one {# sans audio} other {# sans audio}}"
+
+msgid "{count, plural, one {# not described} other {# not described}}"
+msgstr "{count, plural, one {# non décrite} other {# non décrites}}"
 
 msgid "{count, plural, one {# not translated} other {# not translated}}"
 msgstr "{count, plural, one {# non traduit} other {# non traduits}}"
@@ -1375,6 +1367,9 @@ msgstr "{count, plural, one {une zone de texte} other {# zones de texte}}"
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {un champ de texte} other {# champs de texte}}"
 
+msgid "{count, plural, one {Describing # more picture…} other {Describing # more pictures…}}"
+msgstr "{count, plural, one {Description de # image de plus…} other {Description de # images de plus…}}"
+
 msgid "{count, plural, one {Making audio for # clip…} other {Making audio for # clips…}}"
 msgstr "{count, plural, one {Création de l'audio de # clip…} other {Création de l'audio de # clips…}}"
 
@@ -1383,6 +1378,9 @@ msgstr "{count, plural, one {Seule cette page est convertie.} other {Seules ces 
 
 msgid "{count, plural, one {Replace your edit and make its audio again?} other {Replace your # edits and make their audio again?}}"
 msgstr "{count, plural, one {Remplacer votre modification et recréer son audio ?} other {Remplacer vos # modifications et recréer leur audio ?}}"
+
+msgid "{count, plural, one {Replace your edit with a new description?} other {Replace your # edits with new descriptions?}}"
+msgstr "{count, plural, one {Remplacer votre modification par une nouvelle description ?} other {Remplacer vos # modifications par de nouvelles descriptions ?}}"
 
 msgid "{count, plural, one {Replace your edit with a new text?} other {Replace your # edits with new texts?}}"
 msgstr "{count, plural, one {Remplacer votre modification par un nouveau texte ?} other {Remplacer vos # modifications par de nouveaux textes ?}}"
@@ -1395,9 +1393,6 @@ msgstr "{count, plural, one {la première version que vous avez partagée} other
 
 msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
 msgstr "{count, plural, one {Traduction de # texte…} other {Traduction de # textes…}}"
-
-msgid "{count, plural, one {Updating # description…} other {Updating # descriptions…}}"
-msgstr "{count, plural, one {Mise à jour de # description…} other {Mise à jour de # descriptions…}}"
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Rédaction de # texte…} other {Rédaction de # textes…}}"
@@ -1817,6 +1812,9 @@ msgstr "{name} : {setTo}"
 msgid "{needCount, plural, one {# clip needs you} other {# clips need you}}"
 msgstr "{needCount, plural, one {# clip requiert votre attention} other {# clips requièrent votre attention}}"
 
+msgid "{needCount, plural, one {# description needs you} other {# descriptions need you}}"
+msgstr "{needCount, plural, one {# description a besoin de vous} other {# descriptions ont besoin de vous}}"
+
 msgid "{needPictures, plural, one {# picture needs you} other {# pictures need you}}"
 msgstr "{needPictures, plural, one {# image requiert votre attention} other {# images requièrent votre attention}}"
 
@@ -2142,9 +2140,6 @@ msgstr "{source} uniquement"
 msgid "{sourceName} · book language"
 msgstr "{sourceName} · langue du livre"
 
-msgid "{sourceName} changed"
-msgstr "Texte {sourceName} modifié"
-
 msgid "{spreadCount} {spreadCount, plural, one {spread} other {spreads}} selected."
 msgstr "{spreadCount} {spreadCount, plural, one {double page sélectionnée} other {doubles pages sélectionnées}}"
 
@@ -2294,9 +2289,6 @@ msgstr "{title} est mis à jour. Le lien montre maintenant votre dernière versi
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} pour basculer"
 
-msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
-msgstr "{toReview, plural, one {# description peut nécessiter votre attention} other {# descriptions peuvent nécessiter votre attention}}"
-
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# commentaire en attente} other {# commentaires en attente}}"
 
@@ -2391,9 +2383,6 @@ msgstr "{waiting, plural, one {# commentaire en attente} other {# commentaires e
 msgid "{waiting} comments waiting for you"
 msgstr "{waiting} commentaires vous attendent"
 
-msgid "{waiting} still to review"
-msgstr "{waiting} encore à vérifier"
-
 msgid "{warnCount, plural, one {# page recovered from images} other {# pages recovered from images}}"
 msgstr "{warnCount, plural, one {# page récupérée à partir d'images} other {# pages récupérées à partir d'images}}"
 
@@ -2415,6 +2404,9 @@ msgstr "{written, plural, one {# quiz} other {# quiz}}"
 #. placeholder {0}: String(filterSectionIndex + 1)
 msgid "/ Section {0}"
 msgstr "/ Section {0}"
+
+msgid "← and → show the next picture, also on other pages"
+msgstr "← et → affichent l'image suivante, aussi sur les autres pages"
 
 #. placeholder {0}: here.length - 1
 msgid "+{0}"
@@ -3082,6 +3074,12 @@ msgstr "Une liste navigable des chapitres et sections, pour que les lecteurs et 
 
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Une nouvelle section d'activité sera ajoutée à la page {anchorPageNumber} ({anchorPageId}). L'agent peut lire d'autres pages du livre pour reproduire leur mise en page."
+
+msgid "A new description replaces this one."
+msgstr "Une nouvelle description remplace celle-ci."
+
+msgid "A new description replaces what you wrote."
+msgstr "Une nouvelle description remplace ce que vous avez écrit."
 
 msgid "A new text replaces what you wrote."
 msgstr "Un nouveau texte remplace ce que vous avez écrit."
@@ -5110,9 +5108,6 @@ msgstr "Revenir à l'activité classique"
 msgid "Back to comments"
 msgstr "Retour aux commentaires"
 
-msgid "Back to grid"
-msgstr "Retour à la grille"
-
 msgid "Back to home"
 msgstr "Retour à l'accueil"
 
@@ -5139,6 +5134,9 @@ msgstr "Revenir à la dernière"
 
 msgid "Back to the library"
 msgstr "Retour à la bibliothèque"
+
+msgid "Back to the page"
+msgstr "Retour à la page"
 
 msgid "Back to the page grid"
 msgstr "Retour à la grille des pages"
@@ -7222,9 +7220,6 @@ msgstr "Impossible de créer cet extrait"
 msgid "Couldn't describe"
 msgstr "Impossible à décrire"
 
-msgid "Couldn't describe this page"
-msgstr "Impossible de décrire cette page"
-
 msgid "Couldn't load page {pageNumber}"
 msgstr "Impossible de charger la page {pageNumber}"
 
@@ -7646,6 +7641,9 @@ msgstr "Décorative"
 msgid "Decorative pictures"
 msgstr "Images décoratives"
 
+msgid "Decorative. Screen readers skip it, so it needs no description."
+msgstr "Décorative. Les lecteurs d'écran l'ignorent, elle n'a donc pas besoin de description."
+
 msgid "Decrease {label}"
 msgstr "Diminuer {label}"
 
@@ -7887,6 +7885,9 @@ msgstr "Texte dense, tableaux, glossaires. Idéal pour les documents techniques 
 msgid "Deny"
 msgstr "Refuser"
 
+msgid "Describe"
+msgstr "Décrire"
+
 msgid "Describe again"
 msgstr "Décrire à nouveau"
 
@@ -7911,9 +7912,6 @@ msgstr "Décrivez le problème ou notez pourquoi ce critère nécessite une atte
 msgid "Describe this image…"
 msgstr "Décrivez cette image…"
 
-msgid "Describe what the picture shows…"
-msgstr "Décrivez ce que montre l’image…"
-
 msgid "Describe what the reviewer should check."
 msgstr "Décrivez ce que le réviseur doit vérifier."
 
@@ -7934,6 +7932,9 @@ msgstr "Description des images"
 
 msgid "Describing the images…"
 msgstr "Description des images en cours…"
+
+msgid "Describing…"
+msgstr "Description en cours…"
 
 msgid "Description"
 msgstr "Description"
@@ -8993,9 +8994,6 @@ msgstr "ES"
 
 msgid "Esc"
 msgstr "Échap"
-
-msgid "Esc back to grid"
-msgstr "Échap revient à la grille"
 
 msgid "Essential"
 msgstr "Essentiel"
@@ -10422,7 +10420,6 @@ msgid "Go to page"
 msgstr "Aller à la page"
 
 #. placeholder {0}: group.pageNumber
-#. placeholder {0}: page.pageNumber
 msgid "Go to page {0}"
 msgstr "Aller à la page {0}"
 
@@ -10653,9 +10650,6 @@ msgstr "Masqué car son groupe est masqué"
 
 msgid "Hidden from screen readers, no caption needed."
 msgstr "Caché des lecteurs d'écran, aucune légende nécessaire."
-
-msgid "Hidden from screen readers. No description needed."
-msgstr "Masquée pour les lecteurs d’écran. Aucune description nécessaire."
 
 msgid "Hidden from the book"
 msgstr "Masqué du livre"
@@ -12090,9 +12084,6 @@ msgstr "Laissé tel quel"
 
 msgid "Kept as text, in reading order"
 msgstr "Conservé comme texte, dans l'ordre de lecture"
-
-msgid "Kept as they are"
-msgstr "Conservées telles quelles"
 
 msgid "Kept by a safety check"
 msgstr "Conservé par une vérification de sécurité"
@@ -13936,9 +13927,6 @@ msgstr "Pages suivantes"
 msgid "Next picture"
 msgstr "Image suivante"
 
-msgid "next picture (when not typing)"
-msgstr "image suivante (hors saisie)"
-
 msgid "Next slide"
 msgstr "Diapositive suivante"
 
@@ -14854,9 +14842,6 @@ msgstr "Non ajoutée au livre"
 msgid "Not adjusted for speech"
 msgstr "Pas adapté à la voix"
 
-msgid "Not all described"
-msgstr "Pas tout décrit"
-
 msgid "Not an activity"
 msgstr "Pas une activité"
 
@@ -14910,6 +14895,9 @@ msgstr "Non connecté"
 
 msgid "Not created"
 msgstr "Non créé"
+
+msgid "Not described"
+msgstr "Non décrite"
 
 msgid "Not described yet"
 msgstr "Pas encore décrite"
@@ -16067,9 +16055,6 @@ msgstr "Original"
 
 msgid "Original book"
 msgstr "Livre original"
-
-msgid "Original changed"
-msgstr "Texte d'origine modifié"
 
 msgid "Original evidence or record continuity cannot be verified"
 msgstr "Les preuves d’origine ou la continuité de l’enregistrement ne peuvent pas être vérifiées"
@@ -17293,8 +17278,14 @@ msgstr "Image"
 msgid "Picture {0}"
 msgstr "Image {0}"
 
-msgid "Picture {pictureIndex} of {pictureCount}"
-msgstr "Image {pictureIndex} sur {pictureCount}"
+msgid "Picture {number}"
+msgstr "Image {number}"
+
+msgid "Picture {number} of {count}"
+msgstr "Image {number} sur {count}"
+
+msgid "Picture {position} of {total}"
+msgstr "Image {position} sur {total}"
 
 msgid "Picture beside the words"
 msgstr "Image à côté du texte"
@@ -17322,9 +17313,6 @@ msgstr "Albums illustrés, affiches, pages mises en forme."
 
 msgid "Picture card ★"
 msgstr "Carte avec image ★"
-
-msgid "Picture changed"
-msgstr "Image modifiée"
 
 msgid "Picture description"
 msgstr "Description d'image"
@@ -20711,9 +20699,15 @@ msgstr "Les sédiments emportés par le courant se déposent là où il ralentit
 msgid "See {0}"
 msgstr "Voir {0}"
 
+msgid "See {name} larger"
+msgstr "Voir {name} en plus grand"
+
 #. placeholder {0}: all.length
 msgid "See all {0} lines"
 msgstr "Voir les {0} lignes"
+
+msgid "See it larger"
+msgstr "Voir en plus grand"
 
 msgid "See it on All pages"
 msgstr "Le voir dans Toutes les pages"
@@ -23054,9 +23048,6 @@ msgstr "Texte à côté ou sous une image."
 msgid "Text Catalog"
 msgstr "Catalogue de texte"
 
-msgid "Text changed"
-msgstr "Texte modifié"
-
 msgid "Text color"
 msgstr "Couleur du texte"
 
@@ -24057,6 +24048,9 @@ msgstr "L'image d'un côté et l'histoire de l'autre."
 
 msgid "The picture on one side, its words on the other."
 msgstr "L'image d'un côté, son texte de l'autre."
+
+msgid "The picture, larger"
+msgstr "L'image, en plus grand"
 
 msgid "The pictures carry much of the meaning."
 msgstr "Les images portent une grande partie du sens."
@@ -26644,9 +26638,6 @@ msgstr "En attente de la sortie API…"
 msgid "Waiting for Extract"
 msgstr "En attente d'Extraire"
 
-msgid "Waiting for its description"
-msgstr "En attente de sa description"
-
 msgid "Waiting for page to be processed..."
 msgstr "En attente du traitement de la page..."
 
@@ -27301,9 +27292,6 @@ msgstr "Rédige l'activité."
 msgid "Writing a definition…"
 msgstr "Rédaction d'une définition…"
 
-msgid "Writing a new description…"
-msgstr "Rédaction d'une nouvelle description…"
-
 msgid "Writing a summary of the book"
 msgstr "Rédaction d’un résumé du livre"
 
@@ -27676,12 +27664,6 @@ msgstr "Votre contenu est conservé. Relancez cette étape pour le mettre à jou
 msgid "Your content is still changing"
 msgstr "Votre contenu change encore"
 
-msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
-msgstr "Votre modification à la page {editedPage} a été conservée : gardez-la ou remplacez-la par une nouvelle description."
-
-msgid "Your edits were kept: keep them, or replace them with new descriptions."
-msgstr "Vos modifications ont été conservées : gardez-les ou remplacez-les par de nouvelles descriptions."
-
 msgid "Your font has been applied to captions."
 msgstr "Votre police a été appliquée aux légendes."
 
@@ -27783,11 +27765,5 @@ msgstr "Le zoom et le défilement agissent sur les deux côtés à la fois."
 msgid "Zoom in"
 msgstr "Zoom avant"
 
-msgid "Zoom in on {name}"
-msgstr "Agrandir {name}"
-
 msgid "Zoom out"
 msgstr "Zoom arrière"
-
-msgid "Zoomed picture"
-msgstr "Image agrandie"

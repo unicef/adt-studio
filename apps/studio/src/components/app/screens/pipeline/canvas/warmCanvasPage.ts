@@ -6,12 +6,12 @@ import { pageQueryOptions, pagesQueryOptions } from "@/hooks/use-pages"
 import { poolThumbnail } from "@/components/app/screens/pipeline/shared/page-thumbnail/thumbnailPool"
 import { lastPage } from "@/components/app/screens/pipeline/shared/workspacePrefs"
 import { STAGE_OUTPUT_SLUGS, stageOutputQuery } from "@/components/app/screens/pipeline/shared/stageOutput"
-import { pictureUrl } from "@/components/app/screens/pipeline/steps/captions/pagebypage/CaptionCard"
+import { pictureUrl } from "@/components/app/screens/pipeline/steps/captions/pagebypage/pictureUrl"
 
 /** The widest screenshot the server makes. */
 export const CANVAS_SHOT_WIDTH = 384
 const AFTER_SETTLE_MS = 1200
-/** Image descriptions' first view: its first pages, and the pictures their cards draw (a few rows). */
+/** Image descriptions' first view: its first pages, and the pictures their rows draw. */
 const CAPTION_PAGES = 3
 const CAPTION_PICTURES = 6
 
@@ -24,8 +24,8 @@ const CAPTION_PICTURES = 6
  * The output of the stages that have one (`stageOutputQuery`) is loaded too: without it a first visit to such a stage
  * drew a blank frame first (nothing known yet), which the stage switch faded to before the stage drew a second time.
  *
- * So are the pictures at the top of Image descriptions (each with its blurred backdrop, see `PictureStage`): its cards
- * only pool a picture once it has loaded on screen, so a first visit faded to empty cards, a light pop.
+ * So are the first pictures of Image descriptions: its rows
+ * only pool a picture once it has loaded on screen, so a first visit faded to empty places, a light pop.
  */
 export function useWarmCanvasPage(label: string): void {
   const queryClient = useQueryClient()
@@ -44,8 +44,6 @@ export function useWarmCanvasPage(label: string): void {
           left -= 1
           const src = new URL(pictureUrl(label, caption.imageId), window.location.href).href
           poolThumbnail(src)
-          // eslint-disable-next-line lingui/no-unlocalized-strings -- pool key of the blurred copy (PictureStage), not UI text
-          poolThumbnail(`${src}#backdrop`)
         }
       }
     }

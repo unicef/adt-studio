@@ -415,6 +415,10 @@ msgstr "{0, plural, one {# сторінка, ще не поділена} few {# 
 msgid "{0, plural, one {# page} other {# pages}}"
 msgstr "{0, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}}"
 
+#. placeholder {0}: shownPages.length
+msgid "{0, plural, one {# page} other {# pages}} · {shownPictures, plural, one {# picture} other {# pictures}}"
+msgstr "{0, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}} · {shownPictures, plural, one {# зображення} few {# зображення} many {# зображень} other {# зображення}}"
+
 #. placeholder {0}: adt.pageCount
 msgid "{0, plural, one {# page} other {# pages}} and {imageCount, plural, one {# image} other {# images}} read"
 msgstr "Прочитано {0, plural, one {# сторінку} few {# сторінки} many {# сторінок} other {# сторінки}} і {imageCount, plural, one {# зображення} few {# зображення} many {# зображень} other {# зображення}}"
@@ -445,10 +449,6 @@ msgstr "{0, plural, one {# частина} few {# частини} many {# час
 msgid "{0, plural, one {# picture chosen} other {# pictures chosen}}"
 msgstr "{0, plural, one {# зображення обрано} few {# зображення обрано} many {# зображень обрано} other {# зображення обрано}}"
 
-#. placeholder {0}: page.uncaptionedCount
-msgid "{0, plural, one {# picture has no description yet} other {# pictures have no description yet}}"
-msgstr "{0, plural, one {# зображення ще без опису} few {# зображення ще без опису} many {# зображень ще без опису} other {# зображення ще без опису}}"
-
 #. placeholder {0}: leftOut.kept
 msgid "{0, plural, one {# picture on this page is already kept.} other {# pictures on this page are already kept.}}"
 msgstr "{0, plural, one {# зображення на цій сторінці вже залишено.} few {# зображення на цій сторінці вже залишено.} many {# зображень на цій сторінці вже залишено.} other {# зображення на цій сторінці вже залишено.}}"
@@ -461,13 +461,8 @@ msgstr "{0, plural, one {# зображення на цій сторінці т�
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr "{0, plural, one {# зображення треба вирішити} few {# зображення треба вирішити} many {# зображень треба вирішити} other {# зображення треба вирішити}}"
 
-#. placeholder {0}: page.uncaptionedCount
-msgid "{0, plural, one {# picture waiting for its description} other {# pictures waiting for their descriptions}}"
-msgstr "{0, plural, one {# зображення чекає на опис} few {# зображення чекають на опис} many {# зображень чекають на опис} other {# зображення чекають на опис}}"
-
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: part.pictures
-#. placeholder {0}: stats.total
 msgid "{0, plural, one {# picture} other {# pictures}}"
 msgstr "{0, plural, one {# зображення} few {# зображення} many {# зображень} other {# зображення}}"
 
@@ -1261,14 +1256,8 @@ msgstr "{count, plural, one {# кліп не вдалося створити} fe
 msgid "{count, plural, one {# clip was made.} other {# clips were made.}}"
 msgstr "{count, plural, one {Створено # кліп.} few {Створено # кліпи.} many {Створено # кліпів.} other {Створено # кліпу.}}"
 
-msgid "{count, plural, one {# description is marked current. Nothing was regenerated.} other {# descriptions are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# опис позначено актуальним. Нічого не згенеровано заново.} few {# описи позначено актуальними. Нічого не згенеровано заново.} many {# описів позначено актуальними. Нічого не згенеровано заново.} other {# опису позначено актуальними. Нічого не згенеровано заново.}}"
-
-msgid "{count, plural, one {# description was updated.} other {# descriptions were updated.}}"
-msgstr "{count, plural, one {Оновлено # опис.} few {Оновлено # описи.} many {Оновлено # описів.} other {Оновлено # опису.}}"
-
-msgid "{count, plural, one {# description} other {# descriptions}}"
-msgstr "{count, plural, one {# опис} few {# описи} many {# описів} other {# опису}}"
+msgid "{count, plural, one {# description was written.} other {# descriptions were written.}}"
+msgstr "{count, plural, one {Написано # опис.} few {Написано # описи.} many {Написано # описів.} other {Написано # опису.}}"
 
 msgid "{count, plural, one {# entry} other {# entries}}"
 msgstr "{count, plural, one {# пункт} few {# пункти} many {# пунктів} other {# пункти}}"
@@ -1295,6 +1284,9 @@ msgstr "{count, plural, one {# рядок} few {# рядки} many {# рядкі
 
 msgid "{count, plural, one {# no audio} other {# no audio}}"
 msgstr "{count, plural, one {# без аудіо} few {# без аудіо} many {# без аудіо} other {# без аудіо}}"
+
+msgid "{count, plural, one {# not described} other {# not described}}"
+msgstr "{count, plural, one {# без опису} few {# без опису} many {# без опису} other {# без опису}}"
 
 msgid "{count, plural, one {# not translated} other {# not translated}}"
 msgstr "{count, plural, one {# не перекладено} few {# не перекладено} many {# не перекладено} other {# не перекладено}}"
@@ -1374,6 +1366,9 @@ msgstr "{count, plural, =1 {багаторядкове поле} one {# бага
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, =1 {текстове поле} one {# текстове поле} few {# текстові поля} many {# текстових полів} other {# текстового поля}}"
 
+msgid "{count, plural, one {Describing # more picture…} other {Describing # more pictures…}}"
+msgstr "{count, plural, one {Описуємо ще # зображення…} few {Описуємо ще # зображення…} many {Описуємо ще # зображень…} other {Описуємо ще # зображення…}}"
+
 msgid "{count, plural, one {Making audio for # clip…} other {Making audio for # clips…}}"
 msgstr "{count, plural, one {Створення аудіо для # кліпу…} few {Створення аудіо для # кліпів…} many {Створення аудіо для # кліпів…} other {Створення аудіо для # кліпів…}}"
 
@@ -1382,6 +1377,9 @@ msgstr "{count, plural, =1 {Буде конвертовано лише цю ст
 
 msgid "{count, plural, one {Replace your edit and make its audio again?} other {Replace your # edits and make their audio again?}}"
 msgstr "{count, plural, one {Замінити вашу правку та знову створити її аудіо?} few {Замінити ваші # правки та знову створити їхнє аудіо?} many {Замінити ваші # правок та знову створити їхнє аудіо?} other {Замінити ваші # правки та знову створити їхнє аудіо?}}"
+
+msgid "{count, plural, one {Replace your edit with a new description?} other {Replace your # edits with new descriptions?}}"
+msgstr "{count, plural, one {Замінити вашу правку новим описом?} few {Замінити ваші # правки новими описами?} many {Замінити ваші # правок новими описами?} other {Замінити ваші # правки новими описами?}}"
 
 msgid "{count, plural, one {Replace your edit with a new text?} other {Replace your # edits with new texts?}}"
 msgstr "{count, plural, one {Замінити вашу правку новим текстом?} few {Замінити ваші # правки новими текстами?} many {Замінити ваші # правок новими текстами?} other {Замінити ваші # правки новими текстами?}}"
@@ -1394,9 +1392,6 @@ msgstr "{count, plural, =1 {це перша версія, якою ви поді
 
 msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
 msgstr "{count, plural, one {Переклад: # текст…} few {Переклад: # тексти…} many {Переклад: # текстів…} other {Переклад: # тексту…}}"
-
-msgid "{count, plural, one {Updating # description…} other {Updating # descriptions…}}"
-msgstr "{count, plural, one {Оновлення # опису…} few {Оновлення # описів…} many {Оновлення # описів…} other {Оновлення # опису…}}"
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Написання: # текст…} few {Написання: # тексти…} many {Написання: # текстів…} other {Написання: # тексту…}}"
@@ -1816,6 +1811,9 @@ msgstr "{name}: {setTo}"
 msgid "{needCount, plural, one {# clip needs you} other {# clips need you}}"
 msgstr "{needCount, plural, one {# кліп потребує вас} few {# кліпи потребують вас} many {# кліпів потребують вас} other {# кліпи потребують вас}}"
 
+msgid "{needCount, plural, one {# description needs you} other {# descriptions need you}}"
+msgstr "{needCount, plural, one {# опис потребує вашої уваги} few {# описи потребують вашої уваги} many {# описів потребують вашої уваги} other {# опису потребують вашої уваги}}"
+
 msgid "{needPictures, plural, one {# picture needs you} other {# pictures need you}}"
 msgstr "{needPictures, plural, one {# зображення потребує вас} few {# зображення потребують вас} many {# зображень потребують вас} other {# зображення потребують вас}}"
 
@@ -2141,9 +2139,6 @@ msgstr "Лише {source}"
 msgid "{sourceName} · book language"
 msgstr "{sourceName} · мова книги"
 
-msgid "{sourceName} changed"
-msgstr "Змінено: {sourceName}"
-
 msgid "{spreadCount} {spreadCount, plural, one {spread} other {spreads}} selected."
 msgstr "Вибрано {spreadCount} {spreadCount, plural, one {розворот} few {розвороти} many {розворотів} other {розвороту}}."
 
@@ -2293,9 +2288,6 @@ msgstr "Книгу «{title}» оновлено. Тепер за посилан�
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} — відкрити/закрити"
 
-msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
-msgstr "{toReview, plural, one {# опис може потребувати уваги} few {# описи можуть потребувати уваги} many {# описів можуть потребувати уваги} other {# опису може потребувати уваги}}"
-
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# коментар чекає} few {# коментарі чекають} many {# коментарів чекає} other {# коментаря чекає}}"
 
@@ -2390,9 +2382,6 @@ msgstr "{waiting, plural, one {# коментар чекає} few {# комен�
 msgid "{waiting} comments waiting for you"
 msgstr "Коментарів, що чекають на вас: {waiting}"
 
-msgid "{waiting} still to review"
-msgstr "Ще переглянути: {waiting}"
-
 msgid "{warnCount, plural, one {# page recovered from images} other {# pages recovered from images}}"
 msgstr "{warnCount, plural, one {# сторінку відновлено із зображень} few {# сторінки відновлено із зображень} many {# сторінок відновлено із зображень} other {# сторінки відновлено із зображень}}"
 
@@ -2414,6 +2403,9 @@ msgstr "{written, plural, one {# тест} few {# тести} many {# тесті
 #. placeholder {0}: String(filterSectionIndex + 1)
 msgid "/ Section {0}"
 msgstr "/ Секція {0}"
+
+msgid "← and → show the next picture, also on other pages"
+msgstr "← та → показують наступне зображення, також на інших сторінках"
 
 #. placeholder {0}: here.length - 1
 msgid "+{0}"
@@ -3081,6 +3073,12 @@ msgstr "Список розділів і секцій для навігації,
 
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Нову секцію із завданням буде додано в кінець сторінки {anchorPageNumber} ({anchorPageId}). Агент може читати інші сторінки книги, щоб відтворити їхній макет."
+
+msgid "A new description replaces this one."
+msgstr "Новий опис замінить цей."
+
+msgid "A new description replaces what you wrote."
+msgstr "Новий опис замінить те, що ви написали."
 
 msgid "A new text replaces what you wrote."
 msgstr "Новий текст замінить те, що ви написали."
@@ -5109,9 +5107,6 @@ msgstr "Назад до класичного завдання"
 msgid "Back to comments"
 msgstr "Назад до коментарів"
 
-msgid "Back to grid"
-msgstr "Назад до сітки"
-
 msgid "Back to home"
 msgstr "Назад на головну"
 
@@ -5138,6 +5133,9 @@ msgstr "Назад до найновішого"
 
 msgid "Back to the library"
 msgstr "Назад до бібліотеки"
+
+msgid "Back to the page"
+msgstr "Назад до сторінки"
 
 msgid "Back to the page grid"
 msgstr "Назад до сітки сторінок"
@@ -7221,9 +7219,6 @@ msgstr "Не вдалося створити цей кліп"
 msgid "Couldn't describe"
 msgstr "Не вдалося описати"
 
-msgid "Couldn't describe this page"
-msgstr "Не вдалося описати цю сторінку"
-
 msgid "Couldn't load page {pageNumber}"
 msgstr "Не вдалося завантажити сторінку {pageNumber}"
 
@@ -7645,6 +7640,9 @@ msgstr "Декоративне"
 msgid "Decorative pictures"
 msgstr "Декоративні зображення"
 
+msgid "Decorative. Screen readers skip it, so it needs no description."
+msgstr "Декоративне. Програми зчитування з екрана його пропускають, тож опис не потрібен."
+
 msgid "Decrease {label}"
 msgstr "Зменшити: {label}"
 
@@ -7886,6 +7884,9 @@ msgstr "Щільний текст, таблиці, глосарії. Найкр�
 msgid "Deny"
 msgstr "Deny"
 
+msgid "Describe"
+msgstr "Описати"
+
 msgid "Describe again"
 msgstr "Описати знову"
 
@@ -7910,9 +7911,6 @@ msgstr "Опишіть проблему або зазначте, чому цей
 msgid "Describe this image…"
 msgstr "Опишіть це зображення…"
 
-msgid "Describe what the picture shows…"
-msgstr "Опишіть, що показує зображення…"
-
 msgid "Describe what the reviewer should check."
 msgstr "Опишіть, що має перевірити рецензент."
 
@@ -7933,6 +7931,9 @@ msgstr "Опис зображень"
 
 msgid "Describing the images…"
 msgstr "Опис зображень…"
+
+msgid "Describing…"
+msgstr "Описуємо…"
 
 msgid "Description"
 msgstr "Опис"
@@ -8992,9 +8993,6 @@ msgstr "ES"
 
 msgid "Esc"
 msgstr "Esc"
-
-msgid "Esc back to grid"
-msgstr "Esc — назад до сітки"
 
 msgid "Essential"
 msgstr "Основне"
@@ -10421,7 +10419,6 @@ msgid "Go to page"
 msgstr "Перейти до сторінки"
 
 #. placeholder {0}: group.pageNumber
-#. placeholder {0}: page.pageNumber
 msgid "Go to page {0}"
 msgstr "Перейти до сторінки {0}"
 
@@ -10652,9 +10649,6 @@ msgstr "Приховано, бо приховано його групу"
 
 msgid "Hidden from screen readers, no caption needed."
 msgstr "Приховано від програм зчитування з екрана, опис не потрібен."
-
-msgid "Hidden from screen readers. No description needed."
-msgstr "Приховано від програм зчитування з екрана. Опис не потрібен."
 
 msgid "Hidden from the book"
 msgstr "Приховано від книги"
@@ -12089,9 +12083,6 @@ msgstr "Залишено як є"
 
 msgid "Kept as text, in reading order"
 msgstr "Залишено як текст, у порядку читання"
-
-msgid "Kept as they are"
-msgstr "Залишено без змін"
 
 msgid "Kept by a safety check"
 msgstr "Залишено через перевірку безпеки"
@@ -13935,9 +13926,6 @@ msgstr "Наступні сторінки"
 msgid "Next picture"
 msgstr "Наступне зображення"
 
-msgid "next picture (when not typing)"
-msgstr "наступне зображення (коли не вводите текст)"
-
 msgid "Next slide"
 msgstr "Наступний слайд"
 
@@ -14853,9 +14841,6 @@ msgstr "Не додано до книги"
 msgid "Not adjusted for speech"
 msgstr "Не адаптовано для мовлення"
 
-msgid "Not all described"
-msgstr "Описано не все"
-
 msgid "Not an activity"
 msgstr "Не завдання"
 
@@ -14909,6 +14894,9 @@ msgstr "Не підключено"
 
 msgid "Not created"
 msgstr "Не створено"
+
+msgid "Not described"
+msgstr "Без опису"
 
 msgid "Not described yet"
 msgstr "Ще не описано"
@@ -16066,9 +16054,6 @@ msgstr "Оригінал"
 
 msgid "Original book"
 msgstr "Оригінальна книга"
-
-msgid "Original changed"
-msgstr "Оригінал змінено"
 
 msgid "Original evidence or record continuity cannot be verified"
 msgstr "Неможливо перевірити початкові дані або безперервність записів"
@@ -17292,8 +17277,14 @@ msgstr "Зображення"
 msgid "Picture {0}"
 msgstr "Зображення {0}"
 
-msgid "Picture {pictureIndex} of {pictureCount}"
-msgstr "Зображення {pictureIndex} із {pictureCount}"
+msgid "Picture {number}"
+msgstr "Зображення {number}"
+
+msgid "Picture {number} of {count}"
+msgstr "Зображення {number} із {count}"
+
+msgid "Picture {position} of {total}"
+msgstr "Зображення {position} із {total}"
 
 msgid "Picture beside the words"
 msgstr "Зображення поруч із текстом"
@@ -17321,9 +17312,6 @@ msgstr "Книжки-картинки, плакати, сторінки з ав�
 
 msgid "Picture card ★"
 msgstr "Картка зображення ★"
-
-msgid "Picture changed"
-msgstr "Зображення змінено"
 
 msgid "Picture description"
 msgstr "Опис зображення"
@@ -20710,9 +20698,15 @@ msgstr "Наноси, які несе течія, осідають там, де 
 msgid "See {0}"
 msgstr "Перейти до {0}"
 
+msgid "See {name} larger"
+msgstr "Збільшити: {name}"
+
 #. placeholder {0}: all.length
 msgid "See all {0} lines"
 msgstr "Показати всі {0} рядків"
+
+msgid "See it larger"
+msgstr "Збільшити"
 
 msgid "See it on All pages"
 msgstr "Побачити це на «Всіх сторінках»"
@@ -23053,9 +23047,6 @@ msgstr "Текст поруч із зображенням або під ним."
 msgid "Text Catalog"
 msgstr "Каталог текстів"
 
-msgid "Text changed"
-msgstr "Текст змінено"
-
 msgid "Text color"
 msgstr "Колір тексту"
 
@@ -24056,6 +24047,9 @@ msgstr "Зображення з одного боку, а історія з ін
 
 msgid "The picture on one side, its words on the other."
 msgstr "Зображення з одного боку, текст до нього — з іншого."
+
+msgid "The picture, larger"
+msgstr "Збільшене зображення"
 
 msgid "The pictures carry much of the meaning."
 msgstr "Зображення передають значну частину змісту."
@@ -26643,9 +26637,6 @@ msgstr "Очікування даних від API…"
 msgid "Waiting for Extract"
 msgstr "Очікування «Видобування»"
 
-msgid "Waiting for its description"
-msgstr "Очікування його опису"
-
 msgid "Waiting for page to be processed..."
 msgstr "Очікування обробки сторінки..."
 
@@ -27300,9 +27291,6 @@ msgstr "Пише завдання."
 msgid "Writing a definition…"
 msgstr "Пишемо визначення…"
 
-msgid "Writing a new description…"
-msgstr "Створюється новий опис…"
-
 msgid "Writing a summary of the book"
 msgstr "Пишемо короткий виклад книги"
 
@@ -27675,12 +27663,6 @@ msgstr "Ваш вміст збережено. Запустіть цей етап
 msgid "Your content is still changing"
 msgstr "Ваш вміст ще змінюється"
 
-msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
-msgstr "Вашу правку на сторінці {editedPage} збережено: залиште її або замініть новим описом."
-
-msgid "Your edits were kept: keep them, or replace them with new descriptions."
-msgstr "Ваші правки збережено: залиште їх або замініть новими описами."
-
 msgid "Your font has been applied to captions."
 msgstr "Ваш шрифт застосовано до підписів."
 
@@ -27782,11 +27764,5 @@ msgstr "Масштаб і прокручування рухають обидві
 msgid "Zoom in"
 msgstr "Збільшити"
 
-msgid "Zoom in on {name}"
-msgstr "Збільшити {name}"
-
 msgid "Zoom out"
 msgstr "Зменшити"
-
-msgid "Zoomed picture"
-msgstr "Збільшене зображення"

@@ -39,4 +39,8 @@ describe("stampSources", () => {
     expect(saved[0].source).toBe("ai")
     expect(saved[0].caption).toBe("Cat")
   })
+
+  it("says a picture is not decorative when Undo takes the mark back, though the old entry never said so", () => {
+    expect(stampSources([entry("a", "Cat")], [entry("a", "Cat", { source: "manual", decorative: true })])[0].decorative).toBe(false)
+  })
 })

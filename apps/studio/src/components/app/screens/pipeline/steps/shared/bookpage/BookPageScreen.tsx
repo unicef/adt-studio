@@ -13,7 +13,7 @@ import { OneRowShell, type OneRowHeaderDef } from "../pagebypage/OneRowShell"
 import { usePageLink } from "../pagebypage/pageLink"
 import { useRoomy } from "../pagebypage/useRoomy"
 import type { StageReview } from "../review/useStageReview"
-import { BuiltPage, type FrameTone } from "./BuiltPage"
+import { BuiltPage, type FrameBadge, type FrameTone } from "./BuiltPage"
 import { NeedYou, type NeedYouCopy, type NeedYouRow } from "./NeedYou"
 import { PageWordList, type WordListPage } from "./PageWordList"
 
@@ -24,6 +24,24 @@ export interface PageItem {
   placeId: string
   /** Set when it needs the person: its line in the list under the page. */
   need: Omit<NeedYouRow, "key" | "place"> | null
+  /** Its frame shows on the page even when it needs nothing (pictures). */
+  badge?: FrameBadge
+}
+
+/** What a step that draws a page's items itself gets (`renderPage`). */
+export interface PageAt {
+  group: BookPageGroup | null
+  selectedKey: string | null
+  select: (key: string) => void
+  /** Beside the page's name: a place for the page's own controls (its version). */
+  headerSlot: HTMLElement | null
+}
+
+/** What takes the built page's place (`middle`) knows about the selection. */
+export interface MiddleAt {
+  page: string | null
+  key: string | null
+  pick: (page: string, key: string) => void
 }
 
 export interface BookPageGroup extends WordListPage {
@@ -47,7 +65,13 @@ export interface BookPageDef<T extends string> {
   onShowAll: () => void
   review: StageReview
   copy: NeedYouCopy
-  renderItem: (key: string, selected: boolean, select: (key: string) => void) => ReactNode
+  renderItem?: (key: string, selected: boolean, select: (key: string) => void) => ReactNode
+  /** In place of `renderItem`, for a step whose edits belong to a page: it is always on the screen, so it can finish the saves of pages the person left. */
+  renderPage?: (at: PageAt) => ReactNode
+  /** The page that shows changed. */
+  onPage?: (page: string | null) => void
+  /** In place of the built page and the list under it (a picture seen larger). */
+  middle?: ((at: MiddleAt) => ReactNode) | null
   /** In place of the texts when nothing matches. */
   empty: ReactNode
   /** Under the page's texts: a page that has no built page ("Not on a page"). */
@@ -90,10 +114,12 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
   // A page keeps its place while the person works on it: settling the last text of a list must not jump to another page.
   const settled = useRef(selection)
   settled.current = selection
+  // Not before the review is in: until then, which text needs the person first isn't known.
+  const { ready } = def.review
   useEffect(() => {
-    if (groups && picked.scope !== scope) setPicked(settled.current)
-    else if (groups && picked.page === null && settled.current.page) setPicked(settled.current)
-  }, [groups, picked, scope])
+    if (!groups || !ready) return
+    if (picked.scope !== scope || (picked.page === null && settled.current.page)) setPicked(settled.current)
+  }, [groups, picked, scope, ready])
 
   const goPage = useCallback(
     (page: string) => {
@@ -102,7 +128,10 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
     },
     [groups, scope],
   )
-  const onShowAll = def.onShowAll
+  const { onPage, onShowAll } = def
+  useEffect(() => onPage?.(selection.page), [onPage, selection.page])
+  const pickOn = useCallback((page: string, key: string) => setPicked({ scope, page, key, from: "list" }), [scope])
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   const pick = useCallback(
     (key: string, from: Selection["from"]) => {
       const shown = groups?.find((group) => group.items.some((item) => item.key === key))
@@ -133,10 +162,12 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
   const selectedPlace = items?.find((item) => item.key === selection.key)?.placeId ?? null
   const tones = useMemo(() => {
     const map = new Map<string, FrameTone>()
+    for (const item of items ?? []) if (item.badge) map.set(item.placeId, "plain")
     for (const item of items ?? []) if (item.need) map.set(item.placeId, "attention")
     if (selectedPlace) map.set(selectedPlace, "selected")
     return map
   }, [items, selectedPlace])
+  const badges = useMemo(() => new Map((items ?? []).flatMap((item) => (item.badge ? [[item.placeId, item.badge] as const] : []))), [items])
   const onPickPlace = useCallback(
     (id: string) => {
       // The place that is already selected stays on the item that was picked.
@@ -189,10 +220,12 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
         <div className="flex min-h-0 min-w-0 flex-col pb-[var(--dock-room)]">
           {loading ? (
             <BookPageSkeleton />
+          ) : def.middle ? (
+            def.middle({ page: selection.page, key: selection.key, pick: pickOn })
           ) : (
             <>
               {group?.page ? (
-                <BuiltPage label={label} page={group.page as PipelinePage} ids={placeIds} tones={tones} selectedId={selectedPlace} onPick={onPickPlace} neighbours={neighbours} />
+                <BuiltPage label={label} page={group.page as PipelinePage} ids={placeIds} tones={tones} badges={badges} selectedId={selectedPlace} onPick={onPickPlace} neighbours={neighbours} />
               ) : (
                 <div className="mx-2 mb-3 flex min-h-40 shrink items-center justify-center rounded-lg border border-dashed px-8 text-center text-[13.5px] text-balance text-muted-foreground">{group ? def.noPage : null}</div>
               )}
@@ -206,6 +239,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
               <h2 className="text-[16px] font-semibold text-foreground">{group.title}</h2>
               <span className="text-[14px] text-muted-foreground tabular-nums">{group.sub}</span>
               <span className="flex-1" />
+              {def.renderPage && <span ref={setHeaderSlot} className="flex shrink-0 items-center" />}
               <StepButton label={t`Previous page`} disabled={index <= 0} onClick={() => goPage(groups![index - 1].key)}>
                 <ChevronLeft className="size-4" />
               </StepButton>
@@ -215,7 +249,8 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
             </header>
           )}
           <div ref={rows} data-page-texts="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-1 pb-[calc(var(--dock-room)+24px)] [scrollbar-width:thin]">
-            {loading ? <TextRowsSkeleton /> : group ? group.items.map((item) => def.renderItem(item.key, item.key === selection.key, selectRow)) : def.empty}
+            {loading ? <TextRowsSkeleton /> : !group ? def.empty : def.renderItem && group.items.map((item) => def.renderItem?.(item.key, item.key === selection.key, selectRow))}
+            {def.renderPage?.({ group, selectedKey: selection.key, select: selectRow, headerSlot })}
           </div>
         </section>
       </div>
@@ -264,7 +299,7 @@ function BookPageSkeleton() {
   )
 }
 
-function TextRowsSkeleton() {
+export function TextRowsSkeleton() {
   return Array.from({ length: 5 }, (_, index) => (
     <div key={index} aria-hidden className="flex flex-col gap-2.5 px-3.5 py-3">
       <span className="h-2.5 w-3/5 rounded bg-muted" />

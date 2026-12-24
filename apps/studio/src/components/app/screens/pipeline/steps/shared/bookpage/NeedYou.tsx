@@ -1,7 +1,7 @@
 import { memo, useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronDown, ChevronRight, LoaderCircle } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import type { StageName } from "@adt/types"
+import type { OutputStatus, StageName } from "@adt/types"
 import { useStageAttentionCollapsed } from "@/hooks/use-stage-attention-collapse"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -28,6 +28,8 @@ export interface NeedYouCopy {
   replaceTitle: (count: number) => string
   /** The step's word for making it again ("Translate again"). */
   again: string
+  /** An item's words in the replace question, where the review doesn't carry them. */
+  nameOf?: (output: OutputStatus) => string | undefined
 }
 
 const HEAD = 52
@@ -166,7 +168,7 @@ export function NeedYou({
             <ul className="max-h-28 min-h-0 overflow-y-auto text-muted-foreground">
               {plan.replace.map((output) => (
                 <li key={`${output.identity.kind}:${output.identity.id}`} className="truncate">
-                  {output.text || output.sourceText || output.identity.id}
+                  {output.text || output.sourceText || copy.nameOf?.(output) || output.identity.id}
                 </li>
               ))}
             </ul>

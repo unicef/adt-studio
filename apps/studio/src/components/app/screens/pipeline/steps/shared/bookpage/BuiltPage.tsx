@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react"
 import { useQueryClient } from "@tanstack/react-query"
+import { EyeOff } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { getPageThumbnailUrl } from "@/api/client"
 import { BookPreviewFrame, type BookPreviewFrameHandle } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
@@ -17,7 +18,14 @@ const SHOW_ANYWAY_MS = 2500
 /** The preview fits its text again once its fonts are in; the frames are measured again after that. */
 const SETTLE_MS = 650
 
-export type FrameTone = "selected" | "attention"
+export type FrameTone = "selected" | "attention" | "plain"
+
+/** The label on a picture's frame: its number among the page's pictures, and an eye when screen readers skip it. */
+export interface FrameBadge {
+  /** null when it is the page's only picture. */
+  number: number | null
+  decorative: boolean
+}
 
 export interface BuiltPageProps {
   label: string
@@ -26,6 +34,7 @@ export interface BuiltPageProps {
   ids: readonly string[]
   /** The ids with a frame. */
   tones: ReadonlyMap<string, FrameTone>
+  badges?: ReadonlyMap<string, FrameBadge>
   selectedId: string | null
   onPick: (id: string) => void
   /** The pages the person can go to next: loaded ahead, so they show at once. */
@@ -38,7 +47,7 @@ export interface BuiltPageProps {
  * It reads the same section HTML as the Storyboard canvas (`BookPreviewFrame`), so it is the same page in the desktop
  * app, where the preview's own address is another origin and could not be read.
  */
-export function BuiltPage({ label, page, ids, tones, selectedId, onPick, neighbours }: BuiltPageProps) {
+export function BuiltPage({ label, page, ids, tones, badges, selectedId, onPick, neighbours }: BuiltPageProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const query = usePage(label, page.pageId)
   const client = useQueryClient()
@@ -90,6 +99,7 @@ export function BuiltPage({ label, page, ids, tones, selectedId, onPick, neighbo
               name={{ page: page.pageNumber, part: index + 1 }}
               ids={ids}
               tones={tones}
+              badges={badges}
               selectedId={selectedId}
               onPick={onPick}
               reveal={reveal}
@@ -110,6 +120,7 @@ function Section({
   name,
   ids,
   tones,
+  badges,
   selectedId,
   onPick,
   reveal,
@@ -120,6 +131,7 @@ function Section({
   name: { page: number; part: number }
   ids: readonly string[]
   tones: ReadonlyMap<string, FrameTone>
+  badges?: ReadonlyMap<string, FrameBadge>
   selectedId: string | null
   onPick: (id: string) => void
   reveal: (element: HTMLElement) => void
@@ -235,8 +247,10 @@ function Section({
                   data-frame={tone}
                   data-frame-id={id}
                   style={frameStyle(place, current.scale, current.left)}
-                  className={cn("pointer-events-none absolute rounded-[5px]", tone === "selected" ? SELECTED_FRAME : ATTENTION_FRAME)}
-                />
+                  className={cn("pointer-events-none absolute rounded-[5px]", FRAME[tone])}
+                >
+                  {index === 0 && <Badge badge={badges?.get(id)} selected={tone === "selected"} />}
+                </span>
               )),
             )}
       </div>
@@ -247,6 +261,23 @@ function Section({
 const SELECTED_FRAME = "border-[2.5px] border-[color:var(--step-ink-on-paper)] bg-[color-mix(in_oklab,var(--chrome-hex)_12%,transparent)]"
 // On the book's own paper, which stays light in the dark theme.
 const ATTENTION_FRAME = "border-[1.5px] border-[#e2a15e]"
+const PLAIN_FRAME = "border-[1.5px] border-black/35"
+const FRAME: Record<FrameTone, string> = { selected: SELECTED_FRAME, attention: ATTENTION_FRAME, plain: PLAIN_FRAME }
+
+function Badge({ badge, selected }: { badge: FrameBadge | undefined; selected: boolean }) {
+  if (!badge || (badge.number === null && !badge.decorative)) return null
+  return (
+    <span
+      className={cn(
+        "absolute -top-px -left-px flex h-[22px] min-w-[22px] items-center justify-center gap-1 rounded-tl-[4px] rounded-br-[5px] px-1.5 text-[12.5px] font-semibold text-white tabular-nums",
+        selected ? "bg-[color:var(--step-ink-on-paper)]" : "bg-zinc-800/85",
+      )}
+    >
+      {badge.decorative && <EyeOff className="size-3.5" />}
+      {badge.number}
+    </span>
+  )
+}
 const PAD_X = 6
 const PAD_Y = 3
 

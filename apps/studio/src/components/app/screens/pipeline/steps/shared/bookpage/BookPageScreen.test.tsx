@@ -112,3 +112,22 @@ it("says so when nothing is left", () => {
   show({ groups: [all[0]], needs: [all[0]] })
   expect(screen.getByRole("status").textContent).toBe("Nothing left to check")
 })
+
+it("picks the first text that needs the person once the review is in", () => {
+  const before = all.map((group) => ({ ...group, items: group.items.map((entry) => ({ ...entry, need: null })) }))
+  const update = show({ groups: before, needs: before, review: review({ ready: false }) })
+  expect([built().page.pageId, selected()]).toEqual(["pg1", undefined])
+  update()
+  expect([built().page.pageId, selected()]).toEqual(["pg2", "row d"])
+})
+
+it("frames every picture, and can show something else in the page's place", () => {
+  const pictures = [{ ...item("a"), badge: { number: 1, decorative: true } }, { ...item("b", true), badge: { number: 2, decorative: false } }]
+  const groups = [page(1, pictures)]
+  const update = show({ groups, needs: groups })
+  expect([...built().tones]).toEqual([["a", "plain"], ["b", "selected"]])
+  update({ groups, needs: groups, middle: ({ page: at, key, pick }) => <button onClick={() => pick("pg1", "a")}>{`larger ${at} ${key}`}</button> })
+  expect(screen.queryByRole("region", { name: "What needs you" })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "larger pg1 b" }))
+  expect(selected()).toBe("row a")
+})

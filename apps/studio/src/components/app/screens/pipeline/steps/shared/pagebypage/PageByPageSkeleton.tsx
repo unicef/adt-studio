@@ -3,7 +3,6 @@ import { Ellipsis } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { cn } from "@/lib/utils"
-import { CaptionsGroupsSkeleton } from "../../captions/pagebypage/CaptionsPageGroup"
 import { BookPageColumnsSkeleton } from "../bookpage/BookPageScreen"
 import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguageGroupsSkeleton"
 import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCardsSkeleton"
@@ -35,7 +34,7 @@ interface Shape {
 
 /** The steps built page by page, with their groups' placeholder and their header's shape. */
 const SHAPES: Record<string, Shape> = {
-  captions: { groups: () => <CaptionsGroupsSkeleton />, chips: 2, searchWidth: 250, actions: [132] },
+  captions: { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 1, quiet: true, searchWidth: 32, actions: [90, 132] },
   "easy-read": { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 0, quiet: true, searchWidth: 32, actions: [90, 110, 48] },
   translate: { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 1, picker: true, quiet: true, searchWidth: 32, actions: [90, 132, 48] },
   speech: { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 1, picker: true, quiet: true, searchWidth: 32, actions: [90, 156, 48] },

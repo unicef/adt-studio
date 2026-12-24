@@ -19,9 +19,6 @@ vi.mock("@/hooks/use-outputs", () => ({
 vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSaveDirtyEntries: () => [] }))
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (value: string) => value }))
 vi.mock("@/api/client", () => ({ api: { runStages: calls.run, reviewOutput: calls.review, getStagesStatus: calls.status } }))
-const { ReviewBand } = await import("./ReviewBand")
-const { ReviewPill } = await import("./ReviewPill")
-const { useReviewFilter } = await import("./useReviewFilter")
 const { useStageReview } = await import("./useStageReview")
 const { useStagesToReview } = await import("./useStagesToReview")
 
@@ -34,22 +31,20 @@ const clip = (kind: "audio" | "timestamps" | "preparation", id: string, override
   output({ kind, id, language: "en", ...(kind === "preparation" ? {} : { voiceSlot: "primary" as const }) }, overrides)
 const fresh = { updateNeeded: false, current: true }
 
-const copy = { count: (n: number) => `${n} items`, updating: (n: number) => `Updating ${n}`, updated: (n: number) => `${n} updated`, kept: (n: number) => `${n} kept`, editsKept: () => null }
-const NO_IDS: ReadonlySet<string> = new Set(["a", "b"])
 function Screen({ stage, language }: { stage: StageName; language: string }) {
   const review = useStageReview("book", stage, { language, voiceSlot: stage === "speech" ? "primary" : undefined })
-  const filter = useReviewFilter(review, NO_IDS)
   return (
     <>
-      <ReviewBand review={review} copy={copy} only={filter.only} onOnly={filter.setOnly} />
-      <output data-testid="ids">{filter.ids ? [...filter.ids].join() : "all"}</output>
+      <p>{`issues: ${[...review.issues.values()].join()}`}</p>
+      <p>{`now: ${review.updating ? `updating ${review.writing}` : review.done ? `${review.done.action} ${review.done.count}` : "idle"}`}</p>
+      <button onClick={() => review.run("keep")}>Keep</button>
+      <button onClick={() => review.run("update")}>Update</button>
     </>
   )
 }
 let client: QueryClient
 const ui = (stage: StageName, language: string) => <QueryClientProvider client={client}><Screen key={stage} stage={stage} language={language} /></QueryClientProvider>
-const button = (name: string) => screen.queryByRole("button", { name })
-const band = (container: HTMLElement) => container.querySelector("[data-review-band]")
+const button = (name: string) => screen.getByRole("button", { name })
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -66,87 +61,50 @@ afterEach(() => {
 it("counts the picked language only, however its code is written", () => {
   calls.outputs = [translation("a", "pt_br"), translation("b", "fr"), translation("a", "fr")]
   const { rerender } = render(ui("translate", "pt-BR"))
-  expect(screen.getByText("1 items")).toBeTruthy()
+  expect(screen.getByText("issues: update")).toBeTruthy()
   rerender(ui("translate", "fr"))
-  expect(screen.getByText("2 items")).toBeTruthy()
+  expect(screen.getByText("issues: update,update")).toBeTruthy()
 })
 
 it("counts a clip once, under its first issue, when its audio and word timing both need attention", () => {
   const audio = clip("audio", "a")
   calls.outputs = [audio, clip("timestamps", "a", { updateNeeded: false, warnings: [{ reason: "upstream", source: audio.identity }] })]
-  const { container } = render(ui("speech", "en"))
-  expect(screen.getByText("1 items")).toBeTruthy()
-  expect(band(container)?.textContent).toContain("Out of sync 1")
-  expect(band(container)?.textContent).not.toContain("Warnings")
+  render(ui("speech", "en"))
+  expect(screen.getByText("issues: update")).toBeTruthy()
 })
 
 it("counts a clip whose speech text was edited as one to review", () => {
   const text = clip("preparation", "a", { updateNeeded: false, protected: true, manual: true, warnings: [{ reason: "source-changed" }] })
   calls.outputs = [text, clip("audio", "a", { updateNeeded: false, warnings: [{ reason: "upstream", source: text.identity }] })]
-  const { container } = render(ui("speech", "en"))
-  expect(screen.getByText("1 items")).toBeTruthy()
-  expect(band(container)?.textContent).toContain("Needs review 1")
-  expect(band(container)?.textContent).not.toContain("Warnings")
+  render(ui("speech", "en"))
+  expect(screen.getByText("issues: review")).toBeTruthy()
 })
 
 it("does not say another language's items were kept", async () => {
   calls.outputs = [translation("a", "fr", { updateNeeded: false, protected: true, warnings: [{ reason: "source-changed" }] })]
-  const { container, rerender } = render(ui("translate", "fr"))
-  fireEvent.click(button("Keep all existing content")!)
+  const { rerender } = render(ui("translate", "fr"))
+  fireEvent.click(button("Keep"))
   await waitFor(() => expect(calls.review).toHaveBeenCalledTimes(1))
   calls.outputs = [translation("a", "fr", fresh)]
   rerender(ui("translate", "fr"))
-  await waitFor(() => expect(screen.getByText("1 kept")).toBeTruthy())
+  await waitFor(() => expect(screen.getByText("now: keep 1")).toBeTruthy())
   rerender(ui("translate", "es"))
-  expect(band(container)).toBeNull()
+  expect(screen.getByText("now: idle")).toBeTruthy()
 })
 
 it("shows an update only on the screen it was started for", async () => {
   calls.outputs = [translation("a", "fr"), translation("a", "es"), clip("audio", "a")]
   const { rerender } = render(ui("translate", "fr"))
-  fireEvent.click(button("Update all")!)
-  await waitFor(() => expect(screen.getByText("Updating 1")).toBeTruthy())
+  fireEvent.click(button("Update"))
+  await waitFor(() => expect(screen.getByText("now: updating 1")).toBeTruthy())
   rerender(ui("translate", "es"))
-  expect(screen.queryByText(/^Updating \d/)).toBeNull()
-  expect(screen.getByText("May need attention")).toBeTruthy()
+  expect(screen.getByText("now: idle")).toBeTruthy()
+  expect(screen.getByText("issues: update")).toBeTruthy()
   rerender(ui("speech", "en"))
-  expect(screen.queryByText(/^Updating \d/)).toBeNull()
+  expect(screen.getByText("now: idle")).toBeTruthy()
   // Coming back, the update still shows.
   rerender(ui("translate", "fr"))
-  expect(screen.getByText("Updating 1")).toBeTruthy()
-})
-
-it("narrows to the affected items, the missing ones too, and keeps a settled one in place", () => {
-  calls.outputs = [translation("a", "fr"), translation("b", "fr", { updateNeeded: false, missing: true })]
-  const { rerender } = render(ui("translate", "fr"))
-  expect(screen.getByTestId("ids").textContent).toBe("all")
-  fireEvent.click(button("Review items")!)
-  expect(screen.getByTestId("ids").textContent).toBe("a,b")
-  calls.outputs = [translation("a", "fr", fresh), translation("b", "fr", { updateNeeded: false, missing: true })]
-  rerender(ui("translate", "fr"))
-  expect(screen.getByTestId("ids").textContent).toBe("a,b")
-  // Another language starts with everything.
-  rerender(ui("translate", "es"))
-  expect(screen.getByTestId("ids").textContent).toBe("all")
-})
-
-it("offers no Review items when none of the affected items is on the screen", () => {
-  calls.outputs = [translation("picture", "fr")]
-  render(ui("translate", "fr"))
-  expect(screen.getByText("1 items")).toBeTruthy()
-  expect(button("Review items")).toBeNull()
-})
-
-it("marks a clip with what needs attention, not with what only waits for it", () => {
-  const audio = clip("audio", "a")
-  const timing = clip("timestamps", "a", { updateNeeded: false, warnings: [{ reason: "upstream", source: audio.identity }] })
-  const own = clip("timestamps", "b")
-  const outputs = [clip("preparation", "a", { ...fresh, manual: true }), audio, timing]
-  calls.outputs = [...outputs, own]
-  const { rerender } = render(<QueryClientProvider client={client}><ReviewPill label="book" outputs={outputs} onlyAttention /></QueryClientProvider>)
-  expect(screen.getAllByRole("button").map((node) => node.textContent)).toEqual(["Out of sync"])
-  rerender(<QueryClientProvider client={client}><ReviewPill label="book" outputs={[clip("audio", "b", fresh), own]} onlyAttention /></QueryClientProvider>)
-  expect(screen.getAllByRole("button").map((node) => node.textContent)).toEqual(["Timing out of sync"])
+  expect(screen.getByText("now: updating 1")).toBeTruthy()
 })
 
 it("gives the dock every step with something to review, and not a step that never ran", () => {

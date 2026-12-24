@@ -1,255 +1,315 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { RefreshCw } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
+import type { OutputStatus } from "@adt/types"
 import type { PageDetail } from "@/api/client"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
+import { useOptionalStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
+import { pageQueryOptions } from "@/hooks/use-pages"
 import type { StepProps } from "../../shared/types"
 import type { StageSurface } from "../../shared/useStageSurface"
 import { NoMatches } from "../../shared/list/NoMatches"
-import { matchesQuery } from "../../shared/list/useListSearch"
-import { PageByPageScreen, type PageByPageApi } from "../../shared/pagebypage/PageByPageScreen"
-import { type PageListEntry } from "../../shared/pagebypage/PageList"
-import { PageThumb } from "../../shared/pagebypage/PageThumb"
-import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
-import { HeaderButton } from "../../shared/pagebypage/headerFold"
-import { missingStatus } from "../../shared/pagebypage/pageStatusPriority"
-import { useOptionalStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
-import { usePageByPageHelp } from "../../shared/pagebypage/help"
+import { BookPageScreen, type BookPageGroup, type MiddleAt, type PageItem } from "../../shared/bookpage/BookPageScreen"
+import { reasonOf, useReasonWords, type ItemStateCopy, type ReasonKind } from "../../shared/bookpage/ItemState"
+import type { NeedYouCopy } from "../../shared/bookpage/NeedYou"
+import { marksOf } from "../../shared/bookpage/pageMarks"
 import type { FilterChip } from "../../shared/pagebypage/FilterChips"
+import { HeaderButton } from "../../shared/pagebypage/headerFold"
+import { usePageByPageHelp } from "../../shared/pagebypage/help"
+import { useTextCatalog } from "../../shared/queries"
+import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { useBatchedPageSearch } from "../../shared/results/useBatchedPageSearch"
-import { captionCountFor, pageMatchesCaptionFilter, useCaptionStats, type CaptionFilter } from "../useCaptionStats"
-import { CaptionsGroupsSkeleton, CaptionsPageGroup } from "./CaptionsPageGroup"
-import { ReviewBand, type ReviewCopy } from "../../shared/review/ReviewBand"
 import { useStageReview } from "../../shared/review/useStageReview"
-import { CaptionZoom, type ZoomTarget } from "./CaptionZoom"
+import { captionCountFor, pageMatchesCaptionFilter, useCaptionStats, type CaptionFilter } from "../useCaptionStats"
+import { bookPictures, homeOf, picturesShown, undescribedOn, type Picture, type PicturePage } from "./bookPictures"
+import { CaptionPageRows } from "./CaptionPageRows"
+import { visibleCaptions } from "./captionMatch"
+import { LargerPicture } from "./LargerPicture"
+import { imageIdOf, pictureKey } from "./pictureKey"
+import { usePageDetails } from "./usePageDetails"
 
-const hitsOf = (detail: PageDetail, query: string) => (detail.imageCaptioning?.captions ?? []).filter((entry) => matchesQuery([entry.caption, entry.imageId], query)).length
+type Chip = Exclude<CaptionFilter, "all" | "captioned">
+const hitsOf = (detail: PageDetail, query: string) => visibleCaptions(detail.imageCaptioning?.captions ?? [], "all", query).length
 
 /**
- * Image descriptions, page by page (results figma 10775:465 / 10775:603): the page list beside every page's
- * pictures as cards with always-editable descriptions, the tabs, and the zoom view in place of the grid.
+ * Image descriptions around the book page (results look A, 23 Dec): the pages with what they need in words, the built
+ * page with a numbered frame on every picture, and the page's pictures with their descriptions edited in place. A
+ * picture can be seen larger where the page was.
  */
 export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps: StepProps; surface: StageSurface; loading: boolean }) {
   const { label, plugin, pages } = stepProps
   const { t } = useLingui()
+  const client = useQueryClient()
   const pageByPageHelp = usePageByPageHelp("captions")
   const [filter, setFilter] = useState<CaptionFilter>("all")
   const [search, setSearch] = useState("")
-  const [zoom, setZoom] = useState<(ZoomTarget & { from: ZoomTarget }) | null>(null)
-  const api = useRef<PageByPageApi | null>(null)
-  const marks = surface.marks
+  const [open, setOpen] = useState<string | null>(null)
+  const [larger, setLarger] = useState(false)
+  const { retry } = surface
+  const { isFailed } = surface.marks
   const running = useOptionalStageActivity("captions")?.isActive ?? false
-  const stats = useCaptionStats(pages, marks.isFailed)
-  const showFailed = marks.failedCount > 0
-  const active: CaptionFilter = filter === "failed" && !showFailed ? "all" : filter
-  const searchResult = useBatchedPageSearch(label, stats.navPages, search, hitsOf)
+
+  const pageIds = useMemo(() => new Set(pages.map((page) => page.pageId)), [pages])
+  const hasRow = useCallback((output: OutputStatus) => homeOf(output, pageIds) !== null, [pageIds])
+  const review = useStageReview(label, "captions", { shows: hasRow })
+  const { byKey, isWriting } = review
+  const texts = useTextCatalog(label).data?.entries
+  const textOf = useMemo(() => new Map((texts ?? []).map((entry) => [entry.id, entry.text])), [texts])
+
+  const details = usePageDetails(label, pages, open)
+  // A run that stopped marks every page without descriptions; the review knows which of them have no picture to describe.
+  const listAnyway = useCallback((pageId: string) => !review.ready && isFailed(pageId), [review.ready, isFailed])
+  const book = useMemo(() => bookPictures(pages, byKey.values(), details, listAnyway), [pages, byKey, details, listAnyway])
+  const failedCount = book.filter(({ page }) => isFailed(page.pageId)).length
+  const bookPages = useMemo(() => book.map(({ page }) => page), [book])
+  const stats = useCaptionStats(pages, isFailed)
+  const total = book.reduce((sum, page) => sum + page.total, 0)
+  const toDescribe = book.reduce((sum, page) => sum + undescribedOn(page), 0)
+  const searchResult = useBatchedPageSearch(label, bookPages, search, hitsOf)
   const query = searchResult.active ? search : ""
-  const review = useStageReview(label, "captions")
-  const reviewOn = review.onPage
-  // "Review items": only the pictures that may need attention, until none is left.
-  const [onlyReview, setOnlyReview] = useState(false)
-  const only = onlyReview && review.marks.attention.size > 0
-  const shown = useMemo(
-    () =>
-      stats.navPages.filter(
-        (page) =>
-          pageMatchesCaptionFilter(page, active, marks.isFailed) &&
-          (!searchResult.active || searchResult.matchesOn(page.pageId) > 0) &&
-          (!only || reviewOn(page.pageId) > 0),
-      ),
-    [stats.navPages, active, marks, searchResult, only, reviewOn],
-  )
-  const countOn = useCallback(
-    (page: (typeof shown)[number]) => (only ? reviewOn(page.pageId) : searchResult.active ? searchResult.matchesOn(page.pageId) : captionCountFor(page, active === "failed" ? "all" : active)),
-    [searchResult, active, only, reviewOn],
-  )
+  const active: CaptionFilter = filter === "failed" && failedCount === 0 ? "all" : filter
+  const pictureFilter: CaptionFilter = active === "failed" ? "all" : active
 
-  const entries = useMemo<PageListEntry[] | null>(
-    () =>
-      loading
-        ? null
-        : shown.map((page) => {
-            const count = countOn(page)
-            const toReview = reviewOn(page.pageId)
-            const undescribed = running
-              ? t`${plural(page.uncaptionedCount, { one: "# picture waiting for its description", other: "# pictures waiting for their descriptions" })}`
-              : t`${plural(page.uncaptionedCount, { one: "# picture has no description yet", other: "# pictures have no description yet" })}`
-            const attention = t`${plural(toReview, { one: "# description may need attention", other: "# descriptions may need attention" })}`
-            return {
-              key: page.pageId,
-              title: <Trans>Page {page.pageNumber}</Trans>,
-              sub: t`${plural(count, { one: "# picture", other: "# pictures" })}`,
-              thumb: <PageThumb label={label} pageId={page.pageId} hasPicture />,
-              short: String(page.pageNumber),
-              goLabel: t`Go to page ${page.pageNumber}`,
-              ...(marks.isFailed(page.pageId)
-                ? { status: "failed" as const, statusLabel: t`Couldn't describe this page` }
-                : toReview > 0
-                  ? { status: "review" as const, statusLabel: page.uncaptionedCount > 0 ? `${attention} · ${undescribed}` : attention }
-                  : page.uncaptionedCount > 0
-                    ? { status: missingStatus(running), statusLabel: undescribed }
-                    : {}),
-              edited: page.editedCaptionCount > 0,
-            }
-          }),
-    [loading, shown, countOn, reviewOn, label, marks, running, t],
-  )
-
-  const onZoom = useCallback((pageId: string, imageId: string) => setZoom({ pageId, imageId, from: { pageId, imageId } }), [])
-  const onMove = useCallback((target: ZoomTarget) => setZoom((current) => (current ? { ...target, from: current.from } : current)), [])
-  const onClose = useCallback(() => {
-    setZoom((current) => {
-      if (!current) return current
-      // Back to the same scroll spot; when the walk moved to another page, to the picture shown last.
-      const moved = current.imageId !== current.from.imageId
-      requestAnimationFrame(() => {
-        let tries = 0
-        const focus = () => {
-          const button = document.querySelector<HTMLElement>(`[data-zoom-for="${CSS.escape(current.imageId)}"]`)
-          if (button) {
-            if (moved) button.closest("article")?.scrollIntoView({ block: "nearest" })
-            button.focus({ preventScroll: true })
-          } else if (tries++ < 20) {
-            if (tries === 1) api.current?.go(current.pageId, { instant: true })
-            requestAnimationFrame(focus)
-          }
-        }
-        focus()
-      })
-      return null
-    })
-  }, [])
-  const changeFilter = useCallback((next: CaptionFilter) => {
-    setZoom(null)
-    setFilter(next)
-  }, [])
-
-  type Chip = Exclude<CaptionFilter, "all" | "captioned">
-  const countOf = (count: number) => (loading ? undefined : count)
-  const chips: FilterChip<Chip>[] = [
-    { value: "describe", label: t`To describe`, count: countOf(stats.toDescribe) },
-    { value: "decorative", label: t`Decorative`, count: countOf(stats.decorative) },
-    { value: "edited", label: t`Edited by you`, count: countOf(stats.edited) },
-    ...(showFailed ? [{ value: "failed" as const, label: t`Failed`, count: marks.failedCount, tone: "attention" as const }] : []),
-  ]
-  const chipValue: Chip | null = active === "all" || active === "captioned" ? null : active
-
-  const editedPages = [...new Set(review.plan.replace.filter((output) => output.manual).flatMap((output) => output.pageIds))]
-  const editedPage = editedPages.length === 1 ? stats.navPages.find((page) => page.pageId === editedPages[0])?.pageNumber : undefined
-  const reviewCopy: ReviewCopy = {
-    count: (count) => t`${plural(count, { one: "# description", other: "# descriptions" })}`,
-    updating: (count) => t`${plural(count, { one: "Updating # description…", other: "Updating # descriptions…" })}`,
-    updated: (count) => t`${plural(count, { one: "# description was updated.", other: "# descriptions were updated." })}`,
-    kept: (count) => t`${plural(count, { one: "# description is marked current. Nothing was regenerated.", other: "# descriptions are marked current. Nothing was regenerated." })}`,
-    editsKept: () =>
-      review.plan.replace.length === 1 && editedPage !== undefined
-        ? t`Your edit on page ${editedPage} was kept: keep it, or replace it with a new description.`
-        : editedPages.length > 0
-          ? t`Your edits were kept: keep them, or replace them with new descriptions.`
-          : null,
+  // What a filter showed on the open page stays until the filter changes, so describing a picture in "To describe"
+  // doesn't take it (or its page) away from under the cursor.
+  const kept = useRef<{ filter: CaptionFilter; query: string; pages: Set<string>; pictures: Set<string> }>({ filter: active, query, pages: new Set(), pictures: new Set() })
+  if (kept.current.filter !== active || kept.current.query !== query) kept.current = { filter: active, query, pages: new Set(), pictures: new Set() }
+  const plain = active === "all" && !query
+  const matches = (of: PicturePage) =>
+    (active === "describe" ? undescribedOn(of) > 0 : pageMatchesCaptionFilter(of.page, active, isFailed)) && (!searchResult.active || searchResult.matchesOn(of.page.pageId) > 0)
+  const shownOn = (of: PicturePage): Picture[] => {
+    const matching = new Set(picturesShown(of.pictures, pictureFilter, query).map((picture) => picture.id))
+    return of.pictures.filter((picture) => matching.has(picture.id) || (of.page.pageId === open && kept.current.pictures.has(pictureKey(open, picture.id))))
   }
+  /** How many pictures of a page the filters show; an unloaded page's summary knows it too. */
+  const countOn = (of: PicturePage) =>
+    of.loaded ? shownOn(of).length : searchResult.active ? searchResult.matchesOn(of.page.pageId) : active === "describe" ? undescribedOn(of) : plain || active === "failed" ? of.total : captionCountFor(of.page, active)
+  const shownPages = loading ? [] : plain ? book : book.filter((of) => matches(of) || (of.page.pageId === open && kept.current.pages.has(open)))
 
-  let body
-  if (loading) {
-    body = <CaptionsGroupsSkeleton />
-  } else if (shown.length === 0) {
-    body = (
-      <NoMatches
-        query={search}
-        noun={t`descriptions`}
-        total={stats.total}
-        filtered={active !== "all"}
-        reason={
-          active === "describe"
-            ? t`Every picture has a description.`
-            : active === "decorative"
-              ? t`No picture is marked decorative.`
-              : active === "edited"
-                ? t`You haven't changed any description yet.`
-                : active === "failed"
-                  ? t`No failed pages left.`
-                  : undefined
+  const reasonWords = useReasonWords({ missing: t`Not described` })
+  const describing = t`Describing…`
+  const couldnt = t`Couldn't describe`
+  const again = t`Describe again`
+  const isEmpty = (picture: Picture) => !!picture.entry && picture.entry.decorative !== true && !picture.entry.caption.trim()
+  const itemOf = (of: PicturePage, picture: Picture): PageItem => {
+    const { id, number, entry, output } = picture
+    const reason = reasonOf(output, isEmpty(picture))
+    const text = (entry ? entry.caption : textOf.get(id))?.trim()
+    return {
+      key: pictureKey(of.page.pageId, id),
+      placeId: id,
+      badge: { number: of.total > 1 ? number : null, decorative: entry?.decorative === true },
+      need:
+        !reason || !output
+          ? null
+          : {
+              text: text || t`Picture ${number}`,
+              mark:
+                isWriting(output) || (running && reason === "missing")
+                  ? { kind: "busy", words: describing }
+                  : reason === "missing" && isFailed(of.page.pageId)
+                    ? { kind: "failed", words: couldnt }
+                    : { kind: reason === "missing" ? "missing" : "check", words: reasonWords(reason) },
+            },
+    }
+  }
+  const groupOf = (of: PicturePage, pictures: readonly Picture[], count: number): BookPageGroup => {
+    const number = of.page.pageNumber
+    const all = of.pictures.map((picture) => itemOf(of, picture))
+    const items = new Set(pictures.map((picture) => pictureKey(of.page.pageId, picture.id)))
+    return {
+      key: of.page.pageId,
+      page: of.page,
+      title: t`Page ${number}`,
+      short: String(number),
+      sub: t`${plural(count, { one: "# picture", other: "# pictures" })}`,
+      marks: [
+        ...(isFailed(of.page.pageId) ? [{ kind: "failed" as const, words: t`Not described` }] : []),
+        ...marksOf(all, {
+          check: (count) => t`${plural(count, { one: "# to check", other: "# to check" })}`,
+          missing: (count) => t`${plural(count, { one: "# not described", other: "# not described" })}`,
+          busy: () => describing,
+        }),
+      ],
+      items: all.filter((item) => items.has(item.key)),
+    }
+  }
+  const groups = loading ? null : shownPages.map((of) => groupOf(of, shownOn(of), countOn(of)))
+  const needs = loading ? [] : plain && groups ? groups : book.map((of) => groupOf(of, of.pictures, of.total))
+  const needCount = needs.reduce((sum, group) => sum + group.items.filter((item) => item.need).length, 0)
+  const shownPictures = shownPages.reduce((sum, of) => sum + countOn(of), 0)
+
+  const openItems = groups?.find((group) => group.key === open)?.items
+  useEffect(() => {
+    for (const group of groups ?? []) kept.current.pages.add(group.key)
+    if (details.has(open ?? "")) for (const item of openItems ?? []) kept.current.pictures.add(item.key)
+  })
+
+  // The pages opened here keep their edits until they are saved, also when the person has gone on to another page.
+  const [opened, setOpened] = useState<readonly string[]>([])
+  if (open && !opened.includes(open)) setOpened([...opened, open])
+
+  const changeFilter = useCallback((next: CaptionFilter) => setFilter(next), [])
+  const showAll = useCallback(() => {
+    setSearch("")
+    setFilter("all")
+  }, [])
+  const chips: FilterChip<Chip>[] = [
+    { value: "describe", label: t`To describe`, count: loading ? undefined : toDescribe },
+    { value: "decorative", label: t`Decorative`, count: loading ? undefined : stats.decorative },
+    { value: "edited", label: t`Edited by you`, count: loading ? undefined : stats.edited },
+    ...(failedCount > 0 ? [{ value: "failed" as const, label: t`Failed`, count: failedCount, tone: "attention" as const }] : []),
+  ]
+  const copy: NeedYouCopy = {
+    title: t`${plural(needCount, { one: "# description needs you", other: "# descriptions need you" })}`,
+    updating: (count) => t`${plural(count, { one: "Describing # more picture…", other: "Describing # more pictures…" })}`,
+    updated: (count) => t`${plural(count, { one: "# description was written.", other: "# descriptions were written." })}`,
+    replaceTitle: (count) => t`${plural(count, { one: "Replace your edit with a new description?", other: "Replace your # edits with new descriptions?" })}`,
+    again,
+    nameOf: (output) => textOf.get(output.identity.id)?.trim(),
+  }
+  const wordsFor = (reason: ReasonKind | null, mine: boolean, failed: boolean): ItemStateCopy => ({
+    reason: !reason ? "" : failed && reason === "missing" ? couldnt : reasonWords(reason),
+    make: failed ? t`Try again` : t`Describe`,
+    again,
+    replaceBody: mine ? t`A new description replaces what you wrote.` : t`A new description replaces this one.`,
+    ...(failed && reason === "missing" ? { mark: "failed" as const } : {}),
+  })
+
+  const openLarger = useCallback(() => setLarger(true), [])
+  const closeLarger = useCallback(() => {
+    setLarger(false)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-text-row][data-selected] [data-see-larger]")?.focus({ preventScroll: true }))
+  }, [])
+  const moving = useRef(false)
+  const largerPicture = ({ page, key, pick }: MiddleAt) => {
+    const pageIndex = shownPages.findIndex((of) => of.page.pageId === page)
+    const here = pageIndex >= 0 ? shownOn(shownPages[pageIndex]) : []
+    const index = Math.max(0, here.findIndex((picture) => picture.id === (key && imageIdOf(key))))
+    const picture = here.at(index)
+    const step = async (dir: 1 | -1) => {
+      const next = here[index + dir]
+      if (page && next) return pick(page, pictureKey(page, next.id))
+      if (moving.current) return
+      moving.current = true
+      try {
+        for (let at = pageIndex + dir; at >= 0 && at < shownPages.length; at += dir) {
+          const of = shownPages[at]
+          const detail = await client.fetchQuery(pageQueryOptions(label, of.page.pageId))
+          const [now] = bookPictures([of.page], of.pictures.flatMap((known) => known.output ?? []), new Map([[of.page.pageId, detail]]), isFailed)
+          const found = picturesShown(now?.pictures ?? [], pictureFilter, query).at(dir === 1 ? 0 : -1)
+          if (found) return pick(of.page.pageId, pictureKey(of.page.pageId, found.id))
         }
-        onClear={() => {
-          setSearch("")
-          changeFilter("all")
-        }}
+      } catch {
+        // The next page didn't load: stay on this picture.
+      } finally {
+        moving.current = false
+      }
+    }
+    return (
+      <LargerPicture
+        label={label}
+        imageId={picture?.id ?? null}
+        position={shownPages.slice(0, Math.max(0, pageIndex)).reduce((sum, of) => sum + countOn(of), 0) + index + 1}
+        total={shownPictures}
+        hasPrevious={index > 0 || pageIndex > 0}
+        hasNext={index < here.length - 1 || pageIndex < shownPages.length - 1}
+        onUnpicked={page && picture && pictureKey(page, picture.id) !== key ? () => pick(page, pictureKey(page, picture.id)) : null}
+        onStep={(dir) => void step(dir)}
+        onClose={closeLarger}
       />
     )
-  } else {
-    body = shown.map((page) => (
-      <CaptionsPageGroup
-        key={page.pageId}
-        label={label}
-        hex={plugin.hex}
-        page={page}
-        count={countOn(page)}
-        filter={active === "failed" ? "all" : active}
-        query={query}
-        locked={surface.locked}
-        review={review.marks}
-        onlyReview={only}
-        onZoom={onZoom}
-      />
-    ))
   }
 
+  const describeMissing = { run: retry.run, disabled: !retry.canRun, reason: retry.reason ?? undefined }
   return (
-    <PageByPageScreen
+    <BookPageScreen
       stepProps={stepProps}
-      apiRef={api}
       def={{
-        title: getStageLabelI18n("captions"),
-        count: loading ? undefined : t`${plural(stats.total, { one: "# picture", other: "# pictures" })}`,
-        help: pageByPageHelp,
-        search: {
-          value: search,
-          onChange: setSearch,
-          placeholder: t`Search descriptions`,
-          matches: searchResult.active ? { shown: searchResult.shown, total: stats.total } : undefined,
+        stage: "captions",
+        scope: "book",
+        header: {
+          title: getStageLabelI18n("captions"),
+          help: pageByPageHelp,
+          search: {
+            value: search,
+            onChange: setSearch,
+            placeholder: t`Search descriptions`,
+            matches: searchResult.active ? { shown: searchResult.shown, total } : undefined,
+          },
+          searchWidth: 250,
+          chips: { options: chips, value: active === "all" || active === "captioned" ? null : active, onChange: (next) => changeFilter(next ?? "all"), ariaLabel: t`Show pictures` },
+          rerun: (
+            <HeaderButton main icon={RefreshCw} tip={again} onClick={retry.run} disabled={!retry.canRun}>
+              <Trans>Describe again</Trans>
+            </HeaderButton>
+          ),
         },
-        chips: { options: chips, value: chipValue, onChange: (next) => changeFilter(next ?? "all"), ariaLabel: t`Show pictures` },
-        rerun: (
-          <HeaderButton main icon={RefreshCw} tip={t`Describe again`} onClick={surface.retry.run} disabled={!surface.retry.canRun}>
-            <Trans>Describe again</Trans>
-          </HeaderButton>
-        ),
         notice: (
           <ResultsStatusRow
-            look="notice" loading={loading}
+            look="notice"
+            loading={loading}
             label={label}
             slug={plugin.slug}
             hex={plugin.hex}
             streams
-            outcome={{ pages, retry: surface.retry, onShowFailed: () => changeFilter("failed"), onOpenPage: () => {} }}
+            outcome={{ pages, retry, onShowFailed: () => changeFilter("failed"), onOpenPage: () => {} }}
           />
         ),
-        banner: loading ? null : <ReviewBand review={review} copy={reviewCopy} only={only} onOnly={review.marks.attention.size > 0 ? setOnlyReview : undefined} />,
-        entries,
-        listCount: shown.length,
-        listLegendLabels: { partial: t`Not all described`, failed: t`Couldn't describe` },
+        groups,
+        needs,
+        summary: loading ? null : t`${plural(shownPages.length, { one: "# page", other: "# pages" })} · ${plural(shownPictures, { one: "# picture", other: "# pictures" })}`,
         listLabel: t`Pages with pictures`,
-        children: body,
-        overlay: zoom ? (
-          <CaptionZoom
-            label={label}
-            hex={plugin.hex}
-            target={zoom}
-            pages={shown}
-            filter={active === "failed" ? "all" : active}
-            query={query}
-            locked={surface.locked}
-            review={review.marks}
-            onMove={onMove}
-            onClose={onClose}
+        onShowAll: showAll,
+        onPage: setOpen,
+        review,
+        copy,
+        middle: larger && shownPages.length > 0 ? largerPicture : null,
+        renderPage: (at) =>
+          opened.map((pageId) => {
+            const of = book.find(({ page }) => page.pageId === pageId)
+            return (
+              of && (
+                <CaptionPageRows
+                  key={pageId}
+                  label={label}
+                  hex={plugin.hex}
+                  of={of}
+                  at={at.group?.key === pageId ? at : null}
+                  review={review}
+                  wordsFor={wordsFor}
+                  running={running}
+                  failed={isFailed(pageId)}
+                  locked={surface.locked}
+                  describeMissing={describeMissing}
+                  onLarger={openLarger}
+                />
+              )
+            )
+          }),
+        empty: (
+          <NoMatches
+            query={search}
+            noun={t`descriptions`}
+            total={total}
+            filtered={active !== "all"}
+            reason={
+              active === "describe"
+                ? t`Every picture has a description.`
+                : active === "decorative"
+                  ? t`No picture is marked decorative.`
+                  : active === "edited"
+                    ? t`You haven't changed any description yet.`
+                    : active === "failed"
+                      ? t`No failed pages left.`
+                      : undefined
+            }
+            onClear={showAll}
           />
-        ) : null,
-        overlayPage: zoom?.pageId ?? null,
-        onOverlayGo: (pageId) => {
-          setZoom(null)
-          requestAnimationFrame(() => api.current?.go(pageId))
-        },
+        ),
+        noPage: null,
         extra: surface.dialogs,
       }}
     />

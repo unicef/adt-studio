@@ -416,6 +416,10 @@ msgstr "{0, plural, one {# faqe, ende e pandarë} other {# faqe, ende të pandar
 msgid "{0, plural, one {# page} other {# pages}}"
 msgstr "{0, plural, one {# faqe} other {# faqe}}"
 
+#. placeholder {0}: shownPages.length
+msgid "{0, plural, one {# page} other {# pages}} · {shownPictures, plural, one {# picture} other {# pictures}}"
+msgstr "{0, plural, one {# faqe} other {# faqe}} · {shownPictures, plural, one {# figurë} other {# figura}}"
+
 #. placeholder {0}: adt.pageCount
 msgid "{0, plural, one {# page} other {# pages}} and {imageCount, plural, one {# image} other {# images}} read"
 msgstr "{0, plural, one {# faqe} other {# faqe}} dhe {imageCount, plural, one {# imazh} other {# imazhe}} të lexuara"
@@ -446,10 +450,6 @@ msgstr "{0, plural, one {# pjesë} other {# pjesë}}"
 msgid "{0, plural, one {# picture chosen} other {# pictures chosen}}"
 msgstr "{0, plural, one {# figurë e zgjedhur} other {# figura të zgjedhura}}"
 
-#. placeholder {0}: page.uncaptionedCount
-msgid "{0, plural, one {# picture has no description yet} other {# pictures have no description yet}}"
-msgstr "{0, plural, one {# figurë nuk ka ende përshkrim} other {# figura nuk kanë ende përshkrim}}"
-
 #. placeholder {0}: leftOut.kept
 msgid "{0, plural, one {# picture on this page is already kept.} other {# pictures on this page are already kept.}}"
 msgstr "{0, plural, one {# figurë në këtë faqe është mbajtur tashmë.} other {# figura në këtë faqe janë mbajtur tashmë.}}"
@@ -462,13 +462,8 @@ msgstr "{0, plural, one {# figurë për t'u vendosur në këtë faqe} other {# f
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr "{0, plural, one {# figurë për t'u vendosur} other {# figura për t'u vendosur}}"
 
-#. placeholder {0}: page.uncaptionedCount
-msgid "{0, plural, one {# picture waiting for its description} other {# pictures waiting for their descriptions}}"
-msgstr "{0, plural, one {# imazh në pritje të përshkrimit} other {# imazhe në pritje të përshkrimeve}}"
-
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: part.pictures
-#. placeholder {0}: stats.total
 msgid "{0, plural, one {# picture} other {# pictures}}"
 msgstr "{0, plural, one {# figurë} other {# figura}}"
 
@@ -1262,14 +1257,8 @@ msgstr "{count, plural, one {# klip nuk mund të krijohej} other {# klipe nuk mu
 msgid "{count, plural, one {# clip was made.} other {# clips were made.}}"
 msgstr "{count, plural, one {# klip u krijua.} other {# klipe u krijuan.}}"
 
-msgid "{count, plural, one {# description is marked current. Nothing was regenerated.} other {# descriptions are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# përshkrim u shënua si aktual. Asgjë nuk u rigjenerua.} other {# përshkrime u shënuan si aktuale. Asgjë nuk u rigjenerua.}}"
-
-msgid "{count, plural, one {# description was updated.} other {# descriptions were updated.}}"
-msgstr "{count, plural, one {# përshkrim u përditësua.} other {# përshkrime u përditësuan.}}"
-
-msgid "{count, plural, one {# description} other {# descriptions}}"
-msgstr "{count, plural, one {# përshkrim} other {# përshkrime}}"
+msgid "{count, plural, one {# description was written.} other {# descriptions were written.}}"
+msgstr "{count, plural, one {U shkrua # përshkrim.} other {U shkruan # përshkrime.}}"
 
 msgid "{count, plural, one {# entry} other {# entries}}"
 msgstr "{count, plural, one {# hyrje} other {# hyrje}}"
@@ -1296,6 +1285,9 @@ msgstr "{count, plural, one {# rresht} other {# rreshta}}"
 
 msgid "{count, plural, one {# no audio} other {# no audio}}"
 msgstr "{count, plural, one {# pa audio} other {# pa audio}}"
+
+msgid "{count, plural, one {# not described} other {# not described}}"
+msgstr "{count, plural, one {# pa përshkrim} other {# pa përshkrim}}"
 
 msgid "{count, plural, one {# not translated} other {# not translated}}"
 msgstr "{count, plural, one {# pa përkthim} other {# pa përkthim}}"
@@ -1375,6 +1367,9 @@ msgstr "{count, plural, one {një kuti teksti} other {# kuti teksti}}"
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {një fushë teksti} other {# fusha teksti}}"
 
+msgid "{count, plural, one {Describing # more picture…} other {Describing # more pictures…}}"
+msgstr "{count, plural, one {Duke përshkruar edhe # figurë…} other {Duke përshkruar edhe # figura…}}"
+
 msgid "{count, plural, one {Making audio for # clip…} other {Making audio for # clips…}}"
 msgstr "{count, plural, one {Duke krijuar audion për # klip…} other {Duke krijuar audion për # klipe…}}"
 
@@ -1383,6 +1378,9 @@ msgstr "{count, plural, one {Konvertohet vetëm ajo faqe.} other {Konvertohen ve
 
 msgid "{count, plural, one {Replace your edit and make its audio again?} other {Replace your # edits and make their audio again?}}"
 msgstr "{count, plural, one {Të zëvendësohet ndryshimi yt dhe të krijohet përsëri audioja e tij?} other {Të zëvendësohen # ndryshimet e tua dhe të krijohet përsëri audioja e tyre?}}"
+
+msgid "{count, plural, one {Replace your edit with a new description?} other {Replace your # edits with new descriptions?}}"
+msgstr "{count, plural, one {Ta zëvendësoj ndryshimin tuaj me një përshkrim të ri?} other {T'i zëvendësoj # ndryshimet tuaja me përshkrime të reja?}}"
 
 msgid "{count, plural, one {Replace your edit with a new text?} other {Replace your # edits with new texts?}}"
 msgstr "{count, plural, one {Të zëvendësohet ndryshimi yt me një tekst të ri?} other {Të zëvendësohen # ndryshimet e tua me tekste të reja?}}"
@@ -1395,9 +1393,6 @@ msgstr "{count, plural, one {versioni i parë që keni ndarë} other {# versione
 
 msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
 msgstr "{count, plural, one {Po përkthehet # tekst…} other {Po përkthehen # tekste…}}"
-
-msgid "{count, plural, one {Updating # description…} other {Updating # descriptions…}}"
-msgstr "{count, plural, one {Po përditësohet # përshkrim…} other {Po përditësohen # përshkrime…}}"
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Po shkruhet # tekst…} other {Po shkruhen # tekste…}}"
@@ -1817,6 +1812,9 @@ msgstr "{name}: {setTo}"
 msgid "{needCount, plural, one {# clip needs you} other {# clips need you}}"
 msgstr "{needCount, plural, one {# klip ka nevojë për ty} other {# klipe kanë nevojë për ty}}"
 
+msgid "{needCount, plural, one {# description needs you} other {# descriptions need you}}"
+msgstr "{needCount, plural, one {# përshkrim ka nevojë për ju} other {# përshkrime kanë nevojë për ju}}"
+
 msgid "{needPictures, plural, one {# picture needs you} other {# pictures need you}}"
 msgstr "{needPictures, plural, one {# figurë ka nevojë për ty} other {# figura kanë nevojë për ty}}"
 
@@ -2142,9 +2140,6 @@ msgstr "Vetëm {source}"
 msgid "{sourceName} · book language"
 msgstr "{sourceName} · gjuha e librit"
 
-msgid "{sourceName} changed"
-msgstr "Ndryshoi: {sourceName}"
-
 msgid "{spreadCount} {spreadCount, plural, one {spread} other {spreads}} selected."
 msgstr "{spreadCount} {spreadCount, plural, one {fletë e dyfishtë e zgjedhur} other {fletë të dyfishta të zgjedhura}}"
 
@@ -2294,9 +2289,6 @@ msgstr "{title} është përditësuar. Lidhja tani tregon versionin tuaj më të
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} për të ndërruar"
 
-msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
-msgstr "{toReview, plural, one {# përshkrim mund të kërkojë vëmendje} other {# përshkrime mund të kërkojnë vëmendje}}"
-
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# koment në pritje} other {# komente në pritje}}"
 
@@ -2391,9 +2383,6 @@ msgstr "{waiting, plural, one {# koment në pritje} other {# komente në pritje}
 msgid "{waiting} comments waiting for you"
 msgstr "{waiting} komente po ju presin"
 
-msgid "{waiting} still to review"
-msgstr "{waiting} ende për t'u shqyrtuar"
-
 msgid "{warnCount, plural, one {# page recovered from images} other {# pages recovered from images}}"
 msgstr "{warnCount, plural, one {# faqe e rikuperuar nga imazhet} other {# faqe të rikuperuara nga imazhet}}"
 
@@ -2415,6 +2404,9 @@ msgstr "{written, plural, one {# kuiz} other {# kuize}}"
 #. placeholder {0}: String(filterSectionIndex + 1)
 msgid "/ Section {0}"
 msgstr "/ Seksioni {0}"
+
+msgid "← and → show the next picture, also on other pages"
+msgstr "← dhe → shfaqin figurën tjetër, edhe në faqe të tjera"
 
 #. placeholder {0}: here.length - 1
 msgid "+{0}"
@@ -3082,6 +3074,12 @@ msgstr "Një listë e navigueshme kapitujsh dhe seksionesh, që lexuesit dhe tek
 
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Një seksion i ri aktiviteti do të shtohet në faqen {anchorPageNumber} ({anchorPageId}). Agjenti mund të lexojë faqe të tjera të librit për të pasqyruar strukturën e tyre."
+
+msgid "A new description replaces this one."
+msgstr "Një përshkrim i ri e zëvendëson këtë."
+
+msgid "A new description replaces what you wrote."
+msgstr "Një përshkrim i ri zëvendëson atë që shkruat."
 
 msgid "A new text replaces what you wrote."
 msgstr "Një tekst i ri zëvendëson atë që ke shkruar."
@@ -5110,9 +5108,6 @@ msgstr "Kthehu te aktiviteti klasik"
 msgid "Back to comments"
 msgstr "Kthehu te komentet"
 
-msgid "Back to grid"
-msgstr "Kthehu te rrjeta"
-
 msgid "Back to home"
 msgstr "Kthehu në shtëpi"
 
@@ -5139,6 +5134,9 @@ msgstr "Kthehu te e fundit"
 
 msgid "Back to the library"
 msgstr "Kthehu te biblioteka"
+
+msgid "Back to the page"
+msgstr "Kthehu te faqja"
 
 msgid "Back to the page grid"
 msgstr "Kthehu te rrjeti i faqeve"
@@ -7222,9 +7220,6 @@ msgstr "Ky klip nuk u krijua dot"
 msgid "Couldn't describe"
 msgstr "Nuk u përshkrua dot"
 
-msgid "Couldn't describe this page"
-msgstr "Kjo faqe nuk mund të përshkruhej"
-
 msgid "Couldn't load page {pageNumber}"
 msgstr "Faqja {pageNumber} nuk u ngarkua dot"
 
@@ -7646,6 +7641,9 @@ msgstr "Dekorativ"
 msgid "Decorative pictures"
 msgstr "Figura dekorative"
 
+msgid "Decorative. Screen readers skip it, so it needs no description."
+msgstr "Dekorative. Lexuesit e ekranit e kapërcejnë, prandaj nuk ka nevojë për përshkrim."
+
 msgid "Decrease {label}"
 msgstr "Zvogëlo {label}"
 
@@ -7887,6 +7885,9 @@ msgstr "Tekst i dendur, tabela, glosare. Më i mirë për materiale teknike dhe 
 msgid "Deny"
 msgstr "Moho"
 
+msgid "Describe"
+msgstr "Përshkruaj"
+
 msgid "Describe again"
 msgstr "Përshkruaj sërish"
 
@@ -7911,9 +7912,6 @@ msgstr "Përshkruaj problemin ose shëno pse ky kriter kërkon vëmendje"
 msgid "Describe this image…"
 msgstr "Përshkruaj këtë imazh…"
 
-msgid "Describe what the picture shows…"
-msgstr "Përshkruaj çfarë tregon figura…"
-
 msgid "Describe what the reviewer should check."
 msgstr "Përshkruaj çfarë duhet të kontrollojë rishikuesi."
 
@@ -7934,6 +7932,9 @@ msgstr "Po përshkruhen figurat"
 
 msgid "Describing the images…"
 msgstr "Po përshkruhen figurat…"
+
+msgid "Describing…"
+msgstr "Duke përshkruar…"
 
 msgid "Description"
 msgstr "Përshkrim"
@@ -8993,9 +8994,6 @@ msgstr "ES"
 
 msgid "Esc"
 msgstr "Esc"
-
-msgid "Esc back to grid"
-msgstr "Esc kthehet te rrjeta"
 
 msgid "Essential"
 msgstr "Thelbësore"
@@ -10422,7 +10420,6 @@ msgid "Go to page"
 msgstr "Shko te faqja"
 
 #. placeholder {0}: group.pageNumber
-#. placeholder {0}: page.pageNumber
 msgid "Go to page {0}"
 msgstr "Shko te faqja {0}"
 
@@ -10653,9 +10650,6 @@ msgstr "I fshehur sepse grupi i tij është i fshehur"
 
 msgid "Hidden from screen readers, no caption needed."
 msgstr "I fshehur nga lexuesit e ekranit, nuk nevojitet titull."
-
-msgid "Hidden from screen readers. No description needed."
-msgstr "E fshehur për lexuesit e ekranit. Nuk ka nevojë për përshkrim."
 
 msgid "Hidden from the book"
 msgstr "E fshehur nga libri"
@@ -12090,9 +12084,6 @@ msgstr "Lënë siç është"
 
 msgid "Kept as text, in reading order"
 msgstr "Mbajtur si tekst, sipas rendit të leximit"
-
-msgid "Kept as they are"
-msgstr "U mbajtën siç janë"
 
 msgid "Kept by a safety check"
 msgstr "Mbajtur nga një kontroll sigurie"
@@ -13936,9 +13927,6 @@ msgstr "Faqet e ardhshme"
 msgid "Next picture"
 msgstr "Figura tjetër"
 
-msgid "next picture (when not typing)"
-msgstr "figura tjetër (kur nuk shkruan)"
-
 msgid "Next slide"
 msgstr "Sllajdi tjetër"
 
@@ -14854,9 +14842,6 @@ msgstr "Nuk u shtua në libër"
 msgid "Not adjusted for speech"
 msgstr "Pa përshtatur për lexim"
 
-msgid "Not all described"
-msgstr "Jo gjithçka e përshkruar"
-
 msgid "Not an activity"
 msgstr "Nuk është aktivitet"
 
@@ -14910,6 +14895,9 @@ msgstr "Jo i lidhur"
 
 msgid "Not created"
 msgstr "Nuk u krijua"
+
+msgid "Not described"
+msgstr "Pa përshkrim"
 
 msgid "Not described yet"
 msgstr "Ende e papërshkruar"
@@ -16067,9 +16055,6 @@ msgstr "Origjinal"
 
 msgid "Original book"
 msgstr "Libri origjinal"
-
-msgid "Original changed"
-msgstr "Origjinali ndryshoi"
 
 msgid "Original evidence or record continuity cannot be verified"
 msgstr "Provat origjinale ose vazhdimësia e regjistrimit nuk mund të verifikohen"
@@ -17293,8 +17278,14 @@ msgstr "Figurë"
 msgid "Picture {0}"
 msgstr "Figura {0}"
 
-msgid "Picture {pictureIndex} of {pictureCount}"
-msgstr "Figura {pictureIndex} nga {pictureCount}"
+msgid "Picture {number}"
+msgstr "Figura {number}"
+
+msgid "Picture {number} of {count}"
+msgstr "Figura {number} nga {count}"
+
+msgid "Picture {position} of {total}"
+msgstr "Figura {position} nga {total}"
 
 msgid "Picture beside the words"
 msgstr "Figura pranë tekstit"
@@ -17322,9 +17313,6 @@ msgstr "Libra me figura, postera, faqe të dizajnuara."
 
 msgid "Picture card ★"
 msgstr "Kartë me figurë ★"
-
-msgid "Picture changed"
-msgstr "Figura ndryshoi"
 
 msgid "Picture description"
 msgstr "Përshkrim i figurës"
@@ -20711,9 +20699,15 @@ msgstr "Sedimentet e sjella nga rryma vendosen ku ajo ngadalësohet, duke krijua
 msgid "See {0}"
 msgstr "Shiko {0}"
 
+msgid "See {name} larger"
+msgstr "Shihe më të madhe: {name}"
+
 #. placeholder {0}: all.length
 msgid "See all {0} lines"
 msgstr "Shiko të gjitha {0} rreshtat"
+
+msgid "See it larger"
+msgstr "Shihe më të madhe"
 
 msgid "See it on All pages"
 msgstr "Shihe te Të gjitha faqet"
@@ -23054,9 +23048,6 @@ msgstr "Tekst pranë ose nën një figurë."
 msgid "Text Catalog"
 msgstr "Katalog Teksti"
 
-msgid "Text changed"
-msgstr "Teksti ndryshoi"
-
 msgid "Text color"
 msgstr "Ngjyra e tekstit"
 
@@ -24057,6 +24048,9 @@ msgstr "Figura në njërën anë dhe tregimi në tjetrën."
 
 msgid "The picture on one side, its words on the other."
 msgstr "Figura në njërën anë, teksti i saj në tjetrën."
+
+msgid "The picture, larger"
+msgstr "Figura, më e madhe"
 
 msgid "The pictures carry much of the meaning."
 msgstr "Figurat mbartin shumë nga kuptimi."
@@ -26644,9 +26638,6 @@ msgstr "Duke pritur daljen e API-t…"
 msgid "Waiting for Extract"
 msgstr "Po pritet Nxjerr"
 
-msgid "Waiting for its description"
-msgstr "Në pritje të përshkrimit të vet"
-
 msgid "Waiting for page to be processed..."
 msgstr "Duke pritur të përpunohet faqja..."
 
@@ -27301,9 +27292,6 @@ msgstr "Shkruan aktivitetin."
 msgid "Writing a definition…"
 msgstr "Po shkruhet një përkufizim…"
 
-msgid "Writing a new description…"
-msgstr "Po shkruhet një përshkrim i ri…"
-
 msgid "Writing a summary of the book"
 msgstr "Po shkruhet një përmbledhje e librit"
 
@@ -27676,12 +27664,6 @@ msgstr "Përmbajtja juaj ruhet. Ekzekutojeni sërish këtë fazë për ta përdi
 msgid "Your content is still changing"
 msgstr "Përmbajtja jote është ende duke ndryshuar"
 
-msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
-msgstr "Ndryshimi juaj në faqen {editedPage} u ruajt: mbajeni ose zëvendësojeni me një përshkrim të ri."
-
-msgid "Your edits were kept: keep them, or replace them with new descriptions."
-msgstr "Ndryshimet tuaja u ruajtën: mbajini ose zëvendësojini me përshkrime të reja."
-
 msgid "Your font has been applied to captions."
 msgstr "Fonti juaj u zbatua te përshkrimet."
 
@@ -27783,11 +27765,5 @@ msgstr "Zmadhimi dhe lëvizja i lëvizin të dyja anët bashkë."
 msgid "Zoom in"
 msgstr "Zmadhim"
 
-msgid "Zoom in on {name}"
-msgstr "Zmadho {name}"
-
 msgid "Zoom out"
 msgstr "Zvogëlim"
-
-msgid "Zoomed picture"
-msgstr "Figura e zmadhuar"

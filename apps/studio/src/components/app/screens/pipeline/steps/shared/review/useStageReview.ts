@@ -10,12 +10,10 @@ import { normalizeLocale } from "@/lib/languages"
 
 const NONE: OutputStatus[] = []
 
-/** What the screen shows of a stage: the picked language and voice, and the output kinds its cards carry. */
+/** What the screen shows of a stage: the picked language and voice, and the items it has a row for. */
 export interface ReviewScope {
   language?: string
   voiceSlot?: string
-  /** Default: every kind the stage makes. */
-  kinds?: readonly OutputKind[]
   /**
    * The outputs the screen has a row for. Update then writes exactly what the screen lists: nothing without a row, and
    * every missing item, also in a step that hasn't run here yet (develop only counts those after its first run).
@@ -43,7 +41,7 @@ export const localeKey = (code: string) => normalizeLocale(code).toLowerCase()
  * A stage's output review for its results screen: develop's data and actions (Keep, Update, Replace), plus what
  * the last action here did, read from the outputs themselves so a run that failed half way claims nothing.
  */
-export function useStageReview(label: string, stage: StageName, { language, voiceSlot, kinds, shows }: ReviewScope = {}) {
+export function useStageReview(label: string, stage: StageName, { language, voiceSlot, shows }: ReviewScope = {}) {
   const { data } = useOutputs(label)
   const client = useQueryClient()
   const catalog = data?.outputs ?? NONE
@@ -103,35 +101,11 @@ export function useStageReview(label: string, stage: StageName, { language, voic
   const updating = anyUpdating && (!targets || targets.scope === scope)
   const targetItems = updating ? new Set(targets?.items ?? stagePlan.update.map(itemOf)) : null
   const writing = affected.filter((output) => targetItems?.has(itemOf(output)))
-  const writingIds = [...new Set(writing.map((output) => output.identity.id))].join("\n")
   const mine = last?.scope === scope ? last : null
   const settled = mine && !updating && !mutation.isPending ? [...mine.items].filter((key) => !issues.has(key)).length : 0
 
-  const cardKinds = kinds?.join()
-  const onCards = useCallback((output: OutputStatus) => !cardKinds || cardKinds.split(",").includes(output.identity.kind), [cardKinds])
-  // Speech preparation isn't the stage's own work, but its text is on the clip's card.
-  const byId = useMemo(() => {
-    const map = new Map<string, OutputStatus[]>()
-    const add = (output: OutputStatus) => map.set(output.identity.id, [...(map.get(output.identity.id) ?? []), output])
-    if (cardKinds?.split(",").includes("preparation")) preparations.forEach(add)
-    outputs.filter(onCards).forEach(add)
-    return map
-  }, [preparations, outputs, onCards, cardKinds])
-  // A missing item already has its own mark ("no description yet").
-  const flagged = useMemo(() => affected.filter((output) => !output.missing && onCards(output)), [affected, onCards])
-  const marks = useMemo(
-    () => ({
-      byId,
-      attention: new Set(flagged.map((output) => output.identity.id)),
-      /** Everything the band counts, the missing ones too. */
-      affected: new Set(affected.filter(onCards).map((output) => output.identity.id)),
-      writing: new Set(writingIds ? writingIds.split("\n") : []),
-    }),
-    [byId, flagged, affected, onCards, writingIds],
-  )
   const byKey = useMemo(() => new Map([...outputs, ...preparations].map((output) => [outputKey(output.identity.kind, output.identity.id), output])), [outputs, preparations])
   const updates = new Set(stagePlan.update.map(itemOf).filter((key) => issues.has(key))).size || stagePlan.update.length
-  const onPage = useCallback((pageId: string) => flagged.filter((output) => output.pageIds.includes(pageId)).length, [flagged])
 
   return {
     /** The outputs are loaded: before that, nothing is known to need the person. */
@@ -160,10 +134,7 @@ export function useStageReview(label: string, stage: StageName, { language, voic
     dirty,
     isRunning,
     disabled,
-    marks,
-    onPage,
   }
 }
 
 export type StageReview = ReturnType<typeof useStageReview>
-export type ReviewMarks = StageReview["marks"]

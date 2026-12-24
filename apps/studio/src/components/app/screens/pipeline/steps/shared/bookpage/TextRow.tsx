@@ -18,6 +18,8 @@ export interface TextRowProps {
   /** The quiet line over the text: what it was made from. */
   source: ReactNode
   children: ReactNode
+  /** Beside the texts: a picture's small copy. */
+  lead?: ReactNode
   /** Under the text; the row is only as tall as what it shows. */
   footer?: ReactNode
 }
@@ -27,8 +29,19 @@ export interface TextRowProps {
  * needs. The selected one has the step's pale background. A click picks it when the click has ended, so a line that
  * leaves another row never moves this one's buttons away from the pointer.
  */
-export function TextRow({ rowKey, name, selected, onSelect, short = false, source, children, footer }: TextRowProps) {
+export function TextRow({ rowKey, name, selected, onSelect, short = false, lead, source, children, footer }: TextRowProps) {
   const pressing = useRef(false)
+  const body = (
+    <>
+      <div className={cn(short ? "grid grid-cols-2 items-baseline gap-x-6" : "flex flex-col gap-1")}>
+        <div dir="auto" className="min-w-0 text-[13.5px] leading-5 whitespace-pre-line text-muted-foreground">
+          {source}
+        </div>
+        <div className="min-w-0">{children}</div>
+      </div>
+      {footer}
+    </>
+  )
   return (
     <article
       data-text-row={rowKey}
@@ -45,13 +58,14 @@ export function TextRow({ rowKey, name, selected, onSelect, short = false, sourc
       onClick={() => onSelect(rowKey)}
       className={cn("rounded-xl px-3.5 transition-colors duration-150 motion-reduce:transition-none", short ? "py-1.5" : "py-3", selected && SELECTED)}
     >
-      <div className={cn(short ? "grid grid-cols-2 items-baseline gap-x-6" : "flex flex-col gap-1")}>
-        <div dir="auto" className="min-w-0 text-[13.5px] leading-5 whitespace-pre-line text-muted-foreground">
-          {source}
+      {lead ? (
+        <div className="flex items-start gap-4">
+          {lead}
+          <div className="min-w-0 flex-1">{body}</div>
         </div>
-        <div className="min-w-0">{children}</div>
-      </div>
-      {footer}
+      ) : (
+        body
+      )}
     </article>
   )
 }
