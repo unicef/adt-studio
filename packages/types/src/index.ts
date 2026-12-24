@@ -937,3 +937,5 @@ export * from "./review-reuse-capability.js"
 export { StoryboardImageWitness } from "./storyboard-image-witness.js"
 export * from "./accepted-llm-cache.js"
 export * from "./storyboard-generation.js"
+
+export { StoryboardGlobalPromptAmbiguityDetail, STORYBOARD_INPUT_DETAIL_MARKER } from "./storyboard-input-change-detail.js"
