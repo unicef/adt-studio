@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { MoreHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -51,9 +51,14 @@ export function MoreMenu({
   /** A trigger of its own (one element, gets the ref) in place of the `…` button. */
   trigger?: ReactNode
 }) {
+  const [ownOpen, setOwnOpen] = useState(false)
+  const change = (next: boolean) => {
+    setOwnOpen(next)
+    onOpenChange?.(next)
+  }
   if (items.length === 0) return null
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover open={open ?? ownOpen} onOpenChange={change}>
       <PopoverTrigger asChild>
         {trigger ?? (
           <Button variant="quiet" size={size === "sm" ? "icon-xs" : "icon-compact"} aria-label={label} title={label}>
@@ -70,7 +75,7 @@ export function MoreMenu({
             disabled={item.disabled}
             title={item.title}
             onClick={() => {
-              onOpenChange?.(false)
+              change(false)
               item.onClick()
             }}
             className={cn("w-full justify-start rounded-md px-2 font-medium active:not-disabled:scale-100", item.danger && "text-destructive hover:text-destructive")}

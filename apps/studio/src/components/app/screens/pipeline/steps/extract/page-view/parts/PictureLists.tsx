@@ -1,6 +1,6 @@
 import { useId, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
-import { ChevronDown, Crop, EyeOff, RotateCcw, Scissors } from "lucide-react"
+import { ChevronDown, Crop, EyeOff, Loader2, RotateCcw, Scissors } from "lucide-react"
 import { FOCUS_RING_CLASSES } from "@/components/ui/segmented-control"
 import { cn } from "@/lib/utils"
 import { humanReason } from "../../page-detail/humanReason"
@@ -16,6 +16,39 @@ import { NUM_BLUE, NUM_GREY, SECTION_LABEL, SmallThumb } from "./CheckCards"
 /** Quiet row actions: muted until hovered. */
 const GHOST = "font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
 const ROW_ACTIVE = "bg-[color-mix(in_srgb,var(--chrome-hex)_9%,transparent)]"
+
+/** Recrop and Split into parts, for a kept picture or a left-out one, and which picture is being split now. */
+function usePictureTools(data: PageDetailData) {
+  const { t } = useLingui()
+  const blocked = data.storyboardRunning
+  const { segment } = data.images
+  return {
+    recrop: (imageId: string) => ({ label: t`Recrop`, icon: <Crop className="size-3.5" aria-hidden />, onClick: () => data.images.openCrop(imageId), disabled: blocked }),
+    split: (imageId: string) => ({ label: t`Split into parts`, icon: <Scissors className="size-3.5" aria-hidden />, onClick: () => segment.mutate(imageId), disabled: blocked || segment.isPending || !data.hasProvider }),
+    splitting: (imageId: string) => segment.isPending && segment.variables === imageId,
+  }
+}
+
+/** The small line under a picture's name: its size and ID, or that it is being split. */
+function PictureLine({ entry, splitting }: { entry: PageImageEntry; splitting: boolean }) {
+  const { t } = useLingui()
+  if (splitting)
+    return (
+      <small role="status" className="flex items-center gap-1 text-[11px] text-foreground">
+        <Loader2 aria-hidden className="size-3 animate-spin motion-reduce:animate-none" />
+        {t`Splitting…`}
+      </small>
+    )
+  const size = entry.width && entry.height ? `${entry.width} × ${entry.height}` : null
+  return (
+    <small className="block font-mono text-[11px] text-muted-foreground tabular-nums">
+      {size && <span className="block truncate">{size}</span>}
+      <span className="block truncate" title={entry.imageId}>
+        {entry.imageId}
+      </span>
+    </small>
+  )
+}
 
 /** Kept · n — 44 px rows with Recrop and Leave out on the row (design §3, 2.4). */
 export function KeptList({
@@ -38,6 +71,7 @@ export function KeptList({
 }) {
   const { t } = useLingui()
   const blocked = data.storyboardRunning
+  const tools = usePictureTools(data)
   const compact = width === "compact"
   const roomy = width === "wide" || width === "huge"
   return (
@@ -58,7 +92,7 @@ export function KeptList({
             <span className={NUM_BLUE}>{entry.number}</span>
             <span className="min-w-0 flex-1 leading-4">
               <b className="block truncate text-[12.5px] font-semibold">{t`Picture ${entry.number}`}</b>
-              {entry.width && entry.height && <small className="block font-mono text-[11px] text-muted-foreground tabular-nums">{`${entry.width} × ${entry.height}`}</small>}
+              <PictureLine entry={entry} splitting={tools.splitting(entry.imageId)} />
             </span>
             {!compact && (
               <Button
@@ -82,13 +116,8 @@ export function KeptList({
               size="sm"
               label={t`More for picture ${entry.number}`}
               items={[
-                ...(compact ? [{ label: t`Recrop`, icon: <Crop className="size-3.5" aria-hidden />, onClick: () => data.images.openCrop(entry.imageId), disabled: blocked }] : []),
-                {
-                  label: data.images.segment.isPending ? t`Splitting…` : t`Split into parts`,
-                  icon: <Scissors className="size-3.5" aria-hidden />,
-                  onClick: () => data.images.segment.mutate(entry.imageId),
-                  disabled: blocked || data.images.segment.isPending || !data.hasProvider,
-                },
+                ...(compact ? [tools.recrop(entry.imageId)] : []),
+                tools.split(entry.imageId),
               ]}
             />
           </div>
@@ -112,6 +141,7 @@ export function useOtherReason() {
  */
 export function OthersFold({
   label,
+  data,
   check,
   activeId,
   setHoverId,
@@ -119,6 +149,7 @@ export function OthersFold({
   large = false,
 }: {
   label: string
+  data: PageDetailData
   check: PageCheck
   activeId: string | null
   setHoverId: (id: string | null) => void
@@ -130,6 +161,7 @@ export function OthersFold({
   const { t } = useLingui()
   const [open, setOpen] = useState<boolean | null>(null)
   const reasonOf = useOtherReason()
+  const tools = usePictureTools(data)
   const bodyId = useId()
   if (check.others.length === 0) return null
   const isOpen = open ?? defaultOpen
@@ -160,7 +192,7 @@ export function OthersFold({
                   <b className="block truncate text-[12px] font-semibold" title={reason.explain}>
                     {reason.label}
                   </b>
-                  {other.entry.width && other.entry.height && <small className="block font-mono text-[11px] text-muted-foreground tabular-nums">{`${other.entry.width} × ${other.entry.height}`}</small>}
+                  <PictureLine entry={other.entry} splitting={tools.splitting(other.entry.imageId)} />
                 </span>
                 <Button
                   variant="ghost"
@@ -172,6 +204,7 @@ export function OthersFold({
                   <RotateCcw aria-hidden />
                   {t`Keep`}
                 </Button>
+                <MoreMenu size="sm" label={t`More for picture ${other.entry.number}`} items={[tools.recrop(other.entry.imageId), tools.split(other.entry.imageId)]} />
               </div>
             )
           })}

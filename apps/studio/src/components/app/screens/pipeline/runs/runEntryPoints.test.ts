@@ -116,7 +116,7 @@ describe("new pipeline run entry points", () => {
   it("keeps Extract re-runs on the new screen (develop's follow opens its old /books/… route)", () => {
     const following = files
       .filter((file) => /useExtractRerun\(/.test(file.text))
-      .filter((file) => /\.start\(\s*\)|\.startReplace\(|follow:\s*true|viewAfter(?:Start)?:\s*true/.test(file.text))
+      .filter((file) => /\.start\(\s*\)|\.startReplace\((?!\{ follow: false \}\))|follow:\s*true|viewAfter(?:Start)?:\s*true/.test(file.text))
       .map((file) => file.path)
     expect(following).toEqual([])
     const hooks = files.flatMap((file) => [...file.text.matchAll(/useSourceGeneration\(([^)]*)\)/g)].map(([, args]) => args))

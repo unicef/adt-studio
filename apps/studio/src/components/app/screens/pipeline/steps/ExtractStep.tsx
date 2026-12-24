@@ -167,13 +167,26 @@ export function ExtractStep(props: StepProps) {
     stepPage,
     closeDetail,
   })
-  const notes = [metadataNote, spreadsNote, skippedNote, scannedNote].filter((note): note is StepNote => note !== null)
+  const rerunNote: StepNote | null = extractRun.stuck
+    ? { id: "rerun", icon: TriangleAlert, title: t`Extract cannot run again`, body: extractRun.stuck, attention: true }
+    : extractRun.settingsChanged
+      ? {
+          id: "rerun",
+          icon: TriangleAlert,
+          title: t`The extraction settings have changed`,
+          body: t`Finishing the unfinished steps would not use the new settings. Open the Extract settings to extract again with them, or change them back to finish this extraction.`,
+          attention: true,
+        }
+      : null
+  const notes = [rerunNote, metadataNote, spreadsNote, skippedNote, scannedNote].filter((note): note is StepNote => note !== null)
   const { problem } = useStageProblem({ stage: "extract", pages })
   const failedPageIds = useMemo(() => new Set(problem?.level === "partial" ? problem.pages.map((page) => page.pageId) : []), [problem])
   // Retry and resume go through develop's Extract re-run (resume / retry / replace, as step-status offers).
   const retryAction: ProblemRetry = { run: extractRun.run, canRun: extractRun.canRun, reason: extractRun.disabledReason }
   // Finished: the header offers it again (develop asks before a replace). A run that stopped or failed has its own notice.
-  const again = extract.state === "done" ? { label: extractRun.label ?? t`Extract again`, run: extractRun.run, canRun: extractRun.canRun, reason: extractRun.disabledReason } : null
+  const again = extract.state === "done" ? { label: extractRun.label ?? t`Extract again`, run: extractRun.run, canRun: extractRun.canRun, reason: extractRun.disabledReason }
+    // Unfinished steps to finish: extracting again is the second choice, beside it (develop).
+    : extractRun.alternative ? { label: extractRun.alternative.label, run: extractRun.alternative.run, canRun: extractRun.canRun, reason: extractRun.disabledReason } : null
   const runRow = useStatusRow(label, plugin.slug, extract)
   const pictureCheck = usePictureCheck(bookRun.stageState("extract"), runRow.showing === "finished")
 

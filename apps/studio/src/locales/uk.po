@@ -1428,6 +1428,9 @@ msgstr "{count, plural, one {# запитання} few {# запитання} ma
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# етап виконується} few {# етапи виконуються або чекають} many {# етапів виконуються або чекають} other {# етапи виконуються або чекають}} — показати перебіг"
 
+msgid "{count, plural, one {# task running} other {# tasks running}}"
+msgstr "{count, plural, one {Виконується # завдання} few {Виконуються # завдання} many {Виконується # завдань} other {Виконується # завдання}}"
+
 msgid "{count, plural, one {# text was translated.} other {# texts were translated.}}"
 msgstr "{count, plural, one {Перекладено # текст.} few {Перекладено # тексти.} many {Перекладено # текстів.} other {Перекладено # тексту.}}"
 
@@ -1863,6 +1866,10 @@ msgstr "{mins} хв тому"
 msgid "{minutes} min {rest} s"
 msgstr "{minutes} хв {rest} с"
 
+#. placeholder {0}: seconds % 60
+msgid "{minutes}m {0}s"
+msgstr "{minutes} хв {0} с"
+
 msgid "{missing, plural, one {# not translated} other {# not translated}}"
 msgstr "{missing, plural, one {# не перекладено} few {# не перекладено} many {# не перекладено} other {# не перекладено}}"
 
@@ -1937,6 +1944,9 @@ msgstr "{n, plural, one {Ця сторінка досі показує свою 
 
 msgid "{n, plural, one {Try the # again} other {Try the # again}}"
 msgstr "{n, plural, one {Спробувати # знову} few {Спробувати # знову} many {Спробувати # знову} other {Спробувати # знову}}"
+
+msgid "{name} — show progress"
+msgstr "{name}: показати перебіг"
 
 #. placeholder {0}: i18n._(term)
 msgid "{name} ({0})"
@@ -2262,6 +2272,9 @@ msgstr "{right, plural, one {Включає # імовірно правильн�
 msgid "{right} more look right to leave out: {0}."
 msgstr "Ще {right} виглядають правильно виключеними: {0}."
 
+msgid "{seconds}s"
+msgstr "{seconds} с"
+
 msgid "{sectionCount, plural, one {# section} other {# sections}}"
 msgstr "{sectionCount, plural, one {# секція} few {# секції} many {# секцій} other {# секції}}"
 
@@ -2315,6 +2328,9 @@ msgstr "{shownPages, plural, one {# сторінка} few {# сторінки} m
 
 msgid "{shownPages} of {pageTotal, plural, one {# page} other {# pages}}"
 msgstr "{shownPages} із {pageTotal, plural, one {# сторінки} few {# сторінок} many {# сторінок} other {# сторінок}}"
+
+msgid "{skipped}: not run last time, likely because the inputs weren't ready or the settings turned it off."
+msgstr "{skipped}: минулого разу не виконувалося, імовірно, бо дані не були готові або це вимкнено в налаштуваннях."
 
 msgid "{skippedCount, plural, one {# page was skipped} other {# pages were skipped}}"
 msgstr "{skippedCount, plural, one {# сторінку пропущено} few {# сторінки пропущено} many {# сторінок пропущено} other {# сторінки пропущено}}"
@@ -3713,6 +3729,9 @@ msgstr "На цій сторінці створено завдання"
 
 msgid "Activity Detection"
 msgstr "Виявлення завдань"
+
+msgid "Activity Generation"
+msgstr "Створення вправи"
 
 msgid "Activity generation failed"
 msgstr "Не вдалося згенерувати завдання"
@@ -11434,8 +11453,8 @@ msgstr "Як працюють мови"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "Скільки придатних сторінок припадає на кожен тест. Що менше число, то більше тестів буде в книзі. Враховуються лише сторінки із секціями тих типів, які вибрано в <0>налаштуваннях тестів</0>; обкладинки, зміст і вилучені секції пропускаються."
 
-msgid "How many pages each quiz covers. A lower number means more quizzes."
-msgstr "Скільки сторінок охоплює кожен тест. Менше число — більше тестів."
+msgid "How many pages each quiz covers. A lower number means more quizzes. Only pages with the section types chosen in <0>Quiz settings</0> count."
+msgstr "Скільки сторінок охоплює кожен тест. Менше число дає більше тестів. Враховуються лише сторінки з типами розділів, вибраними в <0>налаштуваннях тестів</0>."
 
 msgid "How many texts the AI rewrites at once."
 msgstr "Скільки текстів ШІ переписує одночасно."
@@ -11693,8 +11712,8 @@ msgstr "Опис зображення"
 msgid "Image descriptions"
 msgstr "Описи зображень"
 
-msgid "Image descriptions are missing: every book needs them"
-msgstr "Бракує описів зображень: вони потрібні кожній книзі"
+msgid "Image descriptions are missing. Without them, readers who use screen readers or can't see the pictures can't follow the book."
+msgstr "Бракує описів зображень. Без них читачі, які користуються програмами зчитування з екрана або не бачать зображень, не зможуть стежити за книгою."
 
 msgid "Image descriptions are written for the pictures Storyboard placed. Finish Storyboard before running this stage."
 msgstr "Описи зображень пишуться для зображень, розміщених розкадруванням. Завершіть «Розкадрування» перед запуском цього етапу."
@@ -12961,6 +12980,9 @@ msgstr "Не вдалося скопіювати макет"
 msgid "Layout mirrored onto this section"
 msgstr "Макет скопійовано до цієї секції"
 
+msgid "Layout Mirroring"
+msgstr "Копіювання макета"
+
 msgid "Layout templates"
 msgstr "Шаблони макетів"
 
@@ -14163,6 +14185,7 @@ msgstr "Більше для частини {0}"
 
 #. placeholder {0}: entry.item.number
 #. placeholder {0}: entry.number
+#. placeholder {0}: other.entry.number
 msgid "More for picture {0}"
 msgstr "Більше для зображення {0}"
 
@@ -15147,6 +15170,9 @@ msgstr "Жодної частини не створено"
 
 msgid "No pending items"
 msgstr "Нічого не потребує уваги"
+
+msgid "No picture has a description yet."
+msgstr "Жодне зображення ще не має опису."
 
 msgid "No picture is marked decorative."
 msgstr "Жодне зображення не позначено як декоративне."
@@ -21255,14 +21281,14 @@ msgstr "Пошук кольорів"
 msgid "Search comments"
 msgstr "Пошук коментарів"
 
-msgid "Search descriptions"
-msgstr "Шукати описи"
-
 msgid "Search descriptions and image IDs"
 msgstr "Шукати описи та ID зображень"
 
 msgid "Search descriptions or image IDs…"
 msgstr "Шукати описи або ID зображень…"
+
+msgid "Search descriptions, pages, IDs"
+msgstr "Шукати описи, сторінки, ID"
 
 msgid "Search descriptions…"
 msgstr "Шукати описи…"
@@ -22880,6 +22906,9 @@ msgstr "Деякі зверстані секції (сторінки: {ownership
 
 msgid "Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering."
 msgstr "Деякі збережені результати верстки більше не відповідають секціям цієї сторінки. Їхній вміст та історію збережено, але в перегляді й експорті їх немає. Редагування секції змінює лише відповідний їй результат верстки."
+
+msgid "Some sections are left out of the book"
+msgstr "Деякі розділи не входять до книги"
 
 msgid "Someone who prefers to live alone and avoids the company of others."
 msgstr "Той, хто віддає перевагу самотності й уникає товариства інших."
@@ -28499,6 +28528,9 @@ msgstr "Workers Scripts"
 
 msgid "Working"
 msgstr "Працює"
+
+msgid "Working in the background"
+msgstr "Працює у фоні"
 
 msgid "Working on it"
 msgstr "Опрацьовується"

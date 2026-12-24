@@ -1429,6 +1429,9 @@ msgstr "{count, plural, one {# pyetje} other {# pyetje}}"
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# fazë në ekzekutim} other {# faza në ekzekutim ose në pritje}} — shfaq progresin"
 
+msgid "{count, plural, one {# task running} other {# tasks running}}"
+msgstr "{count, plural, one {# detyrë në punë} other {# detyra në punë}}"
+
 msgid "{count, plural, one {# text was translated.} other {# texts were translated.}}"
 msgstr "{count, plural, one {# tekst u përkthye.} other {# tekste u përkthyen.}}"
 
@@ -1864,6 +1867,10 @@ msgstr "{mins} minuta më parë"
 msgid "{minutes} min {rest} s"
 msgstr "{minutes} min {rest} s"
 
+#. placeholder {0}: seconds % 60
+msgid "{minutes}m {0}s"
+msgstr "{minutes} min {0} s"
+
 msgid "{missing, plural, one {# not translated} other {# not translated}}"
 msgstr "{missing, plural, one {# pa përkthim} other {# pa përkthim}}"
 
@@ -1938,6 +1945,9 @@ msgstr "{n, plural, one {Kjo faqe ende shfaq versionin e saj të fundit.} other 
 
 msgid "{n, plural, one {Try the # again} other {Try the # again}}"
 msgstr "{n, plural, one {Provo sërish #} other {Provo sërish të #}}"
+
+msgid "{name} — show progress"
+msgstr "{name}: shfaq ecurinë"
 
 #. placeholder {0}: i18n._(term)
 msgid "{name} ({0})"
@@ -2263,6 +2273,9 @@ msgstr "{right, plural, one {Përfshin # me gjasë të drejtë} other {Përfshin
 msgid "{right} more look right to leave out: {0}."
 msgstr "{right} të tjera duket e drejtë të lihen jashtë: {0}."
 
+msgid "{seconds}s"
+msgstr "{seconds} s"
+
 msgid "{sectionCount, plural, one {# section} other {# sections}}"
 msgstr "{sectionCount, plural, one {# seksion} other {# seksione}}"
 
@@ -2316,6 +2329,9 @@ msgstr "{shownPages, plural, one {# faqe} other {# faqe}} · {shownTexts, plural
 
 msgid "{shownPages} of {pageTotal, plural, one {# page} other {# pages}}"
 msgstr "{shownPages} nga {pageTotal, plural, one {# faqe} other {# faqe}}"
+
+msgid "{skipped}: not run last time, likely because the inputs weren't ready or the settings turned it off."
+msgstr "{skipped}: nuk u ekzekutua herën e fundit, ndoshta sepse të dhënat nuk ishin gati ose cilësimet e çaktivizuan."
 
 msgid "{skippedCount, plural, one {# page was skipped} other {# pages were skipped}}"
 msgstr "{skippedCount, plural, one {# faqe u anashkalua} other {# faqe u anashkaluan}}"
@@ -3714,6 +3730,9 @@ msgstr "Aktiviteti u krijua në këtë faqe"
 
 msgid "Activity Detection"
 msgstr "Zbulimi i Aktivitetit"
+
+msgid "Activity Generation"
+msgstr "Krijimi i veprimtarisë"
 
 msgid "Activity generation failed"
 msgstr "Gjenerimi i aktivitetit dështoi"
@@ -11435,8 +11454,8 @@ msgstr "Si funksionojnë gjuhët"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "Sa faqe të pranueshme hyjnë në çdo kuiz. Një numër më i ulët do të thotë më shumë kuize në libër. Llogariten vetëm faqet me llojet e seksioneve të zgjedhura te <0>Cilësimet e kuizeve</0>; kopertinat, tabela e përmbajtjes dhe seksionet e shkurtuara anashkalohen."
 
-msgid "How many pages each quiz covers. A lower number means more quizzes."
-msgstr "Sa faqe mbulon çdo kuiz. Një numër më i ulët do të thotë më shumë kuize."
+msgid "How many pages each quiz covers. A lower number means more quizzes. Only pages with the section types chosen in <0>Quiz settings</0> count."
+msgstr "Sa faqe mbulon çdo kuiz. Një numër më i vogël jep më shumë kuize. Numërohen vetëm faqet me llojet e seksioneve të zgjedhura te <0>cilësimet e kuizeve</0>."
 
 msgid "How many texts the AI rewrites at once."
 msgstr "Sa tekste rishkruan AI njëherësh."
@@ -11694,8 +11713,8 @@ msgstr "Përshkrimi i imazhit"
 msgid "Image descriptions"
 msgstr "Përshkrimet e imazheve"
 
-msgid "Image descriptions are missing: every book needs them"
-msgstr "Përshkrimet e imazheve mungojnë: çdo libër ka nevojë për to"
+msgid "Image descriptions are missing. Without them, readers who use screen readers or can't see the pictures can't follow the book."
+msgstr "Mungojnë përshkrimet e figurave. Pa to, lexuesit që përdorin lexues ekrani ose nuk i shohin figurat nuk mund ta ndjekin librin."
 
 msgid "Image descriptions are written for the pictures Storyboard placed. Finish Storyboard before running this stage."
 msgstr "Përshkrimet e imazheve shkruhen për figurat që Storyboard ka vendosur. Përfundo Storyboard para se ta ekzekutosh këtë fazë."
@@ -12962,6 +12981,9 @@ msgstr "Pasqyrimi i strukturës dështoi"
 msgid "Layout mirrored onto this section"
 msgstr "Struktura u pasqyrua në këtë seksion"
 
+msgid "Layout Mirroring"
+msgstr "Kopjimi i faqosjes"
+
 msgid "Layout templates"
 msgstr "Shabllonet e paraqitjes"
 
@@ -14164,6 +14186,7 @@ msgstr "Më shumë për pjesën {0}"
 
 #. placeholder {0}: entry.item.number
 #. placeholder {0}: entry.number
+#. placeholder {0}: other.entry.number
 msgid "More for picture {0}"
 msgstr "Më shumë për figurën {0}"
 
@@ -15148,6 +15171,9 @@ msgstr "Nuk u krijua asnjë pjesë"
 
 msgid "No pending items"
 msgstr "Asnjë artikull në pritje"
+
+msgid "No picture has a description yet."
+msgstr "Asnjë figurë nuk ka ende përshkrim."
 
 msgid "No picture is marked decorative."
 msgstr "Asnjë figurë nuk është shënuar si dekorative."
@@ -21256,14 +21282,14 @@ msgstr "Kërko ngjyra"
 msgid "Search comments"
 msgstr "Kërko te komentet"
 
-msgid "Search descriptions"
-msgstr "Kërko përshkrime"
-
 msgid "Search descriptions and image IDs"
 msgstr "Kërko përshkrime dhe ID imazhesh"
 
 msgid "Search descriptions or image IDs…"
 msgstr "Kërko përshkrime ose ID figurash…"
+
+msgid "Search descriptions, pages, IDs"
+msgstr "Kërko përshkrime, faqe, ID"
 
 msgid "Search descriptions…"
 msgstr "Kërko përshkrime…"
@@ -22881,6 +22907,9 @@ msgstr "Disa seksione të paraqitura në {ownershipPages} nuk kanë një seksion
 
 msgid "Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering."
 msgstr "Disa paraqitje të ruajtura nuk përputhen më me seksionet e kësaj faqeje. Përmbajtja dhe historiku i tyre ruhen, por ato lihen jashtë pamjes paraprake dhe eksportimit. Redaktimi i një seksioni ndryshon vetëm paraqitjen përkatëse."
+
+msgid "Some sections are left out of the book"
+msgstr "Disa seksione lihen jashtë librit"
 
 msgid "Someone who prefers to live alone and avoids the company of others."
 msgstr "Person që parapëlqen të jetojë i izoluar dhe shmang shoqërinë e të tjerëve."
@@ -28500,6 +28529,9 @@ msgstr "Skriptet e Punëtorëve"
 
 msgid "Working"
 msgstr "Në punë"
+
+msgid "Working in the background"
+msgstr "Punë në sfond"
 
 msgid "Working on it"
 msgstr "Në punë"

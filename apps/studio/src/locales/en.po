@@ -1427,6 +1427,9 @@ msgstr "{count, plural, one {# question} other {# questions}}"
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 
+msgid "{count, plural, one {# task running} other {# tasks running}}"
+msgstr "{count, plural, one {# task running} other {# tasks running}}"
+
 msgid "{count, plural, one {# text was translated.} other {# texts were translated.}}"
 msgstr "{count, plural, one {# text was translated.} other {# texts were translated.}}"
 
@@ -1862,6 +1865,10 @@ msgstr "{mins}m ago"
 msgid "{minutes} min {rest} s"
 msgstr "{minutes} min {rest} s"
 
+#. placeholder {0}: seconds % 60
+msgid "{minutes}m {0}s"
+msgstr "{minutes}m {0}s"
+
 msgid "{missing, plural, one {# not translated} other {# not translated}}"
 msgstr "{missing, plural, one {# not translated} other {# not translated}}"
 
@@ -1936,6 +1943,9 @@ msgstr "{n, plural, one {This page still shows its last version.} other {These p
 
 msgid "{n, plural, one {Try the # again} other {Try the # again}}"
 msgstr "{n, plural, one {Try the # again} other {Try the # again}}"
+
+msgid "{name} — show progress"
+msgstr "{name} — show progress"
 
 #. placeholder {0}: i18n._(term)
 msgid "{name} ({0})"
@@ -2261,6 +2271,9 @@ msgstr "{right, plural, one {Includes # probably right} other {Includes # probab
 msgid "{right} more look right to leave out: {0}."
 msgstr "{right} more look right to leave out: {0}."
 
+msgid "{seconds}s"
+msgstr "{seconds}s"
+
 msgid "{sectionCount, plural, one {# section} other {# sections}}"
 msgstr "{sectionCount, plural, one {# section} other {# sections}}"
 
@@ -2314,6 +2327,9 @@ msgstr "{shownPages, plural, one {# page} other {# pages}} · {shownTexts, plura
 
 msgid "{shownPages} of {pageTotal, plural, one {# page} other {# pages}}"
 msgstr "{shownPages} of {pageTotal, plural, one {# page} other {# pages}}"
+
+msgid "{skipped}: not run last time, likely because the inputs weren't ready or the settings turned it off."
+msgstr "{skipped}: not run last time, likely because the inputs weren't ready or the settings turned it off."
 
 msgid "{skippedCount, plural, one {# page was skipped} other {# pages were skipped}}"
 msgstr "{skippedCount, plural, one {# page was skipped} other {# pages were skipped}}"
@@ -3712,6 +3728,9 @@ msgstr "Activity created on this page"
 
 msgid "Activity Detection"
 msgstr "Activity Detection"
+
+msgid "Activity Generation"
+msgstr "Activity Generation"
 
 msgid "Activity generation failed"
 msgstr "Activity generation failed"
@@ -11433,8 +11452,8 @@ msgstr "How languages work"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 
-msgid "How many pages each quiz covers. A lower number means more quizzes."
-msgstr "How many pages each quiz covers. A lower number means more quizzes."
+msgid "How many pages each quiz covers. A lower number means more quizzes. Only pages with the section types chosen in <0>Quiz settings</0> count."
+msgstr "How many pages each quiz covers. A lower number means more quizzes. Only pages with the section types chosen in <0>Quiz settings</0> count."
 
 msgid "How many texts the AI rewrites at once."
 msgstr "How many texts the AI rewrites at once."
@@ -11692,8 +11711,8 @@ msgstr "Image description"
 msgid "Image descriptions"
 msgstr "Image descriptions"
 
-msgid "Image descriptions are missing: every book needs them"
-msgstr "Image descriptions are missing: every book needs them"
+msgid "Image descriptions are missing. Without them, readers who use screen readers or can't see the pictures can't follow the book."
+msgstr "Image descriptions are missing. Without them, readers who use screen readers or can't see the pictures can't follow the book."
 
 msgid "Image descriptions are written for the pictures Storyboard placed. Finish Storyboard before running this stage."
 msgstr "Image descriptions are written for the pictures Storyboard placed. Finish Storyboard before running this stage."
@@ -12960,6 +12979,9 @@ msgstr "Layout mirror failed"
 msgid "Layout mirrored onto this section"
 msgstr "Layout mirrored onto this section"
 
+msgid "Layout Mirroring"
+msgstr "Layout Mirroring"
+
 msgid "Layout templates"
 msgstr "Layout templates"
 
@@ -14162,6 +14184,7 @@ msgstr "More for part {0}"
 
 #. placeholder {0}: entry.item.number
 #. placeholder {0}: entry.number
+#. placeholder {0}: other.entry.number
 msgid "More for picture {0}"
 msgstr "More for picture {0}"
 
@@ -15146,6 +15169,9 @@ msgstr "No parts were made"
 
 msgid "No pending items"
 msgstr "No pending items"
+
+msgid "No picture has a description yet."
+msgstr "No picture has a description yet."
 
 msgid "No picture is marked decorative."
 msgstr "No picture is marked decorative."
@@ -21254,14 +21280,14 @@ msgstr "Search colors"
 msgid "Search comments"
 msgstr "Search comments"
 
-msgid "Search descriptions"
-msgstr "Search descriptions"
-
 msgid "Search descriptions and image IDs"
 msgstr "Search descriptions and image IDs"
 
 msgid "Search descriptions or image IDs…"
 msgstr "Search descriptions or image IDs…"
+
+msgid "Search descriptions, pages, IDs"
+msgstr "Search descriptions, pages, IDs"
 
 msgid "Search descriptions…"
 msgstr "Search descriptions…"
@@ -22879,6 +22905,9 @@ msgstr "Some rendered sections on {ownershipPages} have no verified section owne
 
 msgid "Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering."
 msgstr "Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering."
+
+msgid "Some sections are left out of the book"
+msgstr "Some sections are left out of the book"
 
 msgid "Someone who prefers to live alone and avoids the company of others."
 msgstr "Someone who prefers to live alone and avoids the company of others."
@@ -28498,6 +28527,9 @@ msgstr "Workers Scripts"
 
 msgid "Working"
 msgstr "Working"
+
+msgid "Working in the background"
+msgstr "Working in the background"
 
 msgid "Working on it"
 msgstr "Working on it"

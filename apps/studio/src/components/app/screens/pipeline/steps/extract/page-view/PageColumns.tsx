@@ -57,6 +57,7 @@ export function PageColumns(props: PageViewProps) {
           <KeptList label={label} data={data} check={check} width={width} activeId={activeId} setHoverId={setHoverId} large={roomy && check.toCheck.length === 0} />
           <OthersFold
             label={label}
+            data={data}
             check={check}
             activeId={activeId}
             setHoverId={setHoverId}

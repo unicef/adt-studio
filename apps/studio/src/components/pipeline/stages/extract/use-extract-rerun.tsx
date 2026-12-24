@@ -93,9 +93,9 @@ export function useExtractRerun(bookLabel: string) {
     setConfirming({ request: requestFor("replace"), discards: extractRerunDiscards ?? null, follow, save })
   }
   /** Ask before replacing, from the replace's own button. False when it is not offered. */
-  const startReplace = (): boolean => {
+  const startReplace = ({ follow = true }: { follow?: boolean } = {}): boolean => {
     if (!extractRerun?.actions.includes("replace")) return false
-    askReplace({ follow: true })
+    askReplace({ follow })
     return true
   }
 

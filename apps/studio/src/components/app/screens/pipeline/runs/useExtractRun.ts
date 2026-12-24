@@ -17,6 +17,12 @@ export interface ExtractRun {
   disabledReason: string | null
   /** The offered action's name ("Finish extraction", "Replace extraction"…), or null for a first extraction. */
   label: string | null
+  /** Extract again, offered beside the main action while that one only finishes the unfinished steps. */
+  alternative: { label: string; run: () => void } | null
+  /** Unfinished steps that can't be finished: the extraction settings changed since. */
+  settingsChanged: boolean
+  /** Pages, unfinished steps, and nothing that may run: why, as develop says it. */
+  stuck: string | null
   /** Develop's replace confirmation; render it once where the run is offered. */
   dialog: ReactNode
 }
@@ -48,6 +54,8 @@ export function useExtractRun(label: string): ExtractRun {
     rerun.start({ follow: false })
   }, [canRun, rerun])
 
+  const unfinished = hasPages && !isRunning && state !== "done"
+
   return {
     run,
     canRun,
@@ -57,6 +65,9 @@ export function useExtractRun(label: string): ExtractRun {
     hasError,
     disabledReason: rerun.blocked ? (rerun.blockedReason ?? null) : structuredText ? null : t`Set up AI access in Book settings to re-run ${name}.`,
     label: rerun.action ? rerun.label : null,
+    alternative: rerun.alternative && !isRunning ? { label: rerun.alternativeLabel, run: () => void rerun.startReplace({ follow: false }) } : null,
+    settingsChanged: unfinished && rerun.action === "replace",
+    stuck: unfinished && rerun.blocked ? (rerun.blockedReason ?? null) : null,
     dialog: rerun.dialog,
   }
 }
