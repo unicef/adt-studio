@@ -23,6 +23,7 @@ import { AccessibilityReport } from "./validation/AccessibilityReport"
 import { RecheckButton } from "./validation/RecheckButton"
 import { ValidationRail } from "./validation/ValidationRail"
 import { AllPrunedNotice, PackagingFailedNotice, ReportUnreadableNotice, usePackagingWarningNote } from "./validation/ValidationNotices"
+import { useCheckOnOpen } from "./validation/useCheckOnOpen"
 import { useValidationRun } from "./validation/useValidationRun"
 import { useValidationTab } from "./validation/useValidationTab"
 
@@ -82,6 +83,7 @@ export function ValidationStep(props: StepProps) {
   const runPick = useRunViewPick("validation", run.active && report !== null)
   const blocked = pruned.allPruned
   const canCheck = !run.active && !blocked
+  useCheckOnOpen(hasOutput && canCheck && !pruned.isLoading && pages.some((page) => page.hasRendering), run.run)
   const openStoryboard = frame.onBack
   const stageName = getStageLabelI18n("validation")
   const outcomeView = useOutcomeView()
