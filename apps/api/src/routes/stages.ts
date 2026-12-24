@@ -665,7 +665,13 @@ export function createStageRoutes(
           console.error(`[stages] ${safeLabel}: what an Extract replace discards could not be counted: ${error instanceof Error ? error.message : String(error)}`)
         }
       }
+      let storyboardProtection: ReturnType<typeof readStoryboardProtection> | null = null
+      if (storage && c.req.query("storyboardProtection") === "true") {
+        try { storyboardProtection = readStoryboardProtection(storage, safeLabel, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, safeLabel)) }
+        catch (error) { if (!(error instanceof AuthoredReplacementError)) throw error }
+      }
       return c.json({
+        storyboardProtection,
         protectedWork,
         coverage,
         stages,
