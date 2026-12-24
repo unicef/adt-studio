@@ -10,10 +10,9 @@ import { LanguagePicker } from "@/components/LanguagePicker"
 import { CascadeResetDialog } from "@/components/pipeline/components/CascadeResetDialog"
 import { useFloatingSave } from "@/components/pipeline/components/floating-save"
 import { useRegisterDirtyTabs } from "@/hooks/use-settings-dirty-tabs"
-import { useApiKey } from "@/hooks/use-api-key"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
-import { useRegenerateBookSummary, useUpdateBookMetadata } from "@/hooks/use-books"
-import { getBaseLanguage, getDisplayName, normalizeLocale } from "@/lib/languages"
+import { useUpdateBookMetadata } from "@/hooks/use-books"
+import { getDisplayName, normalizeLocale } from "@/lib/languages"
 import {
   SettingRow,
   SettingsCard,
@@ -48,9 +47,7 @@ function formatDate(iso: string, locale: string): string {
 
 export function BookInfoSection({ label, book }: { label: string; book: BookDetail }) {
   const { t, i18n } = useLingui()
-  const { apiKey } = useApiKey()
   const updateMetadata = useUpdateBookMetadata()
-  const regenerateSummary = useRegenerateBookSummary()
   const affectedStages = useDownstreamWithOutput("storyboard")
   const [confirmOpen, setConfirmOpen] = useState(false)
 
@@ -68,14 +65,9 @@ export function BookInfoSection({ label, book }: { label: string; book: BookDeta
         publisher: draft.publisher.trim() || null,
         language_code: draft.language_code ? normalizeLocale(draft.language_code) : null,
       }
-      const baseChanged =
-        getBaseLanguage(payload.language_code ?? "") !== getBaseLanguage(original.language_code)
       await updateMetadata.mutateAsync({ label, metadata: payload })
-      if (baseChanged && apiKey) {
-        regenerateSummary.mutate({ label, apiKey })
-      }
     },
-    [metadata, original, label, apiKey, updateMetadata, regenerateSummary],
+    [metadata, original, label, updateMetadata],
   )
 
   const form = useForm({
@@ -307,12 +299,12 @@ export function BookInfoSection({ label, book }: { label: string; book: BookDeta
                       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
                       <p className="text-[12px] leading-relaxed text-foreground">
                         <span className="font-semibold">
-                          <Trans>Changing the language resets downstream work.</Trans>
+                          <Trans>Changing the language may affect saved work.</Trans>
                         </span>{" "}
                         <span className="text-muted-foreground">
                           <Trans>
-                            Completed language-based stages will be cleared and need to run again.
-                            You will confirm before saving.
+                            Saved content is kept. Review language-dependent outputs
+                            after saving. No generation starts automatically.
                           </Trans>
                         </span>
                       </p>
