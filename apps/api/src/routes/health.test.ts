@@ -9,3 +9,12 @@ describe("GET /api/health", () => {
     expect(body).toEqual({ status: "ok" })
   })
 })
+
+describe("the assembled app", () => {
+  it("serves the source assessment route (SPEC-0021)", async () => {
+    // A book that cannot exist: the route's own 404, not the router's.
+    const res = await app.request("/api/books/no-such-book-for-the-route-test/source-assessment")
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: "Book not found: no-such-book-for-the-route-test" })
+  })
+})
