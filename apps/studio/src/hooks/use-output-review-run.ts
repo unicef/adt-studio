@@ -17,7 +17,11 @@ export function useOutputReviewRun(bookLabel: string) {
   })
   const pending = useMutationState({
     filters: { mutationKey: ["books", bookLabel, "output-review"], status: "pending" },
-    select: (mutation) => mutation.state.variables === "update" || mutation.state.variables === "replace",
+    select: (mutation) => {
+      const request = mutation.state.variables as string | { action?: string } | undefined
+      const action = typeof request === "object" ? request.action : request
+      return action === "update" || action === "replace"
+    },
   }).some(Boolean)
   const ownsActiveRun = (status: StageRunStatus | undefined) => ids.some((id) =>
     (status?.id === id && ["running", "cancelling"].includes(status.status)) ||

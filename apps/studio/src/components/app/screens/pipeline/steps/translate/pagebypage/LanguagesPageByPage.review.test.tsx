@@ -3,17 +3,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, render } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, expect, it, vi } from "vitest"
-import type { PageListEntry } from "../../shared/pagebypage/PageList"
+import type { BookPageDef } from "../../shared/bookpage/BookPageScreen"
 
-const state = vi.hoisted(() => ({ entries: null as unknown, banner: null as unknown, running: false }))
+const state = vi.hoisted(() => ({ def: null as unknown, running: false }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: (count: number, forms: { one: string; other: string }) => (count === 1 ? forms.one : forms.other).replace("#", String(count)) }))
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
   useLingui: () => ({ i18n: { locale: "en", _: (value: unknown) => String(value) }, t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "") }),
 }))
-vi.mock("../../shared/pagebypage/PageByPageScreen", () => ({ PageByPageScreen: ({ def }: { def: { entries: unknown; banner: ReactNode } }) => { state.entries = def.entries; return <>{def.banner}</> } }))
-vi.mock("./LanguagesPageGroup", () => ({ LanguagesPageGroup: () => null }))
-vi.mock("./LanguagesSkeleton", () => ({ LanguagesGroupsSkeleton: () => null }))
+vi.mock("../../shared/bookpage/BookPageScreen", () => ({ BookPageScreen: ({ def }: { def: unknown }) => { state.def = def; return null } }))
 vi.mock("../../shared/pagebypage/help", () => ({ usePageByPageHelp: () => null }))
 vi.mock("../../shared/results/ResultsStatusRow", () => ({ ResultsStatusRow: () => null }))
 vi.mock("../../shared/results/SaveTick", () => ({ useReportSave: () => {} }))
@@ -29,7 +27,9 @@ vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "key" }) }))
 vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ isRunning: state.running }) }))
 vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSaveDirtyEntries: () => [] }))
 const flagged = (id: string, more = {}) => ({ identity: { kind: "translation", id, language: "fr" }, signature: "s", contentHash: "c", usable: true, current: false, protected: false, manual: false, excluded: false, missing: false, updateNeeded: true, warnings: [], pageIds: ["pg001"], sectionIds: [], ...more })
-const outputs = [flagged("pg001_t1"), flagged("pg001_t2", { missing: true, updateNeeded: false }), flagged("pg002_t1", { missing: true, updateNeeded: false }), flagged("pg003_t1")]
+const outputs = [flagged("pg001_t1"), flagged("pg001_t2", { missing: true, updateNeeded: false }), flagged("pg002_t1", { missing: true, updateNeeded: false }), flagged("pg003_t1"),
+  // The picture has no description yet, so the screen has no row for its translation.
+  flagged("pg003_im001", { missing: true, updateNeeded: false }), flagged("pg003_im002", { identity: { kind: "image-translation", id: "pg003_im002", language: "fr" }, pageIds: ["pg003"] })]
 vi.mock("@/hooks/use-outputs", () => ({ useOutputs: () => ({ data: { outputs, missingStages: ["translate"] } }) }))
 const { LanguagesPageByPage } = await import("./LanguagesPageByPage")
 
@@ -39,22 +39,30 @@ const text = (id: string) => ({ id, text: `source ${id}` })
 const props = {
   stepProps: { label: "book", plugin: { slug: "translate", hex: "#000" }, pages: [1, 2, 3].map((n) => ({ pageId: `pg00${n}`, pageNumber: n, imageCount: 0 })), frame: {} },
   data: {
-    languages: ["en", "fr"], baseLanguage: "en", easyRead: [],
+    languages: ["en", "fr"], baseLanguage: "en", easyRead: [], translatedImages: new Map([["pg003_im002::fr", "pg003_im002_tr_fr"]]),
     catalog: { entries: ["pg001_t1", "pg001_t2", "pg002_t1", "pg003_t1"].map(text), translations: { fr: { version: 1, entries: [text("pg001_t1"), text("pg003_t1")] } } },
   },
   done: true, loading: false,
 } as unknown as Parameters<typeof LanguagesPageByPage>[0]
 const show = () => {
-  const { container } = render(<QueryClientProvider client={new QueryClient()}><LanguagesPageByPage {...props} /></QueryClientProvider>)
-  return { marks: (state.entries as PageListEntry[]).map((entry) => [entry.status, entry.statusLabel]), container }
+  render(<QueryClientProvider client={new QueryClient()}><LanguagesPageByPage {...props} /></QueryClientProvider>)
+  return state.def as BookPageDef<string>
 }
 
-it("gives a page one mark: may need attention wins, and its tooltip has both reasons", () => {
-  const { marks, container } = show()
-  expect(marks).toEqual([
-    ["review", "1 translation may need attention · Some texts aren't translated yet"],
-    ["partial", "Some texts aren't translated yet"],
-    ["review", "1 translation may need attention"],
+it("says in words what each page needs, pictures too", () => {
+  const { groups } = show()
+  expect(groups?.map((group) => [group.title, group.sub, group.marks.map((mark) => `${mark.kind}: ${mark.words}`)])).toEqual([
+    ["Page 1", "2 texts", ["check: 1 to check", "missing: 1 not translated"]],
+    ["Page 2", "1 text", ["missing: 1 not translated"]],
+    ["Page 3", "1 text, 1 picture", ["check: 2 to check"]],
   ])
-  expect(container.querySelector("[data-review-band]")?.textContent).toMatch(/4 translations · French/)
+})
+
+it("lists what Update writes, and nothing that has no row", () => {
+  const { needs, review, copy } = show()
+  const listed = needs.flatMap((group) => group.items.filter((item) => item.need).map((item) => item.key))
+  expect(listed).toEqual(["text:pg001_t1", "text:pg001_t2", "text:pg002_t1", "picture:pg003_im002", "text:pg003_t1"])
+  expect(copy.title).toBe("4 texts and 1 picture need you")
+  expect(review.updates).toBe(5)
+  expect(review.plan.update.map((output) => output.identity.id)).not.toContain("pg003_im001")
 })

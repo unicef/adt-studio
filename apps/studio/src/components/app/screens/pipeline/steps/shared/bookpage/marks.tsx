@@ -1,0 +1,37 @@
+import type { ReactNode } from "react"
+import { CircleDashed, Eye, LoaderCircle } from "lucide-react"
+import { cn } from "@/lib/utils"
+
+export type MarkKind = "check" | "missing" | "busy"
+
+/** What a page, a language or a text needs, in the step's own words ("2 to check", "1 not translated"). */
+export interface PageMark {
+  kind: MarkKind
+  words: string
+  /** The number alone, for the folded page list. */
+  count?: number
+}
+
+const ICON = { check: Eye, missing: CircleDashed, busy: LoaderCircle } as const
+
+/** An icon and its words: amber for something to check, grey for something missing or on its way. */
+export function Mark({ kind, children, className }: { kind: MarkKind; children: ReactNode; className?: string }) {
+  const Icon = ICON[kind]
+  return (
+    <span className={cn("inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap", kind === "check" ? "text-[#a8530a] dark:text-amber-300" : "text-muted-foreground", className)}>
+      <Icon aria-hidden className={cn("size-3.5 shrink-0", kind === "busy" && "motion-safe:animate-spin")} />
+      <span className="truncate tabular-nums">{children}</span>
+    </span>
+  )
+}
+
+ 
+/** The background of the selected page, text and list row. */
+export const SELECTED = "bg-[color-mix(in_oklab,var(--chrome-hex)_7%,var(--card))] dark:bg-[color-mix(in_oklab,var(--chrome-hex)_16%,var(--card))]"
+/** Text in the step's colour, dark enough to read. */
+export const STEP_INK = "text-[color:var(--step-ink)]"
+const FOCUS = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+/** A text action under a text ("Translate again", "Keep as is"). */
+export const ACTION = cn("rounded text-[13px] font-semibold whitespace-nowrap underline-offset-4 hover:underline disabled:pointer-events-none disabled:opacity-45", FOCUS)
+export const FILLED = cn("inline-flex h-8 items-center rounded-lg bg-[color:var(--step-ink-on-paper)] px-3.5 text-[13px] font-semibold text-white hover:opacity-90 disabled:pointer-events-none disabled:opacity-50", FOCUS)
+ 

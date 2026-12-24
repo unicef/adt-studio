@@ -314,6 +314,10 @@ msgstr "{0, plural, one {# tekst i ri për t'u përkthyer} other {# tekste të r
 msgid "{0, plural, one {# not sure} other {# not sure}}"
 msgstr "{0, plural, one {# i pasigurt} other {# të pasigurta}}"
 
+#. placeholder {0}: choice.untranslated
+msgid "{0, plural, one {# not translated} other {# not translated}}"
+msgstr "{0, plural, one {# pa përkthim} other {# pa përkthim}}"
+
 #. placeholder {0}: notes.length
 msgid "{0, plural, one {# note} other {# notes}}"
 msgstr "{0, plural, one {# shënim} other {# shënime}}"
@@ -566,14 +570,10 @@ msgid "{0, plural, one {# text block} other {# text blocks}}"
 msgstr "{0, plural, one {# bllok teksti} other {# blloqe teksti}}"
 
 #. placeholder {0}: book.total
-#. placeholder {0}: group.rows.length
 #. placeholder {0}: page.entries.length
+#. placeholder {0}: shownRows.length
 msgid "{0, plural, one {# text} other {# texts}}"
 msgstr "{0, plural, one {# tekst} other {# tekste}}"
-
-#. placeholder {0}: group.rows.length
-msgid "{0, plural, one {# text} other {# texts}} · {missing} not translated"
-msgstr "{0, plural, one {# tekst} other {# tekste}} · {missing} të papërkthyera"
 
 #. placeholder {0}: found.count
 #. placeholder {1}: found.pages
@@ -584,6 +584,7 @@ msgstr "{0, plural, one {# herë} other {# herë}}, {1, plural, one {në # faqe}
 msgid "{0, plural, one {# to bring back} other {# to bring back}}"
 msgstr "{0, plural, one {# për t'u rikthyer} other {# për t'u rikthyer}}"
 
+#. placeholder {0}: choice.toCheck
 #. placeholder {0}: toCheck.count
 msgid "{0, plural, one {# to check} other {# to check}}"
 msgstr "{0, plural, one {# për t’u kontrolluar} other {# për t’u kontrolluar}}"
@@ -1212,6 +1213,9 @@ msgstr "{builtCount, plural, one {# faqe} other {# faqe}}"
 msgid "{changeCount, plural, one {# model change} other {# model changes}}"
 msgstr "{changeCount, plural, one {# ndryshim modeli} other {# ndryshime modeli}}"
 
+msgid "{check, plural, one {# to check} other {# to check}}"
+msgstr "{check, plural, one {# për kontroll} other {# për kontroll}}"
+
 msgid "{checkedCount} of {totalChecks}"
 msgstr "{checkedCount} nga {totalChecks}"
 
@@ -1343,13 +1347,6 @@ msgstr "{count, plural, one {# herë} other {# herë}}"
 msgid "{count, plural, one {# to check} other {# to check}}"
 msgstr "{count, plural, one {# për t’u kontrolluar} other {# për t’u kontrolluar}}"
 
-msgid "{count, plural, one {# translation is marked current. Nothing was regenerated.} other {# translations are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# përkthim u shënua si aktual. Asgjë nuk u rigjenerua.} other {# përkthime u shënuan si aktuale. Asgjë nuk u rigjenerua.}}"
-
-#. placeholder {0}: languageName(language, i18n.locale)
-msgid "{count, plural, one {# translation} other {# translations}} · {0}"
-msgstr "{count, plural, one {# përkthim} other {# përkthime}} · {0}"
-
 msgid "{count, plural, one {# type} other {# types}}"
 msgstr "{count, plural, one {# lloj} other {# lloje}}"
 
@@ -1388,6 +1385,9 @@ msgstr "{count, plural, one {Po krijohet # klip…} other {Po krijohen # klipe�
 
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, one {Konvertohet vetëm ajo faqe.} other {Konvertohen vetëm ato # faqe.}}"
+
+msgid "{count, plural, one {Replace your edit with a new translation?} other {Replace your # edits with new translations?}}"
+msgstr "{count, plural, one {Të zëvendësohet ndryshimi yt me një përkthim të ri?} other {Të zëvendësohen # ndryshimet e tua me përkthime të reja?}}"
 
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {versioni i parë që keni ndarë} other {# versione të ndara}}"
@@ -1701,6 +1701,9 @@ msgstr "{mins} minuta më parë"
 msgid "{minutes} min {rest} s"
 msgstr "{minutes} min {rest} s"
 
+msgid "{missing, plural, one {# not translated} other {# not translated}}"
+msgstr "{missing, plural, one {# pa përkthim} other {# pa përkthim}}"
+
 msgid "{missingAudioCount} missing"
 msgstr "{missingAudioCount} mungojnë"
 
@@ -1813,8 +1816,17 @@ msgstr "{name}: {0}"
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
+msgid "{needPictures, plural, one {# picture needs you} other {# pictures need you}}"
+msgstr "{needPictures, plural, one {# figurë ka nevojë për ty} other {# figura kanë nevojë për ty}}"
+
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} të shënuara"
+
+msgid "{needTexts, plural, one {# text needs you} other {# texts need you}}"
+msgstr "{needTexts, plural, one {# tekst ka nevojë për ty} other {# tekste kanë nevojë për ty}}"
+
+msgid "{needTexts, plural, one {# text} other {# texts}} and {needPictures, plural, one {# picture} other {# pictures}} need you"
+msgstr "{needTexts, plural, one {# tekst} other {# tekste}} dhe {needPictures, plural, one {# figurë} other {# figura}} kanë nevojë për ty"
 
 msgid "{notDone, plural, one {# page not done} other {# pages not done}}"
 msgstr "{notDone, plural, one {# faqe e pakryer} other {# faqe të pakryera}}"
@@ -2094,6 +2106,9 @@ msgstr "{shown} nga {total}"
 msgid "{shownCount, plural, one {# page} other {# pages}}"
 msgstr "{shownCount, plural, one {# faqe} other {# faqe}}"
 
+msgid "{shownPages, plural, one {# page} other {# pages}} · {shownTexts, plural, one {# text} other {# texts}}"
+msgstr "{shownPages, plural, one {# faqe} other {# faqe}} · {shownTexts, plural, one {# tekst} other {# tekste}}"
+
 msgid "{shownPages} of {pageTotal, plural, one {# page} other {# pages}}"
 msgstr "{shownPages} nga {pageTotal, plural, one {# faqe} other {# faqe}}"
 
@@ -2114,6 +2129,9 @@ msgstr "Vetëm {source}"
 
 msgid "{sourceName} · book language"
 msgstr "{sourceName} · gjuha e librit"
+
+msgid "{sourceName} changed"
+msgstr "Ndryshoi: {sourceName}"
 
 msgid "{spreadCount} {spreadCount, plural, one {spread} other {spreads}} selected."
 msgstr "{spreadCount} {spreadCount, plural, one {fletë e dyfishtë e zgjedhur} other {fletë të dyfishta të zgjedhura}}"
@@ -2233,6 +2251,9 @@ msgstr "{text}: shiko çfarë kërkon vëmendje"
 msgid "{textCount} text leaves"
 msgstr "{textCount} gjethe teksti"
 
+msgid "{texts}, {pictureCount, plural, one {# picture} other {# pictures}}"
+msgstr "{texts}, {pictureCount, plural, one {# figurë} other {# figura}}"
+
 msgid "{textTypesLeftOut} left out"
 msgstr "{textTypesLeftOut} lënë jashtë"
 
@@ -2269,9 +2290,6 @@ msgstr "{toReview, plural, one {# përshkrim mund të kërkojë vëmendje} other
 
 msgid "{toReview, plural, one {# text may need attention} other {# texts may need attention}}"
 msgstr "{toReview, plural, one {# tekst mund të kërkojë vëmendje} other {# tekste mund të kërkojnë vëmendje}}"
-
-msgid "{toReview, plural, one {# translation may need attention} other {# translations may need attention}}"
-msgstr "{toReview, plural, one {# përkthim mund të kërkojë vëmendje} other {# përkthime mund të kërkojnë vëmendje}}"
 
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# koment në pritje} other {# komente në pritje}}"
@@ -3056,6 +3074,9 @@ msgstr "Një listë e navigueshme kapitujsh dhe seksionesh, që lexuesit dhe tek
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Një seksion i ri aktiviteti do të shtohet në faqen {anchorPageNumber} ({anchorPageId}). Agjenti mund të lexojë faqe të tjera të librit për të pasqyruar strukturën e tyre."
 
+msgid "A new translation replaces what you wrote."
+msgstr "Një përkthim i ri zëvendëson atë që ke shkruar."
+
 msgid "a number or text"
 msgstr "një numër ose tekst"
 
@@ -3109,6 +3130,9 @@ msgstr "Një kuiz shtohet pas këtij numri faqesh."
 
 msgid "A required credential is missing."
 msgstr "Mungon një kredencial i detyrueshëm."
+
+msgid "A run is going. You can answer these when it finishes."
+msgstr "Një ekzekutim është në vazhdim. Mund të përgjigjesh kur të mbarojë."
 
 msgid "A run is in progress. You can bring pictures back once it finishes."
 msgstr "Një ekzekutim është në vazhdim. Mund t'i rikthesh figurat pasi të përfundojë."
@@ -6108,6 +6132,12 @@ msgstr "Kontrollo këtë faqe"
 
 msgid "Check translations"
 msgstr "Kontrollo përkthimet"
+
+msgid "Check what it was made from"
+msgstr "Kontrollo nga çfarë u krijua"
+
+msgid "Check your edit"
+msgstr "Kontrollo ndryshimin tënd"
 
 msgid "checked"
 msgstr "kontrolluar"
@@ -10017,9 +10047,8 @@ msgstr "Nuk dihet nëse është i përditësuar. Përmbajtja ekzistuese është 
 msgid "From"
 msgstr "Nga"
 
-#. placeholder {0}: languageName(baseLanguage, i18n.locale)
-msgid "From {0}"
-msgstr "Nga {0}"
+msgid "From {from}"
+msgstr "Nga: {from}"
 
 #. placeholder {0}: words.kind(part.section.sectionType)
 msgid "from {pageInText} · {0}"
@@ -10402,9 +10431,6 @@ msgstr "Shko te klipet që nuk janë në një faqe"
 
 msgid "Go to the next out-of-date page"
 msgstr "Shko te faqja e ardhshme e vjetëruar"
-
-msgid "Go to the texts not on a page"
-msgstr "Shko te tekstet që nuk janë në faqe"
 
 msgid "Go to the videos not on a page"
 msgstr "Shko te videot që nuk janë në një faqe"
@@ -11917,11 +11943,17 @@ msgstr "Mbani {0}"
 msgid "Keep {activities} {activities, plural, one {activity} other {activities}}"
 msgstr "Ruaj {activities} {activities, plural, one {aktivitet} other {aktivitete}}"
 
+msgid "Keep {keeps} as is"
+msgstr "Mbaj {keeps} siç është"
+
 msgid "Keep {then}"
 msgstr "Mbaj {then}"
 
 msgid "Keep accepts existing content without regenerating it."
 msgstr "Mbajtja pranon përmbajtjen ekzistuese pa e rigjeneruar."
+
+msgid "Keep all as is"
+msgstr "Mbaji të gjitha siç janë"
 
 msgid "Keep all existing content"
 msgstr "Mbaj të gjithë përmbajtjen ekzistuese"
@@ -12391,6 +12423,9 @@ msgstr "Dil nga konfigurimi"
 
 msgid "Leave without finishing?"
 msgstr "Dil pa përfunduar?"
+
+msgid "Leaves your own edits alone."
+msgstr "Ndryshimet e tua nuk preken."
 
 msgid "Left"
 msgstr "Majtas"
@@ -13151,6 +13186,9 @@ msgstr "Maksimizo"
 msgid "Maximum length is {0} characters."
 msgstr "Gjatësia maksimale është {0} karaktere."
 
+msgid "May be out of date"
+msgstr "Mund të jetë i vjetruar"
+
 msgid "May need attention"
 msgstr "Mund të kërkojë vëmendje"
 
@@ -13511,6 +13549,9 @@ msgstr "Më shumë se një element #content"
 
 msgid "More than one main section"
 msgstr "Më shumë se një seksion kryesor"
+
+msgid "More than one version"
+msgstr "Më shumë se një version"
 
 msgid "More tools"
 msgstr "Më shumë mjete"
@@ -14795,9 +14836,6 @@ msgstr "Nuk u shtua në libër"
 msgid "Not all described"
 msgstr "Jo gjithçka e përshkruar"
 
-msgid "Not all translated"
-msgstr "Jo gjithçka e përkthyer"
-
 msgid "Not an activity"
 msgstr "Nuk është aktivitet"
 
@@ -15136,6 +15174,9 @@ msgstr "Libri juaj është në rregull. Studio nuk arriti të lexojë listën e 
 
 msgid "Nothing left out looks needed."
 msgstr "Asgjë nga të lënat jashtë nuk duket e nevojshme."
+
+msgid "Nothing left to check"
+msgstr "S'ka mbetur asgjë për të kontrolluar"
 
 #. placeholder {0}: ws.query
 msgid "Nothing matches “{0}”"
@@ -16371,6 +16412,11 @@ msgstr "Faqja {0} nuk u ndërtua"
 msgid "Page {0}, activity in section {1}"
 msgstr "Faqja {0}, aktivitet në seksionin {1}"
 
+#. placeholder {0}: name.page
+#. placeholder {1}: name.part
+msgid "Page {0}, part {1}"
+msgstr "Faqja {0}, pjesa {1}"
+
 #. placeholder {0}: page.pageNumber
 #. placeholder {1}: sectionIndex + 1
 msgid "Page {0}, section {1}"
@@ -17247,6 +17293,9 @@ msgstr "Libra me figura, postera, faqe të dizajnuara."
 msgid "Picture card ★"
 msgstr "Kartë me figurë ★"
 
+msgid "Picture changed"
+msgstr "Figura ndryshoi"
+
 msgid "Picture description"
 msgstr "Përshkrim i figurës"
 
@@ -17271,6 +17320,9 @@ msgstr "Modeli i figurave"
 
 msgid "Picture not found"
 msgstr "Figura nuk u gjet"
+
+msgid "Picture on page {number}"
+msgstr "Figura në faqen {number}"
 
 msgid "Picture size to keep"
 msgstr "Madhësia e figurave për t'u mbajtur"
@@ -19074,6 +19126,9 @@ msgstr "Zëvendëso arkivin"
 msgid "Replace audio"
 msgstr "Zëvendëso audion"
 
+msgid "Replace edit…"
+msgstr "Zëvendëso redaktimin…"
+
 msgid "Replace edits…"
 msgstr "Zëvendëso redaktimet…"
 
@@ -19107,11 +19162,17 @@ msgstr "Zëvendësoni këto faqe dhe rivendosni Storyboard-in e tyre"
 msgid "Replace this audio file"
 msgstr "Zëvendëso këtë skedar audio"
 
+msgid "Replace this text?"
+msgstr "Të zëvendësohet ky tekst?"
+
 msgid "Replace video…"
 msgstr "Zëvendëso videon…"
 
 msgid "Replace with your own recording"
 msgstr "Zëvendëso me regjistrimin tënd"
+
+msgid "Replace your edit?"
+msgstr "Të zëvendësohet ndryshimi yt?"
 
 msgid "Replace your overlapping changes with the latest saved values."
 msgstr "Zëvendësoni ndryshimet tuaja që mbivendosen me vlerat e fundit të ruajtura."
@@ -19980,6 +20041,9 @@ msgstr "Ruaj pikën e rikuperimit të historikut"
 
 msgid "Save or cancel your draft before reviewing outputs."
 msgstr "Ruani ose anuloni draftin para se të rishikoni rezultatet."
+
+msgid "Save or cancel your draft first."
+msgstr "Së pari ruaj ose anulo draftin tënd."
 
 msgid "Save or discard your changes before AI editing"
 msgstr "Ruajini ose hidhini poshtë ndryshimet para redaktimit me IA"
@@ -21783,9 +21847,6 @@ msgstr "Disa seksione të paraqitura në {ownershipPages} nuk kanë një seksion
 
 msgid "Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering."
 msgstr "Disa paraqitje të ruajtura nuk përputhen më me seksionet e kësaj faqeje. Përmbajtja dhe historiku i tyre ruhen, por ato lihen jashtë pamjes paraprake dhe eksportimit. Redaktimi i një seksioni ndryshon vetëm paraqitjen përkatëse."
-
-msgid "Some texts aren't translated yet"
-msgstr "Disa tekste nuk janë përkthyer ende"
 
 msgid "Some texts have no clip yet"
 msgstr "Disa tekste nuk kanë ende klip"
@@ -23953,6 +24014,11 @@ msgstr "Figura"
 msgid "The picture and its words belong together."
 msgstr "Figura dhe teksti i saj shkojnë bashkë."
 
+#. placeholder {0}: names.from
+#. placeholder {0}: names.to
+msgid "The picture in {0}"
+msgstr "Figura në {0}"
+
 msgid "The picture is whole without the words."
 msgstr "Figura është e plotë pa tekstin."
 
@@ -24463,6 +24529,9 @@ msgstr "Këto faqe të PDF-së tregojnë tashmë dy faqe përballë krah për kr
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Këto faza janë opsionale. Ato nuk varen nga njëra-tjetra — ekzekuto cilëndo prej tyre në çfarëdo rendi pasi të jetë plotësuar tubi kryesor."
 
+msgid "These texts come from the quizzes and the glossary, so there is no book page to show."
+msgstr "Këto tekste vijnë nga kuizet dhe fjalorthi, ndaj nuk ka faqe libri për të shfaqur."
+
 msgid "These titles become the book's menu. Click one to rename it or change its level. Show pages to see where each one opens and to point it at another page. Every change saves on its own as a new version."
 msgstr "Këta tituj bëhen menyja e librit. Kliko njërin për ta riemërtuar ose për t'i ndryshuar nivelin. Shfaq faqet për të parë ku hapet secili dhe për ta drejtuar te një faqe tjetër. Çdo ndryshim ruhet vetë si version i ri."
 
@@ -24867,6 +24936,9 @@ msgstr "Kjo faqe është lënë jashtë dhe nuk vizatohet."
 msgid "This page is unavailable in the imported archive."
 msgstr "Kjo faqe nuk është e disponueshme në arkivin e importuar."
 
+msgid "This page isn't built yet, so this is the page from your PDF."
+msgstr "Kjo faqe nuk është krijuar ende, ndaj kjo është faqja nga PDF-ja jote."
+
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Kjo faqe u ndryshua pasi filluat redaktimin, prandaj disa vlera tani nuk përputhen. Ndryshimet tuaja nuk janë ruajtur."
 
@@ -24972,6 +25044,12 @@ msgstr "Kjo heq versionin global për këtë skedar prompti. Skedarët fallback 
 
 msgid "This removes the site and every shared version from your Cloudflare account. The book on this computer is untouched, and the link stops working for everyone."
 msgstr "Kjo heq faqen dhe çdo version të ndarë nga llogaria juaj Cloudflare. Libri në këtë kompjuter nuk preket, dhe lidhja ndalon së punuari për të gjithë."
+
+msgid "This replaces the edit below and updates what was made from it, such as its audio."
+msgstr "Kjo zëvendëson ndryshimin më poshtë dhe përditëson atë që u krijua prej tij, si audion."
+
+msgid "This replaces the edits below and updates what was made from them, such as their audio."
+msgstr "Kjo zëvendëson ndryshimet më poshtë dhe përditëson atë që u krijua prej tyre, si audion."
 
 msgid "This replaces the manually edited or legacy table of contents. Its saved version remains in history."
 msgstr "Kjo zëvendëson tabelën e përmbajtjes të redaktuar manualisht ose të vjetër. Versioni i saj i ruajtur mbetet në historik."
@@ -25336,9 +25414,6 @@ msgstr "Po përkthehet"
 
 msgid "Translating images"
 msgstr "Po përkthehen imazhet"
-
-msgid "Translating it…"
-msgstr "Po përkthehet…"
 
 msgid "Translating page text"
 msgstr "Po përkthehet teksti i faqeve"
@@ -25826,6 +25901,9 @@ msgstr "I përditësuar — lexuesit shohin ndryshimet tuaja më të fundit."
 
 msgid "Update"
 msgstr "Përditëso"
+
+msgid "Update {updates}"
+msgstr "Përditëso {updates}"
 
 msgid "Update all"
 msgstr "Përditëso të gjitha"
@@ -26539,9 +26617,6 @@ msgstr "Në pritje të ekzekutimit"
 msgid "Waiting for the running stage to finish"
 msgstr "Në pritje të përfundimit të fazës në ekzekutim"
 
-msgid "Waiting for translations"
-msgstr "Në pritje të përkthimeve"
-
 msgid "Waiting for you"
 msgstr "Po të pret ty"
 
@@ -26733,6 +26808,9 @@ msgstr "Çfarë do të thotë"
 
 msgid "What language is the book in?"
 msgstr "Në çfarë gjuhe është libri?"
+
+msgid "What needs you"
+msgstr "Çfarë ka nevojë për ty"
 
 msgid "What readers leave on a shared book lands here"
 msgstr "Çfarë lënë lexuesit në një libër të ndarë vjen këtu"
@@ -27306,6 +27384,9 @@ msgstr "Mund të eksportosh në këtë fazë"
 msgid "You can generate these after import:"
 msgstr "Mund t’i gjeneroni pas importimit:"
 
+msgid "You can keep working."
+msgstr "Mund të vazhdosh punën."
+
 msgid "You can leave this screen — just keep ADT Studio open."
 msgstr "Mund ta lini këtë ekran — thjesht mbajeni ADT Studio të hapur."
 
@@ -27565,9 +27646,6 @@ msgstr "Ndryshimet tuaja u ruajtën: mbajini ose zëvendësojini me përshkrime 
 msgid "Your edits were kept: keep them, or replace them with new texts."
 msgstr "Ndryshimet tuaja u ruajtën: mbajini ose zëvendësojini me tekste të reja."
 
-msgid "Your edits were kept: keep them, or replace them with new translations."
-msgstr "Ndryshimet tuaja u ruajtën: mbajini ose zëvendësojini me përkthime të reja."
-
 msgid "Your font has been applied to captions."
 msgstr "Fonti juaj u zbatua te përshkrimet."
 
@@ -27591,6 +27669,12 @@ msgstr "Lidhja juaj shfaqet këtu sapo libri të ndahet"
 
 msgid "Your other edits will be kept. Review the result, then save again."
 msgstr "Ndryshimet tuaja të tjera do të ruhen. Rishikoni rezultatin, pastaj ruani përsëri."
+
+msgid "Your own edits are left alone. You can keep working."
+msgstr "Ndryshimet e tua nuk preken. Mund të vazhdosh punën."
+
+msgid "Your own edits were kept."
+msgstr "Ndryshimet e tua u ruajtën."
 
 msgid "Your page, exactly as printed."
 msgstr "Faqja juaj, saktësisht si e shtypur."

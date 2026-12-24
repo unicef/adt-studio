@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { Check, CircleAlert } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
+import { useAutoSaveDraft } from "./useAutoSaveDraft"
 
 export interface AutoSaveTextProps {
   value: string
@@ -68,46 +69,20 @@ export function AutoSaveText({
   boxClassName,
 }: AutoSaveTextProps) {
   const { t } = useLingui()
-  const [draft, setDraft] = useState(value)
-  const [focused, setFocused] = useState(false)
-  const ref = useRef<HTMLTextAreaElement>(null)
-  // The saved text changes (another box, a rerun, Undo): follow it unless the person is typing here.
-  useEffect(() => {
-    if (!focused) setDraft(value)
-  }, [value, focused])
-  const dirty = draft !== value
+  const { focused, box } = useAutoSaveDraft(value, onCommit)
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
       <div className="relative min-w-0">
       <textarea
-        ref={ref}
+        {...box}
         id={id}
         lang={lang}
         dir="auto"
-        value={draft}
         aria-label={ariaLabel}
         placeholder={placeholder}
         disabled={disabled}
         title={disabled ? disabledReason : undefined}
         spellCheck
-        onChange={(event) => setDraft(event.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false)
-          if (draft !== value) onCommit(draft)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && dirty) {
-            event.preventDefault()
-            event.stopPropagation()
-            setDraft(value)
-            return
-          }
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault()
-            ref.current?.blur()
-          }
-        }}
         className={cn(
           heightClass,
           "w-full resize-none overflow-y-auto rounded-lg border px-3 py-2 text-[13.5px] leading-[1.55] text-foreground [scrollbar-width:thin]",

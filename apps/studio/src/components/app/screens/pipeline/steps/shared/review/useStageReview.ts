@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { OutputKind, OutputStatus, StageName } from "@adt/types"
 import { stageOutputs } from "@/components/pipeline/components/OutputReview"
-import { identityKey, needsAttention } from "@/components/pipeline/components/output-review/review-plan"
+import { buildReviewPlan, identityKey, needsAttention } from "@/components/pipeline/components/output-review/review-plan"
 import { reviewStatus } from "@/components/pipeline/components/output-review/review-status"
 import { useReviewActions, type ReviewAction } from "@/components/pipeline/components/output-review/useReviewActions"
 import { useOutputs } from "@/hooks/use-outputs"
@@ -16,6 +16,8 @@ export interface ReviewScope {
   voiceSlot?: string
   /** Default: every kind the stage makes. */
   kinds?: readonly OutputKind[]
+  /** Leaves out the outputs the screen has no row for, so Update never writes something that isn't listed. */
+  shows?: (output: OutputStatus) => boolean
 }
 
 /** What the running update writes: another step's or language's screen must not claim it. */
@@ -28,13 +30,15 @@ type IssueStatus = ReturnType<typeof reviewStatus>
 /** An item with several outputs (a clip's audio and word timing) counts once, under its first issue here. */
 const ISSUE_ORDER: IssueStatus[] = ["update", "missing", "review", "warning"]
 
-const localeKey = (code: string) => normalizeLocale(code).toLowerCase()
+/** An output within one language and voice. */
+export const outputKey = (kind: OutputKind, id: string) => `${kind}:${id}`
+export const localeKey = (code: string) => normalizeLocale(code).toLowerCase()
 
 /**
  * A stage's output review for its results screen: develop's data and actions (Keep, Update, Replace), plus what
  * the last action here did, read from the outputs themselves so a run that failed half way claims nothing.
  */
-export function useStageReview(label: string, stage: StageName, { language, voiceSlot, kinds }: ReviewScope = {}) {
+export function useStageReview(label: string, stage: StageName, { language, voiceSlot, kinds, shows }: ReviewScope = {}) {
   const { data } = useOutputs(label)
   const client = useQueryClient()
   const catalog = data?.outputs ?? NONE
@@ -43,9 +47,9 @@ export function useStageReview(label: string, stage: StageName, { language, voic
     return ({ identity }: OutputStatus) =>
       (!wanted || !identity.language || localeKey(identity.language) === wanted) && (!voiceSlot || !identity.voiceSlot || identity.voiceSlot === voiceSlot)
   }, [language, voiceSlot])
-  const outputs = useMemo(() => stageOutputs(data, stage).filter(inScope), [data, stage, inScope])
+  const outputs = useMemo(() => stageOutputs(data, stage).filter((output) => inScope(output) && (!shows || shows(output))), [data, stage, inScope, shows])
   const affected = useMemo(() => outputs.filter(needsAttention), [outputs])
-  const { plan, mutation, updating: anyUpdating, dirty, isRunning, disabled } = useReviewActions(label, affected, catalog)
+  const { plan: stagePlan, mutation, updating: anyUpdating, dirty, isRunning, disabled } = useReviewActions(label, affected, catalog)
 
   // A clip's audio and word timing are one item; elsewhere each output is one.
   const itemOf = useCallback((output: OutputStatus) => (stage === "speech" ? output.identity.id : identityKey(output.identity)), [stage])
@@ -55,15 +59,17 @@ export function useStageReview(label: string, stage: StageName, { language, voic
   const { data: targets } = useQuery<UpdateTargets | null>({ queryKey: targetsKey, queryFn: () => null, initialData: null, enabled: false, gcTime: 24 * 60 * 60 * 1000 })
 
   const { mutate } = mutation
-  const run = (action: ReviewAction) => {
+  /** `only`: one text's own action; without it, the whole list's. */
+  const run = (action: ReviewAction, only?: OutputStatus[]) => {
     if (disabled) return
     const own = new Set(outputs.map(itemOf))
+    const plan = only ? buildReviewPlan(only, catalog, true) : stagePlan
     // Keep can settle an item at its source (the speech text of a clip), so any item here may settle.
-    const touched = action === "keep" ? affected : action === "replace" ? plan.replacement : plan.update
+    const touched = action === "keep" ? (only ?? affected) : action === "replace" ? plan.replacement : plan.update
     const items = new Set(touched.map(itemOf).filter((key) => own.has(key)))
     setLast({ action, scope, items })
     if (action !== "keep") client.setQueryData<UpdateTargets>(targetsKey, { scope, items: [...items] })
-    mutate(action)
+    mutate(only ? { action, only } : action)
   }
 
   const preparations = useMemo(() => (stage === "speech" ? catalog.filter((output) => output.identity.kind === "preparation" && !output.excluded && inScope(output)) : NONE), [catalog, stage, inScope])
@@ -81,7 +87,7 @@ export function useStageReview(label: string, stage: StageName, { language, voic
   }, [affected, preparations, itemOf, stage])
 
   const updating = anyUpdating && (!targets || targets.scope === scope)
-  const targetItems = updating ? new Set(targets?.items ?? plan.update.map(itemOf)) : null
+  const targetItems = updating ? new Set(targets?.items ?? stagePlan.update.map(itemOf)) : null
   const writing = affected.filter((output) => targetItems?.has(itemOf(output)))
   const writingIds = [...new Set(writing.map((output) => output.identity.id))].join("\n")
   const mine = last?.scope === scope ? last : null
@@ -109,13 +115,23 @@ export function useStageReview(label: string, stage: StageName, { language, voic
     }),
     [byId, flagged, affected, onCards, writingIds],
   )
+  const byKey = useMemo(() => new Map([...outputs, ...preparations].map((output) => [outputKey(output.identity.kind, output.identity.id), output])), [outputs, preparations])
+  const updates = new Set(stagePlan.update.map(itemOf).filter((key) => issues.has(key))).size || stagePlan.update.length
   const onPage = useCallback((pageId: string) => flagged.filter((output) => output.pageIds.includes(pageId)).length, [flagged])
 
   return {
     scope,
     /** Each item that may need attention, with its one issue. */
     issues,
-    plan,
+    plan: stagePlan,
+    /** How many of this screen's items Update writes again. */
+    updates,
+    /** Every output in scope by its kind and id (`outputKey`), whether or not it needs attention. */
+    byKey,
+    /** Whether the running update writes this output again. */
+    isWriting: (output: OutputStatus) => !!targetItems?.has(itemOf(output)) && needsAttention(output),
+    /** What Keep, Update and Replace would touch for one output on its own. */
+    planOf: (output: OutputStatus) => buildReviewPlan([output], catalog, true),
     run,
     updating,
     applying: mutation.isPending && !updating,

@@ -5,7 +5,7 @@ import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { cn } from "@/lib/utils"
 import { CaptionsGroupsSkeleton } from "../../captions/pagebypage/CaptionsPageGroup"
 import { EasyReadGroupsSkeleton } from "../../easy-read/pagebypage/EasyReadSkeleton"
-import { LanguagesGroupsSkeleton } from "../../translate/pagebypage/LanguagesSkeleton"
+import { BookPageColumnsSkeleton } from "../bookpage/BookPageScreen"
 import { ReadAloudGroupsSkeleton } from "../../speech/pagebypage/ReadAloudPageGroup"
 import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguageGroupsSkeleton"
 import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCardsSkeleton"
@@ -31,6 +31,8 @@ interface Shape {
   foldSearch?: boolean
   /** Widths of the header's action buttons (rerun, version picker…). */
   actions: number[]
+  /** The book page look: no count, and buttons without borders. */
+  quiet?: boolean
   /** A body other than the page list and groups (Glossary B: word list and word pane). */
   body?: () => ReactNode
 }
@@ -39,7 +41,7 @@ interface Shape {
 const SHAPES: Record<string, Shape> = {
   captions: { groups: () => <CaptionsGroupsSkeleton />, chips: 2, searchWidth: 250, actions: [132] },
   "easy-read": { groups: () => <EasyReadGroupsSkeleton />, chips: 1, searchWidth: 280, actions: [116, 52] },
-  translate: { groups: () => <LanguagesGroupsSkeleton />, chips: 2, picker: true, searchWidth: 250, foldSearch: true, actions: [140, 52] },
+  translate: { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 1, picker: true, quiet: true, searchWidth: 32, actions: [90, 132, 48] },
   speech: { groups: () => <ReadAloudGroupsSkeleton />, chips: 3, picker: true, searchWidth: 200, foldSearch: true, actions: [156, 52] },
   "sign-language": { groups: () => <SignLanguageGroupsSkeleton />, chips: 1, searchWidth: 200, actions: [140] },
   quizzes: { groups: () => <QuizCardsSkeleton />, chips: 1, searchWidth: 250, actions: [104, 120, 52] },
@@ -81,7 +83,7 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
       <div className="flex h-10 min-w-0 items-center gap-3">
         <div className="flex shrink-0 items-baseline gap-2">
           <span className="text-[20px] leading-7 font-semibold tracking-tight whitespace-nowrap text-foreground">{getStageLabelI18n(slug)}</span>
-          <CountPlaceholder text={memory?.count || null} />
+          {!shape.quiet && <CountPlaceholder text={memory?.count || null} />}
         </div>
         {shape.picker && <span className="h-7 w-28 shrink-0 rounded-md border bg-card" />}
         {chipCount > 0 && <span className="h-5 w-px shrink-0 bg-border" />}
@@ -94,9 +96,9 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
         </div>
       </div>
       <div className="flex h-10 shrink-0 items-center gap-2">
-        <span className={cn("h-8 shrink-0 rounded-md border bg-card", shape.foldSearch && "@max-[1240px]/pbp-head:w-8!")} style={{ width: shape.searchWidth }} />
+        <span className={cn("h-8 shrink-0 rounded-md", shape.quiet ? "bg-muted" : "border bg-card", shape.foldSearch && "@max-[1240px]/pbp-head:w-8!")} style={{ width: shape.searchWidth }} />
         {shape.actions.map((width, index) => (
-          <span key={index} className="h-8 shrink-0 rounded-md border bg-background" style={{ width }} />
+          <span key={index} className={cn("h-8 shrink-0 rounded-md", shape.quiet ? "bg-muted" : "border bg-background")} style={{ width }} />
         ))}
         <span className="flex h-8 w-[34px] shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground/60">
           <Ellipsis className="size-4" />

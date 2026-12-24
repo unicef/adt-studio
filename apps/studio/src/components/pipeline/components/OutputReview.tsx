@@ -1,6 +1,6 @@
 import { OutputReviewPanel } from "./output-review/OutputReviewPanel"
 import { buildReviewPlan, hasOutputConflict, identityKey, outputLocationCount, reviewGuard, reviewRunOptions } from "./output-review/review-plan"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { AlertTriangle, TextCursorInput, Volume2 } from "lucide-react"
@@ -50,8 +50,8 @@ export function OutputReview({ bookLabel, id, kinds, language, voiceSlot, dirty 
   return <div className={compact ? "flex flex-wrap items-center gap-1" : "space-y-1"}>{outputs.map((output) => <OutputReviewItem key={JSON.stringify(output.identity)} bookLabel={bookLabel} output={output} outputs={data?.outputs ?? []} dirty={dirty} compact={compact} edited={edited} description={description} outOfSyncLabel={outOfSyncLabel} />)}</div>
 }
 
-function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = false, disclosure = false, detail = false, compact = false, inline = false, edited = false, description, outOfSyncLabel }: {
-  bookLabel: string; output: OutputStatus; outputs: OutputStatus[]; reviewTargets?: OutputStatus[]; dirty?: boolean; disclosure?: boolean; detail?: boolean; compact?: boolean; inline?: boolean; edited?: boolean; description?: string; outOfSyncLabel?: string
+function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = false, disclosure = false, detail = false, compact = false, inline = false, edited = false, description, outOfSyncLabel, replaceLabel }: {
+  bookLabel: string; output: OutputStatus; outputs: OutputStatus[]; reviewTargets?: OutputStatus[]; dirty?: boolean; disclosure?: boolean; detail?: boolean; compact?: boolean; inline?: boolean; edited?: boolean; description?: string; outOfSyncLabel?: string; replaceLabel?: string
 }) {
   const { t } = useLingui()
   const { apiKey } = useApiKey()
@@ -122,7 +122,7 @@ function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = f
       {replace && <div className="space-y-2">
         {count > 0 && <><p>{t`Regenerate and replace ${count} protected items? This replaces the edits listed below and updates their affected outputs.`}</p>
           <ul className="max-h-32 list-disc overflow-auto pl-4">{plan.replace.map(item => <li key={identityKey(item.identity)}>{item.text || item.sourceText || item.identity.id} {item.identity.language}</li>)}</ul></>}
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => mutation.mutate("replace")}>{t`Regenerate and replace my edit`}</Button>
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => mutation.mutate("replace")}>{replaceLabel ?? t`Regenerate and replace my edit`}</Button>
       </div>}
       {upstream.length > 0 && <Button size="sm" variant="ghost" onClick={() => setShowSource(!showSource)}>{t`Review source`}</Button>}
     </div>}
@@ -148,6 +148,16 @@ function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = f
       </button>
     </PopoverTrigger>
     <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] p-3">{content}</PopoverContent>
+  </Popover>
+}
+
+/** An output's details and actions behind the caller's own words. `replaceLabel`: the step's word for writing over an
+ * edit ("Translate again"). */
+export function OutputReviewDetails({ bookLabel, output, replaceLabel, children }: { bookLabel: string; output: OutputStatus; replaceLabel?: string; children: ReactNode }) {
+  const { data } = useOutputs(bookLabel)
+  return <Popover>
+    <PopoverTrigger asChild>{children}</PopoverTrigger>
+    <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-3"><OutputReviewItem bookLabel={bookLabel} output={output} outputs={data?.outputs ?? []} inline replaceLabel={replaceLabel} /></PopoverContent>
   </Popover>
 }
 

@@ -65,6 +65,8 @@ export function useTranslationSave(label: string, language: string, isBase: bool
     if (pending.current > 0) return
     void queryClient.invalidateQueries({ queryKey: key.current })
     void queryClient.invalidateQueries({ queryKey: ["books", label, "tts"] })
+    // Whether a text still needs the person ("English changed") follows its new version.
+    void queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] })
     void queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"] })
     void queryClient.invalidateQueries({ queryKey: ["evaluations", "translations", label] })
   }, [queryClient, label])

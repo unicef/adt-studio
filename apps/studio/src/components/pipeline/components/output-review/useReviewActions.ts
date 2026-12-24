@@ -8,6 +8,9 @@ import { useFloatingSaveDirtyEntries } from "../floating-save"
 import { buildReviewPlan, reviewGuard, reviewRunOptions } from "./review-plan"
 
 export type ReviewAction = "keep" | "update" | "replace"
+/** An action on all the set's outputs, or on some of them only (one text's own "Translate again"). */
+export type ReviewRequest = ReviewAction | { action: ReviewAction; only: OutputStatus[] }
+export const reviewActionOf = (request: ReviewRequest): ReviewAction => (typeof request === "string" ? request : request.action)
 
 /** Keep, Update and Replace for a set of outputs: what each would touch (`plan`) and the action itself. */
 export function useReviewActions(bookLabel: string, outputs: OutputStatus[], catalog: OutputStatus[], onDone?: () => void) {
@@ -16,11 +19,13 @@ export function useReviewActions(bookLabel: string, outputs: OutputStatus[], cat
   const dirty = useFloatingSaveDirtyEntries().length > 0
   const { isRunning } = useBookRun()
   const { updating, accepted } = useOutputReviewRun(bookLabel)
-  const plan = buildReviewPlan(outputs, catalog)
+  const all = buildReviewPlan(outputs, catalog)
   const mutation = useMutation({
     mutationKey: ["books", bookLabel, "output-review"],
-    mutationFn: async (action: ReviewAction) => {
+    mutationFn: async (request: ReviewRequest) => {
       if (dirty || isRunning) return
+      const action = reviewActionOf(request)
+      const plan = typeof request === "string" ? all : buildReviewPlan(request.only, catalog, true)
       if (action === "keep") {
         for (const output of plan.keep) {
           await api.reviewOutput(bookLabel, { ...reviewGuard(output), action: output.protected ? "keep" : "checked" })
@@ -35,9 +40,9 @@ export function useReviewActions(bookLabel: string, outputs: OutputStatus[], cat
     onSuccess: onDone,
     // Generation admission has not published anything yet. The run boundary
     // refreshes outputs; acceptance and rejected/partial actions refresh now.
-    onSettled: (_data, error, action) => {
-      if (error || action === "keep") return client.invalidateQueries({ queryKey: ["books", bookLabel] })
+    onSettled: (_data, error, request) => {
+      if (error || reviewActionOf(request) === "keep") return client.invalidateQueries({ queryKey: ["books", bookLabel] })
     },
   })
-  return { plan, mutation, updating, dirty, isRunning, disabled: dirty || isRunning || mutation.isPending }
+  return { plan: all, mutation, updating, dirty, isRunning, disabled: dirty || isRunning || mutation.isPending }
 }

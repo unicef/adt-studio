@@ -21,6 +21,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 export const HEADER_BUTTON =
   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border bg-background px-3 text-[13px] font-medium whitespace-nowrap text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4"
 
+/** The right group's buttons without their borders (the search field keeps its own). */
+const QUIET_BUTTONS = "gap-1 [&_button[class*=h-8]]:border-transparent [&_button[class*=h-8]]:bg-transparent [&_button[class*=h-8]:not([class*=px-0])]:px-2.5 [&_button[class*=h-8]]:hover:bg-muted [&_button[class*=h-7]]:border-transparent [&_button[class*=h-7]]:bg-transparent"
 const MENU = "min-w-[200px] rounded-[10px] p-1 [&_[role=menuitem]]:rounded-md [&_[role=menuitem]]:text-[12.5px]"
 /* eslint-enable lingui/no-unlocalized-strings */
 
@@ -65,7 +67,7 @@ function KeyList() {
 export interface PageByPageHeaderProps<T extends string> {
   slug: string
   title: ReactNode
-  /** One count ("36 pictures"); undefined while loading (a placeholder bar). */
+  /** One count ("36 pictures"); undefined while loading (a placeholder bar), null for a header without one. */
   count?: ReactNode
   /** Right after the count (Languages' target language, Read aloud's voice language). */
   picker?: ReactNode
@@ -82,6 +84,8 @@ export interface PageByPageHeaderProps<T extends string> {
   after?: ReactNode
   /** ⋯ items before "How it works". */
   menu?: ActionMenuEntry[]
+  /** The book page look: buttons without borders and the search as an icon until it is used. */
+  quiet?: boolean
 }
 
 /**
@@ -89,7 +93,7 @@ export interface PageByPageHeaderProps<T extends string> {
  * picker, a thin divider and the filter chips. Right: search, the step's actions and ⋯ (which holds "How it
  * works"; the `?` key opens it too). No status line, no tabs, no Next: the step bar moves the user on.
  */
-export function PageByPageHeader<T extends string>({ slug, title, count, picker, chips, help, search, searchWidth = 250, actions, rerun, after, menu = [] }: PageByPageHeaderProps<T>) {
+export function PageByPageHeader<T extends string>({ slug, title, count, picker, chips, help, search, searchWidth = 250, actions, rerun, after, menu = [], quiet = false }: PageByPageHeaderProps<T>) {
   const { t } = useLingui()
   const [, setSeen] = hintStore(slug).use()
   const [helpOpen, setHelpOpen] = useState(false)
@@ -98,7 +102,7 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
   const leftRef = useRef<HTMLDivElement>(null)
   const rightRef = useRef<HTMLDivElement>(null)
   const fold = useFoldStage(rowRef, leftRef, rightRef, slug)
-  const searchFolded = fold >= FOLD.search
+  const searchFolded = quiet || fold >= FOLD.search
   // The folded search opens over the chips; it stays open while it holds a query.
   const [searchOpen, setSearchOpen] = useState(false)
   const searchShown = !searchFolded || searchOpen || !!search?.value
@@ -162,7 +166,7 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
           <h1 data-step-heading="" tabIndex={-1} className="text-[20px] leading-7 font-semibold tracking-tight whitespace-nowrap text-foreground outline-none">
             {title}
           </h1>
-          {count === undefined ? (
+          {count === null ? null : count === undefined ? (
             <CountPlaceholder text={memory?.count || null} />
           ) : (
             // Its own node: the count replaces its placeholder bar in place instead of the bar's node moving.
@@ -177,7 +181,7 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
           </>
         )}
       </div>
-      <div ref={rightRef} className="flex h-10 shrink-0 items-center gap-2">
+      <div ref={rightRef} className={cn("flex h-10 shrink-0 items-center", quiet ? QUIET_BUTTONS : "gap-2")}>
         <SaveTick errorsOnly />
         {search &&
           (searchShown ? (

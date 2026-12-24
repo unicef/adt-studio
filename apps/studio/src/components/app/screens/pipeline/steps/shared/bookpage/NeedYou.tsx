@@ -1,0 +1,220 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { Check, ChevronDown, ChevronRight, LoaderCircle } from "lucide-react"
+import { Trans, useLingui } from "@lingui/react/macro"
+import type { StageName } from "@adt/types"
+import { useStageAttentionCollapsed } from "@/hooks/use-stage-attention-collapse"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import type { StageReview } from "../review/useStageReview"
+import { ACTION, FILLED, Mark, SELECTED, type MarkKind } from "./marks"
+
+export interface NeedYouRow {
+  key: string
+  /** "Page 4". */
+  place: string
+  text: string
+  mark: { kind: MarkKind; words: string }
+}
+
+/** The step's own words for the list under the page. */
+export interface NeedYouCopy {
+  /** "5 texts need you". */
+  title: string
+  /** "Translating 4 texts…". */
+  updating: (count: number) => string
+  /** "4 texts were translated." */
+  updated: (count: number) => string
+  /** "Replace your edit with a new translation?" */
+  replaceTitle: (count: number) => string
+  /** The step's word for making it again ("Translate again"). */
+  again: string
+}
+
+const HEAD = 52
+const ROW = 34
+
+/**
+ * What needs the person, under the page: how many texts, Update (it leaves the person's own edits alone), Keep, and
+ * every text with its reason. It folds to its first line and stays folded for this book and step, like develop's box.
+ */
+export function NeedYou({
+  label,
+  stage,
+  rows,
+  selectedKey,
+  onPick,
+  review,
+  copy,
+}: {
+  label: string
+  stage: StageName
+  rows: readonly NeedYouRow[]
+  selectedKey: string | null
+  onPick: (key: string) => void
+  review: StageReview
+  copy: NeedYouCopy
+}) {
+  const { t } = useLingui()
+  const listId = useId()
+  const [folded, setFolded] = useStageAttentionCollapsed(label, stage)
+  const [confirming, setConfirming] = useState(false)
+  const { plan, done, updating, disabled } = review
+  const updates = plan.update.length > 0 ? review.updates : 0
+  const edits = plan.replace.length
+  const keeps = plan.keep.length
+  const asking = confirming && edits > 0 && updates === 0 && !updating
+  const open = !folded
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    if (open && selectedKey) list.current?.querySelector(`[data-need="${CSS.escape(selectedKey)}"]`)?.scrollIntoView({ block: "nearest" })
+  }, [open, selectedKey])
+
+  const error = review.error && (
+    <p role="alert" className="pt-1 pl-[21px] text-[13px] text-destructive">
+      <Trans>Some items could not be updated. The list has been refreshed; completed changes are kept.</Trans> {review.error.message}
+    </p>
+  )
+
+  if (rows.length === 0 && !updating)
+    return (
+      <Shell>
+        <div role="status" className="flex h-[52px] items-center gap-2 text-[15px] font-semibold text-foreground">
+          <Check aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2.4} />
+          <Trans>Nothing left to check</Trans>
+        </div>
+        {error}
+      </Shell>
+    )
+
+  const note = updating
+    ? edits > 0
+      ? t`Your own edits are left alone. You can keep working.`
+      : t`You can keep working.`
+    : done && done.action !== "keep"
+      ? edits > 0
+        ? `${copy.updated(done.count)} ${t`Your own edits were kept.`}`
+        : copy.updated(done.count)
+      : review.isRunning
+        ? t`A run is going. You can answer these when it finishes.`
+        : review.dirty
+          ? t`Save or cancel your draft first.`
+          : null
+  const natural = HEAD + rows.length * ROW + (note ? 26 : 0) + 8
+  return (
+    <Shell
+      // The page gives up room first; the list keeps about three rows in a small window and six in a large one.
+      style={open && !asking ? { minHeight: `min(${natural}px, clamp(${HEAD + 3 * ROW}px, calc(93% - 360px), 330px))` } : undefined}
+    >
+      <div className="flex h-[52px] shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setFolded(open)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {open ? <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+          <span role="status" className="truncate text-[15px] font-semibold text-foreground">
+            {updating ? copy.updating(review.writing) : copy.title}
+          </span>
+          {updating && !open && <LoaderCircle aria-hidden className="size-3.5 shrink-0 text-muted-foreground motion-safe:animate-spin" />}
+        </button>
+        {!updating && (
+          <>
+            {updates > 0 && (
+              <Button size="sm" variant="outline" className="h-[34px] rounded-lg px-3 text-[13.5px] font-semibold" disabled={disabled} title={t`Leaves your own edits alone.`} onClick={() => review.run("update")}>
+                <Trans>Update {updates}</Trans>
+              </Button>
+            )}
+            {keeps > 0 && (
+              <Button size="sm" variant="ghost" className="h-[34px] rounded-lg px-3 text-[13.5px] font-semibold" disabled={disabled || asking} onClick={() => review.run("keep")}>
+                {keeps < rows.length ? <Trans>Keep {keeps} as is</Trans> : keeps > 1 ? <Trans>Keep all as is</Trans> : <Trans>Keep as is</Trans>}
+              </Button>
+            )}
+            {updates === 0 && edits > 0 && (
+              <Button size="sm" variant="ghost" className="h-[34px] rounded-lg px-3 text-[13.5px] font-semibold" disabled={disabled || asking} aria-expanded={asking} onClick={() => {
+                setConfirming(true)
+                setFolded(false)
+              }}>
+                {edits > 1 ? <Trans>Replace edits…</Trans> : <Trans>Replace edit…</Trans>}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+      <div id={listId} hidden={!open} className={cn("min-h-0 flex-col", open && "flex")}>
+        {note && <p className="shrink-0 pb-1.5 pl-[22px] text-[13px] text-muted-foreground">{note}</p>}
+        {asking ? (
+          <div role="group" aria-label={copy.replaceTitle(edits)} className="flex min-h-0 flex-col gap-2 rounded-xl bg-muted p-3.5 text-[13.5px]">
+            <p className="font-semibold text-foreground">{copy.replaceTitle(edits)}</p>
+            <p className="text-foreground">
+              {edits > 1 ? (
+                <Trans>This replaces the edits below and updates what was made from them, such as their audio.</Trans>
+              ) : (
+                <Trans>This replaces the edit below and updates what was made from it, such as its audio.</Trans>
+              )}
+            </p>
+            <ul className="max-h-28 min-h-0 overflow-y-auto text-muted-foreground">
+              {plan.replace.map((output) => (
+                <li key={`${output.identity.kind}:${output.identity.id}`} className="truncate">
+                  {output.text || output.sourceText || output.identity.id}
+                </li>
+              ))}
+            </ul>
+            <div className="flex items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                className={FILLED}
+                disabled={disabled}
+                onClick={() => {
+                  setConfirming(false)
+                  review.run("replace")
+                }}
+              >
+                {copy.again}
+              </button>
+              <button type="button" className={cn(ACTION, "px-2 font-medium text-foreground")} onClick={() => setConfirming(false)}>
+                <Trans>Cancel</Trans>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <ul ref={list} className="-mx-0.5 min-h-0 overflow-y-auto overscroll-contain px-0.5 pb-1 [scrollbar-width:thin]">
+            {rows.map((row) => (
+              <li key={row.key} data-need={row.key}>
+                <button
+                  type="button"
+                  aria-current={row.key === selectedKey ? "true" : undefined}
+                  onClick={() => onPick(row.key)}
+                  className={cn(
+                    "flex h-[34px] w-full items-center gap-3 rounded-lg px-2 text-left text-[13.5px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+                    row.key === selectedKey ? SELECTED : "hover:bg-muted",
+                  )}
+                >
+                  <span className="w-[60px] shrink-0 truncate text-muted-foreground tabular-nums">{row.place}</span>
+                  <span dir="auto" className="min-w-0 flex-1 truncate text-foreground">
+                    {row.text}
+                  </span>
+                  <Mark kind={row.mark.kind} className="shrink-0 text-[13px]">
+                    {row.mark.words}
+                  </Mark>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {error}
+      </div>
+    </Shell>
+  )
+}
+
+function Shell({ children, style }: { children: ReactNode; style?: React.CSSProperties }) {
+  const { t } = useLingui()
+  return (
+    // It gives up room long before the page above it does.
+    <section aria-label={t`What needs you`} data-need-you="" style={style} className="mx-0 flex shrink-[1000] flex-col border-t px-2 pt-1.5">
+      {children}
+    </section>
+  )
+}

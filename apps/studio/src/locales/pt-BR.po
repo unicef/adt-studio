@@ -312,6 +312,10 @@ msgstr "{0, plural, one {# texto novo para traduzir} other {# textos novos para 
 msgid "{0, plural, one {# not sure} other {# not sure}}"
 msgstr "{0, plural, one {# sem certeza} other {# sem certeza}}"
 
+#. placeholder {0}: choice.untranslated
+msgid "{0, plural, one {# not translated} other {# not translated}}"
+msgstr "{0, plural, one {# não traduzido} other {# não traduzidos}}"
+
 #. placeholder {0}: notes.length
 msgid "{0, plural, one {# note} other {# notes}}"
 msgstr "{0, plural, one {# nota} other {# notas}}"
@@ -564,14 +568,10 @@ msgid "{0, plural, one {# text block} other {# text blocks}}"
 msgstr "{0, plural, one {# bloco de texto} other {# blocos de texto}}"
 
 #. placeholder {0}: book.total
-#. placeholder {0}: group.rows.length
 #. placeholder {0}: page.entries.length
+#. placeholder {0}: shownRows.length
 msgid "{0, plural, one {# text} other {# texts}}"
 msgstr "{0, plural, one {# texto} other {# textos}}"
-
-#. placeholder {0}: group.rows.length
-msgid "{0, plural, one {# text} other {# texts}} · {missing} not translated"
-msgstr "{0, plural, one {# texto} other {# textos}} · {missing} sem tradução"
 
 #. placeholder {0}: found.count
 #. placeholder {1}: found.pages
@@ -582,6 +582,7 @@ msgstr "{0, plural, one {# vez} other {# vezes}}, {1, plural, one {em # página}
 msgid "{0, plural, one {# to bring back} other {# to bring back}}"
 msgstr "{0, plural, one {# para trazer de volta} other {# para trazer de volta}}"
 
+#. placeholder {0}: choice.toCheck
 #. placeholder {0}: toCheck.count
 msgid "{0, plural, one {# to check} other {# to check}}"
 msgstr "{0, plural, one {# para verificar} other {# para verificar}}"
@@ -1210,6 +1211,9 @@ msgstr "{builtCount, plural, one {# página} other {# páginas}}"
 msgid "{changeCount, plural, one {# model change} other {# model changes}}"
 msgstr "{changeCount, plural, one {# alteração de modelo} other {# alterações de modelo}}"
 
+msgid "{check, plural, one {# to check} other {# to check}}"
+msgstr "{check, plural, one {# para revisar} other {# para revisar}}"
+
 msgid "{checkedCount} of {totalChecks}"
 msgstr "{checkedCount} de {totalChecks}"
 
@@ -1341,13 +1345,6 @@ msgstr "{count, plural, one {# vez} other {# vezes}}"
 msgid "{count, plural, one {# to check} other {# to check}}"
 msgstr "{count, plural, one {# para verificar} other {# para verificar}}"
 
-msgid "{count, plural, one {# translation is marked current. Nothing was regenerated.} other {# translations are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# tradução marcada como atual. Nada foi gerado de novo.} other {# traduções marcadas como atuais. Nada foi gerado de novo.}}"
-
-#. placeholder {0}: languageName(language, i18n.locale)
-msgid "{count, plural, one {# translation} other {# translations}} · {0}"
-msgstr "{count, plural, one {# tradução} other {# traduções}} · {0}"
-
 msgid "{count, plural, one {# type} other {# types}}"
 msgstr "{count, plural, one {# tipo} other {# tipos}}"
 
@@ -1386,6 +1383,9 @@ msgstr "{count, plural, one {Criando # trecho…} other {Criando # trechos…}}"
 
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, one {Só essa página é convertida.} other {Só essas # páginas são convertidas.}}"
+
+msgid "{count, plural, one {Replace your edit with a new translation?} other {Replace your # edits with new translations?}}"
+msgstr "{count, plural, one {Substituir sua edição por uma nova tradução?} other {Substituir suas # edições por novas traduções?}}"
 
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {a primeira versão que você compartilhou} other {# versões compartilhadas}}"
@@ -1699,6 +1699,9 @@ msgstr "há {mins} min"
 msgid "{minutes} min {rest} s"
 msgstr "{minutes} min {rest} s"
 
+msgid "{missing, plural, one {# not translated} other {# not translated}}"
+msgstr "{missing, plural, one {# não traduzido} other {# não traduzidos}}"
+
 msgid "{missingAudioCount} missing"
 msgstr "{missingAudioCount} faltando"
 
@@ -1811,8 +1814,17 @@ msgstr "{name}: {0}"
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
+msgid "{needPictures, plural, one {# picture needs you} other {# pictures need you}}"
+msgstr "{needPictures, plural, one {# imagem precisa de você} other {# imagens precisam de você}}"
+
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} sinalizados"
+
+msgid "{needTexts, plural, one {# text needs you} other {# texts need you}}"
+msgstr "{needTexts, plural, one {# texto precisa de você} other {# textos precisam de você}}"
+
+msgid "{needTexts, plural, one {# text} other {# texts}} and {needPictures, plural, one {# picture} other {# pictures}} need you"
+msgstr "{needTexts, plural, one {# texto} other {# textos}} e {needPictures, plural, one {# imagem} other {# imagens}} precisam de você"
 
 msgid "{notDone, plural, one {# page not done} other {# pages not done}}"
 msgstr "{notDone, plural, one {# página não concluída} other {# páginas não concluídas}}"
@@ -2092,6 +2104,9 @@ msgstr "{shown} de {total}"
 msgid "{shownCount, plural, one {# page} other {# pages}}"
 msgstr "{shownCount, plural, one {# página} other {# páginas}}"
 
+msgid "{shownPages, plural, one {# page} other {# pages}} · {shownTexts, plural, one {# text} other {# texts}}"
+msgstr "{shownPages, plural, one {# página} other {# páginas}} · {shownTexts, plural, one {# texto} other {# textos}}"
+
 msgid "{shownPages} of {pageTotal, plural, one {# page} other {# pages}}"
 msgstr "{shownPages} de {pageTotal, plural, one {# página} other {# páginas}}"
 
@@ -2112,6 +2127,9 @@ msgstr "Somente {source}"
 
 msgid "{sourceName} · book language"
 msgstr "{sourceName} · idioma do livro"
+
+msgid "{sourceName} changed"
+msgstr "O {sourceName} mudou"
 
 msgid "{spreadCount} {spreadCount, plural, one {spread} other {spreads}} selected."
 msgstr "{spreadCount} {spreadCount, plural, one {página dupla selecionada} other {páginas duplas selecionadas}}."
@@ -2231,6 +2249,9 @@ msgstr "{text}: ver o que precisa de atenção"
 msgid "{textCount} text leaves"
 msgstr "{textCount} nós de texto"
 
+msgid "{texts}, {pictureCount, plural, one {# picture} other {# pictures}}"
+msgstr "{texts}, {pictureCount, plural, one {# imagem} other {# imagens}}"
+
 msgid "{textTypesLeftOut} left out"
 msgstr "{textTypesLeftOut} de fora"
 
@@ -2267,9 +2288,6 @@ msgstr "{toReview, plural, one {# descrição pode precisar de atenção} other 
 
 msgid "{toReview, plural, one {# text may need attention} other {# texts may need attention}}"
 msgstr "{toReview, plural, one {# texto pode precisar de atenção} other {# textos podem precisar de atenção}}"
-
-msgid "{toReview, plural, one {# translation may need attention} other {# translations may need attention}}"
-msgstr "{toReview, plural, one {# tradução pode precisar de atenção} other {# traduções podem precisar de atenção}}"
 
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# comentário esperando} other {# comentários esperando}}"
@@ -3054,6 +3072,9 @@ msgstr "Uma lista navegável de capítulos e seções, para que leitores e tecno
 msgid "A new activity section will be appended to page {anchorPageNumber} ({anchorPageId}). The agent may read other pages in the book to mirror their layout."
 msgstr "Uma nova seção de atividade será adicionada à página {anchorPageNumber} ({anchorPageId}). O agente pode ler outras páginas do livro para espelhar o layout delas."
 
+msgid "A new translation replaces what you wrote."
+msgstr "Uma nova tradução substitui o que você escreveu."
+
 msgid "a number or text"
 msgstr "um número ou texto"
 
@@ -3107,6 +3128,9 @@ msgstr "Um questionário é adicionado após esse número de páginas."
 
 msgid "A required credential is missing."
 msgstr "Falta uma credencial obrigatória."
+
+msgid "A run is going. You can answer these when it finishes."
+msgstr "Há uma execução em andamento. Você pode responder quando ela terminar."
 
 msgid "A run is in progress. You can bring pictures back once it finishes."
 msgstr "Uma execução está em andamento. Você poderá trazer imagens de volta quando ela terminar."
@@ -6106,6 +6130,12 @@ msgstr "Conferir esta página"
 
 msgid "Check translations"
 msgstr "Verificar traduções"
+
+msgid "Check what it was made from"
+msgstr "Confira de onde ele foi feito"
+
+msgid "Check your edit"
+msgstr "Revise sua edição"
 
 msgid "checked"
 msgstr "conferidas"
@@ -10015,9 +10045,8 @@ msgstr "Não se sabe se está atualizado. O conteúdo existente foi mantido."
 msgid "From"
 msgstr "De"
 
-#. placeholder {0}: languageName(baseLanguage, i18n.locale)
-msgid "From {0}"
-msgstr "De {0}"
+msgid "From {from}"
+msgstr "Do {from}"
 
 #. placeholder {0}: words.kind(part.section.sectionType)
 msgid "from {pageInText} · {0}"
@@ -10400,9 +10429,6 @@ msgstr "Ir para os trechos fora das páginas"
 
 msgid "Go to the next out-of-date page"
 msgstr "Ir para a próxima página desatualizada"
-
-msgid "Go to the texts not on a page"
-msgstr "Ir para os textos que não estão em uma página"
 
 msgid "Go to the videos not on a page"
 msgstr "Ir para os vídeos fora das páginas"
@@ -11915,11 +11941,17 @@ msgstr "Manter {0}"
 msgid "Keep {activities} {activities, plural, one {activity} other {activities}}"
 msgstr "Manter {activities} {activities, plural, one {atividade} other {atividades}}"
 
+msgid "Keep {keeps} as is"
+msgstr "Manter {keeps} como está"
+
 msgid "Keep {then}"
 msgstr "Manter {then}"
 
 msgid "Keep accepts existing content without regenerating it."
 msgstr "Manter aceita o conteúdo existente sem gerá-lo novamente."
+
+msgid "Keep all as is"
+msgstr "Manter tudo como está"
 
 msgid "Keep all existing content"
 msgstr "Manter todo o conteúdo existente"
@@ -12389,6 +12421,9 @@ msgstr "Sair da configuração"
 
 msgid "Leave without finishing?"
 msgstr "Sair sem concluir?"
+
+msgid "Leaves your own edits alone."
+msgstr "Não mexe nas suas edições."
 
 msgid "Left"
 msgstr "Esquerda"
@@ -13149,6 +13184,9 @@ msgstr "Maximizar"
 msgid "Maximum length is {0} characters."
 msgstr "O comprimento máximo é de {0} caracteres."
 
+msgid "May be out of date"
+msgstr "Pode estar desatualizado"
+
 msgid "May need attention"
 msgstr "Pode precisar de atenção"
 
@@ -13509,6 +13547,9 @@ msgstr "Mais de um elemento #content"
 
 msgid "More than one main section"
 msgstr "Mais de uma seção principal"
+
+msgid "More than one version"
+msgstr "Mais de uma versão"
 
 msgid "More tools"
 msgstr "Mais ferramentas"
@@ -14793,9 +14834,6 @@ msgstr "Não adicionado ao livro"
 msgid "Not all described"
 msgstr "Nem tudo descrito"
 
-msgid "Not all translated"
-msgstr "Nem tudo traduzido"
-
 msgid "Not an activity"
 msgstr "Não é uma atividade"
 
@@ -15134,6 +15172,9 @@ msgstr "Não há nada de errado com seu livro. O Studio não conseguiu acessar s
 
 msgid "Nothing left out looks needed."
 msgstr "Nada do que ficou de fora parece necessário."
+
+msgid "Nothing left to check"
+msgstr "Nada mais para revisar"
 
 #. placeholder {0}: ws.query
 msgid "Nothing matches “{0}”"
@@ -16369,6 +16410,11 @@ msgstr "A página {0} não foi montada"
 msgid "Page {0}, activity in section {1}"
 msgstr "Página {0}, atividade na seção {1}"
 
+#. placeholder {0}: name.page
+#. placeholder {1}: name.part
+msgid "Page {0}, part {1}"
+msgstr "Página {0}, parte {1}"
+
 #. placeholder {0}: page.pageNumber
 #. placeholder {1}: sectionIndex + 1
 msgid "Page {0}, section {1}"
@@ -17245,6 +17291,9 @@ msgstr "Livros ilustrados, cartazes, páginas com projeto gráfico elaborado."
 msgid "Picture card ★"
 msgstr "Cartão com imagem ★"
 
+msgid "Picture changed"
+msgstr "A imagem mudou"
+
 msgid "Picture description"
 msgstr "Descrição de imagem"
 
@@ -17269,6 +17318,9 @@ msgstr "Modelo de imagem"
 
 msgid "Picture not found"
 msgstr "Imagem não encontrada"
+
+msgid "Picture on page {number}"
+msgstr "Imagem da página {number}"
 
 msgid "Picture size to keep"
 msgstr "Tamanho de imagem a manter"
@@ -19072,6 +19124,9 @@ msgstr "Substituir arquivo"
 msgid "Replace audio"
 msgstr "Substituir áudio"
 
+msgid "Replace edit…"
+msgstr "Substituir edição…"
+
 msgid "Replace edits…"
 msgstr "Substituir edições…"
 
@@ -19105,11 +19160,17 @@ msgstr "Substituir estas páginas e redefinir seu Storyboard"
 msgid "Replace this audio file"
 msgstr "Substituir este arquivo de áudio"
 
+msgid "Replace this text?"
+msgstr "Substituir este texto?"
+
 msgid "Replace video…"
 msgstr "Substituir vídeo…"
 
 msgid "Replace with your own recording"
 msgstr "Substituir pela sua própria gravação"
+
+msgid "Replace your edit?"
+msgstr "Substituir sua edição?"
 
 msgid "Replace your overlapping changes with the latest saved values."
 msgstr "Substitua suas alterações sobrepostas pelos últimos valores salvos."
@@ -19978,6 +20039,9 @@ msgstr "Salvar ponto de recuperação do histórico"
 
 msgid "Save or cancel your draft before reviewing outputs."
 msgstr "Salve ou cancele seu rascunho antes de revisar os resultados."
+
+msgid "Save or cancel your draft first."
+msgstr "Primeiro salve ou cancele seu rascunho."
 
 msgid "Save or discard your changes before AI editing"
 msgstr "Salve ou descarte suas alterações antes de editar com IA"
@@ -21781,9 +21845,6 @@ msgstr "Algumas seções renderizadas em {ownershipPages} não têm uma seção 
 
 msgid "Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering."
 msgstr "Algumas renderizações preservadas não correspondem mais às seções desta página. O conteúdo e o histórico são mantidos, mas elas são omitidas da prévia e da exportação. Editar uma seção altera apenas a renderização correspondente."
-
-msgid "Some texts aren't translated yet"
-msgstr "Alguns textos ainda não foram traduzidos"
 
 msgid "Some texts have no clip yet"
 msgstr "Alguns textos ainda não têm clipe"
@@ -23951,6 +24012,11 @@ msgstr "A imagem"
 msgid "The picture and its words belong together."
 msgstr "Ilustração e texto formam um conjunto."
 
+#. placeholder {0}: names.from
+#. placeholder {0}: names.to
+msgid "The picture in {0}"
+msgstr "A imagem em {0}"
+
 msgid "The picture is whole without the words."
 msgstr "A ilustração está completa sem o texto."
 
@@ -24461,6 +24527,9 @@ msgstr "Estas páginas do PDF já mostram uma página dupla inteira, então cada
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Essas etapas são opcionais. Elas não dependem umas das outras — execute qualquer uma em qualquer ordem após a conclusão do pipeline principal."
 
+msgid "These texts come from the quizzes and the glossary, so there is no book page to show."
+msgstr "Estes textos vêm dos quizzes e do glossário, então não há página do livro para mostrar."
+
 msgid "These titles become the book's menu. Click one to rename it or change its level. Show pages to see where each one opens and to point it at another page. Every change saves on its own as a new version."
 msgstr "Estes títulos formam o menu do livro. Clique em um para renomeá-lo ou mudar seu nível. Mostre as páginas para ver onde cada um abre e apontá-lo para outra página. Cada alteração é salva sozinha como uma nova versão."
 
@@ -24865,6 +24934,9 @@ msgstr "Esta página foi excluída e não é renderizada."
 msgid "This page is unavailable in the imported archive."
 msgstr "Esta página não está disponível no arquivo importado."
 
+msgid "This page isn't built yet, so this is the page from your PDF."
+msgstr "Esta página ainda não foi criada, então esta é a página do seu PDF."
+
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página foi alterada depois que você começou a editar, então alguns valores não estão mais sincronizados. Suas alterações não foram salvas."
 
@@ -24970,6 +25042,12 @@ msgstr "Isso remove a versão global deste arquivo de prompt. Os arquivos padrã
 
 msgid "This removes the site and every shared version from your Cloudflare account. The book on this computer is untouched, and the link stops working for everyone."
 msgstr "Isso remove o site e todas as versões compartilhadas da sua conta Cloudflare. O livro neste computador não é alterado, e o link deixa de funcionar para todos."
+
+msgid "This replaces the edit below and updates what was made from it, such as its audio."
+msgstr "Isto substitui a edição abaixo e atualiza o que foi feito a partir dela, como o áudio."
+
+msgid "This replaces the edits below and updates what was made from them, such as their audio."
+msgstr "Isto substitui as edições abaixo e atualiza o que foi feito a partir delas, como o áudio."
 
 msgid "This replaces the manually edited or legacy table of contents. Its saved version remains in history."
 msgstr "Isso substitui o sumário editado manualmente ou legado. Sua versão salva permanece no histórico."
@@ -25334,9 +25412,6 @@ msgstr "Traduzindo"
 
 msgid "Translating images"
 msgstr "Traduzindo imagens"
-
-msgid "Translating it…"
-msgstr "Traduzindo…"
 
 msgid "Translating page text"
 msgstr "Traduzindo o texto das páginas"
@@ -25824,6 +25899,9 @@ msgstr "Atualizado — os leitores veem suas últimas edições."
 
 msgid "Update"
 msgstr "Atualizar"
+
+msgid "Update {updates}"
+msgstr "Atualizar {updates}"
 
 msgid "Update all"
 msgstr "Atualizar tudo"
@@ -26537,9 +26615,6 @@ msgstr "Aguardando a execução"
 msgid "Waiting for the running stage to finish"
 msgstr "Aguardando o término da etapa em execução"
 
-msgid "Waiting for translations"
-msgstr "Aguardando as traduções"
-
 msgid "Waiting for you"
 msgstr "Aguardando você"
 
@@ -26731,6 +26806,9 @@ msgstr "O que significa"
 
 msgid "What language is the book in?"
 msgstr "Em que idioma está o livro?"
+
+msgid "What needs you"
+msgstr "O que precisa de você"
 
 msgid "What readers leave on a shared book lands here"
 msgstr "O que os leitores deixam em um livro compartilhado chega aqui"
@@ -27304,6 +27382,9 @@ msgstr "Você já pode exportar"
 msgid "You can generate these after import:"
 msgstr "Você pode gerar estes depois de importar:"
 
+msgid "You can keep working."
+msgstr "Você pode continuar trabalhando."
+
 msgid "You can leave this screen — just keep ADT Studio open."
 msgstr "Você pode sair desta tela — só mantenha o ADT Studio aberto."
 
@@ -27563,9 +27644,6 @@ msgstr "Suas edições foram mantidas: mantenha-as ou substitua por novas descri
 msgid "Your edits were kept: keep them, or replace them with new texts."
 msgstr "Suas edições foram mantidas: mantenha-as ou substitua por novos textos."
 
-msgid "Your edits were kept: keep them, or replace them with new translations."
-msgstr "Suas edições foram mantidas: mantenha-as ou substitua por novas traduções."
-
 msgid "Your font has been applied to captions."
 msgstr "Sua fonte foi aplicada às legendas."
 
@@ -27589,6 +27667,12 @@ msgstr "Seu link aparece aqui quando o livro for compartilhado"
 
 msgid "Your other edits will be kept. Review the result, then save again."
 msgstr "Suas outras edições serão mantidas. Revise o resultado e salve novamente."
+
+msgid "Your own edits are left alone. You can keep working."
+msgstr "Suas edições não são alteradas. Você pode continuar trabalhando."
+
+msgid "Your own edits were kept."
+msgstr "Suas edições foram mantidas."
 
 msgid "Your page, exactly as printed."
 msgstr "Sua página, exatamente como impressa."

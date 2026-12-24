@@ -1,0 +1,266 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { Trans, useLingui } from "@lingui/react/macro"
+import { getPageThumbnailUrl } from "@/api/client"
+import { BookPreviewFrame, type BookPreviewFrameHandle } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
+import { framePainted } from "@/components/app/screens/pipeline/canvas/framePainted"
+import { SectionSkeleton } from "@/components/app/screens/pipeline/canvas/PageSkeleton"
+import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { pageQueryOptions, usePage } from "@/hooks/use-pages"
+import { cn, prefersReducedMotion } from "@/lib/utils"
+import { placesIn, textAt, type Box, type TextPlace } from "./textFrames"
+
+/** The page is laid out at a small desktop window's width, so its words stay readable in the column. */
+const RENDER_WIDTH = 1024
+/** Longest a section stays on its placeholder when its frame never reports ready. */
+const SHOW_ANYWAY_MS = 2500
+/** The preview fits its text again once its fonts are in; the frames are measured again after that. */
+const SETTLE_MS = 650
+
+export type FrameTone = "selected" | "attention"
+
+export interface BuiltPageProps {
+  label: string
+  page: PipelinePage
+  /** The ids that can be picked on the page. */
+  ids: readonly string[]
+  /** The ids with a frame. */
+  tones: ReadonlyMap<string, FrameTone>
+  selectedId: string | null
+  onPick: (id: string) => void
+  /** The pages the person can go to next: loaded ahead, so they show at once. */
+  neighbours?: readonly string[]
+}
+
+/**
+ * The page as Storyboard built it, in a scrolling column: a page with several parts stacks them. The selected text has
+ * a thick frame in the step's colour, the others that need the person a thin amber one, and a click on a text picks it.
+ * It reads the same section HTML as the Storyboard canvas (`BookPreviewFrame`), so it is the same page in the desktop
+ * app, where the preview's own address is another origin and could not be read.
+ */
+export function BuiltPage({ label, page, ids, tones, selectedId, onPick, neighbours }: BuiltPageProps) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const query = usePage(label, page.pageId)
+  const client = useQueryClient()
+  const nextPages = neighbours?.join("|") ?? ""
+  useEffect(() => {
+    for (const pageId of nextPages ? nextPages.split("|") : []) void client.prefetchQuery(pageQueryOptions(label, pageId))
+  }, [client, label, nextPages])
+
+  const sections = useMemo(() => {
+    const leftOut = new Set(page.sections.filter((section) => section.isPruned).map((section) => section.sectionIndex))
+    return (query.data?.rendering?.sections ?? []).filter((section) => !leftOut.has(section.sectionIndex) && !!section.html)
+  }, [query.data, page.sections])
+
+  // The selected text is brought into the column; the rest of the screen never moves.
+  const reveal = useCallback((element: HTMLElement) => {
+    const box = scroller.current
+    if (!box) return
+    const outer = box.getBoundingClientRect()
+    const inner = element.getBoundingClientRect()
+    const margin = 24
+    if (inner.top >= outer.top + margin && inner.bottom <= outer.bottom - margin) return
+    const middle = inner.top - outer.top - (outer.height - inner.height) / 2
+    const top = inner.height > outer.height - 2 * margin ? inner.top - outer.top - margin : middle
+    box.scrollTo({ top: box.scrollTop + top, behavior: prefersReducedMotion() ? "auto" : "smooth" })
+  }, [])
+
+  // Another page starts at its top.
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0
+  }, [page.pageId])
+
+  return (
+    <div ref={scroller} data-built-page={page.pageId} className="min-h-0 shrink overflow-y-auto overscroll-contain px-2 pb-3 [scrollbar-width:thin]">
+      <div className="flex flex-col gap-3">
+        {!page.hasRendering || (query.data && sections.length === 0) ? (
+          <NotBuilt label={label} page={page} />
+        ) : sections.length === 0 ? (
+          <div data-skeleton="section" className={SHEET}>
+            <SectionSkeleton className="min-h-80 rounded-none border-0" />
+          </div>
+        ) : (
+          sections.map((section, index) => (
+            // Kept by position, so the next page fills the same frame instead of loading a new one.
+            <Section
+              key={index}
+              label={label}
+              html={section.html}
+              pageKey={`${page.pageId}:${section.sectionIndex}`}
+              name={{ page: page.pageNumber, part: index + 1 }}
+              ids={ids}
+              tones={tones}
+              selectedId={selectedId}
+              onPick={onPick}
+              reveal={reveal}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
+const SHEET = "overflow-hidden rounded-[4px] border bg-white shadow-[0_4px_14px_-6px_rgb(0_0_0/0.18)]"
+
+function Section({
+  label,
+  html,
+  pageKey,
+  name,
+  ids,
+  tones,
+  selectedId,
+  onPick,
+  reveal,
+}: {
+  label: string
+  html: string
+  pageKey: string
+  name: { page: number; part: number }
+  ids: readonly string[]
+  tones: ReadonlyMap<string, FrameTone>
+  selectedId: string | null
+  onPick: (id: string) => void
+  reveal: (element: HTMLElement) => void
+}) {
+  const { t } = useLingui()
+  const frame = useRef<BookPreviewFrameHandle>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const [shown, setShown] = useState(false)
+  // The places belong to the page they were read from: another page's frames are never drawn over this one.
+  const [layout, setLayout] = useState<{ of: string; scale: number; left: number; places: Map<string, TextPlace> } | null>(null)
+  const [over, setOver] = useState(false)
+
+  const measure = useCallback(() => {
+    const doc = frame.current?.getDocument()
+    const rect = frame.current?.getIframeRect()
+    const width = doc?.defaultView?.innerWidth
+    if (!doc || !rect || !width || !box.current) return
+    setLayout({ of: pageKey, scale: rect.width / width, left: rect.left - box.current.getBoundingClientRect().left, places: placesIn(doc, ids) })
+  }, [ids, pageKey])
+
+  const latest = useRef(measure)
+  latest.current = measure
+  const [content, setContent] = useState(0)
+  const onContentReady = useCallback(() => setContent((count) => count + 1), [])
+  useEffect(() => {
+    if (content === 0) return
+    latest.current()
+    const timer = setTimeout(() => latest.current(), SETTLE_MS)
+    const doc = frame.current?.getDocument()
+    // The frame is as tall as its page: a scroll bar from before it was measured would leave a strip on the right.
+    if (doc) doc.documentElement.style.overflow = "hidden"
+    const main = doc?.querySelector("main")
+    const observer = new ResizeObserver(() => latest.current())
+    if (main) observer.observe(main)
+    if (box.current) observer.observe(box.current)
+    return () => {
+      clearTimeout(timer)
+      observer.disconnect()
+    }
+  }, [content])
+  useEffect(() => {
+    if (content > 0) measure()
+    // The ids change with the page and with the filters; the content has its own effect.
+  }, [ids])
+
+  const onReady = useCallback(() => {
+    const iframe = box.current?.querySelector("iframe")
+    void (iframe ? framePainted(iframe) : Promise.resolve()).then(() => setShown(true))
+  }, [])
+  useEffect(() => {
+    if (shown) return
+    const timer = setTimeout(() => setShown(true), SHOW_ANYWAY_MS)
+    return () => clearTimeout(timer)
+  }, [shown])
+
+  const current = shown && layout?.of === pageKey ? layout : null
+  const selected = useRef<HTMLSpanElement>(null)
+  const selectedHere = !!selectedId && !!current?.places.has(selectedId)
+  useEffect(() => {
+    if (selectedHere && selected.current) reveal(selected.current)
+  }, [selectedHere, selectedId, reveal])
+
+  const at = (event: MouseEvent<HTMLDivElement>) => {
+    if (!current) return null
+    const rect = event.currentTarget.getBoundingClientRect()
+    return textAt(current.places, (event.clientX - rect.left - current.left) / current.scale, (event.clientY - rect.top) / current.scale)
+  }
+
+  return (
+    <div ref={box} className={cn("relative", SHEET)}>
+      {!shown && (
+        <div data-skeleton="section" aria-hidden className="absolute inset-0 z-10">
+          <SectionSkeleton className="size-full rounded-none border-0" />
+        </div>
+      )}
+      {/* A picture of the page: its own fields and buttons can't be reached. The texts are all in the list on the right. */}
+      <div inert>
+        <BookPreviewFrame
+          ref={frame}
+          title={t`Page ${name.page}, part ${name.part}`}
+          html={html}
+          bookLabel={label}
+          renderWidth={RENDER_WIDTH}
+          onReady={onReady}
+          onContentReady={onContentReady}
+        />
+      </div>
+      <div
+        aria-hidden
+        data-page-frames=""
+        className={cn("absolute inset-0", over && "cursor-pointer")}
+        onMouseMove={(event) => setOver(at(event) !== null)}
+        onClick={(event) => {
+          const id = at(event)
+          if (id) onPick(id)
+        }}
+      >
+        {current &&
+          [...tones]
+            // The selected frame is drawn last, over its neighbours.
+            .sort(([, a], [, b]) => Number(a === "selected") - Number(b === "selected"))
+            .flatMap(([id, tone]) =>
+              (current.places.get(id)?.frames ?? []).map((place, index) => (
+                <span
+                  key={`${id}:${index}`}
+                  ref={tone === "selected" && index === 0 ? selected : undefined}
+                  data-frame={tone}
+                  data-frame-id={id}
+                  style={frameStyle(place, current.scale, current.left)}
+                  className={cn("pointer-events-none absolute rounded-[5px]", tone === "selected" ? SELECTED_FRAME : ATTENTION_FRAME)}
+                />
+              )),
+            )}
+      </div>
+    </div>
+  )
+}
+
+const SELECTED_FRAME = "border-[2.5px] border-[color:var(--step-ink-on-paper)] bg-[color-mix(in_oklab,var(--chrome-hex)_12%,transparent)]"
+// On the book's own paper, which stays light in the dark theme.
+const ATTENTION_FRAME = "border-[1.5px] border-[#e2a15e]"
+const PAD_X = 6
+const PAD_Y = 3
+
+function frameStyle(place: Box, scale: number, left: number) {
+  return {
+    left: left + place.left * scale - PAD_X,
+    top: place.top * scale - PAD_Y,
+    width: place.width * scale + 2 * PAD_X,
+    height: place.height * scale + 2 * PAD_Y,
+  }
+}
+
+/** A page Storyboard has not built yet: the book's own page, without frames. */
+function NotBuilt({ label, page }: { label: string; page: PipelinePage }) {
+  return (
+    <figure className="flex flex-col gap-2">
+      <img alt="" src={getPageThumbnailUrl(label, page.pageId, 800)} className={cn(SHEET, "w-full")} />
+      <figcaption className="text-[13px] text-muted-foreground">
+        <Trans>This page isn't built yet, so this is the page from your PDF.</Trans>
+      </figcaption>
+    </figure>
+  )
+}
