@@ -671,6 +671,7 @@ export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-f
 export { recommendSetup, type RecommendSetupOptions } from "./setup-recommender/index.js"
 
 export {
+  createReviewApplicationContext,
   defaultReviewResourceSource,
   projectReviewDescriptor,
   readStoryboardReviewDescriptor,
@@ -684,3 +685,5 @@ export {
   type ReviewResourcesUnavailableReason,
 } from "./storyboard-review-resources.js"
 export { isScreenshotReviewResources, ScreenshotResourcesNotFrozenError, type ScreenshotReviewResources } from "./screenshot-resources.js"
+
+export { ReviewApplicationContextError, type ReviewApplicationContext, type ReviewApplicationContextErrorReason } from "./review-application-context.js"
