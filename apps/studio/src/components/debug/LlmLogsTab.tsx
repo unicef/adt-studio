@@ -457,6 +457,21 @@ export function LlmLogsTab({ label, isRunning }: LlmLogsTabProps) {
           </p>
         )}
 
+      {data?.currentStoryboardReviewReuse?.scope === "current-process" &&
+        data.currentStoryboardReviewReuse.capability.reusable === false &&
+        data.currentStoryboardReviewReuse.capability.reason === "declared-sources-outside-application" && (
+          <div className="px-4 py-2 text-xs text-muted-foreground">
+            <p><Trans>With the current application configuration, declared sources outside the application are omitted. Storyboard visual reviews cannot be reused. Unused-class rules and theme variables may differ. Rendering remains available.</Trans></p>
+            <ul className="list-disc pl-4">
+              {data.currentStoryboardReviewReuse.capability.excludedDeclarations.map(declaration => (
+                <li key={JSON.stringify([declaration.entryStylesheet, declaration.sourceOrdinal])}>
+                  <Trans>Entry stylesheet: {declaration.entryStylesheet}; source ordinal: {declaration.sourceOrdinal}</Trans>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
       <div>
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-muted/50 backdrop-blur-sm z-10">

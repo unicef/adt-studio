@@ -1,8 +1,24 @@
 import fs from "node:fs"
 import path from "node:path"
-import { REVIEW_READ_BUDGET_CEILING, ReviewDescriptor, ReviewReadBudget, ReviewResourceSource, STORYBOARD_REVIEW_SCOPE_DEFINITION, type ScreenshotResourceRole } from "@adt/types"
+import { REVIEW_READ_BUDGET_CEILING, ReviewDescriptor, ReviewReadBudget, ReviewResourceSource, STORYBOARD_REVIEW_SCOPE_DEFINITION, ReviewApplicationContextOptions, type ReviewApplicationIdentity, type ReviewReuseCapability, type ScreenshotResourceRole } from "@adt/types"
 import { DEFAULT_TAILWIND_INPUT_CSS, previewPackageResolutionBase, previewRuntimeSourceDir, previewSourceDirectives, tailwindToolchainVersions, toPosix } from "./tailwind.js"
-import { sha256, byText, projectReviewDescriptor, scanStylesheetDirectives, leadingQuoted, scanRootArgument, GLOB_SEGMENT, type ReviewResourceFacts, type Directive } from "./review-resource-facts.js"
+import { sha256, byText, projectReviewDescriptor, scanStylesheetDirectives, skipString, leadingQuoted, scanRootArgument, GLOB_SEGMENT, type ReviewResourceFacts, type Directive } from "./review-resource-facts.js"
+
+import {
+  ReviewApplicationContextError,
+  observeReviewSource,
+  isPinnedReviewLocation,
+  classifyReviewStylesheets,
+  canonicalReviewLocation,
+  discoverReviewApplication,
+  modulePathKey,
+  registerReviewApplicationContext,
+  sameWebAssetsDir,
+  type ReviewApplicationContext,
+  type ReviewApplicationDiscovery,
+  type ReviewApplicationInternals,
+  type ReviewApplicationSource,
+} from "./review-application-context.js"
 
 /** The review source the shipped application uses for a web assets directory. */
 export function defaultReviewResourceSource(webAssetsDir: string): ReviewResourceSource {
@@ -57,6 +73,14 @@ export interface Rewrite {
   text(layout: SnapshotLayout): string
 }
 
+function applyRewrites(css: string, rewrites: readonly Rewrite[], layout: SnapshotLayout): string {
+  let out = css
+  for (const rewrite of [...rewrites].sort((a, b) => b.start - a.start)) {
+    out = out.slice(0, rewrite.start) + rewrite.text(layout) + out.slice(rewrite.end)
+  }
+  return out
+}
+
 const posixName = (relative: string): string => relative.split(path.sep).join("/")
 
 export function isInside(root: string, file: string): boolean {
@@ -84,6 +108,49 @@ function statOrNull(file: string): fs.Stats | null {
 
 export const itemKey = (role: ScreenshotResourceRole, name: string): string => `${role}\u0000${name}`
 
+/**
+ * How a collection treats the application side of the stylesheet.
+ *
+ *  - `classify` is the startup pass of a context being created: only the
+ *    stylesheet closure is read, so its text can be classified. Nothing else
+ *    is inventoried and no descriptor comes of it.
+ *  - `bound` is every later pass, made under a context. `applicationCode` is
+ *    that context's compiler capability, `discovery` and `applicationSources`
+ *    are what its startup compile found, and `associationGaps` are locations
+ *    of the source that could not be confirmed to be the context's.
+ */
+export type CollectionApplication =
+  | { mode: "classify" }
+  | {
+    mode: "bound"
+    applicationCode: boolean
+    reviewReuse: ReviewReuseCapability
+    identity: ReviewApplicationIdentity
+    discovery: ReviewApplicationDiscovery
+    applicationSources: readonly ReviewApplicationSource[]
+    associationGaps: readonly string[]
+  }
+
+export const boundApplication = (bound: { internals: ReviewApplicationInternals; gaps: readonly string[] }): CollectionApplication => ({
+  mode: "bound",
+  applicationCode: bound.internals.applicationCode,
+  reviewReuse: bound.internals.context.reuse,
+  identity: bound.internals.identity,
+  discovery: bound.internals.discovery,
+  applicationSources: bound.internals.applicationSources,
+  associationGaps: bound.gaps,
+})
+
+/** A pattern split where its first glob segment starts. */
+function splitSourcePattern(absolute: string): { target: string; remainder: string[] } {
+  const segments = absolute.split("/")
+  const firstGlob = segments.findIndex(segment => GLOB_SEGMENT.test(segment))
+  return {
+    target: path.resolve((firstGlob < 0 ? segments : segments.slice(0, firstGlob)).join("/") || "/"),
+    remainder: firstGlob < 0 ? [] : segments.slice(firstGlob),
+  }
+}
+
 interface SheetContext {
   kind: "entry" | "asset-sheet" | "package"
   /** Directory relative imports and sources of this stylesheet resolve from. */
@@ -103,6 +170,14 @@ export class ReviewResourceCollection {
   readonly namespaces = new Map<string, Set<string>>()
   readonly sourceTrees = new Set<string>()
   readonly sourceTargets = new Set<string>()
+  /** Application code the stylesheet names by location. It is executed where
+   * it is, never copied, and is not part of the held resources. */
+  readonly applicationCode = new Set<string>()
+  /** `@source` patterns the stylesheets themselves write, absolutely. */
+  readonly stylesheetSourcePatterns = new Map<string, number>()
+  /** Live locations of application-declared sources that a held build is told
+   * not to scan, because it scans the held copies instead. */
+  readonly replacedSourceTargets = new Set<string>()
   /** Positive scanner registrations. A directory report does not imply every
    * member contributes: configured globs/exclusions and scanner rules still apply. */
   readonly requiredSources: Array<(layout: SnapshotLayout) => string> = []
@@ -135,6 +210,7 @@ export class ReviewResourceCollection {
     private readonly source: ReviewResourceSource,
     private readonly budget: ReviewReadBudget,
     private readonly retain: boolean,
+    private readonly application: CollectionApplication,
   ) {
     this.webAssetsDir = path.resolve(source.webAssetsDir)
     this.toolchain = tailwindToolchainVersions()
@@ -144,9 +220,30 @@ export class ReviewResourceCollection {
     if (typeof (globalThis as { __tw_resolve?: unknown }).__tw_resolve === "function") {
       this.gaps.push("a custom stylesheet resolver is installed, so imports cannot be resolved exactly")
     }
+    if (application.mode === "bound") {
+      this.gaps.push(...application.associationGaps)
+      // What the application declares is known only from a startup compile
+      // that succeeded. Without it nothing can be called complete, and the
+      // compiler's own message is the diagnostic.
+      if (application.discovery.error !== null) {
+        if (application.discovery.sourceInspectionErrors?.length) {
+          for (const code of application.discovery.sourceInspectionErrors) {
+            this.gaps.push(`declared application source cannot be inspected (${code})`)
+          }
+        } else this.gaps.push("the application stylesheet did not compile at startup")
+      }
+    }
     this.#realAssets = null
     try {
+      if (!isPinnedReviewLocation(source.packageResolutionBase)) {
+        this.gaps.push("package resolution base changed or could not be inspected while its source was observed")
+        return
+      }
       this.#realAssets = realpathOrNull(this.webAssetsDir)
+      if (this.#realAssets && this.#realAssets !== this.webAssetsDir) {
+        this.gaps.push("web assets directory changed while its source was observed")
+        return
+      }
       if (!this.#realAssets || !statOrNull(this.#realAssets)?.isDirectory()) {
         this.#realAssets = null
         this.gaps.push("web assets directory is missing")
@@ -163,12 +260,28 @@ export class ReviewResourceCollection {
   }
 
   facts(): ReviewResourceFacts {
+    if (this.application.mode !== "bound") throw new Error("a classifying collection describes nothing")
     return {
       entries: [...this.items.values()],
       namespaces: [...this.namespaces].map(([name, entries]) => ({ name, entries: [...entries] })),
       toolchain: this.toolchain,
       gaps: this.gaps,
+      reviewReuse: this.application.reviewReuse,
+      application: this.application.identity,
     }
+  }
+
+  /** Text of every stylesheet of the closure, the entry first. Only a
+   * retaining collection has it. */
+  stylesheetTexts(): string[] {
+    const texts = [this.entryCss]
+    for (const [key, item] of this.items) {
+      if (key === this.entryKey || !item.data) continue
+      if (item.role === "stylesheet" || (item.role === "package" && !item.name.endsWith("/package.json"))) {
+        texts.push(item.data.toString("utf8"))
+      }
+    }
+    return texts
   }
 
   /** Facts recomputed from the bytes held: what the descriptor of a
@@ -262,6 +375,10 @@ export class ReviewResourceCollection {
     }
     const name = posixName(path.relative(this.webAssetsDir, resolved))
     const real = realpathOrNull(resolved)
+    if (real && real !== resolved) {
+      this.gaps.push(`${label} changed while its source was observed`)
+      return null
+    }
     if (real && !isInside(this.#realAssets!, real)) {
       this.gaps.push(`${label} resolves outside the web assets directory`)
       return null
@@ -319,6 +436,9 @@ export class ReviewResourceCollection {
 
   #collect(): void {
     const realAssets = this.#realAssets!
+    if (this.application.mode === "bound") {
+      for (const source of this.application.applicationSources) this.#queueApplicationSource(source)
+    }
     const entry = this.#assetFile(this.source.entryCssPath, "entry stylesheet")
     if (entry) {
       this.entryKey = itemKey("stylesheet", entry.name)
@@ -332,6 +452,13 @@ export class ReviewResourceCollection {
         rewrites: this.entryRewrites,
       })
       if (entry.real) this.#sheets.set(entry.real, this.scansContent)
+    }
+    if (this.application.mode === "classify") {
+      // Classification needs the stylesheet closure and nothing else: the
+      // bundle, fonts, runtime tree and scan sources are inventoried by the
+      // readers, once each, and not here as well.
+      this.#pendingSources.length = 0
+      return
     }
 
     const bundle = this.#assetFile(this.source.baseBundlePath, "base bundle")
@@ -362,7 +489,9 @@ export class ReviewResourceCollection {
     const runtimeDir = path.resolve(this.source.runtimeSourceDir)
     this.sourceTargets.add(runtimeDir)
     const realRuntime = realpathOrNull(runtimeDir)
-    if (realRuntime && !statOrNull(realRuntime)?.isDirectory()) {
+    if (realRuntime && realRuntime !== runtimeDir) {
+      this.gaps.push("runtime source directory changed while its source was observed")
+    } else if (realRuntime && !statOrNull(realRuntime)?.isDirectory()) {
       this.gaps.push("runtime source location is not a directory")
     } else if (realRuntime && (realRuntime === realAssets || isInside(realAssets, realRuntime) || isInside(realRuntime, realAssets))) {
       this.gaps.push("runtime source directory overlaps the web assets directory")
@@ -389,6 +518,32 @@ export class ReviewResourceCollection {
       this.#externalSources.set(base, `external-source-${this.#externalSources.size}`)
     }
     for (const pending of this.#pendingSources.splice(0).sort((a, b) => Number(a.negated) - Number(b.negated))) pending.run()
+
+  }
+
+  /**
+   * A class source the application code declares (a config's `content`),
+   * found by the context's startup compile. It is declared and held like a
+   * source the stylesheet writes itself. The code still declares the live
+   * location in every build, so the held stylesheet both excludes that
+   * location and names the copy.
+   */
+  #queueApplicationSource(source: ReviewApplicationSource): void {
+    if (/["\\\n]/.test(source.pattern)) {
+      this.gaps.push("the application code declares a class source whose location cannot be written in a stylesheet")
+      return
+    }
+    const { target, remainder } = splitSourcePattern(source.pattern)
+    const generated: SheetContext = { kind: "entry", baseDir: path.resolve(this.source.packageResolutionBase), rewrites: [] }
+    this.#pendingSources.push({ target, negated: source.negated, run: () => {
+      this.#declareSource(target, remainder, source.negated, { start: 0, end: 0 }, generated, path.basename(source.pattern))
+      const rewrite = generated.rewrites[0]
+      if (!rewrite) return
+      if (!source.negated) this.replacedSourceTargets.add(target)
+      this.entryRewrites.push({ start: 0, end: 0, text: layout => source.negated
+        ? `@source not "${rewrite.text(layout)}";\n`
+        : `@source not "${source.pattern}";\n@source "${rewrite.text(layout)}";\n` })
+    } })
   }
 
   readonly #pendingSources: Array<{ target: string; negated: boolean; run: () => void }> = []
@@ -399,7 +554,16 @@ export class ReviewResourceCollection {
     let utilities = false
     for (const directive of scanStylesheetDirectives(css)) {
       if (directive.name === "plugin" || directive.name === "config") {
-        this.gaps.push("stylesheet loads JavaScript (@plugin or @config), which cannot be frozen")
+        // Classified from the parsed text, not from this scan.
+        if (this.application.mode === "classify") continue
+        if (!this.application.applicationCode) {
+          // The context classified a stylesheet that loads no code. One that
+          // does now was changed since, or belongs to another configuration.
+          this.gaps.push("stylesheet loads JavaScript (@plugin or @config), which cannot be frozen and which " +
+            "this process's review application context did not classify as application code at startup")
+          continue
+        }
+        this.#processApplicationCode(directive, context)
         continue
       }
       if (directive.opaque) {
@@ -464,6 +628,55 @@ export class ReviewResourceCollection {
       }
     }
     return utilities
+  }
+
+  /**
+   * `@plugin` / `@config` under a context whose compiler capability covers
+   * application code. The code stays where it is installed and runs from
+   * there, as it does for the live preview; only how the stylesheet names it
+   * is adjusted, because the stylesheet itself is compiled from a held copy
+   * in another directory.
+   *
+   * Every module location is rewritten to the file the compiler resolved
+   * it to, from this
+   * stylesheet's directory, in the context's startup compile; this module
+   * resolves no package. A name the compiler did not resolve then is a gap.
+   * Parameters that cannot be read exactly are left for the compiler, which
+   * reports what it makes of them.
+   */
+  #processApplicationCode(directive: Directive, context: SheetContext): void {
+    // Keep offsets in the original CSS while skipping only comments/space
+    // before the string. Resolution and interpretation of its spelling are
+    // the installed compiler's startup result, never a second path resolver.
+    let offset = 0
+    while (offset < directive.params.length) {
+      if (/\s/.test(directive.params[offset])) { offset += 1; continue }
+      if (!directive.params.startsWith("/*", offset)) break
+      const close = directive.params.indexOf("*/", offset + 2)
+      if (close < 0) return
+      offset = close + 2
+    }
+    const quote = directive.params[offset]
+    if (quote !== '"' && quote !== "'") return
+    const end = skipString(directive.params, offset)
+    if (directive.params[end - 1] !== quote || end <= offset + 1) return
+    const uri = directive.params.slice(offset + 1, end - 1)
+    if (!uri || this.application.mode !== "bound") return
+    const key = modulePathKey(context.baseDir, uri)
+    const resolved = this.application.discovery.modulePaths.get(key)
+    if (resolved === undefined) {
+      if (this.application.discovery.error === null) {
+        this.gaps.push(`@${directive.name} "${path.basename(uri)}" names an application module the compiler did not load at startup, ` +
+          "so the file it resolves to is not known")
+      }
+      return
+    }
+    this.applicationCode.add(resolved)
+    context.rewrites.push({
+      start: directive.paramsStart + offset + 1,
+      end: directive.paramsStart + end - 1,
+      text: () => toPosix(resolved),
+    })
   }
 
   #processImport(
@@ -628,10 +841,9 @@ export class ReviewResourceCollection {
     }
     const pattern = toPosix(quoted.value)
     const absolute = path.isAbsolute(pattern) ? pattern : toPosix(path.resolve(context.baseDir, pattern))
-    const segments = absolute.split("/")
-    const firstGlob = segments.findIndex(segment => GLOB_SEGMENT.test(segment))
-    const target = path.resolve((firstGlob < 0 ? segments : segments.slice(0, firstGlob)).join("/") || "/")
-    const remainder = firstGlob < 0 ? [] : segments.slice(firstGlob)
+    const sourceKey = `${negated ? "!" : ""}${absolute}`
+    this.stylesheetSourcePatterns.set(sourceKey, (this.stylesheetSourcePatterns.get(sourceKey) ?? 0) + 1)
+    const { target, remainder } = splitSourcePattern(absolute)
     const start = directive.paramsStart + quoted.start
     const end = directive.paramsStart + quoted.end
     // The runtime root is known only after the stylesheet closure is read.
@@ -738,7 +950,7 @@ function exportTarget(exportsField: unknown, key: string): string | null {
   return target && target.startsWith("./") && !target.includes("*") ? target : null
 }
 
-function normalizeBudget(budget: ReviewReadBudget): ReviewReadBudget {
+export function normalizeBudget(budget: ReviewReadBudget): ReviewReadBudget {
   const parsed = ReviewReadBudget.parse(budget)
   return {
     maxFiles: Math.min(parsed.maxFiles, REVIEW_READ_BUDGET_CEILING.maxFiles),
@@ -746,18 +958,121 @@ function normalizeBudget(budget: ReviewReadBudget): ReviewReadBudget {
   }
 }
 
-/* -------------------------------------------------------------- describe */
+/* ---------------------------------------------------------------- context */
 
 /**
- * Evidence of the review resources as they are now. Synchronous and bounded:
- * each declared file is read once and hashed, and the bytes are not kept. No
- * compiler, browser or provider runs, nothing is written, and no directory is
- * listed except the runtime source tree and directories the stylesheet itself
- * names with `@source`.
+ * Create the process's review application context. Call it once, at startup,
+ * before anything observes or prepares review resources, and pass the result
+ * explicitly from there on.
  *
- * A budget above `REVIEW_READ_BUDGET_CEILING` is treated as the ceiling.
+ * It reads the stylesheet closure of the source — the entry stylesheet and
+ * what it imports, nothing else — and classifies that text once with the
+ * installed PostCSS parser. A declarative closure is not compiled at all.
+ *
+ * Any other closure is compiled once, here, with the installed compiler. That
+ * compile is of the application stylesheet only: no page content, no class
+ * source and no book is read, nothing is staged, and no CSS is built. It runs
+ * the application code the stylesheet names, and records which file each
+ * application module resolved to and which class sources that code
+ * declares. Observing review resources afterwards never compiles.
+ *
+ * The classification, the source, the supplied identity and what the compile
+ * found are then fixed: the returned object is frozen and nothing
+ * reclassifies or rediscovers later.
+ *
+ * `suppliedIdentity` permits reuse of a custom configuration's reviews under
+ * exactly that value; without it a custom configuration renders and is
+ * reviewed, and is not reusable. No identity is generated on the operator's
+ * behalf. `buildProvenance` is added to the identity and stands in for no
+ * held byte.
+ *
+ * A stylesheet that cannot be classified, or that does not compile, does not
+ * fail this call: startup is not held up by it. An unclassified stylesheet is
+ * treated as custom. A compile failure is kept, and every descriptor read
+ * under the context is incomplete and says why. Malformed options throw.
  */
-export function readStoryboardReviewDescriptor(source: ReviewResourceSource, budget: ReviewReadBudget): ReviewDescriptor {
-  const collection = new ReviewResourceCollection(ReviewResourceSource.parse(source), normalizeBudget(budget), false)
-  return projectReviewDescriptor(collection.facts())
+export async function createReviewApplicationContext(
+  options: ReviewApplicationContextOptions,
+): Promise<ReviewApplicationContext> {
+  const parsed = ReviewApplicationContextOptions.parse(options)
+  const requestedSource = parsed.source ?? defaultReviewResourceSource(parsed.webAssetsDir)
+  const observedSource = observeReviewSource(requestedSource)
+  const source = observedSource.source
+  if (!sameWebAssetsDir(source.webAssetsDir, parsed.webAssetsDir)) {
+    throw new ReviewApplicationContextError("invalid-options", "the source does not describe the given web assets directory")
+  }
+  let texts: string[] = []
+  let closureGaps: readonly string[]
+  let stylesheetSources: ReadonlyMap<string, number> = new Map()
+  try {
+    const closure = new ReviewResourceCollection(source, { ...REVIEW_READ_BUDGET_CEILING }, true, { mode: "classify" })
+    texts = closure.stylesheetTexts()
+    closureGaps = closure.gaps
+    stylesheetSources = closure.stylesheetSourcePatterns
+  } catch (error) {
+    closureGaps = [`the stylesheet closure could not be read (${error instanceof Error ? error.message : String(error)})`]
+  }
+  const stylesheet = await classifyReviewStylesheets(texts, closureGaps)
+  // The entry text is what the closure read (or the default for an absent
+  // entry); it is compiled from where the live preview compiles it.
+  let discovery: ReviewApplicationDiscovery | undefined = stylesheet.kind === "declarative" ? undefined
+    : texts.length === 0 ? { modulePaths: new Map(), sources: [], error: "the stylesheet closure could not be read" }
+      : await discoverReviewApplication(texts[0], path.resolve(source.packageResolutionBase))
+  const remainingStylesheetSources = new Map(stylesheetSources)
+  const applicationSources: ReviewApplicationSource[] = []
+  const fixedApplicationSources: ReviewApplicationSource[] = []
+  const applicationLocations: Array<{ given: string; canonical: string }> = []
+  const excludedDeclarations: Array<{ entryStylesheet: string; sourceOrdinal: number }> = []
+  const assets = canonicalReviewLocation(source.webAssetsDir)
+  const runtime = statOrNull(source.runtimeSourceDir)?.isDirectory() ? canonicalReviewLocation(source.runtimeSourceDir) : null
+  const roots = [assets, runtime].filter((root): root is string => typeof root === "string")
+  for (const [index, found] of (discovery?.sources ?? []).entries()) {
+    const key = `${found.negated ? "!" : ""}${found.pattern}`
+    const remaining = remainingStylesheetSources.get(key) ?? 0
+    if (remaining > 0) {
+      remainingStylesheetSources.set(key, remaining - 1)
+      continue
+    }
+    fixedApplicationSources.push(found)
+    const { target, remainder } = splitSourcePattern(found.pattern)
+    const canonical = canonicalReviewLocation(target)
+    if (typeof canonical !== "string") {
+      // A filesystem failure is incomplete render evidence, not malformed
+      // process options. Keep it so API startup remains available, but no
+      // descriptor/preparation can certify this unobserved declaration.
+      const code = /^[A-Z][A-Z0-9_]*$/.test(canonical.code) ? canonical.code : "unknown"
+      discovery = Object.freeze({ ...discovery!, error: "a declared application source could not be inspected",
+        sourceInspectionErrors: Object.freeze([...new Set([...(discovery?.sourceInspectionErrors ?? []), code])]),
+      })
+      continue
+    }
+    // Resolve existing prefixes, including links; wildcard tails cannot grant
+    // an ancestor or traverse out of the exact admitted subtree.
+    const inside = roots.some(root => canonical === root || isInside(root, canonical)) &&
+      !remainder.some(segment => segment === "..")
+    if (inside) {
+      applicationLocations.push({ given: target, canonical })
+      applicationSources.push({ ...found, pattern: toPosix(path.join(canonical, ...remainder)) })
+    }
+    else excludedDeclarations.push({
+      entryStylesheet: `web-assets/${posixName(path.relative(source.webAssetsDir, source.entryCssPath))}`,
+      sourceOrdinal: index + 1,
+    })
+  }
+  return registerReviewApplicationContext({
+    source,
+    associationScope: observedSource.scope,
+    stylesheet,
+    identity: {
+      suppliedIdentity: parsed.suppliedIdentity ?? null,
+      buildProvenance: parsed.buildProvenance ?? null,
+    },
+    discovery,
+    // Sources the stylesheets write are read from their text by every
+    // reader. What is left is what the application code declared.
+    applicationSources,
+    excludedDeclarations,
+    fixedApplicationSources,
+    applicationLocations,
+  })
 }

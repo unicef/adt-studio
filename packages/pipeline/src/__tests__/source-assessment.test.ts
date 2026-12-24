@@ -7,6 +7,7 @@ import { createBookStorage, openBookDb, type Storage } from "@adt/storage"
 import { SourceAssessment, type SourcePageSignals } from "@adt/types"
 import {
   SOURCE_RULES_VERSION,
+  clipPathBounds,
   SOURCE_THRESHOLDS,
   assessSource,
   pageEvidenceHashes,
@@ -28,7 +29,7 @@ const SIGNALS: SourcePageSignals = {
 }
 
 /** An image painted as it is: no paint order known, normal blend, opaque, no clip. */
-const PLAIN = { paintOrder: null, blendMode: null, opacity: null, clipped: false } as const
+const PLAIN = { paintOrder: null, blendMode: null, opacity: null, clipped: false, clipBounds: null } as const
 
 function pageId(pageNumber: number): string {
   return `pg${String(pageNumber).padStart(3, "0")}`
@@ -688,6 +689,152 @@ describe("assessSource: figure-geometry rules", () => {
     expect(pair(body({ paintOrder: 2 }), placed(OVERLAY, 150, 150, 100, 9, { paintOrder: 1 }))).toMatchObject({ severity: "critical" })
   })
 
+  describe("raster-overlay-split measures what a clip lets show", () => {
+    const opaque: SourcePageSignals = { ...SIGNALS, rasters: [rasterSignal(BODY), rasterSignal(OVERLAY)] }
+    const pair = (a: AssessmentImage, b: AssessmentImage, overrides: Partial<PageAssessmentInput> = {}) =>
+      finding(assessSource(input([page(1, { signals: opaque, images: [a, b], ...overrides })])), "raster-overlay-split")
+    const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height })
+    /** A photo placed larger than its frame: 470 × 332 points, of which the frame shows 140 × 127. */
+    const framed = (overrides: Partial<AssessmentImage> = {}) =>
+      placed(BODY, 100, 100, 470, 332, { clipped: true, clipBounds: box(100, 100, 140, 127), ...overrides })
+    const warning = { severity: "warning", params: { pairs: 1, hidden: 0 } }
+
+    it("AC-3: a raster outside the body's frame is a separate picture, one inside it is an overlay", () => {
+      // Inside the placement box, outside what the frame shows: two pictures side by side.
+      expect(pair(framed(), placed(OVERLAY, 400, 120, 80, 80))).toBeUndefined()
+      // Inside the frame: an overlay.
+      expect(pair(framed(), placed(OVERLAY, 120, 120, 50, 50))).toMatchObject(warning)
+    })
+
+    it("AC-3: a clipped body never hides its overlay, also when its clip box covers it", () => {
+      // The clip box is the bounding box of the clip path. A round or irregular clip
+      // paints less than its box, so the box does not prove the overlay is covered.
+      const under = placed(OVERLAY, 120, 120, 50, 50, { paintOrder: 1 })
+      expect(pair(framed({ paintOrder: 2 }), under)).toMatchObject(warning)
+      // The same pair with an unclipped body is hidden: critical.
+      expect(pair(placed(BODY, 100, 100, 140, 127, { paintOrder: 2 }), under)).toMatchObject({ severity: "critical", params: { pairs: 1, hidden: 1 } })
+    })
+
+    it("takes the 80 % and half-area tests from the visible boxes", () => {
+      // The frame shows x 100 to 300 of a 300-point placement.
+      const half = (overrides: Partial<AssessmentImage> = {}) =>
+        placed(BODY, 100, 100, 300, 300, { clipped: true, clipBounds: box(100, 100, 200, 300), ...overrides })
+      // 80 of the overlay's 100 points lie inside the frame; one point less is not enough.
+      expect(pair(half(), placed(OVERLAY, 220, 150, 100, 100))).toBeDefined()
+      expect(pair(half(), placed(OVERLAY, 221, 150, 100, 100))).toBeUndefined()
+      // Half the visible area (200 × 100) is still an overlay; more is not.
+      const band = placed(BODY, 100, 100, 400, 100, { clipped: true, clipBounds: box(100, 100, 200, 100) })
+      expect(pair(band, placed(OVERLAY, 100, 100, 100, 100))).toBeDefined()
+      expect(pair(band, placed(OVERLAY, 100, 100, 101, 100))).toBeUndefined()
+    })
+
+    it("measures a clipped overlay by what its own clip shows", () => {
+      // Placed larger than half the body, but its frame shows a small part inside the body.
+      const shown = placed(OVERLAY, 150, 150, 280, 280, { clipped: true, clipBounds: box(150, 150, 100, 100) })
+      expect(pair(body(), shown)).toMatchObject(warning)
+      // Placed inside the body, but its frame shows the part that lies outside it.
+      const outside = placed(OVERLAY, 300, 150, 200, 100, { clipped: true, clipBounds: box(420, 150, 80, 100) })
+      expect(pair(body(), outside)).toBeUndefined()
+    })
+
+    it("takes the strip and page-plate tests from the visible box of the body", () => {
+      // A tall placement of which the frame shows a band under 20 points: a strip.
+      const strip = placed(BODY, 100, 100, 400, 300, { clipped: true, clipBounds: box(100, 100, 400, 19.9) })
+      expect(pair(strip, placed(OVERLAY, 150, 100, 100, 9))).toBeUndefined()
+      // A placement that covers the page, of which the frame shows a picture: not a plate.
+      const plate = placed(BODY, 0, 0, PAGE_WIDTH, PAGE_HEIGHT, { clipped: true, clipBounds: box(100, 100, 300, 300) })
+      expect(pair(plate, overlay())).toMatchObject(warning)
+    })
+
+    it("skips a raster of which nothing shows", () => {
+      // The clip lies beside the placement: the body paints nothing.
+      const gone = placed(BODY, 100, 100, 300, 300, { clipped: true, clipBounds: box(500, 500, 50, 50) })
+      expect(pair(gone, overlay())).toBeUndefined()
+      // The same for the overlay.
+      expect(pair(body(), overlay({ clipped: true, clipBounds: box(500, 500, 50, 50) }))).toBeUndefined()
+      // A clip box with zero width or height, as extraction stores for a point or an axis-parallel line: the same.
+      expect(pair(body({ clipped: true, clipBounds: box(100, 100, 0, 300) }), overlay())).toBeUndefined()
+      expect(pair(body(), overlay({ clipped: true, clipBounds: box(160, 160, 0, 0) }))).toBeUndefined()
+      // A raster that lies off the page shows nothing either.
+      expect(pair(body(), placed(OVERLAY, -200, 150, 100, 100))).toBeUndefined()
+    })
+
+    it("takes a clip as empty only when its box has no width or no height", () => {
+      const clippedBy = (d: string) => ({ clipped: true, clipBounds: clipPathBounds(d) })
+      // Proof that nothing shows: every point of the path lies on one horizontal or
+      // vertical line, or on one point. Whatever the path fills lies inside its box,
+      // and that box has no area.
+      for (const d of ["M160 160L160 160Z", "M160 150L160 250L160 200Z", "M150 160L250 160Z", "M150 160C180 160 220 160 250 160Z"]) {
+        expect(pair(body(), overlay(clippedBy(d))), d).toBeUndefined()
+        expect(pair(body(clippedBy(d)), overlay()), d).toBeUndefined()
+      }
+      // Not proof: a diagonal line encloses nothing, but its box has area. The rule
+      // does not work out what a path fills, so this raster keeps its box and its pair.
+      expect(clipPathBounds("M150 150L250 250Z")).toEqual({ x: 150, y: 150, width: 100, height: 100 })
+      expect(pair(body(), overlay(clippedBy("M150 150L250 250Z")))).toMatchObject(warning)
+      // The same for a path that crosses itself (a bow tie): its two halves cancel in
+      // a signed area, and it still fills both of them.
+      const bowTie = "M150 150L250 250L250 150L150 250Z"
+      expect(pair(body(), overlay(clippedBy(bowTie)))).toMatchObject(warning)
+      expect(pair(body(clippedBy("M100 100L400 400L400 100L100 400Z")), overlay())).toMatchObject(warning)
+      // And for a sliver: thin is not empty.
+      expect(pair(body(), overlay(clippedBy("M150 150L250 150L250 150.2L150 150.2Z")))).toMatchObject(warning)
+      // A path that cannot be read is not an empty clip: the raster keeps its placement.
+      expect(clipPathBounds("M150 150H250")).toBeNull()
+      expect(pair(body(), overlay(clippedBy("M150 150H250")))).toMatchObject(warning)
+    })
+
+    it("counts only the part of a raster that is on the page", () => {
+      // 50 of the overlay's 150 points are on the page, and all of them are on the body.
+      const edge = placed(BODY, 0, 100, 300, 300)
+      expect(pair(edge, placed(OVERLAY, -100, 150, 150, 100))).toMatchObject(warning)
+    })
+
+    it("falls back to the placement when a clip's box is missing or unusable, and never grades it critical", () => {
+      const under = overlay({ paintOrder: 1 })
+      const unusable = [null, box(100, 100, 300, -5), box(Number.NaN, 100, 300, 300), box(100, 100, Number.POSITIVE_INFINITY, 300)]
+      for (const clipBounds of unusable) {
+        // Still a clipped body: a warning from its placement, never a hidden pair.
+        expect(pair(body({ paintOrder: 2, clipped: true, clipBounds }), under)).toMatchObject(warning)
+      }
+      // And still layered artwork.
+      const result = assessSource(input([page(1, { signals: opaque, images: [body({ clipped: true, clipBounds: null }), overlay()] })]))
+      expect(finding(result, "layered-artwork")).toMatchObject({ params: { clip: 1 } })
+    })
+
+    it("reads the box of a stored clip path, and nothing from a path it cannot read", () => {
+      // A rectangle, as the extractor writes it.
+      expect(clipPathBounds("M100 100L240 100L240 227L100 227Z")).toEqual({ x: 100, y: 100, width: 140, height: 127 })
+      // A curve counts with its control points: the box may be wider than the curve, never narrower.
+      expect(clipPathBounds("M10.5 20C10.5 5 40 5 40 20C40 35 10.5 35 10.5 20Z")).toEqual({ x: 10.5, y: 5, width: 29.5, height: 30 })
+      // Two subpaths: one box around both.
+      expect(clipPathBounds("M0 0L10 0L10 10ZM50 50L60 50L60 70Z")).toEqual({ x: 0, y: 0, width: 60, height: 70 })
+      // Negative coordinates, for a clip that starts off the page.
+      expect(clipPathBounds("M-5 -5L5 -5L5 5L-5 5Z")).toEqual({ x: -5, y: -5, width: 10, height: 10 })
+      // Not a path this reads: empty, a relative or unknown command, a wrong number of values, text.
+      for (const d of ["", "Z", "m0 0l10 0l0 10z", "M0 0H10V10Z", "M0 0L10", "M0 0L10 ten", "junk", "0 0L10 10", "M0 0A5 5 0 0 1 10 10Z"]) {
+        expect(clipPathBounds(d), d).toBeNull()
+      }
+      // A path that encloses nothing is read, and its box has no area: that clip shows nothing.
+      expect(clipPathBounds("M5 5L5 5Z")).toEqual({ x: 5, y: 5, width: 0, height: 0 })
+      expect(clipPathBounds("M1142.67 487.01L1142.67 462.7L1142.67 462.7Z")).toMatchObject({ width: 0 })
+    })
+
+    it("reads a clip box only on a clipped raster", () => {
+      // A box left on an unclipped raster changes nothing: the pair is hidden as before.
+      const stray = body({ paintOrder: 2, clipped: false, clipBounds: box(500, 500, 50, 50) })
+      expect(pair(stray, overlay({ paintOrder: 1 }))).toMatchObject({ severity: "critical" })
+    })
+
+    it("leaves the other figure rules on the placement", () => {
+      // Two halves of one picture, each clipped to a small frame: still tiles by their placement.
+      const left = placed("pg001_im001", 100, 100, 100, 100, { clipped: true, clipBounds: box(100, 100, 10, 10) })
+      const right = placed("pg001_im002", 200, 100, 100, 100, { clipped: true, clipBounds: box(200, 100, 10, 10) })
+      const result = assessSource(input([page(1, { images: [left, right] })]))
+      expect(finding(result, "raster-tiles")).toMatchObject({ params: { tiles: 2 } })
+    })
+  })
+
   it("reports one raster-overlay-split finding per page, the hidden pairs first", () => {
     const second = placed("pg001_im003", 250, 250, 100, 100, { paintOrder: 1 })
     const signals: SourcePageSignals = { ...SIGNALS, rasters: [BODY, OVERLAY, "pg001_im003"].map((id) => rasterSignal(id)) }
@@ -936,6 +1083,136 @@ describe("assessSource: figure-geometry rules", () => {
     expect(finding(legacy, "layered-artwork")?.params).not.toHaveProperty("stencil")
     expect(finding(legacy, "layered-artwork")?.params).not.toHaveProperty("softMask")
     expect(legacy.summary.incomplete).toContainEqual({ kind: "layered-artwork", reason: "no-signals", pageIds: ["pg001", "pg002"] })
+  })
+
+  describe("raster-tiles: groups of any size and order", () => {
+    const tiles = (images: AssessmentImage[]) => finding(assessSource(input([page(1, { images })])), "raster-tiles")
+    const id = (n: number) => `pg001_im${String(n).padStart(3, "0")}`
+    /** `rows` by `columns` tiles of `size` points, `gap` apart, numbered row by row; `skip` leaves cells out. */
+    const gridOf = (rows: number, columns: number, size: number, { gap = 0, skip = [] as number[] } = {}) =>
+      Array.from({ length: rows * columns }, (_, index) => index)
+        .filter((index) => !skip.includes(index))
+        .map((index) => placed(id(index + 1), 20 + (index % columns) * (size + gap), 100 + Math.floor(index / columns) * (size + gap), size, size))
+
+    it("AC-19: a grid with a missing tile is not a rectangle, however many tiles it has", () => {
+      // The allowance for the seams must not add up to a whole tile.
+      expect(tiles(gridOf(2, 3, 30, { skip: [2] }))).toBeUndefined()
+      expect(tiles(gridOf(2, 5, 30, { skip: [4] }))).toBeUndefined()
+      expect(tiles(gridOf(2, 8, 45, { skip: [7] }))).toBeUndefined()
+      expect(tiles(gridOf(2, 18, 30, { skip: [17] }))).toBeUndefined()
+      // A hole in the middle is not a rectangle either.
+      expect(tiles(gridOf(3, 3, 30, { skip: [4] }))).toBeUndefined()
+    })
+
+    it("AC-19: rasters laid on top of each other are not tiles", () => {
+      const gap = SOURCE_THRESHOLDS.tileGapPoints
+      // Two pieces under each other, and a second copy of the lower one in the same place:
+      // the copies cover the box, but pieces of one picture do not lie on each other.
+      const upper = placed(id(1), 100, 100, 100, 80)
+      const lower = placed(id(2), 100, 180, 100, 30)
+      expect(tiles([upper, lower])).toMatchObject({ params: { tiles: 2, groups: 1 } })
+      expect(tiles([upper, lower, placed(id(3), 100, 180, 100, 30)])).toBeUndefined()
+      // The same in a grid: a second raster on one of its cells.
+      expect(tiles([...gridOf(2, 2, 100), placed(id(5), 120, 200, 100, 100)])).toBeUndefined()
+      // A raster that lies across the tiles without sharing an edge with any is not one of them.
+      expect(tiles([...gridOf(1, 3, 100), placed(id(4), 70, 100, 100, 100)])).toMatchObject({ params: { tiles: 3, groups: 1 } })
+      // Neighbours may overlap along their seam by as much as they may be apart.
+      expect(tiles([upper, placed(id(2), 100, 180 - gap, 100, 30)])).toMatchObject({ params: { tiles: 2, groups: 1 } })
+      expect(tiles(gridOf(3, 3, 30, { gap: -gap }))).toMatchObject({ params: { tiles: 9, groups: 1 } })
+    })
+
+    it("AC-19: a copy of a tile is found wherever it comes in the order", () => {
+      // A copy of the first tile, last by id: the two are not next to each other in any order.
+      expect(tiles([...gridOf(2, 2, 100), placed(id(5), 20, 100, 100, 100)])).toBeUndefined()
+    })
+
+    it("AC-19: a tile that starts a little inside the box still belongs to its group", () => {
+      // The bottom-left tile starts 1.5 pt in. It joins through its right-hand neighbour, and
+      // the edge it leaves uncovered is thinner than a hole.
+      const [first, second, , fourth] = gridOf(2, 2, 100) as [AssessmentImage, AssessmentImage, AssessmentImage, AssessmentImage]
+      expect(tiles([first, second, placed(id(3), 21.5, 200, 98.5, 100), fourth])).toMatchObject({ params: { tiles: 4, groups: 1 } })
+    })
+
+    it("AC-19: a complete grid is reported with the widest gap between every pair of tiles", () => {
+      expect(tiles(gridOf(2, 5, 30))).toMatchObject({ params: { tiles: 10, groups: 1 } })
+      expect(tiles(gridOf(2, 5, 30, { gap: SOURCE_THRESHOLDS.tileGapPoints }))).toMatchObject({ params: { tiles: 10, groups: 1 } })
+      expect(tiles(gridOf(2, 18, 30, { gap: SOURCE_THRESHOLDS.tileGapPoints }))).toMatchObject({ params: { tiles: 36, groups: 1 } })
+    })
+
+    it("AC-19: groups tiles whose ids do not follow their positions", () => {
+      // A row of three whose middle tile has the highest id, as the paint order can give it.
+      const row = [placed(id(1), 100, 100, 100, 100), placed(id(3), 200, 100, 100, 100), placed(id(2), 300, 100, 100, 100)]
+      expect(tiles(row)).toMatchObject({ params: { tiles: 3, groups: 1 }, evidence: [1, 2, 3].map((n) => ({ pageId: "pg001", imageId: id(n) })) })
+    })
+
+    it("AC-19: a neighbour of another height or width does not join the tiles", () => {
+      const grid = gridOf(2, 2, 100)
+      // Twice as tall, against the right side: with the grid it would fill a rectangle.
+      const taller = placed(id(5), 220, 100, 100, 200)
+      // Twice as wide, under the grid.
+      const wider = placed(id(6), 20, 300, 200, 100)
+      expect(tiles([...grid, taller])).toMatchObject({ params: { tiles: 4, groups: 1 } })
+      expect(tiles([...grid, wider])).toMatchObject({ params: { tiles: 4, groups: 1 } })
+    })
+
+    it("keeps at most 50 images of evidence and still counts every tile", () => {
+      const result = assessSource(input([page(1, { images: gridOf(6, 10, 30) })]))
+      expect(SourceAssessment.parse(result)).toEqual(result)
+      const found = finding(result, "raster-tiles")
+      expect(found).toMatchObject({ params: { tiles: 60, groups: 1 } })
+      expect(found?.evidence).toHaveLength(50)
+    })
+  })
+
+  describe("figure-geometry rules: edges of the input", () => {
+    it("AC-3: a raster placed with no area is never an overlay", () => {
+      const nothing = placed(OVERLAY, 150, 150, 0, 0)
+      const result = assessSource(input([page(1, { images: [body(), nothing] })]))
+      expect(finding(result, "raster-overlay-split")).toBeUndefined()
+    })
+
+    it("AC-3: a page without dimensions still pairs its rasters, by their placements", () => {
+      const result = assessSource(input([page(1, { pageWidth: 0, pageHeight: 0, images: [body(), overlay()] })]))
+      expect(finding(result, "raster-overlay-split")).toMatchObject({ params: { pairs: 1 } })
+    })
+
+    it("AC-3: the plate test measures the part of the body that is on the page", () => {
+      // Twice the page's area, but only half the page shows it: a picture, not a plate.
+      const bleeding = placed(BODY, 300, 0, 1200, 800)
+      const inside = placed(OVERLAY, 350, 100, 100, 100)
+      expect(finding(assessSource(input([page(1, { images: [bleeding, inside] })])), "raster-overlay-split")).toMatchObject({ params: { pairs: 1 } })
+      // The same size placed over the whole page is a plate, which whole-page-figure reports.
+      const plate = placed(BODY, -300, 0, 1200, 800)
+      expect(finding(assessSource(input([page(1, { images: [plate, inside] })])), "raster-overlay-split")).toBeUndefined()
+    })
+
+    it("AC-29: the cap counts rasters that extraction could not place", () => {
+      const unplaced = (index: number): AssessmentImage => ({ ...placed(`pg001_un${String(index).padStart(3, "0")}`, 0, 0, 10, 10), bounds: null })
+      const withUnplaced = (count: number) =>
+        assessSource(input([page(1, { images: [body(), overlay(), ...Array.from({ length: count }, (_, index) => unplaced(index))] })]))
+      expect(withUnplaced(198).summary.incomplete).toEqual([])
+      expect(withUnplaced(199).summary.incomplete).toContainEqual({ kind: "raster-overlay-split", reason: "budget", pageIds: ["pg001"] })
+    })
+
+    it("AC-4: a raster under two vector figures is counted once", () => {
+      const first: AssessmentImage = { ...placed("pg001_im010", 100, 100, 300, 300), renderMethod: "vector" }
+      const second: AssessmentImage = { ...placed("pg001_im011", 100, 100, 300, 300), renderMethod: "vector" }
+      const under = placed("pg001_im001", 150, 150, 100, 100)
+      const result = assessSource(input([page(1, { images: [under, first, second], figures: [figure(first.imageId, 0), figure(second.imageId, 1)] })]))
+      expect(finding(result, "figure-render-holes")).toMatchObject({ params: { figures: 2, rasters: 1 } })
+    })
+
+    it("measures low-resolution-raster across the width of the placement", () => {
+      const low = (image: AssessmentImage) => finding(assessSource(input([page(1, { images: [image] })])), "low-resolution-raster")
+      // Two inches square: 75 dpi across and 300 dpi along is low; the other way round is not.
+      expect(low(placed(BODY, 100, 100, 144, 144, { nativeWidth: 150, nativeHeight: 600 }))).toMatchObject({ params: { count: 1, minDpi: 75 } })
+      expect(low(placed(BODY, 100, 100, 144, 144, { nativeWidth: 600, nativeHeight: 150 }))).toBeUndefined()
+    })
+
+    it("does not count a clipped vector image as layered artwork", () => {
+      const vector: AssessmentImage = { ...placed(BODY, 100, 100, 300, 300, { clipped: true }), renderMethod: "vector" }
+      expect(finding(assessSource(input([page(1, { images: [vector] })])), "layered-artwork")).toBeUndefined()
+    })
   })
 })
 

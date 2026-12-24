@@ -1,3 +1,5 @@
+export { StoryboardContextPreparationRequest, StoryboardContextClosureReceipt, StoryboardContextPreparationIntent, StoryboardVersionEntry, StoryboardClassification, StoryboardLegacyBlankState, StoryboardWorkProjection, StoryboardMergeState, StoryboardRenderOrigin, StoryboardPageProtection, StoryboardProtectionSnapshot, StoryboardConsent, StoryboardWorkItem, StoryboardWorkPlan, StoryboardPublicationAcceptance, StoryboardRenderRequest, StoryboardRevertStatus } from "./storyboard-preservation.js"
+export { StoryboardSettingsDraft, StoryboardSettingsPreview, StoryboardSettingsConfirmation } from "./storyboard-preservation.js"
 export { SectionSyncStatus, SectionSyncResult, SectioningSynchronization } from "./sectioning-sync.js"
 export { InferenceOptions, ProviderContinuation, ReasoningEffort, SolReasoningEffort, LunaReasoningEffort, OpenAiResponse } from "./llm-inference.js"
 export { AuthoredContent, AuthoredSaveGuard, AuthoredReplacement, AuthoredRunOptions } from "./content-authorship.js"
@@ -147,6 +149,8 @@ export {
   ProjectIdentity,
   AdtExportLineage,
 } from "./project-identity.js"
+
+export * from "./prompt-storage.js"
 
 export { ProgressEvent } from "./progress.js"
 
@@ -876,7 +880,7 @@ export { OutputDisclosureOptions } from "./output-freshness.js"
 
 export { SOURCE_GENERATION_RESET_STEPS } from "./pipeline.js"
 export { SourceGeneratorStep, SourceGenerationPolicy, StoryboardSourceState, SourceGenerationState, SourceGenerationReceipt } from "./source-generation-state.js"
-export { BookConfigSaveReceipt } from "./book-config-save.js"
+export { BookConfigSaveReceipt, BookConfigSavedStateUnavailable, StoryboardSettingsContextTransition } from "./book-config-save.js"
 export * from "./sectioning-lifecycle.js"
 
 export * from "./extraction.js"
@@ -931,5 +935,5 @@ export * from "./review-descriptor.js"
 export * from "./review-reuse-capability.js"
 
 export { StoryboardImageWitness } from "./storyboard-image-witness.js"
-
+export * from "./accepted-llm-cache.js"
 export * from "./storyboard-generation.js"
