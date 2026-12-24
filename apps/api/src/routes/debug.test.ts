@@ -202,6 +202,22 @@ describe("Debug routes", () => {
     }
   })
 
+  it("projects redacted outside declarations on empty filtered logs without changing history", async () => {
+    const diagnostic = { scope: "current-process" as const, capability: {
+      reusable: false as const, reason: "declared-sources-outside-application" as const,
+      excludedDeclarations: [{ entryStylesheet: "web-assets/styles/custom.css", sourceOrdinal: 3 }],
+      outputDifference: "unused-class-rules-and-theme-variables-omitted" as const,
+    } }
+    const original = await (await app.request(`/api/books/${label}/debug/llm-logs?itemId=missing`)).json()
+    const projected = new Hono().route("/api", createDebugRoutes(tmpDir, "prompts", undefined, diagnostic))
+    const expected = structuredClone(diagnostic)
+    diagnostic.capability.excludedDeclarations[0].entryStylesheet = "/private/secret.css"
+    expect(await (await projected.request(`/api/books/${label}/debug/llm-logs?itemId=missing`)).json())
+      .toEqual({ ...original, currentStoryboardReviewReuse: expected })
+    expect(await (await app.request(`/api/books/${label}/debug/llm-logs?itemId=missing`)).json()).toEqual(original)
+    expect(() => createDebugRoutes(tmpDir, "prompts", undefined, diagnostic)).toThrow()
+  })
+
   describe("GET /api/books/:label/debug/llm-logs", () => {
     it("returns paginated logs with total count", async () => {
       const res = await app.request(`/api/books/${label}/debug/llm-logs`)
