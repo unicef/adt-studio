@@ -222,3 +222,5 @@ export {
 } from "./providers/shared/endpoint.js"
 
 export { CONNECTION_ATTEMPT_TIMEOUT_MS, configureOutboundConnections } from "./network.js"
+
+export { createAcceptedCacheSession, acceptedCacheSignature, reconcileImportedAcceptedCache, type LLMCacheAccess, type AcceptedCacheReader } from "./accepted-cache.js"

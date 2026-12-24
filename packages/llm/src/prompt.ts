@@ -895,24 +895,178 @@ export interface CapturedPromptContexts {
 export function createContextBoundPromptEngine(captured: CapturedPromptContexts): PromptEngine {
   if (!isCapturedPromptContexts(captured)) throw new TypeError("Expected factory-issued prompt context capture")
   const engine = createPromptEngine(captured)
-  const contextFor = (name: string, context: Record<string, unknown>, options?: PromptRenderOptions) => {
-    const modelId = resolvePromptModelId(options?.modelId, captured.basePromptModelId)
-    const request = captured.requests.find(request => request.name === name && request.modelId === modelId)
-    const { copy, shape } = snapshotContext(context, "execution context", new Set())
-    const digest = sha256(JSON.stringify(shape))
-    if (!request || (request.dynamic && !captured.evaluations.some(evaluation =>
-      evaluation.name === name && evaluation.modelId === modelId &&
-      evaluation.contextDigest === digest && evaluation.outcome === "rendered"))) {
-      throw Object.assign(new Error(`Prompt context was not prepared: ${name}`), { code: "CONTEXT_NOT_PREPARED" })
-    }
-    return copy as Record<string, unknown>
-  }
   return {
     fingerprint: engine.fingerprint,
     resolvePrompt: engine.resolvePrompt,
-    renderText: async (name, context, options) => engine.renderText(name, contextFor(name, context, options), options),
-    renderPrompt: async (name, context, options) => engine.renderPrompt(name, contextFor(name, context, options), options),
+    renderText: async (name, context, options) => engine.renderText(name, preparedPromptContext(captured, name, context, options), options),
+    renderPrompt: async (name, context, options) => engine.renderPrompt(name, preparedPromptContext(captured, name, context, options), options),
   }
+}
+
+function preparedPromptContext(captured: CapturedPromptContexts, name: string, context: Record<string, unknown>, options?: PromptRenderOptions) {
+  const modelId = resolvePromptModelId(options?.modelId, captured.basePromptModelId)
+  const request = captured.requests.find(request => request.name === name && request.modelId === modelId)
+  const { copy, shape } = snapshotContext(context, "execution context", new Set())
+  const digest = sha256(JSON.stringify(shape))
+  if (!request || (request.dynamic && !captured.evaluations.some(evaluation =>
+    evaluation.name === name && evaluation.modelId === modelId &&
+    evaluation.contextDigest === digest && evaluation.outcome === "rendered"))) {
+    throw Object.assign(new Error(`Prompt context was not prepared: ${name}`), { code: "CONTEXT_NOT_PREPARED" })
+  }
+  return copy as Record<string, unknown>
+}
+
+/** Internal dormant seam, intentionally absent from the package barrel.
+ * Binding an opaque owner is evidence isolation, NOT application admission.
+ * A future common session must supply its exact checked pair and scope.
+ * Only held sources are readable: no descriptor reader or live fallback.
+ * The owning operation must dispose this evaluator, including on success;
+ * an abort listener otherwise retains held source observations until abort. */
+export function createPromptPhaseEvaluator(
+  captured: CapturedLiquidSources | CapturedPromptContexts,
+  owner: object,
+  allowedScopes: readonly { pageId: string; sectionId: string; role: "initial" | "answer" | "review"; requests: readonly LiquidSourceRequest[] }[],
+  signal?: AbortSignal,
+) {
+  const view = isCapturedLiquidSources(captured) ? captured : contextCaptureView(captured)
+  if (!view || !view.versioned || !owner || typeof owner !== "object") throw new TypeError("Expected a captured prompt source and owner")
+  let activeCapture: typeof captured | undefined = captured
+  let activeOwner: object | undefined = owner
+  let source: PromptFs | undefined = capturedPromptFs(view)
+  const roots = [...view.roots], baseModel = view.basePromptModelId, sourceDigest = captured.digest
+  const sourceKind = captured.kind, sourceComplete = view.complete
+  const sourceOverrides = new Set(view.overrides), installedOverrides = new Set(view.installedOverrides)
+  type Scope = Pick<(typeof allowedScopes)[number], "pageId" | "sectionId" | "role">
+  const snapshotScope = (scope: Scope): Scope => {
+    const { pageId, sectionId, role } = scope
+    if (typeof pageId !== "string" || !pageId || typeof sectionId !== "string" || !sectionId || !["initial", "answer", "review"].includes(role)) throw new TypeError("Invalid phase scope")
+    return { pageId, sectionId, role }
+  }
+  const scopeKey = (scope: Scope) => JSON.stringify([scope.pageId, scope.sectionId, scope.role])
+  const requestKey = (request: LiquidSourceRequest) => JSON.stringify([request.name, resolvePromptModelId(request.modelId, baseModel)])
+  const scopes = new Map<string, Set<string>>()
+  for (const scope of allowedScopes) {
+    const key = scopeKey(snapshotScope(scope))
+    if (scopes.has(key)) throw new TypeError("Duplicate phase scope")
+    const requests = new Set(scope.requests.map(requestKey))
+    if ([...requests].some(key => !view.requests.some(request => requestKey({ name: request.name, modelId: request.modelId ?? undefined }) === key))) throw new TypeError("Phase request was not captured")
+    scopes.set(key, requests)
+  }
+  const active = () => {
+    signal?.throwIfAborted()
+    if (!activeOwner || !activeCapture || !source) throw Object.assign(new Error("Prompt phases were disposed"), { code: "PHASE_DISPOSED" })
+  }
+  type Observation = { value: unknown } | { error: unknown }
+  const observations = new Map<string, Observation>()
+  const first = <T>(key: string, read: () => T): T => {
+    active()
+    let result = observations.get(key)
+    if (!result) {
+      try { result = { value: read() } } catch (error) { result = { error } }
+      observations.set(key, result)
+    }
+    if ("error" in result) {
+      // A caller may annotate its rejection. Keep that annotation from changing
+      // another page's first-observed failure or the retained lookup facts.
+      // This held-only reader can throw CAPTURE_MISS, not live I/O errors.
+      if (result.error instanceof Error) {
+        const failure = new Error(result.error.message)
+        failure.name = result.error.name; failure.stack = result.error.stack
+        const code = (result.error as NodeJS.ErrnoException).code
+        if (code !== undefined) Object.assign(failure, { code })
+        throw failure
+      }
+      throw result.error
+    }
+    return result.value as T
+  }
+  const file = (target: string) => first<string | null>(`file:${target}`, () => source!.exists(target) ? source!.read(target) : null)
+  const observing = (log: PromptContextLookup[]): PromptFs => {
+    const seen = new Set<string>()
+    const note = (key: string, fact: () => PromptContextLookup) => {
+      if (!seen.has(key)) { const value = Object.freeze(fact()); seen.add(key); log.push(value) }
+    }
+    const recordFile = (target: string, value: string | null) => note(`file:${target}`, () => ({
+      kind: "file", target: exactName(roots, target), present: value !== null,
+      origin: value === null ? null : !sourceOverrides.has(target) ? "disk" : installedOverrides.has(target) ? "override" : "uninstalled-override",
+      sha256: value === null ? null : sha256(value), bytes: value === null ? null : Buffer.byteLength(value, "utf8"), entries: null,
+    }))
+    return {
+      exists: target => { const value = file(target); recordFile(target, value); return value !== null },
+      read: target => { const value = file(target); recordFile(target, value); if (value === null) throw enoent(target); return value },
+      installed: target => {
+        const present = first(`installed:${target}`, () => source!.installed?.(target) ?? source!.exists(target))
+        if (present) recordFile(target, file(target))
+        else note(`uninstalled:${target}`, () => ({ kind: "file", target: exactName(roots, target), present: false,
+          origin: sourceOverrides.has(target) ? "uninstalled-override" : null, sha256: null, bytes: null, entries: null }))
+        return present
+      },
+      isOverride: target => { active(); return sourceOverrides.has(target) },
+      dirExists: dir => {
+        const present = first(`directory:${dir}`, () => source!.dirExists(dir))
+        note(`directory:${dir}`, () => ({ kind: "directory", target: exactName(roots, dir), present, origin: null, sha256: null, bytes: null, entries: null }))
+        return present
+      },
+      listVersions: dir => {
+        const entries = first(`listing:${dir}`, () => Object.freeze([...source!.listVersions(dir)]))
+        note(`listing:${dir}`, () => ({ kind: "listing", target: exactName(roots, dir), present: true, origin: null, sha256: null, bytes: null, entries }))
+        return [...entries]
+      },
+    }
+  }
+  const identify = (candidate: object, scope: Scope, request: LiquidSourceRequest, context: Record<string, unknown>) => {
+    active()
+    const scoped = snapshotScope(scope), name = request.name, modelId = resolvePromptModelId(request.modelId, baseModel)
+    const selected = JSON.stringify([name, modelId])
+    if (candidate !== activeOwner || !scopes.get(scopeKey(scoped))?.has(selected)) throw Object.assign(new Error("Prompt phase scope mismatch"), { code: "PHASE_SCOPE_MISMATCH" })
+    const { copy, shape } = snapshotContext(context, "phase context", new Set())
+    if (shape === undefined || (shape as unknown[])[0] !== "object") throw contextError("Prompt phase requires an object context")
+    const contextDigest = sha256(JSON.stringify(shape))
+    return { key: JSON.stringify([scopeKey(scoped), selected, contextDigest]), copy: copy as Record<string, unknown>, contextDigest, scope: scoped, name, modelId }
+  }
+  type Prepared = Readonly<{ evidence: PromptContextEvidence & {
+    readonly kind: "prompt-phase-v1"; readonly scope: Readonly<Scope>; readonly sourceDigest: string
+    readonly sourceKind: typeof sourceKind; readonly sourceComplete: boolean
+  } }>
+  let results = new WeakMap<Prepared, { key: string; messages: Message[] }>()
+  const dispose = () => {
+    signal?.removeEventListener("abort", dispose)
+    activeCapture = undefined; activeOwner = undefined; source = undefined
+    observations.clear(); results = new WeakMap(); scopes.clear(); sourceOverrides.clear(); installedOverrides.clear()
+  }
+  signal?.addEventListener("abort", dispose, { once: true })
+  if (signal?.aborted) dispose()
+  return Object.freeze({
+    async prepare(candidate: object, scope: Scope, request: LiquidSourceRequest, context: Record<string, unknown>): Promise<Prepared> {
+      const identity = identify(candidate, scope, request, context)
+      // Copy every caller-owned selector before the evaluator's first await.
+      const role = identity.scope.role, { name, modelId } = identity
+      const run = async (): Promise<Prepared> => {
+        if (role === "initial" && isCapturedPromptContexts(activeCapture)) preparedPromptContext(activeCapture, name, identity.copy, { modelId: modelId ?? undefined })
+        const entryLookups: PromptContextLookup[] = [], dependencyLookups: PromptContextLookup[] = []
+        const entryFs = observing(entryLookups)
+        const resolved = resolvePromptTemplate(roots, name, { modelId: modelId ?? undefined }, baseModel, entryFs)
+        const text = entryFs.read(resolved.filePath)
+        const raw = await createLiquidEngine(renderRootsForResolution(roots, resolved), observing(dependencyLookups)).parseAndRender(text, identity.copy)
+        active()
+        const fields = { kind: "prompt-phase-v1" as const, scope: Object.freeze(identity.scope), sourceDigest, sourceKind, sourceComplete,
+          name, modelId, resolved: exactName(roots, resolved.filePath), contextDigest: identity.contextDigest,
+          outcome: "rendered" as const, missing: null, entryLookups: Object.freeze(entryLookups), dependencyLookups: Object.freeze(dependencyLookups),
+          lookups: Object.freeze([...entryLookups, ...dependencyLookups]) }
+        const result = Object.freeze({ evidence: Object.freeze({ ...fields, digest: sha256(JSON.stringify(fields)) }) })
+        results.set(result, { key: identity.key, messages: parseMessages(raw) })
+        return result
+      }
+      return run().catch(error => { active(); return rethrowCaptureMiss(error) })
+    },
+    consume(candidate: object, scope: Scope, request: LiquidSourceRequest, context: Record<string, unknown>, prepared: Prepared): Message[] {
+      const identity = identify(candidate, scope, request, context)
+      const result = results.get(prepared)
+      if (!result || result.key !== identity.key) throw Object.assign(new Error("Prompt phase was not prepared for this request"), { code: "PHASE_NOT_PREPARED" })
+      return structuredClone(result.messages)
+    },
+    dispose,
+  })
 }
 
 const contextCaptures = new WeakMap<object, CapturedLiquidSources>()
