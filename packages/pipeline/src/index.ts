@@ -612,6 +612,7 @@ export {
   pageEvidenceHashes,
   scriptHistogram,
   sourceAssessmentFreshness,
+  sourceAssessmentWarning,
   type AssessmentBounds,
   type AssessmentFigure,
   type AssessmentImage,
