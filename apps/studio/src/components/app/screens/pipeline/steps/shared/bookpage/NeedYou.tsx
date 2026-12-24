@@ -45,9 +45,9 @@ export interface NeedYouCheck {
   note?: string
   /** While it runs: 0 to 100, or null when it doesn't say how far it is. */
   progress?: number | null
-  /** The rows the check found something in, for "Next issue". */
   /** In place of `issues`, for a step that has its own word and order for the next one ("Next missing"). */
   next?: { label: string; after: (key: string | null) => string | undefined }
+  /** The rows the check found something in, for "Next issue". */
   issues?: readonly string[]
   /** "Review again"; `main` when it is what the person came for. */
   again?: { label: string; run: () => void; disabled: boolean; main?: boolean }
@@ -104,6 +104,18 @@ export function NeedYou({
   useEffect(() => {
     if (open && selectedKey) showNearest(list.current?.querySelector(`[data-need="${CSS.escape(selectedKey)}"]`))
   }, [open, selectedKey])
+  // Another page can take more room once it is in, and the list gets shorter: the picked row stays in sight.
+  const picked = useRef(selectedKey)
+  picked.current = selectedKey
+  useEffect(() => {
+    const box = list.current
+    if (!open || !box || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => {
+      if (picked.current) showNearest(box.querySelector(`[data-need="${CSS.escape(picked.current)}"]`))
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [open])
 
   // One stop for the Tab key: the row the arrows went to, else the picked one, else the first.
   const [stop, setStop] = useState<string | null>(null)

@@ -56,7 +56,7 @@ function VideoThumb({ label, video, onPlay }: { label: string; video: SignLangua
   )
 }
 
-export function VideoLine({ label, video, note, placed, sections, busy, actions, children }: { label: string; video: SignLanguageVideo; note: ReactNode; placed: boolean; sections: SectionEntry[]; busy: boolean; actions: VideoActions; children?: ReactNode }) {
+export function VideoLine({ label, video, note, placed, sections, busy, replaceReason = null, actions, children }: { label: string; video: SignLanguageVideo; note: ReactNode; placed: boolean; sections: SectionEntry[]; busy: boolean; replaceReason?: string | null; actions: VideoActions; children?: ReactNode }) {
   const { t } = useLingui()
   const name = video.originalName
   return (
@@ -70,7 +70,7 @@ export function VideoLine({ label, video, note, placed, sections, busy, actions,
         <div className="mt-auto -ml-2 flex min-w-0 flex-wrap items-center gap-x-1">
           {children}
           {placed && (
-            <button type="button" className={QUIET} disabled={busy} aria-label={t`Replace ${name}`} onClick={() => actions.onUpload(video.sectionId)}>
+            <button type="button" className={QUIET} disabled={busy || replaceReason !== null} title={replaceReason ?? undefined} aria-label={t`Replace ${name}`} onClick={() => actions.onUpload(video.sectionId)}>
               <Replace aria-hidden />
               <Trans>Replace…</Trans>
             </button>
@@ -115,7 +115,7 @@ export function PutOn({ video, name, sectionId, busy, actions }: { video: SignLa
 }
 
 /** A section without a video: a file is chosen or dropped here, or a video that is not placed is used. */
-export function AddVideo({ sectionId, name, unplaced, selected, canUpload, uploadReason, actions }: { sectionId: string; name: string; unplaced: readonly SignLanguageVideo[]; selected: boolean; canUpload: boolean; uploadReason: string | undefined; actions: VideoActions }) {
+export function AddVideo({ sectionId, name, unplaced, selected, canUpload, uploadReason, actions }: { sectionId: string; name: string; unplaced: readonly SignLanguageVideo[]; selected: boolean; canUpload: boolean; uploadReason: string | null; actions: VideoActions }) {
   const { t } = useLingui()
   const [over, setOver] = useState(false)
   const files = (event: DragEvent) => canUpload && event.dataTransfer.types.includes("Files")
@@ -145,17 +145,16 @@ export function AddVideo({ sectionId, name, unplaced, selected, canUpload, uploa
       <button
         type="button"
         disabled={!canUpload}
-        title={canUpload ? undefined : uploadReason}
         aria-label={t`Add a video to ${name}`}
         onClick={() => actions.onUpload(sectionId)}
-        className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3.5 rounded-xl pl-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3.5 rounded-xl pl-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none "
       >
         <Upload aria-hidden className="size-[18px] shrink-0 text-[color:var(--step-ink)]" />
         <span className="flex min-w-0 flex-col leading-5">
-          <span className="text-[14px] font-semibold text-foreground">
+          <span className={cn("text-[14px] font-semibold text-foreground", !canUpload && "opacity-50")}>
             <Trans>Add a video</Trans>
           </span>
-          <span className="text-[13px] text-muted-foreground">{over ? <Trans>Drop it to add it here</Trans> : <Trans>Drop it here or choose a file</Trans>}</span>
+          <span className="text-[13px] text-muted-foreground">{uploadReason ?? (over ? <Trans>Drop it to add it here</Trans> : <Trans>Drop it here or choose a file</Trans>)}</span>
         </span>
       </button>
       {unplaced.length > 0 && (

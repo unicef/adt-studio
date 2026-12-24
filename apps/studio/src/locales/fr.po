@@ -21205,6 +21205,9 @@ msgstr "Lancer {stageName}"
 msgid "Run {stageName} again. Strings that didn't change come back from the cache."
 msgstr "Relancez {stageName}. Les chaînes qui n'ont pas changé reviennent du cache."
 
+msgid "Run {storyboardName} first. Videos go on the sections it makes."
+msgstr "Lancez d'abord {storyboardName}. Les vidéos vont sur les sections qu'il crée."
+
 msgid "Run {upstreamLabel} first"
 msgstr "Exécutez d'abord {upstreamLabel}"
 

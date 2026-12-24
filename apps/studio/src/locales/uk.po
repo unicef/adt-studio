@@ -21204,6 +21204,9 @@ msgstr "Запустити {stageName}"
 msgid "Run {stageName} again. Strings that didn't change come back from the cache."
 msgstr "Запустіть {stageName} знову. Рядки, які не змінилися, повертаються з кешу."
 
+msgid "Run {storyboardName} first. Videos go on the sections it makes."
+msgstr "Спершу запустіть {storyboardName}. Відео розміщуються в секціях, які він створює."
+
 msgid "Run {upstreamLabel} first"
 msgstr "Спершу запустіть етап «{upstreamLabel}»"
 

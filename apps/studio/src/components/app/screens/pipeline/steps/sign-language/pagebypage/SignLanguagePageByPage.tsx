@@ -44,7 +44,8 @@ export interface SignLanguagePageByPageProps {
   model: SignLanguageModel
   loading: boolean
   canUpload: boolean
-  uploadReason: ReactNode
+  /** Why videos can't be added now. */
+  uploadReason: string | null
   uploading: boolean
   pending: PendingUpload[]
   assigningId: string | null
@@ -276,6 +277,7 @@ export function SignLanguagePageByPage({ stepProps, model, loading, canUpload, u
                 placed
                 sections={model.sections}
                 busy={assigningId === on.videoId}
+                replaceReason={uploadReason}
                 actions={actions}
                 note={index === place.videos.length - 1 ? <Trans>Plays on this section</Trans> : <Trans>Readers don't see it: another video plays on this section</Trans>}
               />
@@ -284,7 +286,7 @@ export function SignLanguagePageByPage({ stepProps, model, loading, canUpload, u
               <UploadLine key={item.id} item={item} actions={actions} />
             ))}
             {place.videos.length === 0 && place.uploads.length === 0 && (
-              <AddVideo sectionId={key} name={name} unplaced={unplaced} selected={selected} canUpload={canUpload} uploadReason={typeof uploadReason === "string" ? uploadReason : undefined} actions={actions} />
+              <AddVideo sectionId={key} name={name} unplaced={unplaced} selected={selected} canUpload={canUpload} uploadReason={uploadReason} actions={actions} />
             )}
           </>
         }
@@ -330,7 +332,7 @@ export function SignLanguagePageByPage({ stepProps, model, loading, canUpload, u
               <HeaderButton icon={ListTree} tip={t`Manage all sections`} onClick={onManage} disabled={loading}>
                 <Trans>Manage all sections</Trans>
               </HeaderButton>
-              <HeaderButton main icon={Upload} tip={t`Upload videos`} onClick={() => onUpload(null)} disabled={!canUpload} title={!canUpload && typeof uploadReason === "string" ? uploadReason : undefined}>
+              <HeaderButton main icon={Upload} tip={t`Upload videos`} onClick={() => onUpload(null)} disabled={!canUpload} title={uploadReason ?? undefined}>
                 <Trans>Upload videos</Trans>
               </HeaderButton>
             </>

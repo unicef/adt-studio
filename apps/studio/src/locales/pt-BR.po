@@ -21203,6 +21203,9 @@ msgstr "Executar {stageName}"
 msgid "Run {stageName} again. Strings that didn't change come back from the cache."
 msgstr "Execute {stageName} de novo. Os textos que não mudaram voltam do cache."
 
+msgid "Run {storyboardName} first. Videos go on the sections it makes."
+msgstr "Execute {storyboardName} primeiro. Os vídeos ficam nas seções que ele cria."
+
 msgid "Run {upstreamLabel} first"
 msgstr "Execute {upstreamLabel} primeiro"
 

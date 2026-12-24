@@ -21205,6 +21205,9 @@ msgstr "Ekzekuto {stageName}"
 msgid "Run {stageName} again. Strings that didn't change come back from the cache."
 msgstr "Ekzekuto {stageName} përsëri. Vargjet që nuk ndryshuan kthehen nga cache."
 
+msgid "Run {storyboardName} first. Videos go on the sections it makes."
+msgstr "Ekzekuto së pari {storyboardName}. Videot vendosen në seksionet që krijon."
+
 msgid "Run {upstreamLabel} first"
 msgstr "Ekzekuto {upstreamLabel} së pari"
 

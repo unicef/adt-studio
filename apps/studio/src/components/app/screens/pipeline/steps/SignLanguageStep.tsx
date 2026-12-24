@@ -45,11 +45,8 @@ export function SignLanguageStep(props: StepProps) {
   const [playing, setPlaying] = useState<SignLanguageVideo | null>(null)
 
   const canUpload = storyboardReady && sections.length > 0
-  const uploadReason = !storyboardReady ? (
-    <Trans>Run {getStageLabelI18n("storyboard")} first. Videos go on the sections it makes.</Trans>
-  ) : sections.length === 0 ? (
-    <Trans>This book has no sections to put videos on yet.</Trans>
-  ) : null
+  const storyboardName = getStageLabelI18n("storyboard")
+  const uploadReason = !storyboardReady ? t`Run ${storyboardName} first. Videos go on the sections it makes.` : sections.length === 0 ? t`This book has no sections to put videos on yet.` : null
 
   const pick = useCallback((sectionId: string | null) => {
     target.current = sectionId
