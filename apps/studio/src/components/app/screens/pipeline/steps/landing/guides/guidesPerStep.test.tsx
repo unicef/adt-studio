@@ -108,6 +108,8 @@ const PAGES: [string, () => Promise<Landing>, string[]][] = [
 
 /** Settings that have no guide yet: the voice provider shows only with several providers set up, and was not drawn. */
 const WITHOUT_GUIDE = ["Voice provider"]
+/** Cards that only say how things are: nothing to choose, so nothing to guide. */
+const ONLY_SAYS = ["Math read aloud"]
 
 const guideWords = () => [...document.querySelectorAll<HTMLElement>("[data-guide-text]")]
 const describedBy = (control: Element) => (control.getAttribute("aria-describedby") ?? "").split(" ").filter((id) => id.startsWith("guide-"))
@@ -156,7 +158,7 @@ describe.each(PAGES)("%s", (_name, load, expected) => {
     facts.keys = 2
     await open(load)
     for (const card of document.querySelectorAll<HTMLElement>("[data-settings-card]")) {
-      if (WITHOUT_GUIDE.some((name) => within(card).queryByText(name))) continue
+      if ([...WITHOUT_GUIDE, ...ONLY_SAYS].some((name) => within(card).queryByText(name))) continue
       expect(card.querySelector("[data-guide-text]"), card.textContent ?? "").not.toBeNull()
       const controls = card.matches("[role=switch]") ? [card] : [...card.querySelectorAll("[role=radio],[role=switch],[role=combobox],[data-option]")].filter((control) => !control.closest("[aria-hidden]"))
       for (const control of controls) {
