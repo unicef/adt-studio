@@ -4,9 +4,9 @@ import os from "node:os"
 import path from "node:path"
 import { z } from "zod"
 import type { LocalizedText, ProviderManifest, ReasoningEffortSupport, StructuredOutputStrategy } from "@adt/types"
-import { createLLMModel } from "../client.js"
+import { createLLMModel, fingerprintStructuredTextRequest } from "../client.js"
 import type { LlmLogEntry } from "../log.js"
-import { computeHash, computeCacheKeyV2, readCache, writeCache } from "../cache.js"
+import { computeHash, computeCacheHash, computeCacheKeyV2, readCache, writeCache } from "../cache.js"
 import { createProviderRegistry, type ProviderRegistry } from "../registry.js"
 import { AiProviderError } from "../ports/errors.js"
 import { StructuredTextError } from "../ports/structured-text-backend.js"
@@ -766,5 +766,33 @@ describe("createLLMModel validation retries", () => {
       usage: { inputTokens: 20, outputTokens: 3 },
     })
     expect(onLog.mock.calls[1]?.[0].validationErrors).toBeUndefined()
+  })
+})
+
+describe("resolved request recipes", () => {
+  it("AC-18: fingerprints the actual transport identity and effective schema strategy without making a call", () => {
+    const fake = makeRegistry({ temperature: false, recursiveSchemas: false })
+    const options = { modelId: "fake:fake-1", registry: fake.registry }
+    const first = fingerprintStructuredTextRequest(options, { schema, temperature: 0.3, maxTokens: 100 })
+    expect(first).toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.8, maxTokens: 100 }))
+    expect(first).not.toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.3, maxTokens: 200 }))
+    expect(first).not.toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.3, maxTokens: 100, looseSchema: true }))
+    expect(first).toBe(computeCacheHash({ identity: computeCacheKeyV2({ providerId: "fake", modelId: "fake-1", fingerprint: { adapterVersion: "fake-1" },
+      operation: "structured-text", messages: [], schema, structuredOutputStrategy: "native-schema", maxTokens: 100 }), timeoutMs: 90_000 }))
+    expect(fake.generate).not.toHaveBeenCalled()
+  })
+  it("AC-18: secrets do not enter evidence; configurable endpoint identity does", () => {
+    const fake = makeRegistry({ requiredCredential: true })
+    const fingerprint = (apiKey: string) => fingerprintStructuredTextRequest({ modelId: "fake:fake-1", registry: fake.registry,
+      providerCredentials: { fake: { apiKey } } }, { schema })
+    expect(fingerprint("first-secret")).toBe(fingerprint("second-secret"))
+    const endpoint = makeRegistry({ fingerprint: { adapterVersion: "fake-1", origin: "http://other.invalid", configurableOrigin: true } })
+    expect(fingerprint("first-secret")).not.toBe(fingerprintStructuredTextRequest({ modelId: "fake:fake-1", registry: endpoint.registry }, { schema }))
+  })
+  it("AC-18: provider-enforced timeout floors are compared as effective inputs", () => {
+    const fake = makeRegistry({ minimumRequestTimeoutMs: 60000 })
+    const options = { modelId: "fake:fake-1", registry: fake.registry }
+    expect(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 1000 })).toBe(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 5000 }))
+    expect(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 1000 })).not.toBe(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 90000 }))
   })
 })
