@@ -580,6 +580,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
         } catch (err) {
           // Authority failures never become provider failures or invalidate a
           // shared cache entry. Concurrent calls see the same pinned reason.
+          checkActive()
           if (authorityRefusal) throw authorityRefusal.reason
           if (err instanceof StructuredTextError) {
             attemptUsage.inputTokens += err.usage.inputTokens

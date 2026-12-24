@@ -123,8 +123,8 @@ const messages = [{ role: "user" as const, content: "hello" }]
 describe("createLLMModel construction-owned authority", () => {
   const cacheDirs: string[] = []
   afterEach(() => {
-    vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.useRealTimers()
     for (const dir of cacheDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
   })
   function cacheDir() {
@@ -258,11 +258,61 @@ describe("createLLMModel construction-owned authority", () => {
         if (++checks === 4) queueMicrotask(() => { active = false })
       }, logLevel: "silent" })
     await expect(model.generateObject({ schema, messages, maxRetries: 3,
-      log: { taskType: "test", promptName: "initial" } })).rejects.toBe(reason)
+      log: { taskType: "test", promptName: "initial" }, validate: () => ({ valid: false, errors: ["invalid"] }) })).rejects.toBe(reason)
     expect(checks).toBe(4)
     expect(generate).toHaveBeenCalledOnce()
     expect(onLog).not.toHaveBeenCalled()
     expect(fs.readdirSync(dir)).toEqual([])
+  })
+
+  it.each([
+    { port: false, abort: false, undefinedReason: false },
+    { port: true, abort: false, undefinedReason: false },
+    { port: false, abort: true, undefinedReason: false },
+    { port: true, abort: true, undefinedReason: false },
+    { port: false, abort: false, undefinedReason: true },
+    { port: true, abort: true, undefinedReason: true },
+  ])("rechecks authority before handling rejected provider work (%j)", async ({ port, abort, undefinedReason }) => {
+    vi.useFakeTimers()
+    const { registry, generate } = makeRegistry(), dir = cacheDir(), onLog = vi.fn()
+    const reason = undefinedReason ? undefined : new Error("original authority refusal")
+    const controller = new AbortController()
+    let active = true, reject!: (error: Error) => void
+    generate.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail }))
+    const session = createAcceptedCacheSession({ policy: "fresh", cacheDir: dir, accepted: { read: () => undefined } })
+    const invalidate = vi.spyOn(session.cache, "invalidate")
+    const model = createLLMModel({ modelId: "fake:fake-1", registry, cacheDir: dir, onLog,
+      ...(port ? { cacheAccess: session.cache } : {}), signal: controller.signal,
+      assertActive: () => { if (!active) throw reason }, logLevel: "silent" })
+    const timers = vi.spyOn(globalThis, "setTimeout")
+    const pending = model.generateObject({ schema, messages, maxRetries: 2, log: { taskType: "test", promptName: "initial" } })
+      .then(() => ({ succeeded: true }), error => ({ succeeded: false, error }))
+    expect(generate).toHaveBeenCalledOnce()
+    active = false
+    if (abort) controller.abort(new Error("cancelled"))
+    reject(new Error(abort ? "aborted by signal" : "transient provider failure"))
+    await vi.runAllTimersAsync()
+    expect(await pending).toEqual({ succeeded: false, error: reason })
+    expect(onLog).not.toHaveBeenCalled()
+    expect(invalidate).not.toHaveBeenCalled()
+    expect(timers).not.toHaveBeenCalled()
+    expect(generate).toHaveBeenCalledOnce()
+    expect(fs.readdirSync(dir)).toEqual([])
+    expect(session.snapshot().filter(write => write.entry.state === "accepted")).toEqual([])
+    active = true
+    await expect(model.generateObject({ schema, messages })).rejects.toBe(reason)
+  })
+
+  it("active provider failures still log and retry", async () => {
+    vi.useFakeTimers()
+    const { registry, generate } = makeRegistry(), onLog = vi.fn()
+    generate.mockRejectedValueOnce(new Error("transient failure"))
+    const model = createLLMModel({ modelId: "fake:fake-1", registry, onLog, assertActive: () => undefined, logLevel: "silent" })
+    const pending = model.generateObject({ schema, messages, maxRetries: 2, log: { taskType: "test", promptName: "initial" } })
+    await vi.runAllTimersAsync()
+    expect((await pending).object).toEqual({ ok: true })
+    expect(generate).toHaveBeenCalledTimes(2)
+    expect(onLog.mock.calls.map(([row]) => row.success)).toEqual([false, true])
   })
 
   it("rechecks after provider backoff without retrying a revoked attempt", async () => {
@@ -350,6 +400,43 @@ describe("publication-bound cache operations", () => {
     const warm = createLLMModel({ modelId: "fake:fake-1", registry: fake.registry, cacheDir, logLevel: "silent" })
     return { ...fake, cacheDir, accepted, logs, create, warm }
   }
+
+  it("discarding a promoted legacy result prevents a second legacy promotion", async () => {
+    const f = setup(), legacy = computeHash({ modelId: "fake:fake-1", messages, schema })
+    writeCache(f.cacheDir, legacy, { ok: true })
+    const ordinary = f.create("ordinary")
+    const hit = await ordinary.model.generateObject({ schema, messages })
+    expect(hit.cached).toBe(true)
+    expect(f.generate).not.toHaveBeenCalled()
+    expect(hit.discardCache).toBeTypeOf("function")
+    hit.discardCache!()
+    expect(readCache(f.cacheDir, legacy)).toBeNull()
+    expect((await f.create("ordinary").model.generateObject({ schema, messages })).cached).toBe(false)
+    expect(f.generate).toHaveBeenCalledOnce()
+  })
+
+  it("ordinary results without a cache port expose no discard capability", async () => {
+    const f = setup()
+    expect(await f.warm.generateObject({ schema, messages })).not.toHaveProperty("discardCache")
+    expect((await f.warm.generateObject({ schema, messages })).cached).toBe(true)
+    expect(f.generate).toHaveBeenCalledOnce()
+  })
+
+  it("already aborted cache-port calls do not render prompts or log", async () => {
+    const f = setup(), renderPrompt = vi.fn(async () => messages)
+    const controller = new AbortController(), reason = new Error("already cancelled")
+    controller.abort(reason)
+    const session = createAcceptedCacheSession({ policy: "fresh", cacheDir: f.cacheDir, accepted: { read: () => undefined } })
+    const promptEngine: PromptEngine = { renderPrompt, renderText: async () => "held", fingerprint: () => "held",
+      resolvePrompt: name => ({ requestedName: name, resolvedName: name, modelId: null, filePath: "/held/prompt.liquid" }) }
+    const model = createLLMModel({ modelId: "fake:fake-1", registry: f.registry, cacheAccess: session.cache,
+      promptEngine, signal: controller.signal, onLog: row => f.logs.push(row), logLevel: "silent" })
+    await expect(model.generateObject({ schema, prompt: "initial", log: { taskType: "test", promptName: "initial" } })).rejects.toBe(reason)
+    expect(renderPrompt).not.toHaveBeenCalled()
+    expect(f.generate).not.toHaveBeenCalled()
+    expect(f.logs).toEqual([])
+    expect(session.snapshot()).toEqual([])
+  })
 
   it.each(["ordinary", "fresh"] as const)("revoked in-flight %s attempt writes no cache value or accepted candidate", async policy => {
     const f = setup(), reason = new Error("attempt revoked before provider continuation")
