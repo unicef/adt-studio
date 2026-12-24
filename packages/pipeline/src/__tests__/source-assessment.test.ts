@@ -1139,6 +1139,18 @@ describe("assessSource: figure-geometry rules", () => {
       expect(tiles(gridOf(3, 3, 30, { gap: -gap }))).toMatchObject({ params: { tiles: 9, groups: 1 } })
     })
 
+    it("AC-19: a copy of a tile is found wherever it comes in the order", () => {
+      // A copy of the first tile, last by id: the two are not next to each other in any order.
+      expect(tiles([...gridOf(2, 2, 100), placed(id(5), 20, 100, 100, 100)])).toBeUndefined()
+    })
+
+    it("AC-19: a tile that starts a little inside the box still belongs to its group", () => {
+      // The bottom-left tile starts 1.5 pt in. It joins through its right-hand neighbour, and
+      // the edge it leaves uncovered is thinner than a hole.
+      const [first, second, , fourth] = gridOf(2, 2, 100) as [AssessmentImage, AssessmentImage, AssessmentImage, AssessmentImage]
+      expect(tiles([first, second, placed(id(3), 21.5, 200, 98.5, 100), fourth])).toMatchObject({ params: { tiles: 4, groups: 1 } })
+    })
+
     it("AC-19: a complete grid is reported with the widest gap between every pair of tiles", () => {
       expect(tiles(gridOf(2, 5, 30))).toMatchObject({ params: { tiles: 10, groups: 1 } })
       expect(tiles(gridOf(2, 5, 30, { gap: SOURCE_THRESHOLDS.tileGapPoints }))).toMatchObject({ params: { tiles: 10, groups: 1 } })
@@ -1175,6 +1187,11 @@ describe("assessSource: figure-geometry rules", () => {
       const nothing = placed(OVERLAY, 150, 150, 0, 0)
       const result = assessSource(input([page(1, { images: [body(), nothing] })]))
       expect(finding(result, "raster-overlay-split")).toBeUndefined()
+    })
+
+    it("AC-3: a page without dimensions still pairs its rasters, by their placements", () => {
+      const result = assessSource(input([page(1, { pageWidth: 0, pageHeight: 0, images: [body(), overlay()] })]))
+      expect(finding(result, "raster-overlay-split")).toMatchObject({ params: { pairs: 1 } })
     })
 
     it("AC-3: the plate test measures the part of the body that is on the page", () => {
