@@ -8,6 +8,7 @@ import { useExportPartState } from "@/components/parts/ExportPartControls"
 import { useBookParts, waitsForPageOne, type BookParts } from "@/components/parts/useBookParts"
 import { useMergePartFlow, type MergePartFlow } from "@/components/parts/useMergePartFlow"
 import { Button } from "@/components/ui/button"
+import { useExportPopoverOpen } from "@/components/app/screens/pipeline/export/surfaces/exportPopover"
 import { useBooks } from "@/hooks/use-books"
 import { cn } from "@/lib/utils"
 import { PartsExport } from "./PartsExport"
@@ -43,9 +44,13 @@ function PartsWindowOfBook({ label, parts }: { label: string; parts: BookParts }
   }, [requested, label, hasWindow])
 
   const firstTime = hasWindow && !complete && projectId !== undefined && !seen
+  // A visit that came for Export doesn't get this window on top of it: it opens by itself on the next one.
+  const [exportOpen] = useExportPopoverOpen(label)
+  const cameForExport = useRef(false)
   useEffect(() => {
-    if (firstTime) setOpen(true)
-  }, [firstTime])
+    if (exportOpen) cameForExport.current = true
+    else if (firstTime && !cameForExport.current) setOpen(true)
+  }, [firstTime, exportOpen])
 
   useEffect(() => {
     if (open && projectId) markPartsWindowSeen(projectId)

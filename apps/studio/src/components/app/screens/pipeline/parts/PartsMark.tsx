@@ -14,7 +14,7 @@ import { partsMarkState } from "./usePartsMark"
 
 export interface PartsMarkProps {
   label: string
-  /** The book can be exported, as for the bar's Export. */
+  /** The part can be exported: at least one of its pages is built. */
   exportReady: boolean
   /** Why it can't be yet. */
   waitText: string
@@ -73,9 +73,8 @@ function ImportedPartMark({ range, exportReady, waitText }: { range: { startPage
         </h2>
         <p className="text-[12px] leading-[17px] text-muted-foreground">
           <Trans>
-            Parts can't be split further. Process the assigned pages, then return
-            the finished part from its Export step to merge it back into the
-            source book.
+            Parts can't be split further. Process the assigned pages, then export
+            the completed part and send it back to merge it into the source book.
           </Trans>
         </p>
         <Button

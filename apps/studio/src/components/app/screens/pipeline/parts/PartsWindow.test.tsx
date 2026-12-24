@@ -48,6 +48,7 @@ vi.mock("./PartsPagePicker", () => ({ PartsPagePicker: () => <p>The book's pages
 import { PartsMark } from "./PartsMark"
 import { PartsWindowHost } from "./PartsWindow"
 import { openPartsWindow } from "./partsWindow"
+import { openExportPopover, useExportPopoverOpen } from "@/components/app/screens/pipeline/export/surfaces/exportPopover"
 
 const range = (startPage: number, endPage: number) => ({ startPage, endPage })
 
@@ -97,7 +98,7 @@ afterEach(cleanup)
 
 const Screen = () => (
   <>
-    <PartsMark label="raven" exportReady waitText="Available once all pages are built" />
+    <PartsMark label="raven" exportReady waitText="Available once a page is built" />
     <PartsWindowHost label="raven" />
   </>
 )
@@ -108,6 +109,23 @@ const choose = (name = "part.zip", type = "application/zip") => {
 }
 
 describe("opening by itself", () => {
+  it("doesn't open on top of Export when the visit came for that, not even once Export closes", () => {
+    let closeExport = () => {}
+    const Export = () => {
+      const [, setOpen] = useExportPopoverOpen("raven")
+      closeExport = () => setOpen(false)
+      return null
+    }
+    openExportPopover("raven")
+    const visit = render(<><Export /><Screen /></>)
+    expect(dialog()).toBeNull()
+    act(() => closeExport())
+    expect(dialog()).toBeNull()
+    visit.unmount()
+    render(<Screen />)
+    expect(dialog()).toBeTruthy()
+  })
+
   it("opens the first time a split book is opened, and not the next time", () => {
     const first = render(<Screen />)
     expect(dialog()).toBeTruthy()
@@ -223,11 +241,11 @@ describe("the mark beside the title", () => {
 
   it("does not export a part whose pages are not built, and says why", () => {
     book.part = { sourceLabel: "big-book", range: range(4, 6) }
-    render(<PartsMark label="raven" exportReady={false} waitText="Available once all pages are built" />)
+    render(<PartsMark label="raven" exportReady={false} waitText="Available once a page is built" />)
     fireEvent.click(screen.getByRole("button", { name: "Part · pages 4–6" }))
     fireEvent.click(screen.getByRole("button", { name: "Export completed part" }))
     expect(startExport).not.toHaveBeenCalled()
-    expect(screen.getByText("Available once all pages are built")).toBeTruthy()
+    expect(screen.getByText("Available once a page is built")).toBeTruthy()
   })
 })
 
