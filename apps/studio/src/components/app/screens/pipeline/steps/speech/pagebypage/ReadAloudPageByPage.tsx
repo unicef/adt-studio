@@ -154,7 +154,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
   )
   const needOf = useCallback((row: SpeechRow) => (row.state === "muted" ? null : clipNeedOf(outputsOf(row.id), !!row.audio)), [outputsOf])
 
-  const textReason = useReasonWords({ changed: t`Text changed`, missing: t`No audio` })
+  const textReason = useReasonWords({ missing: t`No audio` })
   const timingReason = useReasonWords({ changed: t`Timing out of sync`, missing: t`No word timing` })
   const reasonWords = ({ reason, part, output }: ClipNeed, failed: boolean) =>
     failed && reason === "missing" ? t`Couldn't make audio` : part === "audio" && reason === "edit" && output?.manual ? t`Check your recording` : (part === "timing" ? timingReason : textReason)(reason)

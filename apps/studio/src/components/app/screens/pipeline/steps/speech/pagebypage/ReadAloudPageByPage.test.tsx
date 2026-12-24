@@ -54,7 +54,7 @@ it("counts a clip once, whatever its outputs need, and the list is what Update w
     ["Page 1", "2 clips", ["check: 2 to check"]],
     ["Page 2", "3 clips · 1 skipped", ["failed: 1 failed", "missing: 1 no audio"]],
   ])
-  expect(needs.flatMap((group) => group.items.flatMap((item) => (item.need ? [`${item.key}: ${item.need.mark.words}`] : [])))).toEqual(["pg001_a: Text changed", "pg001_b: Check your edit", "pg002_c: No audio", "pg002_e: Couldn't make audio"])
+  expect(needs.flatMap((group) => group.items.flatMap((item) => (item.need ? [`${item.key}: ${item.need.mark.words}`] : [])))).toEqual(["pg001_a: Out of date", "pg001_b: Check your edit", "pg002_c: No audio", "pg002_e: Couldn't make audio"])
   expect(copy.title).toBe("4 clips need you")
   expect(review.updates).toBe(3)
   expect(review.keeps).toBe(1)

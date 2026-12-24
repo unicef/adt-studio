@@ -74,10 +74,9 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
 
   const baseName = languageName(baseLanguage, i18n.locale)
   // The reason names the language, without its region ("Portuguese changed").
-  const sourceName = languageName(baseLanguage.split("-")[0], i18n.locale)
   const targetName = languageName(language, i18n.locale)
-  const textReason = useReasonWords({ changed: t`${sourceName} changed`, missing: t`Not translated` })
-  const pictureReason = useReasonWords({ changed: t`Picture changed`, missing: t`Not translated` })
+  const textReason = useReasonWords({ missing: t`Not translated` })
+  const pictureReason = useReasonWords({ missing: t`Not translated` })
 
   const rows = useMemo(() => (language ? buildRows(catalog, language, false, easyRead) : []), [catalog, language, easyRead])
   // A picture without a description yet has nothing to translate: it isn't a row here, and Update leaves it to its own step.

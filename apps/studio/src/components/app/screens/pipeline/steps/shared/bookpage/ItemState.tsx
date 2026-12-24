@@ -28,8 +28,11 @@ export function reasonOf(output: OutputStatus | undefined, missing: boolean): Re
   return "source"
 }
 
-/** The words for a reason; `changed` and `missing` are the step's own ("English changed", "Not translated"). */
-export function useReasonWords(own: { changed: string; missing: string }) {
+/**
+ * The words for a reason; `missing` is the step's own ("Not translated"). An output is out of date when its text, the model or
+ * the prompt changed, and the review doesn't say which, so the words don't either.
+ */
+export function useReasonWords(own: { changed?: string; missing: string }) {
   const { t } = useLingui()
   return (reason: ReasonKind): string => {
     switch (reason) {
@@ -40,7 +43,7 @@ export function useReasonWords(own: { changed: string; missing: string }) {
       case "edit":
         return t`Check your edit`
       case "changed":
-        return own.changed
+        return own.changed ?? t`Out of date`
       case "unsure":
         return t`May be out of date`
       case "copies":

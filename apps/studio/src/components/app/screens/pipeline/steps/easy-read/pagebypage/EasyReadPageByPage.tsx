@@ -90,7 +90,7 @@ export function EasyReadPageByPage({
     return { list, blockOf, total: list.reduce((sum, { items }) => sum + items.length, 0), edited: list.reduce((sum, { items }) => sum + items.filter((item) => item.edited).length, 0) }
   }, [edits.blocks, pages, byKey, written])
 
-  const reasonWords = useReasonWords({ changed: t`Original changed`, missing: t`Not written` })
+  const reasonWords = useReasonWords({ missing: t`Not written` })
   const reasonOfItem = (item: EasyReadItem) => reasonOf(byKey.get(outputKey("easy-read", item.id)), item.text.trim() === "")
   const writing = t`Writing…`
   const isFailed = surface.marks.isFailed
