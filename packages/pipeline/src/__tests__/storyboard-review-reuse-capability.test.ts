@@ -21,7 +21,9 @@ it.each([
   { custom: true, outside: true, identity: "fixed-custom-v1", reusable: false, review: true },
   { custom: true, outside: false, identity: undefined, reusable: false, review: false },
   { custom: true, outside: true, identity: "fixed-custom-v1", reusable: false, review: false },
-])("complete review inputs retain rendering but gate currentness: %j", async scenario => {
+  { custom: false, outside: false, identity: undefined, reusable: true, review: true, incomplete: true },
+])("required bytes and process capability independently gate review currentness: %j", async scenario => {
+  const incomplete = "incomplete" in scenario && scenario.incomplete === true
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "reuse-review-capability-")))
   cleanups.push(() => fs.rmSync(root, { recursive: true, force: true }))
   const assets = path.join(root, "assets", "adt")
@@ -49,18 +51,22 @@ it.each([
   const captured = captureStoryboardInputs(path.join(root, "book"), config, { promptsDir: prompts, resolveStyleguide: () => undefined })
   const context = await createReviewApplicationContext({ webAssetsDir: assets, suppliedIdentity: scenario.identity })
   const source = defaultReviewResourceSource(assets)
-  const descriptor = readStoryboardReviewDescriptor(source, REVIEW_READ_BUDGET_CEILING, context)
-  expect(descriptor.complete, JSON.stringify(descriptor.gaps)).toBe(true)
+  const descriptor = readStoryboardReviewDescriptor(source,
+    incomplete ? { ...REVIEW_READ_BUDGET_CEILING, maxBytes: 1 } : REVIEW_READ_BUDGET_CEILING, context)
+  expect(descriptor.complete, JSON.stringify(descriptor.gaps)).toBe(!incomplete)
   expect(descriptor.reviewReuse.reusable).toBe(scenario.reusable)
-  const held = await prepareStoryboardReviewResources(source, descriptor,
+  const prepare = () => prepareStoryboardReviewResources(source, descriptor,
     { contentStagingDir: path.join(root, "book", ".cache", "review"), applicationContext: context })
-  cleanups.push(() => releasePreparedReviewResources(held))
-  expect(await held.resources.buildTailwindCss('<p class="p-[31px]">Text</p>')).toContain("31px")
-  const dependencies = createStoryboardGenerationDependencies(captured, { descriptor, resources: held.resources })
-  expect(dependencies.screenshotRuntime("en").certified).toBe(scenario.reusable)
+  const held = incomplete ? undefined : await prepare()
+  if (held) {
+    cleanups.push(() => releasePreparedReviewResources(held))
+    expect(await held.resources.buildTailwindCss('<p class="p-[31px]">Text</p>')).toContain("31px")
+  } else await expect(prepare()).rejects.toThrow()
+  const dependencies = createStoryboardGenerationDependencies(captured, { descriptor, resources: held?.resources })
+  expect(dependencies.screenshotRuntime("en").certified).toBe(scenario.reusable && !incomplete)
   const result = captureReflowableStoryboardGeneration({ storage, label: "book", pageId: "p1", dependencies,
     credentials: { openai: { apiKey: "fixture-never-sent" } } })
-  const recipeReusable = scenario.reusable || !scenario.review
+  const recipeReusable = (scenario.reusable && !incomplete) || !scenario.review
   expect(result.uncertifiedSectionIds).toEqual(recipeReusable ? [] : ["s1"])
   const rendering = { sections: [{ sectionId: "s1", sectionIndex: 0, sectionType: "text", reasoning: "fixture", html: "<p>Text</p>" }] }
   const accepted = acceptStoryboardGeneration({ recipe: result.recipe, rendering, renderingVersion: 1 })

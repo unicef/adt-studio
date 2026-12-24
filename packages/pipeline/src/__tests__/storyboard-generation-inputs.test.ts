@@ -5,8 +5,9 @@ import { afterEach, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
 import { PageSectioningOutput, type AppConfig } from "@adt/types"
 import { captureStoryboardInputs } from "../storyboard-captured-inputs.js"
-import { captureFixedStoryboardGeneration, captureReflowableStoryboardInputs, createStoryboardGenerationDependencies } from "../storyboard-generation-inputs.js"
+import { captureFixedStoryboardGeneration, captureReflowableStoryboardInputs, captureReflowableStoryboardGeneration, createStoryboardGenerationDependencies } from "../storyboard-generation-inputs.js"
 import { createStoryboardImageWitness } from "../storyboard-image-witness.js"
+import { buildRenderStrategyResolver } from "../web-rendering.js"
 
 const cleanups: Array<() => void> = []
 afterEach(() => { vi.restoreAllMocks(); for (const cleanup of cleanups.splice(0).reverse()) cleanup() })
@@ -29,7 +30,9 @@ function fixture() {
   const config: AppConfig = { role_types: {}, structure_types: {}, default_model: "openai:gpt-4o", default_render_strategy: "llm",
     render_strategies: { llm: { render_type: "llm", config: { prompt: "render", visual_refinement: { enabled: false } } } } }
   const captured = captureStoryboardInputs(path.join(root, "book"), config, { promptsDir: prompts, resolveStyleguide: () => undefined })
-  return { storage, sectioning, options: { storage, label: "book", pageId: "p1", language: "en",
+  const capture = (nextConfig = config) => createStoryboardGenerationDependencies(captureStoryboardInputs(path.join(root, "book"), nextConfig,
+    { promptsDir: prompts, resolveStyleguide: () => undefined }))
+  return { storage, sectioning, root, prompts, config, capture, options: { storage, label: "book", pageId: "p1", language: "en",
     shared: { styleguide: "held guide", bookFonts: [] }, dependencies: createStoryboardGenerationDependencies(captured) } }
 }
 
@@ -48,6 +51,99 @@ it("projects selected owners without shifting indices or acquiring unselected so
   page.mockClear()
   expect(captureReflowableStoryboardInputs({ ...options, sectionIds: [] }).input.pageImageBase64).toBe("")
   expect(page).not.toHaveBeenCalled()
+})
+
+it("prompt evidence stays held and static while dynamic dependencies remain uncertified", () => {
+  const { prompts, capture, options } = fixture()
+  const original = options.dependencies.promptDigest("render", "openai:gpt-4o")
+  expect(original.certified).toBe(true)
+  expect(() => options.dependencies.promptDigest("absent", "openai:gpt-4o")).toThrow("not captured")
+  fs.writeFileSync(path.join(prompts, "render.liquid"), '{% chat role: "user" %}Changed{% endchat %}')
+  expect(options.dependencies.promptDigest("render", "openai:gpt-4o")).toEqual(original)
+  expect(capture().promptDigest("render", "openai:gpt-4o").digest).not.toBe(original.digest)
+  fs.writeFileSync(path.join(prompts, "render.liquid"), '{% chat role: "user" %}{% include selected %}{% endchat %}')
+  expect(capture().promptDigest("render", "openai:gpt-4o").certified).toBe(false)
+  expect(() => options.dependencies.screenshotRuntime("en")).toThrow("needs a review descriptor")
+})
+
+it("template recipes need no model credentials and retain captured template bytes", () => {
+  const { root, config, capture, options } = fixture()
+  fs.mkdirSync(path.join(root, "templates"))
+  const file = path.join(root, "templates", "layout.liquid")
+  fs.writeFileSync(file, "<p>Original</p>")
+  const templateConfig: AppConfig = { ...config, render_strategies: { llm: { render_type: "template", config: { template: "layout" } } } }
+  const dependencies = capture(templateConfig)
+  const heldInputs = captureReflowableStoryboardInputs({ ...options, dependencies })
+  const first = captureReflowableStoryboardGeneration({ ...options, dependencies, heldInputs })
+  expect(first.uncertifiedSectionIds).toEqual([])
+  expect(first.recipe.owners).toHaveLength(2)
+  expect(() => dependencies.templateDigest("absent")).toThrow("not captured")
+  fs.writeFileSync(file, "<p>Changed</p>")
+  expect(captureReflowableStoryboardGeneration({ ...options, dependencies, heldInputs }).recipe).toEqual(first.recipe)
+  expect(captureReflowableStoryboardGeneration({ ...options, dependencies: capture(templateConfig), heldInputs }).recipe.signature).not.toBe(first.recipe.signature)
+  fs.writeFileSync(file, "{% include chosen %}")
+  expect(captureReflowableStoryboardGeneration({ ...options, dependencies: capture(templateConfig), heldInputs }).uncertifiedSectionIds).toEqual(["s1", "s2"])
+})
+
+it("missing historical flexible review invalidates only its receipt; an instructed trial must refuse", () => {
+  const { prompts, config, capture, options } = fixture()
+  fs.writeFileSync(path.join(prompts, "visual_review.liquid"), '{% chat role: "user" %}Review{% endchat %}')
+  const reviewConfig: AppConfig = { ...config, render_strategies: { llm: { render_type: "llm", config: {
+    prompt: "render", visual_refinement: { enabled: true, prompt: "visual_review" },
+  } } } }
+  // Resource capability is tested with real contexts in the companion suite;
+  // this fixture isolates selection of the captured one-shot prompt.
+  const dependencies = { ...capture(reviewConfig), resolveRenderConfig: buildRenderStrategyResolver(reviewConfig),
+    screenshotRuntime: () => ({ digest: "a".repeat(64), certified: true }) }
+  expect(dependencies.resolveRenderConfig("text").visualRefinement?.promptName).toBe("visual_review")
+  expect(() => dependencies.promptDigest("visual_review_flexible", "openai:gpt-4o")).toThrow("not captured")
+  const heldInputs = captureReflowableStoryboardInputs(options)
+  const collect = (extra = {}) => captureReflowableStoryboardGeneration({ ...options, dependencies, heldInputs,
+    credentials: { openai: { apiKey: "fixture-never-sent" } }, ...extra })
+  const ordinary = collect()
+  const historical = collect({ freshReviewPrompts: new Map([["s1", "visual_review_flexible"]]) })
+  expect(historical.recipe).toEqual(ordinary.recipe)
+  expect(() => collect({ instructedSectionIds: ["s1"] })).toThrow("not captured")
+  fs.writeFileSync(path.join(prompts, "visual_review_flexible.liquid"), '{% chat role: "user" %}Flexible{% endchat %}')
+  const fresh = collect({ dependencies: { ...capture(reviewConfig), resolveRenderConfig: dependencies.resolveRenderConfig,
+    screenshotRuntime: dependencies.screenshotRuntime }, instructedSectionIds: ["s1"] })
+  expect(fresh.recipe.owners[0].freshReviewPrompt?.name).toBe("visual_review_flexible")
+  expect(fresh.recipe.owners[1].freshReviewPrompt).toBeUndefined()
+  expect(fresh.recipe.signature).toBe(ordinary.recipe.signature)
+})
+
+it("collector binds effective reasoning effort and preserves explicit call-level precedence", () => {
+  const { config, capture, options } = fixture()
+  const heldInputs = captureReflowableStoryboardInputs(options)
+  const collect = (defaultEffort: "low" | "high", requestEffort?: "low" | "high") => {
+    const next: AppConfig = { ...config, default_model: "openai:o3", default_reasoning_effort: defaultEffort,
+      render_strategies: { llm: { render_type: "llm", config: { prompt: "render", reasoning_effort: requestEffort } } } }
+    return captureReflowableStoryboardGeneration({ ...options, dependencies: capture(next), heldInputs,
+      credentials: { openai: { apiKey: "fixture-never-sent" } } }).recipe
+  }
+  const low = collect("low"), high = collect("high")
+  expect(low.owners).toHaveLength(2)
+  expect(high.owners.map(o => o.signature)).not.toEqual(low.owners.map(o => o.signature))
+  expect(collect("high", "low")).toEqual(low)
+  expect(collect("low", "high")).toEqual(high)
+  expect(() => captureReflowableStoryboardGeneration({ ...options, heldInputs })).toThrow()
+})
+
+it("ordering activities omit the answer request while other activities bind it", () => {
+  const { config, prompts, capture, options } = fixture()
+  fs.writeFileSync(path.join(prompts, "answers.liquid"), '{% chat role: "user" %}Answers{% endchat %}')
+  const activityConfig: AppConfig = { ...config, render_strategies: { llm: { render_type: "activity", config: { prompt: "render", answer_prompt: "answers" } } } }
+  const dependencies = capture(activityConfig), held = captureReflowableStoryboardInputs(options)
+  const prompt = vi.spyOn(dependencies, "promptDigest")
+  const run = (sectionType: string) => captureReflowableStoryboardGeneration({ ...options, dependencies,
+    heldInputs: { ...held, input: { ...held.input, sectioning: PageSectioningOutput.parse({ ...held.input.sectioning,
+      sections: [{ ...held.input.sectioning.sections[0], sectionType }] }) } },
+    credentials: { openai: { apiKey: "fixture-never-sent" } } })
+  expect(run("activity_multiple_choice").recipe.owners).toHaveLength(1)
+  expect(prompt.mock.calls).toContainEqual(["answers", "openai:gpt-4o"])
+  prompt.mockClear()
+  expect(run("activity_ordering").recipe.owners).toHaveLength(1)
+  expect(prompt.mock.calls).toEqual([["render", "openai:gpt-4o"]])
 })
 
 it("reuses prepared input bytes and shared context without reopening book inputs", () => {
