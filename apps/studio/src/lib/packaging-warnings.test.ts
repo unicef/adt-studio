@@ -135,3 +135,11 @@ it("shows unreadable EPUB pages through both completion channels without hiding 
   expect(mixed).toContain("no verified section owner")
   expect(mixed).toContain("23 page(s) may not open")
 })
+
+it("names pages by number when it is given their names", () => {
+  const numbers: Record<string, string> = { pg002: "31", pg003: "32" }
+  const message = describePackagingWarnings([orphan, { kind: "missing-storyboard", pageId: "pg003" }] as never, i18n, (id) => numbers[id])!
+  expect(message).toContain("31")
+  expect(message).toContain("32")
+  expect(message).not.toMatch(/pg00/)
+})
