@@ -10144,6 +10144,9 @@ msgstr "Faqet {start}–{end} nga {numPages}"
 msgid "Pages edited manually"
 msgstr "Faqe të redaktuara manualisht"
 
+msgid "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+msgstr "Faqet e redaktuara manualisht dhe ato të krijuara para se të gjurmoheshin ndryshimet ruhen, përveç nëse zgjidhni t’i rigjeneroni."
+
 msgid "Pages edited manually: {pageNumbers}"
 msgstr "Faqe të redaktuara manualisht: {pageNumbers}"
 

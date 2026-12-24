@@ -406,6 +406,7 @@ export interface StageRunProviderCredentials {
 }
 
 export interface RunStagesOptions {
+  storyboardConsent?: import("@adt/types").StoryboardConsent
   replaceManual?: boolean
   protectedReplacements?: import("@adt/types").AuthoredReplacement[]
   outputScope?: OutputRunScope
@@ -2326,8 +2327,11 @@ export const api = {
       { method: "POST" },
     ),
 
-  getStepStatus: (label: string, signal?: AbortSignal) =>
+  prepareStoryboardContext: (label: string, intent: import("@adt/types").StoryboardContextPreparationIntent, signal?: AbortSignal) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ intent }), signal }),
+
+  getStepStatus: (label: string, signal?: AbortSignal, storyboardProtection = false) =>
     request<{
+      storyboardProtection?: import("@adt/types").StoryboardProtectionSnapshot
       sourceUpdateStages: string[]
       stages: Record<string, string>
       steps: Record<string, string>
@@ -2345,7 +2349,7 @@ export const api = {
       extractRerun?: import("@adt/types").ExtractRerunStatus
       /** What a replace would discard; null unless `replace` is offered. */
       extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
-    }>(`/books/${label}/step-status`, { signal }),
+    }>(`/books/${label}/step-status${storyboardProtection ? "?storyboardProtection=true" : ""}`, { signal }),
 
   getTTS: (label: string) =>
     request<TTSResponse>(`/books/${label}/tts`),

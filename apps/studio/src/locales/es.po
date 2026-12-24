@@ -10142,6 +10142,9 @@ msgstr "Páginas {start}–{end} de {numPages}"
 msgid "Pages edited manually"
 msgstr "Páginas editadas manualmente"
 
+msgid "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+msgstr "Las páginas editadas manualmente y las creadas antes de que se registraran las ediciones se conservan, salvo que elijas regenerarlas."
+
 msgid "Pages edited manually: {pageNumbers}"
 msgstr "Páginas editadas manualmente: {pageNumbers}"
 

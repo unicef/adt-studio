@@ -10142,6 +10142,9 @@ msgstr "Páginas {start}–{end} de {numPages}"
 msgid "Pages edited manually"
 msgstr "Páginas editadas manualmente"
 
+msgid "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+msgstr "As páginas editadas manualmente e as criadas antes do rastreamento de edições são mantidas, a menos que você escolha regenerá-las."
+
 msgid "Pages edited manually: {pageNumbers}"
 msgstr "Páginas editadas manualmente: {pageNumbers}"
 
@@ -15288,7 +15291,7 @@ msgid "Translation uses the AI"
 msgstr "A tradução usa a IA"
 
 msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
-msgstr "As traduções, a Leitura Fácil e o áudio do texto das páginas precisarão ser gerados novamente. As legendas das imagens serão mantidas."
+msgstr "As traduções, a Leitura Fácil e o áudio do texto das páginas precisarão ser gerados novamente. O texto alternativo das imagens será mantido."
 
 msgid "Transparent"
 msgstr "Transparente"
