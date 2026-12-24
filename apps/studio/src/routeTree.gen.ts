@@ -16,7 +16,6 @@ import { Route as AppIndexRouteImport } from "./routes/_app.index"
 import { Route as PromptsSettingsRouteImport } from "./routes/prompts.settings"
 import { Route as DevPublishLoadersRouteImport } from "./routes/dev.publish-loaders"
 import { Route as BooksNewRouteImport } from "./routes/books.new"
-import { Route as BooksImportRouteImport } from "./routes/books.import"
 import { Route as BooksLabelRouteImport } from "./routes/books.$label"
 import { Route as AppSettingsRouteImport } from "./routes/_app.settings"
 import { Route as AppLibraryRouteImport } from "./routes/_app.library"
@@ -34,6 +33,7 @@ import { Route as AppSettingsModelsRouteImport } from "./routes/_app.settings.mo
 import { Route as AppSettingsLanguageRouteImport } from "./routes/_app.settings.language"
 import { Route as AppSettingsAboutRouteImport } from "./routes/_app.settings.about"
 import { Route as AppPipelineLabelRouteImport } from "./routes/_app.pipeline.$label"
+import { Route as AppBooksImportRouteImport } from "./routes/_app.books.import"
 import { Route as BooksLabelStepIndexRouteImport } from "./routes/books.$label.$step.index"
 import { Route as AppPipelineLabelIndexRouteImport } from "./routes/_app.pipeline.$label.index"
 import { Route as BooksLabelStepSettingsRouteImport } from "./routes/books.$label.$step.settings"
@@ -84,11 +84,6 @@ const DevPublishLoadersRoute = DevPublishLoadersRouteImport.update({
 const BooksNewRoute = BooksNewRouteImport.update({
   id: "/books/new",
   path: "/books/new",
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BooksImportRoute = BooksImportRouteImport.update({
-  id: "/books/import",
-  path: "/books/import",
   getParentRoute: () => rootRouteImport,
 } as any)
 const BooksLabelRoute = BooksLabelRouteImport.update({
@@ -175,6 +170,11 @@ const AppSettingsAboutRoute = AppSettingsAboutRouteImport.update({
 const AppPipelineLabelRoute = AppPipelineLabelRouteImport.update({
   id: "/pipeline/$label",
   path: "/pipeline/$label",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBooksImportRoute = AppBooksImportRouteImport.update({
+  id: "/books/import",
+  path: "/books/import",
   getParentRoute: () => AppRoute,
 } as any)
 const BooksLabelStepIndexRoute = BooksLabelStepIndexRouteImport.update({
@@ -279,10 +279,10 @@ export interface FileRoutesByFullPath {
   "/library": typeof AppLibraryRoute
   "/settings": typeof AppSettingsRouteWithChildren
   "/books/$label": typeof BooksLabelRouteWithChildren
-  "/books/import": typeof BooksImportRoute
   "/books/new": typeof BooksNewRoute
   "/dev/publish-loaders": typeof DevPublishLoadersRoute
   "/prompts/settings": typeof PromptsSettingsRoute
+  "/books/import": typeof AppBooksImportRoute
   "/pipeline/$label": typeof AppPipelineLabelRouteWithChildren
   "/settings/about": typeof AppSettingsAboutRoute
   "/settings/language": typeof AppSettingsLanguageRoute
@@ -319,11 +319,11 @@ export interface FileRoutesByTo {
   "/onboarding": typeof OnboardingRoute
   "/handoffs": typeof AppHandoffsRoute
   "/library": typeof AppLibraryRoute
-  "/books/import": typeof BooksImportRoute
   "/books/new": typeof BooksNewRoute
   "/dev/publish-loaders": typeof DevPublishLoadersRoute
   "/prompts/settings": typeof PromptsSettingsRoute
   "/": typeof AppIndexRoute
+  "/books/import": typeof AppBooksImportRoute
   "/settings/about": typeof AppSettingsAboutRoute
   "/settings/language": typeof AppSettingsLanguageRoute
   "/settings/models": typeof AppSettingsModelsRoute
@@ -359,11 +359,11 @@ export interface FileRoutesById {
   "/_app/library": typeof AppLibraryRoute
   "/_app/settings": typeof AppSettingsRouteWithChildren
   "/books/$label": typeof BooksLabelRouteWithChildren
-  "/books/import": typeof BooksImportRoute
   "/books/new": typeof BooksNewRoute
   "/dev/publish-loaders": typeof DevPublishLoadersRoute
   "/prompts/settings": typeof PromptsSettingsRoute
   "/_app/": typeof AppIndexRoute
+  "/_app/books/import": typeof AppBooksImportRoute
   "/_app/pipeline/$label": typeof AppPipelineLabelRouteWithChildren
   "/_app/settings/about": typeof AppSettingsAboutRoute
   "/_app/settings/language": typeof AppSettingsLanguageRoute
@@ -405,10 +405,10 @@ export interface FileRouteTypes {
     | "/library"
     | "/settings"
     | "/books/$label"
-    | "/books/import"
     | "/books/new"
     | "/dev/publish-loaders"
     | "/prompts/settings"
+    | "/books/import"
     | "/pipeline/$label"
     | "/settings/about"
     | "/settings/language"
@@ -445,11 +445,11 @@ export interface FileRouteTypes {
     | "/onboarding"
     | "/handoffs"
     | "/library"
-    | "/books/import"
     | "/books/new"
     | "/dev/publish-loaders"
     | "/prompts/settings"
     | "/"
+    | "/books/import"
     | "/settings/about"
     | "/settings/language"
     | "/settings/models"
@@ -484,11 +484,11 @@ export interface FileRouteTypes {
     | "/_app/library"
     | "/_app/settings"
     | "/books/$label"
-    | "/books/import"
     | "/books/new"
     | "/dev/publish-loaders"
     | "/prompts/settings"
     | "/_app/"
+    | "/_app/books/import"
     | "/_app/pipeline/$label"
     | "/_app/settings/about"
     | "/_app/settings/language"
@@ -526,7 +526,6 @@ export interface RootRouteChildren {
   LabRoute: typeof LabRoute
   OnboardingRoute: typeof OnboardingRoute
   BooksLabelRoute: typeof BooksLabelRouteWithChildren
-  BooksImportRoute: typeof BooksImportRoute
   BooksNewRoute: typeof BooksNewRoute
   DevPublishLoadersRoute: typeof DevPublishLoadersRoute
   PromptsSettingsRoute: typeof PromptsSettingsRoute
@@ -581,13 +580,6 @@ declare module "@tanstack/react-router" {
       path: "/books/new"
       fullPath: "/books/new"
       preLoaderRoute: typeof BooksNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    "/books/import": {
-      id: "/books/import"
-      path: "/books/import"
-      fullPath: "/books/import"
-      preLoaderRoute: typeof BooksImportRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/books/$label": {
@@ -707,6 +699,13 @@ declare module "@tanstack/react-router" {
       path: "/pipeline/$label"
       fullPath: "/pipeline/$label"
       preLoaderRoute: typeof AppPipelineLabelRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/books/import": {
+      id: "/_app/books/import"
+      path: "/books/import"
+      fullPath: "/books/import"
+      preLoaderRoute: typeof AppBooksImportRouteImport
       parentRoute: typeof AppRoute
     }
     "/books/$label/$step/": {
@@ -936,6 +935,7 @@ interface AppRouteChildren {
   AppLibraryRoute: typeof AppLibraryRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
+  AppBooksImportRoute: typeof AppBooksImportRoute
   AppPipelineLabelRoute: typeof AppPipelineLabelRouteWithChildren
 }
 
@@ -944,6 +944,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLibraryRoute: AppLibraryRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
+  AppBooksImportRoute: AppBooksImportRoute,
   AppPipelineLabelRoute: AppPipelineLabelRouteWithChildren,
 }
 
@@ -986,7 +987,6 @@ const rootRouteChildren: RootRouteChildren = {
   LabRoute: LabRoute,
   OnboardingRoute: OnboardingRoute,
   BooksLabelRoute: BooksLabelRouteWithChildren,
-  BooksImportRoute: BooksImportRoute,
   BooksNewRoute: BooksNewRoute,
   DevPublishLoadersRoute: DevPublishLoadersRoute,
   PromptsSettingsRoute: PromptsSettingsRoute,

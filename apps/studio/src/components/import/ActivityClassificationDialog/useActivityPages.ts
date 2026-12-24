@@ -3,7 +3,7 @@ import { activityReviewKind, hasDecision, type ActivityReview } from "./activity
 
 /** Outlines every control a learner can use, so the preview shows what made
  * ADT Studio ask. Added to the sanitized preview, which runs no scripts. */
-const CONTROL_OUTLINE = "<style>input:not([type=hidden]),button,select,textarea,[draggable=true]{outline:2px solid #d97706!important;outline-offset:3px;border-radius:3px}</style>"
+const CONTROL_OUTLINE = "<style>input:not([type=hidden]),button,select,textarea,[draggable=true]{outline:2px solid #7c3aed!important;outline-offset:3px;border-radius:4px}</style>"
 
 export function withControlsOutlined(html: string): string {
   return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${CONTROL_OUTLINE}</head>`) : CONTROL_OUTLINE + html

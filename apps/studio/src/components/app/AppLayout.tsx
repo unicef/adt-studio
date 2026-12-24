@@ -29,7 +29,7 @@ export function AppLayout() {
     select: (state) => state.matches[state.matches.length - 1]?.pathname ?? state.location.pathname,
   })
   const isFullBleed = isFullBleedAppView(pathname)
-  usePageTitle(t`ADT Studio`)
+  usePageTitle(pathname.startsWith("/books/import") ? t`Import` : t`ADT Studio`)
   const { books, locale } = useAppBooks()
   const deleteMutation = useDeleteBook()
 

@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 import type { AnyImportPreview, AdtBundleImportPreview } from "@/api/client"
 import { isAdtBundleImportPreview, isPartImportPreview } from "@/api/client"
+import { STAGE_LABEL_MESSAGES } from "@/components/pipeline/pipeline-i18n"
 import type { FriendlyError } from "@/hooks/use-archive-error"
 import { activityReviewKind } from "@/components/import/ActivityClassificationDialog/activity-labels"
 import { FEATURES, featureStatus } from "./helpers"
@@ -270,9 +271,10 @@ export function useReviewModel(
     )))
     const outputs = adt.outputLanguages?.length ?? 0
     const source = languageName(adt.sourceLanguage, locale)
+    const speech = i18n._(STAGE_LABEL_MESSAGES.speech)
     const changes: Record<AdtBundleImportPreview["exportComparisonStatus"], { status: Status; value: string; state: CheckState }> = {
       unchanged: { status: { tone: "green", icon: ShieldCheck, title: t`Unchanged since it was exported`, text: t`ADT Studio compared every page with the fingerprints saved at export.` }, value: t`None`, state: "ok" },
-      changed: { status: { tone: "amber", icon: AlertCircle, title: t`Changed since it was exported`, text: t`Some pages differ from the export. They become the working source, so check generated features such as Speech after import.` }, value: t`Some pages`, state: "warn" },
+      changed: { status: { tone: "amber", icon: AlertCircle, title: t`Changed since it was exported`, text: t`Some pages differ from the export. They become the working source, so check generated features such as ${speech} after import.` }, value: t`Some pages`, state: "warn" },
       unavailable: { status: { tone: "amber", icon: AlertCircle, title: t`This export has no fingerprints`, text: t`ADT Studio can’t tell whether its pages changed. They become the working source, so check generated features after import.` }, value: t`Can’t tell`, state: "warn" },
     }
     const change = changes[adt.exportComparisonStatus]
