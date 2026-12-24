@@ -1287,6 +1287,38 @@ describe("assessSource: signal-fed and document rules", () => {
       .toEqual([{ kind: "page-geometry", reason: "no-signals", pageIds: ["pg002", "pg003"] }])
   })
 
+  it("AC-7: a page without a size keeps its rotation and page-box evidence", () => {
+    const sizeless = (n: number, overrides: Partial<SourcePageSignals> = {}) =>
+      page(n, { pageWidth: 0, pageHeight: 0, signals: signals(overrides) })
+    const unmeasured = (...pageIds: string[]) => [{ kind: "page-geometry", reason: "no-signals", pageIds }]
+    const incomplete = (result: SourceAssessment) => result.summary.incomplete.filter((entry) => entry.kind === "page-geometry")
+
+    // Among sized pages: the rotation is reported, the size is not.
+    const some = assessSource(input([page(1), page(2), sizeless(3, { rotate: 90 })]))
+    expect(finding(some, "page-geometry")).toMatchObject({
+      severity: "warning", pageIds: ["pg003"],
+      params: { size: 0, rotated: 1, boxes: 0, width: PAGE_WIDTH, height: PAGE_HEIGHT },
+    })
+    expect(incomplete(some)).toEqual(unmeasured("pg003"))
+
+    // No page has a size: there is no usual size to name, and the rest is still reported.
+    const rotated = assessSource(input([sizeless(1), sizeless(2, { rotate: 90 }), sizeless(3, { trimBoxDiffers: true })]))
+    expect(finding(rotated, "page-geometry")).toEqual({
+      id: "page-geometry", kind: "page-geometry", severity: "warning", pageIds: ["pg002"],
+      params: { size: 0, rotated: 1, boxes: 1 },
+      evidence: [{ pageId: "pg002" }],
+      recommendation: { type: "action", action: "normalise-pages" },
+    })
+    expect(incomplete(rotated)).toEqual(unmeasured("pg001", "pg002", "pg003"))
+    const boxed = assessSource(input([sizeless(1), sizeless(2, { cropBoxDiffers: true })]))
+    expect(finding(boxed, "page-geometry")).toMatchObject({ severity: "info", pageIds: ["pg002"], params: { size: 0, rotated: 0, boxes: 1 } })
+
+    // No size and nothing else to report: no finding, only the pages not measured.
+    const plain = assessSource(input([sizeless(1), sizeless(2)]))
+    expect(finding(plain, "page-geometry")).toBeUndefined()
+    expect(incomplete(plain)).toEqual(unmeasured("pg001", "pg002"))
+  })
+
   it("AC-9: counts image decode failures without aborting extraction", () => {
     const failed = (overrides: Partial<SourcePageSignals>) =>
       finding(assessSource(input([page(1), page(2, { signals: signals(overrides) })])), "image-decode-failed")
