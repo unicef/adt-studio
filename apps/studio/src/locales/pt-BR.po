@@ -5639,6 +5639,9 @@ msgstr "Commit de build"
 msgid "Build glossary"
 msgstr "Criar glossário"
 
+msgid "Build it again from its sections"
+msgstr "Refazer a partir das seções dela"
+
 msgid "Build one set of variants on the shared step parts, apply everywhere."
 msgstr "Criar um único conjunto de variantes nas partes compartilhadas das etapas e aplicar em todo lugar."
 
@@ -10001,6 +10004,9 @@ msgstr "para"
 msgid "For {0}, we recommend {1}."
 msgstr "Para {0}, recomendamos {1}."
 
+msgid "For example: put the picture beside the text"
+msgstr "Por exemplo: coloque a imagem ao lado do texto"
+
 msgid "For this book only. Applies the next time the preview is built."
 msgstr "Somente para este livro. Vale na próxima vez que a pré-visualização for gerada."
 
@@ -11521,6 +11527,9 @@ msgstr "Instrução a usar"
 msgid "Instructions"
 msgstr "Instruções"
 
+msgid "Instructions for the AI (optional)"
+msgstr "Instruções para a IA (opcional)"
+
 msgid "Intact"
 msgstr "Intacta"
 
@@ -11650,6 +11659,9 @@ msgstr "Tem uma atividade interativa."
 
 msgid "It has no text layer, so its text was read from the page picture. That works, but a digital PDF (one you can select text in) gives better summaries and translations."
 msgstr "Não tem camada de texto, então o texto foi lido a partir da imagem da página. Funciona, mas um PDF digital (em que você consegue selecionar o texto) gera resumos e traduções melhores."
+
+msgid "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
+msgstr "Ela é refeita a partir das seções dela e substitui as mudanças feitas à mão na página. A versão atual continua na lista de versões."
 
 msgid "It is left out of the book."
 msgstr "Fica de fora do livro."
@@ -13378,9 +13390,6 @@ msgstr "Espelhar layout"
 
 msgid "Mirror layout from another section"
 msgstr "Espelhar layout de outra seção"
-
-msgid "Mirror layout from…"
-msgstr "Espelhar o layout de…"
 
 msgid "Mirroring layout..."
 msgstr "Espelhando layout..."
@@ -18764,6 +18773,9 @@ msgstr "Reconstruir a partir da página"
 msgid "Rebuild page"
 msgstr "Refazer página"
 
+msgid "Rebuild page {pageNumber}?"
+msgstr "Refazer a página {pageNumber}?"
+
 msgid "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 msgstr "Reconstruir as {count} páginas desatualizadas e deixar o resto do storyboard como está"
 
@@ -18772,6 +18784,9 @@ msgstr "Reconstruir a prévia com suas últimas alterações"
 
 msgid "Rebuild the steps from the page's current content"
 msgstr "Reconstruir os passos a partir do conteúdo atual da página"
+
+msgid "Rebuild this page…"
+msgstr "Refazer esta página…"
 
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Reconstruir esta atividade passo a passo a partir da página? Todas as edições manuais nos passos, respostas ou feedback serão substituídas."
@@ -24895,6 +24910,9 @@ msgstr "Isso só altera a interface do ADT Studio. Não afeta os idiomas em que 
 msgid "This option has no answer key entry"
 msgstr "Esta opção não tem entrada no gabarito"
 
+msgid "This page"
+msgstr "Esta página"
+
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "Esta página mudou ou uma execução foi iniciada. Suas edições foram mantidas. Tente novamente."
 
@@ -24909,6 +24927,9 @@ msgstr "Esta página não existe nesta versão."
 
 msgid "This page failed"
 msgstr "Esta página falhou"
+
+msgid "This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "Esta página tem uma atividade personalizada, e refazê-la removeria o script dela. Use o código HTML ou peça a mudança à IA."
 
 msgid "This page has activities you edited, so Undo is not offered for this change."
 msgstr "Esta página tem atividades que você editou, então Desfazer não é oferecido para esta alteração."
@@ -26491,9 +26512,6 @@ msgstr "Ver a página {pageNum} maior"
 
 msgid "View recovery evidence"
 msgstr "Ver evidências de recuperação"
-
-msgid "Views"
-msgstr "Visualizações"
 
 msgid "Visible everywhere, but nothing in it does anything."
 msgstr "Visível em todo lugar, mas nada nele funciona."

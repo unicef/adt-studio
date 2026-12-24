@@ -1,10 +1,11 @@
 import type { ComponentType, ReactNode } from "react"
 import * as Menu from "@radix-ui/react-dropdown-menu"
 import { useLingui } from "@lingui/react/macro"
-import { Check, Code, Copy, Eye, EyeOff, ListTree, MoreHorizontal, Puzzle, Table2 } from "lucide-react"
+import { Check, Code, Eye, EyeOff, MoreHorizontal, Puzzle, RefreshCw } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { useCanvasEditing } from "../editing/CanvasEditing"
+import { MORE_TOOLS_ID } from "./RebuildPageDialog"
 import { useStoryboardTools } from "./StoryboardToolsContext"
 
 interface Tool {
@@ -13,7 +14,6 @@ interface Tool {
   label: string
   detail: string | null
   blocked: string | null
-  pending?: boolean
   pressed?: boolean
   run: () => void
 }
@@ -36,7 +36,6 @@ function useTools() {
     : generating
       ? t`Wait for the activity to finish generating`
       : null
-  const later = t`Not available yet`
 
   const prune: Tool = {
     key: "prune",
@@ -60,7 +59,14 @@ function useTools() {
     pressed: htmlOpen,
     run: () => tools.setHtmlOpen(!htmlOpen),
   }
-  const mirror: Tool = { key: "mirror", icon: Copy, label: t`Mirror layout from…`, detail: null, blocked: later, pending: true, run: () => {} }
+  const rebuild: Tool = {
+    key: "rebuild",
+    icon: RefreshCw,
+    label: t`Rebuild this page…`,
+    detail: t`Build it again from its sections`,
+    blocked: tools.rebuildBlocked,
+    run: tools.openRebuild,
+  }
   const generate: Tool = {
     key: "generate",
     icon: Puzzle,
@@ -71,15 +77,13 @@ function useTools() {
       : busy ?? (editing.dirty || editing.saving ? t`Save or discard your changes first` : null),
     run: tools.openGenerate,
   }
-  const overview: Tool = { key: "overview", icon: Table2, label: t`Overview`, detail: null, blocked: later, pending: true, run: () => {} }
-  const outline: Tool = { key: "outline", icon: ListTree, label: t`Book outline`, detail: null, blocked: later, pending: true, run: () => {} }
 
   return {
     prune,
     groups: [
-      { key: "section", label: t`This section`, tools: [html, mirror] },
+      { key: "section", label: t`This section`, tools: [html] },
+      { key: "page", label: t`This page`, tools: [rebuild] },
       { key: "create", label: t`Create`, tools: [generate] },
-      { key: "views", label: t`Views`, tools: [overview, outline] },
     ],
   }
 }
@@ -99,7 +103,7 @@ function ToolItem({ tool }: { tool: Tool }) {
           <span
             className={cn(
               "text-[11.5px] leading-snug",
-              tool.blocked && !tool.pending ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
+              tool.blocked ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
             )}
           >
             {note}
@@ -140,7 +144,7 @@ export function StoryboardTools() {
       </Tooltip>
       <Menu.Root modal={false}>
         <Menu.Trigger asChild>
-          <button type="button" aria-label={t`More storyboard tools`} title={t`More tools`} className={iconButtonClass}>
+          <button id={MORE_TOOLS_ID} type="button" aria-label={t`More storyboard tools`} title={t`More tools`} className={iconButtonClass}>
             <MoreHorizontal className="size-4" />
           </button>
         </Menu.Trigger>

@@ -10,6 +10,7 @@ import { StoryboardTools } from "./canvas/tools/StoryboardTools"
 import { RightPanel } from "./plugins/RightPanel"
 import { usePanelFit } from "./shared/panelFit"
 import { PageCanvas } from "./canvas/PageCanvas"
+import { UnbuiltPage } from "./canvas/UnbuiltPage"
 import { QuizCanvas } from "./canvas/QuizCanvas"
 import { StoryboardLanding } from "./steps/landing/StoryboardLanding"
 import { useRunHeld } from "./runs/view/useRunHold"
@@ -26,6 +27,7 @@ import { useStoryboardStaleness } from "./runs/useStoryboardStaleness"
 import { StoryboardOutcomeFloat } from "./outcome/StoryboardOutcomeFloat"
 import { useStaleNotice } from "./canvas/stale/useStaleNotice"
 import { usePageRebuild } from "./runs/usePageRebuild"
+import { usePageRetry } from "./runs/usePageRetry"
 import { StoryboardVersionPicker } from "./canvas/StoryboardVersionPicker"
 import type { PipelineState } from "./shared/usePipelineState"
 import {
@@ -160,8 +162,19 @@ export function PipelineWorkspace({
   const editingPageId = empty || activeQuiz ? null : activePage?.pageId ?? null
   const editingEnabled = !!editingPageId
 
-  // The choice stays while a quiz is open (a quiz has no PDF page) and applies again on the next page.
-  const comparing = compareOn && !empty && !activeQuiz && !!activePage
+  const pageRetry = usePageRetry(activePage?.pageId ?? null, pageRebuild, storyboardActivity.isActive)
+  const pageRebuilding = !!activePage && pageRebuild.rebuilding.has(activePage.pageId)
+  // Nothing built and nothing on its way: the page says so, with Resume or Retry.
+  const unbuilt =
+    !!activePage &&
+    !activePage.hasRendering &&
+    !activePage.isDiscarded &&
+    !pageRebuilding &&
+    (pageRetry.skipped || (activePage.sections.length > 0 && !storyboardActivity.isActive))
+
+  // The choice stays while a quiz is open (a quiz has no PDF page) or the page isn't built, and applies again on
+  // the next built page.
+  const comparing = compareOn && !empty && !activeQuiz && !!activePage?.hasRendering
 
   const versionPicker =
     !empty && !activeQuiz && activePage ? (
@@ -206,7 +219,7 @@ export function PipelineWorkspace({
 
   return (
     <CanvasEditingProvider label={label} pageId={editingPageId} enabled={editingEnabled} locked={storyboardActivity.isActive}>
-    <StoryboardToolsProvider label={label} page={editingPageId ? activePage : null} storyboardRunning={storyboardActivity.isActive}>
+    <StoryboardToolsProvider label={label} page={editingPageId ? activePage : null} storyboardRunning={storyboardActivity.isActive} rebuild={pageRebuild}>
     <div {...chrome} className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
       {topChrome}
 
@@ -253,7 +266,7 @@ export function PipelineWorkspace({
         >
           {/* FE01: the outcome floats over the canvas from the moment it is known, whatever the page is doing. */}
           {!showEmptyPanel && (
-            <StoryboardOutcomeFloat label={label} pages={state.pages} page={activeQuiz ? null : activePage} rerun={storyboardRerun} stale={staleNotice} />
+            <StoryboardOutcomeFloat label={label} pages={state.pages} page={activeQuiz ? null : activePage} rerun={storyboardRerun} stale={staleNotice} retry={pageRetry} />
           )}
           {showEmptyPanel ? (
             <CanvasEmptyPanel
@@ -291,7 +304,7 @@ export function PipelineWorkspace({
                       on={comparing}
                       onClose={closeCompare}
                     >
-                    <PageCanvas
+                    {unbuilt ? <UnbuiltPage label={label} page={activePage} retry={pageRetry} /> : <PageCanvas
                       compare={comparing}
                       label={label}
                       page={activePage}
@@ -299,9 +312,9 @@ export function PipelineWorkspace({
                       zoom={zoom}
                       onZoomChange={setZoom}
                       sectioning={sectioningRun}
-                      storyboardRunning={storyboardActivity.isActive}
+                      storyboardRunning={storyboardActivity.isActive || pageRebuilding}
                       onOpenSectioning={() => onOpenStep("sectioning")}
-                    />
+                    />}
                     </CompareCanvas>
                   )
                 )}
@@ -322,7 +335,7 @@ export function PipelineWorkspace({
                       <>
                         <StoryboardTools />
                         {versionPicker}
-                        <CompareToggle on={compareOn} onChange={setCompareOn} />
+                        <CompareToggle on={comparing} built={!!activePage?.hasRendering} onChange={setCompareOn} />
                       </>
                     )
                   }

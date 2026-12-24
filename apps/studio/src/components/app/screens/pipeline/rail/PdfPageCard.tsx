@@ -21,7 +21,7 @@ export interface PdfPageCardProps {
   cardRef: React.RefObject<HTMLDivElement | null>
 }
 
-/** The PDF page a Storyboard page was built from, beside the rail (board card 2). It never takes the focus. */
+/** The PDF page of a Storyboard page, beside the rail (board card 2). It never takes the focus. */
 export function PdfPageCard({ label, page, row, railRight, leaving, onPointerEnter, onPointerLeave, cardRef }: PdfPageCardProps) {
   const { t } = useLingui()
   const viewport = { width: window.innerWidth, height: window.innerHeight }
@@ -33,7 +33,7 @@ export function PdfPageCard({ label, page, row, railRight, leaving, onPointerEnt
   const node = useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
     if (node.current) setHeight(node.current.offsetHeight)
-  }, [page.pageId, size.pictureHeight])
+  }, [page.pageId, page.hasRendering, page.isDiscarded, size.pictureHeight])
   const { top, left, tail } = pdfCardPlace({ row, railRight, width: size.width, height, viewport })
 
   return createPortal(
@@ -55,16 +55,22 @@ export function PdfPageCard({ label, page, row, railRight, leaving, onPointerEnt
     >
       <span aria-hidden className="absolute -left-[5px] size-2.5 -translate-y-1/2 rotate-45 border-b border-l bg-card" style={{ top: tail }} />
       <p className="text-[13px] font-semibold text-foreground">{last ? t`PDF pages ${first}–${last}` : t`PDF page ${first}`}</p>
-      <p className="pb-2 text-[12px] text-muted-foreground">
-        <Trans>The PDF page this was built from</Trans>
-      </p>
+      {page.hasRendering && !page.isDiscarded ? (
+        <p className="pb-2 text-[12px] text-muted-foreground">
+          <Trans>The PDF page this was built from</Trans>
+        </p>
+      ) : (
+        <span className="h-2" />
+      )}
       <div className="relative overflow-hidden rounded-lg border bg-white" style={{ height: size.pictureHeight }}>
         <KeptImage key={`low-${page.pageId}`} src={lowResThumbnail(label, page.pageId)} alt="" className="absolute inset-0 size-full object-contain" />
         <KeptImage key={page.pageId} src={pageViewThumbnailUrl(label, page.pageId)} alt="" className="absolute inset-0 size-full object-contain" />
       </div>
-      <p className="pt-2 text-[12px] text-muted-foreground">
-        <Trans>“Compare with PDF” keeps it open beside the page</Trans>
-      </p>
+      {page.hasRendering && (
+        <p className="pt-2 text-[12px] text-muted-foreground">
+          <Trans>“Compare with PDF” keeps it open beside the page</Trans>
+        </p>
+      )}
     </div>,
     document.body,
   )

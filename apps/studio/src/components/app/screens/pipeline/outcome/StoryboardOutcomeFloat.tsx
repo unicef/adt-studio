@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
-import { ArrowRight, RefreshCw, RotateCcw } from "lucide-react"
+import { ArrowRight, Play, RefreshCw, RotateCcw, SkipForward } from "lucide-react"
 import { STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { StaleNotice } from "@/components/app/screens/pipeline/canvas/stale/useStaleNotice"
+import type { PageRetry } from "@/components/app/screens/pipeline/runs/usePageRetry"
 import type { StageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import { OutcomeNotice } from "./OutcomeNotice"
 import { useStageOutcome } from "./useStageOutcome"
@@ -22,12 +23,14 @@ export function StoryboardOutcomeFloat({
   page,
   rerun,
   stale,
+  retry,
 }: {
   label: string
   pages: readonly PipelinePage[]
   page: PipelinePage | null
   rerun: StageRerun
   stale: StaleNotice
+  retry: PageRetry
 }) {
   const { t } = useLingui()
   const { outcome: found, others } = useStageOutcome({
@@ -52,9 +55,24 @@ export function StoryboardOutcomeFloat({
     outcome = {
       ...failure,
       title: t`Page ${page.pageNumber} wasn't built`,
-      body: t`You are looking at its last version. Try it again, or try all ${n}.`,
+      body: page.hasRendering ? t`You are looking at its last version. Try it again, or try all ${n}.` : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`,
       action: { label: t`Try this page`, icon: RotateCcw, onClick: () => rebuild.rebuild([pageId]), disabled: !rebuild.canRebuild, disabledReason: rebuild.disabledReason ?? undefined },
       extras: n > 1 ? [{ key: "all", label: t`Try all ${n}`, icon: RotateCcw, onClick: () => rebuild.rebuild(failure.pages.map((failed) => failed.pageId)) }] : [],
+    }
+  } else if (page?.hasRendering && !page.isDiscarded && retry.skipped) {
+    outcome = {
+      slug: "storyboard",
+      kind: "partial",
+      tone: "attention",
+      icon: SkipForward,
+      title: t`Page skipped`,
+      body: t`This page was skipped in its last run. Its previous rendering is kept until it renders again.`,
+      action: { label: retry.label, icon: retry.resuming ? Play : RotateCcw, onClick: retry.run, disabled: !!retry.disabledReason, disabledReason: retry.disabledReason ?? undefined },
+      extras: [],
+      details: null,
+      pages: [],
+      items: 0,
+      fresh: false,
     }
   } else if (failure) {
     const first = failure.pages[0]
@@ -114,7 +132,9 @@ export function StoryboardOutcomeFloat({
         ? t`${plural(n, { one: "# not built", other: "# not built" })}`
         : outcome.kind === "warning"
           ? outcome.title
-          : t`Not built`
+          : outcome.kind === "partial"
+            ? outcome.title
+            : t`Not built`
   return (
     <div ref={floatRef} className="pointer-events-none absolute inset-x-0 top-14 z-20 flex justify-center px-[22px] *:pointer-events-auto">
       {folded ? (

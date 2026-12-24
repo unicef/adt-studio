@@ -5639,6 +5639,9 @@ msgstr "Build commit"
 msgid "Build glossary"
 msgstr "Build glossary"
 
+msgid "Build it again from its sections"
+msgstr "Build it again from its sections"
+
 msgid "Build one set of variants on the shared step parts, apply everywhere."
 msgstr "Build one set of variants on the shared step parts, apply everywhere."
 
@@ -10001,6 +10004,9 @@ msgstr "for"
 msgid "For {0}, we recommend {1}."
 msgstr "For {0}, we recommend {1}."
 
+msgid "For example: put the picture beside the text"
+msgstr "For example: put the picture beside the text"
+
 msgid "For this book only. Applies the next time the preview is built."
 msgstr "For this book only. Applies the next time the preview is built."
 
@@ -11521,6 +11527,9 @@ msgstr "Instruction to use"
 msgid "Instructions"
 msgstr "Instructions"
 
+msgid "Instructions for the AI (optional)"
+msgstr "Instructions for the AI (optional)"
+
 msgid "Intact"
 msgstr "Intact"
 
@@ -11650,6 +11659,9 @@ msgstr "It has an interactive activity."
 
 msgid "It has no text layer, so its text was read from the page picture. That works, but a digital PDF (one you can select text in) gives better summaries and translations."
 msgstr "It has no text layer, so its text was read from the page picture. That works, but a digital PDF (one you can select text in) gives better summaries and translations."
+
+msgid "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
+msgstr "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
 
 msgid "It is left out of the book."
 msgstr "It is left out of the book."
@@ -13378,9 +13390,6 @@ msgstr "Mirror layout"
 
 msgid "Mirror layout from another section"
 msgstr "Mirror layout from another section"
-
-msgid "Mirror layout from…"
-msgstr "Mirror layout from…"
 
 msgid "Mirroring layout..."
 msgstr "Mirroring layout..."
@@ -18764,6 +18773,9 @@ msgstr "Rebuild from page"
 msgid "Rebuild page"
 msgstr "Rebuild page"
 
+msgid "Rebuild page {pageNumber}?"
+msgstr "Rebuild page {pageNumber}?"
+
 msgid "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 msgstr "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 
@@ -18772,6 +18784,9 @@ msgstr "Rebuild the preview with your latest changes"
 
 msgid "Rebuild the steps from the page's current content"
 msgstr "Rebuild the steps from the page's current content"
+
+msgid "Rebuild this page…"
+msgstr "Rebuild this page…"
 
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
@@ -24895,6 +24910,9 @@ msgstr "This only changes ADT Studio's interface. It does not affect the languag
 msgid "This option has no answer key entry"
 msgstr "This option has no answer key entry"
 
+msgid "This page"
+msgstr "This page"
+
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "This page changed or a run started. Your edits were kept. Try again."
 
@@ -24909,6 +24927,9 @@ msgstr "This page doesn't exist in this version."
 
 msgid "This page failed"
 msgstr "This page failed"
+
+msgid "This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
 
 msgid "This page has activities you edited, so Undo is not offered for this change."
 msgstr "This page has activities you edited, so Undo is not offered for this change."
@@ -26491,9 +26512,6 @@ msgstr "View page {pageNum} larger"
 
 msgid "View recovery evidence"
 msgstr "View recovery evidence"
-
-msgid "Views"
-msgstr "Views"
 
 msgid "Visible everywhere, but nothing in it does anything."
 msgstr "Visible everywhere, but nothing in it does anything."

@@ -1,0 +1,38 @@
+import { useLingui } from "@lingui/react/macro"
+import { Play, RotateCcw } from "lucide-react"
+import { EmptyState } from "@/components/app/ui/EmptyState"
+import { Button } from "@/components/ui/button"
+import type { PageRetry } from "@/components/app/screens/pipeline/runs/usePageRetry"
+import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { PageThumb } from "./PageThumb"
+
+/** A page the last run skipped or left without a built version: develop's message, with Resume or Retry. */
+export function UnbuiltPage({ label, page, retry }: { label: string; page: PipelinePage; retry: PageRetry }) {
+  const { t } = useLingui()
+  const ratio = page.pageWidth && page.pageHeight ? page.pageWidth / page.pageHeight : 0.75
+  const Icon = retry.resuming ? Play : RotateCcw
+  return (
+    <div className="flex min-h-0 w-full flex-1 items-center justify-center px-6 pb-24">
+      <EmptyState
+        className="w-[520px]"
+        illustration={
+          <div aria-hidden className="mb-5 flex justify-center opacity-60">
+            <div className="relative h-[186px] max-w-full" style={{ aspectRatio: ratio }}>
+              <PageThumb label={label} pageId={page.pageId} sectionIndex={null} fit="contain" className="absolute inset-0 size-full" />
+            </div>
+          </div>
+        }
+        title={retry.skipped ? t`Page skipped` : t`Page ${page.pageNumber} wasn't built`}
+        description={retry.resuming ? t`This page will not be rendered in this run` : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`}
+      >
+        <div className="flex flex-col items-center gap-2">
+          <Button variant="outline" onClick={retry.run} disabled={!!retry.disabledReason}>
+            <Icon className="size-3.5" />
+            {retry.label}
+          </Button>
+          {retry.disabledReason && <p className="text-[11.5px] text-muted-foreground">{retry.disabledReason}</p>}
+        </div>
+      </EmptyState>
+    </div>
+  )
+}

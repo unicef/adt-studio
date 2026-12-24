@@ -13,7 +13,8 @@ const RE_RENDER_KIND = "re-render"
 const NO_IDS: ReadonlySet<string> = new Set()
 
 export interface PageRebuild {
-  rebuild: (pageIds: string[]) => void
+  /** The instruction guides the AI on a single page; the batch call takes none. */
+  rebuild: (pageIds: string[], instruction?: string) => void
   rebuilding: ReadonlySet<string>
   canRebuild: boolean
   disabledReason: string | null
@@ -75,7 +76,7 @@ export function usePageRebuild(label: string): PageRebuild {
         : null
 
   const rebuild = useCallback(
-    (pageIds: string[]) => {
+    (pageIds: string[], instruction?: string) => {
       const ids = pageIds.filter((id) => !rebuilding.has(id))
       if (ids.length === 0 || disabledReason) return
       if (sim) {
@@ -83,7 +84,7 @@ export function usePageRebuild(label: string): PageRebuild {
         return
       }
       setSubmitting((previous) => new Set([...previous, ...ids]))
-      const request = ids.length === 1 ? api.reRenderPage(label, ids[0], apiKey) : api.reRenderPages(label, ids, apiKey)
+      const request = ids.length === 1 ? api.reRenderPage(label, ids[0], apiKey, undefined, instruction) : api.reRenderPages(label, ids, apiKey)
       request
         .then((response) => {
           const taskId = response.taskId

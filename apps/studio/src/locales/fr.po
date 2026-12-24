@@ -5641,6 +5641,9 @@ msgstr "Commit de compilation"
 msgid "Build glossary"
 msgstr "Créer le glossaire"
 
+msgid "Build it again from its sections"
+msgstr "La reconstruire à partir de ses sections"
+
 msgid "Build one set of variants on the shared step parts, apply everywhere."
 msgstr "Créer un jeu de variantes sur les parties d'étape communes, à appliquer partout."
 
@@ -10003,6 +10006,9 @@ msgstr "pour"
 msgid "For {0}, we recommend {1}."
 msgstr "Pour {0}, nous recommandons {1}."
 
+msgid "For example: put the picture beside the text"
+msgstr "Par exemple : place l’image à côté du texte"
+
 msgid "For this book only. Applies the next time the preview is built."
 msgstr "Pour ce livre uniquement. S'applique à la prochaine création de l'aperçu."
 
@@ -11523,6 +11529,9 @@ msgstr "Instruction à utiliser"
 msgid "Instructions"
 msgstr "Consignes"
 
+msgid "Instructions for the AI (optional)"
+msgstr "Instructions pour l’IA (facultatif)"
+
 msgid "Intact"
 msgstr "Intact"
 
@@ -11652,6 +11661,9 @@ msgstr "La page contient une activité interactive."
 
 msgid "It has no text layer, so its text was read from the page picture. That works, but a digital PDF (one you can select text in) gives better summaries and translations."
 msgstr "Elle n'a pas de couche de texte, son texte a donc été lu à partir de l'image de la page. Cela fonctionne, mais un PDF numérique (dans lequel on peut sélectionner le texte) donne de meilleurs résumés et traductions."
+
+msgid "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
+msgstr "Elle est reconstruite à partir de ses sections et remplace les modifications faites à la main sur la page. La version actuelle reste dans la liste des versions."
 
 msgid "It is left out of the book."
 msgstr "Elle est écartée du livre."
@@ -13380,9 +13392,6 @@ msgstr "Copier la mise en page"
 
 msgid "Mirror layout from another section"
 msgstr "Copier la mise en page d'une autre section"
-
-msgid "Mirror layout from…"
-msgstr "Copier la mise en page de…"
 
 msgid "Mirroring layout..."
 msgstr "Reproduction de la mise en page..."
@@ -18766,6 +18775,9 @@ msgstr "Reconstruire depuis la page"
 msgid "Rebuild page"
 msgstr "Reconstruire la page"
 
+msgid "Rebuild page {pageNumber}?"
+msgstr "Reconstruire la page {pageNumber} ?"
+
 msgid "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 msgstr "Reconstruire les {count} pages obsolètes et laisser le reste du scénarimage tel quel"
 
@@ -18774,6 +18786,9 @@ msgstr "Reconstruire l'aperçu avec vos dernières modifications"
 
 msgid "Rebuild the steps from the page's current content"
 msgstr "Reconstruire les étapes à partir du contenu actuel de la page"
+
+msgid "Rebuild this page…"
+msgstr "Reconstruire cette page…"
 
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Reconstruire cette activité étape par étape à partir de la page ? Toutes les modifications manuelles des étapes, des réponses ou des retours seront remplacées."
@@ -24897,6 +24912,9 @@ msgstr "Cela ne change que l'interface de ADT Studio. Cela n'affecte pas les lan
 msgid "This option has no answer key entry"
 msgstr "Cette option n'a pas d'entrée dans le corrigé"
 
+msgid "This page"
+msgstr "Cette page"
+
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "Cette page a changé ou un traitement a démarré. Vos modifications ont été conservées. Réessayez."
 
@@ -24911,6 +24929,9 @@ msgstr "Cette page n'existe pas dans cette version."
 
 msgid "This page failed"
 msgstr "Cette page a échoué"
+
+msgid "This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "Cette page contient une activité personnalisée, et la reconstruire supprimerait son script. Utilisez la source HTML ou demandez la modification à l’IA."
 
 msgid "This page has activities you edited, so Undo is not offered for this change."
 msgstr "Cette page a des activités que vous avez modifiées, Annuler n'est donc pas proposé pour cette modification."
@@ -26493,9 +26514,6 @@ msgstr "Voir la page {pageNum} en grand"
 
 msgid "View recovery evidence"
 msgstr "Afficher les preuves de récupération"
-
-msgid "Views"
-msgstr "Vues"
 
 msgid "Visible everywhere, but nothing in it does anything."
 msgstr "Visible partout, mais rien dedans ne fonctionne."

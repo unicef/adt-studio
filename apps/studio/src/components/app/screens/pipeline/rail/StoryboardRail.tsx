@@ -2,6 +2,7 @@ import { useCallback, useId, useMemo } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Puzzle } from "lucide-react"
 import type { QuizItem } from "@/api/client"
+import { useBookRun } from "@/hooks/use-book-run"
 import { LAB_ENABLED, useVariant } from "@/components/app/lab/variants"
 import { useCanvasEditing } from "@/components/app/screens/pipeline/canvas/editing/CanvasEditing"
 import { useStageOutcome } from "@/components/app/screens/pipeline/outcome/useStageOutcome"
@@ -83,6 +84,7 @@ export function StoryboardRail({
   const idBase = useId()
   const aspect = usePageAspect(label, pages)
   const { dirty } = useCanvasEditing()
+  const { skippedPageIds } = useBookRun()
   const sim = useSimStates(label, pages)
   const { outcome } = useStageOutcome({ label, slug: "storyboard", pages, hasOutput: true, always: true, silent: true })
   const failedIds = useMemo(() => new Set(outcome?.pages.map((page) => page.pageId) ?? []), [outcome])
@@ -93,7 +95,7 @@ export function StoryboardRail({
     for (const page of pages) {
       let state: RailState | undefined
       if (rebuild.rebuilding.has(page.pageId)) state = "running"
-      else if (buildingState(page, storyboardRunning)) state = buildingState(page, storyboardRunning)
+      else if (buildingState(page, storyboardRunning && !skippedPageIds.has(page.pageId))) state = "running"
       else if (failedIds.has(page.pageId)) state = "failed"
       else if (outdatedPageIds.has(page.pageId)) state = "stale"
       state = sim?.get(page.pageId) ?? state
@@ -121,7 +123,7 @@ export function StoryboardRail({
       }
     }
     return out
-  }, [pages, quizzes, storyboardRunning, rebuild.rebuilding, failedIds, outdatedPageIds, sim, t])
+  }, [pages, quizzes, storyboardRunning, skippedPageIds, rebuild.rebuilding, failedIds, outdatedPageIds, sim, t])
 
   const select = useCallback(
     (key: string) => {

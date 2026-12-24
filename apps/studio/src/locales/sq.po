@@ -5641,6 +5641,9 @@ msgstr "Commit-i i ndërtimit"
 msgid "Build glossary"
 msgstr "Krijo glosarin"
 
+msgid "Build it again from its sections"
+msgstr "Ndërtoje sërish nga seksionet e saj"
+
 msgid "Build one set of variants on the shared step parts, apply everywhere."
 msgstr "Ndërto një set variantesh mbi pjesët e përbashkëta të hapave, apliko kudo."
 
@@ -10003,6 +10006,9 @@ msgstr "për"
 msgid "For {0}, we recommend {1}."
 msgstr "Për {0}, rekomandojmë {1}."
 
+msgid "For example: put the picture beside the text"
+msgstr "Për shembull: vendose figurën pranë tekstit"
+
 msgid "For this book only. Applies the next time the preview is built."
 msgstr "Vetëm për këtë libër. Zbatohet herën tjetër që ndërtohet pamja paraprake."
 
@@ -11523,6 +11529,9 @@ msgstr "Udhëzimi për t'u përdorur"
 msgid "Instructions"
 msgstr "Udhëzimet"
 
+msgid "Instructions for the AI (optional)"
+msgstr "Udhëzime për IA-në (opsionale)"
+
 msgid "Intact"
 msgstr "I paprekur"
 
@@ -11652,6 +11661,9 @@ msgstr "Ka një aktivitet interaktiv."
 
 msgid "It has no text layer, so its text was read from the page picture. That works, but a digital PDF (one you can select text in) gives better summaries and translations."
 msgstr "Nuk ka shtresë teksti, ndaj teksti i saj u lexua nga figura e faqes. Funksionon, por një PDF dixhitale (ku mund të përzgjedhësh tekstin) jep përmbledhje dhe përkthime më të mira."
+
+msgid "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
+msgstr "Ndërtohet sërish nga seksionet e saj dhe zëvendëson ndryshimet e bëra me dorë në faqe. Versioni i tanishëm mbetet në listën e versioneve."
 
 msgid "It is left out of the book."
 msgstr "Lihet jashtë librit."
@@ -13380,9 +13392,6 @@ msgstr "Pasqyro strukturën"
 
 msgid "Mirror layout from another section"
 msgstr "Pasqyro strukturën nga një seksion tjetër"
-
-msgid "Mirror layout from…"
-msgstr "Pasqyro paraqitjen nga…"
 
 msgid "Mirroring layout..."
 msgstr "Duke pasqyruar strukturën..."
@@ -18766,6 +18775,9 @@ msgstr "Rindërto nga faqja"
 msgid "Rebuild page"
 msgstr "Rindërto faqen"
 
+msgid "Rebuild page {pageNumber}?"
+msgstr "Të rindërtohet faqja {pageNumber}?"
+
 msgid "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 msgstr "Rindërto {count} faqet e vjetëruara dhe lëri të tjerat të storyboard siç janë"
 
@@ -18774,6 +18786,9 @@ msgstr "Rindërto pamjen paraprake me ndryshimet e tua të fundit"
 
 msgid "Rebuild the steps from the page's current content"
 msgstr "Rindërto hapat nga përmbajtja aktuale e faqes"
+
+msgid "Rebuild this page…"
+msgstr "Rindërto këtë faqe…"
 
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Të rindërtohet kjo veprimtari hap pas hapi nga faqja? Çdo ndryshim manual te hapat, përgjigjet ose reagimet do të zëvendësohet."
@@ -24897,6 +24912,9 @@ msgstr "Kjo ndryshon vetëm ndërfaqen e ADT Studio. Nuk ndikon në gjuhët në 
 msgid "This option has no answer key entry"
 msgstr "Ky opsion nuk ka hyrje në çelësin e përgjigjeve"
 
+msgid "This page"
+msgstr "Kjo faqe"
+
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "Kjo faqe ndryshoi ose filloi një ekzekutim. Ndryshimet tuaja u ruajtën. Provoni përsëri."
 
@@ -24911,6 +24929,9 @@ msgstr "Kjo faqe nuk ekziston në këtë version."
 
 msgid "This page failed"
 msgstr "Kjo faqe dështoi"
+
+msgid "This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "Kjo faqe ka një aktivitet të personalizuar dhe rindërtimi do ta hiqte skriptin e tij. Përdor burimin HTML ose kërkoja ndryshimin IA-së."
 
 msgid "This page has activities you edited, so Undo is not offered for this change."
 msgstr "Kjo faqe ka aktivitete që redaktove, ndaj Zhbëj nuk ofrohet për këtë ndryshim."
@@ -26493,9 +26514,6 @@ msgstr "Shiko faqen {pageNum} më të madhe"
 
 msgid "View recovery evidence"
 msgstr "Shiko provat e rikuperimit"
-
-msgid "Views"
-msgstr "Pamjet"
 
 msgid "Visible everywhere, but nothing in it does anything."
 msgstr "I dukshëm kudo, por asgjë brenda tij nuk funksionon."

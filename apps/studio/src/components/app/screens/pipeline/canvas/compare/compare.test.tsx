@@ -20,7 +20,7 @@ const page = { pageId: "pg008009", pageNumber: 8, pageWidth: 1200, pageHeight: 8
 function view(on: boolean, onClose = vi.fn(), extra?: ReactNode) {
   return (
     <>
-      <CompareToggle on={on} onChange={vi.fn()} />
+      <CompareToggle built on={on} onChange={vi.fn()} />
       <CompareCanvas label="book" page={page} viewport="desktop" zoom={1} onZoomChange={vi.fn()} on={on} onClose={onClose}>
         <div data-testid="built" />
         {extra}

@@ -5640,6 +5640,9 @@ msgstr "Коміт збірки"
 msgid "Build glossary"
 msgstr "Створити глосарій"
 
+msgid "Build it again from its sections"
+msgstr "Побудувати її знову з її розділів"
+
 msgid "Build one set of variants on the shared step parts, apply everywhere."
 msgstr "Створити один набір варіантів на спільних частинах кроку та застосувати всюди."
 
@@ -10002,6 +10005,9 @@ msgstr "для"
 msgid "For {0}, we recommend {1}."
 msgstr "Для набору «{0}» рекомендуємо варіант «{1}»."
 
+msgid "For example: put the picture beside the text"
+msgstr "Наприклад: розмісти зображення поруч із текстом"
+
 msgid "For this book only. Applies the next time the preview is built."
 msgstr "Лише для цієї книги. Застосовується під час наступного створення перегляду."
 
@@ -11522,6 +11528,9 @@ msgstr "Вказівка для використання"
 msgid "Instructions"
 msgstr "Інструкції"
 
+msgid "Instructions for the AI (optional)"
+msgstr "Вказівки для ШІ (необов’язково)"
+
 msgid "Intact"
 msgstr "Не порушено"
 
@@ -11651,6 +11660,9 @@ msgstr "Є інтерактивне завдання."
 
 msgid "It has no text layer, so its text was read from the page picture. That works, but a digital PDF (one you can select text in) gives better summaries and translations."
 msgstr "Не має текстового шару, тож текст прочитано із зображення сторінки. Це працює, але цифровий PDF (у якому можна виділяти текст) дає кращі підсумки та переклади."
+
+msgid "It is built again from its sections, and replaces changes made on the page by hand. The version you have now stays in the version list."
+msgstr "Її буде побудовано знову з її розділів, і зміни, зроблені на сторінці вручну, буде замінено. Поточна версія залишиться у списку версій."
 
 msgid "It is left out of the book."
 msgstr "Виключено з книги."
@@ -13379,9 +13391,6 @@ msgstr "Скопіювати макет"
 
 msgid "Mirror layout from another section"
 msgstr "Скопіювати макет з іншої секції"
-
-msgid "Mirror layout from…"
-msgstr "Віддзеркалити макет з…"
 
 msgid "Mirroring layout..."
 msgstr "Копіювання макета..."
@@ -18765,6 +18774,9 @@ msgstr "Перебудувати зі сторінки"
 msgid "Rebuild page"
 msgstr "Перебудувати сторінку"
 
+msgid "Rebuild page {pageNumber}?"
+msgstr "Перебудувати сторінку {pageNumber}?"
+
 msgid "Rebuild the {count} out-of-date pages, and leave the rest of the storyboard as it is"
 msgstr "Перебудувати {count} застарілих сторінок, а решту розкадрування залишити як є"
 
@@ -18773,6 +18785,9 @@ msgstr "Перебудувати перегляд з вашими останні
 
 msgid "Rebuild the steps from the page's current content"
 msgstr "Перебудувати кроки з поточного вмісту сторінки"
+
+msgid "Rebuild this page…"
+msgstr "Перебудувати цю сторінку…"
 
 msgid "Rebuild this step-by-step activity from the page? Any manual edits to the steps, answers, or feedback will be replaced."
 msgstr "Перебудувати це покрокове завдання зі сторінки? Усі ручні зміни кроків, відповідей і відгуків буде замінено."
@@ -24896,6 +24911,9 @@ msgstr "Це змінює лише інтерфейс ADT Studio. На мови,
 msgid "This option has no answer key entry"
 msgstr "Для цього варіанта немає запису в ключі відповідей"
 
+msgid "This page"
+msgstr "Ця сторінка"
+
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "Ця сторінка змінилася або розпочався запуск. Ваші зміни залишено. Спробуйте ще раз."
 
@@ -24910,6 +24928,9 @@ msgstr "Цієї сторінки немає в цій версії."
 
 msgid "This page failed"
 msgstr "Ця сторінка не вдалася"
+
+msgid "This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "На цій сторінці є власна вправа, і перебудова видалить її скрипт. Скористайтеся джерелом HTML або попросіть ШІ про зміну."
 
 msgid "This page has activities you edited, so Undo is not offered for this change."
 msgstr "На цій сторінці є завдання, які ви редагували, тому для цієї зміни «Скасувати» недоступне."
@@ -26492,9 +26513,6 @@ msgstr "Збільшити сторінку {pageNum}"
 
 msgid "View recovery evidence"
 msgstr "Переглянути дані про відновлення"
-
-msgid "Views"
-msgstr "Вигляди"
 
 msgid "Visible everywhere, but nothing in it does anything."
 msgstr "Видно всюди, але нічого в ньому не працює."

@@ -5,11 +5,14 @@ import { api, type PageSummarySection } from "@/api/client"
 import { GenerateActivityDialog, type ActivityGenMode } from "@/components/pipeline/stages/storyboard/components/GenerateActivityDialog"
 import { useApiKey, useBookAgentAvailability } from "@/hooks/use-api-key"
 import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
+import { useIsFixedLayout } from "@/hooks/use-fixed-layout"
+import type { PageRebuild } from "@/components/app/screens/pipeline/runs/usePageRebuild"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { scrollBehavior } from "@/lib/utils"
 import { useCanvasEditing } from "../editing/CanvasEditing"
-import { currentSectionIndex, withPendingPrune } from "../editing/sectioningDraft"
+import { currentSectionIndex, isCustomActivity, withPendingPrune } from "../editing/sectioningDraft"
 import { createdSectionIndexOf, finishedTasks, isGenerating, staleTaskIds } from "./generateActivity"
+import { RebuildPageDialog } from "./RebuildPageDialog"
 
 export interface CompletionBanner {
   taskId: string
@@ -31,6 +34,10 @@ interface StoryboardToolsValue {
   agentAvailable: boolean
   generating: boolean
   openGenerate: () => void
+  /** The open page is being built again. */
+  rebuilding: boolean
+  rebuildBlocked: string | null
+  openRebuild: () => void
   banner: CompletionBanner | null
   dismissBanner: () => void
   error: string | null
@@ -56,11 +63,13 @@ export function StoryboardToolsProvider({
   label,
   page,
   storyboardRunning,
+  rebuild,
   children,
 }: {
   label: string
   page: PipelinePage | null
   storyboardRunning: boolean
+  rebuild: PageRebuild
   children: ReactNode
 }) {
   const { t } = useLingui()
@@ -72,6 +81,8 @@ export function StoryboardToolsProvider({
   const [htmlOpen, setHtmlOpen] = useState(false)
   const [htmlHeight, setHtmlHeight] = useState(defaultHtmlHeight)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [toRebuild, setToRebuild] = useState<{ pageId: string; pageNumber: number } | null>(null)
+  const fixedLayout = useIsFixedLayout(label)
   const [banner, setBanner] = useState<CompletionBanner | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [highlighted, setHighlighted] = useState<number | null>(null)
@@ -85,6 +96,18 @@ export function StoryboardToolsProvider({
   const current = sections.find((section) => section.sectionIndex === currentIndex) ?? null
   const currentHasHtml = current ? !!editing.sectionHtml(current.sectionIndex) : false
   const generating = isGenerating(tasks, pageId)
+  const rebuilding = !!pageId && rebuild.rebuilding.has(pageId)
+  const pageNumber = page?.pageNumber ?? 0
+
+  let rebuildBlocked: string | null = null
+  if (!page?.hasRendering) rebuildBlocked = t`Available once this page is built`
+  else if (page.isDiscarded) rebuildBlocked = t`It is left out of the book.`
+  else if (rebuilding) rebuildBlocked = t`Rebuilding page ${pageNumber}…`
+  else if (rebuild.disabledReason) rebuildBlocked = rebuild.disabledReason
+  else if (generating) rebuildBlocked = t`Wait for the activity to finish generating`
+  else if (editing.dirty || editing.saving) rebuildBlocked = t`Save or discard your changes first`
+  // The renderer builds from the sections, which don't hold a custom activity's script (develop's guard).
+  else if (page.sections.some((section) => isCustomActivity(section.sectionType))) rebuildBlocked = t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
 
   const announced = useRef<Set<string> | null>(null)
   useEffect(() => {
@@ -166,6 +189,9 @@ export function StoryboardToolsProvider({
       agentAvailable,
       generating,
       openGenerate: () => setDialogOpen(true),
+      rebuilding,
+      rebuildBlocked,
+      openRebuild: () => pageId && setToRebuild({ pageId, pageNumber }),
       banner,
       dismissBanner: () => setBanner(null),
       error,
@@ -173,7 +199,7 @@ export function StoryboardToolsProvider({
       view,
       highlighted,
     }),
-    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, banner, error, view, highlighted],
+    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, rebuilding, rebuildBlocked, pageId, pageNumber, banner, error, view, highlighted],
   )
 
   return (
@@ -185,6 +211,18 @@ export function StoryboardToolsProvider({
           anchorPageNumber={page.pageNumber}
           onSubmit={submit}
           onClose={() => setDialogOpen(false)}
+        />
+      )}
+      {toRebuild && toRebuild.pageId === pageId && (
+        <RebuildPageDialog
+          pageNumber={toRebuild.pageNumber}
+          takesInstruction={!fixedLayout}
+          blocked={rebuildBlocked}
+          onRebuild={(instruction) => {
+            setToRebuild(null)
+            rebuild.rebuild([toRebuild.pageId], instruction)
+          }}
+          onClose={() => setToRebuild(null)}
         />
       )}
     </StoryboardToolsContext>
