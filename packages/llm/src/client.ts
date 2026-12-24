@@ -37,6 +37,7 @@ import {
 import { getDefaultProviderRegistry } from "./providers/index.js"
 import type { ProviderRegistry, ResolvedBackend } from "./registry.js"
 import type { StructuredTextBackend } from "./ports/index.js"
+import type { LLMCacheAccess } from "./accepted-cache.js"
 import { StructuredTextError } from "./ports/structured-text-backend.js"
 
 export type { LLMProviderCredentials }
@@ -79,6 +80,9 @@ function isTimeoutError(err: unknown): boolean {
 export interface CreateLLMModelOptions {
   modelId: string // Qualified "provider:model" format
   cacheDir?: string
+  /** Explicit operation-scoped cache acceptance. The output publisher owns its
+   * commit; sharing a model/service alone never opts an action into fresh mode. */
+  cacheAccess?: LLMCacheAccess
   promptEngine?: PromptEngine
   onLog?: (entry: LlmLogEntry) => void
   rateLimiter?: RateLimiter
@@ -92,6 +96,8 @@ export interface CreateLLMModelOptions {
    *  Combined with each request's internal timeout; when it aborts, in-flight
    *  calls abort and the retry loop stops (a run cancel, not a timeout). */
   signal?: AbortSignal
+  /** Construction-owned authority check, never part of a request, cache key or log. */
+  assertActive?: () => void
   reasoningEffort?: ReasoningEffort
 }
 
@@ -151,8 +157,21 @@ export function fingerprintStructuredTextRequest(
  * retries, inspectable logging and optional prompt rendering.
  */
 export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
-  const { modelId, cacheDir, promptEngine, onLog, rateLimiter, credentials, logLevel, signal: modelSignal } = options
+  const { modelId, cacheDir, promptEngine, onLog, rateLimiter, credentials, logLevel, signal: modelSignal, assertActive } = options
+  // One model belongs to one checked attempt. Its first authority refusal is
+  // terminal, including when the callback later appears live or throws undefined.
+  let authorityRefusal: { reason: unknown } | undefined
+  const checkActive = () => {
+    if (authorityRefusal) throw authorityRefusal.reason
+    try { assertActive?.() }
+    catch (reason) { authorityRefusal = { reason }; throw reason }
+  }
   const log = createLogger(logLevel)
+  const cache = options.cacheAccess ?? (cacheDir ? {
+    read: <T>(key: string) => readCache<T>(cacheDir, key),
+    write: (key: string, value: unknown) => writeCache(cacheDir, key, value),
+    invalidate: (key: string) => bustCache(cacheDir, key),
+  } : undefined)
   const registry = options.registry ?? getDefaultProviderRegistry()
   const providerCredentials = mergeResolvedCredentials(
     toResolvedCredentials(credentials),
@@ -164,15 +183,19 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
       name: string,
       context: Record<string, unknown>,
     ): Promise<Message[]> {
+      checkActive()
       if (!promptEngine) {
         throw new Error("promptEngine required for renderPrompt")
       }
-      return promptEngine.renderPrompt(name, context, { modelId })
+      const messages = await promptEngine.renderPrompt(name, context, { modelId })
+      checkActive()
+      return messages
     },
 
     async generateObject<T>(
       opts: GenerateObjectOptions
     ): Promise<GenerateObjectResult<T>> {
+      checkActive()
       // Resolve prompt to system + messages if needed
       let system = opts.system
       let messages = opts.messages ?? []
@@ -182,6 +205,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
       const context = opts.context ?? {}
       // Per-call signal wins over the model-level signal; either one cancels.
       const externalSignal = opts.signal ?? modelSignal
+      if (options.cacheAccess && externalSignal?.aborted) throw externalSignal.reason ?? new Error("Operation cancelled")
 
       if (opts.prompt) {
         if (!promptEngine) {
@@ -195,6 +219,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           context,
           { modelId },
         )
+        checkActive()
         const systemMsg = allMessages.find((m) => m.role === "system")
         system =
           typeof systemMsg?.content === "string"
@@ -211,6 +236,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
       let allErrors: string[] = []
       let lastCacheHit = false
       let totalUsage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
+      let previousCacheKey: string | undefined
 
       const label = opts.log
         ? `${opts.log.taskType}${opts.log.pageId ? ` ${opts.log.pageId}` : ""}`
@@ -286,6 +312,8 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
       const generate = async (
         current: Message[],
       ): Promise<{ object: T; usage: TokenUsage }> => {
+        checkActive()
+        if (options.cacheAccess && externalSignal?.aborted) throw externalSignal.reason ?? new Error("Operation cancelled")
         const generated = await resolved.backend.generateStructured<T>({
           system,
           messages: current,
@@ -297,11 +325,16 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           signal: externalSignal,
           providerOptions: effective.providerOptions,
         })
+        checkActive()
         callParams = { ...callParams, ...generated.params }
         return { object: generated.object, usage: generated.usage }
       }
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        checkActive()
+        if (attempt > 0 && options.cacheAccess && externalSignal?.aborted) throw externalSignal.reason ?? new Error("Operation cancelled")
+        lastCacheHit = false
+        const attemptedMessages = currentMessages
         // A cache entry contains only validated output, not a provider response.
         // Never attribute the preceding attempt's returned model to a cache hit.
         delete callParams.returnedModel
@@ -344,17 +377,68 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             temperature: opts.temperature,
           }),
         )
+        const previousKey = previousCacheKey
+        const cacheParams = () => {
+          if (!options.cacheAccess) return { ...callParams }
+          const disposition = options.cacheAccess.disposition(hash)
+          return {
+            ...callParams,
+            cache: {
+              policy: options.cacheAccess.policy,
+              operationId: options.cacheAccess.operationId,
+              key: hash,
+              previousKey,
+              legacyKeys: legacyHashes,
+              disposition,
+              acceptance: disposition === "overlay-hit" ? "accepted-overlay"
+                : disposition === "raw-hit" || disposition === "raw-write" ? "file-cache"
+                  : disposition === "raw-miss" || disposition === "raw-invalidation" ? "not-cached" : "pending-publication",
+            },
+          }
+        }
+        previousCacheKey = hash
+        let cancelledResult: unknown = null
+        let cancellationValidationErrors: string[] | undefined
+        const logCancelled = (error: string, afterBackoff = false) => {
+          if (options.cacheAccess && opts.log && onLog) onLog({
+            requestId,
+            timestamp: new Date().toISOString(),
+            taskType: opts.log.taskType,
+            pageId: opts.log.pageId,
+            promptName: logPromptName ?? opts.log.promptName,
+            requestedPromptName,
+            sectionIndex: opts.log.sectionIndex,
+            correlationId: opts.log.correlationId,
+            modelId,
+            cacheHit: lastCacheHit,
+            success: false,
+            cancelled: true,
+            errorCount: afterBackoff ? 0 : Math.max(1, cancellationValidationErrors?.length ?? 0),
+            validationErrors: cancellationValidationErrors,
+            attempt,
+            durationMs: Date.now() - attemptStartedAt,
+            skippedReason: afterBackoff ? "cancelled-before-retry" : undefined,
+            usage: afterBackoff ? { inputTokens: 0, outputTokens: 0 } : attemptUsage,
+            error,
+            params: { ...cacheParams(), publication: "cancelled",
+              ...(afterBackoff ? { event: "retry-backoff-cancelled", providerCall: false } : {}) },
+            messages: sanitizeMessages(buildLogMessages(system, attemptedMessages, afterBackoff ? null : cancelledResult)),
+          })
+        }
 
         try {
           let result: T
-
           // Check cache
-          if (cacheDir) {
-            const cached = readCache<T>(cacheDir, hash)
+          if (cache) {
+            const cached = cache.read<T>(hash)
             let legacyCached: T | null = null
-            if (cached === null) {
+            // A governed v2 miss is authoritative for this exact request.
+            // Raw legacy variants (e.g. ignored temperature/mode differences)
+            // must not refill its tombstone. Fresh still probes every alias to
+            // stage its supersession when this operation is accepted.
+            if (cached === null && !(options.cacheAccess?.policy === "ordinary" && options.cacheAccess.requiresAcceptance(hash))) {
               for (const legacyHash of legacyHashes) {
-                legacyCached = readCache<T>(cacheDir, legacyHash)
+                legacyCached = cache.read<T>(legacyHash)
                 if (legacyCached !== null) break
               }
             }
@@ -365,21 +449,23 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
               // Promote the legacy hit into v2 so future reads skip the fallback.
               result = legacyCached
               lastCacheHit = true
-              writeCache(cacheDir, hash, result)
+              cache.write(hash, result)
             } else {
-              if (rateLimiter) await rateLimiter.acquire()
+              if (rateLimiter) await rateLimiter.acquire(options.cacheAccess ? externalSignal : undefined)
               const generated = await generate(currentMessages)
+              checkActive()
               result = generated.object
               attemptUsage.inputTokens += generated.usage.inputTokens
               attemptUsage.outputTokens += generated.usage.outputTokens
               totalUsage.inputTokens += generated.usage.inputTokens
               totalUsage.outputTokens += generated.usage.outputTokens
               lastCacheHit = false
-              writeCache(cacheDir, hash, result)
+              cache.write(hash, result)
             }
           } else {
-            if (rateLimiter) await rateLimiter.acquire()
+            if (rateLimiter) await rateLimiter.acquire(options.cacheAccess ? externalSignal : undefined)
             const generated = await generate(currentMessages)
+            checkActive()
             result = generated.object
             attemptUsage.inputTokens += generated.usage.inputTokens
             attemptUsage.outputTokens += generated.usage.outputTokens
@@ -388,15 +474,18 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             lastCacheHit = false
           }
 
+          cancelledResult = result
           // Validate if validator provided
           if (opts.validate) {
             const check = opts.validate(result, context)
             if (!check.valid) {
+              cancellationValidationErrors = check.errors
               allErrors.push(...check.errors)
-              if (cacheDir) {
-                bustCache(cacheDir, hash)
-                for (const legacyHash of legacyHashes) bustCache(cacheDir, legacyHash)
+              if (cache) {
+                cache.invalidate(hash)
+                for (const legacyHash of legacyHashes) cache.invalidate(legacyHash)
               }
+              if (options.cacheAccess && externalSignal?.aborted) throw externalSignal.reason ?? new Error("Operation cancelled")
               currentMessages = appendValidationFeedback(
                 currentMessages,
                 result,
@@ -407,8 +496,8 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
               )
               if (opts.log && onLog) {
                 onLog({
-                  params: { ...callParams },
                   requestId,
+                  params: cacheParams(),
                   timestamp: new Date().toISOString(),
                   taskType: opts.log.taskType,
                   pageId: opts.log.pageId,
@@ -428,7 +517,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
                       : undefined,
                   validationErrors: check.errors,
                   messages: sanitizeMessages(
-                    buildLogMessages(system, currentMessages, null)
+                    buildLogMessages(system, attemptedMessages, result)
                   ),
                 })
               }
@@ -439,7 +528,9 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             }
           }
 
+          checkActive()
           const durationMs = Date.now() - t0
+          if (options.cacheAccess && externalSignal?.aborted) throw externalSignal.reason ?? new Error("Operation cancelled")
           if (lastCacheHit) {
             log.info(`[LLM] ${label} | cached | ${durationMs}ms`)
           } else {
@@ -452,8 +543,8 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           // Log and return
           if (opts.log && onLog) {
             onLog({
-              params: { ...callParams },
               requestId,
+              params: cacheParams(),
               timestamp: new Date().toISOString(),
               taskType: opts.log.taskType,
               pageId: opts.log.pageId,
@@ -481,8 +572,15 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             object: result,
             usage: totalUsage,
             cached: lastCacheHit,
+            ...(options.cacheAccess ? { discardCache: () => {
+              cache!.invalidate(hash)
+              for (const legacyHash of legacyHashes) cache!.invalidate(legacyHash)
+            } } : {}),
           }
         } catch (err) {
+          // Authority failures never become provider failures or invalidate a
+          // shared cache entry. Concurrent calls see the same pinned reason.
+          if (authorityRefusal) throw authorityRefusal.reason
           if (err instanceof StructuredTextError) {
             attemptUsage.inputTokens += err.usage.inputTokens
             attemptUsage.outputTokens += err.usage.outputTokens
@@ -492,11 +590,19 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           }
           const errMsg = formatProviderError(err)
           allErrors.push(errMsg)
+          // Cancellation is not evidence that a response is invalid. Retain
+          // completed ordinary file writes and earlier hits; the owning session
+          // discards unpublished fresh/governed candidates separately.
+          if (cache && !(options.cacheAccess && externalSignal?.aborted)) {
+            cache.invalidate(hash)
+            for (const legacyHash of legacyHashes) cache.invalidate(legacyHash)
+          }
+
           const logFailedAttempt = (message: string, cancelled = false) => {
             if (opts.log && onLog) {
               onLog({
-                params: { ...callParams },
                 requestId,
+                params: cacheParams(),
                 timestamp: new Date().toISOString(),
                 taskType: opts.log.taskType,
                 pageId: opts.log.pageId,
@@ -505,7 +611,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
                 sectionIndex: opts.log.sectionIndex,
                 correlationId: opts.log.correlationId,
                 modelId,
-                cacheHit: false,
+                cacheHit: lastCacheHit,
                 success: false,
                 errorCount: 1,
                 attempt,
@@ -522,11 +628,6 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
               })
             }
           }
-          if (cacheDir) {
-            bustCache(cacheDir, hash)
-            for (const legacyHash of legacyHashes) bustCache(cacheDir, legacyHash)
-          }
-
           // A deliberate external cancel never retries — detected by the signal,
           // not the error name (the SDK may wrap the AbortError). The internal
           // timeout leaves the signal intact; it gets one retry with a doubled
@@ -534,7 +635,8 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           if (externalSignal?.aborted) {
             log.error(`[LLM] ${label} | cancelled | ${errMsg}`)
             // The provider may already have received (and billed) the call, so it stays inspectable.
-            logFailedAttempt(`Cancelled: ${errMsg}`, true)
+            if (options.cacheAccess) logCancelled(errMsg)
+            else logFailedAttempt(`Cancelled: ${errMsg}`, true)
             throw err
           }
 
@@ -558,7 +660,8 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             // Cancelled during backoff — stop instead of firing one more attempt.
             if (externalSignal?.aborted) {
               log.error(`[LLM] ${label} | cancelled during backoff`)
-              throw err
+              logCancelled(formatProviderError(externalSignal.reason ?? err), true)
+              throw options.cacheAccess ? externalSignal.reason ?? err : err
             }
             continue
           }

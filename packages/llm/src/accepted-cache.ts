@@ -84,7 +84,7 @@ export function createAcceptedCacheSession(options: {
         // Every consulted original/legacy key is superseded only if the owner
         // accepts this operation. A later exact success replaces this marker.
         if (!pending.has(key)) pending.set(key, blocked())
-        dispositions.set(key, "staged-invalidation")
+        dispositions.set(key, pending.get(key)?.state === "accepted" ? "staged-write" : "staged-invalidation")
         return null
       }
       const candidate = pending.get(key)
