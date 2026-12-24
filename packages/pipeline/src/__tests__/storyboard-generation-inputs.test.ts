@@ -3,11 +3,14 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
+import { fingerprintStructuredTextRequest, type GenerateObjectOptions, type LLMModel } from "@adt/llm"
 import { PageSectioningOutput, type AppConfig } from "@adt/types"
 import { captureStoryboardInputs } from "../storyboard-captured-inputs.js"
 import { captureFixedStoryboardGeneration, captureReflowableStoryboardInputs, captureReflowableStoryboardGeneration, createStoryboardGenerationDependencies } from "../storyboard-generation-inputs.js"
 import { createStoryboardImageWitness } from "../storyboard-image-witness.js"
-import { buildRenderStrategyResolver } from "../web-rendering.js"
+import { renderSectionLlm } from "../render-llm.js"
+import { buildStoryboardGenerationRecipe } from "../storyboard-generation.js"
+import { buildRenderSectionInputs, buildRenderStrategyResolver } from "../web-rendering.js"
 
 const cleanups: Array<() => void> = []
 afterEach(() => { vi.restoreAllMocks(); for (const cleanup of cleanups.splice(0).reverse()) cleanup() })
@@ -243,4 +246,94 @@ it("fixed fallback ignores malformed neighbors but propagates operational errors
   expect(captureFixedStoryboardGeneration(storage, "book", "p1", ["p1", "p2"]).recipe).toEqual(alone.recipe)
   failure = new Error("disk unavailable")
   expect(() => captureFixedStoryboardGeneration(storage, "book", "p1", ["p1", "p2"])).toThrow(failure)
+})
+
+
+function reviewedActivityFixture() {
+  const f = fixture()
+  for (const name of ["answers", "visual_review"]) fs.writeFileSync(path.join(f.prompts, `${name}.liquid`),
+    '{% chat role: "system" %}Fixture{% endchat %}')
+  f.storage.putNodeData("page-sectioning", "p1", PageSectioningOutput.parse({ ...f.sectioning,
+    sections: f.sectioning.sections.map((s, i) => ({ ...s, sectionType: i === 0 ? "activity_multiple_choice" : "text" })) }))
+  const config: AppConfig = { ...f.config, default_model: "openai:o4-mini", default_reasoning_effort: "low",
+    visual_review: { model: "openai:o3", reasoning_effort: "high" },
+    section_render_strategies: { activity_multiple_choice: "activity" },
+    // The non-review strategy also captures this prompt under the render model,
+    // so substituting that model reaches the recipe assertion rather than a capture miss.
+    render_strategies: { llm: { render_type: "llm", config: { prompt: "visual_review" } }, activity: { render_type: "activity", config: {
+      prompt: "render", answer_prompt: "answers", reasoning_effort: "low",
+      visual_refinement: { enabled: true, prompt: "visual_review", max_iterations: 1 },
+    } } } }
+  const credentials = { openai: { apiKey: "fixture-never-sent" } }
+  const collect = (next = config) => {
+    // Resource capture is covered separately; retain the real enabled strategy for request parity.
+    const dependencies = { ...f.capture(next), resolveRenderConfig: buildRenderStrategyResolver(next), screenshotRuntime: () => ({ digest: "a".repeat(64), certified: true }) }
+    return { dependencies, ...captureReflowableStoryboardGeneration({ ...f.options, dependencies, credentials }) }
+  }
+  return { ...f, config, credentials, collect }
+}
+
+it("isolated review model and effort changes invalidate exactly the review owner", () => {
+  const { config, collect } = reviewedActivityFixture()
+  const original = collect()
+  expect(original.uncertifiedSectionIds).toEqual([])
+  expect(original.recipe.owners.map(o => o.sectionId)).toEqual(["s1", "s2"])
+  expect(original.resolveConfig("text").visualRefinement).toBeUndefined()
+  expect(original.resolveConfig("activity_multiple_choice").reasoningEffort).toBe("low")
+  expect(original.resolveConfig("activity_multiple_choice").visualRefinement?.reasoningEffort).toBe("high")
+  for (const visual_review of [
+    { ...config.visual_review, model: "openai:o4-mini" },
+    { ...config.visual_review, reasoning_effort: "low" as const },
+  ]) {
+    const changed = collect({ ...config, visual_review })
+    expect(changed.uncertifiedSectionIds).toEqual([])
+    expect(changed.recipe.owners[0].signature).not.toBe(original.recipe.owners[0].signature)
+    expect(changed.recipe.owners[1]).toEqual(original.recipe.owners[1])
+    expect(changed.recipe.signature).not.toBe(original.recipe.signature)
+  }
+  expect(collect().recipe).toEqual(original.recipe)
+})
+
+it("collector fingerprints match actual render, answer and review requests", async () => {
+  const { root, config, credentials, collect } = reviewedActivityFixture()
+  const collected = collect()
+  const requests = new Map<string, { options: GenerateObjectOptions; fingerprint: string; modelId: string }>()
+  // Execute the real section renderer and review loop. Only provider responses
+  // and screenshot pixels are synthetic; request schemas/options come from the caller.
+  const model = (modelId: string): LLMModel => ({
+    renderPrompt: async () => [{ role: "system", content: "Review fixture" }],
+    generateObject: async <T>(options: GenerateObjectOptions) => {
+      const task = options.log!.taskType
+      expect(requests.has(task)).toBe(false)
+      requests.set(task, { options, modelId, fingerprint: fingerprintStructuredTextRequest({ modelId,
+        providerCredentials: credentials }, options) })
+      const object = task === "visual-review" ? { approved: true, reasoning: "valid", content: "" }
+        : task === "activity-answers" ? { reasoning: "valid", answers: [{ id: "answer", value: true }] }
+          : { reasoning: "valid", content: '<p data-id="t1">Text 1</p>' }
+      // Every synthetic response satisfies the actual request's schema.
+      const schema = options.schema as { parse(value: unknown): unknown }
+      return { object: schema.parse(object) as T }
+    },
+  })
+  const [invocation] = [...buildRenderSectionInputs(collected.input, collected.resolveConfig)]
+  await renderSectionLlm(invocation.sectionInput, invocation.config, model(invocation.config.modelId), {
+    llmModel: model(config.visual_review!.model!), webAssetsDir: path.join(root, "absent-assets"),
+    screenshotRenderer: { screenshot: async () => "aGVsbG8=", close: async () => {} },
+  })
+  expect([...requests.keys()]).toEqual(["activity-rendering", "visual-review", "activity-answers"])
+  const render = requests.get("activity-rendering")!, answer = requests.get("activity-answers")!, review = requests.get("visual-review")!
+  expect(render.options.maxTokens).toBe(32768)
+  expect(answer.options).toMatchObject({ maxTokens: 4096, looseSchema: true })
+  expect(review.modelId).not.toBe(render.modelId)
+  expect([render.options.reasoningEffort, review.options.reasoningEffort]).toEqual(["low", "high"])
+  expect(answer.fingerprint).not.toBe(render.fingerprint)
+  const actualRecipe = buildStoryboardGenerationRecipe({ ...collected.input, sectioning: {
+    ...collected.input.sectioning, sections: [invocation.section],
+  } }, collected.resolveConfig, () => ({
+    prompt: collected.dependencies.promptDigest("render", render.modelId).digest, model: render.fingerprint,
+    answerPrompt: collected.dependencies.promptDigest("answers", answer.modelId).digest, answerModel: answer.fingerprint,
+    reviewPrompt: collected.dependencies.promptDigest("visual_review", review.modelId).digest, reviewModel: review.fingerprint,
+    screenshotRuntime: collected.dependencies.screenshotRuntime().digest,
+  }))
+  expect(actualRecipe.owners).toEqual([collected.recipe.owners[0]])
 })
