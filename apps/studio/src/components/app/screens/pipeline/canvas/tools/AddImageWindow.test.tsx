@@ -55,6 +55,20 @@ it("keeps the window and the file when an upload fails, and closes when it works
   expect(onUpload).toHaveBeenLastCalledWith(file)
 })
 
+it("an upload that ends after the window was closed doesn't close the next one", async () => {
+  let end = (_: string | null) => {}
+  const upload = new Promise<string | null>((resolve) => (end = resolve))
+  const { onClose } = open({ onUpload: vi.fn(() => upload) })
+  tab("Upload")
+  fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } })
+  fireEvent.click(button("Add image"))
+  cleanup()
+  end(null)
+  await upload
+  await Promise.resolve()
+  expect(onClose).not.toHaveBeenCalled()
+})
+
 it("generates on Enter, only when there is nothing to save first", async () => {
   const { onGenerate, onClose } = open()
   tab("Generate with AI")

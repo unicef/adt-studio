@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Check, Image as ImageIcon, Images, Loader2, Search, Sparkles, Upload } from "lucide-react"
@@ -77,10 +77,19 @@ export function AddImageWindow({ label, pageNumber, excludeImageIds, onPick, onU
     }
   })
 
+  // Closed while it was sending: the answer must not close a window opened since.
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
   const send = (work: Promise<string | null>) => {
     setBusy(true)
     setFailure(null)
     void work.then((reason) => {
+      if (!open.current) return
       setBusy(false)
       setFailure(reason)
       if (!reason) onClose()
