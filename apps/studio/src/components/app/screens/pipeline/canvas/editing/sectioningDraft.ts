@@ -1,4 +1,6 @@
+import { deleteNode } from "@adt/types"
 import type { PageDetail, PageSummarySection } from "@/api/client"
+import { withSectionNodes, type SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
 
 export type SectioningTree = NonNullable<PageDetail["sectioningTree"]>
 export type RenderedSections = NonNullable<PageDetail["rendering"]>["sections"]
@@ -13,10 +15,27 @@ export function togglePruned(base: SectioningTree, sectionIndex: number): Sectio
   }
 }
 
+/** Takes elements deleted on the page out of its sections, which a rebuild works from. */
+export function withoutNodes(base: SectioningTree, sectionIndex: number, nodeIds: readonly string[]): SectioningTree {
+  const section = (base as SectioningData).sections[sectionIndex]
+  if (!section) return base
+  const nodes = nodeIds.reduce(deleteNode, section.nodes)
+  return nodes === section.nodes ? base : (withSectionNodes(base as SectioningData, sectionIndex, nodes) as SectioningTree)
+}
+
+/** The HTML without these elements. A picture used twice in a section has the same id in both places. */
+export function withoutElements(html: string, dataIds: readonly string[]): string {
+  const doc = new DOMParser().parseFromString(html, "text/html")
+  const found = [...doc.querySelectorAll("[data-id]")].filter((element) => dataIds.includes(element.getAttribute("data-id")!))
+  if (found.length === 0) return html
+  for (const element of found) element.remove()
+  return doc.body.innerHTML
+}
+
 export function sectioningChanged(saved: SectioningTree | null, pending: SectioningTree | null): boolean {
   if (!pending) return false
   if (!saved || saved.sections.length !== pending.sections.length) return true
-  return pending.sections.some((section, index) => !!section.isPruned !== !!saved.sections[index]?.isPruned)
+  return pending.sections.some((section, index) => !!section.isPruned !== !!saved.sections[index]?.isPruned || section.nodes !== saved.sections[index]?.nodes)
 }
 
 export function nextPendingSectioning(

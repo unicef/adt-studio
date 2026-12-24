@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import type { ComputedTypographyStyles } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
 import { useCanvasEditing, type CanvasSelection } from "./CanvasEditing"
+import { withoutElements, withoutNodes } from "./sectioningDraft"
 
 export type ElementKind = "text" | "image" | "container"
 
@@ -16,7 +17,7 @@ export function elementKindOf(selection: Pick<CanvasSelection, "dataId" | "tagNa
 }
 
 export function useSelectedElementStyle() {
-  const { selection, frame, recordEdit, select, sectionHtml } = useCanvasEditing()
+  const { selection, locked, frame, recordEdit, updateSectioning, select, sectionHtml } = useCanvasEditing()
   const [classes, setClasses] = useState<string[] | null>(null)
   const [typography, setTypography] = useState<ComputedTypographyStyles | null>(null)
   const draft = selection ? sectionHtml(selection.sectionIndex) : undefined
@@ -59,13 +60,17 @@ export function useSelectedElementStyle() {
 
   const remove = useCallback(
     (dataId: string) => {
-      if (!selection) return
-      const removed = frame(selection.sectionIndex)?.removeElement(dataId)
+      if (!selection || locked) return
+      const { sectionIndex } = selection
+      const removed = frame(sectionIndex)?.removeElement(dataId)
       if (!removed) return
-      recordEdit(selection.sectionIndex, removed.html)
+      const ids = [dataId, ...removed.removedDataIds]
+      const html = withoutElements(removed.html, ids)
+      recordEdit(sectionIndex, html, { reload: html !== removed.html })
+      updateSectioning((base) => withoutNodes(base, sectionIndex, ids))
       select(null)
     },
-    [selection, frame, recordEdit, select],
+    [selection, locked, frame, recordEdit, updateSectioning, select],
   )
 
   return {

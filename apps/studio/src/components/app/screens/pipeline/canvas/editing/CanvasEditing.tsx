@@ -251,7 +251,9 @@ export function CanvasEditingProvider({
         startEdit()
         setPendingSectioning((pending) => {
           const base = pending ?? savedSectioning
-          return base ? updater(base) : pending
+          if (!base) return pending
+          const next = updater(base)
+          return next === base ? pending : next
         })
       },
       dirty,

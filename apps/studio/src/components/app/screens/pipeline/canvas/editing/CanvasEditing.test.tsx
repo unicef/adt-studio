@@ -28,7 +28,9 @@ vi.mock("@/api/client", async (original) => ({
   api: { saveStoryboard, reRenderPage },
 }))
 
+import type { BookPreviewFrameHandle } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
 import { CanvasEditingProvider, useCanvasEditing } from "./CanvasEditing"
+import { useSelectedElementStyle } from "./useSelectedElementStyle"
 
 const leaf = (nodeId: string, text: string) => ({ nodeId, role: "paragraph", text, isPruned: false })
 const html = (...texts: Array<[string, string]>) => `<div id="content">${texts.map(([id, text]) => `<p data-id="${id}">${text}</p>`).join("")}</div>`
@@ -61,9 +63,11 @@ function pageOf(pageId: string, pageNumber: number) {
 
 let pages: Record<string, ReturnType<typeof pageOf>> = {}
 let editing: ReturnType<typeof useCanvasEditing>
+let element: ReturnType<typeof useSelectedElementStyle>
 
 function Probe() {
   editing = useCanvasEditing()
+  element = useSelectedElementStyle()
   return null
 }
 
@@ -149,3 +153,57 @@ describe("saving text typed on the page", () => {
   })
 })
 
+
+describe("deleting an element from the page", () => {
+  /** The frame's answer to a delete: the HTML without the element, and every id that went with it. */
+  function pick(dataId: string, removed: { html: string; removedDataIds: string[] }) {
+    const handle = { getElementClasses: () => [], getComputedTypographyStyles: () => null, resetContent: () => {}, removeElement: () => removed } as unknown as BookPreviewFrameHandle
+    act(() => {
+      editing.registerFrame(0, handle)
+      editing.select({ sectionIndex: 0, dataId })
+    })
+    act(() => element.remove(dataId))
+  }
+
+  it("takes it out of the page's sections, so a rebuild doesn't bring it back", async () => {
+    mount()
+    pick("pg1_t0a", { html: html(["pg1_t0b", "Second 0"]), removedDataIds: ["pg1_t0a"] })
+    await act(() => editing.save())
+    const body = saveStoryboard.mock.calls[0][2]
+    expect(texts(body)).toEqual([["Second 0"], ["First 1", "Second 1"]])
+    expect(body.rendering.sections[0].html).not.toContain("pg1_t0a")
+    expect(body.renderingInSync).toBe(true)
+    expect(reRenderPage).not.toHaveBeenCalled()
+  })
+
+  it("takes out everything inside a container the page made up", async () => {
+    mount()
+    pick("_el3", { html: '<div id="content"></div>', removedDataIds: ["pg1_t0a", "pg1_t0b"] })
+    await act(() => editing.save())
+    expect(texts(saveStoryboard.mock.calls[0][2])?.[0]).toEqual([])
+  })
+
+  it("takes out every copy of a picture the section shows twice", async () => {
+    mount()
+    pick("pg1_t0a", { html: html(["pg1_t0b", "Second 0"], ["pg1_t0a", "First 0"]), removedDataIds: ["pg1_t0a"] })
+    expect(editing.sectionHtml(0)).not.toContain("pg1_t0a")
+    expect(editing.sectionHtml(0)).toContain("Second 0")
+  })
+
+  it("stays out when a section is hidden and shown again before the save", async () => {
+    mount()
+    pick("pg1_t0a", { html: html(["pg1_t0b", "Second 0"]), removedDataIds: ["pg1_t0a"] })
+    act(() => editing.togglePruned(1))
+    act(() => editing.togglePruned(1))
+    await act(() => editing.save())
+    expect(texts(saveStoryboard.mock.calls[0][2])?.[0]).toEqual(["Second 0"])
+  })
+
+  it("comes back in both with Discard", () => {
+    mount()
+    pick("pg1_t0a", { html: html(["pg1_t0b", "Second 0"]), removedDataIds: ["pg1_t0a"] })
+    act(() => editing.discard())
+    expect(editing.dirty).toBe(false)
+    expect(editing.pendingSectioning).toBeNull()
+  })
+})
