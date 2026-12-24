@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import type { PipelinePage } from "../../shared/usePipelineState"
 import { matchedScroll } from "./scrollSync"
 
@@ -59,6 +60,23 @@ describe("Compare with PDF", () => {
     rerender(view(true, onClose))
     fireEvent.keyDown(document.body, { key: "Escape" })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("the Compare with PDF button when it can't be used", () => {
+  afterEach(cleanup)
+  it.each([
+    ["the book has no PDF", { built: true, hasPdf: false }, "This book has no PDF to compare with"],
+    ["the page isn't built", { built: false }, "Available once this page is built"],
+  ])("stays reachable and says why: %s", async (_name, props, reason) => {
+    const onChange = vi.fn()
+    render(<TooltipProvider><CompareToggle on={false} onChange={onChange} {...props} /></TooltipProvider>)
+    const button = screen.getByRole("button", { name: "Compare with PDF" })
+    expect(button.getAttribute("aria-disabled")).toBe("true")
+    fireEvent.click(button)
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.focus(button)
+    expect((await screen.findByRole("tooltip")).textContent).toContain(reason)
   })
 })
 

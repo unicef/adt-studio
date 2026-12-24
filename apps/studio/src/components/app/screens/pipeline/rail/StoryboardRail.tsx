@@ -39,6 +39,8 @@ export interface StoryboardRailProps {
   layersDisabled: boolean
   /** The canvas shows the PDF beside the page already: no PDF card on the rows. */
   comparing: boolean
+  /** An imported ADT has no PDF: its rows keep the rail's own card. */
+  hasPdf: boolean
 }
 
 /** Lab `sbsim`: building pretends the last 75 % of pages are still to build; failed marks every fourth page. */
@@ -79,6 +81,7 @@ export function StoryboardRail({
   layers,
   layersDisabled,
   comparing,
+  hasPdf,
 }: StoryboardRailProps) {
   const { t } = useLingui()
   const idBase = useId()
@@ -142,9 +145,9 @@ export function StoryboardRail({
     [select],
   )
 
-  // The PDF page a row was built from (board card 2). A quiz has none: it keeps the rail's own card.
-  const card = useMemo<RailOwnCard>(
-    () => ({
+  // The PDF page a row was built from (board card 2). A quiz has none, nor does any row of a book without a PDF: they keep the rail's own card.
+  const card = useMemo<RailOwnCard | undefined>(
+    () => !hasPdf ? undefined : ({
       timing: PDF_CARD_TIMING,
       off: comparing,
       render: (entry, { row, railRight, leaving, onPointerEnter, onPointerLeave, cardRef }) => {
@@ -153,7 +156,7 @@ export function StoryboardRail({
         return <PdfPageCard label={label} page={page} row={row} railRight={railRight} leaving={leaving} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} cardRef={cardRef} />
       },
     }),
-    [label, pages, comparing],
+    [label, pages, comparing, hasPdf],
   )
 
   const pageCount = pages.length

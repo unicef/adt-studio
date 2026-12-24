@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
+import { useBook } from "@/hooks/use-books"
 import { useQuizzes } from "@/hooks/use-quizzes"
 import { PipelineTopBar } from "./chrome/PipelineTopBar"
 import { CanvasEmptyPanel } from "./canvas/CanvasEmptyPanel"
@@ -92,6 +93,8 @@ export function PipelineWorkspace({
   const pageRebuild = usePageRebuild(label)
   const [chromeHidden, setChromeHidden] = useState(false)
   const [compareOn, setCompareOn] = useState(false)
+  // An imported ADT comes without its PDF. Until the book is known, the button is as in every other book.
+  const hasPdf = useBook(label).data?.hasSourcePdf ?? true
   const closeCompare = useCallback(() => setCompareOn(false), [])
   const rowRef = useRef<HTMLDivElement>(null)
   usePanelFit(rowRef)
@@ -178,7 +181,7 @@ export function PipelineWorkspace({
 
   // The choice stays while a quiz is open (a quiz has no PDF page) or the page isn't built, and applies again on
   // the next built page.
-  const comparing = compareOn && !empty && !activeQuiz && !!activePage?.hasRendering
+  const comparing = compareOn && hasPdf && !empty && !activeQuiz && !!activePage?.hasRendering
 
   const versionPicker =
     !empty && !activeQuiz && activePage ? (
@@ -256,6 +259,7 @@ export function PipelineWorkspace({
                 onTabChange={setRailTab}
                 layersDisabled={!!activeQuiz}
                 comparing={comparing}
+                hasPdf={hasPdf}
                 layers={<LayersTree label={label} pageId={editingPageId} title={activePage ? t`Page ${activePage.pageNumber}` : undefined} sections={activePage?.sections ?? []} />}
               />
             </RailShell>
@@ -341,7 +345,7 @@ export function PipelineWorkspace({
                       <>
                         <StoryboardTools />
                         {versionPicker}
-                        <CompareToggle on={comparing} built={!!activePage?.hasRendering} onChange={setCompareOn} />
+                        <CompareToggle on={comparing} built={!!activePage?.hasRendering} hasPdf={hasPdf} onChange={setCompareOn} />
                       </>
                     )
                   }
