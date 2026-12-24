@@ -56,6 +56,7 @@ export function useSpeechTextSave(label: string, language: string) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: catalogKey }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "tts"] }),
+        queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "tts-timestamps"] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"] }),
       ]),
@@ -104,6 +105,7 @@ export function useSpeechTextSave(label: string, language: string) {
           fadeLater(id)
           void Promise.all([
             queryClient.invalidateQueries({ queryKey: ["books", label, "tts"] }),
+        queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] }),
             queryClient.invalidateQueries({ queryKey: ["books", label, "tts-timestamps"] }),
             queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"] }),
           ])

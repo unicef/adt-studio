@@ -204,7 +204,7 @@ msgid "{0, plural, one {# clip has no audio yet} other {# clips have no audio ye
 msgstr "{0, plural, one {# klip nuk ka ende audio} other {# klipe nuk kanë ende audio}}"
 
 #. placeholder {0}: counts.total
-#. placeholder {0}: group.rows.length
+#. placeholder {0}: items.length
 msgid "{0, plural, one {# clip} other {# clips}}"
 msgstr "{0, plural, one {# klip} other {# klipe}}"
 
@@ -1235,9 +1235,6 @@ msgstr "{clipCount, plural, one {# klip i regjistruar} other {# klipe të regjis
 msgid "{clipCount, plural, one {# clip} other {# clips}}"
 msgstr "{clipCount, plural, one {# klip} other {# klipe}}"
 
-msgid "{clips, plural, one {# clip} other {# clips}}"
-msgstr "{clips, plural, one {# klip} other {# klipe}}"
-
 msgid "{clips} · {skipped} skipped"
 msgstr "{clips} · {skipped} të kaluar"
 
@@ -1262,14 +1259,8 @@ msgstr "{count, plural, one {# bllok} other {# blloqe}}"
 msgid "{count, plural, one {# clip couldn't be created} other {# clips couldn't be created}}"
 msgstr "{count, plural, one {# klip nuk mund të krijohej} other {# klipe nuk mund të krijoheshin}}"
 
-msgid "{count, plural, one {# clip is marked current. Nothing was regenerated.} other {# clips are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# klip u shënua si aktual. Asgjë nuk u rigjenerua.} other {# klipe u shënuan si aktuale. Asgjë nuk u rigjenerua.}}"
-
 msgid "{count, plural, one {# clip was made.} other {# clips were made.}}"
 msgstr "{count, plural, one {# klip u krijua.} other {# klipe u krijuan.}}"
-
-msgid "{count, plural, one {# clip} other {# clips}}"
-msgstr "{count, plural, one {# klip} other {# klipe}}"
 
 msgid "{count, plural, one {# description is marked current. Nothing was regenerated.} other {# descriptions are marked current. Nothing was regenerated.}}"
 msgstr "{count, plural, one {# përshkrim u shënua si aktual. Asgjë nuk u rigjenerua.} other {# përshkrime u shënuan si aktuale. Asgjë nuk u rigjenerua.}}"
@@ -1287,6 +1278,9 @@ msgstr "{count, plural, one {# hyrje} other {# hyrje}}"
 msgid "{count, plural, one {# entry} other {# entries}} · {0, plural, one {# level} other {# levels}}"
 msgstr "{count, plural, one {# hyrje} other {# hyrje}} · {0, plural, one {# nivel} other {# nivele}}"
 
+msgid "{count, plural, one {# failed} other {# failed}}"
+msgstr "{count, plural, one {# dështoi} other {# dështuan}}"
+
 msgid "{count, plural, one {# left-out picture worth checking} other {# left-out pictures worth checking}}"
 msgstr "{count, plural, one {# figurë e lënë jashtë që vlen të kontrollohet} other {# figura të lëna jashtë që vlejnë të kontrollohen}}"
 
@@ -1299,6 +1293,9 @@ msgstr "{count, plural, one {# rresht teksti} other {# rreshta teksti}}"
 
 msgid "{count, plural, one {# line} other {# lines}}"
 msgstr "{count, plural, one {# rresht} other {# rreshta}}"
+
+msgid "{count, plural, one {# no audio} other {# no audio}}"
+msgstr "{count, plural, one {# pa audio} other {# pa audio}}"
 
 msgid "{count, plural, one {# not translated} other {# not translated}}"
 msgstr "{count, plural, one {# pa përkthim} other {# pa përkthim}}"
@@ -1378,11 +1375,14 @@ msgstr "{count, plural, one {një kuti teksti} other {# kuti teksti}}"
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {një fushë teksti} other {# fusha teksti}}"
 
-msgid "{count, plural, one {Making # clip…} other {Making # clips…}}"
-msgstr "{count, plural, one {Po krijohet # klip…} other {Po krijohen # klipe…}}"
+msgid "{count, plural, one {Making audio for # clip…} other {Making audio for # clips…}}"
+msgstr "{count, plural, one {Duke krijuar audion për # klip…} other {Duke krijuar audion për # klipe…}}"
 
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, one {Konvertohet vetëm ajo faqe.} other {Konvertohen vetëm ato # faqe.}}"
+
+msgid "{count, plural, one {Replace your edit and make its audio again?} other {Replace your # edits and make their audio again?}}"
+msgstr "{count, plural, one {Të zëvendësohet ndryshimi yt dhe të krijohet përsëri audioja e tij?} other {Të zëvendësohen # ndryshimet e tua dhe të krijohet përsëri audioja e tyre?}}"
 
 msgid "{count, plural, one {Replace your edit with a new text?} other {Replace your # edits with new texts?}}"
 msgstr "{count, plural, one {Të zëvendësohet ndryshimi yt me një tekst të ri?} other {Të zëvendësohen # ndryshimet e tua me tekste të reja?}}"
@@ -1401,9 +1401,6 @@ msgstr "{count, plural, one {Po përditësohet # përshkrim…} other {Po përdi
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Po shkruhet # tekst…} other {Po shkruhen # tekste…}}"
-
-msgid "{count} · {length}"
-msgstr "{count} · {length}"
 
 msgid "{count} {count, plural, one {issue} other {issues}}"
 msgstr "{count} {count, plural, one {problem} other {probleme}}"
@@ -1817,6 +1814,9 @@ msgstr "{name}: {0}"
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
+msgid "{needCount, plural, one {# clip needs you} other {# clips need you}}"
+msgstr "{needCount, plural, one {# klip ka nevojë për ty} other {# klipe kanë nevojë për ty}}"
+
 msgid "{needPictures, plural, one {# picture needs you} other {# pictures need you}}"
 msgstr "{needPictures, plural, one {# figurë ka nevojë për ty} other {# figura kanë nevojë për ty}}"
 
@@ -2107,6 +2107,9 @@ msgstr "{shown} nga {total}"
 msgid "{shownCount, plural, one {# page} other {# pages}}"
 msgstr "{shownCount, plural, one {# faqe} other {# faqe}}"
 
+msgid "{shownPages, plural, one {# page} other {# pages}} · {shownClips, plural, one {# clip} other {# clips}}"
+msgstr "{shownPages, plural, one {# faqe} other {# faqe}} · {shownClips, plural, one {# klip} other {# klipe}}"
+
 msgid "{shownPages, plural, one {# page} other {# pages}} · {shownTexts, plural, one {# text} other {# texts}}"
 msgstr "{shownPages, plural, one {# faqe} other {# faqe}} · {shownTexts, plural, one {# tekst} other {# tekste}}"
 
@@ -2282,9 +2285,6 @@ msgstr "{title} është përditësuar. Lidhja tani tregon versionin tuaj më të
 
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} për të ndërruar"
-
-msgid "{toReview, plural, one {# clip may need attention} other {# clips may need attention}}"
-msgstr "{toReview, plural, one {# klip mund të kërkojë vëmendje} other {# klipe mund të kërkojnë vëmendje}}"
 
 msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
 msgstr "{toReview, plural, one {# përshkrim mund të kërkojë vëmendje} other {# përshkrime mund të kërkojnë vëmendje}}"
@@ -4338,6 +4338,9 @@ msgstr "Të gjitha {repeats} kopjet u rikthyen"
 msgid "All activity types"
 msgstr "Të gjitha llojet e aktiviteteve"
 
+msgid "All audio made"
+msgstr "I gjithë audioja është gati"
+
 msgid "All categories"
 msgstr "Të gjitha kategoritë"
 
@@ -4928,9 +4931,6 @@ msgstr "Audienca ose niveli i leximit"
 
 msgid "Audio"
 msgstr "Audio"
-
-msgid "Audio failed"
-msgstr "Audioja dështoi"
 
 msgid "Audio narration (largest impact on file size)"
 msgstr "Tregim audio (ndikimi më i madh në madhësinë e skedarit)"
@@ -6140,6 +6140,9 @@ msgstr "Kontrollo nga çfarë u krijua"
 msgid "Check your edit"
 msgstr "Kontrollo ndryshimin tënd"
 
+msgid "Check your recording"
+msgstr "Kontrollo regjistrimin tënd"
+
 msgid "checked"
 msgstr "kontrolluar"
 
@@ -7234,6 +7237,9 @@ msgstr "Kjo faqe nuk u ngarkua"
 
 msgid "Couldn't load versions."
 msgstr "Nuk u ngarkuan dot versionet."
+
+msgid "Couldn't make audio"
+msgstr "Audioja nuk u krijua dot"
 
 msgid "Couldn't move the video"
 msgstr "Videoja nuk u zhvendos"
@@ -10424,9 +10430,6 @@ msgstr "Shko te pyetja {position}, pas faqes {after}"
 msgid "Go to Storyboard"
 msgstr "Shko te Storyboard"
 
-msgid "Go to the clips not on a page"
-msgstr "Shko te klipet që nuk janë në një faqe"
-
 msgid "Go to the next out-of-date page"
 msgstr "Shko te faqja e ardhshme e vjetëruar"
 
@@ -12001,6 +12004,9 @@ msgstr "Mbaj lidhjen time"
 msgid "Keep my edit"
 msgstr "Mbaj ndryshimin tim"
 
+msgid "Keep my recording"
+msgstr "Mbaj regjistrimin tim"
+
 msgid "Keep my settings"
 msgstr "Mbaj cilësimet e mia"
 
@@ -13039,6 +13045,9 @@ msgstr "E forcon stilin e folësit. ElevenLabs sugjeron 0."
 msgid "Making a copy of the book"
 msgstr "Duke bërë një kopje të librit"
 
+msgid "Making audio…"
+msgstr "Duke krijuar audion…"
+
 msgid "Making sure the Studio can reach your account with every permission it needs."
 msgstr "Po kontrollohet që Studio mund të arrijë llogarinë tuaj me të gjitha lejet që i duhen."
 
@@ -13047,12 +13056,6 @@ msgstr "Krijimi i librit dhe shtimi në të janë dy shirita të ndarë."
 
 msgid "Making the table of contents…"
 msgstr "Po krijohet tabela e përmbajtjes…"
-
-msgid "Making this clip…"
-msgstr "Po krijohet ky klip…"
-
-msgid "Making…"
-msgstr "Po krijohet…"
 
 msgid "Manage"
 msgstr "Menaxho"
@@ -13828,6 +13831,9 @@ msgstr "Fazë e paekzekutuar kurrë"
 msgid "New"
 msgstr "E re"
 
+msgid "New audio replaces your recording."
+msgstr "Audioja e re zëvendëson regjistrimin tënd."
+
 msgid "New builds land here first — from our <0>develop</0> staging branch, and from individual pull requests we stage so you can try a change and share your take before it's merged. It's a preview, so your books stay on this device and every result stays versioned."
 msgstr "Versionet e reja mbërrijnë këtu të parat — nga dega jonë e testimit <0>develop</0> dhe nga pull request-e individuale që i përgatisim që ju të provoni një ndryshim dhe të ndani mendimin tuaj para se të bashkohet. Është një pamje paraprake, ndaj librat tuaj mbeten në këtë pajisje dhe çdo rezultat mbetet i versionuar."
 
@@ -13870,6 +13876,9 @@ msgstr "Sesion i ri"
 
 msgid "New type name"
 msgstr "Emri i llojit të ri"
+
+msgid "New word timing replaces yours."
+msgstr "Sinkronizimi i ri i fjalëve zëvendëson tëndin."
 
 msgid "new_type_name"
 msgstr "new_type_name"
@@ -14830,6 +14839,9 @@ msgstr "Jo një imazh me kuptim"
 
 msgid "Not added to the book"
 msgstr "Nuk u shtua në libër"
+
+msgid "Not adjusted for speech"
+msgstr "Pa përshtatur për lexim"
 
 msgid "Not all described"
 msgstr "Jo gjithçka e përshkruar"
@@ -16310,8 +16322,8 @@ msgstr "Faqja {0}"
 msgid "Page {0} — Section {1}"
 msgstr "Faqja {0} — Seksioni {1}"
 
-#. placeholder {0}: timingGroup.pageNumber
-#. placeholder {1}: clipName(i18n, timingGroup.numberOf.get(timingRow.id) ?? 0, timingGroup.total)
+#. placeholder {0}: timingPlace.number
+#. placeholder {1}: clipName(i18n, timingPlace.index, timingPlace.count)
 msgid "Page {0} · {1}"
 msgstr "Faqja {0} · {1}"
 
@@ -18361,6 +18373,9 @@ msgstr "Lexuar si {0}"
 msgid "Read as 1 part: {0}"
 msgstr "Lexuar si 1 pjesë: {0}"
 
+msgid "Read as written"
+msgstr "Lexohet siç është shkruar"
+
 msgid "Read it in their language."
 msgstr "Lexoje në gjuhën e tyre."
 
@@ -18682,12 +18697,6 @@ msgstr "Lexohet në"
 
 msgid "Reads like a web page; the text stays a comfortable size."
 msgstr "Lexohet si një faqe interneti; teksti mbetet në madhësi të rehatshme."
-
-msgid "Reads the text as written."
-msgstr "E lexon tekstin siç është shkruar."
-
-msgid "Reads the text as written. Type to change how it sounds."
-msgstr "Lexon tekstin siç është shkruar. Shkruaj për të ndryshuar si tingëllon."
 
 msgid "Reads the title, authors, publisher and language."
 msgstr "Lexon titullin, autorët, botuesin dhe gjuhën."
@@ -19183,6 +19192,9 @@ msgstr "Të zëvendësohet ndryshimi yt?"
 
 msgid "Replace your overlapping changes with the latest saved values."
 msgstr "Zëvendësoni ndryshimet tuaja që mbivendosen me vlerat e fundit të ruajtura."
+
+msgid "Replace your recording?"
+msgstr "Të zëvendësohet regjistrimi yt?"
 
 msgid "replaced by a crop"
 msgstr "zëvendësuar nga një prerje"
@@ -21781,9 +21793,6 @@ msgstr "Gjendja e përditësimit të softuerit"
 msgid "Some"
 msgstr "Disa"
 
-msgid "Some clips couldn't be recorded"
-msgstr "Disa klipe nuk mund të regjistroheshin"
-
 #. placeholder {0}: ownership.length
 msgid "Some content was left out of the bundle: {0} rendered section(s) on {pageTotal} page(s) (showing up to 20): {pageList} have no verified section owner, so they could not be included. Their content and history are retained. Review their section identities in Storyboard, then package again."
 msgstr "Një pjesë e përmbajtjes u la jashtë paketës: {0} seksione të renderuara në {pageTotal} faqe (shfaqen deri në 20): {pageList} nuk kanë një seksion zotërues të verifikuar, ndaj nuk mund të përfshiheshin. Përmbajtja dhe historiku i tyre ruhen. Shqyrtoni identitetet e seksioneve në Storyboard dhe krijoni paketën përsëri."
@@ -21854,9 +21863,6 @@ msgstr "Disa seksione të paraqitura në {ownershipPages} nuk kanë një seksion
 
 msgid "Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering."
 msgstr "Disa paraqitje të ruajtura nuk përputhen më me seksionet e kësaj faqeje. Përmbajtja dhe historiku i tyre ruhen, por ato lihen jashtë pamjes paraprake dhe eksportimit. Redaktimi i një seksioni ndryshon vetëm paraqitjen përkatëse."
-
-msgid "Some texts have no clip yet"
-msgstr "Disa tekste nuk kanë ende klip"
 
 msgid "Someone who prefers to live alone and avoids the company of others."
 msgstr "Person që parapëlqen të jetojë i izoluar dhe shmang shoqërinë e të tjerëve."
@@ -23033,6 +23039,9 @@ msgstr "Tekst pranë ose nën një figurë."
 
 msgid "Text Catalog"
 msgstr "Katalog Teksti"
+
+msgid "Text changed"
+msgstr "Teksti ndryshoi"
 
 msgid "Text color"
 msgstr "Ngjyra e tekstit"
@@ -24357,6 +24366,12 @@ msgstr "Videoja që shton luhet këtu"
 msgid "The voice each service uses for a language when a book does not pick its own. Shared by every book."
 msgstr "Zëri që përdor çdo shërbim për një gjuhë kur libri nuk zgjedh zërin e vet. E përbashkët për të gjithë librat."
 
+msgid "The voice gets a new wording in place of yours, and the audio is made again."
+msgstr "Zëri merr një tekst të ri në vend të tëndit dhe audioja krijohet përsëri."
+
+msgid "The voice gets a new wording, and the audio is made again."
+msgstr "Zëri merr një tekst të ri dhe audioja krijohet përsëri."
+
 msgid "The voice key was rejected"
 msgstr "Çelësi i zërit u refuzua"
 
@@ -24498,6 +24513,9 @@ msgstr "Nuk ka asgjë për të zgjedhur për një kopje rezervë."
 
 msgid "These apply to every language that uses the service. Changing them makes new audio on the next run."
 msgstr "Këto zbatohen për çdo gjuhë që përdor shërbimin. Ndryshimi i tyre krijon audio të re në ekzekutimin e radhës."
+
+msgid "These clips come from the quizzes and the glossary, so there is no book page to show."
+msgstr "Këto klipe vijnë nga kuizet dhe fjalorthi, ndaj nuk ka faqe libri për të shfaqur."
 
 msgid "These edits haven't been applied yet. Leave and they'll be lost — or save and re-run to apply them. The run continues in the background while you keep working."
 msgstr "Këto ndryshime nuk janë zbatuar ende. Nëse del, do të humbasin — ose ruaji dhe ri-ekzekuto për t'i zbatuar. Ekzekutimi vazhdon në sfond ndërsa ti punon."
@@ -25161,6 +25179,9 @@ msgstr "E ngushtë"
 
 msgid "Time"
 msgstr "Koha"
+
+msgid "Time again"
+msgstr "Sinkronizo përsëri"
 
 msgid "Time the link has been open"
 msgstr "Koha që lidhja ka qenë e hapur"
@@ -26609,9 +26630,6 @@ msgstr "Në pritje të lidhjes"
 msgid "Waiting for API output…"
 msgstr "Duke pritur daljen e API-t…"
 
-msgid "Waiting for audio"
-msgstr "Në pritje të audios"
-
 msgid "Waiting for Extract"
 msgstr "Po pritet Nxjerr"
 
@@ -26861,9 +26879,6 @@ msgstr "Çfarë është lloji i ri"
 #. placeholder {0}: index + 1
 msgid "What the reader reads after picking answer {0}"
 msgstr "Çfarë lexon lexuesi pasi zgjedh përgjigjen {0}"
-
-msgid "What the voice says"
-msgstr "Çfarë thotë zëri"
 
 msgid "What the voice says for {name}"
 msgstr "Çfarë thotë zëri për {name}"
@@ -27244,9 +27259,6 @@ msgstr "Shkruaj tekst Easy Read"
 msgid "Write quizzes from {key}"
 msgstr "Shkruaj kuize nga {key}"
 
-msgid "Write the Easy Read version…"
-msgstr "Shkruaj versionin Easy Read…"
-
 msgid "Write the quizzes again?"
 msgstr "T’i rishkruaj kuizet?"
 
@@ -27280,9 +27292,6 @@ msgstr "Po shkruhet një përkufizim…"
 
 msgid "Writing a new description…"
 msgstr "Po shkruhet një përshkrim i ri…"
-
-msgid "Writing a new version…"
-msgstr "Po shkruhet një version i ri…"
 
 msgid "Writing a summary of the book"
 msgstr "Po shkruhet një përmbledhje e librit"
@@ -27658,9 +27667,6 @@ msgstr "Përmbajtja jote është ende duke ndryshuar"
 
 msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
 msgstr "Ndryshimi juaj në faqen {editedPage} u ruajt: mbajeni ose zëvendësojeni me një përshkrim të ri."
-
-msgid "Your edits were kept: keep them, or replace them with new audio."
-msgstr "Ndryshimet tuaja u ruajtën: mbajini ose zëvendësojini me audio të re."
 
 msgid "Your edits were kept: keep them, or replace them with new descriptions."
 msgstr "Ndryshimet tuaja u ruajtën: mbajini ose zëvendësojini me përshkrime të reja."

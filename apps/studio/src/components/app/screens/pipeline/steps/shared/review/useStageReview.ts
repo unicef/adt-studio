@@ -63,10 +63,19 @@ export function useStageReview(label: string, stage: StageName, { language, voic
   const targetsKey = ["books", label, "output-review-targets"]
   const { data: targets } = useQuery<UpdateTargets | null>({ queryKey: targetsKey, queryFn: () => null, initialData: null, enabled: false, gcTime: 24 * 60 * 60 * 1000 })
 
+  // Keep on a clip settles its speech text. A clip without audio has nothing to keep, though its text could be.
+  const keepable = useMemo(() => {
+    if (stage !== "speech") return null
+    const gone = new Set(affected.filter((output) => output.identity.kind === "audio" && output.missing).map(itemOf))
+    const kept = new Set(stagePlan.keep.map(itemOf))
+    return affected.filter((output) => kept.has(itemOf(output)) && !gone.has(itemOf(output)))
+  }, [stage, affected, stagePlan, itemOf])
+
   const { mutate } = mutation
-  /** `only`: one text's own action; without it, the whole list's. */
-  const run = (action: ReviewAction, only?: OutputStatus[]) => {
+  /** `picked`: one text's own action; without it, the whole list's. */
+  const run = (action: ReviewAction, picked?: OutputStatus[]) => {
     if (disabled) return
+    const only = picked ?? (action === "keep" && keepable ? keepable : undefined)
     const own = new Set(outputs.map(itemOf))
     const plan = only ? buildReviewPlan(only, catalog, true) : stagePlan
     // Keep can settle an item at its source (the speech text of a clip), so any item here may settle.
@@ -133,6 +142,8 @@ export function useStageReview(label: string, stage: StageName, { language, voic
     plan: stagePlan,
     /** How many of this screen's items Update writes again. */
     updates,
+    /** How many of them Keep can leave as they are. */
+    keeps: keepable ? new Set(keepable.map(itemOf)).size : stagePlan.keep.length,
     /** Every output in scope by its kind and id (`outputKey`), whether or not it needs attention. */
     byKey,
     /** Whether the running update writes this output again. */

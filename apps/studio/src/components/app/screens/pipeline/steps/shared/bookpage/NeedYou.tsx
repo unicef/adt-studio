@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { memo, useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronDown, ChevronRight, LoaderCircle } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { StageName } from "@adt/types"
@@ -61,7 +61,7 @@ export function NeedYou({
   const { plan, done, updating, disabled } = review
   const updates = plan.update.length > 0 ? review.updates : 0
   const edits = plan.replace.length
-  const keeps = plan.keep.length
+  const { keeps } = review
   // Older books don't say who wrote a text: those are protected too, but they aren't "your edits".
   const mine = plan.replace.some((output) => output.manual)
   const replaceTitle = mine ? copy.replaceTitle(edits) : edits > 1 ? t`Replace these texts?` : t`Replace this text?`
@@ -190,25 +190,7 @@ export function NeedYou({
         ) : (
           <ul ref={list} className="-mx-0.5 min-h-0 overflow-y-auto overscroll-contain px-0.5 pb-1 [scrollbar-width:thin]">
             {rows.map((row) => (
-              <li key={row.key} data-need={row.key}>
-                <button
-                  type="button"
-                  aria-current={row.key === selectedKey ? "true" : undefined}
-                  onClick={() => onPick(row.key)}
-                  className={cn(
-                    "flex h-[34px] w-full items-center gap-3 rounded-lg px-2 text-left text-[13.5px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
-                    row.key === selectedKey ? SELECTED : "hover:bg-muted",
-                  )}
-                >
-                  <span className="w-[60px] shrink-0 truncate text-muted-foreground tabular-nums">{row.place}</span>
-                  <span dir="auto" className="min-w-0 flex-1 truncate text-foreground">
-                    {row.text}
-                  </span>
-                  <Mark kind={row.mark.kind} className="shrink-0 text-[13px]">
-                    {row.mark.words}
-                  </Mark>
-                </button>
-              </li>
+              <Row key={row.key} row={row} selected={row.key === selectedKey} onPick={onPick} />
             ))}
           </ul>
         )}
@@ -217,6 +199,31 @@ export function NeedYou({
     </Shell>
   )
 }
+
+/** Its own component, so picking a text redraws two lines and not a whole book's. */
+const Row = memo(function Row({ row, selected, onPick }: { row: NeedYouRow; selected: boolean; onPick: (key: string) => void }) {
+  return (
+    <li data-need={row.key} className="[contain-intrinsic-size:auto_34px] [content-visibility:auto]">
+      <button
+        type="button"
+        aria-current={selected ? "true" : undefined}
+        onClick={() => onPick(row.key)}
+        className={cn(
+          "flex h-[34px] w-full items-center gap-3 rounded-lg px-2 text-left text-[13.5px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+          selected ? SELECTED : "hover:bg-muted",
+        )}
+      >
+        <span className="w-[60px] shrink-0 truncate text-muted-foreground tabular-nums">{row.place}</span>
+        <span dir="auto" className="min-w-0 flex-1 truncate text-foreground">
+          {row.text}
+        </span>
+        <Mark kind={row.mark.kind} className="shrink-0 text-[13px]">
+          {row.mark.words}
+        </Mark>
+      </button>
+    </li>
+  )
+})
 
 function Shell({ children, style }: { children: ReactNode; style?: React.CSSProperties }) {
   const { t } = useLingui()

@@ -20,11 +20,20 @@ export const reviewGuard = (output: OutputStatus) => ({
   identity: output.identity, signature: output.signature, contentHash: output.contentHash,
 })
 
+/** One index per catalog: a results screen plans every row it shows against the same one. */
+const indexes = new WeakMap<OutputStatus[], Map<string, OutputStatus>>()
+function indexOf(catalog: OutputStatus[]) {
+  const known = indexes.get(catalog)
+  if (known) return known
+  const index = new Map(catalog.map(item => [identityKey(item.identity), item]))
+  indexes.set(catalog, index)
+  return index
+}
+
 /** Resolve inherited warnings at their source, once even when many rows share it.
  * Dependents remain selected so the runner can recheck them after a source update.
  * This plans explicit UI actions; the server remains authoritative about freshness. */
 export function buildReviewPlan(selected: OutputStatus[], catalog: OutputStatus[], force = false) {
-  let index: Map<string, OutputStatus> | undefined
   const closure = new Map<string, OutputStatus>()
   function visit(output: OutputStatus) {
     const key = identityKey(output.identity)
@@ -32,8 +41,7 @@ export function buildReviewPlan(selected: OutputStatus[], catalog: OutputStatus[
     closure.set(key, output)
     for (const warning of output.warnings) {
       if (!warning.source) continue
-      index ??= new Map(catalog.map(item => [identityKey(item.identity), item]))
-      const source = index.get(identityKey(warning.source))
+      const source = indexOf(catalog).get(identityKey(warning.source))
       if (source) visit(source)
     }
   }

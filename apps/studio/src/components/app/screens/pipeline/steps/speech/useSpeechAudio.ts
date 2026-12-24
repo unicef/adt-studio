@@ -67,6 +67,7 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
     () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ["books", label, "tts"] }),
+        queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "tts-timestamps", language] }),
         queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"] }),
       ]),
@@ -74,7 +75,11 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
   )
 
   const invalidateTimestamps = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: ["books", label, "tts-timestamps", language] }),
+    () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["books", label, "tts-timestamps", language] }),
+        queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] }),
+      ]),
     [queryClient, label, language],
   )
 
@@ -108,8 +113,7 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
       })
     },
     onMutate: ({ textId }) => clearError(textId),
-    onSuccess: () =>
-      Promise.all([invalidateAudio(), queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] })]),
+    onSuccess: invalidateAudio,
     onError: (error, { textId }) => recordError(textId, "upload", error),
   })
 

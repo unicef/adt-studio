@@ -202,7 +202,7 @@ msgid "{0, plural, one {# clip has no audio yet} other {# clips have no audio ye
 msgstr "{0, plural, one {# trecho ainda sem áudio} other {# trechos ainda sem áudio}}"
 
 #. placeholder {0}: counts.total
-#. placeholder {0}: group.rows.length
+#. placeholder {0}: items.length
 msgid "{0, plural, one {# clip} other {# clips}}"
 msgstr "{0, plural, one {# trecho} other {# trechos}}"
 
@@ -1233,9 +1233,6 @@ msgstr "{clipCount, plural, one {# trecho gravado} other {# trechos gravados}}"
 msgid "{clipCount, plural, one {# clip} other {# clips}}"
 msgstr "{clipCount, plural, one {# trecho de áudio} other {# trechos de áudio}}"
 
-msgid "{clips, plural, one {# clip} other {# clips}}"
-msgstr "{clips, plural, one {# clipe} other {# clipes}}"
-
 msgid "{clips} · {skipped} skipped"
 msgstr "{clips} · {skipped} ignorados"
 
@@ -1260,14 +1257,8 @@ msgstr "{count, plural, one {# bloco} other {# blocos}}"
 msgid "{count, plural, one {# clip couldn't be created} other {# clips couldn't be created}}"
 msgstr "{count, plural, one {# trecho não pôde ser criado} other {# trechos não puderam ser criados}}"
 
-msgid "{count, plural, one {# clip is marked current. Nothing was regenerated.} other {# clips are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# trecho marcado como atual. Nada foi gerado de novo.} other {# trechos marcados como atuais. Nada foi gerado de novo.}}"
-
 msgid "{count, plural, one {# clip was made.} other {# clips were made.}}"
 msgstr "{count, plural, one {# trecho foi criado.} other {# trechos foram criados.}}"
-
-msgid "{count, plural, one {# clip} other {# clips}}"
-msgstr "{count, plural, one {# trecho} other {# trechos}}"
 
 msgid "{count, plural, one {# description is marked current. Nothing was regenerated.} other {# descriptions are marked current. Nothing was regenerated.}}"
 msgstr "{count, plural, one {# descrição marcada como atual. Nada foi gerado de novo.} other {# descrições marcadas como atuais. Nada foi gerado de novo.}}"
@@ -1285,6 +1276,9 @@ msgstr "{count, plural, one {# entrada} other {# entradas}}"
 msgid "{count, plural, one {# entry} other {# entries}} · {0, plural, one {# level} other {# levels}}"
 msgstr "{count, plural, one {# entrada} other {# entradas}} · {0, plural, one {# nível} other {# níveis}}"
 
+msgid "{count, plural, one {# failed} other {# failed}}"
+msgstr "{count, plural, one {# falhou} other {# falharam}}"
+
 msgid "{count, plural, one {# left-out picture worth checking} other {# left-out pictures worth checking}}"
 msgstr "{count, plural, one {# imagem deixada de fora que vale conferir} other {# imagens deixadas de fora que valem conferir}}"
 
@@ -1297,6 +1291,9 @@ msgstr "{count, plural, one {# linha de texto} other {# linhas de texto}}"
 
 msgid "{count, plural, one {# line} other {# lines}}"
 msgstr "{count, plural, one {# linha} other {# linhas}}"
+
+msgid "{count, plural, one {# no audio} other {# no audio}}"
+msgstr "{count, plural, one {# sem áudio} other {# sem áudio}}"
 
 msgid "{count, plural, one {# not translated} other {# not translated}}"
 msgstr "{count, plural, one {# não traduzido} other {# não traduzidos}}"
@@ -1376,11 +1373,14 @@ msgstr "{count, plural, one {uma caixa de texto} other {# caixas de texto}}"
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {um campo de texto} other {# campos de texto}}"
 
-msgid "{count, plural, one {Making # clip…} other {Making # clips…}}"
-msgstr "{count, plural, one {Criando # trecho…} other {Criando # trechos…}}"
+msgid "{count, plural, one {Making audio for # clip…} other {Making audio for # clips…}}"
+msgstr "{count, plural, one {Criando o áudio de # clipe…} other {Criando o áudio de # clipes…}}"
 
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, one {Só essa página é convertida.} other {Só essas # páginas são convertidas.}}"
+
+msgid "{count, plural, one {Replace your edit and make its audio again?} other {Replace your # edits and make their audio again?}}"
+msgstr "{count, plural, one {Substituir sua edição e criar o áudio dela de novo?} other {Substituir suas # edições e criar o áudio delas de novo?}}"
 
 msgid "{count, plural, one {Replace your edit with a new text?} other {Replace your # edits with new texts?}}"
 msgstr "{count, plural, one {Substituir sua edição por um novo texto?} other {Substituir suas # edições por novos textos?}}"
@@ -1399,9 +1399,6 @@ msgstr "{count, plural, one {Atualizando # descrição…} other {Atualizando # 
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Escrevendo # texto…} other {Escrevendo # textos…}}"
-
-msgid "{count} · {length}"
-msgstr "{count} · {length}"
 
 msgid "{count} {count, plural, one {issue} other {issues}}"
 msgstr "{count} {count, plural, one {problema} other {problemas}}"
@@ -1815,6 +1812,9 @@ msgstr "{name}: {0}"
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
+msgid "{needCount, plural, one {# clip needs you} other {# clips need you}}"
+msgstr "{needCount, plural, one {# clipe precisa de você} other {# clipes precisam de você}}"
+
 msgid "{needPictures, plural, one {# picture needs you} other {# pictures need you}}"
 msgstr "{needPictures, plural, one {# imagem precisa de você} other {# imagens precisam de você}}"
 
@@ -2105,6 +2105,9 @@ msgstr "{shown} de {total}"
 msgid "{shownCount, plural, one {# page} other {# pages}}"
 msgstr "{shownCount, plural, one {# página} other {# páginas}}"
 
+msgid "{shownPages, plural, one {# page} other {# pages}} · {shownClips, plural, one {# clip} other {# clips}}"
+msgstr "{shownPages, plural, one {# página} other {# páginas}} · {shownClips, plural, one {# clipe} other {# clipes}}"
+
 msgid "{shownPages, plural, one {# page} other {# pages}} · {shownTexts, plural, one {# text} other {# texts}}"
 msgstr "{shownPages, plural, one {# página} other {# páginas}} · {shownTexts, plural, one {# texto} other {# textos}}"
 
@@ -2280,9 +2283,6 @@ msgstr "{title} foi atualizado. O link agora mostra sua versão mais recente."
 
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} para alternar"
-
-msgid "{toReview, plural, one {# clip may need attention} other {# clips may need attention}}"
-msgstr "{toReview, plural, one {# trecho pode precisar de atenção} other {# trechos podem precisar de atenção}}"
 
 msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
 msgstr "{toReview, plural, one {# descrição pode precisar de atenção} other {# descrições podem precisar de atenção}}"
@@ -4336,6 +4336,9 @@ msgstr "Todas as {repeats} cópias foram trazidas de volta"
 msgid "All activity types"
 msgstr "Todos os tipos de atividade"
 
+msgid "All audio made"
+msgstr "Todo o áudio está pronto"
+
 msgid "All categories"
 msgstr "Todas as categorias"
 
@@ -4926,9 +4929,6 @@ msgstr "Público ou nível de leitura"
 
 msgid "Audio"
 msgstr "Áudio"
-
-msgid "Audio failed"
-msgstr "Falha no áudio"
 
 msgid "Audio narration (largest impact on file size)"
 msgstr "Narração de áudio (maior impacto no tamanho do arquivo)"
@@ -6138,6 +6138,9 @@ msgstr "Confira de onde ele foi feito"
 msgid "Check your edit"
 msgstr "Revise sua edição"
 
+msgid "Check your recording"
+msgstr "Revise sua gravação"
+
 msgid "checked"
 msgstr "conferidas"
 
@@ -7232,6 +7235,9 @@ msgstr "Não foi possível carregar esta página"
 
 msgid "Couldn't load versions."
 msgstr "Não foi possível carregar as versões."
+
+msgid "Couldn't make audio"
+msgstr "Não foi possível criar o áudio"
 
 msgid "Couldn't move the video"
 msgstr "Não foi possível mover o vídeo"
@@ -10422,9 +10428,6 @@ msgstr "Ir para a pergunta {position}, depois da página {after}"
 msgid "Go to Storyboard"
 msgstr "Ir para o Storyboard"
 
-msgid "Go to the clips not on a page"
-msgstr "Ir para os trechos fora das páginas"
-
 msgid "Go to the next out-of-date page"
 msgstr "Ir para a próxima página desatualizada"
 
@@ -11999,6 +12002,9 @@ msgstr "Manter minha conexão"
 msgid "Keep my edit"
 msgstr "Manter minha edição"
 
+msgid "Keep my recording"
+msgstr "Manter minha gravação"
+
 msgid "Keep my settings"
 msgstr "Manter minhas configurações"
 
@@ -13037,6 +13043,9 @@ msgstr "Reforça o estilo do locutor. O ElevenLabs sugere 0."
 msgid "Making a copy of the book"
 msgstr "Fazendo uma cópia do livro"
 
+msgid "Making audio…"
+msgstr "Criando áudio…"
+
 msgid "Making sure the Studio can reach your account with every permission it needs."
 msgstr "Verificando se o Studio consegue acessar sua conta com todas as permissões necessárias."
 
@@ -13045,12 +13054,6 @@ msgstr "Fazer o livro e acrescentar a ele são duas barras separadas."
 
 msgid "Making the table of contents…"
 msgstr "Criando o índice…"
-
-msgid "Making this clip…"
-msgstr "Criando este trecho…"
-
-msgid "Making…"
-msgstr "Criando…"
 
 msgid "Manage"
 msgstr "Gerenciar"
@@ -13826,6 +13829,9 @@ msgstr "Etapa nunca executada"
 msgid "New"
 msgstr "Nova"
 
+msgid "New audio replaces your recording."
+msgstr "Um novo áudio substitui sua gravação."
+
 msgid "New builds land here first — from our <0>develop</0> staging branch, and from individual pull requests we stage so you can try a change and share your take before it's merged. It's a preview, so your books stay on this device and every result stays versioned."
 msgstr "As novas versões chegam aqui primeiro — da nossa branch de teste <0>develop</0> e de pull requests individuais que preparamos para você experimentar uma mudança e compartilhar sua opinião antes de ela ser mesclada. É uma prévia, então seus livros ficam neste dispositivo e cada resultado permanece versionado."
 
@@ -13868,6 +13874,9 @@ msgstr "Nova sessão"
 
 msgid "New type name"
 msgstr "Nome do novo tipo"
+
+msgid "New word timing replaces yours."
+msgstr "Uma nova sincronização das palavras substitui a sua."
 
 msgid "new_type_name"
 msgstr "new_type_name"
@@ -14828,6 +14837,9 @@ msgstr "Não é uma imagem relevante"
 
 msgid "Not added to the book"
 msgstr "Não adicionado ao livro"
+
+msgid "Not adjusted for speech"
+msgstr "Não adaptado para a fala"
 
 msgid "Not all described"
 msgstr "Nem tudo descrito"
@@ -16308,8 +16320,8 @@ msgstr "Página {0}"
 msgid "Page {0} — Section {1}"
 msgstr "Página {0} — Seção {1}"
 
-#. placeholder {0}: timingGroup.pageNumber
-#. placeholder {1}: clipName(i18n, timingGroup.numberOf.get(timingRow.id) ?? 0, timingGroup.total)
+#. placeholder {0}: timingPlace.number
+#. placeholder {1}: clipName(i18n, timingPlace.index, timingPlace.count)
 msgid "Page {0} · {1}"
 msgstr "Página {0} · {1}"
 
@@ -18359,6 +18371,9 @@ msgstr "Ler como {0}"
 msgid "Read as 1 part: {0}"
 msgstr "Ler como 1 parte: {0}"
 
+msgid "Read as written"
+msgstr "Lido como está escrito"
+
 msgid "Read it in their language."
 msgstr "Cada leitor no seu idioma."
 
@@ -18680,12 +18695,6 @@ msgstr "Abre em"
 
 msgid "Reads like a web page; the text stays a comfortable size."
 msgstr "Fica como uma página da web; o texto mantém um tamanho confortável."
-
-msgid "Reads the text as written."
-msgstr "Lê o texto como está escrito."
-
-msgid "Reads the text as written. Type to change how it sounds."
-msgstr "Lê o texto como está escrito. Digite para mudar como ele soa."
 
 msgid "Reads the title, authors, publisher and language."
 msgstr "Lê o título, os autores, a editora e o idioma."
@@ -19181,6 +19190,9 @@ msgstr "Substituir sua edição?"
 
 msgid "Replace your overlapping changes with the latest saved values."
 msgstr "Substitua suas alterações sobrepostas pelos últimos valores salvos."
+
+msgid "Replace your recording?"
+msgstr "Substituir sua gravação?"
 
 msgid "replaced by a crop"
 msgstr "substituída por um recorte"
@@ -21779,9 +21791,6 @@ msgstr "Status da atualização de software"
 msgid "Some"
 msgstr "Alguns"
 
-msgid "Some clips couldn't be recorded"
-msgstr "Alguns clipes não puderam ser gravados"
-
 #. placeholder {0}: ownership.length
 msgid "Some content was left out of the bundle: {0} rendered section(s) on {pageTotal} page(s) (showing up to 20): {pageList} have no verified section owner, so they could not be included. Their content and history are retained. Review their section identities in Storyboard, then package again."
 msgstr "Parte do conteúdo foi omitida do pacote: {0} seção(ões) renderizada(s) em {pageTotal} página(s) (exibindo até 20): {pageList} não têm vínculo verificado com uma seção e não puderam ser incluídas. Seu conteúdo e histórico foram preservados. Revise as identidades das seções no Storyboard e gere o pacote novamente."
@@ -21852,9 +21861,6 @@ msgstr "Algumas seções renderizadas em {ownershipPages} não têm uma seção 
 
 msgid "Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering."
 msgstr "Algumas renderizações preservadas não correspondem mais às seções desta página. O conteúdo e o histórico são mantidos, mas elas são omitidas da prévia e da exportação. Editar uma seção altera apenas a renderização correspondente."
-
-msgid "Some texts have no clip yet"
-msgstr "Alguns textos ainda não têm clipe"
 
 msgid "Someone who prefers to live alone and avoids the company of others."
 msgstr "Pessoa que prefere viver isolada e evita a convivência com outras pessoas."
@@ -23031,6 +23037,9 @@ msgstr "Texto ao lado de uma imagem ou embaixo dela."
 
 msgid "Text Catalog"
 msgstr "Catálogo de texto"
+
+msgid "Text changed"
+msgstr "O texto mudou"
 
 msgid "Text color"
 msgstr "Cor do texto"
@@ -24355,6 +24364,12 @@ msgstr "O vídeo que você adicionar toca aqui"
 msgid "The voice each service uses for a language when a book does not pick its own. Shared by every book."
 msgstr "A voz que cada serviço usa para um idioma quando o livro não escolhe a sua. Compartilhado por todos os livros."
 
+msgid "The voice gets a new wording in place of yours, and the audio is made again."
+msgstr "A voz recebe um novo texto no lugar do seu, e o áudio é criado de novo."
+
+msgid "The voice gets a new wording, and the audio is made again."
+msgstr "A voz recebe um novo texto, e o áudio é criado de novo."
+
 msgid "The voice key was rejected"
 msgstr "A chave de voz foi recusada"
 
@@ -24496,6 +24511,9 @@ msgstr "Não há nada para escolher em um backup."
 
 msgid "These apply to every language that uses the service. Changing them makes new audio on the next run."
 msgstr "Valem para todos os idiomas que usam o serviço. Mudá-los gera um novo áudio na próxima execução."
+
+msgid "These clips come from the quizzes and the glossary, so there is no book page to show."
+msgstr "Estes clipes vêm dos quizzes e do glossário, então não há página do livro para mostrar."
 
 msgid "These edits haven't been applied yet. Leave and they'll be lost — or save and re-run to apply them. The run continues in the background while you keep working."
 msgstr "Estas alterações ainda não foram aplicadas. Se você sair, serão perdidas — ou salve e reexecute para aplicá-las. A execução continua em segundo plano enquanto você trabalha."
@@ -25159,6 +25177,9 @@ msgstr "Justo"
 
 msgid "Time"
 msgstr "Hora"
+
+msgid "Time again"
+msgstr "Sincronizar de novo"
 
 msgid "Time the link has been open"
 msgstr "Tempo que o link está aberto"
@@ -26607,9 +26628,6 @@ msgstr "Aguardando conexão"
 msgid "Waiting for API output…"
 msgstr "Aguardando saída da API…"
 
-msgid "Waiting for audio"
-msgstr "Aguardando o áudio"
-
 msgid "Waiting for Extract"
 msgstr "Aguardando a Extração"
 
@@ -26859,9 +26877,6 @@ msgstr "O que é o novo tipo"
 #. placeholder {0}: index + 1
 msgid "What the reader reads after picking answer {0}"
 msgstr "O que o leitor lê depois de escolher a resposta {0}"
-
-msgid "What the voice says"
-msgstr "O que a voz diz"
 
 msgid "What the voice says for {name}"
 msgstr "O que a voz diz em {name}"
@@ -27242,9 +27257,6 @@ msgstr "Escrever texto em Leitura Fácil"
 msgid "Write quizzes from {key}"
 msgstr "Escrever questionários a partir de {key}"
 
-msgid "Write the Easy Read version…"
-msgstr "Escreva a versão em Leitura Fácil…"
-
 msgid "Write the quizzes again?"
 msgstr "Escrever os quizzes de novo?"
 
@@ -27278,9 +27290,6 @@ msgstr "Escrevendo uma definição…"
 
 msgid "Writing a new description…"
 msgstr "Escrevendo uma nova descrição…"
-
-msgid "Writing a new version…"
-msgstr "Escrevendo uma nova versão…"
 
 msgid "Writing a summary of the book"
 msgstr "Escrevendo um resumo do livro"
@@ -27656,9 +27665,6 @@ msgstr "Seu conteúdo ainda está mudando"
 
 msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
 msgstr "Sua edição na página {editedPage} foi mantida: mantenha-a ou substitua por uma nova descrição."
-
-msgid "Your edits were kept: keep them, or replace them with new audio."
-msgstr "Suas edições foram mantidas: mantenha-as ou substitua por um novo áudio."
 
 msgid "Your edits were kept: keep them, or replace them with new descriptions."
 msgstr "Suas edições foram mantidas: mantenha-as ou substitua por novas descrições."

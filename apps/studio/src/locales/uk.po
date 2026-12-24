@@ -203,7 +203,7 @@ msgid "{0, plural, one {# clip has no audio yet} other {# clips have no audio ye
 msgstr "{0, plural, one {# кліп ще без аудіо} few {# кліпи ще без аудіо} many {# кліпів ще без аудіо} other {# кліпи ще без аудіо}}"
 
 #. placeholder {0}: counts.total
-#. placeholder {0}: group.rows.length
+#. placeholder {0}: items.length
 msgid "{0, plural, one {# clip} other {# clips}}"
 msgstr "{0, plural, one {# кліп} few {# кліпи} many {# кліпів} other {# кліпи}}"
 
@@ -1234,9 +1234,6 @@ msgstr "{clipCount, plural, one {# кліп записано} few {# кліпи 
 msgid "{clipCount, plural, one {# clip} other {# clips}}"
 msgstr "{clipCount, plural, one {# кліп} few {# кліпи} many {# кліпів} other {# кліпи}}"
 
-msgid "{clips, plural, one {# clip} other {# clips}}"
-msgstr "{clips, plural, one {# кліп} few {# кліпи} many {# кліпів} other {# кліпи}}"
-
 msgid "{clips} · {skipped} skipped"
 msgstr "{clips} · пропущено: {skipped}"
 
@@ -1261,14 +1258,8 @@ msgstr "{count, plural, one {# блок} few {# блоки} many {# блоків
 msgid "{count, plural, one {# clip couldn't be created} other {# clips couldn't be created}}"
 msgstr "{count, plural, one {# кліп не вдалося створити} few {# кліпи не вдалося створити} many {# кліпів не вдалося створити} other {# кліпи не вдалося створити}}"
 
-msgid "{count, plural, one {# clip is marked current. Nothing was regenerated.} other {# clips are marked current. Nothing was regenerated.}}"
-msgstr "{count, plural, one {# кліп позначено актуальним. Нічого не згенеровано заново.} few {# кліпи позначено актуальними. Нічого не згенеровано заново.} many {# кліпів позначено актуальними. Нічого не згенеровано заново.} other {# кліпу позначено актуальними. Нічого не згенеровано заново.}}"
-
 msgid "{count, plural, one {# clip was made.} other {# clips were made.}}"
 msgstr "{count, plural, one {Створено # кліп.} few {Створено # кліпи.} many {Створено # кліпів.} other {Створено # кліпу.}}"
-
-msgid "{count, plural, one {# clip} other {# clips}}"
-msgstr "{count, plural, one {# кліп} few {# кліпи} many {# кліпів} other {# кліпи}}"
 
 msgid "{count, plural, one {# description is marked current. Nothing was regenerated.} other {# descriptions are marked current. Nothing was regenerated.}}"
 msgstr "{count, plural, one {# опис позначено актуальним. Нічого не згенеровано заново.} few {# описи позначено актуальними. Нічого не згенеровано заново.} many {# описів позначено актуальними. Нічого не згенеровано заново.} other {# опису позначено актуальними. Нічого не згенеровано заново.}}"
@@ -1286,6 +1277,9 @@ msgstr "{count, plural, one {# пункт} few {# пункти} many {# пунк
 msgid "{count, plural, one {# entry} other {# entries}} · {0, plural, one {# level} other {# levels}}"
 msgstr "{count, plural, one {# пункт} few {# пункти} many {# пунктів} other {# пункти}} · {0, plural, one {# рівень} few {# рівні} many {# рівнів} other {# рівні}}"
 
+msgid "{count, plural, one {# failed} other {# failed}}"
+msgstr "{count, plural, one {# помилка} few {# помилки} many {# помилок} other {# помилки}}"
+
 msgid "{count, plural, one {# left-out picture worth checking} other {# left-out pictures worth checking}}"
 msgstr "{count, plural, one {# виключене зображення варто перевірити} few {# виключені зображення варто перевірити} many {# виключених зображень варто перевірити} other {# виключені зображення варто перевірити}}"
 
@@ -1298,6 +1292,9 @@ msgstr "{count, plural, one {# рядок тексту} few {# рядки тек
 
 msgid "{count, plural, one {# line} other {# lines}}"
 msgstr "{count, plural, one {# рядок} few {# рядки} many {# рядків} other {# рядки}}"
+
+msgid "{count, plural, one {# no audio} other {# no audio}}"
+msgstr "{count, plural, one {# без аудіо} few {# без аудіо} many {# без аудіо} other {# без аудіо}}"
 
 msgid "{count, plural, one {# not translated} other {# not translated}}"
 msgstr "{count, plural, one {# не перекладено} few {# не перекладено} many {# не перекладено} other {# не перекладено}}"
@@ -1377,11 +1374,14 @@ msgstr "{count, plural, =1 {багаторядкове поле} one {# бага
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, =1 {текстове поле} one {# текстове поле} few {# текстові поля} many {# текстових полів} other {# текстового поля}}"
 
-msgid "{count, plural, one {Making # clip…} other {Making # clips…}}"
-msgstr "{count, plural, one {Створення: # кліп…} few {Створення: # кліпи…} many {Створення: # кліпів…} other {Створення: # кліпу…}}"
+msgid "{count, plural, one {Making audio for # clip…} other {Making audio for # clips…}}"
+msgstr "{count, plural, one {Створення аудіо для # кліпу…} few {Створення аудіо для # кліпів…} many {Створення аудіо для # кліпів…} other {Створення аудіо для # кліпів…}}"
 
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, =1 {Буде конвертовано лише цю сторінку.} one {Буде конвертовано лише # сторінку.} few {Буде конвертовано лише ці # сторінки.} many {Буде конвертовано лише ці # сторінок.} other {Буде конвертовано лише ці # сторінки.}}"
+
+msgid "{count, plural, one {Replace your edit and make its audio again?} other {Replace your # edits and make their audio again?}}"
+msgstr "{count, plural, one {Замінити вашу правку та знову створити її аудіо?} few {Замінити ваші # правки та знову створити їхнє аудіо?} many {Замінити ваші # правок та знову створити їхнє аудіо?} other {Замінити ваші # правки та знову створити їхнє аудіо?}}"
 
 msgid "{count, plural, one {Replace your edit with a new text?} other {Replace your # edits with new texts?}}"
 msgstr "{count, plural, one {Замінити вашу правку новим текстом?} few {Замінити ваші # правки новими текстами?} many {Замінити ваші # правок новими текстами?} other {Замінити ваші # правки новими текстами?}}"
@@ -1400,9 +1400,6 @@ msgstr "{count, plural, one {Оновлення # опису…} few {Оновл
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Написання: # текст…} few {Написання: # тексти…} many {Написання: # текстів…} other {Написання: # тексту…}}"
-
-msgid "{count} · {length}"
-msgstr "{count} · {length}"
 
 msgid "{count} {count, plural, one {issue} other {issues}}"
 msgstr "{count} {count, plural, one {проблема} few {проблеми} many {проблем} other {проблеми}}"
@@ -1816,6 +1813,9 @@ msgstr "{name}: {0}"
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
+msgid "{needCount, plural, one {# clip needs you} other {# clips need you}}"
+msgstr "{needCount, plural, one {# кліп потребує вас} few {# кліпи потребують вас} many {# кліпів потребують вас} other {# кліпи потребують вас}}"
+
 msgid "{needPictures, plural, one {# picture needs you} other {# pictures need you}}"
 msgstr "{needPictures, plural, one {# зображення потребує вас} few {# зображення потребують вас} many {# зображень потребують вас} other {# зображення потребують вас}}"
 
@@ -2106,6 +2106,9 @@ msgstr "{shown} із {total}"
 msgid "{shownCount, plural, one {# page} other {# pages}}"
 msgstr "{shownCount, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}}"
 
+msgid "{shownPages, plural, one {# page} other {# pages}} · {shownClips, plural, one {# clip} other {# clips}}"
+msgstr "{shownPages, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}} · {shownClips, plural, one {# кліп} few {# кліпи} many {# кліпів} other {# кліпи}}"
+
 msgid "{shownPages, plural, one {# page} other {# pages}} · {shownTexts, plural, one {# text} other {# texts}}"
 msgstr "{shownPages, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}} · {shownTexts, plural, one {# текст} few {# тексти} many {# текстів} other {# тексти}}"
 
@@ -2281,9 +2284,6 @@ msgstr "Книгу «{title}» оновлено. Тепер за посилан�
 
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} — відкрити/закрити"
-
-msgid "{toReview, plural, one {# clip may need attention} other {# clips may need attention}}"
-msgstr "{toReview, plural, one {# кліп може потребувати уваги} few {# кліпи можуть потребувати уваги} many {# кліпів можуть потребувати уваги} other {# кліпу може потребувати уваги}}"
 
 msgid "{toReview, plural, one {# description may need attention} other {# descriptions may need attention}}"
 msgstr "{toReview, plural, one {# опис може потребувати уваги} few {# описи можуть потребувати уваги} many {# описів можуть потребувати уваги} other {# опису може потребувати уваги}}"
@@ -4337,6 +4337,9 @@ msgstr "Усі {repeats} копій повернуто"
 msgid "All activity types"
 msgstr "Усі типи завдань"
 
+msgid "All audio made"
+msgstr "Усе аудіо створено"
+
 msgid "All categories"
 msgstr "Усі категорії"
 
@@ -4927,9 +4930,6 @@ msgstr "Аудиторія або рівень читання"
 
 msgid "Audio"
 msgstr "Аудіо"
-
-msgid "Audio failed"
-msgstr "Не вдалося створити аудіо"
 
 msgid "Audio narration (largest impact on file size)"
 msgstr "Озвучення (найбільше впливає на розмір файлу)"
@@ -6139,6 +6139,9 @@ msgstr "Перевірте, з чого це створено"
 msgid "Check your edit"
 msgstr "Перевірте свою правку"
 
+msgid "Check your recording"
+msgstr "Перевірте свій запис"
+
 msgid "checked"
 msgstr "перевірено"
 
@@ -7233,6 +7236,9 @@ msgstr "Не вдалося завантажити цю сторінку"
 
 msgid "Couldn't load versions."
 msgstr "Не вдалося завантажити версії."
+
+msgid "Couldn't make audio"
+msgstr "Не вдалося створити аудіо"
 
 msgid "Couldn't move the video"
 msgstr "Не вдалося перемістити відео"
@@ -10423,9 +10429,6 @@ msgstr "Перейти до запитання {position}, після сторі
 msgid "Go to Storyboard"
 msgstr "Перейти до етапу «Розкадрування»"
 
-msgid "Go to the clips not on a page"
-msgstr "Перейти до кліпів, яких немає на сторінці"
-
 msgid "Go to the next out-of-date page"
 msgstr "Перейти до наступної застарілої сторінки"
 
@@ -12000,6 +12003,9 @@ msgstr "Залишити підключення"
 msgid "Keep my edit"
 msgstr "Залишити мою правку"
 
+msgid "Keep my recording"
+msgstr "Залишити мій запис"
+
 msgid "Keep my settings"
 msgstr "Залишити мої налаштування"
 
@@ -13038,6 +13044,9 @@ msgstr "Посилює стиль мовця. ElevenLabs пропонує 0."
 msgid "Making a copy of the book"
 msgstr "Створення копії книги"
 
+msgid "Making audio…"
+msgstr "Створення аудіо…"
+
 msgid "Making sure the Studio can reach your account with every permission it needs."
 msgstr "Перевіряємо, чи має Studio доступ до вашого облікового запису з усіма потрібними дозволами."
 
@@ -13046,12 +13055,6 @@ msgstr "Створення книги та додавання до неї — д
 
 msgid "Making the table of contents…"
 msgstr "Створення змісту…"
-
-msgid "Making this clip…"
-msgstr "Створення цього кліпу…"
-
-msgid "Making…"
-msgstr "Створення…"
 
 msgid "Manage"
 msgstr "Керувати"
@@ -13827,6 +13830,9 @@ msgstr "Етап, що ніколи не запускався"
 msgid "New"
 msgstr "Нова"
 
+msgid "New audio replaces your recording."
+msgstr "Нове аудіо замінить ваш запис."
+
 msgid "New builds land here first — from our <0>develop</0> staging branch, and from individual pull requests we stage so you can try a change and share your take before it's merged. It's a preview, so your books stay on this device and every result stays versioned."
 msgstr "Нові збірки спершу з'являються тут — із нашої тестової гілки <0>develop</0> та з окремих запитів на внесення змін (PR), які ми готуємо, щоб ви могли випробувати зміну й поділитися враженнями ще до того, як її буде включено до основної версії. Це попередня версія, тому ваші книги залишаються на цьому пристрої, а для кожного результату зберігаються версії."
 
@@ -13869,6 +13875,9 @@ msgstr "Новий сеанс"
 
 msgid "New type name"
 msgstr "Назва нового типу"
+
+msgid "New word timing replaces yours."
+msgstr "Нова синхронізація слів замінить вашу."
 
 msgid "new_type_name"
 msgstr "new_type_name"
@@ -14829,6 +14838,9 @@ msgstr "Не змістовне зображення"
 
 msgid "Not added to the book"
 msgstr "Не додано до книги"
+
+msgid "Not adjusted for speech"
+msgstr "Не адаптовано для мовлення"
 
 msgid "Not all described"
 msgstr "Описано не все"
@@ -16309,8 +16321,8 @@ msgstr "Сторінка {0}"
 msgid "Page {0} — Section {1}"
 msgstr "Сторінка {0} — секція {1}"
 
-#. placeholder {0}: timingGroup.pageNumber
-#. placeholder {1}: clipName(i18n, timingGroup.numberOf.get(timingRow.id) ?? 0, timingGroup.total)
+#. placeholder {0}: timingPlace.number
+#. placeholder {1}: clipName(i18n, timingPlace.index, timingPlace.count)
 msgid "Page {0} · {1}"
 msgstr "Сторінка {0} · {1}"
 
@@ -18360,6 +18372,9 @@ msgstr "Читається як {0}"
 msgid "Read as 1 part: {0}"
 msgstr "Читається як 1 частина: {0}"
 
+msgid "Read as written"
+msgstr "Читається як написано"
+
 msgid "Read it in their language."
 msgstr "Кожен читає своєю мовою."
 
@@ -18681,12 +18696,6 @@ msgstr "Де читати"
 
 msgid "Reads like a web page; the text stays a comfortable size."
 msgstr "Читається як вебсторінка; розмір тексту залишається зручним."
-
-msgid "Reads the text as written."
-msgstr "Читає текст так, як написано."
-
-msgid "Reads the text as written. Type to change how it sounds."
-msgstr "Читає текст так, як написано. Введіть, щоб змінити звучання."
 
 msgid "Reads the title, authors, publisher and language."
 msgstr "Читає назву, авторів, видавця та мову."
@@ -19182,6 +19191,9 @@ msgstr "Замінити вашу правку?"
 
 msgid "Replace your overlapping changes with the latest saved values."
 msgstr "Замінити ваші зміни, що перетинаються, останніми збереженими значеннями."
+
+msgid "Replace your recording?"
+msgstr "Замінити ваш запис?"
 
 msgid "replaced by a crop"
 msgstr "замінено обрізаним"
@@ -21780,9 +21792,6 @@ msgstr "Стан оновлення застосунку"
 msgid "Some"
 msgstr "Деякі"
 
-msgid "Some clips couldn't be recorded"
-msgstr "Деякі кліпи не вдалося записати"
-
 #. placeholder {0}: ownership.length
 msgid "Some content was left out of the bundle: {0} rendered section(s) on {pageTotal} page(s) (showing up to 20): {pageList} have no verified section owner, so they could not be included. Their content and history are retained. Review their section identities in Storyboard, then package again."
 msgstr "Частину вмісту не включено до пакета, бо для неї не підтверджено зв'язок із секцією книги. Зверстаних секцій: {0}; сторінок: {pageTotal} (показано до 20): {pageList}. Їхній вміст та історію збережено. Перевірте на етапі «Розкадрування», до яких секцій вони належать, а потім запустіть пакування знову."
@@ -21853,9 +21862,6 @@ msgstr "Деякі зверстані секції (сторінки: {ownership
 
 msgid "Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering."
 msgstr "Деякі збережені результати верстки більше не відповідають секціям цієї сторінки. Їхній вміст та історію збережено, але в перегляді й експорті їх немає. Редагування секції змінює лише відповідний їй результат верстки."
-
-msgid "Some texts have no clip yet"
-msgstr "Деякі тексти ще не мають кліпу"
 
 msgid "Someone who prefers to live alone and avoids the company of others."
 msgstr "Той, хто віддає перевагу самотності й уникає товариства інших."
@@ -23032,6 +23038,9 @@ msgstr "Текст поруч із зображенням або під ним."
 
 msgid "Text Catalog"
 msgstr "Каталог текстів"
+
+msgid "Text changed"
+msgstr "Текст змінено"
 
 msgid "Text color"
 msgstr "Колір тексту"
@@ -24356,6 +24365,12 @@ msgstr "Відео, яке ви додасте, відтворюється ту�
 msgid "The voice each service uses for a language when a book does not pick its own. Shared by every book."
 msgstr "Голос, який кожна служба використовує для мови, коли книга не вибирає власного. Спільний для всіх книг."
 
+msgid "The voice gets a new wording in place of yours, and the audio is made again."
+msgstr "Голос отримає новий текст замість вашого, і аудіо буде створено знову."
+
+msgid "The voice gets a new wording, and the audio is made again."
+msgstr "Голос отримає новий текст, і аудіо буде створено знову."
+
 msgid "The voice key was rejected"
 msgstr "Ключ голосу відхилено"
 
@@ -24497,6 +24512,9 @@ msgstr "Для резервного варіанта немає що вибир�
 
 msgid "These apply to every language that uses the service. Changing them makes new audio on the next run."
 msgstr "Це стосується кожної мови, яка використовує службу. Зміна створить нове аудіо під час наступного запуску."
+
+msgid "These clips come from the quizzes and the glossary, so there is no book page to show."
+msgstr "Ці кліпи з вікторин і глосарію, тому сторінки книги для показу немає."
 
 msgid "These edits haven't been applied yet. Leave and they'll be lost — or save and re-run to apply them. The run continues in the background while you keep working."
 msgstr "Ці правки ще не застосовано. Якщо вийти, їх буде втрачено; щоб застосувати їх, збережіть і запустіть знову. Запуск триватиме у фоновому режимі, поки ви працюєте далі."
@@ -25160,6 +25178,9 @@ msgstr "Щільно"
 
 msgid "Time"
 msgstr "Час"
+
+msgid "Time again"
+msgstr "Синхронізувати знову"
 
 msgid "Time the link has been open"
 msgstr "Скільки часу посилання вже працює"
@@ -26608,9 +26629,6 @@ msgstr "Очікування з'єднання"
 msgid "Waiting for API output…"
 msgstr "Очікування даних від API…"
 
-msgid "Waiting for audio"
-msgstr "Очікування аудіо"
-
 msgid "Waiting for Extract"
 msgstr "Очікування «Видобування»"
 
@@ -26860,9 +26878,6 @@ msgstr "Що таке новий тип"
 #. placeholder {0}: index + 1
 msgid "What the reader reads after picking answer {0}"
 msgstr "Що читає читач після вибору відповіді {0}"
-
-msgid "What the voice says"
-msgstr "Що каже голос"
 
 msgid "What the voice says for {name}"
 msgstr "Що каже голос для {name}"
@@ -27243,9 +27258,6 @@ msgstr "Написати текст для легкого читання"
 msgid "Write quizzes from {key}"
 msgstr "Написати тести з {key}"
 
-msgid "Write the Easy Read version…"
-msgstr "Напишіть версію для легкого читання…"
-
 msgid "Write the quizzes again?"
 msgstr "Написати тести знову?"
 
@@ -27279,9 +27291,6 @@ msgstr "Пишемо визначення…"
 
 msgid "Writing a new description…"
 msgstr "Створюється новий опис…"
-
-msgid "Writing a new version…"
-msgstr "Пишеться нова версія…"
 
 msgid "Writing a summary of the book"
 msgstr "Пишемо короткий виклад книги"
@@ -27657,9 +27666,6 @@ msgstr "Ваш вміст ще змінюється"
 
 msgid "Your edit on page {editedPage} was kept: keep it, or replace it with a new description."
 msgstr "Вашу правку на сторінці {editedPage} збережено: залиште її або замініть новим описом."
-
-msgid "Your edits were kept: keep them, or replace them with new audio."
-msgstr "Ваші правки збережено: залиште їх або замініть новим аудіо."
 
 msgid "Your edits were kept: keep them, or replace them with new descriptions."
 msgstr "Ваші правки збережено: залиште їх або замініть новими описами."

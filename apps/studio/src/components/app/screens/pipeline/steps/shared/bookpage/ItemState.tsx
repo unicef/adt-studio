@@ -2,13 +2,13 @@ import { useState, type ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
 import type { OutputStatus } from "@adt/types"
 import { OutputReviewDetails } from "@/components/pipeline/components/OutputReview"
-import { needsAttention } from "@/components/pipeline/components/output-review/review-plan"
+import { hasFallback, needsAttention } from "@/components/pipeline/components/output-review/review-plan"
 import { cn } from "@/lib/utils"
 import type { StageReview } from "../review/useStageReview"
-import { ACTION, Mark, STEP_INK } from "./marks"
+import { ACTION, Mark, STEP_INK, type MarkKind } from "./marks"
 import { EditedWords, ReplaceEdit, StateLine } from "./TextRow"
 
-export type ReasonKind = "missing" | "emptied" | "edit" | "changed" | "unsure" | "copies" | "source"
+export type ReasonKind = "missing" | "emptied" | "edit" | "changed" | "unsure" | "copies" | "raw" | "source"
 
 /**
  * Why an output needs the person, from develop's output review; null when it doesn't. The review decides, so the list,
@@ -21,6 +21,7 @@ export function reasonOf(output: OutputStatus | undefined, missing: boolean): Re
   if (output.missing) return output.protected ? "emptied" : "missing"
   const has = (reason: string) => output.warnings.some((warning) => !warning.source && warning.reason === reason)
   if (has("output-conflict")) return "copies"
+  if (hasFallback(output)) return "raw"
   if (output.manual && (output.updateNeeded || has("source-changed") || has("legacy"))) return "edit"
   if (output.updateNeeded || has("source-changed")) return "changed"
   if (has("legacy")) return "unsure"
@@ -44,6 +45,8 @@ export function useReasonWords(own: { changed: string; missing: string }) {
         return t`May be out of date`
       case "copies":
         return t`More than one version`
+      case "raw":
+        return t`Not adjusted for speech`
       case "source":
         return t`Check what it was made from`
     }
@@ -61,6 +64,8 @@ export interface ItemStateCopy {
   /** Default "Keep my edit" / "Replace your edit?": a recording has its own words. */
   keep?: string
   replaceTitle?: string
+  /** Default: grey for a missing item, amber for the rest. */
+  mark?: MarkKind
 }
 
 /**
@@ -108,7 +113,7 @@ export function ItemState({
   const plan = targets && review.planOf(targets)
   const disabled = locked || review.disabled
   const why = review.dirty ? t`Save or cancel your draft first.` : undefined
-  const mark = <Mark kind={reason === "missing" ? "missing" : "check"}>{copy.reason}</Mark>
+  const mark = <Mark kind={copy.mark ?? (reason === "missing" ? "missing" : "check")}>{copy.reason}</Mark>
   const keep = plan && plan.keep.length > 0 && (
     <button type="button" className={cn(ACTION, "text-foreground")} disabled={disabled} title={why} onClick={() => review.run("keep", targets)}>
       {output?.manual ? (copy.keep ?? t`Keep my edit`) : t`Keep as is`}

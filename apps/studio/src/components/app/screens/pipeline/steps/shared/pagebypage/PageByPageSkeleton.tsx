@@ -5,7 +5,6 @@ import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { cn } from "@/lib/utils"
 import { CaptionsGroupsSkeleton } from "../../captions/pagebypage/CaptionsPageGroup"
 import { BookPageColumnsSkeleton } from "../bookpage/BookPageScreen"
-import { ReadAloudGroupsSkeleton } from "../../speech/pagebypage/ReadAloudPageGroup"
 import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguageGroupsSkeleton"
 import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCardsSkeleton"
 import { GlossaryBSkeleton } from "../../glossary/ideaB/GlossaryBLayout"
@@ -26,8 +25,6 @@ interface Shape {
   /** A picker right after the title (Languages, Read aloud). */
   picker?: boolean
   searchWidth: number
-  /** The loaded header folds its search to an icon at the smallest window (Languages, Read aloud in English). */
-  foldSearch?: boolean
   /** Widths of the header's action buttons (rerun, version picker…). */
   actions: number[]
   /** The book page look: no count, and buttons without borders. */
@@ -41,7 +38,7 @@ const SHAPES: Record<string, Shape> = {
   captions: { groups: () => <CaptionsGroupsSkeleton />, chips: 2, searchWidth: 250, actions: [132] },
   "easy-read": { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 0, quiet: true, searchWidth: 32, actions: [90, 110, 48] },
   translate: { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 1, picker: true, quiet: true, searchWidth: 32, actions: [90, 132, 48] },
-  speech: { groups: () => <ReadAloudGroupsSkeleton />, chips: 3, picker: true, searchWidth: 200, foldSearch: true, actions: [156, 52] },
+  speech: { groups: () => null, body: () => <BookPageColumnsSkeleton />, chips: 1, picker: true, quiet: true, searchWidth: 32, actions: [90, 156, 48] },
   "sign-language": { groups: () => <SignLanguageGroupsSkeleton />, chips: 1, searchWidth: 200, actions: [140] },
   quizzes: { groups: () => <QuizCardsSkeleton />, chips: 1, searchWidth: 250, actions: [104, 120, 52] },
   glossary: { groups: () => null, body: () => <GlossaryBSkeleton />, chips: 0, searchWidth: 200, actions: [106, 152, 41] },
@@ -95,7 +92,7 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
         </div>
       </div>
       <div className="flex h-10 shrink-0 items-center gap-2">
-        <span className={cn("h-8 shrink-0 rounded-md", shape.quiet ? "bg-muted" : "border bg-card", shape.foldSearch && "@max-[1240px]/pbp-head:w-8!")} style={{ width: shape.searchWidth }} />
+        <span className={cn("h-8 shrink-0 rounded-md", shape.quiet ? "bg-muted" : "border bg-card")} style={{ width: shape.searchWidth }} />
         {shape.actions.map((width, index) => (
           <span key={index} className={cn("h-8 shrink-0 rounded-md", shape.quiet ? "bg-muted" : "border bg-background")} style={{ width }} />
         ))}
