@@ -1,9 +1,9 @@
-import { useState, useEffect, createContext, useContext } from "react"
+import { useState, useEffect, createContext, useCallback, useContext } from "react"
 import type { I18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react"
-import { useMutation } from "@tanstack/react-query"
-import { api } from "@/api/client"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { api, type PageSummaryItem } from "@/api/client"
 import { toastPackagingWarnings } from "@/lib/packaging-warnings"
 import { isElectron } from "@/lib/utils"
 import { useBookTasks } from "./use-book-tasks"
@@ -57,6 +57,14 @@ export function useExportWatcherSetup(label: string): ExportWatcherValue {
     defaultSettings?: CapturedSettings
   } | null>(null)
   const { getTask } = useBookTasks(label)
+  const queryClient = useQueryClient()
+  const pageName = useCallback(
+    (pageId: string) => {
+      const pages = queryClient.getQueryData<PageSummaryItem[]>(["books", label, "pages"])
+      return String(pages?.find((page) => page.pageId === pageId)?.pageNumber ?? pageId)
+    },
+    [queryClient, label],
+  )
 
   useEffect(() => {
     setPendingExport(null)
@@ -89,7 +97,7 @@ export function useExportWatcherSetup(label: string): ExportWatcherValue {
       // The rebuild skips rendered sections whose sectionId cannot be
       // resolved. The export still succeeds, so warn before the download
       // starts rather than handing over a quietly short bundle.
-      toastPackagingWarnings(task.result, i18n)
+      toastPackagingWarnings(task.result, i18n, pageName)
       runDownload(format)
     } else if (task.status === "failed") {
       setError({
@@ -98,7 +106,7 @@ export function useExportWatcherSetup(label: string): ExportWatcherValue {
       })
       setPendingExport(null)
     }
-  }, [pendingExport, getTask, i18n, label])
+  }, [pendingExport, getTask, i18n, label, pageName])
 
   const prepareMutation = useMutation({
     mutationFn: ({
@@ -117,7 +125,7 @@ export function useExportWatcherSetup(label: string): ExportWatcherValue {
       } else {
         // Prepared inline, so the warnings are on the response rather than a
         // task result — same omissions, and the download is about to start.
-        toastPackagingWarnings(result, i18n)
+        toastPackagingWarnings(result, i18n, pageName)
         runDownload(format)
       }
     },
@@ -151,6 +159,23 @@ export function useExportWatcherSetup(label: string): ExportWatcherValue {
   }
 }
 
+/* eslint-disable lingui/no-unlocalized-strings */
+const EXPORT_FILES: Record<ExportFormat, { ext: string; suffix: string }> = {
+  project: { ext: "zip", suffix: "-project" },
+  webpub: { ext: "webpub", suffix: "" },
+  scorm: { ext: "zip", suffix: "-scorm" },
+  adt: { ext: "zip", suffix: "-adt" },
+  epub: { ext: "epub", suffix: "" },
+  pnld: { ext: "zip", suffix: "-pnld" },
+}
+/* eslint-enable lingui/no-unlocalized-strings */
+
+export const exportFileExtension = (format: ExportFormat) => `.${EXPORT_FILES[format].ext}`
+
+/** The name the save dialog proposes. */
+export const exportFileName = (label: string, format: ExportFormat) =>
+  `${label}${EXPORT_FILES[format].suffix}${exportFileExtension(format)}`
+
 /** False when the person cancelled the save dialog. */
 async function triggerExportDownload(
   label: string,
@@ -180,19 +205,16 @@ async function triggerExportDownload(
     return true
   }
 
-  /* eslint-disable lingui/no-unlocalized-strings */
-  const formatMeta: Record<ExportFormat, { ext: string; suffix: string; filterName: string }> = {
-    project: { ext: "zip", suffix: "-project", filterName: i18n._(msg`Project Archive`) },
-    webpub: { ext: "webpub", suffix: "", filterName: i18n._(msg`WebPub`) },
-    scorm: { ext: "zip", suffix: "-scorm", filterName: i18n._(msg`SCORM Package`) },
-    adt: { ext: "zip", suffix: "-adt", filterName: i18n._(msg`ADT Package`) },
-    epub: { ext: "epub", suffix: "", filterName: i18n._(msg`EPUB`) },
-    pnld: { ext: "zip", suffix: "-pnld", filterName: i18n._(msg`PNLD Package`) },
+  const filterNames: Record<ExportFormat, string> = {
+    project: i18n._(msg`Project Archive`),
+    webpub: i18n._(msg`WebPub`),
+    scorm: i18n._(msg`SCORM Package`),
+    adt: i18n._(msg`ADT Package`),
+    epub: i18n._(msg`EPUB`),
+    pnld: i18n._(msg`PNLD Package`),
   }
-  /* eslint-enable lingui/no-unlocalized-strings */
-  const meta = formatMeta[format]
-  const defaultPath = `${label}${meta.suffix}.${meta.ext}`
-  const filters = [{ name: meta.filterName, extensions: [meta.ext] }]
+  const defaultPath = exportFileName(label, format)
+  const filters = [{ name: filterNames[format], extensions: [EXPORT_FILES[format].ext] }]
 
   if (isElectron() && window.api?.saveFile) {
     const buf = await blob.arrayBuffer()

@@ -13,6 +13,7 @@ import {
   type ExportFormat,
   type FormatConfig,
 } from "@/components/pipeline/stages/export/export-formats"
+import { useExportRule, type ExportBlock } from "../useExportRule"
 
 interface LastExport {
   format: ExportFormat
@@ -37,6 +38,8 @@ const lastExports = createPersistentStore<Record<string, LastExport>>(
 
 export interface ExportFlow {
   isPart: boolean
+  /** Why only the project archive can be made now. */
+  block: ExportBlock | null
   formats: Record<ExportFormat, FormatConfig>
   format: ExportFormat
   setFormat: (format: ExportFormat) => void
@@ -44,6 +47,8 @@ export interface ExportFlow {
   setToggle: (feature: keyof ExportFeatureToggles, value: boolean) => void
   languageOrder: string[] | null
   setLanguageOrder: (order: string[] | null) => void
+  /** Languages the book didn't have at the last export. */
+  newLanguages: readonly string[]
   /** False while it isn't known what the book has: exporting then would leave it out without a word. */
   ready: boolean
   loadFailed: boolean
@@ -66,16 +71,19 @@ export function useExportFlow(label: string): ExportFlow {
   const [saved, setSaved] = lastExports.use()
   const last = saved[label] ?? null
 
-  const [format, setFormat] = useState<ExportFormat>(last?.format ?? "adt")
+  const rule = useExportRule(label)
+  const [picked, setFormat] = useState<ExportFormat>(last?.format ?? "adt")
+  const format = rule.block ? "project" : picked
   const [toggles, setToggles] = useState<ExportFeatureToggles>(last?.toggles ?? DEFAULT_TOGGLES)
   const [chosen, setChosen] = useState<{ order: string[]; known: readonly string[] } | null>(
     last?.languageOrder ? { order: last.languageOrder, known: last.knownLanguages ?? last.languageOrder } : null,
   )
   // A language the book got after the choice was made was never left out by anyone.
-  const languageOrder = chosen && [...chosen.order, ...languages.filter((lang) => !chosen.order.includes(lang) && !chosen.known.includes(lang))]
+  const order = chosen && [...chosen.order, ...languages.filter((lang) => !chosen.known.includes(lang))].filter((lang, index, all) => languages.includes(lang) && all.indexOf(lang) === index)
+  const languageOrder = order?.length ? order : null
   const setLanguageOrder = (order: string[] | null) => setChosen(order && { order, known: languages })
   // The project archive is the whole book: nothing is chosen, so nothing has to be known first.
-  const needed = [book, config]
+  const needed = [book, config, rule]
   const ready = format === "project" || (project.isReady && needed.every((query) => !query.isPending && !query.isError))
   const loadFailed = !ready && (project.failed || needed.some((query) => query.isError))
 
@@ -84,7 +92,7 @@ export function useExportFlow(label: string): ExportFlow {
   }, [isPart, last])
 
   const start = (chosenFormat: ExportFormat = format) => {
-    if (!ready) return
+    if (!ready || (rule.block && chosenFormat !== "project")) return
     const features =
       chosenFormat === "project"
         ? undefined
@@ -97,11 +105,16 @@ export function useExportFlow(label: string): ExportFlow {
           }
     watcher.startExport(chosenFormat, features, chosenFormat === "project" ? undefined : capturedSettings)
     setFormat(chosenFormat)
-    setSaved((current) => ({ ...current, [label]: { format: chosenFormat, toggles, languageOrder, knownLanguages: languages } }))
+    // The archive has no languages to choose, and may be made before they are known: it keeps what was remembered.
+    const remembered = chosenFormat === "project"
+      ? { languageOrder: chosen?.order ?? null, knownLanguages: chosen ? [...chosen.known] : last?.knownLanguages }
+      : { languageOrder, knownLanguages: languages }
+    setSaved((current) => ({ ...current, [label]: { format: chosenFormat, toggles, ...remembered } }))
   }
 
   return {
     isPart,
+    block: rule.block,
     formats: buildExportFormatConfig(t, { isPart }),
     format,
     setFormat,
@@ -109,6 +122,7 @@ export function useExportFlow(label: string): ExportFlow {
     setToggle: (feature, value) => setToggles((current) => ({ ...current, [feature]: value })),
     languageOrder,
     setLanguageOrder,
+    newLanguages: last?.knownLanguages ? languages.filter((lang) => !last.knownLanguages?.includes(lang)) : [],
     ready,
     loadFailed,
     retryLoad: () => {
