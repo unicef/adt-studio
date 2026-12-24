@@ -561,3 +561,68 @@ it("waits for a spawned HTTP-resumed renderer after the original worker queue se
     expect(JSON.stringify(history("p1").at(-1)?.data)).toContain("Settled resumed output")
   } finally { off(); releaseOther(); releaseResume(); service.cancelStageRun(label); await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(label).active?.status)) }
 })
+
+it.each(["original", "resumed"])("drains every HTTP-resumed renderer when the %s queue rejects on cancellation", async failingQueue => {
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace("concurrency: 1", "concurrency: 3"))
+  let releaseOriginal!: () => void, releaseResumed!: () => void
+  const originalGate = new Promise<void>(resolve => { releaseOriginal = resolve })
+  const resumedGate = new Promise<void>(resolve => { releaseResumed = resolve })
+  const attempts = new Map<string, number>()
+  const resumed = new Set<string>()
+  let originalStarted = false, rejected = false
+  const terminalEvents: string[] = []
+  const off = bus.addListener(label, event => {
+    if (["stage-run-cancelled", "stage-run-error", "stage-run-complete"].includes(event.type)) terminalEvents.push(event.type)
+  })
+  const onAbort = (signal: AbortSignal) => new Promise<void>((_resolve, reject) => {
+    if (signal.aborted) { reject(signal.reason); return }
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true })
+  })
+  renderPage.mockImplementation(async ({ pageId }, _strategy, _models, _templates, _visual, { signal }) => {
+    const attempt = (attempts.get(pageId) ?? 0) + 1
+    attempts.set(pageId, attempt)
+    if (pageId === "p3") {
+      originalStarted = true
+      if (failingQueue === "original") {
+        try { await onAbort(signal) } finally { rejected = true }
+      } else await originalGate
+    } else if (attempt === 1) await onAbort(signal)
+    else {
+      resumed.add(pageId)
+      if (failingQueue === "resumed" && pageId === "p1") {
+        try { await onAbort(signal) } finally { rejected = true }
+      } else await resumedGate
+    }
+    return output(pageId, Number(pageId.slice(1)), "Must not publish after cancel")
+  })
+  try {
+    expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: consent("stage", ["p1", "p2"]) })).status).toBe(200)
+    await vi.waitFor(() => expect(originalStarted).toBe(true))
+    expect((await post("stages/skip-pages", { pageIds: ["p1", "p2"] })).status).toBe(200)
+    expect((await post("stages/resume-pages", { pageIds: ["p1", "p2"] })).status).toBe(200)
+    await vi.waitFor(() => expect([...resumed].sort()).toEqual(["p1", "p2"]))
+    if (failingQueue === "resumed") {
+      releaseOriginal()
+      await vi.waitFor(() => expect(JSON.stringify(history("p3").at(-1)?.data)).toContain("Must not publish after cancel"))
+    }
+    expect((await post("stages/cancel", {})).status).toBe(202)
+    await vi.waitFor(() => expect(rejected).toBe(true))
+    // Let the rejection propagate through the original or resumed queue.
+    await new Promise<void>(resolve => setImmediate(resolve))
+    await new Promise<void>(resolve => setImmediate(resolve))
+    expect(service.getStatus(label).active?.status).toBe("cancelling")
+    expect(terminalEvents).toEqual([])
+    expect(fs.existsSync(path.join(root, label, ".book-writer.json"))).toBe(true)
+    expect(JSON.stringify(history("p2").at(-1)?.data)).toContain("Retained")
+    releaseOriginal(); releaseResumed()
+    await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull())
+    expect(fs.existsSync(path.join(root, label, ".book-writer.json"))).toBe(false)
+    expect(terminalEvents).toEqual(["stage-run-cancelled"])
+    expect(JSON.stringify(history("p1").at(-1)?.data)).toContain("Retained")
+    expect(JSON.stringify(history("p2").at(-1)?.data)).toContain("Retained")
+  } finally {
+    releaseOriginal(); releaseResumed(); service.cancelStageRun(label)
+    await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(label).active?.status), { timeout: 10_000 })
+    off()
+  }
+})

@@ -2105,6 +2105,20 @@ async function runStoryboardStep(
     })
     const pagesById = new Map(pages.map((page) => [page.pageId, page]))
     const resumedRenders: Promise<void>[] = []
+    let renderingFailure: { error: unknown } | undefined
+    const closeResumeAdmission = () => {
+      unsubscribeResumes?.()
+      unsubscribeResumes = undefined
+      closeSkips()
+    }
+    const trackResumed = (render: Promise<void>) => {
+      // Observe immediately: a resumed provider can reject before the original
+      // queue reaches its drain. Keep its failure, but settle every owned task.
+      resumedRenders.push(render.catch(error => {
+        renderingFailure ??= { error }
+        closeResumeAdmission()
+      }))
+    }
     const missingInputPages = new Set<string>()
     const startedPages = new Set<string>()
     // External Resume events must re-enter the originating writer scope;
@@ -2116,7 +2130,7 @@ async function runStoryboardStep(
       const page = pagesById.get(pageId)
       if (!page) return
       console.log(`[stage-run] ${label}: ${pageId} resumed by user at web-rendering`)
-      resumedRenders.push(renderOne(page, true))
+      trackResumed(renderOne(page, true))
     })
 
     const renderOne = async (page: PageData, resumed = false): Promise<void> => {
@@ -2170,7 +2184,7 @@ async function runStoryboardStep(
             console.log(`[stage-run] ${label}: ${page.pageId} skipped by user at web-rendering`)
             settleSkip(page.pageId)
           } else {
-            resumedRenders.push(renderOne(page, true))
+            trackResumed(renderOne(page, true))
           }
           return
         }
@@ -2197,20 +2211,24 @@ async function runStoryboardStep(
       }
     }
 
-    await processWithConcurrency(pages, effectiveConcurrency, page => {
-      startedPages.add(page.pageId)
-      return renderOne(page)
-    }, {
-      runSignal: options.signal,
-      stopSignal: stepController.signal,
-      gate,
-    })
+    try {
+      await processWithConcurrency(pages, effectiveConcurrency, page => {
+        startedPages.add(page.pageId)
+        return renderOne(page)
+      }, {
+        runSignal: options.signal,
+        stopSignal: stepController.signal,
+        gate,
+      })
+    } catch (error) {
+      renderingFailure ??= { error }
+      closeResumeAdmission()
+    }
     while (resumedRenders.length > 0) {
       await Promise.all(resumedRenders.splice(0))
     }
-    unsubscribeResumes?.()
-    unsubscribeResumes = undefined
-    closeSkips()
+    closeResumeAdmission()
+    if (renderingFailure) throw renderingFailure.error
     writeSkippedPageIds(baseStorage, [
       ...readSkippedPageIds(baseStorage),
       ...[...(skippedByStep.get("web-rendering") ?? [])].filter((pageId) => !missingInputPages.has(pageId)),
