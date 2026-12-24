@@ -13,6 +13,9 @@ import {
   SettingsCard,
   SettingsField,
 } from "./ui/SettingsCard"
+import { guideTextId } from "./guides/guide"
+import { SettingGuide } from "./guides/SettingGuide"
+import { amountGuide, glossaryNoteGuide, ownWordsGuide } from "./guides/content/glossary"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
@@ -170,99 +173,109 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       />
 
       <SettingsCard>
-        <SettingsField label={<span id={amountLabelId}><Trans>How many words?</Trans></span>} suggest="glossary.amount">
-          <div role="radiogroup" aria-labelledby={amountLabelId} className="flex flex-col gap-2">
-            {AMOUNT_OPTIONS.map((opt) => (
-              <AmountRow
-                key={opt.value}
-                option={opt}
-                checked={amount === opt.value}
-                onSelect={() => handleAmountChange(opt.value)}
-              />
-            ))}
-          </div>
-        </SettingsField>
-      </SettingsCard>
-
-      <SettingsCard>
-        <SettingsField
-          label={<Trans>Words that must be in it (optional)</Trans>}
-          labelAction={
-            seedTerms.length > 0 ? (
-              <Button
-                ref={openerRef}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowAddDialog(true)}
-                className="h-7 gap-1 px-2 text-[12px] font-medium text-muted-foreground hover:text-[var(--accent-color,#525252)]"
-              >
-                <Plus className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
-                <Trans>Add term</Trans>
-              </Button>
-            ) : undefined
-          }
-          hint={
-            <Trans>
-              Optional. Words you add here always appear in the glossary, even
-              when you build it again.
-            </Trans>
-          }
-        >
-          {seedTerms.length === 0 ? (
-            <button
-              ref={emptyOpenerRef}
-              type="button"
-              onClick={() => setShowAddDialog(true)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-muted px-3 py-3 text-[12px] font-medium text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-1"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
-              <Trans>Add your first term</Trans>
-            </button>
-          ) : (
-            <ul ref={listRef} className="flex flex-col gap-1.5">
-              {seedTerms.map((term) => (
-                <SeedTermRow
-                  key={term.id}
-                  term={term}
-                  onRemove={() => handleSeedTermRemove(term.id ?? "")}
+        <SettingGuide guide={amountGuide} value={amount}>
+          <SettingsField label={<span id={amountLabelId}><Trans>How many words?</Trans></span>} suggest="glossary.amount">
+            <div role="radiogroup" aria-labelledby={amountLabelId} className="flex flex-col gap-2">
+              {AMOUNT_OPTIONS.map((opt) => (
+                <AmountRow
+                  key={opt.value}
+                  option={opt}
+                  checked={amount === opt.value}
+                  onSelect={() => handleAmountChange(opt.value)}
+                  describedBy={guideTextId(amountGuide, opt.value)}
                 />
               ))}
-            </ul>
-          )}
-          <div role="status" aria-live="polite">
-            {removed && (
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-1.5 text-[12px] text-muted-foreground animate-in fade-in-0 duration-150 motion-reduce:animate-none">
-                <span className="min-w-0 truncate">{t`Removed “${removed.term.word}”`}</span>
-                <Button type="button" variant="ghost" size="sm" onClick={handleUndoRemove} className="h-6 shrink-0 px-2 text-[12px] font-semibold text-foreground">
-                  <Trans>Undo</Trans>
-                </Button>
-              </div>
-            )}
-          </div>
-        </SettingsField>
+            </div>
+          </SettingsField>
+        </SettingGuide>
       </SettingsCard>
 
       <SettingsCard>
-        <SettingsField
-          label={<Trans>Notes for the AI (optional)</Trans>}
-          hint={
-            <Trans>
-              Optional. Tell the AI which words to include or skip (e.g.
-              "skip names of places", "include animal names").
-            </Trans>
-          }
-        >
-          <CustomInstructionsField
-            value={userPrompt}
-            onChange={handleUserPromptChange}
-            compose={composeBookContext}
-            canAutoFill={canAutoFill}
-            accentHex="#65a30d"
-            dialogDescription={t`Optional notes on which words the glossary should include. Auto-fill starts from the book's title, language and summary.`}
-            placeholder={t`e.g. include animal names, skip place names, explain every word in italics…`}
-          />
-        </SettingsField>
+        <SettingGuide guide={ownWordsGuide} value="word">
+          <SettingsField
+            label={<Trans>Words that must be in it (optional)</Trans>}
+            labelAction={
+              seedTerms.length > 0 ? (
+                <Button
+                  ref={openerRef}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-describedby={guideTextId(ownWordsGuide, "word")}
+                  onClick={() => setShowAddDialog(true)}
+                  className="h-7 gap-1 px-2 text-[12px] font-medium text-muted-foreground hover:text-[var(--accent-color,#525252)]"
+                >
+                  <Plus className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+                  <Trans>Add term</Trans>
+                </Button>
+              ) : undefined
+            }
+            hint={
+              <Trans>
+                Optional. Words you add here always appear in the glossary, even
+                when you build it again.
+              </Trans>
+            }
+          >
+            {seedTerms.length === 0 ? (
+              <button
+                ref={emptyOpenerRef}
+                type="button"
+                aria-describedby={guideTextId(ownWordsGuide, "word")}
+                onClick={() => setShowAddDialog(true)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-muted px-3 py-3 text-[12px] font-medium text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-1"
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
+                <Trans>Add your first term</Trans>
+              </button>
+            ) : (
+              <ul ref={listRef} className="flex flex-col gap-1.5">
+                {seedTerms.map((term) => (
+                  <SeedTermRow
+                    key={term.id}
+                    term={term}
+                    onRemove={() => handleSeedTermRemove(term.id ?? "")}
+                  />
+                ))}
+              </ul>
+            )}
+            <div role="status" aria-live="polite">
+              {removed && (
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-1.5 text-[12px] text-muted-foreground animate-in fade-in-0 duration-150 motion-reduce:animate-none">
+                  <span className="min-w-0 truncate">{t`Removed “${removed.term.word}”`}</span>
+                  <Button type="button" variant="ghost" size="sm" onClick={handleUndoRemove} className="h-6 shrink-0 px-2 text-[12px] font-semibold text-foreground">
+                    <Trans>Undo</Trans>
+                  </Button>
+                </div>
+              )}
+            </div>
+          </SettingsField>
+        </SettingGuide>
+      </SettingsCard>
+
+      <SettingsCard>
+        <SettingGuide guide={glossaryNoteGuide} value="note">
+          <SettingsField
+            label={<Trans>Notes for the AI (optional)</Trans>}
+            hint={
+              <Trans>
+                Optional. Tell the AI which words to include or skip (e.g.
+                "skip names of places", "include animal names").
+              </Trans>
+            }
+          >
+            <CustomInstructionsField
+              value={userPrompt}
+              onChange={handleUserPromptChange}
+              compose={composeBookContext}
+              canAutoFill={canAutoFill}
+              accentHex="#65a30d"
+              describedBy={guideTextId(glossaryNoteGuide, "note")}
+              dialogDescription={t`Optional notes on which words the glossary should include. Auto-fill starts from the book's title, language and summary.`}
+              placeholder={t`e.g. include animal names, skip place names, explain every word in italics…`}
+            />
+          </SettingsField>
+        </SettingGuide>
       </SettingsCard>
 
       <AddGlossaryDialog
