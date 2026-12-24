@@ -33,6 +33,7 @@ import type { useTranslateData } from "../useTranslateData"
 import { useTranslationSave } from "../useTranslationSave"
 import { PictureRow } from "./PictureRow"
 import { TranslationRow } from "./TranslationRow"
+import { usePageWords } from "../../shared/list/pageWords"
 
 type LanguagesFilter = "all" | "untranslated" | "edited"
 
@@ -57,6 +58,7 @@ const pictureKey = (id: string) => `picture:${id}`
 export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepProps: StepProps; data: ReturnType<typeof useTranslateData>; done: boolean; loading: boolean }) {
   const { label, plugin, pages } = stepProps
   const { t, i18n } = useLingui()
+  const pageWords = usePageWords()
   const pageByPageHelp = usePageByPageHelp("translate")
   const { languages, baseLanguage, easyRead, catalog, translatedImages } = data
   const targets = useMemo(() => languages.filter((code) => !isBaseLanguage(code, baseLanguage)), [languages, baseLanguage])
@@ -167,7 +169,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
         {
           key,
           page,
-          title: number === null ? t`Not on a page` : t`Page ${number}`,
+          title: !page ? t`Not on a page` : pageWords.page(page),
           short: number === null ? "—" : String(number),
           sub: pictureCount > 0 ? t`${texts}, ${plural(pictureCount, { one: "# picture", other: "# pictures" })}` : texts,
           marks,

@@ -11,6 +11,7 @@ import type { StageRerun } from "@/components/app/screens/pipeline/runs/useStage
 import { OutcomeNotice } from "./OutcomeNotice"
 import { useStageOutcome } from "./useStageOutcome"
 import type { StageOutcome } from "./outcome"
+import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 /**
  * The Storyboard canvas's outcome (failed-empty design §3.4): a floating row at the top of the canvas
@@ -34,6 +35,7 @@ export function StoryboardOutcomeFloat({
   retry: PageRetry
 }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const { outcome: found, others } = useStageOutcome({
     label,
     slug: "storyboard",
@@ -51,6 +53,9 @@ export function StoryboardOutcomeFloat({
   const customActivity = t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
   const customActivities = outdated === 1 ? customActivity : t`These pages have a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
 
+  const name = page ? pageWords.page(page) : ""
+  const staleName = stale.page ? pageWords.page(stale.page) : ""
+
   let outcome: StageOutcome | null = null
   if (failure && pageFailed && page) {
     const pageId = page.pageId
@@ -60,7 +65,7 @@ export function StoryboardOutcomeFloat({
     const blocked = rebuild.disabledReason ?? (guarded.has(pageId) ? customActivity : undefined)
     outcome = {
       ...failure,
-      title: t`Page ${page.pageNumber} wasn't built`,
+      title: t`${plural(pageWords.size(page), { one: `${name} wasn't built`, other: `${name} weren't built` })}`,
       body: guarded.has(pageId) ? customActivity : page.hasRendering ? (n > 1 ? t`You are looking at its last version. Try it again, or try all ${n}.` : t`You are looking at its last version. Try it again.`) : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`,
       action: { label: t`Try this page`, icon: RotateCcw, onClick: () => rebuild.rebuild([pageId]), disabled: !!blocked, disabledReason: blocked },
       extras: n > 1 ? [{ key: "all", label: t`Try all ${n}`, icon: RotateCcw, onClick: () => rebuild.rebuild(retryable) }] : [],
@@ -83,12 +88,13 @@ export function StoryboardOutcomeFloat({
   } else if (failure) {
     const first = failure.pages[0]
     const n = failure.pages.length
+    const where = first ? pageWords.pageInText(first) : ""
     outcome =
       failure.kind === "partial" && n > 0
         ? {
             ...failure,
             body: t`${plural(n, { one: "This page still shows its last version.", other: "These pages still show their last version." })}`,
-            extras: first ? [{ key: "open", label: t`Open page ${first.pageNumber}`, icon: ArrowRight, onClick: () => stale.onSelectPage(first.pageId) }] : [],
+            extras: first ? [{ key: "open", label: t`Open ${where}`, icon: ArrowRight, onClick: () => stale.onSelectPage(first.pageId) }] : [],
           }
         : failure
   } else if (outdated > 0 || stale.pageOutdated) {
@@ -104,7 +110,7 @@ export function StoryboardOutcomeFloat({
       kind: "stale",
       tone: "attention",
       icon: RefreshCw,
-      title: current && stale.page ? t`Page ${stale.page.pageNumber} is out of date` : t`${plural(outdated, { one: "# page is out of date", other: "# pages are out of date" })}`,
+      title: current && stale.page ? t`${plural(pageWords.size(stale.page), { one: `${staleName} is out of date`, other: `${staleName} are out of date` })}` : t`${plural(outdated, { one: "# page is out of date", other: "# pages are out of date" })}`,
       // The line is cut in a narrow window: what the person must know comes first.
       body:
         targets.length === 0

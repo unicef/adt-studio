@@ -8,13 +8,18 @@ const mocks = vi.hoisted(() => ({
   queueRun: vi.fn(),
   start: vi.fn(() => true),
   blocked: { value: false },
+  ai: { value: true },
   stage: { value: "done" },
   pages: { value: [{ pageId: "pg001" }] as Array<{ pageId: string }> },
 }))
 
+vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "") }),
+}))
+vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: () => "Extract" }))
 vi.mock("@/hooks/use-api-key", () => ({
   useApiKey: () => ({ apiKey: "", hasApiKey: false }),
-  useBookStructuredTextAvailability: () => true,
+  useBookStructuredTextAvailability: () => mocks.ai.value,
 }))
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ data: mocks.pages.value, isLoading: false }) }))
 vi.mock("@/hooks/use-book-run", () => ({
@@ -37,6 +42,7 @@ describe("useExtractRun", () => {
     mocks.queueRun.mockClear()
     mocks.start.mockClear()
     mocks.blocked.value = false
+    mocks.ai.value = true
     mocks.stage.value = "done"
   })
 
@@ -56,5 +62,12 @@ describe("useExtractRun", () => {
     expect(result.current.disabledReason).toBe("Blocked: later stages have output.")
     act(() => result.current.run())
     expect(mocks.start).not.toHaveBeenCalled()
+  })
+
+  it("says that AI access is missing instead of greying without a reason", () => {
+    mocks.ai.value = false
+    const { result } = renderHook(() => useExtractRun("raven"))
+    expect(result.current.canRun).toBe(false)
+    expect(result.current.disabledReason).toBe("Set up AI access in Book settings to re-run Extract.")
   })
 })

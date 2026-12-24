@@ -18,6 +18,7 @@ import { buildingState, type RailEntry, type RailState } from "./railModel"
 import { groupQuizzesByPage } from "./railOrder"
 import { storyboardThumb } from "./storyboardThumb"
 import type { RailPreviewTiming } from "./useRailPreview"
+import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 const QUIZ_KEY = "quiz:"
 const PDF_CARD_TIMING: RailPreviewTiming = { openMs: 400, closeMs: 100, swap: true, onFocus: true }
@@ -84,6 +85,7 @@ export function StoryboardRail({
   hasPdf,
 }: StoryboardRailProps) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const idBase = useId()
   const aspect = usePageAspect(label, pages)
   const { dirty } = useCanvasEditing()
@@ -108,7 +110,7 @@ export function StoryboardRail({
       out.push({
         key: page.pageId,
         kind: "page",
-        title: t`Page ${page.pageNumber}`,
+        title: pageWords.page(page),
         pageNumber: page.pageNumber,
         thumb: storyboardThumb(page),
         text: page.textPreview.replace(/\n/g, " ") || undefined,
@@ -122,13 +124,13 @@ export function StoryboardRail({
           kind: "item",
           title: t`Quiz`,
           text: quiz.question,
-          sub: t`after page ${page.pageNumber}`,
+          sub: t`after ${pageWords.pageInText(page)}`,
           quiz: { options: quiz.options.length, answerIndex: quiz.answerIndex },
         })
       }
     }
     return out
-  }, [pages, quizzes, storyboardRunning, skippedPageIds, rebuild.rebuilding, failedIds, outdatedPageIds, sim, t])
+  }, [pages, quizzes, storyboardRunning, skippedPageIds, rebuild.rebuilding, failedIds, outdatedPageIds, sim, t, pageWords])
 
   const select = useCallback(
     (key: string) => {

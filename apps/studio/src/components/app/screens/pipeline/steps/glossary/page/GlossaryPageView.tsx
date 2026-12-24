@@ -28,6 +28,7 @@ import { GlossaryTermsSection } from "./GlossaryTermsSection"
 import { HighlightedText } from "./HighlightedText"
 import { splitByTerms } from "./termMatches"
 import { useGlossaryPageData, type GlossaryPageData } from "./useGlossaryPageData"
+import { usePageWords } from "../../shared/list/pageWords"
 
 type SheetKind = "terms" | "text"
 
@@ -51,6 +52,7 @@ export interface GlossaryPageViewProps {
 export function GlossaryPageView(props: GlossaryPageViewProps) {
   const { label, pageId, pageNumber, rows, ctx, prevPageId, nextPageId, onStep, onClose } = props
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const data = useGlossaryPageData(label, pageId, prevPageId, nextPageId)
   const pageProblem = usePageProblem({ label, problem: props.problem ?? null, pageId, pageNumber, retry: props.retry })
   const { page, query } = data
@@ -59,7 +61,7 @@ export function GlossaryPageView(props: GlossaryPageViewProps) {
 
   return (
     <StepBody
-      title={<Trans>Page {page?.pageNumber ?? pageNumber}</Trans>}
+      title={pageWords.page({ pageId, pageNumber: page?.pageNumber ?? pageNumber })}
       meta={t`${plural(rows.length, { one: "# term on this page", other: "# terms on this page" })}`}
       width="fluid"
       fill

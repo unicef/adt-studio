@@ -26,7 +26,8 @@ export function PartCheckBar({ data, nav, pageName, short = false, keys = false,
 
   const nextPage = nav.nextToCheck
   const goNext = nextPage ? () => nav.goTo(nextPage.pageId) : null
-  const nextLabel = nextPage ? (short ? t`Next: page ${nextPage.pageNumber}` : t`Next to check: page ${nextPage.pageNumber}`) : null
+  const nextName = nextPage ? words.pageInText(nextPage) : ""
+  const nextLabel = nextPage ? (short ? t`Next: ${nextName}` : t`Next to check: ${nextName}`) : null
   const arrow = <ArrowRight aria-hidden />
   const inScope = nav.scope === "look"
 
@@ -136,7 +137,7 @@ export function PartCheckBar({ data, nav, pageName, short = false, keys = false,
     sub = nav.remaining > 0 ? t`${plural(nav.remaining, { one: "# other page to check", other: "# other pages to check" })}` : inScope ? t`The last page to check` : null
     actions = goNext ? (
       <Button variant="quiet" size="compact" onClick={goNext} data-check-bar="skip">
-        <span className="truncate">{short ? t`Skip` : t`Skip to page ${nextPage?.pageNumber ?? ""}`}</span>
+        <span className="truncate">{short ? t`Skip` : t`Skip to ${nextName}`}</span>
         {arrow}
       </Button>
     ) : null

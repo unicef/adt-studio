@@ -7,6 +7,7 @@ import { PageThumb } from "./PageThumb"
 import type { SectioningRun } from "@/components/app/screens/pipeline/runs/useSectioningRun"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { BuildingPagePreview } from "./BuildingPagePreview"
+import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 export interface PageEmptyStateProps {
   label: string
@@ -43,6 +44,9 @@ export function PageEmptyState({
   onOpenSectioning,
 }: PageEmptyStateProps) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
+  const name = pageWords.page(page)
+  const pages = pageWords.size(page)
   const blank = page.wordCount === 0 && page.imageCount === 0
 
   if (page.isDiscarded) {
@@ -61,7 +65,7 @@ export function PageEmptyState({
             />
           </div>
         }
-        title={<span className="line-through">{t`Page ${page.pageNumber} is discarded`}</span>}
+        title={<span className="line-through">{t`${plural(pages, { one: `${name} is discarded`, other: `${name} are discarded` })}`}</span>}
         description={
           <Trans>
             Every section on this page is excluded from the render, so the page never reaches the
@@ -124,7 +128,7 @@ export function PageEmptyState({
             <FileQuestion className="size-5" />
           </GhostPage>
         }
-        title={t`Page ${page.pageNumber} is blank`}
+        title={t`${plural(pages, { one: `${name} is blank`, other: `${name} are blank` })}`}
         description={
           <Trans>
             No text or images were extracted from this page, so there is nothing to section. Blank
@@ -148,7 +152,7 @@ export function PageEmptyState({
           <Network className="size-5" />
         </GhostPage>
       }
-      title={t`Page ${page.pageNumber} has no sections yet`}
+      title={t`${plural(pages, { one: `${name} has no sections yet`, other: `${name} have no sections yet` })}`}
       description={
         <Trans>
           The page has content, but sectioning did not split it into sections. Run the step again to

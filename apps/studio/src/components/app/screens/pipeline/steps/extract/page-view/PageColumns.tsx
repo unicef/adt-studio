@@ -77,7 +77,7 @@ export function PageColumns(props: PageViewProps) {
             onOpen={openSheet}
           />
         </div>
-        <CheckBar check={check} nav={nav} pageNumber={page.pageNumber} compact={width === "compact"} short={width === "compact" || width === "base"} keys={width === "wide" || width === "huge"} saveError={saveError} />
+        <CheckBar check={check} nav={nav} page={page} compact={width === "compact"} short={width === "compact" || width === "base"} keys={width === "wide" || width === "huge"} saveError={saveError} />
       </aside>
     </div>
   )

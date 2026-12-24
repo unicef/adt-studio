@@ -16,6 +16,7 @@ import { PageLoadError, PageNoticeGroup } from "../shared/page-detail/PageNotice
 import { SectioningSectionCard } from "./SectioningSectionCard"
 import { useSectioningEdits } from "./useSectioningEdits"
 import { useSectionDrag } from "./useSectionDrag"
+import { usePageWords } from "../shared/list/pageWords"
 
 export function SectioningPageDetail({
   label,
@@ -37,6 +38,7 @@ export function SectioningPageDetail({
   onClose: () => void
 }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const { data: page, isLoading, isError, refetch } = usePage(label, pageId)
   const { stageState } = useBookRun()
   const storyboardDone = stageState("storyboard") === "done"
@@ -45,7 +47,7 @@ export function SectioningPageDetail({
   return (
     <StepBody
       headingLevel={2}
-      title={<Trans>Page {page?.pageNumber ?? pageNumber}</Trans>}
+      title={pageWords.page({ pageId, pageNumber: page?.pageNumber ?? pageNumber })}
       meta={pageId}
       actions={
         <>

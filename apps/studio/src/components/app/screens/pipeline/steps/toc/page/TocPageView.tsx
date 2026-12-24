@@ -23,6 +23,7 @@ import { TocEntryRow, type TocRowContext } from "../TocEntryRow"
 import { TocEntriesSection, TocEntriesTitle } from "./TocEntriesSection"
 import { TocPlaceholderPanel } from "./TocPlaceholderPanel"
 import { useTocPageData, type TocPageData } from "./useTocPageData"
+import { usePageWords } from "../../shared/list/pageWords"
 
 type SheetKind = "entries" | "text"
 
@@ -48,6 +49,7 @@ export interface TocPageViewProps {
 export function TocPageView(props: TocPageViewProps) {
   const { label, pageId, pageNumber, hex, entries, prevPageId, nextPageId, onStep, onClose } = props
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const data = useTocPageData(label, pageId, prevPageId, nextPageId)
   const pageProblem = usePageProblem({ label, problem: props.problem ?? null, pageId, pageNumber, retry: props.retry })
   const { page, query } = data
@@ -57,7 +59,7 @@ export function TocPageView(props: TocPageViewProps) {
 
   return (
     <StepBody
-      title={<Trans>Page {page?.pageNumber ?? pageNumber}</Trans>}
+      title={pageWords.page({ pageId, pageNumber: page?.pageNumber ?? pageNumber })}
       width="fluid"
       fill
       titleExtra={pageProblem ? <PageProblemChip problem={pageProblem} hex={hex} stageName={getStageLabelI18n("toc")} onAllPages={onClose} /> : undefined}

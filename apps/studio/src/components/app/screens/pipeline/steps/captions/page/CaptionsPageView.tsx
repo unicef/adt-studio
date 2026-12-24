@@ -29,6 +29,7 @@ import { CaptionImagesSection } from "./CaptionImagesSection"
 import { CaptionsPlaceholderPanel } from "./CaptionsPlaceholderPanel"
 import { ImagesTitle } from "./ImagesTitle"
 import { useCaptionsPageData, type CaptionsPageData } from "./useCaptionsPageData"
+import { usePageWords } from "../../shared/list/pageWords"
 
 type SheetKind = "images" | "text"
 
@@ -55,6 +56,7 @@ export interface CaptionsPageViewProps {
 export function CaptionsPageView(props: CaptionsPageViewProps) {
   const { label, pageId, pageNumber, hex, prevPageId, nextPageId, onStep, onClose } = props
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const data = useCaptionsPageData(label, pageId, prevPageId, nextPageId, props.locked, hex)
   const pageProblem = usePageProblem({ label, problem: props.problem ?? null, pageId, pageNumber, retry: props.retry })
   const { page, query } = data
@@ -65,7 +67,7 @@ export function CaptionsPageView(props: CaptionsPageViewProps) {
 
   return (
     <StepBody
-      title={<Trans>Page {page?.pageNumber ?? pageNumber}</Trans>}
+      title={pageWords.page({ pageId, pageNumber: page?.pageNumber ?? pageNumber })}
       width="fluid"
       fill
       titleExtra={pageProblem ? <PageProblemChip problem={pageProblem} hex={hex} stageName={getStageLabelI18n("captions")} onAllPages={onClose} /> : undefined}

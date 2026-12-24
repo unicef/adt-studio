@@ -4,6 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { getPageThumbnailUrl, type PageSummaryItem, type TocEntry } from "@/api/client"
 import { cn } from "@/lib/utils"
 import type { PageAspect } from "../../../shared/usePageAspect"
+import { usePageWords } from "../../shared/list/pageWords"
 
 /**
  * "All pages" (24d-27): every page with a tab naming the entry that opens there. The selected entry's page is outlined. In "Change page" mode a page shows "Opens here" on hover and a
@@ -33,6 +34,7 @@ export function ContentsPages({
   onOpenEntry: (entryId: string) => void
 }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const list = useRef<HTMLUListElement>(null)
   // The entry's page is in view when the pages open, and when another entry is selected.
   useEffect(() => {
@@ -90,7 +92,7 @@ export function ContentsPages({
               thumb
             )}
             <span className={cn("text-[13px] text-muted-foreground tabular-nums", current && "font-semibold text-foreground")}>
-              <Trans>Page {page.pageNumber}</Trans>
+              {pageWords.page(page)}
             </span>
           </li>
         )

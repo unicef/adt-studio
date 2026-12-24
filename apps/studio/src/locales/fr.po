@@ -173,6 +173,14 @@ msgstr "(votre choix)"
 msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# fois)} other {(# fois)}}"
 
+#. placeholder {0}: pageWords.size(page)
+msgid "{0, plural, one {{name} wasn't built} other {{name} weren't built}}"
+msgstr "{0, plural, one {{name} n'a pas été construite} other {{name} n'ont pas été construites}}"
+
+#. placeholder {0}: pageWords.size(stale.page)
+msgid "{0, plural, one {{staleName} is out of date} other {{staleName} are out of date}}"
+msgstr "{0, plural, one {{staleName} est obsolète} other {{staleName} sont obsolètes}}"
+
 #. placeholder {0}: stale.length
 msgid "{0, plural, one {# answer was written before Studio switched to} other {# answers were written before Studio switched to}} {now}."
 msgstr "{0, plural, one {# réponse a été écrite avant que Studio passe à} other {# réponses ont été écrites avant que Studio passe à}} {now}."
@@ -805,6 +813,10 @@ msgctxt "book font"
 msgid "{0} (default)"
 msgstr "{0} (par défaut)"
 
+#. placeholder {0}: pageWords.page(page)
+msgid "{0} (discarded)"
+msgstr "{0} (écartée)"
+
 #. placeholder {0}: tab.label
 msgid "{0} (unsaved changes)"
 msgstr "{0} (modifications non enregistrées)"
@@ -1184,6 +1196,10 @@ msgstr "{0}, pas encore de page"
 #. placeholder {0}: entry.title
 msgid "{0}, page {page}"
 msgstr "{0}, page {page}"
+
+#. placeholder {0}: pageWords.page(page)
+msgid "{0}, still being built"
+msgstr "{0}, encore en cours de construction"
 
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
@@ -2035,6 +2051,15 @@ msgstr "{pageName}, {kind} : pas dans le livre"
 #. placeholder {0}: toyCounts.join(", ")
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName} : {0}. Simple aperçu : rien n'est enregistré avant l'exécution."
+
+msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
+msgstr "{pages, plural, one {{name} n'a pas encore de sections} other {{name} n'ont pas encore de sections}}"
+
+msgid "{pages, plural, one {{name} is blank} other {{name} are blank}}"
+msgstr "{pages, plural, one {{name} est vide} other {{name} sont vides}}"
+
+msgid "{pages, plural, one {{name} is discarded} other {{name} are discarded}}"
+msgstr "{pages, plural, one {{name} est écartée} other {{name} sont écartées}}"
 
 msgid "{pages, plural, one {A book with # page gets one quiz, at the end.} other {A book with # pages gets one quiz, at the end.}}"
 msgstr "{pages, plural, one {Un livre de # page reçoit un quiz, à la fin.} other {Un livre de # pages reçoit un quiz, à la fin.}}"
@@ -4157,6 +4182,11 @@ msgstr "Pages affectées"
 msgid "After"
 msgstr "Après"
 
+#. placeholder {0}: pageWords.pageInText(afterPage)
+#. placeholder {0}: pageWords.pageInText(page)
+msgid "after {0}"
+msgstr "après {0}"
+
 #. placeholder {0}: quiz.afterPageId
 msgid "After {0}"
 msgstr "Après {0}"
@@ -4176,7 +4206,6 @@ msgstr "après p. {afterNumber}"
 
 #. placeholder {0}: String(pageNumber)
 #. placeholder {0}: afterPage.pageNumber
-#. placeholder {0}: page.pageNumber
 msgid "after page {0}"
 msgstr "après la page {0}"
 
@@ -8897,6 +8926,9 @@ msgstr "Modifier {ariaLabel}"
 msgid "Edit {title}"
 msgstr "Modifier {title}"
 
+msgid "Edit {where}"
+msgstr "Modifier {where}"
+
 msgid "Edit a picture"
 msgstr "Modifier une image"
 
@@ -8939,10 +8971,6 @@ msgstr "Modifier la mise en page"
 
 msgid "Edit page"
 msgstr "Modifier la page"
-
-#. placeholder {0}: session.page.pageNumber
-msgid "Edit page {0}"
-msgstr "Modifier la page {0}"
 
 msgid "Edit parts"
 msgstr "Modifier les parties"
@@ -10740,6 +10768,7 @@ msgstr "Le glossaire analyse le texte placé par Storyboard. Terminez Storyboard
 
 #. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(stage)
+#. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
 msgid "Go to {0}"
 msgstr "Aller à {0}"
 
@@ -10760,10 +10789,6 @@ msgstr "Aller à la dernière"
 
 msgid "Go to page"
 msgstr "Aller à la page"
-
-#. placeholder {0}: group.pageNumber
-msgid "Go to page {0}"
-msgstr "Aller à la page {0}"
 
 msgid "Go to page number"
 msgstr "Aller au numéro de page"
@@ -14491,9 +14516,8 @@ msgstr "Diapositive suivante"
 msgid "Next Step"
 msgstr "Étape suivante"
 
-#. placeholder {0}: nextPage.pageNumber
-msgid "Next to check: page {0}"
-msgstr "Prochaine à vérifier : page {0}"
+msgid "Next to check: {nextName}"
+msgstr "Prochaine à vérifier : {nextName}"
 
 msgid "Next waiting"
 msgstr "Suivant en attente"
@@ -14505,9 +14529,8 @@ msgstr "Prochaine avec commentaires : page {page} · {count}"
 msgid "Next: {0}"
 msgstr "Suivant : {0}"
 
-#. placeholder {0}: nextPage.pageNumber
-msgid "Next: page {0}"
-msgstr "Suivant : page {0}"
+msgid "Next: {nextName}"
+msgstr "Suivant : {nextName}"
 
 msgid "No"
 msgstr "Non"
@@ -16256,6 +16279,12 @@ msgstr "Ouvrir « {storyboardLabel} »"
 msgid "Open {upstreamLabel}"
 msgstr "Ouvrir {upstreamLabel}"
 
+msgid "Open {where}"
+msgstr "Ouvrir {where}"
+
+msgid "Open {where}, needs a look"
+msgstr "Ouvrir {where}, à revoir"
+
 msgid "Open a book and go to Sharing. You'll get a link to send to readers, and everything they comment on comes back here."
 msgstr "Ouvrez un livre et allez dans Partage. Vous obtiendrez un lien à envoyer aux lecteurs, et tout ce qu'ils commentent revient ici."
 
@@ -16360,10 +16389,6 @@ msgstr "Ouvrir la page"
 #. placeholder {0}: firstPruned.pageNumber
 msgid "Open page {0}"
 msgstr "Ouvrir la page {0}"
-
-#. placeholder {0}: page.pageNumber
-msgid "Open page {0}, needs a look"
-msgstr "Ouvrir la page {0}, à revoir"
 
 msgid "Open page {pageNumber}"
 msgstr "Ouvrir la page {pageNumber}"
@@ -16947,7 +16972,6 @@ msgstr "page"
 msgid "Page"
 msgstr "Page"
 
-#. placeholder {0}: activePage.pageNumber
 #. placeholder {0}: page.pageNumber
 msgid "page {0}"
 msgstr "page {0}"
@@ -17001,10 +17025,6 @@ msgid "Page {0} ({1}): Sectioning v{2}, Storyboard v{3}, render tree v{4}, activ
 msgstr "Page {0} ({1}) : Sectionnement v{2}, Scénarimage v{3}, arborescence de rendu v{4}, activités v{5}"
 
 #. placeholder {0}: page.pageNumber
-msgid "Page {0} (discarded)"
-msgstr "Page {0} (écartée)"
-
-#. placeholder {0}: page.pageNumber
 msgid "Page {0} as it was built"
 msgstr "La page {0} telle qu’elle a été construite"
 
@@ -17021,28 +17041,8 @@ msgid "Page {0} has changes that couldn't be saved"
 msgstr "La page {0} a des modifications qui n'ont pas pu être enregistrées"
 
 #. placeholder {0}: page.pageNumber
-msgid "Page {0} has no sections yet"
-msgstr "La page {0} n'a pas encore de sections"
-
-#. placeholder {0}: page.pageNumber
-msgid "Page {0} is blank"
-msgstr "La page {0} est vide"
-
-#. placeholder {0}: page.pageNumber
-msgid "Page {0} is discarded"
-msgstr "La page {0} est écartée"
-
-#. placeholder {0}: page.pageNumber
 msgid "Page {0} is in the queue. Its sections show up here as soon as the step reaches it."
 msgstr "La page {0} est dans la file d'attente. Ses sections apparaissent ici dès que l'étape l'atteint."
-
-#. placeholder {0}: stale.page.pageNumber
-msgid "Page {0} is out of date"
-msgstr "La page {0} est obsolète"
-
-#. placeholder {0}: page.pageNumber
-msgid "Page {0} is still being built"
-msgstr "La page {0} est encore en cours de construction"
 
 #. placeholder {0}: current.pageNumber
 #. placeholder {0}: nav.position
@@ -17072,10 +17072,6 @@ msgstr "Page {0} de votre livre, mise en page pour les écrans"
 #. placeholder {0}: hero.pageNumber
 msgid "Page {0} of your book, with a screen reader on"
 msgstr "Page {0} de votre livre, avec un lecteur d'écran activé"
-
-#. placeholder {0}: page.pageNumber
-msgid "Page {0} wasn't built"
-msgstr "La page {0} n'a pas été construite"
 
 #. placeholder {0}: page.pageNumber
 #. placeholder {1}: sectionIndex + 1
@@ -17185,9 +17181,6 @@ msgstr "Page {pageNumber} · Section {sectionNumber}"
 
 msgid "Page {pageNumber} couldn't be processed"
 msgstr "La page {pageNumber} n'a pas pu être traitée"
-
-msgid "Page {pageNumber} is checked"
-msgstr "La page {pageNumber} est vérifiée"
 
 msgid "Page {pageNumber} is out of date"
 msgstr "La page {pageNumber} est obsolète"
@@ -21373,6 +21366,9 @@ msgstr "Section 3.2"
 msgid "Section actions"
 msgstr "Actions de la section"
 
+msgid "Section again"
+msgstr "Sectionner à nouveau"
+
 msgid "Section duplicated. Its images keep their authored element audio."
 msgstr "Section dupliquée. Ses images conservent l’audio d’élément créé par l’auteur."
 
@@ -22611,9 +22607,8 @@ msgstr "Ignorez cette page et continuez l’étape, ou arrêtez complètement l�
 msgid "Skip this run"
 msgstr "Ignorer pour cette exécution"
 
-#. placeholder {0}: nextPage?.pageNumber ?? ""
-msgid "Skip to page {0}"
-msgstr "Aller à la page {0}"
+msgid "Skip to {nextName}"
+msgstr "Aller à : {nextName}"
 
 msgid "Skip to the canvas"
 msgstr "Aller au canevas"
@@ -23458,10 +23453,6 @@ msgstr "Storyboard non prêt"
 msgid "Storyboard Overview"
 msgstr "Aperçu du storyboard"
 
-#. placeholder {0}: session.page.pageNumber
-msgid "Storyboard page {0}. The reader counts screens, so its own numbers differ."
-msgstr "Page {0} du scénarimage. Le lecteur compte les écrans, ses propres numéros diffèrent donc."
-
 msgid "Storyboard page {n}"
 msgstr "Page {n} du scénarimage"
 
@@ -23491,6 +23482,10 @@ msgstr "Scénarimage, pas encore construit"
 
 msgid "Storyboard, out of date"
 msgstr "Scénarimage, obsolète"
+
+#. placeholder {0}: pageWords.pageInText(session.page)
+msgid "Storyboard: {0}. The reader counts screens, so its own numbers differ."
+msgstr "Scénarimage : {0}. Le lecteur compte les écrans, ses propres numéros diffèrent donc."
 
 msgid "Storyboards & captions"
 msgstr "Storyboards et légendes"

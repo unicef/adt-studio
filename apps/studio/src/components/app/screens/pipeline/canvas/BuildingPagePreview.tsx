@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import { PageThumb } from "./PageThumb"
 import { loaderSize } from "./loaderSize"
-import { pageNumbersOf } from "@/components/app/screens/pipeline/steps/shared/list/pageJump"
+import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 
@@ -25,10 +25,7 @@ export function BuildingPagePreview({
 }) {
   const { t } = useLingui()
   const { ratioOf } = usePageAspect(label, [page])
-  const numbers = pageNumbersOf(page)
-  const first = numbers[0]
-  const last = numbers[numbers.length - 1]
-  const pageName = numbers.length > 1 ? t`Pages ${first}–${last}` : t`Page ${page.pageNumber}`
+  const pageName = usePageWords().page(page)
   return (
     <div className="flex w-[560px] flex-col items-center gap-4 animate-in fade-in duration-500">
       <div style={loaderSize(ratioOf(page))} className="relative overflow-hidden rounded-xl border bg-card shadow-[0_24px_60px_-30px_rgba(0,0,0,0.35)]">

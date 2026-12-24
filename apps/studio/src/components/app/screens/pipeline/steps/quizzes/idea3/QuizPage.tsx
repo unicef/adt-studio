@@ -8,6 +8,7 @@ import { PageHead, StepButton } from "../../shared/bookpage/PageHead"
 import { PageThumb } from "../../shared/pagebypage/PageThumb"
 import type { QuizRowContext } from "../QuizRowItem"
 import type { QuizRow } from "../quizRows"
+import { usePageWords } from "../../shared/list/pageWords"
 
 const NO_IDS: readonly string[] = []
 const NO_TONES: ReadonlyMap<string, FrameTone> = new Map()
@@ -16,6 +17,7 @@ const NOTHING = () => {}
 /** The page the quiz is shown after, and the pages it was written from: a click on one shows it instead. */
 export function QuizPage({ quiz, position, pages, ctx, neighbours }: { quiz: QuizRow; position: number; pages: readonly PipelinePage[]; ctx: QuizRowContext; neighbours: readonly string[] }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const [picked, setPicked] = useState({ quiz: quiz.quizId, page: quiz.afterPageId })
   // Another quiz starts at the page it is shown after, also when the person comes back to it.
   if (picked.quiz !== quiz.quizId) setPicked({ quiz: quiz.quizId, page: quiz.afterPageId })
@@ -28,7 +30,7 @@ export function QuizPage({ quiz, position, pages, ctx, neighbours }: { quiz: Qui
       {page ? (
         <>
           <PageHead
-            title={t`Page ${page.pageNumber}`}
+            title={pageWords.page(page)}
             sub={pageId === quiz.afterPageId ? t`Q${position} is shown after this page` : t`Q${position} was written from this page`}
             actions={
               <StepButton label={t`See page ${page.pageNumber} larger`} disabled={false} onClick={() => ctx.onOpenThumb(page.pageId)}>

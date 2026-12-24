@@ -11,6 +11,7 @@ import { CARD_SELECTED, NeedsLookTag } from "../shared/oldgrid/NeedsLookTag"
 import { useChangedSinceMount } from "../shared/oldgrid/useChangedSinceMount"
 import { PictureCheckTag } from "./PictureCheckTag"
 import type { PictureCheck } from "./usePictureCheck"
+import { usePageWords } from "../shared/list/pageWords"
 
 const CARD_FOCUS = cn(
   "has-[[data-card-open]:focus-visible]:border-[var(--chrome-hex)]",
@@ -33,11 +34,13 @@ export const ExtractPageCard = memo(function ExtractPageCard({
   aspect?: number
   fit?: "cover" | "contain"
   needsLook?: boolean
-  /** The run's check of this page's pictures. */
+  /** The run's check of the pictures; a page with none shows nothing. */
   pictureCheck?: PictureCheck | null
   selected?: boolean
 }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
+  const where = pageWords.pageInText(page)
   // The same counts as the status line: pictures kept, and left out (OG09).
   const kept = page.keptImageCount ?? page.imageCount
   const leftOut = page.filteredImageCount ?? 0
@@ -57,7 +60,7 @@ export const ExtractPageCard = memo(function ExtractPageCard({
           style={{ aspectRatio: aspect }}
           fit={fit}
         />
-        {needsLook ? <NeedsLookTag animate={tagAppeared} /> : pictureCheck && <PictureCheckTag key={pictureCheck} check={pictureCheck} />}
+        {needsLook ? <NeedsLookTag animate={tagAppeared} /> : pictureCheck && kept + leftOut > 0 && <PictureCheckTag key={pictureCheck} check={pictureCheck} />}
       </div>
       <div className="flex flex-col gap-0.5 px-2.5 py-2">
         <div className="flex h-[18px] items-center justify-between gap-2">
@@ -66,10 +69,10 @@ export const ExtractPageCard = memo(function ExtractPageCard({
             onClick={() => onOpen(page.pageId)}
             data-card-open
             aria-current={selected || undefined}
-            aria-label={needsLook ? t`Open page ${page.pageNumber}, needs a look` : t`Open page ${page.pageNumber}`}
+            aria-label={needsLook ? t`Open ${where}, needs a look` : t`Open ${where}`}
             className="cursor-pointer text-[12px] font-medium outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
           >
-            <Trans>Page {page.pageNumber}</Trans>
+            {pageWords.page(page)}
           </button>
           <div className="flex items-center gap-2">
             {page.extractionWarning && (

@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const run = vi.hoisted(() => ({ extract: "running" as string, read: "running" as string, readAt: 1, config: {} as Record<string, unknown>, steps: {} as Record<string, string>, skipped: new Set<string>(), showing: null as string | null, look: new Set<string>() }))
+const run = vi.hoisted(() => ({ extract: "running" as string, read: "running" as string, readAt: 1, config: {} as Record<string, unknown>, steps: {} as Record<string, string>, skipped: new Set<string>(), showing: null as string | null, look: new Set<string>(), bare: new Set<string>(), again: undefined as unknown }))
 const activity = (state: string) => ({ state, isActive: state === "running" || state === "queued", steps: [] })
 
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: (count: number, forms: { one: string; other: string }) => (count === 1 ? forms.one : forms.other).replace("#", String(count)) }))
@@ -33,17 +33,17 @@ vi.mock("../shared/StepShell", () => ({
   useStepLoadingView: () => ({ children: "loading" }),
 }))
 vi.mock("../shared/oldgrid/OldGridScreen", () => ({
-  OldGridHeading: () => null,
+  OldGridHeading: ({ actions }: { actions: ReactNode }) => <>{actions}</>,
   NoPagesMatch: () => null,
-  OldGridScreen: ({ children }: { children: (cameFrom: null) => ReactNode }) => <>{children(null)}</>,
+  OldGridScreen: ({ heading, children }: { heading: ReactNode; children: (cameFrom: null) => ReactNode }) => <>{heading}{children(null)}</>,
 }))
 vi.mock("../shared/oldgrid/OldGridStatusLine", () => ({ OldGridStatusLine: () => null }))
 vi.mock("../shared/oldgrid/OldGridToolbar", () => ({ OldGridToolbar: () => null }))
 vi.mock("../shared/oldgrid/useStatusLineMemory", () => ({ useStatusLineMemory: () => ({}) }))
 vi.mock("../shared/oldgrid/useGridFlip", () => ({ useGridFlip: () => null }))
-vi.mock("../extract/ExtractHeaderActions", () => ({ ExtractHeaderActions: () => null }))
+vi.mock("../extract/ExtractHeaderActions", () => ({ ExtractHeaderActions: ({ again }: { again: unknown }) => { run.again = again; return null } }))
 vi.mock("@/components/app/screens/pipeline/shared/usePageAspect", async (load) => ({ ...(await load<object>()), usePageAspect: (_label: string, pages: unknown[], options: { expected?: number | null }) => ({ known: options.expected != null || pages.length > 0, ratio: options.expected ?? 1, fitOf: () => "cover" }) }))
-vi.mock("@/components/app/screens/pipeline/runs/useExtractRun", () => ({ useExtractRun: () => ({ run: () => {}, canRun: true, dialog: null }) }))
+vi.mock("@/components/app/screens/pipeline/runs/useExtractRun", () => ({ useExtractRun: () => ({ run: () => {}, canRun: false, disabledReason: "Sectioning is done", label: null, dialog: null }) }))
 vi.mock("../shared/page-view/scopeRail", () => ({ scopeRailEntries: () => [] }))
 vi.mock("./useSpreadReview", () => ({ useSpreadReview: () => ({ eligible: false, confirmCount: 0, toConfirm: [], settled: true, picker: null }) }))
 vi.mock("./prune-review/useFilteredImages", () => ({ pruneTotals: () => ({}), useFilteredImages: () => ({}) }))
@@ -57,7 +57,7 @@ const { ExtractStep } = await import("../ExtractStep")
 
 const step = (read: string[] = []) => (
   <ExtractStep
-    {...({ label: "book", plugin: { slug: "extract", hex: "#2563eb" }, pages: read.map((pageId) => ({ pageId, pageNumber: Number(pageId.slice(2, 5)), imageCount: 0 })), frame: {} } as unknown as Parameters<typeof ExtractStep>[0])}
+    {...({ label: "book", plugin: { slug: "extract", hex: "#2563eb" }, pages: read.map((pageId) => ({ pageId, pageNumber: Number(pageId.slice(2, 5)), imageCount: run.bare.has(pageId) ? 0 : 1 })), frame: {} } as unknown as Parameters<typeof ExtractStep>[0])}
   />
 )
 const cards = () =>
@@ -65,7 +65,7 @@ const cards = () =>
     [card.textContent, ...[...card.querySelectorAll("img")].map((image) => /pages\/(\d+)\/thumbnail/.exec(image.src)?.[1])].join(" "),
   )
 
-beforeEach(() => Object.assign(run, { extract: "running", read: "running", readAt: 1, config: { start_page: 3, end_page: 6 }, steps: {}, skipped: new Set(), showing: null, look: new Set() }))
+beforeEach(() => Object.assign(run, { extract: "running", read: "running", readAt: 1, config: { start_page: 3, end_page: 6 }, steps: {}, skipped: new Set(), showing: null, look: new Set(), bare: new Set(), again: undefined }))
 afterEach(cleanup)
 
 it("shows every page of the book's range from the press on, with its PDF picture and a spinner", () => {
@@ -79,15 +79,15 @@ it("shows every page of the book's range from the press on, with its PDF picture
 it("draws a spread as one card with its two pages", () => {
   run.config = { start_page: 2, spread_mode: true }
   const { rerender } = render(step(["pg002"]))
-  expect(cards()).toEqual(["done 2", "Page 3Reading… 3 4", "Page 5Reading… 5 6", "Page 7Reading… 7 8"])
+  expect(cards()).toEqual(["done 2", "Pages 3–4Reading… 3 4", "Pages 5–6Reading… 5 6", "Pages 7–8Reading… 7 8"])
   rerender(step(["pg002", "pg003004", "pg007008"]))
-  expect(cards()).toEqual(["done 2", "done 3", "Page 5Reading… 5 6", "done 7"])
+  expect(cards()).toEqual(["done 2", "done 3", "Pages 5–6Reading… 5 6", "done 7"])
 })
 
 it("joins the spreads marked by hand", () => {
   run.config = { end_page: 4, spread_pairs: [2] }
   render(step())
-  expect(cards()).toEqual(["Page 1Reading… 1", "Page 2Reading… 2 3", "Page 4Reading… 4"])
+  expect(cards()).toEqual(["Page 1Reading… 1", "Pages 2–3Reading… 2 3", "Page 4Reading… 4"])
 })
 
 it("adds no pages to a resume that only goes on with the pictures", () => {
@@ -186,4 +186,22 @@ it("never says checked from the parts of the run before, in a run started from a
   pictures("running", "idle", "idle", "idle")
   rerender(step([...ALL]))
   expect(corners()).toEqual(Array(4).fill("Checking"))
+})
+
+it("says nothing of the pictures on a page that has none", () => {
+  run.bare = new Set(["pg004"])
+  pictures("running", "idle", "idle", "idle")
+  const { rerender } = render(step(ALL))
+  expect(corners()).toEqual(["Checking", "", "Checking", "Checking"])
+  pictures("done", "done", "done", "done")
+  rerender(step([...ALL]))
+  expect(corners()).toEqual(["Pictures checked", "", "Pictures checked", "Pictures checked"])
+})
+
+it("offers Extract again once it is done, with the reason when the server would refuse", () => {
+  const { rerender } = render(step(ALL))
+  expect(run.again).toBeNull()
+  run.extract = "done"
+  rerender(step([...ALL]))
+  expect(run.again).toMatchObject({ label: "Extract again", canRun: false, reason: "Sectioning is done" })
 })

@@ -7,6 +7,7 @@ import type { CheckNav } from "../../../shared/page-view/checkNav"
 import { CheckBarShell, type CheckBarTone } from "../../../shared/page-view/CheckBarShell"
 import type { PageCheck } from "../usePageCheck"
 import { Kbd } from "./Decide"
+import { usePageWords } from "../../../shared/list/pageWords"
 
 /**
  * The check bar (design §2.4): fixed height and always present at the foot of the side column, so deciding never moves anything.
@@ -16,7 +17,7 @@ import { Kbd } from "./Decide"
 export function CheckBar({
   check,
   nav,
-  pageNumber,
+  page,
   compact = false,
   short = false,
   keys = false,
@@ -25,7 +26,7 @@ export function CheckBar({
 }: {
   check: PageCheck
   nav: CheckNav
-  pageNumber: number
+  page: { pageId: string; pageNumber: number }
   compact?: boolean
   /** The side column is under 440 px (1024–1440): the longer labels take their short form so nothing truncates. */
   short?: boolean
@@ -35,6 +36,7 @@ export function CheckBar({
   className?: string
 }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const primaryRef = useRef<HTMLButtonElement>(null)
   const wasChecked = useRef(check.checked)
   useEffect(() => {
@@ -42,9 +44,11 @@ export function CheckBar({
     wasChecked.current = check.checked
   }, [check.checked])
 
+  const pageName = pageWords.page(page)
   const nextPage = nav.nextToCheck
   const goNext = nextPage ? () => nav.goTo(nextPage.pageId) : null
-  const nextLabel = nextPage ? (short ? t`Next: page ${nextPage.pageNumber}` : t`Next to check: page ${nextPage.pageNumber}`) : null
+  const nextName = nextPage ? pageWords.pageInText(nextPage) : ""
+  const nextLabel = nextPage ? (short ? t`Next: ${nextName}` : t`Next to check: ${nextName}`) : null
   const arrow = <ArrowRight aria-hidden />
   const inScope = nav.scope === "look"
 
@@ -84,14 +88,14 @@ export function CheckBar({
     sub = nav.remaining > 0 ? t`${plural(nav.remaining, { one: "# other page to check", other: "# other pages to check" })}` : inScope ? t`The last page to check` : null
     actions = goNext ? (
       <Button variant="quiet" size="compact" onClick={goNext} data-check-bar="skip">
-        <span className="truncate">{t`Skip to page ${nextPage?.pageNumber ?? ""}`}</span>
+        <span className="truncate">{t`Skip to ${nextName}`}</span>
         {arrow}
       </Button>
     ) : null
   } else if (check.checked && nav.remaining > 0) {
     tone = "tick"
     state = "checked"
-    title = t`Page ${pageNumber} is checked`
+    title = t`${pageName} checked`
     sub = t`${plural(nav.remaining, { one: "# more page to check", other: "# more pages to check" })}`
     actions = goNext ? (
       <Button ref={primaryRef} variant="stage" size="compact" onClick={goNext} data-check-bar="next">
@@ -106,7 +110,7 @@ export function CheckBar({
     tone = all ? "done" : "tick"
     state = all ? "all" : "checked"
     // A narrow bar keeps the title short and moves the page count to the line under it.
-    title = all ? (keys ? t`All checked · ${pages}` : t`All checked`) : t`Page ${pageNumber} is checked`
+    title = all ? (keys ? t`All checked · ${pages}` : t`All checked`) : t`${pageName} checked`
     sub = all && !keys ? t`${pages} checked` : compact ? null : t`Every left-out picture that could matter has a decision.`
     actions = (
       <>

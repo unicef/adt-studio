@@ -1,4 +1,6 @@
 import { useCallback, type ReactNode } from "react"
+import { useLingui } from "@lingui/react/macro"
+import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
 import { usePages } from "@/hooks/use-pages"
@@ -11,7 +13,7 @@ export interface ExtractRun {
   isRunning: boolean
   isInterrupted: boolean
   hasError: boolean
-  /** Why nothing can start on a book that has pages (step-status offers no re-run), as develop says it. */
+  /** Why nothing can start: no AI access, or step-status offers no re-run on a book that has pages, as develop says it. */
   disabledReason: string | null
   /** The offered action's name ("Finish extraction", "Replace extraction"…), or null for a first extraction. */
   label: string | null
@@ -25,6 +27,8 @@ export interface ExtractRun {
  * that with 409 UNSAFE_RESUME_UNAVAILABLE). With nothing offered, `disabledReason` says why.
  */
 export function useExtractRun(label: string): ExtractRun {
+  const { t } = useLingui()
+  const name = getStageLabelI18n("extract")
   const { hasApiKey } = useApiKey()
   const structuredText = useBookStructuredTextAvailability(label)
   const { stageState } = useBookRun()
@@ -51,7 +55,7 @@ export function useExtractRun(label: string): ExtractRun {
     isRunning,
     isInterrupted,
     hasError,
-    disabledReason: rerun.blocked ? (rerun.blockedReason ?? null) : null,
+    disabledReason: rerun.blocked ? (rerun.blockedReason ?? null) : structuredText ? null : t`Set up AI access in Book settings to re-run ${name}.`,
     label: rerun.action ? rerun.label : null,
     dialog: rerun.dialog,
   }

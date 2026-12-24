@@ -9,6 +9,7 @@ import { BuiltPage, type FrameTone } from "../../shared/bookpage/BuiltPage"
 import { PageHead, type PageStep } from "../../shared/bookpage/PageHead"
 import { EntryPageSkeleton } from "./ContentsSkeleton"
 import { openingText, textsBySection } from "./openingText"
+import { usePageWords } from "../../shared/list/pageWords"
 
 const EMPTY = "mx-2 mt-1 mb-3 flex min-h-60 shrink flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-8 text-center text-[14px] text-balance text-muted-foreground"
 
@@ -43,6 +44,7 @@ export function EntryPage({
   onSelect: (entryId: string) => void
 }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const catalog = useQuery({ queryKey: ["books", label, "text-catalog"], queryFn: () => api.getTextCatalog(label) })
   const texts = useMemo(() => textsBySection(catalog.data?.entries ?? []), [catalog.data])
   const textId = openingText(entry, texts)
@@ -94,7 +96,7 @@ export function EntryPage({
     )
   return (
     <>
-      <PageHead title={t`Page ${page.pageNumber}`} sub={here.length > 1 ? t`${plural(here.length, { one: "# entry opens here", other: "# entries open here" })}` : t`Opens here`} previous={previous} next={next} />
+      <PageHead title={pageWords.page(page)} sub={here.length > 1 ? t`${plural(here.length, { one: "# entry opens here", other: "# entries open here" })}` : t`Opens here`} previous={previous} next={next} />
       <BuiltPage
         label={label}
         page={page}

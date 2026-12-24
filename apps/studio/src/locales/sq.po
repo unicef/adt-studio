@@ -173,6 +173,14 @@ msgstr "(zgjedhja juaj)"
 msgid "{0, plural, one {(# time)} other {(# times)}}"
 msgstr "{0, plural, one {(# herë)} other {(# herë)}}"
 
+#. placeholder {0}: pageWords.size(page)
+msgid "{0, plural, one {{name} wasn't built} other {{name} weren't built}}"
+msgstr "{0, plural, one {{name} nuk u ndërtua} other {{name} nuk u ndërtuan}}"
+
+#. placeholder {0}: pageWords.size(stale.page)
+msgid "{0, plural, one {{staleName} is out of date} other {{staleName} are out of date}}"
+msgstr "{0, plural, one {{staleName} është e vjetruar} other {{staleName} janë të vjetruara}}"
+
 #. placeholder {0}: stale.length
 msgid "{0, plural, one {# answer was written before Studio switched to} other {# answers were written before Studio switched to}} {now}."
 msgstr "{0, plural, one {# përgjigje u shkrua para se Studio të kalonte te} other {# përgjigje u shkruan para se Studio të kalonte te}} {now}."
@@ -805,6 +813,10 @@ msgctxt "book font"
 msgid "{0} (default)"
 msgstr "{0} (e parazgjedhur)"
 
+#. placeholder {0}: pageWords.page(page)
+msgid "{0} (discarded)"
+msgstr "{0} (e hequr)"
+
 #. placeholder {0}: tab.label
 msgid "{0} (unsaved changes)"
 msgstr "{0} (ndryshime të paruajtura)"
@@ -1184,6 +1196,10 @@ msgstr "{0}, ende pa faqe"
 #. placeholder {0}: entry.title
 msgid "{0}, page {page}"
 msgstr "{0}, faqja {page}"
+
+#. placeholder {0}: pageWords.page(page)
+msgid "{0}, still being built"
+msgstr "{0}, ende duke u ndërtuar"
 
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
@@ -2035,6 +2051,15 @@ msgstr "{pageName}, {kind}: nuk është në libër"
 #. placeholder {0}: toyCounts.join(", ")
 msgid "{pageName}: {0}. Just a preview: nothing is saved until you run."
 msgstr "{pageName}: {0}. Vetëm një pamje paraprake: asgjë nuk ruhet derisa të ekzekutosh."
+
+msgid "{pages, plural, one {{name} has no sections yet} other {{name} have no sections yet}}"
+msgstr "{pages, plural, one {{name} ende nuk ka seksione} other {{name} ende nuk kanë seksione}}"
+
+msgid "{pages, plural, one {{name} is blank} other {{name} are blank}}"
+msgstr "{pages, plural, one {{name} është bosh} other {{name} janë bosh}}"
+
+msgid "{pages, plural, one {{name} is discarded} other {{name} are discarded}}"
+msgstr "{pages, plural, one {{name} është hequr} other {{name} janë hequr}}"
 
 msgid "{pages, plural, one {A book with # page gets one quiz, at the end.} other {A book with # pages gets one quiz, at the end.}}"
 msgstr "{pages, plural, one {Një libër me # faqe merr një kuiz, në fund.} other {Një libër me # faqe merr një kuiz, në fund.}}"
@@ -4157,6 +4182,11 @@ msgstr "Faqet e prekura"
 msgid "After"
 msgstr "Pas"
 
+#. placeholder {0}: pageWords.pageInText(afterPage)
+#. placeholder {0}: pageWords.pageInText(page)
+msgid "after {0}"
+msgstr "pas: {0}"
+
 #. placeholder {0}: quiz.afterPageId
 msgid "After {0}"
 msgstr "Pas {0}"
@@ -4176,7 +4206,6 @@ msgstr "pas f.{afterNumber}"
 
 #. placeholder {0}: String(pageNumber)
 #. placeholder {0}: afterPage.pageNumber
-#. placeholder {0}: page.pageNumber
 msgid "after page {0}"
 msgstr "pas faqes {0}"
 
@@ -8897,6 +8926,9 @@ msgstr "Redakto {ariaLabel}"
 msgid "Edit {title}"
 msgstr "Redakto {title}"
 
+msgid "Edit {where}"
+msgstr "Redakto: {where}"
+
 msgid "Edit a picture"
 msgstr "Redakto një figurë"
 
@@ -8939,10 +8971,6 @@ msgstr "Modifiko strukturën"
 
 msgid "Edit page"
 msgstr "Redakto faqen"
-
-#. placeholder {0}: session.page.pageNumber
-msgid "Edit page {0}"
-msgstr "Redakto faqen {0}"
 
 msgid "Edit parts"
 msgstr "Redakto pjesët"
@@ -10740,6 +10768,7 @@ msgstr "Fjalorthi skanon tekstin që vendosi Storyboard-i. Përfundoni Storyboar
 
 #. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(stage)
+#. placeholder {0}: pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })
 msgid "Go to {0}"
 msgstr "Shko te {0}"
 
@@ -10760,10 +10789,6 @@ msgstr "Shko te më i fundit"
 
 msgid "Go to page"
 msgstr "Shko te faqja"
-
-#. placeholder {0}: group.pageNumber
-msgid "Go to page {0}"
-msgstr "Shko te faqja {0}"
 
 msgid "Go to page number"
 msgstr "Shko te numri i faqes"
@@ -14491,9 +14516,8 @@ msgstr "Sllajdi tjetër"
 msgid "Next Step"
 msgstr "Hapi tjetër"
 
-#. placeholder {0}: nextPage.pageNumber
-msgid "Next to check: page {0}"
-msgstr "Tjetra për t'u kontrolluar: faqja {0}"
+msgid "Next to check: {nextName}"
+msgstr "Tjetra për t'u kontrolluar: {nextName}"
 
 msgid "Next waiting"
 msgstr "Tjetri në pritje"
@@ -14505,9 +14529,8 @@ msgstr "Tjetra me komente: faqja {page} · {count}"
 msgid "Next: {0}"
 msgstr "Tjetër: {0}"
 
-#. placeholder {0}: nextPage.pageNumber
-msgid "Next: page {0}"
-msgstr "Tjetra: faqja {0}"
+msgid "Next: {nextName}"
+msgstr "Tjetra: {nextName}"
 
 msgid "No"
 msgstr "Jo"
@@ -16256,6 +16279,12 @@ msgstr "Hap {storyboardLabel}"
 msgid "Open {upstreamLabel}"
 msgstr "Hap {upstreamLabel}"
 
+msgid "Open {where}"
+msgstr "Hap: {where}"
+
+msgid "Open {where}, needs a look"
+msgstr "Hap: {where}, kërkon një vështrim"
+
 msgid "Open a book and go to Sharing. You'll get a link to send to readers, and everything they comment on comes back here."
 msgstr "Hapni një libër dhe shkoni te Ndarja. Do të merrni një lidhje për t'u dërguar lexuesve, dhe gjithçka që ata komentojnë kthehet këtu."
 
@@ -16360,10 +16389,6 @@ msgstr "Hap faqen"
 #. placeholder {0}: firstPruned.pageNumber
 msgid "Open page {0}"
 msgstr "Hap faqen {0}"
-
-#. placeholder {0}: page.pageNumber
-msgid "Open page {0}, needs a look"
-msgstr "Hap faqen {0}, kërkon një vështrim"
 
 msgid "Open page {pageNumber}"
 msgstr "Hap faqen {pageNumber}"
@@ -16947,7 +16972,6 @@ msgstr "faqe"
 msgid "Page"
 msgstr "Faqe"
 
-#. placeholder {0}: activePage.pageNumber
 #. placeholder {0}: page.pageNumber
 msgid "page {0}"
 msgstr "faqja {0}"
@@ -17001,10 +17025,6 @@ msgid "Page {0} ({1}): Sectioning v{2}, Storyboard v{3}, render tree v{4}, activ
 msgstr "Faqja {0} ({1}): Seksionim v{2}, Storyboard v{3}, pema e renderimit v{4}, aktivitetet v{5}"
 
 #. placeholder {0}: page.pageNumber
-msgid "Page {0} (discarded)"
-msgstr "Faqja {0} (e hequr)"
-
-#. placeholder {0}: page.pageNumber
 msgid "Page {0} as it was built"
 msgstr "Faqja {0} ashtu siç u ndërtua"
 
@@ -17021,28 +17041,8 @@ msgid "Page {0} has changes that couldn't be saved"
 msgstr "Faqja {0} ka ndryshime që nuk u ruajtën dot"
 
 #. placeholder {0}: page.pageNumber
-msgid "Page {0} has no sections yet"
-msgstr "Faqja {0} ende nuk ka seksione"
-
-#. placeholder {0}: page.pageNumber
-msgid "Page {0} is blank"
-msgstr "Faqja {0} është bosh"
-
-#. placeholder {0}: page.pageNumber
-msgid "Page {0} is discarded"
-msgstr "Faqja {0} është hequr"
-
-#. placeholder {0}: page.pageNumber
 msgid "Page {0} is in the queue. Its sections show up here as soon as the step reaches it."
 msgstr "Faqja {0} është në radhë. Seksionet e saj shfaqen këtu sapo hapi të arrijë tek ajo."
-
-#. placeholder {0}: stale.page.pageNumber
-msgid "Page {0} is out of date"
-msgstr "Faqja {0} është e vjetruar"
-
-#. placeholder {0}: page.pageNumber
-msgid "Page {0} is still being built"
-msgstr "Faqja {0} është ende duke u ndërtuar"
 
 #. placeholder {0}: current.pageNumber
 #. placeholder {0}: nav.position
@@ -17072,10 +17072,6 @@ msgstr "Faqja {0} e librit tënd, e paraqitur për ekrane"
 #. placeholder {0}: hero.pageNumber
 msgid "Page {0} of your book, with a screen reader on"
 msgstr "Faqja {0} e librit tënd, me një lexues ekrani të ndezur"
-
-#. placeholder {0}: page.pageNumber
-msgid "Page {0} wasn't built"
-msgstr "Faqja {0} nuk u ndërtua"
 
 #. placeholder {0}: page.pageNumber
 #. placeholder {1}: sectionIndex + 1
@@ -17185,9 +17181,6 @@ msgstr "Faqja {pageNumber} · Seksioni {sectionNumber}"
 
 msgid "Page {pageNumber} couldn't be processed"
 msgstr "Faqja {pageNumber} nuk mund të përpunohej"
-
-msgid "Page {pageNumber} is checked"
-msgstr "Faqja {pageNumber} është kontrolluar"
 
 msgid "Page {pageNumber} is out of date"
 msgstr "Faqja {pageNumber} është e vjetëruar"
@@ -21373,6 +21366,9 @@ msgstr "Seksioni 3.2"
 msgid "Section actions"
 msgstr "Veprimet e seksionit"
 
+msgid "Section again"
+msgstr "Seksiono përsëri"
+
 msgid "Section duplicated. Its images keep their authored element audio."
 msgstr "Seksioni u kopjua. Imazhet e tij mbajnë audiojan e autorit të elementit."
 
@@ -22611,9 +22607,8 @@ msgstr "Kapërce këtë faqe dhe vazhdo hapin, ose ndale hapin plotësisht."
 msgid "Skip this run"
 msgstr "Anashkalo në këtë ekzekutim"
 
-#. placeholder {0}: nextPage?.pageNumber ?? ""
-msgid "Skip to page {0}"
-msgstr "Kalo te faqja {0}"
+msgid "Skip to {nextName}"
+msgstr "Kalo te: {nextName}"
 
 msgid "Skip to the canvas"
 msgstr "Kalo te kanavaca"
@@ -23458,10 +23453,6 @@ msgstr "Storyboard-i nuk është gati"
 msgid "Storyboard Overview"
 msgstr "Pasqyrë e Storyboard-it"
 
-#. placeholder {0}: session.page.pageNumber
-msgid "Storyboard page {0}. The reader counts screens, so its own numbers differ."
-msgstr "Faqja {0} e storyboard. Lexuesi numëron ekrane, ndaj numrat e tij ndryshojnë."
-
 msgid "Storyboard page {n}"
 msgstr "Faqja {n} e storyboard"
 
@@ -23491,6 +23482,10 @@ msgstr "Storyboard, ende i pandërtuar"
 
 msgid "Storyboard, out of date"
 msgstr "Storyboard, i vjetëruar"
+
+#. placeholder {0}: pageWords.pageInText(session.page)
+msgid "Storyboard: {0}. The reader counts screens, so its own numbers differ."
+msgstr "Storyboard: {0}. Lexuesi numëron ekrane, ndaj numrat e tij ndryshojnë."
 
 msgid "Storyboards & captions"
 msgstr "Storyboard-e dhe përshkrime"

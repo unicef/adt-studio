@@ -5,6 +5,7 @@ import type { PageAspect } from "@/components/app/screens/pipeline/shared/usePag
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { RailEntry } from "./ui"
 import { largeRailThumbClass } from "./rail/railThumb"
+import { usePageWords } from "./list/pageWords"
 
 export interface PageRailOptions<P> {
   aspect: PageAspect
@@ -22,10 +23,11 @@ export function usePageRailEntries<P extends PipelinePage>(
   { aspect, count, subtitle, failed, meta, total, allLabel }: PageRailOptions<P>,
 ): RailEntry[] {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   return useMemo(() => {
     const rows: RailEntry[] = pages.map((page) => ({
       key: page.pageId,
-      title: t`Page ${page.pageNumber}`,
+      title: pageWords.page(page),
       count: count(page),
       subtitle: subtitle?.(page)?.replace(/\n/g, " ") || undefined,
       failed: failed?.(page) ?? false,
@@ -36,5 +38,5 @@ export function usePageRailEntries<P extends PipelinePage>(
     }))
     const sum = total ?? rows.reduce((acc, row) => acc + row.count, 0)
     return [{ key: "", title: allLabel ?? t`All pages`, count: sum }, ...rows]
-  }, [pages, label, aspect, count, subtitle, failed, meta, total, allLabel, t])
+  }, [pages, label, aspect, count, subtitle, failed, meta, total, allLabel, t, pageWords])
 }

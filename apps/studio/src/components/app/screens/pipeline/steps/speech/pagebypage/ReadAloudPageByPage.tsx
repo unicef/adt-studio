@@ -35,6 +35,7 @@ import { ClipRow, IDLE_PLAY, type ClipActions, type ClipPlay } from "./ClipRow"
 import { clipNeedOf, type ClipNeed, type ClipOutputs } from "./clipNeed"
 import { useClipPlayer } from "./useClipPlayer"
 import { useSpeechTextSave } from "./useSpeechTextSave"
+import { usePageWords } from "../../shared/list/pageWords"
 
 type ReadAloudFilter = "all" | "adjusted" | "skipped" | "edited" | "missing" | "failed"
 
@@ -78,6 +79,7 @@ function useLength() {
 export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, again, onUpload, onSaveTimestamps, versionPicker, dialogs }: ReadAloudPageByPageProps) {
   const { label, plugin, pages } = stepProps
   const { t, i18n } = useLingui()
+  const pageWords = usePageWords()
   const pageByPageHelp = usePageByPageHelp("speech")
   const formatLength = useLength()
   const { data: catalog } = useOutputs(label)
@@ -200,7 +202,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         {
           key,
           page,
-          title: number === null ? t`Not on a page` : t`Page ${number}`,
+          title: !page ? t`Not on a page` : pageWords.page(page),
           short: number === null ? "—" : String(number),
           sub: skipped > 0 ? t`${clips} · ${skipped} skipped` : clips,
           marks: marksOf(items, {

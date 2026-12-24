@@ -22,6 +22,7 @@ import { useEasyRead } from "../../shared/queries"
 import type { EasyReadBlockKey, EasyReadEdits } from "../useEasyReadEdits"
 import { outputKey, useStageReview } from "../../shared/review/useStageReview"
 import { EasyReadRow, type EasyReadItem } from "./EasyReadRow"
+import { usePageWords } from "../../shared/list/pageWords"
 
 type EasyReadFilter = "all" | "edited"
 
@@ -47,6 +48,7 @@ export function EasyReadPageByPage({
 }) {
   const { label, plugin, pages } = stepProps
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const pageByPageHelp = usePageByPageHelp("easy-read")
   useReportSave({ saving: edits.saving, saveError: edits.saveError, lastChange: edits.lastChange, retry: () => void edits.save() })
   const live = useEasyRead(label).data?.live === true
@@ -114,7 +116,7 @@ export function EasyReadPageByPage({
         {
           key: page.pageId,
           page,
-          title: t`Page ${number}`,
+          title: pageWords.page(page),
           short: String(number),
           sub: t`${plural(items.length, { one: "# text", other: "# texts" })}`,
           marks: [

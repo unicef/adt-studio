@@ -31,6 +31,7 @@ import { visibleCaptions } from "./captionMatch"
 import { LargerPicture } from "./LargerPicture"
 import { imageIdOf, pictureKey } from "./pictureKey"
 import { usePageDetails } from "./usePageDetails"
+import { usePageWords } from "../../shared/list/pageWords"
 
 type Chip = Exclude<CaptionFilter, "all" | "captioned">
 const hitsOf = (detail: PageDetail, query: string) => visibleCaptions(detail.imageCaptioning?.captions ?? [], "all", query).length
@@ -43,6 +44,7 @@ const hitsOf = (detail: PageDetail, query: string) => visibleCaptions(detail.ima
 export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps: StepProps; surface: StageSurface; loading: boolean }) {
   const { label, plugin, pages } = stepProps
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const client = useQueryClient()
   const pageByPageHelp = usePageByPageHelp("captions")
   const [filter, setFilter] = useState<CaptionFilter>("all")
@@ -146,7 +148,7 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
     return {
       key: of.page.pageId,
       page: of.page,
-      title: t`Page ${number}`,
+      title: pageWords.page(of.page),
       short: String(number),
       sub: t`${plural(count, { one: "# picture", other: "# pictures" })}`,
       marks: [

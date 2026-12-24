@@ -22,6 +22,7 @@ import { SignLanguageGroupsSkeleton } from "./SignLanguageGroupsSkeleton"
 import { useDeferredRemove } from "./useDeferredRemove"
 import { VideoCard, type VideoCardActions } from "./VideoCard"
 import { VIDEO_GRID } from "./videoGrid"
+import { usePageWords } from "../../shared/list/pageWords"
 
 type SignFilter = "all" | "unplaced"
 
@@ -97,6 +98,7 @@ export function SignLanguagePageByPage({
 }: SignLanguagePageByPageProps) {
   const { label, plugin, pages } = stepProps
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const pageByPageHelp = usePageByPageHelp("sign-language")
   const [filter, setFilter] = useState<SignFilter>("all")
   const [search, setSearch] = useState("")
@@ -181,15 +183,15 @@ export function SignLanguagePageByPage({
         ? null
         : shown.map((group) => ({
             key: group.key,
-            title: group.pageNumber === null ? <Trans>Not placed</Trans> : <Trans>Page {group.pageNumber}</Trans>,
+            title: group.pageNumber === null ? <Trans>Not placed</Trans> : pageWords.page({ pageId: group.pageId ?? "", pageNumber: group.pageNumber }),
             sub: t`${plural(group.videos.length, { one: "# video", other: "# videos" })}`,
             thumb: group.pageNumber === null ? <UnplacedThumb size="list" /> : group.pageId ? <PageThumb label={label} pageId={group.pageId} hasPicture={group.hasPicture} /> : <UnplacedThumb size="list" />,
-            goLabel: group.pageNumber === null ? t`Go to the videos not on a page` : t`Go to page ${group.pageNumber}`,
+            goLabel: group.pageNumber === null ? t`Go to the videos not on a page` : t`Go to ${pageWords.pageInText({ pageId: group.pageId ?? "", pageNumber: group.pageNumber })}`,
             short: group.pageNumber === null ? "—" : String(group.pageNumber),
             ...(group.pageNumber === null ? { status: "partial" as const, statusLabel: t`These videos aren't on a page yet` } : {}),
             edited: false,
           })),
-    [loading, shown, label, t],
+    [loading, shown, label, t, pageWords],
   )
 
 
@@ -226,7 +228,7 @@ export function SignLanguagePageByPage({
                 <Trans>Not placed</Trans>
               </span>
             ) : (
-              <Trans>Page {group.pageNumber}</Trans>
+              pageWords.page({ pageId: group.pageId ?? "", pageNumber: group.pageNumber ?? 0 })
             )
           }
           sub={

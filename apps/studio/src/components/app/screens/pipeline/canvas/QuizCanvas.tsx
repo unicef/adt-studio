@@ -21,6 +21,7 @@ import { quizPreviewUrl } from "./previewUrls"
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { useDockMinimized } from "@/components/app/screens/pipeline/shared/workspacePrefs"
+import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 const QUIZ_FRAME_HEIGHT = 520
 
@@ -44,6 +45,7 @@ function SourcePages({
   pages: PipelinePage[]
 }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const sources = quiz.pageIds
     .map((pageId) => pages.find((page) => page.pageId === pageId))
     .filter((page): page is PipelinePage => !!page)
@@ -58,7 +60,7 @@ function SourcePages({
       {sources.map((page) => (
         <span
           key={page.pageId}
-          title={t`Page ${page.pageNumber}`}
+          title={pageWords.page(page)}
           className="flex items-center gap-1.5 rounded-md border bg-card py-1 pl-1 pr-2"
         >
           <PageThumb
@@ -87,6 +89,7 @@ export function QuizCanvas({
   onZoomChange,
 }: QuizCanvasProps) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const scrollRef = useRef<HTMLDivElement>(null)
   const { pane, resizing } = useCanvasPane(scrollRef, true)
   const [dockMinimized] = useDockMinimized()
@@ -106,7 +109,7 @@ export function QuizCanvas({
       </span>
       {afterPage && (
         <span className="text-[11.5px] text-muted-foreground">
-          {t`after page ${afterPage.pageNumber}`}
+          {t`after ${pageWords.pageInText(afterPage)}`}
         </span>
       )}
       <SourcePages label={label} quiz={quiz} pages={pages} />

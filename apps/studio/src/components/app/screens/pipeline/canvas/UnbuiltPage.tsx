@@ -1,14 +1,18 @@
 import { useLingui } from "@lingui/react/macro"
+import { plural } from "@lingui/core/macro"
 import { Play, RotateCcw } from "lucide-react"
 import { EmptyState } from "@/components/app/ui/EmptyState"
 import { Button } from "@/components/ui/button"
 import type { PageRetry } from "@/components/app/screens/pipeline/runs/usePageRetry"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { PageThumb } from "./PageThumb"
+import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 /** A page the last run skipped or left without a built version: develop's message, with Resume or Retry. */
 export function UnbuiltPage({ label, page, retry }: { label: string; page: PipelinePage; retry: PageRetry }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
+  const name = pageWords.page(page)
   const ratio = page.pageWidth && page.pageHeight ? page.pageWidth / page.pageHeight : 0.75
   const Icon = retry.resuming ? Play : RotateCcw
   return (
@@ -22,7 +26,7 @@ export function UnbuiltPage({ label, page, retry }: { label: string; page: Pipel
             </div>
           </div>
         }
-        title={retry.skipped ? t`Page skipped` : t`Page ${page.pageNumber} wasn't built`}
+        title={retry.skipped ? t`Page skipped` : t`${plural(pageWords.size(page), { one: `${name} wasn't built`, other: `${name} weren't built` })}`}
         description={retry.resuming ? t`This page will not be rendered in this run` : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`}
       >
         <div className="flex flex-col items-center gap-2">

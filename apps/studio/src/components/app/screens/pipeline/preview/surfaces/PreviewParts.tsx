@@ -10,6 +10,7 @@ import { PreviewReview } from "./PreviewReview"
 import { PreviewViewport } from "./PreviewViewport"
 import { BookLine, BookThumb, useExportBook } from "@/components/app/screens/pipeline/export/surfaces/ExportParts"
 import type { PreviewSession } from "./usePreviewSession"
+import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 export const PREVIEW_ACCENT = STORYBOARD_HEX
 
@@ -31,12 +32,13 @@ function useNarrow(): boolean {
 
 export function PreviewPageLabel({ session, className }: { session: PreviewSession; className?: string }) {
   const { t } = useLingui()
-  const text = session.page ? t`Page ${session.page.pageNumber}` : null
+  const pageWords = usePageWords()
+  const text = session.page ? pageWords.page(session.page) : null
   return (
     <span
       className={cn("inline-grid min-w-[4.5rem] text-[12.5px] text-muted-foreground", className)}
       aria-live="polite"
-      title={session.page ? t`Storyboard page ${session.page.pageNumber}. The reader counts screens, so its own numbers differ.` : undefined}
+      title={session.page ? t`Storyboard: ${pageWords.pageInText(session.page)}. The reader counts screens, so its own numbers differ.` : undefined}
     >
       {text && (
         <span key={text} className="truncate animate-in fade-in slide-in-from-bottom-0.5 duration-200 motion-reduce:animate-none">
@@ -174,6 +176,8 @@ export function PreviewBrowserButton({ session }: { session: PreviewSession }) {
 
 export function PreviewEditButton({ session }: { session: PreviewSession }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
+  const where = session.page ? pageWords.pageInText(session.page) : ""
   return (
     <button
       type="button"
@@ -184,7 +188,7 @@ export function PreviewEditButton({ session }: { session: PreviewSession }) {
       className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.18)] outline-none transition-[filter,opacity,scale] duration-150 ease-out hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 motion-reduce:active:scale-100"
     >
       <PencilLine className="size-3.5" />
-      <span className="min-w-[78px] text-left">{session.page ? t`Edit page ${session.page.pageNumber}` : t`Edit page`}</span>
+      <span className="min-w-[78px] text-left">{session.page ? t`Edit ${where}` : t`Edit page`}</span>
     </button>
   )
 }

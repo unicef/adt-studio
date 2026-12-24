@@ -27,6 +27,7 @@ import { widthOf, type SkeletonProps, type PageViewProps } from "./types"
 import { PageColumns } from "./PageColumns"
 import { PageColumnsSkeleton } from "./PageColumnsSkeleton"
 import { PAGE_CONTENT_CLASS } from "../../shared/pageMotion"
+import { usePageWords } from "../../shared/list/pageWords"
 
 /**
  * The Extract page view (design §2–§3, "Three columns"): the pictures to check in view. Every change
@@ -55,6 +56,7 @@ export function ExtractPageView({
   retry?: ProblemRetry
 }) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const data = usePageDetailData(label, pageId, nav.prevId, nav.nextId, { autoSave: true })
   const checked = usePageCheck({ source, pageId, data })
   const [picked, setFocusId] = useState<string | null>(null)
@@ -126,7 +128,7 @@ export function ExtractPageView({
 
   return (
     <StepBody
-      title={<Trans>Page {page?.pageNumber ?? pageNumber}</Trans>}
+      title={pageWords.page({ pageId, pageNumber: page?.pageNumber ?? pageNumber })}
       width="edge"
       fill
       // The page's content moves on its own while the card stays (see pageMotion.ts).

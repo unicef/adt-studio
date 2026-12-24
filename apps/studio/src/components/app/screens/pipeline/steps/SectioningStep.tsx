@@ -341,7 +341,7 @@ export function SectioningStep(props: StepProps) {
       chips={busy && sectionedCount === 0 ? [] : [t`${plural(total, { one: "# part", other: "# parts" })}`, pruned > 0 ? t`${pruned} left out` : t`All kept`]}
     >
       <OldGridScreen
-        heading={<OldGridHeading title={getStageLabelI18n("sectioning")} meta={t`${plural(total, { one: "# part", other: "# parts" })}`} actions={<ExtractHeaderActions label={label} />} />}
+        heading={<OldGridHeading title={getStageLabelI18n("sectioning")} meta={t`${plural(total, { one: "# part", other: "# parts" })}`} actions={<ExtractHeaderActions label={label} again={sectioning.state === "done" ? { label: t`Section again`, ...retryAction } : null} />} />}
         top={
           <StageOutcomeRow
             label={label}

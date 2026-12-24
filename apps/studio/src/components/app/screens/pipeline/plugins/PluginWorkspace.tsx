@@ -1,5 +1,5 @@
 import { useRef } from "react"
-import { pageNumbersOf } from "../steps/shared/list/pageJump"
+import { usePageWords } from "../steps/shared/list/pageWords"
 import { useLingui } from "@lingui/react/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { cn } from "@/lib/utils"
@@ -48,12 +48,7 @@ export function PluginWorkspace({
   const { pageParam, closeDetail } = usePageParam(label, plugin.slug)
   const { pages } = usePipelineState(label)
   const detailPage = pageParam ? pages.find((page) => page.pageId === pageParam) : undefined
-  const pageWords = (page: { pageId: string; pageNumber: number }) => {
-    const numbers = pageNumbersOf(page)
-    const first = numbers[0]
-    const last = numbers[numbers.length - 1]
-    return numbers.length > 1 ? t`Pages ${first}–${last}` : t`Page ${page.pageNumber}`
-  }
+  const pageWords = usePageWords()
 
   const topChrome = (
     <TopBar
@@ -64,7 +59,7 @@ export function PluginWorkspace({
         area: name,
         onArea: closeDetail,
         // A spread reads "Pages 4–5", as the page's own title does (SF16).
-        item: detailPage ? pageWords(detailPage) : undefined,
+        item: detailPage ? pageWords.page(detailPage) : undefined,
         version: headerExtra,
       }}
       settings={onOpenSettings ? { label: t`${name} settings`, onOpen: onOpenSettings } : undefined}

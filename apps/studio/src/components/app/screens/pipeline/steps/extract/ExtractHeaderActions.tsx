@@ -1,14 +1,28 @@
 import { Trans } from "@lingui/react/macro"
-import { ArrowUpRight, BookOpen, ChevronDown, FileText } from "lucide-react"
+import { ArrowUpRight, BookOpen, ChevronDown, FileText, RefreshCw } from "lucide-react"
 import { BASE_URL } from "@/api/client"
 import { cn } from "@/lib/utils"
 import { BookInfoPopover } from "@/components/app/screens/pipeline/chrome/BookInfoPopover"
 import { HEADER_BUTTON, HEADER_BUTTON_LABELLED, HEADER_MENU_OPEN, HeaderButtonTile } from "../shared/headerButton"
+import { StepActionButton } from "../shared/StepActionButton"
 import { StepSettingsButton } from "../shared/StepSettingsButton"
 
-export function ExtractHeaderActions({ label }: { label: string }) {
+/** Runs a finished step again. When it can't, the button stays, greyed, and says why. */
+export interface StepAgain {
+  label: string
+  run: () => void
+  canRun: boolean
+  reason: string | null
+}
+
+export function ExtractHeaderActions({ label, again = null }: { label: string; again?: StepAgain | null }) {
   return (
     <div className="flex items-center gap-2">
+      {again && (
+        <StepActionButton look="header" icon={RefreshCw} onClick={again.run} disabled={!again.canRun} disabledReason={again.reason}>
+          {again.label}
+        </StepActionButton>
+      )}
       <StepSettingsButton look="tile" />
       <BookInfoPopover
         label={label}

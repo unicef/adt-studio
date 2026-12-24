@@ -18,6 +18,7 @@ import type { PageBox, PageSize } from "../../shared/page-inspector/types"
 import { entryCount } from "../easyReadPages"
 import { EasyReadSections, type EasyReadSectionsProps } from "../EasyReadSections"
 import { EasyReadPanel } from "./EasyReadPanel"
+import { usePageWords } from "../../shared/list/pageWords"
 
 const NO_BOXES: PageBox[] = []
 const ignore = () => {}
@@ -43,6 +44,7 @@ export interface EasyReadPageViewProps {
 export function EasyReadPageView(props: EasyReadPageViewProps) {
   const { label, pageId, pageNumber, hex, blocks, prevPageId, nextPageId, onStep, onClose } = props
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const pageProblem = usePageProblem({ label, problem: props.problem ?? null, pageId, pageNumber, retry: props.retry })
   const summary = usePages(label, { enabled: false }).data?.find((page) => page.pageId === pageId)
   const size: PageSize | null = summary?.pageWidth && summary.pageHeight ? { w: summary.pageWidth, h: summary.pageHeight } : null
@@ -53,7 +55,7 @@ export function EasyReadPageView(props: EasyReadPageViewProps) {
 
   return (
     <StepBody
-      title={<Trans>Page {pageNumber}</Trans>}
+      title={pageWords.page({ pageId, pageNumber })}
       width="fluid"
       fill
       titleExtra={pageProblem ? <PageProblemChip problem={pageProblem} hex={hex} stageName={getStageLabelI18n("easy-read")} onAllPages={onClose} /> : undefined}

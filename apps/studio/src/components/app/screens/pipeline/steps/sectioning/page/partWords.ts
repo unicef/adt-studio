@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { getPartKindLabel } from "@/lib/section-constants"
-import { pageNumbersOf } from "../../shared/list/pageJump"
+import { usePageWords } from "../../shared/list/pageWords"
 import type { BlockKind, SuggestedFix } from "./partModel"
 import type { SaveConsequences } from "./saveModel"
 
@@ -19,24 +19,12 @@ const humanize = (key: string) => {
  */
 export function usePartWords() {
   const { t, i18n } = useLingui()
+  const pageWords = usePageWords()
   return useMemo(
     () => ({
       /** "Chapter opener" — re-read per render so a language switch shows at once. */
       kind: (key: string) => getPartKindLabel(key),
-      /** "Pages 4–5" / "Page 1". */
-      page: (page: { pageId: string; pageNumber: number }) => {
-        const numbers = pageNumbersOf(page)
-        const first = numbers[0]
-        const last = numbers[numbers.length - 1]
-        return numbers.length > 1 ? t`Pages ${first}–${last}` : t`Page ${page.pageNumber}`
-      },
-      /** "pages 4–5" / "page 1", inside a sentence. */
-      pageInText: (page: { pageId: string; pageNumber: number }) => {
-        const numbers = pageNumbersOf(page)
-        const first = numbers[0]
-        const last = numbers[numbers.length - 1]
-        return numbers.length > 1 ? t`pages ${first}–${last}` : t`page ${page.pageNumber}`
-      },
+      ...pageWords,
       /** What a save costs later stages (SF01): "Storyboard will need to be built again · 14 image descriptions will be cleared". */
       consequences: (cost: SaveConsequences) =>
         [
@@ -145,7 +133,7 @@ export function usePartWords() {
       /** The one sentence that says what the stage does (design §1.1). */
       about: t`Sectioning cuts each page into parts. Each part becomes one page of the Storyboard, and its kind picks the layout.`,
     }),
-    [t, i18n.locale],
+    [t, i18n.locale, pageWords],
   )
 }
 

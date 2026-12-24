@@ -15,6 +15,7 @@ import { SegmentedTabs, tabPanelProps } from "@/components/app/screens/pipeline/
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { RAIL_WIDTH_CLASS } from "@/components/app/screens/pipeline/shared/panelLayout"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
+import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 export interface PagesRailProps {
   label: string
@@ -59,6 +60,7 @@ export function PagesRail({
   layersDisabled = false,
 }: PagesRailProps) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const aspect = usePageAspect(label, pages)
   const frameClass = cn(
     "transition-[width,height] duration-300 ease-out motion-reduce:transition-none",
@@ -250,7 +252,7 @@ export function PagesRail({
                   tabIndex={virtualRow.index === focusIndex ? 0 : -1}
                   onClick={() => onSelect(page.pageId)}
                   aria-label={[
-                    t`Page ${page.pageNumber}`,
+                    pageWords.page(page),
                     page.isDiscarded ? t`discarded` : null,
                     pending ? t`still being built` : null,
                     rebuilding ? t`being rebuilt` : outdated ? t`out of date` : null,
@@ -262,9 +264,9 @@ export function PagesRail({
                   aria-busy={pending || undefined}
                   title={
                     page.isDiscarded
-                      ? t`Page ${page.pageNumber} (discarded)`
+                      ? t`${pageWords.page(page)} (discarded)`
                       : pending
-                        ? t`Page ${page.pageNumber} is still being built`
+                        ? t`${pageWords.page(page)}, still being built`
                         : undefined
                   }
                   style={{ ["--tint" as string]: STORYBOARD_HEX }}
@@ -318,7 +320,7 @@ export function PagesRail({
                         page.isDiscarded && "line-through",
                       )}
                     >
-                      {t`Page ${page.pageNumber}`}
+                      {pageWords.page(page)}
                     </span>
                     <span className={cn("line-clamp-2 text-[11px] leading-snug", active ? "text-foreground/75" : "text-muted-foreground")}>
                       {page.textPreview || t`No text`}

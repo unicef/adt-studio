@@ -47,6 +47,7 @@ import { StoryboardToolsProvider } from "./canvas/tools/StoryboardToolsContext"
 import { HtmlSourcePanel } from "./canvas/tools/HtmlSourcePanel"
 import { GenerateActivityStatus } from "./canvas/tools/GenerateActivityStatus"
 import type { RailTab } from "./rail/PagesRail"
+import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 export interface PipelineWorkspaceProps {
   label: string
@@ -84,6 +85,7 @@ export function PipelineWorkspace({
   onOpenSettings,
 }: PipelineWorkspaceProps) {
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const [viewport, setViewport] = useCanvasViewport()
   const [zoom, setZoom] = useCanvasZoom()
   const chrome = useChromeRoot(STORYBOARD_HEX)
@@ -201,7 +203,7 @@ export function PipelineWorkspace({
           : activeQuiz
             ? t`Quiz ${activeQuiz.quizIndex + 1}`
             : activePage
-              ? t`Page ${activePage.pageNumber}`
+              ? pageWords.page(activePage)
               : undefined
       }
       version={quizVersion}
@@ -216,7 +218,7 @@ export function PipelineWorkspace({
     pageLabel: activeQuiz
       ? t`quiz ${activeQuiz.quizIndex + 1}`
       : activePage
-        ? t`page ${activePage.pageNumber}`
+        ? pageWords.pageInText(activePage)
         : undefined,
     sectionIndex: activePage?.sections[0]?.sectionIndex ?? 0,
     empty,
@@ -260,7 +262,7 @@ export function PipelineWorkspace({
                 layersDisabled={!!activeQuiz}
                 comparing={comparing}
                 hasPdf={hasPdf}
-                layers={<LayersTree label={label} pageId={editingPageId} title={activePage ? t`Page ${activePage.pageNumber}` : undefined} sections={activePage?.sections ?? []} />}
+                layers={<LayersTree label={label} pageId={editingPageId} title={activePage ? pageWords.page(activePage) : undefined} sections={activePage?.sections ?? []} />}
               />
             </RailShell>
           )}

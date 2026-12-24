@@ -10,6 +10,7 @@ import type { PipelinePage } from "@/components/app/screens/pipeline/shared/useP
 import { isLandscapeRatio, type PageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { cardGridStyle, FEW_CARDS, type CardSize } from "../shared/oldgrid/cardSize"
 import { useGridFlip } from "../shared/oldgrid/useGridFlip"
+import { usePageWords } from "../shared/list/pageWords"
 
 const NONE: readonly PlannedPage[] = []
 
@@ -43,6 +44,7 @@ export function ExtractPageGrid({
   /** Pages the check left out (skipped after an error): never "Pictures checked". */
   unchecked?: ReadonlySet<string>
 }) {
+  const pageWords = usePageWords()
   // A filter with 1–3 matches: large cards, centred, so the screen is not mostly blank.
   const few = planned.length === 0 && pages.length <= FEW_CARDS
   // Filter, search and S / M / L: the cards glide to their new place (FLIP) instead of jumping.
@@ -54,7 +56,7 @@ export function ExtractPageGrid({
     <div ref={flip} data-few={few || undefined} className="relative isolate" style={cardGridStyle(size, isLandscapeRatio(aspect.ratio), few ? { count: pages.length, ratio: aspect.ratio } : undefined)}>
       {cards.map((card) =>
         "pdfPages" in card ? (
-          <WorkingPageCard key={card.pageId} title={<Trans>Page {card.pageNumber}</Trans>} work={working ? <Trans>Reading…</Trans> : <Trans>Waiting</Trans>} working={working} aspect={aspect.ratio}>
+          <WorkingPageCard key={card.pageId} title={pageWords.page(card)} work={working ? <Trans>Reading…</Trans> : <Trans>Waiting</Trans>} working={working} aspect={aspect.ratio}>
             <PdfPagePicture label={label} pdfPages={card.pdfPages} />
           </WorkingPageCard>
         ) : (

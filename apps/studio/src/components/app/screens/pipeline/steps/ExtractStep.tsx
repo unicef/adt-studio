@@ -47,6 +47,7 @@ import { useCheckScope } from "./shared/page-view/useCheckScope"
 import type { CheckNav } from "./shared/page-view/checkNav"
 import { scopeRailEntries } from "./shared/page-view/scopeRail"
 import type { RailEntry } from "./shared/ui"
+import { usePageWords } from "./shared/list/pageWords"
 
 type ExtractFilter = "all" | "look" | "left-out" | "scanned"
 
@@ -54,6 +55,7 @@ type ExtractFilter = "all" | "look" | "left-out" | "scanned"
 export function ExtractStep(props: StepProps) {
   const { label, plugin, pages } = props
   const { t } = useLingui()
+  const pageWords = usePageWords()
   const pdf = useSourcePdfInfo(label)
   const extract = useStageActivity("extract")
   const bookRun = useBookRun()
@@ -170,6 +172,8 @@ export function ExtractStep(props: StepProps) {
   const failedPageIds = useMemo(() => new Set(problem?.level === "partial" ? problem.pages.map((page) => page.pageId) : []), [problem])
   // Retry and resume go through develop's Extract re-run (resume / retry / replace, as step-status offers).
   const retryAction: ProblemRetry = { run: extractRun.run, canRun: extractRun.canRun, reason: extractRun.disabledReason }
+  // Finished: the header offers it again (develop asks before a replace). A run that stopped or failed has its own notice.
+  const again = extract.state === "done" ? { label: extractRun.label ?? t`Extract again`, run: extractRun.run, canRun: extractRun.canRun, reason: extractRun.disabledReason } : null
   const runRow = useStatusRow(label, plugin.slug, extract)
   const pictureCheck = usePictureCheck(bookRun.stageState("extract"), runRow.showing === "finished")
 
@@ -271,7 +275,7 @@ export function ExtractStep(props: StepProps) {
     const markOf = (pageId: string) => (needsLook.has(pageId) ? ("look" as const) : leftOut.check.checkedPages.has(pageId) ? ("done" as const) : undefined)
     const railPage = (page: (typeof pages)[number], dim: boolean): RailEntry => ({
       key: page.pageId,
-      title: t`Page ${page.pageNumber}`,
+      title: pageWords.page(page),
       count: page.keptImageCount ?? page.imageCount,
       subtitle: page.textPreview?.replace(/\n/g, " ") || undefined,
       pageNumber: page.pageNumber,
@@ -363,7 +367,7 @@ export function ExtractStep(props: StepProps) {
       }
     >
       <OldGridScreen
-        heading={<OldGridHeading title={getStageLabelI18n("extract")} meta={t`${plural(pages.length + planned.length, { one: "# page", other: "# pages" })}`} actions={<ExtractHeaderActions label={label} />} />}
+        heading={<OldGridHeading title={getStageLabelI18n("extract")} meta={t`${plural(pages.length + planned.length, { one: "# page", other: "# pages" })}`} actions={<ExtractHeaderActions label={label} again={again} />} />}
         top={
           <>
             <StageOutcomeRow
