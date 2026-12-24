@@ -3,6 +3,7 @@ import React from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import type { StoryboardProtectionSnapshot } from "@adt/types"
 const state = vi.hoisted(() => ({ queue: vi.fn(), provider: true, config: { merged: { default_render_strategy: "", render_strategies: {}, section_types: {} } }, completed: false, running: false, pages: [{ pageId: "pg003" }] }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>, useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((s, p, i) => s + p + (values[i] ?? ""), "") }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings[0] }) }))
@@ -21,15 +22,19 @@ vi.mock("@/components/parts/PartialMergeNotice", () => ({ PartialMergeNotice: ()
 vi.mock("./components/StoryboardPreview", () => ({ StoryboardPreview: () => null }))
 vi.mock("./components/RenderStrategyVisual", () => ({ RenderStrategyVisual: () => null }))
 vi.mock("@/components/pipeline/components/CascadeWarning", () => ({ CascadeWarning: () => null }))
-vi.mock("@/api/client", () => ({ api: { getStepStatus: vi.fn() } }))
+vi.mock("@/api/client", () => ({ api: { getStepStatus: vi.fn(), prepareStoryboardContext: vi.fn() } }))
 const { i18n } = await import("@lingui/core")
 i18n.load("en", {}); i18n.activate("en")
 const { api } = await import("@/api/client")
 const { StoryboardLandingPage } = await import("./StoryboardLandingPage")
 const { TooltipProvider } = await import("@/components/ui/tooltip")
 const protectedPage = { node: "page-sectioning", itemId: "pg003", version: 7, pageNumber: 3, renderingVersion: 9, renderTreeVersion: 2, sectioningInputSignature: "a".repeat(64) }
+const storyboardPage = { pageId: "pg003", pageNumber: 3, exists: true, classification: "manual" as const, sourceVersion: 7, renderingVersion: 9, treeVersion: 2, activityVersion: 0, sectionIds: ["pg003_sec001"], receipt: "b".repeat(64), contentReceipt: "c".repeat(64) }
+function storyboardSnapshot(missingWork = false): StoryboardProtectionSnapshot {
+  return { targetLayout: state.config.merged.default_render_strategy === "print" ? "fixed" : "reflowable", layoutSwitch: false, inputReceipt: "d".repeat(64), configurationReceipt: "e".repeat(64), pages: [storyboardPage, ...(missingWork ? [{ ...storyboardPage, pageId: "pg004", pageNumber: 4, exists: false, classification: "ai" as const, renderingVersion: 0, treeVersion: 0, sectionIds: ["pg004_sec001"] }] : [])], workCount: missingWork ? 1 : 0 }
+}
 let client: QueryClient
-beforeEach(() => { vi.clearAllMocks(); state.provider = true; state.config.merged.default_render_strategy = ""; state.completed = false; state.running = false; state.pages = [{ pageId: "pg003" }]; vi.mocked(api.getStepStatus).mockResolvedValue({ protectedWork: [protectedPage] } as never); client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }) })
+beforeEach(() => { vi.clearAllMocks(); state.provider = true; state.config = { merged: { default_render_strategy: "", render_strategies: {}, section_types: {} } }; state.completed = false; state.running = false; state.pages = [{ pageId: "pg003" }]; vi.mocked(api.getStepStatus).mockImplementation(async (_label, _signal, protection) => ({ protectedWork: [protectedPage], ...(protection ? { storyboardProtection: storyboardSnapshot() } : {}) }) as never); vi.mocked(api.prepareStoryboardContext).mockImplementation(async () => ({ ...storyboardSnapshot(), contextClosures: [] })); client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }) })
 afterEach(() => { cleanup(); client.clear() })
 function mount() {
   const tree = (book: string) => <QueryClientProvider client={client}><TooltipProvider><StoryboardLandingPage bookLabel={book} /></TooltipProvider></QueryClientProvider>
@@ -51,7 +56,18 @@ it("allows a credential-free fixed Storyboard click only when Sectioning is alre
   show()
   await waitFor(() => expect(button().disabled).toBe(false))
   fireEvent.click(button())
-  await waitFor(() => expect(state.queue).toHaveBeenCalledWith(expect.objectContaining({ fromStage: "storyboard", toStage: "storyboard" })))
+  const dialog = await screen.findByRole("dialog")
+  const choice = within(dialog).getByLabelText("Also regenerate pages edited manually") as HTMLInputElement
+  expect(choice.checked).toBe(false)
+  expect((within(dialog).getByRole("button", { name: "Re-run" }) as HTMLButtonElement).disabled).toBe(true)
+  expect(state.queue).not.toHaveBeenCalled()
+  expect(api.prepareStoryboardContext).not.toHaveBeenCalled()
+  fireEvent.click(choice)
+  fireEvent.click(within(dialog).getByRole("button", { name: "Re-run" }))
+  const original = { action: "stage", inputReceipt: "d".repeat(64), configurationReceipt: "e".repeat(64), pages: [storyboardPage], sectionIds: [] }
+  await waitFor(() => expect(state.queue).toHaveBeenCalledWith({ fromStage: "storyboard", toStage: "storyboard", apiKey: "fixture", viewAfter: true, storyboardConsent: { ...original, contextClosures: [] } }))
+  expect(api.getStepStatus).toHaveBeenCalledWith("a", expect.any(AbortSignal), true)
+  expect(api.prepareStoryboardContext).toHaveBeenCalledWith("a", { kind: "stage", priorConsent: original }, expect.any(AbortSignal))
   state.config.merged.default_render_strategy = ""
   show()
   expect(button().disabled).toBe(true)
@@ -82,13 +98,28 @@ it.each(["book", "range"])("drops combined-run consent if its %s changes", async
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   expect(state.queue).not.toHaveBeenCalled()
 })
-it("does not run on a failed protected-work read; ordinary Storyboard-only remains available", async () => {
+it("requires fresh Storyboard protection after a failed Sectioning read, then allows ordinary missing work", async () => {
   vi.mocked(api.getStepStatus).mockRejectedValue(new Error("Status unavailable"))
   const show = mount()
   await screen.findByText("Status unavailable")
   fireEvent.click(screen.getByRole("button", { name: "Run Storyboard" }))
   expect(state.queue).not.toHaveBeenCalled()
-  state.completed = true; show()
+  state.completed = true; state.pages = [{ pageId: "pg003" }, { pageId: "pg004" }]; show()
+  await screen.findByText("Status unavailable")
+  expect((screen.getByRole("button", { name: "Run Storyboard" }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(screen.getByRole("button", { name: "Run Storyboard" }))
-  await waitFor(() => expect(state.queue).toHaveBeenCalledWith(expect.objectContaining({ fromStage: "storyboard", toStage: "storyboard" })))
+  expect(state.queue).not.toHaveBeenCalled()
+  expect(api.prepareStoryboardContext).not.toHaveBeenCalled()
+  vi.mocked(api.getStepStatus).mockImplementation(async (_label, _signal, protection) => ({ protectedWork: [protectedPage], ...(protection ? { storyboardProtection: storyboardSnapshot(true) } : {}) }) as never)
+  // Recovery is a new explicit status attempt, followed by a fresh Run action.
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+  await waitFor(() => expect((screen.getByRole("button", { name: "Run Storyboard" }) as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(screen.getByRole("button", { name: "Run Storyboard" }))
+  const dialog = await screen.findByRole("dialog")
+  expect((within(dialog).getByRole("checkbox") as HTMLInputElement).checked).toBe(false)
+  expect((within(dialog).getByRole("button", { name: "Re-run" }) as HTMLButtonElement).disabled).toBe(false)
+  fireEvent.click(within(dialog).getByRole("button", { name: "Re-run" }))
+  await waitFor(() => expect(state.queue).toHaveBeenCalledWith({ fromStage: "storyboard", toStage: "storyboard", apiKey: "fixture", viewAfter: true }))
+  expect(api.getStepStatus).toHaveBeenCalledWith("a", expect.any(AbortSignal), true)
+  expect(api.prepareStoryboardContext).not.toHaveBeenCalled()
 })
