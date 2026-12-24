@@ -332,6 +332,8 @@ function readerSnapshot() {
     styleElements: document.querySelectorAll("style[data-adt-text-scale]").length,
     declarations: [...document.querySelectorAll("[style]")].filter((el) => /--adt-text-scale/.test(el.getAttribute("style"))).length,
     straightened: inline("rotate", "none"), grown: inline("max-height", "none"), ownLine: inline("flex-basis", "100%"),
+    // The pass never makes an item with nothing to wrap shrinkable; only the measured correction does (AC-27).
+    shrunk: [...document.querySelectorAll("#content [style]")].filter((el) => { const text = el.textContent.trim(); return /^0(px)?$/.test(el.style.getPropertyValue("min-width")) && text !== "" && !/\s/.test(text) && Array.from(text).length <= 4 && /flex|grid/.test(getComputedStyle(el.parentElement).display) }).length,
     // The reader keeps only its last pass; the observer below saw each one as it was recorded.
     // The first of a load is the pass at boot (AC-23); a later one follows a font that arrived.
     passMs: (window.__adtPasses ?? [])[0] ?? Math.max(0, ...performance.getEntriesByName("adt-text-scale:page").map((entry) => entry.duration)),
@@ -344,7 +346,7 @@ function readerSnapshot() {
 
 const browser = await playwright[engine].launch()
 const key = (width, scale, fit) => `${width}|${scale}|${fit ? "fit" : "raw"}`
-const count = () => ({ wider: {}, straightened: {}, grown: {}, ownLine: {}, steppedDown: {}, cutPages: {}, cutChars: {}, overlapPages: {}, overlapPairs: {} })
+const count = () => ({ wider: {}, straightened: {}, grown: {}, ownLine: {}, shrunk: {}, steppedDown: {}, cutPages: {}, cutChars: {}, overlapPages: {}, overlapPairs: {} })
 const total = { pages: 0, fixture: { pages: 0, lineHeight: 0, relative: 0, samples: [] }, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, laterPasses: 0, maxLaterPassMs: 0, bootPasses: {}, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], overlapSamples: [], overlapList: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
 const perBook = []
 const ready = (page) => page.waitForFunction(() => { const c = document.getElementById("content"); return !c || !c.classList.contains("opacity-0") }, null, { timeout: 4000 }).catch(() => {})
@@ -456,6 +458,7 @@ async function measurePageWithReader(context, book, file, record) {
         out.straightened = now.straightened
         out.grown = now.grown
         out.ownLine = now.ownLine
+        out.shrunk = now.shrunk
         out.imagesChanged = now.images.filter(([key, w, h]) => baseImages.has(key) && baseImages.get(key) !== `${w}x${h}`).length
         out.leftAt100 = base.attr !== null || base.scale !== "" || base.styleElements > 0 || base.declarations > 0
         if (width === widths[0] && scale === scales[scales.length - 1]) {
@@ -494,6 +497,7 @@ for (const book of books) {
       if (result.straightened) add(total.straightened, k)
       if (result.grown) add(total.grown, k)
       if (result.ownLine) add(total.ownLine, k)
+      if (result.shrunk) add(total.shrunk, k)
       if (result.steppedDown) add(total.steppedDown, k)
       if (result.steppedDown && total.steppedSamples.length < 400) total.steppedSamples.push(`${book.label}/${file} @${width} ×${scale}${result.used === undefined ? "" : ` (size in use ×${result.used})`}`)
       if (result.unmatched) total.unmatched += result.unmatched
@@ -559,9 +563,9 @@ if (readerMode) console.log(`that is the pass at boot; later passes on the same 
 console.log(`\npages wider than at 100 % (without the fit step / with it); "at 100 %" = pages that already scroll sideways:`)
 console.log(head.replace("width   ".padEnd(19), "width   at 100 %   "))
 row((w) => String(total.sidewaysAt100[w]).padEnd(11), (w, s) => `${total.wider[key(w, s, false)] ?? 0} / ${total.wider[key(w, s, true)] ?? 0}`)
-console.log(`\nwith the fit step: pages where a tilted box was drawn straight / a box grew downward / a squeezed row item got a line of its own / a smaller size was needed:`)
+console.log(`\nwith the fit step: pages where a tilted box was drawn straight / a box grew downward / a squeezed row item got a line of its own / kept-width row items shrank / a smaller size was needed:`)
 console.log(head)
-row(() => "".padEnd(11), (w, s) => `${total.straightened[key(w, s, true)] ?? 0} / ${total.grown[key(w, s, true)] ?? 0} / ${total.ownLine[key(w, s, true)] ?? 0} / ${total.steppedDown[key(w, s, true)] ?? 0}`)
+row(() => "".padEnd(11), (w, s) => `${total.straightened[key(w, s, true)] ?? 0} / ${total.grown[key(w, s, true)] ?? 0} / ${total.ownLine[key(w, s, true)] ?? 0} / ${total.shrunk[key(w, s, true)] ?? 0} / ${total.steppedDown[key(w, s, true)] ?? 0}`)
 console.log(`\npages whose content has text cut off by a box that hides its overflow, and not at 100 % (without the fit step / with it):`)
 console.log(head)
 row(() => "".padEnd(11), (w, s) => `${total.cutPages[key(w, s, false)] ?? 0} / ${total.cutPages[key(w, s, true)] ?? 0}`)

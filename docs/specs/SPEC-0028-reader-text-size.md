@@ -8,7 +8,7 @@ issues: ["#1212"]
 prs: ["#1379"] # #1379 is rollout PR 1 (the pass and the setting)
 adr: ""
 created: 2026-12-02
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 > **Revised 2026-12-14.** The first version (2026-12-02) scaled text by rewriting the
@@ -326,7 +326,7 @@ above 100 the pass also writes the following, on page content only (inside
   width in the same proportion as the long text beside it, ends up a few pixels wide,
   and its glyph is drawn over that text (measured on 21 of 487 corpus pages).
 
-After layout the pass makes three corrections that depend on what it measures:
+After layout the pass makes four corrections that depend on what it measures:
 
 - A tilted or scaled box (`transform`, `rotate`, `scale`) that now sticks out of the
   page is drawn straight. If the page is still wider than at 100 %, the remaining
@@ -356,6 +356,16 @@ After layout the pass makes three corrections that depend on what it measures:
   letter per line. "Almost no width" is less than half its width at 100 % and less than
   4 times its font size. An item of a column, of a grid, or one with nothing to wrap is
   not touched.
+- A row item that kept its width because it has nothing to wrap, and that now sticks out
+  of the screen, may shrink after all (`min-width: 0`, and `flex-shrink: 1` where it had
+  0), together with the other such items of its row, so that they stay the same size.
+  This is tried only when the page is wider than at 100 %, before any box is drawn
+  straight, and it stays only when it makes the page fit; otherwise it is taken back
+  and the items keep their width. On `qa784/pg075_sec001` in WebKit, at 390 and 320 px
+  and 200 %, the "↑" and "↓" buttons at the end of each row are 49 px wide at their own
+  width and the second ends 4 px past the screen: without this correction the whole
+  page was shown at 175 %. Shrunk, they are 37 px wide, as they were before such items
+  kept their width.
 
 If the page is still wider than at 100 %, the reader uses the next smaller size on that
 page, and the next, until it is not. This spec uses two terms for that. The **chosen
@@ -702,6 +712,12 @@ versions, and the numbers are recorded in the PR)
       row gets `flex-wrap: wrap`; both are taken back at a size that does not need
       them. An item that is narrower but keeps half its width, one as narrow as at
       100 %, and an item of a column get neither.
+- [x] AC-27: Given injected measurements, inside `#content`, on a page that is wider
+      than at 100 % at the chosen size: a row item with nothing to wrap (AC-8) that
+      sticks out of the screen gets `min-width: 0`, and `flex-shrink: 1` where it had
+      0, and so do the other such items of its row; such an item in a row where none
+      sticks out gets neither. When the page is still wider after that, the writes are
+      taken back. They are taken back as well at a size that does not need them.
 
 ## Test plan
 
@@ -723,6 +739,7 @@ versions, and the numbers are recorded in the PR)
 | AC-15 | component | `apps/adt-runtime/src/features/settings/components/SettingsTab.test.tsx` (new) | `AC-15: the text-size row keeps the Accessibility section visible` |
 | AC-16 | unit | reader locale test (new) | `AC-16: every locale has the text-size strings` |
 | AC-26 | unit | `text-scale.test.ts` | `AC-26: gives a row item squeezed to nothing a line of its own`; AC-8 also has `AC-8: leaves a row item with nothing to wrap at its own width` |
+| AC-27 | unit | `text-scale.test.ts` | `AC-27: lets the kept-width items of a row shrink when one sticks out of the screen` |
 | AC-17 – AC-25 | measured | acceptance run with the probe, recorded in the PR that closes them | — |
 
 The unit tests cover the pass's rules with injected sizes. What a browser really draws
@@ -738,7 +755,7 @@ removes it.
 
 Two PRs, each revertable alone in reverse order:
 
-1. **The pass and the setting** (AC-1 to AC-15, AC-17 to AC-25): the pass with its
+1. **The pass and the setting** (AC-1 to AC-15, AC-17 to AC-27): the pass with its
    fit step, its triggers, the state and the row, with English strings. The probe gains its
    real-reader mode.
 2. **Translations** (AC-16): the two strings in 69 locales.

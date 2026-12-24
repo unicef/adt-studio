@@ -545,6 +545,58 @@ describe("the fit step", () => {
     expect(scale.corrections.ownLine).toBe(0)
   })
 
+  it("AC-27: lets the kept-width items of a row shrink when one sticks out of the screen", () => {
+    // Two one-glyph buttons at the end of a row: at their own width the second ends past the screen,
+    // and the page would be shown a size smaller for a few pixels.
+    const { f, scale } = start(
+      `<div id="content">
+         <div id="row"><p id="text">a long sentence</p><span id="controls"><button id="up">↑</button><button id="down">↓</button></span></div>
+         <div id="list"><span id="marker">2.</span><p id="item">another long sentence</p></div>
+       </div>`,
+      (f) => {
+        f.viewport = 390
+        for (const id of ["#row", "#controls", "#list"]) f.css($(id), { display: "flex" })
+        f.css($("#down"), { "flex-shrink": "0" })
+        f.boxes.set($("#up"), { left: 288, right: 337, height: 40 })
+        f.boxes.set($("#down"), (s) => ({ left: 345, right: s >= 2 ? 394 : 380, height: 40 }))
+        f.boxes.set($("#marker"), { left: 16, right: 40, height: 20 })
+        // Wider only at 200 %, and only while the last button keeps its width.
+        f.pageWidth = (s) => (s >= 2 && $("#down").style.getPropertyValue("min-width") !== "0" ? 394 : 390)
+      },
+    )
+    const written = (id: string, property: string) => $(id).style.getPropertyValue(property)
+
+    // It fits: the items keep their width (AC-8).
+    scale.apply(175)
+    for (const id of ["#up", "#down", "#marker"]) expect(written(id, "min-width"), id).toBe("")
+    expect(scale.corrections.shrunk).toBe(0)
+
+    scale.apply(200)
+    // The one that sticks out, and the other kept-width item of its row.
+    for (const id of ["#up", "#down"]) expect(written(id, "min-width"), id).toBe("0")
+    expect(written("#down", "flex-shrink")).toBe("1")
+    expect(written("#up", "flex-shrink")).toBe("")
+    // A marker in a row where nothing sticks out is not touched.
+    expect(written("#marker", "min-width")).toBe("")
+    expect(scale.usedSize).toBe(200)
+    expect(scale.corrections.shrunk).toBe(1)
+
+    // The correction belongs to the size that needed it.
+    scale.apply(175)
+    for (const id of ["#up", "#down"]) expect(written(id, "min-width"), id).toBe("")
+    expect(written("#down", "flex-shrink")).toBe("")
+    expect(scale.corrections.shrunk).toBe(0)
+
+    // A page that is wider for another reason: shrinking does not make it fit, so nothing shrinks,
+    // whether an item sticks out or not.
+    f.pageWidth = (s) => (s > 1 ? 420 : 390)
+    scale.apply(200)
+    for (const id of ["#up", "#down", "#marker"]) expect(written(id, "min-width"), id).toBe("")
+    expect(written("#down", "flex-shrink")).toBe("")
+    expect(scale.usedSize).toBe(100)
+    expect(scale.corrections.shrunk).toBe(0)
+  })
+
   it("AC-9: straightens a tilted box that sticks out, and leaves one that fits", () => {
     const { scale } = start(
       `<div id="content"><div id="out">a</div><div id="in">b</div></div>`,
@@ -565,7 +617,7 @@ describe("the fit step", () => {
     expect($("#out").style.getPropertyValue("transform")).toBe("none")
     expect($("#in").style.getPropertyValue("transform")).toBe("")
     expect(scale.usedSize).toBe(200)
-    expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0 })
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0, shrunk: 0 })
     scale.apply(100)
     expect($("#out").hasAttribute("style")).toBe(false)
   })
@@ -581,7 +633,7 @@ describe("the fit step", () => {
     scale.apply(125)
     expect($("#slanted").style.getPropertyValue("transform")).toBe("none")
     expect(scale.usedSize).toBe(125)
-    expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0 })
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0, shrunk: 0 })
     scale.apply(100)
     expect($("#slanted").hasAttribute("style")).toBe(false)
   })
@@ -596,7 +648,7 @@ describe("the fit step", () => {
     scale.apply(125)
     expect($("#slanted").style.getPropertyValue("transform")).toBe("")
     expect(scale.usedSize).toBe(100)
-    expect(scale.corrections).toEqual({ straightened: 0, grown: 0, ownLine: 0 })
+    expect(scale.corrections).toEqual({ straightened: 0, grown: 0, ownLine: 0, shrunk: 0 })
   })
 
   it("AC-9: straightening inside the page leaves boxes alone whose transform hides, moves or resizes them", () => {
@@ -639,7 +691,7 @@ describe("the fit step", () => {
       expect(askedOf(id), id).toEqual([])
     }
     expect(scale.usedSize).toBe(125)
-    expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0 })
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0, ownLine: 0, shrunk: 0 })
   })
 
   it("AC-9: only a transform that slants or turns without resizing counts as a slant", () => {
@@ -672,7 +724,7 @@ describe("the fit step", () => {
       .filter(([, value], call) => value === "none" && written.mock.contexts[call] === $("#turned").style)
       .map(([property]) => property)
     expect(tried).toEqual(["rotate"])
-    expect(scale.corrections).toEqual({ straightened: 0, grown: 0, ownLine: 0 })
+    expect(scale.corrections).toEqual({ straightened: 0, grown: 0, ownLine: 0, shrunk: 0 })
   })
 
   it("AC-9: a box that hides its overflow and is too short grows downward", () => {

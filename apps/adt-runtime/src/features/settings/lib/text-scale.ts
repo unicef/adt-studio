@@ -92,7 +92,7 @@ export interface TextScale {
   /** The size this page is drawn at: lower than `size` only when the page did not fit. */
   readonly usedSize: TextSize
   /** What the fit step's measured corrections did on this page. */
-  readonly corrections: { straightened: number; grown: number; ownLine: number }
+  readonly corrections: { straightened: number; grown: number; ownLine: number; shrunk: number }
 }
 
 type Styled = HTMLElement | MathMLElement
@@ -221,12 +221,14 @@ export function createTextScale(
   const hiders = new Map<Styled, number>()
   /** Items of a row in `#content` that hold text that can wrap, with their width and font size at 100 %. */
   const squeezable = new Map<Styled, { width: number; size: number }>()
+  /** Items of a row in `#content` with nothing to wrap, with the shrinking rules they were left out of. */
+  const keptWidth = new Map<Styled, { minWidth: boolean; shrink: boolean }>()
   /** The page's width at 100 %. */
   let widthAt100 = 0
   let viewportAtLastPass = 0
   /** The fonts a pass over the whole page has measured with. */
   const measuredFonts = new Map<string, number>()
-  const done = { straightened: 0, grown: 0, ownLine: 0 }
+  const done = { straightened: 0, grown: 0, ownLine: 0, shrunk: 0 }
 
   let fitStyle: HTMLStyleElement | null = null
   let stillStyle: HTMLStyleElement | null = null
@@ -270,6 +272,7 @@ export function createTextScale(
     done.straightened = 0
     done.grown = 0
     done.ownLine = 0
+    done.shrunk = 0
   }
 
   /** The measured half of the fit step. Needs layout at the chosen size. */
@@ -300,8 +303,35 @@ export function createTextScale(
       done.grown += 1
     }
     if (!isWider()) return
-    // A tilted or scaled box that sticks out of the page is drawn straight.
     const viewport = metrics.viewportWidth()
+    // A row item that kept its width and now sticks out of the screen may shrink after all,
+    // and with it the other such items of its row, so that they stay the same size. Only when
+    // that is what makes the page fit: otherwise a marker would be squeezed for nothing.
+    const rows = new Set<Element>()
+    for (const el of keptWidth.keys()) {
+      if (!el.isConnected || !el.parentElement) continue
+      const box = metrics.box(el)
+      if (box.left < -1 || box.right > viewport + 1) rows.add(el.parentElement)
+    }
+    if (rows.size > 0) {
+      const tried: Array<[Styled, string]> = []
+      for (const [el, kept] of keptWidth) {
+        if (!el.isConnected || !el.parentElement || !rows.has(el.parentElement)) continue
+        if (kept.minWidth) tried.push([el, "min-width"])
+        if (kept.shrink) tried.push([el, "flex-shrink"])
+      }
+      for (const [el, property] of tried) write(corrected, el, property, property === "min-width" ? "0" : "1")
+      if (!isWider()) {
+        done.shrunk += rows.size
+        return
+      }
+      for (const [el, property] of tried) {
+        lift(corrected, el, property)
+        if (corrected.get(el)?.size === 0) corrected.delete(el)
+        if (el.getAttribute("style") === "") el.removeAttribute("style")
+      }
+    }
+    // A tilted or scaled box that sticks out of the page is drawn straight.
     const straight = new Set<Styled>()
     for (const el of tilted) {
       if (!el.isConnected) continue
@@ -365,6 +395,7 @@ export function createTextScale(
         slanted.clear()
         hiders.clear()
         squeezable.clear()
+        keptWidth.clear()
       } else {
         for (const el of elements) {
           erase(base, el)
@@ -372,6 +403,7 @@ export function createTextScale(
           slanted.delete(el)
           hiders.delete(el)
           squeezable.delete(el)
+          keptWidth.delete(el)
         }
         for (const el of Array.from(base.keys())) if (!el.isConnected) base.delete(el)
       }
@@ -486,6 +518,10 @@ export function createTextScale(
     }
     if (box.whiteSpace === "nowrap" && !box.visuallyHidden) write(base, el, "white-space", "normal")
     if (box.flexItem && box.shrink === "0" && text && !unwrappable) write(base, el, "flex-shrink", "1")
+    if (unwrappable) {
+      const kept = { minWidth: box.minWidth === "auto", shrink: box.flexItem && box.shrink === "0" }
+      if (kept.minWidth || kept.shrink) keptWidth.set(el, kept)
+    }
     if (box.tilted) tilted.add(el)
     if (box.slant.length > 0) slanted.set(el, box.slant)
     if (box.height !== null) hiders.set(el, box.height)
@@ -613,6 +649,7 @@ export function createTextScale(
     slanted.clear()
     hiders.clear()
     squeezable.clear()
+    keptWidth.clear()
     measuredFonts.clear()
     used = 100
   }
