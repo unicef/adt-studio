@@ -16,8 +16,9 @@ export interface StoryboardInputSources {
   /** The shared layout template directory. Defaults to the `templates`
    * sibling of `promptsDir`, as the runners resolve it. */
   templatesDir?: string
-  /** Returns the selected style guide's text, or undefined when none resolves. */
-  resolveStyleguide?: (name: string) => string | undefined
+  /** Effective guide content supplied by this caller. Undefined means no guide
+   * content is consumed (unresolved or intentionally unused by that caller). */
+  resolveStyleguide: (name: string) => string | undefined
   /** Prospective Settings drafts, keyed by absolute path. Never persisted. */
   promptSourceOverrides?: Readonly<Record<string, string>>
   templateSourceOverrides?: Readonly<Record<string, string>>
@@ -62,8 +63,8 @@ export interface StoryboardCapturedInputs {
   readonly protectionDigest?: string
 }
 
-export function storyboardInputSources(input: string | StoryboardInputSources | undefined): StoryboardInputSources {
-  return typeof input === "string" ? { promptsDir: input } : input ?? {}
+export function storyboardInputSources(input: StoryboardInputSources): StoryboardInputSources {
+  return input
 }
 
 /** Use the original operation handle. Prepared dynamic inputs require the
@@ -142,7 +143,7 @@ function deepFreeze<T>(value: T): T {
  * namespace and marks it incomplete. Unobserved history-only targets require
  * context preparation; provider-derived targets remain an activation gap.
  */
-export function captureStoryboardInputs(bookDir: string, config: AppConfig, input?: string | StoryboardInputSources): StoryboardCapturedInputs {
+export function captureStoryboardInputs(bookDir: string, config: AppConfig, input: StoryboardInputSources): StoryboardCapturedInputs {
   const sources = storyboardInputSources(input)
   const effective = deepFreeze(structuredClone(config))
   const requests = storyboardInputRequests(effective)
@@ -157,7 +158,8 @@ export function captureStoryboardInputs(bookDir: string, config: AppConfig, inpu
   // Only LLM rendering consumes the styleguide. Fixed/template-only execution
   // must not read or bind an unused guide's bytes.
   const name = requests.prompts.length ? effective.styleguide ?? null : null
-  const content = name ? sources.resolveStyleguide?.(name) : undefined
+  if (name && typeof sources.resolveStyleguide !== "function") throw new TypeError("A style guide resolver is required for selected Storyboard guide inputs")
+  const content = name ? sources.resolveStyleguide(name) : undefined
   return Object.freeze({
     kind: "storyboard-captured-inputs" as const,
     config: effective,

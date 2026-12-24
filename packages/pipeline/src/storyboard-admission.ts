@@ -53,7 +53,7 @@ export function storyboardStableInputBasis(storage: Storage, bookDir: string) {
  * is deliberately no way to pass a capture in: a receipt issued here always
  * describes the files as they are now. */
 export function readStoryboardProtection(
-  storage: Storage, label: string, booksRoot: string, configPath?: string, inputSources?: string | StoryboardInputSources,
+  storage: Storage, label: string, booksRoot: string, configPath: string | undefined, inputSources: StoryboardInputSources,
   targetConfig?: AppConfig, inspectPageIds?: readonly string[],
 ): StoryboardProtectionSnapshot {
   return protect(storage, label, booksRoot, configPath, inputSources, targetConfig, inspectPageIds).snapshot
@@ -62,7 +62,7 @@ export function readStoryboardProtection(
 /** Fresh evidence for synchronous planning. This observation cannot be supplied
  * to the publication factory as authority for a later operation. */
 export function observeStoryboardProtection(
-  storage: Storage, label: string, booksRoot: string, configPath?: string, inputSources?: string | StoryboardInputSources,
+  storage: Storage, label: string, booksRoot: string, configPath: string | undefined, inputSources: StoryboardInputSources,
   targetConfig?: AppConfig, inspectPageIds?: readonly string[],
 ) {
   return Object.freeze(protect(storage, label, booksRoot, configPath, inputSources, targetConfig, inspectPageIds))
@@ -78,7 +78,7 @@ export type StoryboardAdmission = ReturnType<typeof observeStoryboardProtection>
  */
 export function admitStoryboardInputs(
   storage: Storage, label: string, booksRoot: string, configPath: string | undefined,
-  inputSources: string | StoryboardInputSources | undefined, config: AppConfig,
+  inputSources: StoryboardInputSources, config: AppConfig,
 ): { snapshot: StoryboardProtectionSnapshot; captured: StoryboardCapturedInputs } {
   return observeStoryboardProtection(storage, label, booksRoot, configPath, inputSources, config)
 }
@@ -98,13 +98,14 @@ export function recheckAdmittedStoryboardProtection(
 }
 
 function protect(
-  storage: Storage, label: string, booksRoot: string, configPath?: string, inputSources?: string | StoryboardInputSources,
+  storage: Storage, label: string, booksRoot: string, configPath: string | undefined, inputSources: StoryboardInputSources | undefined,
   targetConfig?: AppConfig, inspectPageIds?: readonly string[], admitted?: StoryboardCapturedInputs,
 ): { snapshot: StoryboardProtectionSnapshot; captured: StoryboardCapturedInputs } {
   try {
     const { bookDir, dbPath } = resolveBookPaths(label, booksRoot)
     const config = targetConfig ?? loadBookConfig(label, booksRoot, configPath)
-    const captured = admitted ?? captureStoryboardInputs(bookDir, config, inputSources)
+    if (!admitted && !inputSources) throw new TypeError("Explicit Storyboard input sources are required")
+    const captured = admitted ?? captureStoryboardInputs(bookDir, config, inputSources!)
     const active = activeSectioningPages(storage, config, bookDir)
     const identityFile = path.join(bookDir, PROJECT_IDENTITY_FILE)
     const identity = fs.existsSync(identityFile) ? ProjectIdentity.parse(JSON.parse(fs.readFileSync(identityFile, "utf8"))) : null
@@ -163,7 +164,7 @@ function protect(
  * an observation, never standing permission for a later queued operation. */
 export function assertStoryboardConsent(
   storage: Storage, label: string, booksRoot: string, consent: StoryboardConsent,
-  action: StoryboardConsent["action"], configPath?: string, promptsDir?: string | StoryboardInputSources,
+  action: StoryboardConsent["action"], configPath: string | undefined, promptsDir: StoryboardInputSources,
 ): StoryboardProtectionSnapshot {
   // A restore is one existing page, not a whole-window regeneration. Keep the
   // active-window/config receipt, but do not hydrate unrelated rendering bodies.
