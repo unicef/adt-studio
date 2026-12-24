@@ -196,8 +196,12 @@ function Section({
     const observer = new ResizeObserver(() => latest.current())
     if (main) observer.observe(main)
     if (box.current) observer.observe(box.current)
+    // A slow picture can arrive after that: the frames around it, and below it, move then. Its load doesn't bubble.
+    const onPicture = () => latest.current()
+    doc?.addEventListener("load", onPicture, true)
     return () => {
       clearTimeout(timer)
+      doc?.removeEventListener("load", onPicture, true)
       observer.disconnect()
     }
   }, [content])
