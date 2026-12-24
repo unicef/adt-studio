@@ -23,6 +23,7 @@ export function WriteAgainDialog({
   count,
   kept,
   every,
+  madeFrom = null,
   onConfirm,
 }: {
   open: boolean
@@ -30,6 +31,8 @@ export function WriteAgainDialog({
   count: number
   kept: number
   every: number
+  /** What was made from the quizzes that go: they get new ids, so it is made again. */
+  madeFrom?: string | null
   onConfirm: () => void
 }) {
   const { t } = useLingui()
@@ -59,7 +62,7 @@ export function WriteAgainDialog({
           </div>
         )}
         <p className="text-[12.5px] text-muted-foreground">
-          <Trans>Translations and audio of the new quizzes are made the next time Translate and Read aloud run.</Trans>
+          {madeFrom ?? <Trans>Translations and audio of the new quizzes are made the next time Translate and Read aloud run.</Trans>}
         </p>
         <AlertDialogFooter>
           <AlertDialogCancel>

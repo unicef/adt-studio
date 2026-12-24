@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { RefreshCw } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { OutputStatus } from "@adt/types"
@@ -18,7 +17,6 @@ import { reasonOf, useReasonWords, type ItemStateCopy, type ReasonKind } from ".
 import type { NeedYouCopy } from "../../shared/bookpage/NeedYou"
 import { marksOf } from "../../shared/bookpage/pageMarks"
 import type { FilterChip } from "../../shared/pagebypage/FilterChips"
-import { HeaderButton } from "../../shared/pagebypage/headerFold"
 import { usePageByPageHelp } from "../../shared/pagebypage/help"
 import { useTextCatalog } from "../../shared/queries"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
@@ -32,6 +30,7 @@ import { LargerPicture } from "./LargerPicture"
 import { imageIdOf, pictureKey } from "./pictureKey"
 import { usePageDetails } from "./usePageDetails"
 import { usePageWords } from "../../shared/list/pageWords"
+import { AgainButton } from "../../shared/pagebypage/AgainButton"
 
 type Chip = Exclude<CaptionFilter, "all" | "captioned">
 const hitsOf = (detail: PageDetail, query: string) => visibleCaptions(detail.imageCaptioning?.captions ?? [], "all", query).length
@@ -269,9 +268,9 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
           searchWidth: 250,
           chips: { options: chips, value: active === "all" || active === "captioned" ? null : active, onChange: (next) => changeFilter(next ?? "all"), ariaLabel: t`Show pictures` },
           rerun: (
-            <HeaderButton main icon={RefreshCw} tip={again} onClick={retry.run} disabled={!retry.canRun}>
+            <AgainButton stage="captions" review={review} tip={again} run={retry.run} disabled={!retry.canRun}>
               <Trans>Describe again</Trans>
-            </HeaderButton>
+            </AgainButton>
           ),
         },
         notice: (

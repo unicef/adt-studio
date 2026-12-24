@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useMemo, useState } from "react"
-import { Languages, RefreshCw } from "lucide-react"
+import { Languages } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
@@ -34,6 +34,7 @@ import { useTranslationSave } from "../useTranslationSave"
 import { PictureRow } from "./PictureRow"
 import { TranslationRow } from "./TranslationRow"
 import { usePageWords } from "../../shared/list/pageWords"
+import { AgainButton } from "../../shared/pagebypage/AgainButton"
 
 type LanguagesFilter = "all" | "untranslated" | "edited"
 
@@ -351,9 +352,9 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
             </HeaderButton>
           ),
           rerun: (
-            <HeaderButton main={!(done && missingCount > 0)} icon={RefreshCw} tip={again} onClick={confirm.request} disabled={!confirm.canRun}>
+            <AgainButton stage="translate" review={review} main={!(done && missingCount > 0)} tip={again} run={confirm.request} disabled={!confirm.canRun}>
               <Trans>Translate again</Trans>
-            </HeaderButton>
+            </AgainButton>
           ),
           after:
             (ready || loading) && language ? (

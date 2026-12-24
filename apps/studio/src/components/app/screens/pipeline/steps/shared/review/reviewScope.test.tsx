@@ -147,13 +147,38 @@ it("marks nothing when the run has nothing to redo", () => {
   expect(screen.getByText("now: idle")).toBeTruthy()
 })
 
-it("marks a clip whose speech text the run makes again", () => {
-  const speech = clip("preparation", "a", outOfDate)
-  calls.outputs = [speech, clip("audio", "a", { updateNeeded: false, warnings: [{ reason: "upstream", source: speech.identity }] })]
+it("leaves a clip that only waits for its speech text unmarked: Languages prepares that, not this run", () => {
+  const speech = clip("preparation", "a", { ...fresh, warnings: [{ reason: "preparation-outdated" }] })
+  calls.outputs = [speech, clip("audio", "a", { updateNeeded: false, warnings: [{ reason: "upstream", source: speech.identity }] }), clip("audio", "b", outOfDate)]
   calls.stage = "running"
   render(ui("speech", "en"))
-  expect(screen.getByText("busy: a,a")).toBeTruthy()
+  expect(screen.getByText("busy: b")).toBeTruthy()
   expect(screen.getByText("now: updating 1")).toBeTruthy()
+})
+
+it("knows how much the run had to do when it started, and that a finished step with nothing out of date needs none", () => {
+  const Work = () => {
+    const review = useStageReview("book", "translate", { language: "fr" })
+    return <p>{`work: ${review.runWork ? `${review.runWork.redo} of ${review.runWork.redo + review.runWork.current}` : "none"}, idle: ${review.nothingToRun}`}</p>
+  }
+  const view = () => <QueryClientProvider client={client}><Work /></QueryClientProvider>
+  calls.outputs = [translation("a", "fr", outOfDate), translation("b", "es", outOfDate), translation("c", "fr", fresh)]
+  const { rerender } = render(view())
+  expect(screen.getByText("work: none, idle: false")).toBeTruthy()
+  calls.stage = "running"
+  rerender(view())
+  expect(screen.getByText("work: 2 of 3, idle: false")).toBeTruthy()
+  calls.outputs = [translation("a", "fr", fresh), translation("b", "es", outOfDate), translation("c", "fr", fresh)]
+  rerender(view())
+  expect(screen.getByText("work: 2 of 3, idle: false")).toBeTruthy()
+  calls.outputs = [translation("a", "fr", fresh), translation("b", "es", fresh), translation("c", "fr", fresh)]
+  calls.stage = "done"
+  rerender(view())
+  expect(screen.getByText("work: none, idle: true")).toBeTruthy()
+  // A step that failed is always worth another try.
+  calls.stage = "error"
+  rerender(view())
+  expect(screen.getByText("work: none, idle: false")).toBeTruthy()
 })
 
 it("keeps the other items unmarked while one item's update runs, and in the moment it ends", async () => {

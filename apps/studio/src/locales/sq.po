@@ -312,6 +312,10 @@ msgstr "{0, plural, one {# imazh} other {# imazhe}}"
 msgid "{0, plural, one {# issue} other {# issues}}"
 msgstr "{0, plural, one {# problem} other {# probleme}}"
 
+#. placeholder {0}: rerun.waiting
+msgid "{0, plural, one {# item waits for you: an edit of yours or older content.} other {# items wait for you: your edits or older content.}} A run leaves them alone."
+msgstr "{0, plural, one {# element të pret ty: një ndryshim yti ose përmbajtje më e vjetër.} other {# elemente të presin ty: ndryshimet e tua ose përmbajtje më e vjetër.}} Një ekzekutim nuk i prek."
+
 #. placeholder {0}: active.items
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# element} other {# elemente}}"
@@ -845,6 +849,10 @@ msgstr "{0} × {1}px · {2} pika"
 #. placeholder {0}: reviewCounts.acceptedAnyway
 msgid "{0} accepted anyway"
 msgstr "{0} pranuar gjithsesi"
+
+#. placeholder {0}: work.current
+msgid "{0} already up to date"
+msgstr "{0} tashmë të përditësuara"
 
 #. placeholder {0}: String(view.assigned)
 msgid "{0} assigned"
@@ -1475,8 +1483,14 @@ msgstr "{count, plural, one {Konfirmoni # faqe aktiviteti} other {Konfirmoni # f
 msgid "{count, plural, one {Describing # more picture…} other {Describing # more pictures…}}"
 msgstr "{count, plural, one {Duke përshkruar edhe # figurë…} other {Duke përshkruar edhe # figura…}}"
 
+msgid "{count, plural, one {Describing # picture} other {Describing # pictures}}"
+msgstr "{count, plural, one {Po përshkruhet # figurë} other {Po përshkruhen # figura}}"
+
 msgid "{count, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another.}}"
 msgstr "{count, plural, one {Lloji i aktivitetit të faqes pranohet, por ajo nuk i kalon kontrollet e aksesueshmërisë për këtë lloj. Importi nuk mund të fillojë derisa të konfirmoni faqen: mbani llojin e saj ose zgjidhni një tjetër.} other {Lloji i tyre i aktivitetit pranohet, por ato nuk kalojnë kontrollet e aksesueshmërisë për këtë lloj. Importi nuk mund të fillojë derisa të konfirmoni çdo faqe: mbani llojin e saj ose zgjidhni një tjetër.}}"
+
+msgid "{count, plural, one {Making # clip} other {Making # clips}}"
+msgstr "{count, plural, one {Po krijohet # audio} other {Po krijohen # audio}}"
 
 msgid "{count, plural, one {Making audio for # clip…} other {Making audio for # clips…}}"
 msgstr "{count, plural, one {Duke krijuar audion për # klip…} other {Duke krijuar audion për # klipe…}}"
@@ -1502,17 +1516,35 @@ msgstr "{count, plural, one {Rishikoni # faqe aktiviteti} other {Rishikoni # faq
 msgid "{count, plural, one {The AI writes # new quiz.} other {The AI writes # new quizzes.}}"
 msgstr "{count, plural, one {IA shkruan # kuiz të ri.} other {IA shkruan # kuize të reja.}}"
 
+msgid "{count, plural, one {The clip matches its text.} other {All # clips match their texts.}} Running again would give the same result."
+msgstr "{count, plural, one {Audioja përputhet me tekstin e saj.} other {Të # audiot përputhen me tekstet e tyre.}} Një ekzekutim tjetër do të jepte të njëjtin rezultat."
+
+msgid "{count, plural, one {The description was made from the picture as it is now.} other {All # descriptions were made from the pictures as they are now.}} Running again would give the same result."
+msgstr "{count, plural, one {Përshkrimi u bë nga figura siç është tani.} other {Të # përshkrimet u bënë nga figurat siç janë tani.}} Një ekzekutim tjetër do të jepte të njëjtin rezultat."
+
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {versioni i parë që keni ndarë} other {# versione të ndara}}"
 
+msgid "{count, plural, one {The text was written from the book as it is now.} other {All # texts were written from the book as it is now.}} Running again would give the same result."
+msgstr "{count, plural, one {Teksti u shkrua nga libri siç është tani.} other {Të # tekstet u shkruan nga libri siç është tani.}} Një ekzekutim tjetër do të jepte të njëjtin rezultat."
+
+msgid "{count, plural, one {The translation was made from the text as it is now.} other {All # translations were made from the texts as they are now.}} Running again would give the same result."
+msgstr "{count, plural, one {Përkthimi u bë nga teksti siç është tani.} other {Të # përkthimet u bënë nga tekstet siç janë tani.}} Një ekzekutim tjetër do të jepte të njëjtin rezultat."
+
 msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
 msgstr "{count, plural, one {Po përkthehet # tekst…} other {Po përkthehen # tekste…}}"
+
+msgid "{count, plural, one {Translating # text} other {Translating # texts}}"
+msgstr "{count, plural, one {Po përkthehet # tekst} other {Po përkthehen # tekste}}"
 
 msgid "{count, plural, one {Write # again} other {Write # again}}"
 msgstr "{count, plural, one {Rishkruaj #} other {Rishkruaj #}}"
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Po shkruhet # tekst…} other {Po shkruhen # tekste…}}"
+
+msgid "{count, plural, one {Writing # text} other {Writing # texts}}"
+msgstr "{count, plural, one {Po shkruhet # tekst} other {Po shkruhen # tekste}}"
 
 msgid "{count} {count, plural, one {issue} other {issues}}"
 msgstr "{count} {count, plural, one {problem} other {probleme}}"
@@ -4688,6 +4720,9 @@ msgstr "Tashmë të shpërndara"
 
 msgid "already there"
 msgstr "tashmë aty"
+
+msgid "Already up to date"
+msgstr "Tashmë e përditësuar"
 
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Fshi gjithashtu shërbimin e ndarjes dhe çdo libër të ndarë nga llogaria ime Cloudflare"
@@ -16280,6 +16315,9 @@ msgstr "Vetëm ato që vlejnë të kontrollohen"
 msgid "Only with open feedback"
 msgstr "Vetëm me komente të hapura"
 
+msgid "Only your answers are left"
+msgstr "Mbeten vetëm përgjigjet e tua"
+
 msgid "Only ZIP files are supported"
 msgstr "Mbështeten vetëm skedarë ZIP"
 
@@ -25160,6 +25198,15 @@ msgstr "Kuizi i vizatuar si kartë me një përgjigje të zgjedhur."
 msgid "The quiz page on a tablet and on a phone."
 msgstr "Faqja e kuizit në tablet dhe në telefon."
 
+msgid "The quizzes written again already have audio. The new ones need theirs made again, in Read aloud."
+msgstr "Kuizet që shkruhen sërish kanë tashmë audio. Për të rejat duhet krijuar përsëri, te Lexo me zë të lartë."
+
+msgid "The quizzes written again already have translations and audio. The new ones need theirs made again, in Languages and Read aloud."
+msgstr "Kuizet që shkruhen sërish kanë tashmë përkthime dhe audio. Për të rejat duhen krijuar përsëri, te Gjuhët dhe Lexo me zë të lartë."
+
+msgid "The quizzes written again already have translations. The new ones need theirs made again, in Languages."
+msgstr "Kuizet që shkruhen sërish kanë tashmë përkthime. Për të rejat duhen krijuar përsëri, te Gjuhët."
+
 msgid "The reader experience"
 msgstr "Përvoja e lexuesit"
 
@@ -25672,6 +25719,9 @@ msgstr "Këto fjalë qëndrojnë këtu derisa të ruhet lista e re. Redaktimi ë
 
 msgid "They absorb water and nutrients from the soil."
 msgstr "Ato thithin ujë dhe lëndë ushqyese nga toka."
+
+msgid "They are in another language or voice. Pick it, then answer them in the list under the page."
+msgstr "Janë në një gjuhë ose zë tjetër. Zgjidhe, pastaj përgjigju në listën nën faqe."
 
 msgid "They are on many pages."
 msgstr "Ato janë në shumë faqe."
@@ -26418,6 +26468,9 @@ msgstr "Deri te faqja"
 msgid "To re-check ({0})"
 msgstr "Për t'u rikontrolluar ({0})"
 
+msgid "To redo one item, use {again} on it."
+msgstr "Për të ribërë vetëm një element, përdor “{again}” tek ai."
+
 msgid "To replace an image, use \"Edit layout\" and click the image."
 msgstr "Për të zëvendësuar një imazh, përdorni \\\"Modifiko strukturën\\\" dhe klikoni mbi imazh."
 
@@ -27087,6 +27140,9 @@ msgstr "I përditësuar"
 
 msgid "Up to date — readers see your latest edits."
 msgstr "I përditësuar — lexuesit shohin ndryshimet tuaja më të fundit."
+
+msgid "Up to date: nothing to redo"
+msgstr "E përditësuar: asgjë për të ribërë"
 
 msgid "Update"
 msgstr "Përditëso"
@@ -27764,8 +27820,8 @@ msgid "Waiting"
 msgstr "Në pritje"
 
 #. placeholder {0}: progress.waitingFor?.label ?? t`another stage`
-msgid "Waiting for {0}"
-msgstr "Në pritje të {0}"
+#~ msgid "Waiting for {0}"
+#~ msgstr "Në pritje të {0}"
 
 msgid "Waiting for {upstreamLabel}"
 msgstr "Në pritje të {upstreamLabel}"
@@ -28605,6 +28661,9 @@ msgstr "Po sheh rezultatet e mëparshme. Provo sërish kur të jesh gati."
 
 msgid "You asked:"
 msgstr "Ju pyetët:"
+
+msgid "You can answer them in the list under the page."
+msgstr "Mund t’u përgjigjesh në listën nën faqe."
 
 msgid "You can change it later"
 msgstr "Mund ta ndryshosh më vonë"

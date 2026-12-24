@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react"
-import { RefreshCw, WandSparkles } from "lucide-react"
+import { WandSparkles } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { OutputStatus } from "@adt/types"
@@ -36,6 +36,7 @@ import { clipNeedOf, type ClipNeed, type ClipOutputs } from "./clipNeed"
 import { useClipPlayer } from "./useClipPlayer"
 import { useSpeechTextSave } from "./useSpeechTextSave"
 import { usePageWords } from "../../shared/list/pageWords"
+import { AgainButton } from "../../shared/pagebypage/AgainButton"
 
 type ReadAloudFilter = "all" | "adjusted" | "skipped" | "edited" | "missing" | "failed"
 
@@ -449,9 +450,9 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
                 </HeaderButton>
           ),
           rerun: (
-            <HeaderButton main icon={RefreshCw} tip={t`Make audio again`} onClick={again.run} disabled={!again.canRun}>
+            <AgainButton stage="speech" review={review} tip={makeAgain} run={again.run} disabled={!again.canRun}>
               <Trans>Make audio again</Trans>
-            </HeaderButton>
+            </AgainButton>
           ),
           after: versionPicker,
         },

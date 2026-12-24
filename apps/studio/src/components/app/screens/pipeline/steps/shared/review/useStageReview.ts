@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { OUTPUT_KIND_TO_STAGE, type OutputKind, type OutputStatus, type StageName } from "@adt/types"
+import { type OutputKind, type OutputStatus, type StageName } from "@adt/types"
 import { stageOutputs } from "@/components/pipeline/components/OutputReview"
 import { buildReviewPlan, identityKey, needsAttention } from "@/components/pipeline/components/output-review/review-plan"
 import { reviewStatus } from "@/components/pipeline/components/output-review/review-status"
@@ -8,6 +8,7 @@ import { useReviewActions, type ReviewAction } from "@/components/pipeline/compo
 import { useBookRun } from "@/hooks/use-book-run"
 import { useOutputs } from "@/hooks/use-outputs"
 import { normalizeLocale } from "@/lib/languages"
+import { madeByStageRun, ownOutputs, rerunPlan, type RerunPlan } from "./rerunPlan"
 
 const NONE: OutputStatus[] = []
 
@@ -28,11 +29,6 @@ interface UpdateTargets {
   items: string[]
 }
 
-const ownOutputs = (outputs: OutputStatus[], stage: StageName) => outputs.filter((output) => !output.excluded && output.identity.kind !== "preparation" && OUTPUT_KIND_TO_STAGE[output.identity.kind] === stage)
-
-/** What the server makes in a run of the whole step: never a person's edit, nor older content (it is protected too). */
-const madeByStageRun = (output: OutputStatus) => !output.protected && (output.missing || output.updateNeeded)
-
 type IssueStatus = ReturnType<typeof reviewStatus>
 /** An item with several outputs (a clip's audio and word timing) counts once, under its first issue here. */
 const ISSUE_ORDER: IssueStatus[] = ["update", "missing", "review", "warning"]
@@ -46,7 +42,7 @@ export const localeKey = (code: string) => normalizeLocale(code).toLowerCase()
  * the last action here did, read from the outputs themselves so a run that failed half way claims nothing.
  */
 export function useStageReview(label: string, stage: StageName, { language, voiceSlot, shows }: ReviewScope = {}) {
-  const { data } = useOutputs(label)
+  const { data, refetch } = useOutputs(label)
   const client = useQueryClient()
   const catalog = data?.outputs ?? NONE
   const inScope = useMemo(() => {
@@ -109,9 +105,16 @@ export function useStageReview(label: string, stage: StageName, { language, voic
   const [ofUpdate, setOfUpdate] = useState(false)
   if (ofUpdate !== (stageActive && (ofUpdate || anyActive))) setOfUpdate(!ofUpdate)
   const redone = useMemo(
-    () => (stageActive && !anyUpdating && !ofUpdate ? new Set([...affected, ...preparations].filter(madeByStageRun).map(itemOf)) : null),
-    [stageActive, anyUpdating, ofUpdate, affected, preparations, itemOf],
+    () => (stageActive && !anyUpdating && !ofUpdate ? new Set(affected.filter(madeByStageRun).map(itemOf)) : null),
+    [stageActive, anyUpdating, ofUpdate, affected, itemOf],
   )
+  const rerun = useMemo(() => rerunPlan(stage, catalog, shows), [stage, catalog, shows])
+  // How much the run had to do when it started: its items leave the plan one by one.
+  const [atStart, setAtStart] = useState<RerunPlan | null>(null)
+  if (redone && data && !atStart) setAtStart(rerun)
+  else if (!redone && atStart) setAtStart(null)
+  // A step that failed, was stopped or never ran is always worth a run.
+  const idle = (plan: RerunPlan) => state === "done" && !plan.works && plan.current + plan.waiting > 0
 
   const updatingHere = anyUpdating && (!targets || targets.scope === scope)
   const targetItems = updatingHere ? new Set(targets?.items ?? stagePlan.update.map(itemOf)) : redone
@@ -136,6 +139,17 @@ export function useStageReview(label: string, stage: StageName, { language, voic
     keeps: keepable ? new Set(keepable.map(itemOf)).size : stagePlan.keep.length,
     /** Every output in scope by its kind and id (`outputKey`), whether or not it needs attention. */
     byKey,
+    /** What a run of the whole step would do now. */
+    rerun,
+    /** Such a run would change nothing. */
+    nothingToRun: !!data && idle(rerun),
+    /** Reads the outputs again: whether a run would still change nothing. */
+    recheck: async () => {
+      const { data: now, isError } = await refetch()
+      return !isError && !!now && idle(rerunPlan(stage, now.outputs, shows))
+    },
+    /** What the step's own run going on now had to do when it started. */
+    runWork: atStart && atStart.redo > 0 ? atStart : null,
     /** Whether the update or the step's own run going on now writes this output again. */
     isWriting: (output: OutputStatus) => !!targetItems?.has(itemOf(output)) && needsAttention(output),
     /** What Keep, Update and Replace would touch for one item on its own. */

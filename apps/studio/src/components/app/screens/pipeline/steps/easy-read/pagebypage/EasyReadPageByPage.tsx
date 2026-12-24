@@ -1,5 +1,4 @@
 import { useCallback, useDeferredValue, useMemo, useState, type ReactNode } from "react"
-import { RefreshCw } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { OutputStatus } from "@adt/types"
@@ -15,7 +14,6 @@ import { reasonOf, useReasonWords, type ItemStateCopy } from "../../shared/bookp
 import type { NeedYouCopy } from "../../shared/bookpage/NeedYou"
 import { marksOf } from "../../shared/bookpage/pageMarks"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
-import { HeaderButton } from "../../shared/pagebypage/headerFold"
 import { usePageByPageHelp } from "../../shared/pagebypage/help"
 import { useReportSave } from "../../shared/results/SaveTick"
 import { useEasyRead } from "../../shared/queries"
@@ -23,6 +21,7 @@ import type { EasyReadBlockKey, EasyReadEdits } from "../useEasyReadEdits"
 import { outputKey, useStageReview } from "../../shared/review/useStageReview"
 import { EasyReadRow, type EasyReadItem } from "./EasyReadRow"
 import { usePageWords } from "../../shared/list/pageWords"
+import { AgainButton } from "../../shared/pagebypage/AgainButton"
 
 type EasyReadFilter = "all" | "edited"
 
@@ -239,9 +238,9 @@ export function EasyReadPageByPage({
             ariaLabel: t`Show texts`,
           },
           rerun: (
-            <HeaderButton main icon={RefreshCw} tip={again} onClick={surface.retry.run} disabled={!surface.retry.canRun}>
+            <AgainButton stage="easy-read" review={review} tip={again} run={surface.retry.run} disabled={!surface.retry.canRun}>
               <Trans>Write again</Trans>
-            </HeaderButton>
+            </AgainButton>
           ),
           after: versionPicker,
         },

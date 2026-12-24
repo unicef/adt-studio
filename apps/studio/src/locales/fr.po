@@ -312,6 +312,10 @@ msgstr "{0, plural, one {# image} other {# images}}"
 msgid "{0, plural, one {# issue} other {# issues}}"
 msgstr "{0, plural, one {# problème} other {# problèmes}}"
 
+#. placeholder {0}: rerun.waiting
+msgid "{0, plural, one {# item waits for you: an edit of yours or older content.} other {# items wait for you: your edits or older content.}} A run leaves them alone."
+msgstr "{0, plural, one {# élément vous attend : une de vos modifications ou un contenu plus ancien.} other {# éléments vous attendent : vos modifications ou un contenu plus ancien.}} Une exécution n’y touche pas."
+
 #. placeholder {0}: active.items
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# élément} other {# éléments}}"
@@ -845,6 +849,10 @@ msgstr "{0} × {1}px · {2} points"
 #. placeholder {0}: reviewCounts.acceptedAnyway
 msgid "{0} accepted anyway"
 msgstr "{0} acceptées quand même"
+
+#. placeholder {0}: work.current
+msgid "{0} already up to date"
+msgstr "{0} déjà à jour"
 
 #. placeholder {0}: String(view.assigned)
 msgid "{0} assigned"
@@ -1475,8 +1483,14 @@ msgstr "{count, plural, one {Confirmez # page d’activité} other {Confirmez # 
 msgid "{count, plural, one {Describing # more picture…} other {Describing # more pictures…}}"
 msgstr "{count, plural, one {Description de # image de plus…} other {Description de # images de plus…}}"
 
+msgid "{count, plural, one {Describing # picture} other {Describing # pictures}}"
+msgstr "{count, plural, one {Description de # image} other {Description de # images}}"
+
 msgid "{count, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another.}}"
 msgstr "{count, plural, one {Le type d’activité de la page est accepté, mais elle échoue aux vérifications d’accessibilité de ce type. L’importation ne peut pas commencer tant que vous n’avez pas confirmé la page : gardez son type ou choisissez-en un autre.} other {Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. L’importation ne peut pas commencer tant que vous n’avez pas confirmé chaque page : gardez son type ou choisissez-en un autre.}}"
+
+msgid "{count, plural, one {Making # clip} other {Making # clips}}"
+msgstr "{count, plural, one {Création de # audio} other {Création de # audios}}"
 
 msgid "{count, plural, one {Making audio for # clip…} other {Making audio for # clips…}}"
 msgstr "{count, plural, one {Création de l'audio de # clip…} other {Création de l'audio de # clips…}}"
@@ -1502,17 +1516,35 @@ msgstr "{count, plural, one {Vérifiez # page d’activité} other {Vérifiez # 
 msgid "{count, plural, one {The AI writes # new quiz.} other {The AI writes # new quizzes.}}"
 msgstr "{count, plural, one {L'IA écrit # nouveau quiz.} other {L'IA écrit # nouveaux quiz.}}"
 
+msgid "{count, plural, one {The clip matches its text.} other {All # clips match their texts.}} Running again would give the same result."
+msgstr "{count, plural, one {L’audio correspond à son texte.} other {Les # audios correspondent à leurs textes.}} Relancer donnerait le même résultat."
+
+msgid "{count, plural, one {The description was made from the picture as it is now.} other {All # descriptions were made from the pictures as they are now.}} Running again would give the same result."
+msgstr "{count, plural, one {La description a été faite à partir de l’image telle qu’elle est maintenant.} other {Les # descriptions ont été faites à partir des images telles qu’elles sont maintenant.}} Relancer donnerait le même résultat."
+
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {la première version que vous avez partagée} other {# versions partagées}}"
 
+msgid "{count, plural, one {The text was written from the book as it is now.} other {All # texts were written from the book as it is now.}} Running again would give the same result."
+msgstr "{count, plural, one {Le texte a été écrit à partir du livre tel qu’il est maintenant.} other {Les # textes ont été écrits à partir du livre tel qu’il est maintenant.}} Relancer donnerait le même résultat."
+
+msgid "{count, plural, one {The translation was made from the text as it is now.} other {All # translations were made from the texts as they are now.}} Running again would give the same result."
+msgstr "{count, plural, one {La traduction a été faite à partir du texte tel qu’il est maintenant.} other {Les # traductions ont été faites à partir des textes tels qu’ils sont maintenant.}} Relancer donnerait le même résultat."
+
 msgid "{count, plural, one {Translating # text…} other {Translating # texts…}}"
 msgstr "{count, plural, one {Traduction de # texte…} other {Traduction de # textes…}}"
+
+msgid "{count, plural, one {Translating # text} other {Translating # texts}}"
+msgstr "{count, plural, one {Traduction de # texte} other {Traduction de # textes}}"
 
 msgid "{count, plural, one {Write # again} other {Write # again}}"
 msgstr "{count, plural, one {Réécrire #} other {Réécrire #}}"
 
 msgid "{count, plural, one {Writing # text…} other {Writing # texts…}}"
 msgstr "{count, plural, one {Rédaction de # texte…} other {Rédaction de # textes…}}"
+
+msgid "{count, plural, one {Writing # text} other {Writing # texts}}"
+msgstr "{count, plural, one {Rédaction de # texte} other {Rédaction de # textes}}"
 
 msgid "{count} {count, plural, one {issue} other {issues}}"
 msgstr "{count} {count, plural, one {problème} other {problèmes}}"
@@ -4688,6 +4720,9 @@ msgstr "Déjà distribuées"
 
 msgid "already there"
 msgstr "déjà là"
+
+msgid "Already up to date"
+msgstr "Déjà à jour"
 
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Supprimer aussi le service de partage et tous les livres partagés de mon compte Cloudflare"
@@ -16280,6 +16315,9 @@ msgstr "Seulement celles qui valent la peine d'être vérifiées"
 msgid "Only with open feedback"
 msgstr "Seulement avec des retours ouverts"
 
+msgid "Only your answers are left"
+msgstr "Il ne manque que vos réponses"
+
 msgid "Only ZIP files are supported"
 msgstr "Seuls les fichiers ZIP sont pris en charge"
 
@@ -25160,6 +25198,15 @@ msgstr "Le quiz dessiné comme une carte avec une réponse déjà choisie."
 msgid "The quiz page on a tablet and on a phone."
 msgstr "La page du quiz sur une tablette et sur un téléphone."
 
+msgid "The quizzes written again already have audio. The new ones need theirs made again, in Read aloud."
+msgstr "Les quiz réécrits ont déjà un audio. Il faudra recréer celui des nouveaux, dans Lire à haute voix."
+
+msgid "The quizzes written again already have translations and audio. The new ones need theirs made again, in Languages and Read aloud."
+msgstr "Les quiz réécrits ont déjà des traductions et un audio. Il faudra recréer ceux des nouveaux, dans Langues et Lire à haute voix."
+
+msgid "The quizzes written again already have translations. The new ones need theirs made again, in Languages."
+msgstr "Les quiz réécrits ont déjà des traductions. Il faudra recréer celles des nouveaux, dans Langues."
+
 msgid "The reader experience"
 msgstr "L'expérience du lecteur"
 
@@ -25672,6 +25719,9 @@ msgstr "Ces mots restent ici jusqu'à l'enregistrement de la nouvelle liste. La 
 
 msgid "They absorb water and nutrients from the soil."
 msgstr "Elles absorbent l'eau et les nutriments du sol."
+
+msgid "They are in another language or voice. Pick it, then answer them in the list under the page."
+msgstr "Ils sont dans une autre langue ou une autre voix. Choisissez-la, puis répondez dans la liste sous la page."
 
 msgid "They are on many pages."
 msgstr "Elles sont sur de nombreuses pages."
@@ -26418,6 +26468,9 @@ msgstr "À la page"
 msgid "To re-check ({0})"
 msgstr "À revérifier ({0})"
 
+msgid "To redo one item, use {again} on it."
+msgstr "Pour refaire un seul élément, utilisez « {again} » dessus."
+
 msgid "To replace an image, use \"Edit layout\" and click the image."
 msgstr "Pour remplacer une image, utilisez \\\"Modifier la mise en page\\\" et cliquez sur l'image."
 
@@ -27087,6 +27140,9 @@ msgstr "À jour"
 
 msgid "Up to date — readers see your latest edits."
 msgstr "À jour — les lecteurs voient vos dernières modifications."
+
+msgid "Up to date: nothing to redo"
+msgstr "À jour : rien à refaire"
 
 msgid "Update"
 msgstr "Mettre à jour"
@@ -27764,8 +27820,8 @@ msgid "Waiting"
 msgstr "En attente"
 
 #. placeholder {0}: progress.waitingFor?.label ?? t`another stage`
-msgid "Waiting for {0}"
-msgstr "En attente de {0}"
+#~ msgid "Waiting for {0}"
+#~ msgstr "En attente de {0}"
 
 msgid "Waiting for {upstreamLabel}"
 msgstr "En attente de {upstreamLabel}"
@@ -28605,6 +28661,9 @@ msgstr "Vous voyez les résultats d'avant. Réessayez quand vous voulez."
 
 msgid "You asked:"
 msgstr "Vous avez demandé :"
+
+msgid "You can answer them in the list under the page."
+msgstr "Vous pouvez y répondre dans la liste sous la page."
 
 msgid "You can change it later"
 msgstr "Vous pourrez changer ce choix plus tard"

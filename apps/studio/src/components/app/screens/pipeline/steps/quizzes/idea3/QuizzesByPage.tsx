@@ -34,6 +34,7 @@ import { QuizPage } from "./QuizPage"
 import { QUIZ_COLUMNS, QuizCardsSkeleton, QuizListSkeleton, QuizPageSkeleton } from "./QuizzesLayout"
 import { useQuizReading } from "./useQuizReading"
 import { WriteAgainDialog } from "./WriteAgainDialog"
+import { useMadeFromQuizzes } from "./useMadeFromQuizzes"
 import { visibleQuizzes } from "./visibleQuizzes"
 
 type Chip = "edited"
@@ -166,11 +167,12 @@ export function QuizzesByPage({
   const kept = allMine
     ? t`${plural(keptCount, { one: "Yours stays as it is, and no new quiz is written for its pages.", other: "Your # quizzes stay as they are, and no new quiz is written for their pages." })}`
     : t`${plural(keptCount, { one: "# quiz, yours or from an older version, stays as it is, and no new quiz is written for its pages.", other: "# quizzes, yours or from an older version, stay as they are, and no new quiz is written for their pages." })}`
+  const madeFrom = useMadeFromQuizzes(label, live)
   const question =
-    keptCount > 0
+    keptCount > 0 || madeFrom !== null
       ? {
           title: t`Write the quizzes again?`,
-          body: count > 0 ? `${t`${plural(count, { one: "The AI writes # new quiz.", other: "The AI writes # new quizzes." })}`} ${kept}` : kept,
+          body: [count > 0 && t`${plural(count, { one: "The AI writes # new quiz.", other: "The AI writes # new quizzes." })}`, keptCount > 0 && kept, madeFrom].filter(Boolean).join(" "),
           confirm: count > 0 ? t`Write ${count} again` : t`Write again`,
         }
       : null
@@ -261,7 +263,7 @@ export function QuizzesByPage({
               }}
             />
             <AddQuizDialog open={showAdd} onOpenChange={setShowAdd} bookLabel={label} onCreated={() => setShowAdd(false)} />
-            <WriteAgainDialog open={askAgain} onOpenChange={setAskAgain} count={count} kept={keptCount} every={every} onConfirm={surface.retry.run} />
+            <WriteAgainDialog open={askAgain} onOpenChange={setAskAgain} count={count} kept={keptCount} every={every} madeFrom={madeFrom} onConfirm={surface.retry.run} />
           </>
         }
       >

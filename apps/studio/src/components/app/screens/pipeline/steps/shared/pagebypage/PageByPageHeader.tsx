@@ -9,7 +9,7 @@ import { hintStore } from "../how-it-works/hintStore"
 import { isTyping, type ResultsSearch } from "../results/ResultsHeader"
 import { SaveTick } from "../results/SaveTick"
 import { FilterChips, visibleChips, type FilterChipsProps } from "./FilterChips"
-import { HeaderMeter, HeaderProgressLine, useHeaderRun } from "./HeaderMeter"
+import { HeaderMeter, HeaderProgressLine, useHeaderRun, type RunWork } from "./HeaderMeter"
 import { FOLD, HeaderFoldProvider, useFoldStage } from "./headerFold"
 import { chipsWhileLoading, rememberHeader, rememberedHeader } from "./headerMemory"
 import { StepSettingsButton } from "../StepSettingsButton"
@@ -80,6 +80,8 @@ export interface PageByPageHeaderProps<T extends string> {
   actions?: ReactNode
   /** The step's rerun button; while the step runs the meter takes its slot. */
   rerun?: ReactNode
+  /** What the run going on really redoes, for the meter. */
+  work?: RunWork | null
   /** After the rerun: the book-level version picker (Easy Read, Languages, Read aloud). */
   after?: ReactNode
   /** ⋯ items before "How it works". */
@@ -93,7 +95,7 @@ export interface PageByPageHeaderProps<T extends string> {
  * picker, a thin divider and the filter chips. Right: search, the step's actions and ⋯ (which holds "How it
  * works"; the `?` key opens it too). No status line, no tabs, no Next: the step bar moves the user on.
  */
-export function PageByPageHeader<T extends string>({ slug, title, count, picker, chips, help, search, searchWidth = 250, actions, rerun, after, menu = [], quiet = false }: PageByPageHeaderProps<T>) {
+export function PageByPageHeader<T extends string>({ slug, title, count, picker, chips, help, search, searchWidth = 250, actions, rerun, work, after, menu = [], quiet = false }: PageByPageHeaderProps<T>) {
   const { t } = useLingui()
   const [, setSeen] = hintStore(slug).use()
   const [helpOpen, setHelpOpen] = useState(false)
@@ -244,7 +246,7 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
           ))}
         <StepSettingsButton look="row" />
         {actions}
-        {run ? <HeaderMeter progress={run} compact={fold >= FOLD.main} /> : rerun}
+        {run ? <HeaderMeter progress={run} work={work} compact={fold >= FOLD.main} /> : rerun}
         {after}
         <Popover open={helpOpen} onOpenChange={setHelpOpen}>
           <PopoverAnchor asChild>

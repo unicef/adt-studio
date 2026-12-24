@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
-import type { StageName } from "@adt/types"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { useDockMinimized } from "@/components/app/screens/pipeline/shared/workspacePrefs"
 import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
@@ -13,6 +12,7 @@ import { OneRowShell, type OneRowHeaderDef } from "../pagebypage/OneRowShell"
 import { usePageLink } from "../pagebypage/pageLink"
 import { useRoomy } from "../pagebypage/useRoomy"
 import type { StageReview } from "../review/useStageReview"
+import { useAgainWords, type AgainStage } from "../review/useAgainWords"
 import { Announcer } from "./announce"
 import { useUnfinished } from "./useUnfinished"
 import { useKeepFocus } from "./useKeepFocus"
@@ -54,7 +54,7 @@ export interface BookPageGroup extends WordListPage {
 }
 
 export interface BookPageDef<T extends string> {
-  stage: StageName
+  stage: AgainStage
   header: OneRowHeaderDef<T>
   notice?: ReactNode
   /** null while loading. The pages with something to show, in book order (search and filters applied). */
@@ -217,6 +217,8 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
     [groups, index],
   )
   const loading = groups === null
+  const words = useAgainWords(def.stage)
+  const { runWork } = def.review
   const screen = useRef<HTMLDivElement>(null)
   useKeepFocus(
     screen,
@@ -226,7 +228,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
 
   return (
     <Announcer>
-    <OneRowShell stepProps={stepProps} header={{ ...def.header, count: null, quiet: true }} notice={def.notice} extra={def.extra}>
+    <OneRowShell stepProps={stepProps} header={{ ...def.header, count: null, quiet: true, work: runWork && { making: words.making(runWork.redo), current: runWork.current } }} notice={def.notice} extra={def.extra}>
       <div
         ref={screen}
         data-book-page-screen=""
