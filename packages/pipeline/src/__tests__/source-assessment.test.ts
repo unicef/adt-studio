@@ -1471,6 +1471,46 @@ describe("assessSource: signal-fed and document rules", () => {
     }
   })
 
+  describe("cases from the review of the rules", () => {
+    it("AC-11: criticals alone raise the step warning", () => {
+      const poor = assessSource(input(pages(10, (n) => (n <= 9 ? emptyPage(n) : page(n)))))
+      expect(poor.summary.counts).toMatchObject({ warning: 0, critical: 1 })
+      expect(sourceAssessmentWarning(poor)).toEqual({ kind: "source-assessment", warning: 0, critical: 1, incompletePages: 0 })
+    })
+
+    it("reports pdf-encrypted when only extraction for accessibility is forbidden", () => {
+      const permissions = { copy: true, accessibility: false, print: true }
+      const result = assessSource(input([page(1)], withPdf({ permissions, encryption: "AES 128-bit" })))
+      expect(finding(result, "pdf-encrypted")).toMatchObject({ severity: "info", params: permissions })
+    })
+
+    it("AC-21: reports optional-content for a single layer", () => {
+      const result = assessSource(input([page(1)], withPdf({ structure: { ...STRUCTURE, layers: 1, layersOffByDefault: 0, layerNames: ["Artwork"] } })))
+      expect(finding(result, "optional-content")).toMatchObject({ params: { layers: 1, off: 0, names: ["Artwork"] } })
+    })
+
+    it("names the pages whose text stamps were removed, when no image was cleaned", () => {
+      const stamped = pages(4, (n) => page(n, { watermark: n <= 2 ? { textSignatures: 1, cleanedImages: 0 } : { textSignatures: 0, cleanedImages: 0 } }))
+      const result = assessSource(input(stamped, withSettings({ removeWatermarks: true })))
+      expect(finding(result, "watermark-detected")).toMatchObject({
+        severity: "info", pageIds: ["pg001", "pg002"], params: { removedText: 2, removedImage: 0 },
+      })
+    })
+
+    it("AC-22: ignores an occlusion entry for an image the page does not place", () => {
+      const occluded = signals({ occludedRasters: [{ imageId: "pg001_im099", coveredRatio: 0.5, byKind: "fill" }] })
+      const result = assessSource(input([page(1, { images: [placed("pg001_im001", 100, 100, 300, 300)], signals: occluded })]))
+      expect(finding(result, "raster-occluded")).toBeUndefined()
+    })
+
+    it("AC-7: of two page sizes equally frequent, the earlier is the usual one", () => {
+      const result = assessSource(input(pages(4, (n) => page(n, n >= 3 ? { pageWidth: 500, pageHeight: 700 } : {}))))
+      expect(finding(result, "page-geometry")).toMatchObject({
+        severity: "warning", pageIds: ["pg003", "pg004"], params: { size: 2, width: PAGE_WIDTH, height: PAGE_HEIGHT },
+      })
+    })
+  })
+
   it.each([false, true])("keeps both physical pages of the last spread when trimming (automatic %s)", (spreadMode) => {
     const blank = (n: number) => emptyPage(n, { signals: signals({ inkFraction: 0 }) })
     const spread = page(2, { pageId: "pg002003", pageWidth: 1200 })
