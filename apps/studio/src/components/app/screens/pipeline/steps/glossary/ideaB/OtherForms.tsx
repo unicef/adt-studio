@@ -21,18 +21,18 @@ export function OtherForms({ word, forms, disabled, onChange }: { word: string; 
   }
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <span className="mr-1 text-[13px] text-muted-foreground">
+      <span className="mr-1 text-[14px] text-muted-foreground">
         <Trans>Other forms</Trans>
       </span>
       {shown.map((form) => (
-        <span key={form} className="inline-flex h-7 items-center gap-1 rounded-md bg-muted pr-1 pl-2 text-[13px] text-foreground">
+        <span key={form} className="inline-flex h-7 items-center gap-1 rounded-md bg-muted pr-1 pl-2 text-[14px] text-foreground">
           {form}
           <button
             type="button"
             disabled={disabled}
             onClick={() => onChange(shown.filter((existing) => existing !== form))}
             aria-label={t`Remove the form ${form}`}
-            className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none"
+            className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
           >
             <X aria-hidden className="size-3" />
           </button>
@@ -57,14 +57,14 @@ export function OtherForms({ word, forms, disabled, onChange }: { word: string; 
               setAdding(false)
             }
           }}
-          className="h-7 w-36 rounded-md border bg-card px-2 text-[13px] focus:border-[color:var(--chrome-hex)] focus:outline-none"
+          className="h-7 w-36 rounded-md border bg-card px-2 text-[14px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         />
       ) : (
         <button
           type="button"
           disabled={disabled}
           onClick={() => setAdding(true)}
-          className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+          className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[13.5px] font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
         >
           <Plus aria-hidden className="size-3.5" />
           <Trans>Add form</Trans>

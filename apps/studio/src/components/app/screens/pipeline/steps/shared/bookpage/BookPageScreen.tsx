@@ -14,10 +14,11 @@ import { usePageLink } from "../pagebypage/pageLink"
 import { useRoomy } from "../pagebypage/useRoomy"
 import type { StageReview } from "../review/useStageReview"
 import { Announcer } from "./announce"
+import { useUnfinished } from "./useUnfinished"
 import { useKeepFocus } from "./useKeepFocus"
+import { bookPageVars, dockRoom, STEP_INK_VARS } from "./columns"
+import { StepButton } from "./PageHead"
 import { BuiltPage, type FrameBadge, type FrameTone } from "./BuiltPage"
-import type { OutcomeKind } from "@/components/app/screens/pipeline/outcome/outcome"
-import { useStageOutcome } from "@/components/app/screens/pipeline/outcome/useStageOutcome"
 import { NeedYou, type NeedYouCopy, type NeedYouRow } from "./NeedYou"
 import { PageWordList, type WordListPage } from "./PageWordList"
 
@@ -85,8 +86,6 @@ export interface BookPageDef<T extends string> {
   extra?: ReactNode
 }
 
-const UNFINISHED: ReadonlySet<OutcomeKind> = new Set<OutcomeKind>(["failed", "busy", "partial", "stopped"])
-
 interface Selection {
   scope: string
   page: string | null
@@ -103,8 +102,8 @@ interface Selection {
 export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps: StepProps; def: BookPageDef<T> }) {
   const { t } = useLingui()
   const { label } = stepProps
-  const { outcome } = useStageOutcome({ label, slug: stepProps.plugin.slug, pages: stepProps.pages, hasOutput: true, silent: true })
-  const unfinished = def.incomplete === true || (!!outcome && UNFINISHED.has(outcome.kind))
+  const runUnfinished = useUnfinished(stepProps)
+  const unfinished = def.incomplete === true || runUnfinished
   const { groups, needs, scope } = def
   const [dockMinimized] = useDockMinimized()
   const speechRunning = useStageActivity("speech").isActive
@@ -231,8 +230,8 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
       <div
         ref={screen}
         data-book-page-screen=""
-        style={{ "--dock-room": `${dockRoom(dockMinimized)}px`, ...STEP_INKS } as CSSProperties}
-        className={cn("[--step-ink:var(--step-ink-on-paper)] dark:[--step-ink:color-mix(in_oklab,var(--chrome-hex)_62%,white)]", BOOK_PAGE_COLUMNS, folded ? BOOK_PAGE_LIST.folded : BOOK_PAGE_LIST.open)}
+        style={bookPageVars(dockMinimized)}
+        className={cn(STEP_INK_VARS, BOOK_PAGE_COLUMNS, folded ? BOOK_PAGE_LIST.folded : BOOK_PAGE_LIST.open)}
       >
         <PageWordList label={label} pages={groups} active={selection.page} onGo={goPage} summary={def.summary} ariaLabel={def.listLabel} folded={folded} onFold={onFold} />
         <div className="flex min-h-0 min-w-0 flex-col pb-[var(--dock-room)]">
@@ -277,38 +276,16 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
   )
 }
 
-/** The room the floating step bar takes at the bottom of each column. */
-function dockRoom(minimized: boolean): number {
-  return minimized ? 28 : 78
-}
-
-/* eslint-disable lingui/no-unlocalized-strings -- Tailwind classes and CSS, not UI text */
-/** The step's colour as text: on the book's paper (always light) and, with the theme, on the screen. */
-const STEP_INKS = { "--step-ink-on-paper": "color-mix(in oklab, var(--chrome-hex) 86%, black)" }
+ 
 const BOOK_PAGE_COLUMNS = "grid h-full min-h-0 gap-x-5 pt-3"
 /** The page list (open or folded), the page, its texts. */
 const BOOK_PAGE_LIST = {
   open: "grid-cols-[196px_minmax(0,1fr)_minmax(0,1.03fr)]",
   folded: "grid-cols-[62px_minmax(0,1fr)_minmax(0,1.06fr)]",
 } as const
-/* eslint-enable lingui/no-unlocalized-strings */
+ 
 
-function StepButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="grid size-8 place-items-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35"
-    >
-      {children}
-    </button>
-  )
-}
-
-function BookPageSkeleton() {
+export function BookPageSkeleton() {
   return (
     <div aria-hidden data-skeleton="book-page" className="mx-2 flex aspect-[4/3] w-auto flex-col gap-3 rounded-[4px] border bg-card p-6">
       <span className="h-3 w-2/5 rounded bg-muted-foreground/15" />

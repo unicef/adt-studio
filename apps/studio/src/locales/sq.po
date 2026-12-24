@@ -645,6 +645,10 @@ msgstr "{0, plural, one {I shkëputur. # Worker i një libri të ndarë mund të
 msgid "{0, plural, one {Don't read it aloud} other {Don't read # aloud}}"
 msgstr "{0, plural, one {Mos e lexo me zë} other {Mos i lexo # me zë}}"
 
+#. placeholder {0}: counts.edited
+msgid "{0, plural, one {Finding words again keeps your edit.} other {Finding words again keeps your # edits.}} Keep as is accepts the list for the book as it is now."
+msgstr "{0, plural, one {Gjetja e fjalëve sërish e ruan redaktimin tënd.} other {Gjetja e fjalëve sërish i ruan # redaktimet e tua.}} Mbaje siç është e pranon listën për librin siç është tani."
+
 #. placeholder {0}: state.hours
 msgid "{0, plural, one {hour} other {hours}}"
 msgstr "{0, plural, one {orë} other {orë}}"
@@ -3154,6 +3158,9 @@ msgid "A required credential is missing."
 msgstr "Mungon një kredencial i detyrueshëm."
 
 msgid "A run is going. You can answer these when it finishes."
+msgstr "Një ekzekutim është në vazhdim. Mund të përgjigjesh kur të mbarojë."
+
+msgid "A run is going. You can answer this when it finishes."
 msgstr "Një ekzekutim është në vazhdim. Mund të përgjigjesh kur të mbarojë."
 
 msgid "A run is in progress. You can bring pictures back once it finishes."
@@ -9813,6 +9820,15 @@ msgstr "Po kërkohen figura brenda figurave"
 msgid "Finding text and pictures"
 msgstr "Po gjenden teksti dhe figurat"
 
+msgid "Finding words again keeps the words you add, change or hide. Keep as is accepts the list for the book as it is now."
+msgstr "Gjetja e fjalëve sërish i ruan fjalët që shton, ndryshon ose fsheh. Mbaje siç është e pranon listën për librin siç është tani."
+
+msgid "Finding words again…"
+msgstr "Duke gjetur fjalët sërish…"
+
+msgid "Finding words…"
+msgstr "Duke gjetur fjalët…"
+
 msgid "findings"
 msgstr "gjetje"
 
@@ -11395,6 +11411,9 @@ msgstr "Në libër. Kliko për ta lënë jashtë (L)."
 
 msgid "In the book. Leave it out (L)."
 msgstr "Në libër. Lëre jashtë (L)."
+
+msgid "in the picture's description"
+msgstr "në përshkrimin e figurës"
 
 msgid "In their own area outside the picture."
 msgstr "Në hapësirën e tyre jashtë figurës."
@@ -13915,6 +13934,9 @@ msgstr "Emri i llojit të ri"
 msgid "New word timing replaces yours."
 msgstr "Sinkronizimi i ri i fjalëve zëvendëson tëndin."
 
+msgid "New words show up here as they are found. Editing is paused until it finishes."
+msgstr "Fjalët e reja shfaqen këtu sapo gjenden. Redaktimi është në pauzë derisa të përfundojë."
+
 msgid "new_type_name"
 msgstr "new_type_name"
 
@@ -13959,6 +13981,9 @@ msgstr "Faqet e ardhshme"
 
 msgid "Next picture"
 msgstr "Figura tjetër"
+
+msgid "Next place"
+msgstr "Vendi tjetër"
 
 msgid "Next slide"
 msgstr "Sllajdi tjetër"
@@ -16080,6 +16105,10 @@ msgstr "Ose zgjidhe te Shtresat, në të majtë."
 msgid "Or share on a new link with the choices above"
 msgstr "Ose ndajeni në një lidhje të re me zgjedhjet më sipër"
 
+#. placeholder {0}: sortLabels[sort]
+msgid "Order of the words: {0}"
+msgstr "Renditja e fjalëve: {0}"
+
 msgid "Ordering"
 msgstr "Radhitje"
 
@@ -17521,6 +17550,11 @@ msgstr "Fazat e procesit"
 msgid "Pixel Art"
 msgstr "Pixel Art"
 
+#. placeholder {0}: at + 1
+#. placeholder {1}: places.length
+msgid "Place {0} of {1}"
+msgstr "Vendi {0} nga {1}"
+
 msgid "Place the image beside the text"
 msgstr "Vendose imazhin pranë tekstit"
 
@@ -17772,6 +17806,9 @@ msgstr "Faqet e mëparshme"
 
 msgid "Previous picture"
 msgstr "Figura e mëparshme"
+
+msgid "Previous place"
+msgstr "Vendi i mëparshëm"
 
 msgid "Previous slide"
 msgstr "Sllajdi i mëparshëm"
@@ -23466,6 +23503,9 @@ msgstr "Shiriti i librit është i plotë; shiriti i ekstrave është më i leht
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "Libri ndryshoi pas inspektimit. Inspektoni përsëri historikun dhe shqyrtoni versionet e prekura para se të konfirmoni rikuperimin."
 
+msgid "The book changed after these words were found"
+msgstr "Libri ndryshoi pasi u gjetën këto fjalë"
+
 msgid "The book changed while preparing the package. Prepare the export again using the current book."
 msgstr "Libri ndryshoi gjatë përgatitjes së paketës. Përgatiteni sërish eksportin duke përdorur versionin aktual të librit."
 
@@ -23902,6 +23942,9 @@ msgstr "Ajo që i duhet çdo libri: përdoruesit e lexuesve të ekranit mbështe
 
 msgid "The only activities are colouring or drawing."
 msgstr "Aktivitetet e vetme janë ngjyrosja ose vizatimi."
+
+msgid "The only place"
+msgstr "I vetmi vend"
 
 msgid "The only tasks are colouring or drawing inside a story."
 msgstr "Detyrat e vetme janë ngjyrosja ose vizatimi brenda një historie."
@@ -24633,6 +24676,9 @@ msgstr "Këta tituj bëhen menyja e navigimit të librit. Riemërtoji, ndrysho n
 msgid "These videos aren't on a page yet"
 msgstr "Këto video nuk janë ende në një faqe"
 
+msgid "These words stay here until the new list is saved. Editing is paused until it finishes."
+msgstr "Këto fjalë qëndrojnë këtu derisa të ruhet lista e re. Redaktimi është në pauzë derisa të përfundojë."
+
 msgid "They absorb water and nutrients from the soil."
 msgstr "Ato thithin ujë dhe lëndë ushqyese nga toka."
 
@@ -25231,6 +25277,9 @@ msgstr "Kjo ID zëri nuk është në llogarinë tuaj ElevenLabs."
 
 msgid "This word is already in the glossary."
 msgstr "Kjo fjalë është tashmë në glosar."
+
+msgid "This word isn't in the book's text, so there is no page to show."
+msgstr "Kjo fjalë nuk është në tekstin e librit, prandaj nuk ka faqe për të shfaqur."
 
 msgid "This word stays in the glossary even when you build it again."
 msgstr "Kjo fjalë mbetet në glosar edhe kur e ndërton sërish."

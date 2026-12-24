@@ -22,6 +22,7 @@ export function GlossarySignVideo({
   videos,
   muted = false,
   blockedReason,
+  plain = false,
 }: {
   label: string
   textId: string
@@ -29,6 +30,8 @@ export function GlossarySignVideo({
   videos: SignLanguageVideo[]
   muted?: boolean
   blockedReason?: string
+  /** In the word's own column: a heading and a button, without boxes. */
+  plain?: boolean
 }) {
   const { t } = useLingui()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -46,10 +49,16 @@ export function GlossarySignVideo({
     assign.mutate({ videoId, sectionId: textId }, { onSuccess: () => setPickerOpen(false) })
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        <Trans>Sign-language video</Trans>
-      </span>
+    <div className={cn("flex flex-col gap-1.5", plain && "max-w-[360px]")}>
+      {plain ? (
+        <h3 className="text-[15px] font-semibold text-foreground">
+          <Trans>Sign language video</Trans>
+        </h3>
+      ) : (
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <Trans>Sign-language video</Trans>
+        </span>
+      )}
       <input
         ref={fileRef}
         type="file"
@@ -93,7 +102,11 @@ export function GlossarySignVideo({
           disabled={busy || blocked}
           title={blockedReason}
           onClick={() => setPickerOpen(true)}
-          className="flex aspect-video items-center justify-center gap-1.5 rounded-md border border-dashed text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground disabled:pointer-events-none"
+          className={
+            plain
+              ? "-ml-2 inline-flex h-8 items-center gap-1.5 self-start rounded-md px-2 text-[13.5px] font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+              : "flex aspect-video items-center justify-center gap-1.5 rounded-md border border-dashed text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground disabled:pointer-events-none"
+          }
         >
           {busy ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Video className="size-3.5" />}
           <Trans>Add a video</Trans>

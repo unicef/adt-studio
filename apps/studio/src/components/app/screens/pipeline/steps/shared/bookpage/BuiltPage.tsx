@@ -9,7 +9,7 @@ import { SectionSkeleton } from "@/components/app/screens/pipeline/canvas/PageSk
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { pageQueryOptions, usePage } from "@/hooks/use-pages"
 import { cn, prefersReducedMotion } from "@/lib/utils"
-import { placesIn, textAt, type Box, type TextPlace } from "./textFrames"
+import { placesIn, textAt, type Box, type TextPlace, type WordPlace } from "./textFrames"
 
 /** The page is laid out at a small desktop window's width, so its words stay readable in the column. */
 const RENDER_WIDTH = 1024
@@ -36,6 +36,8 @@ export interface BuiltPageProps {
   tones: ReadonlyMap<string, FrameTone>
   badges?: ReadonlyMap<string, FrameBadge>
   selectedId: string | null
+  /** The selected text's frame goes around this word of it. */
+  word?: WordPlace | null
   onPick: (id: string) => void
   /** The pages the person can go to next: loaded ahead, so they show at once. */
   neighbours?: readonly string[]
@@ -47,7 +49,7 @@ export interface BuiltPageProps {
  * It reads the same section HTML as the Storyboard canvas (`BookPreviewFrame`), so it is the same page in the desktop
  * app, where the preview's own address is another origin and could not be read.
  */
-export function BuiltPage({ label, page, ids, tones, badges, selectedId, onPick, neighbours }: BuiltPageProps) {
+export function BuiltPage({ label, page, ids, tones, badges, selectedId, word, onPick, neighbours }: BuiltPageProps) {
   const { t } = useLingui()
   const scroller = useRef<HTMLDivElement>(null)
   const query = usePage(label, page.pageId)
@@ -111,6 +113,7 @@ export function BuiltPage({ label, page, ids, tones, badges, selectedId, onPick,
               tones={tones}
               badges={badges}
               selectedId={selectedId}
+              word={word}
               onPick={onPick}
               reveal={reveal}
             />
@@ -133,6 +136,7 @@ function Section({
   tones,
   badges,
   selectedId,
+  word,
   onPick,
   reveal,
 }: {
@@ -146,6 +150,7 @@ function Section({
   tones: ReadonlyMap<string, FrameTone>
   badges?: ReadonlyMap<string, FrameBadge>
   selectedId: string | null
+  word?: WordPlace | null
   onPick: (id: string) => void
   reveal: (element: HTMLElement) => void
 }) {
@@ -156,7 +161,7 @@ function Section({
   const [painted, setPainted] = useState<string | null>(null)
   const shown = painted === pageKey
   // The places belong to the page they were read from: another page's frames are never drawn over this one.
-  const [layout, setLayout] = useState<{ of: string; scale: number; left: number; places: Map<string, TextPlace> } | null>(null)
+  const [layout, setLayout] = useState<{ of: string; scale: number; left: number; places: Map<string, TextPlace>; word: WordPlace | null } | null>(null)
   const [over, setOver] = useState(false)
 
   const measure = useCallback(() => {
@@ -164,8 +169,8 @@ function Section({
     const rect = frame.current?.getIframeRect()
     const width = doc?.defaultView?.innerWidth
     if (!doc || !rect || !width || !box.current) return
-    setLayout({ of: pageKey, scale: rect.width / width, left: rect.left - box.current.getBoundingClientRect().left, places: placesIn(doc, ids) })
-  }, [ids, pageKey])
+    setLayout({ of: pageKey, scale: rect.width / width, left: rect.left - box.current.getBoundingClientRect().left, places: placesIn(doc, ids, word), word: word ?? null })
+  }, [ids, pageKey, word])
 
   const latest = useRef(measure)
   latest.current = measure
@@ -199,7 +204,7 @@ function Section({
   useEffect(() => {
     if (content > 0) measure()
     // The ids change with the page and with the filters; the content has its own effect.
-  }, [ids])
+  }, [ids, word])
 
   useEffect(() => {
     if (shown) return
@@ -212,7 +217,8 @@ function Section({
   const selectedHere = !!selectedId && !!current?.places.has(selectedId)
   useEffect(() => {
     if (selectedHere && selected.current) reveal(selected.current)
-  }, [selectedHere, selectedId, reveal])
+    // Another place of the word in the same text is brought into view too, once it is measured.
+  }, [selectedHere, selectedId, current?.word, reveal])
 
   const at = (event: MouseEvent<HTMLDivElement>) => {
     if (!current) return null

@@ -116,15 +116,12 @@ export function NeedYou({
   )
 
   if (settled) {
-    if (unfinished) return error ? <Shell>{error}</Shell> : null
+    if (unfinished) return error ? <NeedShell>{error}</NeedShell> : null
     return (
-      <Shell>
-        <div data-need-title="" tabIndex={-1} className="flex h-[52px] items-center gap-2 rounded text-[15px] font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Check aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2.4} />
-          {title}
-        </div>
+      <NeedShell>
+        <SettledTitle>{title}</SettledTitle>
         {error}
-      </Shell>
+      </NeedShell>
     )
   }
 
@@ -143,7 +140,7 @@ export function NeedYou({
           : null
   const natural = HEAD + rows.length * ROW + (note ? 26 : 0) + 8
   return (
-    <Shell
+    <NeedShell
       // The page gives up room first; the list keeps about three rows in a small window and six in a large one.
       style={open && !asking ? { minHeight: `min(${natural}px, clamp(${HEAD + 3 * ROW}px, calc(93% - 360px), 330px))` } : undefined}
     >
@@ -234,7 +231,7 @@ export function NeedYou({
         )}
         {error}
       </div>
-    </Shell>
+    </NeedShell>
   )
 }
 
@@ -265,12 +262,22 @@ const Row = memo(function Row({ row, selected, tabbable, onPick }: { row: NeedYo
   )
 })
 
-function Shell({ children, style }: { children: ReactNode; style?: React.CSSProperties }) {
+export function NeedShell({ children, style }: { children: ReactNode; style?: React.CSSProperties }) {
   const { t } = useLingui()
   return (
     // It gives up room long before the page above it does.
     <section aria-label={t`What needs you`} data-need-you="" style={style} className="mx-0 flex shrink-[1000] flex-col border-t px-2 pt-1.5">
       {children}
     </section>
+  )
+}
+
+/** "Nothing left to check". */
+export function SettledTitle({ children }: { children: ReactNode }) {
+  return (
+    <div data-need-title="" tabIndex={-1} className="flex h-[52px] items-center gap-2 rounded text-[15px] font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Check aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2.4} />
+      {children}
+    </div>
   )
 }

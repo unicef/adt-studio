@@ -89,8 +89,37 @@ export function pictureOf(element: Element): Element | null {
   return null
 }
 
-/** Where each text sits in a section's document; texts that aren't in it, or can't be seen on it, are left out. */
-export function placesIn(doc: Document, ids: Iterable<string>): Map<string, TextPlace> {
+/** One of the matches of a pattern inside a text ("feathers" in a sentence), counted from 0. */
+export interface WordPlace {
+  id: string
+  pattern: RegExp
+  index: number
+}
+
+/** The range of the nth match in an element's text, which can run over bold words and links. */
+export function wordRange(element: Element, { pattern, index }: WordPlace): Range | null {
+  const match = [...(element.textContent ?? "").matchAll(pattern)].at(index)
+  if (!match) return null
+  const doc = element.ownerDocument
+  const range = doc.createRange()
+  const walker = doc.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const from = match.index
+  const to = from + match[0].length
+  let at = 0
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const length = node.textContent?.length ?? 0
+    if (from >= at && from < at + length) range.setStart(node, from - at)
+    if (to > at && to <= at + length) {
+      range.setEnd(node, to - at)
+      return range
+    }
+    at += length
+  }
+  return null
+}
+
+/** Where each text sits in a section's document; texts that aren't in it, or can't be seen on it, are left out. `word` puts the frame of its text around one word. */
+export function placesIn(doc: Document, ids: Iterable<string>, word?: WordPlace | null): Map<string, TextPlace> {
   const places = new Map<string, TextPlace>()
   for (const id of ids) {
     const element = doc.querySelector(placeSelector(id))
@@ -102,6 +131,14 @@ export function placesIn(doc: Document, ids: Iterable<string>): Map<string, Text
       continue
     }
     const hit = boxOf(element.getBoundingClientRect())
+    const inWord = word?.id === id ? wordRange(element, word) : null
+    if (inWord) {
+      const frames = linesOf([...inWord.getClientRects()].map(boxOf))
+      if (frames.length > 0) {
+        places.set(id, { frames, hit })
+        continue
+      }
+    }
     const range = doc.createRange()
     range.selectNodeContents(element)
     const lines = linesOf([...range.getClientRects()].map(boxOf))

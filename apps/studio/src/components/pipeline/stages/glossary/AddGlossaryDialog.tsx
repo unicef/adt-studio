@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
+import { createManualId } from "./lib/manualId"
 
 type BookWord = {
   display: string
@@ -67,10 +68,6 @@ function parseList(value: string): string[] {
 
 function normalize(word: string): string {
   return word.trim().toLocaleLowerCase()
-}
-
-function createManualId(): string {
-  return `gl_manual_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
 }
 
 function commonPrefixLen(a: string, b: string): number {

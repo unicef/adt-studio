@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { framesOf, linesOf, placesIn, textAt, type TextPlace } from "./textFrames"
+import { framesOf, linesOf, placesIn, textAt, wordRange, type TextPlace } from "./textFrames"
 
 const box = (left: number, top: number, width: number, height = 20) => ({ left, top, width, height })
 
@@ -48,4 +48,15 @@ describe("a text that only screen readers get", () => {
     expect(placesOf(`<section>${HIDDEN}</section>`).has("title")).toBe(false)
     expect(placesOf(`<section>${picture("picture")}${picture("other")}${HIDDEN}</section>`).has("title")).toBe(false)
   })
+})
+
+describe("the place of one word in a text", () => {
+  const element = (html: string) => Object.assign(document.createElement("p"), { innerHTML: html })
+  const pattern = /feathers?/giu
+  it("is the nth match, counted from 0", () => {
+    const text = element("A feather, two <b>feathers</b> and a feather")
+    expect(wordRange(text, { id: "t", pattern, index: 1 })?.toString()).toBe("feathers")
+    expect(wordRange(text, { id: "t", pattern, index: 3 })).toBeNull()
+  })
+  it("runs over pieces of a word in bold", () => expect(wordRange(element("Two <b>fea</b>thers"), { id: "t", pattern, index: 0 })?.toString()).toBe("feathers"))
 })

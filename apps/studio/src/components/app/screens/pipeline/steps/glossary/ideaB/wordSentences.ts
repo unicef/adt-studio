@@ -2,9 +2,13 @@ import type { GlossaryRow } from "../glossaryRows"
 
 /** One piece of the book's text, already resolved to its page. */
 export interface BookText {
+  /** Its catalog id: the place it has on the built page. */
+  id: string
   pageId: string
   pageNumber: number
   text: string
+  /** A picture's description, not text printed on the page. */
+  inPicture?: boolean
 }
 
 /** One sentence where a word (or one of its other forms) appears, with the matches to underline. */
@@ -14,6 +18,26 @@ export interface WordSentence {
   sentence: string
   /** [start, end) of each match inside `sentence`. */
   matches: Array<[number, number]>
+  /** Where its first match is in `WordFound.places`. */
+  firstPlace: number
+}
+
+/** One time the word is in the book: the nth match (from 0) of its text piece. */
+export interface WordOccurrence {
+  textId: string
+  pageId: string
+  pageNumber: number
+  index: number
+  sentence: number
+  inPicture: boolean
+}
+
+export interface WordFound {
+  sentences: WordSentence[]
+  /** Every match, in book order: what the arrows over the page go through. */
+  places: WordOccurrence[]
+  count: number
+  pages: number
 }
 
 /** "Added by you" (Add word), "Edited by you" (an AI word someone changed) or the AI's own word. */
@@ -57,26 +81,31 @@ function sentenceSplitter(locale?: string): (text: string) => string[] {
  * Cut from the same text the counts come from (the text catalog), so the counts and the sentences agree: every
  * match is counted once, a sentence with two matches shows once.
  */
-export function findWordSentences(texts: readonly BookText[], forms: readonly string[], locale?: string): { sentences: WordSentence[]; count: number; pages: number } {
+export function findWordSentences(texts: readonly BookText[], forms: readonly string[], locale?: string): WordFound {
   const pattern = formsPattern(forms)
-  if (!pattern) return { sentences: [], count: 0, pages: 0 }
+  if (!pattern) return { sentences: [], places: [], count: 0, pages: 0 }
   const sentences: WordSentence[] = []
+  const places: WordOccurrence[] = []
   const pages = new Set<string>()
   const splitSentences = sentenceSplitter(locale)
-  let count = 0
   for (const piece of texts) {
+    let index = 0
     for (const raw of splitSentences(piece.text)) {
       const sentence = raw.replace(/\s+/gu, " ").trim()
       if (!sentence) continue
       const matches: Array<[number, number]> = []
       for (const match of sentence.matchAll(pattern)) matches.push([match.index, match.index + match[0].length])
       if (matches.length === 0) continue
-      count += matches.length
       pages.add(piece.pageId)
-      sentences.push({ pageId: piece.pageId, pageNumber: piece.pageNumber, sentence, matches })
+      const firstPlace = places.length
+      for (let at = 0; at < matches.length; at += 1) {
+        places.push({ textId: piece.id, pageId: piece.pageId, pageNumber: piece.pageNumber, index, sentence: sentences.length, inPicture: piece.inPicture === true })
+        index += 1
+      }
+      sentences.push({ pageId: piece.pageId, pageNumber: piece.pageNumber, sentence, matches, firstPlace })
     }
   }
-  return { sentences, count, pages: pages.size }
+  return { sentences, places, count: places.length, pages: pages.size }
 }
 
 /** A sentence split into plain and matched parts, for underlining. */

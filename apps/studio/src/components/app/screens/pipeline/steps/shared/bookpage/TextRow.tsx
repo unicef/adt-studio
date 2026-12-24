@@ -84,6 +84,7 @@ export function PlainText({
   disabled = false,
   disabledReason,
   lang,
+  large = false,
 }: {
   value: string
   onCommit: (next: string) => void
@@ -95,6 +96,8 @@ export function PlainText({
   disabled?: boolean
   disabledReason?: string
   lang?: string
+  /** The one text of its column (a word's meaning). */
+  large?: boolean
 }) {
   const { focused, changed, box } = useAutoSaveDraft(value, onCommit)
   const report = useRef(onFocusChange)
@@ -119,7 +122,10 @@ export function PlainText({
       placeholder={placeholder}
       disabled={disabled}
       title={disabled ? disabledReason : undefined}
-      className="-mx-1 block field-sizing-content w-[calc(100%+8px)] resize-none rounded-md bg-transparent px-1 text-[16px] leading-6 text-foreground placeholder:text-muted-foreground hover:bg-foreground/[0.035] focus:bg-transparent focus:ring-2 focus:ring-ring focus:outline-none disabled:cursor-default disabled:hover:bg-transparent"
+      className={cn(
+        "-mx-1 block field-sizing-content w-[calc(100%+8px)] resize-none rounded-md bg-transparent px-1 text-foreground placeholder:text-muted-foreground hover:bg-foreground/[0.035] focus:bg-transparent focus:ring-2 focus:ring-ring focus:outline-none disabled:cursor-default disabled:hover:bg-transparent",
+        large ? "text-[17px] leading-[26px]" : "text-[16px] leading-6",
+      )}
     />
   )
 }

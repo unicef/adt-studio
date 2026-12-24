@@ -643,6 +643,10 @@ msgstr "{0, plural, one {Disconnected. # shared book Worker may still be in your
 msgid "{0, plural, one {Don't read it aloud} other {Don't read # aloud}}"
 msgstr "{0, plural, one {Don't read it aloud} other {Don't read # aloud}}"
 
+#. placeholder {0}: counts.edited
+msgid "{0, plural, one {Finding words again keeps your edit.} other {Finding words again keeps your # edits.}} Keep as is accepts the list for the book as it is now."
+msgstr "{0, plural, one {Finding words again keeps your edit.} other {Finding words again keeps your # edits.}} Keep as is accepts the list for the book as it is now."
+
 #. placeholder {0}: state.hours
 msgid "{0, plural, one {hour} other {hours}}"
 msgstr "{0, plural, one {hour} other {hours}}"
@@ -3153,6 +3157,9 @@ msgstr "A required credential is missing."
 
 msgid "A run is going. You can answer these when it finishes."
 msgstr "A run is going. You can answer these when it finishes."
+
+msgid "A run is going. You can answer this when it finishes."
+msgstr "A run is going. You can answer this when it finishes."
 
 msgid "A run is in progress. You can bring pictures back once it finishes."
 msgstr "A run is in progress. You can bring pictures back once it finishes."
@@ -9811,6 +9818,15 @@ msgstr "Finding pictures inside pictures"
 msgid "Finding text and pictures"
 msgstr "Finding text and pictures"
 
+msgid "Finding words again keeps the words you add, change or hide. Keep as is accepts the list for the book as it is now."
+msgstr "Finding words again keeps the words you add, change or hide. Keep as is accepts the list for the book as it is now."
+
+msgid "Finding words again…"
+msgstr "Finding words again…"
+
+msgid "Finding words…"
+msgstr "Finding words…"
+
 msgid "findings"
 msgstr "findings"
 
@@ -11393,6 +11409,9 @@ msgstr "In the book. Click to leave it out (L)."
 
 msgid "In the book. Leave it out (L)."
 msgstr "In the book. Leave it out (L)."
+
+msgid "in the picture's description"
+msgstr "in the picture's description"
 
 msgid "In their own area outside the picture."
 msgstr "In their own area outside the picture."
@@ -13913,6 +13932,9 @@ msgstr "New type name"
 msgid "New word timing replaces yours."
 msgstr "New word timing replaces yours."
 
+msgid "New words show up here as they are found. Editing is paused until it finishes."
+msgstr "New words show up here as they are found. Editing is paused until it finishes."
+
 msgid "new_type_name"
 msgstr "new_type_name"
 
@@ -13957,6 +13979,9 @@ msgstr "Next pages"
 
 msgid "Next picture"
 msgstr "Next picture"
+
+msgid "Next place"
+msgstr "Next place"
 
 msgid "Next slide"
 msgstr "Next slide"
@@ -16078,6 +16103,10 @@ msgstr "Or pick it in Layers, on the left."
 msgid "Or share on a new link with the choices above"
 msgstr "Or share on a new link with the choices above"
 
+#. placeholder {0}: sortLabels[sort]
+msgid "Order of the words: {0}"
+msgstr "Order of the words: {0}"
+
 msgid "Ordering"
 msgstr "Ordering"
 
@@ -17519,6 +17548,11 @@ msgstr "Pipeline stages"
 msgid "Pixel Art"
 msgstr "Pixel Art"
 
+#. placeholder {0}: at + 1
+#. placeholder {1}: places.length
+msgid "Place {0} of {1}"
+msgstr "Place {0} of {1}"
+
 msgid "Place the image beside the text"
 msgstr "Place the image beside the text"
 
@@ -17770,6 +17804,9 @@ msgstr "Previous pages"
 
 msgid "Previous picture"
 msgstr "Previous picture"
+
+msgid "Previous place"
+msgstr "Previous place"
 
 msgid "Previous slide"
 msgstr "Previous slide"
@@ -23464,6 +23501,9 @@ msgstr "The book bar is solid; the extras bar is lighter, translucent and a size
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 
+msgid "The book changed after these words were found"
+msgstr "The book changed after these words were found"
+
 msgid "The book changed while preparing the package. Prepare the export again using the current book."
 msgstr "The book changed while preparing the package. Prepare the export again using the current book."
 
@@ -23900,6 +23940,9 @@ msgstr "The one every book needs: screen-reader users rely on it to know what th
 
 msgid "The only activities are colouring or drawing."
 msgstr "The only activities are colouring or drawing."
+
+msgid "The only place"
+msgstr "The only place"
 
 msgid "The only tasks are colouring or drawing inside a story."
 msgstr "The only tasks are colouring or drawing inside a story."
@@ -24631,6 +24674,9 @@ msgstr "These titles become the book's navigation menu. Rename them, change thei
 msgid "These videos aren't on a page yet"
 msgstr "These videos aren't on a page yet"
 
+msgid "These words stay here until the new list is saved. Editing is paused until it finishes."
+msgstr "These words stay here until the new list is saved. Editing is paused until it finishes."
+
 msgid "They absorb water and nutrients from the soil."
 msgstr "They absorb water and nutrients from the soil."
 
@@ -25229,6 +25275,9 @@ msgstr "This voice ID is not in your ElevenLabs account."
 
 msgid "This word is already in the glossary."
 msgstr "This word is already in the glossary."
+
+msgid "This word isn't in the book's text, so there is no page to show."
+msgstr "This word isn't in the book's text, so there is no page to show."
 
 msgid "This word stays in the glossary even when you build it again."
 msgstr "This word stays in the glossary even when you build it again."

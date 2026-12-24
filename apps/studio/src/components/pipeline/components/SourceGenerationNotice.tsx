@@ -1,13 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Trans } from "@lingui/react/macro"
 import { AlertCircle, RefreshCw } from "lucide-react"
-import { api, type RunStagesOptions } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useBookRun } from "@/hooks/use-book-run"
-import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
-import { useHasUnsavedChanges } from "./floating-save"
-import { useStageRunConfirmation } from "./use-stage-run-confirmation"
+import { useSourceGeneration } from "./use-source-generation"
 
 interface NoticeProps {
   bookLabel: string
@@ -27,25 +23,7 @@ export function SourceGenerationNotice({ bookLabel, stage, follow = true, look =
 }
 
 function UpdateNotice({ bookLabel, stage, follow, look }: Required<NoticeProps>) {
-  const queryClient = useQueryClient()
-  const { isRunning, isCancelling, queueRun } = useBookRun()
-  const { apiKey } = useApiKey()
-  const hasProvider = useBookStructuredTextAvailability(bookLabel)
-  const hasUnsavedChanges = useHasUnsavedChanges()
-  const keep = useMutation({
-    mutationFn: () => api.keepSourceGeneration(bookLabel, stage),
-    // Step status carries the warning and the stage's completed state.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["books", bookLabel] }),
-  })
-  const busy = isRunning || isCancelling || hasUnsavedChanges || keep.isPending
-  const confirmation = useStageRunConfirmation({ bookLabel, stage, available: !busy && hasProvider, colorClass: "bg-amber-600 hover:bg-amber-700" })
-  const rerunDisabled = busy || !hasProvider || !!confirmation.disabledReason
-  const queue = (options: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements"> = {}) =>
-    queueRun({ fromStage: stage, toStage: stage, apiKey, viewAfter: follow, ...options })
-  const rerun = () => {
-    if (rerunDisabled) return
-    void confirmation.requestRun(options => queue(options))
-  }
+  const { isPending, error, runKeep, keepDisabled, rerun, rerunDisabled, confirmation, hasProvider, hasUnsavedChanges } = useSourceGeneration(bookLabel, stage, follow)
   const band = look === "band"
   const rerunButton = (
     <Button size="sm"
@@ -57,7 +35,7 @@ function UpdateNotice({ bookLabel, stage, follow, look }: Required<NoticeProps>)
     </Button>
   )
   const keepButton = (
-    <Button size="sm" variant="outline" className={band ? "h-8 text-xs" : undefined} disabled={busy || confirmation.busy} onClick={() => { if (!busy && !confirmation.busy) keep.mutate() }}>
+    <Button size="sm" variant="outline" className={band ? "h-8 text-xs" : undefined} disabled={keepDisabled} onClick={runKeep}>
       <Trans>Keep existing content</Trans>
     </Button>
   )
@@ -83,8 +61,8 @@ function UpdateNotice({ bookLabel, stage, follow, look }: Required<NoticeProps>)
           {hasUnsavedChanges && <p><Trans>Save or discard your changes before re-running.</Trans></p>}
           {!hasProvider && <p><Trans>Configure an AI provider in Settings to re-run this stage.</Trans></p>}
           {confirmation.notice}
-          {keep.isPending && <p><Trans>Applying changes…</Trans></p>}
-          {keep.error && <p className="text-red-700">{keep.error.message}</p>}
+          {isPending && <p><Trans>Applying changes…</Trans></p>}
+          {error && <p className="text-red-700">{error.message}</p>}
         </div>
       </section>
       {confirmation.dialog}

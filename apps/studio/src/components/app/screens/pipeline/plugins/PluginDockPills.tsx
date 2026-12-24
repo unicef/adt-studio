@@ -30,7 +30,7 @@ export function PluginDockPills({
   onStoryboard = false,
 }: PluginDockProps) {
   const featuresMode = useVariant("features") !== "current" && !!bookLabel;
-  const { stageState: liveStageState, isStatusLoading } = useBookRun();
+  const { stageState: liveStageState, isStatusLoading, sourceUpdateStages = [] } = useBookRun();
   // While the status loads, the states remembered for this book: the Storyboard entry does not grow from "set up"
   // to "built" and the badges do not flip from "+" to "✓" on every reload.
   const stageState = withRememberedStates(bookLabel ?? "", liveStageState, isStatusLoading);
@@ -70,7 +70,8 @@ export function PluginDockPills({
   const flow = useContentFlow(bookLabel ?? "");
   const flowCopy = useFlowCopy();
   const toReview = useStagesToReview(bookLabel ?? "");
-  const attention = [...(flow.outOfDate ? ["translate"] : []), ...toReview];
+  // Quizzes, Glossary and Contents made before the last edit: their own screen says it under the page (develop's sidebar marks them too).
+  const attention = [...(flow.outOfDate ? ["translate"] : []), ...toReview, ...sourceUpdateStages.filter((stage) => stage !== "storyboard")];
   const { next, skip } = useNextSuggestion(bookLabel ?? "");
   const notices: Partial<Record<string, string>> = flow.unfinished.length > 0
     ? { translate: flowCopy.waitFor(flow.unfinished), speech: flowCopy.waitFor(flow.unfinished) }

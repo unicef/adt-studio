@@ -644,6 +644,10 @@ msgstr "{0, plural, one {Відключено. У вашому обліково�
 msgid "{0, plural, one {Don't read it aloud} other {Don't read # aloud}}"
 msgstr "{0, plural, one {Не читати вголос} few {Не читати # вголос} many {Не читати # вголос} other {Не читати # вголос}}"
 
+#. placeholder {0}: counts.edited
+msgid "{0, plural, one {Finding words again keeps your edit.} other {Finding words again keeps your # edits.}} Keep as is accepts the list for the book as it is now."
+msgstr "{0, plural, one {Повторний пошук слів збереже вашу зміну.} few {Повторний пошук слів збереже ваші # зміни.} many {Повторний пошук слів збереже ваші # змін.} other {Повторний пошук слів збереже ваші # зміни.}} «Залишити як є» приймає список для книги, якою вона є зараз."
+
 #. placeholder {0}: state.hours
 msgid "{0, plural, one {hour} other {hours}}"
 msgstr "{0, plural, one {година} few {години} many {годин} other {години}}"
@@ -3153,6 +3157,9 @@ msgid "A required credential is missing."
 msgstr "Бракує обов'язкових облікових даних."
 
 msgid "A run is going. You can answer these when it finishes."
+msgstr "Триває запуск. Ви зможете відповісти, коли він завершиться."
+
+msgid "A run is going. You can answer this when it finishes."
 msgstr "Триває запуск. Ви зможете відповісти, коли він завершиться."
 
 msgid "A run is in progress. You can bring pictures back once it finishes."
@@ -9812,6 +9819,15 @@ msgstr "Пошук зображень усередині зображень"
 msgid "Finding text and pictures"
 msgstr "Пошук тексту та зображень"
 
+msgid "Finding words again keeps the words you add, change or hide. Keep as is accepts the list for the book as it is now."
+msgstr "Повторний пошук слів зберігає слова, які ви додаєте, змінюєте чи приховуєте. «Залишити як є» приймає список для книги, якою вона є зараз."
+
+msgid "Finding words again…"
+msgstr "Повторний пошук слів…"
+
+msgid "Finding words…"
+msgstr "Пошук слів…"
+
 msgid "findings"
 msgstr "зауваження"
 
@@ -11394,6 +11410,9 @@ msgstr "У книзі. Клацніть, щоб виключити (L)."
 
 msgid "In the book. Leave it out (L)."
 msgstr "У книзі. Виключити (L)."
+
+msgid "in the picture's description"
+msgstr "в описі зображення"
 
 msgid "In their own area outside the picture."
 msgstr "В окремій ділянці поза зображенням."
@@ -13914,6 +13933,9 @@ msgstr "Назва нового типу"
 msgid "New word timing replaces yours."
 msgstr "Нова синхронізація слів замінить вашу."
 
+msgid "New words show up here as they are found. Editing is paused until it finishes."
+msgstr "Нові слова з'являються тут, щойно їх знайдено. Редагування призупинено до завершення."
+
 msgid "new_type_name"
 msgstr "new_type_name"
 
@@ -13958,6 +13980,9 @@ msgstr "Наступні сторінки"
 
 msgid "Next picture"
 msgstr "Наступне зображення"
+
+msgid "Next place"
+msgstr "Наступне місце"
 
 msgid "Next slide"
 msgstr "Наступний слайд"
@@ -16079,6 +16104,10 @@ msgstr "Або виберіть його в «Шарах» ліворуч."
 msgid "Or share on a new link with the choices above"
 msgstr "Або поділитися за новим посиланням із вибраними вище параметрами"
 
+#. placeholder {0}: sortLabels[sort]
+msgid "Order of the words: {0}"
+msgstr "Порядок слів: {0}"
+
 msgid "Ordering"
 msgstr "Упорядкування"
 
@@ -17520,6 +17549,11 @@ msgstr "Етапи конвеєра"
 msgid "Pixel Art"
 msgstr "Піксель-арт"
 
+#. placeholder {0}: at + 1
+#. placeholder {1}: places.length
+msgid "Place {0} of {1}"
+msgstr "Місце {0} з {1}"
+
 msgid "Place the image beside the text"
 msgstr "Розмістіть зображення поруч із текстом"
 
@@ -17771,6 +17805,9 @@ msgstr "Попередні сторінки"
 
 msgid "Previous picture"
 msgstr "Попереднє зображення"
+
+msgid "Previous place"
+msgstr "Попереднє місце"
 
 msgid "Previous slide"
 msgstr "Попередній слайд"
@@ -23465,6 +23502,9 @@ msgstr "Панель книги суцільна; панель додатків 
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "Книга змінилася після перевірки. Перевірте її історію ще раз і перегляньте версії, яких це стосується, перш ніж підтверджувати відновлення."
 
+msgid "The book changed after these words were found"
+msgstr "Книга змінилася після пошуку цих слів"
+
 msgid "The book changed while preparing the package. Prepare the export again using the current book."
 msgstr "Книга змінилася під час підготовки пакета. Підготуйте експорт знову з поточною версією книги."
 
@@ -23901,6 +23941,9 @@ msgstr "Той, що потрібен кожній книзі: користув�
 
 msgid "The only activities are colouring or drawing."
 msgstr "Єдині завдання — розфарбовування чи малювання."
+
+msgid "The only place"
+msgstr "Єдине місце"
 
 msgid "The only tasks are colouring or drawing inside a story."
 msgstr "Єдині завдання — розфарбовування чи малювання в межах історії."
@@ -24632,6 +24675,9 @@ msgstr "Ці заголовки стають навігаційним меню �
 msgid "These videos aren't on a page yet"
 msgstr "Цих відео ще немає на сторінці"
 
+msgid "These words stay here until the new list is saved. Editing is paused until it finishes."
+msgstr "Ці слова залишаються тут, доки не буде збережено новий список. Редагування призупинено до завершення."
+
 msgid "They absorb water and nutrients from the soil."
 msgstr "Вони поглинають воду й поживні речовини з ґрунту."
 
@@ -25230,6 +25276,9 @@ msgstr "Цього ID голосу немає у вашому обліковом
 
 msgid "This word is already in the glossary."
 msgstr "Це слово вже є в глосарії."
+
+msgid "This word isn't in the book's text, so there is no page to show."
+msgstr "Цього слова немає в тексті книги, тому немає сторінки для показу."
 
 msgid "This word stays in the glossary even when you build it again."
 msgstr "Це слово лишається в глосарії, навіть коли ви будуєте його знову."

@@ -17,10 +17,11 @@ const ALLOWED_CLASSIC_STARTERS: Record<string, string> = {
   useExtractRerun: "queues extract → extract only (develop's resume / retry / replace)",
   SourceGenerationNotice:
     "re-runs only its own stage (toc, quizzes or glossary) through develop's useStageRunConfirmation for that stage — the same consent the gate asks for toc; quizzes and glossary hold no protected work",
+  useSourceGeneration: "the same stage-only re-run behind the line under the page (`StepLine`); develop's useStageRunConfirmation asks first",
   OutputReview: "one output's Keep / Regenerate: a run scoped to that output and its linked sources (captions, translations, audio…), never Sectioning or Contents",
   useReviewActions: "Keep / Update / Replace for a stage's listed outputs, scoped to those outputs; replacing edits asks first",
 }
-const CLASSIC_STARTERS = ["useRunEasyRead", "useExtractRerun","LandingPageShell", "SourceGenerationNotice", "SectioningView", "OutputReview", "ReviewActions", "useReviewActions"]
+const CLASSIC_STARTERS = ["useRunEasyRead", "useExtractRerun","LandingPageShell", "SourceGenerationNotice", "useSourceGeneration", "SectioningView", "OutputReview", "ReviewActions", "useReviewActions"]
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -117,6 +118,9 @@ describe("new pipeline run entry points", () => {
       .filter((file) => /\.start\(\s*\)|\.startReplace\(|follow:\s*true|viewAfter(?:Start)?:\s*true/.test(file.text))
       .map((file) => file.path)
     expect(following).toEqual([])
+    const hooks = files.flatMap((file) => [...file.text.matchAll(/useSourceGeneration\(([^)]*)\)/g)].map(([, args]) => args))
+    expect(hooks.length).toBeGreaterThan(0)
+    expect(hooks.filter((args) => !/, false$/.test(args))).toEqual([])
   })
 
   it("loads no shared component that always follows its run to the classic route", () => {
@@ -126,7 +130,7 @@ describe("new pipeline run entry points", () => {
 
   it("mounts every shared component that can follow its run with follow={false}", () => {
     const names = shared
-      .filter((file) => /viewAfter(?:Start)?:\s*follow\b/.test(file.text))
+      .filter((file) => /viewAfter(?:Start)?:\s*follow\b|useSourceGeneration\([^)]*\bfollow\)/.test(file.text))
       .flatMap((file) => [...file.text.matchAll(/export function ([A-Z]\w*)\([^)]*\bfollow = true/g)].map(([, name]) => name))
     expect(names).toContain("SourceGenerationNotice")
     const following = files.flatMap((file) =>

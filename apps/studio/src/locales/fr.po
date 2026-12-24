@@ -645,6 +645,10 @@ msgstr "{0, plural, one {Déconnecté. # Worker d'un livre partagé est peut-êt
 msgid "{0, plural, one {Don't read it aloud} other {Don't read # aloud}}"
 msgstr "{0, plural, one {Ne pas le lire à haute voix} other {Ne pas lire # à haute voix}}"
 
+#. placeholder {0}: counts.edited
+msgid "{0, plural, one {Finding words again keeps your edit.} other {Finding words again keeps your # edits.}} Keep as is accepts the list for the book as it is now."
+msgstr "{0, plural, one {Chercher les mots à nouveau garde votre modification.} other {Chercher les mots à nouveau garde vos # modifications.}} Garder tel quel accepte la liste pour le livre tel qu'il est maintenant."
+
 #. placeholder {0}: state.hours
 msgid "{0, plural, one {hour} other {hours}}"
 msgstr "{0, plural, one {heure} other {heures}}"
@@ -3154,6 +3158,9 @@ msgid "A required credential is missing."
 msgstr "Un identifiant obligatoire est manquant."
 
 msgid "A run is going. You can answer these when it finishes."
+msgstr "Une exécution est en cours. Vous pourrez répondre quand elle sera terminée."
+
+msgid "A run is going. You can answer this when it finishes."
 msgstr "Une exécution est en cours. Vous pourrez répondre quand elle sera terminée."
 
 msgid "A run is in progress. You can bring pictures back once it finishes."
@@ -9813,6 +9820,15 @@ msgstr "Recherche d’images dans les images"
 msgid "Finding text and pictures"
 msgstr "Recherche du texte et des images"
 
+msgid "Finding words again keeps the words you add, change or hide. Keep as is accepts the list for the book as it is now."
+msgstr "Chercher les mots à nouveau garde les mots que vous ajoutez, modifiez ou masquez. Garder tel quel accepte la liste pour le livre tel qu'il est maintenant."
+
+msgid "Finding words again…"
+msgstr "Nouvelle recherche des mots…"
+
+msgid "Finding words…"
+msgstr "Recherche des mots…"
+
 msgid "findings"
 msgstr "constats"
 
@@ -11395,6 +11411,9 @@ msgstr "Dans le livre. Cliquez pour l'écarter (L)."
 
 msgid "In the book. Leave it out (L)."
 msgstr "Dans le livre. Écartez-la (L)."
+
+msgid "in the picture's description"
+msgstr "dans la description de l'image"
 
 msgid "In their own area outside the picture."
 msgstr "Dans une zone à part, hors de l'image."
@@ -13915,6 +13934,9 @@ msgstr "Nom du nouveau type"
 msgid "New word timing replaces yours."
 msgstr "Une nouvelle synchronisation des mots remplace la vôtre."
 
+msgid "New words show up here as they are found. Editing is paused until it finishes."
+msgstr "Les nouveaux mots apparaissent ici au fur et à mesure. La modification est suspendue jusqu'à la fin."
+
 msgid "new_type_name"
 msgstr "new_type_name"
 
@@ -13959,6 +13981,9 @@ msgstr "Pages suivantes"
 
 msgid "Next picture"
 msgstr "Image suivante"
+
+msgid "Next place"
+msgstr "Endroit suivant"
 
 msgid "Next slide"
 msgstr "Diapositive suivante"
@@ -16080,6 +16105,10 @@ msgstr "Ou choisissez-le dans Calques, à gauche."
 msgid "Or share on a new link with the choices above"
 msgstr "Ou partagez sur un nouveau lien avec les choix ci-dessus"
 
+#. placeholder {0}: sortLabels[sort]
+msgid "Order of the words: {0}"
+msgstr "Ordre des mots : {0}"
+
 msgid "Ordering"
 msgstr "Mise en ordre"
 
@@ -17521,6 +17550,11 @@ msgstr "Étapes du pipeline"
 msgid "Pixel Art"
 msgstr "Pixel Art"
 
+#. placeholder {0}: at + 1
+#. placeholder {1}: places.length
+msgid "Place {0} of {1}"
+msgstr "Endroit {0} sur {1}"
+
 msgid "Place the image beside the text"
 msgstr "Placer l'image à côté du texte"
 
@@ -17772,6 +17806,9 @@ msgstr "Pages précédentes"
 
 msgid "Previous picture"
 msgstr "Image précédente"
+
+msgid "Previous place"
+msgstr "Endroit précédent"
 
 msgid "Previous slide"
 msgstr "Diapositive précédente"
@@ -23466,6 +23503,9 @@ msgstr "La barre du livre est pleine ; la barre des extras est plus claire, tran
 msgid "The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery."
 msgstr "Le livre a changé depuis l’inspection. Inspectez à nouveau son historique et examinez les versions concernées avant de confirmer la récupération."
 
+msgid "The book changed after these words were found"
+msgstr "Le livre a changé après la recherche de ces mots"
+
 msgid "The book changed while preparing the package. Prepare the export again using the current book."
 msgstr "Le livre a changé pendant la préparation du paquet. Préparez à nouveau l’export à partir du livre actuel."
 
@@ -23902,6 +23942,9 @@ msgstr "Celle dont chaque livre a besoin : les utilisateurs de lecteurs d'écran
 
 msgid "The only activities are colouring or drawing."
 msgstr "Les seules activités sont du coloriage ou du dessin."
+
+msgid "The only place"
+msgstr "Le seul endroit"
 
 msgid "The only tasks are colouring or drawing inside a story."
 msgstr "Les seules tâches sont du coloriage ou du dessin dans une histoire."
@@ -24633,6 +24676,9 @@ msgstr "Ces titres deviennent le menu de navigation du livre. Renommez-les, chan
 msgid "These videos aren't on a page yet"
 msgstr "Ces vidéos ne sont pas encore sur une page"
 
+msgid "These words stay here until the new list is saved. Editing is paused until it finishes."
+msgstr "Ces mots restent ici jusqu'à l'enregistrement de la nouvelle liste. La modification est suspendue jusqu'à la fin."
+
 msgid "They absorb water and nutrients from the soil."
 msgstr "Elles absorbent l'eau et les nutriments du sol."
 
@@ -25231,6 +25277,9 @@ msgstr "Cet identifiant de voix ne figure pas dans votre compte ElevenLabs."
 
 msgid "This word is already in the glossary."
 msgstr "Ce mot est déjà dans le glossaire."
+
+msgid "This word isn't in the book's text, so there is no page to show."
+msgstr "Ce mot n'est pas dans le texte du livre, il n'y a donc pas de page à montrer."
 
 msgid "This word stays in the glossary even when you build it again."
 msgstr "Ce mot reste dans le glossaire même quand vous le reconstruisez."
