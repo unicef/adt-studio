@@ -4,7 +4,7 @@ import { canonicalJson } from "@adt/types/fingerprint"
 import { SectioningSafetyError } from "./sectioning-errors.js"
 
 const definition = "storyboard-context-closure-v1" as const
-const refuse = () => new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Review the current section before replacing it.")
+const refuse = () => new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Review the current Storyboard inputs before retrying.")
 
 /** Bind the original protected state and exact validated instruction/scope to
  * the evidence produced by the real async prompt evaluator. The evidence

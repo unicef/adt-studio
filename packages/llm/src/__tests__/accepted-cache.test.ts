@@ -109,3 +109,44 @@ it("rejects invalid durable writes and invalid cache keys before touching files"
   expect(() => run.cache.read("../escape")).toThrow("Invalid LLM cache key")
   expect(fs.readdirSync(cacheDir)).toEqual([])
 })
+
+
+it("fresh v2 writes retain legacy supersession and truthful pending disposition", () => {
+  const legacy = "b".repeat(64)
+  writeCache(cacheDir, key, { old: "v2" })
+  writeCache(cacheDir, legacy, { old: "legacy" })
+  const run = session("fresh")
+  expect(run.cache.read(key)).toBeNull()
+  expect(run.cache.read(legacy)).toBeNull()
+  expect(run.cache.disposition(key)).toBe("staged-invalidation")
+  run.cache.write(key, { fresh: true })
+  expect(run.cache.read(key)).toBeNull() // Fresh never consumes its pending result.
+  expect(run.cache.disposition(key)).toBe("staged-write")
+  const writes = run.snapshot().map(value => AcceptedLLMCacheWrite.parse(value))
+  expect(writes).toEqual([
+    { key, expected: null, entry: { version: 1, operationId: run.cache.operationId, state: "accepted", value: { fresh: true } } },
+    { key: legacy, expected: null, entry: { version: 1, operationId: run.cache.operationId, state: "superseded" } },
+  ])
+  expect(readCache(cacheDir, key)).toEqual({ old: "v2" })
+  expect(readCache(cacheDir, legacy)).toEqual({ old: "legacy" })
+})
+
+it("valid imports cannot revive malformed existing authority", () => {
+  const incoming = AcceptedLLMCacheEntry.parse(entry({ valid: true }))
+  expect(reconcileImportedAcceptedCache(undefined, incoming, operationId)).toEqual(incoming)
+  expect(reconcileImportedAcceptedCache({ malformed: true }, incoming, operationId))
+    .toEqual({ version: 1, operationId, state: "superseded" })
+})
+
+it("discard clears both accepted and invalidated pending candidates", () => {
+  const legacy = "b".repeat(64)
+  const run = session("fresh")
+  run.cache.read(key)
+  run.cache.read(legacy)
+  run.cache.write(key, { fresh: true })
+  expect(run.snapshot().map(write => write.entry.state)).toEqual(["accepted", "superseded"])
+  run.discard()
+  expect(run.snapshot()).toEqual([])
+  expect(durable.size).toBe(0)
+  expect(fs.readdirSync(cacheDir)).toEqual([])
+})

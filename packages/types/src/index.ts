@@ -952,4 +952,6 @@ export * from "./review-descriptor.js"
 
 export * from "./review-reuse-capability.js"
 
+export { StoryboardImageWitness } from "./storyboard-image-witness.js"
 export * from "./accepted-llm-cache.js"
+export * from "./storyboard-generation.js"
