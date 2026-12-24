@@ -4,10 +4,11 @@ import path from "node:path"
 import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, readSectioningLifecycle, writeSectioningLifecycle } from "@adt/storage"
-import { extractPDF, getRenderSectioning } from "@adt/pipeline"
+import { extractPDF, getRenderSectioning, readStoryboardProtection } from "@adt/pipeline"
 import { createPageRoutes } from "../routes/pages.js"
 import { createStageRoutes } from "../routes/stages.js"
 import { errorHandler } from "../middleware/error-handler.js"
+import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { createStageRunner } from "./stage-runner.js"
 import { createBookEventBus } from "./book-event-bus.js"
 import { createTaskService } from "./task-service.js"
@@ -68,11 +69,20 @@ it.each([false, true])("publishes an actual targeted fixed page through HTTP (ba
   const after = history()
   expect(after[1]).toEqual(before[1])
   expect(after[0]["page-sectioning"]).toEqual(before[0]["page-sectioning"])
-  for (const node of ["fixed-layout-sectioning", "web-rendering"]) {
-    expect(after[0][node]).toEqual([before[0][node][0], { ...before[0][node][0], version: 2 }])
-  }
+  expect(after[0]["fixed-layout-sectioning"]).toEqual([before[0]["fixed-layout-sectioning"][0], { ...before[0]["fixed-layout-sectioning"][0], version: 2 }])
+  expect(after[0]["web-rendering"][0]).toEqual(before[0]["web-rendering"][0])
+  expect(after[0]["web-rendering"][0].data).toMatchObject({ source: "ai", renderTreeVersion: 1 })
+  const next = after[0]["web-rendering"][1]
+  expect(next).toEqual({ version: 2, data: { sections: (before[0]["web-rendering"][0].data as { sections: unknown[] }).sections } })
+  expect(next.data).not.toHaveProperty("source")
+  expect(next.data).not.toHaveProperty("renderTreeVersion")
   const s = store()
-  try { expect(getRenderSectioning(s, "pg001")?.sections[0].sectionType).toBe("fixed-layout-page") }
+  try {
+    expect(getRenderSectioning(s, "pg001")?.sections[0].sectionType).toBe("fixed-layout-page")
+    expect(s.getSelectedNodeVersion("fixed-layout-sectioning", "pg001")).toBe(2)
+    const snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(path.join(repository, "prompts"), configPath, root, label))
+    expect(snapshot.pages.find(page => page.pageId === "pg001")?.classification).toBe("unknown")
+  }
   finally { s.close() }
   expect(transport).not.toHaveBeenCalled()
 })
@@ -83,7 +93,9 @@ it("runs fixed Storyboard through HTTP without requiring the unused LLM or visua
   const decisions = createPageErrorDecisions(bus)
   const service = createStageService(createStageRunner(), bus, decisions)
   let terminal: string | undefined
+  const published: string[] = []
   bus.addListener(label, event => {
+    if (event.type === "progress" && event.data.type === "step-progress" && event.data.publishedPageId) published.push(event.data.publishedPageId)
     if (event.type === "stage-run-complete" || event.type === "stage-run-cancelled") terminal = event.type
     if (event.type === "stage-run-error") terminal = event.error
   })
@@ -93,7 +105,8 @@ it("runs fixed Storyboard through HTTP without requiring the unused LLM or visua
   expect((await send("storyboard")).status).toBe(200)
   await vi.waitFor(() => expect(terminal, JSON.stringify(service.getStatus(label))).toBeDefined(), { timeout: 10_000 })
   expect(terminal).toBe("stage-run-complete")
-  expect(history()[0]["web-rendering"]).toHaveLength(2)
+  expect(published).toEqual(["pg001", "pg002"])
+  expect(history()[0]["web-rendering"]).toHaveLength(1)
   expect(transport).not.toHaveBeenCalled()
 })
 
