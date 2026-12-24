@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { Storage } from "@adt/storage"
-import { AppConfig, DEFAULT_TYPOGRAPHY, type StoryboardRenderRequest } from "@adt/types"
+import { AppConfig, DEFAULT_TYPOGRAPHY, PageSectioningOutput, type StoryboardRenderRequest } from "@adt/types"
 import { readStoryboardRenderPageInput } from "../storyboard-render-input.js"
 import { renderPage, buildRenderStrategyResolver, type RenderSectionInput, type RenderConfig } from "../web-rendering.js"
 import type { LLMModel } from "@adt/llm"
@@ -19,6 +19,10 @@ async function sectionInputs(input: Parameters<typeof renderPage>[0]) {
 
 const config = AppConfig.parse({ structure_types: {}, role_types: {}, editing_language: "ar" })
 const shared = { typography: DEFAULT_TYPOGRAPHY, bookFonts: [], pageDirection: "rtl" as const }
+function thrown(run: () => unknown): unknown {
+  try { run() } catch (error) { return error }
+  throw new Error("Expected the operation to throw")
+}
 const request: Pick<StoryboardRenderRequest, "pageId" | "origin" | "sectionIds"> = {
   pageId: "p1", origin: { kind: "stage", scope: "page" }, sectionIds: [],
 }
@@ -28,6 +32,7 @@ function fixture() {
     nodes: [{ nodeId: `${id}_text`, role: "text", text: "Words", isPruned: false }, { nodeId: "external", role: "image", isPruned: false }],
   })
   const tree = { reasoning: "fixture", sections: [section("first"), section("second")] }
+  PageSectioningOutput.parse(tree)
   const rows = new Map<string, unknown>([["page-sectioning", tree]])
   const image = vi.fn((id: string) => `image-${id}`)
   const pageImage = vi.fn((id: string) => `page-${id}`)
@@ -101,4 +106,84 @@ it("preserves a null classification row as an empty classified image list", () =
   rows.set("image-filtering", null)
   expect([...readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "stage" }).images.keys()]).toEqual(["external"])
   expect(() => readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "cli" })).toThrow("Required page inputs")
+})
+
+
+it.each([[], ["outside"], ["first", "first"]].map(sectionIds => ({ sectionIds })))("refuses invalid section IDs $sectionIds before reading any images", ({ sectionIds }) => {
+  const { storage, image, pageImage } = fixture()
+  const invalid = { ...request, origin: { kind: "section-rerender" as const, scope: "section" as const }, sectionIds }
+  expect(() => readStoryboardRenderPageInput(storage, "book", invalid, { shared, mode: "targeted" })).toThrow("STORYBOARD_INPUT_CHANGED")
+  expect(image).not.toHaveBeenCalled()
+  expect(pageImage).not.toHaveBeenCalled()
+})
+
+it("uses listed dimensions and only falls back for external references", () => {
+  const { storage } = fixture()
+  const dimensions = vi.spyOn(storage, "getImageDimensions")
+  const input = readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "stage" })
+  expect(input.images.get("kept")).toEqual({ base64: "image-kept", width: 11, height: 12 })
+  expect(input.images.get("filtered")).toEqual({ base64: "image-filtered", width: 21, height: 22 })
+  expect(dimensions.mock.calls).toEqual([["external"]])
+})
+
+it("preserves private missing-image cause and exact cancellation after a referenced-image exception", () => {
+  const { storage, image, pageImage } = fixture()
+  const cause = new Error("private physical path")
+  image.mockImplementation(id => { if (id === "external") throw cause; return id })
+  let failure: unknown
+  try { readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "targeted" }) } catch (error) { failure = error }
+  expect(failure).toMatchObject({ code: "STORYBOARD_PAGE_INPUT_MISSING", cause })
+  expect((failure as Error & { cause: unknown }).cause).toBe(cause)
+  expect(Object.keys(failure as object)).not.toContain("cause")
+  expect(JSON.stringify(failure)).not.toContain("private physical path")
+  expect((failure as Error).message).not.toContain("private physical path")
+  const controller = new AbortController(), reason = new Error("during missing referenced bytes")
+  image.mockImplementation(id => { if (id === "external") { controller.abort(reason); throw cause }; return id })
+  expect(thrown(() => readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "stage", signal: controller.signal }))).toBe(reason)
+  expect(pageImage).not.toHaveBeenCalled()
+})
+
+it("checks cancellation between individual image acquisitions", () => {
+  const { storage, image, pageImage } = fixture()
+  const controller = new AbortController(), reason = new Error("first image cancelled")
+  image.mockImplementation(id => { controller.abort(reason); return id })
+  expect(thrown(() => readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "stage", signal: controller.signal }))).toBe(reason)
+  expect(image.mock.calls).toEqual([["kept"]])
+  expect(pageImage).not.toHaveBeenCalled()
+})
+
+
+it.each(["absent", "null", "invalid", "syntax", "other"])("validates sectioning %s before images without normalizing unrelated storage errors", kind => {
+  const { storage, rows, image, pageImage } = fixture()
+  const other = new Error("unrelated storage failure")
+  if (kind === "absent") rows.delete("page-sectioning")
+  if (kind === "null") rows.set("page-sectioning", null)
+  if (kind === "invalid") rows.set("page-sectioning", { reasoning: "bad", sections: "invalid" })
+  if (kind === "syntax" || kind === "other") vi.spyOn(storage, "getLatestNodeData").mockImplementation(() => { throw kind === "syntax" ? new SyntaxError("bad JSON") : other })
+  if (kind === "other") expect(thrown(() => readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "stage" }))).toBe(other)
+  else expect(() => readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "stage" })).toThrow("STORYBOARD_PAGE_INPUT_MISSING")
+  expect(image).not.toHaveBeenCalled()
+  expect(pageImage).not.toHaveBeenCalled()
+})
+
+it.each(["absent", "null", "invalid", "syntax"])("requires valid CLI classification for %s while targeted ignores it", kind => {
+  const { storage, rows } = fixture()
+  if (kind === "null") rows.set("image-filtering", null)
+  if (kind === "invalid") rows.set("image-filtering", { images: "invalid" })
+  if (kind === "syntax") {
+    const read = storage.getLatestNodeData
+    vi.spyOn(storage, "getLatestNodeData").mockImplementation((...args) => {
+      if (args[0] === "image-filtering") throw new SyntaxError("classification JSON")
+      return read(...args)
+    })
+  }
+  expect(() => readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "cli" })).toThrow("STORYBOARD_PAGE_INPUT_MISSING")
+  expect([...readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "targeted" }).images.keys()]).toEqual(["kept", "filtered", "external"])
+})
+
+it("does not turn malformed stage classification into fallback image inventory", () => {
+  const { storage, rows, image } = fixture()
+  rows.set("image-filtering", { images: "invalid" })
+  expect(() => readStoryboardRenderPageInput(storage, "book", request, { shared, mode: "stage" })).toThrow(TypeError)
+  expect(image).not.toHaveBeenCalled()
 })
