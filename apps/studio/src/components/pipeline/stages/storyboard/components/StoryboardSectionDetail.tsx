@@ -1304,16 +1304,23 @@ export function StoryboardSectionDetail({
 
   const handleMergeSection = async (direction: "next" | "prev") => {
     if (restoringRef.current || merging || dirty || renderingDirty || saving || storyboardRunning) return
+    const beforePreparation = mergeExecution.current
+    const { sectioning: sourceDraft, rendering: renderingDraft } = latestDraftRef.current
+    const inspectorDraft = pendingHtmlRef.current
+    const ownsPreparation = () => latestDraftRef.current.scope === draftScope
+      && mergeExecution.current === beforePreparation
+      && latestDraftRef.current.sectioning === sourceDraft
+      && latestDraftRef.current.rendering === renderingDraft
+      && pendingHtmlRef.current === inspectorDraft
     try {
-      const beforePreparation = mergeExecution.current
       const prepared = await prepareMerge(pageId, sectionIndex, direction, false, page)
-      if (latestDraftRef.current.scope !== draftScope || mergeExecution.current !== beforePreparation) return
+      if (!ownsPreparation()) return
       const neighbor = sectioningData?.sections[sectionIndex + (direction === "next" ? 1 : -1)]
       const custom = [section?.sectionType, neighbor?.sectionType].some(type => type?.startsWith("activity_custom"))
       const supported = prepared.targetLayout !== "fixed" && !isFixedLayout && !custom
       setConfirmMerge({
         scope: draftScope,
-        action: () => executeMergeSection(direction, prepared.consent, supported),
+        action: async () => { if (ownsPreparation()) await executeMergeSection(direction, prepared.consent, supported) },
         label: direction === "prev" ? t`merge with previous` : t`merge with next`,
         warning: prepared.disclosure,
         consequence: prepared.consent.pages[0].classification === "merge-invalidated"
@@ -1322,25 +1329,32 @@ export function StoryboardSectionDetail({
           : custom ? renderedSection?.html ? t`Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history.` : t`Section Re-render is unavailable for this content. Review saved versions in version history.`
           : hasStructuredTextProvider ? t`The combined section will be re-rendered.` : t`The sections will be combined but not re-rendered. Once an AI provider is set up, use Re-render on the combined section.`,
       })
-    } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setAiError(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
+    } catch (error) { if (ownsPreparation() && !(error instanceof DOMException && error.name === "AbortError")) setAiError(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
   }
 
   const handleMergeCrossPage = async (direction: "next" | "prev") => {
     if (restoringRef.current || merging || dirty || renderingDirty || saving || storyboardRunning) return
+    const beforePreparation = mergeExecution.current
+    const { sectioning: sourceDraft, rendering: renderingDraft } = latestDraftRef.current
+    const inspectorDraft = pendingHtmlRef.current
+    const ownsPreparation = () => latestDraftRef.current.scope === draftScope
+      && mergeExecution.current === beforePreparation
+      && latestDraftRef.current.sectioning === sourceDraft
+      && latestDraftRef.current.rendering === renderingDraft
+      && pendingHtmlRef.current === inspectorDraft
     try {
-      const beforePreparation = mergeExecution.current
       const prepared = await prepareMerge(pageId, sectionIndex, direction, true, page)
-      if (latestDraftRef.current.scope !== draftScope || mergeExecution.current !== beforePreparation) return
+      if (!ownsPreparation()) return
       setConfirmMerge({
         scope: draftScope,
-        action: () => executeMergeCrossPage(direction, prepared.consent, prepared.targetBaseVersion),
+        action: async () => { if (ownsPreparation()) await executeMergeCrossPage(direction, prepared.consent, prepared.targetBaseVersion) },
         label: direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page`,
         warning: prepared.disclosure,
         consequence: hasStructuredTextProvider
           ? t`Both pages lose their rendering and will be re-rendered automatically.`
           : t`Both pages will be emptied. Run Storyboard to render them again. Previous versions stay in history.`,
       })
-    } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setAiError(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
+    } catch (error) { if (ownsPreparation() && !(error instanceof DOMException && error.name === "AbortError")) setAiError(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
   }
 
   // Delete current section

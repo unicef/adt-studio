@@ -1208,7 +1208,7 @@ it.each([false, true])("retains the saved-merge acknowledgement after its own pr
   } finally { cleanup(); client.clear() }
 })
 
-it("does not reopen stale merge preparation after a newer merge has begun", async () => {
+it.each(["succeeds", "fails"])("does not reopen or report obsolete merge preparation that %s after a newer merge has begun", async outcome => {
   state.realQuery = true
   const page = fixture()
   page.sectioningTree!.sections.push({ ...page.sectioningTree!.sections[0], sectionId: "pg001_sec002" })
@@ -1218,21 +1218,22 @@ it("does not reopen stale merge preparation after a newer merge has begun", asyn
   state.protection.mockResolvedValueOnce(status)
   const continuation = { pageId: "pg001", origin: { kind: "merge-render", scope: "section" }, sectionIds: ["pg001_sec001"], consent: { action: "merge-render", inputReceipt: "e".repeat(64), operationId: "00000000-0000-4000-8000-000000000001", pages: [{ ...protection, sourceVersion: 2, renderingVersion: 2, sectionIds: ["pg001_sec001"] }], sectionIds: ["pg001_sec001"] } }
   state.merge.mockResolvedValue({ mergedSectionIndex: 0, sectioningVersion: 2, renderingVersion: 2, continuations: [continuation] })
-  let releasePreview!: (value: typeof status) => void, accept!: (value: { taskId: string }) => void
+  let rejectPreview!: (error: Error) => void, releasePreview!: (value: typeof status) => void, accept!: (value: { taskId: string }) => void
   state.generate.mockReturnValue(new Promise(resolve => { accept = resolve }))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   try {
     render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
     await act(async () => { await state.panel.onMergeSection("next") })
-    state.protection.mockReturnValueOnce(new Promise(resolve => { releasePreview = resolve }))
+    state.protection.mockReturnValueOnce(new Promise((resolve, reject) => { releasePreview = resolve; rejectPreview = reject }))
     let stale!: Promise<void>
     act(() => { stale = state.panel.onMergeSection("next") as unknown as Promise<void> })
     await waitFor(() => expect(state.protection).toHaveBeenCalledTimes(2))
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
     await waitFor(() => expect(state.generate).toHaveBeenCalledTimes(1))
-    await act(async () => { releasePreview(status); await stale })
+    await act(async () => { if (outcome === "succeeds") releasePreview(status); else rejectPreview(new Error("Obsolete merge preparation failed")); await stale })
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull()
     expect(state.merge).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText("Obsolete merge preparation failed")).toBeNull()
     await act(async () => accept({ taskId: "accepted" }))
   } finally { cleanup(); client.clear() }
 })
@@ -1260,5 +1261,78 @@ it.each(["accepted", "refused"])("keeps newer typed instructions when an older s
     expect(state.generate.mock.calls[0][5].origin.userInstruction).toBe("Old instruction")
     expect(state.generate).toHaveBeenCalledTimes(1)
     expect(screen.queryByText("Older refusal")).toBeNull()
+  } finally { cleanup(); client.clear() }
+})
+
+it.each([[false, "source"], [false, "inspector"], [true, "source"], [true, "inspector"]] as const)("does not confirm an obsolete merge after a successor local draft; cross-page=%s, draft=%s", async (crossPage, draftKind) => {
+  state.realQuery = true
+  const page = fixture()
+  page.sectioningTree!.sections.push({ ...page.sectioningTree!.sections[0], sectionId: "pg001_sec002" })
+  page.rendering!.sections[1].sectionType = "text"
+  const neighbor = fixture(); neighbor.pageId = "pg002"; neighbor.pageNumber = 2
+  neighbor.sectioningTree!.sections = [{ ...neighbor.sectioningTree!.sections[0], sectionId: "pg002_sec001", pageNumber: 2 }]
+  neighbor.rendering!.sections = [{ ...neighbor.rendering!.sections[0], sectionId: "pg002_sec001", html: '<section data-section-id="pg002_sec001"><p>Neighbor</p></section>' }]
+  const protectedPage = { pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001", "pg001_sec002"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  const status = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [protectedPage, { ...protectedPage, pageId: "pg002", pageNumber: 2, sectionIds: ["pg002_sec001"] }], workCount: 0 } }
+  let release!: (value: unknown) => void
+  if (crossPage) { state.protection.mockResolvedValue(status); state.page.mockReturnValue(new Promise(resolve => { release = resolve })) }
+  else state.protection.mockReturnValue(new Promise(resolve => { release = resolve }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} hasNextPage /><LeaveProbe /></FloatingSaveProvider></QueryClientProvider>)
+    let pending!: Promise<void>
+    act(() => { pending = (crossPage ? state.panel.onMergeCrossPage!("next") : state.panel.onMergeSection("next")) as unknown as Promise<void> })
+    await waitFor(() => expect(crossPage ? state.page : state.protection).toHaveBeenCalledTimes(1))
+    act(() => {
+      if (draftKind === "source") state.panel.onSectionChange({ ...state.panel.section, nodes: state.panel.section.nodes.map(node => node.nodeId === "keep" ? { ...node, text: "Successor source draft" } : node) })
+      else state.style.onClassesChange("keep", ["text-red-600"])
+    })
+    expect(leaveAction.canSave).toBe(true)
+    await act(async () => { release(crossPage ? neighbor : status); await pending })
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull()
+    expect(state.merge).not.toHaveBeenCalled(); expect(state.mergeCross).not.toHaveBeenCalled()
+    expect(leaveAction.canSave).toBe(true)
+  } finally { cleanup(); client.clear() }
+})
+
+it.each([false, true])("still reports a current merge protection failure; cross-page=%s", async crossPage => {
+  state.realQuery = true
+  state.protection.mockRejectedValue(new Error("Current merge protection failed"))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={fixture()} hasNextPage /></FloatingSaveProvider></QueryClientProvider>)
+    await act(async () => { await (crossPage ? state.panel.onMergeCrossPage!("next") : state.panel.onMergeSection("next")) })
+    expect(await screen.findByText("Current merge protection failed")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull()
+    expect(state.merge).not.toHaveBeenCalled(); expect(state.mergeCross).not.toHaveBeenCalled()
+  } finally { cleanup(); client.clear() }
+})
+
+it("does not report an obsolete cross-page preparation failure over a newer merge mutation", async () => {
+  state.realQuery = true
+  const page = fixture()
+  const neighbor = { ...fixture(), pageId: "pg002", pageNumber: 2, sectioningTree: { ...page.sectioningTree!, sections: [{ ...page.sectioningTree!.sections[0], sectionId: "pg002_sec001" }] }, rendering: { sections: [{ ...page.rendering!.sections[0], sectionId: "pg002_sec001" }] } }
+  state.page.mockResolvedValue(neighbor)
+  const pages = [page, neighbor].map(p => ({ pageId: p.pageId, pageNumber: p.pageNumber, exists: true, classification: "manual" as const, sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: p.sectioningTree!.sections.map(s => s.sectionId), receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }))
+  state.protection.mockResolvedValueOnce({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages, workCount: 0 } })
+  let rejectPreview!: (error: Error) => void, finishMerge!: (value: unknown) => void
+  const continuations = pages.map(p => ({ pageId: p.pageId, origin: { kind: "merge-render", scope: "page" }, sectionIds: [], consent: { action: "merge-render", inputReceipt: "e".repeat(64), operationId: "00000000-0000-4000-8000-000000000001", pages: [{ ...p, sourceVersion: 2, renderingVersion: 2 }], sectionIds: [] } }))
+  state.mergeCross.mockReturnValue(new Promise(resolve => { finishMerge = resolve }))
+  state.generateBatch.mockResolvedValue({ taskId: "merged" })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} hasNextPage /></FloatingSaveProvider></QueryClientProvider>)
+    await act(async () => { await state.panel.onMergeCrossPage!("next") })
+    state.protection.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectPreview = reject }))
+    let stale!: Promise<void>
+    act(() => { stale = state.panel.onMergeCrossPage!("next") as unknown as Promise<void> })
+    await waitFor(() => expect(state.protection).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(state.mergeCross).toHaveBeenCalledTimes(1))
+    await act(async () => { rejectPreview(new Error("Obsolete cross-page preparation failed")); await stale })
+    expect(screen.queryByText("Obsolete cross-page preparation failed")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull()
+    await act(async () => finishMerge({ sourcePageId: "pg001", targetPageId: "pg002", continuations }))
+    await waitFor(() => expect(state.generateBatch).toHaveBeenCalledTimes(1))
   } finally { cleanup(); client.clear() }
 })
