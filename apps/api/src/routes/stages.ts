@@ -575,7 +575,7 @@ export function createStageRoutes(
 
       const savedSkips = storage ? readSkippedPageIds(storage) : []
       const allSkippedPages = [...new Set([...savedSkips, ...decisions.getSkippedPages(label)])]
-      const retrying = new Set(active?.status === "running" && runIncludesStoryboard(active) ? active.restorePageIds ?? savedSkips : [])
+      const retrying = new Set(active?.status === "running" && runIncludesStoryboard(active) ? active.storyboardPageIds ?? [] : [])
       const skippedPages = allSkippedPages.filter((pageId) => !retrying.has(pageId) || decisions.isPageSkipped(label, pageId))
       let coverage: ReturnType<typeof storyboardCoverage> | undefined
       let packagedComplete = false

@@ -54,4 +54,6 @@ it.each([false, true].flatMap(source => [false, true].map(map => ({ source, map 
   // Live discovers map candidates implicitly; held declares the map explicitly.
   expect(live.includes("173px")).toBe(map)
   expect(captured.includes("173px")).toBe(map)
+  releasePreparedReviewResources(held)
+  await expect(buildScreenshotHtml({ ...options, screenshotResources: held.resources })).rejects.toMatchObject({ code: "SCREENSHOT_RESOURCES_NOT_FROZEN" })
 })

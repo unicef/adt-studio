@@ -20,13 +20,18 @@ import type { StructuredTextRequest, LLMModel } from "@adt/llm"
 const provider = vi.hoisted(() => ({
   calls: [] as Array<{ modelId: string; sent: string }>,
   screenshots: [] as string[],
-  models: [] as Array<{ model: LLMModel; guarded: boolean }>,
+  stagedWrites: [] as Array<{ node: string; pageId: string }>,
+  revocations: 0,
+  completions: 0,
+  closeFailure: undefined as Error | undefined,
+  models: [] as Array<{ model: LLMModel; token: number }>,
+  usedModelTokens: new Set<number>(),
   /** Runs when a request reaches the provider, before it answers. */
   onCall: (_call: number): void | Promise<void> => {},
 }))
 vi.mock("@adt/llm", async (original) => {
   const real = await original<typeof import("@adt/llm")>()
-  const registryFor = (modelId: string) => real.createProviderRegistry().register({
+  const registryFor = (modelId: string, token: number) => real.createProviderRegistry().register({
       manifest: { id: "ollama", displayName: "review", modalities: ["structured-text"], credentialFields: [], defaultModels: { "structured-text": "render" }, capabilities: { "structured-text": { strategies: ["native-schema"], recursiveSchemas: true, imageInput: true, temperature: false } } },
       credentialSchema: z.object({}),
       cacheFingerprint: () => ({ adapterVersion: "1", configurableOrigin: true }),
@@ -37,6 +42,7 @@ vi.mock("@adt/llm", async (original) => {
             : Array.isArray(content) ? content.map(part => (part as { type: string; text?: string }).type === "text" ? (part as { text: string }).text : "").join("") : ""
           const sent = [request.system ?? "", ...request.messages.map(message => text(message.content))].join("\n")
           checkLifecycle("provider")
+          provider.usedModelTokens.add(token)
           provider.calls.push({ modelId, sent })
           await provider.onCall(provider.calls.length)
           return { object: answer(sent) as T, usage: { inputTokens: 1, outputTokens: 1 } }
@@ -44,13 +50,14 @@ vi.mock("@adt/llm", async (original) => {
       }),
     }).freeze()
   return { ...real,
-    createLLMModel: (options: Parameters<typeof real.createLLMModel>[0]) => { const model = real.createLLMModel({ ...options, registry: registryFor(options.modelId) }); provider.models.push({ model, guarded: options.assertActive !== undefined }); return model },
+    createLLMModel: (options: Parameters<typeof real.createLLMModel>[0]) => { const token = provider.models.length; const model = real.createLLMModel({ ...options, registry: registryFor(options.modelId, token) }); provider.models.push({ model, token }); return model },
 
   }
 })
 vi.mock("@adt/pipeline", async (original) => {
   const real = await original<typeof import("@adt/pipeline")>()
   return { ...real,
+    prepareStoryboardReviewResources: async (...args: Parameters<typeof real.prepareStoryboardReviewResources>) => { const prepared = await real.prepareStoryboardReviewResources(...args); onReviewPrepared(prepared); return prepared },
     ensureBookGoogleFontsCached: async (...args: Parameters<typeof real.ensureBookGoogleFontsCached>) => {
       checkLifecycle("font-preparation")
       onFontPreparation(args[2]?.signal)
@@ -59,15 +66,24 @@ vi.mock("@adt/pipeline", async (original) => {
     },
     prepareAndAdmitStoryboardOperation: async (...args: Parameters<typeof real.prepareAndAdmitStoryboardOperation>) => {
       const operation = await real.prepareAndAdmitStoryboardOperation(...args)
-      onOperationPrepared()
+      const put = operation.publication.storage.putNodeData
+      operation.publication.storage.putNodeData = (...args) => { provider.stagedWrites.push({ node: args[0], pageId: args[1] }); return put(...args) }
+      const begin = operation.beginPageAttempt
+      operation.beginPageAttempt = (...args) => {
+        const attempt = begin(...args), complete = attempt.complete, revoke = attempt.revoke
+        attempt.complete = () => { complete(); provider.completions++ }
+        attempt.revoke = () => { revoke(); provider.revocations++ }
+        return attempt
+      }
+      onOperationPrepared(operation)
       const dispose = operation.dispose
       operation.dispose = () => { dispose(); onOperationDisposed() }
       return operation
     },
-    createScreenshotRenderer: async () => ({ screenshot: async (html: string) => { provider.screenshots.push(html); return "c2NyZWVuc2hvdA==" }, close: async () => {} }),
+    createScreenshotRenderer: async () => ({ screenshot: async (html: string) => { provider.screenshots.push(html); return "c2NyZWVuc2hvdA==" }, close: async () => { if (provider.closeFailure) throw provider.closeFailure } }),
   }
 })
-import { readStoryboardProtection, createReviewApplicationContext, type ReviewApplicationContext } from "@adt/pipeline"
+import { readStoryboardProtection, createReviewApplicationContext, releasePreparedReviewResources, type PreparedReviewResources, type ReviewApplicationContext } from "@adt/pipeline"
 import { createStageRunner } from "./stage-runner.js"
 import { storyboardInputSources } from "./storyboard-input-sources.js"
 
@@ -90,8 +106,9 @@ const sqlite = storageRequire("node-sqlite3-wasm") as { Database: { prototype: {
   exec(sql: string): unknown; close(): void; readonly inTransaction: boolean
 } } }
 const activeTransactions = new Set<object>()
+let onReviewPrepared = (_prepared: PreparedReviewResources) => {}
 let onFontPreparation = (_signal?: AbortSignal) => {}
-let onOperationPrepared = () => {}
+let onOperationPrepared = (_operation: Awaited<ReturnType<typeof import("@adt/pipeline").prepareAndAdmitStoryboardOperation>>) => {}
 let onOperationDisposed = () => {}
 const phases: Array<{ phase: string; lease: boolean }> = []
 function checkLifecycle(phase: string) {
@@ -162,6 +179,7 @@ beforeEach(async () => {
   writeSectioningLifecycle(path.join(root, label), "page", true)
   activeTransactions.clear()
   phases.length = 0
+  onReviewPrepared = () => {}
   onFontPreparation = () => {}
   onOperationPrepared = () => {}
   onOperationDisposed = () => {}
@@ -176,6 +194,11 @@ beforeEach(async () => {
   vi.spyOn(sqlite.Database.prototype, "close").mockImplementation(function (this: object) {
     try { return close.call(this) } finally { activeTransactions.delete(this) }
   })
+  provider.stagedWrites = []
+  provider.revocations = 0
+  provider.completions = 0
+  provider.closeFailure = undefined
+  provider.usedModelTokens.clear()
   provider.models = []
   provider.screenshots = []
   provider.calls = []
@@ -209,6 +232,8 @@ afterEach(() => { vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force
     expect(phases.every(item => item.lease)).toBe(true)
     expect(ownsBookWriter(path.join(root, label))).toBe(false)
     expect(activeTransactions.size).toBe(0)
+    expect(provider.revocations).toBe(2)
+    expect(provider.completions).toBe(2)
   })
 
   it("stage run: the next run is admitted with the saved bytes", async () => {
@@ -288,6 +313,7 @@ it("enabled stage review consumes the originally prepared font bytes after a liv
       fromStage: "storyboard", toStage: "storyboard", credentials: {},
     }, { emit })).rejects.toMatchObject({ code: "STORYBOARD_INPUT_CHANGED" })
     expect(provider.calls).toEqual([])
+    expect(provider.stagedWrites).toEqual([])
     expect(emit.mock.calls.some(([event]) => event.message?.includes("STORYBOARD_PAGE_INPUT_MISSING"))).toBe(false)
     expect(ownsBookWriter(path.join(root, label))).toBe(false)
   })
@@ -379,16 +405,20 @@ it.each([false, true])("settles the final dependent provider before publication 
     if (abort) controller.abort(new Error("cancel pending answer"))
   } finally { release(); await running.catch(error => { if (!abort) throw error }) }
   expect(disposed).toBe(1)
+  expect(provider.revocations).toBe(2)
+  expect(provider.completions).toBe(abort ? 1 : 2)
   expect(ownsBookWriter(path.join(root, label))).toBe(false)
   expect(html("p7")?.includes("Words of page 7") ?? false).toBe(!abort)
 })
 it("retained actual guarded model refuses explicit messages after natural stage shutdown", async () => {
   await runStage()
-  const used = provider.models.find(item => item.guarded)
-  expect(used).toBeDefined()
+  const used = provider.models.filter(item => provider.usedModelTokens.has(item.token))
+  expect(used.length).toBeGreaterThan(1)
   const before = provider.calls.length
-  await expect(used!.model.generateObject({ messages: [{ role: "user", content: "RENDER explicit target=[text|p2_sec001|p2_t001~Words;]" }], schema: z.object({ reasoning: z.string(), content: z.string() }) })).rejects.toThrow()
+  const refused: boolean[] = []
+  for (const { model } of used) refused.push(await model.generateObject({ messages: [{ role: "user", content: "RENDER explicit target=[text|p2_sec001|p2_t001~Words;]" }], schema: z.object({ reasoning: z.string(), content: z.string() }) }).then(() => false, () => true))
   expect(provider.calls).toHaveLength(before)
+  expect(refused.every(Boolean)).toBe(true)
 })
 it.each(["skip", "stop"] as const)("existing malformed Liquid is an API page failure under %s policy, never a missing-input skip", async policy => {
   fs.writeFileSync(path.join(prompts, "web_generation_html.liquid"), "{% if %}malformed{% endif %}")
@@ -481,4 +511,67 @@ it("late GLOBAL ambiguity reaches the actual page broker and persisted reload wi
     service.cancelStageRun(label)
     await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(label).active?.status))
   }
+})
+
+it("browser cleanup cannot downgrade accepted pairs and still disposes the real operation", async () => {
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {})
+  let disposed = 0
+  onOperationDisposed = () => { disposed++ }
+  provider.closeFailure = new Error("fixture browser close failure")
+  await expect(runStage()).resolves.toBeUndefined()
+  expect(html("p2")).toContain("Words of page 2"); expect(html("p7")).toContain("Words of page 7")
+  expect(disposed).toBe(1); expect(ownsBookWriter(path.join(root, label))).toBe(false)
+  expect(warning).toHaveBeenCalled()
+})
+
+it("browser cleanup preserves the exact real incomplete-layout refusal and all old pairs", async () => {
+  const s = store()
+  let storyboardConsent: import("@adt/types").StoryboardConsent
+  try {
+    for (const id of ["p2", "p7"]) {
+      const version = s.putNodeData("fixed-layout-sectioning", id, { reasoning: "old", sections: [{ ...section(Number(id.slice(1)), "fixed-layout-page"), viewport: { width: 1, height: 1 }, placement: {} }] })
+      s.putNodeData("web-rendering", id, { source: "ai", renderTreeVersion: version, sections: [{ sectionId: `${id}_sec001`, sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "", html: "<section>Original fixed pair</section>" }] })
+    }
+    const snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(prompts, configPath, root, label))
+    expect(snapshot.layoutSwitch).toBe(true)
+    storyboardConsent = { action: "layout-switch", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: [] }
+  } finally { s.close() }
+  const before = [html("p2"), html("p7")]
+  let primary: unknown, disposed = 0
+  onOperationPrepared = operation => {
+    const publish = operation.publication.publish
+    operation.publication.publish = (...args) => { try { return publish(...args) } catch (error) { primary = error; throw error } }
+  }
+  onOperationDisposed = () => { disposed++ }
+  provider.onCall = call => { if (call === 1) throw new Error("fixture provider refuses one required page") }
+  provider.closeFailure = new Error("fixture browser close failure")
+  vi.spyOn(console, "warn").mockImplementation(() => {})
+  const refusal = await runStage({ storyboardConsent }).then(() => undefined, error => error)
+  expect(primary).toMatchObject({ code: "STORYBOARD_PUBLICATION_INCOMPLETE" })
+  expect(refusal).toBe(primary)
+  expect([html("p2"), html("p7")]).toEqual(before)
+  expect(disposed).toBe(1); expect(ownsBookWriter(path.join(root, label))).toBe(false)
+})
+
+it.each([false, true])("configured review requires its real startup context only when enabled (enabled=%s)", async enabled => {
+  fs.writeFileSync(configPath, config.replace("enabled: true", `enabled: ${enabled}`))
+  const running = runStage({ reviewApplicationContext: undefined })
+  if (enabled) {
+    await expect(running).rejects.toMatchObject({ code: "REVIEW_APPLICATION_CONTEXT_INVALID", reason: "missing" })
+    expect(provider.calls).toEqual([]); expect(html("p2")).toBeUndefined()
+  } else {
+    await expect(running).resolves.toBeUndefined()
+    expect(provider.calls).toHaveLength(3)
+    expect(provider.screenshots).toEqual([])
+  }
+})
+
+it("an actually released required review handle refuses before the initial provider instead of using live assets", async () => {
+  let prepared: PreparedReviewResources | undefined
+  onReviewPrepared = handle => { prepared = handle }
+  onOperationPrepared = () => { expect(prepared).toBeDefined(); releasePreparedReviewResources(prepared) }
+  await expect(runStage({ restorePageIds: ["p2"] })).rejects.toThrow()
+  expect(provider.calls).toEqual([])
+  expect(html("p2")).toBeUndefined()
+  expect(ownsBookWriter(path.join(root, label))).toBe(false)
 })

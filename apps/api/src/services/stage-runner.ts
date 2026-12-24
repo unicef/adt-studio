@@ -2232,7 +2232,10 @@ async function runStoryboardStep(
     unsubscribeResumes?.()
     closeSkips()
     try {
-      if (visualRefinement) await visualRefinement.screenshotRenderer.close()
+      if (visualRefinement) {
+        try { await visualRefinement.screenshotRenderer.close() }
+        catch (error) { console.warn(`[stage-run] ${label}: Screenshot cleanup failed: ${toErrorMessage(error)}`) }
+      }
     } finally { try { releaseOperation() } finally { storage.close() } }
   }
 }

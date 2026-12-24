@@ -491,3 +491,73 @@ function seedGeneratedFixedPages() {
     }
   } finally { s.close() }
 }
+
+it("strict stage transport refuses wrong-stage, stale and outside selected-scope consent before work", async () => {
+  const valid = consent("stage", ["p1"])
+  expect((await post("stages/run", { fromStage: "sectioning", toStage: "storyboard", storyboardConsent: valid })).status).toBe(400)
+  expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", restorePageIds: ["p2"], storyboardConsent: valid })).status).toBe(409)
+  const s = store(); try { s.putNodeData("web-rendering", "p1", { ...output("p1", 1, "Changed manual"), source: "manual" }) } finally { s.close() }
+  const before = [history("p1"), history("p2"), history("p3")]
+  expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: valid })).status).toBe(409)
+  expect(service.getStatus(label).active).toBeNull(); expect(renderPage).not.toHaveBeenCalled()
+  expect([history("p1"), history("p2"), history("p3")]).toEqual(before)
+})
+it("queued protected work rechecks original consent at execution instead of treating preflight as a grant", async () => {
+  let release!: () => void, announce!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const started = new Promise<void>(resolve => { announce = resolve })
+  renderPage.mockImplementationOnce(async () => { announce(); await held; return output("p3", 3, "First admitted") })
+  try {
+    expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard" })).status).toBe(200)
+    await started
+    const active = service.getStatus(label).active!
+    expect(active.storyboardPageIds).toEqual(["p3"])
+    expect(active.storyboardResumeAdmission).toBeTypeOf("function")
+    const second = await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: consent("stage", ["p1"]) })
+    expect(second.status, await second.clone().text()).toBe(200)
+    const s = store(); try { s.putNodeData("web-rendering", "p1", { ...output("p1", 1, "Changed after queue"), source: "manual" }) } finally { s.close() }
+    release()
+    await vi.waitFor(() => expect(service.getStatus(label).active?.status).toBe("failed"))
+    expect(active.storyboardPageIds).toEqual([])
+    expect(active.storyboardResumeAdmission).toBeUndefined()
+    expect(renderPage).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(history("p1").at(-1)?.data)).toContain("Changed after queue")
+  } finally {
+    release(); service.cancelStageRun(label)
+    await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(label).active?.status))
+  }
+})
+
+it("waits for a spawned HTTP-resumed renderer after the original worker queue settles", async () => {
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace("concurrency: 1", "concurrency: 2"))
+  let releaseOther!: () => void, releaseResume!: () => void, announceFirst!: () => void, announceResume!: () => void, publishedOther!: () => void
+  const other = new Promise<void>(resolve => { releaseOther = resolve })
+  const resumed = new Promise<void>(resolve => { releaseResume = resolve })
+  const firstStarted = new Promise<void>(resolve => { announceFirst = resolve })
+  const resumeStarted = new Promise<void>(resolve => { announceResume = resolve })
+  const otherPublished = new Promise<void>(resolve => { publishedOther = resolve })
+  let attempts = 0
+  renderPage.mockImplementation(async ({ pageId }, _strategy, _models, _templates, _visual, { signal }) => {
+    if (pageId === "p1") {
+      if (++attempts === 1) { announceFirst(); await new Promise<void>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })) }
+      else { announceResume(); await resumed }
+    } else await other
+    return output(pageId, Number(pageId.slice(1)), "Settled resumed output")
+  })
+  const off = bus.addListener(label, event => { if (event.type === "progress" && event.data.type === "step-progress" && event.data.publishedPageId === "p3") publishedOther() })
+  try {
+    expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: consent("stage", ["p1"]) })).status).toBe(200)
+    await firstStarted
+    expect((await post("stages/skip-pages", { pageIds: ["p1"] })).status).toBe(200)
+    expect((await post("stages/resume-pages", { pageIds: ["p1"] })).status).toBe(200)
+    await resumeStarted
+    releaseOther(); await otherPublished
+    // One event-loop turn lets the now-settled original queue reach its drain.
+    await new Promise<void>(resolve => setImmediate(resolve))
+    expect(service.getStatus(label).active?.status).toBe("running")
+    expect(JSON.stringify(history("p1").at(-1)?.data)).toContain("Retained")
+    releaseResume()
+    await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull())
+    expect(JSON.stringify(history("p1").at(-1)?.data)).toContain("Settled resumed output")
+  } finally { off(); releaseOther(); releaseResume(); service.cancelStageRun(label); await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(label).active?.status)) }
+})
