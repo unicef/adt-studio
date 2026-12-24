@@ -11,6 +11,7 @@ import { PluginDockPills as PluginDock } from "@/components/app/screens/pipeline
 import { STORYBOARD_HEX, findDockEntry, isDockSlug } from "@/components/app/screens/pipeline/shared/plugins"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { SHARING_HEX } from "@/components/app/screens/pipeline/sharing/sharingStage"
 import { useNewCommentAlerts } from "@/components/publication-feedback/use-new-comment-alerts"
 import { useDockMinimized } from "@/components/app/screens/pipeline/shared/workspacePrefs"
 import { DockHandle } from "./DockHandle"
@@ -140,6 +141,7 @@ export function TopBar({ tone, left, center, right, location, settings }: TopBar
 }
 
 function toneOfSection(section: string | undefined): TopBarTone {
+  if (section === "sharing") return { hex: SHARING_HEX, stage: true }
   const entry = section && isDockSlug(section) ? findDockEntry(section) : undefined
   return entry ? { hex: entry.hex, stage: true } : DEFAULT_TONE
 }

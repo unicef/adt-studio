@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 import { SkipToCanvas } from "./SkipToCanvas"
 import { BookMenu } from "./bar/BookMenu"
+import { ShareButton } from "./bar/ShareButton"
 import { StatusRing } from "./bar/StatusRing"
 import { closePreviewSurface, useOpenPreviewTarget } from "@/components/app/screens/pipeline/preview/surfaces/previewSurface"
 import { useAllPagesPruned } from "@/hooks/use-all-pages-pruned"
@@ -125,6 +126,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
             <Trans>Preview</Trans>
           </span>
         </button>
+        <ShareButton label={label} current={section === "sharing"} />
         <ExportLauncher
           key={label}
           label={label}

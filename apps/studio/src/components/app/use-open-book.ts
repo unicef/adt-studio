@@ -11,6 +11,7 @@ export function hasNewPipelineScreen(step: string): boolean {
   return (
     WORKSPACE_STEPS.has(step) ||
     step === "preview" ||
+    step === "publish" ||
     isDockSlug(step) ||
     isStepSettingsSlug(step)
   )
@@ -21,7 +22,14 @@ export function bookRoute(label: string, step = "book", ui: PipelineUi = getPipe
   if (ui === "classic" || !hasNewPipelineScreen(step)) return { to: "/books/$label/$step", params: { label, step } } as const
   if (WORKSPACE_STEPS.has(step)) return { to: "/pipeline/$label", params: { label } } as const
   if (step === "preview") return { to: "/pipeline/$label/preview", params: { label }, search: {} } as const
+  if (step === "publish") return { to: "/pipeline/$label/sharing", params: { label }, search: {} } as const
   return { to: "/pipeline/$label/$step", params: { label, step } } as const
+}
+
+/** The book's Sharing screen on one of its tabs; the classic one opens on its own first tab. */
+export function sharingRoute(label: string, tab: "comments" | "readers", ui: PipelineUi = getPipelineUi()) {
+  const route = bookRoute(label, "publish", ui)
+  return route.to === "/pipeline/$label/sharing" ? { ...route, search: { tab } } : route
 }
 
 export function useOpenBook(): (label: string, step?: string) => void {

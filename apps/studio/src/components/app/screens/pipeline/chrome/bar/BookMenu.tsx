@@ -6,12 +6,11 @@ import { ChevronDown, Layers, Library, Scissors, Settings, ShieldAlert, SlidersH
 import { BookCover } from "@/components/app/BookCover"
 import { Kbd, MOD_KEY } from "@/components/app/ui/Kbd"
 import { deriveCover } from "@/components/app/data"
-import { useOpenBook } from "@/components/app/use-open-book"
+import { sharingRoute } from "@/components/app/use-open-book"
 import { useFeedbackBadge } from "@/components/publication-feedback/use-feedback-badge"
 import { useBookRejectedTextProvider } from "@/hooks/use-api-key"
 import { useConnectProvider } from "@/hooks/use-connect-provider"
 import { providerSelectKey } from "@/i18n/provider-select-key"
-import { STAGES } from "@/components/pipeline/stage-config"
 import { APP_PATHS } from "@/components/app/nav"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { NO_DRAG_REGION } from "@/constants"
@@ -23,21 +22,10 @@ import { openPartsWindow } from "@/components/app/screens/pipeline/parts/partsWi
 import { usePartsMark } from "@/components/app/screens/pipeline/parts/usePartsMark"
 import { useBarSettings } from "../PipelineChrome"
 import { rememberCoverUrl } from "@/components/app/ui/warmChromeImages"
+import { CommentCount } from "./CommentCount"
 
 const itemClassName =
   "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors duration-150 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-
-/** Develop's count of comments waiting for the author, in the Publish stage's colour. */
-function CommentCount({ count }: { count: number }) {
-  return (
-    <span
-      aria-hidden
-      className={cn("flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[9px] leading-none font-bold text-white tabular-nums", STAGES.find((stage) => stage.slug === "publish")?.color)}
-    >
-      {count > 99 ? "99+" : count}
-    </span>
-  )
-}
 
 export function BookMenu({ label }: { label: string }) {
   const { t } = useLingui()
@@ -49,8 +37,8 @@ export function BookMenu({ label }: { label: string }) {
   const title = book?.title || label
   const screenSettings = useBarSettings()
   const debug = usePipelineDebug()
-  const openBook = useOpenBook()
-  // Develop's two marks on its stage list, which this window does not have: a refused key and waiting comments.
+  // Develop's two marks on its stage list, which this window does not have: a refused key and waiting comments. The
+  // count of comments is on Share, in this same bar; here it is a line in the menu.
   const rejected = useBookRejectedTextProvider(label)
   const updateKey = useConnectProvider(rejected ? { providerId: rejected.providerId } : {})
   const rejectedName = rejected?.displayName ?? ""
@@ -60,7 +48,6 @@ export function BookMenu({ label }: { label: string }) {
     : null
   const waiting = useFeedbackBadge(label).unresolvedCount
   const waitingText = waiting === 0 ? null : waiting === 1 ? t`1 comment waiting for you` : t`${waiting} comments waiting for you`
-  const marks = [rejectedText, waitingText].filter(Boolean).join(". ")
   const parts = usePartsMark(label)
   const inMenu = screenSettings && screenSettings.label !== t`Storyboard settings`
   const coverSrc = book ? deriveCover(book).src : undefined
@@ -81,8 +68,8 @@ export function BookMenu({ label }: { label: string }) {
           type="button"
           data-book-menu=""
           style={NO_DRAG_REGION}
-          title={marks ? `${title}. ${marks}` : title}
-          aria-label={marks ? `${t`Book menu: ${title}`}. ${marks}` : t`Book menu: ${title}`}
+          title={rejectedText ? `${title}. ${rejectedText}` : title}
+          aria-label={rejectedText ? `${t`Book menu: ${title}`}. ${rejectedText}` : t`Book menu: ${title}`}
           className={cn(
             "flex min-w-0 items-center gap-2 rounded-lg py-1 pl-1.5 pr-1 transition-colors duration-150 hover:bg-muted",
             open && "bg-muted",
@@ -98,11 +85,9 @@ export function BookMenu({ label }: { label: string }) {
             aria-hidden
             className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")}
           />
-          {rejected ? (
+          {rejected && (
             <span data-rejected-key-dot aria-hidden className="mr-0.5 size-2 shrink-0 rounded-full bg-red-500 motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-300" />
-          ) : waiting > 0 ? (
-            <CommentCount count={waiting} />
-          ) : null}
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-1.5">
@@ -133,7 +118,7 @@ export function BookMenu({ label }: { label: string }) {
             </button>
           )}
           {waitingText && (
-            <button type="button" className={cn(itemClassName, "font-medium")} onClick={pick(() => openBook(label, "publish"))}>
+            <button type="button" className={cn(itemClassName, "font-medium")} onClick={pick(() => void navigate(sharingRoute(label, "comments")))}>
               <MessagesSquare className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">{waitingText}</span>
               <CommentCount count={waiting} />
