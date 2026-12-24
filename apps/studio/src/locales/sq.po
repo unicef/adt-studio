@@ -14148,6 +14148,9 @@ msgstr "Parathënia ose hyrja."
 msgid "The front cover of the book."
 msgstr "Kapaku i përparmë i librit."
 
+msgid "The GLOBAL prompt {promptName} could not be verified for this run. Run again to use its current version."
+msgstr "Prompti GLOBAL {promptName} nuk mund të verifikohej për këtë ekzekutim. Ekzekutojeni përsëri për të përdorur versionin e tij aktual."
+
 msgid "The glossary scans the typed sections that Storyboard places into pages. Finish Storyboard before running this stage."
 msgstr "Fjalori skanon seksionet e shtypura që Storyboard vendos në faqe. Përfundo Storyboard para se të ekzekutosh këtë fazë."
 

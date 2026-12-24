@@ -14147,6 +14147,9 @@ msgstr "Передмова або вступ."
 msgid "The front cover of the book."
 msgstr "Передня обкладинка книги."
 
+msgid "The GLOBAL prompt {promptName} could not be verified for this run. Run again to use its current version."
+msgstr "Не вдалося перевірити ГЛОБАЛЬНИЙ промпт {promptName} для цього запуску. Запустіть знову, щоб використати його поточну версію."
+
 msgid "The glossary scans the typed sections that Storyboard places into pages. Finish Storyboard before running this stage."
 msgstr "Глосарій аналізує типізовані секції, які «Розкадрування» розміщує на сторінках. Завершіть «Розкадрування», перш ніж запускати цей етап."
 
