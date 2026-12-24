@@ -8,6 +8,7 @@ import {
   type BookPreviewFrameHandle,
 } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
 import type { SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
+import { unsavedElements } from "@/components/pipeline/stages/storyboard/lib/unsaved-elements"
 import { usePage } from "@/hooks/use-pages"
 import { cn } from "@/lib/utils"
 import { CAPTURE_WIDTH } from "../canvasLayout"
@@ -53,6 +54,9 @@ export function EditableSectionSlice({
   const draft = draftHtml(sectionIndex)
   const nodes = (editing.sectionTree as SectioningData | null)?.sections[sectionIndex]?.nodes
   const hiddenIds = useMemo(() => (nodes ? collectPrunedLeafIds(nodes) : []), [nodes])
+  // What differs from the saved page (new words, a swapped picture) gets develop's mark until it is saved.
+  const savedNodes = (page.data?.sectioningTree as SectioningData | null | undefined)?.sections[sectionIndex]?.nodes
+  const changed = useMemo(() => unsavedElements({ html, nodes: savedNodes }, { html: draft, nodes }), [html, draft, savedNodes, nodes])
   // The section's draft before the text being typed now, put back when that edit is cancelled.
   const beforeTyping = useRef<{ html: string | undefined } | null>(null)
 
@@ -127,6 +131,7 @@ export function EditableSectionSlice({
           onReady={onReady}
           selectedDataId={selected}
           prunedDataIds={hiddenIds}
+          changedElements={changed}
           onSelectElement={(dataId, _rect, tagName) =>
             select(dataId ? { sectionIndex, dataId, tagName } : null)
           }

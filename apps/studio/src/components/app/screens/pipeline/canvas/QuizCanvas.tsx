@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { HelpCircle } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { ExternalLink, HelpCircle } from "lucide-react"
 import type { QuizItem } from "@/api/client"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
@@ -113,6 +114,15 @@ export function QuizCanvas({
         </span>
       )}
       <SourcePages label={label} quiz={quiz} pages={pages} />
+      <Link
+        to="/pipeline/$label/$step"
+        params={{ label, step: "quizzes" }}
+        title={t`Open the Quizzes stage to edit this quiz`}
+        className="ml-auto flex h-7 items-center gap-1.5 rounded-md bg-orange-100 px-2.5 text-xs font-medium text-orange-700 transition-colors hover:bg-orange-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-950"
+      >
+        <ExternalLink aria-hidden className="size-3" />
+        <Trans>Edit in Quizzes</Trans>
+      </Link>
     </div>
   )
 

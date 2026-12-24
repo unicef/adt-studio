@@ -77,6 +77,7 @@ import { SectionEditPanel } from "./SectionEditPanel"
 import { writeCustomAnswerToHtml } from "../lib/activity-answer-labels"
 import { updateOrderingAnswer } from "../lib/ordering-answers"
 import { detectChangedStoryboardViewports } from "../lib/storyboard-viewport-changes"
+import { unsavedElements } from "../lib/unsaved-elements"
 import { StorySectionBanner } from "./StorySectionBanner"
 import { EditableActivityPanel } from "./EditableActivityPanel"
 import { ClassicActivityPanel } from "./ClassicActivityPanel"
@@ -2156,59 +2157,16 @@ export function StoryboardSectionDetail({
   // Compute changed elements by diffing pending vs saved state
   const changedElements = useMemo(() => {
     if (!pendingRendering && !pendingSectioning) return []
-    const changes: Array<{ dataId: string; originalText?: string }> = []
-    const seen = new Set<string>()
-
-    // Diff rendered HTML for text edits + image src swaps
-    if (pendingRendering && page.rendering) {
-      const savedHtml = getRenderedSectionByIndex(page.rendering, sectionIndex)?.html ?? ""
-      const pendingHtml = getRenderedSectionByIndex(pendingRendering, sectionIndex)?.html ?? ""
-      if (savedHtml !== pendingHtml) {
-        const parser = new DOMParser()
-        const savedDoc = parser.parseFromString(savedHtml, "text/html")
-        const pendingDoc = parser.parseFromString(pendingHtml, "text/html")
-
-        pendingDoc.querySelectorAll("[data-id]").forEach((el) => {
-          const dataId = el.getAttribute("data-id")
-          if (!dataId || seen.has(dataId)) return
-          const savedEl = savedDoc.querySelector(`[data-id="${dataId}"]`)
-          if (!savedEl) return // new element — skip (it's an image swap, handled below)
-          const isImg = el.tagName === "IMG"
-          if (isImg) {
-            if (el.getAttribute("src") !== savedEl.getAttribute("src")) {
-              seen.add(dataId)
-              changes.push({ dataId })
-            }
-          } else if (el.textContent?.trim() !== savedEl.textContent?.trim()) {
-            seen.add(dataId)
-            changes.push({ dataId, originalText: savedEl.textContent?.trim() })
-          }
-        })
-      }
-    }
-
-    // Diff sectioning for image leaf id changes (segmentation / AI generation).
-    // The tree form doesn't carry the old id forward, so we compare the leaf
-    // id sets of the saved and pending sections — ids in pending but not saved
-    // are the "new" leaves to highlight.
-    if (pendingSectioning && page.sectioningTree) {
-      const savedSection = page.sectioningTree.sections[sectionIndex]
-      const pendingSection = pendingSectioning.sections[sectionIndex]
-      if (savedSection && pendingSection) {
-        const savedImageIds = new Set<string>()
-        for (const leaf of collectLeafNodes(savedSection.nodes)) {
-          if (leaf.role === "image") savedImageIds.add(leaf.nodeId)
-        }
-        for (const leaf of collectLeafNodes(pendingSection.nodes)) {
-          if (leaf.role === "image" && !savedImageIds.has(leaf.nodeId) && !seen.has(leaf.nodeId)) {
-            seen.add(leaf.nodeId)
-            changes.push({ dataId: leaf.nodeId })
-          }
-        }
-      }
-    }
-
-    return changes
+    return unsavedElements(
+      {
+        html: page.rendering ? getRenderedSectionByIndex(page.rendering, sectionIndex)?.html ?? "" : undefined,
+        nodes: page.sectioningTree?.sections[sectionIndex]?.nodes,
+      },
+      {
+        html: pendingRendering ? getRenderedSectionByIndex(pendingRendering, sectionIndex)?.html ?? "" : undefined,
+        nodes: pendingSectioning?.sections[sectionIndex]?.nodes,
+      },
+    )
   }, [pendingRendering, pendingSectioning, page.rendering, page.sectioningTree, sectionIndex])
 
   // Are there any text leaves or image leaves in the section tree?

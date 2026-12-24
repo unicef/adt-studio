@@ -21,9 +21,11 @@ import { StoryboardLandingCanvas } from "@/components/app/screens/pipeline/canva
 import { StoryboardNrCanvas } from "./nr-canvas/stages/Storyboard"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
+import { usePages } from "@/hooks/use-pages"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { listDefaultRenderStrategies, normalizeDefaultRenderStrategy } from "@/lib/render-strategy"
+import { isFixedLayoutConfig, listDefaultRenderStrategies, normalizeDefaultRenderStrategy } from "@/lib/render-strategy"
+import { resolveStoryboardStartStage } from "@/components/app/screens/pipeline/runs/useStoryboardRun"
 import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
@@ -32,13 +34,18 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
   const { pages, sectionCount } = useKeptSections(bookLabel)
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
-  const hasProvider = useBookStructuredTextAvailability(bookLabel)
   const queueRun = useConsentedQueueRun()
   const status = useStageStatus("storyboard")
   const sectioningStatus = useStageStatus("sectioning")
   const extractStatus = useStageStatus("extract")
   const extractCovered = extractStatus.isCompleted || extractStatus.isRunning
   const sectioningCovered = sectioningStatus.isCompleted || sectioningStatus.isRunning
+  const { data: bookPages } = usePages(bookLabel)
+  // As develop: pages that were read are never read again, and a fixed layout is placed without AI.
+  const fromStage = resolveStoryboardStartStage(extractCovered || (bookPages?.length ?? 0) > 0, sectioningCovered)
+  const needsProvider = fromStage !== "storyboard" || !isFixedLayoutConfig(activeConfigData?.merged)
+  const providerReady = useBookStructuredTextAvailability(bookLabel)
+  const hasProvider = providerReady || !needsProvider
 
   const [strategy, setStrategy] = useState("")
   const [available, setAvailable] = useState<LayoutEntry[]>([])
@@ -70,7 +77,6 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
 
   const handleRun = () => {
     if (!hasProvider || status.isRunning) return
-    const fromStage = !extractCovered ? "extract" : !sectioningCovered ? "sectioning" : "storyboard"
     void queueRun({ fromStage, toStage: "storyboard", apiKey })
   }
 
@@ -82,7 +88,7 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
       met: sectionCount > 0,
       label: sectionCount > 0 ? t`Book split into parts — ${plural(sectionCount, { one: "# part", other: "# parts" })}` : t`Book split into parts`,
     },
-    { key: "api-key", met: hasProvider, label: t`AI access set up for this book` },
+    ...(needsProvider ? [{ key: "api-key", met: hasProvider, label: t`AI access set up for this book` }] : []),
   ]
 
   return (
