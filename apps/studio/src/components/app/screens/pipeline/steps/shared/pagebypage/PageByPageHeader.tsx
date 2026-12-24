@@ -205,7 +205,8 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
             >
               {chipCovered && active && chips && (
                 <div
-                  className="absolute top-0 z-10 flex h-8 items-center rounded-md bg-[color:var(--pbp-surface,var(--background))] shadow-[0_0_0_6px_var(--pbp-surface,var(--background))]"
+                  // The quiet header takes the borders of its buttons away; this chip keeps the one that says it is on.
+                  className="absolute top-0 z-10 flex h-8 items-center rounded-md [&_button]:border-foreground! bg-[color:var(--pbp-surface,var(--background))] shadow-[0_0_0_6px_var(--pbp-surface,var(--background))]"
                   style={{ right: Math.max(searchWidth, 250) + 6 }}
                 >
                   <FilterChips {...chips} options={[active]} />
