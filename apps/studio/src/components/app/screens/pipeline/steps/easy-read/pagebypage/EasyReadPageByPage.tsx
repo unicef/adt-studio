@@ -251,6 +251,7 @@ export function EasyReadPageByPage({
         onShowAll: showAll,
         review,
         copy,
+        incomplete: book.list.some(({ items }) => items.some((item) => reasonOfItem(item) === "missing")),
         renderItem,
         empty: (
           <NoMatches

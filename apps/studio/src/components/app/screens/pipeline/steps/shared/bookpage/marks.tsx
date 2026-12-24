@@ -26,8 +26,9 @@ export function Mark({ kind, children, className }: { kind: MarkKind; children: 
 }
 
  
-/** The background of the selected page, text and list row. */
-export const SELECTED = "bg-[color-mix(in_oklab,var(--chrome-hex)_7%,var(--card))] dark:bg-[color-mix(in_oklab,var(--chrome-hex)_16%,var(--card))]"
+/** The background of the selected page, text and list row; on it, grey and red text are a little darker, to stay at 4.5:1. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
+export const SELECTED = "[--muted-foreground:oklch(0.5_0_0)] [--destructive:oklch(0.54_0.225_27.3)] dark:[--muted-foreground:oklch(0.72_0.03_250)] dark:[--destructive:oklch(0.68_0.19_25.5)] bg-[color-mix(in_oklab,var(--chrome-hex)_7%,var(--card))] dark:bg-[color-mix(in_oklab,var(--chrome-hex)_16%,var(--card))]"
 /** Text in the step's colour, dark enough to read. */
 export const STEP_INK = "text-[color:var(--step-ink)]"
 const FOCUS = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

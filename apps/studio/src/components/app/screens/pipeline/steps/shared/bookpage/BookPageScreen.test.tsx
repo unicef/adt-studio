@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { StageReview } from "../review/useStageReview"
 import type { BookPageDef, BookPageGroup, PageItem } from "./BookPageScreen"
 import type { BuiltPageProps } from "./BuiltPage"
@@ -112,7 +112,7 @@ it("doesn't call an older book's texts the person's edits", () => {
 
 it("says so when nothing is left", () => {
   show({ groups: [all[0]], needs: [all[0]] })
-  expect(screen.getByRole("status").textContent).toBe("Nothing left to check")
+  expect(screen.getByText("Nothing left to check")).toBeTruthy()
 })
 
 it("picks the first text that needs the person once the review is in", () => {
@@ -144,5 +144,76 @@ it("doesn't say nothing is left while the last run failed or stopped", () => {
   }
   state.outcome = { kind: "warning" }
   show(settled)
-  expect(screen.getByRole("status").textContent).toBe("Nothing left to check")
+  expect(screen.getByText("Nothing left to check")).toBeTruthy()
+})
+
+it("doesn't say nothing is left while something has no result yet", () => {
+  show({ needs: [page(1, [item("a")])], review: review({ plan: { update: [], keep: [], replace: [] }, updates: 0 }), incomplete: true })
+  expect(screen.queryByText("Nothing left to check")).toBeNull()
+})
+
+it("is one stop for the Tab key, and the arrows, Home and End move in the list without picking", () => {
+  show()
+  const rows = [/words of d/, /words of e/, /words of f/].map(need)
+  const stops = () => rows.map((row) => row.tabIndex)
+  expect(stops()).toEqual([0, -1, -1])
+  rows[0].focus()
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key })
+  for (const [key, at] of [["ArrowDown", 1], ["End", 2], ["ArrowDown", 2], ["ArrowUp", 1], ["Home", 0], ["ArrowUp", 0], ["End", 2]] as const) {
+    press(key)
+    expect(document.activeElement, key).toBe(rows[at])
+  }
+  expect(stops()).toEqual([-1, -1, 0])
+  expect(selected()).toBe("row d")
+  fireEvent.click(rows[2])
+  expect(selected()).toBe("row f")
+})
+
+describe("the focus after a button takes itself away", () => {
+  const withButtons = (settled: string[]): Partial<BookPageDef<string>> => {
+    const groups = all.map((group) => ({ ...group, items: group.items.map((entry) => (settled.includes(entry.key) ? { ...entry, need: null } : entry)) }))
+    return {
+      groups,
+      needs: groups,
+      renderItem: (key) => (
+        <div key={key} data-text-row={key} tabIndex={-1}>
+          {settled.includes(key) ? <span data-stays="">{key === "e" && settled.length === 1 && <button>{`Undo ${key}`}</button>}</span> : <button>{`Keep ${key}`}</button>}
+        </div>
+      ),
+    }
+  }
+  const at = () => (document.activeElement as HTMLElement).dataset.textRow
+
+  it("goes to the next text of the page that needs something", async () => {
+    const update = show(withButtons([]))
+    screen.getByRole("button", { name: "Keep d" }).focus()
+    update(withButtons(["d"]))
+    await vi.waitFor(() => expect(at()).toBe("e"))
+  })
+
+  it("goes to the list's title when the page has none left", async () => {
+    const update = show(withButtons(["d"]))
+    screen.getByRole("button", { name: "Keep e" }).focus()
+    update(withButtons(["d", "e"]))
+    await vi.waitFor(() => expect((document.activeElement as HTMLElement).hasAttribute("data-need-title")).toBe(true))
+  })
+
+  it("waits on the text while its button is off, and goes back to it when it can be used again", async () => {
+    const button = (disabled: boolean): Partial<BookPageDef<string>> => ({ renderItem: (key) => <div key={key} data-text-row={key} tabIndex={-1}><button disabled={disabled}>{`Keep ${key}`}</button></div> })
+    const update = show(button(false))
+    const keep = screen.getByRole("button", { name: "Keep d" })
+    keep.focus()
+    keep.blur() // a button that goes off loses the focus: the browser does it, jsdom doesn't
+    update(button(true))
+    await vi.waitFor(() => expect(at()).toBe("d"))
+    update(button(false))
+    await vi.waitFor(() => expect(document.activeElement).toBe(keep))
+  })
+
+  it("stays on the text after Undo", async () => {
+    const update = show(withButtons(["e"]))
+    screen.getByRole("button", { name: "Undo e" }).focus()
+    update(withButtons(["d", "e"]))
+    await vi.waitFor(() => expect(at()).toBe("e"))
+  })
 })

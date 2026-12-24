@@ -69,7 +69,7 @@ export const PageWordList = memo(function PageWordList({ label, pages, active, o
             </TooltipContent>
           </Tooltip>
         </div>
-        <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[var(--dock-room)] [scrollbar-width:thin]">
+        <ul ref={listRef} className="min-h-0 flex-1 scroll-pb-[calc(var(--dock-room)+8px)] overflow-y-auto overscroll-contain pb-[var(--dock-room)] [scrollbar-width:thin]">
           {pages === null
             ? Array.from({ length: 9 }, (_, index) => <RowSkeleton key={index} folded={folded} />)
             : pages.map((page) => (

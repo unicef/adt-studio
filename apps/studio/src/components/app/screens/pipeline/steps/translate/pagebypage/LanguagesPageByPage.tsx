@@ -19,6 +19,7 @@ import type { PageMark } from "../../shared/bookpage/marks"
 import { marksOf } from "../../shared/bookpage/pageMarks"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
+import { rowTag } from "./placeTag"
 import { usePageByPageHelp } from "../../shared/pagebypage/help"
 import { PAGE_PICKER } from "../../shared/pagebypage/PageGroup"
 import { StepVersionPicker } from "../../shared/StepVersionPicker"
@@ -129,6 +130,10 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
   const toCheckWords = (count: number) => t`${plural(count, { one: "# to check", other: "# to check" })}`
   const untranslatedWords = (count: number) => t`${plural(count, { one: "# not translated", other: "# not translated" })}`
   const { isWriting, byKey } = review
+  const tagged = (row: TranslateRow) => {
+    const tag = rowTag(row.id)
+    return tag ? `${i18n._(tag)}. ${row.source}` : row.source
+  }
   const groupsOf = (keepText: (row: TranslateRow) => boolean, keepPicture: (picture: Picture) => boolean): BookPageGroup[] =>
     byPage.flatMap(({ key, page, rows: pageRows, pictures: pagePictures }) => {
       const itemOf = (itemKey: string, placeId: string, text: string, reason: ReasonKind | null, words: (reason: ReasonKind) => string, output: Parameters<typeof isWriting>[0] | undefined): PageItem => ({
@@ -151,7 +156,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
           placed.add(picture.id)
           items.push(pictureItem(picture))
         }
-        items.push(itemOf(textKey(row.id), placeIdOf(row.id), row.source, reasonOfText(row), textReason, byKey.get(outputKey("translation", row.id))))
+        items.push(itemOf(textKey(row.id), placeIdOf(row.id), tagged(row), reasonOfText(row), textReason, byKey.get(outputKey("translation", row.id))))
       }
       items.unshift(...shownPictures.filter((picture) => !placed.has(picture.id)).map(pictureItem))
       if (items.length === 0) return []
@@ -379,6 +384,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
         onShowAll: showAll,
         review,
         copy,
+        incomplete: missingCount > 0,
         renderItem,
         empty: (
           <NoMatches

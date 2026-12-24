@@ -8,8 +8,7 @@ import type { RowSave } from "../useTranslationSave"
 import type { StageReview } from "../../shared/review/useStageReview"
 import type { OutputStatus } from "@adt/types"
 import { isUntranslated, type TranslateRow } from "../translateState"
-import { entryPlace } from "../entryPlace"
-import { placeTag } from "./placeTag"
+import { rowTag } from "./placeTag"
 
 export interface TranslationRowProps {
   label: string
@@ -41,9 +40,8 @@ export function TranslationRow({ label, rowKey, row, index, count, language, edi
   const { focused, setFocused, holdLine } = useTypedHere(selected)
   const [changed, setChanged] = useState(false)
   const name = textName(i18n, index, count)
-  // The page beside it says that a text is on the page; the others say where they come from.
-  const place = entryPlace(row.id).kind
-  const tag = place === "page-text" || place === "easy-read" ? null : placeTag(row.id)
+  // The page beside it says that a text is on the page; the others say where they come from, or an Easy Read text would read as a second copy.
+  const tag = rowTag(row.id)
   const missing = isUntranslated(row)
   const reason = reasonOf(output, missing)
   const writing = !!output && review.isWriting(output)

@@ -6,11 +6,11 @@ import { ActionMenu } from "@/components/ui/action-menu"
 import { formatTime } from "@/components/pipeline/stages/languages/components/WaveformPlayer"
 import { cn } from "@/lib/utils"
 import { ItemState, type ItemStateCopy } from "../../shared/bookpage/ItemState"
+import { useAnnounce } from "../../shared/bookpage/announce"
 import { BusyWords, PlainText, SaveLine, StateLine, TextRow, useTypedHere } from "../../shared/bookpage/TextRow"
 import { clipName } from "../../shared/pagebypage/itemNames"
 import type { StageReview } from "../../shared/review/useStageReview"
-import { entryPlace } from "../../translate/entryPlace"
-import { placeTag } from "../../translate/pagebypage/placeTag"
+import { rowTag } from "../../translate/pagebypage/placeTag"
 import type { SpeechRow } from "../speechRows"
 import type { ClipAbility } from "../SpeechClipRow"
 import type { ClipError } from "../useSpeechAudio"
@@ -80,8 +80,7 @@ export function ClipRow({ label, rowKey, row, index, count, language, selected, 
   const { focused, setFocused, holdLine } = useTypedHere(selected)
   const [typed, setTyped] = useState(false)
   const name = clipName(i18n, index, count)
-  const place = entryPlace(row.id).kind
-  const tag = place === "page-text" || place === "easy-read" ? null : placeTag(row.id)
+  const tag = rowTag(row.id)
   const before = tag ? `${i18n._(tag)}. ` : undefined
   const time = useClipTime(play.active ? play.clock : null)
   const skipped = row.state === "muted"
@@ -218,11 +217,14 @@ function WordingNote({ speech }: { speech: CoreTtsCatalogEntry }) {
 
 /** What went wrong with this clip: the last action's error, then playing it, then the run's failure. */
 function Problem({ row, error, playFailed }: { row: SpeechRow; error?: ClipError; playFailed: boolean }) {
+  const { t } = useLingui()
   const labels = useClipLabels()
   const failure = row.failure ? labels.failure(row.failure) : null
+  // Several failed clips of a page say it once.
+  useAnnounce(error ? `${labels.error(error.kind)}. ${error.message}` : playFailed ? t`This clip couldn't be played.` : (failure?.title ?? null), "assertive")
   if (!error && !playFailed && !failure) return null
   return (
-    <p role="alert" className="flex items-start gap-1.5 pt-1 text-[13px] leading-5 text-destructive" title={row.failure ?? error?.message}>
+    <p className="flex items-start gap-1.5 pt-1 text-[13px] leading-5 text-destructive" title={row.failure ?? error?.message}>
       <CircleAlert aria-hidden className="mt-[3px] size-3.5 shrink-0" />
       <span className="min-w-0 break-words">
         {error ? (

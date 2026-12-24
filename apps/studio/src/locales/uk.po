@@ -663,6 +663,10 @@ msgstr "{0, plural, one {Не повністю оцінено на # сторі�
 msgid "{0, plural, one {Only # heading in this book. Choose “Let AI write titles” to list all {1} parts.} other {Only # headings in this book. Choose “Let AI write titles” to list all {2} parts.}}"
 msgstr "{0, plural, one {У цій книзі лише # заголовок. Виберіть «Нехай ШІ напише заголовки», щоб перелічити всі частини ({1}).} few {У цій книзі лише # заголовки. Виберіть «Нехай ШІ напише заголовки», щоб перелічити всі частини ({2}).} many {У цій книзі лише # заголовків. Виберіть «Нехай ШІ напише заголовки», щоб перелічити всі частини ({2}).} other {У цій книзі лише # заголовки. Виберіть «Нехай ШІ напише заголовки», щоб перелічити всі частини ({2}).}}"
 
+#. placeholder {0}: targets.length || outdated
+msgid "{0, plural, one {Rebuild # page} other {Rebuild # pages}}"
+msgstr "{0, plural, one {Перебудувати # сторінку} few {Перебудувати # сторінки} many {Перебудувати # сторінок} other {Перебудувати # сторінки}}"
+
 #. placeholder {0}: notice.rebuildingCount
 msgid "{0, plural, one {Rebuilding # page…} other {Rebuilding # pages…}}"
 msgstr "{0, plural, one {Перебудовуємо # сторінку…} few {Перебудовуємо # сторінки…} many {Перебудовуємо # сторінок…} other {Перебудовуємо # сторінки…}}"
@@ -1661,6 +1665,9 @@ msgstr "{lang} · мова книги"
 msgid "{languageCount, plural, one {# language} other {# languages}}"
 msgstr "{languageCount, plural, one {# мова} few {# мови} many {# мов} other {# мови}}"
 
+msgid "{leftOut, plural, one {# page is left out: it has a custom activity, and rebuilding would remove its script.} other {# pages are left out: they have a custom activity, and rebuilding would remove its script.}}"
+msgstr "{leftOut, plural, one {# сторінку пропущено: на ній є власна вправа, і перебудова видалить її скрипт.} few {# сторінки пропущено: на них є власна вправа, і перебудова видалить її скрипт.} many {# сторінок пропущено: на них є власна вправа, і перебудова видалить її скрипт.} other {# сторінки пропущено: на них є власна вправа, і перебудова видалить її скрипт.}}"
+
 msgid "{leftOut, plural, one {# picture left out} other {# pictures left out}}"
 msgstr "{leftOut, plural, one {# зображення виключено} few {# зображення виключено} many {# зображень виключено} other {# зображення виключено}}"
 
@@ -1849,9 +1856,6 @@ msgstr "{others, plural, one {# інша сторінка застаріла} fe
 
 msgid "{outdated, plural, one {# page is out of date} other {# pages are out of date}}"
 msgstr "{outdated, plural, one {# сторінка застаріла} few {# сторінки застаріли} many {# сторінок застаріли} other {# сторінки застаріли}}"
-
-msgid "{outdated, plural, one {Rebuild # page} other {Rebuild # pages}}"
-msgstr "{outdated, plural, one {Перебудувати # сторінку} few {Перебудувати # сторінки} many {Перебудувати # сторінок} other {Перебудувати # сторінки}}"
 
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# сторінка · прочитано} few {# сторінки · прочитано} many {# сторінок · прочитано} other {# сторінки · прочитано}}"
@@ -16369,6 +16373,10 @@ msgstr "Сторінка {0} ({1}): поділ на секції v{2}, розк�
 msgid "Page {0} (discarded)"
 msgstr "Сторінка {0} (відхилено)"
 
+#. placeholder {0}: page.pageNumber
+msgid "Page {0} as it was built"
+msgstr "Сторінка {0}, як її побудовано"
+
 #. placeholder {0}: String(pageNumber)
 msgid "Page {0} captions"
 msgstr "Описи зображень сторінки {0}"
@@ -24557,6 +24565,9 @@ msgstr "Схоже на номери сторінок: {0}. Більшість �
 
 msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 msgstr "Ці сторінки взято з імпортованого експорту ADT. Редагуйте їх тут; повторне генерування розкадрування вимкнено, щоб воно не перезаписало їх."
+
+msgid "These pages have a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "На цих сторінках є власна вправа, і перебудова видалить її скрипт. Скористайтеся джерелом HTML або попросіть ШІ про зміну."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "На цих сторінках є елементи керування, якими може користуватися учень. Підкажіть ADT Studio, що це за сторінки."

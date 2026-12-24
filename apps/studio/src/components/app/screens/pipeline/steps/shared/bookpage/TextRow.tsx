@@ -3,6 +3,7 @@ import { Check, LoaderCircle, PenLine, TriangleAlert } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
 import { useAutoSaveDraft } from "../pagebypage/useAutoSaveDraft"
+import { useAnnounce } from "./announce"
 import { ACTION, FILLED, SELECTED } from "./marks"
 
 export type SaveState = "saving" | "saved" | "failed" | undefined
@@ -46,6 +47,8 @@ export function TextRow({ rowKey, name, selected, onSelect, short = false, lead,
     <article
       data-text-row={rowKey}
       data-selected={selected ? "" : undefined}
+      // `useKeepFocus` puts the keyboard here when the button it was on goes away.
+      tabIndex={-1}
       aria-label={name}
       aria-current={selected ? "true" : undefined}
       onPointerDownCapture={() => {
@@ -56,7 +59,7 @@ export function TextRow({ rowKey, name, selected, onSelect, short = false, lead,
         if (!pressing.current) onSelect(rowKey)
       }}
       onClick={() => onSelect(rowKey)}
-      className={cn("rounded-xl px-3.5 transition-colors duration-150 motion-reduce:transition-none", short ? "py-1.5" : "py-3", selected && SELECTED)}
+      className={cn("rounded-xl px-3.5 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none", short ? "py-1.5" : "py-3", selected && SELECTED)}
     >
       {lead ? (
         <div className="flex items-start gap-4">
@@ -116,7 +119,7 @@ export function PlainText({
       placeholder={placeholder}
       disabled={disabled}
       title={disabled ? disabledReason : undefined}
-      className="-mx-1 block field-sizing-content w-[calc(100%+8px)] resize-none rounded-md bg-transparent px-1 text-[16px] leading-6 text-foreground placeholder:text-muted-foreground hover:bg-foreground/[0.035] focus:bg-transparent focus:outline-none disabled:cursor-default disabled:hover:bg-transparent"
+      className="-mx-1 block field-sizing-content w-[calc(100%+8px)] resize-none rounded-md bg-transparent px-1 text-[16px] leading-6 text-foreground placeholder:text-muted-foreground hover:bg-foreground/[0.035] focus:bg-transparent focus:ring-2 focus:ring-ring focus:outline-none disabled:cursor-default disabled:hover:bg-transparent"
     />
   )
 }
@@ -128,6 +131,9 @@ export function StateLine({ children, className }: { children?: ReactNode; class
 
 /** How the save of a typed text went; null when there is nothing to say. */
 export function SaveLine({ state, onUndo, onRetry }: { state: SaveState; onUndo?: () => void; onRetry?: () => void }) {
+  const { t } = useLingui()
+  useAnnounce(state === "saved" ? t`Saved` : null)
+  useAnnounce(state === "failed" ? t`Not saved` : null, "assertive")
   if (!state) return null
   if (state === "saving")
     return (
@@ -140,12 +146,12 @@ export function SaveLine({ state, onUndo, onRetry }: { state: SaveState; onUndo?
   if (state === "failed")
     return (
       <StateLine>
-        <span role="alert" className="inline-flex items-center gap-1.5 text-destructive">
+        <span className="inline-flex items-center gap-1.5 text-destructive">
           <TriangleAlert aria-hidden className="size-3.5" />
           <Trans>Not saved</Trans>
         </span>
         {onRetry && (
-          <button type="button" className={cn(ACTION, "text-foreground")} onClick={onRetry}>
+          <button type="button" data-stays="" className={cn(ACTION, "text-foreground")} onClick={onRetry}>
             <Trans>Try again</Trans>
           </button>
         )}
@@ -153,12 +159,12 @@ export function SaveLine({ state, onUndo, onRetry }: { state: SaveState; onUndo?
     )
   return (
     <StateLine>
-      <span role="status" className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-center gap-1.5">
         <Check aria-hidden className="size-3.5" />
         <Trans>Saved</Trans>
       </span>
       {onUndo && (
-        <button type="button" className={cn(ACTION, "text-foreground")} onClick={onUndo}>
+        <button type="button" data-stays="" className={cn(ACTION, "text-foreground")} onClick={onUndo}>
           <Trans>Undo</Trans>
         </button>
       )}
@@ -168,16 +174,18 @@ export function SaveLine({ state, onUndo, onRetry }: { state: SaveState; onUndo?
 
 /** Someone else changed the same text meanwhile (develop's save conflict, for one text): nothing is saved until one side is picked. */
 export function ConflictLine({ latest, onResolve }: { latest: string; onResolve: (choice: "draft" | "latest") => void }) {
+  const { t } = useLingui()
+  useAnnounce(t`Conflicting changes detected`, "assertive")
   return (
     <StateLine>
-      <span role="alert" className="inline-flex items-center gap-1.5 text-destructive">
+      <span className="inline-flex items-center gap-1.5 text-destructive">
         <TriangleAlert aria-hidden className="size-3.5" />
         <Trans>Conflicting changes detected</Trans>
       </span>
-      <button type="button" className={cn(ACTION, "text-foreground")} onClick={() => onResolve("draft")}>
+      <button type="button" data-stays="" className={cn(ACTION, "text-foreground")} onClick={() => onResolve("draft")}>
         <Trans>Keep my changes</Trans>
       </button>
-      <button type="button" className={cn(ACTION, "text-foreground")} title={latest} onClick={() => onResolve("latest")}>
+      <button type="button" data-stays="" className={cn(ACTION, "text-foreground")} title={latest} onClick={() => onResolve("latest")}>
         <Trans>Load latest saved values</Trans>
       </button>
     </StateLine>
@@ -186,7 +194,7 @@ export function ConflictLine({ latest, onResolve }: { latest: string; onResolve:
 
 export function BusyWords({ children }: { children: ReactNode }) {
   return (
-    <span role="status" className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5">
       <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
       {children}
     </span>

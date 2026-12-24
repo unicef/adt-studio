@@ -48,6 +48,7 @@ export interface BuiltPageProps {
  * app, where the preview's own address is another origin and could not be read.
  */
 export function BuiltPage({ label, page, ids, tones, badges, selectedId, onPick, neighbours }: BuiltPageProps) {
+  const { t } = useLingui()
   const scroller = useRef<HTMLDivElement>(null)
   const query = usePage(label, page.pageId)
   const client = useQueryClient()
@@ -80,7 +81,15 @@ export function BuiltPage({ label, page, ids, tones, badges, selectedId, onPick,
   }, [page.pageId])
 
   return (
-    <div ref={scroller} data-built-page={page.pageId} className="min-h-0 shrink overflow-y-auto overscroll-contain px-2 pb-3 [scrollbar-width:thin]">
+    <div
+      ref={scroller}
+      data-built-page={page.pageId}
+      // The arrow keys scroll it.
+      role="region"
+      aria-label={t`Page ${page.pageNumber} as it was built`}
+      tabIndex={0}
+      className="min-h-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset shrink overflow-y-auto overscroll-contain px-2 pb-3 [scrollbar-width:thin]"
+    >
       <div className="flex flex-col gap-3">
         {!page.hasRendering || (query.data && sections.length === 0) ? (
           <NotBuilt label={label} page={page} />

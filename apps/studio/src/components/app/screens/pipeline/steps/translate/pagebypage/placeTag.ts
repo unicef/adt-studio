@@ -24,3 +24,8 @@ export function placeTag(id: string): MessageDescriptor | null {
       return null
   }
 }
+
+/** What a row says before its text: nothing for a text of the page, which the page beside it shows. */
+export function rowTag(id: string): MessageDescriptor | null {
+  return entryPlace(id).kind === "page-text" ? null : placeTag(id)
+}

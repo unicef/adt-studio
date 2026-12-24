@@ -13,6 +13,8 @@ import { OneRowShell, type OneRowHeaderDef } from "../pagebypage/OneRowShell"
 import { usePageLink } from "../pagebypage/pageLink"
 import { useRoomy } from "../pagebypage/useRoomy"
 import type { StageReview } from "../review/useStageReview"
+import { Announcer } from "./announce"
+import { useKeepFocus } from "./useKeepFocus"
 import { BuiltPage, type FrameBadge, type FrameTone } from "./BuiltPage"
 import type { OutcomeKind } from "@/components/app/screens/pipeline/outcome/outcome"
 import { useStageOutcome } from "@/components/app/screens/pipeline/outcome/useStageOutcome"
@@ -67,6 +69,8 @@ export interface BookPageDef<T extends string> {
   onShowAll: () => void
   review: StageReview
   copy: NeedYouCopy
+  /** Something here has no result yet and the review doesn't list it: the list under the page can't say all is done. */
+  incomplete?: boolean
   renderItem?: (key: string, selected: boolean, select: (key: string) => void) => ReactNode
   /** In place of `renderItem`, for a step whose edits belong to a page: it is always on the screen, so it can finish the saves of pages the person left. */
   renderPage?: (at: PageAt) => ReactNode
@@ -100,7 +104,7 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
   const { t } = useLingui()
   const { label } = stepProps
   const { outcome } = useStageOutcome({ label, slug: stepProps.plugin.slug, pages: stepProps.pages, hasOutput: true, silent: true })
-  const unfinished = !!outcome && UNFINISHED.has(outcome.kind)
+  const unfinished = def.incomplete === true || (!!outcome && UNFINISHED.has(outcome.kind))
   const { groups, needs, scope } = def
   const [dockMinimized] = useDockMinimized()
   const speechRunning = useStageActivity("speech").isActive
@@ -214,10 +218,18 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
     [groups, index],
   )
   const loading = groups === null
+  const screen = useRef<HTMLDivElement>(null)
+  useKeepFocus(
+    screen,
+    useMemo(() => items?.map((item) => item.key) ?? [], [items]),
+    useMemo(() => new Set(items?.flatMap((item) => (item.need && item.need.mark.kind !== "busy" ? [item.key] : []))), [items]),
+  )
 
   return (
+    <Announcer>
     <OneRowShell stepProps={stepProps} header={{ ...def.header, count: null, quiet: true }} notice={def.notice} extra={def.extra}>
       <div
+        ref={screen}
         data-book-page-screen=""
         style={{ "--dock-room": `${dockRoom(dockMinimized)}px`, ...STEP_INKS } as CSSProperties}
         className={cn("[--step-ink:var(--step-ink-on-paper)] dark:[--step-ink:color-mix(in_oklab,var(--chrome-hex)_62%,white)]", BOOK_PAGE_COLUMNS, folded ? BOOK_PAGE_LIST.folded : BOOK_PAGE_LIST.open)}
@@ -254,13 +266,14 @@ export function BookPageScreen<T extends string>({ stepProps, def }: { stepProps
               </StepButton>
             </header>
           )}
-          <div ref={rows} data-page-texts="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-1 pb-[calc(var(--dock-room)+24px)] [scrollbar-width:thin]">
+          <div ref={rows} data-page-texts="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pt-2 scroll-pb-[calc(var(--dock-room)+24px)] pt-1 pr-1 pb-[calc(var(--dock-room)+24px)] [scrollbar-width:thin]">
             {loading ? <TextRowsSkeleton /> : !group ? def.empty : def.renderItem && group.items.map((item) => def.renderItem?.(item.key, item.key === selection.key, selectRow))}
             {def.renderPage?.({ group, selectedKey: selection.key, select: selectRow, headerSlot })}
           </div>
         </section>
       </div>
     </OneRowShell>
+    </Announcer>
   )
 }
 

@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { memo, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { Check, ChevronDown, ChevronRight, LoaderCircle } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { OutputStatus, StageName } from "@adt/types"
@@ -6,6 +6,7 @@ import { useStageAttentionCollapsed } from "@/hooks/use-stage-attention-collapse
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { StageReview } from "../review/useStageReview"
+import { useAnnounce } from "./announce"
 import { ACTION, FILLED, Mark, SELECTED, type MarkKind } from "./marks"
 
 export interface NeedYouRow {
@@ -56,7 +57,7 @@ export function NeedYou({
   onPick: (key: string) => void
   review: StageReview
   copy: NeedYouCopy
-  /** The last run failed or stopped: the notice at the top says so, and an empty list doesn't mean all is well. */
+  /** The last run failed or stopped, or something has no result that can be listed here yet: an empty list doesn't mean all is well. */
   unfinished: boolean
 }) {
   const { t } = useLingui()
@@ -77,19 +78,50 @@ export function NeedYou({
     if (open && selectedKey) list.current?.querySelector(`[data-need="${CSS.escape(selectedKey)}"]`)?.scrollIntoView({ block: "nearest" })
   }, [open, selectedKey])
 
+  // One stop for the Tab key: the row the arrows went to, else the picked one, else the first.
+  const [stop, setStop] = useState<string | null>(null)
+  const has = (key: string | null) => key !== null && rows.some((row) => row.key === key)
+  const tabKey = has(stop) ? stop : has(selectedKey) ? selectedKey : (rows[0]?.key ?? null)
+  const pickRow = useCallback(
+    (key: string) => {
+      setStop(null)
+      onPick(key)
+    },
+    [onPick],
+  )
+  const onArrow = (event: KeyboardEvent<HTMLUListElement>) => {
+    const at = rows.findIndex((row) => row.key === (event.target as HTMLElement).closest<HTMLElement>("[data-need]")?.dataset.need)
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key]
+    if (to === undefined || at < 0) return
+    event.preventDefault()
+    const row = rows[to]
+    if (!row) return
+    setStop(row.key)
+    list.current?.querySelector<HTMLElement>(`[data-need="${CSS.escape(row.key)}"] button`)?.focus()
+  }
+
+  const settled = rows.length === 0 && !updating
+  const title = settled ? (unfinished ? null : t`Nothing left to check`) : updating ? copy.updating(review.writing) : copy.title
+  // What the list says when it opens is read with the page; after that, its changes are said.
+  const first = useRef(title)
+  useAnnounce(title === first.current ? null : title)
+  if (title !== first.current) first.current = null
+  const failure = t`Some items could not be updated. The list has been refreshed; completed changes are kept.`
+  useAnnounce(review.error ? failure : null, "assertive")
+
   const error = review.error && (
-    <p role="alert" className="pt-1 pl-[21px] text-[13px] text-destructive">
-      <Trans>Some items could not be updated. The list has been refreshed; completed changes are kept.</Trans> {review.error.message}
+    <p className="pt-1 pl-[21px] text-[13px] text-destructive">
+      {failure} {review.error.message}
     </p>
   )
 
-  if (rows.length === 0 && !updating) {
+  if (settled) {
     if (unfinished) return error ? <Shell>{error}</Shell> : null
     return (
       <Shell>
-        <div role="status" className="flex h-[52px] items-center gap-2 text-[15px] font-semibold text-foreground">
+        <div data-need-title="" tabIndex={-1} className="flex h-[52px] items-center gap-2 rounded text-[15px] font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Check aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" strokeWidth={2.4} />
-          <Trans>Nothing left to check</Trans>
+          {title}
         </div>
         {error}
       </Shell>
@@ -118,15 +150,14 @@ export function NeedYou({
       <div className="flex h-[52px] shrink-0 items-center gap-1.5">
         <button
           type="button"
+          data-need-title=""
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setFolded(open)}
           className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           {open ? <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
-          <span role="status" className="truncate text-[15px] font-semibold text-foreground">
-            {updating ? copy.updating(review.writing) : copy.title}
-          </span>
+          <span className="line-clamp-2 text-[15px] leading-5 font-semibold text-foreground">{title}</span>
           {updating && !open && <LoaderCircle aria-hidden className="size-3.5 shrink-0 text-muted-foreground motion-safe:animate-spin" />}
         </button>
         {!updating && (
@@ -195,9 +226,9 @@ export function NeedYou({
             </div>
           </div>
         ) : (
-          <ul ref={list} className="-mx-0.5 min-h-0 overflow-y-auto overscroll-contain px-0.5 pb-1 [scrollbar-width:thin]">
+          <ul ref={list} onKeyDown={onArrow} style={{ "--place": `${Math.max(...rows.map((row) => row.place.length), 7)}ch` } as React.CSSProperties} className="-mx-0.5 min-h-0 overflow-y-auto overscroll-contain px-0.5 pb-1 [scrollbar-width:thin]">
             {rows.map((row) => (
-              <Row key={row.key} row={row} selected={row.key === selectedKey} onPick={onPick} />
+              <Row key={row.key} row={row} selected={row.key === selectedKey} tabbable={row.key === tabKey} onPick={pickRow} />
             ))}
           </ul>
         )}
@@ -208,19 +239,21 @@ export function NeedYou({
 }
 
 /** Its own component, so picking a text redraws two lines and not a whole book's. */
-const Row = memo(function Row({ row, selected, onPick }: { row: NeedYouRow; selected: boolean; onPick: (key: string) => void }) {
+const Row = memo(function Row({ row, selected, tabbable, onPick }: { row: NeedYouRow; selected: boolean; tabbable: boolean; onPick: (key: string) => void }) {
   return (
     <li data-need={row.key} className="[contain-intrinsic-size:auto_34px] [content-visibility:auto]">
       <button
         type="button"
         aria-current={selected ? "true" : undefined}
+        tabIndex={tabbable ? 0 : -1}
         onClick={() => onPick(row.key)}
         className={cn(
           "flex h-[34px] w-full items-center gap-3 rounded-lg px-2 text-left text-[13.5px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
           selected ? SELECTED : "hover:bg-muted",
         )}
       >
-        <span className="w-[60px] shrink-0 truncate text-muted-foreground tabular-nums">{row.place}</span>
+        {/* As wide as the longest place in this language: the page number is never cut. */}
+        <span className="min-w-[var(--place)] shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{row.place}</span>
         <span dir="auto" className="min-w-0 flex-1 truncate text-foreground">
           {row.text}
         </span>

@@ -662,6 +662,10 @@ msgstr "{0, plural, one {Evaluación incompleta en # página.} other {Evaluació
 msgid "{0, plural, one {Only # heading in this book. Choose “Let AI write titles” to list all {1} parts.} other {Only # headings in this book. Choose “Let AI write titles” to list all {2} parts.}}"
 msgstr "{0, plural, one {Solo hay # título en este libro. Elige “Dejar que la IA escriba títulos” para listar las {1} partes.} other {Solo hay # títulos en este libro. Elige “Dejar que la IA escriba títulos” para listar las {2} partes.}}"
 
+#. placeholder {0}: targets.length || outdated
+msgid "{0, plural, one {Rebuild # page} other {Rebuild # pages}}"
+msgstr "{0, plural, one {Rehacer # página} other {Rehacer # páginas}}"
+
 #. placeholder {0}: notice.rebuildingCount
 msgid "{0, plural, one {Rebuilding # page…} other {Rebuilding # pages…}}"
 msgstr "{0, plural, one {Reconstruyendo # página…} other {Reconstruyendo # páginas…}}"
@@ -1660,6 +1664,9 @@ msgstr "{lang} · idioma del libro"
 msgid "{languageCount, plural, one {# language} other {# languages}}"
 msgstr "{languageCount, plural, one {# idioma} other {# idiomas}}"
 
+msgid "{leftOut, plural, one {# page is left out: it has a custom activity, and rebuilding would remove its script.} other {# pages are left out: they have a custom activity, and rebuilding would remove its script.}}"
+msgstr "{leftOut, plural, one {Se deja fuera # página: tiene una actividad personalizada, y rehacerla eliminaría su script.} other {Se dejan fuera # páginas: tienen una actividad personalizada, y rehacerlas eliminaría su script.}}"
+
 msgid "{leftOut, plural, one {# picture left out} other {# pictures left out}}"
 msgstr "{leftOut, plural, one {# imagen descartada} other {# imágenes descartadas}}"
 
@@ -1848,9 +1855,6 @@ msgstr "{others, plural, one {# otra página desactualizada} other {# otras pág
 
 msgid "{outdated, plural, one {# page is out of date} other {# pages are out of date}}"
 msgstr "{outdated, plural, one {# página está desactualizada} other {# páginas están desactualizadas}}"
-
-msgid "{outdated, plural, one {Rebuild # page} other {Rebuild # pages}}"
-msgstr "{outdated, plural, one {Rehacer # página} other {Rehacer # páginas}}"
 
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# página · leída} other {# páginas · leídas}}"
@@ -16368,6 +16372,10 @@ msgstr "Página {0} ({1}): Seccionamiento v{2}, Storyboard v{3}, árbol de rende
 msgid "Page {0} (discarded)"
 msgstr "Página {0} (descartada)"
 
+#. placeholder {0}: page.pageNumber
+msgid "Page {0} as it was built"
+msgstr "La página {0} tal como se creó"
+
 #. placeholder {0}: String(pageNumber)
 msgid "Page {0} captions"
 msgstr "Subtítulos de la página {0}"
@@ -24556,6 +24564,9 @@ msgstr "Estos parecen números de página: {0}. La mayoría de los lectores los 
 
 msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 msgstr "Estas páginas provienen de una exportación ADT importada. Edítalas aquí; la regeneración de Storyboard está desactivada para que no pueda sobrescribirlas."
+
+msgid "These pages have a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead."
+msgstr "Estas páginas tienen una actividad personalizada, y rehacerlas eliminaría su script. Usa el código HTML o pide el cambio a la IA."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "Estas páginas tienen controles que el estudiante puede usar. Indica a ADT Studio qué es cada una."

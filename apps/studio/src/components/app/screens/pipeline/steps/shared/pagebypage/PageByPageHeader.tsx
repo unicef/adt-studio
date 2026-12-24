@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { CircleHelp, Ellipsis, Search } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ActionMenu, type ActionMenuEntry } from "@/components/ui/action-menu"
@@ -143,6 +143,14 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
     if (settled) rememberHeader(book, slug, { count: countRef.current?.textContent ?? "", chips: chipValues ? chipValues.split("\n") : [] })
   }, [settled, book, slug, chipValues, count])
   const showChips = !!shownChips && visibleChips(shownChips).length > 0
+  // The open search can cover the chips: the one that is on then shows beside it, or nothing says that a filter is on.
+  const active = chips?.options.find((option) => option.value === chips.value)
+  const [chipCovered, setChipCovered] = useState(false)
+  useLayoutEffect(() => {
+    const chip = leftRef.current?.querySelector('[aria-pressed="true"]')?.getBoundingClientRect()
+    const field = searchFolded ? searchRef.current?.querySelector("[data-search-field]")?.getBoundingClientRect() : null
+    setChipCovered(!!chip && !!field && chip.right > field.left - 6)
+  })
   const run = useHeaderRun(slug)
   const items: ActionMenuEntry[] = [
     ...menu,
@@ -195,6 +203,14 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
                 if (searchFolded && !search.value && !event.currentTarget.contains(event.relatedTarget as Node | null)) setSearchOpen(false)
               }}
             >
+              {chipCovered && active && chips && (
+                <div
+                  className="absolute top-0 z-10 flex h-8 items-center rounded-md bg-[color:var(--pbp-surface,var(--background))] shadow-[0_0_0_6px_var(--pbp-surface,var(--background))]"
+                  style={{ right: Math.max(searchWidth, 250) + 6 }}
+                >
+                  <FilterChips {...chips} options={[active]} />
+                </div>
+              )}
               <StepSearch
                 size="sm"
                 value={search.value}

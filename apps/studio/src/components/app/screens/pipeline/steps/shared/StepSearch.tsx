@@ -21,7 +21,7 @@ export function StepSearch({ value, onChange, placeholder, ariaLabel, matches, c
   const ref = useRef<HTMLInputElement>(null)
   const active = value.trim().length > 0
   return (
-    <div className={cn("flex w-[260px] shrink-0 items-center", className)} style={style}>
+    <div data-search-field className={cn("flex w-[260px] shrink-0 items-center", className)} style={style}>
       <Input
         ref={ref}
         type="search"

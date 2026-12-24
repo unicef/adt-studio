@@ -291,6 +291,7 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
         onPage: setOpen,
         review,
         copy,
+        incomplete: toDescribe > 0,
         middle: larger && shownPages.length > 0 ? largerPicture : null,
         renderPage: (at) =>
           opened.map((pageId) => {

@@ -21,6 +21,7 @@ import { marksOf } from "../../shared/bookpage/pageMarks"
 import { clipName } from "../../shared/pagebypage/itemNames"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
+import { rowTag } from "../../translate/pagebypage/placeTag"
 import { usePageByPageHelp } from "../../shared/pagebypage/help"
 import type { FilterChip } from "../../shared/pagebypage/FilterChips"
 import { useReportSave } from "../../shared/results/SaveTick"
@@ -184,11 +185,12 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         const need = needOf(row)
         const failed = row.state === "failed"
         const now = busyWords(row)
+        const tag = rowTag(row.id)
         return {
           key: row.id,
           placeId: placeIdOf(row.id),
           // Review doesn't know this clip yet: its row still offers to make it, but Update wouldn't.
-          need: !need?.output ? null : { text: row.text, mark: now ? { kind: "busy", words: now } : { kind: markKind(need, failed), words: reasonWords(need, failed) } },
+          need: !need?.output ? null : { text: tag ? `${i18n._(tag)}. ${row.text}` : row.text, mark: now ? { kind: "busy", words: now } : { kind: markKind(need, failed), words: reasonWords(need, failed) } },
         }
       })
       const number = page?.pageNumber ?? null
@@ -473,6 +475,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         onShowAll: showAll,
         review,
         copy,
+        incomplete: tabCounts.missing + tabCounts.failed > 0,
         renderItem,
         empty: (
           <NoMatches
