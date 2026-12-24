@@ -7,12 +7,18 @@ export function SummaryCard({
   tone = "default",
   active = false,
   onClick,
+  title,
+  detail,
 }: {
   label: React.ReactNode
   value: number | string
   tone?: "default" | "error" | "warning" | "caution" | "success" | "info" | "muted"
   active?: boolean
   onClick?: () => void
+  /** What a click does, as the button's tooltip. */
+  title?: string
+  /** A second, smaller line under the value. */
+  detail?: React.ReactNode
 }) {
   const toneClass =
     tone === "error"
@@ -40,12 +46,13 @@ export function SummaryCard({
     <>
       <div className="text-[11px] text-muted-foreground">{label}</div>
       <div className="text-lg font-semibold tabular-nums">{value}</div>
+      {detail ? <div className="text-[11px] text-muted-foreground">{detail}</div> : null}
     </>
   )
 
   if (onClick) {
     return (
-      <button type="button" className={classes} onClick={onClick}>
+      <button type="button" className={classes} title={title} onClick={onClick}>
         {content}
       </button>
     )
