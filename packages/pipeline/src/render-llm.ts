@@ -23,6 +23,10 @@ import { encodeLegacyEntities } from "./html-serialize.js"
 const BUILT_IN_STRICT_REVIEW_PROMPT = "visual_review"
 const USER_DIRECTED_REVIEW_PROMPT = "visual_review_flexible"
 
+export function resolveVisualReviewPrompt(configured: string, hasInstructions: boolean): string {
+  return hasInstructions && configured === BUILT_IN_STRICT_REVIEW_PROMPT ? USER_DIRECTED_REVIEW_PROMPT : configured
+}
+
 /** Dependencies for the optional visual refinement loop. */
 export interface VisualRefinementDeps {
   screenshotRenderer: ScreenshotRenderer
@@ -56,7 +60,10 @@ export async function renderSectionLlm(
   const { section, context: renderContext } = input
   const { promptContext, userInstructions, sourcePages } = buildLlmRenderPromptContext(input, config)
 
-  const result = await llmModel.generateObject<{
+  const phaseModel = (role: "initial" | "answer" | "review", fallback: LLMModel) =>
+    options.phaseModel ? options.phaseModel({ pageId: input.pageId, sectionId: section.sectionId, role }, fallback) : fallback
+
+  const result = await phaseModel("initial", llmModel).generateObject<{
     reasoning: string
     content: string
   }>({
@@ -82,10 +89,7 @@ export async function renderSectionLlm(
   // Optional: visual refinement loop — screenshot the HTML and ask an LLM to review
   if (visualRefinement && config.visualRefinement?.enabled) {
     const vr = config.visualRefinement
-    const reviewPromptName =
-      userInstructions && vr.promptName === BUILT_IN_STRICT_REVIEW_PROMPT
-        ? USER_DIRECTED_REVIEW_PROMPT
-        : vr.promptName
+    const reviewPromptName = resolveVisualReviewPrompt(vr.promptName, !!userInstructions)
     const imagesForScreenshot = new Map<string, { base64: string }>()
     for (const img of renderContext.image_refs) {
       if (img.image_base64) {
@@ -99,7 +103,7 @@ export async function renderSectionLlm(
       pageId: input.pageId,
       images: imagesForScreenshot,
       deps: {
-        llmModel: visualRefinement.llmModel,
+        llmModel: phaseModel("review", visualRefinement.llmModel),
         screenshotRenderer: visualRefinement.screenshotRenderer,
         webAssetsDir: visualRefinement.webAssetsDir,
         storeScreenshot: visualRefinement.storeScreenshot,
@@ -181,7 +185,7 @@ export async function renderSectionLlm(
     activityReasoning = "Derived deterministically from the validated correct item order."
     activityAnswers = inspection.contract.answers
   } else if (isActivity && config.answerPromptName) {
-    const answersResult = await llmModel.generateObject<{
+    const answersResult = await phaseModel("answer", llmModel).generateObject<{
       reasoning: string
       answers: Array<{ id: string; value: string | boolean | number }>
     }>({
