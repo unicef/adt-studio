@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { FloatingSaveProvider } from "@/components/pipeline/components/floating-save"
 import { PipelineWorkspace } from "./PipelineWorkspace"
 import { usePipelineNavigation } from "./shared/usePipelineNavigation"
 import { usePipelineState } from "./shared/usePipelineState"
@@ -27,6 +28,7 @@ export function WorkspaceScreen({ label, pageId }: WorkspaceScreenProps) {
   }, [label, pageId])
 
   return (
+    <FloatingSaveProvider hideBar>
     <PipelineWorkspace
       label={label}
       state={state}
@@ -42,5 +44,6 @@ export function WorkspaceScreen({ label, pageId }: WorkspaceScreenProps) {
       onOpenStep={nav.openStep}
       onOpenSettings={nav.openStepSettings}
     />
+    </FloatingSaveProvider>
   )
 }

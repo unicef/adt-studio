@@ -90,6 +90,8 @@ export interface FloatingSaveEntry {
 export interface FloatingSaveScope {
   page?: string
   language?: string
+  /** The change belongs to the new Storyboard workspace: lost on the way to any other screen of the book. */
+  workspace?: boolean
 }
 
 /** Fields whose change must re-render the host (label content excluded — see labelKey). */

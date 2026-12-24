@@ -355,6 +355,10 @@ msgstr "{0, plural, one {# faqe nuk mund të përpunohej} other {# faqe nuk mund
 msgid "{0, plural, one {# page failed} other {# pages failed}}"
 msgstr "{0, plural, one {# faqe dështoi} other {# faqe dështuan}}"
 
+#. placeholder {0}: keptPages.length
+msgid "{0, plural, one {# page has changes that couldn't be saved} other {# pages have changes that couldn't be saved}}"
+msgstr "{0, plural, one {# faqe ka ndryshime që nuk u ruajtën dot} other {# faqe kanë ndryshime që nuk u ruajtën dot}}"
+
 #. placeholder {0}: emptyPages.length
 msgid "{0, plural, one {# page has no parts} other {# pages have no parts}}"
 msgstr "{0, plural, one {# faqe nuk ka pjesë} other {# faqe nuk kanë pjesë}}"
@@ -16385,6 +16389,10 @@ msgstr "Titujt e faqes {0}"
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} descriptions"
 msgstr "Përshkrimet e faqes {0}"
+
+#. placeholder {0}: kept.pageNumber
+msgid "Page {0} has changes that couldn't be saved"
+msgstr "Faqja {0} ka ndryshime që nuk u ruajtën dot"
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} has no sections yet"

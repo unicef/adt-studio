@@ -353,6 +353,10 @@ msgstr "{0, plural, one {# página não pôde ser processada} other {# páginas 
 msgid "{0, plural, one {# page failed} other {# pages failed}}"
 msgstr "{0, plural, one {# página falhou} other {# páginas falharam}}"
 
+#. placeholder {0}: keptPages.length
+msgid "{0, plural, one {# page has changes that couldn't be saved} other {# pages have changes that couldn't be saved}}"
+msgstr "{0, plural, one {# página tem alterações que não puderam ser salvas} other {# páginas têm alterações que não puderam ser salvas}}"
+
 #. placeholder {0}: emptyPages.length
 msgid "{0, plural, one {# page has no parts} other {# pages have no parts}}"
 msgstr "{0, plural, one {# página não tem partes} other {# páginas não têm partes}}"
@@ -16383,6 +16387,10 @@ msgstr "Texto alternativo da página {0}"
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} descriptions"
 msgstr "Descrições da página {0}"
+
+#. placeholder {0}: kept.pageNumber
+msgid "Page {0} has changes that couldn't be saved"
+msgstr "A página {0} tem alterações que não puderam ser salvas"
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} has no sections yet"

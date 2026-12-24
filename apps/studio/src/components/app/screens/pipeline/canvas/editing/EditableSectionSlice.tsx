@@ -114,7 +114,7 @@ export function EditableSectionSlice({
           html={html}
           editedHtml={draft}
           bookLabel={label}
-          editable
+          editable={!editing.saving}
           renderWidth={CAPTURE_WIDTH[viewport]}
           maxScale={maxScale}
           applyBodyBackground

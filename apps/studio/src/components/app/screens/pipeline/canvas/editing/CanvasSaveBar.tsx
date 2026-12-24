@@ -1,15 +1,27 @@
-import { Trans } from "@lingui/react/macro"
+import { plural } from "@lingui/core/macro"
+import { Trans, useLingui } from "@lingui/react/macro"
 import { Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCanvasEditing } from "./CanvasEditing"
 import { useStoryboardTools } from "../tools/StoryboardToolsContext"
 
 export function CanvasSaveBar() {
-  const { dirty, saving, save, discard } = useCanvasEditing()
+  const { t } = useLingui()
+  const { dirty, saving, save, discard, keptPages, openPage } = useCanvasEditing()
   const tools = useStoryboardTools()
-  const visible = dirty || saving
+  // Another page kept its changes because they couldn't be saved: this page's own bar comes first.
+  const kept = keptPages[0]
+  const elsewhere = !dirty && !saving && !!kept
+  const visible = dirty || saving || elsewhere
+  const keptText = !elsewhere
+    ? ""
+    : keptPages.length === 1
+      ? t`Page ${kept.pageNumber} has changes that couldn't be saved`
+      : t`${plural(keptPages.length, { one: "# page has changes that couldn't be saved", other: "# pages have changes that couldn't be saved" })}`
   const lift = tools?.htmlVisible ? tools.htmlHeight + 12 : 0
   return (
+    <>
+    <p role="alert" className="sr-only">{keptText}</p>
     <div
       aria-hidden={!visible}
       inert={!visible}
@@ -20,28 +32,44 @@ export function CanvasSaveBar() {
       style={{ bottom: 104 + lift }}
     >
       <div className="pointer-events-auto flex items-center gap-2 rounded-full border bg-card/95 py-1 pl-4 pr-1 text-[12px] shadow-[0_14px_36px_-16px_rgba(0,0,0,0.45)] backdrop-blur-md">
-        <span className="size-1.5 rounded-full bg-amber-500" />
-        <span className="font-medium">
-          <Trans>Unsaved changes on this page</Trans>
-        </span>
-        <button
-          type="button"
-          onClick={discard}
-          disabled={saving}
-          className="rounded-full px-3 py-1.5 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
-        >
-          <Trans>Discard</Trans>
-        </button>
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={saving}
-          className="flex items-center gap-1.5 rounded-full bg-foreground px-3.5 py-1.5 font-semibold text-background transition-transform duration-150 hover:scale-[1.02] active:scale-95 disabled:opacity-70"
-        >
-          {saving && <Loader2 className="size-3.5 animate-spin" />}
-          <Trans>Save</Trans>
-        </button>
+        <span className={cn("size-1.5 rounded-full", elsewhere ? "bg-destructive" : "bg-amber-500")} />
+        {elsewhere ? (
+          <>
+            <span className="font-medium">{keptText}</span>
+            <button
+              type="button"
+              onClick={() => openPage(kept.pageId)}
+              className="rounded-full bg-foreground px-3.5 py-1.5 font-semibold text-background transition-transform duration-150 hover:scale-[1.02] active:scale-95"
+            >
+              {t`Open page ${kept.pageNumber}`}
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="font-medium">
+              <Trans>Unsaved changes on this page</Trans>
+            </span>
+            <button
+              type="button"
+              onClick={discard}
+              disabled={saving}
+              className="rounded-full px-3 py-1.5 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+            >
+              <Trans>Discard</Trans>
+            </button>
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={saving}
+              className="flex items-center gap-1.5 rounded-full bg-foreground px-3.5 py-1.5 font-semibold text-background transition-transform duration-150 hover:scale-[1.02] active:scale-95 disabled:opacity-70"
+            >
+              {saving && <Loader2 className="size-3.5 animate-spin" />}
+              <Trans>Save</Trans>
+            </button>
+          </>
+        )}
       </div>
     </div>
+    </>
   )
 }

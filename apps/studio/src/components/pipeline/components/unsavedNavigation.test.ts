@@ -66,6 +66,22 @@ describe("shouldBlockNavigation", () => {
     expect(block(preview(), workspace())).toBe(false)
   })
 
+  describe("Storyboard, with changes not saved", () => {
+    const scoped = [{ workspace: true }]
+
+    it("blocks leaving it, since its changes go with it", () => {
+      expect(block(page("p1"), step("captions"), [], scoped)).toBe(true)
+      expect(block(page("p1"), settings("storyboard", "options"), [], scoped)).toBe(true)
+      expect(block(page("p1"), preview(), [], scoped)).toBe(true)
+      expect(block(page("p1"), library, [], scoped)).toBe(true)
+    })
+
+    it("allows moving between its pages, which saves by itself", () => {
+      expect(block(page("p1"), page("p2"), [], scoped)).toBe(false)
+      expect(block(page("p1"), workspace(), [], scoped)).toBe(false)
+    })
+  })
+
   describe("a stage screen", () => {
     it("blocks leaving it, since its drafts unmount with it", () => {
       expect(block(step("captions"), workspace())).toBe(true)

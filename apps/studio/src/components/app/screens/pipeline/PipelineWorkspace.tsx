@@ -38,6 +38,7 @@ import { STORYBOARD_HEX } from "./shared/plugins"
 import { cn } from "@/lib/utils"
 import { CanvasEditingProvider } from "./canvas/editing/CanvasEditing"
 import { LayersTree } from "./canvas/editing/layers/LayersTree"
+import { StoryboardLeaveGuard } from "./canvas/editing/StoryboardLeaveGuard"
 import { CanvasSaveBar } from "./canvas/editing/CanvasSaveBar"
 import { StoryboardToolsProvider } from "./canvas/tools/StoryboardToolsContext"
 import { HtmlSourcePanel } from "./canvas/tools/HtmlSourcePanel"
@@ -218,7 +219,8 @@ export function PipelineWorkspace({
   }
 
   return (
-    <CanvasEditingProvider label={label} pageId={editingPageId} enabled={editingEnabled} locked={storyboardActivity.isActive}>
+    <CanvasEditingProvider label={label} pageId={editingPageId} enabled={editingEnabled} locked={storyboardActivity.isActive} onOpenPage={selectPage}>
+    <StoryboardLeaveGuard page={activePage} />
     <StoryboardToolsProvider label={label} page={editingPageId ? activePage : null} storyboardRunning={storyboardActivity.isActive} rebuild={pageRebuild}>
     <div {...chrome} className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
       {topChrome}

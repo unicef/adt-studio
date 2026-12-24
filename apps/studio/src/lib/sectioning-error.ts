@@ -110,3 +110,9 @@ export function sectioningErrorMessage(error?: string, code?: string): string | 
     default: return error
   }
 }
+
+/** What a failed request says in the person's language, or nothing when it only has the server's own text. */
+export function knownErrorMessage(error: unknown): string | undefined {
+  if (!(error instanceof Error) || !("code" in error) || typeof error.code !== "string") return undefined
+  return sectioningErrorMessage(undefined, error.code) === undefined ? undefined : error.message
+}

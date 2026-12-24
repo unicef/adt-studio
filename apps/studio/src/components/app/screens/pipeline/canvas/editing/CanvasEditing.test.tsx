@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -12,7 +12,9 @@ const { saveStoryboard, reRenderPage, toastError, toastSuccess } = vi.hoisted(()
 
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw({ raw: parts }, ...values) }),
+  Trans: ({ children }: { children: React.ReactNode }) => children,
 }))
+vi.mock("../tools/StoryboardToolsContext", () => ({ useStoryboardTools: () => null }))
 vi.mock("@/components/ui/sonner", () => ({ toast: { error: toastError, success: toastSuccess } }))
 vi.mock("@/hooks/use-api-key", () => ({
   useApiKey: () => ({ apiKey: "" }),
@@ -23,6 +25,7 @@ vi.mock("@/hooks/use-pages", () => ({
   pageQueryOptions: (label: string, pageId: string) => ({ queryKey: ["books", label, "pages", pageId] }),
   usePage: (_label: string, pageId: string) => ({ data: pages[pageId] }),
 }))
+const openPage = vi.fn()
 vi.mock("@/api/client", async (original) => ({
   ...(await original<typeof import("@/api/client")>()),
   api: { saveStoryboard, reRenderPage },
@@ -30,6 +33,7 @@ vi.mock("@/api/client", async (original) => ({
 
 import type { BookPreviewFrameHandle } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
 import { CanvasEditingProvider, useCanvasEditing } from "./CanvasEditing"
+import { CanvasSaveBar } from "./CanvasSaveBar"
 import { useSelectedElementStyle } from "./useSelectedElementStyle"
 
 const leaf = (nodeId: string, text: string) => ({ nodeId, role: "paragraph", text, isPruned: false })
@@ -76,13 +80,14 @@ function mount() {
   for (const page of Object.values(pages)) client.setQueryData(["books", "raven", "pages", page.pageId], page)
   const tree = (pageId: string | null) => (
     <QueryClientProvider client={client}>
-      <CanvasEditingProvider label="raven" pageId={pageId} enabled={!!pageId}>
+      <CanvasEditingProvider label="raven" pageId={pageId} enabled={!!pageId} onOpenPage={openPage}>
         <Probe />
+        <CanvasSaveBar />
       </CanvasEditingProvider>
     </QueryClientProvider>
   )
   const view = render(tree("pg1"))
-  return { open: (pageId: string | null) => view.rerender(tree(pageId)) }
+  return { client, open: (pageId: string | null) => view.rerender(tree(pageId)) }
 }
 
 const texts = (call: { sectioning?: { sections: Array<{ nodes: Array<{ nodeId: string; text?: string }> }> } }) =>
@@ -205,5 +210,87 @@ describe("deleting an element from the page", () => {
     act(() => editing.discard())
     expect(editing.dirty).toBe(false)
     expect(editing.pendingSectioning).toBeNull()
+  })
+})
+
+describe("a page that couldn't be saved when it was left", () => {
+  const typed = html(["pg1_t0a", "Typed"], ["pg1_t0b", "Second 0"])
+  async function leaveAndFail() {
+    saveStoryboard.mockRejectedValueOnce(new Error("raw server text"))
+    const view = mount()
+    act(() => editing.recordEdit(0, typed))
+    view.open("pg2")
+    await waitFor(() => expect(editing.keptPages).toHaveLength(1))
+    return view
+  }
+
+  it("tells the person on the page they went to, without the server's words, and offers the way back", async () => {
+    await leaveAndFail()
+    expect(screen.getByRole("alert").textContent).toBe("Page 1 has changes that couldn't be saved")
+    expect(document.body.textContent).not.toContain("raw server text")
+    fireEvent.click(screen.getByRole("button", { name: "Open page 1" }))
+    expect(openPage).toHaveBeenCalledWith("pg1")
+  })
+
+  it("keeps the changes: they are on the page again when it is opened", async () => {
+    const view = await leaveAndFail()
+    expect(editing.dirty).toBe(false)
+    expect(editing.keptPages).toEqual([{ pageId: "pg1", pageNumber: 1 }])
+    view.open("pg1")
+    expect(editing.dirty).toBe(true)
+    expect(editing.sourceOverride(0)).toBe(typed)
+    await act(() => editing.save())
+    expect(texts(saveStoryboard.mock.calls[1][2])?.[0]).toEqual(["Typed", "Second 0"])
+    expect(editing.keptPages).toEqual([])
+    expect(editing.unsaved).toBe(false)
+  })
+
+  it("counts as unsaved while another page is open, and saves with everything else", async () => {
+    await leaveAndFail()
+    expect(editing.unsaved).toBe(true)
+    act(() => editing.recordEdit(0, html(["pg2_t0a", "Other"], ["pg2_t0b", "Second 0"])))
+    await act(() => editing.saveAll())
+    expect(saveStoryboard.mock.calls.slice(1).map((call) => call[1]).sort()).toEqual(["pg1", "pg2"])
+    expect(editing.unsaved).toBe(false)
+  })
+
+  it("rejects when a save fails again, and still has the changes", async () => {
+    await leaveAndFail()
+    saveStoryboard.mockRejectedValueOnce(new Error("still down"))
+    await act(() => expect(editing.saveAll()).rejects.toThrow())
+    expect(editing.unsaved).toBe(true)
+  })
+
+  it("is let go with Discard all", async () => {
+    const view = await leaveAndFail()
+    act(() => editing.discardAll())
+    expect(editing.unsaved).toBe(false)
+    view.open("pg1")
+    expect(editing.dirty).toBe(false)
+  })
+})
+
+describe("the end of a save", () => {
+  it("doesn't wait for the small pictures of the other pages", async () => {
+    const { client } = mount()
+    vi.spyOn(client, "invalidateQueries").mockImplementation((filters) => (filters?.queryKey?.length === 3 ? new Promise(() => {}) : Promise.resolve()))
+    act(() => editing.recordEdit(0, html(["pg1_t0a", "Typed"], ["pg1_t0b", "Second 0"])))
+    await act(() => editing.save())
+    expect(editing.dirty).toBe(false)
+    expect(editing.saving).toBe(false)
+  })
+})
+
+describe("leaving a page while it is being saved", () => {
+  it("doesn't save it twice", async () => {
+    let finish = (_: unknown) => {}
+    saveStoryboard.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    const view = mount()
+    act(() => editing.recordEdit(0, html(["pg1_t0a", "Typed"], ["pg1_t0b", "Second 0"])))
+    act(() => void editing.save())
+    view.open("pg2")
+    await act(async () => finish({ sectioningVersion: 4, renderingVersion: 4 }))
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(editing.unsaved).toBe(false))
   })
 })

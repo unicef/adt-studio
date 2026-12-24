@@ -354,6 +354,10 @@ msgstr "{0, plural, one {# сторінку не вдалося обробити
 msgid "{0, plural, one {# page failed} other {# pages failed}}"
 msgstr "{0, plural, one {# сторінка з помилкою} few {# сторінки з помилкою} many {# сторінок з помилкою} other {# сторінки з помилкою}}"
 
+#. placeholder {0}: keptPages.length
+msgid "{0, plural, one {# page has changes that couldn't be saved} other {# pages have changes that couldn't be saved}}"
+msgstr "{0, plural, one {На # сторінці є зміни, які не вдалося зберегти} few {На # сторінках є зміни, які не вдалося зберегти} many {На # сторінках є зміни, які не вдалося зберегти} other {На # сторінки є зміни, які не вдалося зберегти}}"
+
 #. placeholder {0}: emptyPages.length
 msgid "{0, plural, one {# page has no parts} other {# pages have no parts}}"
 msgstr "{0, plural, one {# сторінка без частин} few {# сторінки без частин} many {# сторінок без частин} other {# сторінки без частин}}"
@@ -16384,6 +16388,10 @@ msgstr "Описи зображень сторінки {0}"
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} descriptions"
 msgstr "Описи сторінки {0}"
+
+#. placeholder {0}: kept.pageNumber
+msgid "Page {0} has changes that couldn't be saved"
+msgstr "На сторінці {0} є зміни, які не вдалося зберегти"
 
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} has no sections yet"

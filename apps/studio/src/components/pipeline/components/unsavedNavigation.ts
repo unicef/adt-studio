@@ -4,6 +4,7 @@ import type { FloatingSaveScope } from "./floating-save"
 const PIPELINE_ROUTE_PREFIX = "/_app/pipeline/$label"
 const PIPELINE_STEP_ROUTE_PREFIX = "/_app/pipeline/$label/$step"
 const PIPELINE_SETTINGS_ROUTE_PREFIX = "/_app/pipeline/$label/$step/settings"
+const STORYBOARD_ROUTES = [`${PIPELINE_ROUTE_PREFIX}/`, `${PIPELINE_ROUTE_PREFIX}/pages/$pageId`]
 const BOOK_SETTINGS_ROUTE_PREFIX = "/_app/pipeline/$label/settings"
 
 export interface NavigationLocation {
@@ -96,6 +97,10 @@ export function shouldBlockNavigation({
 
   if (from.screen !== to.screen) return true
   if (from.step && to.step !== from.step) return true
+  // Storyboard is the book's own screen, with no step of its own. Its pages share one editor; anything else unmounts it.
+  if (STORYBOARD_ROUTES.includes(current.routeId) && !STORYBOARD_ROUTES.includes(next.routeId)) {
+    for (const scope of dirtyScopes) if (scope?.workspace) return true
+  }
   if (from.step) {
     const pageChanges = searchValue(current, "page") !== searchValue(next, "page")
     const languageChanges = searchValue(current, "language") !== searchValue(next, "language")
