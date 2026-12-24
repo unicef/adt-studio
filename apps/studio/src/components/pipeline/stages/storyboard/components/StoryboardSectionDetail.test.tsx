@@ -22,6 +22,10 @@ import type { StyleEditorPanel } from "./style-editor"
 const state = vi.hoisted(() => ({
   editableQuery: {} as { data?: { activities: Record<string, EditableActivity>; version: number; paletteAccent: string } },
   realActivityPanel: false,
+  activeConfig: {} as { data?: { merged: { layout_type?: string } } },
+  realSectionPanel: false,
+  protection: vi.fn(),
+  merge: vi.fn(), mergeCross: vi.fn(), generateBatch: vi.fn(), page: vi.fn(),
   realQuery: false,
   activitySave: vi.fn().mockResolvedValue({ version: 3 }),
   presentation: vi.fn(),
@@ -60,7 +64,7 @@ vi.mock("@lingui/core/macro", () => ({
 }))
 vi.mock("@/api/client", () => ({
   BASE_URL: "/api",
-  api: { getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit, uploadNewImage: state.upload },
+  api: { getPage: state.page, mergeSection: state.merge, mergeSectionCrossPage: state.mergeCross, reRenderPages: state.generateBatch, getStepStatus: state.protection, prepareStoryboardContext: async (...args: unknown[]) => (await state.protection(...args)).storyboardProtection, getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit, uploadNewImage: state.upload },
 }))
 vi.mock("@tanstack/react-query", async importOriginal => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>()
@@ -74,7 +78,7 @@ vi.mock("@/hooks/use-api-key", () => ({
   useBookStructuredTextAvailability: () => true,
   useBookAgentAvailability: () => false,
 }))
-vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({}) }))
+vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => state.activeConfig }))
 vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({}) }))
 vi.mock("@/hooks/use-book-tasks", () => ({
   useBookTasks: () => ({ tasks: [] }),
@@ -96,12 +100,14 @@ vi.mock("@/hooks/use-editable-activities", () => ({
   useConvertEditableActivity: () => ({ mutate: state.convert, isPending: false }),
   useSetEditableActivityPresentation: () => ({ mutate: state.presentation, isPending: false }),
 }))
-vi.mock("./SectionEditPanel", () => ({
+vi.mock("./SectionEditPanel", async importOriginal => {
+  const actual = await importOriginal<typeof import("./SectionEditPanel")>()
+  return ({
   SectionEditPanel: (props: ComponentProps<typeof SectionEditPanel>) => {
     state.panel = props
-    return props.versionPickerNode
+    return state.realSectionPanel ? <actual.SectionEditPanel {...props} /> : props.versionPickerNode
   },
-}))
+})})
 vi.mock("./style-editor", () => ({
   StyleEditorPanel: (props: ComponentProps<typeof StyleEditorPanel>) => {
     state.style = props
@@ -170,7 +176,7 @@ vi.mock("./EditableActivityPanel", async (original) => {
     ? <div data-testid="stepper-panel-host" data-open={String(props.open)}><actual.EditableActivityPanel {...props} /></div>
     : null }
 })
-vi.mock("./ClassicActivityPanel", () => ({ ClassicActivityPanel: ({ open }: { open: boolean }) => <div data-testid="classic-panel-host" data-open={String(open)} /> }))
+vi.mock("./ClassicActivityPanel", () => ({ ClassicActivityPanel: ({ open, onRegenerate, canRegenerate }: { open: boolean; onRegenerate: () => void; canRegenerate: boolean }) => <div data-testid="classic-panel-host" data-open={String(open)}>{open && <button disabled={!canRegenerate} onClick={onRegenerate}>Regenerate</button>}</div> }))
 vi.mock("./style-editor/controls/ColorPicker", () => ({ ColorPicker: () => null }))
 vi.mock("./style-editor/controls/Select", () => ({ Select: () => null }))
 vi.mock("@tanstack/react-router", async () => ({
@@ -253,7 +259,7 @@ function fixture(): PageDetail {
   } as PageDetail
 }
 beforeEach(() => {
-  state.editableQuery = {}; state.realActivityPanel = false; state.realQuery = false
+  state.editableQuery = {}; state.activeConfig = {}; state.realSectionPanel = false; state.protection.mockReset(); state.merge.mockReset(); state.mergeCross.mockReset(); state.generateBatch.mockReset(); state.page.mockReset(); state.realActivityPanel = false; state.realQuery = false
   state.activitySave.mockReset().mockResolvedValue({ version: 3 })
   HTMLElement.prototype.scrollTo = vi.fn()
   i18n.load("en", {})
@@ -933,4 +939,326 @@ it.each([[false, 7], [true, 7], [false, 1], [true, 1]] as const)("reconciles act
     const third = state.save.mock.calls[2][2]
     expect(sourceEdit ? third.baseVersion : third.renderingBaseVersion).toBe(restoredVersion)
   } finally { mounted.unmount(); client.clear() }
+})
+
+it.each([undefined, "Make this shorter"])("SB-AC-6.3; SB-AC-6.4: Classic Regenerate uses the existing box and sends typed text only as explicit intent (%s)", async instruction => {
+  state.realQuery = true
+  state.editableQuery = { data: { activities: { "0": { ...savedStepper, enabled: false } }, version: 1, paletteAccent: "#2563EB" } }
+  const page = activityPage()
+  const protection = { inputReceipt: "a".repeat(64), configurationReceipt: "b".repeat(64), targetLayout: "reflowable", layoutSwitch: false, workCount: 0,
+    pages: [{ pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001"], receipt: "c".repeat(64), contentReceipt: "d".repeat(64) }] }
+  state.protection.mockResolvedValue({ storyboardProtection: protection })
+  state.generate.mockResolvedValue({ taskId: "render" })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    fireEvent.click(screen.getByRole("button", { name: "Edit activity" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+    await waitFor(() => expect(state.panel.replacementReady).toBe(true))
+    expect(state.panel.storyboardClassification).toBe("manual")
+    expect(state.generate).not.toHaveBeenCalled()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    await act(async () => { await state.panel.onRerender(instruction) })
+    expect(state.protection).toHaveBeenCalledWith("fixture", expect.objectContaining({
+      kind: "targeted", request: { pageId: "pg001", sectionIds: ["pg001_sec001"], origin: { kind: "section-rerender", scope: "section", userInstruction: instruction, automaticInstruction: undefined } },
+      priorConsent: expect.objectContaining({ pages: protection.pages }),
+    }), expect.any(AbortSignal))
+    expect(state.generate).toHaveBeenCalledWith("fixture", "pg001", undefined, 0, undefined, expect.objectContaining({ origin: { kind: "section-rerender", scope: "section", userInstruction: instruction, automaticInstruction: undefined }, targetSectionId: "pg001_sec001", consent: expect.objectContaining({ action: "section", pages: protection.pages }) }))
+  } finally { cleanup(); client.clear() }
+})
+
+it.each(["preparation", "submission"])("keeps typed section instructions when %s refuses stale consent", async boundary => {
+  state.realQuery = true
+  state.realSectionPanel = true
+  state.editableQuery = { data: { activities: { "0": { ...savedStepper, enabled: false } }, version: 1, paletteAccent: "#2563EB" } }
+  const page = activityPage()
+  const protection = { inputReceipt: "a".repeat(64), configurationReceipt: "b".repeat(64), targetLayout: "reflowable", layoutSwitch: false, workCount: 0,
+    pages: [{ pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001"], receipt: "c".repeat(64), contentReceipt: "d".repeat(64) }] }
+  state.protection.mockResolvedValue({ storyboardProtection: protection })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    fireEvent.click(screen.getByRole("button", { name: "Edit activity" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+    await waitFor(() => expect(state.panel.replacementReady).toBe(true))
+    const instruction = "  Keep this carefully typed instruction  "
+    fireEvent.change(screen.getByPlaceholderText("Optional instructions for the LLM..."), { target: { value: instruction } })
+    const refusal = Object.assign(new Error("Settings changed; review again"), { status: 409 })
+    if (boundary === "preparation") state.protection.mockRejectedValueOnce(refusal)
+    else state.generate.mockRejectedValueOnce(refusal)
+    fireEvent.click(screen.getByRole("button", { name: "Re-render" }))
+    await screen.findByText("Settings changed; review again")
+    expect((screen.getByPlaceholderText("Optional instructions for the LLM...") as HTMLTextAreaElement).value).toBe(instruction)
+    expect((screen.getByRole("button", { name: "Re-render" }) as HTMLButtonElement).disabled).toBe(false)
+    expect(state.generate).toHaveBeenCalledTimes(boundary === "preparation" ? 0 : 1)
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(screen.queryByPlaceholderText("Optional instructions for the LLM...")).toBeNull()
+  } finally { cleanup(); client.clear() }
+})
+
+it.each(["accepted", "refused"])("does not close or overwrite a reopened section box after late %s submission", async outcome => {
+  state.realQuery = true; state.realSectionPanel = true
+  state.editableQuery = { data: { activities: { "0": { ...savedStepper, enabled: false } }, version: 1, paletteAccent: "#2563EB" } }
+  const page = activityPage()
+  const protection = { inputReceipt: "a".repeat(64), targetLayout: "reflowable", layoutSwitch: false, workCount: 0,
+    configurationReceipt: "b".repeat(64), pages: [{ pageNumber: 1, treeVersion: 0, activityVersion: 0, receipt: "c".repeat(64), contentReceipt: "d".repeat(64), pageId: "pg001", exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, sectionIds: ["pg001_sec001"] }] }
+  state.protection.mockResolvedValue({ storyboardProtection: protection })
+  let accept!: (value: { taskId: string }) => void, refuse!: (error: Error) => void
+  state.generate.mockReturnValueOnce(new Promise((resolve, reject) => { accept = resolve; refuse = reject }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    fireEvent.click(screen.getByRole("button", { name: "Edit activity" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+    await waitFor(() => expect(state.panel.replacementReady).toBe(true))
+    fireEvent.click(screen.getByRole("button", { name: "Re-render" }))
+    await waitFor(() => expect(state.generate).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    fireEvent.click(screen.getByTitle("Re-render this section"))
+    const text = await screen.findByPlaceholderText("Optional instructions for the LLM...")
+    fireEvent.change(text, { target: { value: "New instruction after reopening" } })
+    await act(async () => { if (outcome === "accepted") accept({ taskId: "old-task" }); else refuse(new Error("Old submission refused")) })
+    expect((screen.getByPlaceholderText("Optional instructions for the LLM...") as HTMLTextAreaElement).value).toBe("New instruction after reopening")
+    expect(screen.queryByText("Old submission refused")).toBeNull()
+    expect(state.generate).toHaveBeenCalledTimes(1)
+  } finally { cleanup(); client.clear() }
+})
+
+it.each(["x", "toggle", "escape", "outside"].flatMap(close => ["accepted", "refused"].map(outcome => ({ close, outcome }))))("keeps the panel open after $close closes the old box and submission is $outcome", async ({ close, outcome }) => {
+  state.realQuery = true; state.realSectionPanel = true
+  state.headerSlot = document.createElement("div"); document.body.appendChild(state.headerSlot)
+  state.editableQuery = { data: { activities: { "0": { ...savedStepper, enabled: false } }, version: 1, paletteAccent: "#2563EB" } }
+  const page = activityPage()
+  state.protection.mockResolvedValue({ storyboardProtection: { inputReceipt: "a".repeat(64), targetLayout: "reflowable", layoutSwitch: false, workCount: 0,
+    configurationReceipt: "b".repeat(64), pages: [{ pageNumber: 1, treeVersion: 0, activityVersion: 0, receipt: "c".repeat(64), contentReceipt: "d".repeat(64), pageId: "pg001", exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, sectionIds: ["pg001_sec001"] }] } })
+  let accept!: (value: { taskId: string }) => void, refuse!: (error: Error) => void
+  state.generate.mockReturnValueOnce(new Promise((resolve, reject) => { accept = resolve; refuse = reject }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    fireEvent.click(screen.getByRole("button", { name: "Edit activity" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+    await waitFor(() => expect(state.panel.replacementReady).toBe(true))
+    fireEvent.click(screen.getByRole("button", { name: "Re-render" }))
+    await waitFor(() => expect(state.generate).toHaveBeenCalledTimes(1))
+    if (close === "x") {
+      const x = screen.getAllByRole("button").find(button => button.querySelector("svg.lucide-x"))
+      expect(x).toBeDefined(); fireEvent.click(x!)
+    } else if (close === "toggle") fireEvent.click(screen.getByTitle("Close edit panel"))
+    else if (close === "escape") fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    else { fireEvent.pointerDown(document.body, { button: 0, pointerType: "mouse" }); fireEvent.click(document.body) }
+    await waitFor(() => expect(state.panel.rerenderBoxOpen).toBe(false))
+    if (close === "x" || close === "toggle") fireEvent.click(screen.getByTitle("Open edit panel"))
+    expect(state.panel.open).toBe(true)
+    await act(async () => { if (outcome === "accepted") accept({ taskId: "old-task" }); else refuse(new Error("Old closed-panel submission refused")) })
+    expect(screen.getByTitle("Close edit panel")).toBeTruthy()
+    expect(state.panel.open).toBe(true)
+    expect(screen.queryByText("Old closed-panel submission refused")).toBeNull()
+    expect(state.generate).toHaveBeenCalledTimes(1)
+  } finally { cleanup(); client.clear(); state.headerSlot?.remove() }
+})
+
+it.each([true, false])("same-page merge forwards only its stable continuation (valid=%s)", async valid => {
+  state.realQuery = true
+  const page = fixture()
+  page.sectioningTree!.sections.push({ ...page.sectioningTree!.sections[0], sectionId: "pg001_sec002" })
+  page.rendering!.sections[1].sectionType = "text"
+  const protection = { pageId: "pg001", pageNumber: 1, exists: true, classification: "manual" as const, sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001", "pg001_sec002"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [protection], workCount: 0 } })
+  const continuation = { pageId: "pg001", origin: { kind: "merge-render", scope: "section" }, sectionIds: ["pg001_sec001"], consent: { action: "merge-render", inputReceipt: "e".repeat(64), operationId: "00000000-0000-4000-8000-000000000001", pages: [{ ...protection, sourceVersion: 2, renderingVersion: 2, sectionIds: ["pg001_sec001"] }], sectionIds: ["pg001_sec001"] } }
+  state.merge.mockResolvedValue({ mergedSectionIndex: 0, sectioningVersion: 2, renderingVersion: 2, continuations: valid ? [continuation] : [] })
+  state.generate.mockResolvedValue({ taskId: "merged" })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    await act(async () => { await state.panel.onMergeSection("next") })
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(state.merge).toHaveBeenCalledTimes(1))
+    expect(state.merge.mock.calls[0][6]).toMatchObject({ action: "merge", inputReceipt: "c".repeat(64), pages: [protection], sectionIds: ["pg001_sec001", "pg001_sec002"] })
+    if (valid) {
+      await waitFor(() => expect(state.generate).toHaveBeenCalledTimes(1))
+      const args = state.generate.mock.calls[0]
+      expect(args.slice(0, 2)).toEqual(["fixture", continuation.pageId])
+      expect(args[3]).toBe(0); expect(args[4]).toBeUndefined()
+      expect(args[5]).toEqual({ origin: continuation.origin, consent: continuation.consent, targetSectionId: "pg001_sec001" })
+      expect(args[5].origin).toBe(continuation.origin); expect(args[5].consent).toBe(continuation.consent)
+    } else {
+      await screen.findByText("The merge was saved, but rendering could not start. Previous versions stay in history.")
+      expect(state.generate).not.toHaveBeenCalled()
+    }
+  } finally { cleanup(); client.clear() }
+})
+
+it.each([true, false])("cross-page merge forwards matching operation-bound requests unchanged (valid=%s)", async valid => {
+  state.realQuery = true
+  const page = fixture()
+  const neighbor = { ...fixture(), pageId: "pg002", pageNumber: 2, sectioningTree: { ...page.sectioningTree!, sections: [{ ...page.sectioningTree!.sections[0], sectionId: "pg002_sec001" }] }, rendering: { sections: [{ ...page.rendering!.sections[0], sectionId: "pg002_sec001" }] } }
+  state.page.mockResolvedValue(neighbor)
+  const pages = [page, neighbor].map(p => ({ pageId: p.pageId, pageNumber: p.pageNumber, exists: true, classification: "manual" as const, sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: p.sectioningTree!.sections.map(s => s.sectionId), receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }))
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages, workCount: 0 } })
+  const continuations = pages.map((p, i) => ({ pageId: p.pageId, origin: { kind: "merge-render", scope: "page" }, sectionIds: [], consent: { action: "merge-render", inputReceipt: "e".repeat(64), operationId: !valid && i === 1 ? "00000000-0000-4000-8000-000000000002" : "00000000-0000-4000-8000-000000000001", pages: [{ ...p, sourceVersion: 2, renderingVersion: 2 }], sectionIds: [] } }))
+  state.mergeCross.mockResolvedValue({ sourcePageId: "pg001", targetPageId: "pg002", targetSectionIndex: 0, sourceSectioningVersion: 2, targetSectioningVersion: 2, sourceRenderingVersion: 2, targetRenderingVersion: 2, continuations })
+  state.generateBatch.mockResolvedValue({ taskId: "merged" })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    await act(async () => { await state.panel.onMergeCrossPage("next") })
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(state.mergeCross).toHaveBeenCalledTimes(1))
+    if (valid) {
+      await waitFor(() => expect(state.generateBatch).toHaveBeenCalledTimes(1))
+      expect(state.generateBatch.mock.calls[0][1]).toEqual(["pg001", "pg002"])
+      expect(state.generateBatch.mock.calls[0][3].requests).toBe(continuations)
+    } else {
+      await screen.findByText("The merge was saved, but rendering could not start. Previous versions stay in history.")
+      expect(state.generateBatch).not.toHaveBeenCalled()
+    }
+  } finally { cleanup(); client.clear() }
+})
+
+it("does not prepare unsupported fixed-layout semantic owners even without a matching rendered section", async () => {
+  state.realQuery = true
+  const page = fixture()
+  page.sectioningTree!.sections.push({ ...page.sectioningTree!.sections[0], sectionId: "pg001_sec002" })
+  page.rendering!.sections = [{ ...page.rendering!.sections[0], sectionType: "fixed-layout-page" }]
+  const protection = { pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001", "pg001_sec002"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "fixed", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [protection], workCount: 0 } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={1} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    await act(async () => { await state.panel.onRerenderBoxChange!(true) })
+    await screen.findByText("Section Re-render is unavailable for this content. Review saved versions in version history.")
+    expect(state.panel.replacementReady).toBe(false)
+    expect(state.generate).not.toHaveBeenCalled()
+    expect(state.protection).toHaveBeenCalledTimes(1)
+  } finally { cleanup(); client.clear() }
+})
+
+it("allows genuinely missing reflowable owner HTML without mistaking it for unsupported fixed layout", async () => {
+  state.realQuery = true
+  const page = fixture(); page.rendering = null; page.versions.rendering = undefined
+  const protection = { pageId: "pg001", pageNumber: 1, exists: false, classification: "unknown", sourceVersion: 1, renderingVersion: 0, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [protection], workCount: 1 } })
+  state.generate.mockResolvedValue({ taskId: "fill" })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    await act(async () => { await state.panel.onRerenderBoxChange!(true) })
+    expect(state.panel.replacementReady).toBe(true)
+    expect(state.panel.storyboardClassification).toBeUndefined()
+    await act(async () => { await state.panel.onRerender() })
+    expect(state.generate).toHaveBeenCalledTimes(1)
+    expect(state.generate.mock.calls[0][5]).toMatchObject({ origin: { kind: "section-rerender", scope: "section" }, targetSectionId: "pg001_sec001", consent: { pages: [protection] } })
+  } finally { cleanup(); client.clear() }
+})
+
+it("keeps typed instructions and history guidance when loaded configuration makes an open box fixed", async () => {
+  state.realQuery = true; state.realSectionPanel = true
+  state.headerSlot = document.createElement("div"); document.body.appendChild(state.headerSlot)
+  const page = fixture()
+  const protection = { pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [protection], workCount: 0 } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = () => <QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>
+  try {
+    const mounted = render(view())
+    await act(async () => { await state.panel.onRerenderBoxChange!(true) })
+    fireEvent.click(screen.getByTitle("Open edit panel"))
+    await screen.findByPlaceholderText("Optional instructions for the LLM...")
+    fireEvent.change(screen.getByPlaceholderText("Optional instructions for the LLM..."), { target: { value: "Keep my instructions" } })
+    state.activeConfig = { data: { merged: { layout_type: "fixed" } } }
+    mounted.rerender(view())
+    expect((screen.getByRole("button", { name: "Re-render" }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByPlaceholderText("Optional instructions for the LLM...") as HTMLTextAreaElement).value).toBe("Keep my instructions")
+    expect(screen.getByText("Section Re-render is unavailable for this content. Review saved versions in version history.")).toBeTruthy()
+    expect(state.protection).toHaveBeenCalledTimes(1)
+    expect(state.generate).not.toHaveBeenCalled()
+  } finally { cleanup(); client.clear(); state.headerSlot?.remove() }
+})
+
+it.each([false, true])("retains the saved-merge acknowledgement after its own previous-section navigation, with dismiss still working (global=%s)", async global => {
+  state.realQuery = true
+  const page = fixture()
+  page.sectioningTree!.sections.push({ ...page.sectioningTree!.sections[0], sectionId: "pg001_sec002" })
+  page.rendering!.sections[1].sectionType = "text"
+  const protection = { pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001", "pg001_sec002"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [protection], workCount: 0 } })
+  const continuation = { pageId: "pg001", origin: { kind: "merge-render", scope: "section" }, sectionIds: ["pg001_sec001"], consent: { action: "merge-render", inputReceipt: "e".repeat(64), operationId: "00000000-0000-4000-8000-000000000001", pages: [{ ...protection, sourceVersion: 2, renderingVersion: 2, sectionIds: ["pg001_sec001"] }], sectionIds: ["pg001_sec001"] } }
+  state.merge.mockResolvedValue({ mergedSectionIndex: 0, sectioningVersion: 2, renderingVersion: 2, continuations: [continuation] })
+  let refuse!: (error: Error) => void
+  state.generate.mockReturnValue(new Promise((_resolve, reject) => { refuse = reject }))
+  function Current() {
+    const [index, navigate] = React.useState(1)
+    return <StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={index} page={page} onNavigateSection={navigate} />
+  }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><Current /></FloatingSaveProvider></QueryClientProvider>)
+    await act(async () => { await state.panel.onMergeSection("prev") })
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(state.panel.sectionIndex).toBe(0))
+    await waitFor(() => expect(state.generate).toHaveBeenCalledTimes(1))
+    const guidance = "The GLOBAL prompt render_page could not be verified for this run. Run again to use its current version."
+    await act(async () => refuse(global ? Object.assign(new Error(guidance), { code: "STORYBOARD_INPUT_CHANGED" }) : new Error("STORYBOARD_INPUT_CHANGED")))
+    const message = "The merge was saved, but rendering could not start. Previous versions stay in history." + (global ? " " + guidance : "")
+    await screen.findByText(message)
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
+    expect(screen.queryByText(message)).toBeNull()
+    expect(state.merge).toHaveBeenCalledTimes(1)
+  } finally { cleanup(); client.clear() }
+})
+
+it("does not reopen stale merge preparation after a newer merge has begun", async () => {
+  state.realQuery = true
+  const page = fixture()
+  page.sectioningTree!.sections.push({ ...page.sectioningTree!.sections[0], sectionId: "pg001_sec002" })
+  page.rendering!.sections[1].sectionType = "text"
+  const protection = { pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001", "pg001_sec002"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  const status = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [protection], workCount: 0 } }
+  state.protection.mockResolvedValueOnce(status)
+  const continuation = { pageId: "pg001", origin: { kind: "merge-render", scope: "section" }, sectionIds: ["pg001_sec001"], consent: { action: "merge-render", inputReceipt: "e".repeat(64), operationId: "00000000-0000-4000-8000-000000000001", pages: [{ ...protection, sourceVersion: 2, renderingVersion: 2, sectionIds: ["pg001_sec001"] }], sectionIds: ["pg001_sec001"] } }
+  state.merge.mockResolvedValue({ mergedSectionIndex: 0, sectioningVersion: 2, renderingVersion: 2, continuations: [continuation] })
+  let releasePreview!: (value: typeof status) => void, accept!: (value: { taskId: string }) => void
+  state.generate.mockReturnValue(new Promise(resolve => { accept = resolve }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    await act(async () => { await state.panel.onMergeSection("next") })
+    state.protection.mockReturnValueOnce(new Promise(resolve => { releasePreview = resolve }))
+    let stale!: Promise<void>
+    act(() => { stale = state.panel.onMergeSection("next") as unknown as Promise<void> })
+    await waitFor(() => expect(state.protection).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(state.generate).toHaveBeenCalledTimes(1))
+    await act(async () => { releasePreview(status); await stale })
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull()
+    expect(state.merge).toHaveBeenCalledTimes(1)
+    await act(async () => accept({ taskId: "accepted" }))
+  } finally { cleanup(); client.clear() }
+})
+
+it.each(["accepted", "refused"])("keeps newer typed instructions when an older submission is %s without closing the same box", async outcome => {
+  state.realQuery = true; state.realSectionPanel = true
+  state.editableQuery = { data: { activities: { "0": { ...savedStepper, enabled: false } }, version: 1, paletteAccent: "#2563EB" } }
+  const page = activityPage()
+  const protection = { pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [protection], workCount: 0 } })
+  let accept!: (value: { taskId: string }) => void, refuse!: (error: Error) => void
+  state.generate.mockReturnValue(new Promise((resolve, reject) => { accept = resolve; refuse = reject }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    fireEvent.click(screen.getByRole("button", { name: "Edit activity" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+    await screen.findByPlaceholderText("Optional instructions for the LLM...")
+    fireEvent.change(screen.getByPlaceholderText("Optional instructions for the LLM..."), { target: { value: "Old instruction" } })
+    fireEvent.click(screen.getByRole("button", { name: "Re-render" }))
+    await waitFor(() => expect(state.generate).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByPlaceholderText("Optional instructions for the LLM..."), { target: { value: "New instruction" } })
+    await act(async () => outcome === "accepted" ? accept({ taskId: "accepted" }) : refuse(new Error("Older refusal")))
+    expect((screen.getByPlaceholderText("Optional instructions for the LLM...") as HTMLTextAreaElement).value).toBe("New instruction")
+    expect(state.generate.mock.calls[0][5].origin.userInstruction).toBe("Old instruction")
+    expect(state.generate).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText("Older refusal")).toBeNull()
+  } finally { cleanup(); client.clear() }
 })
