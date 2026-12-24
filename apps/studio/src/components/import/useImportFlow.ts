@@ -103,10 +103,15 @@ export function useImportFlow() {
   }, [t, importMutation.reset, adtImportMutation.reset, importing])
 
   const choose = useCallback((archive: File) => {
-    if (importing || !isZipFile(archive)) return
+    if (importing) return
+    // The system's file window can offer every file; a dropped one was already refused.
+    if (!isZipFile(archive)) {
+      toast.error(t`Only ZIP files can be imported`)
+      return
+    }
     setFile(archive)
     void readArchive(archive)
-  }, [importing, readArchive])
+  }, [importing, readArchive, t])
 
   const { overlay } = useFileDropZone({ accept: isZipFile, onAccept: choose, enabled: !importing })
 

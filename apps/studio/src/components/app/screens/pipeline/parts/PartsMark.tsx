@@ -54,7 +54,7 @@ function ImportedPartMark({ label, range }: { label: string; range: { startPage:
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" style={NO_DRAG_REGION} className={cn(TITLE_MARK, open && "bg-brand-100")}>
+        <button type="button" data-parts-mark="" style={NO_DRAG_REGION} className={cn(TITLE_MARK, open && "bg-brand-100")}>
           <Scissors aria-hidden className="size-3.5" />
           <Trans>
             Part · pages {range.startPage}–{range.endPage}

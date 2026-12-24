@@ -24,6 +24,7 @@ import { LoadingPanel, TroublePanel } from "./link/WaitPanels"
 import { ReadersList } from "./readers/ReadersTab"
 import { LinkActions, SHARING_TABS_ID, SharingHeader, SharingTabs, StatePill } from "./SharingHeader"
 import { SHARING_HEX, type SharingTab } from "./sharingStage"
+import { useFocusBack } from "./useFocusBack"
 import { useSharingScreen, type SharingScreenState } from "./useSharingScreen"
 
 /** The book page's inks: the colour as text on the book's own paper, and with the theme. */
@@ -107,6 +108,8 @@ function WithLink({ screen, tab, onTab }: { screen: SharingScreenState; tab: Sha
   const ws = useFeedbackWorkspace(data, "page")
   const [settings, setSettings] = useState<LinkSettingsAt | null>(null)
   const [stopping, setStopping] = useState(false)
+  const actions = useRef<HTMLDivElement>(null)
+  const { focusBack, openerGoes } = useFocusBack(settings !== null || stopping, actions)
   const closeSettings = useCallback(() => setSettings(null), [])
   const editEndDate = useCallback(() => {
     link.clearFailures()
@@ -129,6 +132,7 @@ function WithLink({ screen, tab, onTab }: { screen: SharingScreenState; tab: Sha
           counts={{ comments: data.status === "ready" ? comments.waiting : undefined, readers: data.readersStatus === "ready" ? data.readers.length : undefined }}
         />
         <LinkActions
+          ref={actions}
           link={link}
           onSettings={() => {
             link.clearFailures()
@@ -167,8 +171,20 @@ function WithLink({ screen, tab, onTab }: { screen: SharingScreenState; tab: Sha
           />
         )}
       </div>
-      <LinkSettingsDialog link={link} at={settings} onClose={closeSettings} onStop={stop} />
-      <RevokeDialog open={stopping} onOpenChange={setStopping} onConfirm={() => link.revoke(() => setStopping(false))} isPending={link.revoking} errorMessage={link.revokeError} />
+      <LinkSettingsDialog link={link} at={settings} onClose={closeSettings} onStop={stop} onCloseAutoFocus={focusBack} />
+      <RevokeDialog
+        open={stopping}
+        onOpenChange={setStopping}
+        onConfirm={() =>
+          link.revoke(() => {
+            openerGoes()
+            setStopping(false)
+          })
+        }
+        isPending={link.revoking}
+        errorMessage={link.revokeError}
+        onCloseAutoFocus={focusBack}
+      />
     </>
   )
 }

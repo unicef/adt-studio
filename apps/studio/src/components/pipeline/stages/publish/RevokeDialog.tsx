@@ -17,6 +17,8 @@ interface RevokeDialogProps {
   onConfirm: () => void
   isPending: boolean
   errorMessage?: string | null
+  /** Where the focus goes after it closes, when what opened it isn't a trigger of its own. */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export function RevokeDialog({
@@ -25,10 +27,11 @@ export function RevokeDialog({
   onConfirm,
   isPending,
   errorMessage = null,
+  onCloseAutoFocus,
 }: RevokeDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent data-testid="revoke-dialog">
+      <AlertDialogContent data-testid="revoke-dialog" onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             <Trans>Stop sharing this book?</Trans>

@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { useEffect, useRef } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { Plural, Trans } from "@lingui/react/macro"
 import { ArrowLeft, Download, Puzzle, RotateCw, Upload } from "lucide-react"
@@ -32,6 +32,12 @@ export function ImportScreen() {
   const failed: ImportStep | null = importState === "failed" ? 3 : flow.error && !reading && !unreadable ? 1 : null
   const repairs = flow.action === "repair"
   useStateFocus(page, importState !== "idle" ? importState : reviewing ? "review" : unreadable ? "unreadable" : reading ? "reading" : flow.error ? "error" : "idle")
+
+  // What opened the page is gone. Someone working in the sidebar keeps the focus.
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!document.activeElement || document.activeElement === document.body) title.current?.focus()
+  }, [])
 
   return (
     <div ref={page} className="relative flex h-full flex-col bg-background">
@@ -78,7 +84,7 @@ export function ImportScreen() {
         >
           <header className="flex shrink-0 flex-col gap-3 pb-1.5">
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-              <h1 className="text-2xl leading-8 font-bold tracking-[-0.02em]"><Trans>Import a book</Trans></h1>
+              <h1 ref={title} tabIndex={-1} className="rounded-sm text-2xl leading-8 font-bold tracking-[-0.02em] outline-none focus-visible:ring-2 focus-visible:ring-ring"><Trans>Import a book</Trans></h1>
               <ImportSteps current={step} failed={failed} />
             </div>
             {!showsBook && (

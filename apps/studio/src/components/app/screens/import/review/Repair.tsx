@@ -16,7 +16,14 @@ function RepairLayout({ problems, request }: { problems: ReactNode; request: Rea
   const { t } = useLingui()
   return (
     <div className="grid min-h-[380px] flex-1 grid-cols-[minmax(0,486fr)_minmax(0,620fr)] gap-3.5">
-      <section aria-label={t`To fix`} className={`${CARD} flex min-h-0 flex-col gap-3.5 overflow-y-auto p-[18px]`}>{problems}</section>
+      <section
+        aria-label={t`To fix`}
+        // Its list can have nothing to focus, and has to scroll with the keyboard too.
+        tabIndex={0}
+        className={`${CARD} flex min-h-0 flex-col gap-3.5 overflow-y-auto p-[18px] outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+      >
+        {problems}
+      </section>
       <div className={`${CARD} flex min-h-0 flex-col p-[18px]`}>{request}</div>
     </div>
   )

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ReactNode, Ref } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Ellipsis, ExternalLink, Link2Off, Send, Settings, SlidersHorizontal } from "lucide-react"
@@ -84,7 +84,7 @@ export function SharingTabs({ tab, onTab, counts }: { tab: SharingTab; onTab: (t
 }
 
 /** What the link can do from any tab. Only what works in the state it is in. */
-export function LinkActions({ link, onSettings, onStop }: { link: DashLink; onSettings: () => void; onStop: () => void }) {
+export function LinkActions({ ref, link, onSettings, onStop }: { ref?: Ref<HTMLDivElement>; link: DashLink; onSettings: () => void; onStop: () => void }) {
   const { t } = useLingui()
   const navigate = useNavigate()
   const open = link.access === "open"
@@ -98,7 +98,7 @@ export function LinkActions({ link, onSettings, onStop }: { link: DashLink; onSe
     { icon: Link2Off, label: t`Stop sharing…`, onClick: onStop, hidden: !open, disabled: busy, danger: true },
   ]
   return (
-    <div className="ml-auto flex shrink-0 items-center gap-1">
+    <div ref={ref} className="ml-auto flex shrink-0 items-center gap-1">
       {open && (
         <Button variant="ghost" size="sm" className={cn(QUIET, "h-9 text-[13.5px]")} onClick={onSettings}>
           <SlidersHorizontal aria-hidden />

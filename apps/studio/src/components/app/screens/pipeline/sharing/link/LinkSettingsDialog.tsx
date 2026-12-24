@@ -16,7 +16,19 @@ import { useExpiryChoices } from "./useExpiryChoices"
 export type LinkSettingsAt = "top" | "end-date"
 
 /** What can change on a link that is open. What to include isn't here: it stays as it was first shared. */
-export function LinkSettingsDialog({ link, at, onClose, onStop }: { link: DashLink; at: LinkSettingsAt | null; onClose: () => void; onStop: () => void }) {
+export function LinkSettingsDialog({
+  link,
+  at,
+  onClose,
+  onStop,
+  onCloseAutoFocus,
+}: {
+  link: DashLink
+  at: LinkSettingsAt | null
+  onClose: () => void
+  onStop: () => void
+  onCloseAutoFocus: (event: Event) => void
+}) {
   // A change of the comments sends a fresh copy: its progress is on the screen behind.
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -42,6 +54,7 @@ export function LinkSettingsDialog({ link, at, onClose, onStop }: { link: DashLi
           event.preventDefault()
           first.focus()
         }}
+        onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={(event) => {
           if ((event.target as HTMLElement | null)?.closest?.("[data-ask]")) event.preventDefault()
         }}

@@ -1266,7 +1266,7 @@ describe("ImportScreen", () => {
     let fail: (error: Error) => void = () => {}
     previewImport.mockReturnValue(new Promise((_, reject) => { fail = reject }))
     const view = render(<ImportScreen />)
-    expect(document.activeElement).toBe(document.body)
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Import a book" }))
 
     pickFile(view.container)
     const reading = await screen.findByRole("heading", { name: "Reading the archive" })
@@ -1276,6 +1276,14 @@ describe("ImportScreen", () => {
     const stopped = screen.getByRole("heading", { name: "ADT Studio can’t import this ZIP" })
     expect(document.activeElement).toBe(stopped)
     expect(document.getElementById(stopped.getAttribute("aria-describedby")!)?.textContent).toContain("photos.zip")
+  })
+
+  it("says so when the file picked is not a ZIP, and keeps the page as it was", () => {
+    const view = render(<ImportScreen />)
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(["x"], "book.pdf", { type: "application/pdf" })] } })
+    expect(toastError).toHaveBeenCalledWith("Only ZIP files can be imported")
+    expect(previewImport).not.toHaveBeenCalled()
   })
 
   it("leaves the focus with someone working outside the page", async () => {
