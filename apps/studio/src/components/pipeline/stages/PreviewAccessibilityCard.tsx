@@ -27,6 +27,8 @@ interface PreviewAccessibilityCardProps {
   currentPageResult: AccessibilityPageResult | null
   panelOpen: boolean
   otherCardExpanded?: boolean
+  /** Where the closed card (and its icon) sits, instead of this screen's own corner. */
+  collapsedClassName?: string
   onExpandedChange?: (expanded: boolean) => void
   onFindingHover?: (finding: AccessibilityFinding | null) => void
 }
@@ -110,6 +112,7 @@ export function PreviewAccessibilityCard({
   currentPageResult,
   panelOpen,
   otherCardExpanded = false,
+  collapsedClassName,
   onExpandedChange,
   onFindingHover,
 }: PreviewAccessibilityCardProps) {
@@ -267,6 +270,7 @@ export function PreviewAccessibilityCard({
             className={cn(
               "fixed bottom-16 right-20 z-40 flex h-9 w-9 origin-center items-center justify-center rounded-full border bg-background/95 shadow-md backdrop-blur-sm transition-all duration-200 ease-out hover:bg-background supports-[backdrop-filter]:bg-background/90",
               miniIconVisible ? "scale-100 opacity-100 hover:scale-110" : "pointer-events-none scale-50 opacity-0",
+              collapsedClassName,
             )}
             onClick={() => setMinified(false)}
             title={t`Show accessibility summary`}
@@ -287,6 +291,7 @@ export function PreviewAccessibilityCard({
               collapsedCardVisible
                 ? "translate-y-0 scale-100 opacity-100"
                 : "pointer-events-none translate-y-1 scale-90 opacity-0",
+              collapsedClassName,
             )}
           >
         <button

@@ -17,6 +17,22 @@ import { PartsPagePicker } from "./PartsPagePicker"
 import { markPartsWindowSeen, partsWindowReturnFocus, takePartsWindowRequest, usePartsWindowRequested, usePartsWindowSeen } from "./partsWindow"
 import { partsMarkState } from "./usePartsMark"
 
+/** Another window of the app (settings, preview, a question…), until it has left the screen. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
+const OTHER_WINDOW_SELECTOR = "[role=dialog][data-state],[role=alertdialog],[aria-modal=true]"
+
+/** Calls `open` now, or once the windows already on screen are closed. Returns the way to stop waiting. */
+function whenNoOtherWindow(open: () => void): (() => void) | undefined {
+  if (!document.querySelector(OTHER_WINDOW_SELECTOR)) return void open()
+  const observer = new MutationObserver(() => {
+    if (document.querySelector(OTHER_WINDOW_SELECTOR)) return
+    observer.disconnect()
+    open()
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+  return () => observer.disconnect()
+}
+
 /**
  * The Split & merge window of a book, over whatever step is open. It opens by itself the first time a split book is
  * opened, and after that when it is asked for. Mounted per book (give it the label as key).
@@ -47,10 +63,13 @@ function PartsWindowOfBook({ label, parts }: { label: string; parts: BookParts }
   // A visit that came for Export doesn't get this window on top of it: it opens by itself on the next one.
   const [exportOpen] = useExportPopoverOpen(label)
   const cameForExport = useRef(false)
+  // A window that opens together with the book is on the page only one render later.
+  const [settled, setSettled] = useState(false)
+  useEffect(() => setSettled(true), [])
   useEffect(() => {
     if (exportOpen) cameForExport.current = true
-    else if (firstTime && !cameForExport.current) setOpen(true)
-  }, [firstTime, exportOpen])
+    else if (settled && firstTime && !cameForExport.current) return whenNoOtherWindow(() => setOpen(true))
+  }, [settled, firstTime, exportOpen])
 
   useEffect(() => {
     if (open && projectId) markPartsWindowSeen(projectId)

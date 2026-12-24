@@ -66,6 +66,8 @@ interface PreviewValidationCardProps {
   label: string
   panelOpen: boolean
   otherCardExpanded?: boolean
+  /** Where the closed card sits, instead of this screen's own corner. */
+  collapsedClassName?: string
   currentPage: PreviewValidationPageContext
   onOpenValidation: () => void
   onNavigateToPage?: (href: string) => void
@@ -151,6 +153,7 @@ export function PreviewValidationCard({
   label,
   panelOpen,
   otherCardExpanded = false,
+  collapsedClassName,
   currentPage,
   onOpenValidation,
   onNavigateToPage,
@@ -576,6 +579,7 @@ export function PreviewValidationCard({
         className={cn(
           "fixed bottom-40 right-4 z-40 flex w-[min(22.5rem,calc(100vw-2rem))] items-start gap-3 rounded-2xl border bg-background/95 px-3.5 py-3 text-left shadow-md backdrop-blur-sm transition-all duration-150 ease-out supports-[backdrop-filter]:bg-background/90",
           collapsedCardVisible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-1 opacity-0",
+          collapsedClassName,
         )}
         onClick={() => {
           if (collapsedCardShowsResume) {

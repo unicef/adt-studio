@@ -95,25 +95,14 @@ export function PreviewReview({ label, session }: { label: string; session: Prev
 
   const pageId = reviewPageId(bridgePage?.sectionId ?? null, bridgePage?.href ?? null)
   return (
-    // The cards' own corner: above the reader's bar, so the book can be turned while they are open. The transform makes
-    // it the box their `fixed` places count from.
-    <div className="pointer-events-none absolute inset-x-0 top-0 bottom-20 z-20 [transform:translateZ(0)] [&>*]:pointer-events-auto">
-      <PreviewAccessibilityCard
-        label={label}
-        assessment={assessment}
-        isLoading={isLoading}
-        error={error}
-        currentPage={summary}
-        currentPageResult={result}
-        panelOpen={false}
-        otherCardExpanded={reviewOpen}
-        onExpandedChange={setAccessibilityOpen}
-        onFindingHover={outline}
-      />
+    // The cards' own corner: inside the book's frame and above the reader's bar, so the book can be turned while they
+    // are open. Closed, they stand one above the other; open, a card takes the corner itself.
+    <div className="pointer-events-none absolute top-0 right-5 bottom-20 left-5 z-20 flex flex-col items-end justify-end gap-2.5 pr-4 pb-4 [&>*]:pointer-events-auto">
       {reviewerEnabled && (
         <PreviewValidationCard
           label={label}
           panelOpen={false}
+        collapsedClassName="static"
           otherCardExpanded={accessibilityOpen}
           currentPage={{
             pageId,
@@ -136,6 +125,19 @@ export function PreviewReview({ label, session }: { label: string; session: Prev
           }
         />
       )}
+      <PreviewAccessibilityCard
+        label={label}
+        assessment={assessment}
+        isLoading={isLoading}
+        error={error}
+        currentPage={summary}
+        currentPageResult={result}
+        panelOpen={false}
+        collapsedClassName="static"
+        otherCardExpanded={reviewOpen}
+        onExpandedChange={setAccessibilityOpen}
+        onFindingHover={outline}
+      />
     </div>
   )
 }

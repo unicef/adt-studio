@@ -27,6 +27,7 @@ import { widthOf, type SkeletonProps, type PageViewProps } from "./types"
 import { PageColumns } from "./PageColumns"
 import { PageColumnsSkeleton } from "./PageColumnsSkeleton"
 import { PAGE_CONTENT_CLASS } from "../../shared/pageMotion"
+import { usePageError } from "./usePageError"
 import { usePageWords } from "../../shared/list/pageWords"
 
 /**
@@ -99,9 +100,9 @@ export function ExtractPageView({
   // EP04: an error belongs to the page it happened on (an error already there when the page opened is not shown) and
   // can be dismissed; the next save clears it at the source.
   const [initialFailed] = useState(() => source?.failed ?? null)
-  const [dismissed, setDismissed] = useState<string | null>(null)
-  const rawError = images.save.error?.message ?? images.recrop.error?.message ?? images.add.error?.message ?? images.segmentError ?? (source?.failed && source.failed !== initialFailed ? source.failed : null)
-  const saveError = rawError && rawError !== dismissed ? { message: rawError, dismiss: () => setDismissed(rawError) } : null
+  const saveError = usePageError(
+    images.save.error?.message ?? images.recrop.error?.message ?? images.add.error?.message ?? images.segmentError ?? (source?.failed && source.failed !== initialFailed ? source.failed : null),
+  )
 
   const cropBounds = images.cropTargetId ? page?.imagesMeta.find((meta) => meta.imageId === images.cropTargetId)?.bounds : undefined
   const skeletonProps: SkeletonProps = { label, pageId, pageNumber, summary, ratio, pageSrc: summary ? data.pageSrc : null, expectCheck, width }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core"
+import * as Dialog from "@radix-ui/react-dialog"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { MergePreview, MergeResult, SplitStatus } from "@/api/client"
@@ -128,6 +129,24 @@ describe("opening by itself", () => {
     visit.unmount()
     render(<Screen />)
     expect(dialog()).toBeTruthy()
+  })
+
+  it("waits for a window that is already open, then opens, once", async () => {
+    const Settings = () => <div role="dialog" data-state="open" aria-modal="true" aria-label="Book settings" />
+    const { rerender, unmount } = render(<><Settings /><Screen /></>)
+    expect(dialog()).toBeNull()
+    expect(localStorage.getItem("adt.parts.window-seen") ?? "").not.toContain(`"${book.projectId}"`)
+    rerender(<>{null}<Screen /></>)
+    await waitFor(() => expect(dialog()).toBeTruthy())
+    unmount()
+    render(<Screen />)
+    expect(dialog()).toBeNull()
+  })
+
+  it("doesn't open over a window that opens together with the book", () => {
+    render(<><Dialog.Root open><Dialog.Portal><Dialog.Content aria-describedby={undefined}><Dialog.Title>Book settings</Dialog.Title></Dialog.Content></Dialog.Portal></Dialog.Root><Screen /></>)
+    expect(screen.getByRole("dialog", { name: "Book settings" })).toBeTruthy()
+    expect(document.querySelector("[data-parts-window]")).toBeNull()
   })
 
   it("opens the first time a split book is opened, and not the next time", () => {
