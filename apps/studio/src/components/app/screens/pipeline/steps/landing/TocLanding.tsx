@@ -9,7 +9,9 @@ import {
   SettingsCard,
   SettingsField,
 } from "./ui/SettingsCard"
-import { SettingExplainer } from "./ui/SettingExplainer"
+import { guideTextId } from "./guides/guide"
+import { SettingGuide } from "./guides/SettingGuide"
+import { titlesGuide } from "./guides/content/toc"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
@@ -18,7 +20,6 @@ import { usePersistConfig } from "@/hooks/use-persist-config"
 import { prefersReducedMotion } from "@/lib/utils"
 import type { TocModeKey } from "@/components/pipeline/stages/toc/components/TocPreview"
 import { TocNrCanvas } from "./nr-canvas/stages/Toc"
-import { TocModeVisual } from "@/components/pipeline/stages/toc/components/TocModeVisual"
 import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
@@ -67,8 +68,8 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
 
   const modeOptions = useMemo(
     () => [
-      { value: "extract" as const, label: t`Use the book's headings` },
-      { value: "dynamic" as const, label: t`Let AI write titles` },
+      { value: "extract" as const, label: t`Book's headings`, describedBy: guideTextId(titlesGuide, "extract") },
+      { value: "dynamic" as const, label: t`Written by AI`, describedBy: guideTextId(titlesGuide, "dynamic") },
     ],
     [t],
   )
@@ -108,27 +109,28 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
       />
 
       <SettingsCard>
-        <SettingsField
-          label={<Trans>Contents style</Trans>}
-          suggest="toc.mode"
-          labelAction={<SettingExplainer visual={<TocModeVisual />} />}
-          hint={
-            tocMode === "extract" ? (
-              <Trans>Use the headings as they are in the book. Quick, no AI.</Trans>
-            ) : (
-              <Trans>
-                The AI writes a short title for each part of the book. Best for
-                storybooks or books without headings.
-              </Trans>
-            )
-          }
-        >
-          <SegmentedControl
-            options={modeOptions}
-            value={tocMode}
-            onValueChange={handleModeChange}
-          />
-        </SettingsField>
+        <SettingGuide guide={titlesGuide} value={tocMode}>
+          <SettingsField
+            label={<Trans>Titles</Trans>}
+            suggest="toc.mode"
+            hint={
+              tocMode === "extract" ? (
+                <Trans>Use the headings as they are in the book. Quick, no AI.</Trans>
+              ) : (
+                <Trans>
+                  The AI writes a short title for each part of the book. Best for
+                  storybooks or books without headings.
+                </Trans>
+              )
+            }
+          >
+            <SegmentedControl
+              options={modeOptions}
+              value={tocMode}
+              onValueChange={handleModeChange}
+            />
+          </SettingsField>
+        </SettingGuide>
       </SettingsCard>
     </StepLandingShell>
   )

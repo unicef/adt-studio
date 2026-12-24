@@ -1,8 +1,12 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { PencilLine, ToggleRight, History } from "lucide-react"
+import { ChevronRight, PencilLine, ToggleRight, History } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
 import { StepLandingShell } from "./StepLandingShell"
+import { SettingsCard } from "./ui/SettingsCard"
+import { guideTextId } from "./guides/guide"
+import { SettingGuide } from "./guides/SettingGuide"
+import { simplifiedGuide } from "./guides/content/easyRead"
 import { useLandingRunGate } from "./useLandingRunGate"
 import { RunErrorNotice } from "../shared/RunErrorNotice"
 import { PrereqGuard } from "@/components/pipeline/components/PrereqGuard"
@@ -83,19 +87,26 @@ export function EasyReadLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         />
       </ul>
 
-      <p className="mt-5 text-[13px] text-muted-foreground leading-relaxed">
-        <Trans>
-          Change how text is simplified in{" "}
+      <SettingsCard className="mt-5 border-t">
+        <SettingGuide guide={simplifiedGuide} value="change">
           <Link
             to="/pipeline/$label/$step/settings"
             params={{ label: bookLabel, step: "easy-read" }}
-            className="font-medium text-foreground underline underline-offset-2 hover:text-[var(--tint)] focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-describedby={guideTextId(simplifiedGuide, "change")}
+            className="flex items-center gap-3 rounded-lg border bg-background px-3.5 py-3 transition-colors duration-150 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-[color:var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            Advanced settings
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span data-guide-label="" className="text-[13px] leading-5 font-semibold text-foreground">
+                <Trans>How the text is simplified</Trans>
+              </span>
+              <span className="text-[12.5px] leading-[18px] text-muted-foreground">
+                <Trans>See or change the AI instructions</Trans>
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           </Link>
-          . After it runs, you can edit each paragraph in this step.
-        </Trans>
-      </p>
+        </SettingGuide>
+      </SettingsCard>
     </StepLandingShell>
   )
 }

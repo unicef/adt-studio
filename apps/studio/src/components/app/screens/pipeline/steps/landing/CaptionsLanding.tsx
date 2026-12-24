@@ -15,6 +15,9 @@ import {
   SettingsCard,
   SettingsField,
 } from "./ui/SettingsCard"
+import { guideTextId } from "./guides/guide"
+import { SettingGuide } from "./guides/SettingGuide"
+import { captionsNoteGuide, levelGuide } from "./guides/content/captions"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
@@ -86,16 +89,19 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       {
         value: "early" as const,
         label: t`Early`,
+        describedBy: guideTextId(levelGuide, "early"),
         icon: <Sprout className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />,
       },
       {
         value: "middle" as const,
         label: t`Middle`,
+        describedBy: guideTextId(levelGuide, "middle"),
         icon: <BookOpen className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />,
       },
       {
         value: "advanced" as const,
         label: t`Advanced`,
+        describedBy: guideTextId(levelGuide, "advanced"),
         icon: (
           <GraduationCap className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
         ),
@@ -138,38 +144,43 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       />
 
       <SettingsCard>
-        <SettingsField
-          label={<Trans>Grade level</Trans>}
-          hint={linguiI18n._(GRADE_LEVEL_HINTS[gradeLevel])}
-        >
-          <SegmentedControl
-            options={gradeOptions}
-            value={gradeLevel}
-            onValueChange={handleGradeChange}
-          />
-        </SettingsField>
+        <SettingGuide guide={levelGuide} value={gradeLevel}>
+          <SettingsField
+            label={<Trans>Reading level</Trans>}
+            hint={linguiI18n._(GRADE_LEVEL_HINTS[gradeLevel])}
+          >
+            <SegmentedControl
+              options={gradeOptions}
+              value={gradeLevel}
+              onValueChange={handleGradeChange}
+            />
+          </SettingsField>
+        </SettingGuide>
       </SettingsCard>
 
       <SettingsCard>
-        <SettingsField
-          label={<Trans>Custom instructions</Trans>}
-          hint={
-            <Trans>
-              Optional. Add notes about tone, what to focus on or which words to
-              use. Auto-fill starts from the book's title, language and summary.
-            </Trans>
-          }
-        >
-          <CustomInstructionsField
-            value={userPrompt}
-            onChange={handleUserPromptChange}
-            compose={composeBookContext}
-            canAutoFill={canAutoFill}
-            accentHex="#0d9488"
-            dialogDescription={t`Optional notes on how the pictures should be described. Auto-fill starts from the book's title, language and summary.`}
-            placeholder={t`e.g. mention colors, name the characters, keep words simple…`}
-          />
-        </SettingsField>
+        <SettingGuide guide={captionsNoteGuide} value="note">
+          <SettingsField
+            label={<Trans>Notes for the AI (optional)</Trans>}
+            hint={
+              <Trans>
+                Optional. Add notes about tone, what to focus on or which words to
+                use. Auto-fill starts from the book's title, language and summary.
+              </Trans>
+            }
+          >
+            <CustomInstructionsField
+              value={userPrompt}
+              onChange={handleUserPromptChange}
+              compose={composeBookContext}
+              canAutoFill={canAutoFill}
+              accentHex="#0d9488"
+              describedBy={guideTextId(captionsNoteGuide, "note")}
+              dialogDescription={t`Optional notes on how the pictures should be described. Auto-fill starts from the book's title, language and summary.`}
+              placeholder={t`e.g. mention colors, name the characters, keep words simple…`}
+            />
+          </SettingsField>
+        </SettingGuide>
       </SettingsCard>
     </StepLandingShell>
   )

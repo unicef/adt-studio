@@ -1,8 +1,11 @@
-import { useMemo, useRef, useState, type ReactNode } from "react"
+import { useId, useMemo, useRef, useState, type ReactNode } from "react"
 import { Trash2, TriangleAlert, Upload } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
 import { StepLandingShell } from "./StepLandingShell"
 import { SettingsCard } from "./ui/SettingsCard"
+import { guideTextId } from "./guides/guide"
+import { SettingGuide } from "./guides/SettingGuide"
+import { videosGuide } from "./guides/content/signLanguage"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { STAGES } from "@/components/pipeline/stage-config"
 import { useStageStatus } from "@/hooks/use-stage-status"
@@ -37,6 +40,7 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
   const assignMutation = useAssignSignLanguageVideo(bookLabel)
   const deleteMutation = useDeleteSignLanguageVideo(bookLabel)
 
+  const videosId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const targetSectionRef = useRef<string | null>(null)
   const [playingVideo, setPlayingVideo] = useState<SignLanguageVideo | null>(null)
@@ -133,48 +137,52 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
 
       {(storyboardReady || sectionEntries.length > 0) && (
         <SettingsCard className="gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-foreground">
-              <Trans>Videos</Trans>
-            </span>
-            <div className="flex items-center gap-1.5">
-              {videos.length > 0 && (
-                <StepActionButton icon={Trash2} tone="danger" onClick={() => setConfirmDeleteAll(true)}>
-                  <Trans>Remove all</Trans>
-                </StepActionButton>
+          <SettingGuide guide={videosGuide} value="videos">
+            <div role="group" aria-labelledby={videosId} aria-describedby={guideTextId(videosGuide, "videos")} className="flex flex-col gap-5">
+              <div className="flex items-center justify-between gap-2">
+                <span id={videosId} data-guide-label="" className="text-sm font-semibold text-foreground">
+                  <Trans>Videos</Trans>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {videos.length > 0 && (
+                    <StepActionButton icon={Trash2} tone="danger" onClick={() => setConfirmDeleteAll(true)}>
+                      <Trans>Remove all</Trans>
+                    </StepActionButton>
+                  )}
+                </div>
+              </div>
+
+              <UnassignedPool
+                label={bookLabel}
+                hex={hex}
+                videos={unassignedVideos}
+                sections={sectionEntries}
+                assigning={assignMutation.isPending}
+                deletingId={pendingDeleteId}
+                onPlay={setPlayingVideo}
+                onAssign={handleAssign}
+                onDelete={handleDelete}
+              />
+
+              {sectionEntries.length === 0 ? (
+                <p className="rounded-lg border border-dashed px-3 py-4 text-center text-[12px] text-muted-foreground">
+                  <Trans>This book has no sections to put videos on yet.</Trans>
+                </p>
+              ) : (
+                <SectionTools
+                  hex={hex}
+                  covered={model.covered}
+                  total={model.total}
+                  nextMissing={model.nextMissing}
+                  nextUploading={uploadMutation.isPending}
+                  canUpload={canUpload}
+                  uploadReason={uploadReason}
+                  onAddNext={handleUploadForSection}
+                  onManage={() => setManageOpen(true)}
+                />
               )}
             </div>
-          </div>
-
-          <UnassignedPool
-            label={bookLabel}
-            hex={hex}
-            videos={unassignedVideos}
-            sections={sectionEntries}
-            assigning={assignMutation.isPending}
-            deletingId={pendingDeleteId}
-            onPlay={setPlayingVideo}
-            onAssign={handleAssign}
-            onDelete={handleDelete}
-          />
-
-          {sectionEntries.length === 0 ? (
-            <p className="rounded-lg border border-dashed px-3 py-4 text-center text-[12px] text-muted-foreground">
-              <Trans>This book has no sections to put videos on yet.</Trans>
-            </p>
-          ) : (
-            <SectionTools
-              hex={hex}
-              covered={model.covered}
-              total={model.total}
-              nextMissing={model.nextMissing}
-              nextUploading={uploadMutation.isPending}
-              canUpload={canUpload}
-              uploadReason={uploadReason}
-              onAddNext={handleUploadForSection}
-              onManage={() => setManageOpen(true)}
-            />
-          )}
+          </SettingGuide>
         </SettingsCard>
       )}
 
