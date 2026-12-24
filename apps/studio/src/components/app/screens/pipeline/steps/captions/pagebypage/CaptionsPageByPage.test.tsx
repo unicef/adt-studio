@@ -107,3 +107,9 @@ it("keeps a picture in its filter after it stops matching, until the filter chan
   act(() => def().header.chips?.onChange(null))
   expect(items(1)).toHaveLength(2)
 })
+
+it("doesn't say Not described of a failed page that kept its descriptions", () => {
+  state.outputs = [output("pg001_im001"), output("pg001_im002"), output("pg002_im001")]
+  setup(["pg002"])
+  expect(def().groups?.find((group) => group.key === "pg002")?.marks).toEqual([{ kind: "failed", words: "Failed" }])
+})

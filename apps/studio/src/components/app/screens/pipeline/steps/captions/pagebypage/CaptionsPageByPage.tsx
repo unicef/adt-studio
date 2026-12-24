@@ -126,7 +126,8 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
       short: String(number),
       sub: t`${plural(count, { one: "# picture", other: "# pictures" })}`,
       marks: [
-        ...(isFailed(of.page.pageId) ? [{ kind: "failed" as const, words: t`Not described` }] : []),
+        // A page that failed while being described again still has its old descriptions.
+        ...(isFailed(of.page.pageId) ? [{ kind: "failed" as const, words: undescribedOn(of) > 0 ? t`Not described` : t`Failed` }] : []),
         ...marksOf(all, {
           check: (count) => t`${plural(count, { one: "# to check", other: "# to check" })}`,
           missing: (count) => t`${plural(count, { one: "# not described", other: "# not described" })}`,
