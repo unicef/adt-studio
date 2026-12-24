@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Loader2, Play, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { useFloatingSaveFooter } from "@/components/pipeline/components/floating-save"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { DisabledReason } from "@/components/app/screens/pipeline/steps/shared/StepActionButton"
 import { cn } from "@/lib/utils"
 import type { SettingsRerun } from "../choices/useSettingsRerun"
 import type { RestoreAction } from "./dialogContext"
@@ -28,6 +30,7 @@ const FILLED = "bg-(--sd-fill,var(--sd-accent)) text-white hover:bg-[color-mix(i
  */
 export function SettingsFooter({
   restore,
+  restoreBlocked = null,
   onCancel,
   saveLabel,
   rerun = null,
@@ -36,6 +39,8 @@ export function SettingsFooter({
 }: {
   /** null disables "Restore defaults"; left out, there is no such button (Book settings). */
   restore?: RestoreAction | null
+  /** Why the defaults can't be restored now, though there is something to restore. */
+  restoreBlocked?: string | null
   onCancel: () => void
   saveLabel?: ReactNode
   /** The step can run again from here (it has results): Save steps back and the coloured button runs. */
@@ -50,6 +55,10 @@ export function SettingsFooter({
   const [status, setStatus] = useState<FooterStatus>("idle")
   const [confirming, setConfirming] = useState(false)
   const timer = useRef<number | null>(null)
+  const restoreReasonId = useId()
+  const [tipOpen, setTipOpen] = useState(false)
+  // A run that starts while the question is open: its answer would be refused.
+  if (restoreBlocked && confirming) setConfirming(false)
 
   useEffect(() => () => {
     if (timer.current) window.clearTimeout(timer.current)
@@ -94,7 +103,7 @@ export function SettingsFooter({
   const save = () => saveChanges().catch(() => {})
 
   const runRestore = async () => {
-    if (!restore) return
+    if (!restore || restoreBlocked) return
     setConfirming(false)
     setStatus("restoring")
     try {
@@ -123,21 +132,36 @@ export function SettingsFooter({
   const saveDisabled = !footer.dirty || busy || !!footer.saveDisabledReason
   const running = !!rerun?.isRunning
   const reason = rerun && !running && !quietReason && !statusText ? rerun.disabledReason : null
+  // Only a button that would do something says why it can't.
+  const locked = !!restore && !!restoreBlocked && !busy
   const RunIcon = rerun?.again ? RotateCcw : Play
 
   return (
     <footer ref={footerRef} className="flex h-[68px] shrink-0 items-center gap-2.5 border-t px-6">
       {restore !== undefined && (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => setConfirming(true)}
-          disabled={!restore || busy || running}
-          className="h-9 rounded-lg px-3.5 text-[14px] font-medium"
-        >
-          <Trans>Restore defaults</Trans>
-        </Button>
+        // One element, locked or not: the button keeps the focus when a run starts or ends.
+        <TooltipProvider>
+          <Tooltip open={locked && tipOpen} onOpenChange={setTipOpen}>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={locked ? undefined : () => setConfirming(true)}
+                disabled={!locked && (!restore || busy || running)}
+                aria-disabled={locked || undefined}
+                aria-describedby={locked ? restoreReasonId : undefined}
+                className="h-9 rounded-lg px-3.5 text-[14px] font-medium aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+              >
+                <Trans>Restore defaults</Trans>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent aria-hidden side="top" className="max-w-[260px]">
+              {restoreBlocked}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       )}
+      {locked && <DisabledReason id={restoreReasonId} reason={restoreBlocked} />}
       {!rerun && <div className="min-w-0 flex-1" />}
       <p
         role="status"

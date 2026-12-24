@@ -36,6 +36,7 @@ import { SettingsHeader } from "./SettingsHeader"
 import { focusOpener, settingsOpener, STORYBOARD_SETTINGS_BUTTON_ID } from "./settingsOpener"
 import { SettingsTabs } from "./SettingsTabs"
 import { defaultDialogTab, isDialogTab, stepDialogLevels } from "./stepLevels"
+import { useRestoreBlocked } from "./useRestoreBlocked"
 
 export interface StepSettingsDialogProps {
   label: string
@@ -179,6 +180,7 @@ function DialogFrame({ label, slug, tab, onClose, onSelectTab, rerun, output }: 
     : null
   const levelRestore = Object.entries(restores).find(([owner]) => owner !== "step")?.[1] ?? null
   const restore = sub ? levelRestore : stepRestore
+  const restoreBlocked = useRestoreBlocked(label)
 
   useEffect(() => {
     if (!footer.dirty && !footer.saving) {
@@ -270,7 +272,7 @@ function DialogFrame({ label, slug, tab, onClose, onSelectTab, rerun, output }: 
                 </DialogBody>
               </SettingsRemountProvider>
             </Tabs>
-            <SettingsFooter restore={restore} onCancel={cancel} rerun={hadResults ? rerun : null} quietReason={onChoices && slug === "extract"} onClose={() => onClose()} />
+            <SettingsFooter restore={restore} restoreBlocked={restoreBlocked} onCancel={cancel} rerun={hadResults ? rerun : null} quietReason={onChoices && slug === "extract"} onClose={() => onClose()} />
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

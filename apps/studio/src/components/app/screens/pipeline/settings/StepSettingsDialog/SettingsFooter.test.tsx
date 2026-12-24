@@ -7,10 +7,13 @@ vi.mock("@lingui/core/macro", async () => (await import("@/components/app/screen
 vi.mock("@lingui/react/macro", async () => (await import("@/components/app/screens/pipeline/sharing/linguiMock")).reactMacro)
 vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSaveFooter: () => ({ ...footer }) }))
 
+vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
 const { SettingsFooter } = await import("./SettingsFooter")
 const request = vi.fn()
 const rerun = { label: "Re-run", saveLabel: "Save & Re-run", again: false, canRun: true, disabledReason: null as string | null, isRunning: false, request, dialogs: null }
-const show = (extra: Partial<typeof rerun> = {}, props = {}) => <SettingsFooter restore={null} onCancel={() => {}} rerun={{ ...rerun, ...extra }} {...props} />
+const show = (extra: Partial<typeof rerun> = {}, props = {}) => (
+  <SettingsFooter restore={null} onCancel={() => {}} rerun={{ ...rerun, ...extra }} {...props} />
+)
 const button = (name: string) => screen.queryByRole("button", { name }) as HTMLButtonElement | null
 
 beforeEach(() => {
@@ -60,4 +63,34 @@ it("says Saved although a tab still counts as unsaved for a moment", async () =>
   footer.dirty = true
   rerender(show())
   await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Unsaved changes"))
+})
+
+it("locks Restore defaults while the book is busy, says why, and gives it back when the run ends", async () => {
+  const restore = { description: "All of it", run: vi.fn() }
+  const { rerender } = render(show({}, { restore }))
+  const defaults = button("Restore defaults")!
+  defaults.focus()
+  fireEvent.click(defaults)
+  expect(screen.getByRole("alertdialog")).toBeTruthy()
+
+  // A run starts with the question open: its answer would be refused.
+  rerender(show({}, { restore, restoreBlocked: "Wait for Quizzes to finish." }))
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+  expect(button("Restore defaults")).toBe(defaults)
+  expect(defaults.getAttribute("aria-disabled")).toBe("true")
+  expect(document.getElementById(defaults.getAttribute("aria-describedby")!)?.textContent).toBe("Wait for Quizzes to finish.")
+  fireEvent.click(defaults)
+  expect(screen.queryByRole("alertdialog")).toBeNull()
+
+  rerender(show({}, { restore }))
+  expect(defaults.getAttribute("aria-disabled")).toBeNull()
+  fireEvent.click(defaults)
+  fireEvent.click(screen.getAllByRole("button", { name: "Restore defaults" }).at(-1)!)
+  await waitFor(() => expect(restore.run).toHaveBeenCalledOnce())
+})
+
+it("gives no reason when there is nothing to restore", () => {
+  render(show({}, { restore: null, restoreBlocked: "Wait for Quizzes to finish." }))
+  expect(button("Restore defaults")?.disabled).toBe(true)
+  expect(screen.queryByText("Wait for Quizzes to finish.")).toBeNull()
 })
