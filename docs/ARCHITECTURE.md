@@ -198,6 +198,8 @@ PDF file
 [extract step]  ─── mupdf renders pages → PNG files
                 ─── extracts text per page
                 ─── extracts raster + vector images
+                ─── assesses the source PDF from what it stored → `source-assessment` node
+                    (SPEC-0021; derived from the extraction, never listed in `extraction.json`)
                      │
                      ▼  stored in books/{label}/{label}.db + images/
                      │
