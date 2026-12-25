@@ -697,6 +697,7 @@ function saveStoryboardNode(
     const extractedImageIds = storage.getPageImages(itemId).map((image) => image.imageId)
     const parsed = node === "web-rendering" ? WebRenderingOutput.safeParse(data) : null
     const priorSectioning = node === "page-sectioning" ? PageSectioningOutput.safeParse(storage.getLatestNodeData(node, itemId)?.data) : null
+    let unchangedVersion: number | undefined
     let saved = parsed?.success ? {
       ...parsed.data,
       sections: withLegacyRenderingOwnership(storage, itemId, parsed.data).sections.map((section) => {
@@ -719,10 +720,12 @@ function saveStoryboardNode(
           const owner = renderedSectionId(section)
           return owner ? { ...scopeLegacyActivityIds(section, owner), sectionId: owner } : section
         }) } : undefined
-        // An effective nonmerge edit ends the committed operation. A genuine
-        // no-op may retain only the marker already selected on the server.
-        saved = previous.success && previous.data.mergeState && storyboardContentEqual(normalized, content)
-          ? { ...content, mergeState: previous.data.mergeState } : content
+        // A no-op keeps the selected server metadata and version, rather than
+        // persisting the editor's content-only transport as a new authorship.
+        if (previous.success && storyboardContentEqual(normalized, content)) {
+          unchangedVersion = storage.getSelectedNodeVersion(node, itemId) ?? undefined
+        }
+        saved = content
       }
     }
     const identities = node === "page-sectioning" ? PageSectioningOutput.parse(saved).sections.map(section => section.sectionId)
@@ -730,6 +733,11 @@ function saveStoryboardNode(
     if (invalidPublicOutputIdentity(storage, itemId, identities) !== undefined) {
       throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: Section identities must be safe, unique and owned by this page." })
     }
+    if (node === "page-sectioning" && !mergeState && !renderingChanged && priorSectioning?.success
+      && inputSignature(priorSectioning.data.sections) === inputSignature(PageSectioningOutput.parse(saved).sections)) {
+      unchangedVersion = storage.getSelectedNodeVersion(node, itemId) ?? undefined
+    }
+    if (unchangedVersion !== undefined) return unchangedVersion
     if (node === "page-sectioning") {
       const before = PageSectioningOutput.safeParse(storage.getLatestNodeData(node, itemId)?.data)
       const after = PageSectioningOutput.parse(saved)
