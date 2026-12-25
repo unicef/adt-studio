@@ -122,8 +122,17 @@ it("runs fixed Storyboard through HTTP without requiring the unused LLM or visua
   expect((await send("storyboard")).status).toBe(200)
   await vi.waitFor(() => expect(terminal, JSON.stringify(service.getStatus(label))).toBeDefined(), { timeout: 10_000 })
   expect(terminal).toBe("stage-run-complete")
-  expect(published).toEqual(["pg001", "pg002"])
+  expect(published).toEqual([])
   expect(history()[0]["web-rendering"]).toHaveLength(1)
+  // Existing accepted pages are current; actual geometry changes create work.
+  changedViewport("pg001")
+  changedViewport("pg002")
+  terminal = undefined
+  expect((await send("storyboard")).status).toBe(200)
+  await vi.waitFor(() => expect(terminal, JSON.stringify(service.getStatus(label))).toBeDefined(), { timeout: 10_000 })
+  expect(terminal).toBe("stage-run-complete")
+  expect(published).toEqual(["pg001", "pg002"])
+  expect(history()[0]["web-rendering"]).toHaveLength(2)
   expect(transport).not.toHaveBeenCalled()
 })
 

@@ -1,0 +1,570 @@
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { createServer, type Server } from "node:http"
+import { Hono } from "hono"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { createBookStorage, writeSectioningLifecycle, type Storage } from "@adt/storage"
+import { PageSectioningOutput, StoryboardGenerationEvidence, WebRenderingOutput } from "@adt/types"
+import { createReviewApplicationContext, readStoryboardProtection, type ReviewApplicationContext } from "@adt/pipeline"
+import { storyboardInputSources } from "./storyboard-input-sources.js"
+import { createStageRunner } from "./stage-runner.js"
+import { reRenderPage, reRenderPages } from "./page-edit-service.js"
+import { createPageRoutes } from "../routes/pages.js"
+import { errorHandler } from "../middleware/error-handler.js"
+
+// Only the screenshot device is replaced. The API stage, HTTP provider client,
+// phase authority, renderer, review loop and SQLite publication are real.
+const device = vi.hoisted(() => ({ calls: 0 }))
+const lifecycle = vi.hoisted(() => ({
+  active: new Map<object, number>(), events: [] as Array<{ kind: string; active: number }>,
+  afterResult: undefined as (() => Promise<void>) | undefined,
+  revoke: undefined as (() => void) | undefined,
+}))
+vi.mock("@adt/llm", async original => {
+  const real = await original<typeof import("@adt/llm")>()
+  return { ...real,
+    createAcceptedCacheSession: (...args: Parameters<typeof real.createAcceptedCacheSession>) => {
+      const session = real.createAcceptedCacheSession(...args)
+      lifecycle.active.set(session.cache, 0)
+      const snapshot = session.snapshot, discard = session.discard
+      session.snapshot = () => { lifecycle.events.push({ kind: "snapshot", active: lifecycle.active.get(session.cache)! }); return snapshot() }
+      session.discard = () => { lifecycle.events.push({ kind: "discard", active: lifecycle.active.get(session.cache)! }); discard() }
+      return session
+    },
+    createLLMModel: (options: Parameters<typeof real.createLLMModel>[0]) => {
+      const model = real.createLLMModel(options), generate = model.generateObject
+      model.generateObject = async <T>(...args: Parameters<typeof generate>) => {
+        const cache = options.cacheAccess
+        if (cache) lifecycle.active.set(cache, (lifecycle.active.get(cache) ?? 0) + 1)
+        try { const result = await generate<T>(...args); await lifecycle.afterResult?.(); return result }
+        finally { if (cache) lifecycle.active.set(cache, lifecycle.active.get(cache)! - 1) }
+      }
+      return model
+    },
+  }
+})
+vi.mock("@adt/pipeline", async original => ({
+  ...await original<typeof import("@adt/pipeline")>(),
+  prepareAndAdmitStoryboardGeneration: async (...args: Parameters<typeof import("@adt/pipeline").prepareAndAdmitStoryboardGeneration>) => {
+    const real = await original<typeof import("@adt/pipeline")>()
+    const operation = await real.prepareAndAdmitStoryboardGeneration(...args), begin = operation.beginPageAttempt
+    operation.beginPageAttempt = (...args) => {
+      const attempt = begin(...args)
+      lifecycle.revoke = attempt.revoke
+      return attempt
+    }
+    return operation
+  },
+  createScreenshotRenderer: async () => ({ screenshot: async () => { device.calls++; return "cGl4ZWxz" }, close: async () => {} }),
+}))
+let root: string, promptsDir: string, configPath: string, webAssetsDir: string
+let context: ReviewApplicationContext, server: Server, baseUrl: string
+let calls: string[], targets: string[], served: string[], renderClass: string, onRequest: (kind: string) => Promise<void>
+const extra: Server[] = []
+const content = '<section data-section-id="p1_sec001" data-section-type="text"><p data-id="p1_t1">Text</p></section>'
+const read = <T>(fn: (storage: Storage) => T) => {
+  const storage = createBookStorage("book", root)
+  try { return fn(storage) } finally { storage.close() }
+}
+const output = () => read(storage => storage.getLatestNodeData("web-rendering", "p1"))
+const evidence = () => read(storage => storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify(["p1", output()!.version]))?.data)
+const run = (signal?: AbortSignal) => createStageRunner().run("book", {
+  booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context,
+  credentials: { custom: { baseUrl } }, fromStage: "storyboard", toStage: "storyboard", renderOnly: true, pageErrorPolicy: "stop", signal,
+}, { emit() {} })
+
+beforeEach(async () => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-reuse-"))
+  promptsDir = path.join(root, "prompts"); fs.mkdirSync(promptsDir)
+  webAssetsDir = path.join(root, "assets"); fs.mkdirSync(webAssetsDir)
+  configPath = path.join(root, "config.yaml")
+  fs.writeFileSync(configPath, "role_types: {}\nstructure_types: {}\ndefault_model: custom:fixture\npage_sectioning:\n  mode: page\ndefault_render_strategy: llm\nrender_strategies:\n  llm:\n    render_type: llm\n    config:\n      prompt: render\n      max_retries: 0\n      visual_refinement:\n        enabled: true\n        prompt: review\n        max_iterations: 1\n")
+  fs.writeFileSync(path.join(promptsDir, "render.liquid"), '{% chat role: "user" %}render fixture target=[{{ section_id }}|{% for leaf in leaf_texts %}{{ leaf.text_id }}~{{ leaf.text }};{% endfor %}]{% endchat %}')
+  fs.writeFileSync(path.join(promptsDir, "review.liquid"), '{% chat role: "system" %}review fixture{% endchat %}')
+  fs.writeFileSync(path.join(webAssetsDir, "tailwind_css.css"), '@import "tailwindcss" source(none);')
+  fs.writeFileSync(path.join(webAssetsDir, "base.bundle.min.js"), "const app = 'underline'")
+  context = await createReviewApplicationContext({ webAssetsDir, suppliedIdentity: "stage-test-v1" })
+  read(storage => {
+    storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text: "Text", images: [], positionedText: { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 },
+      pageImage: { pageId: "p1", imageId: "p1_page", buffer: Buffer.from("pixels"), hash: "pixels", width: 100, height: 100, format: "png" } })
+    storage.putNodeData("page-sectioning", "p1", PageSectioningOutput.parse({ reasoning: "", sections: [{
+      sectionId: "p1_sec001", sectionType: "text", pageNumber: 1, isPruned: false, backgroundColor: "white", textColor: "black",
+      nodes: [{ nodeId: "p1_t1", role: "text", text: "Text", isPruned: false }],
+    }] }))
+    const sectioning = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", "p1")!.data)
+    sectioning.sections.push({ ...sectioning.sections[0], sectionId: "p1_sec002", nodes: [{ nodeId: "p1_t2", role: "text", text: "Sibling", isPruned: false }] })
+    storage.putNodeData("page-sectioning", "p1", sectioning)
+    storage.putNodeData("image-filtering", "p1", { images: [] })
+  })
+  writeSectioningLifecycle(path.join(root, "book"), "page", true)
+  calls = []; targets = []; served = []; renderClass = ""; device.calls = 0; onRequest = async () => {}
+  lifecycle.active.clear(); lifecycle.events = []; lifecycle.afterResult = undefined; lifecycle.revoke = undefined
+  ;({ server, baseUrl } = await listen("A"))
+})
+afterEach(async () => {
+  for (const listener of [server, ...extra.splice(0)]) {
+    listener.closeAllConnections()
+    await new Promise<void>(resolve => listener.close(() => resolve()))
+  }
+  fs.rmSync(root, { recursive: true, force: true })
+})
+
+/** One real OpenAI-compatible listener; `tag` records which endpoint served each request. */
+async function listen(tag: string): Promise<{ server: Server; baseUrl: string }> {
+  const listener = createServer(async (request, response) => {
+    const chunks: Buffer[] = []
+    for await (const chunk of request) chunks.push(Buffer.from(chunk))
+    const body = JSON.parse(Buffer.concat(chunks).toString()) as { messages: Array<{ role: string; content: string }> }
+    const kind = body.messages.some(message => message.content.includes("answer fixture")) ? "answer"
+      : body.messages.some(message => message.role === "system" && message.content.includes("review fixture")) ? "review" : "render"
+    calls.push(kind)
+    await onRequest(kind)
+    const text = body.messages.map(message => typeof message.content === "string" ? message.content : JSON.stringify(message.content)).join("\n")
+    const target = /target=\[([^|]*)\|([^\]]*)\]/.exec(text)
+    if (kind === "render" && target) targets.push(target[1])
+    served.push(`${tag}:${kind}:${target?.[1] ?? ""}`)
+    const rendered = target ? `<section data-section-id="${target[1]}" data-section-type="text" class="${renderClass}">${target[2].split(";").filter(Boolean).map(leaf => {
+      const [id, value] = leaf.split("~"); return `<p data-id="${id}">${value}</p>`
+    }).join("")}</section>` : content
+    const result = kind === "answer" ? { reasoning: "answers", answers: [{ id: "choice", value: "correct" }] } : kind === "review" ? { approved: true, reasoning: "approved", content: "" } : { reasoning: "rendered", content: rendered }
+    response.writeHead(200, { "Content-Type": "application/json" })
+    response.end(JSON.stringify({ id: "fixture", object: "chat.completion", created: 0, model: "fixture",
+      choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(result) } }],
+      usage: { prompt_tokens: 5, completion_tokens: 8, total_tokens: 13 } }))
+  })
+  await new Promise<void>(resolve => listener.listen(0, "127.0.0.1", resolve))
+  const address = listener.address()
+  if (!address || typeof address === "string") throw new Error("Missing HTTP listener")
+  return { server: listener, baseUrl: `http://127.0.0.1:${address.port}/v1` }
+}
+
+const fresh = (signal?: AbortSignal, userInstruction?: string, automaticInstruction?: string, kind: "section-rerender" | "activity-regenerate" = "section-rerender") => {
+  const snapshot = read(storage => readStoryboardProtection(storage, "book", root, configPath, storyboardInputSources(promptsDir, configPath, root, "book")))
+  return reRenderPage({ label: "book", pageId: "p1", sectionIndex: 0, targetSectionId: "p1_sec001",
+    origin: { kind, scope: "section", userInstruction, automaticInstruction },
+    consent: { action: "section", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === "p1"), sectionIds: ["p1_sec001"] },
+    booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context,
+    credentials: { custom: { baseUrl } }, signal })
+}
+const raw = () => {
+  const directory = path.join(root, "book", ".cache")
+  return Object.fromEntries(fs.existsSync(directory) ? fs.readdirSync(directory).filter(name => /^[a-f0-9]{64}\.json$/.test(name))
+    .map(name => [name, fs.readFileSync(path.join(directory, name), "utf8")]) : [])
+}
+const accepted = () => read(storage => Object.fromEntries(storage.getNodeItemIds("accepted-llm-cache")
+  .map(key => [key, storage.getLatestNodeData("accepted-llm-cache", key)!.data])))
+
+it("fresh section ignores prior exact cache, retains sibling, and commits fresh evidence/cache with its output", async () => {
+  await run()
+  const before = WebRenderingOutput.parse(output()!.data), oldRaw = raw()
+  calls = []; targets = []; renderClass = "fresh"
+  await fresh()
+  expect(calls).toEqual(["render", "review"])
+  expect(targets).toEqual(["p1_sec001"])
+  const rendering = WebRenderingOutput.parse(output()!.data)
+  expect(rendering.sections[0].html).toContain('class="fresh"')
+  expect(rendering.sections[1]).toEqual(before.sections[1])
+  const proof = StoryboardGenerationEvidence.parse(evidence())
+  expect(proof.freshSections.map(item => item.sectionId)).toEqual(["p1_sec001"])
+  expect(Object.values(accepted())).toEqual(expect.arrayContaining([expect.objectContaining({ state: "accepted", operationId: proof.operationId })]))
+  expect(raw()).toEqual(oldRaw)
+  expect(lifecycle.events.filter(event => event.kind === "snapshot").length).toBeGreaterThan(0)
+  expect(lifecycle.events.every(event => event.active === 0)).toBe(true)
+  calls = []; targets = []
+  await run()
+  expect(calls).toEqual([])
+  await fresh()
+  expect(calls).toEqual(["render", "review"])
+})
+
+it.each([undefined, "   ", "Rewrite with shorter sentences"])("only a nonblank user instruction excludes the target from reusable fresh evidence (%s)", async instruction => {
+  await run()
+  calls = []
+  await fresh(undefined, instruction, "Keep the source meaning")
+  expect(calls).toEqual(["render", "review"])
+  const proof = StoryboardGenerationEvidence.parse(evidence())
+  expect(proof.freshSections.map(item => item.sectionId)).toEqual(instruction?.trim() ? [] : ["p1_sec001"])
+})
+
+it("failed fresh review leaves previous output, evidence and exact cache untouched", async () => {
+  await run()
+  const first = output(), before = evidence(), files = raw(), overlay = accepted()
+  calls = []; renderClass = "unaccepted"
+  onRequest = async kind => { if (kind === "review") lifecycle.revoke!() }
+  await expect(fresh()).rejects.toThrow()
+  expect(calls).toEqual(["render", "review"])
+  expect(output()).toEqual(first)
+  expect(evidence()).toEqual(before)
+  expect(raw()).toEqual(files)
+  expect(accepted()).toEqual(overlay)
+  expect(lifecycle.events.every(event => event.active === 0)).toBe(true)
+})
+
+it("aborting after a completed fresh result waits for the tracked caller before discarding candidates", async () => {
+  await run()
+  const first = output(), before = evidence(), files = raw(), overlay = accepted()
+  calls = []; lifecycle.events = []
+  let entered!: () => void, release!: () => void
+  const atResult = new Promise<void>(resolve => { entered = resolve })
+  const held = new Promise<void>(resolve => { release = resolve })
+  lifecycle.afterResult = async () => { entered(); await held }
+  const controller = new AbortController()
+  let settled = false
+  const pending = fresh(controller.signal).then(() => { throw new Error("Expected cancellation") }, error => error).finally(() => { settled = true })
+  try {
+    await atResult
+    controller.abort(new Error("cancel fresh"))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(settled).toBe(false)
+    expect(lifecycle.events).toEqual([])
+    release()
+    expect(await pending).toBeInstanceOf(Error)
+    expect(calls).toEqual(["render"])
+    expect(output()).toEqual(first); expect(evidence()).toEqual(before)
+    expect(raw()).toEqual(files); expect(accepted()).toEqual(overlay)
+    expect(lifecycle.events.some(event => event.kind === "discard")).toBe(true)
+    expect(lifecycle.events.every(event => event.active === 0)).toBe(true)
+  } finally { release(); await pending }
+})
+
+it("activity regeneration isolates initial, answer and review candidates in the same fresh session", async () => {
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("render_type: llm", "render_type: activity").replace("      max_retries: 0", "      max_retries: 0\n      answer_prompt: answers"))
+  fs.writeFileSync(path.join(promptsDir, "answers.liquid"), '{% chat role: "user" %}answer fixture {{ activity_html }}{% endchat %}')
+  await run()
+  const files = raw(), sibling = WebRenderingOutput.parse(output()!.data).sections[1]
+  calls = []
+  await fresh(undefined, undefined, undefined, "activity-regenerate")
+  expect(calls).toEqual(["render", "review", "answer"])
+  const after = WebRenderingOutput.parse(output()!.data)
+  expect(after.sections[0].activityAnswers).toEqual({ choice: "correct" })
+  expect(after.sections[1]).toEqual(sibling)
+  expect(raw()).toEqual(files)
+  const proof = StoryboardGenerationEvidence.parse(evidence())
+  const writes = Object.values(accepted()).filter(entry => (entry as { state: string }).state === "accepted")
+  expect(writes).toHaveLength(3)
+  expect(writes.every(entry => (entry as { operationId: string }).operationId === proof.operationId)).toBe(true)
+})
+
+it.each(["abort", "revoke"])("pending fresh provider %s cannot overwrite old raw or accepted cache", async mode => {
+  await run(); await fresh()
+  const first = output(), before = evidence(), files = raw(), overlay = accepted()
+  calls = []; lifecycle.events = []
+  const controller = new AbortController()
+  onRequest = async () => { if (mode === "abort") controller.abort(new Error("cancel transport")); else lifecycle.revoke!() }
+  await expect(fresh(controller.signal)).rejects.toThrow()
+  expect(calls).toEqual(["render"])
+  expect(output()).toEqual(first); expect(evidence()).toEqual(before)
+  expect(raw()).toEqual(files); expect(accepted()).toEqual(overlay)
+  expect(lifecycle.events.some(event => event.kind === "discard")).toBe(true)
+  expect(lifecycle.events.every(event => event.active === 0)).toBe(true)
+})
+
+it("a changed source refuses fresh publication without accepting its completed candidates", async () => {
+  await run(); await fresh()
+  const first = output(), before = evidence(), files = raw(), overlay = accepted()
+  calls = []; renderClass = "conflicted"
+  onRequest = async kind => {
+    if (kind === "render") read(storage => {
+      const data = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", "p1")!.data)
+      data.sections[0].nodes[0].text = "Changed during provider"
+      storage.putNodeData("page-sectioning", "p1", data)
+    })
+  }
+  await expect(fresh()).rejects.toThrow()
+  expect(calls).toEqual(["render", "review"])
+  expect(output()).toEqual(first); expect(evidence()).toEqual(before)
+  expect(raw()).toEqual(files); expect(accepted()).toEqual(overlay)
+})
+
+it("ordinary unprune fills only the missing owner using its prior raw response rather than fresh policy", async () => {
+  await run()
+  const initial = WebRenderingOutput.parse(output()!.data)
+  read(storage => { storage.putNodeData("web-rendering", "p1", { source: "ai", sections: [initial.sections[1]] }) })
+  calls = []
+  await reRenderPage({ label: "book", pageId: "p1", sectionIndex: 0, targetSectionId: "p1_sec001",
+    origin: { kind: "unprune", scope: "section" }, booksDir: root, promptsDir, configPath, webAssetsDir,
+    reviewApplicationContext: context, credentials: { custom: { baseUrl } } })
+  expect(calls).toEqual([])
+  expect(WebRenderingOutput.parse(output()!.data).sections[1]).toEqual(initial.sections[1])
+  expect(WebRenderingOutput.parse(output()!.data).sections.map(section => section.sectionId)).toEqual(["p1_sec001", "p1_sec002"])
+  expect(StoryboardGenerationEvidence.parse(evidence()).freshSections).toEqual([])
+})
+
+// Ordinary page requests: the operation's own current-result proof decides.
+const ordinary = (pageIds: string[]) => reRenderPages(pageIds.map(pageId => ({ label: "book", pageId,
+  booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context, credentials: { custom: { baseUrl } } })))
+const versions = (pageId: string) => read(storage => storage.getAllNodeVersions("web-rendering", pageId).length)
+const addSecondPage = () => read(storage => {
+  storage.putExtractedPage({ pageId: "p2", pageNumber: 2, text: "Second", images: [], positionedText: { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 },
+    pageImage: { pageId: "p2", imageId: "p2_page", buffer: Buffer.from("pixels2"), hash: "pixels2", width: 100, height: 100, format: "png" } })
+  storage.putNodeData("page-sectioning", "p2", PageSectioningOutput.parse({ reasoning: "", sections: [{
+    sectionId: "p2_sec001", sectionType: "text", pageNumber: 2, isPruned: false, backgroundColor: "white", textColor: "black",
+    nodes: [{ nodeId: "p2_t1", role: "text", text: "Second", isPruned: false }],
+  }] }))
+  storage.putNodeData("image-filtering", "p2", { images: [] })
+})
+const changeSource = (pageId: string, text: string, section = 0) => read(storage => {
+  const data = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", pageId)!.data)
+  data.sections[section].nodes[0].text = text
+  storage.putNodeData("page-sectioning", pageId, data)
+})
+
+it("an ordinary page request regenerates only the outdated sibling and retains the accepted fresh owner byte-for-byte", async () => {
+  await run()
+  renderClass = "fresh"
+  await fresh()
+  const freshA = WebRenderingOutput.parse(output()!.data).sections[0]
+  expect(freshA.html).toContain('class="fresh"')
+  const before = output()!
+  changeSource("p1", "Sibling changed", 1)
+  calls = []; targets = []; renderClass = "ordinary"
+  const [result] = await ordinary(["p1"])
+  // Only B reached the provider; A's accepted fresh output is kept exactly.
+  expect(calls).toEqual(["render", "review"])
+  expect(targets).toEqual(["p1_sec002"])
+  const accepted = output()!
+  expect(accepted.version).toBe(before.version + 1)
+  expect(result).toEqual({ version: accepted.version, rendering: accepted.data })
+  const rendering = WebRenderingOutput.parse(accepted.data)
+  expect(rendering.sections.map(section => [section.sectionId, section.sectionIndex])).toEqual([["p1_sec001", 0], ["p1_sec002", 1]])
+  expect(rendering.sections[0]).toEqual(freshA)
+  expect(rendering.sections[1].html).toContain("Sibling changed")
+  expect(rendering.sections[1].html).toContain('class="ordinary"')
+  const proof = StoryboardGenerationEvidence.parse(evidence())
+  expect(proof).toMatchObject({ pageId: "p1", renderingVersion: accepted.version })
+  expect(proof.page).toEqual({ recipe: expect.stringMatching(/^[a-f0-9]{64}$/), output: expect.stringMatching(/^[a-f0-9]{64}$/) })
+  // The accepted whole page is current for a later ordinary request.
+  calls = []
+  const [again] = await ordinary(["p1"])
+  expect(calls).toEqual([])
+  expect(again).toEqual({ version: accepted.version, rendering: accepted.data })
+  expect(output()).toEqual(accepted)
+})
+
+it("an ordinary current page returns its previous version without provider work", async () => {
+  await run()
+  const before = output()!
+  calls = []
+  const [result] = await ordinary(["p1"])
+  expect(calls).toEqual([])
+  expect(result).toEqual({ version: before.version, rendering: before.data })
+  expect(output()).toEqual(before)
+  expect(versions("p1")).toBe(1)
+})
+
+it("a mixed batch renders only the outdated page and returns results in request order", async () => {
+  addSecondPage()
+  await run()
+  const current = output()!
+  changeSource("p2", "Second changed")
+  const outdated = read(storage => storage.getLatestNodeData("web-rendering", "p2")!)
+  calls = []; targets = []
+  const results = await ordinary(["p1", "p2"])
+  expect(calls).toEqual(["render", "review"])
+  expect(targets).toEqual(["p2_sec001"])
+  expect(results[0]).toEqual({ version: current.version, rendering: current.data })
+  const p2 = read(storage => storage.getLatestNodeData("web-rendering", "p2")!)
+  expect(p2.version).toBe(outdated.version + 1)
+  expect(results[1]).toEqual({ version: p2.version, rendering: p2.data })
+  expect(WebRenderingOutput.parse(p2.data).sections[0].html).toContain("Second changed")
+  expect(output()).toEqual(current)
+})
+
+it("fixed layout publishes changed geometry from the checked common input with accepted evidence, then reuses it", async () => {
+  fs.writeFileSync(configPath, "role_types: {}\nstructure_types: {}\npage_sectioning:\n  mode: page\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+  // Fixed layout requires an explicit decision for every page image, as the fixed suite records.
+  read(storage => {
+    storage.putNodeData("image-filtering", "p1", { images: storage.getPageImages("p1").map(image => ({ imageId: image.imageId, isPruned: true })) })
+    if (!storage.getLatestNodeData("positioned-text", "p1")) storage.putNodeData("positioned-text", "p1", { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 })
+  })
+  await run()
+  const initial = output()!
+  expect(StoryboardGenerationEvidence.parse(evidence())).toMatchObject({ pageId: "p1", renderingVersion: initial.version, freshSections: [] })
+  read(storage => {
+    const prior = storage.getLatestNodeData("positioned-text", "p1")!.data as { pageWidth: number }
+    storage.putNodeData("positioned-text", "p1", { ...prior, pageWidth: prior.pageWidth + 1 })
+  })
+  const fixedBefore = read(storage => storage.getSelectedNodeVersion("fixed-layout-sectioning", "p1"))
+  calls = []
+  const [published] = await ordinary(["p1"])
+  expect(calls).toEqual([])
+  const accepted = output()!
+  expect(published).toEqual({ version: initial.version + 1, rendering: accepted.data })
+  expect(accepted.data).not.toEqual(initial.data)
+  expect(read(storage => storage.getSelectedNodeVersion("fixed-layout-sectioning", "p1"))).toBe((fixedBefore ?? 0) + 1)
+  // The accepted version, not the previous one, carries the page recipe and output digest.
+  const proof = StoryboardGenerationEvidence.parse(evidence())
+  expect(proof).toMatchObject({ pageId: "p1", renderingVersion: accepted.version, freshSections: [] })
+  expect(proof.page).toEqual({ recipe: expect.stringMatching(/^[a-f0-9]{64}$/), output: expect.stringMatching(/^[a-f0-9]{64}$/) })
+  // A later ordinary request finds that accepted version current: no new version.
+  const [again] = await ordinary(["p1"])
+  expect(again).toEqual({ version: accepted.version, rendering: accepted.data })
+  expect(versions("p1")).toBe(accepted.version)
+  expect(calls).toEqual([])
+})
+
+it("a stage-consent batch replaces only the named protected page while the AI page keeps its accepted fresh owner", async () => {
+  addSecondPage()
+  await run()
+  renderClass = "fresh"
+  await fresh()
+  const freshA = WebRenderingOutput.parse(output()!.data).sections[0]
+  // A saved manual edit protects p2.
+  read(storage => storage.putNodeData("web-rendering", "p2", { ...WebRenderingOutput.parse(storage.getLatestNodeData("web-rendering", "p2")!.data), source: "manual" }))
+  changeSource("p1", "Sibling changed", 1)
+  // p2's source also changes, so its replacement cannot be served from its earlier raw response.
+  changeSource("p2", "Second replaced")
+  const before = { p1: output()!, p2: read(storage => storage.getLatestNodeData("web-rendering", "p2")!) }
+  const batch = (consent?: import("@adt/types").StoryboardConsent) => reRenderPages(["p1", "p2"].map(pageId => ({ label: "book", pageId, booksDir: root,
+    promptsDir, configPath, webAssetsDir, reviewApplicationContext: context, credentials: { custom: { baseUrl } }, consent })))
+  // Without consent the protected page refuses the batch before any provider work.
+  calls = []
+  await expect(batch()).rejects.toThrow("STORYBOARD_INPUT_CHANGED")
+  expect(calls).toEqual([])
+  const snapshot = read(storage => readStoryboardProtection(storage, "book", root, configPath, storyboardInputSources(promptsDir, configPath, root, "book")))
+  expect(snapshot.pages.find(page => page.pageId === "p1")?.classification).toBe("ai")
+  const protectedPage = snapshot.pages.find(page => page.pageId === "p2")!
+  expect(protectedPage.classification).toBe("manual")
+  // The same stage consent on both requests names only p2.
+  const consent = { action: "stage" as const, inputReceipt: snapshot.inputReceipt, pages: [protectedPage], sectionIds: [] }
+  calls = []; targets = []; renderClass = "ordinary"
+  const results = await batch(consent)
+  // p1 renders only its outdated sibling; p2 is regenerated as an explicit replacement.
+  expect(targets).toEqual(["p1_sec002", "p2_sec001"])
+  expect(calls).toEqual(["render", "review", "render", "review"])
+  const after = { p1: output()!, p2: read(storage => storage.getLatestNodeData("web-rendering", "p2")!) }
+  expect(results).toEqual([{ version: after.p1.version, rendering: after.p1.data }, { version: after.p2.version, rendering: after.p2.data }])
+  expect(after.p1.version).toBe(before.p1.version + 1)
+  const p1 = WebRenderingOutput.parse(after.p1.data)
+  expect(p1.sections.map(section => [section.sectionId, section.sectionIndex])).toEqual([["p1_sec001", 0], ["p1_sec002", 1]])
+  expect(p1.sections[0]).toEqual(freshA)
+  expect(p1.sections[1].html).toContain("Sibling changed")
+  expect(StoryboardGenerationEvidence.parse(evidence())).toMatchObject({ pageId: "p1", renderingVersion: after.p1.version,
+    page: { recipe: expect.stringMatching(/^[a-f0-9]{64}$/), output: expect.stringMatching(/^[a-f0-9]{64}$/) } })
+  expect(after.p2.version).toBe(before.p2.version + 1)
+  const p2 = WebRenderingOutput.parse(after.p2.data)
+  expect(p2.source).toBe("ai")
+  expect(p2.sections.map(section => section.sectionId)).toEqual(["p2_sec001"])
+  expect(p2.sections[0].html).toContain('class="ordinary"')
+  expect(p2.sections[0].html).toContain("Second replaced")
+  // Both pages are now current: an ordinary repeat makes no provider work.
+  calls = []
+  await ordinary(["p1", "p2"])
+  expect(calls).toEqual([])
+  expect({ p1: output(), p2: read(storage => storage.getLatestNodeData("web-rendering", "p2")) }).toEqual(after)
+})
+
+// Direct service batches whose items carry their own provider endpoints: each
+// page's recipe must name the identity its own runtime model used.
+const proofOf = (pageId: string) => read(storage => {
+  const row = storage.getLatestNodeData("web-rendering", pageId)!
+  const data = storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify([pageId, row.version]))?.data
+  return { version: row.version, evidence: data === undefined ? undefined : StoryboardGenerationEvidence.parse(data) }
+})
+/** Every item gets its own freshly allocated credentials object. */
+const batchOf = (entries: Array<[pageId: string, endpoint: string]>) => reRenderPages(entries.map(([pageId, endpoint]) => ({ label: "book", pageId,
+  booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context, credentials: { custom: { baseUrl: endpoint } } })))
+const servedBy = (tag: string) => served.filter(entry => entry.startsWith(`${tag}:`))
+const useActivity = () => {
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("render_type: llm", "render_type: activity").replace("      max_retries: 0", "      max_retries: 0\n      answer_prompt: answers"))
+  fs.writeFileSync(path.join(promptsDir, "answers.liquid"), '{% chat role: "user" %}answer fixture {{ activity_html }}{% endchat %}')
+}
+
+it.each(["llm", "activity"] as const)("a direct mixed-endpoint %s batch records each page's recipe for the endpoint that rendered it", async type => {
+  if (type === "activity") useActivity()
+  const roles = (tag: string, section: string) => [`${tag}:render:${section}`, `${tag}:review:`, ...type === "activity" ? [`${tag}:answer:`] : []]
+  addSecondPage()
+  const b = await listen("B"), c = await listen("C"); extra.push(b.server, c.server)
+  await run()
+  // Both pages are current for the stage's scalar endpoint A. Moving only p2 to
+  // B must still admit and render p2 alone, from admission planning onwards.
+  const staged = proofOf("p1")
+  served = []
+  await batchOf([["p1", baseUrl], ["p2", b.baseUrl]])
+  expect(servedBy("A")).toEqual([])
+  expect(servedBy("B")).toEqual(roles("B", "p2_sec001"))
+  expect(proofOf("p1")).toEqual(staged)
+  changeSource("p1", "Text changed"); changeSource("p2", "Second changed")
+  served = []
+  await batchOf([["p1", baseUrl], ["p2", b.baseUrl]])
+  // Each page's render, review and (activity) answer were consumed from its own endpoint.
+  expect(servedBy("A")).toEqual(roles("A", "p1_sec001"))
+  expect(servedBy("B")).toEqual(roles("B", "p2_sec001"))
+  const first = { p1: proofOf("p1"), p2: proofOf("p2") }
+  expect(first.p1.evidence?.page && first.p2.evidence?.page).toBeTruthy()
+  // An unchanged repeat is current for both pages: no provider work, no evidence change.
+  served = []
+  const repeat = await batchOf([["p1", baseUrl], ["p2", b.baseUrl]])
+  expect(served).toEqual([])
+  expect(repeat.map(result => result.version)).toEqual([first.p1.version, first.p2.version])
+  expect({ p1: proofOf("p1"), p2: proofOf("p2") }).toEqual(first)
+  // p2 alone through its producer is current too.
+  served = []
+  await batchOf([["p2", b.baseUrl]])
+  expect(served).toEqual([])
+  expect(proofOf("p2")).toEqual(first.p2)
+  // Changing only p2's effective endpoint invalidates only p2.
+  served = []
+  await batchOf([["p1", baseUrl], ["p2", c.baseUrl]])
+  expect(servedBy("A")).toEqual([])
+  expect(servedBy("B")).toEqual([])
+  expect(servedBy("C")).toEqual(roles("C", "p2_sec001"))
+  expect(proofOf("p1")).toEqual(first.p1)
+  const moved = proofOf("p2")
+  expect(moved.evidence?.page?.output).toBe(first.p2.evidence?.page?.output)
+  expect(moved.evidence?.page?.recipe).not.toBe(first.p2.evidence?.page?.recipe)
+  served = []
+  await batchOf([["p2", c.baseUrl]])
+  expect(served).toEqual([])
+  expect(proofOf("p2")).toEqual(moved)
+})
+
+it("independently allocated equivalent credentials keep one identity across batch, repeat and stage", async () => {
+  addSecondPage()
+  await run()
+  changeSource("p1", "Text changed"); changeSource("p2", "Second changed")
+  served = []
+  await batchOf([["p1", baseUrl], ["p2", baseUrl]])
+  expect(servedBy("A")).toEqual(["A:render:p1_sec001", "A:review:", "A:render:p2_sec001", "A:review:"])
+  const first = { p1: proofOf("p1"), p2: proofOf("p2") }
+  served = []
+  await batchOf([["p2", baseUrl], ["p1", baseUrl]])
+  expect(served).toEqual([])
+  expect({ p1: proofOf("p1"), p2: proofOf("p2") }).toEqual(first)
+  // The stage's scalar credentials compose the same recipes.
+  await run()
+  expect(served).toEqual([])
+  expect({ p1: proofOf("p1"), p2: proofOf("p2") }).toEqual(first)
+})
+
+it("the HTTP batch route's one shared credentials object renders and then reuses every page", async () => {
+  addSecondPage()
+  await run()
+  changeSource("p1", "Text changed"); changeSource("p2", "Second changed")
+  const app = new Hono().onError(errorHandler).route("/", createPageRoutes(root, promptsDir, webAssetsDir, configPath, undefined, context))
+  const send = () => app.request("/books/book/pages/re-render", { method: "POST",
+    headers: { "Content-Type": "application/json", "X-Custom-Base-URL": baseUrl }, body: JSON.stringify({ pageIds: ["p1", "p2"] }) })
+  served = []
+  const response = await send()
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(servedBy("A")).toEqual(["A:render:p1_sec001", "A:review:", "A:render:p2_sec001", "A:review:"])
+  const first = { p1: proofOf("p1"), p2: proofOf("p2") }
+  served = []
+  expect((await send()).status).toBe(200)
+  expect(served).toEqual([])
+  expect({ p1: proofOf("p1"), p2: proofOf("p2") }).toEqual(first)
+})
+
+it("a current page changed during neighboring render work is refused at final verification", async () => {
+  addSecondPage()
+  await run()
+  const current = output()!
+  changeSource("p2", "Second changed")
+  calls = []
+  onRequest = async kind => { if (kind === "render") changeSource("p1", "Changed during neighbor") }
+  await expect(ordinary(["p1", "p2"])).rejects.toThrow("Current rendering could not be verified")
+  expect(calls).toEqual(["render", "review"])
+  expect(output()).toEqual(current)
+  expect(versions("p1")).toBe(1)
+})

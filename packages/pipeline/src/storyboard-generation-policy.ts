@@ -10,6 +10,9 @@ import { isFixedLayoutBook } from "./fixed-layout-rendering.js"
 export async function prepareAndAdmitStoryboardGeneration(options: Omit<StoryboardOperationOptions,
   "createPolicy" | "acquireStaticInput" | "needsWork"> & {
   credentials?: ResolvedCredentials; registry?: ProviderRegistry; cacheDir?: string
+  /** Per-page credential selection; it reaches every recipe capture through the
+   * plan and run below. Absent, `credentials` applies to every page. */
+  credentialsForPage?: (pageId: string) => ResolvedCredentials | undefined
 }) {
   options = { ...options, consent: options.consent && structuredClone(options.consent) }
   let generation: StoryboardGenerationRun | undefined

@@ -106,7 +106,9 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
       }
     }
     const reviews = !!options.review && storyboardReviewsScreenshots(observedConfig)
-    const descriptor = reviews && options.needsWork ? readReviewDescriptor(options.review!) : undefined
+    const descriptor = observation && ownedRequests === undefined && reviews && options.needsWork
+      && selectStoryboardPages(observation.snapshot, ownedConsent).length > 0
+      ? readReviewDescriptor(options.review!) : undefined
     const observedWork: unknown = !observation || ownedRequests !== undefined || (options.needsWork
       ? options.needsWork(observation, descriptor)
       : planStoryboardWork(observation.snapshot, ownedConsent).work.length > 0)
@@ -213,7 +215,9 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
           options.signal?.throwIfAborted()
           pair = admission; requests = derived
           const enabled = !!options.review && storyboardReviewsScreenshots(admission.captured.config)
-          evidence = options.review && (prepared || policy && enabled) ? readReviewDescriptor(options.review) : undefined
+          evidence = options.review && (prepared || policy && enabled
+            && (derived !== undefined ? derived.length > 0 : selectStoryboardPages(admission.snapshot, ownedConsent).length > 0))
+            ? readReviewDescriptor(options.review) : undefined
           if (prepared && enabled) {
             try { synchronousUndefined(options.review!.validate(prepared, admission.captured.config, evidence)) }
             catch (error) {

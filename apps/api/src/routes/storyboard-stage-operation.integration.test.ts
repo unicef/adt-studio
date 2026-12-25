@@ -19,7 +19,11 @@ const { renderPage, fixedRenderer } = vi.hoisted(() => ({ renderPage: vi.fn(), f
 vi.mock("@adt/pipeline", async original => {
   const actual = await original<typeof import("@adt/pipeline")>()
   fixedRenderer.mockImplementation(actual.processFixedLayoutPages)
-  return { ...actual, renderPage, processFixedLayoutPages: fixedRenderer }
+  return { ...actual, renderPage, processFixedLayoutPages: fixedRenderer,
+    renderOrdinaryStoryboardPage: async (_accepted: unknown, ...args: Parameters<typeof actual.renderPage>) => ({
+      rendering: await renderPage(...args), reused: false, retainedSectionIds: [],
+    }),
+  }
 })
 const fixedScheduling = vi.hoisted(() => ({ pause: false, count: 0, pauseAt: 0, release: undefined as (() => void) | undefined }))
 vi.mock("node:timers/promises", async original => {
@@ -36,7 +40,7 @@ let bus: ReturnType<typeof createBookEventBus>
 let releaseHeldRun: (() => void) | undefined
 const label = "preservation"
 const store = () => createBookStorage(label, root)
-const source = (id: string, n: number): PageSectioningOutput => ({ source: "ai", reasoning: "", sections: [1, 2, 3].map(i => ({ sectionId: `${id}_sec00${i}`, sectionType: "text_only", pageNumber: n, isPruned: false, nodes: [], backgroundColor: "white", textColor: "black" })) })
+const source = (id: string, n: number): PageSectioningOutput => ({ source: "ai", reasoning: "", sections: [1, 2, 3].map(i => ({ sectionId: `${id}_sec00${i}`, sectionType: "text_only", pageNumber: n, isPruned: false, nodes: [{ nodeId: `${id}_t00${i}`, role: "text", text: `Source ${i}`, isPruned: false }], backgroundColor: "white", textColor: "black" })) })
 const output = (id: string, n: number, text: string): WebRenderingOutput => ({ sections: source(id, n).sections.map((s, i) => ({ sectionId: s.sectionId, sectionIndex: i, sectionType: s.sectionType, reasoning: "", html: `<section data-section-id="${s.sectionId}">${text}</section>` })) })
 function state() { const s = store(); try { return readStoryboardProtection(s, label, root, config, storyboardInputSources(prompts, config, root, label)) } finally { s.close() } }
 function history(id: string) { const s = store(); try { return s.getAllNodeVersions("web-rendering", id) } finally { s.close() } }

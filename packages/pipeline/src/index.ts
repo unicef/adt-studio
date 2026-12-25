@@ -685,3 +685,5 @@ export { markStoryboardMerge, storyboardContentEqual } from "./storyboard-preser
 
 export { readStoryboardSettingsInputs, readStoryboardSettingsPreview, assertStoryboardSettingsConfirmation } from "./storyboard-settings.js"
 export { prepareStoryboardSettingsContextPreview, prepareStoryboardSettingsContextTransition, validateStoryboardSettingsContextTransition, finishStoryboardSettingsContextTransition } from "./storyboard-settings-context.js"
+export { prepareAndAdmitStoryboardGeneration } from "./storyboard-generation-policy.js"
+export { renderOrdinaryStoryboardPage } from "./storyboard-reuse.js"

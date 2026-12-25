@@ -35,7 +35,7 @@ const {
     easyReadGenerateObjectMock: vi.fn(),
     generateBookOutlineMock: vi.fn(),
     generateSpeechFileMock: vi.fn(),
-    renderPageMock: vi.fn(async () => ({ sections: [] })),
+    renderPageMock: vi.fn<typeof import("@adt/pipeline").renderPage>(async input => renderStageFixture(input)),
     sectionPageMock: vi.fn(async () => ({ reasoning: "", sections: [] })),
     transcribeWithWhisperMock: vi.fn(),
   }
@@ -51,6 +51,8 @@ vi.mock("@adt/pipeline", async () => {
     generateBookOutline: generateBookOutlineMock,
     generateSpeechFile: generateSpeechFileMock,
     renderPage: renderPageMock,
+    renderOrdinaryStoryboardPage: async (_accepted: unknown, ...args: Parameters<typeof actual.renderPage>) =>
+      ({ rendering: await renderPageMock(...args), reused: false, retainedSectionIds: [] }),
     sectionPage: sectionPageMock,
   }
 })
@@ -195,7 +197,18 @@ function seedCaptionBook(
   }
 }
 
+function renderStageFixture(input: Parameters<typeof import("@adt/pipeline").renderPage>[0]) {
+  return { sections: input.sectioning.sections.filter(section => !section.isPruned).map((section, sectionIndex) => ({
+    sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "fixture",
+    html: `<section data-section-id="${section.sectionId}">Rendered</section>`,
+  })) }
+}
+
 function seedStoryboardBook(booksDir: string, label: string, pageCount = 1): void {
+  // Reuse recipes consume the prompt even when this suite replaces rendering.
+  const prompts = path.join(path.dirname(booksDir), "prompts")
+  fs.mkdirSync(prompts, { recursive: true })
+  fs.writeFileSync(path.join(prompts, "web_generation_html.liquid"), '{% chat role: "user" %}fixture render{% endchat %}')
   const storage = createBookStorage(label, booksDir)
   try {
     for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
@@ -1006,6 +1019,8 @@ describe("createStageRunner storyboard render-only", () => {
     seedStoryboardBook(booksDir, "render-only")
     writeSectioningLifecycle(path.join(booksDir, "render-only"), "dynamic", true)
 
+    sectionPageMock.mockClear()
+    renderPageMock.mockClear()
     const events: ProgressEvent[] = []
     const controller = new AbortController()
     const runner = createStageRunner()
@@ -1181,7 +1196,7 @@ describe("createStageRunner storyboard render-only", () => {
       const { pageId } = args[0] as { pageId: string }
       if (pageId === "pg001" && ++firstPageAttempts === 1) throw new Error("render failed")
       if (pageId === "pg002") await secondPageHeld
-      return { sections: [] }
+      return renderStageFixture(args[0] as Parameters<typeof import("@adt/pipeline").renderPage>[0])
     })
 
     try {
@@ -1217,7 +1232,7 @@ describe("createStageRunner storyboard render-only", () => {
       expectCompletionWithoutWarnings(events, "web-rendering")
     } finally {
       releaseSecondPage()
-      renderPageMock.mockImplementation(async () => ({ sections: [] }))
+      renderPageMock.mockImplementation(async input => renderStageFixture(input))
     }
   })
 
