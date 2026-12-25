@@ -523,8 +523,14 @@ export function createStageRoutes(
           workCount: work.length, workPageIds: work.map(page => page.pageId),
           ...(snapshot.contextClosures ? { contextClosures: inScope(snapshot.contextClosures) } : {}) }
       }
-      const range = isFixedLayoutBook(owned.captured.config)
-        ? { fromStage: "storyboard", toStage: "storyboard" } : restoreRunPlan(storage, restored)
+      const canonical = isFixedLayoutBook(owned.captured.config)
+        ? { fromStage: "storyboard" as const, toStage: "storyboard" as const } : restoreRunPlan(storage, restored)
+      // stages/run binds Storyboard consent only to runs starting at Storyboard,
+      // and a Sectioning commit changes the facts that consent names. A confirmed
+      // retry needing upstream Sectioning therefore gets the honest
+      // prerequisite-only range; Storyboard needs a fresh consent afterwards.
+      const range = storyboardConsent && canonical.fromStage === "sectioning"
+        ? { fromStage: "sectioning" as const, toStage: "sectioning" as const } : canonical
       return c.json(ResumePagesIdleResponse.parse({ ok: true, restored, ...range, storyboardProtection }))
     } finally {
       storage.close()

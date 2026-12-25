@@ -397,7 +397,7 @@ it("WIRE-9: actual Sectioning prerequisite: a missing-Sectioning AI page queues 
   expect(skips()).toEqual(["p2"])
 })
 
-it("WIRE-10: protected output without selected Sectioning: the consented prerequisite range is refused by stages/run; actual Sectioning then invalidates the ORIGINAL consent; a fresh second plan replaces it", async () => {
+it("WIRE-10: protected output without selected Sectioning: the confirmed plan returns the honest prerequisite-only Sectioning range; original consent is refused on it and stale after actual Sectioning; a fresh second choice replaces it", async () => {
   await enableRealSectioning()
   // Protected manual output whose selected Sectioning is absent.
   addPage("p5", 5, false)
@@ -409,25 +409,42 @@ it("WIRE-10: protected output without selected Sectioning: the consented prerequ
   expect(initial.storyboardProtection.pages).toEqual([expect.objectContaining({ pageId: "p5", classification: "manual", exists: true, sourceVersion: 0 })])
   const original = consentFrom(initial.storyboardProtection, "stage", ["p5"])
   const confirmed = await idlePlan({ pageIds: ["p5"], retry: true, storyboardConsent: original })
+  // Honest prerequisite-only range in the existing fields; selection, snapshot,
+  // receipts and the saved skip are unchanged.
   expect(confirmed.restored).toEqual(["p5"])
-  expect([confirmed.fromStage, confirmed.toStage]).toEqual(["sectioning", "storyboard"])
+  expect([confirmed.fromStage, confirmed.toStage]).toEqual(["sectioning", "sectioning"])
+  expect(confirmed.storyboardProtection.pages).toEqual(initial.storyboardProtection.pages)
+  expect([confirmed.storyboardProtection.inputReceipt, confirmed.storyboardProtection.configurationReceipt])
+    .toEqual([initial.storyboardProtection.inputReceipt, initial.storyboardProtection.configurationReceipt])
+  expect(calls).toEqual([])
+  expect(skips()).toEqual(["p5"])
   const manual = read(s => s.getLatestNodeData("web-rendering", "p5")), rows = nodeRows()
-  // Supported-path result: the existing stages/run contract accepts Storyboard
-  // consent only for runs starting at Storyboard. Refused before any work.
-  const refused = await post("stages/run", { fromStage: confirmed.fromStage, toStage: confirmed.toStage, restorePageIds: confirmed.restored, storyboardConsent: original, pageErrorPolicy: "stop" })
-  expect(refused.status).toBe(400)
-  expect(await refused.text()).toContain("STORYBOARD_REQUEST_INVALID")
+  const renderingRows = () => nodeRows().filter(row => (row as { node: string }).node === "web-rendering")
+  const renderingBefore = renderingRows()
+  // The original consent sent with the prerequisite run is refused by the
+  // unchanged stages/run guard, before any work.
+  const withConsent = await post("stages/run", { fromStage: confirmed.fromStage, toStage: confirmed.toStage, restorePageIds: confirmed.restored, storyboardConsent: original, pageErrorPolicy: "stop" })
+  expect(withConsent.status).toBe(400)
+  expect(await withConsent.text()).toContain("STORYBOARD_REQUEST_INVALID")
   expect(calls).toEqual([])
   expect(nodeRows()).toEqual(rows)
   expect(skips()).toEqual(["p5"])
-  // Valid control: the existing Sectioning-only run performs actual Sectioning
-  // for the page without selected Sectioning (no consent needed, nothing else).
-  const sectioned = await post("stages/run", { fromStage: "sectioning", toStage: "sectioning", pageErrorPolicy: "stop" })
+  // The exact returned prerequisite range, without consent. This stands in for
+  // the UI's explicit prerequisite acknowledgment (owned by the UI); HTTP tests
+  // do not establish that acknowledgment. Actual Sectioning only: no render,
+  // no rendering row, and the saved skip is retained throughout.
+  const seen: Array<{ kind: string; skips: string[] | undefined }> = []
+  onRequest = async kind => { seen.push({ kind, skips: skips() }) }
+  const sectioned = await post("stages/run", { fromStage: confirmed.fromStage, toStage: confirmed.toStage, restorePageIds: confirmed.restored, pageErrorPolicy: "stop" })
   expect(sectioned.status, await sectioned.clone().text()).toBe(200)
   await settled()
+  onRequest = async () => {}
   expect(errors).toEqual([])
   expect(calls).toEqual(["sectioning"])
+  expect(seen).toEqual([{ kind: "sectioning", skips: ["p5"] }])
+  expect(targets).toEqual([])
   expect(read(s => s.getSelectedNodeVersion("page-sectioning", "p5"))).toBe(1)
+  expect(renderingRows()).toEqual(renderingBefore)
   expect(read(s => s.getLatestNodeData("web-rendering", "p5"))).toEqual(manual)
   expect(skips()).toEqual(["p5"])
   // The real prerequisite mutation invalidates the ORIGINAL consent: no remint.
