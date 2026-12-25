@@ -1,14 +1,15 @@
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { createBookStorage } from "@adt/storage"
-import { renderedSectionId } from "@adt/pipeline"
-import { WebRenderingOutput } from "@adt/types"
+import { renderedSectionId, storyboardSourceWarnings } from "@adt/pipeline"
+import { WebRenderingOutput, PageSectioningOutput, type PositionedTextOutput } from "@adt/types"
 import { createBookTools } from "../tools/book-tools.js"
 
 const dirs: string[] = []
 afterEach(() => {
+  vi.unstubAllGlobals()
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true })
   dirs.length = 0
 })
@@ -314,5 +315,183 @@ it.each(["active", "retired", "duplicate"])("rejects %s text identity reuse whil
     expect(await tools.createCustomSection!.execute!(args, {} as never)).toMatchObject({ ok: false, error: expect.stringContaining("data-id") })
     expect(storage.getNodeVersionFingerprint()).toEqual(before)
     expect(await tools.createCustomSection!.execute!({ ...args, html: '<section id="local-widget"><p data-id="unused-text">New question</p><img data-id="shared-image"></section>' }, {} as never)).toMatchObject({ ok: true })
+  } finally { storage.close() }
+})
+
+// ---------------------------------------------------------------------------
+// SB-AC-1/2: accepted assistant writes are authored edits; unchanged results
+// retain the selected pair. Real Storage and the actual tool execute functions.
+
+const htmlA = '<section data-section-id="pg001_sec001"><p data-id="a-text">Alpha</p></section>'
+const htmlB = '<section data-section-id="pg001_sec002"><p data-id="b-text">Beta</p><input data-activity-item="item-1"></section>'
+function seedAiPair({ legacyOwner = false } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-agents-assistant-"))
+  dirs.push(root)
+  const promptsDir = path.join(root, "prompts")
+  fs.mkdirSync(promptsDir)
+  const configPath = path.join(root, "config.yaml")
+  fs.writeFileSync(configPath, "role_types: {}\nstructure_types: {}\ndefault_model: ollama:tinyllama\ndefault_render_strategy: activity\nrender_strategies:\n  activity:\n    render_type: activity\n    config:\n      prompt: render\n      max_retries: 0\n")
+  fs.writeFileSync(path.join(promptsDir, "render.liquid"), '{% chat role: "user" %}render {{ section_id }} {{ section }}{% endchat %}')
+  const storage = createBookStorage("test-book", root)
+  // A structurally complete 100x100 page: the page image fills the viewport.
+  const positionedText: PositionedTextOutput = { pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100,
+    drawItems: [{ kind: "image", imageId: "pg001_page", bounds: { x: 0, y: 0, width: 100, height: 100 } }] }
+  const page: Parameters<typeof storage.putExtractedPage>[0] = { pageId: "pg001", pageNumber: 1, text: "", images: [], positionedText,
+    pageImage: { pageId: "pg001", imageId: "pg001_page", buffer: Buffer.from("page"), format: "png", hash: "page", width: 100, height: 100 } }
+  storage.putExtractedPage(page)
+  const leaf = (nodeId: string, text: string) => ({ nodeId, role: "text", text, isPruned: false })
+  storage.putNodeData("page-sectioning", "pg001", PageSectioningOutput.parse({ reasoning: "seed", source: "ai", sections: [
+    { ...sectioningSection("pg001_sec001", "text_only"), nodes: [leaf("a-text", "Alpha")] },
+    { ...sectioningSection("pg001_sec002", "activity_fill_in_the_blank"), nodes: [leaf("b-text", "Beta")] },
+  ] }))
+  const rendering = WebRenderingOutput.parse({ source: "ai", renderTreeVersion: 7, sections: [
+    { sectionIndex: 0, sectionType: "text_only", reasoning: "seed", html: legacyOwner ? htmlA.replace(' data-section-id="pg001_sec001"', "") : htmlA, ...(legacyOwner ? {} : { sectionId: "pg001_sec001" }) },
+    { sectionIndex: 1, sectionId: "pg001_sec002", sectionType: "activity_fill_in_the_blank", reasoning: "seed", html: htmlB, activityAnswers: { "item-1": "yes" } },
+  ] })
+  storage.putNodeData("web-rendering", "pg001", rendering)
+  const result = createBookTools({ storage, bookLabel: "test-book", booksDir: root, promptsDir, configPath, credentials: {} })
+  return { storage, rendering, ...result }
+}
+/** Selected versions, both histories and source freshness. */
+const pairState = (storage: ReturnType<typeof tempStorage>) => ({
+  fingerprint: storage.getNodeVersionFingerprint(), warnings: storyboardSourceWarnings(storage),
+  source: storage.getAllNodeVersions("page-sectioning", "pg001"), rendering: storage.getAllNodeVersions("web-rendering", "pg001"),
+})
+const savedRendering = (storage: ReturnType<typeof tempStorage>) => storage.getLatestNodeData("web-rendering", "pg001")!
+const savedSource = (storage: ReturnType<typeof tempStorage>) => storage.getLatestNodeData("page-sectioning", "pg001")!
+/**
+ * Each case states the page-source outcome it expects; the assertion never
+ * inspects the observed result to choose. "retained-ai": the HTML source basis
+ * is unchanged, so the selected sectioning row, history and AI classification
+ * stay exact. "new-manual": exactly one new manual sectioning version; prior
+ * top-level metadata and every untouched section kept, and an edited section
+ * keeps all of its metadata other than its rebuilt nodes.
+ */
+type ExpectedSource = { source: "retained-ai" } | { source: "new-manual"; editedSectionId?: string }
+/** A successful assistant write: rendering +1 manual, receipt kept, sibling B exact, history retained. */
+function expectManualPair(storage: ReturnType<typeof tempStorage>, before: ReturnType<typeof pairState>, rendering: WebRenderingOutput, expected: ExpectedSource) {
+  const row = savedRendering(storage)
+  expect(row.version).toBe(before.rendering.at(-1)!.version + 1)
+  const data = WebRenderingOutput.parse(row.data)
+  expect(data.source).toBe("manual")
+  expect(data.renderTreeVersion).toBe(7)
+  expect(data.sections.find(entry => entry.sectionId === "pg001_sec002")).toEqual(rendering.sections[1])
+  expect(storage.getAllNodeVersions("web-rendering", "pg001").slice(0, -1)).toEqual(before.rendering)
+  const priorSourceRow = before.source.at(-1)!
+  const prior = PageSectioningOutput.parse(priorSourceRow.data)
+  const sourceHistory = storage.getAllNodeVersions("page-sectioning", "pg001")
+  if (expected.source === "retained-ai") {
+    expect(sourceHistory).toEqual(before.source)
+    expect(prior.source).toBe("ai")
+  } else {
+    expect(sourceHistory.slice(0, -1)).toEqual(before.source)
+    const sourceRow = sourceHistory.at(-1)!
+    expect(sourceRow.version).toBe(priorSourceRow.version + 1)
+    const next = PageSectioningOutput.parse(sourceRow.data)
+    expect(next.source).toBe("manual")
+    expect(next.reasoning).toBe(prior.reasoning)
+    for (const old of prior.sections) {
+      const kept = next.sections.find(entry => entry.sectionId === old.sectionId)
+      if (old.sectionId === expected.editedSectionId) expect({ ...kept, nodes: old.nodes }).toEqual(old)
+      else expect(kept).toEqual(old)
+    }
+  }
+  return data
+}
+
+// The expected source outcome is fixed per case from the builder's contract:
+// a text change rebuilds the section's leaves; a class/style rewrite or an
+// answer-only change keeps the HTML source basis, so the base section is reused.
+it.each([
+  { mode: "text", html: htmlA.replace("Alpha", "Edited alpha"), activityAnswers: null, expected: { source: "new-manual", editedSectionId: "pg001_sec001" } },
+  { mode: "style", html: htmlA.replace("<p ", '<p class="text-lg" style="color:red" '), activityAnswers: null, expected: { source: "retained-ai" } },
+  { mode: "answers", html: htmlA, activityAnswers: { "item-9": "new" }, expected: { source: "retained-ai" } },
+] satisfies { mode: string; html: string; activityAnswers: Record<string, string> | null; expected: ExpectedSource }[])("SB-AC-1 an accepted $mode updateSection on an AI page stamps the page manual", async ({ html, activityAnswers, expected }) => {
+  const { storage, tools, touchedPageIds, rendering } = seedAiPair()
+  try {
+    const before = pairState(storage)
+    const result = await tools.updateSection!.execute!({ pageId: "pg001", sectionIndex: 0, html, reasoning: "edit", activityAnswers })
+    expect(result).toMatchObject({ ok: true, version: before.rendering.at(-1)!.version + 1 })
+    const data = expectManualPair(storage, before, rendering, expected)
+    expect(data.sections[0].html).toBe(html)
+    if (activityAnswers) expect(data.sections[0].activityAnswers).toEqual(activityAnswers)
+    else expect(data.sections[0].activityAnswers).toBeUndefined()
+    expect(touchedPageIds.has("pg001")).toBe(true)
+  } finally { storage.close() }
+})
+
+it.each(["owned", "legacy-owner"] as const)("SB-AC-2 an unchanged updateSection result (%s, reasoning-only change) retains the selected pair, history and freshness", async mode => {
+  const { storage, tools, calls } = seedAiPair({ legacyOwner: mode === "legacy-owner" })
+  try {
+    const before = pairState(storage)
+    const html = mode === "owned" ? htmlA : htmlA.replace(' data-section-id="pg001_sec001"', "")
+    const result = await tools.updateSection!.execute!({ pageId: "pg001", sectionIndex: 0, html, reasoning: "nothing to change", activityAnswers: null })
+    expect(result).toMatchObject({ ok: true, version: before.rendering.at(-1)!.version, sectionIndex: 0 })
+    expect(pairState(storage)).toEqual(before)
+    // The explicit attempt is still recorded for diagnostics.
+    expect(calls.map(call => call.name)).toEqual(["updateSection"])
+  } finally { storage.close() }
+})
+
+it("SB-AC-2 a failed updateSection on an AI page writes nothing", async () => {
+  const { storage, tools, touchedPageIds } = seedAiPair()
+  try {
+    const before = pairState(storage)
+    const result = await tools.updateSection!.execute!({ pageId: "pg001", sectionIndex: 0, html: '<section><p data-id="a-text">One</p><p data-id="a-text">Two</p></section>', reasoning: "edit", activityAnswers: null })
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("data-id") })
+    expect(pairState(storage)).toEqual(before)
+    expect(touchedPageIds.size).toBe(0)
+  } finally { storage.close() }
+})
+
+it("SB-AC-1 an accepted createCustomSection appends a new identity and stamps the page manual", async () => {
+  const { storage, tools, rendering } = seedAiPair()
+  try {
+    const before = pairState(storage)
+    const html = '<section><p data-id="custom-q">Custom question</p><script>window.adtRegisterCustomActivity(document.currentScript.closest("section"),{validate:()=>true});</script></section>'
+    const result = await tools.createCustomSection!.execute!({ pageId: "pg001", sectionType: "activity_custom_test", html, reasoning: "new", activityAnswers: { answer: "yes" } })
+    expect(result).toMatchObject({ ok: true, sectionId: "pg001_sec003" })
+    const data = expectManualPair(storage, before, rendering, { source: "new-manual" })
+    expect(data.sections[0]).toEqual(rendering.sections[0])
+    expect(data.sections.map(entry => entry.sectionId)).toEqual(["pg001_sec001", "pg001_sec002", "pg001_sec003"])
+    expect(PageSectioningOutput.parse(savedSource(storage).data).sections.map(entry => entry.sectionId)).toEqual(["pg001_sec001", "pg001_sec002", "pg001_sec003"])
+  } finally { storage.close() }
+})
+
+/** The real renderer over a fake chat-completions transport (as in assistant-identity.integration.test.ts). */
+function stubRenderer(onRequest: () => void = () => {}) {
+  const transport = vi.fn<typeof fetch>().mockImplementation(async () => {
+    onRequest()
+    return Response.json({ id: "test", object: "chat.completion", created: 0, model: "test", choices: [{ index: 0, message: { role: "assistant", content: JSON.stringify({ reasoning: "test", content: '<div id="content"><section data-section-id="pg001_sec003" data-section-type="activity_open_ended_answer"><p data-id="new-question" class="adt-body">New question</p><textarea data-id="activity_gen_input1" aria-label="Answer"></textarea></section></div>' }) }, finish_reason: "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })
+  })
+  vi.stubGlobal("fetch", transport)
+  return transport
+}
+const templatedArgs = { pageId: "pg001", sectionType: "activity_open_ended_answer", sectioningJson: JSON.stringify({ reasoning: "test", nodes: [{ nodeId: "new-question", role: "activity_question", text: "New question" }] }), userInstructions: null }
+
+it("SB-AC-1 an accepted createTemplatedActivity through the real renderer stamps the page manual", async () => {
+  const { storage, tools, rendering } = seedAiPair()
+  try {
+    const transport = stubRenderer()
+    const before = pairState(storage)
+    const result = await tools.createTemplatedActivity!.execute!(templatedArgs)
+    expect((result as { error?: string }).error).toBeUndefined()
+    expect(result).toMatchObject({ ok: true, sectionId: "pg001_sec003" })
+    expect(transport).toHaveBeenCalledTimes(1)
+    const data = expectManualPair(storage, before, rendering, { source: "new-manual" })
+    expect(data.sections[0]).toEqual(rendering.sections[0])
+    expect(data.sections.map(entry => entry.sectionId)).toEqual(["pg001_sec001", "pg001_sec002", "pg001_sec003"])
+    expect(PageSectioningOutput.parse(savedSource(storage).data).sections.map(entry => entry.sectionId)).toEqual(["pg001_sec001", "pg001_sec002", "pg001_sec003"])
+  } finally { storage.close() }
+})
+
+it("createTemplatedActivity refuses to overwrite a page edit published while the renderer was running", async () => {
+  const { storage, tools, rendering } = seedAiPair()
+  try {
+    const concurrent = { ...rendering, source: "manual" as const, sections: [{ ...rendering.sections[0], html: htmlA.replace("Alpha", "Concurrent edit") }, rendering.sections[1]] }
+    stubRenderer(() => { storage.putNodeData("web-rendering", "pg001", concurrent) })
+    const result = await tools.createTemplatedActivity!.execute!(templatedArgs)
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("changed") })
+    expect(savedRendering(storage).data).toEqual(concurrent)
   } finally { storage.close() }
 })
