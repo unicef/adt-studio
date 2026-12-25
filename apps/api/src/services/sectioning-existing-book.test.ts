@@ -6,7 +6,8 @@ import path from "node:path"
 import { Hono } from "hono"
 import { serve } from "@hono/node-server"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { PIPELINE } from "@adt/types"
+import { PIPELINE, type PageSectioningSection } from "@adt/types"
+import { hasRenderableContent } from "../../../../packages/pipeline/src/renderable-content.js"
 import { createBookStorage, openBookDb, readSectioningLifecycle, writeSectioningLifecycle } from "@adt/storage"
 import { storyboardCoverage, getRenderSectioning, loadBookConfig, readStoryboardProtection } from "@adt/pipeline"
 import { createBookRoutes } from "../routes/books.js"
@@ -25,7 +26,10 @@ import { createBookEventBus } from "./book-event-bus.js"
 import { createPageErrorDecisions } from "./page-error-decisions.js"
 
 const { sectionPage, renderPage } = vi.hoisted(() => ({ sectionPage: vi.fn(), renderPage: vi.fn() }))
-vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), sectionPage, renderPage }))
+// The ordinary reuse wrapper calls the renderer internally; route both
+// entrypoints to the same controlled renderer.
+vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), sectionPage, renderPage,
+  renderOrdinaryStoryboardPage: async (_accepted: unknown, ...args: unknown[]) => ({ rendering: await renderPage(...args), reused: false, retainedSectionIds: [] }) }))
 // Pause at an actual cooperative scheduling boundary, never inside a
 // publication callback: real HTTP reads/cancellation must run during the pause.
 const scheduling = vi.hoisted(() => ({ afterFirstPage: false, release: undefined as (() => void) | undefined }))
@@ -181,6 +185,9 @@ beforeEach(() => {
   dir = path.join(root, label)
   configPath = path.join(root, "global.yaml")
   fs.writeFileSync(configPath, "default_model: ollama:llama3\nstructure_types: {}\nrole_types: {}\nconcurrency: 1\npage_sectioning:\n  mode: dynamic\n")
+  // The selected Storyboard prompt is captured at admission; it must exist in
+  // this prompts directory before any receipt is taken.
+  fs.writeFileSync(path.join(root, "web_generation_html.liquid"), '{% chat role: "user" %}fixture render{% endchat %}')
   const s = store()
   for (const n of [2, 7]) {
     const id = `p${n}`
@@ -196,7 +203,8 @@ beforeEach(() => {
   s.close()
   writeSectioningLifecycle(dir, "dynamic", true)
   sectionPage.mockReset().mockImplementation(async ({ pageId }: { pageId: string }) => tree(pageId))
-  renderPage.mockReset().mockImplementation(async ({ sectioning }: { sectioning: ReturnType<typeof tree> }) => ({ sections: sectioning.sections.map((section, sectionIndex) => ({ sectionIndex, sectionType: section.sectionType, reasoning: "new", html: `<section data-section-id="${section.sectionId}">New HTML</section>` })) }))
+  // Like the real renderer: one owned output per renderable section.
+  renderPage.mockReset().mockImplementation(async ({ sectioning }: { sectioning: ReturnType<typeof tree> }) => ({ sections: sectioning.sections.flatMap((section, sectionIndex) => hasRenderableContent(section as PageSectioningSection) ? [{ sectionIndex, sectionId: section.sectionId, sectionType: section.sectionType, reasoning: "new", html: `<section data-section-id="${section.sectionId}">New HTML</section>` }] : []) }))
   bus = createBookEventBus()
   const decisions = createPageErrorDecisions(bus)
   service = createStageService(createStageRunner(), bus, decisions)
@@ -493,7 +501,7 @@ it("queues Storyboard behind explicit reset and then permits a targeted rerender
   expect(history("web-rendering", "p2")[1].data).toBeNull()
   release()
   await vi.waitFor(() => expect(completions).toHaveLength(2), { timeout: 10_000 })
-  renderPage.mockImplementationOnce(async ({ sectioning }) => ({ sections: sectioning.sections.map((section: { sectionId: string; sectionType: string }, sectionIndex: number) => ({ sectionIndex, sectionType: section.sectionType, reasoning: "targeted update", html: `<section data-section-id="${section.sectionId}">Targeted HTML</section>` })) }))
+  renderPage.mockImplementationOnce(async ({ sectioning }) => ({ sections: sectioning.sections.flatMap((section: PageSectioningSection, sectionIndex: number) => hasRenderableContent(section) ? [{ sectionIndex, sectionId: section.sectionId, sectionType: section.sectionType, reasoning: "targeted update", html: `<section data-section-id="${section.sectionId}">Targeted HTML</section>` }] : []) }))
   expect((await send("pages/p2/re-render", {})).status).toBe(200)
   expect(history("web-rendering", "p2")).toHaveLength(4)
   expect(history("web-rendering", "p7")).toHaveLength(3)

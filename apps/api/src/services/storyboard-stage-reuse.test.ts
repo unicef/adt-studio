@@ -45,6 +45,23 @@ vi.mock("@adt/llm", async original => {
     },
   }
 })
+// Narrow real-storage instrumentation: when armed, only the static reuse
+// acquisition's read of p1's Sectioning record throws the given error object.
+const storageFault = vi.hoisted(() => ({ error: undefined as Error | undefined, thrown: 0 }))
+vi.mock("@adt/storage", async original => {
+  const real = await original<typeof import("@adt/storage")>()
+  return { ...real,
+    createBookStorage: (...args: Parameters<typeof real.createBookStorage>) => {
+      const storage = real.createBookStorage(...args), latest = storage.getLatestNodeData.bind(storage)
+      storage.getLatestNodeData = ((node: string, itemId: string) => {
+        if (storageFault.error && node === "page-sectioning" && itemId === "p1" &&
+          new Error().stack?.includes("captureReflowableStoryboardInputs")) { storageFault.thrown++; throw storageFault.error }
+        return latest(node, itemId)
+      }) as typeof storage.getLatestNodeData
+      return storage
+    },
+  }
+})
 vi.mock("@adt/pipeline", async original => ({
   ...await original<typeof import("@adt/pipeline")>(),
   prepareAndAdmitStoryboardGeneration: async (...args: Parameters<typeof import("@adt/pipeline").prepareAndAdmitStoryboardGeneration>) => {
@@ -230,17 +247,109 @@ it("AC-25: ordinary stage retains certified fresh A while rendering B and publis
   expect(StoryboardGenerationEvidence.parse(evidence()).freshSections.map(owner => owner.sectionId)).toEqual(["p1_sec001"])
 })
 
-it.each(["absent", "null", "malformed"] as const)("preserves missing-input classification without swallowing malformed present sectioning (%s)", async kind => {
+function addHealthyNeighbor() {
+  read(storage => {
+    storage.putExtractedPage({ pageId: "p2", pageNumber: 2, text: "Neighbor", images: [], positionedText: { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 },
+      pageImage: { pageId: "p2", imageId: "p2_page", buffer: Buffer.from("pixels2"), hash: "pixels2", width: 100, height: 100, format: "png" } })
+    storage.putNodeData("page-sectioning", "p2", PageSectioningOutput.parse({ reasoning: "", sections: [{
+      sectionId: "p2_sec001", sectionType: "text", pageNumber: 2, isPruned: false, backgroundColor: "white", textColor: "black",
+      nodes: [{ nodeId: "p2_t1", role: "text", text: "Neighbor", isPruned: false }],
+    }] }))
+    storage.putNodeData("image-filtering", "p2", { images: [] })
+  })
+}
+function useDynamicRenderPrompt() {
+  fs.writeFileSync(path.join(promptsDir, "render_rules.liquid"), "rules fixture")
+  fs.writeFileSync(path.join(promptsDir, "render.liquid"), `{% chat role: "user" %}{% assign chosen = 'render_rules' %}{% include chosen %} render fixture target=[{{ section_id }}|{% for leaf in leaf_texts %}{{ leaf.text_id }}~{{ leaf.text }};{% endfor %}]{% endchat %}`)
+}
+function rawSectioningRows(pageId: string) {
+  const db = openBookDb(path.join(root, "book", "book.db"))
+  try {
+    return {
+      rows: db.all("SELECT version, data FROM node_data WHERE node = 'page-sectioning' AND item_id = ? ORDER BY version", [pageId]),
+      selected: db.all("SELECT version FROM node_current WHERE node = 'page-sectioning' AND item_id = ?", [pageId]),
+    }
+  } finally { db.close() }
+}
+type Emitted = { type: string; step?: string; message?: string; error?: string }
+
+it.each([
+  ...(["absent", "null", "malformed-json", "invalid-schema"] as const).map(kind => ["static", kind] as const),
+  ...(["absent", "null", "malformed-json", "invalid-schema"] as const).map(kind => ["dynamic", kind] as const),
+])("RAC-4: unreadable Sectioning is a page-local missing input and a healthy neighbor completes (%s prompt, %s)", async (prompt, kind) => {
+  addHealthyNeighbor()
+  if (prompt === "dynamic") useDynamicRenderPrompt()
   if (kind === "absent") {
     const db = openBookDb(path.join(root, "book", "book.db"))
     try { db.run("DELETE FROM node_data WHERE node = ? AND item_id = ?", ["page-sectioning", "p1"]) }
     finally { db.close() }
+  } else if (kind === "malformed-json") {
+    const db = openBookDb(path.join(root, "book", "book.db"))
+    try { db.run("UPDATE node_data SET data = ? WHERE node = 'page-sectioning' AND item_id = 'p1'", ["{broken json"]) }
+    finally { db.close() }
   } else read(storage => { storage.putNodeData("page-sectioning", "p1", kind === "null" ? null : { sections: "invalid present value" }) })
-  if (kind === "malformed") await expect(run()).rejects.toThrow("PIPELINE_PAGES_FAILED")
-  else await expect(run()).resolves.toBeUndefined()
+  const before = rawSectioningRows("p1")
+  const events: Emitted[] = []
+  await expect(createStageRunner().run("book", {
+    booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context,
+    credentials: { custom: { baseUrl } }, fromStage: "storyboard", toStage: "storyboard", renderOnly: true, pageErrorPolicy: "stop",
+  }, { emit: event => { events.push(event as Emitted) } })).resolves.toBeUndefined()
+  // Only the healthy neighbor reaches the provider and publication.
+  expect(calls).toEqual(["render", "review"])
+  expect(targets).toEqual(["p2_sec001"])
+  expect(output()).toBeNull()
+  const neighbor = read(storage => storage.getLatestNodeData("web-rendering", "p2"))
+  expect(WebRenderingOutput.parse(neighbor!.data).sections.map(section => section.sectionId)).toEqual(["p2_sec001"])
+  expect(read(storage => storage.getNodeItemIds("storyboard-generation-evidence"))).toEqual([JSON.stringify(["p2", neighbor!.version])])
+  const neighborEvidence = StoryboardGenerationEvidence.parse(read(storage => storage.getLatestNodeData(
+    "storyboard-generation-evidence", JSON.stringify(["p2", neighbor!.version]))!.data))
+  // The consumed dynamic prompt must remain uncertified; the static positive certifies.
+  expect(neighborEvidence.page !== undefined).toBe(prompt === "static")
+  // Reported per page as typed missing input, never as a page failure.
+  expect(events).toContainEqual(expect.objectContaining({ type: "step-progress", step: "web-rendering", message: expect.stringContaining("STORYBOARD_PAGE_INPUT_MISSING: p1") }))
+  expect(events.some(event => event.type === "step-error")).toBe(false)
+  // The unreadable record and its history are retained byte-for-byte.
+  expect(rawSectioningRows("p1")).toEqual(before)
+})
+
+it("malformed Liquid in the selected render prompt remains fatal, not missing input", async () => {
+  addHealthyNeighbor()
+  fs.writeFileSync(path.join(promptsDir, "render.liquid"), '{% chat role: "user" %}{% if %}broken{% endchat %}')
+  const events: Emitted[] = []
+  const error = await createStageRunner().run("book", {
+    booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context,
+    credentials: { custom: { baseUrl } }, fromStage: "storyboard", toStage: "storyboard", renderOnly: true, pageErrorPolicy: "stop",
+  }, { emit: event => { events.push(event as Emitted) } }).then(() => undefined, (reason: unknown) => reason)
+  expect(error).toBeInstanceOf(Error)
+  expect(String((error as Error).message)).not.toContain("STORYBOARD_PAGE_INPUT_MISSING")
+  expect(events.some(event => event.message?.includes("STORYBOARD_PAGE_INPUT_MISSING"))).toBe(false)
+  expect(events.filter(event => event.type === "step-error").map(event => event.error)).toEqual(
+    ["p1", "p2"].map(pageId => expect.stringMatching(new RegExp(`^${pageId} failed: invalid value expression`))))
   expect(calls).toEqual([])
   expect(output()).toBeNull()
+  expect(read(storage => storage.getLatestNodeData("web-rendering", "p2"))).toBeNull()
   expect(read(storage => storage.getNodeItemIds("storyboard-generation-evidence"))).toEqual([])
+})
+
+it("a non-SyntaxError failure reading the Sectioning record remains a page failure with its original error", async () => {
+  addHealthyNeighbor()
+  const injected = new Error("controlled sectioning read failure (not JSON)")
+  storageFault.error = injected
+  storageFault.thrown = 0
+  const before = rawSectioningRows("p1")
+  const events: Emitted[] = []
+  try {
+    await expect(createStageRunner().run("book", {
+      booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context,
+      credentials: { custom: { baseUrl } }, fromStage: "storyboard", toStage: "storyboard", renderOnly: true, pageErrorPolicy: "stop",
+    }, { emit: event => { events.push(event as Emitted) } })).rejects.toThrow("PIPELINE_PAGES_FAILED: p1; total=1")
+  } finally { storageFault.error = undefined }
+  expect(storageFault.thrown).toBeGreaterThan(0)
+  expect(events).toContainEqual(expect.objectContaining({ type: "step-error", step: "web-rendering", error: `p1 failed: ${injected.message}` }))
+  expect(events.some(event => event.message?.includes("STORYBOARD_PAGE_INPUT_MISSING"))).toBe(false)
+  expect(targets).toEqual(["p2_sec001"])
+  expect(output()).toBeNull()
+  expect(rawSectioningRows("p1")).toEqual(before)
 })
 
 it("AC-24: aborting a pending provider writes no raw or accepted cache and no output", async () => {

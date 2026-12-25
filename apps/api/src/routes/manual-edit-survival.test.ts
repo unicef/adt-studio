@@ -94,7 +94,7 @@ beforeEach(() => {
   generateToc.mockReset().mockResolvedValue({ entries: [], pageCount: 3, generatedAt: "new" })
   generateAllQuizzes.mockReset().mockResolvedValue({ generatedAt: "new", language: "en", pagesPerQuiz: 1, quizzes: [quiz("New AI question")] })
   generateObject.mockReset().mockImplementation(async ({ context, prompt }: { context: { texts?: Array<{ text: string }> }; prompt: string }) => ({ object: prompt.includes("glossary") ? { items: [], reasoning: "fixture" } : { translations: (context.texts ?? []).map((t) => `French ${t.text}`) } }))
-  renderPage.mockReset().mockImplementation(async ({ sectioning, pageId }: { sectioning: import("@adt/types").PageSectioningOutput; pageId: string }) => ({ sections: sectioning.sections.map((section, sectionIndex) => ({ sectionIndex, sectionType: section.sectionType, reasoning: "fixture", html: `<section data-section-id="${section.sectionId}">${section.nodes.map((node) => `<p data-id="${node.nodeId}">${node.text ?? ""}</p>`).join("")}${pageId === "pg001" ? '<img data-id="pg001_im001" />' : ""}</section>` })) }))
+  renderPage.mockReset().mockImplementation(async ({ sectioning, pageId }: { sectioning: import("@adt/types").PageSectioningOutput; pageId: string }) => ({ sections: sectioning.sections.map((section, sectionIndex) => ({ sectionIndex, sectionId: section.sectionId, sectionType: section.sectionType, reasoning: "fixture", html: `<section data-section-id="${section.sectionId}">${section.nodes.map((node) => `<p data-id="${node.nodeId}">${node.text ?? ""}</p>`).join("")}${pageId === "pg001" ? '<img data-id="pg001_im001" />' : ""}</section>` })) }))
   bus = createBookEventBus()
   const decisions = createPageErrorDecisions(bus)
   service = createStageService(createStageRunner(), bus, decisions)
