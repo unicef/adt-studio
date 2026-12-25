@@ -108,3 +108,25 @@ it("a refused Retry during an active run keeps both saved skips and queues nothi
     expect([...hook.result.current.skippedPageIds]).toEqual(["pg001", "pg002"])
   } finally { close() }
 })
+
+it("a plain Resume that reaches an idle book never queues a fresh run or clears skips", async () => {
+  const { client, hook, close } = setup()
+  const receipt = (n: number) => String(n).repeat(64)
+  const idlePlan = {
+    ok: true as const, restored: ["pg001"], fromStage: "storyboard" as const, toStage: "storyboard" as const,
+    storyboardProtection: {
+      targetLayout: "reflowable" as const, layoutSwitch: false, inputReceipt: receipt(1), configurationReceipt: receipt(2), workCount: 0,
+      pages: [{ pageId: "pg001", pageNumber: 1, exists: true, classification: "ai" as const, renderingVersion: 2, sourceVersion: 1, treeVersion: 1, activityVersion: 0, sectionIds: ["pg001_sec001"], receipt: receipt(3), contentReceipt: receipt(4) }],
+      workProjection: { work: [], manual: [], unknown: [], workCount: 0, replacementWork: { manual: [], unknown: [] } }, workPageIds: [],
+    },
+  }
+  vi.mocked(api.resumePages).mockResolvedValueOnce(idlePlan)
+  try {
+    act(() => hook.result.current.resumePages(["pg001"]))
+    expect(api.resumePages).toHaveBeenCalledExactlyOnceWith("book", ["pg001"])
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(api.runStages).not.toHaveBeenCalled()
+    expect(cachedSkips(client)).toEqual(["pg001", "pg002"])
+    expect([...hook.result.current.skippedPageIds]).toEqual(["pg001", "pg002"])
+  } finally { close() }
+})

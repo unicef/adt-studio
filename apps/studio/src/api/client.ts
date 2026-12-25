@@ -15,6 +15,9 @@ import {
   PUBLISH_AUTHOR_NAME_HEADER,
   SetupChatAnswer,
   type SetupChatInput,
+  ResumePagesBody,
+  ResumePagesResponse,
+  type StoryboardConsent,
 } from "@adt/types"
 import type { z } from "zod"
 import type {
@@ -1630,15 +1633,30 @@ export const api = {
     throw new Error(text || `Skip failed: ${res.status}`)
   },
 
-  resumePages: async (label: string, pageIds: string[]): Promise<{ restored?: string[]; fromStage?: string; toStage?: string }> => {
-    const res = await fetch(`${BASE_URL}/books/${label}/stages/resume-pages`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pageIds }),
+  /** Plain `pageIds` is the active-run Resume (original admission, no
+   *  credentials). `retry: true` asks an idle book for a scoped Retry plan and
+   *  only then sends the browser's own provider identity. Both directions are
+   *  validated by the shared schemas; nothing here queues or clears a skip. */
+  resumePages: async (
+    label: string,
+    pageIds: string[],
+    options?: { retry?: true; storyboardConsent?: StoryboardConsent; signal?: AbortSignal },
+  ): Promise<ResumePagesResponse> => {
+    const body = ResumePagesBody.safeParse({
+      pageIds,
+      ...(options?.retry ? { retry: true } : {}),
+      ...(options?.storyboardConsent ? { storyboardConsent: options.storyboardConsent } : {}),
     })
-    if (res.ok) return res.json()
-    const text = await res.text().catch(() => "")
-    throw new Error(text || `Resume failed: ${res.status}`)
+    if (!body.success) throw new ApiError(i18n._(msg`Could not retry the page.`), 400, "invalid-request")
+    const reply = await request<unknown>(`/books/${label}/stages/resume-pages`, {
+      method: "POST",
+      ...(body.data.retry ? { headers: await buildApiHeaders("") } : {}),
+      body: JSON.stringify(body.data),
+      signal: options?.signal,
+    })
+    const parsed = ResumePagesResponse.safeParse(reply)
+    if (!parsed.success) throw new ApiError(i18n._(msg`Could not retry the page.`), 502, "bad-reply")
+    return parsed.data
   },
 
   getPages: (label: string) =>
