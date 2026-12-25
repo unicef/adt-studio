@@ -16,13 +16,19 @@ import { createPageRoutes } from "../routes/pages.js"
 import { errorHandler } from "../middleware/error-handler.js"
 
 const render = vi.hoisted(() => vi.fn<typeof import("@adt/pipeline").renderPage>(async () => ({ sections: [] })))
-vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage: render }))
+// The ordinary reuse wrapper calls the renderer internally; route both
+// entrypoints to the same controlled renderer.
+vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage: render,
+  renderOrdinaryStoryboardPage: async (_accepted: unknown, ...args: Parameters<typeof import("@adt/pipeline").renderPage>) =>
+    ({ rendering: await render(...args), reused: false, retainedSectionIds: [] }) }))
 let root: string
 let dir: string
 let configPath: string
 const label = "book"
-const section = { sectionId: "p2_sec009", sectionType: "text", backgroundColor: "white", textColor: "black", pageNumber: 2, isPruned: false, nodes: [] }
-const output = (n = 1) => ({ reasoning: "retained", sections: Array.from({ length: n }, (_, index) => ({ ...section, sectionId: `p2_sec00${index + 1}` })) })
+const section = { sectionId: "p2_sec009", sectionType: "text", backgroundColor: "white", textColor: "black", pageNumber: 2, isPruned: false }
+// Each section consumes one text leaf, so it is a renderable recipe owner.
+const output = (n = 1) => ({ reasoning: "retained", sections: Array.from({ length: n }, (_, index) => ({ ...section, sectionId: `p2_sec00${index + 1}`,
+  nodes: [{ nodeId: `p2_sec00${index + 1}_t1`, role: "text", text: "text", isPruned: false }] })) })
 function store() { return createBookStorage(label, root) }
 function history() { const s = store(); try { return s.getPages().map((p) => s.getAllNodeVersions("web-rendering", p.pageId)) } finally { s.close() } }
 const options = () => ({ booksDir: root, promptsDir: root, configPath, fromStage: "storyboard", toStage: "storyboard", credentials: {} })
@@ -31,11 +37,16 @@ beforeEach(() => {
   dir = path.join(root, label)
   configPath = path.join(root, "global.yaml")
   fs.writeFileSync(configPath, 'structure_types: {}\nrole_types: {}\ndefault_model: "ollama:llama3"\nconcurrency: 1\npage_sectioning:\n  mode: page\n')
+  // The selected Storyboard prompt is captured at admission.
+  fs.writeFileSync(path.join(root, "web_generation_html.liquid"), '{% chat role: "user" %}fixture render{% endchat %}')
   const s = store()
   for (const n of [2, 7]) {
     s.putExtractedPage({ pageId: `p${n}`, pageNumber: n, text: "text", pageImage: { imageId: `p${n}_page`, buffer: Buffer.from("image"), hash: "test", width: 4, height: 6, format: "png" }, images: [] })
     const tree = output(n === 7 ? 2 : 1)
-    for (const section of tree.sections) section.sectionId = section.sectionId.replace("p2_", `p${n}_`)
+    for (const section of tree.sections) {
+      section.sectionId = section.sectionId.replace("p2_", `p${n}_`)
+      for (const node of section.nodes) node.nodeId = node.nodeId.replace("p2_", `p${n}_`)
+    }
     s.putNodeData("page-sectioning", `p${n}`, tree)
     s.putNodeData("web-rendering", `p${n}`, rendered({ sectioning: tree }, "Current output"))
   }
