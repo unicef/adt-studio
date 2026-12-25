@@ -269,8 +269,26 @@ describe("Storyboard layout publication", () => {
     expect(retained.getLatestNodeData("web-rendering", "p7")?.data).toBeNull()
     retained.close()
     fs.writeFileSync(configPath, config + fixedConfig)
+    // The legacy pair keeps its recorded classification; no consent is supplied below.
+    const traced = store()
+    try {
+      expect(readStoryboardProtection(traced, label, root, configPath, storyboardInputSources(root, configPath, root, label)).pages.find(page => page.pageId === "p2")?.classification).toBe("ai")
+    } finally { traced.close() }
+    // The fixed recipe re-sections positioned text, so the legacy tree representation alone leaves p2 current.
+    const [current] = await reRenderPages([{ ...options(), label, pageId: "p2" }])
+    expect(current.version).toBe(before.version)
+    const unchanged = store()
+    try { expect(unchanged.getLatestNodeData("web-rendering", "p2")).toEqual(before) } finally { unchanged.close() }
+    // Changed page geometry is a consumed fixed input: the same-layout target renders a new version.
+    const edited = store()
+    try { edited.putNodeData("positioned-text", "p2", { drawItems: [], pageWidth: 5, pageHeight: 6, renderWidth: 8, renderHeight: 12 }) } finally { edited.close() }
     const [next] = await reRenderPages([{ ...options(), label, pageId: "p2" }])
     expect(next.version).toBe(before.version + 1)
+    const after = store()
+    try {
+      expect(after.getLatestNodeData("web-rendering", "p2")?.data).not.toEqual(before.data)
+      expect(getRenderSectioning(after, "p2")?.sections[0].sectionType).toBe("fixed-layout-page")
+    } finally { after.close() }
   })
 
   it("does not treat a saved empty rendering as prior reflowable output", async () => {
