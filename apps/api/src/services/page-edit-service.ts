@@ -1,6 +1,6 @@
 import { storyboardReviewSeam } from "./storyboard-review.js"
 import { storyboardInputSources } from "./storyboard-input-sources.js"
-import { prepareAndAdmitStoryboardOperation, ensureBookGoogleFontsCached, resolveFontsCacheDir, readStoryboardProtection, assertStoryboardRenderRequest, preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation } from "@adt/pipeline"
+import { prepareAndAdmitStoryboardGeneration, ensureBookGoogleFontsCached, resolveFontsCacheDir, readStoryboardProtection, assertStoryboardRenderRequest, preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation } from "@adt/pipeline"
 import type { StoryboardRenderOrigin, StoryboardConsent, StoryboardRenderRequest, StoryboardProtectionSnapshot } from "@adt/types"
 import type { ReviewApplicationContext } from "@adt/pipeline"
 import { isFixedLayoutBook } from "@adt/pipeline"
@@ -242,14 +242,15 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
   }
   return withBookWriter(resolveBookPaths(label, booksDir).bookDir, async () => {
     const storage = createBookStorage(label, booksDir)
-    let operation: Awaited<ReturnType<typeof prepareAndAdmitStoryboardOperation>> | undefined
+    let operation: Awaited<ReturnType<typeof prepareAndAdmitStoryboardGeneration>> | undefined
     try {
       // Publication reads the prompt, template and style guide files once and
       // owns that capture. The requests are validated against the snapshot made
       // from it, and the render below uses it; nothing reads those files later.
-      operation = await prepareAndAdmitStoryboardOperation({ storage, label, booksDir, configPath, enablePromptPhases: true,
+      operation = await prepareAndAdmitStoryboardGeneration({ storage, label, booksDir, configPath, enablePromptPhases: true,
         inputSources: storyboardInputSources(options[0].promptsDir, configPath, booksDir, label),
         review: storyboardReviewSeam(label, booksDir, options[0].webAssetsDir, options[0].reviewApplicationContext), mode: "targeted", signal: options[0].signal,
+        credentials: options[0].credentials,
         prepareFonts: async signal => { storage.assertHistoryEvidence?.(); await ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksDir), { signal }); signal?.throwIfAborted() },
         requests: (snapshot, transitions) => {
           const requests = storyboardRenderRequests(storage, options, snapshot)
@@ -259,9 +260,23 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
       })
       const { publication } = operation
       const pages = new Set(publication.storage.getPages().map((page) => page.pageId))
-      const outside = options.filter(item => !pages.has(item.pageId)).map(item => item.pageId)
-      if (outside.length) throw new SectioningSafetyError("STORYBOARD_PAGE_OUTSIDE_WINDOW", `${outside.slice(0, 20).join(", ")}; total=${outside.length}`)
-      publication.assertScope([...new Set(options.map((item) => item.pageId))])
+      const current = options.filter(item => !pages.has(item.pageId))
+      const verifyCurrent = () => {
+        for (const item of current) if (!operation!.generation.verifyCurrent(item.pageId, publication.recheck)) {
+          throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Current rendering could not be verified. Existing output is kept.")
+        }
+      }
+      verifyCurrent()
+      const work = options.filter(item => pages.has(item.pageId))
+      publication.assertScope([...new Set(work.map((item) => item.pageId))])
+      const results = () => storage.transaction(() => {
+        // A no-op result is checked again after any neighboring page awaited work.
+        verifyCurrent()
+        return options.map(item => {
+          const row = storage.getLatestNodeData("web-rendering", item.pageId)!
+          return { version: row.version, rendering: row.data }
+        })
+      })
       // The admitted configuration decides the branch, as it decides the render.
       if (isFixedLayoutBook(publication.captured.config)) {
         if (options.some((item) => item.sectionIndex !== undefined)) {
@@ -270,12 +285,12 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
         if (options.some((item) => (item.prompt?.trim() || item.origin?.userInstruction?.trim() || item.origin?.automaticInstruction?.trim()))) {
           throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Fixed-layout rendering uses extracted positioned content and cannot apply an LLM prompt. Existing output is kept.")
         }
-        const pageIds = options.map((item) => item.pageId)
+        const pageIds = work.map((item) => item.pageId)
         const unavailable: string[] = []
-        await processFixedLayoutPages(operation.fixedStorage(publication.storage), `/api/books/${label}/images`, pageIds, {
+        await processFixedLayoutPages(operation.generation.fixedStorage(publication.storage), `/api/books/${label}/images`, pageIds, {
           signal: options[0].signal,
           beforePage: (id) => {
-            try { operation!.prepareFixedPage(id); return true }
+            try { operation!.generation.prepare(id); return true }
             catch (error) {
               if (!(error instanceof SectioningSafetyError) || error.code !== "STORYBOARD_PAGE_INPUT_MISSING") throw error
               unavailable.push(id)
@@ -287,13 +302,10 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
         })
         publication.publish()
         if (unavailable.length) throw new SectioningSafetyError("STORYBOARD_PAGE_INPUT_MISSING", missingStoryboardInputMessage(unavailable))
-        return pageIds.map((pageId) => {
-          const row = storage.getLatestNodeData("web-rendering", pageId)!
-          return { version: row.version, rendering: row.data }
-        })
+        return results()
       }
       const unavailable: string[] = []
-      for (const item of options) {
+      for (const item of work) {
         try {
           const renderedIds = await reRenderAdmittedPage(item, operation)
           publication.publishPage(item.pageId, renderedIds)
@@ -308,10 +320,7 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
       }
       publication.publish()
       if (unavailable.length) throw new SectioningSafetyError("STORYBOARD_PAGE_INPUT_MISSING", missingStoryboardInputMessage(unavailable))
-      return options.map((item) => {
-        const row = storage.getLatestNodeData("web-rendering", item.pageId)!
-        return { version: row.version, rendering: row.data }
-      })
+      return results()
     } finally {
       try { operation?.dispose() }
       catch (error) {
@@ -324,7 +333,7 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
 }
 
 async function reRenderAdmittedPage(
-  options: ReRenderOptions, operation: Awaited<ReturnType<typeof prepareAndAdmitStoryboardOperation>>,
+  options: ReRenderOptions, operation: Awaited<ReturnType<typeof prepareAndAdmitStoryboardGeneration>>,
 ): Promise<string[]> {
   const { label, pageId, sectionIndex, booksDir, promptsDir, webAssetsDir, configPath, credentials } = options
   const prompt = [options.origin?.automaticInstruction, options.origin?.userInstruction].map(text => text?.trim()).filter(Boolean).join("\n\n") || undefined
@@ -340,7 +349,9 @@ async function reRenderAdmittedPage(
     return call
   }
   // Book typography (editable size-per-role map), shared with every rendered page.
-  const input = operation.preparePage(pageId)
+  const prepared = operation.generation.prepare(pageId)
+  if (prepared.captured.kind !== "reflowable") throw new Error("Storyboard rendering layout changed")
+  const input = prepared.captured.input
 
   try {
     const hasFixedTree = hasFixedLayoutSectioning(storage, pageId)
@@ -379,17 +390,18 @@ async function reRenderAdmittedPage(
     // guide it resolves to. A saved change is refused at publication.
     const admittedInputs = publication.captured
     const config = admittedInputs.config
-    const resolveRenderConfig = operation.dependencies.resolveRenderConfig
+    const resolveRenderConfig = operation.generation.dependencies.resolveRenderConfig
 
     // Create LLM model resolver (model-specific, cached)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
-    const promptEngine = operation.dependencies.promptEngine
-    const templateEngine = operation.dependencies.templateEngine
+    const promptEngine = operation.generation.dependencies.promptEngine
+    const templateEngine = operation.generation.dependencies.templateEngine
     const makeRenderModel = (modelId: string, engine = promptEngine, assertActive?: () => void): LLMModel => {
       const model = createLLMModel({
         modelId,
         cacheDir,
         promptEngine: engine,
+        cacheAccess: prepared.session.cache,
         assertActive,
         onLog: (entry) => storage.appendLlmLog(entry),
         providerCredentials: credentials,
@@ -414,7 +426,7 @@ async function reRenderAdmittedPage(
     }
 
     // Set up visual refinement if any render strategy enables it
-    if (webAssetsDir && operation.dependencies.reviewResources) {
+    if (webAssetsDir && operation.generation.dependencies.reviewResources) {
       const hasVisualRefinement = Object.values(config.render_strategies ?? {}).some(
         (s) => s.config?.visual_refinement?.enabled
       )
@@ -422,7 +434,7 @@ async function reRenderAdmittedPage(
         const screenshotRenderer = await createScreenshotRenderer()
         visualRefinement = {
           screenshotRenderer,
-          ...operation.dependencies.reviewResources!,
+          ...operation.generation.dependencies.reviewResources!,
           llmModel: resolveRenderModel(resolveVisualReviewModelId(config)),
           storeScreenshot: (base64: string) => {
             const hash = crypto.createHash("sha256").update(base64).digest("hex").slice(0, 16)
