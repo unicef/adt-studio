@@ -1,3 +1,4 @@
+import { classifyStoryboardRendering } from "@adt/pipeline"
 import { CurrentStoryboardReviewReuse } from "@adt/types"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
@@ -281,20 +282,26 @@ export function createDebugRoutes(
 
     const db = openBookDb(dbPath)
     try {
-      if (includeData) {
+      if (includeData || node === "web-rendering") {
         const rows = db.all(
           "SELECT version, data FROM node_data WHERE node = ? AND item_id = ? ORDER BY version DESC",
           [node, itemId]
         ) as Array<{ version: number; data: string }>
 
         const versions = rows.map((row) => {
-          const data = JSON.parse(row.data)
+          let data: unknown
+          try { data = JSON.parse(row.data) }
+          catch (error) {
+            if (node !== "web-rendering" || !(error instanceof SyntaxError)) throw error
+            data = row.data // Inspectable malformed bytes, never generated proof.
+          }
           // Opt-in read model for the version picker. Debug's default remains
           // the exact stored JSON, and no read creates a backfill version.
           const resolveIds = node === "quiz-generation" && c.req.query("resolveQuizIds") === "true"
           return {
             version: row.version,
-            data: resolveIds && data ? withResolvedQuizIds(data as QuizGenerationOutput) : data,
+            ...(includeData ? { data: resolveIds && data ? withResolvedQuizIds(data as QuizGenerationOutput) : data } : {}),
+            ...(node === "web-rendering" ? { storyboardClassification: classifyStoryboardRendering(data, itemId) } : {}),
           }
         })
         return c.json({ versions })

@@ -1,5 +1,5 @@
 import { storyboardInputSources } from "../services/storyboard-input-sources.js"
-import { readStoryboardProtection, assertStoryboardConsent, markStoryboardMerge, storyboardContentEqual } from "@adt/pipeline"
+import { readStoryboardProtection, assertStoryboardConsent, markStoryboardMerge, storyboardContentEqual, assertStoryboardRestorable, storyboardGeneratedRevert } from "@adt/pipeline"
 import type { StoryboardMergeState } from "@adt/types"
 import { StoryboardRenderOrigin, StoryboardConsent, StoryboardRenderRequest } from "@adt/types"
 import type { ReviewApplicationContext } from "@adt/pipeline"
@@ -1906,6 +1906,21 @@ export function createPageRoutes(
     }
   })
 
+  // Availability does not mint a replacement receipt. The version menu opts
+  // into one fresh page-local restore snapshot only on deliberate interaction.
+  app.get("/books/:label/pages/:pageId/storyboard-revert", c => {
+    const label = parseBookLabel(c.req.param("label")), pageId = c.req.param("pageId")
+    if (!fs.existsSync(path.join(path.resolve(booksDir), label, `${label}.db`))) throw new HTTPException(404, { message: "Book not found" })
+    const storage = createBookStorage(label, booksDir)
+    try {
+      if (!storage.getPages().some(page => page.pageId === pageId)) throw new HTTPException(404, { message: "Page not found" })
+      const targetLayout = isFixedLayoutBook(loadBookConfig(label, booksDir, configPath)) ? "fixed" : "reflowable"
+      const protection = c.req.query("storyboardProtection") === "true"
+        ? readStoryboardProtection(storage, label, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, label), undefined, [pageId]) : undefined
+      return c.json({ ...storyboardGeneratedRevert(storage, pageId, targetLayout), ...(protection ? { protection } : {}) })
+    } finally { storage.close() }
+  })
+
   // POST /books/:label/versions/:node/:itemId/restore — roll an entity back to
   // an existing version by moving its current-version pointer. Source restores
   // may first version inferred rendering ownership against the pre-edit source.
@@ -1922,7 +1937,7 @@ export function createPageRoutes(
     const node = parsedNode.data
 
     const parsed = z
-      .object({ version: z.number().int().positive(), ...AuthoredSaveGuard.shape })
+      .object({ version: z.number().int().positive(), ...AuthoredSaveGuard.shape, storyboardConsent: StoryboardConsent.optional() })
       .safeParse(await c.req.json().catch(() => ({})))
     if (!parsed.success) {
       throw new HTTPException(400, {
@@ -1939,20 +1954,30 @@ export function createPageRoutes(
 
     const storage = createBookStorage(safeLabel, booksDir)
     try {
-      assertAuthoredIdle(storage)
-      assertEditVersion(storage.getCurrentNodeVersion(node, itemId) ?? undefined, parsed.data.baseVersion)
-      return withSourceGenerationTracking(storage, () => {
-        const previousVersion = storage.getLatestNodeData(node, itemId)?.version
-        if (node === "page-sectioning") preserveRenderedOwnership(storage, itemId)
-        const ok = node === "tts" ? restoreSpeechOutput(storage, path.join(path.resolve(booksDir), safeLabel), itemId, version) : storage.setCurrentNodeVersion(node, itemId, version)
-        if (!ok) {
-          throw new HTTPException(404, {
-            message: `Version ${version} not found for ${node}/${itemId}`,
-          })
-        }
-        clearRestoredNodeDependents(storage, node, itemId, previousVersion)
-        return c.json({ node, itemId, version: storage.getCurrentNodeVersion(node, itemId) ?? version })
-      }, ["page-sectioning", "web-rendering", "image-filtering", "image-captioning"].includes(node) ? [itemId] : undefined)
+      return storage.transaction(() => {
+        assertAuthoredIdle(storage)
+        assertEditVersion(storage.getCurrentNodeVersion(node, itemId) ?? undefined, parsed.data.baseVersion)
+        return withSourceGenerationTracking(storage, () => {
+          if (node === "web-rendering") {
+            const consent = parsed.data.storyboardConsent
+            if (!consent || consent.pages.length !== 1 || consent.pages[0].pageId !== itemId || consent.sectionIds.length) throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: Review the current page before restoring it." })
+            const snapshot = assertStoryboardConsent(storage, safeLabel, booksDir, consent, "restore", configPath, storyboardInputSources(promptsDir, configPath, booksDir, safeLabel))
+            if (!storage.getAllNodeVersionsRaw(node, itemId).some(row => row.version === version)) throw new HTTPException(404, { message: `Version ${version} not found for ${node}/${itemId}` })
+            const pair = assertStoryboardRestorable(storage, itemId, version, snapshot.targetLayout)
+            if (pair.treeVersion && !storage.setCurrentNodeVersion("fixed-layout-sectioning", itemId, pair.treeVersion)) throw new HTTPException(409, { message: "STORYBOARD_RESTORE_UNSAFE: The matching layout is unavailable." })
+          }
+          const previousVersion = storage.getLatestNodeData(node, itemId)?.version
+          if (node === "page-sectioning") preserveRenderedOwnership(storage, itemId)
+          const ok = node === "tts" ? restoreSpeechOutput(storage, path.join(path.resolve(booksDir), safeLabel), itemId, version) : storage.setCurrentNodeVersion(node, itemId, version)
+          if (!ok) {
+            throw new HTTPException(404, {
+              message: `Version ${version} not found for ${node}/${itemId}`,
+            })
+          }
+          clearRestoredNodeDependents(storage, node, itemId, previousVersion)
+          return c.json({ node, itemId, version: storage.getCurrentNodeVersion(node, itemId) ?? version })
+        }, ["page-sectioning", "web-rendering", "image-filtering", "image-captioning"].includes(node) ? [itemId] : undefined)
+      })
     } finally {
       storage.close()
     }

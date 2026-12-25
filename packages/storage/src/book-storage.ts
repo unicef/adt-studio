@@ -610,6 +610,13 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       }
     },
 
+    getAllNodeVersionsRaw(node: string, itemId: string): Array<{ version: number; data: string | null }> {
+      return db.all(
+        "SELECT version, data FROM node_data WHERE node = ? AND item_id = ? ORDER BY version",
+        [node, itemId]
+      ) as Array<{ version: number; data: string | null }>
+    },
+
     getAllNodeVersions(node: string, itemId: string): NodeDataRow[] {
       const rows = db.all(
         "SELECT version, data FROM node_data WHERE node = ? AND item_id = ? ORDER BY version",
