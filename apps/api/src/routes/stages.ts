@@ -525,10 +525,11 @@ export function createStageRoutes(
       }
       const canonical = isFixedLayoutBook(owned.captured.config)
         ? { fromStage: "storyboard" as const, toStage: "storyboard" as const } : restoreRunPlan(storage, restored)
-      // stages/run binds Storyboard consent only to runs starting at Storyboard,
-      // and a Sectioning commit changes the facts that consent names. A confirmed
-      // retry needing upstream Sectioning therefore gets the honest
-      // prerequisite-only range; Storyboard needs a fresh consent afterwards.
+      // stages/run binds Storyboard consent only to runs starting at Storyboard.
+      // A confirmed retry needing upstream Sectioning therefore gets the honest
+      // prerequisite-only range (the existing book-level missing-fill, not
+      // limited to `restored`). Storyboard then needs a new Retry choice; a
+      // receipt is invalidated only where the prerequisite changed its facts.
       const range = storyboardConsent && canonical.fromStage === "sectioning"
         ? { fromStage: "sectioning" as const, toStage: "sectioning" as const } : canonical
       return c.json(ResumePagesIdleResponse.parse({ ok: true, restored, ...range, storyboardProtection }))

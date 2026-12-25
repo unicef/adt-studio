@@ -40,7 +40,7 @@ vi.mock("@adt/pipeline", async original => {
 
 const label = "book"
 let root: string, promptsDir: string, configPath: string, server: Server, baseUrl: string
-let calls: string[], targets: string[], onRequest: (kind: string) => Promise<void>
+let calls: string[], targets: string[], sectioned: number[] = [], onRequest: (kind: string) => Promise<void>
 let app: Hono, service: ReturnType<typeof createStageService>, decisions: ReturnType<typeof createPageErrorDecisions>
 const errors: Array<{ error: string; code?: string }> = []
 
@@ -99,7 +99,7 @@ beforeEach(async () => {
   fs.writeFileSync(path.join(promptsDir, "render.liquid"), '{% chat role: "user" %}render fixture target=[{{ section_id }}|{% for leaf in leaf_texts %}{{ leaf.text_id }}~{{ leaf.text }};{% endfor %}]{% endchat %}')
   for (const [index, pageId] of ["p1", "p2", "p3"].entries()) addPage(pageId, index + 1)
   writeSectioningLifecycle(path.join(root, label), "page", true)
-  calls = []; targets = []; onRequest = async () => {}; errors.length = 0
+  calls = []; targets = []; sectioned = []; onRequest = async () => {}; errors.length = 0
   hooks.observed = 0; hooks.prepared = 0; hooks.afterPrepare = undefined; hooks.beforeAdmit = undefined
   server = createServer(async (request, response) => {
     const chunks: Buffer[] = []
@@ -109,6 +109,7 @@ beforeEach(async () => {
     const sectioningPage = /sectioning fixture page=\[(\d+)\|([^\]]*)\]/.exec(text)
     const kind = sectioningPage ? "sectioning" : "render"
     calls.push(kind)
+    if (sectioningPage) sectioned.push(Number(sectioningPage[1]))
     await onRequest(kind)
     if (sectioningPage) {
       const structure = { reasoning: "sectioned", sections: [{ section_type: "text", background_color: "#ffffff", text_color: "#000000",
@@ -392,7 +393,9 @@ it("WIRE-9: actual Sectioning prerequisite: a missing-Sectioning AI page queues 
   expect(sectioning.sections.map(section => section.sectionId)).toEqual(["p4_sec001"])
   expect(versions("p4")).toBe(1)
   expect(read(s => s.getLatestNodeData("web-rendering", "p4"))!.data).toMatchObject({ sections: [{ sectionId: "p4_sec001" }] })
-  // Only the requested page was sectioned or rendered; its sibling skip remains.
+  // p4 is the book's only page without selected Sectioning, so the existing
+  // book-level missing-fill sections only p4 here (WIRE-13 shows it is not
+  // limited by restorePageIds). Only p4 rendered; its sibling skip remains.
   expect([versions("p1"), versions("p2"), versions("p3")]).toEqual([1, 1, 1])
   expect(skips()).toEqual(["p2"])
 })
@@ -562,4 +565,74 @@ it("WIRE-12: a configured provider without its required credential gets the cano
   } finally {
     for (const key of envKeys) if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]
   }
+})
+
+it("WIRE-13: the prerequisite Sectioning-only run is the existing book-level missing-fill: an unrelated page lacking Sectioning is sectioned too, while the Retry selection, its snapshot and the unrelated page's rendering, evidence, cache and skip stay unchanged", async () => {
+  await enableRealSectioning()
+  const manualRendering = (pageId: string) => read(s => { s.putNodeData("web-rendering", pageId, { source: "manual", sections: [{ sectionIndex: 0, sectionType: "text", reasoning: "manual",
+    sectionId: `${pageId}_manual`, html: `<section data-section-id="${pageId}_manual"><p>Manual ${pageId}</p></section>` }] }) })
+  // p5: the original protected saved page. p6: an unrelated active page that also lacks Sectioning, with its own manual output and saved skip.
+  addPage("p5", 5, false); addPage("p6", 6, false)
+  manualRendering("p5"); manualRendering("p6")
+  setSkips(["p5", "p6"])
+  const dbAll = (sql: string, ...params: string[]) => { const db = openBookDb(path.join(root, label, `${label}.db`)); try { return db.all(sql, params) } finally { db.close() } }
+  const cacheDir = path.join(root, label, ".cache")
+  const cacheFiles = () => Object.fromEntries((fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir) : []).sort().map(name => [name, fs.readFileSync(path.join(cacheDir, name), "utf8")]))
+  const p6Rows = () => dbAll("SELECT node, item_id, version, data FROM node_data WHERE item_id = ? AND node <> 'page-sectioning' ORDER BY node, version", "p6")
+  const p6Current = () => dbAll("SELECT node, item_id, version FROM node_current WHERE item_id = ? AND node <> 'page-sectioning' ORDER BY node", "p6")
+  const llmLog = () => dbAll("SELECT id, step, item_id, success, data FROM llm_log ORDER BY id") as Array<{ step: string; item_id: string }>
+  // Request and confirm ONLY p5.
+  const initial = await idlePlan({ pageIds: ["p5"], retry: true })
+  expect(initial.restored).toEqual([])
+  const original = consentFrom(initial.storyboardProtection, "stage", ["p5"])
+  const confirmed = await idlePlan({ pageIds: ["p5"], retry: true, storyboardConsent: original })
+  expect(confirmed.restored).toEqual(["p5"])
+  expect([confirmed.fromStage, confirmed.toStage]).toEqual(["sectioning", "sectioning"])
+  expect(ids(confirmed.storyboardProtection.pages)).toEqual(["p5"])
+  expect(confirmed.storyboardProtection.pages).toEqual(initial.storyboardProtection.pages)
+  expect(JSON.stringify(confirmed)).not.toContain('"p6"')
+  expect(calls).toEqual([])
+  const before = { rows: p6Rows(), current: p6Current(), log: llmLog(), cache: cacheFiles(), p5: read(s => s.getLatestNodeData("web-rendering", "p5")) }
+  // Acknowledged prerequisite: the exact returned range without consent (HTTP surrogate for the UI acknowledgment).
+  const sectioning = await post("stages/run", { fromStage: confirmed.fromStage, toStage: confirmed.toStage, restorePageIds: confirmed.restored, pageErrorPolicy: "stop" })
+  expect(sectioning.status, await sectioning.clone().text()).toBe(200)
+  await settled()
+  expect(errors).toEqual([])
+  // Existing book-level missing-fill: two actual Sectioning calls, pinned to pages 5 and 6; no render.
+  expect(calls).toEqual(["sectioning", "sectioning"])
+  expect([...sectioned].sort((a, b) => a - b)).toEqual([5, 6])
+  expect(targets).toEqual([])
+  expect([read(s => s.getSelectedNodeVersion("page-sectioning", "p5")), read(s => s.getSelectedNodeVersion("page-sectioning", "p6"))]).toEqual([1, 1])
+  // Unrelated p6: rendering/manual rows and current pointers unchanged; skip retained.
+  expect(p6Rows()).toEqual(before.rows)
+  expect(p6Current()).toEqual(before.current)
+  // Evidence: earlier llm_log rows unchanged; exactly the two Sectioning calls appended.
+  const log = llmLog()
+  expect(log.slice(0, before.log.length)).toEqual(before.log)
+  expect(log.slice(before.log.length).map(row => [row.step, row.item_id]).sort()).toEqual([["page-sectioning", "p5"], ["page-sectioning", "p6"]])
+  // Cache: every existing entry byte-identical; only two new entries.
+  const cache = cacheFiles()
+  for (const [name, content] of Object.entries(before.cache)) expect(cache[name]).toBe(content)
+  expect(Object.keys(cache).length - Object.keys(before.cache).length).toBe(2)
+  // The selected page stays protected with no rendering.
+  expect(read(s => s.getLatestNodeData("web-rendering", "p5"))).toEqual(before.p5)
+  expect([versions("p5"), versions("p6")]).toEqual([1, 1])
+  expect(skips()).toEqual(["p5", "p6"])
+  // Second fresh Retry choice, still scoped to p5 only.
+  calls = []; sectioned = []
+  const second = await idlePlan({ pageIds: ["p5"], retry: true })
+  expect(second.restored).toEqual([])
+  expect(ids(second.storyboardProtection.pages)).toEqual(["p5"])
+  const fresh = consentFrom(second.storyboardProtection, "stage", ["p5"])
+  const reconfirmed = await idlePlan({ pageIds: ["p5"], retry: true, storyboardConsent: fresh })
+  expect([reconfirmed.restored, reconfirmed.fromStage, reconfirmed.toStage]).toEqual([["p5"], "storyboard", "storyboard"])
+  const replaced = await post("stages/run", { fromStage: reconfirmed.fromStage, toStage: reconfirmed.toStage, restorePageIds: reconfirmed.restored, storyboardConsent: fresh, pageErrorPolicy: "stop" })
+  expect(replaced.status, await replaced.clone().text()).toBe(200)
+  await settled()
+  expect(errors).toEqual([])
+  expect(calls).toEqual(["render"])
+  expect(targets).toEqual(["p5_sec001"])
+  expect([versions("p5"), versions("p6")]).toEqual([2, 1])
+  expect(p6Rows()).toEqual(before.rows)
+  expect(skips()).toEqual(["p6"])
 })
