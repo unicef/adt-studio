@@ -143,7 +143,7 @@ const fresh = (signal?: AbortSignal, userInstruction?: string, automaticInstruct
   const snapshot = read(storage => readStoryboardProtection(storage, "book", root, configPath, storyboardInputSources(promptsDir, configPath, root, "book")))
   return reRenderPage({ label: "book", pageId: "p1", sectionIndex: 0, targetSectionId: "p1_sec001",
     origin: { kind, scope: "section", userInstruction, automaticInstruction },
-    consent: { action: "section", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: ["p1_sec001"] },
+    consent: { action: "section", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === "p1"), sectionIds: ["p1_sec001"] },
     booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context,
     credentials: { custom: { baseUrl } }, signal })
 }
@@ -402,6 +402,57 @@ it("fixed layout publishes changed geometry from the checked common input with a
   expect(again).toEqual({ version: accepted.version, rendering: accepted.data })
   expect(versions("p1")).toBe(accepted.version)
   expect(calls).toEqual([])
+})
+
+it("a stage-consent batch replaces only the named protected page while the AI page keeps its accepted fresh owner", async () => {
+  addSecondPage()
+  await run()
+  renderClass = "fresh"
+  await fresh()
+  const freshA = WebRenderingOutput.parse(output()!.data).sections[0]
+  // A saved manual edit protects p2.
+  read(storage => storage.putNodeData("web-rendering", "p2", { ...WebRenderingOutput.parse(storage.getLatestNodeData("web-rendering", "p2")!.data), source: "manual" }))
+  changeSource("p1", "Sibling changed", 1)
+  // p2's source also changes, so its replacement cannot be served from its earlier raw response.
+  changeSource("p2", "Second replaced")
+  const before = { p1: output()!, p2: read(storage => storage.getLatestNodeData("web-rendering", "p2")!) }
+  const batch = (consent?: import("@adt/types").StoryboardConsent) => reRenderPages(["p1", "p2"].map(pageId => ({ label: "book", pageId, booksDir: root,
+    promptsDir, configPath, webAssetsDir, reviewApplicationContext: context, credentials: { custom: { baseUrl } }, consent })))
+  // Without consent the protected page refuses the batch before any provider work.
+  calls = []
+  await expect(batch()).rejects.toThrow("STORYBOARD_INPUT_CHANGED")
+  expect(calls).toEqual([])
+  const snapshot = read(storage => readStoryboardProtection(storage, "book", root, configPath, storyboardInputSources(promptsDir, configPath, root, "book")))
+  expect(snapshot.pages.find(page => page.pageId === "p1")?.classification).toBe("ai")
+  const protectedPage = snapshot.pages.find(page => page.pageId === "p2")!
+  expect(protectedPage.classification).toBe("manual")
+  // The same stage consent on both requests names only p2.
+  const consent = { action: "stage" as const, inputReceipt: snapshot.inputReceipt, pages: [protectedPage], sectionIds: [] }
+  calls = []; targets = []; renderClass = "ordinary"
+  const results = await batch(consent)
+  // p1 renders only its outdated sibling; p2 is regenerated as an explicit replacement.
+  expect(targets).toEqual(["p1_sec002", "p2_sec001"])
+  expect(calls).toEqual(["render", "review", "render", "review"])
+  const after = { p1: output()!, p2: read(storage => storage.getLatestNodeData("web-rendering", "p2")!) }
+  expect(results).toEqual([{ version: after.p1.version, rendering: after.p1.data }, { version: after.p2.version, rendering: after.p2.data }])
+  expect(after.p1.version).toBe(before.p1.version + 1)
+  const p1 = WebRenderingOutput.parse(after.p1.data)
+  expect(p1.sections.map(section => [section.sectionId, section.sectionIndex])).toEqual([["p1_sec001", 0], ["p1_sec002", 1]])
+  expect(p1.sections[0]).toEqual(freshA)
+  expect(p1.sections[1].html).toContain("Sibling changed")
+  expect(StoryboardGenerationEvidence.parse(evidence())).toMatchObject({ pageId: "p1", renderingVersion: after.p1.version,
+    page: { recipe: expect.stringMatching(/^[a-f0-9]{64}$/), output: expect.stringMatching(/^[a-f0-9]{64}$/) } })
+  expect(after.p2.version).toBe(before.p2.version + 1)
+  const p2 = WebRenderingOutput.parse(after.p2.data)
+  expect(p2.source).toBe("ai")
+  expect(p2.sections.map(section => section.sectionId)).toEqual(["p2_sec001"])
+  expect(p2.sections[0].html).toContain('class="ordinary"')
+  expect(p2.sections[0].html).toContain("Second replaced")
+  // Both pages are now current: an ordinary repeat makes no provider work.
+  calls = []
+  await ordinary(["p1", "p2"])
+  expect(calls).toEqual([])
+  expect({ p1: output(), p2: read(storage => storage.getLatestNodeData("web-rendering", "p2")) }).toEqual(after)
 })
 
 // Direct service batches whose items carry their own provider endpoints: each

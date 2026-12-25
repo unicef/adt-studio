@@ -454,7 +454,7 @@ async function reRenderAdmittedPage(
     // actions keep their own existing contracts.
     const request = prepared.request
     const mayReuse = sectionIndex === undefined && !publication.layoutSwitch && !!request &&
-      request.origin.kind === "stage" && request.origin.scope === "page" && !request.consent &&
+      request.origin.kind === "stage" && request.origin.scope === "page" && !request.consent?.pages.some(page => page.pageId === pageId) &&
       !request.origin.userInstruction?.trim() && !request.origin.automaticInstruction?.trim() &&
       publication.admission.snapshot.pages.find(page => page.pageId === pageId)?.classification === "ai"
     const renderOptions = { signal: options.signal, phaseModel: phaseAttempt.phaseModel }
