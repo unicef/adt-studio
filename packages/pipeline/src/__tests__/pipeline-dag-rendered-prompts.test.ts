@@ -8,13 +8,15 @@ import { createRequire } from "node:module"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { z } from "zod"
-import { PageSectioningOutput, WebRenderingOutput } from "@adt/types"
+import { PageSectioningOutput, WebRenderingOutput, type ProgressEvent } from "@adt/types"
 import { createBookStorage, writeSectioningLifecycle, ownsBookWriter, openBookDb, withBookWriter } from "@adt/storage"
 import { createLLMModel } from "@adt/llm"
 import type { StructuredTextRequest, LLMModel, PromptEngine } from "@adt/llm"
 
 const provider = vi.hoisted(() => ({
   calls: [] as Array<{ modelId: string; sent: string }>,
+  /** The cancellation signal each provider request actually received. */
+  signals: [] as Array<AbortSignal | undefined>,
   onCall: (_call: number) => {},
   onBackend: async (_call: number, _sent: string) => {},
   onRenderSettled: (_pageId: string) => {},
@@ -61,6 +63,7 @@ vi.mock("@adt/llm", async (original) => {
           checkLifecycle("provider")
           recordModel()
           provider.calls.push({ modelId, sent })
+          provider.signals.push(request.signal)
           provider.onCall(provider.calls.length)
           await provider.onBackend(provider.calls.length, sent)
           return { object: answer(sent) as T, usage: { inputTokens: 1, outputTokens: 1 } }
@@ -226,6 +229,7 @@ beforeEach(() => {
     try { return close.call(this) } finally { activeTransactions.delete(this); observedDatabases.delete(this) }
   })
   provider.calls = []
+  provider.signals = []
   provider.disposals = 0
   provider.disposeError = undefined
   provider.onFixedProcess = () => {}
@@ -750,6 +754,65 @@ it("CLI: generated output is readable at the actual page success progress event"
     },
   })
   expect(seen).toEqual(["p2", "p7"])
+})
+
+it("CLI: initial and activity-answer render calls reach the book's LLM log and its llm-log progress events", async () => {
+  // Core principle 4: every CLI render call stays inspectable. The real
+  // runFullPipeline log handler writes each call to the book's llm_log table
+  // and emits an llm-log event; only the provider transport is replaced.
+  const controller = new AbortController()
+  const events: Array<Extract<ProgressEvent, { type: "llm-log" | "step-progress" }>> = []
+  await runFullPipeline({ label, booksRoot: root, pdfPath: path.join(root, "fixture.pdf"), promptsDir: prompts, templatesDir: templates, configPath, signal: controller.signal }, {
+    emit(event) { if (event.type === "llm-log" || event.type === "step-progress") events.push(structuredClone(event)) },
+  })
+  const expected = [
+    { step: "web-rendering", itemId: "p2", promptName: "web_generation_html", sent: "RENDER v1 rules v1 target=[text|p2_sec001|p2_t001~Words of page 2;]", answered: "Words of page 2" },
+    { step: "activity-rendering", itemId: "p7", promptName: "activity_quiz", sent: "ACTIVITY v1 target=[activity_multiple_choice|p7_sec001|p7_t001~Words of page 7;]", answered: "Words of page 7" },
+    { step: "activity-answers", itemId: "p7", promptName: "activity_quiz_answers", sent: expect.stringMatching(/^ANSWER v1 html=\[.*Words of page 7.*\]$/s), answered: '"reasoning": "answers"' },
+  ]
+  // The provider saw exactly these three requests, in this order.
+  expect(provider.calls).toEqual(expected.map(call => ({ modelId: RENDER_MODEL, sent: call.sent })))
+
+  // Progress: one llm-log event per provider call, in call order, each with
+  // the actual entry fields the handler forwards.
+  const logEvents = events.filter(event => event.type === "llm-log")
+  expect(logEvents).toEqual(expected.map(call => ({
+    type: "llm-log", step: call.step, itemId: call.itemId, promptName: call.promptName, modelId: RENDER_MODEL,
+    cacheHit: false, durationMs: expect.any(Number), inputTokens: 1, outputTokens: 1,
+  })))
+  // Each page's calls are reported before that page's success progress.
+  const order = events.map(event => event.type === "llm-log" ? `log:${event.step}:${event.itemId}` : `progress:${String(event.message)}`)
+  expect(order.indexOf("log:web-rendering:p2")).toBeLessThan(order.indexOf("progress:p2"))
+  expect(order.indexOf("log:activity-answers:p7")).toBeLessThan(order.indexOf("progress:p7"))
+
+  // Storage: the same calls are persisted in the book's llm_log, in call
+  // order, with the exact prompt bytes sent and the response received.
+  const db = openBookDb(path.join(root, label, "book.db"))
+  let rows: Array<{ request_id: string; step: string; item_id: string; success: number; error_count: number; data: string }>
+  try { rows = db.all("SELECT request_id, step, item_id, success, error_count, data FROM llm_log ORDER BY rowid", []) as typeof rows } finally { db.close() }
+  expect(rows.map(({ data: _data, request_id: _id, ...columns }) => columns)).toEqual(expected.map(call => ({ step: call.step, item_id: call.itemId, success: 1, error_count: 0 })))
+  rows.forEach((row, i) => {
+    const entry = JSON.parse(row.data) as Record<string, unknown>
+    expect(entry).toMatchObject({
+      requestId: row.request_id, taskType: expected[i].step, pageId: expected[i].itemId, promptName: expected[i].promptName,
+      modelId: RENDER_MODEL, cacheHit: false, success: true, errorCount: 0, attempt: 0, usage: { inputTokens: 1, outputTokens: 1 },
+    })
+    // The logged system message is byte-for-byte what reached the provider;
+    // the assistant message is that request's actual answer.
+    expect(entry.messages).toEqual([
+      { role: "system", content: [{ type: "text", text: provider.calls[i].sent }] },
+      { role: "assistant", content: [{ type: "text", text: expect.stringContaining(expected[i].answered) }] },
+    ])
+  })
+  expect(new Set(rows.map(row => row.request_id)).size).toBe(3)
+
+  // Bounded signal control: every provider request carried the run's own
+  // cancellation signal (not merely some signal).
+  expect(provider.signals).toHaveLength(3)
+  expect(provider.signals.every(signal => signal === controller.signal)).toBe(true)
+  expect(output("p2")?.sections[0].html).toContain("Words of page 2")
+  expect(output("p7")?.sections[0].html).toContain("Words of page 7")
+  expect(ownsBookWriter(path.join(root, label))).toBe(false)
 })
 
 it.each(["unknown", "imported", "intentional-empty", "no-content"])("CLI: retains %s output and versions while independent work publishes", async kind => {
