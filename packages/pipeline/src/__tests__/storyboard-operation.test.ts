@@ -1293,3 +1293,113 @@ it.each([false, true])("handles actual fixed processor operational image-filteri
     expect(storage.getLatestNodeData("web-rendering", "p1")).toBeNull()
   } finally { operation.dispose() }
 })
+
+it.each(["observer", "policy", "both"] as const)("kept protected/no-content work needs no review descriptor with %s hooks", async hooks => {
+  enableReview()
+  storage.putNodeData("web-rendering", "p1", { ...generated("retained manual"), source: "manual" })
+  for (const [pageId, pageNumber] of [["unknown", 2], ["empty", 3]] as const) {
+    storage.putExtractedPage({ pageId, pageNumber, text: "Words", positionedText: { drawItems: [], pageWidth: 1, pageHeight: 1, renderWidth: 1, renderHeight: 1 }, images: [], pageImage: { pageId, imageId: `${pageId}_page`, buffer: Buffer.from(pageId), hash: pageId, width: 1, height: 1, format: "png" } })
+    storage.putNodeData("page-sectioning", pageId, PageSectioningOutput.parse({ reasoning: "fixture", sections: pageId === "empty" ? [] : [{ sectionId: `${pageId}_sec001`, sectionType: "text", pageNumber, isPruned: false, backgroundColor: "white", textColor: "black", nodes: [{ nodeId: `${pageId}_text`, role: "text", text: "Words", isPruned: false }] }] }))
+    storage.putNodeData("web-rendering", pageId, pageId === "empty" ? { sections: [] } : generated("retained unknown", pageId))
+  }
+  const before = ["p1", "unknown", "empty"].map(pageId => storage.getAllNodeVersions("web-rendering", pageId))
+  const workspace = createWorkspace(path.join(root, "application")), missing = new Error("No process application context is available")
+  const readDescriptor = vi.fn(() => { throw missing }), prepare = vi.fn(async () => { throw missing }), validate = vi.fn(), release = vi.fn(releasePreparedReviewResources)
+  const needsWork = vi.fn(() => false), bind = vi.fn(() => undefined), eligibleAi = vi.fn(() => false)
+  const image = vi.spyOn(storage, "getPageImageBase64")
+  const operation = await start({ review: { source: workspace.source, budget: REVIEW_READ_BUDGET_CEILING, contentStagingDir: path.join(root, "book", ".cache", "review"), readDescriptor, prepare, validate, release },
+    ...(hooks !== "policy" ? { needsWork } : {}), ...(hooks !== "observer" ? { createPolicy: () => ({ bind, eligibleAi, accept: () => undefined, dispose() {} }) } : {}) })
+  expect(operation.publication.work).toEqual([])
+  expect(readDescriptor).not.toHaveBeenCalled(); expect(prepare).not.toHaveBeenCalled(); expect(validate).not.toHaveBeenCalled()
+  expect(eligibleAi).not.toHaveBeenCalled(); expect(image).not.toHaveBeenCalled()
+  expect(needsWork).toHaveBeenCalledTimes(hooks === "policy" ? 0 : 1)
+  operation.dispose()
+  expect(release.mock.calls.every(([prepared]) => prepared === undefined)).toBe(true)
+  expect(["p1", "unknown", "empty"].map(pageId => storage.getAllNodeVersions("web-rendering", pageId))).toEqual(before)
+})
+
+it("observes real review evidence for eligible current AI before reuse narrows work to zero", async () => {
+  enableReview()
+  storage.putNodeData("web-rendering", "p1", { ...generated("current AI"), source: "ai" })
+  const { seam } = await realReview(), readDescriptor = vi.fn(seam.readDescriptor), prepare = vi.fn(seam.prepare), validate = vi.fn(seam.validate)
+  const needsWork = vi.fn((_observation: unknown, descriptor?: unknown) => { expect(ReviewDescriptor.parse(descriptor).complete).toBe(true); return false })
+  const eligibleAi = vi.fn(() => false), bind = vi.fn(() => undefined)
+  const operation = await start({ review: { ...seam, readDescriptor, prepare, validate }, needsWork,
+    createPolicy: () => ({ bind, eligibleAi, accept: () => undefined, dispose() {} }) })
+  expect(needsWork).toHaveBeenCalledOnce(); expect(readDescriptor).toHaveBeenCalledTimes(2)
+  expect(needsWork.mock.calls[0][1]).toBe(readDescriptor.mock.results[0].value)
+  expect(operation.dependencies.reviewDescriptor).toBe(readDescriptor.mock.results[1].value)
+  expect(eligibleAi).toHaveBeenCalledOnce(); expect(bind).toHaveBeenCalledOnce()
+  expect(operation.publication.work).toEqual([]); expect(prepare).not.toHaveBeenCalled(); expect(validate).not.toHaveBeenCalled()
+  operation.dispose()
+})
+
+it.each(["selected", "missing", "layout", "targeted"] as const)("preservation-eligible %s work still requires and prepares real review resources", async kind => {
+  enableReview()
+  let consent: ReturnType<typeof StoryboardConsent.parse> | undefined
+  let requests: Parameters<typeof prepareAndAdmitStoryboardOperation>[0]["requests"]
+  if (kind === "selected" || kind === "targeted") storage.putNodeData("web-rendering", "p1", { ...generated("manual"), source: "manual" })
+  if (kind === "layout") {
+    const tree = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", "p1")!.data)
+    const version = storage.putNodeData("fixed-layout-sectioning", "p1", { ...tree, sections: tree.sections.map(section => ({ ...section, sectionType: "fixed-layout-page", viewport: { width: 1, height: 1 }, placement: {} })) })
+    storage.putNodeData("web-rendering", "p1", { source: "ai", renderTreeVersion: version, sections: [{ sectionId: "p1_sec001", sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "retained fixed", html: "Old fixed" }] })
+  }
+  if (kind !== "missing") {
+    const snapshot = observeStoryboardProtection(storage, "book", root, configPath, sources).snapshot
+    expect(snapshot.layoutSwitch).toBe(kind === "layout")
+    consent = StoryboardConsent.parse({ action: kind === "layout" ? "layout-switch" : kind === "targeted" ? "section" : "stage", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: kind === "targeted" ? ["p1_sec001"] : [] })
+    if (kind === "targeted") requests = [{ pageId: "p1", origin: { kind: "section-rerender", scope: "section" }, sectionIds: ["p1_sec001"], consent }]
+  }
+  const { seam } = await realReview(), missing = new Error("Review context is unavailable"), missingRead = vi.fn(() => { throw missing }), unavailablePrepare = vi.fn(seam.prepare)
+  const needsWork = vi.fn(() => true), before = storage.getAllNodeVersions("web-rendering", "p1")
+  const options = { consent: kind === "targeted" ? undefined : consent, requests, ...(kind === "targeted" ? { mode: "targeted" as const } : {}), needsWork }
+  await expect(start({ ...options, review: { ...seam, readDescriptor: missingRead, prepare: unavailablePrepare } })).rejects.toBe(missing)
+  expect(missingRead).toHaveBeenCalledOnce(); expect(unavailablePrepare).not.toHaveBeenCalled()
+  const readDescriptor = vi.fn(seam.readDescriptor), prepare = vi.fn(seam.prepare), validate = vi.fn(seam.validate)
+  needsWork.mockClear()
+  const operation = await start({ ...options, review: { ...seam, readDescriptor, prepare, validate } })
+  expect(operation.publication.work.map(page => page.pageId)).toEqual(["p1"])
+  expect(needsWork).toHaveBeenCalledTimes(kind === "targeted" ? 0 : 1)
+  expect(readDescriptor).toHaveBeenCalledTimes(kind === "targeted" ? 2 : 3)
+  expect(prepare).toHaveBeenCalledOnce(); expect(validate).toHaveBeenCalledOnce()
+  const held = await prepare.mock.results[0].value
+  expect(operation.dependencies.reviewResources?.screenshotResources).toBe(held.resources)
+  operation.dispose(); expect(held.resources.frozen).toBe(false)
+  expect(storage.getAllNodeVersions("web-rendering", "p1")).toEqual(before)
+})
+
+it("does not read an observation descriptor or invoke an explicit request callback before real preparation", async () => {
+  enableReview()
+  storage.putNodeData("web-rendering", "p1", { ...generated("manual"), source: "manual" })
+  const snapshot = observeStoryboardProtection(storage, "book", root, configPath, sources).snapshot
+  const consent = StoryboardConsent.parse({ action: "section", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: ["p1_sec001"] })
+  const { seam } = await realReview(), readDescriptor = vi.fn(seam.readDescriptor), prepare = vi.fn(seam.prepare)
+  const requests = vi.fn(() => {
+    expect(prepare).toHaveBeenCalledOnce()
+    return [{ pageId: "p1", origin: { kind: "section-rerender" as const, scope: "section" as const }, sectionIds: ["p1_sec001"], consent }]
+  })
+  const needsWork = vi.fn(() => { throw new Error("Explicit requests bypass observation planning") })
+  const operation = await start({ requests, needsWork, review: { ...seam, readDescriptor, prepare } })
+  expect(needsWork).not.toHaveBeenCalled(); expect(requests).toHaveBeenCalledOnce()
+  expect(readDescriptor).toHaveBeenCalledTimes(2); expect(prepare).toHaveBeenCalledOnce()
+  expect(operation.publication.work.map(page => page.pageId)).toEqual(["p1"])
+  operation.dispose()
+})
+
+it("uses the resolved empty request scope rather than callback presence for final review evidence", async () => {
+  writePrompt("Static prompt")
+  storage.putNodeData("web-rendering", "p1", { ...generated("current AI"), source: "ai" })
+  const workspace = createWorkspace(path.join(root, "application")), readDescriptor = vi.fn(() => { throw new Error("No context required for empty resolved scope") })
+  const prepare = vi.fn(async () => { throw new Error("No work to materialize") }), validate = vi.fn(), requests = vi.fn(() => [])
+  const prepareFonts = vi.fn(async () => { enableReview() })
+  const before = storage.getAllNodeVersions("web-rendering", "p1")
+  const operation = await start({ requests, prepareFonts,
+    review: { source: workspace.source, budget: REVIEW_READ_BUDGET_CEILING, contentStagingDir: root, readDescriptor, prepare, validate, release: releasePreparedReviewResources },
+    createPolicy: () => ({ bind: () => undefined, eligibleAi: () => false, accept: () => undefined, dispose() {} }) })
+  expect(requests).toHaveBeenCalledOnce(); expect(prepareFonts).toHaveBeenCalledOnce()
+  expect(operation.publication.captured.config.render_strategies?.page.config?.visual_refinement?.enabled).toBe(true)
+  expect(operation.publication.work).toEqual([])
+  expect(readDescriptor).not.toHaveBeenCalled(); expect(prepare).not.toHaveBeenCalled(); expect(validate).not.toHaveBeenCalled()
+  operation.dispose()
+  expect(storage.getAllNodeVersions("web-rendering", "p1")).toEqual(before)
+})

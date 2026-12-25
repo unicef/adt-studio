@@ -9,6 +9,7 @@ import { getBookConfig, updateBookConfig } from "./book-service.js"
 import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { validateBookPromptOverride, validateBookTemplateOverride, writeBookPromptOverride, writeBookTemplateOverride } from "../routes/prompts.js"
 
+type ProjectWork = NonNullable<Parameters<typeof prepareStoryboardSettingsContextPreview>[9]>
 const conflict = () => new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Settings or pages changed. Review the current settings before saving.")
 function validateWrites(draft: StoryboardSettingsDraft, promptsDir: string, configPath?: string) {
   const baseModel = loadConfig(configPath).base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID
@@ -16,11 +17,11 @@ function validateWrites(draft: StoryboardSettingsDraft, promptsDir: string, conf
   for (const entry of draft.templates) validateBookTemplateOverride(path.join(path.dirname(promptsDir), "templates"), entry.name)
 }
 export async function previewStoryboardSettings(label: string, booksDir: string, promptsDir: string, configPath: string | undefined,
-  target: AppConfig, draft: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation, signal?: AbortSignal) {
+  target: AppConfig, draft: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation, signal?: AbortSignal, projectWork?: (storage: ReturnType<typeof createBookStorage>) => ProjectWork) {
   validateWrites(draft, promptsDir, configPath)
   const storage = createBookStorage(label, booksDir)
   try { return await prepareStoryboardSettingsContextPreview(storage, label, booksDir, configPath,
-    storyboardInputSources(promptsDir, configPath, booksDir, label), target, draft, signal, confirmation) }
+    storyboardInputSources(promptsDir, configPath, booksDir, label), target, draft, signal, confirmation, projectWork?.(storage)) }
   finally { storage.close() }
 }
 
@@ -29,7 +30,7 @@ export async function previewStoryboardSettings(label: string, booksDir: string,
  * File writes are not a cross-file transaction; a pre-config error may leave
  * some submitted content saved and never returns a completed-config receipt. */
 export function saveStoryboardSettings(label: string, booksDir: string, promptsDir: string, configPath: string | undefined,
-  target: AppConfig, draft: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation, signal?: AbortSignal) {
+  target: AppConfig, draft: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation, signal?: AbortSignal, projectWork?: (storage: ReturnType<typeof createBookStorage>) => ProjectWork) {
   return withBookWriter(resolveBookPaths(label, booksDir).bookDir, async () => {
     signal?.throwIfAborted()
     validateWrites(draft, promptsDir, configPath)
@@ -45,7 +46,7 @@ export function saveStoryboardSettings(label: string, booksDir: string, promptsD
       let transition: Awaited<ReturnType<typeof prepareStoryboardSettingsContextTransition>>
       if (confirmation) {
         // Includes the no-replacement choice without manufacturing a grant.
-        await prepareStoryboardSettingsContextPreview(storage, label, booksDir, configPath, source, target, capturedDraft, signal, confirmation)
+        await prepareStoryboardSettingsContextPreview(storage, label, booksDir, configPath, source, target, capturedDraft, signal, confirmation, projectWork?.(storage))
         transition = await prepareStoryboardSettingsContextTransition(storage, label, booksDir, configPath, source,
           { targetConfig: target, draft: capturedDraft, confirmation, signal })
       }
@@ -70,7 +71,7 @@ export function saveStoryboardSettings(label: string, booksDir: string, promptsD
         saved = { config: actual ?? {}, activeConfig: { merged, hasBookOverride: actual !== null } }
       } catch { return BookConfigSaveReceipt.parse({ savedState: "unavailable" }) }
       let acknowledged: ReturnType<typeof readStoryboardSettingsPreview>
-      try { acknowledged = readStoryboardSettingsPreview(storage, label, booksDir, configPath, source, saved.activeConfig.merged, { config: {}, prompts: [], templates: [] }) }
+      try { acknowledged = await prepareStoryboardSettingsContextPreview(storage, label, booksDir, configPath, source, saved.activeConfig.merged, { config: {}, prompts: [], templates: [] }, signal, undefined, projectWork?.(storage)) }
       catch { return BookConfigSaveReceipt.parse({ ...saved, storyboardProtectionUnavailable: true }) }
       const evidence = { ...saved, storyboardSettingsDigest: acknowledged.prospectiveEffectiveInputsDigest, storyboardProtection: acknowledged.protection }
       let result: StoryboardSettingsContextTransition | undefined

@@ -260,6 +260,7 @@ describe("page-edit-service", () => {
         promptsDir: tmpDir,
         configPath: path.resolve(process.cwd(), "config.yaml"),
         apiKey: "test-key",
+        credentials: { openai: { apiKey: "test-fixture" } },
       })
 
       expect(llmMocks.generateObject).toHaveBeenCalledTimes(1)
@@ -774,7 +775,7 @@ it.each([false, true])("section re-render after source reorder retains the other
     object: { reasoning: "new B", content: `<section data-section-id="${options.context.section_id}"><p data-id="B">B</p></section>` },
   }))
   try {
-    const result = await reRenderPage({ ...reviewedRequest(label, booksDir, path.resolve("prompts"), path.resolve("config.yaml"), pageId, 0), label, pageId, sectionIndex: 0, booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: {} })
+    const result = await reRenderPage({ ...reviewedRequest(label, booksDir, path.resolve("prompts"), path.resolve("config.yaml"), pageId, 0), label, pageId, sectionIndex: 0, booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: { openai: { apiKey: "test-fixture" } } })
     const rows = (result.rendering as import("@adt/types").WebRenderingOutput).sections
     expect(rows.map((row) => row.sectionId).sort()).toEqual(["pg001_sec001", "pg001_sec002"])
     expect(rows.find((row) => row.sectionId === "pg001_sec001")?.html).toBe(legacy ? '<section><p data-id="A">A</p></section>' : '<section data-section-id="pg001_sec001"><p data-id="A">A</p></section>')
