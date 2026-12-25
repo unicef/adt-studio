@@ -457,6 +457,27 @@ it.each(["dedicated", "legacy"] as const)("source mirror bridge: a %s fixed-layo
   // The positioned tree is not the source edit's to change.
   expect(bookSnapshot().histories[2]).toEqual(seeded.snapshot.histories[2])
   expect(bookSnapshot().selected[2]).toEqual(seeded.snapshot.selected[2])
+  const final = bookSnapshot()
+  // The saved pair is the selected pair; prior rows, the sibling leaf and page p2 are retained.
+  expect(final.selected.slice(0, 2)).toEqual([after.source.version, after.rendering.version])
+  expect(after.source.data).toEqual({ ...next, source: "manual" })
+  expect(saved.sections[0].html).toContain('<p data-id="p1_more" style="position:absolute;left:0px;top:10px">More words</p>')
+  for (const row of seeded.snapshot.histories[0]) expect(final.histories[0]).toContainEqual(row)
+  for (const row of seeded.snapshot.histories[1]) expect(final.histories[1]).toContainEqual(row)
+  expect(final.p2).toEqual(seeded.snapshot.p2)
+  if (kind === "dedicated") {
+    // Current format: logical page-sectioning beside the selected positioned tree, which the rendering still points at.
+    expect(final.selected[2]).toBe(seeded.treeVersion)
+    expect(final.histories[2]).toEqual([{ version: seeded.treeVersion, data: seeded.positioned }])
+    expect(seeded.positioned.sections[0]).toMatchObject({ sectionId: "p1_sec001", sectionType: "fixed-layout-page", viewport: { width: 10, height: 20 }, placement: {} })
+    expect(saved.renderTreeVersion).toBe(final.selected[2])
+    expect(after.source.data).toMatchObject({ sections: [{ sectionType: "text_only" }] })
+    expect((after.source.data as PageSectioningOutput).sections[0]).not.toHaveProperty("viewport")
+  } else {
+    expect(final.selected[2]).toBeNull()
+    expect(final.histories[2]).toEqual([])
+    expect(saved).not.toHaveProperty("renderTreeVersion")
+  }
   expect(ack).toEqual({ sectioningVersion: after.source.version, renderingVersion: after.rendering.version, sectioning: after.source.data, rendering: after.rendering.data })
   expect(after.history).toContainEqual(seeded.snapshot.rendering)
   expectNoGeneration()
