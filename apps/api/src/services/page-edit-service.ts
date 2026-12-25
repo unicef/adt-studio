@@ -1,6 +1,6 @@
 import { storyboardReviewSeam } from "./storyboard-review.js"
 import { storyboardInputSources } from "./storyboard-input-sources.js"
-import { prepareAndAdmitStoryboardGeneration, ensureBookGoogleFontsCached, resolveFontsCacheDir, readStoryboardProtection, assertStoryboardRenderRequest, preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation } from "@adt/pipeline"
+import { prepareAndAdmitStoryboardGeneration, renderOrdinaryStoryboardPage, ensureBookGoogleFontsCached, resolveFontsCacheDir, readStoryboardProtection, assertStoryboardRenderRequest, preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation } from "@adt/pipeline"
 import type { StoryboardRenderOrigin, StoryboardConsent, StoryboardRenderRequest, StoryboardProtectionSnapshot } from "@adt/types"
 import type { ReviewApplicationContext } from "@adt/pipeline"
 import { isFixedLayoutBook } from "@adt/pipeline"
@@ -449,14 +449,22 @@ async function reRenderAdmittedPage(
     }
 
     phaseAttempt = operation.beginPageAttempt(pageId, makeRenderModel, options.signal)
-    const renderResult = await renderPage(
-      phaseAttempt.input,
-      resolveRenderConfig,
-      resolveRenderModel,
-      templateEngine,
-      visualRefinement,
-      { signal: options.signal, phaseModel: phaseAttempt.phaseModel },
-    )
+    // Only an ordinary generated page action may keep accepted fresh owners, as
+    // the stage does. Explicit section, consented, instructed and layout-switch
+    // actions keep their own existing contracts.
+    const request = prepared.request
+    const mayReuse = sectionIndex === undefined && !publication.layoutSwitch && !!request &&
+      request.origin.kind === "stage" && request.origin.scope === "page" && !request.consent &&
+      !request.origin.userInstruction?.trim() && !request.origin.automaticInstruction?.trim() &&
+      publication.admission.snapshot.pages.find(page => page.pageId === pageId)?.classification === "ai"
+    const renderOptions = { signal: options.signal, phaseModel: phaseAttempt.phaseModel }
+    const result: Awaited<ReturnType<typeof renderOrdinaryStoryboardPage>> = mayReuse
+      ? await renderOrdinaryStoryboardPage({ recipe: prepared.captured.recipe, rendering: prepared.rendering,
+        renderingVersion: prepared.renderingVersion, evidence: prepared.evidence, uncertifiedSectionIds: prepared.uncertifiedSectionIds },
+        phaseAttempt.input, resolveRenderConfig, resolveRenderModel, templateEngine, visualRefinement, renderOptions)
+      : { rendering: await renderPage(phaseAttempt.input, resolveRenderConfig, resolveRenderModel, templateEngine, visualRefinement, renderOptions),
+        reused: false, retainedSectionIds: [] }
+    const renderResult = result.rendering
     phaseAttempt.complete()
 
     return storage.transaction(() => {
@@ -478,7 +486,11 @@ async function reRenderAdmittedPage(
         }).sort((a, b) => a.sectionIndex - b.sectionIndex) }
       }
       storage.putNodeData("web-rendering", pageId, rendering)
-      return renderResult.sections.flatMap(entry => renderedSectionId(entry) ?? [])
+      // Retained owners were not rendered by this attempt.
+      return renderResult.sections.flatMap(entry => {
+        const id = renderedSectionId(entry)
+        return id && !result.retainedSectionIds.includes(id) ? [id] : []
+      })
     })
   } finally {
     phaseAttempt?.revoke()

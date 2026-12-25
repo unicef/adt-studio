@@ -304,10 +304,42 @@ const addSecondPage = () => read(storage => {
   }] }))
   storage.putNodeData("image-filtering", "p2", { images: [] })
 })
-const changeSource = (pageId: string, text: string) => read(storage => {
+const changeSource = (pageId: string, text: string, section = 0) => read(storage => {
   const data = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", pageId)!.data)
-  data.sections[0].nodes[0].text = text
+  data.sections[section].nodes[0].text = text
   storage.putNodeData("page-sectioning", pageId, data)
+})
+
+it("an ordinary page request regenerates only the outdated sibling and retains the accepted fresh owner byte-for-byte", async () => {
+  await run()
+  renderClass = "fresh"
+  await fresh()
+  const freshA = WebRenderingOutput.parse(output()!.data).sections[0]
+  expect(freshA.html).toContain('class="fresh"')
+  const before = output()!
+  changeSource("p1", "Sibling changed", 1)
+  calls = []; targets = []; renderClass = "ordinary"
+  const [result] = await ordinary(["p1"])
+  // Only B reached the provider; A's accepted fresh output is kept exactly.
+  expect(calls).toEqual(["render", "review"])
+  expect(targets).toEqual(["p1_sec002"])
+  const accepted = output()!
+  expect(accepted.version).toBe(before.version + 1)
+  expect(result).toEqual({ version: accepted.version, rendering: accepted.data })
+  const rendering = WebRenderingOutput.parse(accepted.data)
+  expect(rendering.sections.map(section => [section.sectionId, section.sectionIndex])).toEqual([["p1_sec001", 0], ["p1_sec002", 1]])
+  expect(rendering.sections[0]).toEqual(freshA)
+  expect(rendering.sections[1].html).toContain("Sibling changed")
+  expect(rendering.sections[1].html).toContain('class="ordinary"')
+  const proof = StoryboardGenerationEvidence.parse(evidence())
+  expect(proof).toMatchObject({ pageId: "p1", renderingVersion: accepted.version })
+  expect(proof.page).toEqual({ recipe: expect.stringMatching(/^[a-f0-9]{64}$/), output: expect.stringMatching(/^[a-f0-9]{64}$/) })
+  // The accepted whole page is current for a later ordinary request.
+  calls = []
+  const [again] = await ordinary(["p1"])
+  expect(calls).toEqual([])
+  expect(again).toEqual({ version: accepted.version, rendering: accepted.data })
+  expect(output()).toEqual(accepted)
 })
 
 it("an ordinary current page returns its previous version without provider work", async () => {
