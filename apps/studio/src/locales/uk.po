@@ -15221,6 +15221,9 @@ msgstr "Назви, дослівно взяті із заголовків тип
 msgid "To"
 msgstr "До"
 
+msgid "To change this book’s layout, use Save & Re-run."
+msgstr "Щоб змінити макет цієї книги, виберіть «Зберегти й запустити знову»."
+
 msgid "To fix"
 msgstr "Що виправити"
 

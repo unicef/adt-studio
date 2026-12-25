@@ -118,6 +118,8 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
     run: (options: RunConsent, stillCurrent: () => boolean) => void | boolean | Promise<void | boolean>,
     beforeRun?: () => Promise<void>,
     settings?: {
+      initialPreview?: StoryboardSettingsPreview
+      confirmAllowed?: boolean
       draft: StoryboardSettingsDraft
       isCurrent: () => boolean
       preview: (draft: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation) => Promise<StoryboardSettingsPreview>
@@ -130,11 +132,12 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
     setError(null)
     const actionCurrent = () => isCurrent() && (!settings || settings.isCurrent())
     try {
-      const preview = settings ? await settings.preview(settings.draft) : undefined
+      const preview = settings ? settings.initialPreview ?? await settings.preview(settings.draft) : undefined
       const { work, storyboard } = preview ? { work: [], storyboard: preview.protection } : await readWork()
       if (!actionCurrent()) return false
       const groups = storyboard ? storyboardChoiceGroups(storyboard) : undefined
       const needsStoryboard = storyboard?.layoutSwitch || !!(groups?.manual.length || groups?.unknown.length)
+      if (settings?.confirmAllowed === false && needsStoryboard) return false
       let consent: RunConsent | null = work.length || needsStoryboard || confirmDownstream ? await confirm(work, false, storyboard) : {}
       if (!consent || !actionCurrent()) return false
       // Settings still confirm before saving, so first-dialog Cancel is inert.

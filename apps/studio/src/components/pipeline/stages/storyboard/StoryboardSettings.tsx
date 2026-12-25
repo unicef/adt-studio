@@ -44,13 +44,6 @@ import {
 import { getSectionTypeLabel } from "@/lib/section-constants"
 import { FontSettings } from "./FontSettings"
 
-const PROMPT_TABS = [
-  "rendering-prompt",
-  "activity-prompts",
-  "image-generation",
-  "visual-review-prompt",
-]
-
 /** "two_column_story" → "Two Column Story" */
 function titleCase(slug: string): string {
   return slug.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
@@ -472,11 +465,13 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     dirtyTabs,
     saving: updateConfig.isPending,
     save,
-    showSaveOnly: PROMPT_TABS.includes(tab),
+    showSaveOnly: true,
     storyboardSettings: {
+      draftKey: `${revision}:${signature}`,
+      changesLayout: isFixedLayoutConfig({ ...merged, ...draft.config }) !== isFixedLayoutConfig(merged),
       requiresProvider: !isFixedLayoutConfig({ ...merged, ...draft.config }),
       draft, isCurrent: isCapturedCurrent, save: saveCaptured, acknowledge,
-      preview: (captured, confirmation) => api.previewStoryboardSettingsDraft(bookLabel, captured, confirmation),
+      preview: (captured, confirmation, signal) => api.previewStoryboardSettingsDraft(bookLabel, captured, confirmation, signal),
     },
   })
 

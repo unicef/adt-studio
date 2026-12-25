@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); client.clear() })
 function mount(requiresProvider = true) {
   let current = true
   function Settings() {
-    const bar = useStageSettingsBar({ stage: "storyboard", bookLabel: "book", dirty: true, dirtyTabs: [], saving: false, save: async () => {}, storyboardSettings: { requiresProvider, draft: requiresProvider ? draft : { ...draft, config: { ...draft.config, default_render_strategy: "fixed", render_strategies: { fixed: { render_type: "fixed_layout" } } } }, isCurrent: () => current, preview: state.preview, save: state.save, acknowledge: state.acknowledge } })
+    const bar = useStageSettingsBar({ stage: "storyboard", bookLabel: "book", dirty: true, dirtyTabs: [], saving: false, save: async () => {}, storyboardSettings: { draftKey: JSON.stringify(draft), changesLayout: false, requiresProvider, draft: requiresProvider ? draft : { ...draft, config: { ...draft.config, default_render_strategy: "fixed", render_strategies: { fixed: { render_type: "fixed_layout" } } } }, isCurrent: () => current, preview: state.preview, save: state.save, acknowledge: state.acknowledge } })
     return <><button onClick={() => { void state.action?.() }}>Save and run</button>{bar.content}</>
   }
   render(<QueryClientProvider client={client}><Settings /></QueryClientProvider>)
