@@ -6,6 +6,7 @@ import { rebaseDraft } from "@/lib/rebase-draft"
 import { applyStoryboardSave, useStoryboardSaveReceipt } from "./use-storyboard-save-receipt"
 import type { StoryboardSaveResult } from "@adt/types"
 import { sectioningSaveFromRendering } from "../lib/back-propagate-text"
+import { canUseSourceTextMirror, isTextOnlySectionChange, useSourceTextMirrorIntent, type SourceTextMirrorIntent } from "./source-text-mirror-intent"
 import { EditorBusyBoundary, useVersionRestoreBusy } from "../../../components/version-restore"
 import { useState, useEffect, useRef, useCallback, useMemo, type ReactNode, type SetStateAction } from "react"
 import { createPortal } from "react-dom"
@@ -464,6 +465,11 @@ export function StoryboardSectionDetail({
   // pendingRendering yet. Lights up the Save/Discard bar on every change
   // without forcing a per-keystroke iframe rebuild.
   const [hasUnflushedEdits, setHasUnflushedEdits] = useState(false)
+  const draftScope = useMemo(() => ({ bookLabel, pageId, sectionIndex }), [bookLabel, pageId, sectionIndex])
+  const latestDraftRef = useRef({ scope: draftScope, sectioning: pendingSectioning, rendering: pendingRendering })
+  latestDraftRef.current.scope = draftScope
+  // Chooses the source-text mirror command only; never sent as authority.
+  const mirrorIntent = useSourceTextMirrorIntent(latestDraftRef, pendingHtmlRef)
   // Tags describing what kind of unsaved edits exist, surfaced in the floating
   // save bar so the user can see what they're about to discard or commit.
   // Cleared on save success and on discard.
@@ -473,6 +479,7 @@ export function StoryboardSectionDetail({
   )
   const markPending = useCallback((category: PendingCategory) => {
     if (restoringRef.current) return
+    if (category !== "text" && category !== "sections") mirrorIntent.ordinary()
     sectioningBaseVersion.current ??= page.versions.sectioning ?? 0
     renderingBaseVersion.current ??= page.versions.rendering ?? 0
     renderingDraftBase.current ??= page.rendering
@@ -482,13 +489,10 @@ export function StoryboardSectionDetail({
       next.add(category)
       return next
     })
-  }, [page.versions.sectioning, page.versions.rendering, page.rendering])
+  }, [page.versions.sectioning, page.versions.rendering, page.rendering, mirrorIntent])
   // Tracks whether saved sectioning will still require an explicit LLM re-render.
   // Pure prune/delete can be resolved locally; unprune/type change/reorder need LLM.
   const needsRerenderRef = useRef(false)
-  const draftScope = useMemo(() => ({ bookLabel, pageId, sectionIndex }), [bookLabel, pageId, sectionIndex])
-  const latestDraftRef = useRef({ scope: draftScope, sectioning: pendingSectioning, rendering: pendingRendering })
-  latestDraftRef.current.scope = draftScope
   // Update refs at the edit boundary, before React commits the next render.
   // A response can arrive in the same batch as a successor edit.
   const setPendingSectioning = useCallback((next: SetStateAction<SectioningData | null>) => {
@@ -499,12 +503,13 @@ export function StoryboardSectionDetail({
     latestDraftRef.current.sectioning = value
     if (value === null) sectioningBaseVersion.current = null
     else {
+      mirrorIntent.sourceWritten()
       sectioningBaseVersion.current ??= page.versions.sectioning ?? 0
       renderingBaseVersion.current ??= page.versions.rendering ?? 0
       renderingDraftBase.current ??= page.rendering
     }
     setPendingSectioningState(value)
-  }, [page.versions.sectioning, page.versions.rendering, page.rendering, page.sectioningTree, acknowledgedPage])
+  }, [page.versions.sectioning, page.versions.rendering, page.rendering, page.sectioningTree, acknowledgedPage, mirrorIntent])
   const setPendingRendering = useCallback((next: SetStateAction<RenderingData | null>) => {
     if (restoringRef.current) return
     let value = typeof next === "function" ? next(latestDraftRef.current.rendering) : next
@@ -513,11 +518,12 @@ export function StoryboardSectionDetail({
     latestDraftRef.current.rendering = value
     if (value === null) { renderingBaseVersion.current = null; renderingDraftBase.current = null }
     else {
+      mirrorIntent.renderingWritten()
       renderingBaseVersion.current ??= page.versions.rendering ?? 0
       renderingDraftBase.current ??= page.rendering
     }
     setPendingRenderingState(value)
-  }, [page.versions.rendering, page.rendering, acknowledgedPage])
+  }, [page.versions.rendering, page.rendering, acknowledgedPage, mirrorIntent])
 
   // A response acknowledges only the draft sent with that request. Editors
   // remain usable while saving; later source, HTML and inspector edits must
@@ -531,16 +537,18 @@ export function StoryboardSectionDetail({
     needsRerenderRef.current = false
     return true
   }
-  const acceptSave = async (saved: StoryboardSaveResult, sentSectioning: SectioningData | null, sentRendering: RenderingData | null) => {
+  const acceptSave = async (saved: StoryboardSaveResult, sentSectioning: SectioningData | null, sentRendering: RenderingData | null, sentIntent: SourceTextMirrorIntent) => {
     await queryClient.cancelQueries({ queryKey: ["books", bookLabel, "pages", pageId], exact: true })
     const sameScope = latestDraftRef.current.scope === draftScope
     const acknowledged = sameScope && acknowledgeDraft(sentSectioning, sentRendering)
+    if (acknowledged) mirrorIntent.acknowledge(sentIntent)
     if (sameScope) {
       const latest = latestDraftRef.current
-      if (!acknowledged) {
+      // A successor keeps the intent of the events that made it.
+      if (!acknowledged) mirrorIntent.preserving(() => {
         if (latest.sectioning && saved.sectioning) setPendingSectioning(rebaseDraft(sentSectioning ?? page.sectioningTree as SectioningData, latest.sectioning, saved.sectioning).value)
         if (latest.rendering && saved.rendering && sentRendering) setPendingRendering(rebaseDraft(sentRendering, latest.rendering, saved.rendering).value)
-      }
+      })
       acknowledgePage(saved)
       // Keep the acknowledged guards even when no successor existed at the
       // instant of acknowledgement. A later edit can precede the GET response.
@@ -931,10 +939,13 @@ export function StoryboardSectionDetail({
     : undefined
 
   // Mirrors `discardAll` so navigating away also drops in-flight class edits.
+  // The draft scope includes the book: the same page ID and section index in
+  // another book must not inherit this book's draft, guards or saving state.
   useEffect(() => {
     setPendingSectioning(null)
     setPendingRendering(null)
     pendingHtmlRef.current = null
+    mirrorIntent.reset()
     setHasUnflushedEdits(false)
     setPendingCategories(new Set())
     setSelectedElement(null)
@@ -954,7 +965,7 @@ export function StoryboardSectionDetail({
     setActivityPreviewMode(true)
     setActivityEditorKind(null)
     needsRerenderRef.current = false
-  }, [pageId, sectionIndex])
+  }, [bookLabel, pageId, sectionIndex])
 
   // Reset scroll position when page or section changes
   useEffect(() => {
@@ -1026,6 +1037,7 @@ export function StoryboardSectionDetail({
 
       // Flush inspector edits before pruning so the same saved HTML retains
       // the latest style/image draft and removes excluded content.
+      const inspectorPending = pendingHtmlRef.current != null
       const flushed = flushPendingHtml()
       const renderingDraft = flushed ?? pendingRendering
       let renderingFromPrune: RenderingData | null = null
@@ -1048,15 +1060,26 @@ export function StoryboardSectionDetail({
         needsRerenderRef.current,
       ) : { sectioning: pendingSectioning, renderingInSync }
 
-      // Both nodes in one request so a failure can't split them apart.
-      const saved = await api.saveStoryboard(bookLabel, pageId, {
-        ...sourceSave,
-        baseVersion: sectioningBaseVersion.current ?? page.versions.sectioning ?? 0,
-        renderingBaseVersion: renderingBaseVersion.current ?? page.versions.rendering ?? 0,
-        rendering: renderingToSave ? stripTransientIds(renderingToSave) : undefined,
-      })
+      // Only known source-tree text edits, mirrored locally with nothing else
+      // in the draft, use the mirror command: the server mirrors the selected
+      // originals itself. Every other draft keeps the ordinary atomic payload.
+      const sentIntent = mirrorIntent.current()
+      const baseVersion = sectioningBaseVersion.current ?? page.versions.sectioning ?? 0
+      const loadedRenderingBase = renderingBaseVersion.current ?? page.versions.rendering ?? 0
+      const sourceTextMirror = renderingDraft != null && !inspectorPending && !renderingFromPrune
+        && !needsRerenderRef.current && canUseSourceTextMirror(sentIntent)
 
-      const acknowledged = await acceptSave(saved, pendingSectioning, renderingToSave)
+      // Both nodes in one request so a failure can't split them apart.
+      const saved = await api.saveStoryboard(bookLabel, pageId, sourceTextMirror
+        ? { sectioning: pendingSectioning, baseVersion, renderingBaseVersion: loadedRenderingBase, sourceTextMirror: true }
+        : {
+          ...sourceSave,
+          baseVersion,
+          renderingBaseVersion: loadedRenderingBase,
+          rendering: renderingToSave ? stripTransientIds(renderingToSave) : undefined,
+        })
+
+      const acknowledged = await acceptSave(saved, pendingSectioning, renderingToSave, sentIntent)
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", pageId] })
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages"] })
       invalidateStoryboardDependents(queryClient, bookLabel)
@@ -1083,6 +1106,7 @@ export function StoryboardSectionDetail({
     pendingHtmlRef.current = null
     setHasUnflushedEdits(false)
     needsRerenderRef.current = false
+    mirrorIntent.reset()
     previewFrameRef.current?.resetContent()
   }
 
@@ -1119,13 +1143,14 @@ export function StoryboardSectionDetail({
         getRenderedSectionByIndex(page.rendering, sectionIndex)?.html ?? "",
         needsRerenderRef.current,
       )
+      const sentIntent = mirrorIntent.current()
       const saved = await api.saveStoryboard(bookLabel, pageId, {
         rendering: stripTransientIds(renderingToSave),
         ...sourceSave,
         baseVersion: sectioningBaseVersion.current ?? page.versions.sectioning ?? 0,
         renderingBaseVersion: renderingBaseVersion.current ?? page.versions.rendering ?? 0,
       })
-      const acknowledged = await acceptSave(saved, pendingSectioning, renderingToSave)
+      const acknowledged = await acceptSave(saved, pendingSectioning, renderingToSave, sentIntent)
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", pageId] })
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages"] })
       invalidateStoryboardDependents(queryClient, bookLabel)
@@ -1700,9 +1725,12 @@ export function StoryboardSectionDetail({
     if (restoringRef.current) return
       const base = pendingSectioning ?? (page.sectioningTree as SectioningData | null)
       if (!base) return
-      setPendingSectioning(replaceSection(base, sectionIndex, next))
+      // A text-only tree change awaits its mirror; any other change is ordinary.
+      const write = () => setPendingSectioning(replaceSection(base, sectionIndex, next))
+      if (isTextOnlySectionChange(base.sections[sectionIndex], next)) mirrorIntent.asSourceText(write)
+      else write()
     },
-    [pendingSectioning, page.sectioningTree, sectionIndex]
+    [pendingSectioning, page.sectioningTree, sectionIndex, mirrorIntent]
   )
 
   // Toggle isPruned on a leaf or container in the current section (by nodeId).
@@ -1784,9 +1812,11 @@ export function StoryboardSectionDetail({
   const handleLeafTextEdited = useCallback(
     (nodeId: string, newText: string) => {
     if (restoringRef.current) return
-      updateElementTextInRendering(nodeId, newText)
+      // Only this source-tree path is eligible for the mirror command; a
+      // failed mirror keeps the ordinary save.
+      if (!mirrorIntent.asMirror(() => updateElementTextInRendering(nodeId, newText))) mirrorIntent.ordinary()
     },
-    [updateElementTextInRendering]
+    [updateElementTextInRendering, mirrorIntent]
   )
 
   // ClassicActivityPanel text edits — unlike the tree editor, the panel edits

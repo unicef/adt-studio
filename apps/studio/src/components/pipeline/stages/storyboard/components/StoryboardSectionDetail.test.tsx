@@ -38,7 +38,7 @@ const state = vi.hoisted(() => ({
   history: vi.fn(),
   revertStatus: vi.fn(),
   restore: vi.fn(),
-  frame: {} as {editable: boolean; onTextChanged?: (dataId: string, text: string) => void; onSelectElement?: (dataId: string, rect: DOMRect, tagName?: string) => void},
+  frame: {} as {html?: string; editable: boolean; onTextChanged?: (dataId: string, text: string, html?: string) => void; onSelectElement?: (dataId: string, rect: DOMRect, tagName?: string) => void},
   panel: null as unknown as ComponentProps<typeof SectionEditPanel>,
   style: null as unknown as ComponentProps<typeof StyleEditorPanel>,
   save: vi.fn().mockResolvedValue({}),
@@ -128,7 +128,7 @@ vi.mock("./style-editor", () => ({
 vi.mock("./BookPreviewFrame", async () => {
   const { forwardRef, useImperativeHandle } = await import("react")
   return {
-    BookPreviewFrame: forwardRef((props: { html: string; editable: boolean; onTextChanged?: (dataId: string, text: string) => void }, ref) => {
+    BookPreviewFrame: forwardRef((props: { html: string; editable: boolean; onTextChanged?: (dataId: string, text: string, html?: string) => void }, ref) => {
       const { html } = props
       state.frame = props
       useImperativeHandle(
@@ -1464,4 +1464,273 @@ it("VersionPicker source draft: an unchanged source still reverts through the ac
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Restored to v1"))
     expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["books", "fixture"] })
   } finally { vi.unstubAllGlobals() }
+})
+
+// Source-tree text mirror command. The actual SectionTreeEditor text path calls
+// onSectionChange and then onLeafTextEdited in one handler; the direct preview
+// path calls frame.onTextChanged with the edited section HTML. Both can leave
+// identical source/render drafts, so only local event intent chooses the command.
+const smHtml = (keep: string) => `<section data-section-id="pg001_sec001"><p data-id="keep">${keep}</p><p data-id="retire">Exclude me</p></section>`
+const smTree = (keep: string) => {
+  const tree = structuredClone(fixture().sectioningTree!)
+  tree.sections[0].nodes = tree.sections[0].nodes.map(node => node.nodeId === "keep" ? { ...node, text: keep } : node)
+  return tree
+}
+const smTreeText = (id: string, text: string) => act(() => {
+  state.panel.onSectionChange({ ...state.panel.section, nodes: state.panel.section.nodes.map(node => node.nodeId === id ? { ...node, text } : node) })
+  state.panel.onLeafTextEdited(id, text)
+})
+const smDirectText = (keep: string) => act(() => {
+  state.frame.onTextChanged?.("keep", keep, smHtml(keep))
+})
+const smMount = (page = fixture(), bookLabel = "fixture") => render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel={bookLabel} pageId={page.pageId} sectionIndex={0} page={page} /><LeaveProbe /></FloatingSaveProvider>)
+const smSave = async (calls: number) => {
+  fireEvent.click(screen.getByRole("button", { name: "Save", exact: true }))
+  await waitFor(() => expect(state.save).toHaveBeenCalledTimes(calls))
+  return state.save.mock.calls[calls - 1][2] as Record<string, unknown>
+}
+const smCommand = (keep: string, baseVersion = 1, renderingBaseVersion = 1) => ({ sectioning: smTree(keep), baseVersion, renderingBaseVersion, sourceTextMirror: true })
+const smExpectOrdinary = (body: Record<string, unknown>, keepHtml: string) => {
+  expect(body).not.toHaveProperty("sourceTextMirror")
+  expect((body.rendering as { sections: { html: string }[] }).sections[0].html).toContain(keepHtml)
+}
+
+it("source-tree text mirror: a known tree text edit saves the command with both original bases and no HTML", async () => {
+  const page = fixture()
+  page.versions = { sectioning: 4, rendering: 7 }
+  smMount(page)
+  smTreeText("keep", "Source wording")
+  // The preview mirrors the source locally, exactly as before.
+  expect(state.frame.html).toBe(smHtml("Source wording"))
+  const body = await smSave(1)
+  expect(body).toEqual(smCommand("Source wording", 4, 7))
+  expect(Object.keys(body).sort()).toEqual(["baseVersion", "renderingBaseVersion", "sectioning", "sourceTextMirror"])
+  expect(JSON.stringify(body)).not.toContain("<p")
+})
+
+it.each(["source", "direct"] as const)("source-tree text mirror: byte-identical %s draft chooses its own command", async kind => {
+  smMount()
+  if (kind === "source") smTreeText("keep", "Same words")
+  else smDirectText("Same words")
+  expect(state.frame.html).toBe(smHtml("Same words"))
+  const body = await smSave(1)
+  if (kind === "source") expect(body).toEqual(smCommand("Same words"))
+  else {
+    // The existing direct preview save stays ordinary with its rendering.
+    smExpectOrdinary(body, '<p data-id="keep">Same words</p>')
+    expect(body.rendering).toEqual({ ...fixture().rendering, sections: [{ ...fixture().rendering!.sections[0], html: smHtml("Same words") }, fixture().rendering!.sections[1]] })
+  }
+})
+
+it.each(["source then direct", "direct then source"] as const)("source-tree text mirror: %s stays an ordinary authored save", async order => {
+  smMount()
+  if (order === "source then direct") { smTreeText("keep", "Source first"); smDirectText("Direct after") }
+  else { smDirectText("Direct first"); smTreeText("keep", "Source after") }
+  const body = await smSave(1)
+  smExpectOrdinary(body, order === "source then direct" ? "Direct after" : "Source after")
+})
+
+it("source-tree text mirror: an unflushed style edit with a source text edit stays ordinary", async () => {
+  smMount()
+  smTreeText("keep", "Styled source")
+  act(() => state.style.onClassesChange("keep", ["text-blue-600"]))
+  const body = await smSave(1)
+  smExpectOrdinary(body, "text-blue-600")
+  expect(body).toHaveProperty("rendering")
+})
+
+it("source-tree text mirror: a failed mirror (element absent from HTML) keeps the ordinary source save", async () => {
+  const page = fixture()
+  page.sectioningTree!.sections[0].nodes.push({ nodeId: "ghost", role: "body_text", isPruned: false, text: "Not rendered" } as never)
+  smMount(page)
+  smTreeText("ghost", "Still not rendered")
+  const body = await smSave(1)
+  expect(body).not.toHaveProperty("sourceTextMirror")
+  expect(body).toMatchObject({ renderingInSync: false, baseVersion: 1, renderingBaseVersion: 1 })
+})
+
+it("source-tree text mirror: a structural source change in the same draft keeps the ordinary save", async () => {
+  smMount()
+  smTreeText("keep", "Text before prune")
+  act(() => state.panel.onSectionChange({ ...state.panel.section, nodes: state.panel.section.nodes.map(node => node.nodeId === "retire" ? { ...node, isPruned: true } : node) }))
+  const body = await smSave(1)
+  expect(body).not.toHaveProperty("sourceTextMirror")
+  expect((body.rendering as { sections: { html: string }[] }).sections[0].html).not.toContain('data-id="retire"')
+})
+
+it("source-tree text mirror: a text-only tree change without the mirror callback is not eligible", async () => {
+  smMount()
+  sbEditSource("No mirror callback")
+  const body = await smSave(1)
+  expect(body).not.toHaveProperty("sourceTextMirror")
+})
+
+it.each(["direct", "source"] as const)("source-tree text mirror: a same-turn %s successor before the old acknowledgement stays dirty and routes the next save", async successor => {
+  let acknowledge!: (value: object) => void
+  state.save.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve }))
+  smMount()
+  smTreeText("keep", "First source")
+  const first = await smSave(1)
+  expect(first).toEqual(smCommand("First source"))
+  await act(async () => {
+    if (successor === "direct") state.frame.onTextChanged?.("keep", "Successor", smHtml("Successor"))
+    else {
+      state.panel.onSectionChange({ ...state.panel.section, nodes: state.panel.section.nodes.map(node => node.nodeId === "keep" ? { ...node, text: "Successor" } : node) })
+      state.panel.onLeafTextEdited("keep", "Successor")
+    }
+    acknowledge({})
+    await new Promise(resolve => setTimeout(resolve, 450))
+  })
+  expect(screen.getByRole("button", { name: "Save", exact: true })).toBeTruthy()
+  const second = await smSave(2)
+  if (successor === "direct") smExpectOrdinary(second, "Successor")
+  else expect(second).toEqual(smCommand("Successor"))
+})
+
+it("source-tree text mirror: Discard resets a prior direct edit so a later source text edit uses the command", async () => {
+  state.headerSlot = document.body
+  smMount()
+  smDirectText("Discarded direct")
+  act(() => state.pickers["web-rendering"].onDiscard())
+  smTreeText("keep", "After discard")
+  expect(await smSave(1)).toEqual(smCommand("After discard"))
+})
+
+it("source-tree text mirror: a direct edit stays sticky until acknowledged; the acknowledged save resets it", async () => {
+  smMount()
+  smDirectText("Direct saved")
+  smExpectOrdinary(await smSave(1), "Direct saved")
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Save", exact: true })).toBeNull())
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 450)) })
+  smTreeText("keep", "Later source")
+  expect(await smSave(2)).toEqual(smCommand("Later source"))
+})
+
+it("source-tree text mirror: page scope resets intent so a later source text edit uses the command", async () => {
+  const view = smMount()
+  smDirectText("Page one direct")
+  const next = fixture()
+  next.pageId = "pg002"
+  view.rerender(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg002" sectionIndex={0} page={next} /><LeaveProbe /></FloatingSaveProvider>)
+  smTreeText("keep", "Page two source")
+  expect(await smSave(1)).toEqual(smCommand("Page two source"))
+  expect(state.save.mock.calls[0].slice(0, 2)).toEqual(["fixture", "pg002"])
+})
+
+// Book switch with the same page ID and section index: the retired book's
+// draft, intent and base guards never reach the new book.
+const smBookB = () => {
+  const page = fixture()
+  page.versions = { sectioning: 5, rendering: 9 }
+  page.sectioningTree!.sections[0].nodes[0].text = "Book B saved"
+  page.rendering!.sections[0].html = smHtml("Book B saved")
+  return page
+}
+const smTreeB = (keep: string) => {
+  const tree = structuredClone(smBookB().sectioningTree!)
+  tree.sections[0].nodes[0] = { ...tree.sections[0].nodes[0], text: keep }
+  return tree
+}
+const smShow = (view: ReturnType<typeof smMount>, bookLabel: string, page: PageDetail) =>
+  view.rerender(<FloatingSaveProvider><StoryboardSectionDetail bookLabel={bookLabel} pageId={page.pageId} sectionIndex={0} page={page} /><LeaveProbe /></FloatingSaveProvider>)
+
+it("book switch: a dirty book A source/direct draft is cleared when book B opens the same page and section", async () => {
+  const view = smMount(fixture(), "book-a")
+  smTreeText("keep", "Book A source")
+  smDirectText("Book A direct")
+  expect(screen.getByRole("button", { name: "Save", exact: true })).toBeTruthy()
+  smShow(view, "book-b", smBookB())
+  expect(sbKeepText()).toBe("Book B saved")
+  expect(state.frame.html).toBe(smHtml("Book B saved"))
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Save", exact: true })).toBeNull())
+  expect(leaveAction.canSave).toBe(false)
+  await sbFlush()
+  expect(state.save).not.toHaveBeenCalled()
+  smTreeText("keep", "Book B source")
+  const body = await smSave(1)
+  expect(state.save.mock.calls[0].slice(0, 2)).toEqual(["book-b", "pg001"])
+  expect(body).toEqual({ sectioning: smTreeB("Book B source"), baseVersion: 5, renderingBaseVersion: 9, sourceTextMirror: true })
+})
+
+it.each(["source", "direct", "back to A"] as const)("book switch: a held book A acknowledgement never clears or overwrites the new draft (%s)", async kind => {
+  let acknowledge!: (value: StoryboardSaveResult) => void
+  state.save.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve }))
+  const view = smMount(fixture(), "book-a")
+  smTreeText("keep", "Book A source")
+  const first = await smSave(1)
+  expect(state.save.mock.calls[0].slice(0, 2)).toEqual(["book-a", "pg001"])
+  expect(first).toEqual(smCommand("Book A source"))
+  // The canonical pair the old request would receive.
+  const ack: StoryboardSaveResult = { sectioningVersion: 2, renderingVersion: 2, sectioning: smTree("Book A source"), rendering: { ...fixture().rendering!, sections: [{ ...fixture().rendering!.sections[0], html: smHtml("Book A source") }, fixture().rendering!.sections[1]] } }
+  smShow(view, "book-b", smBookB())
+  if (kind === "back to A") smShow(view, "book-a", fixture())
+  if (kind === "direct") smDirectText("New draft")
+  else smTreeText("keep", "New draft")
+  await act(async () => {
+    acknowledge(ack)
+    await new Promise(resolve => setTimeout(resolve, 450))
+  })
+  expect(sbKeepText()).toBe(kind === "direct" ? "Book B saved" : "New draft")
+  expect(state.frame.html).toBe(smHtml("New draft"))
+  expect(screen.getByRole("button", { name: "Save", exact: true })).toBeTruthy()
+  const second = await smSave(2)
+  if (kind === "back to A") {
+    expect(state.save.mock.calls[1].slice(0, 2)).toEqual(["book-a", "pg001"])
+    expect(second).toEqual(smCommand("New draft"))
+  } else {
+    expect(state.save.mock.calls[1].slice(0, 2)).toEqual(["book-b", "pg001"])
+    if (kind === "source") expect(second).toEqual({ sectioning: smTreeB("New draft"), baseVersion: 5, renderingBaseVersion: 9, sourceTextMirror: true })
+    else {
+      smExpectOrdinary(second, "New draft")
+      expect(second).toMatchObject({ baseVersion: 5, renderingBaseVersion: 9 })
+    }
+  }
+})
+
+it("same book, page and section: an unchanged rerender keeps the unsaved draft and its command", async () => {
+  const page = fixture()
+  const view = smMount(page, "book-a")
+  smTreeText("keep", "Kept source")
+  smShow(view, "book-a", page)
+  expect(sbKeepText()).toBe("Kept source")
+  expect(screen.getByRole("button", { name: "Save", exact: true })).toBeTruthy()
+  expect(await smSave(1)).toEqual(smCommand("Kept source"))
+})
+
+// Pruning stays on the ordinary save. JSON round-trip models the actual HTTP
+// body, where `rendering: undefined` is omitted rather than submitted.
+const spWire = (calls: number) => JSON.parse(JSON.stringify(state.save.mock.calls[calls - 1][2])) as Record<string, unknown>
+
+it("source-tree pruning request: a pure section filter sends an ordinary source-only request and leaves stored HTML unchanged", async () => {
+  smMount()
+  act(() => state.panel.onToggleSectionPruned())
+  expect(state.frame.html).toBe(fixture().rendering!.sections[0].html)
+  await smSave(1)
+  const wire = spWire(1)
+  expect(state.save.mock.calls[0].slice(0, 2)).toEqual(["fixture", "pg001"])
+  expect(wire).not.toHaveProperty("rendering")
+  expect(wire).not.toHaveProperty("sourceTextMirror")
+  expect(wire).toEqual({ sectioning: { ...fixture().sectioningTree!, sections: [{ ...fixture().sectioningTree!.sections[0], isPruned: true }] }, renderingInSync: true, baseVersion: 1, renderingBaseVersion: 1 })
+  expect(state.frame.html).toBe(fixture().rendering!.sections[0].html)
+})
+
+it("source-tree pruning request: a pure leaf prune sends an ordinary request whose rendering removes only that element", async () => {
+  smMount()
+  act(() => state.panel.onSectionChange({ ...state.panel.section, nodes: state.panel.section.nodes.map(node => node.nodeId === "retire" ? { ...node, isPruned: true } : node) }))
+  await smSave(1)
+  const wire = spWire(1)
+  expect(state.save.mock.calls[0].slice(0, 2)).toEqual(["fixture", "pg001"])
+  expect(wire).not.toHaveProperty("sourceTextMirror")
+  expect(wire).toMatchObject({ baseVersion: 1, renderingBaseVersion: 1 })
+  const tree = wire.sectioning as { sections: { nodes: { nodeId: string; isPruned: boolean; text?: string }[] }[] }
+  expect(tree.sections[0].nodes).toEqual([
+    { nodeId: "keep", role: "body_text", isPruned: false, text: "Keep me" },
+    { nodeId: "retire", role: "body_text", isPruned: true, text: "Exclude me" },
+  ])
+  const rendering = wire.rendering as { sections: { html: string }[] }
+  expect(rendering.sections[0].html).not.toBe(fixture().rendering!.sections[0].html)
+  const doc = new DOMParser().parseFromString(rendering.sections[0].html, "text/html")
+  expect(doc.querySelector('[data-id="retire"]')).toBeNull()
+  expect(doc.querySelector('[data-id="keep"]')?.textContent).toBe("Keep me")
+  expect(rendering.sections[1]).toEqual(fixture().rendering!.sections[1])
 })

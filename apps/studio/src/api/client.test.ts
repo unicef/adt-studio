@@ -339,3 +339,24 @@ describe("Storyboard safe restore transport", () => {
     expect(fetch.mock.calls[0][1].body).toBe(JSON.stringify({ version: 1, baseVersion: 2 }))
   })
 })
+
+describe("Storyboard source-text mirror transport", () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const answering = () => vi.fn().mockImplementation(async () => new Response(JSON.stringify({}), { status: 200 }))
+  const sectioning = { reasoning: "r", sections: [] }
+
+  it("sends the mirror command with source and both bases, never HTML, and keeps the ordinary body exact", async () => {
+    const fetch = answering()
+    vi.stubGlobal("fetch", fetch)
+    await api.saveStoryboard("book", "pg001", { sectioning, baseVersion: 4, renderingBaseVersion: 7, sourceTextMirror: true })
+    const ordinary = { rendering: { sections: [{ sectionIndex: 0, html: "<p>x</p>" }] }, sectioning, renderingInSync: true, baseVersion: 4, renderingBaseVersion: 7 }
+    await api.saveStoryboard("book", "pg001", ordinary)
+    expect(fetch.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+      ["/api/books/book/pages/pg001/storyboard", "PUT"],
+      ["/api/books/book/pages/pg001/storyboard", "PUT"],
+    ])
+    expect(fetch.mock.calls[0][1].body).toBe(JSON.stringify({ sectioning, baseVersion: 4, renderingBaseVersion: 7, sourceTextMirror: true }))
+    expect(fetch.mock.calls[0][1].body).not.toContain("rendering\"")
+    expect(fetch.mock.calls[1][1].body).toBe(JSON.stringify(ordinary))
+  })
+})
