@@ -57,7 +57,8 @@ vi.mock("@adt/pipeline", async original => ({
 }))
 let root: string, promptsDir: string, configPath: string, webAssetsDir: string
 let context: ReviewApplicationContext, server: Server, baseUrl: string
-let calls: string[], targets: string[], renderClass: string, onRequest: (kind: string) => Promise<void>
+let calls: string[], targets: string[], served: string[], renderClass: string, onRequest: (kind: string) => Promise<void>
+const extra: Server[] = []
 const content = '<section data-section-id="p1_sec001" data-section-type="text"><p data-id="p1_t1">Text</p></section>'
 const read = <T>(fn: (storage: Storage) => T) => {
   const storage = createBookStorage("book", root)
@@ -94,9 +95,21 @@ beforeEach(async () => {
     storage.putNodeData("image-filtering", "p1", { images: [] })
   })
   writeSectioningLifecycle(path.join(root, "book"), "page", true)
-  calls = []; targets = []; renderClass = ""; device.calls = 0; onRequest = async () => {}
+  calls = []; targets = []; served = []; renderClass = ""; device.calls = 0; onRequest = async () => {}
   lifecycle.active.clear(); lifecycle.events = []; lifecycle.afterResult = undefined; lifecycle.revoke = undefined
-  server = createServer(async (request, response) => {
+  ;({ server, baseUrl } = await listen("A"))
+})
+afterEach(async () => {
+  for (const listener of [server, ...extra.splice(0)]) {
+    listener.closeAllConnections()
+    await new Promise<void>(resolve => listener.close(() => resolve()))
+  }
+  fs.rmSync(root, { recursive: true, force: true })
+})
+
+/** One real OpenAI-compatible listener; `tag` records which endpoint served each request. */
+async function listen(tag: string): Promise<{ server: Server; baseUrl: string }> {
+  const listener = createServer(async (request, response) => {
     const chunks: Buffer[] = []
     for await (const chunk of request) chunks.push(Buffer.from(chunk))
     const body = JSON.parse(Buffer.concat(chunks).toString()) as { messages: Array<{ role: string; content: string }> }
@@ -107,6 +120,7 @@ beforeEach(async () => {
     const text = body.messages.map(message => typeof message.content === "string" ? message.content : JSON.stringify(message.content)).join("\n")
     const target = /target=\[([^|]*)\|([^\]]*)\]/.exec(text)
     if (kind === "render" && target) targets.push(target[1])
+    served.push(`${tag}:${kind}:${target?.[1] ?? ""}`)
     const rendered = target ? `<section data-section-id="${target[1]}" data-section-type="text" class="${renderClass}">${target[2].split(";").filter(Boolean).map(leaf => {
       const [id, value] = leaf.split("~"); return `<p data-id="${id}">${value}</p>`
     }).join("")}</section>` : content
@@ -116,16 +130,11 @@ beforeEach(async () => {
       choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(result) } }],
       usage: { prompt_tokens: 5, completion_tokens: 8, total_tokens: 13 } }))
   })
-  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
-  const address = server.address()
+  await new Promise<void>(resolve => listener.listen(0, "127.0.0.1", resolve))
+  const address = listener.address()
   if (!address || typeof address === "string") throw new Error("Missing HTTP listener")
-  baseUrl = `http://127.0.0.1:${address.port}/v1`
-})
-afterEach(async () => {
-  server.closeAllConnections()
-  await new Promise<void>(resolve => server.close(() => resolve()))
-  fs.rmSync(root, { recursive: true, force: true })
-})
+  return { server: listener, baseUrl: `http://127.0.0.1:${address.port}/v1` }
+}
 
 const fresh = (signal?: AbortSignal, userInstruction?: string, automaticInstruction?: string, kind: "section-rerender" | "activity-regenerate" = "section-rerender") => {
   const snapshot = read(storage => readStoryboardProtection(storage, "book", root, configPath, storyboardInputSources(promptsDir, configPath, root, "book")))
@@ -325,6 +334,87 @@ it("a mixed batch renders only the outdated page and returns results in request 
   expect(results[1]).toEqual({ version: p2.version, rendering: p2.data })
   expect(WebRenderingOutput.parse(p2.data).sections[0].html).toContain("Second changed")
   expect(output()).toEqual(current)
+})
+
+it("fixed layout publishes changed geometry from the checked common input with accepted evidence, then reuses it", async () => {
+  fs.writeFileSync(configPath, "role_types: {}\nstructure_types: {}\npage_sectioning:\n  mode: page\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+  // Fixed layout requires an explicit decision for every page image, as the fixed suite records.
+  read(storage => {
+    storage.putNodeData("image-filtering", "p1", { images: storage.getPageImages("p1").map(image => ({ imageId: image.imageId, isPruned: true })) })
+    if (!storage.getLatestNodeData("positioned-text", "p1")) storage.putNodeData("positioned-text", "p1", { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 })
+  })
+  await run()
+  const initial = output()!
+  expect(StoryboardGenerationEvidence.parse(evidence())).toMatchObject({ pageId: "p1", renderingVersion: initial.version, freshSections: [] })
+  read(storage => {
+    const prior = storage.getLatestNodeData("positioned-text", "p1")!.data as { pageWidth: number }
+    storage.putNodeData("positioned-text", "p1", { ...prior, pageWidth: prior.pageWidth + 1 })
+  })
+  const fixedBefore = read(storage => storage.getSelectedNodeVersion("fixed-layout-sectioning", "p1"))
+  calls = []
+  const [published] = await ordinary(["p1"])
+  expect(calls).toEqual([])
+  const accepted = output()!
+  expect(published).toEqual({ version: initial.version + 1, rendering: accepted.data })
+  expect(accepted.data).not.toEqual(initial.data)
+  expect(read(storage => storage.getSelectedNodeVersion("fixed-layout-sectioning", "p1"))).toBe((fixedBefore ?? 0) + 1)
+  // The accepted version, not the previous one, carries the page recipe and output digest.
+  const proof = StoryboardGenerationEvidence.parse(evidence())
+  expect(proof).toMatchObject({ pageId: "p1", renderingVersion: accepted.version, freshSections: [] })
+  expect(proof.page).toEqual({ recipe: expect.stringMatching(/^[a-f0-9]{64}$/), output: expect.stringMatching(/^[a-f0-9]{64}$/) })
+  // A later ordinary request finds that accepted version current: no new version.
+  const [again] = await ordinary(["p1"])
+  expect(again).toEqual({ version: accepted.version, rendering: accepted.data })
+  expect(versions("p1")).toBe(accepted.version)
+  expect(calls).toEqual([])
+})
+
+// Direct service batch whose items carry different provider endpoints. The
+// HTTP route passes one credentials object to every item; this is the
+// exported service contract only.
+const proofOf = (pageId: string) => read(storage => {
+  const row = storage.getLatestNodeData("web-rendering", pageId)!
+  const data = storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify([pageId, row.version]))?.data
+  return { version: row.version, evidence: data === undefined ? undefined : StoryboardGenerationEvidence.parse(data) }
+})
+// KNOWN INCONSISTENCY, characterized and not corrected here: the batch recipe is
+// composed from the first item's credentials while each page renders with its
+// own. Replace this test when a rejection or per-item contract is decided.
+it("KNOWN INCONSISTENCY: a direct mixed-endpoint batch certifies the second page for the first item's endpoint", async () => {
+  addSecondPage()
+  const other = await listen("B"); extra.push(other.server)
+  await run()
+  changeSource("p1", "Text changed"); changeSource("p2", "Second changed")
+  served = []
+  await reRenderPages([{ pageId: "p1", baseUrl }, { pageId: "p2", baseUrl: other.baseUrl }].map(item => ({ label: "book", pageId: item.pageId,
+    booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context, credentials: { custom: { baseUrl: item.baseUrl } } })))
+  // Actual runtime identity: p2 was rendered and reviewed by endpoint B only.
+  expect(served.filter(entry => entry.startsWith("B:"))).toEqual(["B:render:p2_sec001", "B:review:"])
+  expect(served.filter(entry => entry.startsWith("A:"))).toEqual(["A:render:p1_sec001", "A:review:"])
+  const batch = proofOf("p2")
+  expect(batch.evidence?.page).toBeDefined()
+  // Recorded currentness under endpoint A: a single ordinary request from A.
+  served = []
+  const [underA] = await reRenderPages([{ label: "book", pageId: "p2", booksDir: root, promptsDir, configPath, webAssetsDir,
+    reviewApplicationContext: context, credentials: { custom: { baseUrl } } }])
+  const afterA = { served: [...served], proof: proofOf("p2") }
+  // Recorded currentness under endpoint B, the identity that produced the output.
+  served = []
+  const [underB] = await reRenderPages([{ label: "book", pageId: "p2", booksDir: root, promptsDir, configPath, webAssetsDir,
+    reviewApplicationContext: context, credentials: { custom: { baseUrl: other.baseUrl } } }])
+  const afterB = { served: [...served], proof: proofOf("p2") }
+  // Observed: endpoint A (which never rendered p2) finds it current and rewrites nothing.
+  expect(afterA.served).toEqual([])
+  expect(underA.version).toBe(batch.version)
+  expect(afterA.proof).toEqual(batch)
+  // Observed: endpoint B (the actual producer) does not find it current. It
+  // repeats render/review from B's raw cache and re-accepts the same bytes
+  // under a different recipe and operation.
+  expect(afterB.served).toEqual([])
+  expect(underB.version).toBe(batch.version)
+  expect(afterB.proof.evidence?.page?.output).toBe(batch.evidence?.page?.output)
+  expect(afterB.proof.evidence?.page?.recipe).not.toBe(batch.evidence?.page?.recipe)
+  expect(afterB.proof.evidence?.operationId).not.toBe(batch.evidence?.operationId)
 })
 
 it("a current page changed during neighboring render work is refused at final verification", async () => {
