@@ -96,7 +96,8 @@ async function prepareSettingsEvidence(storage: Storage, label: string, booksRoo
 export async function prepareStoryboardSettingsContextPreview(storage: Storage, label: string, booksRoot: string,
   configPath: string | undefined, inputSources: StoryboardInputSources, targetConfig: AppConfig,
   draft: StoryboardSettingsDraft, signal?: AbortSignal,
-  confirmation?: StoryboardSettingsConfirmation) {
+  confirmation?: StoryboardSettingsConfirmation,
+  projectWork?: (admission: StoryboardAdmission) => ReturnType<typeof readStoryboardSettingsPreview>["plan"]) {
   targetConfig = structuredClone(targetConfig)
   draft = structuredClone(draft)
   confirmation = confirmation && structuredClone(confirmation)
@@ -121,7 +122,7 @@ export async function prepareStoryboardSettingsContextPreview(storage: Storage, 
       assertStoryboardContextClosures(contextClosures, confirmation.replacement.contextClosures, ids, ids,
         ids.filter(id => !contextClosures.some(closure => closure.pageId === id)))
     }
-    const plan = prepared.preview.plan
+    const plan = projectWork?.(prepared.admission) ?? prepared.preview.plan
     return { ...prepared.preview, plan, protection: { ...prepared.preview.protection,
       workCount: plan.workCount, workProjection: plan, ...(contextClosures.length ? { contextClosures } : {}) } }
   }

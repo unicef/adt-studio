@@ -1,3 +1,4 @@
+import { storyboardWorkProjector } from "../services/storyboard-review.js"
 import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import type { ReviewApplicationContext } from "@adt/pipeline"
 import { requireExistingBook } from "../utils/book-exists.js"
@@ -14,7 +15,7 @@ import type { ExtractRerunDiscards, ExtractRerunStatus, StepWarningSource, StepW
 import { StoryboardConsent, ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, SkipPagesBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
-  loadBookConfig, AuthoredReplacementError, readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest,
+  loadBookConfig, AuthoredReplacementError, readStoryboardProtection, observeStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest,
   getSourceGenerationUpdates,
   keepSourceGeneration,
   withSourceGenerationTracking,
@@ -667,7 +668,7 @@ export function createStageRoutes(
       }
       let storyboardProtection: ReturnType<typeof readStoryboardProtection> | null = null
       if (storage && c.req.query("storyboardProtection") === "true") {
-        try { storyboardProtection = readStoryboardProtection(storage, safeLabel, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, safeLabel)) }
+        try { storyboardProtection = storyboardWorkProjector({ storage, label: safeLabel, booksDir, configPath, webAssetsDir, applicationContext: reviewApplicationContext, credentials: readProviderCredentials(c), signal: c.req.raw.signal })(observeStoryboardProtection(storage, safeLabel, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, safeLabel))).snapshot }
         catch (error) { if (!(error instanceof AuthoredReplacementError)) throw error }
       }
       return c.json({

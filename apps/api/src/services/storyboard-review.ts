@@ -1,3 +1,5 @@
+import type { StoryboardProtectionSnapshot, StoryboardWorkProjection } from "@adt/types"
+import { readStoryboardGenerationPlan, storyboardReviewsScreenshots } from "@adt/pipeline"
 import { resolveBookPaths } from "@adt/storage"
 import { REVIEW_READ_BUDGET_CEILING } from "@adt/types"
 import { defaultReviewResourceSource, readStoryboardReviewDescriptor, prepareStoryboardReviewResources,
@@ -24,5 +26,21 @@ export function storyboardReviewSeam(label: string, booksDir: string, webAssetsD
       return prepareStoryboardReviewResources(source, expected, { ...options, applicationContext: context() })
     },
     validate: validatePreparedReviewResources, release: releasePreparedReviewResources,
+  }
+}
+
+/** Explicit read-only count projection over the caller's original owned pair. */
+export function storyboardWorkProjector(options: {
+  storage: import("@adt/storage").Storage; label: string; booksDir: string; configPath?: string;
+  webAssetsDir?: string; applicationContext?: ReviewApplicationContext;
+  credentials?: import("@adt/llm").ResolvedCredentials; registry?: import("@adt/llm").ProviderRegistry; signal?: AbortSignal
+}): (observation: Parameters<typeof readStoryboardGenerationPlan>[0]["observation"]) => { snapshot: StoryboardProtectionSnapshot; plan: StoryboardWorkProjection } {
+  return (observation: Parameters<typeof readStoryboardGenerationPlan>[0]["observation"]) => {
+    options.signal?.throwIfAborted()
+    const seam = storyboardReviewsScreenshots(observation.captured.config)
+      ? storyboardReviewSeam(options.label, options.booksDir, options.webAssetsDir, options.applicationContext) : undefined
+    const review = seam?.readDescriptor(seam.source, seam.budget)
+    const result = readStoryboardGenerationPlan({ ...options, observation, review })
+    return { snapshot: result.snapshot, plan: result.workProjection }
   }
 }

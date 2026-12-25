@@ -1,3 +1,6 @@
+import { readProviderCredentials } from "../middleware/provider-credentials.js"
+import { storyboardWorkProjector } from "../services/storyboard-review.js"
+import type { ReviewApplicationContext } from "@adt/pipeline"
 import { previewStoryboardSettings, saveStoryboardSettings } from "../services/storyboard-settings-save.js"
 import { canonicalJson } from "@adt/types/fingerprint"
 import { storyboardInputSources } from "../services/storyboard-input-sources.js"
@@ -171,8 +174,12 @@ export function createBookRoutes(
   taskService?: TaskService,
   registry: ProviderRegistry = getDefaultProviderRegistry(),
   promptsDir = path.resolve("prompts"),
+  reviewApplicationContext?: ReviewApplicationContext,
 ): Hono {
   const app = new Hono()
+  const projectWork = (c: import("hono").Context, storage: import("@adt/storage").Storage, label: string) =>
+    (admission: Parameters<ReturnType<typeof storyboardWorkProjector>>[0]) => storyboardWorkProjector({ storage, label, booksDir, configPath,
+      webAssetsDir, applicationContext: reviewApplicationContext, credentials: readProviderCredentials(c, registry), registry, signal: c.req.raw.signal })(admission).plan
   const readPackageOwners = readRetainedPackageOwnership
   app.use("/books/:label/*", bookWriterMiddleware(booksDir))
   app.use("/books/:label", bookWriterMiddleware(booksDir))
@@ -519,7 +526,7 @@ export function createBookRoutes(
     if (!("intent" in parsed.data)) {
       const settings = prospectiveSettings(label, parsed.data)
       return c.json(await previewStoryboardSettings(label, booksDir, promptsDir, configPath, settings.target,
-        settings.draft, parsed.data.storyboardSettingsConfirmation, c.req.raw.signal))
+        settings.draft, parsed.data.storyboardSettingsConfirmation, c.req.raw.signal, storage => projectWork(c, storage, label)))
     }
     const { intent } = parsed.data
     if (intent.kind === "targeted" && !["page-rerender", "section-rerender", "activity-regenerate"].includes(intent.request.origin.kind)) {
@@ -529,7 +536,9 @@ export function createBookRoutes(
     try {
       const admission = await prepareStoryboardContextEvidence(storage, label, booksDir, configPath,
         storyboardInputSources(promptsDir, configPath, booksDir, label), { intent, signal: c.req.raw.signal })
-      return c.json(admission.snapshot)
+      if (intent.kind !== "stage") return c.json(admission.snapshot)
+      const plan = projectWork(c, storage, label)(admission)
+      return c.json({ ...admission.snapshot, workProjection: plan, workCount: plan.workCount, workPageIds: plan.work.map(page => page.pageId) })
     } finally { storage.close() }
   })
 
@@ -557,7 +566,7 @@ export function createBookRoutes(
     if (body.storyboardSettingsDraft) {
       const settings = prospectiveSettings(label, body)
       return c.json(await saveStoryboardSettings(label, booksDir, promptsDir, configPath, settings.target,
-        settings.draft, body.storyboardSettingsConfirmation, c.req.raw.signal))
+        settings.draft, body.storyboardSettingsConfirmation, c.req.raw.signal, storage => projectWork(c, storage, label)))
     }
 
 

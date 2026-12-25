@@ -5,7 +5,7 @@ import { z } from "zod"
 import { Hono } from "hono"
 import { beforeEach, afterEach, expect, it, vi } from "vitest"
 import { createBookStorage, writeSectioningLifecycle, ownsBookWriter } from "@adt/storage"
-import { BookConfigSaveReceipt, StoryboardSettingsPreview, type StoryboardSettingsDraft, type StoryboardSettingsConfirmation } from "@adt/types"
+import { BookConfigSaveReceipt, StoryboardSettingsPreview, StoryboardProtectionSnapshot, type StoryboardSettingsDraft, type StoryboardSettingsConfirmation } from "@adt/types"
 import type { StructuredTextRequest } from "@adt/llm"
 import { createBookRoutes } from "./books.js"
 import { createStageRoutes } from "./stages.js"
@@ -114,7 +114,7 @@ it.each(["readback", "protection", "dependency", "cancel"])("acknowledges comple
   const r = await save(input, confirmation, controller.signal); expect(r.status, await r.clone().text()).toBe(200); expect(saved).toBe(true)
   const ack = BookConfigSaveReceipt.parse(await r.json())
   if (failure === "readback") expect(ack).toEqual({ savedState: "unavailable" })
-  else if (failure === "protection") expect(ack).toMatchObject({ storyboardProtectionUnavailable: true })
+  else if (failure === "protection" || failure === "cancel") { expect(ack).toMatchObject({ storyboardProtectionUnavailable: true }); expect(ack).not.toHaveProperty("storyboardContextTransition") }
   else { expect(ack).toHaveProperty("activeConfig"); expect(ack).toHaveProperty("storyboardContextTransition"); expect((ack as { storyboardContextTransition?: { status: string } }).storyboardContextTransition?.status).not.toBe("ready") }
   expect(JSON.stringify(ack)).not.toContain('"consent"'); expect(provider.pages).toEqual([])
 })
@@ -260,4 +260,76 @@ it("first generation saves the captured draft and queues ordinary missing output
     await vi.waitFor(() => expect(service.getStatus(first).active).toBeNull(), { timeout: 10000 }); expect(provider.pages).toEqual(["p1"])
     const actual = createBookStorage(first, root); try { expect(actual.getAllNodeVersions("web-rendering", "p1")).toHaveLength(1) } finally { actual.close() }
   } finally { service.cancelStageRun(first); await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(first).active?.status)) }
+})
+
+it("canonical current/prospective/postsave projection uses the same held inputs without credentials or authority refresh", async () => {
+  const input = draft(false), confirmation = await selected(input)
+  const first = BookConfigSaveReceipt.parse(await (await save(input, confirmation)).json())
+  if (!("storyboardContextTransition" in first) || first.storyboardContextTransition?.status !== "ready") throw new Error("Expected ready")
+  expect((await request("POST", "stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: first.storyboardContextTransition.consent })).status).toBe(200)
+  await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10000 })
+  const generated = history(), protectedHistory = history("p2"), calls = [...provider.pages]
+  const current = await preview({ config: { ...base }, prompts: [], templates: [] })
+  expect(current.plan.work).toEqual([]); expect(current.plan.manual.map(p => p.pageId)).toEqual(["p2"])
+  const read = fs.readFileSync, resourceReads: string[] = []
+  const spy = vi.spyOn(fs, "readFileSync").mockImplementation((...args) => {
+    const file = String(args[0]); if (file.startsWith(prompts + path.sep) || file.startsWith(path.join(root, "templates") + path.sep) || file.includes("runtime.css")) resourceReads.push(file)
+    return read(...args)
+  })
+  expect((await app.request(`/books/${label}/step-status`)).status).toBe(200)
+  expect(resourceReads).toEqual([]); spy.mockRestore()
+  const flagged = await app.request(`/books/${label}/step-status?storyboardProtection=true`)
+  expect(flagged.status).toBe(200)
+  expect(z.object({ storyboardProtection: StoryboardProtectionSnapshot }).parse(await flagged.json()).storyboardProtection).toMatchObject({ workCount: 0, workProjection: { work: [] } })
+  const prepared = await request("POST", "storyboard-protection", { intent: { kind: "stage" } })
+  expect(await prepared.json()).toMatchObject({ workCount: 0, workProjection: { work: [] } })
+  const plain = BookConfigSaveReceipt.parse(await (await save({ config: { ...base }, prompts: [], templates: [] })).json())
+  expect(plain).toMatchObject({ storyboardProtection: { workCount: 0, workProjection: { work: [] } } })
+  expect(plain).not.toHaveProperty("storyboardContextTransition")
+  expect((await preview({ config: { ...base, default_model: "ollama:other" }, prompts: [], templates: [] })).plan.work.map(p => p.pageId)).toEqual(["p1"])
+  // The installed Ollama capability ignores effort for this fixture model;
+  // changing an ineffective option must not manufacture work.
+  expect((await preview({ config: { ...base, default_reasoning_effort: "high" }, prompts: [], templates: [] })).plan.work).toEqual([])
+  const providerChanged = await app.request(`/books/${label}/step-status?storyboardProtection=true`, { headers: { "X-ADT-Provider-Ollama-Base-URL": "http://different.invalid" } })
+  expect(z.object({ storyboardProtection: StoryboardProtectionSnapshot }).parse(await providerChanged.json()).storyboardProtection.workProjection?.work.map((p: { pageId: string }) => p.pageId)).toEqual(["p1"])
+  const storage = store()
+  storage.putExtractedPage({ pageId: "p3", pageNumber: 3, text: "Words", positionedText: { drawItems: [], pageWidth: 10, pageHeight: 20, renderWidth: 10, renderHeight: 20 }, images: [], pageImage: { pageId: "p3", imageId: "p3_page", buffer: Buffer.from("pixels"), hash: "fixture", width: 10, height: 20, format: "png" } })
+  storage.putNodeData("page-sectioning", "p3", { reasoning: "source", sections: [{ sectionId: "p3_sec001", sectionType: "text_only", pageNumber: 3, isPruned: false, backgroundColor: "white", textColor: "black", nodes: [{ nodeId: "p3_text", role: "text", text: "Words", isPruned: false }] }] })
+  storage.close()
+  const mixed = await preview({ config: { ...base }, prompts: [], templates: [] })
+  expect(mixed.plan.work.map(p => p.pageId)).toEqual(["p3"])
+  expect(mixed.plan.manual.map(p => p.pageId)).toEqual(["p2"])
+  const changed = { ...input, prompts: [{ ...input.prompts[0], content: body(false).replace("Changed", "Different") }] }
+  const prospective = await preview(changed)
+  expect(prospective.plan.work.map(p => p.pageId)).toEqual(["p1", "p3"])
+  expect(prospective.beforeInputReceipt).toBe(mixed.beforeInputReceipt)
+  const ack = BookConfigSaveReceipt.parse(await (await save(changed)).json())
+  expect(ack).toMatchObject({ storyboardProtection: { workCount: 2 } })
+  expect(ack).not.toHaveProperty("storyboardContextTransition")
+  expect(history()).toEqual(generated); expect(history("p2")).toEqual(protectedHistory); expect(provider.pages).toEqual(calls)
+})
+
+it.each(["valid", "draft", "configuration", "digest", "kind", "replacement-page"] as const)("independent selected Settings %s binding refuses before all declared writes", async field => {
+  const input = { ...draft(false), templates: [{ name: "page", content: "New template" }] }
+  const confirmation = await selected(input)
+  if (field === "draft") confirmation.draftReceipt = "f".repeat(64)
+  if (field === "configuration") confirmation.configurationReceipt = "f".repeat(64)
+  if (field === "digest") confirmation.prospectiveEffectiveInputsDigest = "f".repeat(64)
+  if (field === "kind") confirmation.kind = "layout-switch"
+  if (field === "replacement-page") { confirmation.replacement!.pages = structuredClone(confirmation.replacement!.pages); confirmation.replacement!.pages[0].contentReceipt = "f".repeat(64) }
+  const prior = history(), sibling = history("p2")
+  const response = await save(input, confirmation)
+  if (field === "valid") {
+    expect(response.status, await response.clone().text()).toBe(200)
+    expect(await response.json()).toMatchObject({ storyboardContextTransition: { status: "ready" } })
+    expect(fs.existsSync(path.join(bookDir(), "prompts", ".versions", "web_generation_html", ".current"))).toBe(true)
+    expect(fs.readFileSync(path.join(bookDir(), "templates", "page.liquid"), "utf8")).toBe("New template")
+    expect(fs.existsSync(path.join(bookDir(), "config.yaml"))).toBe(true)
+  } else {
+  expect(response.status, await response.clone().text()).toBe(409)
+  expect(fs.existsSync(path.join(bookDir(), "prompts"))).toBe(false)
+  expect(fs.existsSync(path.join(bookDir(), "templates"))).toBe(false)
+  expect(fs.existsSync(path.join(bookDir(), "config.yaml"))).toBe(false)
+  }
+  expect(history()).toEqual(prior); expect(history("p2")).toEqual(sibling); expect(provider.pages).toEqual([])
 })

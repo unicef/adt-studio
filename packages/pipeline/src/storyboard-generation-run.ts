@@ -384,6 +384,6 @@ export function readStoryboardGenerationPlan(options: {
     // dialog's counts and checkbox deltas are the work a run would do.
     const workProjection = projectStoryboardWork(snapshot, eligibleAi)
     const plan = options.consent ? planStoryboardWork(snapshot, options.consent, eligibleAi) : workProjection
-    return { snapshot: { ...snapshot, workCount: plan.workCount, workPageIds: plan.work.map(page => page.pageId), workProjection }, plan, observation }
+    return { snapshot: { ...snapshot, workCount: plan.workCount, workPageIds: plan.work.map(page => page.pageId), workProjection }, plan, workProjection, observation }
   } finally { generation.discard() }
 }

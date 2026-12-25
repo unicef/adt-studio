@@ -687,3 +687,7 @@ export { readStoryboardSettingsInputs, readStoryboardSettingsPreview, assertStor
 export { prepareStoryboardSettingsContextPreview, prepareStoryboardSettingsContextTransition, validateStoryboardSettingsContextTransition, finishStoryboardSettingsContextTransition } from "./storyboard-settings-context.js"
 export { prepareAndAdmitStoryboardGeneration } from "./storyboard-generation-policy.js"
 export { renderOrdinaryStoryboardPage } from "./storyboard-reuse.js"
+
+export { observeStoryboardProtection } from "./storyboard-admission.js"
+export { readStoryboardGenerationPlan } from "./storyboard-generation-run.js"
+export { storyboardReviewsScreenshots } from "./storyboard-render-dependencies.js"
