@@ -1,5 +1,6 @@
+import { Button } from "@/components/ui/button"
 import { useNavigate } from "@tanstack/react-router"
-import { useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { StageName } from "@adt/types"
 import { useFloatingSave } from "@/components/pipeline/components/floating-save"
 import { useSettingsRemount } from "./use-settings-remount"
@@ -7,6 +8,7 @@ import { useRegisterDirtyTabs } from "./use-settings-dirty-tabs"
 import { useBookRun } from "./use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "./use-api-key"
 import { useLingui } from "@lingui/react/macro"
+import { storyboardChoiceGroups } from "@/components/pipeline/components/storyboard-run-choices"
 import { useStageRunConfirmation } from "@/components/pipeline/components/use-stage-run-confirmation"
 
 export function useStageSettingsBar({
@@ -19,6 +21,7 @@ export function useStageSettingsBar({
   showSaveOnly = false,
   disabledReason,
   rerun,
+  storyboardSettings,
 }: {
   stage: StageName
   bookLabel: string
@@ -28,6 +31,16 @@ export function useStageSettingsBar({
   save: () => Promise<void>
   showSaveOnly?: boolean
   disabledReason?: string
+  storyboardSettings?: {
+    draftKey: string
+    changesLayout: boolean
+    requiresProvider: boolean
+    draft: import("@adt/types").StoryboardSettingsDraft
+    isCurrent: (draft: import("@adt/types").StoryboardSettingsDraft) => boolean
+    preview: (draft: import("@adt/types").StoryboardSettingsDraft, confirmation?: import("@adt/types").StoryboardSettingsConfirmation, signal?: AbortSignal) => Promise<import("@adt/types").StoryboardSettingsPreview>
+    save: (draft: import("@adt/types").StoryboardSettingsDraft, confirmation?: import("@adt/types").StoryboardSettingsConfirmation) => Promise<import("@adt/types").BookConfigSaveReceipt>
+    acknowledge: (draft: import("@adt/types").StoryboardSettingsDraft) => void
+  }
   /**
    * The stage starts its own run after the settings are saved, in place of the
    * plain stage run (Extract on a book that already has an extraction).
@@ -40,6 +53,7 @@ export function useStageSettingsBar({
    * It has already told the user why when it answers false.
    * `label` names the save-and-run button after what the run does.
    */
+
   rerun?: { start: (options: { follow: boolean; save?: () => Promise<void> }) => void; admit?: () => Promise<boolean>; disabledReason?: string; manual?: boolean; label?: string }
 }) {
   const { t } = useLingui()
@@ -53,10 +67,92 @@ export function useStageSettingsBar({
   const protectedStage = stage === "toc" || stage === "sectioning"
   const confirmation = useStageRunConfirmation({
     bookLabel, stage,
-    available: hasStructuredTextProvider && !isRunning && !disabledReason,
+    available: (hasStructuredTextProvider || storyboardSettings?.requiresProvider === false) && !isRunning && !disabledReason,
     colorClass: "bg-amber-600 hover:bg-amber-700",
   })
-  const saveAndRun = async (leave: boolean) => {
+  const settingsRef = useRef(storyboardSettings)
+  settingsRef.current = storyboardSettings
+  const [prepareAttempt, setPrepareAttempt] = useState(0)
+  const planKey = storyboardSettings ? `${bookLabel}:${storyboardSettings.draftKey}:${prepareAttempt}` : ""
+  const [prepared, setPrepared] = useState<{ key: string; preview?: import("@adt/types").StoryboardSettingsPreview; error?: string } | null>(null)
+  const preparing = useRef<{ key: string; promise: Promise<import("@adt/types").StoryboardSettingsPreview> } | null>(null)
+  useEffect(() => {
+    if (!storyboardSettings || !dirty) return
+    let active = true
+    const captured = structuredClone(storyboardSettings.draft)
+    const controller = new AbortController()
+    const promise = storyboardSettings.preview(captured, undefined, controller.signal)
+    preparing.current = { key: planKey, promise }
+    void promise.then(preview => { if (active) setPrepared({ key: planKey, preview }) }, cause => {
+      if (active) setPrepared({ key: planKey, error: cause instanceof Error ? cause.message : t`Saved content could not be verified. Try again.` })
+    })
+    return () => { active = false; controller.abort() }
+    // The key names the complete draft/session intent; callbacks change on render.
+  }, [planKey, dirty])
+  const known = prepared?.key === planKey ? prepared : undefined
+  const needsDialog = (preview: import("@adt/types").StoryboardSettingsPreview) => {
+    const groups = storyboardChoiceGroups(preview.protection)
+    return preview.protection.layoutSwitch || !!(groups.manual.length || groups.unknown.length)
+  }
+  const unsafeLayout = !!(known?.preview?.protection.layoutSwitch && storyboardSettings?.changesLayout)
+  const meaningReason = storyboardSettings && dirty ? !known ? t`Loading saved content…` : known.error ?? (unsafeLayout ? t`To change this book’s layout, use Save & Re-run.` : undefined) : undefined
+  const plainSave = async () => {
+    if (!storyboardSettings) return saveRef.current()
+    const captured = structuredClone(storyboardSettings.draft)
+    if (!known?.preview || meaningReason) throw new Error(meaningReason ?? t`Saved content could not be verified. Try again.`)
+    let unsafe = false
+    try {
+      const fresh = await storyboardSettings.preview(captured)
+      if (!storyboardSettings.isCurrent(captured)) throw new Error(t`Saved content could not be verified. Try again.`)
+      if (fresh.protection.layoutSwitch && storyboardSettings.changesLayout) {
+        unsafe = true
+        setPrepared({ key: planKey, preview: fresh })
+        throw new Error(t`To change this book’s layout, use Save & Re-run.`)
+      }
+      await storyboardSettings.save(captured)
+      storyboardSettings.acknowledge(captured)
+    } catch (cause) {
+      if (storyboardSettings.isCurrent(captured) && !unsafe) {
+        setPrepared({ key: planKey, error: cause instanceof Error ? cause.message : t`Saved content could not be verified. Try again.` })
+      }
+      throw cause
+    }
+  }
+  const saveAndRun = async (leave: boolean, fromLeaveGuard = false) => {
+    if (storyboardSettings) {
+      const captured = structuredClone(storyboardSettings.draft)
+      let acknowledged = false
+      try {
+        const initialPreview = known?.preview ?? (preparing.current?.key === planKey ? await preparing.current.promise : undefined)
+        if (!initialPreview || !storyboardSettings.isCurrent(captured)) return false
+        return await confirmation.requestRun((options, stillCurrent) => {
+          if (!stillCurrent()) return false
+          queueRun({ fromStage: stage, toStage: stage, apiKey, ...options })
+          if (leave) navigate({ to: "/books/$label/$step", params: { label: bookLabel, step: stage }, ignoreBlocker: true })
+          return true
+        }, undefined, {
+          draft: captured, initialPreview, confirmAllowed: !fromLeaveGuard,
+          isCurrent: () => settingsRef.current !== undefined && storyboardSettings.isCurrent(captured),
+          preview: storyboardSettings.preview,
+          save: async (draft, ticket) => {
+            try {
+              const receipt = await storyboardSettings.save(draft, ticket)
+              acknowledged = true
+              return receipt
+            } catch (cause) {
+              if (storyboardSettings.isCurrent(captured)) setPrepared({ key: planKey, error: cause instanceof Error ? cause.message : t`Saved content could not be verified. Try again.` })
+              throw cause
+            }
+          },
+        })
+      } catch {
+        // The request-owned observation already exposes its failure. No write
+        // or queued run can follow an unavailable prepared meaning.
+        return false
+      } finally {
+        if (acknowledged) storyboardSettings.acknowledge(captured)
+      }
+    }
     // A run with its own confirmation saves the settings when it is confirmed:
     // cancelling it must leave the saved settings as they were.
     if (rerun?.manual) { rerun.start({ follow: leave, save: () => saveRef.current() }); return true }
@@ -78,29 +174,45 @@ export function useStageSettingsBar({
     return confirmation.requestRun(apply, () => saveRef.current())
   }
 
-  const rerunOnLeave = rerun?.manual || rerun?.disabledReason ? false : undefined
+  const rerunOnLeave = storyboardSettings
+    ? known?.preview ? !needsDialog(known.preview) : false
+    : rerun?.manual || rerun?.disabledReason ? false : undefined
 
   useRegisterDirtyTabs(`settings:${stage}`, stage, dirtyTabs)
 
   useFloatingSave({
     id: `settings:${stage}`,
     dirty,
-    saving: saving || (protectedStage && confirmation.busy),
-    onSave: showSaveOnly ? save : undefined,
+    saving: saving || ((protectedStage || !!storyboardSettings) && confirmation.busy),
+    onSave: storyboardSettings ? plainSave : showSaveOnly ? save : undefined,
     onSaveAndRerun: async () => {
       await saveAndRun(true)
     },
     onSaveStay: async () => {
       // A run that cannot start from here must not be queued just to be refused.
+      if (storyboardSettings) {
+        if (!known?.preview || meaningReason) throw new Error(meaningReason ?? t`Saved content could not be verified. Try again.`)
+        // The leave action was prepared outside this guard. Never open the
+        // replacement dialog over it or silently change Save into Save & Run.
+        const fresh = await storyboardSettings.preview(structuredClone(storyboardSettings.draft))
+        if (needsDialog(fresh) !== needsDialog(known.preview) || fresh.protection.layoutSwitch !== known.preview.protection.layoutSwitch) {
+          setPrepared({ key: planKey, preview: fresh })
+          throw new Error(t`Saved content could not be verified. Try again.`)
+        }
+        if (rerunOnLeave === false) return plainSave()
+        if (!await saveAndRun(false, true)) throw new Error("Run not confirmed")
+        return
+      }
       if (rerunOnLeave === false) return save()
       if (!await saveAndRun(false)) throw new Error("Run not confirmed")
     },
     rerunOnLeave,
     rerunLabel: rerun?.label,
     onDiscard: remount,
-    saveDisabledReason: disabledReason,
+    saveDisabledReason: disabledReason ?? meaningReason,
+    leaveActionKey: storyboardSettings ? `${planKey}:${known ? known.error ?? JSON.stringify(known.preview) : "pending"}` : undefined,
     rerunDisabledReason:
-      disabledReason ?? rerun?.disabledReason ?? (hasStructuredTextProvider ? protectedStage ? confirmation.disabledReason : undefined : t`Add an API key to re-run`),
+      disabledReason ?? rerun?.disabledReason ?? (storyboardSettings && dirty ? !known ? t`Loading saved content…` : known.error : undefined) ?? ((hasStructuredTextProvider || storyboardSettings?.requiresProvider === false) ? (protectedStage || storyboardSettings) ? confirmation.disabledReason : undefined : t`Add an API key to re-run`),
   })
-  return { content: <>{confirmation.notice}{confirmation.dialog}</>, busy: saving || confirmation.busy }
+  return { content: <>{meaningReason && <p role="status" className="text-sm text-muted-foreground">{meaningReason}</p>}{known?.error && <Button variant="outline" size="sm" onClick={() => setPrepareAttempt(attempt => attempt + 1)}>{t`Retry`}</Button>}{confirmation.notice}{confirmation.dialog}</>, busy: saving || confirmation.busy }
 }

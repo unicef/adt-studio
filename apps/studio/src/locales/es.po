@@ -15220,6 +15220,9 @@ msgstr "Títulos tomados textualmente de los encabezados de sección escritos."
 msgid "To"
 msgstr "Hasta"
 
+msgid "To change this book’s layout, use Save & Re-run."
+msgstr "Para cambiar el diseño de este libro, usa «Guardar y re-ejecutar»."
+
 msgid "To fix"
 msgstr "Por corregir"
 
