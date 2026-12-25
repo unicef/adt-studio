@@ -223,3 +223,26 @@ it.each(["exportAdt", "exportScorm"] as const)("maps safe diagnostic details on 
     vi.unstubAllGlobals(); vi.resetModules()
   }
 })
+
+describe("prospective Storyboard Settings transport", () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it("uses the exact aggregate draft/config and separate confirmation receipts on POST and PUT", async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ config: {}, activeConfig: { merged: {}, hasBookOverride: true } }) })
+    vi.stubGlobal("fetch", fetch)
+    const draft = { config: { styleguide: "new" }, prompts: [{ name: "web_generation_html", modelId: null, content: "new" }], templates: [] }
+    const confirmation = { kind: "stage" as const, beforeInputReceipt: "1".repeat(64), configurationReceipt: "2".repeat(64), draftReceipt: "3".repeat(64), prospectiveEffectiveInputsDigest: "4".repeat(64), pages: [] }
+    await api.previewStoryboardSettingsDraft("book", draft, confirmation)
+    expect(fetch.mock.calls[0][0]).toBe("/api/books/book/storyboard-protection")
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ config: draft.config, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation })
+    await api.updateBookConfigWithReceipt("book", draft.config, draft, confirmation)
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ config: draft.config, includeEffectiveConfig: true, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation })
+  })
+  it("keeps ordinary Save and current-stage preparation payloads unchanged", async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+    vi.stubGlobal("fetch", fetch)
+    await api.updateBookConfigWithReceipt("book", { styleguide: "saved" })
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ config: { styleguide: "saved" }, includeEffectiveConfig: true })
+    await api.prepareStoryboardContext("book", { kind: "stage" })
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ intent: { kind: "stage" } })
+  })
+})

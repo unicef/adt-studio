@@ -19,6 +19,7 @@ export function useStageSettingsBar({
   showSaveOnly = false,
   disabledReason,
   rerun,
+  storyboardSettings,
 }: {
   stage: StageName
   bookLabel: string
@@ -28,6 +29,14 @@ export function useStageSettingsBar({
   save: () => Promise<void>
   showSaveOnly?: boolean
   disabledReason?: string
+  storyboardSettings?: {
+    requiresProvider: boolean
+    draft: import("@adt/types").StoryboardSettingsDraft
+    isCurrent: (draft: import("@adt/types").StoryboardSettingsDraft) => boolean
+    preview: (draft: import("@adt/types").StoryboardSettingsDraft, confirmation?: import("@adt/types").StoryboardSettingsConfirmation) => Promise<import("@adt/types").StoryboardSettingsPreview>
+    save: (draft: import("@adt/types").StoryboardSettingsDraft, confirmation: import("@adt/types").StoryboardSettingsConfirmation) => Promise<import("@adt/types").BookConfigSaveReceipt>
+    acknowledge: (draft: import("@adt/types").StoryboardSettingsDraft) => void
+  }
   /**
    * The stage starts its own run after the settings are saved, in place of the
    * plain stage run (Extract on a book that already has an extraction).
@@ -40,6 +49,7 @@ export function useStageSettingsBar({
    * It has already told the user why when it answers false.
    * `label` names the save-and-run button after what the run does.
    */
+
   rerun?: { start: (options: { follow: boolean; save?: () => Promise<void> }) => void; admit?: () => Promise<boolean>; disabledReason?: string; manual?: boolean; label?: string }
 }) {
   const { t } = useLingui()
@@ -53,10 +63,35 @@ export function useStageSettingsBar({
   const protectedStage = stage === "toc" || stage === "sectioning"
   const confirmation = useStageRunConfirmation({
     bookLabel, stage,
-    available: hasStructuredTextProvider && !isRunning && !disabledReason,
+    available: (hasStructuredTextProvider || storyboardSettings?.requiresProvider === false) && !isRunning && !disabledReason,
     colorClass: "bg-amber-600 hover:bg-amber-700",
   })
+  const settingsRef = useRef(storyboardSettings)
+  settingsRef.current = storyboardSettings
   const saveAndRun = async (leave: boolean) => {
+    if (storyboardSettings) {
+      const captured = structuredClone(storyboardSettings.draft)
+      let acknowledged = false
+      try {
+        return await confirmation.requestRun((options, stillCurrent) => {
+          if (!stillCurrent()) return false
+          queueRun({ fromStage: stage, toStage: stage, apiKey, ...options })
+          if (leave) navigate({ to: "/books/$label/$step", params: { label: bookLabel, step: stage }, ignoreBlocker: true })
+          return true
+        }, undefined, {
+          draft: captured,
+          isCurrent: () => settingsRef.current !== undefined && storyboardSettings.isCurrent(captured),
+          preview: storyboardSettings.preview,
+          save: async (draft, ticket) => {
+            const receipt = await storyboardSettings.save(draft, ticket)
+            acknowledged = true
+            return receipt
+          },
+        })
+      } finally {
+        if (acknowledged) storyboardSettings.acknowledge(captured)
+      }
+    }
     // A run with its own confirmation saves the settings when it is confirmed:
     // cancelling it must leave the saved settings as they were.
     if (rerun?.manual) { rerun.start({ follow: leave, save: () => saveRef.current() }); return true }
@@ -85,7 +120,7 @@ export function useStageSettingsBar({
   useFloatingSave({
     id: `settings:${stage}`,
     dirty,
-    saving: saving || (protectedStage && confirmation.busy),
+    saving: saving || ((protectedStage || !!storyboardSettings) && confirmation.busy),
     onSave: showSaveOnly ? save : undefined,
     onSaveAndRerun: async () => {
       await saveAndRun(true)
@@ -100,7 +135,7 @@ export function useStageSettingsBar({
     onDiscard: remount,
     saveDisabledReason: disabledReason,
     rerunDisabledReason:
-      disabledReason ?? rerun?.disabledReason ?? (hasStructuredTextProvider ? protectedStage ? confirmation.disabledReason : undefined : t`Add an API key to re-run`),
+      disabledReason ?? rerun?.disabledReason ?? ((hasStructuredTextProvider || storyboardSettings?.requiresProvider === false) ? (protectedStage || storyboardSettings) ? confirmation.disabledReason : undefined : t`Add an API key to re-run`),
   })
   return { content: <>{confirmation.notice}{confirmation.dialog}</>, busy: saving || confirmation.busy }
 }

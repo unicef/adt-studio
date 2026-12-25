@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef, useLayoutEffect } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Eye, Wand2, Loader2, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -27,7 +27,8 @@ import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-ke
 import { useStyleguides, useStyleguidePreview, useTemplates, useGenerateStyleguide } from "@/hooks/use-presets"
 import { usePages, usePageImage } from "@/hooks/use-pages"
 import { api } from "@/api/client"
-import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import type { StoryboardSettingsDraft, StoryboardSettingsConfirmation, BookConfigSaveReceipt } from "@adt/types"
+import { PromptViewer, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { TemplateViewer } from "@/components/pipeline/components/TemplateViewer"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
@@ -38,6 +39,7 @@ import { i18n } from "@lingui/core"
 import {
   listDefaultRenderStrategies,
   normalizeDefaultRenderStrategy,
+  isFixedLayoutConfig,
 } from "@/lib/render-strategy"
 import { getSectionTypeLabel } from "@/lib/section-constants"
 import { FontSettings } from "./FontSettings"
@@ -139,11 +141,15 @@ function PageThumb({
   )
 }
 
-export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
+export function StoryboardSettings(props: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
+  return <StoryboardSettingsSession key={props.bookLabel} {...props} />
+}
+
+function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t } = useLingui()
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
-  const updateConfig = useUpdateBookConfig()
+  const updateConfig = useUpdateBookConfig({ withReceipt: true })
   const queryClient = useQueryClient()
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
@@ -272,7 +278,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
 
   // Load render strategy, styleguide, and rendering config from active (merged) config
   useEffect(() => {
-    if (!activeConfigData) return
+    if (!activeConfigData || Object.keys(dirty).length || renderingPromptDraft || renderingTemplateDraft !== null || templateTabDraft !== null || activityPromptDraft || activityAnswerDraft || imageGenPromptDraft || imageEditPromptDraft) return
     const merged = activeConfigData.merged as Record<string, unknown>
     const strategies = (
       merged.render_strategies && typeof merged.render_strategies === "object"
@@ -388,29 +394,31 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     return overrides
   }
 
-  const save = async () => {
-    // Save any edited prompts/templates first
-    const contentSaves: Promise<unknown>[] = []
-    if (renderingPromptDraft != null) {
-      contentSaves.push(savePromptDraft(queryClient, renderingPromptName, bookLabel, renderingPromptDraft))
-    }
-    if (renderingTemplateDraft != null) contentSaves.push(api.updateTemplate(renderingTemplateName, renderingTemplateDraft, bookLabel))
-    if (templateTabDraft != null && templateTabName) contentSaves.push(api.updateTemplate(templateTabName, templateTabDraft, bookLabel))
-    if (activityPromptDraft != null && selectedActivity?.prompt) {
-      contentSaves.push(savePromptDraft(queryClient, selectedActivity.prompt, bookLabel, activityPromptDraft))
-    }
-    if (activityAnswerDraft != null && selectedActivity?.answer_prompt) {
-      contentSaves.push(savePromptDraft(queryClient, selectedActivity.answer_prompt, bookLabel, activityAnswerDraft))
-    }
-    if (imageGenPromptDraft != null) {
-      contentSaves.push(savePromptDraft(queryClient, "ai_image_generation", bookLabel, imageGenPromptDraft))
-    }
-    if (imageEditPromptDraft != null) {
-      contentSaves.push(savePromptDraft(queryClient, "ai_image_edit", bookLabel, imageEditPromptDraft))
-    }
-    if (contentSaves.length > 0) await Promise.all(contentSaves)
-
-    await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
+  const draft: StoryboardSettingsDraft = {
+    config: buildOverrides(),
+    prompts: [
+      ...(renderingPromptDraft ? [{ name: renderingPromptName, ...renderingPromptDraft }] : []),
+      ...(activityPromptDraft && selectedActivity?.prompt ? [{ name: selectedActivity.prompt, ...activityPromptDraft }] : []),
+      ...(activityAnswerDraft && selectedActivity?.answer_prompt ? [{ name: selectedActivity.answer_prompt, ...activityAnswerDraft }] : []),
+      ...(imageGenPromptDraft ? [{ name: "ai_image_generation", ...imageGenPromptDraft }] : []),
+      ...(imageEditPromptDraft ? [{ name: "ai_image_edit", ...imageEditPromptDraft }] : []),
+    ],
+    templates: [
+      ...(renderingTemplateDraft !== null ? [{ name: renderingTemplateName, content: renderingTemplateDraft }] : []),
+      ...(templateTabDraft !== null ? [{ name: templateTabName, content: templateTabDraft }] : []),
+    ],
+  }
+  const liveDraft = useRef(draft)
+  const ownership = useRef({ signature: JSON.stringify(draft), revision: 0 })
+  const signature = JSON.stringify(draft)
+  if (ownership.current.signature !== signature) ownership.current = { signature, revision: ownership.current.revision + 1 }
+  const revision = ownership.current.revision
+  liveDraft.current = draft
+  const alive = useRef(true)
+  useLayoutEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  const isCapturedCurrent = (captured: StoryboardSettingsDraft) => alive.current && revision === ownership.current.revision && JSON.stringify(liveDraft.current) === JSON.stringify(captured)
+  const acknowledge = (captured: StoryboardSettingsDraft) => {
+    if (!isCapturedCurrent(captured)) return
     setDirty({})
     setRenderingPromptDraft(null)
     setRenderingTemplateDraft(null)
@@ -421,6 +429,31 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     setImageEditPromptDraft(null)
     resetMarkedTabs()
   }
+  const saveCaptured = async (captured: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation): Promise<BookConfigSaveReceipt> => {
+    if (!isCapturedCurrent(captured)) throw new Error(t`Saved content could not be verified. Try again.`)
+    try {
+      const receipt = await updateConfig.mutateAsync({ label: bookLabel, config: captured.config, storyboardSettingsDraft: captured, storyboardSettingsConfirmation: confirmation })
+      // withReceipt is selected above; ordinary config responses never authorize
+      // a prospective Settings follow-up.
+      if (!("activeConfig" in receipt) && !("savedState" in receipt)) throw new Error(t`Saved content could not be verified. Try again.`)
+      return receipt
+    } finally {
+      // Content writes may partially complete before config fails. Invalidate
+      // only submitted destinations; never seed invented writer responses.
+      await Promise.all([
+        ...captured.prompts.flatMap(prompt => [
+          queryClient.invalidateQueries({ queryKey: ["prompts", prompt.name, bookLabel, prompt.modelId] }),
+          queryClient.invalidateQueries({ queryKey: ["prompt-versions", prompt.name, prompt.modelId, bookLabel] }),
+        ]),
+        ...captured.templates.map(template => queryClient.invalidateQueries({ queryKey: ["templates", template.name, bookLabel] })),
+      ])
+    }
+  }
+  const save = async () => {
+    const captured = structuredClone(liveDraft.current)
+    await saveCaptured(captured)
+    acknowledge(captured)
+  }
 
   const dirtyTabs = [
     ...markedTabs,
@@ -430,7 +463,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     ...(imageGenPromptDraft != null || imageEditPromptDraft != null ? ["image-generation"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
 
-  useStageSettingsBar({
+  const settingsBar = useStageSettingsBar({
     stage: "storyboard",
     bookLabel,
     dirty: dirtyTabs.length > 0,
@@ -438,10 +471,16 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     saving: updateConfig.isPending,
     save,
     showSaveOnly: PROMPT_TABS.includes(tab),
+    storyboardSettings: {
+      requiresProvider: !isFixedLayoutConfig({ ...merged, ...draft.config }),
+      draft, isCurrent: isCapturedCurrent, save: saveCaptured, acknowledge,
+      preview: (captured, confirmation) => api.previewStoryboardSettingsDraft(bookLabel, captured, confirmation),
+    },
   })
 
   return (
     <div className={tab === "rendering-prompt" || tab === "rendering-template" || tab === "activity-prompts" || tab === "image-generation" || tab === "visual-review-prompt" ? "h-full" : "p-4 space-y-6"}>
+      {settingsBar.content}
       {tab === "general" && (
         <div>
           <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
@@ -696,6 +735,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
                 bookLabel={bookLabel}
                 title={titleCase(templateTabName)}
                 description={t`Edit the Liquid/HTML template below. Changes are saved when you click Save.`}
+                contentDraft={templateTabDraft}
                 onContentChange={setTemplateTabDraft}
               />
             </div>
