@@ -7,6 +7,7 @@ import { Hono } from "hono"
 import { createBookStorage, openBookDb, writeSectioningLifecycle, type Storage } from "@adt/storage"
 import { PIPELINE, PageSectioningOutput, ResumePagesIdleResponse, StoryboardGenerationEvidence, type StoryboardConsent, type StoryboardProtectionSnapshot } from "@adt/types"
 import { createStageRoutes } from "./stages.js"
+import { createProviderRoutes } from "./providers.js"
 import { createStageRunner } from "../services/stage-runner.js"
 import { createStageService } from "../services/stage-service.js"
 import { createBookEventBus } from "../services/book-event-bus.js"
@@ -37,6 +38,8 @@ vi.mock("@adt/pipeline", async original => {
     },
   }
 })
+// CLIENT-BRIDGE only: the reviewed test-only Lingui macro initialization of the settings client bridge.
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ id: strings.reduce((out, text, i) => out + text + (values[i] ?? ""), "") }) }))
 
 const label = "book"
 let root: string, promptsDir: string, configPath: string, server: Server, baseUrl: string
@@ -634,5 +637,264 @@ it("WIRE-13: the prerequisite Sectioning-only run is the existing book-level mis
   expect(targets).toEqual(["p5_sec001"])
   expect([versions("p5"), versions("p6")]).toEqual([2, 1])
   expect(p6Rows()).toEqual(before.rows)
+  expect(skips()).toEqual(["p6"])
+})
+
+// CLIENT-BRIDGE: the actual Studio api client (shared Zod request/reply schemas,
+// ApiError mapping, manifest-derived credential headers) sends through a fetch
+// shim to the SAME Hono app mounted at the client's /api prefix, beside the
+// actual provider routes. Every other request (the synthetic provider's loopback
+// HTTP) goes to the original fetch, so the real HTTP provider, service, runner
+// and SQLite execute. The only credential is the fake loopback base URL.
+type BridgeRequest = { path: string; method: string; body: unknown; headers: Record<string, string>; status: number; response: string }
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+async function bridgeClient() {
+  const bridge = new Hono().onError(errorHandler).route("/api", app).route("/api", createProviderRoutes(configPath))
+  // Manifest storage keys and header names come from the mounted /providers route, read directly
+  // so the client's manifest cache stays cold.
+  const manifests = (await (await bridge.request("/api/providers")).json() as { providers: Array<{ manifest: { id: string; credentialFields: Array<{ key: string; header: string; storageKey: string }> } }> }).providers
+  const field = manifests.find(provider => provider.manifest.id === "custom")!.manifest.credentialFields.find(candidate => candidate.key === "baseUrl")!
+  const credentialHeaders = manifests.flatMap(provider => provider.manifest.credentialFields.map(candidate => candidate.header.toLowerCase()))
+  const stored = new Map([[field.storageKey, baseUrl]])
+  vi.stubEnv("CUSTOM_OPENAI_BASE_URL", ""); vi.stubEnv("CUSTOM_OPENAI_API_KEY", "")
+  vi.stubGlobal("window", { localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key) } })
+  const sent: BridgeRequest[] = [], originalFetch = globalThis.fetch
+  vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://localhost")
+    if (url.hostname !== "localhost" || !url.pathname.startsWith("/api/")) return originalFetch(input, init)
+    const response = await bridge.request(`${url.pathname}${url.search}`, init)
+    sent.push({ path: url.pathname, method: init?.method ?? "GET", body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      headers: Object.fromEntries(new Headers(init?.headers).entries()), status: response.status, response: await response.clone().text() })
+    return response
+  })
+  vi.resetModules()
+  const { api: client, ApiError } = await import("../../../studio/src/api/client.js")
+  const refusal = (promise: Promise<unknown>) => promise.then(() => { throw new Error("Expected an ApiError refusal") }, (error: unknown) => {
+    if (!(error instanceof ApiError)) throw error
+    return error
+  })
+  return { client, ApiError, refusal, sent, credentialHeader: field.header.toLowerCase(), credentialHeaders }
+}
+const bridgeDb = (sql: string, ...params: string[]) => { const db = openBookDb(path.join(root, label, `${label}.db`)); try { return db.all(sql, params) } finally { db.close() } }
+const bridgeCache = () => { const dir = path.join(root, label, ".cache"); return Object.fromEntries((fs.existsSync(dir) ? fs.readdirSync(dir) : []).sort().map(name => [name, fs.readFileSync(path.join(dir, name), "utf8")])) }
+/** node_data (with data) and node_current outside the excluded nodes, the llm_log evidence and cache bytes. */
+const bridgeState = (...excluded: string[]) => {
+  const outside = excluded.length ? `WHERE node NOT IN (${excluded.map(() => "?").join(", ")})` : ""
+  return { rows: bridgeDb(`SELECT node, item_id, version, data FROM node_data ${outside} ORDER BY node, item_id, version`, ...excluded),
+    current: bridgeDb(`SELECT node, item_id, version FROM node_current ${outside} ORDER BY node, item_id`, ...excluded),
+    log: bridgeDb("SELECT id, step, item_id, success, data FROM llm_log ORDER BY id") as Array<{ step: string; item_id: string }>, cache: bridgeCache() }
+}
+
+it("CLIENT-BRIDGE-1: actual client plain Resume keeps the original admission without credential discovery; actual client retry:true while active is the typed 409; only publication clears the selected saved skip", async () => {
+  // p1: an unrequested saved skip. p3: the selected page, also saved as skipped.
+  setSkips(["p1", "p3"])
+  const { client, refusal, sent, credentialHeader, credentialHeaders } = await bridgeClient()
+  const release = await holdActiveRun("p2", "p3")
+  try {
+    expect((await post("stages/skip-pages", { pageIds: ["p3"] })).status).toBe(200)
+    expect(decisions.isPageSkipped(label, "p3")).toBe(true)
+    const observed = hooks.observed, prepared = hooks.prepared
+    // Plain client Resume: exact {ok:true}, one request, no manifest discovery, no credential header.
+    const resumed = await client.resumePages(label, ["p3"])
+    expect(resumed).toEqual({ ok: true })
+    expect(sent.map(request => [request.method, request.path, request.body, request.status])).toEqual([["POST", `/api/books/${label}/stages/resume-pages`, { pageIds: ["p3"] }, 200]])
+    expect(Object.keys(sent[0].headers).filter(header => credentialHeaders.includes(header))).toEqual([])
+    expect(decisions.isPageSkipped(label, "p3")).toBe(false)
+    expect([hooks.observed, hooks.prepared]).toEqual([observed, prepared])
+    expect(service.getStatus(label).queue).toEqual([])
+    // Retry while active: the client's own provider identity is sent, the server refuses with 409, no capture/queue.
+    const refused = await refusal(client.resumePages(label, ["p3"], { retry: true }))
+    expect(refused.status).toBe(409)
+    expect(sent.slice(1).map(request => [request.method, request.path, request.status])).toEqual([["GET", "/api/providers", 200], ["POST", `/api/books/${label}/stages/resume-pages`, 409]])
+    expect(sent[2].body).toEqual({ pageIds: ["p3"], retry: true })
+    expect(sent[2].headers[credentialHeader]).toBe(baseUrl)
+    expect(sent[2].response).toContain("current run ends")
+    expect([hooks.observed, hooks.prepared]).toEqual([observed, prepared])
+    expect(service.getStatus(label).queue).toEqual([])
+    // Saved skips are untouched while the original run is still in its provider call.
+    expect(skips()).toEqual(["p1", "p3"])
+  } finally { await release() }
+  // The original run rendered the resumed page; its publication cleared only p3.
+  expect(errors).toEqual([])
+  expect(targets).toEqual(["p2_sec001", "p3_sec001"])
+  expect(skips()).toEqual(["p1"])
+  expect(sent.filter(request => request.path.endsWith("/stages/run"))).toEqual([])
+})
+
+it("CLIENT-BRIDGE-2: actual client current-only Retry plan is read-only with 0 work; the actual client queue acknowledges only the selected skip; protected Keep plans an empty restored scope and writes nothing", async () => {
+  changeInput("p2"); setSkips(["p1", "p2"])
+  const { client, sent, credentialHeader } = await bridgeClient()
+  const before = bridgeState()
+  const result = ResumePagesIdleResponse.parse(await client.resumePages(label, ["p1"], { retry: true }))
+  expect(result.restored).toEqual(["p1"])
+  expect([result.fromStage, result.toStage]).toEqual(["storyboard", "storyboard"])
+  expect(ids(result.storyboardProtection.pages)).toEqual(["p1"])
+  expect([result.storyboardProtection.workCount, result.storyboardProtection.workPageIds, result.storyboardProtection.workProjection.work]).toEqual([0, [], []])
+  // Plan data only: no row, pointer, evidence, cache or skip change and no provider call before stages/run.
+  expect(bridgeState()).toEqual(before)
+  expect(calls).toEqual([])
+  expect(skips()).toEqual(["p1", "p2"])
+  const options = { fromStage: result.fromStage, toStage: result.toStage, restorePageIds: result.restored, pageErrorPolicy: "stop" as const }
+  const queued = await client.runStages(label, "", options)
+  expect(queued).toMatchObject({ fromStage: "storyboard", toStage: "storyboard" })
+  const run = sent.filter(request => request.path === `/api/books/${label}/stages/run`)
+  expect(run.map(request => [request.body, request.status])).toEqual([[options, 200]])
+  expect(run[0].headers[credentialHeader]).toBe(baseUrl)
+  await settled()
+  expect(errors).toEqual([])
+  // Fresh guarded acknowledgment: only the selected skip clears; no provider call or replacement.
+  expect(calls).toEqual([])
+  expect(versions("p1")).toBe(1)
+  expect(skips()).toEqual(["p2"])
+  const notSkips = (row: unknown) => (row as { node: string }).node !== "page-skips"
+  expect(bridgeState("page-skips")).toEqual({ ...before, rows: before.rows.filter(notSkips), current: before.current.filter(notSkips) })
+  // Protected Keep: a manual page plans an empty restored scope that still exposes it; nothing is written or queued.
+  makeManual("p3"); setSkips(["p2", "p3"])
+  const keepBefore = bridgeState(), runs = sent.filter(request => request.path.endsWith("/stages/run")).length
+  const keep = ResumePagesIdleResponse.parse(await client.resumePages(label, ["p3"], { retry: true }))
+  expect(keep.restored).toEqual([])
+  expect(keep.storyboardProtection.pages).toEqual([expect.objectContaining({ pageId: "p3", classification: "manual" })])
+  expect(keep.storyboardProtection.workProjection.replacementWork.manual).toEqual([{ pageId: "p3" }])
+  expect(bridgeState()).toEqual(keepBefore)
+  expect(calls).toEqual([])
+  expect(skips()).toEqual(["p2", "p3"])
+  expect(sent.filter(request => request.path.endsWith("/stages/run")).length).toBe(runs)
+  expect(service.getStatus(label)).toMatchObject({ active: null, queue: [] })
+})
+
+it("CLIENT-BRIDGE-3: dynamic prompt: the actual client prepares the original selected consent, gets closures only for it, and the actual client queue renders only that scope; omitted or stale closures are refused without replacement", async () => {
+  // The WIRE-11 dynamic fixture.
+  fs.writeFileSync(path.join(promptsDir, "render_rules.liquid"), "rules fixture")
+  fs.writeFileSync(path.join(promptsDir, "render.liquid"), `{% chat role: "user" %}{% assign chosen = 'render_rules' %}{% include chosen %} render fixture target=[{{ section_id }}|{% for leaf in leaf_texts %}{{ leaf.text_id }}~{{ leaf.text }};{% endfor %}]{% endchat %}`)
+  await ordinary()
+  expect(errors).toEqual([])
+  for (const pageId of ["p1", "p2"]) { makeManual(pageId); changeInput(pageId) }
+  setSkips(["p1", "p2"])
+  calls = []; targets = []
+  const { client, refusal, sent } = await bridgeClient()
+  const initial = ResumePagesIdleResponse.parse(await client.resumePages(label, ["p1", "p2"], { retry: true }))
+  expect(initial.restored).toEqual([])
+  expect(initial.storyboardProtection.contextClosures).toBeUndefined()
+  const original = consentFrom(initial.storyboardProtection, "stage", ["p1"])
+  const confirmed = ResumePagesIdleResponse.parse(await client.resumePages(label, ["p1", "p2"], { retry: true, storyboardConsent: original }))
+  expect(sent.at(-1)!.body).toEqual({ pageIds: ["p1", "p2"], retry: true, storyboardConsent: original })
+  expect(confirmed.restored).toEqual(["p1"])
+  expect(confirmed.storyboardProtection.pages).toEqual(initial.storyboardProtection.pages)
+  const closures = confirmed.storyboardProtection.contextClosures ?? []
+  expect(closures.map(closure => closure.pageId)).toEqual(["p1"])
+  expect(calls).toEqual([])
+  const manual = read(s => s.getLatestNodeData("web-rendering", "p1")), p2Rows = () => bridgeDb("SELECT node, item_id, version, data FROM node_data WHERE item_id = ? AND node <> ? ORDER BY node, version", "p2", "page-sectioning")
+  const p2Before = p2Rows()
+  const runWith = async (storyboardConsent: StoryboardConsent) => {
+    errors.length = 0
+    await client.runStages(label, "", { fromStage: confirmed.fromStage, toStage: confirmed.toStage, restorePageIds: confirmed.restored, storyboardConsent, pageErrorPolicy: "stop" })
+    expect(sent.at(-1)!.body).toEqual({ fromStage: confirmed.fromStage, toStage: confirmed.toStage, restorePageIds: confirmed.restored, storyboardConsent, pageErrorPolicy: "stop" })
+    await settled()
+  }
+  // Omitted closures: the actual runner admission refuses; nothing replaced.
+  await runWith(original)
+  expect(errors).toEqual([expect.objectContaining({ code: "STORYBOARD_INPUT_CHANGED" })])
+  expect(read(s => s.getLatestNodeData("web-rendering", "p1"))).toEqual(manual)
+  expect(skips()).toEqual(["p1", "p2"])
+  // Stale closure digest: the actual plan refusal maps to an ApiError 409; the run's admission refuses too.
+  const tampered = { ...original, contextClosures: [{ ...closures[0], closureDigest: "0".repeat(64) }] }
+  const stalePlan = await refusal(client.resumePages(label, ["p1", "p2"], { retry: true, storyboardConsent: tampered }))
+  expect(stalePlan.status).toBe(409)
+  expect(sent.at(-1)!.response).toContain("STORYBOARD_INPUT_CHANGED")
+  await runWith(tampered)
+  expect(errors).toEqual([expect.objectContaining({ code: "STORYBOARD_INPUT_CHANGED" })])
+  expect(read(s => s.getLatestNodeData("web-rendering", "p1"))).toEqual(manual)
+  expect([versions("p1"), skips(), calls]).toEqual([2, ["p1", "p2"], []])
+  // The unrefreshed original consent plus ONLY the returned closures: only p1 renders.
+  await runWith({ ...original, contextClosures: closures })
+  expect(errors).toEqual([])
+  expect(targets).toEqual(["p1_sec001"])
+  expect([versions("p1"), versions("p2")]).toEqual([3, 2])
+  expect(p2Rows()).toEqual(p2Before)
+  expect(skips()).toEqual(["p2"])
+})
+
+it("CLIENT-BRIDGE-4: prerequisite: the actual client confirmed plan returns Sectioning only; the actual client queue of that range sends no consent, sections the book's missing pages without Storyboard replacement; the original consent is refused after its own facts change and a fresh choice replaces only the selected page", async () => {
+  // The WIRE-10/13 fixture: selected manual p5 and unrelated manual p6, both without Sectioning, both saved as skipped.
+  await enableRealSectioning()
+  const manualRendering = (pageId: string) => read(s => { s.putNodeData("web-rendering", pageId, { source: "manual", sections: [{ sectionIndex: 0, sectionType: "text", reasoning: "manual",
+    sectionId: `${pageId}_manual`, html: `<section data-section-id="${pageId}_manual"><p>Manual ${pageId}</p></section>` }] }) })
+  addPage("p5", 5, false); addPage("p6", 6, false)
+  manualRendering("p5"); manualRendering("p6")
+  setSkips(["p5", "p6"])
+  const { client, refusal, sent } = await bridgeClient()
+  const initial = ResumePagesIdleResponse.parse(await client.resumePages(label, ["p5"], { retry: true }))
+  expect(initial.restored).toEqual([])
+  const original = consentFrom(initial.storyboardProtection, "stage", ["p5"])
+  const confirmed = ResumePagesIdleResponse.parse(await client.resumePages(label, ["p5"], { retry: true, storyboardConsent: original }))
+  expect([confirmed.restored, confirmed.fromStage, confirmed.toStage]).toEqual([["p5"], "sectioning", "sectioning"])
+  expect(confirmed.storyboardProtection.pages).toEqual(initial.storyboardProtection.pages)
+  expect([confirmed.storyboardProtection.inputReceipt, confirmed.storyboardProtection.configurationReceipt])
+    .toEqual([initial.storyboardProtection.inputReceipt, initial.storyboardProtection.configurationReceipt])
+  expect(calls).toEqual([])
+  // Accepted p1–p3 rendering and generation evidence, every other node and pointer, llm_log and cache, before the prerequisite.
+  // The Sectioning stage's own derived book text catalog (translation step) is pinned separately below.
+  const derived = ["page-sectioning", "text-catalog"] as const
+  const catalogRows = () => bridgeDb("SELECT version, data FROM node_data WHERE node = ? AND item_id = ? ORDER BY version", "text-catalog", "book")
+  const before = bridgeState(...derived), catalogBefore = catalogRows()
+  expect(before.rows.filter(row => (row as { node: string }).node === "storyboard-generation-evidence").length).toBeGreaterThan(0)
+  // Explicit acknowledgment surrogate: a separate actual client queue of the returned range, without consent.
+  const options = { fromStage: confirmed.fromStage, toStage: confirmed.toStage, restorePageIds: confirmed.restored, pageErrorPolicy: "stop" as const }
+  await client.runStages(label, "", options)
+  const prerequisite = sent.at(-1)!
+  expect([prerequisite.path, prerequisite.body, prerequisite.status]).toEqual([`/api/books/${label}/stages/run`, options, 200])
+  expect(Object.keys(prerequisite.body as object)).not.toContain("storyboardConsent")
+  await settled()
+  expect(errors).toEqual([])
+  // Book-wide missing-fill: both pages sectioned; no Storyboard render.
+  expect(calls).toEqual(["sectioning", "sectioning"])
+  expect([...sectioned].sort((a, b) => a - b)).toEqual([5, 6])
+  expect(targets).toEqual([])
+  expect([read(s => s.getSelectedNodeVersion("page-sectioning", "p5")), read(s => s.getSelectedNodeVersion("page-sectioning", "p6"))]).toEqual([1, 1])
+  const after = bridgeState(...derived)
+  // Derived catalog: appended versions only, earlier versions unchanged.
+  expect(catalogRows().slice(0, catalogBefore.length)).toEqual(catalogBefore)
+  expect(catalogRows().length - catalogBefore.length).toBe(1)
+  // No accepted output, evidence, pointer or saved-skip change; earlier llm_log rows and cache bytes unchanged;
+  // exactly two new Sectioning log rows and two new cache entries.
+  expect([after.rows, after.current]).toEqual([before.rows, before.current])
+  expect(after.log.slice(0, before.log.length)).toEqual(before.log)
+  expect(after.log.slice(before.log.length).map(row => [row.step, row.item_id]).sort()).toEqual([["page-sectioning", "p5"], ["page-sectioning", "p6"]])
+  for (const [name, content] of Object.entries(before.cache)) expect(after.cache[name]).toBe(content)
+  expect(Object.keys(after.cache).length - Object.keys(before.cache).length).toBe(2)
+  expect(skips()).toEqual(["p5", "p6"])
+  // No automatic continuation.
+  expect(service.getStatus(label)).toMatchObject({ active: null, queue: [] })
+  expect(sent.filter(request => request.path.endsWith("/stages/run"))).toHaveLength(1)
+  // The original consent after its own facts changed: typed refusals on plan and queue; state retained.
+  const stalePlan = await refusal(client.resumePages(label, ["p5"], { retry: true, storyboardConsent: original }))
+  expect(stalePlan.status).toBe(409)
+  const staleRun = await refusal(client.runStages(label, "", { fromStage: "storyboard", toStage: "storyboard", restorePageIds: ["p5"], storyboardConsent: original, pageErrorPolicy: "stop" }))
+  expect(staleRun.status).toBe(409)
+  expect(sent.at(-1)!.response).toContain("STORYBOARD_INPUT_CHANGED")
+  expect(bridgeState(...derived)).toEqual(after)
+  expect(calls).toEqual(["sectioning", "sectioning"])
+  expect(skips()).toEqual(["p5", "p6"])
+  // A fresh deliberate Retry: new original receipt, new choice; Storyboard-only replacement of p5.
+  calls = []
+  const second = ResumePagesIdleResponse.parse(await client.resumePages(label, ["p5"], { retry: true }))
+  expect(second.restored).toEqual([])
+  expect(second.storyboardProtection.pages[0]).toMatchObject({ pageId: "p5", classification: "manual", sourceVersion: 1, sectionIds: ["p5_sec001"] })
+  const fresh = consentFrom(second.storyboardProtection, "stage", ["p5"])
+  const reconfirmed = ResumePagesIdleResponse.parse(await client.resumePages(label, ["p5"], { retry: true, storyboardConsent: fresh }))
+  expect([reconfirmed.restored, reconfirmed.fromStage, reconfirmed.toStage]).toEqual([["p5"], "storyboard", "storyboard"])
+  const closures = (reconfirmed.storyboardProtection.contextClosures ?? []).filter(closure => fresh.pages.some(page => page.pageId === closure.pageId))
+  await client.runStages(label, "", { fromStage: reconfirmed.fromStage, toStage: reconfirmed.toStage, restorePageIds: reconfirmed.restored,
+    storyboardConsent: { ...fresh, ...(closures.length ? { contextClosures: closures } : {}) }, pageErrorPolicy: "stop" })
+  await settled()
+  expect(errors).toEqual([])
+  expect(calls).toEqual(["render"])
+  expect(targets).toEqual(["p5_sec001"])
+  expect([versions("p5"), versions("p6")]).toEqual([2, 1])
+  const isP6 = (row: unknown) => (row as { item_id: string }).item_id === "p6"
+  expect(bridgeState(...derived).rows.filter(isP6)).toEqual(after.rows.filter(isP6))
+  // Prior accepted p1–p3 rendering stays untouched.
+  const p1to3 = (row: unknown) => ["p1", "p2", "p3"].includes((row as { item_id: string }).item_id) && (row as { node: string }).node === "web-rendering"
+  expect(bridgeState(...derived).rows.filter(p1to3)).toEqual(before.rows.filter(p1to3))
   expect(skips()).toEqual(["p6"])
 })
