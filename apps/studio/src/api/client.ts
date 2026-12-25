@@ -1103,6 +1103,8 @@ function promptModelQuery(modelId?: string | null): string {
 export interface VersionEntry {
   version: number
   data?: unknown
+  /** web-rendering only: the server's effective classification of this saved version. */
+  storyboardClassification?: import("@adt/types").StoryboardVersionEntry["storyboardClassification"]
 }
 
 export interface VersionListResponse {
@@ -2064,10 +2066,17 @@ export const api = {
 
   /** Roll an entity back to an existing version (moves the current-version
    *  pointer; does not create a new version). */
-  restoreVersion: (label: string, node: string, itemId: string, version: number, baseVersion: number) =>
+  restoreVersion: (label: string, node: string, itemId: string, version: number, baseVersion: number, storyboardConsent?: import("@adt/types").StoryboardConsent) =>
     request<{ node: string; itemId: string; version: number }>(
       `/books/${label}/versions/${node}/${itemId}/restore`,
-      { method: "POST", body: JSON.stringify({ version, baseVersion }) }
+      { method: "POST", body: JSON.stringify(storyboardConsent ? { version, baseVersion, storyboardConsent } : { version, baseVersion }) }
+    ),
+
+  /** Revert availability. Only the explicit flag returns a fresh page-local
+   *  protection snapshot, read at the moment of a deliberate restore. */
+  getStoryboardRevertStatus: (label: string, pageId: string, storyboardProtection = false) =>
+    request<import("@adt/types").StoryboardRevertStatus>(
+      `/books/${label}/pages/${pageId}/storyboard-revert${storyboardProtection ? "?storyboardProtection=true" : ""}`
     ),
 
   inspectHistoryRecovery: (label: string, signal?: AbortSignal) =>

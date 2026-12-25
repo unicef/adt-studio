@@ -306,3 +306,36 @@ describe("Storyboard observation provider identity (R6)", () => {
     }
   })
 })
+
+describe("Storyboard safe restore transport", () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const answering = (body: unknown) => vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), { status: 200 }))
+  const consent = {
+    action: "restore" as const, inputReceipt: "c".repeat(64), sectionIds: [],
+    pages: [{ pageId: "pg001", pageNumber: 7, exists: true, classification: "manual" as const, renderingVersion: 3, sourceVersion: 4, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_s1"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }],
+  }
+
+  it("reads revert availability without and with the explicit page-local snapshot flag, sending no credentials", async () => {
+    const fetch = answering({ generatedVersion: null, unavailable: "none" })
+    vi.stubGlobal("fetch", fetch)
+    await api.getStoryboardRevertStatus("book", "pg001")
+    await api.getStoryboardRevertStatus("book", "pg001", true)
+    expect(fetch.mock.calls.map(([url, init]) => [url, init?.method ?? "GET", init?.body])).toEqual([
+      ["/api/books/book/pages/pg001/storyboard-revert", "GET", undefined],
+      ["/api/books/book/pages/pg001/storyboard-revert?storyboardProtection=true", "GET", undefined],
+    ])
+    for (const [, init] of fetch.mock.calls) expect(init.headers).toEqual({})
+  })
+
+  it("keeps the old restore body for existing callers and adds only the optional consent", async () => {
+    const fetch = answering({ node: "web-rendering", itemId: "pg001", version: 1 })
+    vi.stubGlobal("fetch", fetch)
+    await api.restoreVersion("book", "page-sectioning", "pg001", 1, 2)
+    await api.restoreVersion("book", "web-rendering", "pg001", 1, 3, consent)
+    expect(fetch.mock.calls.map(([url, init]) => [url, init.method, JSON.parse(init.body)])).toEqual([
+      ["/api/books/book/versions/page-sectioning/pg001/restore", "POST", { version: 1, baseVersion: 2 }],
+      ["/api/books/book/versions/web-rendering/pg001/restore", "POST", { version: 1, baseVersion: 3, storyboardConsent: consent }],
+    ])
+    expect(fetch.mock.calls[0][1].body).toBe(JSON.stringify({ version: 1, baseVersion: 2 }))
+  })
+})
