@@ -939,3 +939,5 @@ export * from "./accepted-llm-cache.js"
 export * from "./storyboard-generation.js"
 
 export { StoryboardGlobalPromptAmbiguityDetail, STORYBOARD_INPUT_DETAIL_MARKER } from "./storyboard-input-change-detail.js"
+
+export { BookConfigWriteOverrides, NormalizedStoryboardSettingsDraft, StoryboardSettingsPreviewRequest, StoryboardProtectionRequest, StoryboardSettingsSaveRequest, BookConfigUpdateRequest } from "./storyboard-settings-request.js"

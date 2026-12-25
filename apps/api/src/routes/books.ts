@@ -1,3 +1,5 @@
+import { previewStoryboardSettings, saveStoryboardSettings } from "../services/storyboard-settings-save.js"
+import { canonicalJson } from "@adt/types/fingerprint"
 import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import { createHistoryRecoveryRoutes } from "./history-recovery.js"
 import { readSectioningLifecycle, recoverSectioningTransition } from "@adt/storage"
@@ -19,11 +21,11 @@ import {
   parseBookLabel,
   PIPELINE,
   BookMetadata,
-  StoryboardContextPreparationRequest,
+  StoryboardProtectionRequest,
+  BookConfigUpdateRequest,
+  type StoryboardSettingsPreviewRequest,
   BookRecoveryCopyRequest,
   SourceGeneratorStep,
-  LLMModelId,
-  SpeechGenerationModelId,
   AdtActivityImportDecision,
   AppConfig,
   withApplicableTaskModels,
@@ -113,16 +115,6 @@ function assertModelSupported(
   }
 }
 
-const BookConfigUpdateRequest = z.object({
-  includeEffectiveConfig: z.boolean().optional(),
-  config: z
-    .object({
-      default_model: LLMModelId.optional(),
-      default_image_generation_model: LLMModelId.optional(),
-      default_speech_generation_model: SpeechGenerationModelId.optional(),
-    })
-    .passthrough(),
-})
 
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -522,8 +514,13 @@ export function createBookRoutes(
   // Explicit initial-context evidence for a previously observed rendering scope.
   app.post("/books/:label/storyboard-protection", async c => {
     const label = parseBookLabel(c.req.param("label"))
-    const parsed = StoryboardContextPreparationRequest.safeParse(await c.req.json().catch(() => null))
+    const parsed = StoryboardProtectionRequest.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) throw new HTTPException(400, { message: "Invalid Storyboard preparation request" })
+    if (!("intent" in parsed.data)) {
+      const settings = prospectiveSettings(label, parsed.data)
+      return c.json(await previewStoryboardSettings(label, booksDir, promptsDir, configPath, settings.target,
+        settings.draft, parsed.data.storyboardSettingsConfirmation, c.req.raw.signal))
+    }
     const { intent } = parsed.data
     if (intent.kind === "targeted" && !["page-rerender", "section-rerender", "activity-regenerate"].includes(intent.request.origin.kind)) {
       throw new HTTPException(400, { message: "Invalid Storyboard preparation origin" })
@@ -536,6 +533,16 @@ export function createBookRoutes(
     } finally { storage.close() }
   })
 
+  function prospectiveSettings(label: string, body: StoryboardSettingsPreviewRequest) {
+    const partInfo = getPartInfo(label, booksDir)
+    const pin = (config: Record<string, unknown>) => partInfo
+      ? { ...config, start_page: partInfo.range.startPage, end_page: partInfo.range.endPage } : config
+    const config = pin(body.config), draftConfig = pin(body.storyboardSettingsDraft.config)
+    if (canonicalJson(config) !== canonicalJson(draftConfig)) throw new HTTPException(400, { message: "Settings configuration copies do not match" })
+    const target = withApplicableTaskModels(AppConfig.parse(deepMerge(loadConfigAsWritten(configPath), config)))
+    return { target, draft: { ...body.storyboardSettingsDraft, config } }
+  }
+
   // PUT /books/:label/config — Update book-level config overrides
   app.put("/books/:label/config", async (c) => {
     const { label } = c.req.param()
@@ -547,6 +554,12 @@ export function createBookRoutes(
 
     assertModelSupported(registry, body.config.default_model, "structured-text")
     assertModelSupported(registry, body.config.default_image_generation_model, "image")
+    if (body.storyboardSettingsDraft) {
+      const settings = prospectiveSettings(label, body)
+      return c.json(await saveStoryboardSettings(label, booksDir, promptsDir, configPath, settings.target,
+        settings.draft, body.storyboardSettingsConfirmation, c.req.raw.signal))
+    }
+
 
     try {
       // A part's page window is fixed — never let a config update move it.

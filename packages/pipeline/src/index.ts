@@ -676,3 +676,6 @@ export { preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation, pr
 export { readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest, assertStoryboardConsent } from "./storyboard-admission.js"
 
 export { markStoryboardMerge, storyboardContentEqual } from "./storyboard-preservation.js"
+
+export { readStoryboardSettingsInputs, readStoryboardSettingsPreview, assertStoryboardSettingsConfirmation } from "./storyboard-settings.js"
+export { prepareStoryboardSettingsContextPreview, prepareStoryboardSettingsContextTransition, validateStoryboardSettingsContextTransition, finishStoryboardSettingsContextTransition } from "./storyboard-settings-context.js"
