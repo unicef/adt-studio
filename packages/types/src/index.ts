@@ -341,6 +341,7 @@ export {
   RenderingSave,
   AiSectionEdit,
   StoryboardSave,
+  type StoryboardSaveInput,
   StoryboardSaveResult,
   webRenderingLLMSchema,
   htmlEditLLMSchema,

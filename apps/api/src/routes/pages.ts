@@ -5,7 +5,7 @@ import { StoryboardRenderOrigin, StoryboardConsent, StoryboardRenderRequest } fr
 import type { ReviewApplicationContext } from "@adt/pipeline"
 import { SourceGeneratorStep } from "@adt/types"
 import { putSourceNodeData, preserveRenderedOwnership, withSourceGenerationTracking, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
-import { captureStoryboardSource, publishSynchronizedStoryboardText, isExactStoryboardTextCarryover } from "@adt/pipeline"
+import { captureStoryboardSource, publishSynchronizedStoryboardText, constructStoryboardSourceTextMirror } from "@adt/pipeline"
 import { cloneRenderedIdentities, stampRenderedOwner } from "@adt/pipeline"
 import { stampManualEdits } from "@adt/pipeline"
 import { AuthoredSaveGuard } from "@adt/types"
@@ -1838,6 +1838,13 @@ export function createPageRoutes(
   // activity a re-render would flatten — and false is also the default, so the
   // Sectioning stage and the structural ops that drop HTML without re-rendering
   // (split, cross-page merge) keep marking the chain stale.
+  //
+  // Edit direction is never inferred from a paired payload: a direct preview
+  // edit and a source-tree edit can submit identical JSON. Any submitted
+  // rendering is an authored edit. `sourceTextMirror` is the explicit
+  // source-tree command: the client sends only the tree, and the server builds
+  // the mirrored rendering from the selected originals, retaining its
+  // classification, or refuses with nothing written.
   app.put("/books/:label/pages/:pageId/storyboard", async (c) => {
     const { label, pageId } = c.req.param()
     const safeLabel = parseBookLabel(label)
@@ -1847,7 +1854,9 @@ export function createPageRoutes(
     if (!parsed.success) {
       return c.json({ code: "STORYBOARD_REQUEST_INVALID", error: "STORYBOARD_REQUEST_INVALID: Invalid edit request" }, 400)
     }
-    const { sectioning, rendering, renderingInSync } = parsed.data
+    const { sectioning, rendering, sourceTextMirror } = parsed.data
+    // A server-constructed mirror is in sync by construction.
+    const renderingInSync = parsed.data.renderingInSync || !!sourceTextMirror
     if (!sectioning && !rendering) {
       throw new HTTPException(400, {
         message: "Storyboard save must include sectioning, rendering, or both",
@@ -1879,22 +1888,37 @@ export function createPageRoutes(
 
       // Rendering, sectioning, downstream invalidations, and step status are a
       // single editor save. If any statement fails, none of them may survive.
-      const previousSectioning = sectioning ? PageSectioningOutput.safeParse(storage.getLatestNodeData("page-sectioning", pageId)?.data) : null
       const saved = withSourceGenerationTracking(storage, () => {
         assertNoActivePipelineRun(storage)
+        // Both originals are read and validated before any write.
+        const originalSource = sectioning ? storage.getLatestNodeData("page-sectioning", pageId) : null
+        const originalRendering = rendering || sourceTextMirror ? storage.getLatestNodeData("web-rendering", pageId) : null
+        if (sectioning) assertEditVersion(originalSource?.version, parsed.data.baseVersion!)
         if (rendering) assertEditVersion(storage.getSelectedNodeVersion("web-rendering", pageId) ?? undefined, parsed.data.renderingBaseVersion!)
-        const synchronized = sectioning && rendering && renderingInSync
-        const priorSource = synchronized ? captureStoryboardSource(storage, pageId) : undefined
-        const oldRendering = rendering ? WebRenderingOutput.safeParse(storage.getLatestNodeData("web-rendering", pageId)?.data) : undefined
+        if (sourceTextMirror) assertEditVersion(originalRendering?.version, parsed.data.renderingBaseVersion!)
+        const previousSectioning = sectioning ? PageSectioningOutput.safeParse(originalSource?.data) : null
+        const oldRendering = originalRendering ? WebRenderingOutput.safeParse(originalRendering.data) : undefined
         const priorRendering = oldRendering?.success ? withLegacyRenderingOwnership(storage, pageId, oldRendering.data) : undefined
-        if (rendering) {
-          const carryover = sectioning && priorRendering && isExactStoryboardTextCarryover(
-            previousSectioning?.success ? previousSectioning.data : undefined, sectioning, priorRendering,
-            withLegacyRenderingOwnership(storage, pageId, rendering))
-          saveStoryboardNode(storage, "web-rendering", pageId, rendering, { renderingOrigin: carryover ? "source-carryover" : "authored-edit" })
+        let renderingWrite: { data: unknown; origin: "authored-edit" | "source-carryover" } | undefined
+        let sourceWrite = !!sectioning
+        if (sourceTextMirror) {
+          const mirror = priorRendering && previousSectioning?.success
+            ? constructStoryboardSourceTextMirror(previousSectioning.data, sectioning, priorRendering)
+            : { ok: false as const }
+          if (!mirror.ok) {
+            throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: This source text change cannot be mirrored exactly into the selected Storyboard. Nothing was saved." })
+          }
+          // An exact no-op keeps both versions, history and freshness.
+          if (mirror.changed) renderingWrite = { data: mirror.rendering, origin: "source-carryover" }
+          else sourceWrite = false
+        } else if (rendering) {
+          renderingWrite = { data: rendering, origin: "authored-edit" }
         }
-        if (sectioning) saveStoryboardNode(storage, "page-sectioning", pageId, sectioning, { renderingInSync })
-        if (sectioning) {
+        const synchronized = sectioning && renderingWrite && renderingInSync
+        const priorSource = synchronized ? captureStoryboardSource(storage, pageId) : undefined
+        if (renderingWrite) saveStoryboardNode(storage, "web-rendering", pageId, renderingWrite.data, { renderingOrigin: renderingWrite.origin })
+        if (sectioning && sourceWrite) {
+          saveStoryboardNode(storage, "page-sectioning", pageId, sectioning, { renderingInSync })
           const remap = sectionReorderMap(previousSectioning?.success ? previousSectioning.data : undefined, sectioning)
           if (remap) migrateEditableActivities(storage, pageId, { mapIndex: remap })
         }

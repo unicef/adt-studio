@@ -648,7 +648,7 @@ export { publishedAdtDirectory } from "./packaging/publication-directory.js"
 export { packageFilesAvailable, assertPackageFilesAvailable, type MissingPackageAsset, type PackageFilesOptions } from "./packaging/bundle-files.js"
 export { isPublicOutputId, publicOutputOwners, ambiguousPublicOutputIds, ambiguousPublicOutputIdsFromOwners, invalidPublicOutputIdentity } from "./public-output-identity.js"
 
-export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedStoryboardText, isExactStoryboardTextCarryover } from "./storyboard-source-state.js"
+export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedStoryboardText, constructStoryboardSourceTextMirror } from "./storyboard-source-state.js"
 
 export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
 // Auto mode (issue #333): the setup recommender.

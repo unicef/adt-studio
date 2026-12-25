@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it } from "vitest"
 import { createBookStorage } from "@adt/storage"
 import { PageSectioningOutput } from "@adt/types"
 import { putSourceNodeData, withSourceGenerationTracking } from "../source-generation-state.js"
-import { captureStoryboardSource, publishStoryboardSource, storyboardSourceWarnings, isExactStoryboardTextCarryover } from "../storyboard-source-state.js"
+import { JSDOM } from "jsdom"
+import { captureStoryboardSource, publishStoryboardSource, storyboardSourceWarnings, constructStoryboardSourceTextMirror } from "../storyboard-source-state.js"
 import { storyboardCoverage } from "../storyboard-coverage.js"
 
 let root: string, storage: ReturnType<typeof createBookStorage>
@@ -102,19 +103,56 @@ it("ownership stamping preserves source evidence when legacy HTML has no explici
 })
 
 
-it.each(["exact", "answers", "sibling", "source-role", "owner", "duplicate-leaf", "interactive"] as const)("exact source mirror proof preserves the whole surface: %s", mode => {
+/** Independent browser reference: the source-tree editor's textContent mirror. */
+function browserMirror(markup: string, id: string, text: string) {
+  const browser = new JSDOM("")
+  try {
+    const doc = new browser.window.DOMParser().parseFromString(markup, "text/html")
+    doc.querySelector(`[data-id="${id}"]`)!.textContent = text
+    return doc.body.innerHTML
+  } finally { browser.window.close() }
+}
+
+it("constructs the source-text mirror server-side, retaining classification, metadata, answers and siblings", () => {
+  const after = tree(); after.sections[0].nodes[0].text = "Changed1"
+  const oldHtml = { ...html(), source: "ai" as const, renderTreeVersion: 3 }
+  Object.assign(oldHtml.sections[0], { activityAnswers: { one: "kept" } })
+  const result = constructStoryboardSourceTextMirror(tree(), after, oldHtml)
+  expect(result).toEqual({ ok: true, changed: true, rendering: {
+    ...oldHtml,
+    sections: [{ ...oldHtml.sections[0], html: browserMirror(oldHtml.sections[0].html, "p1_t1", "Changed1") }, oldHtml.sections[1]],
+  } })
+})
+
+it("an unchanged source tree is an exact no-op mirror", () => {
+  const oldHtml = html()
+  expect(constructStoryboardSourceTextMirror(tree(), tree(), oldHtml)).toEqual({ ok: true, changed: false, rendering: oldHtml })
+})
+
+it("nested markup and entities follow browser textContent parity", () => {
+  const before = tree(); before.sections[0].nodes[0].text = 'Question A & "quotes"'
+  const after = structuredClone(before); after.sections[0].nodes[0].text = 'Mirrored <A> & "new"'
+  const oldHtml = html()
+  oldHtml.sections[0].html = `<section data-section-id='p1_sec001'><p data-id='p1_t1' title='a &quot;b&quot;'>Question <em>A</em> &amp; &quot;quotes&quot;</p></section>`
+  const result = constructStoryboardSourceTextMirror(before, after, oldHtml)
+  expect(result.ok && result.rendering.sections[0].html).toBe(browserMirror(oldHtml.sections[0].html, "p1_t1", after.sections[0].nodes[0].text!))
+  expect(result.ok && result.rendering.sections[0].html).toContain('<p data-id="p1_t1" title="a &quot;b&quot;">Mirrored &lt;A&gt; &amp; "new"</p>')
+})
+
+it.each(["source-role", "source-color", "owner", "duplicate-leaf", "cross-section-leaf", "interactive", "diverged-text", "missing-leaf", "hoisted-style", "fixed-layout"] as const)("unsupported source-text mirror refuses without fallback: %s", mode => {
   const before = tree(), after = tree()
   after.sections[0].nodes[0].text = "Changed1"
-  const oldHtml = html(), nextHtml = html()
-  nextHtml.sections[0].html = nextHtml.sections[0].html.replace("Original1", "Changed1")
-  if (mode === "answers") Object.assign(nextHtml.sections[0], { activityAnswers: { one: "edited" } })
-  if (mode === "sibling") nextHtml.sections[1].html += "<!-- edited sibling -->"
+  const oldHtml = html()
   if (mode === "source-role") after.sections[0].nodes[0].role = "heading"
-  if (mode === "owner") nextHtml.sections[0].sectionId = "p1_sec002"
+  if (mode === "source-color") after.sections[0].backgroundColor = "red"
+  if (mode === "owner") { oldHtml.sections[1].sectionId = "p1_sec001"; oldHtml.sections[1].html = oldHtml.sections[1].html.replace("p1_sec002", "p1_sec001") }
   if (mode === "duplicate-leaf") oldHtml.sections[0].html += '<p data-id="p1_t1">Original1</p>'
-  if (mode === "interactive") {
-    oldHtml.sections[0].html = oldHtml.sections[0].html.replace("Original1", 'Original1<input data-activity-item="one">')
-    nextHtml.sections[0].html = nextHtml.sections[0].html.replace("Changed1", 'Changed1<input data-activity-item="one">')
-  }
-  expect(isExactStoryboardTextCarryover(before, after, oldHtml, nextHtml)).toBe(mode === "exact")
+  if (mode === "cross-section-leaf") oldHtml.sections[1].html += '<p data-id="p1_t1">Original1</p>'
+  if (mode === "interactive") oldHtml.sections[0].html = oldHtml.sections[0].html.replace("Original1", 'Original1<input data-activity-item="one">')
+  if (mode === "diverged-text") oldHtml.sections[0].html = oldHtml.sections[0].html.replace("Original1", "Rendered differently")
+  if (mode === "missing-leaf") oldHtml.sections[0].html = oldHtml.sections[0].html.replace(' data-id="p1_t1"', "")
+  if (mode === "hoisted-style") oldHtml.sections[0].html = "<style>p{color:red}</style>" + oldHtml.sections[0].html
+  if (mode === "fixed-layout") { before.sections[0].sectionType = after.sections[0].sectionType = "fixed-layout-page" }
+  const result = constructStoryboardSourceTextMirror(before, after, oldHtml)
+  expect(result.ok).toBe(false)
 })
