@@ -693,4 +693,4 @@ export { readStoryboardGenerationPlan } from "./storyboard-generation-run.js"
 export { storyboardReviewsScreenshots } from "./storyboard-render-dependencies.js"
 
 export { assertStoryboardRestorable, storyboardGeneratedRevert } from "./storyboard-restore.js"
-export { classifyStoryboardRendering } from "./storyboard-preservation.js"
+export { classifyStoryboardRendering, protectImportedStoryboard } from "./storyboard-preservation.js"
