@@ -16,6 +16,10 @@ import { resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings, re
 import { aiEditSection, reRenderPages } from "../services/page-edit-service.js"
 import { writeSkippedPageIds } from "../services/page-skips.js"
 
+// CLIENT-BRIDGE only: the reviewed test-only Lingui macro initialization of the settings client bridge
+// (the Studio client imports `msg`; the server routes do not use Lingui).
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ id: strings.reduce((out, text, i) => out + text + (values[i] ?? ""), "") }) }))
+
 vi.mock("../services/page-edit-service.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../services/page-edit-service.js")>()
   return { ...actual, aiEditSection: vi.fn(actual.aiEditSection), reRenderPages: vi.fn(actual.reRenderPages) }
@@ -486,6 +490,43 @@ describe("Page routes", () => {
         } finally { reader.mockRestore(); planner.mockRestore() }
         // The stored selected row is still AI; nothing was written by the read.
         expect((await listPages())[p1].storyboardClassification).toBe("ai")
+      })
+
+      it("CLIENT-BRIDGE: the real Studio client getPages receives the selected classification from this route without discovery, credentials or writes", async () => {
+        const ai = write(rendering({ source: "ai" }))
+        const manual = write(rendering({ source: "manual" }))
+        // The fetch shim sends only the client's /api requests to this mounted Hono app and records them; anything else fails.
+        const sent: Array<{ method: string; path: string; headers: Record<string, string>; body: unknown; status: number; response: string }> = []
+        vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://localhost")
+          if (url.hostname !== "localhost" || !url.pathname.startsWith("/api/")) throw new Error(`Unexpected request ${url.href}`)
+          const response = await app.request(`${url.pathname}${url.search}`, init)
+          sent.push({ method: init?.method ?? "GET", path: url.pathname, headers: Object.fromEntries(new Headers(init?.headers).entries()), body: init?.body, status: response.status, response: await response.clone().text() })
+          return response
+        })
+        try {
+          const { api } = await import("../../../studio/src/api/client.js")
+          const viaClient = async () => {
+            const before = state()
+            const pages = await api.getPages(label)
+            // The client returns the server's actual response unchanged, and the read writes nothing.
+            expect(pages).toEqual(JSON.parse(sent.at(-1)!.response))
+            for (const page of pages) expect(StoryboardClassification.parse(page.storyboardClassification)).toBe(page.storyboardClassification)
+            expect(state()).toEqual(before)
+            return pages.map(page => [page.pageId, page.storyboardClassification, page.renderingVersion])
+          }
+          // Selected manual (newest) and a page without rendering.
+          expect(await viaClient()).toEqual([[p1, "manual", manual], [p2, "unknown", null]])
+          // Restored older AI row is selected: the client receives ai, not the newer manual history.
+          select(ai)
+          expect(await viaClient()).toEqual([[p1, "ai", ai], [p2, "unknown", null]])
+          select(manual)
+          const reselected = await api.getPages(label)
+          expect(reselected.filter(page => page.storyboardClassification === "manual").map(page => page.pageId)).toEqual([p1])
+          // Three plain GETs of this route only: 200, no body, no headers at all (no provider manifest discovery or credential header).
+          expect(sent.map(request => [request.method, request.path, request.status, request.body, request.headers])).toEqual(
+            Array.from({ length: 3 }, () => ["GET", `/api/books/${label}/pages`, 200, undefined, {}]))
+        } finally { vi.unstubAllGlobals() }
       })
     })
 
