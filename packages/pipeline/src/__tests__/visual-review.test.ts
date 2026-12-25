@@ -120,7 +120,7 @@ describe("runVisualReviewLoop", () => {
       validateHtml: html => html.includes('class="ok"') ? { valid: true, errors: [] } : { valid: false, errors: ["missing class=ok"] },
     })
     expect(result).toEqual({ html: '<section data-section-id="s1" class="ok">Valid</section>', approved: true })
-    expect(discards.map(discard => discard.mock.calls.length)).toEqual([0, 1, 0])
+    expect(discards.map(discard => discard.mock.calls)).toEqual([[], [["governed"]], []])
   })
 
   it("shows the reviewer the current HTML in the previous entity encoding (#907)", async () => {

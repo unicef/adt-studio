@@ -426,6 +426,66 @@ it("AC-23: failure after a rejected review revision retains the previous accepte
   expect(lifecycle.events.every(event => event.active === 0)).toBe(true)
 })
 
+type ReviewRow = ReturnType<typeof reviewRows>[number] & { params: { cache: { operationId: string; key: string; disposition?: string; policy: string } } }
+const lastOperationRows = () => reviewLog(reviewRows().at(-1)!.params!.cache!.operationId) as ReviewRow[]
+
+it("AC-24a/AC-25: an ordinary run keeps the ungoverned raw response of a rejected revision, so identical required work repeats no review", async () => {
+  twoReviewIterations()
+  reviews = [rejectedRevision, approval]
+  await run()
+  // p1_sec001: render, rejected revision, approval; then sibling p1_sec002: render, approval.
+  expect(calls).toEqual(["render", "review", "review", "render", "review"])
+  const first = output()!
+  // The last valid HTML (the initial render) is published, not the rejected revision.
+  expect(WebRenderingOutput.parse(first.data).sections[0].html).not.toContain("p1_unknown")
+  const firstRows = lastOperationRows()
+  expect(firstRows.map(row => [row.success, row.params.cache.policy, row.params.cache.disposition])).toEqual(Array(3).fill([true, "ordinary", "raw-write"]))
+  const [rejectedKey, approvedKey, siblingKey] = firstRows.map(row => row.params.cache.key)
+  const files = raw()
+  // Ungoverned ordinary responses stay ordinary file-cache entries; nothing enters the overlay.
+  expect(accepted()).toEqual({})
+  // Selected-output invalidation forces real stage work on identical inputs (requests are unchanged).
+  read(storage => storage.putNodeData("web-rendering", "p1", null))
+  calls = []; lifecycle.events = []
+  await run()
+  expect(lifecycle.events.some(event => event.kind === "snapshot")).toBe(true)
+  expect.soft(calls).toEqual([])
+  expect.soft(files[`${rejectedKey}.json`] && JSON.parse(files[`${rejectedKey}.json`])).toEqual(rejectedRevision)
+  expect.soft(JSON.parse(files[`${approvedKey}.json`])).toEqual(approval)
+  const rerunRows = lastOperationRows()
+  expect(rerunRows.map(row => [row.params.cache.key, row.params.cache.disposition])).toEqual([[rejectedKey, "raw-hit"], [approvedKey, "raw-hit"], [siblingKey, "raw-hit"]])
+  expect(raw()).toEqual(files)
+  expect(WebRenderingOutput.parse(output()!.data).sections).toEqual(WebRenderingOutput.parse(first.data).sections)
+})
+
+it("AC-23: an ordinary run supersedes an overlay-governed rejected candidate only through publication, leaving raw files and other accepted entries", async () => {
+  twoReviewIterations()
+  await run()
+  renderClass = "fresh"
+  reviews = [rejectedRevision, approval]
+  await fresh()
+  const freshOperation = StoryboardGenerationEvidence.parse(evidence()).operationId
+  const [governedKey, approvedKey] = reviewLog(freshOperation).map(entry => entry.params!.cache!.key)
+  const overlay = accepted(), files = raw()
+  expect(overlay[governedKey]).toMatchObject({ state: "superseded", operationId: freshOperation })
+  // Identical inputs; ordinary policy. The governed first review request misses
+  // the superseded overlay and reaches the provider, which rejects again.
+  read(storage => storage.putNodeData("web-rendering", "p1", null))
+  calls = []; reviews = [rejectedRevision]
+  await run()
+  expect(calls).toEqual(["review"])
+  const rows = lastOperationRows()
+  // The sibling's review request is ungoverned and still served from its raw file.
+  expect(rows.map(row => [row.params.cache.policy, row.params.cache.key, row.params.cache.disposition])).toEqual([["ordinary", governedKey, "staged-write"], ["ordinary", approvedKey, "overlay-hit"], ["ordinary", expect.any(String), "raw-hit"]])
+  // The rejected candidate was staged (never a raw write) and excluded again. Its
+  // published superseded marker is equivalent to the stored one, so the acceptance
+  // writer leaves the shared overlay exactly as it was (no new accepted value, no new row).
+  expect(raw()).toEqual(files)
+  expect(accepted()).toEqual(overlay)
+  expect(read(storage => storage.getAllNodeVersions("accepted-llm-cache", governedKey).length)).toBe(1)
+  expect(WebRenderingOutput.parse(output()!.data).sections[0].html).toContain('class="fresh"')
+})
+
 it("aborting after a completed fresh result waits for the tracked caller before discarding candidates", async () => {
   await run()
   const first = output(), before = evidence(), files = raw(), overlay = accepted()
