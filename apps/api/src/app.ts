@@ -120,7 +120,7 @@ app.route("/api", healthRoutes)
 app.route("/api", createProviderRoutes(configPath))
 // Mounted before /books/:label so GET /books/events is not captured as a label.
 app.route("/api", createBookEventsRoutes(eventBus))
-app.route("/api", createBookRoutes(booksDir, webAssetsDir, configPath, taskService, undefined, promptsDir))
+app.route("/api", createBookRoutes(booksDir, webAssetsDir, configPath, taskService, undefined, promptsDir, reviewApplicationContext))
 app.route("/api", createPageRoutes(booksDir, promptsDir, webAssetsDir, configPath, taskService, reviewApplicationContext))
 app.route("/api", createGlossaryRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createTocRoutes(booksDir))
