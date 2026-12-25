@@ -40,9 +40,10 @@ export type StoryboardSourceTextMirror =
   | { ok: false; reason: "invalid" | "shape" | "owner" | "leaf" }
 
 /** Construct the source-tree editor's textContent mirror on the server from
- * the selected originals; no client HTML is consulted. Only leaf text may
- * differ; everything else in the rendering (classification, metadata, styles,
- * scripts, answers, siblings) is retained verbatim. Missing, ambiguous or
+ * the selected originals; no client HTML is consulted. Only leaf text changes
+ * in content; classification, metadata, answers and untouched sections are
+ * retained verbatim, while a touched section's HTML is re-serialized by the
+ * browser parser (body.innerHTML), as the editor does. Missing, ambiguous or
  * unsupported targets refuse; there is no fallback. JSDOM's inert DOMParser
  * runs no scripts and loads no external resources. */
 export function constructStoryboardSourceTextMirror(previousSource: unknown, nextSource: unknown, previousRendering: unknown): StoryboardSourceTextMirror {
@@ -93,7 +94,8 @@ export function constructStoryboardSourceTextMirror(previousSource: unknown, nex
       // parser hoists out of <body> (head-only elements, doctype) is unsupported.
       if (doc.head.childNodes.length || doc.childNodes.length !== 1 ||
         ["SCRIPT", "STYLE", "INPUT", "TEXTAREA", "SELECT", "IMG"].includes(element.tagName) ||
-        element.querySelector(".activity-underline-option, [data-activity-item], input, textarea, select, script, style") ||
+        // textContent would erase owned leaves and images nested in the target.
+        element.querySelector(".activity-underline-option, [data-activity-item], [data-id], img, input, textarea, select, script, style") ||
         element.textContent !== oldLeaves.values.get(id)?.text) return { ok: false, reason: "leaf" }
       element.textContent = leaf.text
       touched.add(index)

@@ -156,3 +156,17 @@ it.each(["source-role", "source-color", "owner", "duplicate-leaf", "cross-sectio
   const result = constructStoryboardSourceTextMirror(before, after, oldHtml)
   expect(result.ok).toBe(false)
 })
+
+it.each(["nested-image-id", "nested-plain-img", "nested-owned-leaf"] as const)("a target containing owned or image content refuses before textContent can erase it: %s", mode => {
+  const before = tree()
+  if (mode === "nested-owned-leaf") before.sections[0].nodes.push({ nodeId: "p1_t1_inner", role: "text", text: "1", isPruned: false })
+  const after = structuredClone(before)
+  after.sections[0].nodes[0].text = "Changed1"
+  const oldHtml = html()
+  // Each target's old textContent still equals its unchanged source text.
+  const inner = mode === "nested-image-id" ? 'Original1<img data-id="p1_img1">'
+    : mode === "nested-plain-img" ? 'Original1<img alt="">'
+    : 'Original<span data-id="p1_t1_inner">1</span>'
+  oldHtml.sections[0].html = oldHtml.sections[0].html.replace("Original1", inner)
+  expect(constructStoryboardSourceTextMirror(before, after, oldHtml)).toEqual({ ok: false, reason: "leaf" })
+})

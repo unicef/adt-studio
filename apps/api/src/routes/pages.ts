@@ -5,7 +5,7 @@ import { StoryboardRenderOrigin, StoryboardConsent, StoryboardRenderRequest } fr
 import type { ReviewApplicationContext } from "@adt/pipeline"
 import { SourceGeneratorStep } from "@adt/types"
 import { putSourceNodeData, preserveRenderedOwnership, withSourceGenerationTracking, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
-import { captureStoryboardSource, publishSynchronizedStoryboardText, constructStoryboardSourceTextMirror } from "@adt/pipeline"
+import { captureStoryboardSource, publishSynchronizedStoryboardText, constructStoryboardSourceTextMirror, SectioningSafetyError } from "@adt/pipeline"
 import { cloneRenderedIdentities, stampRenderedOwner } from "@adt/pipeline"
 import { stampManualEdits } from "@adt/pipeline"
 import { AuthoredSaveGuard } from "@adt/types"
@@ -1906,7 +1906,8 @@ export function createPageRoutes(
             ? constructStoryboardSourceTextMirror(previousSectioning.data, sectioning, priorRendering)
             : { ok: false as const }
           if (!mirror.ok) {
-            throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: This source text change cannot be mirrored exactly into the selected Storyboard. Nothing was saved." })
+            // Fixed safe message: never the helper's reason or a raw cause.
+            throw new SectioningSafetyError("STORYBOARD_TEXT_MIRROR_UNSUPPORTED", "This source text change cannot be mirrored exactly into the selected Storyboard. Nothing was saved.")
           }
           // An exact no-op keeps both versions, history and freshness.
           if (mirror.changed) renderingWrite = { data: mirror.rendering, origin: "source-carryover" }

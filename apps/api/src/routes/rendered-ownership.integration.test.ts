@@ -3,11 +3,12 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
-import { buildTextCatalogSnapshot, buildImageInventory, buildEasyReadSourceBlocks, resolveReadingOrder, packageAdtWeb, loadBookConfig, renderingOwnershipWarnings, readStoryboardProtection } from "@adt/pipeline"
+import { buildTextCatalogSnapshot, buildImageInventory, buildEasyReadSourceBlocks, resolveReadingOrder, packageAdtWeb, loadBookConfig, renderingOwnershipWarnings, readStoryboardProtection, storyboardSourceWarnings } from "@adt/pipeline"
 import { StoryboardSave, type PageSectioningOutput, type WebRenderingOutput, type StoryboardConsent } from "@adt/types"
 // Test-only: the actual Studio preview back-propagation builds the paired payload.
 import { sectioningSaveFromRendering } from "../../../studio/src/components/pipeline/stages/storyboard/lib/back-propagate-text.js"
 import { createPageRoutes } from "./pages.js"
+import { errorHandler } from "../middleware/error-handler.js"
 import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import { createAdtPreviewRoutes } from "./adt-preview.js"
 import { createBookTools } from "@adt/agents"
@@ -491,7 +492,8 @@ it.each([
   } finally { after.close() }
 })
 
-const storyboardPut = (body: unknown) => createPageRoutes(root, path.resolve("prompts"), path.resolve("assets")).request(`/books/${label}/pages/pg001/storyboard`, {
+// The real API error transport, so typed codes are asserted as clients see them.
+const storyboardPut = (body: unknown) => createPageRoutes(root, path.resolve("prompts"), path.resolve("assets")).onError(errorHandler).request(`/books/${label}/pages/pg001/storyboard`, {
   method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 })
 /** Independent browser reference for an editor serialization. */
@@ -518,6 +520,14 @@ function seedMirror(source?: "ai" | "manual", firstHtml?: string, pageSource: Pa
 }
 const mirroredTree = (from: PageSectioningOutput = sections, text = "Mirrored A") => { const next = structuredClone(from); next.sections[0].nodes[0].text = text; return next }
 const fingerprint = () => { const db = storage(); try { return db.getNodeVersionFingerprint() } finally { db.close() } }
+/** Versions, both histories and source freshness, compared before/after a refusal. */
+const pageState = () => {
+  const db = storage()
+  try {
+    return { fingerprint: db.getNodeVersionFingerprint(), warnings: storyboardSourceWarnings(db),
+      source: db.getAllNodeVersions("page-sectioning", "pg001"), rendering: db.getAllNodeVersions("web-rendering", "pg001") }
+  } finally { db.close() }
+}
 
 it.each(["ai", "manual", undefined] as const)("SB-AC-2 sourceTextMirror command retains selected %s classification without generation", async source => {
   const seeded = seedMirror(source)
@@ -591,11 +601,13 @@ it.each(["sectioning", "rendering"] as const)("SB-AC-2 a stale %s base refuses t
   const db = storage()
   if (stale === "sectioning") db.putNodeData("page-sectioning", "pg001", sections)
   else db.putNodeData("web-rendering", "pg001", seeded.baseline)
-  const before = db.getNodeVersionFingerprint()
   db.close()
+  const before = pageState()
   const response = await storyboardPut({ sectioning: mirroredTree(), baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true })
   expect(response.status).toBe(409)
-  expect(fingerprint()).toEqual(before)
+  // A stale original stays a version conflict, distinct from an unsupported mirror.
+  expect(await response.json()).toMatchObject({ code: "VERSION_CONFLICT" })
+  expect(pageState()).toEqual(before)
 })
 
 it("SB-AC-2 an exact no-op mirror keeps both versions, history and freshness", async () => {
@@ -606,18 +618,45 @@ it("SB-AC-2 an exact no-op mirror keeps both versions, history and freshness", a
   expect(fingerprint()).toEqual(seeded.fingerprint)
 })
 
-it.each(["structure", "interactive-leaf", "diverged-text", "duplicate-leaf"] as const)("SB-AC-2 unsupported mirror %s refuses with a typed error and zero writes", async mode => {
+it.each(["structure", "interactive-leaf", "diverged-text", "duplicate-leaf", "nested-image-id", "nested-plain-img", "nested-owned-leaf"] as const)("SB-AC-2 unsupported mirror %s refuses with its typed code and zero writes", async mode => {
   const firstHtml = mode === "interactive-leaf" ? '<section data-section-id="A"><p data-id="text-A">Question A<input data-activity-item="item-1"/></p></section>'
     : mode === "diverged-text" ? '<section data-section-id="A"><p data-id="text-A">Rendered A</p></section>'
     : mode === "duplicate-leaf" ? '<section data-section-id="A"><p data-id="text-A">Question A</p><p data-id="text-A">Question A</p></section>'
+    // Nested targets: old textContent still equals the unchanged source text.
+    : mode === "nested-image-id" ? '<section data-section-id="A"><p data-id="text-A">Question A<img data-id="image-A"/></p></section>'
+    : mode === "nested-plain-img" ? '<section data-section-id="A"><p data-id="text-A">Question A<img alt=""/></p></section>'
+    : mode === "nested-owned-leaf" ? '<section data-section-id="A"><p data-id="text-A">Question <span data-id="text-A-inner">A</span></p></section>'
     : undefined
-  const seeded = seedMirror("ai", firstHtml)
-  const next = mirroredTree()
+  const pageSource = structuredClone(sections)
+  if (mode === "nested-owned-leaf") pageSource.sections[0].nodes.push({ nodeId: "text-A-inner", role: "body_text", text: "A", isPruned: false })
+  const seeded = seedMirror("ai", firstHtml, mode === "nested-owned-leaf" ? pageSource : sections)
+  const next = mirroredTree(mode === "nested-owned-leaf" ? pageSource : sections)
   if (mode === "structure") next.sections[0].backgroundColor = "red"
+  const before = pageState()
+  const provider = vi.fn(() => { throw new Error("A refused mirror must not generate") }); vi.stubGlobal("fetch", provider)
   const response = await storyboardPut({ sectioning: next, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true })
   expect(response.status).toBe(409)
-  expect(await response.text()).toContain("STORYBOARD_INPUT_CHANGED")
-  expect(fingerprint()).toEqual(seeded.fingerprint)
+  const refusal = await response.json()
+  expect(refusal.code).toBe("STORYBOARD_TEXT_MIRROR_UNSUPPORTED")
+  expect(refusal.error).toBe("STORYBOARD_TEXT_MIRROR_UNSUPPORTED: This source text change cannot be mirrored exactly into the selected Storyboard. Nothing was saved.")
+  expect(pageState()).toEqual(before)
+  expect(provider).not.toHaveBeenCalled()
+  if (!mode.startsWith("nested-")) return
+  // The API never retries or falls back. A NEXT explicit ordinary Save that
+  // keeps the nested content is a separate authored operation.
+  const authoredHtml = firstHtml!.replace("Question ", "Mirrored ")
+  const output = { sections: seeded.baseline.sections.map((section, index) => index ? section : { ...section, html: authoredHtml }) }
+  const authored = await storyboardPut({ rendering: output, renderingBaseVersion: seeded.renderingBaseVersion })
+  expect(authored.status, await authored.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!
+    expect(saved.version).toBe(seeded.renderingBaseVersion + 1)
+    expect((saved.data as WebRenderingOutput).source).toBe("manual")
+    expect((saved.data as WebRenderingOutput).sections[0].html).toBe(authoredHtml)
+    expect(after.getAllNodeVersions("page-sectioning", "pg001")).toEqual(before.source)
+    for (const row of before.rendering) expect(after.getAllNodeVersions("web-rendering", "pg001")).toContainEqual(row)
+  } finally { after.close() }
 })
 
 it("SB-AC-2 sourceTextMirror nested markup and entities match the browser mirror", async () => {
