@@ -37,10 +37,13 @@ export function storyboardWorkProjector(options: {
 }): (observation: Parameters<typeof readStoryboardGenerationPlan>[0]["observation"]) => { snapshot: StoryboardProtectionSnapshot; plan: StoryboardWorkProjection } {
   return (observation: Parameters<typeof readStoryboardGenerationPlan>[0]["observation"]) => {
     options.signal?.throwIfAborted()
-    const seam = storyboardReviewsScreenshots(observation.captured.config)
+    // Observation without startup evidence remains uncertified; it cannot
+    // acquire the strict executable seam or manufacture an application owner.
+    const reviewEvidenceRequired = storyboardReviewsScreenshots(observation.captured.config)
+    const seam = options.applicationContext && reviewEvidenceRequired
       ? storyboardReviewSeam(options.label, options.booksDir, options.webAssetsDir, options.applicationContext) : undefined
     const review = seam?.readDescriptor(seam.source, seam.budget)
-    const result = readStoryboardGenerationPlan({ ...options, observation, review })
+    const result = readStoryboardGenerationPlan({ ...options, observation, review, reviewEvidenceRequired })
     return { snapshot: result.snapshot, plan: result.workProjection }
   }
 }

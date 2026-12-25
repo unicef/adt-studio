@@ -367,6 +367,9 @@ export function readStoryboardGenerationPlan(options: {
   storage: Storage; label: string; booksDir: string; configPath?: string
   observation: StoryboardAdmission
   review?: ReviewDescriptor
+  /** The caller intends screenshot review, but may lack observation evidence.
+   * Omitted for deliberate no-review consumers such as the CLI. */
+  reviewEvidenceRequired?: boolean
   credentials?: ResolvedCredentials; registry?: ProviderRegistry; signal?: AbortSignal
   credentialsForPage?: (pageId: string) => ResolvedCredentials | undefined
   cacheDir?: string; consent?: StoryboardConsent
@@ -379,7 +382,10 @@ export function readStoryboardGenerationPlan(options: {
     signal: options.signal, cacheDir: options.cacheDir, consent: options.consent }, false)
   generation.bind(observation)
   try {
-    const eligibleAi = (page: StoryboardPageProtection) => generation.eligibleAi(page, observation)
+    const eligibleAi = (page: StoryboardPageProtection) => {
+      options.signal?.throwIfAborted()
+      return options.reviewEvidenceRequired && !options.review ? true : generation.eligibleAi(page, observation)
+    }
     // The producer's projection, narrowed by the same reuse predicate, so the
     // dialog's counts and checkbox deltas are the work a run would do.
     const workProjection = projectStoryboardWork(snapshot, eligibleAi)

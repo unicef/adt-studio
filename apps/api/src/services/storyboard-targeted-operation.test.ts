@@ -8,10 +8,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { z } from "zod"
 import { createBookStorage, openBookDb, ownsBookWriter, withBookWriter, writeSectioningLifecycle } from "@adt/storage"
 import type { LLMModel, StructuredTextRequest } from "@adt/llm"
-import { PageSectioningOutput, StoryboardRenderRequest, StoryboardProtectionSnapshot, StoryboardGlobalPromptAmbiguityDetail, STORYBOARD_INPUT_DETAIL_MARKER, type StoryboardConsent, type StoryboardRenderOrigin } from "@adt/types"
+import { PageSectioningOutput, WebRenderingOutput, StoryboardRenderRequest, StoryboardProtectionSnapshot, StoryboardGlobalPromptAmbiguityDetail, STORYBOARD_INPUT_DETAIL_MARKER, type StoryboardConsent, type StoryboardRenderOrigin } from "@adt/types"
 
 const provider = vi.hoisted(() => ({ writerLabel: "book", calls: [] as string[], models: [] as LLMModel[], screenshots: [] as string[],
-  resources: [] as import("@adt/pipeline").PreparedReviewResources[], closeCalls: 0, closeFailure: undefined as Error | undefined,
+  resources: [] as import("@adt/pipeline").PreparedReviewResources[], descriptorContexts: [] as import("@adt/pipeline").ReviewApplicationContext[], closeCalls: 0, closeFailure: undefined as Error | undefined,
   onCall: async () => {}, onPrepared: async () => {}, html: (html: string) => html }))
 vi.mock("@adt/llm", async original => {
   const real = await original<typeof import("@adt/llm")>()
@@ -42,6 +42,9 @@ vi.mock("@adt/llm", async original => {
 vi.mock("@adt/pipeline", async original => {
   const real = await original<typeof import("@adt/pipeline")>()
   return { ...real,
+    readStoryboardReviewDescriptor: (...args: Parameters<typeof real.readStoryboardReviewDescriptor>) => {
+      provider.descriptorContexts.push(args[2]); return real.readStoryboardReviewDescriptor(...args)
+    },
     prepareStoryboardReviewResources: async (...args: Parameters<typeof real.prepareStoryboardReviewResources>) => {
       const prepared = await real.prepareStoryboardReviewResources(...args)
       provider.resources.push(prepared)
@@ -85,7 +88,7 @@ beforeEach(() => {
     })) })
   }
   writeSectioningLifecycle(path.join(root, label), "page", true)
-  provider.writerLabel = label; provider.calls = []; provider.models = []; provider.screenshots = []; provider.resources = []; provider.closeCalls = 0; provider.closeFailure = undefined; provider.onCall = async () => {}; provider.onPrepared = async () => {}; provider.html = html => html
+  provider.writerLabel = label; provider.calls = []; provider.models = []; provider.screenshots = []; provider.resources = []; provider.descriptorContexts = []; provider.closeCalls = 0; provider.closeFailure = undefined; provider.onCall = async () => {}; provider.onPrepared = async () => {}; provider.html = html => html
   const bus = createBookEventBus(), decisions = createPageErrorDecisions(bus), service = createStageService(createStageRunner(), bus, decisions)
   app = new Hono().onError(errorHandler).route("/", createBookRoutes(root, undefined, configPath, undefined, undefined, prompts))
     .route("/", createStageRoutes(service, bus, decisions, root, prompts, "", configPath))
@@ -325,6 +328,20 @@ it("uses the actual held screenshot builder after application assets mutate duri
   expect(provider.closeCalls).toBe(1)
   expect(provider.resources).toHaveLength(1)
   expect(provider.resources.every(prepared => prepared.resources.frozen === false)).toBe(true)
+})
+
+it.each([false, true])("projects read-only unknown AI work using only an actual startup review owner (owner=%s)", async owner => {
+  const review = await configureReview()
+  app = mountReview(review.webAssetsDir, owner ? review.context : undefined)
+  const existing = WebRenderingOutput.parse(storage.getLatestNodeData("web-rendering", "p1")?.data)
+  storage.putNodeData("web-rendering", "p1", { ...existing, source: "ai" })
+  const before = storage.getAllNodeVersions("web-rendering", "p1")
+  const observed = await snapshot()
+  expect(observed.workProjection?.work.map(page => page.pageId)).toEqual(["p1"])
+  expect(observed.workProjection?.manual.map(page => page.pageId)).toEqual(["p2"])
+  expect(provider.descriptorContexts).toEqual(owner ? [review.context] : [])
+  expect(provider.calls).toHaveLength(0); expect(provider.resources).toHaveLength(0)
+  expect(storage.getAllNodeVersions("web-rendering", "p1")).toEqual(before)
 })
 
 it("does not substitute a context when actual targeted review is enabled without the startup owner", async () => {
