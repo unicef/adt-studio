@@ -43,6 +43,11 @@ interface StoryboardGenerationRunOptions {
    */
   reviewEvidence?: ReviewDescriptor
   credentials?: ResolvedCredentials; registry?: ProviderRegistry; signal?: AbortSignal
+  /** Optional per-page selection of the credentials that page's runtime model
+   * uses. Every capture of the page (planning, currentness, execution)
+   * composes its recipe from this selection. Absent, `credentials` applies
+   * to every page. */
+  credentialsForPage?: (pageId: string) => ResolvedCredentials | undefined
   cacheDir?: string
   consent?: StoryboardConsent
   imageWitnesses?: ReturnType<typeof createStoryboardImageWitnesses>
@@ -96,7 +101,8 @@ function createStoryboardGenerationRunInternal(options: StoryboardGenerationRunO
     return fixed
       ? { kind: "fixed" as const, uncertifiedSectionIds: [] as string[], ...captureFixedStoryboardGeneration(options.operationInputs?.fixedStorage(storage) ?? fixedInputs!.storage(storage), label, pageId, snapshot.pages.map(page => page.pageId), options.imageWitnesses?.forPage(pageId), options.operationInputs?.fixedReferenceWidth ?? fixedInputs?.referenceWidth) }
       : { kind: "reflowable" as const, ...captureReflowableStoryboardGeneration({ storage, label, pageId, dependencies, sectionIds,
-        credentials: options.credentials, registry: options.registry, freshReviewPrompts, instructedSectionIds,
+        credentials: options.credentialsForPage ? options.credentialsForPage(pageId) : options.credentials,
+        registry: options.registry, freshReviewPrompts, instructedSectionIds,
         heldInputs: options.operationInputs?.readHeldInputs(pageId),
         preparedInput: preparedStoryboardPageInput(admission, pageId), imageWitness: options.imageWitnesses?.forPage(pageId),
         requireReferencedImages: options.requireReferencedImages }) }
@@ -362,12 +368,14 @@ export function readStoryboardGenerationPlan(options: {
   observation: StoryboardAdmission
   review?: ReviewDescriptor
   credentials?: ResolvedCredentials; registry?: ProviderRegistry; signal?: AbortSignal
+  credentialsForPage?: (pageId: string) => ResolvedCredentials | undefined
   cacheDir?: string; consent?: StoryboardConsent
 }) {
   const { observation } = options
   const { snapshot } = observation
   const generation = createStoryboardGenerationRunInternal({ storage: options.storage, label: options.label, booksDir: options.booksDir,
-    configPath: options.configPath, reviewEvidence: options.review, credentials: options.credentials, registry: options.registry,
+    configPath: options.configPath, reviewEvidence: options.review, credentials: options.credentials,
+    credentialsForPage: options.credentialsForPage, registry: options.registry,
     signal: options.signal, cacheDir: options.cacheDir, consent: options.consent }, false)
   generation.bind(observation)
   try {

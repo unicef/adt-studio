@@ -502,8 +502,22 @@ it("queues Storyboard behind explicit reset and then permits a targeted rerender
   release()
   await vi.waitFor(() => expect(completions).toHaveLength(2), { timeout: 10_000 })
   renderPage.mockImplementationOnce(async ({ sectioning }) => ({ sections: sectioning.sections.flatMap((section: PageSectioningSection, sectionIndex: number) => hasRenderableContent(section) ? [{ sectionIndex, sectionId: section.sectionId, sectionType: section.sectionType, reasoning: "targeted update", html: `<section data-section-id="${section.sectionId}">Targeted HTML</section>` }] : []) }))
+  // The queued Storyboard just accepted p2: an ordinary targeted request is permitted and current.
+  const rendered = renderPage.mock.calls.length
   expect((await send("pages/p2/re-render", {})).status).toBe(200)
+  expect(renderPage).toHaveBeenCalledTimes(rendered)
+  expect(history("web-rendering", "p2")).toHaveLength(3)
+  // A changed consumed source makes the same targeted request render p2 again.
+  const s = store()
+  try {
+    const sectioning = s.getLatestNodeData("page-sectioning", "p2")!.data as ReturnType<typeof tree>
+    sectioning.sections[0].nodes[0].text = "Changed after reset"
+    s.putNodeData("page-sectioning", "p2", sectioning)
+  } finally { s.close() }
+  expect((await send("pages/p2/re-render", {})).status).toBe(200)
+  expect(renderPage).toHaveBeenCalledTimes(rendered + 1)
   expect(history("web-rendering", "p2")).toHaveLength(4)
+  expect(JSON.stringify(history("web-rendering", "p2")[3].data)).toContain("Targeted HTML")
   expect(history("web-rendering", "p7")).toHaveLength(3)
 })
 

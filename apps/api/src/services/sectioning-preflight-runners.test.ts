@@ -99,15 +99,35 @@ describe("revised saved-content and per-page publication boundaries", () => {
   })
 
   it("manual counts do not block immediate or batched targeted HTTP rendering of another page", async () => {
-    render.mockImplementation(async (input) => rendered(input))
+    // Rendered bytes follow the consumed text, so a changed source yields a genuinely new version.
+    render.mockImplementation(async (input) => rendered(input, `Fresh ${input.sectioning.sections[0].nodes[0].text}`))
     const before = history()[1]
-    for (const [suffix, body] of [["p2/re-render", {}], ["re-render", { pageIds: ["p2"] }]] as const) {
+    const edit = (text: string) => { const s = store(); try { const tree = output(1); tree.sections[0].nodes[0].text = text; s.putNodeData("page-sectioning", "p2", tree) } finally { s.close() } }
+    const request = async (suffix: string, body: object) => {
       const response = await app().request(`/books/${label}/pages/${suffix}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       expect(response.status, await response.clone().text()).toBe(200)
     }
-    expect(history()[1]).toEqual(before)
+    // The seeded p2 output has no generation evidence, so the first immediate request renders it.
+    await request("p2/re-render", {})
+    expect(render).toHaveBeenCalledTimes(1)
+    const accepted = history()[0]
+    // Unchanged inputs: immediate, batched and service requests are current and do no work.
+    await request("p2/re-render", {})
+    await request("re-render", { pageIds: ["p2"] })
+    await reRenderPages([{ ...options(), label, pageId: "p2" }])
+    expect(render).toHaveBeenCalledTimes(1)
+    expect(history()[0]).toEqual(accepted)
+    // A changed consumed source renders through the batched route, then through the service.
+    edit("batched edit")
+    await request("re-render", { pageIds: ["p2"] })
+    expect(render).toHaveBeenCalledTimes(2)
+    expect(history()[0]).toHaveLength(accepted.length + 1)
+    edit("service edit")
     await reRenderPages([{ ...options(), label, pageId: "p2" }])
     expect(render).toHaveBeenCalledTimes(3)
+    expect(history()[0]).toHaveLength(accepted.length + 2)
+    expect(JSON.stringify(history()[0].at(-1)?.data)).toContain("Fresh service edit")
+    expect(history()[1]).toEqual(before)
   })
 
   it("a targeted layout switch refuses a subset before provider calls", async () => {
