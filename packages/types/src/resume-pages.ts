@@ -32,7 +32,10 @@ export const ResumePagesActiveResponse = z.object({ ok: z.literal(true) }).stric
 export type ResumePagesActiveResponse = z.infer<typeof ResumePagesActiveResponse>
 
 /** Idle plan data only: nothing was queued, cleared or written. `restored` is
- * the server-selected Retry scope; `fromStage`/`toStage` its prerequisite range. */
+ * the server-selected Storyboard Retry selection; `fromStage`/`toStage` is the
+ * stage range to run. When that range includes Sectioning, Sectioning runs
+ * the existing book-level missing-fill (every active page without selected
+ * Sectioning) and is not limited to `restored`. */
 export const ResumePagesIdleResponse = z.object({
   ok: z.literal(true),
   restored: z.array(z.string().min(1)),
