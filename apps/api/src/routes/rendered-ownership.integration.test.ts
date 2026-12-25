@@ -448,3 +448,129 @@ it.each(["clone", "delete"])("resolves leaf ownership before %s after ordinary s
     else expect(entries.some(entry => entry.sectionId === "B")).toBe(false)
   } finally { changed.close() }
 })
+
+it.each([
+  ["rendering", "text"], ["rendering", "style"],
+  ["storyboard", "text"], ["storyboard", "style"],
+] as const)("SB-AC-1 %s meaningful %s editor save stamps manual after a true no-op", async (endpoint, edit) => {
+  const db = storage()
+  db.putNodeData("web-rendering", "pg001", { ...rendering, source: "ai" })
+  const selected = db.getLatestNodeData("web-rendering", "pg001")!
+  const sourceVersion = db.getLatestNodeData("page-sectioning", "pg001")!.version
+  const history = db.getAllNodeVersions("web-rendering", "pg001")
+  db.close()
+  const app = createPageRoutes(root, path.resolve("prompts"), path.resolve("assets"))
+  const detailResponse = await app.request(`/books/${label}/pages/pg001`)
+  expect(detailResponse.status).toBe(200)
+  const detail = await detailResponse.json()
+  const save = (output: WebRenderingOutput, base: number) => app.request(`/books/${label}/pages/pg001/${endpoint}`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(endpoint === "rendering" ? { sections: output.sections, baseVersion: base } : {
+      sectioning: sections, rendering: { sections: output.sections },
+      baseVersion: sourceVersion, renderingBaseVersion: base, renderingInSync: true,
+    }),
+  })
+  const noop = await save(detail.rendering, selected.version)
+  expect(noop.status, await noop.clone().text()).toBe(200)
+  const unchanged = storage()
+  try { expect(unchanged.getLatestNodeData("web-rendering", "pg001")).toEqual(selected) } finally { unchanged.close() }
+  const changed: WebRenderingOutput = { sections: detail.rendering.sections.map((section: WebRenderingOutput["sections"][number], index: number) => index !== 0 ? section : {
+    ...section, html: edit === "text" ? section.html.replace("Question A", "Edited A") : section.html.replace('<p ', '<p style="color: red" '),
+  }) }
+  const response = await save(changed, selected.version)
+  expect(response.status, await response.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!
+    expect(saved.version).toBe(selected.version + 1)
+    expect((saved.data as WebRenderingOutput).sections).toMatchObject(changed.sections)
+    expect((saved.data as WebRenderingOutput).source).toBe("manual")
+    for (const row of history) expect(after.getAllNodeVersions("web-rendering", "pg001")).toContainEqual(row)
+  } finally { after.close() }
+})
+
+it.each(["source-only", "source-and-style", "source-and-font", "source-and-script", "direct-with-sync-claim"] as const)("SB-AC-2 atomic mirror distinguishes %s without trusting renderingInSync", async mode => {
+  const db = storage()
+  const baseline: WebRenderingOutput = { source: "ai", sections: rendering.sections.map(section => ({ ...section, sectionId: section.sectionIndex === 0 ? "A" : "B" })) }
+  db.putNodeData("web-rendering", "pg001", baseline)
+  const renderVersion = db.getSelectedNodeVersion("web-rendering", "pg001")!
+  const sourceVersion = db.getSelectedNodeVersion("page-sectioning", "pg001")!
+  db.close()
+  const source = structuredClone(sections)
+  if (mode !== "direct-with-sync-claim") source.sections[0].nodes[0].text = "Mirrored A"
+  const output = { sections: baseline.sections.map((section, index) => {
+    if (index !== 0) return section
+    let html = section.html.replace("Question A", "Mirrored A")
+    if (mode === "source-and-style") html = html.replace('<p ', '<p style="color: red" ')
+    if (mode === "source-and-font") html = html.replace('<p ', '<p style="font-family: Lexend" ')
+    if (mode === "source-and-script") html = html.replace('</section>', '<script>window.acceptedEdit=true</script></section>')
+    return { ...section, html }
+  }) }
+  // The actual editor serializes the changed section after textContent.
+  const browser = new JSDOM(output.sections[0].html)
+  output.sections[0].html = browser.window.document.body.innerHTML
+  browser.window.close()
+  const response = await createPageRoutes(root, path.resolve("prompts"), path.resolve("assets")).request(`/books/${label}/pages/pg001/storyboard`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sectioning: source, rendering: output, baseVersion: sourceVersion, renderingBaseVersion: renderVersion, renderingInSync: true }),
+  })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!
+    expect(saved.version).toBe(renderVersion + 1)
+    expect((saved.data as WebRenderingOutput).sections).toEqual(output.sections)
+    expect((saved.data as WebRenderingOutput).source).toBe(mode === "source-only" ? "ai" : "manual")
+    expect(after.getLatestNodeData("page-sectioning", "pg001")!.data).toMatchObject({ sections: source.sections })
+  } finally { after.close() }
+})
+
+it.each(["source-only", "mixed-style", "mixed-script"] as const)("SB-AC-2 browser mirror nested markup and entities: %s", async mode => {
+  const source = structuredClone(sections)
+  source.sections[0].nodes[0].text = 'Question A & "quotes"'
+  const baseline: WebRenderingOutput = { source: "ai", sections: rendering.sections.map((section, index) => index ? section : {
+    ...section, html: `<section data-section-id='A'><p data-id='text-A' title='a &quot;b&quot;'>Question <em>A</em> &amp; &quot;quotes&quot;</p><input data-activity-item='item-1'/></section>`,
+  }) }
+  const db = storage()
+  db.putNodeData("page-sectioning", "pg001", source)
+  db.putNodeData("web-rendering", "pg001", baseline)
+  const baseVersion = db.getSelectedNodeVersion("page-sectioning", "pg001")!
+  const renderingBaseVersion = db.getSelectedNodeVersion("web-rendering", "pg001")!
+  db.close()
+  const nextSource = structuredClone(source)
+  nextSource.sections[0].nodes[0].text = 'Mirrored <A> & "new quotes"'
+  const browser = new JSDOM("")
+  const doc = new browser.window.DOMParser().parseFromString(baseline.sections[0].html, "text/html")
+  doc.querySelector('[data-id="text-A"]')!.textContent = nextSource.sections[0].nodes[0].text!
+  if (mode === "mixed-style") doc.querySelector('p')!.setAttribute("style", "font-family: Lexend")
+  if (mode === "mixed-script") { const script = doc.createElement("script"); script.textContent = "window.userEdited=true"; doc.body.append(script) }
+  const nextRendering = { sections: baseline.sections.map((section, index) => index ? section : { ...section, html: doc.body.innerHTML }) }
+  browser.window.close()
+  const response = await createPageRoutes(root, path.resolve("prompts"), path.resolve("assets")).request(`/books/${label}/pages/pg001/storyboard`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sectioning: nextSource, rendering: nextRendering, baseVersion, renderingBaseVersion, renderingInSync: true }),
+  })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!.data as WebRenderingOutput
+    expect(saved.sections).toMatchObject(nextRendering.sections)
+    expect(saved.source).toBe(mode === "source-only" ? "ai" : "manual")
+  } finally { after.close() }
+})
+
+it.each(["ai", "manual", undefined] as const)("structural clone retains selected %s classification instead of treating carryover as an editor change", async source => {
+  const db = storage()
+  db.putNodeData("web-rendering", "pg001", { ...rendering, ...(source && { source }) })
+  const history = db.getAllNodeVersions("web-rendering", "pg001")
+  db.close()
+  const response = await createPageRoutes(root, path.resolve("prompts"), path.resolve("assets")).request(`/books/${label}/pages/pg001/sections/0/clone`, { method: "POST", ...editBody() })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!.data as WebRenderingOutput
+    expect(saved.sections).toHaveLength(3)
+    expect(saved.source).toBe(source)
+    for (const row of history) expect(after.getAllNodeVersions("web-rendering", "pg001")).toContainEqual(row)
+  } finally { after.close() }
+})

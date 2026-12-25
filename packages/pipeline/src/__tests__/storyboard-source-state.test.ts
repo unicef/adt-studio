@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it } from "vitest"
 import { createBookStorage } from "@adt/storage"
 import { PageSectioningOutput } from "@adt/types"
 import { putSourceNodeData, withSourceGenerationTracking } from "../source-generation-state.js"
-import { captureStoryboardSource, publishStoryboardSource, storyboardSourceWarnings } from "../storyboard-source-state.js"
+import { captureStoryboardSource, publishStoryboardSource, storyboardSourceWarnings, isExactStoryboardTextCarryover } from "../storyboard-source-state.js"
 import { storyboardCoverage } from "../storyboard-coverage.js"
 
 let root: string, storage: ReturnType<typeof createBookStorage>
@@ -99,4 +99,22 @@ it("ownership stamping preserves source evidence when legacy HTML has no explici
   putSourceNodeData(storage, "page-sectioning", "p1", tree("Changed"))
   expect(storyboardSourceWarnings(storage)).toEqual([{ kind: "storyboard-source-changed", pageId: "p1" }])
   expect(storyboardCoverage(storage).complete).toBe(true)
+})
+
+
+it.each(["exact", "answers", "sibling", "source-role", "owner", "duplicate-leaf", "interactive"] as const)("exact source mirror proof preserves the whole surface: %s", mode => {
+  const before = tree(), after = tree()
+  after.sections[0].nodes[0].text = "Changed1"
+  const oldHtml = html(), nextHtml = html()
+  nextHtml.sections[0].html = nextHtml.sections[0].html.replace("Original1", "Changed1")
+  if (mode === "answers") Object.assign(nextHtml.sections[0], { activityAnswers: { one: "edited" } })
+  if (mode === "sibling") nextHtml.sections[1].html += "<!-- edited sibling -->"
+  if (mode === "source-role") after.sections[0].nodes[0].role = "heading"
+  if (mode === "owner") nextHtml.sections[0].sectionId = "p1_sec002"
+  if (mode === "duplicate-leaf") oldHtml.sections[0].html += '<p data-id="p1_t1">Original1</p>'
+  if (mode === "interactive") {
+    oldHtml.sections[0].html = oldHtml.sections[0].html.replace("Original1", 'Original1<input data-activity-item="one">')
+    nextHtml.sections[0].html = nextHtml.sections[0].html.replace("Changed1", 'Changed1<input data-activity-item="one">')
+  }
+  expect(isExactStoryboardTextCarryover(before, after, oldHtml, nextHtml)).toBe(mode === "exact")
 })

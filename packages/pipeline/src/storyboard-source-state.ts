@@ -1,3 +1,5 @@
+import { JSDOM } from "jsdom"
+import { storyboardContentEqual } from "./storyboard-preservation.js"
 import type { Storage } from "@adt/storage"
 import { PageSectioningOutput, PositionedTextOutput, StoryboardSourceState, WebRenderingOutput, type ContentNodeData, type PageSectioningSection } from "@adt/types"
 import { DomUtils, parseDocument } from "htmlparser2"
@@ -32,6 +34,61 @@ function renderedLeafTexts(html: string) {
     texts.set(id, texts.has(id) ? undefined : normalizedText(DomUtils.textContent(element)))
   }
   return texts
+}
+
+/** Prove the exact source-tree editor textContent mirror, not merely text
+ * freshness. Expected HTML is transformed; submitted styles/scripts/answers
+ * are never normalized away. JSDOM runs no scripts or external resources. */
+export function isExactStoryboardTextCarryover(previousSource: unknown, nextSource: unknown, previousRendering: unknown, nextRendering: unknown): boolean {
+  const before = PageSectioningOutput.safeParse(previousSource), after = PageSectioningOutput.safeParse(nextSource)
+  const oldHtml = WebRenderingOutput.safeParse(previousRendering), newHtml = WebRenderingOutput.safeParse(nextRendering)
+  if (!before.success || !after.success || !oldHtml.success || !newHtml.success) return false
+  const leaves = (sections: PageSectioningSection[]) => {
+    const values = new Map<string, { text: string; sectionId: string }>()
+    let valid = true
+    const shape = sections.map(section => {
+      const visit = (node: ContentNodeData): ContentNodeData => {
+        if (node.role && node.role !== "image" && !node.isPruned && !section.isPruned) {
+          if (values.has(node.nodeId)) valid = false
+          values.set(node.nodeId, { text: node.text ?? "", sectionId: section.sectionId })
+          const { text: _text, ...rest } = node
+          return rest
+        }
+        return { ...node, ...(node.children && { children: node.children.map(visit) }) }
+      }
+      return { ...section, nodes: section.nodes.map(visit) }
+    })
+    return { values, shape, valid }
+  }
+  const oldLeaves = leaves(before.data.sections), nextLeaves = leaves(after.data.sections)
+  if (!oldLeaves.valid || !nextLeaves.valid || inputSignature(oldLeaves.shape) !== inputSignature(nextLeaves.shape)) return false
+  const changed = [...nextLeaves.values].filter(([id, leaf]) => oldLeaves.values.get(id)?.text !== leaf.text)
+  if (!changed.length) return false
+  const expected = structuredClone(oldHtml.data)
+  const owners = new Set<string>()
+  for (const entry of expected.sections) {
+    const owner = resolveRenderedSection(entry, before.data.sections, expected.sections)
+    if (!owner || owners.has(owner.sectionId) || owner.sectionType === "fixed-layout-page") return false
+    owners.add(owner.sectionId)
+    const edits = changed.filter(([, leaf]) => leaf.sectionId === owner.sectionId)
+    if (!edits.length) continue
+    const browser = new JSDOM("")
+    try {
+      const doc = new browser.window.DOMParser().parseFromString(entry.html, "text/html")
+      for (const [id, leaf] of edits) {
+        const matches = [...doc.querySelectorAll("[data-id]")].filter(element => element.getAttribute("data-id") === id)
+        if (matches.length !== 1) return false
+        const element = matches[0]
+        if (["SCRIPT", "STYLE", "INPUT", "TEXTAREA", "SELECT", "IMG"].includes(element.tagName) ||
+          element.querySelector(".activity-underline-option, [data-activity-item], input, textarea, select") ||
+          element.textContent !== oldLeaves.values.get(id)?.text) return false
+        element.textContent = leaf.text
+      }
+      entry.html = doc.body.innerHTML
+    } finally { browser.window.close() }
+  }
+  if (changed.some(([, leaf]) => !owners.has(leaf.sectionId))) return false
+  return storyboardContentEqual(expected, newHtml.data)
 }
 
 /** A paired editor save may advance source proof only for demonstrably mirrored
