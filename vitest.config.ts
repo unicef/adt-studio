@@ -54,6 +54,12 @@ export default defineConfig({
           // the 5s default and time out once the rest of the suite loads the box.
           testTimeout: 20000,
         },
+        // The API's cross-tier tests exercise the real Studio HTTP client.
+        resolve: {
+          alias: {
+            "@": fileURLToPath(new URL("./apps/studio/src", import.meta.url)),
+          },
+        },
       },
       {
         test: {

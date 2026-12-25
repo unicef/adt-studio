@@ -28,10 +28,14 @@ export function useUpdateBookConfig({ withReceipt = false } = {}) {
     mutationFn: async ({
       label,
       config,
+      storyboardSettingsDraft,
+      storyboardSettingsConfirmation,
     }: {
       label: string
       config: Record<string, unknown>
-    }) => withReceipt ? api.updateBookConfigWithReceipt(label, config) : api.updateBookConfig(label, config),
+      storyboardSettingsDraft?: import("@adt/types").StoryboardSettingsDraft
+      storyboardSettingsConfirmation?: import("@adt/types").StoryboardSettingsConfirmation
+    }) => withReceipt ? api.updateBookConfigWithReceipt(label, config, storyboardSettingsDraft, storyboardSettingsConfirmation) : api.updateBookConfig(label, config),
     onSuccess: async (data, { label }) => {
       if ("activeConfig" in data && data.activeConfig) {
         // Stop pre-Save reads before publishing the receipt to both caches.

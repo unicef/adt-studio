@@ -15222,6 +15222,9 @@ msgstr "Titres repris textuellement des titres de sections tapés."
 msgid "To"
 msgstr "À"
 
+msgid "To change this book’s layout, use Save & Re-run."
+msgstr "Pour modifier la mise en page de ce livre, utilisez « Enregistrer et relancer »."
+
 msgid "To fix"
 msgstr "À corriger"
 

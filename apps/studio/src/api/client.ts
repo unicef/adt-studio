@@ -2094,10 +2094,10 @@ export const api = {
       body: JSON.stringify({ config }),
     }),
 
-  updateBookConfigWithReceipt: (label: string, config: Record<string, unknown>) =>
+  updateBookConfigWithReceipt: (label: string, config: Record<string, unknown>, storyboardSettingsDraft?: import("@adt/types").StoryboardSettingsDraft, storyboardSettingsConfirmation?: import("@adt/types").StoryboardSettingsConfirmation) =>
     request<import("@adt/types").BookConfigSaveReceipt>(`/books/${label}/config`, {
       method: "PUT",
-      body: JSON.stringify({ config, includeEffectiveConfig: true }),
+      body: JSON.stringify({ config, includeEffectiveConfig: true, storyboardSettingsDraft, storyboardSettingsConfirmation }),
     }),
 
   listPrompts: () => request<PromptListResponse>("/prompts"),
@@ -2331,6 +2331,7 @@ export const api = {
       { method: "POST" },
     ),
 
+  previewStoryboardSettingsDraft: (label: string, draft: import("@adt/types").StoryboardSettingsDraft, confirmation?: import("@adt/types").StoryboardSettingsConfirmation, signal?: AbortSignal) => request<import("@adt/types").StoryboardSettingsPreview>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ config: draft.config, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation }), signal }),
   prepareStoryboardContext: (label: string, intent: import("@adt/types").StoryboardContextPreparationIntent, signal?: AbortSignal) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ intent }), signal }),
 
   getStepStatus: (label: string, signal?: AbortSignal, storyboardProtection = false) =>

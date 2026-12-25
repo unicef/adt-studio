@@ -15222,6 +15222,9 @@ msgstr "Titujt marrë fjalë për fjalë nga titujt e seksioneve të shtypura."
 msgid "To"
 msgstr "Deri"
 
+msgid "To change this book’s layout, use Save & Re-run."
+msgstr "Për të ndryshuar paraqitjen e këtij libri, përdorni Ruaj dhe ri-ekzekuto."
+
 msgid "To fix"
 msgstr "Për t’u rregulluar"
 

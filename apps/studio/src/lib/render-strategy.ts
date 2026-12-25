@@ -46,10 +46,16 @@ export function chooseDefaultRenderStrategyFallback(
  * to a `fixed_layout`-typed render strategy. The frontend can't import the
  * pipeline package (layer rule), so this replicates the same predicate over the
  * merged config record from `useActiveConfig`.
+ *
+ * Optional `overrides` overlays the captured Settings draft on this observed
+ * effective config with the server's nested merge rules. The server's fresh
+ * prospective snapshot remains the authoritative layout/save safety check.
  */
 export function isFixedLayoutConfig(
-  merged: Record<string, unknown> | undefined | null
+  base: Record<string, unknown> | undefined | null,
+  overrides?: Record<string, unknown>
 ): boolean {
+  const merged = overrides ? mergeConfigOverrides(base ?? {}, overrides) : base
   if (!merged) return false
   const strategies = (
     merged.render_strategies && typeof merged.render_strategies === "object"
@@ -70,6 +76,41 @@ export function isFixedLayoutConfig(
     if (strategies[name]?.render_type === "fixed_layout") return true
   }
   return false
+}
+
+/**
+ * Mirrors the server's book-config `deepMerge` (packages/pipeline/src/config.ts):
+ * plain objects recurse, arrays and primitives replace, and an explicit `null`
+ * deletes the key. `undefined` values are skipped because they are dropped from
+ * the JSON request body, so the server never receives them.
+ */
+function mergeConfigOverrides(
+  base: Record<string, unknown>,
+  overrides: Record<string, unknown>
+): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...base }
+  for (const key of Object.keys(overrides)) {
+    const baseVal = result[key]
+    const overVal = overrides[key]
+    if (overVal === undefined) continue
+    if (overVal === null) {
+      delete result[key]
+    } else if (
+      baseVal !== null &&
+      typeof baseVal === "object" &&
+      typeof overVal === "object" &&
+      !Array.isArray(baseVal) &&
+      !Array.isArray(overVal)
+    ) {
+      result[key] = mergeConfigOverrides(
+        baseVal as Record<string, unknown>,
+        overVal as Record<string, unknown>
+      )
+    } else {
+      result[key] = overVal
+    }
+  }
+  return result
 }
 
 export function normalizeDefaultRenderStrategy(
