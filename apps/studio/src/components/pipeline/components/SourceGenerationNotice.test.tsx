@@ -4,12 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AuthoredReplacement } from "@adt/types"
-const state = vi.hoisted(() => ({ stages: ["toc"], running: false, cancelling: false, dirty: false, provider: true, queue: vi.fn(), keep: vi.fn(), status: vi.fn() }))
+const state = vi.hoisted(() => ({ stages: ["toc"], running: false, cancelling: false, dirty: false, provider: true, queue: vi.fn(), keep: vi.fn(), status: vi.fn(), prepare: vi.fn(), active: vi.fn() }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: ReactNode }) => <>{children}</>, useLingui: () => ({ t: (parts: TemplateStringsArray) => parts.join("") }) }))
 vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ sourceUpdateStages: state.stages, isRunning: state.running, isCancelling: state.cancelling, queueRun: state.queue }) }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "test-key" }), useBookStructuredTextAvailability: () => state.provider }))
 vi.mock("./floating-save", () => ({ useHasUnsavedChanges: () => state.dirty }))
-vi.mock("@/api/client", () => ({ api: { keepSourceGeneration: state.keep, getStepStatus: state.status } }))
+vi.mock("@/api/client", () => ({ api: { keepSourceGeneration: state.keep, getStepStatus: state.status, prepareStoryboardContext: state.prepare, getActiveConfig: state.active } }))
 vi.mock("../pipeline-i18n", () => ({ getStageLabelI18n: (stage: string) => stage }))
 import { SourceGenerationNotice } from "./SourceGenerationNotice"
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -137,4 +137,22 @@ it("does not use cached empty TOC protection after a cancelled read, and confirm
   expect(state.queue).not.toHaveBeenCalled()
   fireEvent.click(within(dialog).getByRole("button", { name: "Re-run" }))
   await waitFor(() => expect(state.queue).toHaveBeenCalledExactlyOnceWith({ fromStage: "toc", toStage: "toc", apiKey: "test-key", viewAfter: true, replaceManual: true, protectedReplacements: [{ node: "toc-generation", itemId: "book", version: 11 }] }))
+})
+it("routes the current Storyboard source-update action through exact selected legacy consent", async () => {
+  state.stages = ["storyboard"]
+  const page = { pageId: "p7", pageNumber: 7, classification: "unknown", exists: true, sourceVersion: 2, renderingVersion: 3, treeVersion: 0, activityVersion: 0, sectionIds: ["s7"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  const snapshot = { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [page], workCount: 0 }
+  state.status.mockResolvedValue({ storyboardProtection: snapshot }); state.active.mockResolvedValue({ merged: { layout_type: "reflowable" } }); state.prepare.mockResolvedValue({ contextClosures: [] })
+  render(notice("storyboard"))
+  const rerun = screen.getByRole("button", { name: "Re-run" })
+  await waitFor(() => expect((rerun as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(rerun)
+  const dialog = await screen.findByRole("dialog")
+  expect(state.queue).not.toHaveBeenCalled()
+  fireEvent.click(within(dialog).getByRole("checkbox"))
+  fireEvent.click(within(dialog).getByRole("button", { name: "Re-run" }))
+  await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+  const consent = { action: "stage", inputReceipt: snapshot.inputReceipt, configurationReceipt: snapshot.configurationReceipt, pages: [page], sectionIds: [] }
+  expect(state.prepare).toHaveBeenCalledWith("book", { kind: "stage", priorConsent: consent }, expect.any(AbortSignal))
+  expect(state.queue).toHaveBeenCalledWith({ fromStage: "storyboard", toStage: "storyboard", apiKey: "test-key", viewAfter: true, storyboardConsent: { ...consent, contextClosures: [] } })
 })

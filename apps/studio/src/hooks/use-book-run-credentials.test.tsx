@@ -95,3 +95,12 @@ it("never sends the borrowed Google key as Gemini's own run credential", async (
   expect(credentials?.values?.gemini).toBeUndefined()
   expect(credentials?.values?.google).toEqual({ apiKey: "AIza-google" })
 })
+
+it("forwards the exact confirmed Storyboard replacement receipt through the queued run", async () => {
+  const { result } = setup()
+  await waitFor(() => expect(result.current.keys.hasGeminiKey).toBe(true))
+  const storyboardConsent = { action: "stage" as const, inputReceipt: "a".repeat(64), sectionIds: [], pages: [{ pageId: "p7", pageNumber: 7, classification: "unknown" as const, exists: true, sourceVersion: 2, renderingVersion: 3, treeVersion: 0, activityVersion: 0, sectionIds: ["s7"], receipt: "b".repeat(64), contentReceipt: "c".repeat(64) }] }
+  act(() => result.current.run.queueRun({ fromStage: "storyboard", toStage: "storyboard", apiKey: "", storyboardConsent }))
+  await waitFor(() => expect(api.runStages).toHaveBeenCalled())
+  expect(vi.mocked(api.runStages).mock.calls[0][2].storyboardConsent).toEqual(storyboardConsent)
+})

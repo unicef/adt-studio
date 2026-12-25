@@ -248,7 +248,7 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
         : "storyboard"
   const needsProvider = fromStage !== "storyboard" || !isFixedLayoutConfig(activeConfigData?.merged)
   const missingProvider = needsProvider && !hasStructuredTextProvider
-  const handleRun = (options?: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements">) => {
+  const handleRun = (options?: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements" | "storyboardConsent">) => {
     if (missingProvider || status.isRunning || resolvingStoredState) return
     queueRun({ fromStage, toStage: "storyboard", apiKey, viewAfter: true, ...options })
   }

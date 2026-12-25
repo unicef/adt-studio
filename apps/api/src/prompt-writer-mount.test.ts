@@ -6,10 +6,36 @@ import { once } from "node:events"
 import { pathToFileURL } from "node:url"
 import { afterEach, expect, it, vi } from "vitest"
 import { z } from "zod"
-import { createBookStorage } from "@adt/storage"
+import { createBookStorage, writeSectioningLifecycle, ownsBookWriter } from "@adt/storage"
+import type { StructuredTextRequest } from "@adt/llm"
+import { PageSectioningOutput } from "@adt/types"
 
+const transport = vi.hoisted(() => ({ messages: [] as string[], onInitial: async () => {} }))
+function installTransport() {
+vi.doMock("@adt/llm", async () => {
+  const real = await vi.importActual<typeof import("@adt/llm")>("@adt/llm")
+  const registry = real.createProviderRegistry().register({
+    manifest: { id: "ollama", displayName: "fixture", modalities: ["structured-text"], credentialFields: [], defaultModels: { "structured-text": "fixture" }, capabilities: { "structured-text": { strategies: ["native-schema"], recursiveSchemas: true, imageInput: true, temperature: false } } },
+    credentialSchema: z.object({}), cacheFingerprint: () => ({ adapterVersion: "fixture", configurableOrigin: true }),
+    createStructuredTextBackend: () => ({ generateStructured: async <T>(request: StructuredTextRequest) => {
+      const text = [request.system ?? "", ...request.messages.map(message => typeof message.content === "string" ? message.content : message.content.filter(part => part.type === "text").map(part => part.text).join(""))].join("\n")
+      transport.messages.push(text)
+      if (text.includes("INITIAL")) await transport.onInitial()
+      const object = text.includes("ANSWER") ? { reasoning: "answers", answers: [] } : { reasoning: "render", content: '<div id="content"><section data-section-type="activity_multiple_choice" data-section-id="p1_sec001"><p data-id="p1_text">Words</p></section></div>' }
+      return { object: object as T, usage: { inputTokens: 1, outputTokens: 1 } }
+    } }),
+  }).freeze()
+  return { ...real, createLLMModel: (options: Parameters<typeof real.createLLMModel>[0]) => real.createLLMModel({ ...options, registry }) }
+})
+vi.doMock("./services/book-event-bus.js", async () => {
+  const real = await vi.importActual<typeof import("./services/book-event-bus.js")>("./services/book-event-bus.js")
+  return { ...real, createBookEventBus: () => { observedBus = real.createBookEventBus(); return observedBus } }
+})
+}
+let observedBus: import("./services/book-event-bus.js").BookEventBus | undefined
 const roots: string[] = []
-afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }) })
+const runningCleanups: Array<() => Promise<void>> = []
+afterEach(async () => { for (const cleanup of runningCleanups.splice(0)) await cleanup(); vi.unstubAllEnvs(); vi.doUnmock("@adt/llm"); vi.doUnmock("./services/book-event-bus.js"); vi.resetModules(); for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }) })
 const write = (file: string, value: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value) }
 function snapshot(root: string): Record<string, string> {
   const result: Record<string, string> = {}
@@ -52,7 +78,7 @@ async function setup(mode = "direct") {
   }
   const config = path.join(root, "config.yaml"); write(config, "structure_types: {}\nrole_types: {}\n")
   for (const [key, value] of Object.entries({ PROJECT_ROOT: root, BOOKS_DIR: books, PROMPTS_DIR: prompts, CONFIG_PATH: config, WEB_ASSETS_DIR: root, ADT_RESOURCES_ZIP: "" })) vi.stubEnv(key, value)
-  vi.resetModules()
+  vi.doUnmock("@adt/llm"); vi.doUnmock("./services/book-event-bus.js"); vi.resetModules(); observedBus = undefined; installTransport()
   const app = (await import("./app.js")).default
   const send = (url: string, method = "PUT", body: unknown = { content: "saved" }) => app.request(`/api${url}`, { method, headers: { "Content-Type": "application/json" }, ...(method === "DELETE" ? {} : { body: JSON.stringify(body) }) })
   return { root, books, label, book: physicalBook, prompts, bookPrompts, app, send }
@@ -165,6 +191,55 @@ it("dangling targets and unsafe book evidence refuse without manufacturing an un
   expect(response.status).toBe(404)
   expect(fs.existsSync(path.join(f.book, ".book-writer.json"))).toBe(false)
   expect(fs.readFileSync(path.join(f.bookPrompts, ".models.json"), "utf8")).toBe("[]")
+})
+
+it("an actual mounted stage keeps its original lease and late book prompt while an overlapping global Save is refused", async () => {
+  const f = await setup()
+  write(path.join(f.root, "config.yaml"), "structure_types: {}\nrole_types: {}\ndefault_model: ollama:fixture\npage_sectioning:\n  mode: page\ndefault_render_strategy: quiz\nrender_strategies:\n  quiz:\n    render_type: activity\n    config:\n      prompt: activity_quiz\n      answer_prompt: activity_quiz_answers\n      max_retries: 0\n")
+  const system = (body: string) => `{% chat role: "system" %}${body}{% endchat %}`
+  write(path.join(f.prompts, "activity_quiz.liquid"), system("INITIAL {{ section_id }}"))
+  const family = path.join(f.prompts, ".versions", "activity_quiz_answers")
+  write(path.join(family, ".current"), "selected.liquid")
+  write(path.join(family, "selected.liquid"), system('{% assign target = "imported-custom" %}{% include target %}'))
+  write(path.join(family, "imported-custom.liquid"), "ANSWER OLD BOOK")
+  const storage = createBookStorage(f.label, f.books)
+  try {
+    storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text: "Words", positionedText: { drawItems: [], pageWidth: 1, pageHeight: 1, renderWidth: 1, renderHeight: 1 }, images: [], pageImage: { pageId: "p1", imageId: "p1_page", buffer: Buffer.from("page"), hash: "fixture", width: 1, height: 1, format: "png" } })
+    storage.putNodeData("page-sectioning", "p1", PageSectioningOutput.parse({ reasoning: "source", sections: [{ sectionId: "p1_sec001", sectionType: "activity_multiple_choice", pageNumber: 1, isPruned: false, backgroundColor: "white", textColor: "black", nodes: [{ nodeId: "p1_text", role: "text", text: "Words", isPruned: false }] }] }))
+    storage.putNodeData("image-filtering", "p1", { images: [] })
+    writeSectioningLifecycle(f.book, "page", true)
+  } finally { storage.close() }
+  let release!: () => void, announce!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const started = new Promise<void>(resolve => { announce = resolve })
+  let reachedInitial = false
+  transport.messages = []; transport.onInitial = async () => { reachedInitial = true; announce(); await held }
+  let unsubscribe!: () => void
+  const terminalBeforeInitial = new Promise<never>((_resolve, reject) => {
+    unsubscribe = observedBus!.addListener(f.label, event => {
+      if (reachedInitial) return
+      if (event.type === "stage-run-error") reject(new Error(event.error))
+      else if (event.type === "stage-run-complete" || event.type === "stage-run-cancelled") reject(new Error("Stage ended before reaching its initial provider"))
+    })
+  })
+  const status = async () => z.object({ runStatus: z.string(), steps: z.record(z.string(), z.string()) }).parse(await (await f.app.request(`/api/books/${f.label}/step-status`)).json())
+  const run = () => f.send(`/books/${f.label}/stages/run`, "POST", { fromStage: "storyboard", toStage: "storyboard" })
+  runningCleanups.push(async () => { unsubscribe(); release(); await f.send(`/books/${f.label}/stages/cancel`, "POST", {}); await vi.waitFor(async () => expect(["running", "cancelling"]).not.toContain((await status()).runStatus)) })
+  expect((await run()).status).toBe(200)
+  await Promise.race([started, terminalBeforeInitial])
+  expect(ownsBookWriter(f.book)).toBe(false) // Incoming request context is not the worker's ALS.
+  const before = snapshot(f.prompts)
+  expect((await f.send("/prompts/activity_quiz_answers", "PUT", { content: system("ANSWER NEW BOOK") })).status).toBe(409)
+  expect(snapshot(f.prompts)).toEqual(before)
+  release()
+  await vi.waitFor(async () => expect((await status()).runStatus).toBe("idle"))
+  expect((await status()).steps["web-rendering"]).toBe("done")
+  expect(transport.messages.some(message => message.includes("ANSWER OLD BOOK"))).toBe(true)
+  expect(transport.messages.some(message => message.includes("ANSWER NEW BOOK"))).toBe(false)
+  expect((await f.send("/prompts/activity_quiz_answers", "PUT", { content: system("ANSWER NEW BOOK") })).status).toBe(200)
+  expect((await run()).status).toBe(200)
+  await vi.waitFor(async () => expect((await status()).runStatus).toBe("idle"))
+  expect(transport.messages.some(message => message.includes("ANSWER NEW BOOK"))).toBe(true)
 })
 
 it("a real PDF-only book is mapped without opening storage to classify the global write", async () => {

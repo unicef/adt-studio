@@ -8,8 +8,11 @@
 import fs from "node:fs"
 import path from "node:path"
 import { createHash } from "node:crypto"
-import { buildInlineFontCss as inlineFontCss } from "./screenshot-resources.js"
 import { buildPreviewTailwindCss } from "./tailwind.js"
+import {
+  buildInlineFontCss,
+  type ScreenshotReviewResources,
+} from "./screenshot-resources.js"
 import { normalizeSectionRoles, promoteFirstHeadingToH1 } from "./html-semantics.js"
 import { dirAttr } from "./language-context.js"
 
@@ -20,8 +23,19 @@ export interface BuildScreenshotHtmlOptions {
   label: string
   /** Map of imageId → base64 data for inline embedding. */
   images: Map<string, { base64: string }>
-  /** Path to the web assets directory (fonts, tailwind CSS entry, etc). */
-  webAssetsDir: string
+  /**
+   * Path to the web assets directory (fonts, tailwind CSS entry, etc), read on
+   * every call. Ignored, and may be omitted, when `screenshotResources` is set.
+   */
+  webAssetsDir?: string
+  /**
+   * Resources captured once by `prepareStoryboardReviewResources`. When set,
+   * the stylesheet, fonts and class-scan sources come from the handle and the
+   * web assets directory is never read: a handle that is not frozen makes this
+   * call throw `ScreenshotResourcesNotFrozenError`. Images, typography and the
+   * document shell are unaffected.
+   */
+  screenshotResources?: ScreenshotReviewResources
   /** HTML lang attribute. Defaults to "en". */
   language?: string
   /**
@@ -51,6 +65,7 @@ export async function buildScreenshotHtml(
     label,
     images,
     webAssetsDir,
+    screenshotResources,
     language = "en",
     typographyCss,
     baseHref,
@@ -61,15 +76,13 @@ export async function buildScreenshotHtml(
   // Rewrite image src attributes to inline base64 data URIs
   const htmlWithInlineImages = normalizeSectionRoles(rewriteImageSrcs(sectionHtml, label, images))
 
-  // Build Tailwind CSS from the section content
-  const tailwindCss = await buildPreviewTailwindCss(
-    htmlWithInlineImages,
-    webAssetsDir,
-    typographyCss
-  )
-
-  // Build inline font-face CSS with base64-encoded font files
-  const fontCss = buildInlineFontCss(webAssetsDir)
+  // A handle is the only source of resources when one is given. Its builds
+  // throw rather than fall back to the directory if it is not frozen.
+  const resources = screenshotResources
+  const liveDir = (): string => {
+    if (webAssetsDir === undefined) throw new Error("buildScreenshotHtml needs webAssetsDir or screenshotResources")
+    return webAssetsDir
+  }
 
   const normalizedHtml = promoteFirstHeadingToH1(htmlWithInlineImages)
 
@@ -81,6 +94,17 @@ export async function buildScreenshotHtml(
     : `<div id="content"${contentClassName ? ` class="${escapeAttr(contentClassName)}"` : ""}>
   ${normalizedHtml}
   </div>`
+
+  // Compile the same normalized, image-inlined section as live preview.
+  // Document and content wrappers are assembled afterwards, not scan inputs.
+  const tailwindCss = resources
+    ? await resources.buildTailwindCss(htmlWithInlineImages, typographyCss)
+    : await buildPreviewTailwindCss(htmlWithInlineImages, liveDir(), typographyCss)
+
+  // Build inline font-face CSS with base64-encoded font files
+  const fontCss = resources
+    ? resources.fontCss()
+    : buildInlineFontCss(readLiveInlineFonts(liveDir()))
 
   return `<!DOCTYPE html>
 <html lang="${escapeAttr(language)}"${dirAttr(language)}>
@@ -137,15 +161,13 @@ function rewriteImageSrcs(
   })
 }
 
-function buildInlineFontCss(webAssetsDir: string): string {
+/** Legacy live-preview font reads; admitted review uses its held handle. */
+function readLiveInlineFonts(webAssetsDir: string) {
   const read = (name: string): Buffer | null => {
     const file = path.join(webAssetsDir, "fonts", name)
     return fs.existsSync(file) ? fs.readFileSync(file) : null
   }
-  return inlineFontCss({
-    regular: read("Merriweather-VariableFont.woff2"),
-    italic: read("Merriweather-Italic-VariableFont.woff2"),
-  })
+  return { regular: read("Merriweather-VariableFont.woff2"), italic: read("Merriweather-Italic-VariableFont.woff2") }
 }
 
 /** Classes of the screenshot document's own shell around `#content`. */
@@ -158,9 +180,9 @@ export const SCREENSHOT_FITB_INPUT_CLASS =
 
 /**
  * Markup carrying every class the screenshot document uses outside the
- * `#content` block: the shell elements and the hydrated FITB input. A build
- * that scans only named sources scans this next to the page content; a class
- * added to the shell without being added here would silently lose its CSS.
+ * `#content` block: the shell elements and the hydrated FITB input. Retained
+ * for shell identity under the existing exported name, not a compiler input.
+ * Shell utilities come from the runtime source or bundle scan, as in live preview.
  */
 export const SCREENSHOT_SHELL_SCAN_SOURCE = [
   `<body class="${SCREENSHOT_BODY_CLASS}">`,
@@ -227,16 +249,14 @@ const fitbHydrationScriptHash = createHash("sha256")
   .digest("base64")
 
 /**
- * Versioned recipe token covering the shell class scan and FITB hydration.
- * This is not a hash of the whole document template or font-emission code.
- * Bump the definition version below whenever those rendering semantics change;
- * the document/digest regression fixture pins that manual version boundary.
- * A review descriptor covers captured resources, so recipes compose this token
- * separately from their descriptor identity.
+ * Identity of the screenshot shell and FITB hydration: what the document adds
+ * around the page content. It is code, not a captured resource, so a review
+ * descriptor does not cover it; a recipe composes it explicitly.
  */
 export const SCREENSHOT_SHELL_DEFINITION_DIGEST = createHash("sha256")
   .update(JSON.stringify({
     definition: "storyboard-screenshot-shell-v1",
+    // Historical field name: identifies shell markup, not compiler input.
     scanSource: SCREENSHOT_SHELL_SCAN_SOURCE,
     hydration: FITB_HYDRATION_SCRIPT_CONTENT,
   }))
