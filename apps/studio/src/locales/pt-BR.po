@@ -821,6 +821,9 @@ msgstr "{pendingActivities} {pendingActivities, plural, one {página de atividad
 msgid "{position} of {total}"
 msgstr "{position} de {total}"
 
+msgid "{prerequisitePages, plural, one {Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.} other {Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.}}"
+msgstr "{prerequisitePages, plural, one {O Seccionamento precisa ser executado antes que esta página possa ser tentada novamente. Esta etapa não substituirá o conteúdo salvo do Storyboard nem removerá o status de pulada da página. Quando o Seccionamento terminar, escolha Tentar novamente outra vez para revisar a página atualizada e confirmar qualquer substituição.} other {O Seccionamento precisa ser executado antes que estas # páginas possam ser tentadas novamente. Esta etapa não substituirá o conteúdo salvo do Storyboard nem removerá o status de puladas das páginas. Quando o Seccionamento terminar, escolha Tentar novamente outra vez para revisar as páginas atualizadas e confirmar qualquer substituição.}}"
+
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{name} key rejected}}"
 msgstr "{providerKey, select, google {Chave do {name} recusada} gemini {Chave do {name} recusada} azure {Chave do {name} recusada} custom {Chave do {name} recusada} ollama {Chave do {name} recusada} codex {Chave do {name} recusada} claude_agent {Chave do {name} recusada} other {Chave da {name} recusada}}"

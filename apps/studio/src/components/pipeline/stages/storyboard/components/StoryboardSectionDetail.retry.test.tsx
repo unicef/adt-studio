@@ -24,7 +24,10 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useLingui: () => ({ t: (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((r, x, i) => r + x + (v[i] ?? ""), ""), i18n: { locale: "en", _: (d: { id?: string; message?: string }) => d.message ?? d.id ?? "" } }),
 }))
-vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray, ...v: unknown[]) => ({ id: s.reduce((r, x, i) => r + x + (v[i] ?? ""), "") }) }))
+vi.mock("@lingui/core/macro", () => ({
+  msg: (s: TemplateStringsArray, ...v: unknown[]) => ({ id: s.reduce((r, x, i) => r + x + (v[i] ?? ""), "") }),
+  plural: (n: number, forms: { one: string; other: string }) => (n === 1 ? forms.one : forms.other).replace("#", String(n)),
+}))
 vi.mock("@/hooks/use-api-key", () => ({
   useApiKey: () => ({ apiKey: "", ownCredentials: {} }),
   useBookStructuredTextAvailability: () => state.provider,
@@ -394,4 +397,162 @@ it("cross-book: book A's late refusal never shows on book B, and a fresh book B 
   await settle()
   expect(skips("other")).toEqual(["pg001", "pg003"])
   expect(skips("book")).toEqual(["pg001", "pg002"])
+})
+
+// ----- WIRE-10: a confirmed replacement whose Sectioning is a prerequisite ----
+const SINGLE_PREREQUISITE = "Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement."
+const prerequisiteFixture = () => {
+  const manual = protection("pg001", 1, "manual", 1)
+  const plan = idlePlan({ restored: [], pages: [manual], manual: [manual] })
+  // The server keeps the original receipts and selected IDs, and honestly
+  // returns only the Sectioning range for the confirmed scope.
+  const prepared = idlePlan({ restored: ["pg001"], fromStage: "sectioning", toStage: "sectioning", pages: [manual], manual: [manual], closures: ["pg001"] })
+  return { manual, plan, prepared }
+}
+const chooseReplacement = async (button: () => HTMLElement) => {
+  fireEvent.click(button())
+  await waitFor(() => expect(dialog()).toBeTruthy())
+  const box = within(dialog()).getByRole("checkbox", { name: "Also regenerate pages edited manually" }) as HTMLInputElement
+  expect(box.checked).toBe(false)
+  fireEvent.click(box)
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Retry this page" }))
+}
+const prerequisiteDialog = async () => {
+  await waitFor(() => expect(within(dialog()).getByText("Re-run sectioning?")).toBeTruthy())
+  return dialog()
+}
+
+it("a confirmed replacement that needs Sectioning asks a second, Sectioning-only acknowledgment and queues only that range without consent", async () => {
+  const { manual, plan, prepared } = prerequisiteFixture()
+  resumeAnswers = [{ body: plan }, { body: prepared }]
+  const button = await mount(false)
+  await chooseReplacement(button)
+  const second = await prerequisiteDialog()
+  expect(within(second).getByText(SINGLE_PREREQUISITE)).toBeTruthy()
+  expect(within(second).queryByRole("checkbox")).toBeNull()
+  expect(within(second).queryByText(/Also regenerate/)).toBeNull()
+  // The replacement confirmation is not the prerequisite acknowledgment.
+  await settle()
+  expect(urls("/stages/run")).toEqual([])
+  expect(resumeBodies()[1].storyboardConsent).toEqual({ action: "stage", inputReceipt: hex(1), configurationReceipt: hex(2), pages: [manual], sectionIds: [] })
+  fireEvent.click(within(second).getByRole("button", { name: "Re-run" }))
+  await waitFor(() => expect(urls("/stages/run")).toEqual(["/api/books/book/stages/run"]))
+  expect(runBodies()[0]).toMatchObject({ fromStage: "sectioning", toStage: "sectioning", restorePageIds: ["pg001"] })
+  expect(runBodies()[0]).not.toHaveProperty("storyboardConsent")
+  expect(skips()).toEqual(["pg001", "pg002"])
+  // A completed Sectioning status never continues into Storyboard by itself.
+  statusBody = { ...statusBody, stages: { ...(statusBody.stages as object), sectioning: "done" }, runRevision: "r2" }
+  await act(async () => { await client.invalidateQueries({ queryKey: ["books", "book", "step-status"] }) })
+  await settle()
+  expect(runBodies()).toHaveLength(1)
+  expect(resumeBodies()).toHaveLength(2)
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(skips()).toEqual(["pg001", "pg002"])
+})
+
+it("Cancel on the Sectioning acknowledgment queues nothing and clears nothing", async () => {
+  const { plan, prepared } = prerequisiteFixture()
+  resumeAnswers = [{ body: plan }, { body: prepared }]
+  const button = await mount(false)
+  await chooseReplacement(button)
+  const second = await prerequisiteDialog()
+  fireEvent.click(within(second).getByRole("button", { name: "Cancel" }))
+  await settle()
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(urls("/stages/run")).toEqual([])
+  expect(skips()).toEqual(["pg001", "pg002"])
+})
+
+it.each(["page A to B to A", "book A to B to A", "draft edit then discard"] as const)("an open Sectioning acknowledgment after %s queues nothing", async kind => {
+  const { plan, prepared } = prerequisiteFixture()
+  resumeAnswers = [{ body: plan }, { body: prepared }]
+  if (kind === "draft edit then discard") state.headerSlot = document.body
+  const button = await mount(kind === "draft edit then discard")
+  await chooseReplacement(button)
+  await prerequisiteDialog()
+  if (kind === "page A to B to A") {
+    act(() => setView({ bookLabel: "book", pageId: "pg002", sectionIndex: 0 }))
+    act(() => setView({ bookLabel: "book", pageId: "pg001", sectionIndex: 0 }))
+  }
+  if (kind === "book A to B to A") {
+    act(() => setView({ bookLabel: "other", pageId: "pg001", sectionIndex: 0 }))
+    act(() => setView({ bookLabel: "book", pageId: "pg001", sectionIndex: 0 }))
+  }
+  if (kind === "draft edit then discard") {
+    await act(async () => {
+      state.frame.onTextChanged?.("keep", "Edited", '<section data-section-id="pg001_sec001"><p data-id="keep">Edited</p></section>')
+      await new Promise(resolve => setTimeout(resolve, 450))
+    })
+    act(() => state.pickers["web-rendering"].onDiscard())
+    // A still-open stale acknowledgment must not become authority.
+    const stale = screen.queryByRole("button", { name: "Re-run" })
+    if (stale) fireEvent.click(stale)
+  }
+  await settle()
+  expect(urls("/stages/run")).toEqual([])
+  expect(screen.queryByRole("alert")).toBeNull()
+  expect(skips()).toEqual(["pg001", "pg002"])
+})
+
+it("the Sectioning acknowledgment rechecks the current text provider and refuses without one", async () => {
+  const { plan, prepared } = prerequisiteFixture()
+  resumeAnswers = [{ body: plan }, { body: prepared }]
+  const button = await mount(false)
+  await chooseReplacement(button)
+  const second = await prerequisiteDialog()
+  // The provider becomes unavailable after the dialog opened.
+  state.provider = false
+  act(() => setView({ bookLabel: "book", pageId: "pg001", sectionIndex: 0 }))
+  fireEvent.click(within(second).getByRole("button", { name: "Re-run" }))
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Add this provider's API key"))
+  expect(urls("/stages/run")).toEqual([])
+  expect(skips()).toEqual(["pg001", "pg002"])
+})
+
+it("after the prerequisite the old receipt is refused without fallback; only a fresh Retry with a new unticked choice starts Storyboard", async () => {
+  const { manual, plan } = prerequisiteFixture()
+  // Sectioning has since committed: the original consent is stale.
+  resumeAnswers = [{ body: plan }, { status: 409, body: { error: "Storyboard inputs changed. Review again." } }]
+  const button = await mount(false)
+  await chooseReplacement(button)
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Storyboard inputs changed. Review again."))
+  await settle()
+  expect(urls("/stages/run")).toEqual([])
+  expect(resumeBodies()).toHaveLength(2)
+  // A deliberate fresh Retry reads new facts and a new receipt.
+  const fresh = protection("pg001", 1, "manual", 5)
+  const freshPlan = idlePlan({ restored: [], pages: [fresh], manual: [fresh], inputReceipt: hex(5) })
+  const freshPrepared = idlePlan({ restored: ["pg001"], pages: [fresh], manual: [fresh], inputReceipt: hex(5), closures: ["pg001", "pg002"] })
+  resumeAnswers = [{ body: freshPlan }, { body: freshPrepared }]
+  await chooseReplacement(button)
+  await waitFor(() => expect(urls("/stages/run")).toEqual(["/api/books/book/stages/run"]))
+  const freshConsent = { action: "stage", inputReceipt: hex(5), configurationReceipt: hex(2), pages: [fresh], sectionIds: [] }
+  expect(resumeBodies()[3].storyboardConsent).toEqual(freshConsent)
+  expect(resumeBodies()[3].storyboardConsent).not.toEqual(resumeBodies()[1].storyboardConsent)
+  expect(runBodies()[0]).toMatchObject({ fromStage: "storyboard", toStage: "storyboard", restorePageIds: ["pg001"] })
+  expect(runBodies()[0].storyboardConsent).toEqual({ ...freshConsent, contextClosures: [freshPrepared.storyboardProtection.contextClosures![0]] })
+  expect(JSON.stringify(runBodies()[0])).not.toContain(manual.receipt)
+  expect(skips()).toEqual(["pg001", "pg002"])
+})
+
+it("a full-window layout switch that needs Sectioning uses the plural acknowledgment and queues the whole returned window without consent", async () => {
+  const pages = [protection("pg001", 1, "ai", 1), protection("pg002", 2, "ai", 2), protection("pg003", 3, "ai", 3)]
+  const ids = ["pg001", "pg002", "pg003"]
+  resumeAnswers = [
+    { body: idlePlan({ restored: ids, pages, layoutSwitch: true, work: ids }) },
+    { body: idlePlan({ restored: ids, fromStage: "sectioning", toStage: "sectioning", pages, layoutSwitch: true, work: ids }) },
+  ]
+  const button = await mount(false)
+  fireEvent.click(button())
+  await waitFor(() => expect(within(dialog()).getByText(/Switching layout rebuilds every page/)).toBeTruthy())
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Retry this page" }))
+  const second = await prerequisiteDialog()
+  expect(within(second).getByText(/Sectioning must run before these 3 pages can be retried\./)).toBeTruthy()
+  await settle()
+  expect(urls("/stages/run")).toEqual([])
+  expect(resumeBodies()[1].storyboardConsent.pages).toEqual(pages)
+  fireEvent.click(within(second).getByRole("button", { name: "Re-run" }))
+  await waitFor(() => expect(runBodies()).toHaveLength(1))
+  expect(runBodies()[0]).toMatchObject({ fromStage: "sectioning", toStage: "sectioning", restorePageIds: ids })
+  expect(runBodies()[0]).not.toHaveProperty("storyboardConsent")
 })

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
+import { plural } from "@lingui/core/macro"
 import type { ResumePagesIdleResponse, StoryboardConsent, StoryboardProtectionSnapshot } from "@adt/types"
 import { api } from "@/api/client"
 import { useApiKey } from "@/hooks/use-api-key"
@@ -7,8 +8,12 @@ import { useBookRun } from "@/hooks/use-book-run"
 import { CascadeResetDialog } from "../../../components/CascadeResetDialog"
 import { StoryboardRunChoices } from "../../../components/StoryboardRunChoices"
 import { storyboardChoiceGroups } from "../../../components/storyboard-run-choices"
+import { getStageLabelI18n } from "../../../pipeline-i18n"
 
 type Choice = { consent?: StoryboardConsent }
+/** Either the existing replacement choice, or the explicit acknowledgment that
+ * only the server-returned Sectioning prerequisite will run. */
+type Pending = { id: number; state: StoryboardProtectionSnapshot; prerequisitePages?: undefined } | { id: number; state?: undefined; prerequisitePages: number }
 
 /** The explicit idle Retry of saved-skipped pages. The server owns the scoped
  * plan; this only shows its projection in the existing choices, keeps the
@@ -31,7 +36,7 @@ export function useStoryboardPageRetry({ bookLabel, scopeKey, hasStructuredTextP
   providerRef.current = hasStructuredTextProvider
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ scope: object; message: string } | null>(null)
-  const [snapshot, setSnapshot] = useState<{ id: number; state: StoryboardProtectionSnapshot } | null>(null)
+  const [snapshot, setSnapshot] = useState<Pending | null>(null)
   const [replaceManual, setReplaceManual] = useState(false)
   const [replaceLegacy, setReplaceLegacy] = useState(false)
 
@@ -59,6 +64,11 @@ export function useStoryboardPageRetry({ bookLabel, scopeKey, hasStructuredTextP
     setReplaceLegacy(false)
     setSnapshot({ id, state })
   })
+  const acknowledgePrerequisite = (id: number, prerequisitePages: number) => new Promise<Choice | null>(resolve => {
+    pending.current = { id, resolve }
+    setSnapshot({ id, prerequisitePages })
+  })
+  const providerMissing = () => t`Add this provider's API key in Settings → AI providers.`
 
   /** `isCurrent` is the caller's captured action identity (scope, draft,
    * versions); it is rechecked after every await and before the queue. */
@@ -80,7 +90,7 @@ export function useStoryboardPageRetry({ bookLabel, scopeKey, hasStructuredTextP
       let plan = idle(await api.resumePages(bookLabel, requested, { retry: true, signal: abort.signal }))
       if (!live()) return
       const state = plan.storyboardProtection
-      if (state.targetLayout !== "fixed" && !providerRef.current) throw new Error(t`Add this provider's API key in Settings → AI providers.`)
+      if (state.targetLayout !== "fixed" && !providerRef.current) throw new Error(providerMissing())
       const groups = storyboardChoiceGroups(state)
       let consent: StoryboardConsent | undefined
       if (state.layoutSwitch || groups.manual.length > 0 || groups.unknown.length > 0) {
@@ -90,6 +100,20 @@ export function useStoryboardPageRetry({ bookLabel, scopeKey, hasStructuredTextP
           const original = choice.consent
           const prepared = idle(await api.resumePages(bookLabel, requested, { retry: true, storyboardConsent: original, signal: abort.signal }))
           if (!live()) return
+          if (prepared.fromStage === "sectioning" && prepared.toStage === "sectioning") {
+            // The confirmed scope needs Sectioning first. Storyboard consent
+            // cannot start there, and the replacement choice is not an
+            // acknowledgment of a different step: ask explicitly, then queue
+            // only the returned Sectioning range, without consent. Storyboard
+            // needs a fresh Retry and a fresh choice afterwards.
+            if (prepared.restored.length === 0) return
+            if (!providerRef.current) throw new Error(providerMissing())
+            const acknowledged = await acknowledgePrerequisite(id, prepared.restored.length)
+            if (!acknowledged || !live()) return
+            if (!providerRef.current) throw new Error(providerMissing())
+            queueRun({ fromStage: prepared.fromStage, toStage: prepared.toStage, apiKey, restorePageIds: [...prepared.restored] })
+            return
+          }
           consent = { ...original, contextClosures: prepared.storyboardProtection.contextClosures?.filter(closure => original.pages.some(page => page.pageId === closure.pageId)) }
           plan = prepared
         }
@@ -109,7 +133,22 @@ export function useStoryboardPageRetry({ bookLabel, scopeKey, hasStructuredTextP
   }
 
   const current = snapshot?.state ?? null
-  const dialog = <CascadeResetDialog
+  const prerequisitePages = snapshot?.prerequisitePages
+  const stageLabel = getStageLabelI18n("sectioning")
+  const dialog = prerequisitePages !== undefined ? <CascadeResetDialog
+    open
+    onOpenChange={open => { if (!open) settle(null) }}
+    affectedStages={[]}
+    headerStageSlug="sectioning"
+    title={<Trans>Re-run {stageLabel}?</Trans>}
+    description={plural(prerequisitePages, {
+      one: "Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.",
+      other: "Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.",
+    })}
+    confirmLabel={<Trans>Re-run</Trans>}
+    confirmColorClass="bg-violet-600 hover:bg-violet-700"
+    onConfirm={() => settle({})}
+  /> : <CascadeResetDialog
     open={current !== null}
     onOpenChange={open => { if (!open) settle(null) }}
     affectedStages={[]}
