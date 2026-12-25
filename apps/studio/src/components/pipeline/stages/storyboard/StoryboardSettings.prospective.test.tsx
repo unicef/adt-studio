@@ -3,8 +3,8 @@ import React from "react"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { StoryboardSettingsPreview, type StoryboardSettingsDraft } from "@adt/types"
-const state = vi.hoisted(() => ({ put: vi.fn(), preview: vi.fn(), queue: vi.fn(), provider: true, watchPrompt: false, promptRead: vi.fn(), blocked: false, proceed: vi.fn(), reset: vi.fn(), save: null as null | (() => Promise<void>), run: null as null | (() => Promise<void>), active: { merged: { default_render_strategy: "llm", render_strategies: { llm: { render_type: "llm", config: { prompt: "web_generation_html", template: "two_column", model: "openai:gpt-4.1-mini" } }, fixed: { render_type: "fixed_layout" } } }, hasBookOverride: false }, config: {} }))
+import { StoryboardProtectionSnapshot, StoryboardSettingsPreview, type StoryboardSettingsDraft } from "@adt/types"
+const state = vi.hoisted(() => ({ put: vi.fn(), preview: vi.fn(), queue: vi.fn(), status: vi.fn(), provider: true, watchPrompt: false, promptRead: vi.fn(), blocked: false, proceed: vi.fn(), reset: vi.fn(), save: null as null | (() => Promise<void>), run: null as null | (() => Promise<void>), active: { merged: { default_render_strategy: "llm", render_strategies: { llm: { render_type: "llm", config: { prompt: "web_generation_html", template: "two_column", model: "openai:gpt-4.1-mini" } }, fixed: { render_type: "fixed_layout" } } }, hasBookOverride: false }, config: {} }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>, useLingui: () => ({ t: (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a,b,i)=>a+b+(v[i]??""),"") }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s[0] }) }))
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn(), useBlocker: () => ({ status: state.blocked ? "blocked" : "idle", proceed: state.proceed, reset: state.reset }) }))
@@ -33,7 +33,7 @@ vi.mock("@/components/pipeline/components/PromptViewer", () => ({
   PromptViewer: ({ draft, onContentChange, onModelChange }: { draft: { content: string } | null; onModelChange: (value: string) => void; onContentChange: (content: string|null, model: string|null) => void }) => <><button onClick={() => onModelChange("openai:gpt-4.1")}>Change rendering model</button><textarea aria-label="Prompt draft" value={draft?.content ?? ""} onChange={e=>onContentChange(e.target.value, "openai:gpt-4.1-mini")} /></>,
   toPromptDraft: (content: string|null, modelId: string|null) => content === null ? null : { content, modelId },
 }))
-vi.mock("@/api/client", () => ({ api: { getBookConfig: async () => ({ config: state.config }), updateBookConfigWithReceipt: (...args: unknown[]) => state.put(...args), previewStoryboardSettingsDraft: (...args: unknown[]) => state.preview(...args), getTemplate: async () => ({ content: "saved template" }) } }))
+vi.mock("@/api/client", () => ({ api: { getBookConfig: async () => ({ config: state.config }), updateBookConfigWithReceipt: (...args: unknown[]) => state.put(...args), previewStoryboardSettingsDraft: (...args: unknown[]) => state.preview(...args), getStepStatus: (...args: unknown[]) => state.status(...args), getTemplate: async () => ({ content: "saved template" }) } }))
 const { i18n } = await import("@lingui/core"); i18n.load("en", {}); i18n.activate("en")
 const { StoryboardSettings } = await import("./StoryboardSettings")
 const { FloatingSaveProvider } = await import("@/components/pipeline/components/floating-save")
@@ -398,4 +398,89 @@ it("a stale observation finishing after a successor edit never labels or enables
   expect(state.preview).toHaveBeenCalledTimes(2)
   expect((state.preview.mock.calls[1][1] as StoryboardSettingsDraft).prompts[0].content).toBe("successor")
   expect(state.put).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled()
+})
+
+// Saved pages for the canonical projection cases: a current generated page and
+// a protected manual neighbor. Every projection below is a mocked server answer;
+// these tests prove UI consumption only, not server-side semantic comparison.
+const aiPage = { ...page, classification: "ai" as const, renderingVersion: 3 }
+const manualPage = { ...page, pageId: "p2", pageNumber: 2, classification: "manual" as const, renderingVersion: 5, sectionIds: ["s2"], receipt: "2a".repeat(32), contentReceipt: "2b".repeat(32) }
+function projectedPreview(work: { pageId: string }[], manual: typeof manualPage[], receipts: { target: string; draft: string; digest: string }) {
+  const pages = [aiPage, ...manual]
+  const plan = { work, manual, unknown: [], workCount: work.length, replacementWork: { manual: manual.map(({ pageId }) => ({ pageId })), unknown: [] } }
+  return StoryboardSettingsPreview.parse({ protection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: receipts.target.repeat(32), configurationReceipt: hash(4), pages, workCount: work.length, workProjection: plan },
+    beforeInputReceipt: hash(5), draftReceipt: receipts.draft.repeat(32), prospectiveEffectiveInputsDigest: receipts.digest.repeat(32), plan })
+}
+const rerunButton = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: "Re-run" }) as HTMLButtonElement
+it("prospective Settings consumes each captured overlay's projection: zero work stays disabled, a changed prompt saves and queues ordinary work without replacement", async () => {
+  const unchanged = projectedPreview([], [manualPage], { target: "3a", draft: "3b", digest: "3c" })
+  const changed = projectedPreview([{ pageId: "p1" }], [manualPage], { target: "4a", draft: "4b", digest: "4c" })
+  state.preview.mockImplementation(async (_book: string, draft: StoryboardSettingsDraft) => structuredClone(draft.prompts[0]?.content === "saved" ? unchanged : changed))
+  state.put.mockResolvedValue({ config: {}, activeConfig: state.active })
+  await mount(); await edit("saved"); await ready()
+  act(() => { void state.run?.() })
+  let dialog = await screen.findByRole("dialog")
+  expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1)
+  expect((within(dialog).getByLabelText("Also regenerate pages edited manually") as HTMLInputElement).checked).toBe(false)
+  expect(within(dialog).getByText("No pages will be regenerated with these choices.")).toBeTruthy()
+  expect(rerunButton(dialog).disabled).toBe(true)
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  expect(state.put).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled()
+  expect(state.preview.mock.calls.filter(call => call[2] !== undefined)).toHaveLength(0)
+
+  await edit("changed prompt"); await ready()
+  act(() => { void state.run?.() })
+  dialog = await screen.findByRole("dialog")
+  expect((within(dialog).getByLabelText("Also regenerate pages edited manually") as HTMLInputElement).checked).toBe(false)
+  expect(within(dialog).queryByText("No pages will be regenerated with these choices.")).toBeNull()
+  expect(rerunButton(dialog).disabled).toBe(false)
+  fireEvent.click(rerunButton(dialog))
+  await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+  expect(state.preview.mock.calls.filter(call => call[2] === undefined).map(call => (call[1] as StoryboardSettingsDraft).prompts[0].content)).toEqual(["saved", "changed prompt"])
+  const expected = { kind: "stage", beforeInputReceipt: hash(5), configurationReceipt: hash(4), draftReceipt: "4b".repeat(32), prospectiveEffectiveInputsDigest: "4c".repeat(32), pages: [aiPage, manualPage] }
+  const prepared = state.preview.mock.calls.filter(call => call[2] !== undefined)
+  expect(prepared).toHaveLength(1)
+  expect(prepared[0][2]).toEqual(expected)
+  expect((prepared[0][1] as StoryboardSettingsDraft).prompts[0].content).toBe("changed prompt")
+  expect(state.put).toHaveBeenCalledTimes(1)
+  const [book, config, draft, ticket] = state.put.mock.calls[0]
+  expect(book).toBe("book"); expect(draft.config).toEqual(config); expect(draft).toEqual(prepared[0][1])
+  expect(draft.prompts).toEqual([{ name: "web_generation_html", modelId: "openai:gpt-4.1-mini", content: "changed prompt" }])
+  expect(ticket).toEqual(expected); expect(ticket).not.toHaveProperty("replacement")
+  // Saved-before and target receipts stay separate; the zero-work overlay's
+  // receipts never leak into the successor confirmation.
+  expect(JSON.stringify(ticket)).not.toContain("4a".repeat(32))
+  for (const stale of ["3a", "3b", "3c"]) expect(JSON.stringify(ticket)).not.toContain(stale.repeat(32))
+  expect(state.queue).toHaveBeenCalledWith({ fromStage: "storyboard", toStage: "storyboard", apiKey: "" })
+  expect(state.status).not.toHaveBeenCalled()
+})
+it("post-save review-required uses a fresh current read for the second dialog; cancel neither queues nor saves again", async () => {
+  const ordinary = projectedPreview([{ pageId: "p1" }], [], { target: "5a", draft: "5b", digest: "5c" })
+  const freshManual = { ...manualPage, renderingVersion: 6, receipt: "6a".repeat(32), contentReceipt: "6b".repeat(32) }
+  const fresh = StoryboardProtectionSnapshot.parse({ targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "6c".repeat(32), configurationReceipt: "6d".repeat(32),
+    pages: [{ ...aiPage, renderingVersion: 4, receipt: "6e".repeat(32), contentReceipt: "6f".repeat(32) }, freshManual], workCount: 0,
+    workProjection: { work: [], manual: [freshManual], unknown: [], workCount: 0, replacementWork: { manual: [{ pageId: "p2" }], unknown: [] } } })
+  state.preview.mockResolvedValue(ordinary)
+  state.put.mockResolvedValue({ config: {}, activeConfig: state.active, storyboardContextTransition: { status: "review-required" } })
+  state.status.mockResolvedValue({ storyboardProtection: fresh })
+  await mount(); await edit("reviewed after save"); await ready()
+  act(() => { void state.run?.() })
+  const dialog = await screen.findByRole("dialog")
+  // Ordinary initial work needs no first dialog: this is the post-save review.
+  expect(state.put).toHaveBeenCalledTimes(1)
+  expect(state.put.mock.calls[0][3]).toEqual({ kind: "stage", beforeInputReceipt: hash(5), configurationReceipt: hash(4), draftReceipt: "5b".repeat(32), prospectiveEffectiveInputsDigest: "5c".repeat(32), pages: [aiPage] })
+  expect(state.status).toHaveBeenCalledTimes(1); expect(state.status).toHaveBeenCalledWith("book", undefined, true)
+  expect(within(dialog).getByText("Settings were saved. Review replacement again using the updated configuration and page window.")).toBeTruthy()
+  expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1)
+  expect((within(dialog).getByLabelText("Also regenerate pages edited manually") as HTMLInputElement).checked).toBe(false)
+  // The initial prospective plan (work 1) is not reused: fresh projection is 0.
+  expect(within(dialog).getByText("No pages will be regenerated with these choices.")).toBeTruthy()
+  expect(rerunButton(dialog).disabled).toBe(true)
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  await waitFor(() => expect((screen.getByRole("textbox", { name: "Prompt draft" }) as HTMLTextAreaElement).value).toBe(""))
+  expect(state.put).toHaveBeenCalledTimes(1); expect(state.queue).not.toHaveBeenCalled()
+  expect(state.preview.mock.calls.filter(call => call[2] !== undefined)).toHaveLength(1)
+  expect(state.status).toHaveBeenCalledTimes(1)
 })

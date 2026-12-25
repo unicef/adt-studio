@@ -3,7 +3,7 @@ import React from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import type { StoryboardProtectionSnapshot } from "@adt/types"
+import { StoryboardProtectionSnapshot } from "@adt/types"
 const state = vi.hoisted(() => ({ queue: vi.fn(), provider: true, config: { merged: { default_render_strategy: "", render_strategies: {}, section_types: {} } }, completed: false, running: false, pages: [{ pageId: "pg003" }] }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>, useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((s, p, i) => s + p + (values[i] ?? ""), "") }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings[0] }) }))
@@ -122,4 +122,42 @@ it("requires fresh Storyboard protection after a failed Sectioning read, then al
   await waitFor(() => expect(state.queue).toHaveBeenCalledWith({ fromStage: "storyboard", toStage: "storyboard", apiKey: "fixture", viewAfter: true }))
   expect(api.getStepStatus).toHaveBeenCalledWith("a", expect.any(AbortSignal), true)
   expect(api.prepareStoryboardContext).not.toHaveBeenCalled()
+})
+it("current Run consumes a canonical zero-work projection: a current AI page is not work and only the chosen manual receipt is consented", async () => {
+  // Mocked flagged current read. The server (not this UI) decided that the
+  // current generated page needs no work; the UI only consumes that result.
+  state.completed = true; state.pages = [{ pageId: "pg002" }, { pageId: "pg003" }, { pageId: "pg005" }]
+  const currentAi = { ...storyboardPage, pageId: "pg002", pageNumber: 2, classification: "ai" as const, renderingVersion: 4, treeVersion: 1, sectionIds: ["pg002_sec001"], receipt: "1a".repeat(32), contentReceipt: "1b".repeat(32) }
+  const noContent = { ...storyboardPage, pageId: "pg005", pageNumber: 5, classification: "unknown" as const, legacyBlank: "no-content" as const, renderingVersion: 1, treeVersion: 0, sectionIds: [], receipt: "1c".repeat(32), contentReceipt: "1d".repeat(32) }
+  const current = StoryboardProtectionSnapshot.parse({ targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "d".repeat(64), configurationReceipt: "e".repeat(64), pages: [currentAi, storyboardPage, noContent], workCount: 0,
+    workProjection: { work: [], manual: [storyboardPage], unknown: [], workCount: 0, replacementWork: { manual: [{ pageId: "pg003", sectionIds: ["pg003_sec001"] }], unknown: [] } } })
+  const closure = (pageId: string, n: string) => ({ definition: "storyboard-context-closure-v1" as const, pageId, requestDigest: n.repeat(64), closureDigest: n.repeat(64) })
+  vi.mocked(api.getStepStatus).mockImplementation(async (_label, _signal, protection) => ({ protectedWork: [protectedPage], ...(protection ? { storyboardProtection: structuredClone(current) } : {}) }) as never)
+  vi.mocked(api.prepareStoryboardContext).mockImplementation(async () => ({ ...structuredClone(current), contextClosures: [closure("pg003", "7")] }))
+  mount()
+  const dialog = await open()
+  expect(api.getStepStatus).toHaveBeenCalledWith("a", expect.any(AbortSignal), true)
+  expect(vi.mocked(api.getStepStatus).mock.calls.filter(call => call[2] !== true).length).toBeGreaterThan(0)
+  const manual = within(dialog).getByLabelText("Also regenerate pages edited manually") as HTMLInputElement
+  expect(manual.checked).toBe(false)
+  expect(within(dialog).queryByLabelText("Also regenerate pages made before edits were tracked")).toBeNull()
+  expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1)
+  expect(within(dialog).getByText("No pages will be regenerated with these choices.")).toBeTruthy()
+  // The dialog remounts the confirm button when its disabled reason changes.
+  const rerun = () => within(dialog).getByRole("button", { name: "Re-run" }) as HTMLButtonElement
+  expect(rerun().disabled).toBe(true)
+  fireEvent.click(rerun())
+  expect(state.queue).not.toHaveBeenCalled(); expect(api.prepareStoryboardContext).not.toHaveBeenCalled()
+  fireEvent.click(manual)
+  expect(within(dialog).queryByText("No pages will be regenerated with these choices.")).toBeNull()
+  expect(rerun().disabled).toBe(false)
+  fireEvent.click(rerun())
+  const original = { action: "stage", inputReceipt: "d".repeat(64), configurationReceipt: "e".repeat(64), pages: [storyboardPage], sectionIds: [] }
+  await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+  expect(api.prepareStoryboardContext).toHaveBeenCalledTimes(1)
+  expect(api.prepareStoryboardContext).toHaveBeenCalledWith("a", { kind: "stage", priorConsent: original }, expect.any(AbortSignal))
+  expect(state.queue).toHaveBeenCalledWith({ fromStage: "storyboard", toStage: "storyboard", apiKey: "fixture", viewAfter: true, storyboardConsent: { ...original, contextClosures: [closure("pg003", "7")] } })
+  const queued = state.queue.mock.calls[0][0].storyboardConsent
+  expect(queued.pages[0].receipt).toBe("b".repeat(64)); expect(queued.pages[0].contentReceipt).toBe("c".repeat(64))
+  expect(JSON.stringify(queued)).not.toContain("pg002"); expect(JSON.stringify(queued)).not.toContain("pg005")
 })
