@@ -659,6 +659,60 @@ it.each(["structure", "interactive-leaf", "diverged-text", "duplicate-leaf", "ne
   } finally { after.close() }
 })
 
+const modernFixedHtml = '<div id="content" data-section-id="A" style="position:relative;width:10px;height:20px"><p data-id="text-A" style="position:absolute;left:0px;top:0px">Question A</p></div>'
+/** A current-format fixed book: logical semantic sectioning, a separate selected
+ * positioned tree, and a selected fixed rendering bound to that exact tree. */
+function seedModernFixed() {
+  const db = storage()
+  try {
+    fs.appendFileSync(path.join(db.bookDir!, "config.yaml"), "page_sectioning:\n  mode: page\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+    const logical: PageSectioningOutput = { reasoning: "", sections: [{ ...sections.sections[0], sectionType: "text_only" }] }
+    db.putNodeData("page-sectioning", "pg001", logical)
+    const treeVersion = db.putNodeData("fixed-layout-sectioning", "pg001", { reasoning: "fixed", sections: [{ ...logical.sections[0], sectionType: "fixed-layout-page", viewport: { width: 10, height: 20 }, placement: {} }] })
+    const baseline: WebRenderingOutput = { source: "ai", renderTreeVersion: treeVersion, sections: [{ sectionId: "A", sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "seed", html: modernFixedHtml }] }
+    db.putNodeData("web-rendering", "pg001", baseline)
+    return { logical, baseline, treeVersion, baseVersion: db.getSelectedNodeVersion("page-sectioning", "pg001")!, renderingBaseVersion: db.getSelectedNodeVersion("web-rendering", "pg001")! }
+  } finally { db.close() }
+}
+const fixedState = () => {
+  const db = storage()
+  try { return { ...pageState(), tree: db.getAllNodeVersions("fixed-layout-sectioning", "pg001"), selectedTree: db.getSelectedNodeVersion("fixed-layout-sectioning", "pg001") } } finally { db.close() }
+}
+
+it.each(["command", "stale-source", "stale-rendering"] as const)("SB-AC-2 a current-format selected fixed pair refuses sourceTextMirror (%s) with zero writes", async mode => {
+  const seeded = seedModernFixed()
+  expect(seeded.baseline.renderTreeVersion).toBe(seeded.treeVersion)
+  if (mode !== "command") {
+    const db = storage()
+    try {
+      if (mode === "stale-source") db.putNodeData("page-sectioning", "pg001", seeded.logical)
+      else db.putNodeData("web-rendering", "pg001", seeded.baseline)
+    } finally { db.close() }
+  }
+  const before = fixedState()
+  const provider = vi.fn(() => { throw new Error("A refused mirror must not generate") }); vi.stubGlobal("fetch", provider)
+  const response = await storyboardPut({ sectioning: mirroredTree(seeded.logical), baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true })
+  expect(response.status).toBe(409)
+  // A stale original is reported before any unsupported classification.
+  expect((await response.json()).code).toBe(mode === "command" ? "STORYBOARD_TEXT_MIRROR_UNSUPPORTED" : "VERSION_CONFLICT")
+  expect(fixedState()).toEqual(before)
+  expect(provider).not.toHaveBeenCalled()
+  if (mode !== "command") return
+  // Ordinary explicit manual behavior is unchanged: a separate authored save keeps the tree binding.
+  const authoredHtml = modernFixedHtml.replace(">Question A<", ">Edited A<")
+  const authored = await storyboardPut({ rendering: { sections: [{ ...seeded.baseline.sections[0], html: authoredHtml }] }, renderingBaseVersion: seeded.renderingBaseVersion })
+  expect(authored.status, await authored.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!
+    expect(saved.version).toBe(seeded.renderingBaseVersion + 1)
+    expect(saved.data).toMatchObject({ source: "manual", renderTreeVersion: seeded.treeVersion, sections: [{ sectionType: "fixed-layout-page", html: authoredHtml }] })
+    expect(after.getAllNodeVersions("page-sectioning", "pg001")).toEqual(before.source)
+    expect(after.getAllNodeVersions("fixed-layout-sectioning", "pg001")).toEqual(before.tree)
+    expect(after.getSelectedNodeVersion("fixed-layout-sectioning", "pg001")).toBe(before.selectedTree)
+  } finally { after.close() }
+})
+
 it("SB-AC-2 sourceTextMirror nested markup and entities match the browser mirror", async () => {
   const source = mirroredTree(sections, 'Question A & "quotes"')
   const firstHtml = `<section data-section-id='A'><p data-id='text-A' title='a &quot;b&quot;'>Question <em>A</em> &amp; &quot;quotes&quot;</p><input data-activity-item='item-1'/></section>`

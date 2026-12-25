@@ -3,7 +3,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
 import { createBookStorage } from "@adt/storage"
-import { PageSectioningOutput } from "@adt/types"
+import { PageSectioningOutput, type WebRenderingOutput } from "@adt/types"
 import { putSourceNodeData, withSourceGenerationTracking } from "../source-generation-state.js"
 import { JSDOM } from "jsdom"
 import { captureStoryboardSource, publishStoryboardSource, storyboardSourceWarnings, constructStoryboardSourceTextMirror } from "../storyboard-source-state.js"
@@ -155,6 +155,20 @@ it.each(["source-role", "source-color", "owner", "duplicate-leaf", "cross-sectio
   if (mode === "fixed-layout") { before.sections[0].sectionType = after.sections[0].sectionType = "fixed-layout-page" }
   const result = constructStoryboardSourceTextMirror(before, after, oldHtml)
   expect(result.ok).toBe(false)
+})
+
+it.each(["modern-pair", "fixed-entry-only"] as const)("a selected fixed rendering over logical sectioning refuses the mirror: %s", mode => {
+  // Modern fixed books keep logical semantic sectioning; the positioned tree is
+  // separate, so only the selected rendering itself shows that it is fixed.
+  const before = tree(), after = tree()
+  after.sections[0].nodes[0].text = "Changed1"
+  const oldHtml: WebRenderingOutput = html()
+  oldHtml.sections[0].sectionType = "fixed-layout-page"
+  oldHtml.sections[0].html = '<div id="content" data-section-id="p1_sec001" style="position:relative;width:10px;height:20px"><p data-id="p1_t1" style="position:absolute;left:0px;top:0px">Original1</p></div>'
+  // The modern pair is bound to its separate positioned tree.
+  if (mode === "modern-pair") oldHtml.renderTreeVersion = 1
+  expect(before.sections[0].sectionType).toBe("text")
+  expect(constructStoryboardSourceTextMirror(before, after, oldHtml)).toEqual({ ok: false, reason: "owner" })
 })
 
 it.each(["nested-image-id", "nested-plain-img", "nested-owned-leaf"] as const)("a target containing owned or image content refuses before textContent can erase it: %s", mode => {
