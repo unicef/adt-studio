@@ -32,6 +32,7 @@ import {
   isFixedLayoutBook,
   loadBookConfig,
   applyFontToHtml,
+  putSourceNodeData,
   type FontScope,
 } from "@adt/pipeline"
 import {
@@ -547,7 +548,7 @@ export function createFontRoutes(
           return { ...s, html }
         })
         if (changed) {
-          storage.putNodeData("web-rendering", page.pageId, { sections })
+          putSourceNodeData(storage, "web-rendering", page.pageId, { ...parsed.data, sections })
           pagesUpdated++
         }
       }

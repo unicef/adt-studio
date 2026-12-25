@@ -70,7 +70,15 @@ export const StoryboardSave = z.object({
   rendering: WebRenderingOutput.pick({ sections: true }).optional(),
   renderingBaseVersion: AuthoredSaveGuard.shape.baseVersion.optional(),
   renderingInSync: z.boolean().default(false),
+  /** Server-owned command: mirror the submitted source text into the selected
+   * rendering. The server constructs that rendering; client HTML is refused. */
+  sourceTextMirror: z.literal(true).optional(),
 }).superRefine((value, ctx) => {
+  if (value.sourceTextMirror) {
+    if (value.rendering) ctx.addIssue({ code: "custom", path: ["rendering"], message: "sourceTextMirror does not accept a submitted rendering" })
+    if (!value.sectioning) ctx.addIssue({ code: "custom", path: ["sectioning"], message: "sourceTextMirror requires sectioning" })
+    if (value.renderingBaseVersion === undefined) ctx.addIssue({ code: "custom", path: ["renderingBaseVersion"], message: "sourceTextMirror requires renderingBaseVersion" })
+  }
   if (value.rendering && value.renderingBaseVersion === undefined) {
     ctx.addIssue({ code: "custom", path: ["renderingBaseVersion"], message: "renderingBaseVersion is required for rendering saves" })
   }
@@ -79,6 +87,8 @@ export const StoryboardSave = z.object({
   }
 })
 export type StoryboardSave = z.infer<typeof StoryboardSave>
+/** Client request shape: defaulted fields such as renderingInSync may be omitted. */
+export type StoryboardSaveInput = z.input<typeof StoryboardSave>
 
 export const webRenderingLLMSchema = z.object({
   reasoning: z.string(),

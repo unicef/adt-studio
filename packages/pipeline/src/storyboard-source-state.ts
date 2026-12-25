@@ -1,3 +1,4 @@
+import { JSDOM } from "jsdom"
 import type { Storage } from "@adt/storage"
 import { PageSectioningOutput, PositionedTextOutput, StoryboardSourceState, WebRenderingOutput, type ContentNodeData, type PageSectioningSection } from "@adt/types"
 import { DomUtils, parseDocument } from "htmlparser2"
@@ -32,6 +33,74 @@ function renderedLeafTexts(html: string) {
     texts.set(id, texts.has(id) ? undefined : normalizedText(DomUtils.textContent(element)))
   }
   return texts
+}
+
+export type StoryboardSourceTextMirror =
+  | { ok: true; rendering: WebRenderingOutput; changed: boolean }
+  | { ok: false; reason: "invalid" | "shape" | "owner" | "leaf" }
+
+/** Construct the source-tree editor's textContent mirror on the server from
+ * the selected originals; no client HTML is consulted. Only leaf text may
+ * differ; everything else in the rendering (classification, metadata, styles,
+ * scripts, answers, siblings) is retained verbatim. Missing, ambiguous or
+ * unsupported targets refuse; there is no fallback. JSDOM's inert DOMParser
+ * runs no scripts and loads no external resources. */
+export function constructStoryboardSourceTextMirror(previousSource: unknown, nextSource: unknown, previousRendering: unknown): StoryboardSourceTextMirror {
+  const before = PageSectioningOutput.safeParse(previousSource), after = PageSectioningOutput.safeParse(nextSource)
+  const oldHtml = WebRenderingOutput.safeParse(previousRendering)
+  if (!before.success || !after.success || !oldHtml.success) return { ok: false, reason: "invalid" }
+  const leaves = (sections: PageSectioningSection[]) => {
+    const values = new Map<string, { text: string; sectionId: string }>()
+    let valid = true
+    const shape = sections.map(section => {
+      const visit = (node: ContentNodeData): ContentNodeData => {
+        if (node.role && node.role !== "image" && !node.isPruned && !section.isPruned) {
+          if (values.has(node.nodeId)) valid = false
+          values.set(node.nodeId, { text: node.text ?? "", sectionId: section.sectionId })
+          const { text: _text, ...rest } = node
+          return rest
+        }
+        return { ...node, ...(node.children && { children: node.children.map(visit) }) }
+      }
+      return { ...section, nodes: section.nodes.map(visit) }
+    })
+    return { values, shape, valid }
+  }
+  const oldLeaves = leaves(before.data.sections), nextLeaves = leaves(after.data.sections)
+  if (!oldLeaves.valid || !nextLeaves.valid || inputSignature(oldLeaves.shape) !== inputSignature(nextLeaves.shape)) return { ok: false, reason: "shape" }
+  const changed = [...nextLeaves.values].filter(([id, leaf]) => oldLeaves.values.get(id)?.text !== leaf.text)
+  const expected = structuredClone(oldHtml.data)
+  if (!changed.length) return { ok: true, rendering: expected, changed: false }
+  const owners: string[] = []
+  for (const entry of expected.sections) {
+    const owner = resolveRenderedSection(entry, before.data.sections, expected.sections)
+    if (!owner || owners.includes(owner.sectionId) || owner.sectionType === "fixed-layout-page") return { ok: false, reason: "owner" }
+    owners.push(owner.sectionId)
+  }
+  if (changed.some(([, leaf]) => !owners.includes(leaf.sectionId))) return { ok: false, reason: "owner" }
+  const browser = new JSDOM("")
+  try {
+    const parser = new browser.window.DOMParser()
+    const docs = expected.sections.map(entry => parser.parseFromString(entry.html, "text/html"))
+    const touched = new Set<number>()
+    for (const [id, leaf] of changed) {
+      // A stable leaf must be unique across the whole page, not just its owner.
+      const matches = docs.flatMap((doc, index) => [...doc.querySelectorAll("[data-id]")]
+        .filter(element => element.getAttribute("data-id") === id).map(element => ({ element, index })))
+      if (matches.length !== 1 || owners[matches[0].index] !== leaf.sectionId) return { ok: false, reason: "leaf" }
+      const { element, index } = matches[0], doc = docs[index]
+      // Serialization must round-trip through body.innerHTML: content the
+      // parser hoists out of <body> (head-only elements, doctype) is unsupported.
+      if (doc.head.childNodes.length || doc.childNodes.length !== 1 ||
+        ["SCRIPT", "STYLE", "INPUT", "TEXTAREA", "SELECT", "IMG"].includes(element.tagName) ||
+        element.querySelector(".activity-underline-option, [data-activity-item], input, textarea, select, script, style") ||
+        element.textContent !== oldLeaves.values.get(id)?.text) return { ok: false, reason: "leaf" }
+      element.textContent = leaf.text
+      touched.add(index)
+    }
+    for (const index of touched) expected.sections[index].html = docs[index].body.innerHTML
+  } finally { browser.window.close() }
+  return { ok: true, rendering: expected, changed: true }
 }
 
 /** A paired editor save may advance source proof only for demonstrably mirrored

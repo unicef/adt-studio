@@ -4,7 +4,9 @@ import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
 import { buildTextCatalogSnapshot, buildImageInventory, buildEasyReadSourceBlocks, resolveReadingOrder, packageAdtWeb, loadBookConfig, renderingOwnershipWarnings, readStoryboardProtection } from "@adt/pipeline"
-import type { PageSectioningOutput, WebRenderingOutput, StoryboardConsent } from "@adt/types"
+import { StoryboardSave, type PageSectioningOutput, type WebRenderingOutput, type StoryboardConsent } from "@adt/types"
+// Test-only: the actual Studio preview back-propagation builds the paired payload.
+import { sectioningSaveFromRendering } from "../../../studio/src/components/pipeline/stages/storyboard/lib/back-propagate-text.js"
 import { createPageRoutes } from "./pages.js"
 import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import { createAdtPreviewRoutes } from "./adt-preview.js"
@@ -447,4 +449,205 @@ it.each(["clone", "delete"])("resolves leaf ownership before %s after ordinary s
     if (operation === "clone") expect(entries.find(entry => entry.sectionId !== "A" && entry.sectionId !== "B")?.activityAnswers).toEqual({ "item-1": "moon" })
     else expect(entries.some(entry => entry.sectionId === "B")).toBe(false)
   } finally { changed.close() }
+})
+
+it.each([
+  ["rendering", "text"], ["rendering", "style"],
+  ["storyboard", "text"], ["storyboard", "style"],
+] as const)("SB-AC-1 %s meaningful %s editor save stamps manual after a true no-op", async (endpoint, edit) => {
+  const db = storage()
+  db.putNodeData("web-rendering", "pg001", { ...rendering, source: "ai" })
+  const selected = db.getLatestNodeData("web-rendering", "pg001")!
+  const sourceVersion = db.getLatestNodeData("page-sectioning", "pg001")!.version
+  const history = db.getAllNodeVersions("web-rendering", "pg001")
+  db.close()
+  const app = createPageRoutes(root, path.resolve("prompts"), path.resolve("assets"))
+  const detailResponse = await app.request(`/books/${label}/pages/pg001`)
+  expect(detailResponse.status).toBe(200)
+  const detail = await detailResponse.json()
+  const save = (output: WebRenderingOutput, base: number) => app.request(`/books/${label}/pages/pg001/${endpoint}`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(endpoint === "rendering" ? { sections: output.sections, baseVersion: base } : {
+      sectioning: sections, rendering: { sections: output.sections },
+      baseVersion: sourceVersion, renderingBaseVersion: base, renderingInSync: true,
+    }),
+  })
+  const noop = await save(detail.rendering, selected.version)
+  expect(noop.status, await noop.clone().text()).toBe(200)
+  const unchanged = storage()
+  try { expect(unchanged.getLatestNodeData("web-rendering", "pg001")).toEqual(selected) } finally { unchanged.close() }
+  const changed: WebRenderingOutput = { sections: detail.rendering.sections.map((section: WebRenderingOutput["sections"][number], index: number) => index !== 0 ? section : {
+    ...section, html: edit === "text" ? section.html.replace("Question A", "Edited A") : section.html.replace('<p ', '<p style="color: red" '),
+  }) }
+  const response = await save(changed, selected.version)
+  expect(response.status, await response.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!
+    expect(saved.version).toBe(selected.version + 1)
+    expect((saved.data as WebRenderingOutput).sections).toMatchObject(changed.sections)
+    expect((saved.data as WebRenderingOutput).source).toBe("manual")
+    for (const row of history) expect(after.getAllNodeVersions("web-rendering", "pg001")).toContainEqual(row)
+  } finally { after.close() }
+})
+
+const storyboardPut = (body: unknown) => createPageRoutes(root, path.resolve("prompts"), path.resolve("assets")).request(`/books/${label}/pages/pg001/storyboard`, {
+  method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+})
+/** Independent browser reference for an editor serialization. */
+function browserEdit(markup: string, edit: (doc: Document) => void) {
+  const browser = new JSDOM("")
+  try {
+    const doc = new browser.window.DOMParser().parseFromString(markup, "text/html")
+    edit(doc)
+    return doc.body.innerHTML
+  } finally { browser.window.close() }
+}
+const setLeaf = (id: string, text: string) => (doc: Document) => { doc.querySelector(`[data-id="${id}"]`)!.textContent = text }
+function seedMirror(source?: "ai" | "manual", firstHtml?: string, pageSource: PageSectioningOutput = sections) {
+  const db = storage()
+  try {
+    if (pageSource !== sections) db.putNodeData("page-sectioning", "pg001", pageSource)
+    const baseline: WebRenderingOutput = { ...(source && { source }), sections: rendering.sections.map((section, index) => ({ ...section, sectionId: index ? "B" : "A", ...(index === 0 && firstHtml && { html: firstHtml }) })) }
+    db.putNodeData("web-rendering", "pg001", baseline)
+    return {
+      baseline, history: db.getAllNodeVersions("web-rendering", "pg001"), fingerprint: db.getNodeVersionFingerprint(),
+      baseVersion: db.getSelectedNodeVersion("page-sectioning", "pg001")!, renderingBaseVersion: db.getSelectedNodeVersion("web-rendering", "pg001")!,
+    }
+  } finally { db.close() }
+}
+const mirroredTree = (from: PageSectioningOutput = sections, text = "Mirrored A") => { const next = structuredClone(from); next.sections[0].nodes[0].text = text; return next }
+const fingerprint = () => { const db = storage(); try { return db.getNodeVersionFingerprint() } finally { db.close() } }
+
+it.each(["ai", "manual", undefined] as const)("SB-AC-2 sourceTextMirror command retains selected %s classification without generation", async source => {
+  const seeded = seedMirror(source)
+  const provider = vi.fn(() => { throw new Error("Mirror must not generate") }); vi.stubGlobal("fetch", provider)
+  const next = mirroredTree()
+  const response = await storyboardPut({ sectioning: next, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const body = await response.json()
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!
+    const data = saved.data as WebRenderingOutput
+    expect(saved.version).toBe(seeded.renderingBaseVersion + 1)
+    expect(data.source).toBe(source)
+    expect(data.sections[0]).toMatchObject({ sectionId: "A", activityAnswers: { "item-1": "sun" }, html: browserEdit(seeded.baseline.sections[0].html, setLeaf("text-A", "Mirrored A")) })
+    expect(data.sections[1]).toEqual(seeded.baseline.sections[1])
+    expect(after.getLatestNodeData("page-sectioning", "pg001")!.data).toMatchObject({ sections: next.sections })
+    expect(body).toMatchObject({ renderingVersion: saved.version, rendering: data })
+    for (const row of seeded.history) expect(after.getAllNodeVersions("web-rendering", "pg001")).toContainEqual(row)
+  } finally { after.close() }
+  expect(provider).not.toHaveBeenCalled()
+})
+
+it.each(["direct-preview", "old-inference", "mixed-style", "mixed-font", "mixed-script"] as const)("SB-AC-2 a submitted rendering is an authored edit even when paired and in sync: %s", async mode => {
+  const seeded = seedMirror("ai")
+  const savedHtml = seeded.baseline.sections[0].html
+  const editedHtml = browserEdit(savedHtml, doc => {
+    setLeaf("text-A", "Mirrored A")(doc)
+    const leaf = doc.querySelector('[data-id="text-A"]')!
+    if (mode === "mixed-style") leaf.setAttribute("style", "color: red")
+    if (mode === "mixed-font") leaf.setAttribute("style", "font-family: Lexend")
+    if (mode === "mixed-script") { const script = doc.createElement("script"); script.textContent = "window.userEdited=true"; doc.body.firstElementChild!.append(script) }
+  })
+  const output = { sections: seeded.baseline.sections.map((section, index) => index ? section : { ...section, html: editedHtml }) }
+  // The old route accepted exactly this source-tree body as a carryover.
+  let paired: object = { sectioning: mirroredTree(), renderingInSync: true }
+  if (mode === "direct-preview") {
+    // The actual Studio preview back-propagation produces the same pair.
+    const { window } = new JSDOM("")
+    vi.stubGlobal("DOMParser", window.DOMParser); vi.stubGlobal("Node", window.Node)
+    try { paired = sectioningSaveFromRendering(sections, null, 0, editedHtml, savedHtml, false) } finally { window.close() }
+    expect(paired).toMatchObject({ renderingInSync: true, sectioning: { sections: mirroredTree().sections } })
+  }
+  const response = await storyboardPut({ ...paired, rendering: output, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!
+    expect(saved.version).toBe(seeded.renderingBaseVersion + 1)
+    expect((saved.data as WebRenderingOutput).sections).toEqual(output.sections)
+    expect((saved.data as WebRenderingOutput).source).toBe("manual")
+    for (const row of seeded.history) expect(after.getAllNodeVersions("web-rendering", "pg001")).toContainEqual(row)
+  } finally { after.close() }
+})
+
+it.each(["with-rendering", "without-rendering-base", "without-sectioning"] as const)("SB-AC-2 shared schema refuses sourceTextMirror %s with zero writes", async mode => {
+  const seeded = seedMirror("ai")
+  const body: Record<string, unknown> = { sectioning: mirroredTree(), baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true }
+  if (mode === "with-rendering") body.rendering = { sections: seeded.baseline.sections }
+  if (mode === "without-rendering-base") delete body.renderingBaseVersion
+  if (mode === "without-sectioning") { delete body.sectioning; delete body.baseVersion }
+  expect(StoryboardSave.safeParse(body).success).toBe(false)
+  const response = await storyboardPut(body)
+  expect(response.status).toBe(400)
+  expect(await response.json()).toMatchObject({ code: "STORYBOARD_REQUEST_INVALID" })
+  expect(fingerprint()).toEqual(seeded.fingerprint)
+})
+
+it.each(["sectioning", "rendering"] as const)("SB-AC-2 a stale %s base refuses the mirror command with zero writes", async stale => {
+  const seeded = seedMirror("ai")
+  const db = storage()
+  if (stale === "sectioning") db.putNodeData("page-sectioning", "pg001", sections)
+  else db.putNodeData("web-rendering", "pg001", seeded.baseline)
+  const before = db.getNodeVersionFingerprint()
+  db.close()
+  const response = await storyboardPut({ sectioning: mirroredTree(), baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true })
+  expect(response.status).toBe(409)
+  expect(fingerprint()).toEqual(before)
+})
+
+it("SB-AC-2 an exact no-op mirror keeps both versions, history and freshness", async () => {
+  const seeded = seedMirror("ai")
+  const response = await storyboardPut({ sectioning: sections, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true })
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(await response.json()).toMatchObject({ sectioningVersion: seeded.baseVersion, renderingVersion: seeded.renderingBaseVersion })
+  expect(fingerprint()).toEqual(seeded.fingerprint)
+})
+
+it.each(["structure", "interactive-leaf", "diverged-text", "duplicate-leaf"] as const)("SB-AC-2 unsupported mirror %s refuses with a typed error and zero writes", async mode => {
+  const firstHtml = mode === "interactive-leaf" ? '<section data-section-id="A"><p data-id="text-A">Question A<input data-activity-item="item-1"/></p></section>'
+    : mode === "diverged-text" ? '<section data-section-id="A"><p data-id="text-A">Rendered A</p></section>'
+    : mode === "duplicate-leaf" ? '<section data-section-id="A"><p data-id="text-A">Question A</p><p data-id="text-A">Question A</p></section>'
+    : undefined
+  const seeded = seedMirror("ai", firstHtml)
+  const next = mirroredTree()
+  if (mode === "structure") next.sections[0].backgroundColor = "red"
+  const response = await storyboardPut({ sectioning: next, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true })
+  expect(response.status).toBe(409)
+  expect(await response.text()).toContain("STORYBOARD_INPUT_CHANGED")
+  expect(fingerprint()).toEqual(seeded.fingerprint)
+})
+
+it("SB-AC-2 sourceTextMirror nested markup and entities match the browser mirror", async () => {
+  const source = mirroredTree(sections, 'Question A & "quotes"')
+  const firstHtml = `<section data-section-id='A'><p data-id='text-A' title='a &quot;b&quot;'>Question <em>A</em> &amp; &quot;quotes&quot;</p><input data-activity-item='item-1'/></section>`
+  const seeded = seedMirror("ai", firstHtml, source)
+  const text = 'Mirrored <A> & "new quotes"'
+  const response = await storyboardPut({ sectioning: mirroredTree(source, text), baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!.data as WebRenderingOutput
+    expect(saved.sections[0].html).toBe(browserEdit(firstHtml, setLeaf("text-A", text)))
+    expect(saved.sections[0].html).toContain('<p data-id="text-A" title="a &quot;b&quot;">Mirrored &lt;A&gt; &amp; "new quotes"</p>')
+    expect(saved.source).toBe("ai")
+  } finally { after.close() }
+})
+
+it.each(["ai", "manual", undefined] as const)("structural clone retains selected %s classification instead of treating carryover as an editor change", async source => {
+  const db = storage()
+  db.putNodeData("web-rendering", "pg001", { ...rendering, ...(source && { source }) })
+  const history = db.getAllNodeVersions("web-rendering", "pg001")
+  db.close()
+  const response = await createPageRoutes(root, path.resolve("prompts"), path.resolve("assets")).request(`/books/${label}/pages/pg001/sections/0/clone`, { method: "POST", ...editBody() })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const after = storage()
+  try {
+    const saved = after.getLatestNodeData("web-rendering", "pg001")!.data as WebRenderingOutput
+    expect(saved.sections).toHaveLength(3)
+    expect(saved.source).toBe(source)
+    for (const row of history) expect(after.getAllNodeVersions("web-rendering", "pg001")).toContainEqual(row)
+  } finally { after.close() }
 })
