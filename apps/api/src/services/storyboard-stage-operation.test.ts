@@ -64,8 +64,8 @@ vi.mock("@adt/pipeline", async (original) => {
       await real.ensureBookGoogleFontsCached(...args)
       checkLifecycle("font-prepared")
     },
-    prepareAndAdmitStoryboardOperation: async (...args: Parameters<typeof real.prepareAndAdmitStoryboardOperation>) => {
-      const operation = await real.prepareAndAdmitStoryboardOperation(...args)
+    prepareAndAdmitStoryboardGeneration: async (...args: Parameters<typeof real.prepareAndAdmitStoryboardGeneration>) => {
+      const operation = await real.prepareAndAdmitStoryboardGeneration(...args)
       const put = operation.publication.storage.putNodeData
       operation.publication.storage.putNodeData = (...args) => { provider.stagedWrites.push({ node: args[0], pageId: args[1] }); return put(...args) }
       const begin = operation.beginPageAttempt
@@ -108,7 +108,7 @@ const sqlite = storageRequire("node-sqlite3-wasm") as { Database: { prototype: {
 const activeTransactions = new Set<object>()
 let onReviewPrepared = (_prepared: PreparedReviewResources) => {}
 let onFontPreparation = (_signal?: AbortSignal) => {}
-let onOperationPrepared = (_operation: Awaited<ReturnType<typeof import("@adt/pipeline").prepareAndAdmitStoryboardOperation>>) => {}
+let onOperationPrepared = (_operation: Awaited<ReturnType<typeof import("@adt/pipeline").prepareAndAdmitStoryboardGeneration>>) => {}
 let onOperationDisposed = () => {}
 const phases: Array<{ phase: string; lease: boolean }> = []
 function checkLifecycle(phase: string) {

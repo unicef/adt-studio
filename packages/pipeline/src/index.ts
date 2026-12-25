@@ -682,3 +682,6 @@ export { preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation, pr
 export { readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest, assertStoryboardConsent } from "./storyboard-admission.js"
 
 export { markStoryboardMerge, storyboardContentEqual } from "./storyboard-preservation.js"
+
+export { prepareAndAdmitStoryboardGeneration } from "./storyboard-generation-policy.js"
+export { renderOrdinaryStoryboardPage } from "./storyboard-reuse.js"

@@ -169,7 +169,26 @@ export function captureReflowableStoryboardInputs(options: {
   const { storage, label, pageId, dependencies } = options
   const { captured } = dependencies
   const config = captured.config
-  const source = options.preparedInput?.sectioning ?? PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", pageId)?.data)
+  const missingInput = () => new SectioningSafetyError("STORYBOARD_PAGE_INPUT_MISSING",
+    `${pageId}; Required page inputs are unavailable. Existing output is retained.`)
+  // SPEC-0003 RAC-4: an absent, null, unparseable or schema-invalid Sectioning
+  // record is page-local missing input (as in context preparation). Only the
+  // record read's JSON SyntaxError is converted; other storage, prompt,
+  // binding and provider failures remain fatal. The record is not rewritten.
+  let rawSectioning: unknown = options.preparedInput?.sectioning
+  if (rawSectioning == null) {
+    try { rawSectioning = storage.getLatestNodeData("page-sectioning", pageId)?.data }
+    catch (error) {
+      if (!(error instanceof SyntaxError)) throw error
+      const missing = missingInput()
+      Object.defineProperty(missing, "cause", { value: error })
+      throw missing
+    }
+  }
+  if (rawSectioning == null) throw missingInput()
+  const parsedSectioning = PageSectioningOutput.safeParse(rawSectioning)
+  if (!parsedSectioning.success) throw missingInput()
+  const source = parsedSectioning.data
   const sectioning = options.sectionIds ? { ...source, sections: source.sections.map(section =>
     options.sectionIds!.includes(section.sectionId) ? section : { ...section, isPruned: true }) } : source
   const resolveConfig = dependencies.resolveRenderConfig
