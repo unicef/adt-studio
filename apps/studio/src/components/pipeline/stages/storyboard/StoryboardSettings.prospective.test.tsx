@@ -17,7 +17,7 @@ vi.mock("@/hooks/use-presets", () => ({ useStyleguides: () => ({}), useTemplates
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({}), usePageImage: () => ({}) }))
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (s: string) => s }))
 vi.mock("@/components/pipeline/components/PromptViewer", () => ({
-  PromptViewer: ({ draft, onContentChange }: { draft: { content: string } | null; onContentChange: (content: string|null, model: string|null) => void }) => <textarea aria-label="Prompt draft" value={draft?.content ?? ""} onChange={e=>onContentChange(e.target.value, "openai:gpt-4.1-mini")} />,
+  PromptViewer: ({ draft, onContentChange, onModelChange }: { draft: { content: string } | null; onModelChange: (value: string) => void; onContentChange: (content: string|null, model: string|null) => void }) => <><button onClick={() => onModelChange("openai:gpt-4.1")}>Change rendering model</button><textarea aria-label="Prompt draft" value={draft?.content ?? ""} onChange={e=>onContentChange(e.target.value, "openai:gpt-4.1-mini")} /></>,
   toPromptDraft: (content: string|null, modelId: string|null) => content === null ? null : { content, modelId },
 }))
 vi.mock("@/api/client", () => ({ api: { getBookConfig: async () => ({ config: state.config }), updateBookConfigWithReceipt: (...args: unknown[]) => state.put(...args), previewStoryboardSettingsDraft: (...args: unknown[]) => state.preview(...args), getTemplate: async () => ({ content: "saved template" }) } }))
@@ -129,4 +129,15 @@ it("partial content-write failure retains the captured draft and invalidates onl
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["prompts", "web_generation_html", "book", "openai:gpt-4.1-mini"] })
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["prompt-versions", "web_generation_html", "openai:gpt-4.1-mini", "book"] })
   expect(state.queue).not.toHaveBeenCalled()
+})
+
+it("a newer model-selector edit survives an acknowledged Save even when it does not alter captured config policy", async () => {
+  let done!: (value: unknown) => void
+  state.put.mockImplementation(() => new Promise(resolve => { done = resolve }))
+  await mount(); await edit("confirmed"); await selectedRun()
+  await waitFor(() => expect(state.put).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole("button", { name: "Change rendering model" }))
+  await act(async () => done({ config: {}, activeConfig: state.active, storyboardContextTransition: { status: "ready", consent: { action: "stage", inputReceipt: hash(8), pages: [page], sectionIds: [] } } }))
+  expect(state.queue).not.toHaveBeenCalled()
+  expect((screen.getByRole("textbox", { name: "Prompt draft" }) as HTMLTextAreaElement).value).toBe("confirmed")
 })

@@ -409,8 +409,10 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     ],
   }
   const liveDraft = useRef(draft)
-  const ownership = useRef({ signature: JSON.stringify(draft), revision: 0 })
-  const signature = JSON.stringify(draft)
+  // Some existing selectors choose an editor namespace without adding a
+  // persisted config field. They still supersede an earlier Save/Run intent.
+  const signature = JSON.stringify({ draft, dirty, renderingModel, activityStrategyName, templateTabName, renderingPromptName, renderingTemplateName })
+  const ownership = useRef({ signature, revision: 0 })
   if (ownership.current.signature !== signature) ownership.current = { signature, revision: ownership.current.revision + 1 }
   const revision = ownership.current.revision
   liveDraft.current = draft
