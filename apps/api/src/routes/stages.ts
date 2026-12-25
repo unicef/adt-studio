@@ -12,7 +12,7 @@ import { z } from "zod"
 import { createBookStorage, openBookDb, withBookWriter, ExtractionAdmissionError } from "@adt/storage"
 import type { Storage, StepRunRow } from "@adt/storage"
 import type { ExtractRerunDiscards, ExtractRerunStatus, StepWarningSource, StepWarningView } from "@adt/types"
-import { StoryboardConsent, ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, SkipPagesBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
+import { StoryboardConsent, ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, SkipPagesBody, ResumePagesBody, ResumePagesActiveResponse, ResumePagesIdleResponse, ResumePagesStoryboardProtection, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
   loadBookConfig, AuthoredReplacementError, readStoryboardProtection, observeStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest,
@@ -28,6 +28,8 @@ import {
   retireSectionIds,
   NOTHING_RETIRED,
   PAGE_SECTIONING_NODE,
+  prepareStoryboardContextEvidence,
+  SectioningSafetyError,
 } from "@adt/pipeline"
 import type { SectionIdRetirementResult } from "@adt/pipeline"
 import { isImportedAdtProjectLabel } from "../services/adt-import/source.js"
@@ -444,35 +446,92 @@ export function createStageRoutes(
     } catch {
       throw new HTTPException(400, { message: "Invalid JSON body" })
     }
-    const parsed = SkipPagesBody.safeParse(body)
+    const parsed = ResumePagesBody.safeParse(body)
     if (!parsed.success) {
       throw new HTTPException(400, {
         message: `Invalid resume request: ${parsed.error.message}`,
       })
     }
+    const { pageIds, retry, storyboardConsent } = parsed.data
+    const runActive = () => {
+      const status = stageService.getStatus(label).active?.status
+      return status === "running" || status === "cancelling"
+    }
+    const busy = () => new HTTPException(409, { message: "Pages can be retried once the current run ends" })
     const active = stageService.getStatus(label).active
-    // Before Storyboard starts, undo only an in-memory skip. This grants no
-    // admission and never removes a saved skip; the eventual planner still
-    // applies protection and the original run's consent.
-    if (active?.status === "running" && active.storyboardPageIds === undefined
-      && parsed.data.pageIds.every(pageId => decisions.isPageSkipped(label, pageId))
-      && decisions.resumePages(label, parsed.data.pageIds)) return c.json({ ok: true })
-    if (active?.status === "running" && active.storyboardResumeAdmission) {
-      active.storyboardResumeAdmission(parsed.data.pageIds)
-      if (decisions.resumePages(label, parsed.data.pageIds)) return c.json({ ok: true })
+    // A fresh Retry expects an idle book: it never reaches these active Resume
+    // paths, which belong to the running operation's original admission.
+    if (!retry) {
+      // Before Storyboard starts, undo only an in-memory skip. This grants no
+      // admission and never removes a saved skip; the eventual planner still
+      // applies protection and the original run's consent.
+      if (active?.status === "running" && active.storyboardPageIds === undefined
+        && pageIds.every(pageId => decisions.isPageSkipped(label, pageId))
+        && decisions.resumePages(label, pageIds)) return c.json(ResumePagesActiveResponse.parse({ ok: true }))
+      if (active?.status === "running" && active.storyboardResumeAdmission) {
+        active.storyboardResumeAdmission(pageIds)
+        if (decisions.resumePages(label, pageIds)) return c.json(ResumePagesActiveResponse.parse({ ok: true }))
+      }
     }
-    if (active?.status === "running" || active?.status === "cancelling") {
-      throw new HTTPException(409, { message: "Pages can be retried once the current run ends" })
-    }
+    if (active?.status === "running" || active?.status === "cancelling") throw busy()
     requireExistingBook(label, booksDir)
-    const storage = createBookStorage(label, booksDir)
+    const safeLabel = parseBookLabel(label)
+    const storage = createBookStorage(safeLabel, booksDir)
     try {
-      const requested = new Set(parsed.data.pageIds)
-      const restored = readSkippedPageIds(storage).filter((pageId) => requested.has(pageId))
-      if (restored.length === 0) throw new HTTPException(409, { message: "None of these pages are skipped" })
-      const plan = isFixedLayoutBook(loadBookConfig(label, booksDir, configPath))
-        ? { fromStage: "storyboard", toStage: "storyboard" } : restoreRunPlan(storage, restored)
-      return c.json({ ok: true, restored, ...plan })
+      // Plan data only. Nothing here queues, clears a skip or writes output,
+      // evidence or cache; stages/run and its own admission remain authority.
+      const requested = new Set(pageIds)
+      const saved = readSkippedPageIds(storage).filter((pageId) => requested.has(pageId))
+      if (saved.length === 0) throw new HTTPException(409, { message: "None of these pages are skipped" })
+      const sources = storyboardInputSources(promptsDir, configPath, booksDir, safeLabel)
+      // The request-owned pair: a plain observation, or for a confirmed choice
+      // the existing stage preparation whose scope derives from that consent.
+      const owned = storyboardConsent
+        ? await prepareStoryboardContextEvidence(storage, safeLabel, booksDir, configPath, sources,
+          { intent: { kind: "stage", priorConsent: storyboardConsent }, signal: c.req.raw.signal })
+        : observeStoryboardProtection(storage, safeLabel, booksDir, configPath, sources)
+      // A run admitted meanwhile owns the book; this old request cannot plan for it.
+      if (runActive()) throw busy()
+      const { snapshot } = owned
+      const activeIds = new Set(snapshot.pages.map(page => page.pageId))
+      if (saved.some(pageId => !activeIds.has(pageId))) {
+        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Review the current pages before retrying.")
+      }
+      const scope = new Set(saved)
+      if (storyboardConsent?.action === "stage" && storyboardConsent.pages.some(page => !scope.has(page.pageId))) {
+        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Review the current pages before retrying.")
+      }
+      const projected = storyboardWorkProjector({ storage, label: safeLabel, booksDir, configPath, webAssetsDir,
+        applicationContext: reviewApplicationContext, credentials: readProviderCredentials(c), signal: c.req.raw.signal })(owned)
+      let restored: string[]
+      let storyboardProtection: z.input<typeof ResumePagesStoryboardProtection>
+      if (snapshot.layoutSwitch) {
+        // The complete window and disclosure. Only explicit full-window
+        // switch consent (validated by preparation) selects executable scope.
+        restored = storyboardConsent ? selectStoryboardPages(snapshot, storyboardConsent) : []
+        storyboardProtection = { ...projected.snapshot, workProjection: projected.plan, workCount: projected.plan.workCount,
+          workPageIds: projected.plan.work.map(page => page.pageId) }
+      } else {
+        const selected = new Set(selectStoryboardPages(snapshot, storyboardConsent))
+        restored = saved.filter(pageId => selected.has(pageId))
+        const inScope = <T extends { pageId: string }>(items: readonly T[]) => items.filter(item => scope.has(item.pageId))
+        const plan = projected.plan
+        const work = inScope(plan.work)
+        storyboardProtection = { ...projected.snapshot, pages: inScope(snapshot.pages),
+          workProjection: { work, manual: inScope(plan.manual), unknown: inScope(plan.unknown), workCount: work.length,
+            replacementWork: { manual: inScope(plan.replacementWork.manual), unknown: inScope(plan.replacementWork.unknown) } },
+          workCount: work.length, workPageIds: work.map(page => page.pageId),
+          ...(snapshot.contextClosures ? { contextClosures: inScope(snapshot.contextClosures) } : {}) }
+      }
+      const canonical = isFixedLayoutBook(owned.captured.config)
+        ? { fromStage: "storyboard" as const, toStage: "storyboard" as const } : restoreRunPlan(storage, restored)
+      // stages/run binds Storyboard consent only to runs starting at Storyboard,
+      // and a Sectioning commit changes the facts that consent names. A confirmed
+      // retry needing upstream Sectioning therefore gets the honest
+      // prerequisite-only range; Storyboard needs a fresh consent afterwards.
+      const range = storyboardConsent && canonical.fromStage === "sectioning"
+        ? { fromStage: "sectioning" as const, toStage: "sectioning" as const } : canonical
+      return c.json(ResumePagesIdleResponse.parse({ ok: true, restored, ...range, storyboardProtection }))
     } finally {
       storage.close()
     }

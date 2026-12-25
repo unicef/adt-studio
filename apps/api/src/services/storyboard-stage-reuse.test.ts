@@ -624,7 +624,7 @@ it("IDLE-RETRY-1: fresh Retry of an already-current accepted AI page clears only
   expect(skips()).toEqual(["p1", "p2"])
   // 4. Fresh idle Retry of p1 only (AI page: no replacement consent required).
   const { restore, response } = await h.retry(["p1"])
-  expect(restore).toEqual({ ok: true, restored: ["p1"], fromStage: "storyboard", toStage: "storyboard" })
+  expect(restore).toMatchObject({ ok: true, restored: ["p1"], fromStage: "storyboard", toStage: "storyboard" })
   expect(response.status, await response.clone().text()).toBe(200)
   await h.idle()
   // No provider, screenshot, output, evidence or accepted-cache change.
@@ -652,7 +652,7 @@ it("IDLE-RETRY-2: fresh Retry of a stale eligible AI page renders it, publishes,
   targets = []
   const screenshotsBefore = device.calls, p2Before = read(s => s.getLatestNodeData("web-rendering", "p2"))
   const { restore, response } = await h.retry(["p1"])
-  expect(restore).toEqual({ ok: true, restored: ["p1"], fromStage: "storyboard", toStage: "storyboard" })
+  expect(restore).toMatchObject({ ok: true, restored: ["p1"], fromStage: "storyboard", toStage: "storyboard" })
   expect(response.status, await response.clone().text()).toBe(200)
   await h.idle()
   expect(targets).toEqual(["p1_sec001"])
@@ -678,7 +678,12 @@ it("IDLE-RETRY-3: fresh Retry of a protected manual page without consent neither
   })
   const callsBefore = calls.length, screenshotsBefore = device.calls
   const manual = read(s => s.getLatestNodeData("web-rendering", "p1")), cacheBefore = acceptedCacheRows()
-  const { response } = await h.retry(["p1"])
+  // The idle plan excludes the protected page without consent; queuing the
+  // original ID anyway is still refused by stages/run admission.
+  const plan = await h.post("stages/resume-pages", { pageIds: ["p1"], retry: true })
+  expect(plan.status).toBe(200)
+  expect(await plan.json()).toMatchObject({ ok: true, restored: [] })
+  const response = await h.post("stages/run", { fromStage: "storyboard", toStage: "storyboard", restorePageIds: ["p1"], pageErrorPolicy: "stop" })
   const status = response.status, body = await response.text()
   if (status === 200) await h.idle()
   // Refused (or admitted as a no-op): nothing rendered, nothing replaced, skip kept.
@@ -784,7 +789,7 @@ it("IDLE-RETRY-6: fixed-layout current page Retry clears only its saved skip wit
     expect([versions("p1"), versions("p2")]).toEqual([1, 1])
     info.mockClear()
     const { restore, response } = await h.retry(["p1"])
-    expect(restore).toEqual({ ok: true, restored: ["p1"], fromStage: "storyboard", toStage: "storyboard" })
+    expect(restore).toMatchObject({ ok: true, restored: ["p1"], fromStage: "storyboard", toStage: "storyboard" })
     expect(response.status, await response.clone().text()).toBe(200)
     await h.idle()
     expect(reuseTrace(info, "p1")).toBe(true)
