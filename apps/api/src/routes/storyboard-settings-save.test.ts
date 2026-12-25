@@ -1,3 +1,5 @@
+import { observeStoryboardProtection, readStoryboardGenerationPlan } from "@adt/pipeline"
+import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -332,4 +334,36 @@ it.each(["valid", "draft", "configuration", "digest", "kind", "replacement-page"
   expect(fs.existsSync(path.join(bookDir(), "config.yaml"))).toBe(false)
   }
   expect(history()).toEqual(prior); expect(history("p2")).toEqual(sibling); expect(provider.pages).toEqual([])
+})
+
+it("requires work for accepted no-review output when review becomes required without a startup owner", async () => {
+  const input = draft(false), confirmation = await selected(input)
+  const ack = BookConfigSaveReceipt.parse(await (await save(input, confirmation)).json())
+  if (!("storyboardContextTransition" in ack) || ack.storyboardContextTransition?.status !== "ready") throw new Error("Expected ready")
+  expect((await request("POST", "stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: ack.storyboardContextTransition.consent })).status).toBe(200)
+  await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10000 })
+  const existing = history(), protectedHistory = history("p2"), calls = [...provider.pages]
+  const observed = async () => {
+    const response = await app.request(`/books/${label}/step-status?storyboardProtection=true`)
+    expect(response.status).toBe(200)
+    return z.object({ storyboardProtection: StoryboardProtectionSnapshot }).parse(await response.json()).storyboardProtection
+  }
+  expect((await observed()).workProjection?.work).toEqual([])
+  const original = fs.readFileSync(configPath, "utf8")
+  fs.appendFileSync(configPath, "default_render_strategy: review_probe\nrender_strategies:\n  review_probe:\n    render_type: llm\n    config:\n      visual_refinement:\n        enabled: true\n")
+  const required = await observed()
+  expect(required.workProjection?.work.map(page => page.pageId)).toEqual(["p1"])
+  expect(required.workProjection?.manual.map(page => page.pageId)).toEqual(["p2"])
+  // Deliberate no-review consumers retain their currentness semantics.
+  const storage = store()
+  try {
+    const observation = observeStoryboardProtection(storage, label, root, configPath, storyboardInputSources(prompts, configPath, root, label))
+    expect(readStoryboardGenerationPlan({ storage, label, booksDir: root, configPath, observation }).plan.work).toEqual([])
+    const controller = new AbortController(), reason = new Error("Cancelled read-only projection")
+    controller.abort(reason)
+    expect(() => readStoryboardGenerationPlan({ storage, label, booksDir: root, configPath, observation, reviewEvidenceRequired: true, signal: controller.signal })).toThrow(reason)
+  } finally { storage.close() }
+  fs.writeFileSync(configPath, original)
+  expect((await observed()).workProjection?.work).toEqual([])
+  expect(history()).toEqual(existing); expect(history("p2")).toEqual(protectedHistory); expect(provider.pages).toEqual(calls)
 })
