@@ -2499,6 +2499,9 @@ msgstr "Tem certeza de que deseja {0}? Esta ação não pode ser desfeita."
 msgid "Are you sure you want to {label}? This action cannot be undone."
 msgstr "Tem certeza de que deseja {label}? Esta ação não pode ser desfeita."
 
+msgid "Are you sure you want to {mergeAction}?"
+msgstr "Tem certeza de que deseja {mergeAction}?"
+
 msgid "Are you sure you want to delete"
 msgstr "Tem certeza de que deseja excluir"
 
@@ -2961,8 +2964,11 @@ msgstr "Ambos"
 msgid "Both pages lose their rendering and will be re-rendered automatically."
 msgstr "Ambas as páginas perdem sua renderização e serão rerrenderizadas automaticamente."
 
-msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
-msgstr "Ambas as páginas perdem sua renderização. Sem uma chave de API elas não podem ser rerrenderizadas, então será necessário reexecutar o Storyboard."
+#~ msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
+#~ msgstr "Ambas as páginas perdem sua renderização. Sem uma chave de API elas não podem ser rerrenderizadas, então será necessário reexecutar o Storyboard."
+
+msgid "Both pages will be emptied. Run Storyboard to render them again. Previous versions stay in history."
+msgstr "As duas páginas ficarão vazias. Execute o Storyboard para renderizá-las novamente. As versões anteriores ficam no histórico."
 
 msgid "Both times I read the book, I came to this answer."
 msgstr "Nas duas vezes em que li o livro, cheguei a esta resposta."
@@ -9790,6 +9796,9 @@ msgstr "Outros itens"
 msgid "Other options"
 msgstr "Outras opções"
 
+msgid "Other sections keep their edits. Previous versions stay in history."
+msgstr "As outras seções mantêm suas edições. As versões anteriores permanecem no histórico."
+
 msgid "Other stages may need attention"
 msgstr "Outras etapas podem precisar de atenção"
 
@@ -9983,6 +9992,18 @@ msgstr "Página {pageNum}"
 
 msgid "Page {pageNumber} · Section {sectionNumber}"
 msgstr "Página {pageNumber} · Seção {sectionNumber}"
+
+msgid "Page {pageNumber} has manual edits. Edits in the sections being merged will be lost."
+msgstr "A página {pageNumber} tem edições manuais. As edições nas seções que serão mescladas serão perdidas."
+
+msgid "Page {pageNumber} has manual edits. They will be lost."
+msgstr "A página {pageNumber} tem edições manuais. Elas serão perdidas."
+
+msgid "Page {pageNumber} may have manual edits. Edits in the sections being merged will be lost."
+msgstr "A página {pageNumber} pode ter edições manuais. As edições nas seções que serão mescladas serão perdidas."
+
+msgid "Page {pageNumber} may have manual edits. They will be lost."
+msgstr "A página {pageNumber} pode ter edições manuais. Elas serão perdidas."
 
 msgid "page {shownStr}"
 msgstr "página {shownStr}"
@@ -10647,6 +10668,9 @@ msgstr "Páginas anteriores"
 msgid "Previous slide"
 msgstr "Slide anterior"
 
+msgid "Previous versions stay in history."
+msgstr "As versões anteriores permanecem no histórico."
+
 msgid "Previously uploaded videos"
 msgstr "Vídeos enviados anteriormente"
 
@@ -10937,8 +10961,8 @@ msgstr "Reempacotar ADT"
 msgid "Re-render"
 msgstr "Rerrenderizar"
 
-msgid "Re-render (your edits will be preserved)"
-msgstr "Rerrenderizar (suas edições serão preservadas)"
+#~ msgid "Re-render (your edits will be preserved)"
+#~ msgstr "Rerrenderizar (suas edições serão preservadas)"
 
 msgid "Re-render failed"
 msgstr "Falha ao rerrenderizar"
@@ -10946,11 +10970,26 @@ msgstr "Falha ao rerrenderizar"
 msgid "Re-render is disabled for custom activities — it would discard the interactive script. Use \"View HTML source\" or AI edit instead."
 msgstr "A rerrenderização está desativada para atividades personalizadas: ela descartaria o script interativo. Use “Ver código HTML” ou a edição por IA."
 
+msgid "Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history."
+msgstr "Rerrenderizar não está disponível para esta atividade personalizada. Use “Ver código HTML” para editar o conteúdo combinado. As versões anteriores permanecem no histórico."
+
 msgid "Re-render section"
 msgstr "Rerrenderizar seção"
 
 msgid "Re-render this section"
 msgstr "Rerrenderizar esta seção"
+
+msgid "Re-rendering both pages may change the activities' layouts and answer keys."
+msgstr "Renderizar novamente as duas páginas pode alterar os layouts e os gabaritos das atividades."
+
+msgid "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+msgstr "Renderizar novamente as duas páginas descartará os scripts de avaliação interativa das atividades personalizadas. Para mantê-los, edite em \"Ver código HTML\" em vez de mesclar."
+
+msgid "Re-rendering the combined section may change the activity's layout and answer key."
+msgstr "Renderizar novamente a seção mesclada pode alterar o layout e o gabarito da atividade."
+
+msgid "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+msgstr "Renderizar novamente a seção mesclada descartará o script de avaliação interativa da atividade personalizada. Para mantê-lo, edite em \"Ver código HTML\" em vez de mesclar."
 
 msgid "Re-rendering..."
 msgstr "Rerrenderizando..."
@@ -12381,6 +12420,9 @@ msgstr "Prévia da seção"
 
 msgid "Section pruned from flow"
 msgstr "Seção removida do fluxo"
+
+msgid "Section Re-render is unavailable for this content. Review saved versions in version history."
+msgstr "A opção Rerrenderizar seção não está disponível para este conteúdo. Consulte as versões salvas no histórico de versões."
 
 msgid "Section Types"
 msgstr "Tipos de seção"
@@ -14244,6 +14286,9 @@ msgstr "A floresta perdida"
 msgid "The main section has no data-section-type."
 msgstr "A seção principal não tem data-section-type."
 
+msgid "The merge was saved, but rendering could not start. Previous versions stay in history."
+msgstr "A mesclagem foi salva, mas a renderização não pôde ser iniciada. As versões anteriores permanecem no histórico."
+
 msgid "The message carries the title and the link — not the code."
 msgstr "A mensagem leva o título e o link — não o código."
 
@@ -14478,11 +14523,17 @@ msgstr "O conteúdo salvo mudou. Seu rascunho foi mantido. Atualize e revise as 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "A revisão de tradução salva está desatualizada. Execute a revisão novamente para as traduções visíveis."
 
+msgid "The section update did not finish. Reload the page to review its saved content and version history."
+msgstr "A atualização da seção não foi concluída. Recarregue a página para revisar o conteúdo salvo e o histórico de versões."
+
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "A seção foi editada após a conversão — use “Reconstruir a partir da página” para atualizar os passos."
 
-msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
-msgstr "As seções serão combinadas localmente. Sem uma chave de API, será necessário executar novamente o Storyboard para regenerar a seção combinada."
+msgid "The sections will be combined but not re-rendered. Once an AI provider is set up, use Re-render on the combined section."
+msgstr "As seções serão combinadas, mas não serão renderizadas novamente. Depois de configurar um provedor de IA, use Rerrenderizar na seção combinada."
+
+#~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
+#~ msgstr "As seções serão combinadas localmente. Sem uma chave de API, será necessário executar novamente o Storyboard para regenerar a seção combinada."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "A configuração parou antes de terminar. Nada foi perdido — tentar novamente continua de onde parou."
@@ -14915,11 +14966,11 @@ msgstr "Esta exportação ADT antiga está incompleta"
 msgid "This login has no account the Studio can use. Create an account in Cloudflare, then connect again."
 msgstr "Este login não tem uma conta que o Studio possa usar. Crie uma conta no Cloudflare, depois conecte novamente."
 
-msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
-msgstr "Isto combina uma atividade personalizada. A seção combinada é rerrenderizada, o que descartará o script de correção interativa da atividade personalizada. Para mantê-lo, edite com “Ver código HTML” em vez de combinar."
+#~ msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+#~ msgstr "Isto combina uma atividade personalizada. A seção combinada é rerrenderizada, o que descartará o script de correção interativa da atividade personalizada. Para mantê-lo, edite com “Ver código HTML” em vez de combinar."
 
-msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
-msgstr "Isto combina uma atividade. A seção combinada é rerrenderizada, portanto o layout e o gabarito da atividade podem mudar."
+#~ msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
+#~ msgstr "Isto combina uma atividade. A seção combinada é rerrenderizada, portanto o layout e o gabarito da atividade podem mudar."
 
 msgid "This model already has prompt files for every base prompt."
 msgstr "Este modelo já tem arquivos de prompt para todos os prompts base."
@@ -14938,6 +14989,9 @@ msgstr "Esta opção não tem entrada no gabarito"
 
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "Esta página mudou ou uma execução foi iniciada. Suas edições foram mantidas. Tente novamente."
+
+msgid "This page has manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "Esta página tem edições manuais. Somente esta seção será substituída. A versão atual permanece no histórico."
 
 msgid "This page has no captioned images"
 msgstr "Esta página não tem imagens com texto alternativo"
@@ -14966,8 +15020,20 @@ msgstr "Esta página não tem entradas de texto traduzíveis"
 msgid "This page has not been reviewed yet"
 msgstr "Esta página ainda não foi revisada"
 
+msgid "This page is empty and will be re-rendered automatically."
+msgstr "Esta página está vazia e será renderizada novamente automaticamente."
+
+msgid "This page is empty. Run Storyboard to render it again. Previous versions stay in history."
+msgstr "Esta página está vazia. Execute o Storyboard para renderizá-la novamente. As versões anteriores ficam no histórico."
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Esta página não está disponível no arquivo importado."
+
+msgid "This page may have manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "Esta página pode ter edições manuais. Somente esta seção será substituída. A versão atual permanece no histórico."
+
+#~ msgid "This page uses fixed layout. To replace it, re-run Storyboard and choose to regenerate this page. Previous versions stay in history."
+#~ msgstr "Esta página usa layout fixo. Para substituí-la, execute o Storyboard novamente e escolha regenerar esta página. As versões anteriores ficam no histórico."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página foi alterada depois que você começou a editar, então alguns valores não estão mais sincronizados. Suas alterações não foram salvas."

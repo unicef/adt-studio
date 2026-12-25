@@ -525,7 +525,9 @@ export function createBookRoutes(
     const parsed = StoryboardContextPreparationRequest.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) throw new HTTPException(400, { message: "Invalid Storyboard preparation request" })
     const { intent } = parsed.data
-    if (intent.kind !== "stage") throw new HTTPException(400, { message: "Invalid Storyboard stage preparation intent" })
+    if (intent.kind === "targeted" && !["page-rerender", "section-rerender", "activity-regenerate"].includes(intent.request.origin.kind)) {
+      throw new HTTPException(400, { message: "Invalid Storyboard preparation origin" })
+    }
     const storage = createBookStorage(label, booksDir)
     try {
       const admission = await prepareStoryboardContextEvidence(storage, label, booksDir, configPath,

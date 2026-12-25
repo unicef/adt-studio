@@ -67,7 +67,7 @@ beforeEach(() => {
   const s = store()
   for (const n of [1, 2, 3]) {
     const id = `p${n}`
-    s.putExtractedPage({ pageId: id, pageNumber: n, text: "Words", images: [], pageImage: { imageId: `${id}_page`, buffer: Buffer.from("pixels"), hash: "fixture", width: 10, height: 20, format: "png" } })
+    s.putExtractedPage({ pageId: id, pageNumber: n, text: "Words", positionedText: { drawItems: [], pageWidth: 10, pageHeight: 20, renderWidth: 10, renderHeight: 20 }, images: [], pageImage: { pageId: id, imageId: `${id}_page`, buffer: Buffer.from("pixels"), hash: "fixture", width: 10, height: 20, format: "png" } })
     s.putNodeData("page-sectioning", id, n === 3 ? { reasoning: "empty", sections: [] } : source(id, n))
     s.putNodeData("image-filtering", id, { images: [] })
     s.putNodeData("web-rendering", id, { ...(n === 1 ? { source: "manual" } : {}), sections: n === 3 ? [] : [{ sectionId: `${id}_sec001`, sectionIndex: 0, sectionType: "text_only", reasoning: "retained", html: `<section data-section-id="${id}_sec001">Retained</section>` }] })
@@ -138,9 +138,18 @@ it.each([false, true])("full-window layout confirmation is required and replacem
     else expect(history(`p${n}`)).toHaveLength(before[n - 1].length + 1)
   }
 })
-it("rejects nonstage/malformed intent and missing dynamic input without partial evidence", async () => {
-  for (const intent of [{}, { kind: "targeted" }, { kind: "targeted", request: { pageId: "p1", origin: { kind: "page-rerender", scope: "page" }, sectionIds: [] } }]) expect((await post("storyboard-protection", { intent })).status).toBe(400)
-  const original = consent(await observed(), ["p1"])
+it("rejects malformed/unsupported intent and missing dynamic input without partial evidence", async () => {
+  for (const intent of [{}, { kind: "targeted" }, { kind: "targeted", request: { pageId: "p1", origin: { kind: "assistant", scope: "page" }, sectionIds: [] } }]) expect((await post("storyboard-protection", { intent })).status).toBe(400)
+  const original = consent(await observed(), ["p1"]), before = [history("p1"), history("p2"), history("p3")]
+  // Targeted preparation is now a supported arm; it still uses the original
+  // selected page receipt rather than acquiring replacement authority.
+  const targeted = await post("storyboard-protection", { intent: { kind: "targeted", request: { pageId: "p1", origin: { kind: "page-rerender", scope: "page" }, sectionIds: [] }, priorConsent: original } })
+  expect(targeted.status, await targeted.clone().text()).toBe(200)
+  const evidence = StoryboardProtectionSnapshot.parse(await targeted.json())
+  expect(evidence.inputReceipt).toBe(original.inputReceipt)
+  expect(evidence.pages.filter(page => page.pageId === "p1")).toEqual(original.pages)
+  expect(evidence.contextClosures?.map(closure => closure.pageId)).toEqual(["p1"])
+  expect([history("p1"), history("p2"), history("p3")]).toEqual(before); expect(provider.calls).toEqual([])
   fs.unlinkSync(path.join(prompts, "detail.liquid"))
   const current = consent(await observed(), ["p1"])
   const r = await post("storyboard-protection", { intent: { kind: "stage", priorConsent: current } })

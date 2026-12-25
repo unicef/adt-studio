@@ -259,7 +259,7 @@ describe("Storyboard layout publication", () => {
     s.close()
     // Targeting another page must see the legacy published layout on p2.
     fs.writeFileSync(configPath, config)
-    await expect(reRenderPages([{ ...options(), label, pageId: "p7" }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
+    await expect(reRenderPages([{ ...options(), label, pageId: "p7", consent: layoutSwitchConsent() }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
     const retained = store()
     expect(retained.getLatestNodeData("web-rendering", "p2")).toEqual(before)
     expect(retained.getLatestNodeData("web-rendering", "p7")?.data).toBeNull()
@@ -309,23 +309,27 @@ describe("Storyboard layout publication", () => {
     const other = [before.getAllNodeVersions("fixed-layout-sectioning", "p7"), before.getAllNodeVersions("web-rendering", "p7")]
     before.close()
 
+    const geometry = store()
+    const positioned = geometry.getLatestNodeData("positioned-text", "p2")!.data as { pageWidth: number }
+    geometry.putNodeData("positioned-text", "p2", { ...positioned, pageWidth: positioned.pageWidth + 1 })
+    geometry.close()
     const [result] = await reRenderPages([{ ...options(), label, pageId: "p2" }])
 
     expect(render).not.toHaveBeenCalled()
     const after = store()
     try {
       expect(getRenderSectioning(after, "p2")?.sections[0].sectionType).toBe("fixed-layout-page")
-      expect(after.getAllNodeVersions("fixed-layout-sectioning", "p2")).toEqual([targetTree, { ...targetTree, version: 2 }])
+      expect(after.getAllNodeVersions("fixed-layout-sectioning", "p2")[0]).toEqual(targetTree)
+      expect(after.getLatestNodeData("fixed-layout-sectioning", "p2")?.version).toBe(2)
+      expect(after.getLatestNodeData("fixed-layout-sectioning", "p2")?.data).not.toEqual(targetTree?.data)
       expect(after.getAllNodeVersions("web-rendering", "p2")[0]).toEqual(targetRendering)
       expect(targetRendering?.data).toMatchObject({ source: "ai", renderTreeVersion: 1 })
-      const legacyRendering = { sections: (targetRendering!.data as { sections: unknown[] }).sections }
-      expect(after.getLatestNodeData("web-rendering", "p2")).toEqual({ version: 2, data: legacyRendering })
       expect(result.version).toBe(2)
-      expect(result.rendering).toEqual(legacyRendering)
-      expect(result.rendering).not.toHaveProperty("source")
-      expect(result.rendering).not.toHaveProperty("renderTreeVersion")
+      expect(result.rendering).toMatchObject({ source: "ai", renderTreeVersion: 2 })
+      expect(result.rendering).not.toEqual(targetRendering!.data)
+      expect(after.getLatestNodeData("web-rendering", "p2")).toEqual({ version: 2, data: result.rendering })
       expect(after.getSelectedNodeVersion("fixed-layout-sectioning", "p2")).toBe(2)
-      expect(readStoryboardProtection(after, label, root, configPath, storyboardInputSources(root, configPath, root, label)).pages.find(page => page.pageId === "p2")?.classification).toBe("unknown")
+      expect(readStoryboardProtection(after, label, root, configPath, storyboardInputSources(root, configPath, root, label)).pages.find(page => page.pageId === "p2")?.classification).toBe("ai")
       expect([after.getAllNodeVersions("fixed-layout-sectioning", "p7"), after.getAllNodeVersions("web-rendering", "p7")]).toEqual(other)
     } finally { after.close() }
   })
@@ -339,7 +343,10 @@ describe("Storyboard layout publication", () => {
     before.close()
     fs.writeFileSync(configPath, config)
     if (entry === "stage") await run({ storyboardConsent: layoutSwitchConsent() })
-    else await reRenderPages(["p2", "p7"].map((pageId) => ({ ...options(), label, pageId })))
+    else {
+      const consent = layoutSwitchConsent()
+      await reRenderPages(["p2", "p7"].map((pageId) => ({ ...options(), label, pageId, consent })))
+    }
     const after = store()
     try {
       expect(getRenderSectioning(after, "p2")?.reasoning).toBe("semantic")
@@ -380,7 +387,11 @@ describe("Storyboard layout publication", () => {
     const oldRendering = before.getAllNodeVersions("web-rendering", "p2")
     before.close()
     fs.writeFileSync(configPath, config)
-    await expect(reRenderPages([{ ...options(), label, pageId: "p2", sectionIndex: 0 }])).rejects.toThrow(/every active page/)
+    const s = store(), snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(root, configPath, root, label))
+    const owner = semantic(2).sections[0].sectionId
+    s.close()
+    const consent = { action: "section" as const, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === "p2"), sectionIds: [owner] }
+    await expect(reRenderPages([{ ...options(), label, pageId: "p2", sectionIndex: 0, targetSectionId: owner, origin: { kind: "section-rerender", scope: "section" }, consent }])).rejects.toThrow("STORYBOARD_INPUT_CHANGED")
     expect(render).not.toHaveBeenCalled()
     const after = store()
     try {

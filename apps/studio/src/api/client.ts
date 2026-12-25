@@ -1727,15 +1727,17 @@ export const api = {
     sectionIndex: number,
     direction: "next" | "prev" = "next",
     renderingInSync: boolean,
-    baseVersion: number
+    baseVersion: number,
+    storyboardConsent?: import("@adt/types").StoryboardConsent
   ) =>
     request<{
+      continuations: import("@adt/types").StoryboardRenderRequest[]
       mergedSectionIndex: number
       sectioningVersion: number
       renderingVersion: number | null
     }>(
       `/books/${label}/pages/${pageId}/sections/${sectionIndex}/merge?direction=${direction}${renderingInSync ? "&renderingInSync=1" : ""}`,
-      { method: "POST", body: JSON.stringify({ baseVersion }) }
+      { method: "POST", body: JSON.stringify({ baseVersion, storyboardConsent }) }
     ),
 
   /** Moves a section across a page boundary and empties both renderings. The
@@ -1746,7 +1748,8 @@ export const api = {
     sectionIndex: number,
     direction: "next" | "prev",
     baseVersion: number,
-    targetBaseVersion?: number
+    targetBaseVersion?: number,
+    storyboardConsent?: import("@adt/types").StoryboardConsent
   ) => {
     // The source guard is the displayed version. Load the adjacent page before
     // this immediate structural action if it is not already visible/cached.
@@ -1758,6 +1761,7 @@ export const api = {
       targetBaseVersion = (await api.getPage(label, target.pageId)).versions.sectioning ?? 0
     }
     return request<{
+      continuations: import("@adt/types").StoryboardRenderRequest[]
       sourcePageId: string
       targetPageId: string
       targetSectionIndex: number
@@ -1767,7 +1771,7 @@ export const api = {
       targetRenderingVersion: number | null
     }>(
       `/books/${label}/pages/${pageId}/sections/${sectionIndex}/merge-cross-page?direction=${direction}`,
-      { method: "POST", body: JSON.stringify({ baseVersion, targetBaseVersion }) }
+      { method: "POST", body: JSON.stringify({ baseVersion, targetBaseVersion, storyboardConsent }) }
     )
   },
 
@@ -1781,24 +1785,24 @@ export const api = {
       body: JSON.stringify({ baseVersion }),
     }),
 
-  reRenderPage: async (label: string, pageId: string, apiKey: string, sectionIndex?: number, prompt?: string) =>
+  reRenderPage: async (label: string, pageId: string, apiKey: string, sectionIndex?: number, prompt?: string, options?: { origin?: import("@adt/types").StoryboardRenderOrigin; consent?: import("@adt/types").StoryboardConsent; targetSectionId?: string }) =>
     request<{ taskId?: string; status?: string; version?: number; rendering?: { sections: SectionRendering[] } }>(
       `/books/${label}/pages/${pageId}/re-render${sectionIndex !== undefined ? `?sectionIndex=${sectionIndex}` : ""}`,
       {
         method: "POST",
         headers: await buildApiHeaders(apiKey),
-        ...(prompt ? { body: JSON.stringify({ prompt }) } : {}),
+        ...((prompt || options) ? { body: JSON.stringify({ ...(prompt ? { prompt } : {}), ...options }) } : {}),
         signal: AbortSignal.timeout(30_000), // Just submitting a task now
       }
     ),
 
-  reRenderPages: async (label: string, pageIds: string[], apiKey: string) =>
+  reRenderPages: async (label: string, pageIds: string[], apiKey: string, preservation?: { requests?: import("@adt/types").StoryboardRenderRequest[]; consent?: import("@adt/types").StoryboardConsent }) =>
     request<{ taskId?: string; status?: string; results?: unknown[] }>(
       `/books/${label}/pages/re-render`,
       {
         method: "POST",
         headers: await buildApiHeaders(apiKey),
-        body: JSON.stringify({ pageIds }),
+        body: JSON.stringify({ pageIds, ...preservation }),
         signal: AbortSignal.timeout(30_000),
       }
     ),

@@ -1,3 +1,6 @@
+import { readStoryboardProtection } from "@adt/pipeline"
+import { PageSectioningOutput } from "@adt/types"
+import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
@@ -30,12 +33,24 @@ vi.mock("@adt/pipeline", async (importOriginal) => ({
 
 import { reRenderPage, aiEditSection, findInventedImages } from "./page-edit-service.js"
 
+function reviewedRequest(label: string, booksDir: string, promptsDir: string, configPath: string | undefined, pageId: string, sectionIndex?: number) {
+  const storage = createBookStorage(label, booksDir)
+  try {
+    const snapshot = readStoryboardProtection(storage, label, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, label))
+    const owner = sectionIndex === undefined ? undefined : PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", pageId)!.data).sections[sectionIndex].sectionId
+    return { origin: { kind: sectionIndex === undefined ? "stage" as const : "section-rerender" as const, scope: sectionIndex === undefined ? "page" as const : "section" as const }, targetSectionId: owner,
+      consent: { action: snapshot.layoutSwitch ? "layout-switch" as const : sectionIndex === undefined ? "stage" as const : "section" as const, inputReceipt: snapshot.inputReceipt,
+        pages: snapshot.layoutSwitch ? snapshot.pages : snapshot.pages.filter(page => page.pageId === pageId), sectionIds: owner ? [owner] : [] } }
+  } finally { storage.close() }
+}
+
 describe("page-edit-service", () => {
   let tmpDir: string
   const label = "test-book"
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "page-edit-svc-"))
+    fs.writeFileSync(path.join(tmpDir, "web_generation_html.liquid"), "Static initial {{ section_id }}")
     llmMocks.generateObject.mockReset()
     llmMocks.createLLMModel.mockReset()
     llmMocks.createPromptEngine.mockReset()
@@ -237,6 +252,7 @@ describe("page-edit-service", () => {
       })
 
       const result = await reRenderPage({
+        ...reviewedRequest(label, tmpDir, tmpDir, path.resolve(process.cwd(), "config.yaml"), pageId, 1),
         label,
         pageId,
         sectionIndex: 1,
@@ -758,7 +774,7 @@ it.each([false, true])("section re-render after source reorder retains the other
     object: { reasoning: "new B", content: `<section data-section-id="${options.context.section_id}"><p data-id="B">B</p></section>` },
   }))
   try {
-    const result = await reRenderPage({ label, pageId, sectionIndex: 0, booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: {} })
+    const result = await reRenderPage({ ...reviewedRequest(label, booksDir, path.resolve("prompts"), path.resolve("config.yaml"), pageId, 0), label, pageId, sectionIndex: 0, booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: {} })
     const rows = (result.rendering as import("@adt/types").WebRenderingOutput).sections
     expect(rows.map((row) => row.sectionId).sort()).toEqual(["pg001_sec001", "pg001_sec002"])
     expect(rows.find((row) => row.sectionId === "pg001_sec001")?.html).toBe(legacy ? '<section><p data-id="A">A</p></section>' : '<section data-section-id="pg001_sec001"><p data-id="A">A</p></section>')

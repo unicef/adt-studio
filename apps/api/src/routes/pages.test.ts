@@ -1,3 +1,5 @@
+import { PageSectioningOutput } from "@adt/types"
+import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
@@ -8,7 +10,7 @@ import * as storageModule from "@adt/storage"
 import { errorHandler } from "../middleware/error-handler.js"
 import { createPageRoutes } from "./pages.js"
 import type { TaskExecutor, TaskService } from "../services/task-service.js"
-import { resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings } from "@adt/pipeline"
+import { resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings, readStoryboardProtection } from "@adt/pipeline"
 import { aiEditSection, reRenderPages } from "../services/page-edit-service.js"
 import { writeSkippedPageIds } from "../services/page-skips.js"
 
@@ -226,6 +228,36 @@ describe("Page routes", () => {
       }
     } finally { storage?.close() }
     return app.request(url, { ...init, headers: { "Content-Type": "application/json", ...init?.headers }, body: JSON.stringify(body) })
+  }
+
+  // Explicitly emulate the current merge confirmation, separately from the
+  // version-only editor helper. Negative guard tests keep their original path.
+  function requestMerge(url: string, init: RequestInit) {
+    const match = /\/pages\/([^/]+)\/sections\/(\d+)\/(merge-cross-page|merge)/.exec(url)
+    if (!match) throw new Error("Expected a merge fixture request")
+    const storage = createBookStorage(label, tmpDir)
+    let storyboardConsent
+    try {
+      const source = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", match[1])!.data)
+      const index = Number(match[2]), previous = url.includes("direction=prev")
+      let pageIds = [match[1]], sectionIds: string[]
+      if (match[3] === "merge-cross-page") {
+        const pages = storage.getPages(), position = pages.findIndex(page => page.pageId === match[1]), target = pages[position + (previous ? -1 : 1)]
+        const targetSource = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", target.pageId)!.data)
+        pageIds.push(target.pageId)
+        sectionIds = [source.sections[index].sectionId, targetSource.sections[previous ? targetSource.sections.length - 1 : 0].sectionId]
+      } else sectionIds = source.sections.slice(previous ? index - 1 : index, previous ? index + 1 : index + 2).map(section => section.sectionId)
+      const snapshot = readStoryboardProtection(storage, label, tmpDir, globalConfigPath, storyboardInputSources(tmpDir, globalConfigPath, tmpDir, label))
+      storyboardConsent = { action: "merge", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => pageIds.includes(page.pageId)), sectionIds }
+    } finally { storage.close() }
+    return requestPageEdit(url, { ...init, body: JSON.stringify({ ...JSON.parse(String(init.body ?? "{}")), storyboardConsent }) })
+  }
+  function batchConsent(pageIds: string[]) {
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      const snapshot = readStoryboardProtection(storage, label, tmpDir, globalConfigPath, storyboardInputSources(tmpDir, globalConfigPath, tmpDir, label))
+      return { action: "stage", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => pageIds.includes(page.pageId)), sectionIds: [] }
+    } finally { storage.close() }
   }
 
   beforeEach(() => {
@@ -1726,7 +1758,7 @@ describe("Page routes", () => {
         storage.close()
       }
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${pageId}/sections/0/merge?direction=next`,
         { method: "POST" }
       )
@@ -1783,7 +1815,7 @@ describe("Page routes", () => {
         storage.close()
       }
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge?direction=next`,
         { method: "POST" }
       )
@@ -1956,7 +1988,7 @@ describe("Page routes", () => {
       // TOC entry, sign-language video and answer-text catalog keys on two
       // pages at once. The existing tests for this endpoint use single-section
       // pages, so nothing there could have caught it.
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p2/sections/0/merge-cross-page?direction=prev`,
         { method: "POST" }
       )
@@ -2069,7 +2101,7 @@ describe("Page routes", () => {
       }
 
       // Merge sections 0 and 1: `_sec001` survives, `_sec002` is retired.
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge?direction=next`,
         { method: "POST" }
       )
@@ -2351,7 +2383,7 @@ describe("Page routes", () => {
       data.sections[0].nodes.push({ ...source, nodeId: `${source.nodeId}_easy_read`, text: "Legacy second source" })
       db.putNodeData("page-sectioning", `${label}_p1`, data)
       db.close()
-      const response = await requestPageEdit(`/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`, { method: "POST" })
+      const response = await requestMerge(`/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`, { method: "POST" })
       expect(response.status).toBe(200)
       const after = createBookStorage(label, tmpDir)
       try {
@@ -2364,7 +2396,7 @@ describe("Page routes", () => {
     it("records the source page in the target section's sourcePageIds", async () => {
       seedBothPages()
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`,
         { method: "POST" }
       )
@@ -2395,7 +2427,7 @@ describe("Page routes", () => {
     it("carries prior provenance from the moved section", async () => {
       seedBothPages({ sourcePageIds: [`${label}_p0`] })
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`,
         { method: "POST" }
       )
@@ -2433,7 +2465,7 @@ describe("Page routes", () => {
         storage.close()
       }
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`,
         { method: "POST" }
       )
@@ -2501,7 +2533,7 @@ describe("Page routes", () => {
         storage.close()
       }
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next&renderingInSync=1`,
         { method: "POST" }
       )
@@ -2660,7 +2692,8 @@ describe("Page routes", () => {
       try {
         storage.putNodeData("page-sectioning", `${label}_p2`, {
           reasoning: "sectioned",
-          sections: [],
+          sections: [{ sectionId: `${label}_p2_sec001`, sectionType: "text", pageNumber: 2, isPruned: false, backgroundColor: "white", textColor: "black",
+            nodes: [{ nodeId: `${label}_p2_text`, role: "text", text: "Affected second page", isPruned: false }] }],
         })
         storage.markStepCompleted("web-rendering")
       } finally {
@@ -2687,7 +2720,7 @@ describe("Page routes", () => {
           "Content-Type": "application/json",
           "X-OpenAI-Key": "sk-test",
         },
-        body: JSON.stringify({ pageIds: [`${label}_p1`, `${label}_p2`] }),
+        body: JSON.stringify({ pageIds: [`${label}_p1`, `${label}_p2`], consent: batchConsent([`${label}_p1`, `${label}_p2`]) }),
       })
 
       expect(res.status).toBe(200)
@@ -2718,7 +2751,7 @@ describe("Page routes", () => {
       const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
-        body: JSON.stringify({ pageIds: [`${label}_p1`] }),
+        body: JSON.stringify({ pageIds: [`${label}_p1`], consent: batchConsent([`${label}_p1`]) }),
       })
 
       expect(res.status).toBe(200)
@@ -2742,7 +2775,7 @@ describe("Page routes", () => {
       const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
-        body: JSON.stringify({ pageIds: [`${label}_p1`] }),
+        body: JSON.stringify({ pageIds: [`${label}_p1`], consent: batchConsent([`${label}_p1`]) }),
       })
 
       expect(res.status).toBe(200)

@@ -678,5 +678,7 @@ export type { StoryboardReviewSeam } from "./storyboard-review-seam.js"
 export { storyboardScreenshotStagingDir } from "./storyboard-render-dependencies.js"
 export { prepareAndAdmitStoryboardOperation } from "./storyboard-operation.js"
 
-export { preparedStoryboardPageFailure, prepareStoryboardContextEvidence } from "./storyboard-context-preparation.js"
-export { readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest } from "./storyboard-admission.js"
+export { preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation, prepareStoryboardContextEvidence } from "./storyboard-context-preparation.js"
+export { readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest, assertStoryboardConsent } from "./storyboard-admission.js"
+
+export { markStoryboardMerge, storyboardContentEqual } from "./storyboard-preservation.js"
