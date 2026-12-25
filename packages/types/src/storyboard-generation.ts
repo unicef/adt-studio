@@ -48,3 +48,16 @@ export const StoryboardGenerationEvidence = z.object({
 }).refine(value => new Set(value.freshSections.map(owner => owner.sectionId)).size === value.freshSections.length,
   "Accepted fresh owners must be unique")
 export type StoryboardGenerationEvidence = z.infer<typeof StoryboardGenerationEvidence>
+
+/** Debug-log read projection, beside (never inside) a stored attempt record:
+ * the attempt's operation had this page's output committed by the guarded
+ * writer at these rendering versions (historical, from all retained evidence
+ * versions). Not a claim that this response/candidate was accepted or that its
+ * exact cache entry is current; absence proves no discard. */
+export const LlmLogOperationAcceptance = z.object({
+  scope: z.literal("operation"),
+  operationId: z.string().uuid(),
+  pageId: z.string().min(1),
+  renderingVersions: z.array(z.number().int().positive()).nonempty(),
+}).strict()
+export type LlmLogOperationAcceptance = z.infer<typeof LlmLogOperationAcceptance>
