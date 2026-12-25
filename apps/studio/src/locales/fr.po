@@ -823,8 +823,8 @@ msgstr "{pendingActivities} {pendingActivities, plural, one {page d’activité 
 msgid "{position} of {total}"
 msgstr "{position} sur {total}"
 
-msgid "{prerequisitePages, plural, one {Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.} other {Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.}}"
-msgstr "{prerequisitePages, plural, one {Le Sectionnement doit s’exécuter avant de pouvoir réessayer cette page. Cette étape ne remplacera pas le contenu de Scénarimage enregistré et ne retirera pas le statut ignoré de la page. Une fois le Sectionnement terminé, choisissez à nouveau Réessayer pour examiner la page mise à jour et confirmer tout remplacement.} other {Le Sectionnement doit s’exécuter avant de pouvoir réessayer ces # pages. Cette étape ne remplacera pas le contenu de Scénarimage enregistré et ne retirera pas le statut ignoré des pages. Une fois le Sectionnement terminé, choisissez à nouveau Réessayer pour examiner les pages mises à jour et confirmer tout remplacement.}}"
+#~ msgid "{prerequisitePages, plural, one {Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.} other {Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.}}"
+#~ msgstr "{prerequisitePages, plural, one {Le Sectionnement doit s’exécuter avant de pouvoir réessayer cette page. Cette étape ne remplacera pas le contenu de Scénarimage enregistré et ne retirera pas le statut ignoré de la page. Une fois le Sectionnement terminé, choisissez à nouveau Réessayer pour examiner la page mise à jour et confirmer tout remplacement.} other {Le Sectionnement doit s’exécuter avant de pouvoir réessayer ces # pages. Cette étape ne remplacera pas le contenu de Scénarimage enregistré et ne retirera pas le statut ignoré des pages. Une fois le Sectionnement terminé, choisissez à nouveau Réessayer pour examiner les pages mises à jour et confirmer tout remplacement.}}"
 
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{name} key rejected}}"
@@ -12452,6 +12452,9 @@ msgstr "Mode de sectionnement"
 
 msgid "Sectioning Mode"
 msgstr "Mode de sectionnement"
+
+msgid "Sectioning must run before Retry can continue. It will fill in Sectioning for every page in this book that still lacks it. This step will not replace saved Storyboard content or clear saved skipped-page status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement."
+msgstr "Le Sectionnement doit s’exécuter avant que Réessayer puisse continuer. Il complétera le Sectionnement de chaque page de ce livre qui n’en a pas encore. Cette étape ne remplacera pas le contenu de Scénarimage enregistré et ne retirera pas le statut enregistré des pages ignorées. Une fois le Sectionnement terminé, choisissez à nouveau Réessayer pour examiner les pages mises à jour et confirmer tout remplacement."
 
 msgid "Sectioning Pages..."
 msgstr "Sectionnement des pages..."

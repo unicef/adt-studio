@@ -1,6 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { plural } from "@lingui/core/macro"
 import type { ResumePagesIdleResponse, StoryboardConsent, StoryboardProtectionSnapshot } from "@adt/types"
 import { api } from "@/api/client"
 import { useApiKey } from "@/hooks/use-api-key"
@@ -141,10 +140,9 @@ export function useStoryboardPageRetry({ bookLabel, scopeKey, hasStructuredTextP
     affectedStages={[]}
     headerStageSlug="sectioning"
     title={<Trans>Re-run {stageLabel}?</Trans>}
-    description={plural(prerequisitePages, {
-      one: "Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.",
-      other: "Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.",
-    })}
+    // The existing prerequisite is a book-wide missing-Sectioning fill; the
+    // returned IDs do not scope it, so the copy makes no page-count promise.
+    description={<Trans>Sectioning must run before Retry can continue. It will fill in Sectioning for every page in this book that still lacks it. This step will not replace saved Storyboard content or clear saved skipped-page status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.</Trans>}
     confirmLabel={<Trans>Re-run</Trans>}
     confirmColorClass="bg-violet-600 hover:bg-violet-700"
     onConfirm={() => settle({})}

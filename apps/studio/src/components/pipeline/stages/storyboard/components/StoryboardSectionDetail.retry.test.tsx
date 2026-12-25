@@ -26,7 +26,6 @@ vi.mock("@lingui/react/macro", () => ({
 }))
 vi.mock("@lingui/core/macro", () => ({
   msg: (s: TemplateStringsArray, ...v: unknown[]) => ({ id: s.reduce((r, x, i) => r + x + (v[i] ?? ""), "") }),
-  plural: (n: number, forms: { one: string; other: string }) => (n === 1 ? forms.one : forms.other).replace("#", String(n)),
 }))
 vi.mock("@/hooks/use-api-key", () => ({
   useApiKey: () => ({ apiKey: "", ownCredentials: {} }),
@@ -400,7 +399,9 @@ it("cross-book: book A's late refusal never shows on book B, and a fresh book B 
 })
 
 // ----- WIRE-10: a confirmed replacement whose Sectioning is a prerequisite ----
-const SINGLE_PREREQUISITE = "Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement."
+// The prerequisite is the existing book-wide missing-Sectioning fill; restore
+// IDs do not scope it. One paragraph for any number of returned pages.
+const BOOKWIDE_PREREQUISITE = "Sectioning must run before Retry can continue. It will fill in Sectioning for every page in this book that still lacks it. This step will not replace saved Storyboard content or clear saved skipped-page status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement."
 const prerequisiteFixture = () => {
   const manual = protection("pg001", 1, "manual", 1)
   const plan = idlePlan({ restored: [], pages: [manual], manual: [manual] })
@@ -428,7 +429,9 @@ it("a confirmed replacement that needs Sectioning asks a second, Sectioning-only
   const button = await mount(false)
   await chooseReplacement(button)
   const second = await prerequisiteDialog()
-  expect(within(second).getByText(SINGLE_PREREQUISITE)).toBeTruthy()
+  // Book-wide fill, saved Storyboard and skips protected, a fresh Retry needed — before any acknowledgment.
+  expect(within(second).getByText(BOOKWIDE_PREREQUISITE)).toBeTruthy()
+  expect(within(second).queryByText(/this page can be retried/)).toBeNull()
   expect(within(second).queryByRole("checkbox")).toBeNull()
   expect(within(second).queryByText(/Also regenerate/)).toBeNull()
   // The replacement confirmation is not the prerequisite acknowledgment.
@@ -535,7 +538,7 @@ it("after the prerequisite the old receipt is refused without fallback; only a f
   expect(skips()).toEqual(["pg001", "pg002"])
 })
 
-it("a full-window layout switch that needs Sectioning uses the plural acknowledgment and queues the whole returned window without consent", async () => {
+it("a full-window layout switch that needs Sectioning shows the same book-wide acknowledgment and queues the whole returned window without consent", async () => {
   const pages = [protection("pg001", 1, "ai", 1), protection("pg002", 2, "ai", 2), protection("pg003", 3, "ai", 3)]
   const ids = ["pg001", "pg002", "pg003"]
   resumeAnswers = [
@@ -547,7 +550,9 @@ it("a full-window layout switch that needs Sectioning uses the plural acknowledg
   await waitFor(() => expect(within(dialog()).getByText(/Switching layout rebuilds every page/)).toBeTruthy())
   fireEvent.click(within(dialog()).getByRole("button", { name: "Retry this page" }))
   const second = await prerequisiteDialog()
-  expect(within(second).getByText(/Sectioning must run before these 3 pages can be retried\./)).toBeTruthy()
+  expect(within(second).getByText(BOOKWIDE_PREREQUISITE)).toBeTruthy()
+  // No page-count promise: Sectioning is not scoped by the returned IDs.
+  expect(within(second).queryByText(/3 pages/)).toBeNull()
   await settle()
   expect(urls("/stages/run")).toEqual([])
   expect(resumeBodies()[1].storyboardConsent.pages).toEqual(pages)
