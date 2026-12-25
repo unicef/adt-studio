@@ -6,11 +6,13 @@ import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, openBookDb, writeSectioningLifecycle, type Storage } from "@adt/storage"
 import { PageSectioningOutput, StoryboardGenerationEvidence, WebRenderingOutput } from "@adt/types"
-import { createReviewApplicationContext, readStoryboardProtection, type ReviewApplicationContext } from "@adt/pipeline"
+import { createReviewApplicationContext, putSourceNodeData, readStoryboardProtection, type ReviewApplicationContext } from "@adt/pipeline"
 import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { createStageRunner } from "./stage-runner.js"
 import { reRenderPage, reRenderPages } from "./page-edit-service.js"
 import { createPageRoutes } from "../routes/pages.js"
+import { createPackageRoutes } from "../routes/package.js"
+import { createAdtPreviewRoutes } from "../routes/adt-preview.js"
 import { errorHandler } from "../middleware/error-handler.js"
 
 // Only the screenshot device is replaced. The API stage, HTTP provider client,
@@ -852,4 +854,129 @@ it("a current page changed during neighboring render work is refused at final ve
   expect(calls).toEqual(["render", "review"])
   expect(output()).toEqual(current)
   expect(versions("p1")).toBe(1)
+})
+
+// R2 / SPEC-0001 B3 + AC-26: the real package and preview routes identify
+// publishable reader content. Recipe evidence, accepted cache rows and the
+// exact Storyboard source receipt are bookkeeping, while source-change
+// disclosure is recomputed live on a reused bundle.
+/** Reader assets the package route requires (as in package.test.ts), written
+ * before any rendering so both runs observe the same runtime directory. */
+const packageAssets = () => {
+  fs.mkdirSync(path.join(webAssetsDir, "libs/fontawesome/css"), { recursive: true })
+  fs.writeFileSync(path.join(webAssetsDir, "libs/fontawesome/css/all.min.css"), ".icon { display: inline; }")
+  fs.writeFileSync(path.join(webAssetsDir, "base.bundle.local.js"), "const app = 'underline'")
+  fs.writeFileSync(path.join(webAssetsDir, "fonts.css"), "body { font-family: serif; }")
+}
+const publication = () => new Hono().onError(errorHandler)
+  .route("/api", createPackageRoutes(root, webAssetsDir, configPath, undefined, promptsDir))
+  .route("/api", createAdtPreviewRoutes(root, webAssetsDir, configPath, promptsDir))
+const packageBook = async () => {
+  const response = await publication().request("/api/books/book/package-adt", { method: "POST" })
+  expect(response.status, await response.clone().text()).toBe(200)
+  return await response.json() as { version: string; warnings: Array<{ kind: string; pageId: string }> }
+}
+const previewVersion = async () => {
+  const response = await publication().request("/api/books/book/adt-preview/assets/config.json")
+  expect(response.status).toBe(200)
+  return (await response.json() as { bundleVersion: string }).bundleVersion
+}
+const packagedPage = () => fs.readFileSync(path.join(root, "book", "adt", "p1_sec001.html"), "utf8")
+/** The physical published bundle: a rebuild swaps in a new staged directory. */
+const artifact = () => {
+  const adt = path.join(root, "book", "adt")
+  return { directory: fs.realpathSync(adt), hash: fs.readFileSync(path.join(adt, ".build-hash"), "utf8"),
+    version: fs.readFileSync(path.join(adt, ".build-version"), "utf8"),
+    page: fs.statSync(path.join(adt, "p1_sec001.html"), { bigint: true }).mtimeNs }
+}
+const receiptKey = (version: number) => JSON.stringify(["web-rendering", "p1", version])
+const receipts = (version = output()!.version) => read(storage => storage.getAllNodeVersions("source-generation-state", receiptKey(version)))
+/** A real source edit consumed by the render recipe (leaf `text_type`) whose
+ * provider request bytes (this fixture prompt emits ids and texts only) are
+ * unchanged: the accepted publication reuses the exact cached response. */
+const retagLeaf = (role: string) => read(storage => {
+  const data = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", "p1")!.data)
+  data.sections[0].nodes[0].role = role
+  putSourceNodeData(storage, "page-sectioning", "p1", data)
+})
+
+it("R2 AC-26: a changed recipe re-rendering identical content reuses the package while its live source warning clears", async () => {
+  packageAssets()
+  await run()
+  retagLeaf("caption")
+  const generated = output()!
+  const stale = await packageBook()
+  expect(stale.warnings).toEqual([{ kind: "storyboard-source-changed", pageId: "p1" }])
+  const before = artifact(), preview = await previewVersion(), proof = StoryboardGenerationEvidence.parse(evidence())
+  const receipt = receipts(generated.version)
+  calls = []
+  await run()
+  // Accepted publication through the changed recipe: new proof and source
+  // receipt, identical publishable output and no duplicate content version.
+  const accepted = StoryboardGenerationEvidence.parse(evidence())
+  expect(accepted.operationId).not.toBe(proof.operationId)
+  expect(accepted.page?.recipe).not.toBe(proof.page?.recipe)
+  expect(accepted.page?.output).toBe(proof.page?.output)
+  expect(output()).toEqual(generated)
+  expect(receipts(generated.version).length).toBe(receipt.length + 1)
+  const reused = await packageBook()
+  expect(reused.warnings).toEqual([])
+  expect(reused.version).toBe(stale.version)
+  expect(artifact()).toEqual(before)
+  expect(await previewVersion()).toBe(preview)
+  // A cached package replays its build warnings, but this disclosure is live.
+  expect(JSON.parse(fs.readFileSync(path.join(root, "book", "adt", ".build-warnings"), "utf8"))).toEqual(stale.warnings)
+  calls = []
+  await run()
+  expect(calls).toEqual([])
+  expect((await packageBook()).warnings).toEqual([])
+})
+
+it("R2 AC-26: fresh identical output records new evidence without content, receipt or package changes", async () => {
+  packageAssets()
+  await run()
+  const generated = output()!, packaged = await packageBook()
+  const before = artifact(), preview = await previewVersion(), receipt = receipts(), proof = evidence()
+  calls = []
+  await fresh()
+  expect(calls).toEqual(["render", "review"])
+  expect(output()).toEqual(generated)
+  expect(StoryboardGenerationEvidence.parse(evidence()).operationId).not.toBe(StoryboardGenerationEvidence.parse(proof).operationId)
+  expect(receipts()).toEqual(receipt)
+  const again = await packageBook()
+  expect(again).toEqual(packaged)
+  expect(artifact()).toEqual(before)
+  expect(await previewVersion()).toBe(preview)
+})
+
+it("R2 AC-26: a generated→manual transition keeps reader identity; a real HTML change rebuilds", async () => {
+  packageAssets()
+  await run()
+  const generated = output()!, packaged = await packageBook()
+  const before = artifact(), preview = await previewVersion()
+  await fresh(undefined, "Keep these exact words")
+  const manual = output()!
+  expect(manual.version).toBeGreaterThan(generated.version)
+  expect(WebRenderingOutput.parse(manual.data).source).toBe("manual")
+  expect(WebRenderingOutput.parse(manual.data).sections).toEqual(WebRenderingOutput.parse(generated.data).sections)
+  const same = await packageBook()
+  expect(same).toEqual(packaged)
+  expect(artifact()).toEqual(before)
+  expect(await previewVersion()).toBe(preview)
+  renderClass = "changed"
+  await fresh()
+  expect(WebRenderingOutput.parse(output()!.data).sections[0].html).toContain('class="changed"')
+  const rebuilt = await packageBook()
+  expect(rebuilt.version).not.toBe(packaged.version)
+  expect(artifact().hash).not.toBe(before.hash)
+  expect(packagedPage()).toContain("changed")
+  const changed = await previewVersion()
+  expect(changed).not.toBe(preview)
+  // A malformed selected rendering (compatibility writer) is never equal reader
+  // content: each selected malformed version keeps its own preview identity.
+  read(storage => storage.putNodeData("web-rendering", "p1", { sections: "damaged" }))
+  const damaged = await previewVersion()
+  expect(damaged).not.toBe(changed)
+  read(storage => storage.putNodeData("web-rendering", "p1", { sections: "damaged" }))
+  expect(await previewVersion()).not.toBe(damaged)
 })

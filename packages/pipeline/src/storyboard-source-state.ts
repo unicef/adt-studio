@@ -80,7 +80,15 @@ function readState(storage: Storage, pageId: string, version: number) {
 }
 function writeState(storage: Storage, pageId: string, version: number, sections: Map<string, StoryboardSourceState["sections"][number]>) {
   if (!sections.size) return
-  storage.putNodeData(SOURCE_GENERATION_STATE_NODE, stateKey(pageId, version), { version: 1, sections: [...sections.values()] } satisfies StoryboardSourceState)
+  const next = { version: 1, sections: [...sections.values()] } satisfies StoryboardSourceState
+  // SPEC-0001 B3: repeated equal evidence writes nothing. Only an exactly equal
+  // selected record is kept; unreadable JSON or any other record is replaced,
+  // and operational read failures propagate.
+  let selected: { data: unknown } | null = null
+  try { selected = storage.getLatestNodeData(SOURCE_GENERATION_STATE_NODE, stateKey(pageId, version)) }
+  catch (error) { if (!(error instanceof SyntaxError)) throw error }
+  if (selected && inputSignature(selected.data) === inputSignature(next)) return
+  storage.putNodeData(SOURCE_GENERATION_STATE_NODE, stateKey(pageId, version), next)
 }
 
 function positionedImages(storage: Storage, pageId: string) {

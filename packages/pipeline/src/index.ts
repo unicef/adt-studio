@@ -649,6 +649,7 @@ export { packageFilesAvailable, assertPackageFilesAvailable, type MissingPackage
 export { isPublicOutputId, publicOutputOwners, ambiguousPublicOutputIds, ambiguousPublicOutputIdsFromOwners, invalidPublicOutputIdentity } from "./public-output-identity.js"
 
 export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedStoryboardText } from "./storyboard-source-state.js"
+export { isStoryboardSourceReceipt, storyboardOutputSignature } from "./storyboard-generation.js"
 
 export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
 // Auto mode (issue #333): the setup recommender.

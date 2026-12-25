@@ -2,10 +2,10 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { createBookStorage } from "@adt/storage"
+import { createBookStorage, openBookDb } from "@adt/storage"
 import { PageSectioningOutput } from "@adt/types"
 import { putSourceNodeData, withSourceGenerationTracking } from "../source-generation-state.js"
-import { captureStoryboardSource, publishStoryboardSource, storyboardSourceWarnings } from "../storyboard-source-state.js"
+import { captureStoryboardSource, inheritStoryboardSource, publishStoryboardSource, storyboardSourceWarnings } from "../storyboard-source-state.js"
 import { storyboardCoverage } from "../storyboard-coverage.js"
 
 let root: string, storage: ReturnType<typeof createBookStorage>
@@ -99,4 +99,60 @@ it("ownership stamping preserves source evidence when legacy HTML has no explici
   putSourceNodeData(storage, "page-sectioning", "p1", tree("Changed"))
   expect(storyboardSourceWarnings(storage)).toEqual([{ kind: "storyboard-source-changed", pageId: "p1" }])
   expect(storyboardCoverage(storage).complete).toBe(true)
+})
+
+// R2 / AC-26: repeated equal source evidence writes nothing; damaged evidence
+// is replaced by a fresh receipt; only JSON corruption is treated as damage.
+const receiptKey = (version: number) => JSON.stringify(["web-rendering", "p1", version])
+const receiptVersions = (version = 1) => storage.getAllNodeVersions("source-generation-state", receiptKey(version))
+
+it("R2: repeating an equal accepted source receipt appends no receipt version", () => {
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  const first = receiptVersions()
+  expect(first).toHaveLength(1)
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  storage.transaction(() => publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1")))
+  expect(receiptVersions()).toEqual(first)
+  // Changed proof is still recorded and refreshes the live warning.
+  putSourceNodeData(storage, "page-sectioning", "p1", tree("Changed"))
+  expect(storyboardSourceWarnings(storage)).toHaveLength(1)
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  expect(receiptVersions()).toHaveLength(2)
+  expect(storyboardSourceWarnings(storage)).toEqual([])
+  // An equal manual-save inheritance into an existing equal key writes nothing.
+  inheritStoryboardSource(storage, "p1", 1, 1)
+  expect(receiptVersions()).toHaveLength(2)
+})
+
+it.each(["schema-invalid", "unreadable-json"] as const)("R2: a %s selected receipt is recovered by a fresh valid receipt", kind => {
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  const valid = receiptVersions()[0].data
+  if (kind === "schema-invalid") storage.putNodeData("source-generation-state", receiptKey(1), { version: 1, sections: "damaged" })
+  else {
+    storage.close()
+    const db = openBookDb(path.join(root, "book", "book.db"))
+    try {
+      db.run("INSERT INTO node_data (node, item_id, version, data) VALUES (?, ?, ?, ?)", ["source-generation-state", receiptKey(1), 2, "{damaged"])
+      db.run("UPDATE node_current SET version = 2 WHERE node = ? AND item_id = ?", ["source-generation-state", receiptKey(1)])
+    } finally { db.close() }
+    storage = createBookStorage("book", root)
+  }
+  if (kind === "unreadable-json") expect(() => storage.getLatestNodeData("source-generation-state", receiptKey(1))).toThrow(SyntaxError)
+  else expect(storage.getLatestNodeData("source-generation-state", receiptKey(1))?.version).toBe(2)
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  expect(storage.getLatestNodeData("source-generation-state", receiptKey(1))).toEqual({ version: 3, data: valid })
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  expect(storage.getLatestNodeData("source-generation-state", receiptKey(1))?.version).toBe(3)
+})
+
+it("R2: an operational error reading the existing receipt propagates without writing", () => {
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  const failure = new Error("disk read failed")
+  const failing = { ...storage, getLatestNodeData: (node: string, itemId: string) => {
+    if (node === "source-generation-state" && itemId === receiptKey(2)) throw failure
+    return storage.getLatestNodeData(node, itemId)
+  } }
+  const fingerprint = storage.getNodeVersionFingerprint()
+  expect(() => inheritStoryboardSource(failing, "p1", 1, 2)).toThrow(failure)
+  expect(storage.getNodeVersionFingerprint()).toEqual(fingerprint)
 })
