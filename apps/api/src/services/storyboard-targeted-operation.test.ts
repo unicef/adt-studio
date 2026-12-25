@@ -467,6 +467,91 @@ it.each([false, true])("commits both cross-page markers atomically and returns e
   } finally { if (rollback) db.exec("DROP TRIGGER refuse_second_marker"); db.close() }
 })
 
+// Each refused consent is canonical for a real observed page/owner scope; only
+// its relation to the requested merge (or its receipt) is wrong.
+const mergeHistory = (pageIds: string[]) => pageIds.map(pageId => ["page-sectioning", "web-rendering"].map(node => storage.getAllNodeVersions(node, pageId)))
+const ownerShape = (pageId: string) => PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", pageId)!.data).sections.map(s => [s.sectionId, s.nodes.map(n => n.nodeId)])
+
+it.each(["positive", "stale-receipt", "wrong-page", "extra-page", "wrong-section-pair"] as const)("same-page merge requires current consent for exactly its page and owner pair: %s", async kind => {
+  // A third real p1 owner so a different valid p1 pair exists.
+  const sections = [section(1, 1), section(1, 2), section(1, 3)]
+  storage.putNodeData("page-sectioning", "p1", PageSectioningOutput.parse({ reasoning: "fixture", sections }))
+  storage.putNodeData("web-rendering", "p1", { source: "manual", sections: sections.map((s, sectionIndex) => ({
+    sectionId: s.sectionId, sectionIndex, sectionType: s.sectionType, reasoning: "retained", html: `<section data-section-id="${s.sectionId}">Original ${s.sectionId}</section>`,
+  })) })
+  const observed = await snapshot(), row = storage.getLatestNodeData("page-sectioning", "p1")!
+  const [pageIds, sectionIds] = ({
+    "positive": [["p1"], [first, sibling]], "stale-receipt": [["p1"], [first, sibling]],
+    "wrong-page": [["p2"], ["p2_sec001", "p2_sec002"]], "extra-page": [["p1", "p2"], [first, sibling]],
+    "wrong-section-pair": [["p1"], [sibling, "p1_sec003"]],
+  } as const)[kind]
+  const consent: StoryboardConsent = { action: "merge", inputReceipt: observed.inputReceipt, pages: observed.pages.filter(page => (pageIds as readonly string[]).includes(page.pageId)), sectionIds: [...sectionIds] }
+  expect(consent.pages.map(page => page.pageId)).toEqual(pageIds)
+  expect(consent.sectionIds.every(owner => consent.pages.some(page => page.sectionIds.includes(owner)))).toBe(true)
+  if (kind === "stale-receipt") {
+    fs.appendFileSync(configPath, "editing_language: fr\n")
+    expect((await snapshot()).inputReceipt).not.toBe(observed.inputReceipt)
+  }
+  const before = mergeHistory(["p1", "p2"])
+  const response = await app.request(`/books/${label}/pages/p1/sections/0/merge?direction=next`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ baseVersion: row.version, storyboardConsent: consent }) })
+  expect(provider.calls).toHaveLength(0)
+  if (kind !== "positive") {
+    expect(response.status, await response.clone().text()).toBe(409)
+    expect(mergeHistory(["p1", "p2"])).toEqual(before)
+    return
+  }
+  expect(response.status, await response.clone().text()).toBe(200)
+  const result = await response.json() as { mergedSectionIndex: number; continuations: unknown[] }
+  expect(result.mergedSectionIndex).toBe(0)
+  expect(result.continuations.map(item => StoryboardRenderRequest.parse(item))).toMatchObject([{ pageId: "p1", origin: { kind: "merge-render", scope: "section" }, sectionIds: [first] }])
+  expect(ownerShape("p1")).toEqual([[first, ["p1_text1", "p1_text2"]], ["p1_sec003", ["p1_text3"]]])
+  expect(mergeHistory(["p2"])).toEqual([before[1]])
+})
+
+it.each(["positive", "stale-receipt", "wrong-page", "wrong-neighbor", "extra-page", "wrong-section-pair"] as const)("cross-page merge requires current consent for exactly its two pages and owner pair: %s", async kind => {
+  // A third real page so a different valid neighbouring scope exists.
+  storage.putExtractedPage({ pageId: "p3", pageNumber: 3, text: "Words", positionedText: { drawItems: [], pageWidth: 10, pageHeight: 20, renderWidth: 10, renderHeight: 20 }, images: [], pageImage: { pageId: "p3", imageId: "p3_page", buffer: Buffer.from("pixels"), hash: "fixture", width: 10, height: 20, format: "png" } })
+  const thirdSections = [section(3, 1), section(3, 2)]
+  storage.putNodeData("page-sectioning", "p3", PageSectioningOutput.parse({ reasoning: "fixture", sections: thirdSections }))
+  storage.putNodeData("web-rendering", "p3", { source: "manual", sections: thirdSections.map((s, sectionIndex) => ({
+    sectionId: s.sectionId, sectionIndex, sectionType: s.sectionType, reasoning: "retained", html: `<section data-section-id="${s.sectionId}">Original ${s.sectionId}</section>`,
+  })) })
+  const observed = await snapshot(), sourceRow = storage.getLatestNodeData("page-sectioning", "p1")!, targetRow = storage.getLatestNodeData("page-sectioning", "p2")!
+  const [pageIds, sectionIds] = ({
+    "positive": [["p1", "p2"], [sibling, "p2_sec001"]], "stale-receipt": [["p1", "p2"], [sibling, "p2_sec001"]],
+    "wrong-page": [["p2", "p3"], ["p2_sec002", "p3_sec001"]], "wrong-neighbor": [["p1", "p3"], [sibling, "p3_sec001"]],
+    "extra-page": [["p1", "p2", "p3"], [sibling, "p2_sec001"]], "wrong-section-pair": [["p1", "p2"], [first, "p2_sec001"]],
+  } as const)[kind]
+  const consent: StoryboardConsent = { action: "merge", inputReceipt: observed.inputReceipt, pages: observed.pages.filter(page => (pageIds as readonly string[]).includes(page.pageId)), sectionIds: [...sectionIds] }
+  expect(consent.pages.map(page => page.pageId)).toEqual(pageIds)
+  expect(consent.sectionIds.every(owner => consent.pages.some(page => page.sectionIds.includes(owner)))).toBe(true)
+  if (kind === "stale-receipt") {
+    fs.appendFileSync(configPath, "editing_language: fr\n")
+    expect((await snapshot()).inputReceipt).not.toBe(observed.inputReceipt)
+  }
+  const before = mergeHistory(["p1", "p2", "p3"])
+  const response = await app.request(`/books/${label}/pages/p1/sections/1/merge-cross-page?direction=next`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ baseVersion: sourceRow.version, targetBaseVersion: targetRow.version, storyboardConsent: consent }) })
+  expect(provider.calls).toHaveLength(0)
+  if (kind !== "positive") {
+    expect(response.status, await response.clone().text()).toBe(409)
+    expect(mergeHistory(["p1", "p2", "p3"])).toEqual(before)
+    return
+  }
+  expect(response.status, await response.clone().text()).toBe(200)
+  const body = await response.json() as { continuations: unknown[]; sourcePageId: string; targetPageId: string }
+  expect(body).toMatchObject({ sourcePageId: "p1", targetPageId: "p2" })
+  const requests = body.continuations.map(item => StoryboardRenderRequest.parse(item))
+  expect(requests.map(request => [request.pageId, request.origin, request.sectionIds])).toEqual([
+    ["p1", { kind: "merge-render", scope: "page" }, []], ["p2", { kind: "merge-render", scope: "page" }, []],
+  ])
+  expect(new Set(requests.map(request => request.consent!.operationId)).size).toBe(1)
+  expect(ownerShape("p1")).toEqual([[first, ["p1_text1"]]])
+  expect(ownerShape("p2")).toEqual([["p2_sec001", ["p1_text2", "p2_text1"]], ["p2_sec002", ["p2_text2"]]])
+  expect(mergeHistory(["p3"])).toEqual([before[2]])
+})
+
 it("records typed instruction as manual even for identical generated bytes and does not churn an identical manual repeat", async () => {
   const initial = storage.getLatestNodeData("web-rendering", "p1")!.data as object
   storage.putNodeData("web-rendering", "p1", { ...initial, source: "ai" })
