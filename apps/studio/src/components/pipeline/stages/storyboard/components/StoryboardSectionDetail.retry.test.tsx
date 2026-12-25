@@ -86,9 +86,12 @@ type Answer = { status?: number; body: unknown } | Promise<{ status?: number; bo
 let resumeAnswers: Answer[] = []
 let runAnswer: Answer = { body: { id: "run", status: "queued", label: "book", fromStage: "storyboard", toStage: "storyboard" } }
 let statusBody: Record<string, unknown>
+// A second book with the same page/section/versions and different retained skips.
+let otherStatusBody: Record<string, unknown>
 let fetchMock: ReturnType<typeof vi.fn>
 const respond = async (answer: Answer) => { const { status = 200, body } = await answer; return new Response(JSON.stringify(body), { status }) }
 const calls = (suffix: string) => fetchMock.mock.calls.filter(([url]) => String(url).endsWith(suffix)).map(([, init]) => JSON.parse((init as RequestInit).body as string))
+const urls = (suffix: string) => fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url.endsWith(suffix))
 const resumeBodies = () => calls("/stages/resume-pages")
 const runBodies = () => calls("/stages/run")
 const deferred = () => { let resolve!: (value: { status?: number; body: unknown }) => void; const promise = new Promise<{ status?: number; body: unknown }>(r => { resolve = r }); return { promise, resolve } }
@@ -126,18 +129,20 @@ let setView: (view: { bookLabel: string; pageId: string; sectionIndex: number })
 function Harness({ withOutput }: { withOutput: boolean }) {
   const [view, set] = useState({ bookLabel: "book", pageId: "pg001", sectionIndex: 0 })
   setView = set
-  const run = useBookRunStatus("book")
+  // The run context follows the caller's actual book, like the routed app.
+  const run = useBookRunStatus(view.bookLabel)
   return <BookRunProvider value={run}><FloatingSaveProvider>
     <StoryboardSectionDetail bookLabel={view.bookLabel} pageId={view.pageId} sectionIndex={view.sectionIndex} page={pageFixture(view.pageId, withOutput)} />
   </FloatingSaveProvider></BookRunProvider>
 }
-const skips = () => client.getQueryData<{ skippedPages: string[] }>(["books", "book", "step-status"])?.skippedPages
+const skips = (bookLabel = "book") => client.getQueryData<{ skippedPages: string[] }>(["books", bookLabel, "step-status"])?.skippedPages
 async function mount(withOutput = false) {
   render(<QueryClientProvider client={client}><Harness withOutput={withOutput} /></QueryClientProvider>)
   await waitFor(() => expect(skips()).toEqual(["pg001", "pg002"]))
   // The mounted page button (banner for retained output, empty state otherwise).
-  return () => screen.getAllByRole("button", { name: "Retry this page" }).find(button => !button.closest("[role=dialog]"))!
+  return pageRetryButton
 }
+const pageRetryButton = () => screen.getAllByRole("button", { name: "Retry this page" }).find(button => !button.closest("[role=dialog]"))!
 const dialog = () => screen.getByRole("dialog")
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
 
@@ -151,11 +156,13 @@ beforeEach(() => {
     stages: { extract: "done", sectioning: "done", storyboard: "done" }, steps: {}, error: null, runStatus: "completed",
     runRevision: "r1", pendingDecisions: [], skippedPages: ["pg001", "pg002"],
   }
+  otherStatusBody = { ...structuredClone(statusBody), runRevision: "o1", skippedPages: ["pg001", "pg003"] }
   vi.stubGlobal("EventSource", Events)
   fetchMock = vi.fn().mockImplementation(async (url: string) => {
     const path = String(url)
     if (path.endsWith("/providers")) return respond({ body: { providers: [], defaults: {} } })
-    if (path.includes("/step-status")) return respond({ body: structuredClone(statusBody) })
+    if (path.includes("/books/book/step-status")) return respond({ body: structuredClone(statusBody) })
+    if (path.includes("/books/other/step-status")) return respond({ body: structuredClone(otherStatusBody) })
     if (path.endsWith("/stages/resume-pages")) return respond(resumeAnswers.shift() ?? { status: 500, body: { error: "unexpected resume" } })
     if (path.endsWith("/stages/run")) return respond(runAnswer)
     return new Promise(() => {})
@@ -163,6 +170,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock)
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(["books", "book", "observed-run-publications"], ["r1"])
+  client.setQueryData(["books", "other", "observed-run-publications"], ["o1"])
   vi.clearAllMocks()
 })
 afterEach(() => { cleanup(); client.clear(); vi.unstubAllGlobals() })
@@ -335,4 +343,55 @@ it.each(["page A to B to A", "section A to B to A", "draft edit then discard"] a
   expect(runBodies()).toHaveLength(0)
   expect(screen.queryByRole("alert")).toBeNull()
   expect(skips()).toEqual(["pg001", "pg002"])
+})
+
+const toBook = async (bookLabel: string, retained: string[]) => {
+  // Each book is committed in its own render; the button is that book's own.
+  act(() => setView({ bookLabel, pageId: "pg001", sectionIndex: 0 }))
+  await waitFor(() => expect(skips(bookLabel)).toEqual(retained))
+  await waitFor(() => expect(pageRetryButton().hasAttribute("disabled")).toBe(false))
+}
+
+it("cross-book A to B to A: book A's held successful plan never queues, notifies or clears a skip in either book", async () => {
+  const gate = deferred()
+  resumeAnswers = [gate.promise]
+  const button = await mount(false)
+  fireEvent.click(button())
+  await waitFor(() => expect(urls("/stages/resume-pages")).toEqual(["/api/books/book/stages/resume-pages"]))
+  await toBook("other", ["pg001", "pg003"])
+  await toBook("book", ["pg001", "pg002"])
+  await act(async () => { gate.resolve({ body: idlePlan({ restored: ["pg001"], pages: [protection("pg001", 1, "ai", 1)] }) }) })
+  await settle()
+  expect(urls("/stages/run")).toEqual([])
+  expect(screen.queryByRole("alert")).toBeNull()
+  expect(toast.error).not.toHaveBeenCalled()
+  expect(skips("book")).toEqual(["pg001", "pg002"])
+  expect(skips("other")).toEqual(["pg001", "pg003"])
+})
+
+it("cross-book: book A's late refusal never shows on book B, and a fresh book B Retry queues only book B's server scope", async () => {
+  const gate = deferred()
+  resumeAnswers = [gate.promise]
+  const button = await mount(false)
+  fireEvent.click(button())
+  await waitFor(() => expect(urls("/stages/resume-pages")).toEqual(["/api/books/book/stages/resume-pages"]))
+  await toBook("other", ["pg001", "pg003"])
+  await act(async () => { gate.resolve({ status: 409, body: { error: "Book A refused this Retry" } }) })
+  await settle()
+  expect(screen.queryByRole("alert")).toBeNull()
+  expect(urls("/stages/run")).toEqual([])
+  // A deliberate Retry on the current book B.
+  resumeAnswers = [{ body: idlePlan({ restored: ["pg001"], fromStage: "sectioning", toStage: "storyboard", pages: [protection("pg001", 1, "ai", 1)], work: ["pg001"] }) }]
+  fireEvent.click(pageRetryButton())
+  await waitFor(() => expect(urls("/stages/run")).toEqual(["/api/books/other/stages/run"]))
+  expect(urls("/stages/resume-pages")).toEqual(["/api/books/book/stages/resume-pages", "/api/books/other/stages/resume-pages"])
+  expect(resumeBodies()).toEqual([{ pageIds: ["pg001"], retry: true }, { pageIds: ["pg001"], retry: true }])
+  expect(runBodies()).toHaveLength(1)
+  expect(runBodies()[0]).toMatchObject({ fromStage: "sectioning", toStage: "storyboard", restorePageIds: ["pg001"] })
+  expect(JSON.stringify(runBodies()[0])).not.toContain("pg003")
+  expect(screen.queryByRole("alert")).toBeNull()
+  // Accepted HTTP is not publication: both books keep their saved skips.
+  await settle()
+  expect(skips("other")).toEqual(["pg001", "pg003"])
+  expect(skips("book")).toEqual(["pg001", "pg002"])
 })
