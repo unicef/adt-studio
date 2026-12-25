@@ -72,10 +72,15 @@ export function constructStoryboardSourceTextMirror(previousSource: unknown, nex
   const changed = [...nextLeaves.values].filter(([id, leaf]) => oldLeaves.values.get(id)?.text !== leaf.text)
   const expected = structuredClone(oldHtml.data)
   if (!changed.length) return { ok: true, rendering: expected, changed: false }
+  // A selected fixed rendering is positioned from its own tree, which this
+  // command never updates. Modern books keep logical semantic sectioning, so
+  // detect fixed output from the selected rendering entry itself, alongside the
+  // legacy semantic owner. (renderTreeVersion alone is not proof: stamping
+  // retains it across later renderings.)
   const owners: string[] = []
   for (const entry of expected.sections) {
     const owner = resolveRenderedSection(entry, before.data.sections, expected.sections)
-    if (!owner || owners.includes(owner.sectionId) || owner.sectionType === "fixed-layout-page") return { ok: false, reason: "owner" }
+    if (!owner || owners.includes(owner.sectionId) || entry.sectionType === "fixed-layout-page" || owner.sectionType === "fixed-layout-page") return { ok: false, reason: "owner" }
     owners.push(owner.sectionId)
   }
   if (changed.some(([, leaf]) => !owners.includes(leaf.sectionId))) return { ok: false, reason: "owner" }

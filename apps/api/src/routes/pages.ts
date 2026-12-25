@@ -1,6 +1,7 @@
 import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import { readStoryboardProtection, assertStoryboardConsent, markStoryboardMerge, stampStoryboardRendering, storyboardContentEqual, assertStoryboardRestorable, storyboardGeneratedRevert } from "@adt/pipeline"
-import type { StoryboardMergeState } from "@adt/types"
+import { classifyStoryboardRendering } from "@adt/pipeline"
+import type { StoryboardMergeState, StoryboardClassification } from "@adt/types"
 import { StoryboardRenderOrigin, StoryboardConsent, StoryboardRenderRequest } from "@adt/types"
 import type { ReviewApplicationContext } from "@adt/pipeline"
 import { SourceGeneratorStep } from "@adt/types"
@@ -175,6 +176,9 @@ interface PageSummary {
   renderingVersion: number | null
   sectioningVersion: number | null
   sections: PageSummarySection[]
+  /** Canonical classification of the selected web-rendering row; `unknown` when
+   *  absent, null or unreadable. A read-only view, never replacement authority. */
+  storyboardClassification: StoryboardClassification
   /** `text-layer-missing` when the page's embedded text layer was empty but the
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
@@ -1013,6 +1017,8 @@ export function createPageRoutes(
       // per page so we can compute per-section activity flags.
       const rendered = new Set<string>()
       const renderingByPage = new Map<string, { version: number; activityBySectionIndex: Map<number, boolean> }>()
+      // Projected from the same selected rows; absent/null/malformed stay unknown.
+      const classificationByPage = new Map<string, StoryboardClassification>()
       const renderRows = readCurrentNodeRows(db, "web-rendering")
       const seenRenderings = new Set<string>()
       for (const row of renderRows) {
@@ -1029,6 +1035,7 @@ export function createPageRoutes(
               activityAnswers?: Record<string, unknown>
             }>
           }
+          classificationByPage.set(row.item_id, classifyStoryboardRendering(parsed, row.item_id))
           const activityBySectionIndex = new Map<number, boolean>()
           for (const s of parsed.sections ?? []) {
             const hasActivity =
@@ -1184,6 +1191,7 @@ export function createPageRoutes(
         renderingVersion: renderingByPage.get(p.page_id)?.version ?? null,
         sectioningVersion: sectioningVersions.get(p.page_id) ?? null,
         sections: sectionsByPage.get(p.page_id) ?? [],
+        storyboardClassification: classificationByPage.get(p.page_id) ?? "unknown",
         // Cross-check: empty extracted text layer, but the Sectioning step
         // recovered text from the page image → the PDF isn't exposing this
         // page's text directly (scanned/image-only page).
