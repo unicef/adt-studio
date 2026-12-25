@@ -331,6 +331,10 @@ export async function runVisualReviewLoop(
       seenRevisions.add(fingerprint)
       html = cleaned
     } else {
+      // A structurally rejected revision is not an accepted response: exclude
+      // only this request's governed candidate (SPEC-0001 AC-25). The last
+      // valid HTML and every other candidate are unaffected.
+      reviewResult.discardCache?.()
       pendingValidationFeedback =
         "Your previous revision failed structural validation with these errors:\n" +
         check.errors.map((e) => `- ${e}`).join("\n") +

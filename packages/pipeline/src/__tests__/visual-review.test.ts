@@ -96,6 +96,33 @@ describe("runVisualReviewLoop", () => {
     expect(screenshotCalls).toBe(6)
   })
 
+  it("discards only the structurally rejected revision's cache candidate (SPEC-0001 AC-25)", async () => {
+    const responses = [
+      { approved: false, reasoning: "revise", content: '<section data-section-id="s1" class="ok">Valid</section>' },
+      { approved: false, reasoning: "revise", content: '<section data-section-id="s1">Invalid</section>' },
+      { approved: true, reasoning: "approved", content: "" },
+    ]
+    const discards = responses.map(() => vi.fn())
+    let call = 0
+    const fakeModel: LLMModel = {
+      renderPrompt: async () => [{ role: "system", content: "You are a reviewer." }],
+      generateObject: async <T>() => {
+        const index = call++
+        return { object: responses[index] as T, discardCache: discards[index] } as GenerateObjectResult<T>
+      },
+    }
+    const result = await runVisualReviewLoop({
+      initialHtml: '<section data-section-id="s1">Initial</section>',
+      label: "book", pageId: "pg001", images: new Map(),
+      deps: { llmModel: fakeModel, screenshotRenderer: { screenshot: async () => "aGVsbG8=", close: async () => {} }, webAssetsDir: "/tmp/nonexistent" },
+      promptName: "visual_review", maxIterations: 3, timeoutMs: 1000,
+      firstIterationScreenshotsText: "first set", nextIterationScreenshotsText: "next set", trailingContextText: "Section type: text_only",
+      validateHtml: html => html.includes('class="ok"') ? { valid: true, errors: [] } : { valid: false, errors: ["missing class=ok"] },
+    })
+    expect(result).toEqual({ html: '<section data-section-id="s1" class="ok">Valid</section>', approved: true })
+    expect(discards.map(discard => discard.mock.calls.length)).toEqual([0, 1, 0])
+  })
+
   it("shows the reviewer the current HTML in the previous entity encoding (#907)", async () => {
     // Validated HTML is now readable UTF-8; the review prompt (an LLM cache key)
     // keeps the previous encoding so cached review iterations still hit.
