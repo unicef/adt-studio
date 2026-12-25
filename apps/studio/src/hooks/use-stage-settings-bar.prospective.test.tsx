@@ -151,3 +151,28 @@ it("zero ordinary work and unchecked protected output cannot Save or enqueue fro
   fireEvent.click(submit)
   expect(state.save).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled()
 })
+it.each(["conflict", "preparation-failed"] as const)("ordinary explicit %s after Save cannot enqueue", async status => {
+  state.preview.mockResolvedValue(preview(false))
+  state.save.mockResolvedValue({ config: {}, activeConfig: { merged: {}, hasBookOverride: true }, storyboardContextTransition: { status } })
+  mount()
+  await waitFor(() => expect(state.acknowledge).toHaveBeenCalledTimes(1))
+  expect(state.queue).not.toHaveBeenCalled()
+  await screen.findByRole("alert")
+  expect(state.save.mock.calls[0][1]).not.toHaveProperty("replacement")
+})
+it("ordinary explicit review-required asks a new unticked choice without recursively saving", async () => {
+  state.preview.mockResolvedValue(preview(false))
+  state.save.mockResolvedValue({ config: {}, activeConfig: { merged: {}, hasBookOverride: true }, storyboardContextTransition: { status: "review-required" } })
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ storyboardProtection: preview().protection }) })
+  vi.stubGlobal("fetch", fetch)
+  try {
+    mount()
+    const dialog = await screen.findByRole("dialog")
+    expect((within(dialog).getByRole("checkbox") as HTMLInputElement).checked).toBe(false)
+    expect(state.queue).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(state.acknowledge).toHaveBeenCalledTimes(1))
+    expect(state.save).toHaveBeenCalledTimes(1); expect(fetch).toHaveBeenCalledTimes(1)
+    expect(state.queue).not.toHaveBeenCalled()
+  } finally { vi.unstubAllGlobals() }
+})

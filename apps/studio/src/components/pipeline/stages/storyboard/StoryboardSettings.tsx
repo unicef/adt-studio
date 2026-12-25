@@ -320,17 +320,32 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     )
   }, [activeConfigData])
 
+  // A Save may publish a normalized spelling of the saved overrides to the
+  // cache before it is acknowledged. Until then the captured draft keeps the
+  // exact baseline it was built from, so the normalization alone is not a user
+  // edit; the authoritative cache is adopted once that Save settles.
+  const savePin = useRef<{ captured: StoryboardSettingsDraft; config: Record<string, unknown> | undefined } | null>(null)
+  const [, setSavePinReleases] = useState(0)
+  const savedOverrides = savePin.current ? savePin.current.config : bookConfigData?.config
+  const renderedOverrides = useRef(savedOverrides)
+  renderedOverrides.current = savedOverrides
+  const releaseSavePin = (captured: StoryboardSettingsDraft) => {
+    if (savePin.current?.captured !== captured) return
+    savePin.current = null
+    setSavePinReleases(count => count + 1)
+  }
+
   // Helper: only write a field if the user changed it or the book config already had it
   const shouldWrite = (field: string) =>
-    dirty[field] || (bookConfigData?.config && field in bookConfigData.config)
+    dirty[field] || (savedOverrides && field in savedOverrides)
 
   const buildOverrides = () => {
     const overrides: Record<string, unknown> = {}
     const merged = (activeConfigData?.merged as Record<string, unknown> | undefined)
 
     // Preserve all existing book config keys we don't manage
-    if (bookConfigData?.config) {
-      Object.assign(overrides, bookConfigData.config)
+    if (savedOverrides) {
+      Object.assign(overrides, savedOverrides)
     }
 
     const mergedStrategies = (merged?.render_strategies ?? {}) as Record<
@@ -413,7 +428,9 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
   useLayoutEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const isCapturedCurrent = (captured: StoryboardSettingsDraft) => alive.current && revision === ownership.current.revision && JSON.stringify(liveDraft.current) === JSON.stringify(captured)
   const acknowledge = (captured: StoryboardSettingsDraft) => {
-    if (!isCapturedCurrent(captured)) return
+    const current = isCapturedCurrent(captured)
+    releaseSavePin(captured)
+    if (!current) return
     setDirty({})
     setRenderingPromptDraft(null)
     setRenderingTemplateDraft(null)
@@ -426,6 +443,11 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
   }
   const saveCaptured = async (captured: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation): Promise<BookConfigSaveReceipt> => {
     if (!isCapturedCurrent(captured)) throw new Error(t`Saved content could not be verified. Try again.`)
+    // An unacknowledged Save keeps the draft together with the exact baseline it
+    // was edited from, so a verified cache seeded before the error cannot look
+    // like a successor edit. Only a matching acknowledge, or a discard or
+    // remount, releases it.
+    savePin.current = { captured, config: renderedOverrides.current }
     try {
       const receipt = await updateConfig.mutateAsync({ label: bookLabel, config: captured.config, storyboardSettingsDraft: captured, storyboardSettingsConfirmation: confirmation })
       // withReceipt is selected above; ordinary config responses never authorize
@@ -468,8 +490,8 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     showSaveOnly: true,
     storyboardSettings: {
       draftKey: `${revision}:${signature}`,
-      changesLayout: isFixedLayoutConfig({ ...merged, ...draft.config }) !== isFixedLayoutConfig(merged),
-      requiresProvider: !isFixedLayoutConfig({ ...merged, ...draft.config }),
+      changesLayout: isFixedLayoutConfig(merged, draft.config) !== isFixedLayoutConfig(merged),
+      requiresProvider: !isFixedLayoutConfig(merged, draft.config),
       draft, isCurrent: isCapturedCurrent, save: saveCaptured, acknowledge,
       preview: (captured, confirmation, signal) => api.previewStoryboardSettingsDraft(bookLabel, captured, confirmation, signal),
     },
