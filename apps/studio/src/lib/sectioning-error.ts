@@ -129,6 +129,7 @@ export function sectioningErrorMessage(error?: string, code?: string, details?: 
     // Thrown only for a run from Extract on a book that already has pages.
     case "SECTIONING_REGENERATION_BLOCKED": return i18n._(msg`Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF.`)
     case "UNSAFE_RESUME_UNAVAILABLE": return i18n._(msg`Existing-book extraction and CLI resume are unavailable here. Use Sectioning in Studio to review and confirm any replacement.`)
+    case "STORYBOARD_TEXT_MIRROR_UNSUPPORTED": return i18n._(msg`This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit.`)
     case "VERSION_CONFLICT": return i18n._(msg`The saved content changed. Your draft is retained. Refresh and review the current versions before retrying.`)
     case "REPLACEMENT_CONFIRMATION_INVALID": return i18n._(msg`Review the affected pages and their current versions, then explicitly confirm replacement and the Storyboard reset.`)
     case "IMAGE_TYPE_UNSUPPORTED": return i18n._(msg`This image type is not supported. Upload a PNG or JPEG image.`)

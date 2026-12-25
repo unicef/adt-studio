@@ -34,7 +34,8 @@ import {
   X,
 } from "lucide-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { api, BASE_URL } from "@/api/client"
+import { api, ApiError, BASE_URL } from "@/api/client"
+import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import type { PageDetail } from "@/api/client"
 import { VersionPicker } from "@/components/pipeline/components/VersionPicker"
 import { ReadyOnMount } from "@/components/pipeline/components/LazyThumb"
@@ -1018,6 +1019,9 @@ export function StoryboardSectionDetail({
   // Tree nodes for the current section (empty if section missing — hooks still run)
   const nodes = section?.nodes ?? []
 
+  // Recovery notice for the server's exact refusal of a local mirror.
+  const mirrorNoticeRef = useRef<{ message: string; sectioning: SectioningData; rendering: RenderingData | null } | null>(null)
+
   // Save / discard sectioning
   const saveSectioning = async (forNavigation = false) => {
     if (savingRef.current || restoringRef.current || storyboardRunning) {
@@ -1032,6 +1036,8 @@ export function StoryboardSectionDetail({
     // that have not been mirrored into HTML leave Storyboard needing a render;
     // the user can explicitly re-render after reviewing the saved changes.
     const renderingInSync = !needsRerenderRef.current
+    // Captured before any await so a refusal can be matched to this exact draft.
+    let mirrorCommand: { intent: SourceTextMirrorIntent; sectioning: SectioningData; rendering: RenderingData | null } | null = null
     try {
       const minDelay = new Promise((r) => setTimeout(r, 400))
 
@@ -1068,6 +1074,7 @@ export function StoryboardSectionDetail({
       const loadedRenderingBase = renderingBaseVersion.current ?? page.versions.rendering ?? 0
       const sourceTextMirror = renderingDraft != null && !inspectorPending && !renderingFromPrune
         && !needsRerenderRef.current && canUseSourceTextMirror(sentIntent)
+      if (sourceTextMirror) mirrorCommand = { intent: sentIntent, sectioning: pendingSectioning, rendering: renderingToSave }
 
       // Both nodes in one request so a failure can't split them apart.
       const saved = await api.saveStoryboard(bookLabel, pageId, sourceTextMirror
@@ -1080,6 +1087,12 @@ export function StoryboardSectionDetail({
         })
 
       const acknowledged = await acceptSave(saved, pendingSectioning, renderingToSave, sentIntent)
+      // The recovery notice belonged to the draft this save acknowledged.
+      const notice = mirrorNoticeRef.current
+      if (acknowledged && notice && notice.sectioning === pendingSectioning && notice.rendering === renderingToSave) {
+        mirrorNoticeRef.current = null
+        setAiError(current => current === notice.message ? null : current)
+      }
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", pageId] })
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages"] })
       invalidateStoryboardDependents(queryClient, bookLabel)
@@ -1087,7 +1100,20 @@ export function StoryboardSectionDetail({
       if (forNavigation && (!acknowledged || !draftIsSaved())) throw new Error(t`Newer edits are still unsaved. Save them before leaving.`)
 
     } catch (err) {
-      if (latestDraftRef.current.scope === draftScope) setAiError(err instanceof Error ? err.message : t`Save failed`)
+      // Only the exact code: never a status, message text or other conflict.
+      const mirrorUnsupported = mirrorCommand != null && err instanceof ApiError && err.code === "STORYBOARD_TEXT_MIRROR_UNSUPPORTED"
+      if (mirrorUnsupported) {
+        // Only the same captured draft, still current, moves to the ordinary
+        // save, and only on the user's next Save. No retry happens here.
+        const latest = latestDraftRef.current
+        const current = latest.scope === draftScope && latest.sectioning === mirrorCommand!.sectioning
+          && latest.rendering === mirrorCommand!.rendering && !pendingHtmlRef.current
+        if (current && mirrorIntent.refuseMirror(mirrorCommand!.intent)) {
+          const notice = sectioningErrorMessage(undefined, err.code ?? undefined) ?? err.message
+          mirrorNoticeRef.current = { message: notice, sectioning: mirrorCommand!.sectioning, rendering: mirrorCommand!.rendering }
+          setAiError(notice)
+        }
+      } else if (latestDraftRef.current.scope === draftScope) setAiError(err instanceof Error ? err.message : t`Save failed`)
       if (forNavigation) throw err
     } finally {
       if (latestDraftRef.current.scope === draftScope) { savingRef.current = false; setSaving(false) }

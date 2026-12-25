@@ -17,6 +17,7 @@ import type { StoryboardSaveResult } from "@adt/types"
 import { StoryboardConsent, StoryboardRevertStatus, StoryboardVersionEntry } from "@adt/types"
 import type { EditableActivity } from "@adt/types"
 import type { PageDetail } from "@/api/client"
+import { ApiError } from "@/api/client"
 import type { SectionEditPanel } from "./SectionEditPanel"
 import type { StyleEditorPanel } from "./style-editor"
 
@@ -1733,4 +1734,108 @@ it("source-tree pruning request: a pure leaf prune sends an ordinary request who
   expect(doc.querySelector('[data-id="retire"]')).toBeNull()
   expect(doc.querySelector('[data-id="keep"]')?.textContent).toBe("Keep me")
   expect(rendering.sections[1]).toEqual(fixture().rendering!.sections[1])
+})
+
+// A server can refuse a mirror the local preview made (whitespace-divergent
+// old text, fixed layout, unresolvable owners, nested content). Only the exact
+// ApiError code moves the SAME captured draft to the ordinary authored save on
+// the next deliberate Save; nothing is retried automatically.
+const MIRROR_UNSUPPORTED = "STORYBOARD_TEXT_MIRROR_UNSUPPORTED"
+const MIRROR_NOTICE = "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
+const mrWait = (ms = 500) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
+const mrSecondIsOrdinary = (body: Record<string, unknown>, keep: string) => {
+  smExpectOrdinary(body, `<p data-id="keep">${keep}</p>`)
+  expect(body).toMatchObject({ sectioning: smTree(keep), renderingInSync: true, baseVersion: 1, renderingBaseVersion: 1 })
+}
+
+it("mirror refusal recovery: an unsupported mirror keeps the draft and bases, shows the notice, and only the next deliberate Save is ordinary", async () => {
+  state.save.mockRejectedValueOnce(new ApiError("Raw server diagnostic", 409, MIRROR_UNSUPPORTED))
+  smMount()
+  smTreeText("keep", "Spaced  words")
+  expect(await smSave(1)).toEqual(smCommand("Spaced  words"))
+  expect(await screen.findByText(MIRROR_NOTICE)).toBeTruthy()
+  expect(screen.queryByText("Raw server diagnostic")).toBeNull()
+  await mrWait()
+  expect(state.save).toHaveBeenCalledTimes(1)
+  expect(sbKeepText()).toBe("Spaced  words")
+  expect(state.frame.html).toBe(smHtml("Spaced  words"))
+  expect(screen.getByRole("button", { name: "Save", exact: true })).toBeTruthy()
+  mrSecondIsOrdinary(await smSave(2), "Spaced  words")
+  await waitFor(() => expect(screen.queryByText(MIRROR_NOTICE)).toBeNull())
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Save", exact: true })).toBeNull())
+  expect(state.save).toHaveBeenCalledTimes(2)
+})
+
+it("mirror refusal recovery: Save & stay rejects the first unsupported mirror with the draft kept; the next explicit Save & stay is ordinary", async () => {
+  state.save.mockRejectedValueOnce(new ApiError("Raw server diagnostic", 409, MIRROR_UNSUPPORTED))
+  smMount()
+  smTreeText("keep", "Leaving words")
+  await act(async () => { await expect(leaveAction.saveAndStay()).rejects.toBeInstanceOf(ApiError) })
+  expect(state.save.mock.calls[0][2]).toEqual(smCommand("Leaving words"))
+  expect(sbKeepText()).toBe("Leaving words")
+  expect(leaveAction.canSave).toBe(true)
+  expect(screen.getByText(MIRROR_NOTICE)).toBeTruthy()
+  await act(async () => { await leaveAction.saveAndStay() })
+  expect(state.save).toHaveBeenCalledTimes(2)
+  mrSecondIsOrdinary(state.save.mock.calls[1][2], "Leaving words")
+})
+
+it.each([
+  ["VERSION_CONFLICT", () => new ApiError("Stale", 409, "VERSION_CONFLICT")],
+  ["STORYBOARD_INPUT_CHANGED", () => new ApiError("Changed", 409, "STORYBOARD_INPUT_CHANGED")],
+  ["an unknown code", () => new ApiError("Other", 409, "STORYBOARD_SOMETHING_ELSE")],
+  ["a plain 409 without a code", () => new ApiError("Conflict", 409)],
+  ["a non-ApiError naming the code", () => new Error(`${MIRROR_UNSUPPORTED}: text`)],
+] as const)("mirror refusal recovery: %s does not latch; the next Save is still the command with the original bases", async (_name, failure) => {
+  state.save.mockRejectedValueOnce(failure())
+  smMount()
+  smTreeText("keep", "Still mirrored")
+  expect(await smSave(1)).toEqual(smCommand("Still mirrored"))
+  await mrWait(50)
+  expect(screen.queryByText(MIRROR_NOTICE)).toBeNull()
+  expect(await smSave(2)).toEqual(smCommand("Still mirrored"))
+})
+
+it.each(["source successor", "direct successor", "Discard then new source", "book A to B to A"] as const)("mirror refusal recovery: a held unsupported response after a %s never changes the new draft's routing or shows the notice", async kind => {
+  let refuse!: (reason: unknown) => void
+  state.save.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject }))
+  if (kind === "Discard then new source") state.headerSlot = document.body
+  const view = smMount(fixture(), "book-a")
+  smTreeText("keep", "First words")
+  expect(await smSave(1)).toEqual(smCommand("First words"))
+  await act(async () => {
+    if (kind === "source successor") {
+      state.panel.onSectionChange({ ...state.panel.section, nodes: state.panel.section.nodes.map(node => node.nodeId === "keep" ? { ...node, text: "New words" } : node) })
+      state.panel.onLeafTextEdited("keep", "New words")
+    }
+    if (kind === "direct successor") state.frame.onTextChanged?.("keep", "New words", smHtml("New words"))
+    if (kind === "Discard then new source") state.pickers["web-rendering"].onDiscard()
+    // The real client maps this code to the notice copy as its message.
+    refuse(new ApiError(MIRROR_NOTICE, 409, MIRROR_UNSUPPORTED))
+    await new Promise(resolve => setTimeout(resolve, 450))
+  })
+  if (kind === "book A to B to A") { smShow(view, "book-b", smBookB()); smShow(view, "book-a", fixture()) }
+  if (kind === "Discard then new source" || kind === "book A to B to A") smTreeText("keep", "New words")
+  expect(screen.queryByText(MIRROR_NOTICE)).toBeNull()
+  expect(sbKeepText()).toBe(kind === "direct successor" ? "First words" : "New words")
+  const second = await smSave(2)
+  if (kind === "direct successor") smExpectOrdinary(second, "New words")
+  else expect(second).toEqual(smCommand("New words"))
+  expect(screen.queryByText(MIRROR_NOTICE)).toBeNull()
+})
+
+it("mirror refusal recovery: a refused ordinary retry makes no further transition or automatic request", async () => {
+  state.save
+    .mockRejectedValueOnce(new ApiError("Raw server diagnostic", 409, MIRROR_UNSUPPORTED))
+    .mockRejectedValueOnce(new ApiError("Raw server diagnostic", 409, MIRROR_UNSUPPORTED))
+  smMount()
+  smTreeText("keep", "Twice refused")
+  expect(await smSave(1)).toEqual(smCommand("Twice refused"))
+  await screen.findByText(MIRROR_NOTICE)
+  mrSecondIsOrdinary(await smSave(2), "Twice refused")
+  await mrWait()
+  expect(state.save).toHaveBeenCalledTimes(2)
+  expect(sbKeepText()).toBe("Twice refused")
+  mrSecondIsOrdinary(await smSave(3), "Twice refused")
+  expect(state.generate).not.toHaveBeenCalled()
 })

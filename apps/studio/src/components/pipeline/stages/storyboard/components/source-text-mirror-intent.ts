@@ -66,6 +66,13 @@ export function useSourceTextMirrorIntent(
       /** Resets only when the acknowledged save sent this exact record. */
       acknowledge: (sent: SourceTextMirrorIntent) => { if (intentRef.current === sent) intentRef.current = fresh(sent.scope) },
       ordinary: () => record({ ordinary: true }),
+      /** The server refused this exact record's mirror: only while it is still
+       * current, route its next deliberate Save through the ordinary save. */
+      refuseMirror: (sent: SourceTextMirrorIntent) => {
+        if (intentRef.current !== sent || draft.current.scope !== sent.scope) return false
+        intentRef.current = { ...sent, ordinary: true }
+        return true
+      },
       sourceWritten: () => {
         if (kindRef.current === "preserve") return
         record(kindRef.current === "source" ? { awaitingMirror: true } : { ordinary: true })
