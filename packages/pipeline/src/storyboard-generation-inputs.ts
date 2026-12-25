@@ -169,7 +169,13 @@ export function captureReflowableStoryboardInputs(options: {
   const { storage, label, pageId, dependencies } = options
   const { captured } = dependencies
   const config = captured.config
-  const source = options.preparedInput?.sectioning ?? PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", pageId)?.data)
+  const rawSectioning = options.preparedInput?.sectioning ?? storage.getLatestNodeData("page-sectioning", pageId)?.data
+  // Static reuse acquisition precedes executable-input projection. Preserve
+  // the caller's missing-input outcome for absent rows without swallowing
+  // malformed present content, prompt failures, or binding errors.
+  if (rawSectioning == null) throw new SectioningSafetyError("STORYBOARD_PAGE_INPUT_MISSING",
+    `${pageId}; Required page inputs are unavailable. Existing output is retained.`)
+  const source = PageSectioningOutput.parse(rawSectioning)
   const sectioning = options.sectionIds ? { ...source, sections: source.sections.map(section =>
     options.sectionIds!.includes(section.sectionId) ? section : { ...section, isPruned: true }) } : source
   const resolveConfig = dependencies.resolveRenderConfig
