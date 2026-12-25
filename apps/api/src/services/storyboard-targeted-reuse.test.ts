@@ -2,6 +2,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { createServer, type Server } from "node:http"
+import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, writeSectioningLifecycle, type Storage } from "@adt/storage"
 import { PageSectioningOutput, StoryboardGenerationEvidence, WebRenderingOutput } from "@adt/types"
@@ -9,6 +10,8 @@ import { createReviewApplicationContext, readStoryboardProtection, type ReviewAp
 import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { createStageRunner } from "./stage-runner.js"
 import { reRenderPage, reRenderPages } from "./page-edit-service.js"
+import { createPageRoutes } from "../routes/pages.js"
+import { errorHandler } from "../middleware/error-handler.js"
 
 // Only the screenshot device is replaced. The API stage, HTTP provider client,
 // phase authority, renderer, review loop and SQLite publication are real.
@@ -369,52 +372,105 @@ it("fixed layout publishes changed geometry from the checked common input with a
   expect(calls).toEqual([])
 })
 
-// Direct service batch whose items carry different provider endpoints. The
-// HTTP route passes one credentials object to every item; this is the
-// exported service contract only.
+// Direct service batches whose items carry their own provider endpoints: each
+// page's recipe must name the identity its own runtime model used.
 const proofOf = (pageId: string) => read(storage => {
   const row = storage.getLatestNodeData("web-rendering", pageId)!
   const data = storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify([pageId, row.version]))?.data
   return { version: row.version, evidence: data === undefined ? undefined : StoryboardGenerationEvidence.parse(data) }
 })
-// KNOWN INCONSISTENCY, characterized and not corrected here: the batch recipe is
-// composed from the first item's credentials while each page renders with its
-// own. Replace this test when a rejection or per-item contract is decided.
-it("KNOWN INCONSISTENCY: a direct mixed-endpoint batch certifies the second page for the first item's endpoint", async () => {
+/** Every item gets its own freshly allocated credentials object. */
+const batchOf = (entries: Array<[pageId: string, endpoint: string]>) => reRenderPages(entries.map(([pageId, endpoint]) => ({ label: "book", pageId,
+  booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context, credentials: { custom: { baseUrl: endpoint } } })))
+const servedBy = (tag: string) => served.filter(entry => entry.startsWith(`${tag}:`))
+const useActivity = () => {
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("render_type: llm", "render_type: activity").replace("      max_retries: 0", "      max_retries: 0\n      answer_prompt: answers"))
+  fs.writeFileSync(path.join(promptsDir, "answers.liquid"), '{% chat role: "user" %}answer fixture {{ activity_html }}{% endchat %}')
+}
+
+it.each(["llm", "activity"] as const)("a direct mixed-endpoint %s batch records each page's recipe for the endpoint that rendered it", async type => {
+  if (type === "activity") useActivity()
+  const roles = (tag: string, section: string) => [`${tag}:render:${section}`, `${tag}:review:`, ...type === "activity" ? [`${tag}:answer:`] : []]
   addSecondPage()
-  const other = await listen("B"); extra.push(other.server)
+  const b = await listen("B"), c = await listen("C"); extra.push(b.server, c.server)
+  await run()
+  // Both pages are current for the stage's scalar endpoint A. Moving only p2 to
+  // B must still admit and render p2 alone, from admission planning onwards.
+  const staged = proofOf("p1")
+  served = []
+  await batchOf([["p1", baseUrl], ["p2", b.baseUrl]])
+  expect(servedBy("A")).toEqual([])
+  expect(servedBy("B")).toEqual(roles("B", "p2_sec001"))
+  expect(proofOf("p1")).toEqual(staged)
+  changeSource("p1", "Text changed"); changeSource("p2", "Second changed")
+  served = []
+  await batchOf([["p1", baseUrl], ["p2", b.baseUrl]])
+  // Each page's render, review and (activity) answer were consumed from its own endpoint.
+  expect(servedBy("A")).toEqual(roles("A", "p1_sec001"))
+  expect(servedBy("B")).toEqual(roles("B", "p2_sec001"))
+  const first = { p1: proofOf("p1"), p2: proofOf("p2") }
+  expect(first.p1.evidence?.page && first.p2.evidence?.page).toBeTruthy()
+  // An unchanged repeat is current for both pages: no provider work, no evidence change.
+  served = []
+  const repeat = await batchOf([["p1", baseUrl], ["p2", b.baseUrl]])
+  expect(served).toEqual([])
+  expect(repeat.map(result => result.version)).toEqual([first.p1.version, first.p2.version])
+  expect({ p1: proofOf("p1"), p2: proofOf("p2") }).toEqual(first)
+  // p2 alone through its producer is current too.
+  served = []
+  await batchOf([["p2", b.baseUrl]])
+  expect(served).toEqual([])
+  expect(proofOf("p2")).toEqual(first.p2)
+  // Changing only p2's effective endpoint invalidates only p2.
+  served = []
+  await batchOf([["p1", baseUrl], ["p2", c.baseUrl]])
+  expect(servedBy("A")).toEqual([])
+  expect(servedBy("B")).toEqual([])
+  expect(servedBy("C")).toEqual(roles("C", "p2_sec001"))
+  expect(proofOf("p1")).toEqual(first.p1)
+  const moved = proofOf("p2")
+  expect(moved.evidence?.page?.output).toBe(first.p2.evidence?.page?.output)
+  expect(moved.evidence?.page?.recipe).not.toBe(first.p2.evidence?.page?.recipe)
+  served = []
+  await batchOf([["p2", c.baseUrl]])
+  expect(served).toEqual([])
+  expect(proofOf("p2")).toEqual(moved)
+})
+
+it("independently allocated equivalent credentials keep one identity across batch, repeat and stage", async () => {
+  addSecondPage()
   await run()
   changeSource("p1", "Text changed"); changeSource("p2", "Second changed")
   served = []
-  await reRenderPages([{ pageId: "p1", baseUrl }, { pageId: "p2", baseUrl: other.baseUrl }].map(item => ({ label: "book", pageId: item.pageId,
-    booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context, credentials: { custom: { baseUrl: item.baseUrl } } })))
-  // Actual runtime identity: p2 was rendered and reviewed by endpoint B only.
-  expect(served.filter(entry => entry.startsWith("B:"))).toEqual(["B:render:p2_sec001", "B:review:"])
-  expect(served.filter(entry => entry.startsWith("A:"))).toEqual(["A:render:p1_sec001", "A:review:"])
-  const batch = proofOf("p2")
-  expect(batch.evidence?.page).toBeDefined()
-  // Recorded currentness under endpoint A: a single ordinary request from A.
+  await batchOf([["p1", baseUrl], ["p2", baseUrl]])
+  expect(servedBy("A")).toEqual(["A:render:p1_sec001", "A:review:", "A:render:p2_sec001", "A:review:"])
+  const first = { p1: proofOf("p1"), p2: proofOf("p2") }
   served = []
-  const [underA] = await reRenderPages([{ label: "book", pageId: "p2", booksDir: root, promptsDir, configPath, webAssetsDir,
-    reviewApplicationContext: context, credentials: { custom: { baseUrl } } }])
-  const afterA = { served: [...served], proof: proofOf("p2") }
-  // Recorded currentness under endpoint B, the identity that produced the output.
+  await batchOf([["p2", baseUrl], ["p1", baseUrl]])
+  expect(served).toEqual([])
+  expect({ p1: proofOf("p1"), p2: proofOf("p2") }).toEqual(first)
+  // The stage's scalar credentials compose the same recipes.
+  await run()
+  expect(served).toEqual([])
+  expect({ p1: proofOf("p1"), p2: proofOf("p2") }).toEqual(first)
+})
+
+it("the HTTP batch route's one shared credentials object renders and then reuses every page", async () => {
+  addSecondPage()
+  await run()
+  changeSource("p1", "Text changed"); changeSource("p2", "Second changed")
+  const app = new Hono().onError(errorHandler).route("/", createPageRoutes(root, promptsDir, webAssetsDir, configPath, undefined, context))
+  const send = () => app.request("/books/book/pages/re-render", { method: "POST",
+    headers: { "Content-Type": "application/json", "X-Custom-Base-URL": baseUrl }, body: JSON.stringify({ pageIds: ["p1", "p2"] }) })
   served = []
-  const [underB] = await reRenderPages([{ label: "book", pageId: "p2", booksDir: root, promptsDir, configPath, webAssetsDir,
-    reviewApplicationContext: context, credentials: { custom: { baseUrl: other.baseUrl } } }])
-  const afterB = { served: [...served], proof: proofOf("p2") }
-  // Observed: endpoint A (which never rendered p2) finds it current and rewrites nothing.
-  expect(afterA.served).toEqual([])
-  expect(underA.version).toBe(batch.version)
-  expect(afterA.proof).toEqual(batch)
-  // Observed: endpoint B (the actual producer) does not find it current. It
-  // repeats render/review from B's raw cache and re-accepts the same bytes
-  // under a different recipe and operation.
-  expect(afterB.served).toEqual([])
-  expect(underB.version).toBe(batch.version)
-  expect(afterB.proof.evidence?.page?.output).toBe(batch.evidence?.page?.output)
-  expect(afterB.proof.evidence?.page?.recipe).not.toBe(batch.evidence?.page?.recipe)
-  expect(afterB.proof.evidence?.operationId).not.toBe(batch.evidence?.operationId)
+  const response = await send()
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(servedBy("A")).toEqual(["A:render:p1_sec001", "A:review:", "A:render:p2_sec001", "A:review:"])
+  const first = { p1: proofOf("p1"), p2: proofOf("p2") }
+  served = []
+  expect((await send()).status).toBe(200)
+  expect(served).toEqual([])
+  expect({ p1: proofOf("p1"), p2: proofOf("p2") }).toEqual(first)
 })
 
 it("a current page changed during neighboring render work is refused at final verification", async () => {

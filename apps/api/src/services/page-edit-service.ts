@@ -251,6 +251,9 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
         inputSources: storyboardInputSources(options[0].promptsDir, configPath, booksDir, label),
         review: storyboardReviewSeam(label, booksDir, options[0].webAssetsDir, options[0].reviewApplicationContext), mode: "targeted", signal: options[0].signal,
         credentials: options[0].credentials,
+        // A page's recipe uses the credentials its own runtime model uses below.
+        // `options` is this call's owned entry copy; duplicate pages are refused.
+        credentialsForPage: pageId => (options.find(item => item.pageId === pageId) ?? options[0]).credentials,
         prepareFonts: async signal => { storage.assertHistoryEvidence?.(); await ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksDir), { signal }); signal?.throwIfAborted() },
         requests: (snapshot, transitions) => {
           const requests = storyboardRenderRequests(storage, options, snapshot)

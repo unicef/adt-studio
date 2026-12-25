@@ -99,6 +99,15 @@ it("read-only planning keeps the original pair and treats missing credentials co
   expect(fetch).not.toHaveBeenCalled()
 })
 
+it("read-only planning composes each page's recipe from its per-page credential selection", () => {
+  seed()
+  const observation = observe(), fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("provider forbidden"))
+  // The selection, not the operation-wide scalar, decides the page's identity.
+  expect(readStoryboardGenerationPlan({ ...options(), credentials: undefined, credentialsForPage: () => ({ openai: { apiKey: "separately-allocated" } }), observation }).plan.workCount).toBe(0)
+  expect(readStoryboardGenerationPlan({ ...options(), credentialsForPage: () => undefined, observation }).snapshot.workPageIds).toEqual(["p1"])
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it("page discard retires the cache session while preserving the original held recipe", () => {
   const run = createStoryboardGenerationRun(options()), pair = observe()
   run.bind(pair, [{ pageId: "p1", origin: { kind: "section-rerender", scope: "section" }, sectionIds: ["s1"] }])
