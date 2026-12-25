@@ -26,6 +26,7 @@ import { api, ApiError } from "../../../studio/src/api/client.js"
 import { createBookRoutes } from "./books.js"
 import { createStageRoutes } from "./stages.js"
 import { createProviderRoutes } from "./providers.js"
+import { createPromptRoutes } from "./prompts.js"
 import { createStageRunner } from "../services/stage-runner.js"
 import { createStageService } from "../services/stage-service.js"
 import { createBookEventBus } from "../services/book-event-bus.js"
@@ -43,7 +44,7 @@ beforeEach(() => {
   for (const n of [1, 2]) { const id = `p${n}`; s.putExtractedPage({ pageId: id, pageNumber: n, text: "Words", positionedText: { drawItems: [], pageWidth: 10, pageHeight: 20, renderWidth: 10, renderHeight: 20 }, images: [], pageImage: { pageId: id, imageId: `${id}_page`, buffer: Buffer.from("pixels"), hash: "fixture", width: 10, height: 20, format: "png" } }); s.putNodeData("page-sectioning", id, { reasoning: "source", sections: [{ sectionId: `${id}_sec001`, sectionType: "text_only", pageNumber: n, isPruned: false, backgroundColor: "white", textColor: "black", nodes: [{ nodeId: `${id}_text`, role: "text", text: "Words", isPruned: false }] }] }); s.putNodeData("image-filtering", id, { images: [] }); s.putNodeData("web-rendering", id, { source: "manual", sections: [{ sectionId: `${id}_sec001`, sectionIndex: 0, sectionType: "text_only", reasoning: "old", html: "Retained" }] }) }
   s.close(); writeSectioningLifecycle(path.join(root, label), "page", true)
   const bus = createBookEventBus(), decisions = createPageErrorDecisions(bus); service = createStageService(createStageRunner(), bus, decisions)
-  app = new Hono().onError(errorHandler).route("/api", createBookRoutes(root, undefined, configPath, undefined, undefined, prompts)).route("/api", createStageRoutes(service, bus, decisions, root, prompts, "", configPath)).route("/api", createProviderRoutes(configPath))
+  app = new Hono().onError(errorHandler).route("/api", createBookRoutes(root, undefined, configPath, undefined, undefined, prompts)).route("/api", createStageRoutes(service, bus, decisions, root, prompts, "", configPath)).route("/api", createProviderRoutes(configPath)).route("/api", createPromptRoutes(prompts, root, configPath))
   transport.pages = []; sent = []
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://localhost")
@@ -81,4 +82,20 @@ it("actual server refusal remains an ApiError and cannot be mistaken for a saved
   const s = createBookStorage(label, root); try { s.putNodeData("web-rendering", "p1", { source: "manual", sections: [] }) } finally { s.close() }
   const failure: unknown = await api.updateBookConfigWithReceipt(label, input.config, input, confirmation).then(() => { throw new Error("Expected refusal") }, error => error)
   expect(failure).toBeInstanceOf(ApiError); expect(failure).toMatchObject({ status: 409 }); expect(fs.existsSync(path.join(root, label, "prompts"))).toBe(false); expect(sent.some(r => r.path.includes("/stages/run"))).toBe(false); expect(transport.pages).toEqual([])
+})
+it.each([{ raw: "OpenAI:gpt-4o", canonical: null }, { raw: "gpt-5.4", canonical: "openai:gpt-5.4" }])("aggregate prompt model $raw matches the standalone canonical destination and saved readback", async ({ raw, canonical }) => {
+  fs.appendFileSync(path.join(root, "config.yaml"), "base_prompt_model: openai:gpt-4o\n")
+  const input = draft(); input.prompts[0].modelId = raw
+  const p = StoryboardSettingsPreview.parse(await api.previewStoryboardSettingsDraft(label, input))
+  const ack = BookConfigSaveReceipt.parse(await api.updateBookConfigWithReceipt(label, input.config, input))
+  expect(ack).toMatchObject({ storyboardSettingsDigest: p.prospectiveEffectiveInputsDigest }); expect(ack).not.toHaveProperty("storyboardContextTransition")
+  const directory = path.join(root, label, "prompts", ".versions"), aggregateFolders = fs.readdirSync(directory)
+  const ordinary = await api.updatePrompt("web_generation_html", input.prompts[0].content, label, raw)
+  expect(ordinary.modelId).toBe(canonical)
+  if (typeof ordinary.resolvedName !== "string") throw new Error("Canonical prompt response must identify its destination")
+  expect(aggregateFolders).toEqual([ordinary.resolvedName]); expect(fs.readdirSync(directory)).toEqual(aggregateFolders)
+  const versions = fs.readdirSync(path.join(directory, ordinary.resolvedName)).filter(name => name.endsWith(".liquid"))
+  expect(versions).toHaveLength(2)
+  for (const name of versions) expect(fs.readFileSync(path.join(directory, ordinary.resolvedName, name), "utf8")).toBe(input.prompts[0].content)
+  expect(transport.pages).toEqual([]); expect(sent.some(r => r.path.includes("/stages/run"))).toBe(false)
 })
