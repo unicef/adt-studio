@@ -98,6 +98,29 @@ it("keeps the selected language and unsaved translation when another language is
   expect((screen.getByPlaceholderText("Pending...") as HTMLTextAreaElement).value).toBe("Traducción original")
 })
 
+it("clears a failed Save's error on Discard and reports the next draft's own failure (#1043)", async () => {
+  renderLanguages()
+  vi.mocked(api.updateTranslation)
+    .mockRejectedValueOnce(new Error("Disk is full"))
+    .mockRejectedValueOnce(new Error("Server went away"))
+  fireEvent.change(await screen.findByPlaceholderText("Pending..."), { target: { value: "French draft that fails" } })
+  await act(async () => { await expect(saveActions.stay()).rejects.toThrow("Disk is full") })
+  // A failed Save keeps the draft and says why.
+  expect(screen.getByRole("alert").textContent).toContain("Disk is full")
+  expect((screen.getByPlaceholderText("Pending...") as HTMLTextAreaElement).value).toBe("French draft that fails")
+
+  act(() => saveActions.discard())
+  expect((screen.getByPlaceholderText("Pending...") as HTMLTextAreaElement).value).toBe("Traduction originale")
+  expect(screen.queryByRole("alert")).toBeNull()
+  expect(screen.queryByText("Changes not saved")).toBeNull()
+
+  fireEvent.change(screen.getByPlaceholderText("Pending..."), { target: { value: "Second French draft" } })
+  expect(screen.queryByRole("alert")).toBeNull()
+  await act(async () => { await expect(saveActions.stay()).rejects.toThrow("Server went away") })
+  expect(screen.getByRole("alert").textContent).toContain("Server went away")
+  expect((screen.getByPlaceholderText("Pending...") as HTMLTextAreaElement).value).toBe("Second French draft")
+})
+
 it("keeps a saving language selected after discard and uses the next language's own version", async () => {
   renderLanguages()
   let finish!: () => void
