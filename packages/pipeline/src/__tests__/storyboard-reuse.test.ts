@@ -71,6 +71,36 @@ it("AC-25: accepted fresh A survives B's missing evidence through the real rende
   expect(f.calls).toHaveLength(3) // A changed; B's exact ordinary request cache still works.
 })
 
+it("AC-25: Sectioning inserts X before retained fresh A; the real chain renders only X and B and re-indexes A in owner order", async () => {
+  const f = fixture(), fresh = f.create("fresh")
+  const input = { ...f.input, sectioning: { ...f.input.sectioning, sections: f.input.sectioning.sections.map((section, i) =>
+    i === 0 ? section : { ...section, isPruned: true }) } }
+  const rendering = await renderPage(input, f.resolve, fresh.model)
+  expect(f.calls).toHaveLength(1)
+  for (const { key, entry } of fresh.session.snapshot()) f.accepted.set(key, entry)
+  const evidence = acceptStoryboardGeneration({ recipe: f.recipe(), rendering, renderingVersion: 1, freshSectionId: "p1s1" })
+  const acceptedA = structuredClone(rendering.sections[0])
+  expect(acceptedA).toMatchObject({ sectionId: "p1s1", sectionIndex: 0 })
+  // A valid, consumed (unpruned) owner X is inserted before A by Sectioning.
+  const [a] = f.input.sectioning.sections
+  f.input.sectioning = PageSectioningOutput.parse({ ...f.input.sectioning, sections: [
+    { ...a, sectionId: "p1s0", nodes: [{ ...a.nodes[0], nodeId: "p1t0", text: "Inserted" }] }, ...f.input.sectioning.sections] })
+  expect(f.recipe().owners.map(owner => owner.sectionId)).toEqual(["p1s0", "p1s1", "p1s2"])
+  const ordinary = f.create("ordinary")
+  // A's exact request is an accepted overlay entry, so provider counts alone
+  // cannot tell retention from a cache hit: observe the model before its cache.
+  const generated = vi.spyOn(ordinary.model, "generateObject")
+  const result = await renderOrdinaryStoryboardPage({ recipe: f.recipe(), rendering, renderingVersion: 1, evidence }, f.input, f.resolve, ordinary.model)
+  expect(result.reused).toBe(false)
+  expect(result.retainedSectionIds).toEqual(["p1s1"])
+  expect(generated.mock.calls.map(([request]) => request.context?.section_id)).toEqual(["p1s0", "p1s2"])
+  expect(f.calls.slice(1).map(call => JSON.parse(call.messages[0].content as string).section_id)).toEqual(["p1s0", "p1s2"])
+  expect(result.rendering.sections.map(section => [section.sectionId, section.sectionIndex])).toEqual([["p1s0", 0], ["p1s1", 1], ["p1s2", 2]])
+  expect(result.rendering.sections[0].html).toContain("Inserted")
+  expect(result.rendering.sections[1]).toEqual({ ...acceptedA, sectionIndex: 1 })
+  expect(rendering.sections[0]).toEqual(acceptedA)
+})
+
 it("AC-22h: failed/cancelled B cannot mutate retained A or publish completion evidence", async () => {
   const f = fixture(), first = f.create("ordinary")
   const rendering = await renderPage(f.input, f.resolve, first.model)

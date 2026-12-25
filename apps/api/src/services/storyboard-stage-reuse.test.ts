@@ -21,6 +21,10 @@ const lifecycle = vi.hoisted(() => ({
   active: new Map<object, number>(), events: [] as Array<{ kind: string; active: number }>,
   afterResult: undefined as (() => Promise<void>) | undefined,
   revoke: undefined as (() => void) | undefined,
+  // Real session/attempt identities, in order: which accepted-cache session each
+  // provider call, snapshot and discard used, and each begun phase attempt.
+  ops: [] as Array<{ kind: "generate" | "snapshot" | "discard"; cache: { operationId: string }; active: number }>,
+  attempts: [] as Array<{ assertActive(): void; stack: string }>,
 }))
 vi.mock("@adt/llm", async original => {
   const real = await original<typeof import("@adt/llm")>()
@@ -29,8 +33,10 @@ vi.mock("@adt/llm", async original => {
       const session = real.createAcceptedCacheSession(...args)
       lifecycle.active.set(session.cache, 0)
       const snapshot = session.snapshot, discard = session.discard
-      session.snapshot = () => { lifecycle.events.push({ kind: "snapshot", active: lifecycle.active.get(session.cache)! }); return snapshot() }
-      session.discard = () => { lifecycle.events.push({ kind: "discard", active: lifecycle.active.get(session.cache)! }); discard() }
+      session.snapshot = () => { lifecycle.events.push({ kind: "snapshot", active: lifecycle.active.get(session.cache)! })
+        lifecycle.ops.push({ kind: "snapshot", cache: session.cache, active: lifecycle.active.get(session.cache)! }); return snapshot() }
+      session.discard = () => { lifecycle.events.push({ kind: "discard", active: lifecycle.active.get(session.cache)! })
+        lifecycle.ops.push({ kind: "discard", cache: session.cache, active: lifecycle.active.get(session.cache)! }); discard() }
       return session
     },
     createLLMModel: (options: Parameters<typeof real.createLLMModel>[0]) => {
@@ -38,6 +44,7 @@ vi.mock("@adt/llm", async original => {
       model.generateObject = async <T>(...args: Parameters<typeof generate>) => {
         const cache = options.cacheAccess
         if (cache) lifecycle.active.set(cache, (lifecycle.active.get(cache) ?? 0) + 1)
+        if (cache) lifecycle.ops.push({ kind: "generate", cache, active: lifecycle.active.get(cache)! })
         try { const result = await generate<T>(...args); await lifecycle.afterResult?.(); return result }
         finally { if (cache) lifecycle.active.set(cache, lifecycle.active.get(cache)! - 1) }
       }
@@ -68,8 +75,13 @@ vi.mock("@adt/pipeline", async original => ({
     const real = await original<typeof import("@adt/pipeline")>()
     const operation = await real.prepareAndAdmitStoryboardGeneration(...args), begin = operation.beginPageAttempt
     operation.beginPageAttempt = (...args) => {
+      const limit = Error.stackTraceLimit
+      Error.stackTraceLimit = 100
+      const stack = new Error().stack ?? ""
+      Error.stackTraceLimit = limit
       const attempt = begin(...args)
       lifecycle.revoke = attempt.revoke
+      lifecycle.attempts.push({ assertActive: attempt.assertActive, stack })
       return attempt
     }
     return operation
@@ -114,6 +126,7 @@ beforeEach(async () => {
   writeSectioningLifecycle(path.join(root, "book"), "page", true)
   calls = []; targets = []; renderClass = ""; device.calls = 0; onRequest = async () => {}
   lifecycle.active.clear(); lifecycle.events = []; lifecycle.afterResult = undefined; lifecycle.revoke = undefined
+  lifecycle.ops = []; lifecycle.attempts = []
   server = createServer(async (request, response) => {
     const chunks: Buffer[] = []
     for await (const chunk of request) chunks.push(Buffer.from(chunk))
@@ -245,6 +258,92 @@ it("AC-25: ordinary stage retains certified fresh A while rendering B and publis
   expect(final.sections[0]).toEqual(before.sections[0])
   expect(StoryboardGenerationEvidence.parse(evidence()).page).toBeDefined()
   expect(StoryboardGenerationEvidence.parse(evidence()).freshSections.map(owner => owner.sectionId)).toEqual(["p1_sec001"])
+})
+
+it("AC-24/30: a page-controller abort resumes from the catch in a new accepted session; the aborted attempt's completed candidate is not published", async () => {
+  read(storage => {
+    const data = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", "p1")!.data)
+    data.sections.push({ ...data.sections[0], sectionId: "p1_sec002", nodes: [{ nodeId: "p1_t2", role: "text", text: "Second", isPruned: false }] })
+    storage.putNodeData("page-sectioning", "p1", data)
+  })
+  await run()
+  expect(calls).toEqual(["render", "review", "render", "review"])
+  // Govern this page's exact requests: a later success then stages as an
+  // accepted candidate inside its own session instead of a raw file write.
+  const cacheDir = path.join(root, "book", ".cache")
+  const renderKeys = fs.readdirSync(cacheDir).filter(name => /^[a-f0-9]{64}\.json$/.test(name) &&
+    JSON.parse(fs.readFileSync(path.join(cacheDir, name), "utf8")).reasoning === "rendered").map(name => name.slice(0, -5))
+  expect(renderKeys).toHaveLength(2)
+  read(storage => { for (const key of renderKeys) storage.putNodeData("accepted-llm-cache", key, { version: 1, operationId: randomUUID(), state: "superseded" }) })
+  // A consumed retry policy changes the recipe but not the exact render requests.
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("max_retries: 0", "max_retries: 1"))
+  const baseline = lifecycle.ops.length, baselineAttempts = lifecycle.attempts.length
+  const skipped = new Set<string>(), onSkip = new Set<(pageId: string) => void>(), onResume = new Set<(pageId: string) => void>()
+  let abortAt = -1, attemptsAfterResume = -1
+  renderClass = "attempt-1"
+  onRequest = async kind => {
+    // The page's second render (B) is pending; A's render and review completed.
+    if (abortAt >= 0 || kind !== "render" || calls.filter(call => call === "render").length !== 4) return
+    abortAt = lifecycle.ops.length
+    renderClass = "attempt-2"
+    // The user's Skip aborts only this page's controller; Resume undoes the skip
+    // before the attempt settles. External Resume is ignored while it is held.
+    skipped.add("p1"); for (const listener of onSkip) listener("p1")
+    skipped.delete("p1"); for (const listener of onResume) listener("p1")
+    attemptsAfterResume = lifecycle.attempts.length - baselineAttempts
+  }
+  await expect(createStageRunner().run("book", {
+    booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context,
+    credentials: { custom: { baseUrl } }, fromStage: "storyboard", toStage: "storyboard", renderOnly: true, pageErrorPolicy: "stop",
+    pageSkips: { isSkipped: pageId => skipped.has(pageId),
+      onSkip: listener => { onSkip.add(listener); return () => { onSkip.delete(listener) } },
+      onResume: listener => { onResume.add(listener); return () => { onResume.delete(listener) } } },
+  }, { emit() {} })).resolves.toBeUndefined()
+  expect(abortAt).toBeGreaterThan(baseline)
+  expect(attemptsAfterResume).toBe(1)
+  // Attempt 1: A render, A review, B render (aborted). Retry: A and B again.
+  expect(calls.slice(4)).toEqual(["render", "review", "render", "render", "review", "render", "review"])
+  expect(targets.slice(2)).toEqual(["p1_sec001", "p1_sec002", "p1_sec001", "p1_sec002"])
+  const attempts = lifecycle.attempts.slice(baselineAttempts)
+  expect(attempts).toHaveLength(2)
+  // The retry begins synchronously inside the aborted renderOne frame (its
+  // catch), so before that frame's finally; not from the queue or Resume event.
+  const recursive = /at renderOne [^\n]*\n\s+at renderOne /
+  expect(attempts[0].stack).not.toMatch(recursive)
+  expect(attempts[1].stack).toMatch(recursive)
+  expect(attempts[1].stack).not.toMatch(/resumePage|onResume/)
+  const generated = (from: number, to?: number) => new Set(lifecycle.ops.slice(from, to).filter(op => op.kind === "generate").map(op => op.cache))
+  const abortedSessions = generated(baseline, abortAt), retrySessions = generated(abortAt)
+  expect(abortedSessions.size).toBe(1)
+  expect(retrySessions.size).toBe(1)
+  const [aborted] = abortedSessions, [retry] = retrySessions
+  expect(retry).not.toBe(aborted)
+  expect(retry.operationId).not.toBe(aborted.operationId)
+  // The aborted session settled its provider work, was discarded before the
+  // retry's first call and was never snapshotted for acceptance.
+  const after = lifecycle.ops.slice(abortAt)
+  const abortedDiscard = after.findIndex(op => op.kind === "discard" && op.cache === aborted)
+  expect(abortedDiscard).toBeGreaterThanOrEqual(0)
+  expect(after[abortedDiscard].active).toBe(0)
+  expect(abortedDiscard).toBeLessThan(after.findIndex(op => op.kind === "generate" && op.cache === retry))
+  expect(lifecycle.ops.filter(op => op.kind === "snapshot" && op.cache === aborted)).toEqual([])
+  expect(lifecycle.ops.filter(op => op.kind === "snapshot" && op.cache === retry).map(op => op.active)).toEqual([0])
+  expect(lifecycle.events.every(event => event.active === 0)).toBe(true)
+  // The retained aborted attempt can no longer act.
+  expect(() => attempts[0].assertActive()).toThrow()
+  // Persisted SQLite: accepted cache and evidence name the retry's session and content.
+  const final = WebRenderingOutput.parse(output()!.data)
+  expect(final.sections.map(section => section.sectionId)).toEqual(["p1_sec001", "p1_sec002"])
+  for (const section of final.sections) expect(section.html).toContain("attempt-2")
+  expect(StoryboardGenerationEvidence.parse(evidence()).operationId).toBe(retry.operationId)
+  for (const key of renderKeys) {
+    const row = read(storage => storage.getLatestNodeData("accepted-llm-cache", key)!.data) as { state: string; operationId: string; value: { content: string } }
+    expect(row).toMatchObject({ state: "accepted", operationId: retry.operationId })
+    expect(row.value.content).toContain("attempt-2")
+  }
+  const operationIds = read(storage => storage.getNodeItemIds("accepted-llm-cache").map(key =>
+    (storage.getLatestNodeData("accepted-llm-cache", key)!.data as { operationId: string }).operationId))
+  expect(operationIds).not.toContain(aborted.operationId)
 })
 
 function addHealthyNeighbor() {
