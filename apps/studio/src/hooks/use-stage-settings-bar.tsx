@@ -11,6 +11,9 @@ import { useLingui } from "@lingui/react/macro"
 import { storyboardChoiceGroups } from "@/components/pipeline/components/storyboard-run-choices"
 import { useStageRunConfirmation } from "@/components/pipeline/components/use-stage-run-confirmation"
 
+/** Quiet period before a background (read-only) Storyboard draft preview is requested. */
+const BACKGROUND_PREVIEW_QUIET_MS = 300
+
 export function useStageSettingsBar({
   stage,
   bookLabel,
@@ -80,13 +83,34 @@ export function useStageSettingsBar({
     if (!storyboardSettings || !dirty) return
     let active = true
     const captured = structuredClone(storyboardSettings.draft)
+    const requestPreview = storyboardSettings.preview
     const controller = new AbortController()
-    const promise = storyboardSettings.preview(captured, undefined, controller.signal)
-    preparing.current = { key: planKey, promise }
+    // Background observation is a UI scheduling choice only: each keystroke
+    // changes the key (so the old meaning is already unavailable), but the
+    // request waits for a quiet period so a typing burst reaches the server
+    // once. The request-owned promise exists from the start, so an explicit
+    // action awaits exactly this scheduled observation; an edit, book change
+    // or unmount cancels the timer and aborts the request before any write.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const promise = new Promise<import("@adt/types").StoryboardSettingsPreview>((resolve, reject) => {
+      controller.signal.addEventListener("abort", () => reject(new Error(t`Saved content could not be verified. Try again.`)), { once: true })
+      timer = setTimeout(() => {
+        timer = undefined
+        if (controller.signal.aborted) return
+        try { requestPreview(captured, undefined, controller.signal).then(resolve, reject) } catch (cause) { reject(cause) }
+      }, BACKGROUND_PREVIEW_QUIET_MS)
+    })
+    const owned = { key: planKey, promise }
+    preparing.current = owned
     void promise.then(preview => { if (active) setPrepared({ key: planKey, preview }) }, cause => {
       if (active) setPrepared({ key: planKey, error: cause instanceof Error ? cause.message : t`Saved content could not be verified. Try again.` })
     })
-    return () => { active = false; controller.abort() }
+    return () => {
+      active = false
+      if (timer !== undefined) clearTimeout(timer)
+      controller.abort()
+      if (preparing.current === owned) preparing.current = null
+    }
     // The key names the complete draft/session intent; callbacks change on render.
   }, [planKey, dirty])
   const known = prepared?.key === planKey ? prepared : undefined

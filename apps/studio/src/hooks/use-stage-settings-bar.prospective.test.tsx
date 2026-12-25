@@ -59,6 +59,22 @@ it("keeps saved-baseline and target receipts distinct through final prepare and 
   expect(state.queue.mock.calls[0][0].storyboardConsent).toEqual(ready)
   expect(state.acknowledge).toHaveBeenCalledWith(draft)
 })
+it("unmount before the quiet period cancels the scheduled background observation before it reaches the server", async () => {
+  vi.useFakeTimers()
+  try {
+    function Settings() {
+      useStageSettingsBar({ stage: "storyboard", bookLabel: "book", dirty: true, dirtyTabs: [], saving: false, save: async () => {}, storyboardSettings: { draftKey: JSON.stringify(draft), changesLayout: false, requiresProvider: true, draft, isCurrent: () => true, preview: state.preview, save: state.save, acknowledge: state.acknowledge } })
+      return null
+    }
+    const view = render(<QueryClientProvider client={client}><Settings /></QueryClientProvider>)
+    await act(async () => { await vi.advanceTimersByTimeAsync(299) })
+    expect(state.preview).not.toHaveBeenCalled()
+    view.unmount()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(state.preview).not.toHaveBeenCalled()
+    expect(state.save).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled()
+  } finally { vi.useRealTimers() }
+})
 it.each([undefined, { status: "conflict" }, { status: "preparation-failed" }])("does not queue selected replacement from missing/refused transition %j", async transition => {
   state.save.mockResolvedValue({ config: {}, activeConfig: { merged: {}, hasBookOverride: true }, storyboardContextTransition: transition })
   mount(); await choose()

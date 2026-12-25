@@ -55,6 +55,9 @@ async function mount(tab="rendering-prompt") {
   return { show:(book:string, selectedTab = tab)=>view.rerender(tree(book, selectedTab)), block: () => { state.blocked = true; view.rerender(tree("book")) } }
 }
 async function edit(value:string) { fireEvent.change(await screen.findByLabelText("Prompt draft"),{target:{value}}); await act(async () => {}) }
+// Background preparation is scheduled after a quiet period; wait for the actual
+// prepared meaning (an enabled Save) instead of assuming it after microtasks.
+async function ready() { await waitFor(() => expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false)) }
 async function selectedRun() {
   act(()=>{void state.run?.()})
   const dialog=await screen.findByRole("dialog")
@@ -62,7 +65,7 @@ async function selectedRun() {
   fireEvent.click(within(dialog).getByRole("button",{name:"Re-run"}))
 }
 it("plain Save preflights the captured aggregate without replacement preparation or queue",async()=>{
-  await mount(); await edit("new prompt")
+  await mount(); await edit("new prompt"); await ready()
   await act(async()=>{await state.save?.()})
   expect(state.put).toHaveBeenCalledTimes(1)
   const [book,config,draft,ticket]=state.put.mock.calls[0]
@@ -162,7 +165,7 @@ it("a newer model-selector edit survives an acknowledged Save even when it does 
 })
 
 it("protected-work leave saves without nesting a rerun dialog or queueing", async () => {
-  const view = await mount(); await edit("leave draft"); view.block()
+  const view = await mount(); await edit("leave draft"); await ready(); view.block()
   const leave = await screen.findByRole("alertdialog")
   expect(within(leave).getByRole("button", { name: "Save & leave" })).toBeDefined()
   expect(within(leave).queryByRole("button", { name: "Save & Re-run" })).toBeNull()
@@ -178,6 +181,8 @@ it("delayed preparation keeps leave meaning unavailable, then updates the same g
   const view = await mount(); await edit("wait for classification"); view.block()
   const leave = await screen.findByRole("alertdialog")
   expect(within(leave).getByRole("status").textContent).toContain("Loading saved content")
+  await waitFor(() => expect(state.preview).toHaveBeenCalledTimes(1))
+  expect(within(leave).getByRole("status").textContent).toContain("Loading saved content")
   expect(within(leave).queryByRole("button", { name: "Save & leave" })).toBeNull()
   expect(within(leave).queryByRole("button", { name: "Save & Re-run" })).toBeNull()
   await act(async () => done(preview))
@@ -191,7 +196,7 @@ it("leave without protected pages or switch retains save-and-queue without anoth
   ordinary.protection.workCount = 1
   ordinary.plan.unknown = []; ordinary.plan.work = [{ pageId: "p1" }]; ordinary.plan.workCount = 1
   state.preview.mockResolvedValue(ordinary)
-  const view = await mount(); await edit("ordinary leave"); view.block()
+  const view = await mount(); await edit("ordinary leave"); await ready(); view.block()
   const leave = await screen.findByRole("alertdialog")
   fireEvent.click(within(leave).getByRole("button", { name: "Save & Re-run" }))
   await waitFor(() => expect(state.proceed).toHaveBeenCalledTimes(1))
@@ -204,7 +209,7 @@ it("a changed leave meaning refuses within the guard instead of stacking a rerun
   ordinary.protection.pages[0].classification = "ai"; ordinary.protection.workCount = 1
   ordinary.plan.unknown = []; ordinary.plan.work = [{ pageId: "p1" }]; ordinary.plan.workCount = 1
   state.preview.mockResolvedValueOnce(ordinary).mockResolvedValue(preview)
-  const view = await mount(); await edit("meaning can drift"); view.block()
+  const view = await mount(); await edit("meaning can drift"); await ready(); view.block()
   const leave = await screen.findByRole("alertdialog")
   fireEvent.click(within(leave).getByRole("button", { name: "Save & Re-run" }))
   await waitFor(() => expect(within(leave).getByRole("button", { name: "Save & leave" })).toBeDefined())
@@ -213,7 +218,7 @@ it("a changed leave meaning refuses within the guard instead of stacking a rerun
 })
 
 it("Plain Save remains mounted on every Settings tab with a carried aggregate draft", async () => {
-  const view = await mount(); await edit("carried across tabs")
+  const view = await mount(); await edit("carried across tabs"); await ready()
   for (const tab of ["general", "fonts", "rendering-prompt", "rendering-template", "activity-prompts", "image-generation", "visual-review-prompt"]) {
     view.show("book", tab)
     await waitFor(() => expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false))
@@ -240,9 +245,9 @@ it.each([true, false])("a NEW layout change (%s fixed) disables plain Save and l
   switching.protection.layoutSwitch = true
   state.preview.mockResolvedValue(switching)
   const view = await mount("general"); await chooseLayout(fixed)
+  await waitFor(() => expect((screen.getByRole("button", { name: "Save & Re-run" }) as HTMLButtonElement).disabled).toBe(false))
   const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement
   expect(save.disabled).toBe(true)
-  expect((screen.getByRole("button", { name: "Save & Re-run" }) as HTMLButtonElement).disabled).toBe(false)
   view.block()
   const leave = await screen.findByRole("alertdialog")
   expect(within(leave).getByRole("status").textContent).toContain("To change this book’s layout, use Save & Re-run.")
@@ -259,8 +264,7 @@ it("unchanged saved pending layout does not blanket-block an unrelated plain Sav
   const view = await mount("visual-review-prompt")
   fireEvent.click(screen.getByRole("radio", { name: /Flexible/ }))
   await act(async () => {})
-  const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement
-  await waitFor(() => expect(save.disabled).toBe(false))
+  await ready()
   view.block()
   const leave = await screen.findByRole("alertdialog")
   fireEvent.click(within(leave).getByRole("button", { name: "Save & leave" }))
@@ -275,9 +279,8 @@ it("first-generation layout preference can use plain Save without a replacement 
   empty.plan.unknown = []; empty.plan.replacementWork.unknown = []
   state.preview.mockResolvedValue(empty)
   await mount("general"); await chooseLayout(true)
-  const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement
-  await waitFor(() => expect(save.disabled).toBe(false))
-  fireEvent.click(save)
+  await ready()
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
   await waitFor(() => expect(state.put).toHaveBeenCalledTimes(1))
   expect(state.put.mock.calls[0][3]).toBeUndefined()
   expect(screen.queryByRole("dialog")).toBeNull(); expect(state.queue).not.toHaveBeenCalled()
@@ -285,13 +288,19 @@ it("first-generation layout preference can use plain Save without a replacement 
 
 it("draft ABA cannot reuse a previously prepared leave action while the new observation is pending", async () => {
   state.preview.mockResolvedValueOnce(preview).mockImplementation(() => new Promise(() => {}))
-  const view = await mount(); await edit("original")
-  await waitFor(() => expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false))
+  const view = await mount(); await edit("original"); await ready()
+  expect(state.preview).toHaveBeenCalledTimes(1)
   await edit("different"); await edit("original"); view.block()
   const leave = await screen.findByRole("alertdialog")
   expect(within(leave).getByRole("status").textContent).toContain("Loading saved content")
   expect(within(leave).queryByRole("button", { name: "Save & leave" })).toBeNull()
-  expect(state.preview.mock.calls[1][3].aborted).toBe(true)
+  // The superseded "different" observation never reached the server; the new
+  // "original" observation is issued fresh, not answered from the old result.
+  await waitFor(() => expect(state.preview).toHaveBeenCalledTimes(2))
+  expect(state.preview.mock.calls[1][1].prompts[0].content).toBe("original")
+  expect(state.preview.mock.calls[1][3].aborted).toBe(false)
+  expect(within(leave).getByRole("status").textContent).toContain("Loading saved content")
+  expect(within(leave).queryByRole("button", { name: "Save & leave" })).toBeNull()
   expect(state.put).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled()
 })
 it("a partial book strategy map keeps the inherited fixed strategy for an unrelated pending-layout Save", async () => {
@@ -345,4 +354,48 @@ it("normalized protection-readback failure stays visibly acknowledged while reta
   expect((await screen.findByRole("alert")).textContent).toContain("Settings were saved")
   expect((screen.getByRole("textbox", { name: "Prompt draft" }) as HTMLTextAreaElement).value).toBe("retained after normalized Save")
   expect(state.queue).not.toHaveBeenCalled()
+})
+it.each(["rendering-prompt", "rendering-template"])("bounds preview burst for %s while invalidating stale meaning immediately", async tab => {
+  await mount(tab)
+  const editor = tab === "rendering-prompt" ? await screen.findByLabelText("Prompt draft") : await screen.findByRole("textbox")
+  vi.useFakeTimers()
+  try {
+    for (let i = 1; i <= 8; i++) {
+      fireEvent.change(editor, { target: { value: `burst ${i}` } })
+      await act(async () => {})
+    }
+    expect(state.preview).not.toHaveBeenCalled()
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(state.preview).toHaveBeenCalledTimes(1)
+    const captured = state.preview.mock.calls[0][1] as StoryboardSettingsDraft
+    expect(tab === "rendering-prompt" ? captured.prompts[0].content : captured.templates[0].content).toBe("burst 8")
+  } finally { vi.useRealTimers() }
+})
+it("Save & Re-run during a burst awaits the latest scheduled observation and writes only the latest draft", async () => {
+  state.put.mockResolvedValue({ config: {}, activeConfig: state.active, storyboardContextTransition: { status: "ready", consent: { action: "stage", inputReceipt: hash(8), pages: [page], sectionIds: [] } } })
+  await mount(); await edit("burst a"); await edit("burst b")
+  expect(state.preview).not.toHaveBeenCalled()
+  await selectedRun()
+  await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+  const background = state.preview.mock.calls.filter(call => call[2] === undefined)
+  expect(background).toHaveLength(1)
+  expect((background[0][1] as StoryboardSettingsDraft).prompts[0].content).toBe("burst b")
+  expect(state.put).toHaveBeenCalledTimes(1)
+  expect((state.put.mock.calls[0][2] as StoryboardSettingsDraft).prompts[0].content).toBe("burst b")
+})
+it("a stale observation finishing after a successor edit never labels or enables the successor draft", async () => {
+  let finishStale!: (value: unknown) => void
+  state.preview.mockImplementationOnce(() => new Promise(resolve => { finishStale = resolve }))
+  await mount(); await edit("first")
+  await waitFor(() => expect(state.preview).toHaveBeenCalledTimes(1))
+  await edit("successor")
+  expect(state.preview.mock.calls[0][3].aborted).toBe(true)
+  await act(async () => finishStale(preview))
+  expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getAllByRole("status").some(node => node.textContent?.includes("Loading saved content"))).toBe(true)
+  await ready()
+  expect(state.preview).toHaveBeenCalledTimes(2)
+  expect((state.preview.mock.calls[1][1] as StoryboardSettingsDraft).prompts[0].content).toBe("successor")
+  expect(state.put).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled()
 })
