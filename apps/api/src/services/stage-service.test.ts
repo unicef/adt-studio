@@ -4,6 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { errorHandler } from "../middleware/error-handler.js"
 import { SectioningSafetyError } from "@adt/pipeline"
+import { ResumePagesIdleResponse } from "@adt/types"
 import { openBookDb, createBookStorage, withBookWriter, writeSectioningLifecycle } from "@adt/storage"
 import { createBookEventBus, type BookSSEEvent } from "./book-event-bus.js"
 import { createStageRoutes } from "../routes/stages.js"
@@ -553,6 +554,11 @@ describe("saved page skips", () => {
     makeBook(label)
     const storage = createBookStorage(label, tmpDir)
     try {
+      // Real extracted pages without selected Sectioning: the idle plan
+      // validates active page identity and routes them through Sectioning.
+      for (const [index, pageId] of ["pg001", "pg002"].entries()) storage.putExtractedPage({ pageId, pageNumber: index + 1, text: "Text", images: [],
+        positionedText: { drawItems: [], pageWidth: 1, pageHeight: 1, renderWidth: 1, renderHeight: 1 },
+        pageImage: { pageId, imageId: `${pageId}_page`, buffer: Buffer.from(pageId), hash: pageId, width: 1, height: 1, format: "png" } })
       writeSkippedPageIds(storage, ["pg001", "pg002"])
       storage.markStepCompleted("image-captioning")
     } finally {
@@ -574,7 +580,8 @@ describe("saved page skips", () => {
     const restored = await resume(["pg001"])
     expect(restored.status).toBe(200)
     const plan = await restored.json()
-    expect(plan).toEqual({ ok: true, restored: ["pg001"], fromStage: "sectioning", toStage: "storyboard" })
+    expect(plan).toMatchObject({ ok: true, restored: ["pg001"], fromStage: "sectioning", toStage: "storyboard" })
+    expect(ResumePagesIdleResponse.parse(plan).storyboardProtection.pages.map(page => page.pageId)).toEqual(["pg001"])
     const afterPlan = await (await app.request(`/books/${label}/step-status`)).json()
     expect(afterPlan.skippedPages).toEqual(["pg001", "pg002"])
     expect(afterPlan.steps["image-captioning"]).toBe("done")
