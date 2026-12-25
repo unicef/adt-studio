@@ -1,4 +1,4 @@
-import type { CurrentStoryboardReviewReuse } from "@adt/types"
+import type { CurrentStoryboardReviewReuse, StoryboardClassification } from "@adt/types"
 import type { TranslationSaveResponse, WordTimestampSaveRequest, WordTimestampSaveResponse, BookRecoveryCopyResult } from "@adt/types"
 export type { WordTimestampEditGuard, WordTimestampSaveResponse } from "@adt/types"
 import { i18n } from "@lingui/core"
@@ -603,6 +603,10 @@ export interface PageSummaryItem {
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
   extractionWarning: ExtractionWarning | null
+  /** Server-owned classification of the page's selected Storyboard rendering.
+   *  The page list shows its marker only for `manual`; absent or any other
+   *  value shows nothing. */
+  storyboardClassification?: StoryboardClassification
 }
 
 export interface SectionRendering {

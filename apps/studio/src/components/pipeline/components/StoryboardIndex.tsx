@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react"
 import { msg, plural } from "@lingui/core/macro"
-import { AlertTriangle, ArrowLeftRight, CheckCircle2, EyeOff, FileText, HelpCircle, Loader2, MessageSquare, Monitor, Puzzle, SkipForward } from "lucide-react"
+import { AlertTriangle, ArrowLeftRight, CheckCircle2, EyeOff, FileText, HelpCircle, Loader2, MessageSquare, Monitor, Pencil, Puzzle, SkipForward } from "lucide-react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useStoryboardThumbnail } from "./storyboard-thumbnails"
 import { cn } from "@/lib/utils"
@@ -404,6 +404,16 @@ function SectionRow({
             title={i18n._(msg`Page skipped`)}
           >
             <SkipForward className="w-4 h-4 text-white" />
+          </div>
+        )}
+        {page.storyboardClassification === "manual" && (
+          <div
+            role="img"
+            aria-label={i18n._(msg`Edited manually`)}
+            title={i18n._(msg`Edited manually`)}
+            className="absolute -top-1 -left-1 flex items-center justify-center w-4 h-4 rounded-full bg-sky-600 text-white ring-1 ring-background shadow-sm"
+          >
+            <Pencil className="w-2.5 h-2.5" aria-hidden="true" />
           </div>
         )}
         {section.isActivity && (
