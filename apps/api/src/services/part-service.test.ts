@@ -4,7 +4,7 @@ import { damageNodePayload } from "../../../../packages/storage/src/__tests__/he
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { openBookDb, createBookStorage, writeSectioningLifecycle, readSectioningLifecycle, type Storage } from "@adt/storage"
+import { openBookDb, openBookDbReadOnly, readCurrentNodeRow, createBookStorage, writeSectioningLifecycle, readSectioningLifecycle, type Storage } from "@adt/storage"
 import { createAcceptedCacheSession } from "@adt/llm"
 import { prepareSectioningRun, collectSpentContentIds, collectSpentSectionIds, observeStoryboardProtection } from "@adt/pipeline"
 import { readAcceptedLLMCache } from "../../../../packages/pipeline/src/storyboard-generation-state.js"
@@ -916,102 +916,188 @@ describe("mergePart Storyboard import boundary", () => {
     expect(withDb("raven", (db) => db.all("SELECT node, item_id, version, data FROM node_data ORDER BY node, item_id, version"))).toEqual(before)
   })
 
-  it("rolls back governed records and output when the raw cache copy fails before COMMIT", async () => {
-    seedTarget()
-    withStorage("raven", (s) => {
-      s.putNodeData("web-rendering", "pg001", rendering("pg001", { source: "ai" }))
-      s.putNodeData("storyboard-generation-evidence", JSON.stringify(["pg001", 1]), { local: "recipe" })
-    })
-    const zip = await buildCompletedPart("raven-p003-005", 3, 5, undefined, undefined, preparePart)
-    const dump = () => withDb("raven", (db) => ({
-      data: db.all("SELECT node, item_id, version, data FROM node_data ORDER BY node, item_id, version"),
-      current: db.all("SELECT node, item_id, version FROM node_current ORDER BY node, item_id"),
-      pages: db.all("SELECT page_id FROM pages ORDER BY page_id"),
-      steps: db.all("SELECT step, status FROM step_runs ORDER BY step"),
-    }))
-    const before = dump()
-    const copy = fs.copyFileSync
-    const spy = vi.spyOn(fs, "copyFileSync").mockImplementation((src, dest, mode) => {
-      if (String(dest).includes(`${path.sep}.cache${path.sep}`)) throw new Error("injected raw cache copy failure")
-      return copy(src, dest, mode)
-    })
+  /** Real ordinary session, probed like client.ts current -> legacy fallback. */
+  const probe = (label: string, current: string, legacy: string[] = []) => withStorage(label, (storage) => {
+    const session = createAcceptedCacheSession({ policy: "ordinary", cacheDir: path.join(tmpDir, label, ".cache"),
+      accepted: { read: (k) => readAcceptedLLMCache(storage, k) } })
     try {
-      expect(() => mergePart("raven", tmpDir, zip, {}, configPath)).toThrow("injected raw cache copy failure")
-    } finally { spy.mockRestore() }
-    // Reopened SQLite state: output, provenance, evidence, overlay and selection unchanged.
-    expect(dump()).toEqual(before)
-    expect(readOverlay("raven", K.acc)).toBeUndefined()
-    expect(readOverlay("raven", K.conflict)).toEqual(accepted({ answer: "target" }, OPS.target))
-    expect(protection("raven", false).page("pg001")).toMatchObject({ classification: "ai" })
-    // No new raw cache file was written by the failed copy.
-    expect(fs.existsSync(path.join(tmpDir, "raven", ".cache", `${K.ungoverned}.json`))).toBe(false)
-    // A retry after the fault completes the same boundary.
-    mergePart("raven", tmpDir, zip, {}, configPath)
-    expect(readOverlay("raven", K.acc)).toEqual(accepted({ answer: "accepted" }, OPS.part))
-    expect(readOverlay("raven", K.conflict)).toMatchObject({ state: "superseded" })
+      let value = session.cache.read<unknown>(current)
+      if (value === null && !session.cache.requiresAcceptance(current)) {
+        for (const alias of legacy) { value = session.cache.read<unknown>(alias); if (value !== null) break }
+      }
+      return value
+    } finally { session.discard() }
   })
-
-  it.each(["audio", "videos"])("a late %s copy failure after raw .cache copy leaves no reusable imported raw response", async (lateDir) => {
-    // Coordinator: no overlay and no raw file for the incoming governed keys; an
-    // existing raw file and an existing mask that must survive byte-exact.
+  const LEGACY = key("0"), EXISTING_RAW = key("8"), EXISTING_MASK = key("9")
+  /** Coordinator without overlay/raw for the incoming governed keys, plus an
+   * existing raw file and an existing mask that must stay byte-exact. */
+  async function tailFixture(extra?: (label: string) => void) {
     makeBook("raven")
     addProcessedPage("raven", 1)
-    const existingRaw = key("8"), existingMask = key("9")
-    withStorage("raven", (s) => s.putNodeData(CACHE, existingMask, superseded(OPS.target)))
-    writeRawCache("raven", existingRaw, { stale: "target-raw" })
-    writeRawCache("raven", existingMask, { stale: "target-raw-masked" })
-    const legacyAlias = key("0")
+    withStorage("raven", (s) => s.putNodeData(CACHE, EXISTING_MASK, superseded(OPS.target)))
+    writeRawCache("raven", EXISTING_RAW, { stale: "target-raw" })
+    writeRawCache("raven", EXISTING_MASK, { stale: "target-raw-masked" })
     const zip = await buildCompletedPart("raven-p003-003", 3, 3, undefined, undefined, (label) => {
-      withStorage(label, (s) => s.putNodeData(CACHE, K.mask, superseded(OPS.part)))
+      withStorage(label, (s) => {
+        s.putNodeData(CACHE, K.acc, accepted({ answer: "accepted" }, OPS.part))
+        s.putNodeData(CACHE, K.mask, superseded(OPS.part))
+      })
       putRaw(label, CACHE, K.malformedIn, "{not json")
-      // Unaccepted contributor raw responses: current keys plus a legacy alias.
+      // Contributor raw responses: an accepted one, unaccepted ones, a legacy alias.
+      writeRawCache(label, K.acc, { answer: "accepted" })
       writeRawCache(label, K.mask, { raw: "contributor-unaccepted" })
       writeRawCache(label, K.malformedIn, { raw: "contributor-unaccepted" })
-      writeRawCache(label, legacyAlias, { raw: "contributor-legacy" })
-      writeRawCache(label, existingRaw, { raw: "contributor-would-overwrite" })
-      fs.mkdirSync(path.join(tmpDir, label, lateDir), { recursive: true })
-      fs.writeFileSync(path.join(tmpDir, label, lateDir, "late.bin"), "late")
+      writeRawCache(label, LEGACY, { raw: "contributor-legacy" })
+      writeRawCache(label, EXISTING_RAW, { raw: "contributor-would-overwrite" })
+      writeRawCache(label, K.ungoverned, { raw: "contributor" })
+      extra?.(label)
     })
     const cacheDir = path.join(tmpDir, "raven", ".cache")
     const files = () => Object.fromEntries(fs.readdirSync(cacheDir).sort().map((f) => [f, fs.readFileSync(path.join(cacheDir, f)).toString("hex")]))
     const dump = () => withDb("raven", (db) => ({
       data: db.all("SELECT node, item_id, version, data FROM node_data ORDER BY node, item_id, version"),
       current: db.all("SELECT node, item_id, version FROM node_current ORDER BY node, item_id"),
+      pages: db.all("SELECT page_id FROM pages ORDER BY page_id"),
+      steps: db.all("SELECT step, status FROM step_runs ORDER BY step"),
     }))
-    const beforeFiles = files(), beforeDb = dump()
-    const copied: string[] = []
+    const ledger = () => fs.existsSync(path.join(tmpDir, "raven", "parts-ledger.json"))
+      ? JSON.parse(fs.readFileSync(path.join(tmpDir, "raven", "parts-ledger.json"), "utf8")) as { merged: unknown[] } : { merged: [] }
+    return { zip, cacheDir, files, dump, ledger }
+  }
+  const isCacheDest = (dest: unknown, cacheDir: string) => String(dest).startsWith(cacheDir + path.sep)
+  const assertNoReuse = () => {
+    expect(probe("raven", K.mask, [LEGACY])).toBeNull()
+    expect(probe("raven", K.malformedIn, [LEGACY])).toBeNull()
+    expect(probe("raven", EXISTING_RAW)).toEqual({ stale: "target-raw" })
+    expect(probe("raven", EXISTING_MASK)).toBeNull()
+  }
+
+  it("durable order: governed overlay is committed before the first raw .cache copy", async () => {
+    const { zip, cacheDir, files } = await tailFixture()
+    const dbPath = path.join(tmpDir, "raven", "raven.db")
+    let observed: unknown = "no cache copy"
     const copy = fs.copyFileSync
     const spy = vi.spyOn(fs, "copyFileSync").mockImplementation((src, dest, mode) => {
-      if (String(dest).includes(`${path.sep}${lateDir}${path.sep}`)) throw new Error(`injected late ${lateDir} copy failure`)
-      copy(src, dest, mode)
-      copied.push(String(dest))
+      if (observed === "no cache copy" && isCacheDest(dest, cacheDir)) {
+        // A second, read-only connection sees only committed data.
+        try {
+          const db = openBookDbReadOnly(dbPath)
+          try {
+            observed = Object.fromEntries([K.acc, K.mask, K.malformedIn].map((k) =>
+              [k, (() => { const row = readCurrentNodeRow(db, CACHE, k, { includeInvalidated: true }); return row ? JSON.parse(row.data) as { state: string } : undefined })()?.state]))
+          } finally { db.close() }
+        } catch (error) { observed = { error: String(error) } }
+      }
+      return copy(src, dest, mode)
+    })
+    try { mergePart("raven", tmpDir, zip, {}, configPath) } finally { spy.mockRestore() }
+    expect(observed).toEqual({ [K.acc]: "accepted", [K.mask]: "superseded", [K.malformedIn]: "superseded" })
+    // Successful raw copy unchanged: missing files copied, existing ones kept.
+    expect(files()[`${K.ungoverned}.json`]).toBeDefined()
+    expect(probe("raven", K.ungoverned)).toEqual({ raw: "contributor" })
+    expect(probe("raven", K.acc)).toEqual({ answer: "accepted" })
+    assertNoReuse()
+  })
+
+  it.each(["images", "audio", "videos"])("a pre-commit %s copy failure rolls back with zero raw .cache copies", async (lateDir) => {
+    const { zip, cacheDir, files, dump, ledger } = await tailFixture((label) => {
+      if (lateDir === "images") return // page images already exist in the part
+      fs.mkdirSync(path.join(tmpDir, label, lateDir), { recursive: true })
+      fs.writeFileSync(path.join(tmpDir, label, lateDir, "late.bin"), "late")
+    })
+    const beforeFiles = files(), beforeDb = dump(), beforeLedger = ledger()
+    const cacheAttempts: string[] = []
+    const copy = fs.copyFileSync
+    const spy = vi.spyOn(fs, "copyFileSync").mockImplementation((src, dest, mode) => {
+      if (isCacheDest(dest, cacheDir)) cacheAttempts.push(String(dest))
+      if (String(dest).includes(`${path.sep}${lateDir}${path.sep}`)) throw new Error(`injected ${lateDir} copy failure`)
+      return copy(src, dest, mode)
     })
     try {
-      expect(() => mergePart("raven", tmpDir, zip, {}, configPath)).toThrow(`injected late ${lateDir} copy failure`)
+      expect(() => mergePart("raven", tmpDir, zip, {}, configPath)).toThrow(`injected ${lateDir} copy failure`)
     } finally { spy.mockRestore() }
-    // The raw .cache copy really ran before the late failure.
-    expect(copied.some((dest) => dest.startsWith(cacheDir + path.sep))).toBe(true)
-    // Reopened durable state: SQL rolled back, existing raw and mask byte-exact.
+    expect(cacheAttempts).toEqual([])
+    // Reopened durable state: SQL rolled back, .cache and ledger byte-exact.
     expect(dump()).toEqual(beforeDb)
     expect(files()).toEqual(beforeFiles)
+    expect(ledger()).toEqual(beforeLedger)
     expect(readOverlay("raven", K.mask)).toBeUndefined()
-    expect(readOverlay("raven", existingMask)).toEqual(superseded(OPS.target))
-    // The real ordinary session, probed like client.ts current -> legacy fallback:
-    // zero reuse of an imported, unaccepted raw response.
-    const probe = (current: string, legacy: string[]) => withStorage("raven", (storage) => {
-      const session = createAcceptedCacheSession({ policy: "ordinary", cacheDir, accepted: { read: (k) => readAcceptedLLMCache(storage, k) } })
-      try {
-        let value = session.cache.read<unknown>(current)
-        if (value === null && !session.cache.requiresAcceptance(current)) {
-          for (const alias of legacy) { value = session.cache.read<unknown>(alias); if (value !== null) break }
-        }
-        return value
-      } finally { session.discard() }
+    expect(readOverlay("raven", EXISTING_MASK)).toEqual(superseded(OPS.target))
+    assertNoReuse()
+  })
+
+  it("a partial raw .cache copy failure after COMMIT keeps the merge, overlay authority and one warning", async () => {
+    const { zip, cacheDir, files, dump, ledger } = await tailFixture()
+    const beforeFiles = files()
+    let cacheCopies = 0
+    const copiedCache: string[] = []
+    const copy = fs.copyFileSync
+    const spy = vi.spyOn(fs, "copyFileSync").mockImplementation((src, dest, mode) => {
+      if (isCacheDest(dest, cacheDir) && ++cacheCopies > 1) throw new Error(`injected raw cache failure ${String(dest)}`)
+      copy(src, dest, mode)
+      if (isCacheDest(dest, cacheDir)) copiedCache.push(path.basename(String(dest)))
     })
-    expect(probe(K.mask, [legacyAlias])).toBeNull()
-    expect(probe(K.malformedIn, [legacyAlias])).toBeNull()
-    expect(probe(existingRaw, [])).toEqual({ stale: "target-raw" })
-    expect(probe(existingMask, [])).toBeNull()
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    let warnCalls: unknown[][] = []
+    let result: ReturnType<typeof mergePart> | undefined
+    try {
+      expect(() => { result = mergePart("raven", tmpDir, zip, {}, configPath) }).not.toThrow()
+    } finally { warnCalls = [...warn.mock.calls]; spy.mockRestore(); warn.mockRestore() }
+    // Assembly accounting completed: result, ledger, pages and step resets.
+    expect(result).toMatchObject({ targetLabel: "raven", addedPages: 1, replacedPages: 0, bookSummaryStale: true })
+    expect(Object.keys(result!).sort()).toEqual(["addedPages", "bookSummaryStale", "metadataMerged", "replacedPages", "semanticsOverridden", "staleSteps", "targetLabel"])
+    expect(ledger().merged).toEqual([expect.objectContaining({ startPage: 3, endPage: 3 })])
+    expect(dump().pages).toEqual([{ page_id: "pg001" }, { page_id: "pg003" }])
+    // Exactly one raw file was copied; not all of them.
+    expect(copiedCache).toHaveLength(1)
+    expect(Object.keys(files()).sort()).toEqual([...Object.keys(beforeFiles), ...copiedCache].sort())
+    // Committed overlay is authoritative after reopen; no revival via current or legacy key.
+    expect(readOverlay("raven", K.acc)).toEqual(accepted({ answer: "accepted" }, OPS.part))
+    expect(readOverlay("raven", K.mask)).toEqual(superseded(OPS.part))
+    expect(readOverlay("raven", K.malformedIn)).toMatchObject({ state: "superseded" })
+    expect(probe("raven", K.acc, [LEGACY])).toEqual({ answer: "accepted" })
+    assertNoReuse()
+    // One bounded static warning: no path, key, payload or error object.
+    expect(warnCalls).toHaveLength(1)
+    const args = warnCalls[0]
+    expect(args).toHaveLength(1)
+    expect(typeof args[0]).toBe("string")
+    const text = String(args[0])
+    expect(text).not.toContain(tmpDir)
+    expect(text).not.toContain(path.sep + ".cache")
+    expect(text).not.toMatch(/[a-f0-9]{64}/)
+    expect(text).not.toMatch(/contributor|injected|stale|answer/)
+  })
+
+  it("a raw .cache copy failure after COMMIT is an ordinary miss, not a rolled-back merge", async () => {
+    seedTarget()
+    withStorage("raven", (s) => {
+      s.putNodeData("web-rendering", "pg001", rendering("pg001", { source: "ai" }))
+      s.putNodeData("storyboard-generation-evidence", JSON.stringify(["pg001", 1]), { local: "recipe" })
+    })
+    const zip = await buildCompletedPart("raven-p003-005", 3, 5, undefined, undefined, preparePart)
+    const copy = fs.copyFileSync
+    const spy = vi.spyOn(fs, "copyFileSync").mockImplementation((src, dest, mode) => {
+      if (String(dest).includes(`${path.sep}.cache${path.sep}`)) throw new Error("injected raw cache copy failure")
+      return copy(src, dest, mode)
+    })
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    let warnCalls: unknown[][] = []
+    let result: ReturnType<typeof mergePart> | undefined
+    try {
+      expect(() => { result = mergePart("raven", tmpDir, zip, {}, configPath) }).not.toThrow()
+    } finally { warnCalls = [...warn.mock.calls]; spy.mockRestore(); warn.mockRestore() }
+    expect(result).toMatchObject({ addedPages: 3 })
+    expect(warnCalls).toHaveLength(1)
+    // Committed overlay and provenance; local AI output untouched.
+    expect(readOverlay("raven", K.acc)).toEqual(accepted({ answer: "accepted" }, OPS.part))
+    expect(readOverlay("raven", K.conflict)).toMatchObject({ state: "superseded" })
+    expect(JSON.parse(rawRows("raven", "web-rendering", "pg003")[0].data!)).toMatchObject({ imported: true })
+    expect(protection("raven", false).page("pg001")).toMatchObject({ classification: "ai" })
+    // The uncopied ungoverned raw response is an ordinary miss.
+    expect(fs.existsSync(path.join(tmpDir, "raven", ".cache", `${K.ungoverned}.json`))).toBe(false)
+    expect(sessionRead("raven", K.ungoverned)).toEqual({ value: null, disposition: "raw-miss", governed: false })
+    expect(sessionRead("raven", K.acc)).toMatchObject({ value: { answer: "accepted" }, disposition: "overlay-hit" })
   })
 
   it("controls: intact project archive reopen keeps classification, evidence and masks; importPart is a skeleton", async () => {

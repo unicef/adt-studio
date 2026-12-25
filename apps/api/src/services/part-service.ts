@@ -713,18 +713,15 @@ export interface MergeOptions {
   acknowledgeSemanticsMismatch?: boolean
 }
 
-/** `created` records each destination observed absent before its copy, under
- *  the caller's book writer, so a failed merge can remove only its own files. */
-function copyMissingFiles(srcDir: string, destDir: string, created?: string[]): void {
+function copyMissingFiles(srcDir: string, destDir: string): void {
   if (!fs.existsSync(srcDir)) return
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     const src = path.join(srcDir, entry.name)
     const dest = path.join(destDir, entry.name)
     if (entry.isDirectory()) {
-      copyMissingFiles(src, dest, created)
+      copyMissingFiles(src, dest)
     } else if (entry.isFile() && !fs.existsSync(dest)) {
       fs.mkdirSync(path.dirname(dest), { recursive: true })
-      created?.push(dest)
       fs.copyFileSync(src, dest)
     }
   }
@@ -832,9 +829,6 @@ function mergeAdmittedPart(
     ) as Array<{ step: string; status: string } & StoredCompletion>
 
     const targetDb = openBookDb(targetPaths.dbPath)
-    // Raw request files this merge adds. They become reusable only together with
-    // the governed overlay committed below; after rollback they must not remain.
-    const createdCacheFiles: string[] = []
     try {
       invalidateSectioningLifecycle(targetPaths.bookDir, DOWNSTREAM_STEPS)
       targetDb.exec("BEGIN IMMEDIATE")
@@ -993,24 +987,26 @@ function mergeAdmittedPart(
       // the transaction is still open: a failed copy must roll back the DB, or
       // the committed image/node rows would reference files missing on disk.
       copyMissingFiles(path.join(part.dir, "images"), targetPaths.imagesDir)
-      copyMissingFiles(path.join(part.dir, ".cache"), path.join(targetPaths.bookDir, ".cache"), createdCacheFiles)
       copyMissingFiles(path.join(part.dir, "audio"), path.join(targetPaths.bookDir, "audio"))
       copyMissingFiles(path.join(part.dir, "videos"), targetPaths.videosDir)
 
       targetDb.exec("COMMIT")
     } catch (err) {
       try { targetDb.exec("ROLLBACK") } catch { /* ignore */ }
-      // ADR-024: a rolled-back overlay cannot leave an unaccepted imported raw
-      // response (current key or legacy alias) usable. Pre-existing files are
-      // never in this list. Other carried files keep their existing behavior.
-      for (const file of createdCacheFiles) {
-        try { fs.rmSync(file, { force: true }) } catch (cleanupErr) {
-          console.error(`[merge] Failed to remove imported cache file ${file} after rollback:`, cleanupErr)
-        }
-      }
       throw err
     } finally {
       targetDb.close()
+    }
+
+    // ADR-024: raw request files are non-authoritative. Copy them only after the
+    // governed overlay is durably committed (still under the book writer), so an
+    // interrupted or failed merge never leaves an unaccepted raw response unmasked.
+    // A missing or partially copied file is an ordinary cache miss; the merge
+    // itself has succeeded, so this copy cannot fail it.
+    try {
+      copyMissingFiles(path.join(part.dir, ".cache"), path.join(targetPaths.bookDir, ".cache"))
+    } catch {
+      console.warn("[merge] Some cached LLM responses from the part could not be copied; those requests will run again when needed.")
     }
 
     // Mark the coordinator as genuinely assembled from parts, so the split/merge
