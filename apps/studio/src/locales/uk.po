@@ -6524,6 +6524,9 @@ msgstr "Підказка в разі помилки (не розкривайте
 msgid "História e Sociedade - Vol. 1"
 msgstr "História e Sociedade - Vol. 1"
 
+msgid "Historical operation output"
+msgstr "Історичний результат операції"
+
 msgid "History recovery"
 msgstr "Відновлення історії"
 
@@ -9693,6 +9696,9 @@ msgstr "Відкриття тесту…"
 msgid "Operation failed"
 msgstr "Не вдалося виконати операцію"
 
+msgid "Operation ID"
+msgstr "ID операції"
+
 #. placeholder {0}: mutation.data.count
 msgid "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
 msgstr "Операцію зафіксовано (версій: {0}). Перш ніж продовжити, перегляньте результати поточної перевірки. Генерування не запускалося."
@@ -11481,6 +11487,9 @@ msgstr "Промпт верстки"
 
 msgid "Rendering this section..."
 msgstr "Верстка цієї секції..."
+
+msgid "Rendering versions"
+msgstr "Версії рендерингу"
 
 msgid "Renders activities from a fixed template for consistent styling."
 msgstr "Верстає завдання за фіксованим шаблоном, щоб стиль був однаковим."
@@ -14999,6 +15008,9 @@ msgstr "Файлу промпту для цієї моделі ще немає. 
 
 msgid "This only changes ADT Studio's interface. It does not affect the languages your books are generated in."
 msgstr "Це змінює лише інтерфейс ADT Studio. На мови, якими генеруються ваші книги, це не впливає."
+
+msgid "This operation saved Storyboard output at the versions listed below. This does not identify which response was accepted or whether a cache entry is currently reusable."
+msgstr "Ця операція зберегла результат розкадрування у версіях, наведених нижче. Це не визначає, яку відповідь було прийнято, і чи можна зараз повторно використати запис кешу."
 
 msgid "This option has no answer key entry"
 msgstr "Для цього варіанта немає запису в ключі відповідей"

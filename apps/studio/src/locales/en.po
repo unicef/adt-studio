@@ -6523,6 +6523,9 @@ msgstr "Hint when wrong (don't reveal the answer)"
 msgid "História e Sociedade - Vol. 1"
 msgstr "História e Sociedade - Vol. 1"
 
+msgid "Historical operation output"
+msgstr "Historical operation output"
+
 msgid "History recovery"
 msgstr "History recovery"
 
@@ -9692,6 +9695,9 @@ msgstr "Opening the quiz…"
 msgid "Operation failed"
 msgstr "Operation failed"
 
+msgid "Operation ID"
+msgstr "Operation ID"
+
 #. placeholder {0}: mutation.data.count
 msgid "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
 msgstr "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
@@ -11480,6 +11486,9 @@ msgstr "Rendering Prompt"
 
 msgid "Rendering this section..."
 msgstr "Rendering this section..."
+
+msgid "Rendering versions"
+msgstr "Rendering versions"
 
 msgid "Renders activities from a fixed template for consistent styling."
 msgstr "Renders activities from a fixed template for consistent styling."
@@ -14998,6 +15007,9 @@ msgstr "This model-specific prompt file does not exist yet. Saving while this mo
 
 msgid "This only changes ADT Studio's interface. It does not affect the languages your books are generated in."
 msgstr "This only changes ADT Studio's interface. It does not affect the languages your books are generated in."
+
+msgid "This operation saved Storyboard output at the versions listed below. This does not identify which response was accepted or whether a cache entry is currently reusable."
+msgstr "This operation saved Storyboard output at the versions listed below. This does not identify which response was accepted or whether a cache entry is currently reusable."
 
 msgid "This option has no answer key entry"
 msgstr "This option has no answer key entry"
