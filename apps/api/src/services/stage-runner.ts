@@ -1894,6 +1894,25 @@ async function runStoryboardStep(
       if (active.has(pageId)) recordSkippedPage(skippedByStep, "web-rendering", pageId)
     }
   }
+  // SPEC-0001 diagnostic-only acknowledgement: a fresh Retry of a page this
+  // operation admitted but does not rewrite clears only that page's saved skip.
+  // It writes no rendering, evidence or cache. The original operation's
+  // canonical current-output proof is rechecked under this writer, after any
+  // neighboring awaited work. Every page is verified before any skip changes.
+  const currentRetryIds = options.restorePageIds && !publication.layoutSwitch
+    ? options.restorePageIds.filter(pageId => !admittedIds.has(pageId)) : []
+  const acknowledgeCurrentRetries = () => {
+    if (!currentRetryIds.length) return
+    baseStorage.transaction(() => {
+      options.signal?.throwIfAborted()
+      for (const pageId of currentRetryIds) if (!operation!.generation.verifyCurrent(pageId, publication.recheck)) {
+        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Current rendering could not be verified. Existing output is kept.")
+      }
+      const acknowledged = new Set(currentRetryIds)
+      const saved = readSkippedPageIds(baseStorage)
+      if (saved.some(pageId => acknowledged.has(pageId))) writeSkippedPageIds(baseStorage, saved.filter(pageId => !acknowledged.has(pageId)))
+    })
+  }
   const settleSkip = (pageId: string): void => {
     // A stale Skip click cannot turn an already accepted page back into
     // unfinished work. Layout-switch staging is not accepted publication.
@@ -1928,6 +1947,7 @@ async function runStoryboardStep(
     if (!publication.work.length) {
       progress.emit({ type: "step-start", step: "web-rendering" })
       finishPublication()
+      acknowledgeCurrentRetries()
       includeRetainedSkips()
       completeStep(progress, "web-rendering", [skipWarning(skippedByStep, "web-rendering")])
       return
@@ -1993,6 +2013,7 @@ async function runStoryboardStep(
       if (options.signal?.aborted) throw new RunCancelledError()
       finishPublication()
       if (unavailable.size) throw new StepError("web-rendering", missingStoryboardInputMessage([...unavailable]))
+      acknowledgeCurrentRetries()
       includeRetainedSkips()
       completeStep(progress, "web-rendering", [skipWarning(skippedByStep, "web-rendering")])
       console.log(`[stage-run] ${label}: fixed-layout rendering complete`)
@@ -2266,6 +2287,7 @@ async function runStoryboardStep(
     // The publisher names the actual unfinished pages and keeps a layout
     // switch atomic, including failed, skipped and missing-input pages.
     finishPublication()
+    acknowledgeCurrentRetries()
     includeRetainedSkips()
     finishPageStep(progress, "web-rendering", pageFailureDeps)
     console.log(`[stage-run] ${label}: storyboard complete`)
