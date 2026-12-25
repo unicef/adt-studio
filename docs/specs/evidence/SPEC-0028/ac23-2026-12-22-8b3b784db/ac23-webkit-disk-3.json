@@ -1,0 +1,869 @@
+{
+  "engine": "webkit",
+  "widths": [
+    1366,
+    768,
+    390,
+    320
+  ],
+  "scales": [
+    1.25,
+    1.5,
+    1.75,
+    2
+  ],
+  "total": {
+    "pages": 4,
+    "fixture": {
+      "pages": 4,
+      "lineHeight": 4,
+      "relative": 4,
+      "samples": []
+    },
+    "chars": 43096,
+    "scaled": 43096,
+    "capped": 640,
+    "svg": 0,
+    "missed": 0,
+    "passMs": 1221,
+    "passes": 64,
+    "maxPassMs": 26.00000000000003,
+    "laterPasses": 84,
+    "maxLaterPassMs": 39.99999999999994,
+    "bootPasses": {
+      "cuaderno5/pg031_sec001.html": {
+        "elements": 259,
+        "ms": [
+          19,
+          20,
+          19,
+          19,
+          24,
+          19,
+          17,
+          19,
+          24,
+          26,
+          17,
+          19,
+          20,
+          21,
+          20,
+          20
+        ]
+      },
+      "cuaderno5/pg067_sec001.html": {
+        "elements": 272,
+        "ms": [
+          18,
+          16,
+          18,
+          18,
+          16,
+          15,
+          16,
+          15,
+          14,
+          17,
+          13,
+          14,
+          16,
+          15,
+          17,
+          13
+        ]
+      },
+      "qa784/pg029_sec001.html": {
+        "elements": 287,
+        "ms": [
+          22,
+          21,
+          23,
+          23,
+          20,
+          21,
+          22,
+          22,
+          21,
+          23,
+          21,
+          20,
+          25,
+          20,
+          21,
+          21
+        ]
+      },
+      "qa784/pg067_sec001.html": {
+        "elements": 262,
+        "ms": [
+          20,
+          19,
+          19,
+          17,
+          17,
+          18,
+          18,
+          24,
+          18,
+          17,
+          18,
+          18,
+          18,
+          21,
+          19,
+          20
+        ]
+      }
+    },
+    "elements": 16928,
+    "sidewaysAt100": {
+      "320": 2,
+      "390": 2,
+      "768": 0,
+      "1366": 0
+    },
+    "wider": {},
+    "straightened": {},
+    "grown": {},
+    "steppedDown": {},
+    "cutPages": {},
+    "cutChars": {},
+    "missedSamples": [],
+    "cutSamples": [],
+    "widerSamples": [],
+    "steppedSamples": [],
+    "unmatched": 0,
+    "imagePages": 12,
+    "imageSamples": [
+      "qa784/pg067_sec001.html @1366 ×1.25: 1",
+      "qa784/pg067_sec001.html @1366 ×1.5: 1",
+      "qa784/pg067_sec001.html @1366 ×1.75: 1",
+      "qa784/pg067_sec001.html @1366 ×2: 1",
+      "qa784/pg067_sec001.html @390 ×1.25: 1",
+      "qa784/pg067_sec001.html @390 ×1.5: 1",
+      "qa784/pg067_sec001.html @390 ×1.75: 1",
+      "qa784/pg067_sec001.html @390 ×2: 1",
+      "qa784/pg067_sec001.html @320 ×1.25: 2",
+      "qa784/pg067_sec001.html @320 ×1.5: 2",
+      "qa784/pg067_sec001.html @320 ×1.75: 2",
+      "qa784/pg067_sec001.html @320 ×2: 2"
+    ],
+    "leftAt100": [],
+    "correctionSamples": [],
+    "loads": [
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 1366,
+        "size": 1.25,
+        "elements": 259,
+        "bootMs": 19,
+        "laterMs": [
+          26
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 1366,
+        "size": 1.5,
+        "elements": 259,
+        "bootMs": 20,
+        "laterMs": [
+          26
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 1366,
+        "size": 1.75,
+        "elements": 259,
+        "bootMs": 19,
+        "laterMs": [
+          28
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 1366,
+        "size": 2,
+        "elements": 259,
+        "bootMs": 19,
+        "laterMs": [
+          25
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 768,
+        "size": 1.25,
+        "elements": 259,
+        "bootMs": 24,
+        "laterMs": [
+          22,
+          26
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 768,
+        "size": 1.5,
+        "elements": 259,
+        "bootMs": 19,
+        "laterMs": [
+          24
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 768,
+        "size": 1.75,
+        "elements": 259,
+        "bootMs": 17,
+        "laterMs": [
+          25
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 768,
+        "size": 2,
+        "elements": 259,
+        "bootMs": 19,
+        "laterMs": [
+          29
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 390,
+        "size": 1.25,
+        "elements": 246,
+        "bootMs": 24,
+        "laterMs": [
+          25
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 390,
+        "size": 1.5,
+        "elements": 246,
+        "bootMs": 26,
+        "laterMs": [
+          22,
+          29
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 390,
+        "size": 1.75,
+        "elements": 246,
+        "bootMs": 17,
+        "laterMs": [
+          24
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 390,
+        "size": 2,
+        "elements": 246,
+        "bootMs": 19,
+        "laterMs": [
+          25
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 320,
+        "size": 1.25,
+        "elements": 246,
+        "bootMs": 20,
+        "laterMs": [
+          24
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 320,
+        "size": 1.5,
+        "elements": 246,
+        "bootMs": 21,
+        "laterMs": [
+          26
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 320,
+        "size": 1.75,
+        "elements": 246,
+        "bootMs": 20,
+        "laterMs": [
+          24
+        ]
+      },
+      {
+        "page": "cuaderno5/pg031_sec001.html",
+        "width": 320,
+        "size": 2,
+        "elements": 246,
+        "bootMs": 20,
+        "laterMs": [
+          24
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 1366,
+        "size": 1.25,
+        "elements": 272,
+        "bootMs": 18,
+        "laterMs": [
+          25
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 1366,
+        "size": 1.5,
+        "elements": 272,
+        "bootMs": 16,
+        "laterMs": [
+          24
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 1366,
+        "size": 1.75,
+        "elements": 272,
+        "bootMs": 18,
+        "laterMs": [
+          23
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 1366,
+        "size": 2,
+        "elements": 272,
+        "bootMs": 18,
+        "laterMs": [
+          23,
+          24
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 768,
+        "size": 1.25,
+        "elements": 272,
+        "bootMs": 16,
+        "laterMs": [
+          22
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 768,
+        "size": 1.5,
+        "elements": 272,
+        "bootMs": 15,
+        "laterMs": [
+          20
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 768,
+        "size": 1.75,
+        "elements": 272,
+        "bootMs": 16,
+        "laterMs": [
+          25
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 768,
+        "size": 2,
+        "elements": 272,
+        "bootMs": 15,
+        "laterMs": [
+          23
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 390,
+        "size": 1.25,
+        "elements": 259,
+        "bootMs": 14,
+        "laterMs": [
+          20
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 390,
+        "size": 1.5,
+        "elements": 259,
+        "bootMs": 17,
+        "laterMs": [
+          21
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 390,
+        "size": 1.75,
+        "elements": 259,
+        "bootMs": 13,
+        "laterMs": [
+          19
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 390,
+        "size": 2,
+        "elements": 259,
+        "bootMs": 14,
+        "laterMs": [
+          19
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 320,
+        "size": 1.25,
+        "elements": 259,
+        "bootMs": 16,
+        "laterMs": [
+          21
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 320,
+        "size": 1.5,
+        "elements": 259,
+        "bootMs": 15,
+        "laterMs": [
+          20
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 320,
+        "size": 1.75,
+        "elements": 259,
+        "bootMs": 17,
+        "laterMs": [
+          17,
+          22
+        ]
+      },
+      {
+        "page": "cuaderno5/pg067_sec001.html",
+        "width": 320,
+        "size": 2,
+        "elements": 259,
+        "bootMs": 13,
+        "laterMs": [
+          18
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 1366,
+        "size": 1.25,
+        "elements": 287,
+        "bootMs": 22,
+        "laterMs": [
+          32
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 1366,
+        "size": 1.5,
+        "elements": 287,
+        "bootMs": 21,
+        "laterMs": [
+          31
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 1366,
+        "size": 1.75,
+        "elements": 287,
+        "bootMs": 23,
+        "laterMs": [
+          36
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 1366,
+        "size": 2,
+        "elements": 287,
+        "bootMs": 23,
+        "laterMs": [
+          40
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 768,
+        "size": 1.25,
+        "elements": 287,
+        "bootMs": 20,
+        "laterMs": [
+          33
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 768,
+        "size": 1.5,
+        "elements": 287,
+        "bootMs": 21,
+        "laterMs": [
+          36
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 768,
+        "size": 1.75,
+        "elements": 287,
+        "bootMs": 22,
+        "laterMs": [
+          37
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 768,
+        "size": 2,
+        "elements": 287,
+        "bootMs": 22,
+        "laterMs": [
+          35
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 390,
+        "size": 1.25,
+        "elements": 278,
+        "bootMs": 21,
+        "laterMs": [
+          32
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 390,
+        "size": 1.5,
+        "elements": 278,
+        "bootMs": 23,
+        "laterMs": [
+          29
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 390,
+        "size": 1.75,
+        "elements": 278,
+        "bootMs": 21,
+        "laterMs": [
+          27
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 390,
+        "size": 2,
+        "elements": 278,
+        "bootMs": 20,
+        "laterMs": [
+          28
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 320,
+        "size": 1.25,
+        "elements": 278,
+        "bootMs": 25,
+        "laterMs": [
+          27
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 320,
+        "size": 1.5,
+        "elements": 278,
+        "bootMs": 20,
+        "laterMs": [
+          25
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 320,
+        "size": 1.75,
+        "elements": 278,
+        "bootMs": 21,
+        "laterMs": [
+          26
+        ]
+      },
+      {
+        "page": "qa784/pg029_sec001.html",
+        "width": 320,
+        "size": 2,
+        "elements": 278,
+        "bootMs": 21,
+        "laterMs": [
+          27
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 1366,
+        "size": 1.25,
+        "elements": 262,
+        "bootMs": 20,
+        "laterMs": [
+          25,
+          32
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 1366,
+        "size": 1.5,
+        "elements": 262,
+        "bootMs": 19,
+        "laterMs": [
+          20,
+          25
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 1366,
+        "size": 1.75,
+        "elements": 262,
+        "bootMs": 19,
+        "laterMs": [
+          28,
+          27
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 1366,
+        "size": 2,
+        "elements": 262,
+        "bootMs": 17,
+        "laterMs": [
+          25,
+          32
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 768,
+        "size": 1.25,
+        "elements": 262,
+        "bootMs": 17,
+        "laterMs": [
+          20,
+          24
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 768,
+        "size": 1.5,
+        "elements": 262,
+        "bootMs": 18,
+        "laterMs": [
+          26,
+          24
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 768,
+        "size": 1.75,
+        "elements": 262,
+        "bootMs": 18,
+        "laterMs": [
+          22,
+          26
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 768,
+        "size": 2,
+        "elements": 262,
+        "bootMs": 24,
+        "laterMs": [
+          19,
+          26
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 390,
+        "size": 1.25,
+        "elements": 253,
+        "bootMs": 18,
+        "laterMs": [
+          22,
+          26
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 390,
+        "size": 1.5,
+        "elements": 253,
+        "bootMs": 17,
+        "laterMs": [
+          24,
+          25
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 390,
+        "size": 1.75,
+        "elements": 253,
+        "bootMs": 18,
+        "laterMs": [
+          29,
+          27
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 390,
+        "size": 2,
+        "elements": 253,
+        "bootMs": 18,
+        "laterMs": [
+          21,
+          24
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 320,
+        "size": 1.25,
+        "elements": 253,
+        "bootMs": 18,
+        "laterMs": [
+          21,
+          26
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 320,
+        "size": 1.5,
+        "elements": 253,
+        "bootMs": 21,
+        "laterMs": [
+          23,
+          29
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 320,
+        "size": 1.75,
+        "elements": 253,
+        "bootMs": 19,
+        "laterMs": [
+          26,
+          27
+        ]
+      },
+      {
+        "page": "qa784/pg067_sec001.html",
+        "width": 320,
+        "size": 2,
+        "elements": 253,
+        "bootMs": 20,
+        "laterMs": [
+          22,
+          29
+        ]
+      }
+    ],
+    "largestPage": {
+      "page": "qa784/pg029_sec001.html",
+      "elements": 287,
+      "loads": 16,
+      "medianMs": 21,
+      "maxMs": 25
+    },
+    "medianPassMs": 19
+  },
+  "perBook": [
+    {
+      "label": "cuaderno5",
+      "pages": 2,
+      "kinds": {
+        "content": 2,
+        "quiz": 0,
+        "other": 0
+      },
+      "buildVersion": null,
+      "buildHash": null,
+      "chars": 16248,
+      "scaled": 16248,
+      "missed": 0,
+      "svg": 0,
+      "wider": {},
+      "cut": {}
+    },
+    {
+      "label": "qa784",
+      "pages": 2,
+      "kinds": {
+        "content": 2,
+        "quiz": 0,
+        "other": 0
+      },
+      "buildVersion": null,
+      "buildHash": null,
+      "chars": 26848,
+      "scaled": 26848,
+      "missed": 0,
+      "svg": 0,
+      "wider": {},
+      "cut": {}
+    }
+  ],
+  "notMeasured": [
+    "Shoqeria-dhe-mjedisi-4-Baze3/index.html: not listed in pages.json (the book does not show it as a page)",
+    "cuaderno3/index.html: not listed in pages.json (the book does not show it as a page)",
+    "cuaderno4-4/index.html: not listed in pages.json (the book does not show it as a page)",
+    "cuaderno5/index.html: not listed in pages.json (the book does not show it as a page)",
+    "momo-p001-010/index.html: not listed in pages.json (the book does not show it as a page)",
+    "raven/index.html: not listed in pages.json (the book does not show it as a page)"
+  ]
+}

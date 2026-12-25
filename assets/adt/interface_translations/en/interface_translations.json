@@ -188,6 +188,8 @@
     "theme-light": "Light",
     "theme-dark": "Dark",
     "theme-system": "System",
+    "text-size-label": "Text size",
+    "text-size-option": "Size ${n} of ${m}",
     "icon-size-label": "Icon size",
     "icon-size-sm": "Small",
     "icon-size-md": "Medium",
