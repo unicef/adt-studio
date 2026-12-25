@@ -160,15 +160,20 @@ it("AC-26: repeated tombstones and changed evidence do not duplicate content", (
 
 
 it("AC-17: AC-24: deleting and recreating a page cannot borrow or collide with its retired recipe versions", () => {
-  const putPage = (text: string) => storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text, images: [], pageImage: {
-    imageId: "p1_page", buffer: Buffer.from(text), hash: text, width: 1, height: 1, format: "png",
+  const putPage = (text: string) => storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text, images: [], positionedText: { drawItems: [], pageWidth: 1, pageHeight: 1, renderWidth: 1, renderHeight: 1 }, pageImage: {
+    pageId: "p1", imageId: "p1_page", buffer: Buffer.from(text), hash: text, width: 1, height: 1, format: "png",
   } })
   putPage("original page")
+  storage.putNodeData("web-rendering", "p2", WebRenderingOutput.parse({ sections: [] }))
+  const neighbor = StoryboardGenerationEvidence.parse({ ...evidence(1), pageId: "p2" })
+  writeStoryboardGenerationAcceptance(storage, neighbor, [], null)
   expect(storage.getPages().map(page => page.pageId)).toEqual(["p1"])
   const prior = session("fresh"); prior.cache.read(key); prior.cache.write(key, { accepted: "old life" })
   writeStoryboardGenerationAcceptance(storage, evidence(1), prior.snapshot(), null)
   storage.deletePage("p1")
   expect(storage.getPages()).toEqual([])
+  expect(readStoryboardGenerationEvidence(storage, "p2", 1)).toEqual(neighbor)
+  expect(storage.getAllNodeVersions(STORYBOARD_GENERATION_EVIDENCE_NODE, JSON.stringify(["p2", 1]))).toHaveLength(1)
   expect(storage.getAllNodeVersions(STORYBOARD_GENERATION_EVIDENCE_NODE, JSON.stringify(["p1", 1]))).toEqual(expect.arrayContaining([expect.objectContaining({ data: evidence(1) })]))
   expect(readStoryboardGenerationEvidence(storage, "p1", 1)).toBeUndefined()
   expect(session("ordinary").cache.read(key)).toEqual({ accepted: "old life" })
@@ -281,4 +286,45 @@ it("read ports distinguish absence, invalidation and malformed data without hidi
     expect(() => readAcceptedLLMCache(storage, key)).toThrow(failure)
     expect(() => readStoryboardGenerationEvidence(storage, "p1", 1)).toThrow(failure)
   } finally { spy.mockRestore() }
+})
+
+
+it("rejects merged-session duplicate keys before output or evidence publication", () => {
+  const a = session("fresh"), b = session("fresh")
+  a.cache.write(key, { from: "a" }); b.cache.write(key, { from: "b" })
+  const first = a.snapshot(), second = b.snapshot()
+  for (const batch of [[...first, ...second], [...first, ...first]]) {
+    expect(() => storage.transaction(() => {
+      storage.putNodeData("web-rendering", "p1", { sections: [], proposed: true })
+      writeStoryboardGenerationAcceptance(storage, evidence(2), batch, null)
+    })).toThrow("Duplicate accepted cache key")
+    expect(storage.getLatestNodeData("web-rendering", "p1")?.version).toBe(1)
+    expect(readStoryboardGenerationEvidence(storage, "p1", 2)).toBeUndefined()
+    expect(readAcceptedLLMCache(storage, key)).toBeUndefined()
+  }
+  const independent = session("fresh"), other = "d".repeat(64)
+  independent.cache.write(other, { from: "independent" })
+  storage.transaction(() => {
+    storage.putNodeData("web-rendering", "p1", { sections: [], accepted: true })
+    writeStoryboardGenerationAcceptance(storage, evidence(2), [...first, ...independent.snapshot()], null)
+  })
+  storage.close(); storage = createBookStorage("book", root)
+  expect(session("ordinary").cache.read(key)).toEqual({ from: "a" })
+  expect(session("ordinary").cache.read(other)).toEqual({ from: "independent" })
+})
+
+it("malformed evidence and entry refuse independently before writing valid-key candidates", () => {
+  const attempt = session("fresh"); attempt.cache.write(key, { valid: true })
+  const writes = attempt.snapshot()
+  for (const [receipt, candidates] of [
+    [{ ...evidence(1), version: 2 }, writes],
+    [evidence(1), [{ ...writes[0], entry: { ...writes[0].entry, version: 2 } }]],
+  ] as const) {
+    expect(() => writeStoryboardGenerationAcceptance(storage, receipt as StoryboardGenerationEvidence,
+      candidates as Parameters<typeof writeStoryboardGenerationAcceptance>[2], null)).toThrow()
+    expect(readStoryboardGenerationEvidence(storage, "p1", 1)).toBeUndefined()
+    expect(readAcceptedLLMCache(storage, key)).toBeUndefined()
+  }
+  writeStoryboardGenerationAcceptance(storage, evidence(1), writes, null)
+  expect(session("ordinary").cache.read(key)).toEqual({ valid: true })
 })
