@@ -61,7 +61,7 @@ vi.mock("@adt/pipeline", async original => ({
 }))
 let root: string, promptsDir: string, configPath: string, webAssetsDir: string
 let context: ReviewApplicationContext, server: Server, baseUrl: string
-let calls: string[], targets: string[], onRequest: (kind: string) => Promise<void>
+let calls: string[], targets: string[], renderClass: string, onRequest: (kind: string) => Promise<void>
 const content = '<section data-section-id="p1_sec001" data-section-type="text"><p data-id="p1_t1">Text</p></section>'
 const read = <T>(fn: (storage: Storage) => T) => {
   const storage = createBookStorage("book", root)
@@ -95,7 +95,7 @@ beforeEach(async () => {
     storage.putNodeData("image-filtering", "p1", { images: [] })
   })
   writeSectioningLifecycle(path.join(root, "book"), "page", true)
-  calls = []; targets = []; device.calls = 0; onRequest = async () => {}
+  calls = []; targets = []; renderClass = ""; device.calls = 0; onRequest = async () => {}
   lifecycle.active.clear(); lifecycle.events = []; lifecycle.afterResult = undefined; lifecycle.revoke = undefined
   server = createServer(async (request, response) => {
     const chunks: Buffer[] = []
@@ -107,7 +107,7 @@ beforeEach(async () => {
     const text = body.messages.map(message => typeof message.content === "string" ? message.content : JSON.stringify(message.content)).join("\n")
     const target = /target=\[([^|]*)\|([^\]]*)\]/.exec(text)
     if (kind === "render" && target) targets.push(target[1])
-    const rendered = target ? `<section data-section-id="${target[1]}" data-section-type="text">${target[2].split(";").filter(Boolean).map(leaf => {
+    const rendered = target ? `<section data-section-id="${target[1]}" data-section-type="text" class="${renderClass}">${target[2].split(";").filter(Boolean).map(leaf => {
       const [id, value] = leaf.split("~"); return `<p data-id="${id}">${value}</p>`
     }).join("")}</section>` : content
     const result = kind === "review" ? { approved: true, reasoning: "approved", content: "" } : { reasoning: "rendered", content: rendered }
@@ -323,5 +323,28 @@ it("AC-23/24: an authoritative invalidation masks the raw hit and its replacemen
   const accepted = read(storage => storage.getLatestNodeData("accepted-llm-cache", key)!.data)
   expect(accepted).toMatchObject({ state: "accepted", value: { reasoning: "rendered" } })
   expect(accepted).toHaveProperty("operationId", StoryboardGenerationEvidence.parse(evidence()).operationId)
+  expect(lifecycle.events.every(event => event.active === 0)).toBe(true)
+})
+
+it("AC-22f: a competing accepted-cache value rolls back actual stage output and generation evidence", async () => {
+  await run()
+  const first = output(), acceptedBefore = evidence(), cacheDir = path.join(root, "book", ".cache")
+  const file = fs.readdirSync(cacheDir).find(name => /^[a-f0-9]{64}\.json$/.test(name) &&
+    JSON.parse(fs.readFileSync(path.join(cacheDir, name), "utf8")).reasoning === "rendered")!
+  expect(file).toBeTypeOf("string")
+  const key = file.slice(0, -5), competing = { version: 1, operationId: randomUUID(), state: "accepted",
+    value: { reasoning: "competing", content: "Other accepted result" } }
+  read(storage => { storage.putNodeData("accepted-llm-cache", key, { version: 1, operationId: randomUUID(), state: "superseded" }) })
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("max_retries: 0", "max_retries: 1"))
+  renderClass = "new-output"
+  onRequest = async kind => {
+    if (kind === "render") read(storage => { storage.putNodeData("accepted-llm-cache", key, competing) })
+  }
+  await expect(run()).rejects.toThrow()
+  expect(calls).toEqual(["render", "review", "render", "review"])
+  expect(output()).toEqual(first)
+  expect(evidence()).toEqual(acceptedBefore)
+  expect(read(storage => storage.getLatestNodeData("accepted-llm-cache", key)!.data)).toEqual(competing)
+  expect(read(storage => storage.getAllNodeVersions("web-rendering", "p1"))).toHaveLength(1)
   expect(lifecycle.events.every(event => event.active === 0)).toBe(true)
 })
