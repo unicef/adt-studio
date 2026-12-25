@@ -14146,6 +14146,9 @@ msgstr "The foreword or introduction."
 msgid "The front cover of the book."
 msgstr "The front cover of the book."
 
+msgid "The GLOBAL prompt {promptName} could not be verified for this run. Run again to use its current version."
+msgstr "The GLOBAL prompt {promptName} could not be verified for this run. Run again to use its current version."
+
 msgid "The glossary scans the typed sections that Storyboard places into pages. Finish Storyboard before running this stage."
 msgstr "The glossary scans the typed sections that Storyboard places into pages. Finish Storyboard before running this stage."
 

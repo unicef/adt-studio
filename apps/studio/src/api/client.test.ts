@@ -198,3 +198,28 @@ it("replaces an HTML error page with the status message and keeps the status", a
     expect(error.message).not.toContain("<html")
   } finally { vi.unstubAllGlobals() }
 })
+
+it("forwards safe input-change details through the existing HTTP error mapper", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: "STORYBOARD_INPUT_CHANGED", error: "private diagnostic", details: { kind: "global-prompt-ambiguous", promptName: "render_page" } }), { status: 409 })))
+  try {
+    await expect(api.getStepStatus("book")).rejects.toThrow("GLOBAL prompt render_page")
+  } finally { vi.unstubAllGlobals() }
+})
+
+it.each(["exportAdt", "exportScorm"] as const)("maps safe diagnostic details on desktop %s errors", async method => {
+  const previous = Object.getOwnPropertyDescriptor(window, "api")
+  vi.resetModules()
+  const utils = await import("@/lib/utils")
+  vi.mocked(utils.isElectron).mockReturnValue(true)
+  Object.defineProperty(window, "api", { configurable: true, value: { apiPort: 3001 } })
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: "STORYBOARD_INPUT_CHANGED", error: "private diagnostic", details: { kind: "global-prompt-ambiguous", promptName: "render_page" } }), { status: 409 })))
+  try {
+    const { api: desktopApi } = await import("./client")
+    await expect(desktopApi[method]("book")).rejects.toThrow("GLOBAL prompt render_page")
+  } finally {
+    if (previous) Object.defineProperty(window, "api", previous)
+    else Reflect.deleteProperty(window, "api")
+    vi.mocked(utils.isElectron).mockReturnValue(false)
+    vi.unstubAllGlobals(); vi.resetModules()
+  }
+})
