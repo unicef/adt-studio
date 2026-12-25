@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
+import { createServer } from "node:http"
 import { Hono } from "hono"
+import { z } from "zod"
+import { createAcceptedCacheSession, createLLMModel } from "@adt/llm"
 import { createBookStorage } from "@adt/storage"
 import { openBookDb } from "@adt/storage"
 import type { AccessibilityAssessmentOutput } from "@adt/types"
@@ -358,6 +361,63 @@ describe("Debug routes", () => {
             row.data.skippedReason === "no-speakable-text"
         )
       ).toBe(true)
+    })
+
+    // SPEC-0001 AC-28: rows come from the real client and real SQLite log writer.
+    // Only the provider is a local OpenAI-compatible listener.
+    it("excludes an actual cancelled-before-retry event from calls, latency and errors while real failed attempts stay counted", async () => {
+      const eventLabel = "backoff-cancelled"
+      const storage = createBookStorage(eventLabel, tmpDir)
+      const controller = new AbortController()
+      let requests = 0
+      const listener = createServer(async (request, response) => {
+        for await (const chunk of request) void chunk
+        requests++
+        if (requests === 1) {
+          // A schema-valid response the caller's validator rejects: real usage/cost.
+          response.writeHead(200, { "Content-Type": "application/json" })
+          response.end(JSON.stringify({ id: "fixture", object: "chat.completion", created: 0, model: "fixture",
+            choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify({ ok: false }) } }],
+            usage: { prompt_tokens: 5, completion_tokens: 8, total_tokens: 13 } }))
+          return
+        }
+        // Transient provider failure; the run is cancelled during its backoff.
+        setTimeout(() => controller.abort(new Error("stop during backoff")), 20)
+        response.writeHead(503, { "Content-Type": "application/json" })
+        response.end(JSON.stringify({ error: { message: "temporarily unavailable", type: "server_error" } }))
+      })
+      await new Promise<void>(resolve => listener.listen(0, "127.0.0.1", resolve))
+      try {
+        const address = listener.address()
+        if (!address || typeof address === "string") throw new Error("Missing listener")
+        const session = createAcceptedCacheSession({ policy: "ordinary", cacheDir: path.join(tmpDir, eventLabel, ".cache"), accepted: { read: () => undefined } })
+        const model = createLLMModel({ modelId: "custom:fixture", providerCredentials: { custom: { baseUrl: `http://127.0.0.1:${address.port}/v1` } },
+          cacheAccess: session.cache, logLevel: "silent", onLog: entry => storage.appendLlmLog(entry) })
+        await expect(model.generateObject({ schema: z.object({ ok: z.boolean() }), messages: [{ role: "user", content: "fixture" }],
+          signal: controller.signal, maxRetries: 2, validate: (value: unknown) => (value as { ok: boolean }).ok ? { valid: true, errors: [] } : { valid: false, errors: ["not ok"] },
+          log: { taskType: "web-rendering", pageId: "p1", promptName: "fixture" } })).rejects.toThrow("stop during backoff")
+      } finally {
+        storage.close()
+        listener.closeAllConnections()
+        await new Promise<void>(resolve => listener.close(() => resolve()))
+      }
+      expect(requests).toBe(2)
+
+      const logs = await (await app.request(`/api/books/${eventLabel}/debug/llm-logs`)).json()
+      const stored = (logs.logs as Array<{ data: Record<string, unknown> }>).map(row => row.data).reverse()
+      expect(stored).toHaveLength(3)
+      expect(stored[0]).toMatchObject({ success: false, validationErrors: ["not ok"], usage: { inputTokens: 5, outputTokens: 8 } })
+      expect(stored[1]).toMatchObject({ success: false, errorCount: 1 })
+      expect(stored[1]).not.toHaveProperty("skippedReason")
+      expect(stored[2]).toMatchObject({ success: false, cancelled: true, skippedReason: "cancelled-before-retry", errorCount: 0,
+        usage: { inputTokens: 0, outputTokens: 0 }, params: { event: "retry-backoff-cancelled", providerCall: false, publication: "cancelled" } })
+
+      const body = await (await app.request(`/api/books/${eventLabel}/debug/stats`)).json()
+      const step = body.steps.find((s: { step: string }) => s.step === "web-rendering")
+      const providerDurations = stored.slice(0, 2).map(row => row.durationMs as number)
+      expect(step).toMatchObject({ calls: 2, cacheHits: 0, cacheMisses: 2, errorCount: 2, skipped: 1, inputTokens: 5, outputTokens: 8,
+        avgDurationMs: Math.round((providerDurations[0] + providerDurations[1]) / 2) })
+      expect(body.totals).toMatchObject({ calls: 2, errorCount: 2, skipped: 1, inputTokens: 5, outputTokens: 8 })
     })
 
     it("returns null pipeline run timing", async () => {

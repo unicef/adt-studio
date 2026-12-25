@@ -15,7 +15,8 @@ import { selectSectioningPages, assertSectioningIdentityHistory } from "./author
 import { createSectionIdFactory, retireSectionIds } from "./section-ids.js"
 import { reconcileSpeechInputs } from "./speech-inputs.js"
 import { completeSectioning } from "./sectioning-lifecycle.js"
-import { prepareAndAdmitStoryboardOperation } from "./storyboard-operation.js"
+import { prepareAndAdmitStoryboardGeneration } from "./storyboard-generation-policy.js"
+import { renderOrdinaryStoryboardPage } from "./storyboard-reuse.js"
 import type { StoryboardInputSources } from "./storyboard-captured-inputs.js"
 import { preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation } from "./storyboard-context-preparation.js"
 import { activeSectioningPages } from "./sectioning-window.js"
@@ -701,9 +702,12 @@ async function runAdmittedFullPipeline(
 
     executors.set("web-rendering", async (p) => {
       options.signal?.throwIfAborted()
-      const operation = await prepareAndAdmitStoryboardOperation({
+      // The reuse policy composes each recipe with the CLI's own model policy:
+      // the default provider registry, environment credentials (none passed)
+      // and this run's cache directory. It grants no consent or authority.
+      const operation = await prepareAndAdmitStoryboardGeneration({
         storage, label, booksDir: booksRoot, configPath, inputSources: cliStoryboardInputSources(promptsDir, templatesDir),
-        mode: "cli", signal: options.signal, enablePromptPhases: true,
+        mode: "cli", signal: options.signal, enablePromptPhases: true, cacheDir,
         prepareFonts: signal => ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksRoot), { signal }),
       })
       let executionFailed = false
@@ -722,10 +726,11 @@ async function runAdmittedFullPipeline(
         }
         if (isFixedLayoutBook(admittedConfig)) {
           const targets = publication.work.map(page => page.pageId)
-          await processFixedLayoutPages(operation.fixedStorage(renderingStorage), `/api/books/${label}/images`, targets, {
+          await processFixedLayoutPages(operation.generation.fixedStorage(renderingStorage), `/api/books/${label}/images`, targets, {
             signal: options.signal,
             beforePage: (id) => {
-              try { operation.prepareFixedPage(id); return true }
+              // Captures the page's fixed recipe for acceptance at publication.
+              try { operation.generation.prepare(id); return true }
               catch (error) {
                 if (!(error instanceof SectioningSafetyError) || error.code !== "STORYBOARD_PAGE_INPUT_MISSING") throw error
                 markUnavailable(id)
@@ -742,26 +747,35 @@ async function runAdmittedFullPipeline(
           return
         }
 
-        const { promptEngine, templateEngine, resolveRenderConfig } = operation.dependencies
-        const makeRenderModel = (modelId: string, engine = promptEngine, assertActive?: () => void) =>
-          createLLMModel({ modelId, cacheDir, promptEngine: engine, assertActive, rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal })
-        const renderModels = new Map<string, LLMModel>()
-        const resolveRenderModel = (modelId: string): LLMModel => {
-          let model = renderModels.get(modelId)
-          if (!model) {
-            // Keep the CLI's ordinary LLM cache and shared rate limiter. Only
-            // the operation's held engine replaces the live source reader.
-            model = createLLMModel({ modelId, cacheDir, promptEngine, rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal })
-            renderModels.set(modelId, model)
-          }
-          return model
-        }
+        const { promptEngine, templateEngine } = operation.generation.dependencies
         const pages = renderingStorage.getPages()
         await processItems(pages, options.concurrency ?? admittedConfig.concurrency ?? 32, async (page) => {
           options.signal?.throwIfAborted()
+          type Prepared = ReturnType<typeof operation.generation.prepare>
+          let generated: Prepared & { captured: Extract<Prepared["captured"], { kind: "reflowable" }> }
           let phaseAttempt: ReturnType<typeof operation.beginPageAttempt>
-          try { phaseAttempt = operation.beginPageAttempt(page.pageId, makeRenderModel, options.signal) }
-          catch (error) {
+          let pageModel: (modelId: string, engine?: typeof promptEngine, assertActive?: () => void) => LLMModel
+          try {
+            // The facade prepares the common held input and this page's recipe
+            // capture together; publication accepts only a prepared page.
+            const candidate = operation.generation.prepare(page.pageId)
+            if (candidate.captured.kind !== "reflowable") throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Rendering layout changed.")
+            generated = { ...candidate, captured: candidate.captured }
+            const session = candidate.session
+            const fallbackModels = new Map<string, LLMModel>()
+            // The CLI's ordinary cache directory, rate limiter, credentials and
+            // log forwarding, read and written through this page's accepted-cache
+            // session. Phase models keep their own authority; only fallback
+            // models are memoized, and only within this page's session.
+            pageModel = (modelId, engine = promptEngine, assertActive) => {
+              if (!assertActive && fallbackModels.has(modelId)) return fallbackModels.get(modelId)!
+              const model = createLLMModel({ modelId, cacheDir, promptEngine: engine, assertActive, cacheAccess: session.cache,
+                rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal })
+              if (!assertActive) fallbackModels.set(modelId, model)
+              return model
+            }
+            phaseAttempt = operation.beginPageAttempt(page.pageId, pageModel, options.signal)
+          } catch (error) {
             options.signal?.throwIfAborted()
             if (!(error instanceof SectioningSafetyError) || error.code !== "STORYBOARD_PAGE_INPUT_MISSING") throw error
             const prepared = preparedStoryboardPageFailure(publication.admission, page.pageId)
@@ -771,12 +785,27 @@ async function runAdmittedFullPipeline(
             return
           }
           try {
-            const result = await renderPage(phaseAttempt.input, resolveRenderConfig, resolveRenderModel, templateEngine, undefined,
-              { signal: options.signal, phaseModel: phaseAttempt.phaseModel })
+            const { captured } = generated
+            const renderOptions = { signal: options.signal, phaseModel: phaseAttempt.phaseModel }
+            // Only an admitted effectively generated page may reuse accepted
+            // owners. The CLI carries no consent or instructions; the CLI's
+            // existing absent visual review and empty guide remain unchanged.
+            const mayReuse = !publication.layoutSwitch && publication.admission.snapshot.pages
+              .find(item => item.pageId === page.pageId)?.classification === "ai"
+            const result: Awaited<ReturnType<typeof renderOrdinaryStoryboardPage>> = mayReuse
+              ? await renderOrdinaryStoryboardPage({ recipe: captured.recipe, rendering: generated.rendering,
+                renderingVersion: generated.renderingVersion, evidence: generated.evidence,
+                uncertifiedSectionIds: generated.uncertifiedSectionIds }, phaseAttempt.input, captured.resolveConfig,
+                pageModel, templateEngine, undefined, renderOptions)
+              : { rendering: await renderPage(phaseAttempt.input, captured.resolveConfig, pageModel, templateEngine, undefined, renderOptions),
+                reused: false, retainedSectionIds: [] }
             phaseAttempt.complete()
             options.signal?.throwIfAborted()
-            renderingStorage.putNodeData("web-rendering", page.pageId, result)
-            publication.publishPage(page.pageId)
+            renderingStorage.putNodeData("web-rendering", page.pageId, result.rendering)
+            // Only owners rendered by this attempt are refreshed; a retained
+            // accepted owner is never relabeled as newly generated.
+            publication.publishPage(page.pageId, result.rendering.sections.flatMap(section =>
+              section.sectionId && !result.retainedSectionIds.includes(section.sectionId) ? [section.sectionId] : []))
             p.emit({ type: "step-progress", step: "web-rendering", message: page.pageId,
               page: pages.indexOf(page) + 1, totalPages: pages.length })
           } finally { phaseAttempt.revoke() }
