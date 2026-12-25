@@ -226,23 +226,83 @@ it.each(["exportAdt", "exportScorm"] as const)("maps safe diagnostic details on 
 
 describe("prospective Storyboard Settings transport", () => {
   afterEach(() => vi.unstubAllGlobals())
+  // Explicit observation may first read the provider manifests (cached per
+  // session); the book requests and their payloads are what these pin.
+  const bookCalls = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls.filter(([url]) => !String(url).endsWith("/providers"))
+  const answering = (body: unknown) => vi.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => String(url).endsWith("/providers") ? { providers: [], defaults: {} } : body }))
   it("uses the exact aggregate draft/config and separate confirmation receipts on POST and PUT", async () => {
-    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ config: {}, activeConfig: { merged: {}, hasBookOverride: true } }) })
+    const fetch = answering({ config: {}, activeConfig: { merged: {}, hasBookOverride: true } })
     vi.stubGlobal("fetch", fetch)
     const draft = { config: { styleguide: "new" }, prompts: [{ name: "web_generation_html", modelId: null, content: "new" }], templates: [] }
     const confirmation = { kind: "stage" as const, beforeInputReceipt: "1".repeat(64), configurationReceipt: "2".repeat(64), draftReceipt: "3".repeat(64), prospectiveEffectiveInputsDigest: "4".repeat(64), pages: [] }
     await api.previewStoryboardSettingsDraft("book", draft, confirmation)
-    expect(fetch.mock.calls[0][0]).toBe("/api/books/book/storyboard-protection")
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ config: draft.config, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation })
+    expect(bookCalls(fetch)[0][0]).toBe("/api/books/book/storyboard-protection")
+    expect(JSON.parse(bookCalls(fetch)[0][1].body)).toEqual({ config: draft.config, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation })
     await api.updateBookConfigWithReceipt("book", draft.config, draft, confirmation)
-    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ config: draft.config, includeEffectiveConfig: true, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation })
+    expect(JSON.parse(bookCalls(fetch)[1][1].body)).toEqual({ config: draft.config, includeEffectiveConfig: true, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation })
   })
   it("keeps ordinary Save and current-stage preparation payloads unchanged", async () => {
-    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+    const fetch = answering({})
     vi.stubGlobal("fetch", fetch)
     await api.updateBookConfigWithReceipt("book", { styleguide: "saved" })
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ config: { styleguide: "saved" }, includeEffectiveConfig: true })
+    expect(JSON.parse(bookCalls(fetch)[0][1].body)).toEqual({ config: { styleguide: "saved" }, includeEffectiveConfig: true })
     await api.prepareStoryboardContext("book", { kind: "stage" })
-    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ intent: { kind: "stage" } })
+    expect(JSON.parse(bookCalls(fetch)[1][1].body)).toEqual({ intent: { kind: "stage" } })
+  })
+})
+
+describe("Storyboard observation provider identity (R6)", () => {
+  const customManifest = {
+    manifest: {
+      id: "custom", displayName: "Custom", modalities: ["structured-text"], defaultModels: {},
+      capabilities: { "structured-text": { strategies: ["json-mode"], recursiveSchemas: true, imageInput: false, temperature: true } },
+      credentialFields: [
+        { key: "baseUrl", kind: "url", label: { en: "u", "pt-BR": "u", es: "u", fr: "u", sq: "u", uk: "u" }, required: true, header: "X-Custom-Base-URL", legacyHeaders: [], storageKey: "adt-studio-custom-base-url", legacyStorageKeys: [] },
+        { key: "apiKey", kind: "secret", label: { en: "k", "pt-BR": "k", es: "k", fr: "k", sq: "k", uk: "k" }, required: false, header: "X-Custom-API-Key", legacyHeaders: [], storageKey: "adt-studio-custom-api-key", legacyStorageKeys: [] },
+      ],
+    },
+    configuredOnServer: false,
+    fieldStatus: [{ key: "baseUrl", configuredOnServer: false }, { key: "apiKey", configuredOnServer: false }],
+  }
+  const draft = { config: { styleguide: "new" }, prompts: [], templates: [] }
+  let fetch: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    vi.resetModules()
+    window.localStorage.setItem("adt-studio-custom-base-url", "https://endpoint-a.example.test/v1")
+    window.localStorage.setItem("adt-studio-custom-api-key", "sk-synthetic-r6")
+    fetch = vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify(String(url).endsWith("/providers") ? { providers: [customManifest], defaults: {} } : {}), { status: 200 }))
+    vi.stubGlobal("fetch", fetch)
+  })
+  afterEach(() => { window.localStorage.clear(); vi.unstubAllGlobals(); vi.resetModules() })
+  const credentialHeaders = (init?: RequestInit) => { const h = new Headers(init?.headers); return [h.get("X-Custom-Base-URL"), h.get("X-Custom-API-Key")] }
+
+  it("plain polling and ordinary saves never discover or send credentials, even with a cold manifest cache", async () => {
+    const { api: cold } = await import("./client")
+    await cold.getStepStatus("book")
+    await cold.updateBookConfigWithReceipt("book", { styleguide: "saved" })
+    await cold.updateBookConfig("book", { styleguide: "saved" })
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/books/book/step-status", "/api/books/book/config", "/api/books/book/config"])
+    for (const [, init] of fetch.mock.calls) expect(credentialHeaders(init)).toEqual([null, null])
+  })
+
+  it("explicit observation and aggregate Settings Save send the browser's own manifest-keyed identity with unchanged payloads", async () => {
+    const { api: client } = await import("./client")
+    const signal = new AbortController().signal
+    await client.getStepStatus("book", signal, true)
+    await client.prepareStoryboardContext("book", { kind: "stage" }, signal)
+    await client.previewStoryboardSettingsDraft("book", draft, undefined, signal)
+    await client.updateBookConfigWithReceipt("book", draft.config, draft)
+    const calls = fetch.mock.calls.filter(([url]) => !String(url).endsWith("/providers"))
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/providers"))).toHaveLength(1)
+    expect(calls.map(([url, init]) => [url, init.method ?? "GET", init.body ? JSON.parse(init.body) : undefined, init.signal])).toEqual([
+      ["/api/books/book/step-status?storyboardProtection=true", "GET", undefined, signal],
+      ["/api/books/book/storyboard-protection", "POST", { intent: { kind: "stage" } }, signal],
+      ["/api/books/book/storyboard-protection", "POST", { config: draft.config, storyboardSettingsDraft: draft }, signal],
+      ["/api/books/book/config", "PUT", { config: draft.config, includeEffectiveConfig: true, storyboardSettingsDraft: draft }, undefined],
+    ])
+    for (const [url, init] of calls) {
+      expect(credentialHeaders(init)).toEqual(["https://endpoint-a.example.test/v1", "sk-synthetic-r6"])
+      expect(String(url) + (init.body ?? "")).not.toContain("sk-synthetic-r6")
+    }
   })
 })
