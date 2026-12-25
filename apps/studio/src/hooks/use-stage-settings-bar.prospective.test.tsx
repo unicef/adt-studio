@@ -124,7 +124,7 @@ it("a successor draft during final preparation prevents all writes", async () =>
 })
 it("review-required opens the existing fresh dialog unticked; cancel keeps the completed Save and queues nothing", async () => {
   state.save.mockResolvedValue({ config: {}, activeConfig: { merged: {}, hasBookOverride: true }, storyboardContextTransition: { status: "review-required" } })
-  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ storyboardProtection: preview().protection }) })
+  const fetch = vi.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => url.endsWith("/providers") ? { providers: [], defaults: {} } : { storyboardProtection: preview().protection } }))
   vi.stubGlobal("fetch", fetch)
   try {
     mount(); await choose()
@@ -179,7 +179,7 @@ it.each(["conflict", "preparation-failed"] as const)("ordinary explicit %s after
 it("ordinary explicit review-required asks a new unticked choice without recursively saving", async () => {
   state.preview.mockResolvedValue(preview(false))
   state.save.mockResolvedValue({ config: {}, activeConfig: { merged: {}, hasBookOverride: true }, storyboardContextTransition: { status: "review-required" } })
-  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ storyboardProtection: preview().protection }) })
+  const fetch = vi.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => url.endsWith("/providers") ? { providers: [], defaults: {} } : { storyboardProtection: preview().protection } }))
   vi.stubGlobal("fetch", fetch)
   try {
     mount()
@@ -188,7 +188,7 @@ it("ordinary explicit review-required asks a new unticked choice without recursi
     expect(state.queue).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
     await waitFor(() => expect(state.acknowledge).toHaveBeenCalledTimes(1))
-    expect(state.save).toHaveBeenCalledTimes(1); expect(fetch).toHaveBeenCalledTimes(1)
+    expect(state.save).toHaveBeenCalledTimes(1); expect(fetch.mock.calls.filter(([url]) => String(url).includes("/step-status"))).toHaveLength(1)
     expect(state.queue).not.toHaveBeenCalled()
   } finally { vi.unstubAllGlobals() }
 })

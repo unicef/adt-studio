@@ -2094,9 +2094,12 @@ export const api = {
       body: JSON.stringify({ config }),
     }),
 
-  updateBookConfigWithReceipt: (label: string, config: Record<string, unknown>, storyboardSettingsDraft?: import("@adt/types").StoryboardSettingsDraft, storyboardSettingsConfirmation?: import("@adt/types").StoryboardSettingsConfirmation) =>
+  // An aggregate Storyboard draft is planned by the server with the provider
+  // identity the browser configured; an ordinary receipt Save sends none.
+  updateBookConfigWithReceipt: async (label: string, config: Record<string, unknown>, storyboardSettingsDraft?: import("@adt/types").StoryboardSettingsDraft, storyboardSettingsConfirmation?: import("@adt/types").StoryboardSettingsConfirmation) =>
     request<import("@adt/types").BookConfigSaveReceipt>(`/books/${label}/config`, {
       method: "PUT",
+      ...(storyboardSettingsDraft ? { headers: await buildApiHeaders("") } : {}),
       body: JSON.stringify({ config, includeEffectiveConfig: true, storyboardSettingsDraft, storyboardSettingsConfirmation }),
     }),
 
@@ -2331,10 +2334,14 @@ export const api = {
       { method: "POST" },
     ),
 
-  previewStoryboardSettingsDraft: (label: string, draft: import("@adt/types").StoryboardSettingsDraft, confirmation?: import("@adt/types").StoryboardSettingsConfirmation, signal?: AbortSignal) => request<import("@adt/types").StoryboardSettingsPreview>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ config: draft.config, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation }), signal }),
-  prepareStoryboardContext: (label: string, intent: import("@adt/types").StoryboardContextPreparationIntent, signal?: AbortSignal) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ intent }), signal }),
+  // Explicit Storyboard observation: freshness depends on the configured
+  // provider identity, so these carry the browser's own credential headers.
+  previewStoryboardSettingsDraft: async (label: string, draft: import("@adt/types").StoryboardSettingsDraft, confirmation?: import("@adt/types").StoryboardSettingsConfirmation, signal?: AbortSignal) => request<import("@adt/types").StoryboardSettingsPreview>(`/books/${label}/storyboard-protection`, { method: "POST", headers: await buildApiHeaders(""), body: JSON.stringify({ config: draft.config, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation }), signal }),
+  prepareStoryboardContext: async (label: string, intent: import("@adt/types").StoryboardContextPreparationIntent, signal?: AbortSignal) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", headers: await buildApiHeaders(""), body: JSON.stringify({ intent }), signal }),
 
-  getStepStatus: (label: string, signal?: AbortSignal, storyboardProtection = false) =>
+  // Plain polling never discovers or sends credentials; only the explicit
+  // storyboardProtection observation does.
+  getStepStatus: async (label: string, signal?: AbortSignal, storyboardProtection = false) =>
     request<{
       storyboardProtection?: import("@adt/types").StoryboardProtectionSnapshot
       sourceUpdateStages: string[]
@@ -2354,7 +2361,7 @@ export const api = {
       extractRerun?: import("@adt/types").ExtractRerunStatus
       /** What a replace would discard; null unless `replace` is offered. */
       extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
-    }>(`/books/${label}/step-status${storyboardProtection ? "?storyboardProtection=true" : ""}`, { signal }),
+    }>(`/books/${label}/step-status${storyboardProtection ? "?storyboardProtection=true" : ""}`, { signal, ...(storyboardProtection ? { headers: await buildApiHeaders("") } : {}) }),
 
   getTTS: (label: string) =>
     request<TTSResponse>(`/books/${label}/tts`),
