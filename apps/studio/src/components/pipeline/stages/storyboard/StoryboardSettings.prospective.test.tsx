@@ -4,11 +4,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { StoryboardSettingsPreview, type StoryboardSettingsDraft } from "@adt/types"
-const state = vi.hoisted(() => ({ put: vi.fn(), preview: vi.fn(), queue: vi.fn(), blocked: false, proceed: vi.fn(), reset: vi.fn(), save: null as null | (() => Promise<void>), run: null as null | (() => Promise<void>), active: { merged: { default_render_strategy: "llm", render_strategies: { llm: { render_type: "llm", config: { prompt: "web_generation_html", template: "two_column", model: "openai:gpt-4.1-mini" } }, fixed: { render_type: "fixed_layout" } } }, hasBookOverride: false }, config: {} }))
+const state = vi.hoisted(() => ({ put: vi.fn(), preview: vi.fn(), queue: vi.fn(), provider: true, watchPrompt: false, promptRead: vi.fn(), blocked: false, proceed: vi.fn(), reset: vi.fn(), save: null as null | (() => Promise<void>), run: null as null | (() => Promise<void>), active: { merged: { default_render_strategy: "llm", render_strategies: { llm: { render_type: "llm", config: { prompt: "web_generation_html", template: "two_column", model: "openai:gpt-4.1-mini" } }, fixed: { render_type: "fixed_layout" } } }, hasBookOverride: false }, config: {} }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>, useLingui: () => ({ t: (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a,b,i)=>a+b+(v[i]??""),"") }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s[0] }) }))
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn(), useBlocker: () => ({ status: state.blocked ? "blocked" : "idle", proceed: state.proceed, reset: state.reset }) }))
-vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "" }), useBookStructuredTextAvailability: () => true }))
+vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "" }), useBookStructuredTextAvailability: () => state.provider }))
 vi.mock("@/hooks/use-settings-dirty-tabs", () => ({ useRegisterDirtyTabs: () => {}, useHasAnyDirtyTab: () => false, useDirtyTabEntries: () => [], useEphemeralDirtyTabs: () => new Set(), useDirtyTabTracker: () => {
   const [markedTabs, setMarkedTabs] = React.useState<string[]>([])
   return { markedTabs, markTab: (tab: string) => setMarkedTabs(previous => previous.includes(tab) ? previous : [...previous, tab]), resetMarkedTabs: () => setMarkedTabs([]) }
@@ -42,10 +42,14 @@ const hash = (n:number) => n.toString(16).repeat(64)
 const page = { pageId:"p1",pageNumber:1,exists:true,classification:"unknown",renderingVersion:1,sourceVersion:1,treeVersion:0,activityVersion:0,sectionIds:["s1"],receipt:hash(1),contentReceipt:hash(2) }
 const preview = StoryboardSettingsPreview.parse({ protection: { targetLayout:"reflowable",layoutSwitch:false,inputReceipt:hash(3),configurationReceipt:hash(4),pages:[page],workCount:0 },beforeInputReceipt:hash(5),draftReceipt:hash(6),prospectiveEffectiveInputsDigest:hash(7),plan:{work:[],manual:[],unknown:[page],workCount:0,replacementWork:{manual:[],unknown:[{pageId:"p1"}]}} })
 let client: QueryClient
-beforeEach(()=> { vi.clearAllMocks(); state.blocked = false; state.active.merged.default_render_strategy = "llm"; client = new QueryClient({defaultOptions:{queries:{retry:false}}}); state.put.mockResolvedValue({config:{},activeConfig:state.active}); state.preview.mockResolvedValue(preview) })
+beforeEach(()=> { vi.clearAllMocks(); state.provider = true; state.watchPrompt = false; state.promptRead.mockResolvedValue({ content: "saved" }); state.config = {}; delete (state.active.merged as Record<string, unknown>).default_model; state.blocked = false; state.active.merged.default_render_strategy = "llm"; client = new QueryClient({defaultOptions:{queries:{retry:false}}}); state.put.mockResolvedValue({config:{},activeConfig:state.active}); state.preview.mockResolvedValue(preview) })
 afterEach(()=>{cleanup();client.clear()})
+function WatchedPromptProjection() {
+  useQuery({ queryKey: ["prompts", "web_generation_html", "book", "openai:gpt-4.1-mini"], queryFn: () => state.promptRead() })
+  return null
+}
 async function mount(tab="rendering-prompt") {
-  const tree = (book:string, selectedTab = tab) => <QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSettings bookLabel={book} tab={selectedTab}/><UnsavedChangesGuard /></FloatingSaveProvider></QueryClientProvider>
+  const tree = (book:string, selectedTab = tab) => <QueryClientProvider client={client}><FloatingSaveProvider>{state.watchPrompt && <WatchedPromptProjection />}<StoryboardSettings bookLabel={book} tab={selectedTab}/><UnsavedChangesGuard /></FloatingSaveProvider></QueryClientProvider>
   const view=render(tree("book"))
   await waitFor(()=>expect(client.getQueryData(["debug","config","book"])).toBeDefined())
   return { show:(book:string, selectedTab = tab)=>view.rerender(tree(book, selectedTab)), block: () => { state.blocked = true; view.rerender(tree("book")) } }
@@ -289,4 +293,56 @@ it("draft ABA cannot reuse a previously prepared leave action while the new obse
   expect(within(leave).queryByRole("button", { name: "Save & leave" })).toBeNull()
   expect(state.preview.mock.calls[1][3].aborted).toBe(true)
   expect(state.put).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled()
+})
+it("a partial book strategy map keeps the inherited fixed strategy for an unrelated pending-layout Save", async () => {
+  state.active.merged.default_render_strategy = "fixed"
+  state.provider = false
+  state.config = { render_strategies: { llm: { config: { max_retries: 2 } } } }
+  const pending = structuredClone(preview)
+  pending.protection.targetLayout = "fixed"; pending.protection.layoutSwitch = true
+  state.preview.mockResolvedValue(pending)
+  await mount("visual-review-prompt")
+  fireEvent.click(screen.getByRole("radio", { name: /Flexible/ }))
+  await act(async () => {})
+  await waitFor(() => expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false))
+  expect((screen.getByRole("button", { name: "Save & Re-run" }) as HTMLButtonElement).disabled).toBe(false)
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
+  await waitFor(() => expect(state.put).toHaveBeenCalledTimes(1))
+  expect(state.put.mock.calls[0][3]).toBeUndefined(); expect(state.queue).not.toHaveBeenCalled()
+})
+it("normalizing acknowledged saved model spelling does not supersede unchanged user intent", async () => {
+  state.config = { default_model: "OpenAI:gpt-4.1-mini" }
+  state.watchPrompt = true
+  let finishPromptRead!: (value: unknown) => void
+  state.promptRead.mockResolvedValueOnce({ content: "saved" }).mockImplementation(() => new Promise(resolve => { finishPromptRead = resolve }))
+  const ready = { action: "stage", inputReceipt: hash(8), pages: [page], sectionIds: [] }
+  state.put.mockImplementation(async () => {
+    state.config = { default_model: "openai:gpt-4.1-mini" }
+    Object.assign(state.active.merged, { default_model: "openai:gpt-4.1-mini" })
+    return { config: state.config, activeConfig: state.active, storyboardContextTransition: { status: "ready", consent: ready } }
+  })
+  await mount(); await edit("unchanged intent"); await selectedRun()
+  await waitFor(() => expect(state.promptRead).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect((client.getQueryData(["book-config", "book"]) as { config: Record<string, unknown> }).config.default_model).toBe("openai:gpt-4.1-mini"))
+  await act(async () => finishPromptRead({ content: "unchanged intent" }))
+  await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+  expect(state.queue.mock.calls[0][0].storyboardConsent).toEqual(ready)
+  expect((screen.getByRole("textbox", { name: "Prompt draft" }) as HTMLTextAreaElement).value).toBe("")
+})
+it("normalized protection-readback failure stays visibly acknowledged while retaining the draft", async () => {
+  state.config = { default_model: "OpenAI:gpt-4.1-mini" }
+  state.watchPrompt = true
+  let finishPromptRead!: (value: unknown) => void
+  state.promptRead.mockResolvedValueOnce({ content: "saved" }).mockImplementation(() => new Promise(resolve => { finishPromptRead = resolve }))
+  state.put.mockImplementation(async () => {
+    state.config = { default_model: "openai:gpt-4.1-mini" }
+    Object.assign(state.active.merged, { default_model: "openai:gpt-4.1-mini" })
+    return { config: state.config, activeConfig: state.active, storyboardProtectionUnavailable: true }
+  })
+  await mount(); await edit("retained after normalized Save"); await selectedRun()
+  await waitFor(() => expect(state.promptRead).toHaveBeenCalledTimes(2))
+  await act(async () => finishPromptRead({ content: "retained after normalized Save" }))
+  expect((await screen.findByRole("alert")).textContent).toContain("Settings were saved")
+  expect((screen.getByRole("textbox", { name: "Prompt draft" }) as HTMLTextAreaElement).value).toBe("retained after normalized Save")
+  expect(state.queue).not.toHaveBeenCalled()
 })

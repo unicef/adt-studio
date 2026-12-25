@@ -178,22 +178,28 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
         const saved = await settings.save(settings.draft, confirmation)
         if (!actionCurrent()) return false
         if (("savedState" in saved) || ("storyboardProtectionUnavailable" in saved)) throw new Error(t`Settings were saved. Review replacement again using the updated configuration and page window.`)
-        if (confirmation.replacement) {
-          const transition = saved.storyboardContextTransition
-          if (transition?.status === "ready") consent = { storyboardConsent: transition.consent }
-          else if (transition?.status === "review-required") {
-            const fresh = await api.getStepStatus(bookLabel, undefined, true)
+        // Selected replacement requires an explicit ready transition and uses
+        // only its returned consent. Ordinary Save accepts an absent
+        // transition, but an explicit refusal or review is never ignored, and
+        // an ordinary ready never acquires replacement authority it never chose.
+        const transition = saved.storyboardContextTransition
+        if (transition?.status === "review-required") {
+          const fresh = await api.getStepStatus(bookLabel, undefined, true)
+          if (!actionCurrent()) return false
+          if (!fresh.storyboardProtection) throw new Error(t`Saved content could not be verified. Try again.`)
+          consent = await confirm([], true, fresh.storyboardProtection)
+          if (!consent || !actionCurrent()) return false
+          if (consent.storyboardConsent) {
+            const original = consent.storyboardConsent
+            const ready = await prepareContext({ kind: "stage", priorConsent: original })
             if (!actionCurrent()) return false
-            if (!fresh.storyboardProtection) throw new Error(t`Saved content could not be verified. Try again.`)
-            consent = await confirm([], true, fresh.storyboardProtection)
-            if (!consent || !actionCurrent()) return false
-            if (consent.storyboardConsent) {
-              const original = consent.storyboardConsent
-              const ready = await prepareContext({ kind: "stage", priorConsent: original })
-              if (!actionCurrent()) return false
-              consent = { storyboardConsent: { ...original, contextClosures: ready.contextClosures?.filter(closure => original.pages.some(page => page.pageId === closure.pageId)) } }
-            }
-          } else throw new Error(t`Settings were saved. Review replacement again using the updated configuration and page window.`)
+            consent = { storyboardConsent: { ...original, contextClosures: ready.contextClosures?.filter(closure => original.pages.some(page => page.pageId === closure.pageId)) } }
+          }
+        } else if (confirmation.replacement) {
+          if (transition?.status !== "ready") throw new Error(t`Settings were saved. Review replacement again using the updated configuration and page window.`)
+          consent = { storyboardConsent: transition.consent }
+        } else if (transition && transition.status !== "ready") {
+          throw new Error(t`Settings were saved. Review replacement again using the updated configuration and page window.`)
         } else consent = {}
       }
       if (!settings && consent.storyboardConsent) {
