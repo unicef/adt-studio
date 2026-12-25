@@ -1687,9 +1687,7 @@ export const api = {
   saveStoryboard: (
     label: string,
     pageId: string,
-    data:
-      | { sectioning?: unknown; rendering?: unknown; renderingInSync?: boolean; baseVersion?: number; renderingBaseVersion?: number; sourceTextMirror?: never }
-      | { sectioning: unknown; baseVersion: number; renderingBaseVersion: number; sourceTextMirror: true; rendering?: never; renderingInSync?: never }
+    data: import("@adt/types").StoryboardSaveInput
   ) =>
     request<import("@adt/types").StoryboardSaveResult>(
       `/books/${label}/pages/${pageId}/storyboard`,
