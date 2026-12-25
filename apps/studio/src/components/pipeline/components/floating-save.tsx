@@ -33,6 +33,48 @@ export function PendingChip({
 }
 
 /**
+ * Thrown by a save handler when the user declined the action (for example by
+ * cancelling a re-run confirmation). Nothing failed, so no error is shown; the
+ * rejection only keeps UnsavedChangesGuard from leaving the page.
+ */
+export class SaveNotConfirmedError extends Error {}
+
+// Save failures whose surface already shows them (an inline error or a toast).
+// The error object itself is marked, so callers that inspect it still see the
+// original (for example an ApiError with its status).
+const reportedFailures = new WeakSet<object>()
+
+/**
+ * Mark a save failure as already shown by its own surface, and return it. The
+ * bar then adds no second message. The rejection still keeps
+ * UnsavedChangesGuard on the page, and its dialog still shows the message,
+ * because the surface's own one sits behind the dialog.
+ */
+export function markSaveFailureReported<T>(cause: T): T {
+  if (typeof cause === "object" && cause !== null) reportedFailures.add(cause)
+  return cause
+}
+
+export function isSaveFailureReported(cause: unknown): boolean {
+  return typeof cause === "object" && cause !== null && reportedFailures.has(cause)
+}
+
+/** Await a save whose surface reports its own failure, marking the rejection. */
+export async function reportedBySurface<T>(save: T | Promise<T>): Promise<T> {
+  try {
+    return await save
+  } catch (cause) {
+    throw markSaveFailureReported(cause)
+  }
+}
+
+/** The message to show for a rejected save, or null when nothing failed. */
+export function saveErrorMessage(cause: unknown): string | null {
+  if (cause instanceof SaveNotConfirmedError) return null
+  return cause instanceof Error ? cause.message : String(cause)
+}
+
+/**
  * A single pending-save surface (a stage header picker, a captions page, the
  * storyboard section editor, …). Each registers with the provider; the host
  * renders ONE shared FloatingSaveBar that either mirrors the lone dirty entry
@@ -49,7 +91,7 @@ export interface FloatingSaveEntry {
   /** Completed downstream stages that this save will invalidate. */
   resetStages?: StageName[]
   onSave?: () => void | Promise<void>
-  onSaveAndRerun?: () => void
+  onSaveAndRerun?: () => void | Promise<void>
   /**
    * Apply the pending changes without navigating. Awaited by
    * UnsavedChangesGuard's "Save & leave" — MUST reject when the save fails so
@@ -105,6 +147,7 @@ class FloatingSaveStore {
   private sigs = new Map<string, string>()
   private listeners = new Set<() => void>()
   private version = 0
+  private error: string | null = null
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn)
@@ -122,11 +165,23 @@ class FloatingSaveStore {
     return [...this.entries.values()].filter((e) => e.dirty)
   }
 
+  /** The last rejected save from the bar, until the next attempt or a clean bar. */
+  getError() {
+    return this.error
+  }
+
+  setError(error: string | null) {
+    if (this.error === error) return
+    this.error = error
+    this.bump()
+  }
+
   upsert(entry: FloatingSaveEntry) {
     this.entries.set(entry.id, entry)
     const sig = signature(entry)
     if (this.sigs.get(entry.id) !== sig) {
       this.sigs.set(entry.id, sig)
+      this.clearStaleError()
       this.bump()
     }
   }
@@ -134,7 +189,15 @@ class FloatingSaveStore {
   remove(id: string) {
     const existed = this.entries.delete(id)
     this.sigs.delete(id)
-    if (existed) this.bump()
+    if (existed) {
+      this.clearStaleError()
+      this.bump()
+    }
+  }
+
+  /** An error belongs to pending edits; drop it once nothing is unsaved. */
+  private clearStaleError() {
+    if (this.error !== null && this.active().length === 0) this.error = null
   }
 
   private bump() {
@@ -168,6 +231,7 @@ interface BarProps {
   saveDisabledReason?: string
   rerunDisabledReason?: string
   resetDisabledReason?: string
+  error?: string
 }
 
 const EXIT_MS = 200
@@ -178,6 +242,17 @@ function FloatingSaveHost({ store }: { store: FloatingSaveStore }) {
 
   const entries = store.active()
   const present = entries.length > 0
+  const error = store.getError()
+
+  // Run a save action and report its rejection in the bar. The action is
+  // called synchronously so its pending state shows in the same event.
+  const attempt = (action: () => unknown) => {
+    store.setError(null)
+    void new Promise((resolve) => resolve(action())).catch((cause: unknown) => {
+      if (isSaveFailureReported(cause)) return
+      store.setError(saveErrorMessage(cause))
+    })
+  }
 
   // Build the bar props while present. Callbacks indirect through the store so
   // they're never stale, even when the host hasn't re-rendered since a consumer
@@ -189,14 +264,19 @@ function FloatingSaveHost({ store }: { store: FloatingSaveStore }) {
       label: e.label,
       saving: e.saving,
       onSave: e.onSave
+        ? () => attempt(() => store.get(e.id)?.onSave?.())
+        : undefined,
+      onSaveAndRerun: e.onSaveAndRerun
+        ? () => attempt(() => store.get(e.id)?.onSaveAndRerun?.())
+        : undefined,
+      onReset: e.onReset ? () => store.get(e.id)?.onReset?.() : undefined,
+      onDiscard: e.onDiscard
         ? () => {
-            void Promise.resolve(store.get(e.id)?.onSave?.()).catch(() => {})
+            store.setError(null)
+            store.get(e.id)?.onDiscard?.()
           }
         : undefined,
-      onSaveAndRerun: e.onSaveAndRerun ? () => store.get(e.id)?.onSaveAndRerun?.() : undefined,
       rerunLabel: e.rerunLabel,
-      onReset: e.onReset ? () => store.get(e.id)?.onReset?.() : undefined,
-      onDiscard: e.onDiscard ? () => store.get(e.id)?.onDiscard?.() : undefined,
       saveDisabledReason: e.saveDisabledReason,
       rerunDisabledReason: e.rerunDisabledReason,
       resetDisabledReason: e.resetDisabledReason,
@@ -210,18 +290,29 @@ function FloatingSaveHost({ store }: { store: FloatingSaveStore }) {
       ),
       saving: entries.some((e) => e.saving),
       onSave: entries.some((e) => e.onSave)
-        ? () => {
-            void Promise.all(
-              store.active().map((e) => Promise.resolve(e.onSave?.())),
-            ).catch(() => {})
-          }
+        ? () =>
+            attempt(async () => {
+              // Every surface saves; show the first failure its own surface
+              // has not already reported.
+              const results = await Promise.allSettled(
+                store.active().map((e) => new Promise((resolve) => resolve(e.onSave?.()))),
+              )
+              const failed = results.filter((r) => r.status === "rejected")
+              const unreported = failed.find((r) => !isSaveFailureReported(r.reason))
+              if (failed.length > 0) throw (unreported ?? failed[0]).reason
+            })
         : undefined,
       onDiscard: entries.some((e) => e.onDiscard)
-        ? () => store.active().forEach((e) => e.onDiscard?.())
+        ? () => {
+            store.setError(null)
+            store.active().forEach((e) => e.onDiscard?.())
+          }
         : undefined,
       saveDisabledReason: entries.find((e) => e.saveDisabledReason)?.saveDisabledReason,
     }
   }
+
+  if (barProps && error) barProps.error = t`Save failed: ${error}`
 
   // Presence: keep the bar mounted through its exit animation after it clears.
   const lastProps = useRef<BarProps | null>(null)
