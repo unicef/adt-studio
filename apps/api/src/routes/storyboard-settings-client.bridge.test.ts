@@ -7,9 +7,14 @@ import { z } from "zod"
 import { Hono } from "hono"
 import { beforeEach, afterEach, expect, it, vi } from "vitest"
 import { createBookStorage, writeSectioningLifecycle } from "@adt/storage"
-import { BookConfigSaveReceipt, StoryboardSettingsPreview, type StoryboardSettingsDraft, type StoryboardSettingsConfirmation } from "@adt/types"
+import { storyboardSourceWarnings } from "@adt/pipeline"
+import { BookConfigSaveReceipt, StoryboardSettingsPreview, StoryboardSaveResult, type StoryboardSettingsDraft, type StoryboardSettingsConfirmation, PageSectioningOutput, WebRenderingOutput, type StoryboardSaveInput } from "@adt/types"
+import { JSDOM } from "jsdom"
 import type { StructuredTextRequest } from "@adt/llm"
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ id: strings.reduce((out, text, i) => out + text + (values[i] ?? ""), "") }) }))
+// The Studio modules resolve the macro from Studio's own dependency, which the bare
+// specifier above (resolved from apps/api) does not reach; mock that module too.
+vi.mock("../../../studio/node_modules/@lingui/core/macro/index.mjs", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ id: strings.reduce((out, text, i) => out + text + (values[i] ?? ""), "") }) }))
 // `shipped` leaves createLLMModel and its default provider registry untouched;
 // only the synthetic endpoint's HTTP transport is answered by the fetch stub.
 const transport = vi.hoisted(() => ({ pages: [] as string[], shipped: false, provider: [] as Array<{ origin: string; page: string | undefined; authorization: string | null }> }))
@@ -25,15 +30,22 @@ vi.mock("@adt/llm", async original => {
   }) }
 })
 import { api, ApiError } from "../../../studio/src/api/client.js"
+import { activateLocale } from "../../../studio/src/i18n/locales.js"
 import { createBookRoutes } from "./books.js"
 import { createStageRoutes } from "./stages.js"
 import { createProviderRoutes } from "./providers.js"
 import { createPromptRoutes } from "./prompts.js"
+import { createPageRoutes } from "./pages.js"
+// Test-only: the actual Studio preview back-propagation builds direct-edit payloads.
+import { sectioningSaveFromRendering } from "../../../studio/src/components/pipeline/stages/storyboard/lib/back-propagate-text.js"
 import { createStageRunner } from "../services/stage-runner.js"
 import { createStageService } from "../services/stage-service.js"
 import { createBookEventBus } from "../services/book-event-bus.js"
 import { createPageErrorDecisions } from "../services/page-error-decisions.js"
 import { errorHandler } from "../middleware/error-handler.js"
+// As the Studio does at startup: the client maps typed codes through i18n, and an
+// inactive i18n would throw there and drop the code the Studio routes on.
+activateLocale("en")
 let root: string, app: Hono, service: ReturnType<typeof createStageService>, sent: Array<{ path: string; href: string; method: string; body: unknown; headers: Record<string, string>; response: string }>
 const label = "bridge", config = { default_model: "ollama:fixture" }
 const draft = (): StoryboardSettingsDraft => ({ config, prompts: [{ name: "web_generation_html", modelId: null, content: '{% chat role: "system" %}{% assign selected = "detail" %}{% include selected %} PAGE={{ section_id }}{% endchat %}' }], templates: [] })
@@ -46,7 +58,7 @@ beforeEach(() => {
   for (const n of [1, 2]) { const id = `p${n}`; s.putExtractedPage({ pageId: id, pageNumber: n, text: "Words", positionedText: { drawItems: [], pageWidth: 10, pageHeight: 20, renderWidth: 10, renderHeight: 20 }, images: [], pageImage: { pageId: id, imageId: `${id}_page`, buffer: Buffer.from("pixels"), hash: "fixture", width: 10, height: 20, format: "png" } }); s.putNodeData("page-sectioning", id, { reasoning: "source", sections: [{ sectionId: `${id}_sec001`, sectionType: "text_only", pageNumber: n, isPruned: false, backgroundColor: "white", textColor: "black", nodes: [{ nodeId: `${id}_text`, role: "text", text: "Words", isPruned: false }] }] }); s.putNodeData("image-filtering", id, { images: [] }); s.putNodeData("web-rendering", id, { source: "manual", sections: [{ sectionId: `${id}_sec001`, sectionIndex: 0, sectionType: "text_only", reasoning: "old", html: "Retained" }] }) }
   s.close(); writeSectioningLifecycle(path.join(root, label), "page", true)
   const bus = createBookEventBus(), decisions = createPageErrorDecisions(bus); service = createStageService(createStageRunner(), bus, decisions)
-  app = new Hono().onError(errorHandler).route("/api", createBookRoutes(root, undefined, configPath, undefined, undefined, prompts)).route("/api", createStageRoutes(service, bus, decisions, root, prompts, "", configPath)).route("/api", createProviderRoutes(configPath)).route("/api", createPromptRoutes(prompts, root, configPath))
+  app = new Hono().onError(errorHandler).route("/api", createBookRoutes(root, undefined, configPath, undefined, undefined, prompts)).route("/api", createStageRoutes(service, bus, decisions, root, prompts, "", configPath)).route("/api", createProviderRoutes(configPath)).route("/api", createPromptRoutes(prompts, root, configPath)).route("/api", createPageRoutes(root, prompts, path.resolve("assets"), configPath))
   transport.pages = []; transport.shipped = false; transport.provider = []; sent = []
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://localhost")
@@ -206,4 +218,288 @@ it("R6 browser-configured custom endpoint identity: same current, changed or mis
     expect(persisted.some(f => f.includes(`${path.sep}.cache${path.sep}`))).toBe(true)
     expect(persisted.filter(f => fs.readFileSync(f).includes(secret))).toEqual([])
   } finally { vi.unstubAllEnvs(); vi.resetModules() }
+})
+
+// Storyboard source-text mirror bridge: the real Studio client's saveStoryboard
+// goes through fetch to the mounted page routes and the real SQLite book. Each
+// case seeds its own selected source/rendering pair with stable owners. Only
+// the fake provider transport above is controlled; Save must never reach it.
+const mirrorHtml = '<section data-section-id="p1_sec001" class="bg-white p-4"><p data-id="p1_text" class="text-lg">Words</p><p data-id="p1_more">More words</p></section>'
+const mirrorSource = (): PageSectioningOutput => ({ reasoning: "seed", sections: [{ sectionId: "p1_sec001", sectionType: "text_only", pageNumber: 1, isPruned: false, backgroundColor: "white", textColor: "black", nodes: [{ nodeId: "p1_text", role: "text", text: "Words", isPruned: false }, { nodeId: "p1_more", role: "text", text: "More words", isPruned: false }] }] })
+const withText = (text: string) => { const next = mirrorSource(); next.sections[0].nodes[0].text = text; return next }
+function seedPair(source: "ai" | "manual" | undefined, html = mirrorHtml, pageSource = mirrorSource()) {
+  const s = createBookStorage(label, root)
+  try {
+    s.putNodeData("page-sectioning", "p1", pageSource)
+    const rendering: WebRenderingOutput = { ...(source && { source }), sections: [{ sectionId: "p1_sec001", sectionIndex: 0, sectionType: "text_only", reasoning: "seed", html }] }
+    s.putNodeData("web-rendering", "p1", rendering)
+    return { rendering, baseVersion: s.getSelectedNodeVersion("page-sectioning", "p1")!, renderingBaseVersion: s.getSelectedNodeVersion("web-rendering", "p1")!, snapshot: bookSnapshot() }
+  } finally { s.close() }
+}
+/** Every node's latest version, the selected pointers, p1's rows and histories, source freshness and p2's history. */
+function bookSnapshot() {
+  const s = createBookStorage(label, root)
+  try {
+    return { fingerprint: s.getNodeVersionFingerprint(), selected: [s.getSelectedNodeVersion("page-sectioning", "p1"), s.getSelectedNodeVersion("web-rendering", "p1"), s.getSelectedNodeVersion("fixed-layout-sectioning", "p1")],
+      source: s.getLatestNodeData("page-sectioning", "p1"), rendering: s.getLatestNodeData("web-rendering", "p1"), p2: s.getAllNodeVersions("web-rendering", "p2"),
+      histories: [s.getAllNodeVersions("page-sectioning", "p1"), s.getAllNodeVersions("web-rendering", "p1"), s.getAllNodeVersions("fixed-layout-sectioning", "p1")], warnings: storyboardSourceWarnings(s) }
+  } finally { s.close() }
+}
+const stored = () => { const s = createBookStorage(label, root); try { return { source: s.getLatestNodeData("page-sectioning", "p1")!, rendering: s.getLatestNodeData("web-rendering", "p1")!, history: s.getAllNodeVersions("web-rendering", "p1") } } finally { s.close() } }
+/** Independent browser reference for the editor's textContent serialization. */
+function browserEdit(markup: string, edit: (doc: Document) => void) {
+  const browser = new JSDOM("")
+  try { const doc = new browser.window.DOMParser().parseFromString(markup, "text/html"); edit(doc); return doc.body.innerHTML } finally { browser.window.close() }
+}
+const setText = (id: string, text: string) => (doc: Document) => { doc.querySelector(`[data-id="${id}"]`)!.textContent = text }
+/** The actual Studio back-propagation helper, run under a JSDOM DOMParser. */
+function studioSourceSave(savedSource: PageSectioningOutput, pending: PageSectioningOutput | null, editedHtml: string, savedHtml = mirrorHtml) {
+  const { window } = new JSDOM("")
+  vi.stubGlobal("DOMParser", window.DOMParser); vi.stubGlobal("Node", window.Node)
+  try { return sectioningSaveFromRendering(savedSource, pending, 0, editedHtml, savedHtml, false) } finally { window.close() }
+}
+const storyboardPuts = () => sent.filter(r => r.method === "PUT" && r.path === `/api/books/${label}/pages/p1/storyboard`)
+const expectNoGeneration = () => { expect(transport.pages).toEqual([]); expect(transport.provider).toEqual([]); expect(sent.some(r => r.path.includes("/stages/run"))).toBe(false); expect(service.getStatus(label).active).toBeNull() }
+
+it.each(["ai", "manual", undefined] as const)("source mirror bridge: the real client command persists the server mirror and retains selected %s classification", async source => {
+  const seeded = seedPair(source)
+  const command: StoryboardSaveInput = { sectioning: withText("Mirrored <words> & more"), baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true }
+  const ack = StoryboardSaveResult.parse(await api.saveStoryboard(label, "p1", command))
+  expect(storyboardPuts().map(r => r.body)).toEqual([JSON.parse(JSON.stringify(command))])
+  expect(JSON.stringify(storyboardPuts()[0].body)).not.toContain("<section")
+  const after = stored()
+  const expectedHtml = browserEdit(mirrorHtml, setText("p1_text", "Mirrored <words> & more"))
+  expect(expectedHtml).toContain('<p data-id="p1_text" class="text-lg">Mirrored &lt;words&gt; &amp; more</p><p data-id="p1_more">More words</p>')
+  expect([after.source.version, after.rendering.version]).toEqual([seeded.baseVersion + 1, seeded.renderingBaseVersion + 1])
+  // The Sectioning record is a person's source edit (SPEC-0002 Decision 3); the rendering keeps its classification.
+  expect(after.source.data).toEqual({ ...command.sectioning, source: "manual" })
+  expect(after.rendering.data).toEqual({ ...seeded.rendering, sections: [{ ...seeded.rendering.sections[0], html: expectedHtml }] })
+  expect((after.rendering.data as WebRenderingOutput).source).toBe(source)
+  expect(ack).toEqual({ sectioningVersion: after.source.version, renderingVersion: after.rendering.version, sectioning: after.source.data, rendering: after.rendering.data })
+  expect(after.history).toContainEqual(seeded.snapshot.rendering)
+  expect(bookSnapshot().p2).toEqual(seeded.snapshot.p2)
+  expectNoGeneration()
+})
+
+it.each(["direct-preview", "mixed-style", "mixed-font", "mixed-script"] as const)("source mirror bridge: an ordinary real-client %s save with paired source is stamped manual", async mode => {
+  const seeded = seedPair("ai")
+  const editedHtml = browserEdit(mirrorHtml, doc => {
+    setText("p1_text", "Mirrored words")(doc)
+    const leaf = doc.querySelector('[data-id="p1_text"]')!
+    if (mode === "mixed-style") leaf.setAttribute("class", "text-lg text-red-600")
+    if (mode === "mixed-font") leaf.setAttribute("style", "font-family: Lexend")
+    if (mode === "mixed-script") { const script = doc.createElement("script"); script.textContent = "window.userEdited=true"; doc.body.firstElementChild!.append(script) }
+  })
+  // The Detail preview path: the actual helper derives the paired source.
+  const sourceSave = studioSourceSave(mirrorSource(), null, editedHtml)
+  expect(sourceSave).toEqual({ sectioning: withText("Mirrored words"), renderingInSync: true })
+  const body: StoryboardSaveInput = { rendering: { sections: [{ ...seeded.rendering.sections[0], html: editedHtml }] }, ...sourceSave, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion }
+  if (mode === "direct-preview") expect(editedHtml).toBe(browserEdit(mirrorHtml, setText("p1_text", "Mirrored words")))
+  StoryboardSaveResult.parse(await api.saveStoryboard(label, "p1", body))
+  expect(storyboardPuts().map(r => r.body)).toEqual([JSON.parse(JSON.stringify(body))])
+  expect(storyboardPuts()[0].body).not.toHaveProperty("sourceTextMirror")
+  const after = stored()
+  expect(after.rendering.version).toBe(seeded.renderingBaseVersion + 1)
+  expect(after.rendering.data).toMatchObject({ source: "manual", sections: body.rendering!.sections })
+  expect(after.history).toContainEqual(seeded.snapshot.rendering)
+  expectNoGeneration()
+})
+
+it.each(["command-with-rendering", "stale-source", "stale-rendering", "unsupported-structure", "unsupported-interactive"] as const)("source mirror bridge: the real client %s request refuses before any write and is not retried", async mode => {
+  const seeded = seedPair("ai")
+  if (mode === "unsupported-interactive") {
+    const s = createBookStorage(label, root)
+    try { s.putNodeData("web-rendering", "p1", { ...seeded.rendering, sections: [{ ...seeded.rendering.sections[0], html: mirrorHtml.replace("Words</p>", "Words<input data-activity-item=\"item-1\"/></p>") }] }) } finally { s.close() }
+  }
+  const s = createBookStorage(label, root)
+  try {
+    if (mode === "stale-source") s.putNodeData("page-sectioning", "p1", mirrorSource())
+    if (mode === "stale-rendering") s.putNodeData("web-rendering", "p1", seeded.rendering)
+  } finally { s.close() }
+  const base = { baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion + (mode === "unsupported-interactive" ? 1 : 0) }
+  const sectioning = withText("Mirrored words")
+  if (mode === "unsupported-structure") sectioning.sections[0].backgroundColor = "red"
+  const body: StoryboardSaveInput = mode === "command-with-rendering"
+    ? { sectioning, ...base, sourceTextMirror: true, rendering: { sections: seeded.rendering.sections } }
+    : { sectioning, ...base, sourceTextMirror: true }
+  const before = bookSnapshot()
+  const failure: unknown = await api.saveStoryboard(label, "p1", body).then(() => { throw new Error("Expected refusal") }, error => error)
+  expect(failure).toBeInstanceOf(ApiError)
+  // A stale original is a version conflict, never the unsupported-mirror refusal.
+  const code = mode === "command-with-rendering" ? "STORYBOARD_REQUEST_INVALID" : mode.startsWith("stale-") ? "VERSION_CONFLICT" : "STORYBOARD_TEXT_MIRROR_UNSUPPORTED"
+  expect(failure).toMatchObject({ status: mode === "command-with-rendering" ? 400 : 409, code })
+  if (mode.startsWith("stale-")) expect((failure as ApiError).code).not.toBe("STORYBOARD_TEXT_MIRROR_UNSUPPORTED")
+  // Exactly the one command: no ordinary paired fallback was sent.
+  expect(storyboardPuts().map(r => r.body)).toEqual([JSON.parse(JSON.stringify(body))])
+  expect(bookSnapshot()).toEqual(before)
+  expectNoGeneration()
+})
+
+it("source mirror bridge: an exact no-op real client command keeps versions and writes nothing", async () => {
+  const seeded = seedPair("ai")
+  const ack = StoryboardSaveResult.parse(await api.saveStoryboard(label, "p1", { sectioning: mirrorSource(), baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true }))
+  expect(ack).toMatchObject({ sectioningVersion: seeded.baseVersion, renderingVersion: seeded.renderingBaseVersion })
+  expect(bookSnapshot()).toEqual(seeded.snapshot)
+  expectNoGeneration()
+})
+
+it("source mirror bridge: a pure section read filter is an ordinary source-only save that keeps stored HTML and classification", async () => {
+  const seeded = seedPair("ai")
+  const sectioning = mirrorSource(); sectioning.sections[0].isPruned = true
+  // The exact wire the mounted Detail control sends for onToggleSectionPruned.
+  const body: StoryboardSaveInput = { sectioning, renderingInSync: true, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion }
+  StoryboardSaveResult.parse(await api.saveStoryboard(label, "p1", body))
+  expect(storyboardPuts().map(r => r.body)).toEqual([body])
+  const after = stored()
+  expect(after.source.version).toBe(seeded.baseVersion + 1)
+  expect(after.source.data).toMatchObject({ sections: [{ isPruned: true }] })
+  expect(after.rendering).toEqual(seeded.snapshot.rendering)
+  expect((after.rendering.data as WebRenderingOutput).source).toBe("ai")
+  expectNoGeneration()
+})
+
+it("source mirror bridge: a pure leaf removal is an ordinary save whose changed markup is manual", async () => {
+  const seeded = seedPair("ai")
+  const pending = mirrorSource(); pending.sections[0].nodes[1].isPruned = true
+  const editedHtml = browserEdit(mirrorHtml, doc => doc.querySelector('[data-id="p1_more"]')!.remove())
+  // The Detail leaf-prune path: the actual helper keeps the pending source.
+  const sourceSave = studioSourceSave(mirrorSource(), pending, editedHtml)
+  expect(sourceSave).toEqual({ sectioning: pending, renderingInSync: true })
+  const body: StoryboardSaveInput = { ...sourceSave, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, rendering: { sections: [{ ...seeded.rendering.sections[0], html: editedHtml }] } }
+  StoryboardSaveResult.parse(await api.saveStoryboard(label, "p1", body))
+  expect(storyboardPuts()[0].body).not.toHaveProperty("sourceTextMirror")
+  const after = stored()
+  expect(after.source.data).toMatchObject({ sections: [{ nodes: [{ nodeId: "p1_text", isPruned: false }, { nodeId: "p1_more", isPruned: true }] }] })
+  expect(after.rendering.version).toBe(seeded.renderingBaseVersion + 1)
+  const html = (after.rendering.data as WebRenderingOutput).sections[0].html
+  expect(html).not.toContain('data-id="p1_more"')
+  expect(html).toContain('<p data-id="p1_text" class="text-lg">Words</p>')
+  expect((after.rendering.data as WebRenderingOutput).source).toBe("manual")
+  expectNoGeneration()
+})
+
+const refusal = (request: Promise<unknown>): Promise<unknown> => request.then(() => { throw new Error("Expected refusal") }, error => error)
+const expectMirrorUnsupported = (failure: unknown) => {
+  expect(failure).toBeInstanceOf(ApiError)
+  expect(failure).toMatchObject({ status: 409, code: "STORYBOARD_TEXT_MIRROR_UNSUPPORTED",
+    message: "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit." })
+}
+
+it("source mirror bridge: a whitespace-divergent selected rendering refuses the command, then a deliberate ordinary save with the same bases is manual", async () => {
+  const divergentHtml = mirrorHtml.replace('class="text-lg">Words</p>', 'class="text-lg">  Words\n</p>')
+  const seeded = seedPair("ai", divergentHtml)
+  const command: StoryboardSaveInput = { sectioning: withText("Mirrored words"), baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true }
+  expectMirrorUnsupported(await refusal(api.saveStoryboard(label, "p1", command)))
+  expect(storyboardPuts().map(r => r.body)).toEqual([JSON.parse(JSON.stringify(command))])
+  expect(bookSnapshot()).toEqual(seeded.snapshot)
+  expectNoGeneration()
+
+  // The next deliberate Save: the editor's own textContent draft, paired by the actual helper, on the SAME original bases.
+  const editedHtml = browserEdit(divergentHtml, setText("p1_text", "Mirrored words"))
+  const sourceSave = studioSourceSave(mirrorSource(), withText("Mirrored words"), editedHtml, divergentHtml)
+  expect(sourceSave).toEqual({ sectioning: withText("Mirrored words"), renderingInSync: true })
+  const body: StoryboardSaveInput = { ...sourceSave, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, rendering: { sections: [{ ...seeded.rendering.sections[0], html: editedHtml }] } }
+  const ack = StoryboardSaveResult.parse(await api.saveStoryboard(label, "p1", body))
+  expect(storyboardPuts().map(r => r.body)).toEqual([JSON.parse(JSON.stringify(command)), JSON.parse(JSON.stringify(body))])
+  expect(storyboardPuts()[1].body).not.toHaveProperty("sourceTextMirror")
+  const after = stored()
+  expect([after.source.version, after.rendering.version]).toEqual([seeded.baseVersion + 1, seeded.renderingBaseVersion + 1])
+  expect(after.source.data).toMatchObject({ sections: [{ nodes: [{ nodeId: "p1_text", text: "Mirrored words" }, { nodeId: "p1_more", text: "More words" }] }] })
+  expect(after.rendering.data).toMatchObject({ source: "manual", sections: [{ html: editedHtml }] })
+  expect(editedHtml).toContain('<p data-id="p1_text" class="text-lg">Mirrored words</p>')
+  expect(ack).toEqual({ sectioningVersion: after.source.version, renderingVersion: after.rendering.version, sectioning: after.source.data, rendering: after.rendering.data })
+  expect(after.history).toContainEqual(seeded.snapshot.rendering)
+  expectNoGeneration()
+})
+
+const fixedHtml = '<div id="content" data-section-id="p1_sec001" style="position:relative;width:10px;height:20px"><p data-id="p1_text" style="position:absolute;left:0px;top:0px">Words</p><p data-id="p1_more" style="position:absolute;left:0px;top:10px">More words</p></div>'
+/** A fixed-layout book's selected pair: "dedicated" keeps the semantic tree in
+ * page-sectioning and the positioned tree in fixed-layout-sectioning; "legacy"
+ * (v0.7.2/v0.7.3) stored the positioned tree in page-sectioning itself. */
+function seedFixed(kind: "dedicated" | "legacy") {
+  fs.appendFileSync(path.join(root, "config.yaml"), "page_sectioning:\n  mode: page\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+  const positioned = PageSectioningOutput.parse({ reasoning: "fixed", sections: [{ ...mirrorSource().sections[0], sectionType: "fixed-layout-page", viewport: { width: 10, height: 20 }, placement: {} }] })
+  const s = createBookStorage(label, root)
+  try {
+    const semantic = kind === "dedicated" ? mirrorSource() : positioned
+    s.putNodeData("page-sectioning", "p1", semantic)
+    const treeVersion = kind === "dedicated" ? s.putNodeData("fixed-layout-sectioning", "p1", positioned) : undefined
+    const rendering = WebRenderingOutput.parse({ source: "ai", ...(treeVersion && { renderTreeVersion: treeVersion }), sections: [{ sectionId: "p1_sec001", sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "seed", html: fixedHtml }] })
+    s.putNodeData("web-rendering", "p1", rendering)
+    return { semantic, positioned, treeVersion, rendering, baseVersion: s.getSelectedNodeVersion("page-sectioning", "p1")!, renderingBaseVersion: s.getSelectedNodeVersion("web-rendering", "p1")!, snapshot: bookSnapshot() }
+  } finally { s.close() }
+}
+
+it.each(["dedicated", "legacy"] as const)("source mirror bridge: a %s fixed-layout selected pair refuses the command, then a deliberate ordinary save is manual and keeps its layout", async kind => {
+  const seeded = seedFixed(kind)
+  const next = structuredClone(seeded.semantic); next.sections[0].nodes[0].text = "Mirrored words"
+  const command: StoryboardSaveInput = { sectioning: next, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true }
+  expectMirrorUnsupported(await refusal(api.saveStoryboard(label, "p1", command)))
+  expect(storyboardPuts().map(r => r.body)).toEqual([JSON.parse(JSON.stringify(command))])
+  expect(bookSnapshot()).toEqual(seeded.snapshot)
+  expectNoGeneration()
+
+  const editedHtml = browserEdit(fixedHtml, setText("p1_text", "Mirrored words"))
+  const sourceSave = studioSourceSave(seeded.semantic, next, editedHtml, fixedHtml)
+  expect(sourceSave).toEqual({ sectioning: next, renderingInSync: true })
+  // The full selected rendering as the client holds it; the server owns classification and tree metadata.
+  const body: StoryboardSaveInput = { ...sourceSave, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, rendering: { ...seeded.rendering, sections: [{ ...seeded.rendering.sections[0], html: editedHtml }] } }
+  const ack = StoryboardSaveResult.parse(await api.saveStoryboard(label, "p1", body))
+  expect(storyboardPuts()).toHaveLength(2)
+  const after = stored()
+  expect([after.source.version, after.rendering.version]).toEqual([seeded.baseVersion + 1, seeded.renderingBaseVersion + 1])
+  const saved = after.rendering.data as WebRenderingOutput
+  expect(saved.source).toBe("manual")
+  expect(saved.renderTreeVersion).toBe(seeded.treeVersion)
+  expect(saved.sections).toEqual([{ ...seeded.rendering.sections[0], html: editedHtml }])
+  expect(after.source.data).toMatchObject({ sections: [{ sectionType: seeded.semantic.sections[0].sectionType, nodes: [{ nodeId: "p1_text", text: "Mirrored words" }, { nodeId: "p1_more", text: "More words" }] }] })
+  if (kind === "legacy") expect(after.source.data).toMatchObject({ sections: [{ viewport: { width: 10, height: 20 }, placement: {} }] })
+  // The positioned tree is not the source edit's to change.
+  expect(bookSnapshot().histories[2]).toEqual(seeded.snapshot.histories[2])
+  expect(bookSnapshot().selected[2]).toEqual(seeded.snapshot.selected[2])
+  const final = bookSnapshot()
+  // The saved pair is the selected pair; prior rows, the sibling leaf and page p2 are retained.
+  expect(final.selected.slice(0, 2)).toEqual([after.source.version, after.rendering.version])
+  expect(after.source.data).toEqual({ ...next, source: "manual" })
+  expect(saved.sections[0].html).toContain('<p data-id="p1_more" style="position:absolute;left:0px;top:10px">More words</p>')
+  for (const row of seeded.snapshot.histories[0]) expect(final.histories[0]).toContainEqual(row)
+  for (const row of seeded.snapshot.histories[1]) expect(final.histories[1]).toContainEqual(row)
+  expect(final.p2).toEqual(seeded.snapshot.p2)
+  if (kind === "dedicated") {
+    // Current format: logical page-sectioning beside the selected positioned tree, which the rendering still points at.
+    expect(final.selected[2]).toBe(seeded.treeVersion)
+    expect(final.histories[2]).toEqual([{ version: seeded.treeVersion, data: seeded.positioned }])
+    expect(seeded.positioned.sections[0]).toMatchObject({ sectionId: "p1_sec001", sectionType: "fixed-layout-page", viewport: { width: 10, height: 20 }, placement: {} })
+    expect(saved.renderTreeVersion).toBe(final.selected[2])
+    expect(after.source.data).toMatchObject({ sections: [{ sectionType: "text_only" }] })
+    expect((after.source.data as PageSectioningOutput).sections[0]).not.toHaveProperty("viewport")
+  } else {
+    expect(final.selected[2]).toBeNull()
+    expect(final.histories[2]).toEqual([])
+    expect(saved).not.toHaveProperty("renderTreeVersion")
+  }
+  expect(ack).toEqual({ sectioningVersion: after.source.version, renderingVersion: after.rendering.version, sectioning: after.source.data, rendering: after.rendering.data })
+  expect(after.history).toContainEqual(seeded.snapshot.rendering)
+  expectNoGeneration()
+})
+
+it.each(["img", "owned-leaf"] as const)("source mirror bridge: a nested %s inside the edited leaf refuses the command with zero writes and no ordinary retry", async mode => {
+  // The book's own extracted page image is the physical asset the img references.
+  const imageSrc = `/api/books/${label}/images/p1_page`
+  const image = await app.request(imageSrc)
+  expect(image.status).toBe(200)
+  const pageSource = mirrorSource()
+  if (mode === "owned-leaf") { pageSource.sections[0].nodes[0].text = "Words inner"; pageSource.sections[0].nodes.push({ nodeId: "p1_inner", role: "text", text: "inner", isPruned: false }) }
+  // The old textContent still equals the unchanged source text, so only the nested content refuses.
+  const html = mode === "img"
+    ? mirrorHtml.replace('class="text-lg">Words</p>', `class="text-lg">Words<img data-id="p1_page" src="${imageSrc}" alt=""></p>`)
+    : mirrorHtml.replace('class="text-lg">Words</p>', 'class="text-lg">Words <span data-id="p1_inner">inner</span></p>')
+  const seeded = seedPair("ai", html, pageSource)
+  const next = structuredClone(pageSource); next.sections[0].nodes[0].text = mode === "img" ? "Mirrored words" : "Mirrored inner"
+  const command: StoryboardSaveInput = { sectioning: next, baseVersion: seeded.baseVersion, renderingBaseVersion: seeded.renderingBaseVersion, sourceTextMirror: true }
+  expectMirrorUnsupported(await refusal(api.saveStoryboard(label, "p1", command)))
+  expect(storyboardPuts().map(r => r.body)).toEqual([JSON.parse(JSON.stringify(command))])
+  expect(bookSnapshot()).toEqual(seeded.snapshot)
+  expect(stored().rendering.data).toEqual(seeded.rendering)
+  expectNoGeneration()
 })

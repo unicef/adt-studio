@@ -15182,6 +15182,9 @@ msgstr "Ky sistem nuk mund të shfaqë njoftime në desktop."
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "Kjo tabelë e përmbajtjes ka identitete kapitujsh që bien ndesh. Riktheni një version të mëparshëm para redaktimit."
 
+msgid "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
+msgstr "Ky ndryshim teksti nuk mund të pasqyrohej në mënyrë të sigurt. Asgjë nuk u ruajt; drafti juaj ruhet. Ruajeni përsëri për ta ruajtur si një redaktim manual të Storyboard-it."
+
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Ky tekst perceptohet vetëm nga teknologjitë ndihmëse."
 

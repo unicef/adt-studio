@@ -15180,6 +15180,9 @@ msgstr "Este sistema no puede mostrar notificaciones de escritorio."
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "Esta tabla de contenidos tiene identidades de capítulos en conflicto. Restaura una versión anterior antes de editarla."
 
+msgid "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
+msgstr "No se pudo reflejar este cambio de texto de forma segura. No se guardó nada; tu borrador se conserva. Guarda de nuevo para guardarlo como una edición manual del Storyboard."
+
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Este texto solo es perceptible para tecnologías de asistencia."
 
