@@ -175,6 +175,14 @@ function SectioningPageSession({
     })
   }, [draft, page.sectioningTree])
 
+  // Revert is only offered while the draft is net-clean, but that draft still
+  // holds the pre-restore tree and base version. Once the restore succeeds it is
+  // superseded; drop it unless it changed meanwhile or the session was retired.
+  const revertedDraft = useRef<PageSectioningOutput | null>(null)
+  const retireRevertedDraft = useCallback(() => {
+    if (active.current && draft.getPending() === revertedDraft.current) draft.setPending(null)
+  }, [draft])
+
   const handleDiscard = useCallback(() => {
     ++mergeRequest.current
     draft.setPending(null)
@@ -523,7 +531,11 @@ function SectioningPageSession({
                   : saving || structuralBusy
                     ? t`Please wait for the current operation to finish`
                     : undefined}
-                onBusyChange={setStructuralBusy}
+                onBusyChange={(busy) => {
+                  if (busy) revertedDraft.current = draft.getPending()
+                  setStructuralBusy(busy)
+                }}
+                onRestored={retireRevertedDraft}
               />
             )}
           </div>
