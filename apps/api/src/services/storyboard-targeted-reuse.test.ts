@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http"
 import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, openBookDb, writeSectioningLifecycle, type Storage } from "@adt/storage"
-import { PageSectioningOutput, StoryboardGenerationEvidence, WebRenderingOutput } from "@adt/types"
+import { PageSectioningOutput, StoryboardGenerationEvidence, WebRenderingOutput, type StoryboardConsent } from "@adt/types"
 import { createReviewApplicationContext, putSourceNodeData, readStoryboardProtection, type ReviewApplicationContext } from "@adt/pipeline"
 import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { createStageRunner } from "./stage-runner.js"
@@ -167,11 +167,37 @@ const savedHistory = () => read(storage => ({
   proof: Object.fromEntries(storage.getNodeItemIds("storyboard-generation-evidence")
     .map(key => [key, storage.getAllNodeVersions("storyboard-generation-evidence", key)])),
 }))
-const restoreRendering = async (version: number, baseVersion = read(storage => storage.getCurrentNodeVersion("web-rendering", "p1"))) => {
-  const app = new Hono().onError(errorHandler).route("/", createPageRoutes(root, promptsDir, configPath))
-  return app.request("/books/book/versions/web-rendering/p1/restore", { method: "POST",
-    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version, baseVersion }) })
-}
+/** The page's current canonical protection snapshot, scoped to p1 and restore,
+ * read immediately before the request exactly as the editor would confirm it. */
+const restoreConsent = (): StoryboardConsent => read(storage => {
+  const state = readStoryboardProtection(storage, "book", root, configPath, storyboardInputSources(promptsDir, configPath, root, "book"))
+  return { action: "restore", inputReceipt: state.inputReceipt, pages: state.pages.filter(page => page.pageId === "p1"), sectionIds: [] }
+})
+// The route must resolve the book's real configuration, as the stage does, or
+// its current input receipt cannot equal the confirmed snapshot.
+const requestRestore = (body: Record<string, unknown>) => new Hono().onError(errorHandler).route("/", createPageRoutes(root, promptsDir, webAssetsDir, configPath))
+  .request("/books/book/versions/web-rendering/p1/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+const restoreRendering = async (version: number, baseVersion = read(storage => storage.getCurrentNodeVersion("web-rendering", "p1"))) =>
+  requestRestore({ version, baseVersion, storyboardConsent: restoreConsent() })
+
+it("restore without page consent is refused without selecting, writing history or calling the provider", async () => {
+  await run()
+  const first = output()!
+  renderClass = "fresh-version"
+  await fresh()
+  const latest = output()!, history = savedHistory(), cache = accepted()
+  expect(latest.version).toBeGreaterThan(first.version)
+  calls = []; lifecycle.events = []
+  const refused = await requestRestore({ version: first.version, baseVersion: latest.version })
+  expect(refused.status).toBe(409)
+  expect(await refused.json()).toMatchObject({ error: expect.stringContaining("STORYBOARD_INPUT_CHANGED") })
+  expect(read(storage => storage.getSelectedNodeVersion("web-rendering", "p1"))).toBe(latest.version)
+  expect(output()).toEqual(latest)
+  expect(savedHistory()).toEqual(history)
+  expect(accepted()).toEqual(cache)
+  expect(calls).toEqual([])
+  expect(lifecycle.events).toEqual([])
+})
 
 it("restore selects the saved version's current receipt without copying output or refreshing proof", async () => {
   await run()
