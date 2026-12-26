@@ -116,6 +116,7 @@ import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { retireWithPreservedRecordings, DETACHED_AUDIO_DIR } from "../services/detached-audio.js"
 import { getImportedAdtPresentationAssets } from "../services/adt-import/presentation.js"
 import { isImportedAdtProject } from "../services/adt-import/source.js"
+import { jpegDimensions, pngDimensions } from "../services/adt-import/seed/image-dimensions.js"
 
 /**
  * Lazily-initialized shared Playwright renderer for section screenshots.
@@ -3441,26 +3442,11 @@ export function createPageRoutes(
     }
     // Read the dimensions before writing anything: a signature-only PNG or JPEG
     // would otherwise be stored with width and height 0.
-    let width = 0
-    let height = 0
-    if (isPng) {
-      if (buffer.length >= 24) {
-        width = buffer.readUInt32BE(16)
-        height = buffer.readUInt32BE(20)
-      }
-    } else {
-      // JPEG: scan for SOF0/SOF2 marker (0xFF 0xC0 / 0xFF 0xC2)
-      for (let i = 0; i < buffer.length - 9; i++) {
-        if (buffer[i] === 0xff && (buffer[i + 1] === 0xc0 || buffer[i + 1] === 0xc2)) {
-          height = buffer.readUInt16BE(i + 5)
-          width = buffer.readUInt16BE(i + 7)
-          break
-        }
-      }
-    }
-    if (width <= 0 || height <= 0) {
+    const size = isPng ? pngDimensions(buffer) : jpegDimensions(buffer)
+    if (!size || size.width <= 0 || size.height <= 0) {
       return c.json({ code: "IMAGE_DIMENSIONS_UNREADABLE", error: "IMAGE_DIMENSIONS_UNREADABLE: Invalid image: cannot read image dimensions" }, 400)
     }
+    const { width, height } = size
 
     const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 16)
 

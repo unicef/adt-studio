@@ -32,6 +32,25 @@ function webp(chunk: "VP8 " | "VP8L", width: number, height: number) {
   return bytes
 }
 
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+
+function png(chunk: string, width: number, height: number) {
+  const bytes = new Uint8Array(24)
+  bytes.set(PNG_SIGNATURE)
+  bytes.set(enc(chunk), 12)
+  new DataView(bytes.buffer).setUint32(16, width)
+  new DataView(bytes.buffer).setUint32(20, height)
+  return bytes
+}
+
+// SOI, an APP0 segment, a frame header with the given marker, EOI.
+function jpeg(marker: number, width: number, height: number) {
+  const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, marker, 0x00, 0x0b, 0x08, 0, 0, 0, 0, 0x01, 0x01, 0x11, 0x00, 0xff, 0xd9])
+  new DataView(bytes.buffer).setUint16(13, height)
+  new DataView(bytes.buffer).setUint16(15, width)
+  return bytes
+}
+
 describe("importedImageDimensions", () => {
   it("reads an SVG's size from width and height, with or without px", () => {
     // The test-run case: an 800×500 replacement SVG was stored as 1024×1024.
@@ -53,6 +72,17 @@ describe("importedImageDimensions", () => {
 
   it("keeps the 1024×1024 default when an SVG gives no size", () => {
     expect(size(enc(`<svg><rect/></svg>`), "svg")).toBe("1024×1024")
+  })
+
+  it("reads PNG and JPEG headers", () => {
+    expect(size(png("IHDR", 320, 240), "png")).toBe("320×240")
+    expect(size(jpeg(0xc0, 640, 360), "jpg")).toBe("640×360")
+    expect(size(jpeg(0xc2, 300, 200), "jpeg")).toBe("300×200")
+  })
+
+  it("keeps the 1024×1024 default when a PNG or JPEG header gives no size", () => {
+    expect(size(png("AAAA", 320, 240), "png")).toBe("1024×1024")
+    expect(size(jpeg(0xc4, 640, 360), "jpg")).toBe("1024×1024")
   })
 
   it("reads GIF and both lossy and lossless WebP headers", () => {
