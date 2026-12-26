@@ -314,8 +314,10 @@ export function QuizzesView({
   //
   // An unresolved conflict blocks Delete exactly as it blocks Save: the draft
   // already carries "my side" over a newer base version, so a PUT now would
-  // overwrite the other writer without a choice (#1040). The dialog is
-  // portalled outside the disabled fieldset, so the guard lives here too.
+  // overwrite the other writer without a choice (#1040). The editor fieldset
+  // only disables controls while a mutation is in flight, never for a
+  // conflict, and the confirm dialog is portalled outside it anyway, so this
+  // explicit conflict guard is required independently of the fieldset.
   const deleteQuiz = useCallback(
     async (idx: number) => {
       if (mutationRef.current || restoringRef.current || draft.conflict) return;

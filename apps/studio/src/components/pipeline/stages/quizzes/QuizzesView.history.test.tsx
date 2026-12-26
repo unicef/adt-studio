@@ -323,7 +323,7 @@ describe("quiz deletion against a guarded draft", () => {
 
   it.each([
     ["stale", conflict(), withQuestions("First question", "Server second"), 2, "Server second"],
-    ["busy", conflict("Quiz generation is currently running. Wait for it to finish before editing quizzes."), two, 1, "Second question"],
+    ["busy", new ApiError("Quiz generation is currently running. Wait for it to finish before editing quizzes.", 409), two, 1, "Second question"],
   ] as const)("retains the draft after a %s Delete without a conflict and needs an explicit retry on the new base", async (_kind, failure, latest, version, second) => {
     await editFirst()
     vi.mocked(api.updateQuizzes).mockImplementationOnce(async () => {
