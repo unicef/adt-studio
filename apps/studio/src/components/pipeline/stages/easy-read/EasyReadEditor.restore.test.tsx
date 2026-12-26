@@ -21,7 +21,8 @@ vi.mock("../../components/StepViewRouter", () => ({ useStepHeader: () => ({ setE
 vi.mock("./components/PageJumper", () => ({ PageJumper: () => null }))
 vi.mock("./components/PageCover", () => ({ PageCover: () => null }))
 vi.mock("../../components/PageLightbox", () => ({ PageLightbox: () => null }))
-vi.mock("@/api/client", () => ({ BASE_URL: "", api: { getVersionHistory: vi.fn(), restoreVersion: vi.fn(), getEasyRead: vi.fn(), updateEasyRead: vi.fn(), getOutputs: vi.fn(), runStages: vi.fn(), reviewOutput: vi.fn() } }))
+// The real VersionPicker catch checks `instanceof ApiError`: expose the actual class.
+vi.mock("@/api/client", async (importOriginal) => ({ ApiError: (await importOriginal<typeof import("@/api/client")>()).ApiError, BASE_URL: "", api: { getVersionHistory: vi.fn(), restoreVersion: vi.fn(), getEasyRead: vi.fn(), updateEasyRead: vi.fn(), getOutputs: vi.fn(), runStages: vi.fn(), reviewOutput: vi.fn() } }))
 
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({message: join(strings, ...values)}) }))
 vi.mock("@/components/ui/sonner", () => ({toast: {success: vi.fn(), error: vi.fn()}}))
