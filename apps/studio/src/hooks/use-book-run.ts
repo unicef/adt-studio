@@ -178,7 +178,6 @@ const stepStatusKey = (label: string) => ["books", label, "step-status"] as cons
 export function useBookRunStatus(label: string): BookRunContextValue {
   const queryClient = useQueryClient()
   const {
-    apiKey,
     ownCredentials: storedProviderCredentials,
     anthropicKey,
     googleKey,
@@ -1060,23 +1059,18 @@ export function useBookRunStatus(label: string): BookRunContextValue {
   const resumePages = useCallback(
     (pageIds: string[]) => {
       if (pageIds.length === 0) return
-      const resuming = new Set(pageIds)
-      queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) =>
-        old ? { ...old, skippedPages: (old.skippedPages ?? []).filter((id) => !resuming.has(id)) } : old
-      )
+      // Active Resume hands the pages to the running operation's original
+      // admission. Saved skips stay until server status reports them gone;
+      // a plain request that raced an idle book never queues a fresh run.
       void api.resumePages(label, pageIds).then(
-        (restore) => {
-          if (restore.restored?.length && restore.fromStage && restore.toStage) {
-            queueRun({ fromStage: restore.fromStage, toStage: restore.toStage, apiKey, restorePageIds: restore.restored })
-          }
-        },
+        () => { void queryClient.invalidateQueries({ queryKey: stepStatusKey(label) }) },
         (error) => {
-          queryClient.invalidateQueries({ queryKey: stepStatusKey(label) })
+          void queryClient.invalidateQueries({ queryKey: stepStatusKey(label) })
           toast.error(error instanceof Error && error.message ? error.message : i18n._(msg`Could not retry the page.`))
         },
       )
     },
-    [label, queryClient, queueRun, apiKey]
+    [label, queryClient]
   )
 
   const polledSkippedPages = data?.skippedPages

@@ -13,6 +13,12 @@ import { acceptStoryboardGeneration } from "../../../../packages/pipeline/src/st
 import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { storyboardReviewSeam } from "./storyboard-review.js"
 import { createStageRunner } from "./stage-runner.js"
+import { Hono } from "hono"
+import { createStageRoutes } from "../routes/stages.js"
+import { createStageService } from "./stage-service.js"
+import { createBookEventBus } from "./book-event-bus.js"
+import { createPageErrorDecisions } from "./page-error-decisions.js"
+import { errorHandler } from "../middleware/error-handler.js"
 
 // Only the screenshot device is replaced. The API stage, HTTP provider client,
 // phase authority, renderer, review loop and SQLite publication are real.
@@ -555,4 +561,265 @@ it("AC-22f: a competing accepted-cache value rolls back actual stage output and 
   expect(read(storage => storage.getLatestNodeData("accepted-llm-cache", key)!.data)).toEqual(competing)
   expect(read(storage => storage.getAllNodeVersions("web-rendering", "p1"))).toHaveLength(1)
   expect(lifecycle.events.every(event => event.active === 0)).toBe(true)
+})
+
+// ---- Idle fresh Retry of saved skips (reproduction only; no runtime change) ----
+// Real stage routes + stage service + stage runner, the HTTP synthetic provider
+// above and real SQLite. The client's idle Retry is POST resume-pages (read-only
+// plan) followed by a newly queued POST stages/run with restorePageIds.
+function idleRetryHarness() {
+  const bus = createBookEventBus(), decisions = createPageErrorDecisions(bus)
+  const service = createStageService(createStageRunner(), bus, decisions)
+  const errors: Array<{ error: string; code?: string }> = []
+  bus.addGlobalListener((_label, event) => { if (event.type === "stage-run-error") errors.push({ error: event.error, code: (event as { code?: string }).code }) })
+  const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, promptsDir, webAssetsDir, configPath, context))
+  const post = (route: string, body: unknown) => app.request(`/books/book/${route}`, { method: "POST",
+    headers: { "Content-Type": "application/json", "X-Custom-Base-URL": baseUrl }, body: JSON.stringify(body) })
+  // Settled: no run, or a terminal (failed/cancelled) run record.
+  const idle = () => vi.waitFor(() => expect(["running", "cancelling", "queued"]).not.toContain(service.getStatus("book").active?.status ?? "settled"), { timeout: 15_000 })
+  const ordinary = async () => {
+    const response = await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", pageErrorPolicy: "stop" })
+    expect(response.status, await response.clone().text()).toBe(200)
+    await idle()
+  }
+  const retry = async (pageIds: string[], extra: Record<string, unknown> = {}) => {
+    const plan = await post("stages/resume-pages", { pageIds })
+    expect(plan.status, await plan.clone().text()).toBe(200)
+    const restore = await plan.json() as { ok: boolean; restored: string[]; fromStage: string; toStage: string }
+    const response = await post("stages/run", { fromStage: restore.fromStage, toStage: restore.toStage, restorePageIds: restore.restored, pageErrorPolicy: "stop", ...extra })
+    return { restore, response }
+  }
+  return { service, post, idle, ordinary, retry, errors }
+}
+const skips = () => read(storage => (storage.getLatestNodeData("page-skips", "book")?.data as { pageIds: string[] } | undefined)?.pageIds)
+const versions = (pageId: string) => read(storage => storage.getAllNodeVersions("web-rendering", pageId)).length
+const acceptedCacheRows = () => {
+  const db = openBookDb(path.join(root, "book", "book.db"))
+  try { return db.all("SELECT item_id, version, data FROM node_data WHERE node = 'accepted-llm-cache' ORDER BY item_id, version") }
+  finally { db.close() }
+}
+const pageEvidence = (pageId: string) => read(storage => {
+  const latest = storage.getLatestNodeData("web-rendering", pageId)!
+  return storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify([pageId, latest.version]))?.data
+})
+
+it("IDLE-RETRY-1: fresh Retry of an already-current accepted AI page clears only its saved skip without provider, render or output work", async () => {
+  addHealthyNeighbor()
+  const h = idleRetryHarness()
+  // 1. Real accepted current output for both pages.
+  await h.ordinary()
+  expect(targets.sort()).toEqual(["p1_sec001", "p2_sec001"])
+  expect(StoryboardGenerationEvidence.parse(pageEvidence("p1")).page).toBeDefined()
+  expect(StoryboardGenerationEvidence.parse(pageEvidence("p2")).page).toBeDefined()
+  // 2. Durable saved skips (as written by a page Skip in an earlier run).
+  read(storage => { storage.putNodeData("page-skips", "book", { pageIds: ["p1", "p2"] }) })
+  // 3. Currentness positive: an unchanged ordinary rerun makes zero provider or render calls.
+  const callsBefore = calls.length, screenshotsBefore = device.calls
+  const outputBefore = [read(s => s.getLatestNodeData("web-rendering", "p1")), read(s => s.getLatestNodeData("web-rendering", "p2"))]
+  const cacheBefore = acceptedCacheRows(), evidenceBefore = [pageEvidence("p1"), pageEvidence("p2")]
+  await h.ordinary()
+  expect(calls.length).toBe(callsBefore)
+  expect(device.calls).toBe(screenshotsBefore)
+  expect([versions("p1"), versions("p2")]).toEqual([1, 1])
+  expect(skips()).toEqual(["p1", "p2"])
+  // 4. Fresh idle Retry of p1 only (AI page: no replacement consent required).
+  const { restore, response } = await h.retry(["p1"])
+  expect(restore).toMatchObject({ ok: true, restored: ["p1"], fromStage: "storyboard", toStage: "storyboard" })
+  expect(response.status, await response.clone().text()).toBe(200)
+  await h.idle()
+  // No provider, screenshot, output, evidence or accepted-cache change.
+  expect(calls.length).toBe(callsBefore)
+  expect(device.calls).toBe(screenshotsBefore)
+  expect([versions("p1"), versions("p2")]).toEqual([1, 1])
+  expect([read(s => s.getLatestNodeData("web-rendering", "p1")), read(s => s.getLatestNodeData("web-rendering", "p2"))]).toEqual(outputBefore)
+  expect([pageEvidence("p1"), pageEvidence("p2")]).toEqual(evidenceBefore)
+  expect(acceptedCacheRows()).toEqual(cacheBefore)
+  // The requested current page's saved skip clears; the sibling's is retained.
+  expect(skips()).toEqual(["p2"])
+})
+
+it("IDLE-RETRY-2: fresh Retry of a stale eligible AI page renders it, publishes, clears its skip and retains the sibling skip", async () => {
+  addHealthyNeighbor()
+  const h = idleRetryHarness()
+  await h.ordinary()
+  read(storage => { storage.putNodeData("page-skips", "book", { pageIds: ["p1", "p2"] }) })
+  // Actual input change on p1 only.
+  read(storage => {
+    const data = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", "p1")!.data)
+    data.sections[0].nodes[0].text = "Changed text"
+    storage.putNodeData("page-sectioning", "p1", data)
+  })
+  targets = []
+  const screenshotsBefore = device.calls, p2Before = read(s => s.getLatestNodeData("web-rendering", "p2"))
+  const { restore, response } = await h.retry(["p1"])
+  expect(restore).toMatchObject({ ok: true, restored: ["p1"], fromStage: "storyboard", toStage: "storyboard" })
+  expect(response.status, await response.clone().text()).toBe(200)
+  await h.idle()
+  expect(targets).toEqual(["p1_sec001"])
+  expect(device.calls).toBeGreaterThan(screenshotsBefore)
+  expect(versions("p1")).toBe(2)
+  expect(WebRenderingOutput.parse(output()!.data).sections[0].html).toContain("Changed text")
+  expect(read(s => s.getLatestNodeData("web-rendering", "p2"))).toEqual(p2Before)
+  expect(skips()).toEqual(["p2"])
+})
+
+it("IDLE-RETRY-3: fresh Retry of a protected manual page without consent neither overwrites it nor clears its skip", async () => {
+  addHealthyNeighbor()
+  const h = idleRetryHarness()
+  await h.ordinary()
+  // Manual edit (protected) on p1, then an input change that would otherwise make it eligible.
+  read(storage => {
+    const current = WebRenderingOutput.parse(storage.getLatestNodeData("web-rendering", "p1")!.data)
+    storage.putNodeData("web-rendering", "p1", { ...current, source: "manual" })
+    const data = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", "p1")!.data)
+    data.sections[0].nodes[0].text = "Changed text"
+    storage.putNodeData("page-sectioning", "p1", data)
+    storage.putNodeData("page-skips", "book", { pageIds: ["p1", "p2"] })
+  })
+  const callsBefore = calls.length, screenshotsBefore = device.calls
+  const manual = read(s => s.getLatestNodeData("web-rendering", "p1")), cacheBefore = acceptedCacheRows()
+  // The idle plan excludes the protected page without consent; queuing the
+  // original ID anyway is still refused by stages/run admission.
+  const plan = await h.post("stages/resume-pages", { pageIds: ["p1"], retry: true })
+  expect(plan.status).toBe(200)
+  expect(await plan.json()).toMatchObject({ ok: true, restored: [] })
+  const response = await h.post("stages/run", { fromStage: "storyboard", toStage: "storyboard", restorePageIds: ["p1"], pageErrorPolicy: "stop" })
+  const status = response.status, body = await response.text()
+  if (status === 200) await h.idle()
+  // Refused (or admitted as a no-op): nothing rendered, nothing replaced, skip kept.
+  expect({ status, body }).toEqual({ status: 409, body: expect.any(String) })
+  expect(calls.length).toBe(callsBefore)
+  expect(device.calls).toBe(screenshotsBefore)
+  expect(read(s => s.getLatestNodeData("web-rendering", "p1"))).toEqual(manual)
+  expect(versions("p1")).toBe(2)
+  expect(acceptedCacheRows()).toEqual(cacheBefore)
+  expect(skips()).toEqual(["p1", "p2"])
+})
+
+function addPage(pageId: string, pageNumber: number, text: string) {
+  read(storage => {
+    storage.putExtractedPage({ pageId, pageNumber, text, images: [], positionedText: { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 },
+      pageImage: { pageId, imageId: `${pageId}_page`, buffer: Buffer.from(`pixels-${pageId}`), hash: `pixels-${pageId}`, width: 100, height: 100, format: "png" } })
+    storage.putNodeData("page-sectioning", pageId, PageSectioningOutput.parse({ reasoning: "", sections: [{
+      sectionId: `${pageId}_sec001`, sectionType: "text", pageNumber, isPruned: false, backgroundColor: "white", textColor: "black",
+      nodes: [{ nodeId: `${pageId}_t1`, role: "text", text, isPruned: false }],
+    }] }))
+    storage.putNodeData("image-filtering", pageId, { images: [] })
+  })
+}
+const changeInput = (pageId: string) => read(storage => {
+  const data = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", pageId)!.data)
+  data.sections[0].nodes[0].text = "Changed text"
+  storage.putNodeData("page-sectioning", pageId, data)
+})
+const latestRow = (pageId: string) => read(storage => storage.getLatestNodeData("web-rendering", pageId))
+const reuseTrace = (spy: { mock: { calls: unknown[][] } }, pageId: string) =>
+  spy.mock.calls.some(args => String(args[0]).includes(`book/${pageId}: reused current accepted output`))
+
+it("IDLE-RETRY-4: mixed current + stale Retry reuses the current page canonically, renders only the stale page and clears both requested skips", async () => {
+  addHealthyNeighbor(); addPage("p3", 3, "Third")
+  const h = idleRetryHarness()
+  await h.ordinary()
+  read(storage => { storage.putNodeData("page-skips", "book", { pageIds: ["p1", "p2", "p3"] }) })
+  changeInput("p2")
+  const p1Before = latestRow("p1"), p3Before = latestRow("p3"), p1Evidence = pageEvidence("p1")
+  expect(StoryboardGenerationEvidence.parse(p1Evidence).page).toBeDefined()
+  targets = []
+  const info = vi.spyOn(console, "info")
+  try {
+    const { restore, response } = await h.retry(["p1", "p2"])
+    expect(restore.restored).toEqual(["p1", "p2"])
+    expect(response.status, await response.clone().text()).toBe(200)
+    await h.idle()
+    // Canonical current trace for p1 in this run, not a durable-skip shortcut.
+    expect(reuseTrace(info, "p1")).toBe(true)
+    expect(reuseTrace(info, "p2")).toBe(false)
+  } finally { info.mockRestore() }
+  expect(h.errors).toEqual([])
+  expect(targets).toEqual(["p2_sec001"])
+  expect(latestRow("p1")).toEqual(p1Before)
+  expect(pageEvidence("p1")).toEqual(p1Evidence)
+  expect(versions("p2")).toBe(2)
+  expect(latestRow("p3")).toEqual(p3Before)
+  expect(skips()).toEqual(["p3"])
+})
+
+it("IDLE-RETRY-5: a current page's selected output changing during neighboring awaited work refuses acknowledgement and keeps its skip", async () => {
+  addHealthyNeighbor()
+  const h = idleRetryHarness()
+  await h.ordinary()
+  read(storage => { storage.putNodeData("page-skips", "book", { pageIds: ["p1", "p2"] }) })
+  changeInput("p2")
+  let mutated: ReturnType<typeof latestRow> = null
+  onRequest = async kind => {
+    if (kind !== "render" || mutated) return
+    // Another writer selects a new p1 output while p2's provider call is pending.
+    read(storage => { storage.putNodeData("web-rendering", "p1", storage.getLatestNodeData("web-rendering", "p1")!.data) })
+    mutated = latestRow("p1")
+  }
+  targets = []
+  const { response } = await h.retry(["p1", "p2"])
+  expect(response.status, await response.clone().text()).toBe(200)
+  await h.idle()
+  expect(targets).toEqual(["p2_sec001"])
+  expect(mutated).not.toBeNull()
+  // The neighbor still published through its own acceptance callback.
+  expect(versions("p2")).toBe(2)
+  // The original operation's verifyCurrent refuses; nothing overwrites p1.
+  expect(h.errors).toEqual([expect.objectContaining({ code: "STORYBOARD_INPUT_CHANGED", error: expect.stringContaining("Current rendering could not be verified") })])
+  expect(latestRow("p1")).toEqual(mutated)
+  expect(versions("p1")).toBe(2)
+  expect(skips()).toEqual(["p1"])
+})
+
+it("IDLE-RETRY-6: fixed-layout current page Retry clears only its saved skip with no model or output work", async () => {
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("default_render_strategy: llm", "default_render_strategy: fixed") +
+    "  fixed:\n    render_type: fixed_layout\n")
+  addHealthyNeighbor()
+  read(storage => { for (const pageId of ["p1", "p2"]) storage.putNodeData("positioned-text", pageId, { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 }) })
+  const h = idleRetryHarness()
+  await h.ordinary()
+  expect(h.errors).toEqual([])
+  expect([versions("p1"), versions("p2")]).toEqual([1, 1])
+  read(storage => { storage.putNodeData("page-skips", "book", { pageIds: ["p1", "p2"] }) })
+  const before = [latestRow("p1"), latestRow("p2")], evidenceBefore = [pageEvidence("p1"), pageEvidence("p2")]
+  const info = vi.spyOn(console, "info")
+  try {
+    await h.ordinary()
+    expect([versions("p1"), versions("p2")]).toEqual([1, 1])
+    info.mockClear()
+    const { restore, response } = await h.retry(["p1"])
+    expect(restore).toMatchObject({ ok: true, restored: ["p1"], fromStage: "storyboard", toStage: "storyboard" })
+    expect(response.status, await response.clone().text()).toBe(200)
+    await h.idle()
+    expect(reuseTrace(info, "p1")).toBe(true)
+  } finally { info.mockRestore() }
+  expect(h.errors).toEqual([])
+  expect(calls).toEqual([])
+  expect([latestRow("p1"), latestRow("p2")]).toEqual(before)
+  expect([pageEvidence("p1"), pageEvidence("p2")]).toEqual(evidenceBefore)
+  expect(skips()).toEqual(["p2"])
+})
+
+it("IDLE-RETRY-7: cancelling during neighboring awaited work does not acknowledge the current page", async () => {
+  addHealthyNeighbor()
+  const h = idleRetryHarness()
+  await h.ordinary()
+  read(storage => { storage.putNodeData("page-skips", "book", { pageIds: ["p1", "p2"] }) })
+  changeInput("p2")
+  const p1Before = latestRow("p1"), p2Before = latestRow("p2")
+  let cancelled = false, cancelStatus = 0
+  onRequest = async kind => {
+    if (kind !== "render" || cancelled) return
+    cancelled = true
+    cancelStatus = (await h.post("stages/cancel", {})).status
+  }
+  const { response } = await h.retry(["p1", "p2"])
+  expect(response.status, await response.clone().text()).toBe(200)
+  await h.idle()
+  expect(cancelled).toBe(true)
+  expect(cancelStatus).toBe(202)
+  expect(latestRow("p1")).toEqual(p1Before)
+  expect(latestRow("p2")).toEqual(p2Before)
+  expect(skips()).toEqual(["p1", "p2"])
 })

@@ -823,6 +823,9 @@ msgstr "{pendingActivities} {pendingActivities, plural, one {faqe aktiviteti ka}
 msgid "{position} of {total}"
 msgstr "{position} nga {total}"
 
+#~ msgid "{prerequisitePages, plural, one {Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.} other {Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.}}"
+#~ msgstr "{prerequisitePages, plural, one {Seksionimi duhet të ekzekutohet para se kjo faqe të mund të riprovohet. Ky hap nuk do të zëvendësojë përmbajtjen e ruajtur të Storyboard-it dhe nuk do ta heqë statusin e anashkaluar të faqes. Pasi të përfundojë Seksionimi, zgjidhni sërish Riprovo për të shqyrtuar faqen e përditësuar dhe për të konfirmuar çdo zëvendësim.} other {Seksionimi duhet të ekzekutohet para se këto # faqe të mund të riprovohen. Ky hap nuk do të zëvendësojë përmbajtjen e ruajtur të Storyboard-it dhe nuk do ta heqë statusin e anashkaluar të faqeve. Pasi të përfundojë Seksionimi, zgjidhni sërish Riprovo për të shqyrtuar faqet e përditësuara dhe për të konfirmuar çdo zëvendësim.}}"
+
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{name} key rejected}}"
 msgstr "{providerKey, select, other {Çelësi i {name} u refuzua}}"
@@ -12449,6 +12452,9 @@ msgstr "Modaliteti i seksionimit"
 
 msgid "Sectioning Mode"
 msgstr "Modaliteti i Seksionimit"
+
+msgid "Sectioning must run before Retry can continue. It will fill in Sectioning for every page in this book that still lacks it. This step will not replace saved Storyboard content or clear saved skipped-page status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement."
+msgstr "Seksionimi duhet të ekzekutohet para se Riprovo të mund të vazhdojë. Ai do të plotësojë Seksionimin për çdo faqe të këtij libri që ende nuk e ka. Ky hap nuk do të zëvendësojë përmbajtjen e ruajtur të Storyboard-it dhe nuk do ta heqë statusin e ruajtur të faqeve të anashkaluara. Pasi të përfundojë Seksionimi, zgjidhni sërish Riprovo për të shqyrtuar faqet e përditësuara dhe për të konfirmuar çdo zëvendësim."
 
 msgid "Sectioning Pages..."
 msgstr "Po seksionohen faqet..."
