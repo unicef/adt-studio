@@ -26,7 +26,7 @@ export function FeatureScene({
 }) {
   const { Icon, hex, panel } = FEATURE_META[slug]
   return (
-    <div className="animate-onboarding-fade-in flex h-full w-full items-stretch gap-7 px-10 py-9">
+    <div className="motion-safe:animate-onboarding-fade-in flex h-full w-full items-stretch gap-7 px-10 py-9">
       <div className="flex w-[45%] flex-col justify-center">
         <div
           className="mb-4 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]"

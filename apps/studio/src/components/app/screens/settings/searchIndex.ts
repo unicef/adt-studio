@@ -107,6 +107,15 @@ const THEME_ENTRIES: SettingsSearchEntry[] = [
     keywords: msg`motion animation accessibility`,
     anchor: SETTINGS_ANCHORS.reduceMotion,
   },
+  {
+    id: "settings-theme-assistant",
+    kind: "option",
+    section: "theme",
+    label: msg`ADT's personality`,
+    hint: msg`Choose how ADT looks in Add Book and how it greets you here. Every character gives the same guidance.`,
+    keywords: msg`assistant personality character classic nerdy scientist emo rocker pop singer painter pirate karateka karate sensei hooper basketball wheelchair add book`,
+    anchor: SETTINGS_ANCHORS.assistant,
+  },
 ]
 
 const NOTIFICATION_ENTRIES: SettingsSearchEntry[] = [

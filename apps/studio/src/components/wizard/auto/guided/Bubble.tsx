@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
-import { AssistantOrb, useAssistantName } from "./shared/Assistant"
+import { AssistantAvatar, useAssistantName } from "./shared/Assistant"
 import { BUBBLE, BUBBLE_TEXT, TAIL } from "./shared/SpeechBubble"
 import { useTalk } from "./shared/useTalk"
 import { Morph } from "./Morph"
@@ -17,7 +17,7 @@ export function Bubble({ swap, busy, children }: { swap: string; busy?: boolean;
   const said = useSwapName<HTMLDivElement>("gd-said")
   return (
     <div className="flex items-start gap-3">
-      <AssistantOrb mood={talking ? "talking" : busy ? "thinking" : "idle"} />
+      <AssistantAvatar mood={talking ? "talking" : busy ? "thinking" : "idle"} />
       {/* The tail sits on the wrapper, not the bubble, since the bubble morphs as its words change. */}
       <div className={cn("relative min-w-0 flex-1 before:z-[1]", TAIL.top)}>
         <span className="sr-only">

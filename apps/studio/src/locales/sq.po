@@ -538,6 +538,9 @@ msgstr "{0}s më parë"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} të gjetura, asnjë për t’u klasifikuar"
 
+msgid "{assistant} is reading your book…"
+msgstr "{assistant} po e lexon librin tuaj…"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "Edhe {availableCount} që mund t’i gjeneroni pas importimit:"
 
@@ -1959,6 +1962,9 @@ msgstr "Shton tabelat që i duhen. Çdo gjë që është tashmë aty lihet vetë
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Shton udhëzime për Dizajnin Universal për të Nxënit (gjuhë e thjeshtë, alternativë me tastierë + klikim për tërheqjen, vlerësim aria-live, pa reagime vetëm me ngjyra). Çaktivizoje për të krahasuar rezultatin pa këto udhëzime."
 
+msgid "ADT"
+msgstr "ADT"
+
 msgid "ADT Book"
 msgstr "Libër ADT"
 
@@ -2021,11 +2027,14 @@ msgstr "Serveri i ADT Studio nuk u përgjigj, prandaj skedari nuk u kontrollua. 
 msgid "ADT Web export"
 msgstr "Eksport ADT Web"
 
-msgid "ADT Wizard"
-msgstr "Magjistari ADT"
-
 msgid "ADT_DEBUG=1"
 msgstr "ADT_DEBUG=1"
+
+msgid "ADT's personality"
+msgstr "Personaliteti i ADT"
+
+msgid "ADT's personality is now {picked}."
+msgstr "Personaliteti i ADT tani është {picked}."
 
 msgid "Advanced"
 msgstr "Avancuar"
@@ -2080,6 +2089,9 @@ msgstr "Agjent"
 
 msgid "Agent task failed"
 msgstr "Detyra e agjentit dështoi"
+
+msgid "Ahoy! ADT at yer service. Got a PDF? Let's find the treasure."
+msgstr "Ahoj! ADT në shërbimin tënd. Ke një PDF? Le të gjejmë thesarin."
 
 msgid "AI"
 msgstr "AI"
@@ -2306,6 +2318,9 @@ msgstr "Një imazhi i mungon data-id."
 
 msgid "An input needs review."
 msgstr "Një e dhënë hyrëse ka nevojë për rishikim."
+
+msgid "An old master with a long white beard, a black gi and a wooden staff"
+msgstr "Një mjeshtër i moshuar me mjekër të gjatë të bardhë, gi të zi dhe shkop druri"
 
 msgid "An open-ended answer activity."
 msgstr "Një aktivitet me përgjigje të hapur."
@@ -2579,6 +2594,9 @@ msgstr "Dëshmitë e caktimit"
 msgid "Assistant model saved"
 msgstr "Modeli i asistentit u ruajt"
 
+msgid "assistant personality character classic nerdy scientist emo rocker pop singer painter pirate karateka karate sensei hooper basketball wheelchair add book"
+msgstr "asistent personalitet personazh klasik nerd shkencëtar emo roker rokeri këngëtare pop piktor pirat karateist karate sensei mjeshtër basketbollist basketboll karrige me rrota shto libër"
+
 msgid "at least {storage}"
 msgstr "të paktën {storage}"
 
@@ -2682,6 +2700,9 @@ msgstr "Zërat Azure TTS · çelësi i abonimit + rajoni."
 
 msgid "Azure Voice"
 msgstr "Zë Azure"
+
+msgid "Baby blue, with a big bow, heart sunglasses and a microphone"
+msgstr "Blu e çelët, me një fjongo të madhe, syze zemër dhe një mikrofon"
 
 msgid "Back"
 msgstr "Kthehu"
@@ -2855,6 +2876,9 @@ msgstr "Teksti kryesor përdor këtë font të bashkëngjitur. Ndryshoni rolin �
 msgid "Body text uses this font today. Attach a font below and assign it the “Body text” role to replace it in generated pages."
 msgstr "Teksti kryesor përdor këtë font sot. Bashkëngjitni një font më poshtë dhe caktojini rolin “Teksti kryesor” për ta zëvendësuar në faqet e gjeneruara."
 
+msgid "Bold treasure hunter"
+msgstr "Gjuetar thesaresh i guximshëm"
+
 msgid "Book"
 msgstr "Libër"
 
@@ -2954,6 +2978,9 @@ msgstr "Libra që janë kryesisht tekst dhe libra shkollorë me shumë pjesë."
 msgid "Books you've split"
 msgstr "Librat që keni ndarë"
 
+msgid "Boop!"
+msgstr "Bup!"
+
 msgid "Boosts similarity to the original speaker, at some cost in latency."
 msgstr "Përforcon ngjashmërinë me folësin origjinal, me një kosto të vogël në vonesë."
 
@@ -3004,6 +3031,9 @@ msgstr "Duke krijuar një tufë të re HTML..."
 
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Sillni një projekt, një pjesë libri ose një eksport ADT Web."
+
+msgid "Brown and gold, with an eye patch, a parrot and a peg leg"
+msgstr "Kafe dhe ari, me një fashë në sy, një papagall dhe një këmbë druri"
 
 msgid "Browse all Google Fonts…"
 msgstr "Shfleto të gjitha Google Fonts…"
@@ -3106,6 +3136,9 @@ msgstr "Kuti anësore"
 
 msgid "Calls"
 msgstr "Thirrje"
+
+msgid "Calm and wise"
+msgstr "I qetë dhe i urtë"
 
 msgid "Can I change it later?"
 msgstr "A mund ta ndryshoj më vonë?"
@@ -3396,6 +3429,9 @@ msgstr "Po kontrollohet konfigurimi juaj i ndarjes…"
 msgid "Checklist item"
 msgstr "Artikull liste kontrolli"
 
+msgid "Chill, a little moody"
+msgstr "I qetë, pak i menduar"
+
 msgid "choice"
 msgstr "zgjedhje"
 
@@ -3453,6 +3489,9 @@ msgstr "Zgjidh saktësisht një përgjigje nga disa opsione."
 msgid "Choose features to include in this export"
 msgstr "Zgjidhni funksionet për t'i përfshirë në këtë eksportim"
 
+msgid "Choose how ADT looks in Add Book and how it greets you here. Every character gives the same guidance."
+msgstr "Zgjidhni si duket ADT te Shto libër dhe si ju përshëndet këtu. Të gjithë personazhet japin të njëjtat udhëzime."
+
 msgid "Choose how ADT Studio should treat them after import, or let your AI assistant classify them."
 msgstr "Zgjidhni si duhet t’i trajtojë ADT Studio pas importimit, ose lëreni asistentin IA t’i klasifikojë."
 
@@ -3506,6 +3545,12 @@ msgstr "Zgjidhni ofruesin tuaj të IA-së"
 
 msgid "Ciências da Natureza - Ensino Fundamental"
 msgstr "Ciências da Natureza - Ensino Fundamental"
+
+msgid "Classic"
+msgstr "Klasik"
+
+msgid "Classic and cheerful"
+msgstr "Klasik dhe i gëzuar"
 
 msgid "Classic Storybook"
 msgstr "Libër Klasik Tregimesh"
@@ -4087,6 +4132,9 @@ msgstr "Kopjo lidhjen për ta dërguar"
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Rifet koraliere mbulojnë më pak se 1% të dyshemesë së oqeanit, por mbështesin rreth 25% të të gjitha specieve detare. Shpesh të quajtura 'pyjet e shiut të detit', këto ekosisteme nënujore ndërtohen nga kafshë të vogla të quajtura polipe korali."
 
+msgid "Coral, in a sports wheelchair, with a navy jersey and a basketball"
+msgstr "Koral, në një karrige me rrota sportive, me një fanellë blu të errët dhe një top basketbolli"
+
 msgid "Core Pipeline"
 msgstr "Zinxhiri Kryesor"
 
@@ -4295,6 +4343,9 @@ msgstr "Krijimi i lidhjes suaj të ndarjes"
 msgid "Creating..."
 msgstr "Po krijohet..."
 
+msgid "Creative and colourful"
+msgstr "Krijues dhe plot ngjyra"
+
 msgid "Credentials are kept in this machine's local storage and sent only to the provider you configure."
 msgstr "Kredencialet ruhen në ruajtjen lokale të kësaj makine dhe dërgohen vetëm te ofruesi që konfiguroni."
 
@@ -4342,6 +4393,9 @@ msgstr "Prompt-i i prerjes"
 
 msgid "Crops each image to its visible bounding box."
 msgstr "Pret çdo imazh sipas kufirit të tij të dukshëm."
+
+msgid "Curious, loves the details"
+msgstr "Kurioz, i do detajet"
 
 msgid "current"
 msgstr "aktual"
@@ -5207,6 +5261,9 @@ msgstr "Cilësimet e ElevenLabs"
 
 msgid "ElevenLabs Voice"
 msgstr "Zëri i ElevenLabs"
+
+msgid "Emo"
+msgstr "Emo"
 
 msgid "emoji"
 msgstr "emoji"
@@ -6359,6 +6416,9 @@ msgstr "Niveli Shkollor"
 msgid "Grammar and fluency"
 msgstr "Gramatika dhe rrjedhshmëria"
 
+msgid "Green, with round glasses and a test tube"
+msgstr "E gjelbër, me syze të rrumbullakëta dhe një epruvetë"
+
 msgid "Grid view"
 msgstr "Pamje rrjeti"
 
@@ -6441,11 +6501,32 @@ msgstr "Vini re: rigjenerimi i imazheve kërkon kohë shumë më të gjatë se p
 msgid "Health check interval"
 msgstr "Intervali i kontrollit të shëndetit"
 
+msgid "Hehe, that tickles!"
+msgstr "Hehe, më gudulis!"
+
 msgid "Height"
 msgstr "Lartësia"
 
+msgid "Hello! I'm ADT. Hand me a PDF and I'll bring it to life."
+msgstr "Përshëndetje! Jam ADT. Më jep një PDF dhe do t'i jap jetë."
+
 msgid "Help"
 msgstr "Ndihmë"
+
+msgid "Hey! ADT on the court. Pass me your PDF and let's score!"
+msgstr "Hej! ADT në fushë. Më jep PDF-në tënde dhe le të shënojmë!"
+
+msgid "Hey. I'm ADT. Got a PDF? I'm in."
+msgstr "Hej. Jam ADT. Ke një PDF? Jam brenda."
+
+msgid "Hi again!"
+msgstr "Përshëndetje sërish!"
+
+msgid "Hi, hi! It's ADT! Drop a PDF and let's make it a hit."
+msgstr "Hej, hej! Jam ADT! Lësho një PDF dhe le të bëjmë një hit."
+
+msgid "Hi! I'm ADT. Drop a PDF and I'll read it with you."
+msgstr "Përshëndetje! Jam ADT. Lësho një PDF dhe do ta lexoj me ty."
 
 msgid "Hidden because its group is hidden"
 msgstr "I fshehur sepse grupi i tij është i fshehur"
@@ -6533,6 +6614,9 @@ msgstr "Kryefaqja / Kapitulli 1"
 
 msgid "Home guide"
 msgstr "Udhëzuesi i shtëpisë"
+
+msgid "Hooper"
+msgstr "Basketbollist"
 
 msgid "Host from a repository you own"
 msgstr "Strehoni nga një depo që ju përket"
@@ -7916,6 +8000,9 @@ msgstr "Kërko përkufizime për termat kyç"
 msgid "Loop over an array"
 msgstr "Itero mbi një array"
 
+msgid "Loud, bold, all in"
+msgstr "I zhurmshëm, i guximshëm, me gjithë shpirt"
+
 msgid "Low"
 msgstr "I ulët"
 
@@ -7933,6 +8020,9 @@ msgstr "E bërë jashtë ADT Studio dhe e mbajtur siç është."
 
 msgid "Made with AI"
 msgstr "Bërë me IA"
+
+msgid "Make ADT giggle"
+msgstr "Bëjeni ADT-në të qeshë"
 
 msgid "Make sure you're uploading a .zip file exported from ADT Studio."
 msgstr "Sigurohuni që po ngarkoni një skedar .zip të eksportuar nga ADT Studio."
@@ -8099,6 +8189,9 @@ msgstr "Referenca mjekësore"
 
 msgid "Medium"
 msgstr "Mesatar"
+
+msgid "Meet ADT"
+msgstr "Njihu me ADT"
 
 msgid "Merge"
 msgstr "Bashko"
@@ -9346,6 +9439,9 @@ msgstr "Joaktiv"
 msgid "Offset"
 msgstr "Zhvendosje"
 
+msgid "Oh, hello! ADT here. I love a good PDF. Shall we study one?"
+msgstr "Oh, përshëndetje! ADT këtu. Më pëlqen një PDF i mirë. Ta studiojmë një?"
+
 msgid "OK"
 msgstr "Në rregull"
 
@@ -10216,6 +10312,9 @@ msgstr "Faqet për t'u shqyrtuar"
 msgid "Pages, edits and generated features"
 msgstr "Faqet, redaktimet dhe veçoritë e gjeneruara"
 
+msgid "Painter"
+msgstr "Piktor"
+
 msgid "Pair related items from two groups."
 msgstr "Çifto elemente të lidhura nga dy grupe."
 
@@ -10277,6 +10376,9 @@ msgstr "Ngjitni çelësin tuaj për të lidhur këtë ofrues."
 
 msgid "Patterns in the noise"
 msgstr "Modele në zhurmë"
+
+msgid "Pause"
+msgstr "Pauzë"
 
 msgid "Payload"
 msgstr "Ngarkesa"
@@ -10383,6 +10485,9 @@ msgstr "Zgjidhni një varg nëse ju duhen vetëm disa prej tyre."
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Zgjidhni një seksion burimor. Struktura e tij do të zbatohet në këtë seksion duke ruajtur përmbajtjen dhe data-id-të e këtij seksioni."
 
+msgid "Pick ADT's personality"
+msgstr "Zgjidhni personalitetin e ADT"
+
 msgid "Pick another language only if you want the whole book translated into it."
 msgstr "Zgjidhni një gjuhë tjetër vetëm nëse doni që i gjithë libri të përkthehet në të."
 
@@ -10394,6 +10499,9 @@ msgstr "Zgjidhni nga libri"
 
 msgid "Pick from Book"
 msgstr "Zgjidhni nga Libri"
+
+msgid "Pick its personality. ADT helps the same way whichever you pick."
+msgstr "Zgjidhni personalitetin e tij. ADT ndihmon njësoj, çfarëdo që të zgjidhni."
 
 msgid "Pick one if it fits your book better."
 msgstr "Zgjidhni një tjetër nëse i përshtatet më mirë librit tuaj."
@@ -10499,6 +10607,9 @@ msgstr "Veçoritë e Pipeline"
 msgid "Pipeline stages"
 msgstr "Fazat e procesit"
 
+msgid "Pirate"
+msgstr "Pirat"
+
 msgid "Pixel Art"
 msgstr "Pixel Art"
 
@@ -10534,6 +10645,9 @@ msgstr "Polisim paragrafet deri në përsosmëri..."
 
 msgid "Polygon"
 msgstr "Poligon"
+
+msgid "Pop singer"
+msgstr "Këngëtare pop"
 
 msgid "Pop-up definitions"
 msgstr "Përkufizime kërcyese"
@@ -10831,6 +10945,9 @@ msgstr "Nxirr tekst, imazhe dhe strukturë nga çdo PDF."
 
 msgid "Pulls the book's metadata — title, author, language — from the PDF."
 msgstr "Nxjerr metadatat e librit — titullin, autorin, gjuhën — nga PDF-ja."
+
+msgid "Purple, with a fringe over one eye"
+msgstr "Vjollcë, me balluke mbi një sy"
 
 msgid "Put a private copy online. Readers open it in their browser — nothing to install."
 msgstr "Vendosni një kopje private në internet. Lexuesit e hapin në shfletues — pa instaluar asgjë."
@@ -11292,6 +11409,9 @@ msgstr "Rirritjo nga Faqja"
 
 msgid "Rectangle"
 msgstr "Drejtkëndësh"
+
+msgid "Red, with flames and a guitar on its back"
+msgstr "I kuq, me flakë dhe një kitarë në shpinë"
 
 msgid "Reduce motion"
 msgstr "Redukto lëvizjen"
@@ -11898,6 +12018,9 @@ msgstr "Menjëherë pas importimit"
 msgid "Rising ocean temperatures cause coral bleaching - when stressed corals expel the colorful algae living inside them and turn white. Without these algae, corals slowly starve. Protecting reefs means reducing pollution, overfishing, and greenhouse gas emissions."
 msgstr "Rritja e temperaturave të oqeanit shkakton zbardhjen e koraleve - kur koralett e stresuar nxjerrin algat me ngjyra që jetojnë brenda tyre dhe bëhen të bardha. Pa këto alga, koralett ngadalë vdesin nga uria. Mbrojtja e rifeve nënkupton reduktimin e ndotjes, mbipeshkimit dhe emetimeve të gazeve serrë."
 
+msgid "Rocker"
+msgstr "Rokeri"
+
 msgid "Role"
 msgstr "Rol"
 
@@ -12220,6 +12343,9 @@ msgstr "Libra shkencash dhe gjeografie, atlase, manuale."
 
 msgid "Scientific papers and journals"
 msgstr "Punime shkencore dhe revista"
+
+msgid "Scientist"
+msgstr "Shkencëtar"
 
 msgid "Score 84%"
 msgstr "Rezultat 84%"
@@ -12642,6 +12768,9 @@ msgstr "Duke e dërguar në llogarinë tuaj Cloudflare"
 
 msgid "Sends a fresh copy to the same link and code"
 msgstr "Dërgon një kopje të re në të njëjtën lidhje dhe kod"
+
+msgid "Sensei"
+msgstr "Sensei"
 
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
@@ -13261,6 +13390,9 @@ msgstr "Hapësirëzimi"
 msgid "Spanish"
 msgstr "Spanjisht"
 
+msgid "Sparkly and sweet"
+msgstr "Shkëlqyese dhe e ëmbël"
+
 msgid "Speaker boost"
 msgstr "Përforcimi i folësit"
 
@@ -13380,6 +13512,9 @@ msgstr "ndaj këtë seksion"
 
 msgid "Splits"
 msgstr "Ndarjet"
+
+msgid "Sporty and unstoppable"
+msgstr "Sportiv dhe i pandalshëm"
 
 msgid "Spot gone"
 msgstr "Vendi mungon"
@@ -13712,6 +13847,9 @@ msgstr "Prompt Përmbledhjeje"
 msgid "Sun"
 msgstr "Diell"
 
+msgid "Surprise me"
+msgstr "Më surprizo"
+
 msgid "Switch languages in a tap."
 msgstr "Ndërro gjuhë me një prekje."
 
@@ -13965,9 +14103,6 @@ msgstr "Ky emër i kopjes së rikuperuar është tashmë në përdorim. Provoni 
 msgid "That reply didn't send. Try again."
 msgstr "Përgjigjja nuk u dërgua. Provoni përsëri."
 
-msgid "The {assistant} is reading your book…"
-msgstr "{assistant} po e lexon librin tuaj…"
-
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "Aktiviteti ndryshoi gjatë gjenerimit të komenteve. Shqyrtoni draftin tuaj dhe provoni përsëri."
 
@@ -14021,6 +14156,9 @@ msgstr "Përgjigja e asistentit nuk u lexua dot."
 
 msgid "The back cover of the book."
 msgstr "Kapaku i pasëm i librit."
+
+msgid "The blue book with the star wand"
+msgstr "Libri blu me shkopin me yll"
 
 msgid "The book asks the reader to write or mark answers."
 msgstr "Libri i kërkon lexuesit të shkruajë ose të shënojë përgjigje."
@@ -16229,6 +16367,9 @@ msgstr "Mirë se vini në ADT Studio"
 msgid "Welcome to the ADT Studio beta"
 msgstr "Mirë se vini në beta-n e ADT Studio"
 
+msgid "Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time."
+msgstr "Mirë se vjen. Unë jam ADT. Më sill PDF-në tënde dhe do ta bëjmë hap pas hapi."
+
 msgid "What a reader sees"
 msgstr "Çfarë sheh një lexues"
 
@@ -16489,6 +16630,12 @@ msgstr "Shkruani fjalinë tuaj me një shënues {0}."
 msgid "Written on version {0} of this book"
 msgstr "Shkruar në versionin {0} të këtij libri"
 
+msgid "Yeah! ADT in the house! Let's turn your PDF up to eleven."
+msgstr "Po! ADT është këtu! Le ta ngremë PDF-në tënde në maksimum."
+
+msgid "Yellow, with a paint-splashed apron and a palette"
+msgstr "I verdhë, me një përparëse me bojë dhe një paletë"
+
 msgid "Yes"
 msgstr "Po"
 
@@ -16519,6 +16666,9 @@ msgstr "Ju pyetët:"
 
 msgid "You can change it later"
 msgstr "Mund ta ndryshosh më vonë"
+
+msgid "You can change it later in Settings → Appearance."
+msgstr "Mund ta ndryshoni më vonë te Cilësime → Pamja."
 
 msgid "You can change it until you set up the book. To have the finished book in more languages, add them later from the book's Translate step."
 msgstr "Mund ta ndryshoni derisa ta konfiguroni librin. Që libri i përfunduar të jetë në më shumë gjuhë, shtojini më vonë nga hapi Përkthe i librit."
@@ -16614,6 +16764,10 @@ msgstr "Fiksion për të rinj"
 msgid "Your account needs a web address first"
 msgstr "Llogaria juaj ka nevojë për një adresë interneti së pari"
 
+#. Above the personality's name plate: this is your ADT, in the picked personality
+msgid "Your ADT"
+msgstr "ADT-ja juaj"
+
 msgid "Your AI provider didn't accept the API key."
 msgstr "Ofruesi juaj i AI nuk e pranoi çelësin API."
 
@@ -16637,6 +16791,9 @@ msgstr "IA-ja juaj, çelësat tuaj."
 
 msgid "Your answer"
 msgstr "Përgjigjja jote"
+
+msgid "Your assistant"
+msgstr "Asistenti juaj"
 
 msgid "Your book"
 msgstr "Libri yt"

@@ -49,7 +49,7 @@ export function OnboardingLayout({ children }: { children: ReactNode }) {
           "relative flex h-full w-full max-h-[620px] max-w-[900px] flex-col overflow-hidden text-[var(--ob-fg)]",
           "rounded-[18px] border border-[var(--ob-border)] bg-[var(--ob-bg)]",
           "shadow-[var(--ob-card-shadow)]",
-          "transition-all duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "motion-safe:transition-all motion-safe:duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
           mounted ? "translate-y-0 scale-100 opacity-100" : "translate-y-2 scale-[0.97] opacity-0",
         )}
       >

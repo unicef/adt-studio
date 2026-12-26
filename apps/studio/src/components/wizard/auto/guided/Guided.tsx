@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { onWizardActivation } from "./shared/live/loop"
 import { flushSync } from "react-dom"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { FileDropOverlay } from "@/components/ui/file-drop-overlay"
@@ -209,7 +210,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   useSqueeze(scroller, page, scale)
   return (
       <ExplainProvider>
-        <div className="lc-root gd-root relative flex h-full min-h-0 flex-1 flex-col overflow-clip" data-tone={tone}>
+        <div onClickCapture={onWizardActivation} className="lc-root gd-root relative flex h-full min-h-0 flex-1 flex-col overflow-clip" data-tone={tone}>
           {/* Its own view-transition layer with no animation (guided.css): step morphs never move or fade the bar. */}
           {/* Above the page (z-40), so the dock can open over it. */}
           <div className="relative z-40 shrink-0" style={{ viewTransitionName: "gd-topbar" }}>
@@ -270,7 +271,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
           </div>
           {leave.dialog}
           <span role="status" className="sr-only">
-            {busy && shown === "reading" ? <Trans>The {assistant} is reading your book…</Trans> : null}
+            {busy && shown === "reading" ? <Trans>{assistant} is reading your book…</Trans> : null}
           </span>
         </div>
       </ExplainProvider>
