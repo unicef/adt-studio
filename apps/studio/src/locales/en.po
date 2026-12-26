@@ -821,6 +821,9 @@ msgstr "{pendingActivities} {pendingActivities, plural, one {activity page also 
 msgid "{position} of {total}"
 msgstr "{position} of {total}"
 
+#~ msgid "{prerequisitePages, plural, one {Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.} other {Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.}}"
+#~ msgstr "{prerequisitePages, plural, one {Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.} other {Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.}}"
+
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{name} key rejected}}"
 msgstr "{providerKey, select, other {{name} key rejected}}"
@@ -5052,6 +5055,9 @@ msgstr "Each stage runs in your library — fully transparent, easy to rerun."
 msgid "Earlier"
 msgstr "Earlier"
 
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+
 msgid "Earlier stages haven't run yet"
 msgstr "Earlier stages haven't run yet"
 
@@ -6171,6 +6177,9 @@ msgstr "Generate with AI"
 
 msgid "Generate word timestamps"
 msgstr "Generate word timestamps"
+
+msgid "generated"
+msgstr "generated"
 
 msgid "Generated before your latest edits"
 msgstr "Generated before your latest edits"
@@ -11750,6 +11759,9 @@ msgstr "Revert manual edits on page {pageNumber}?"
 msgid "Revert to {originalLanguageName}"
 msgstr "Revert to {originalLanguageName}"
 
+msgid "Revert to last generated version"
+msgstr "Revert to last generated version"
+
 msgid "Review"
 msgstr "Review"
 
@@ -12438,6 +12450,9 @@ msgstr "Sectioning mode"
 
 msgid "Sectioning Mode"
 msgstr "Sectioning Mode"
+
+msgid "Sectioning must run before Retry can continue. It will fill in Sectioning for every page in this book that still lacks it. This step will not replace saved Storyboard content or clear saved skipped-page status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement."
+msgstr "Sectioning must run before Retry can continue. It will fill in Sectioning for every page in this book that still lacks it. This step will not replace saved Storyboard content or clear saved skipped-page status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement."
 
 msgid "Sectioning Pages..."
 msgstr "Sectioning Pages..."
@@ -15131,6 +15146,12 @@ msgstr "This restores the default fallback font across every page and clears per
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 
+msgid "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+
 msgid "This screen couldn’t load"
 msgstr "This screen couldn’t load"
 
@@ -15164,6 +15185,9 @@ msgstr "This system cannot show desktop notifications."
 
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
+
+msgid "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
+msgstr "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
 
 msgid "This text is only perceptible to assistive technologies."
 msgstr "This text is only perceptible to assistive technologies."

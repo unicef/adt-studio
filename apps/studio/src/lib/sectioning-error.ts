@@ -15,12 +15,17 @@ export function needsHistoryRecovery(error?: string | null, code?: string | null
   return code === "HISTORY_REPAIR_REQUIRED" || /\bHISTORY_REPAIR_REQUIRED\b/.test(error ?? "") || (!!error && recoverableMessages.has(error))
 }
 
+/** The explicit HTTP code, else a recognized code in the diagnostic text. */
+export function sectioningErrorCode(error?: string | null, code?: string | null): string | undefined {
+  return code ?? error?.split(STORYBOARD_INPUT_DETAIL_MARKER, 1)[0].match(/\b(STORYBOARD_RESTORE_UNSAFE|HISTORY_RECOVERY_BOOK_MISSING|HISTORY_RECOVERY_AUDIT_MISSING|HISTORY_RECOVERY_STALE|HISTORY_RECOVERY_UNVERIFIED|HISTORY_RECOVERY_REQUEST_CONFLICT|HISTORY_RECOVERY_NOT_NEEDED|HISTORY_RECOVERY_REQUEST_INVALID|HISTORY_REPAIR_REQUIRED|PACKAGE_RECOVERY_UNSAFE|STORYBOARD_REQUEST_INVALID|STORYBOARD_PAGE_OUTSIDE_WINDOW|PACKAGE_FILES_INCOMPLETE|PACKAGE_INPUTS_CHANGED|BOOK_CONFIG_INVALID|SECTIONING_WINDOW_INVALID|PIPELINE_PAGES_FAILED|BOOK_BUSY|STORYBOARD_INPUT_CHANGED|STORYBOARD_PUBLICATION_INCOMPLETE|STORYBOARD_PAGE_INPUT_MISSING|SECTIONING_INPUT_UNREADABLE|SECTIONING_REGENERATION_BLOCKED|UNSAFE_RESUME_UNAVAILABLE|VERSION_CONFLICT|REPLACEMENT_CONFIRMATION_INVALID|EXTRACTION_LEGACY|EXTRACTION_INCOMPLETE|EXTRACTION_SOURCE_CHANGED|EXTRACTION_INPUTS_CHANGED|EXTRACTION_ASSETS_INVALID|EXTRACTION_INPUT_INVALID|EXTRACTION_RERUN_STALE|EXTRACTION_PART_SETTINGS_CHANGED|IMAGE_TYPE_UNSUPPORTED|IMAGE_DIMENSIONS_UNREADABLE)\b/)?.[1]
+}
+
 /** HTTP codes and persisted/SSE code-prefixed errors use the same translations.
  * Provider diagnostics keep their existing presentation when no code matches. */
 export function sectioningErrorMessage(error?: string, code?: string, details?: unknown): string | undefined {
-  const diagnostic = error?.split(STORYBOARD_INPUT_DETAIL_MARKER, 1)[0]
-  const selected = code ?? diagnostic?.match(/\b(HISTORY_RECOVERY_BOOK_MISSING|HISTORY_RECOVERY_AUDIT_MISSING|HISTORY_RECOVERY_STALE|HISTORY_RECOVERY_UNVERIFIED|HISTORY_RECOVERY_REQUEST_CONFLICT|HISTORY_RECOVERY_NOT_NEEDED|HISTORY_RECOVERY_REQUEST_INVALID|HISTORY_REPAIR_REQUIRED|PACKAGE_RECOVERY_UNSAFE|STORYBOARD_REQUEST_INVALID|STORYBOARD_PAGE_OUTSIDE_WINDOW|PACKAGE_FILES_INCOMPLETE|PACKAGE_INPUTS_CHANGED|BOOK_CONFIG_INVALID|SECTIONING_WINDOW_INVALID|PIPELINE_PAGES_FAILED|BOOK_BUSY|STORYBOARD_INPUT_CHANGED|STORYBOARD_PUBLICATION_INCOMPLETE|STORYBOARD_PAGE_INPUT_MISSING|SECTIONING_INPUT_UNREADABLE|SECTIONING_REGENERATION_BLOCKED|UNSAFE_RESUME_UNAVAILABLE|VERSION_CONFLICT|REPLACEMENT_CONFIRMATION_INVALID|EXTRACTION_LEGACY|EXTRACTION_INCOMPLETE|EXTRACTION_SOURCE_CHANGED|EXTRACTION_INPUTS_CHANGED|EXTRACTION_ASSETS_INVALID|EXTRACTION_INPUT_INVALID|EXTRACTION_RERUN_STALE|EXTRACTION_PART_SETTINGS_CHANGED|IMAGE_TYPE_UNSUPPORTED|IMAGE_DIMENSIONS_UNREADABLE)\b/)?.[1]
+  const selected = sectioningErrorCode(error, code)
   switch (selected) {
+    case "STORYBOARD_RESTORE_UNSAFE": return i18n._(msg`This saved Storyboard version cannot be safely restored with this page’s current sections and layout.`)
     case "HISTORY_RECOVERY_BOOK_MISSING": return i18n._(msg`The book could not be found. Return to the Library and open it again.`)
     case "HISTORY_RECOVERY_AUDIT_MISSING": return i18n._(msg`This recovery record could not be found. Inspect the book history again.`)
     case "HISTORY_RECOVERY_STALE": return i18n._(msg`The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery.`)
@@ -124,6 +129,7 @@ export function sectioningErrorMessage(error?: string, code?: string, details?: 
     // Thrown only for a run from Extract on a book that already has pages.
     case "SECTIONING_REGENERATION_BLOCKED": return i18n._(msg`Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF.`)
     case "UNSAFE_RESUME_UNAVAILABLE": return i18n._(msg`Existing-book extraction and CLI resume are unavailable here. Use Sectioning in Studio to review and confirm any replacement.`)
+    case "STORYBOARD_TEXT_MIRROR_UNSUPPORTED": return i18n._(msg`This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit.`)
     case "VERSION_CONFLICT": return i18n._(msg`The saved content changed. Your draft is retained. Refresh and review the current versions before retrying.`)
     case "REPLACEMENT_CONFIRMATION_INVALID": return i18n._(msg`Review the affected pages and their current versions, then explicitly confirm replacement and the Storyboard reset.`)
     case "IMAGE_TYPE_UNSUPPORTED": return i18n._(msg`This image type is not supported. Upload a PNG or JPEG image.`)

@@ -17,9 +17,10 @@ import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 import { useLingui } from "@lingui/react/macro"
 import { useQueryClient } from "@tanstack/react-query"
-import { STEP_TO_STAGE, type StageName } from "@adt/types"
-import { api } from "@/api/client"
+import { STEP_TO_STAGE, type StageName, type StoryboardConsent } from "@adt/types"
+import { api, ApiError } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
+import { sectioningErrorCode, sectioningErrorMessage } from "@/lib/sectioning-error"
 import type { VersionEntry } from "@/api/client"
 import {
   Popover,
@@ -40,6 +41,7 @@ import {
   type VersionPreviewRenderOptions,
 } from "./VersionPreviewCompareDialog"
 import type { PreviewViewport } from "./preview-viewport"
+import { storyboardVersionLabel, useStoryboardRestore } from "./StoryboardRestore"
 
 const NEUTRAL_ACCENT = "#4b5563"
 const HOVER_PREVIEW_MAX_HEIGHT = 376
@@ -203,7 +205,27 @@ export function VersionPicker({
   const scope = useMemo(() => ({ bookLabel, step, itemId }), [bookLabel, step, itemId])
   const scopeRef = useRef(scope)
   scopeRef.current = scope
-  const operationRef = useRef<{ scope: typeof scope; unlock: () => boolean | void } | null>(null)
+  type RestoreOperation = {
+    scope: typeof scope
+    unlock: () => boolean | void
+    /** Storyboard only: the editor lifetime this restore was accepted for. */
+    lifetime?: number
+    /** Storyboard only: the one own transition, base → restored target, after the refresh. */
+    own?: { from: string; to: string }
+  }
+  const operationRef = useRef<RestoreOperation | null>(null)
+  // Rendered editor lifetime (book/page/base/draft). The operation's own lock
+  // (saving/restoring) is excluded, and so is its refresh moving the selection
+  // from its base to its target; any other change, even back to equal values,
+  // is a newer lifetime whose draft and selection an older restore never touches.
+  const editorKey = JSON.stringify([bookLabel, step, itemId, currentVersion, dirty])
+  const editorLifetime = useRef({ key: editorKey, epoch: 0 })
+  if (editorLifetime.current.key !== editorKey) {
+    const own = operationRef.current?.own
+    const isOwn = own != null && own.from === editorLifetime.current.key && own.to === editorKey
+    editorLifetime.current = { key: editorKey, epoch: editorLifetime.current.epoch + (isOwn ? 0 : 1) }
+  }
+  const historyLoadRef = useRef(0)
   useEffect(() => {
     setRestoring(false)
     setVersions(null)
@@ -281,7 +303,85 @@ export function VersionPicker({
     return m
   }, [versions, currentVersion])
 
-  if (saving || restoring) {
+  // Roll back to an existing version: move the pointer (no new version) and
+  // refresh. Shared by the list rows and the compare dialog. A web-rendering
+  // restore only runs with its exact base and fresh page-local consent.
+  const restoreTo = async (version: number, baseVersion: number | null = currentVersion, storyboardConsent?: StoryboardConsent) => {
+    if (baseVersion == null || (step === "web-rendering") !== !!storyboardConsent) return
+    if (saving || operationRef.current || onRestoringChange?.(true) === false) return
+    const operation: RestoreOperation = storyboardConsent
+      ? {
+          scope,
+          unlock: () => onRestoringChange?.(false),
+          lifetime: editorLifetime.current.epoch,
+          own: { from: editorLifetime.current.key, to: JSON.stringify([bookLabel, step, itemId, version, false]) },
+        }
+      : { scope, unlock: () => onRestoringChange?.(false) }
+    operationRef.current = operation
+    setRestoring(true)
+    try {
+      await (storyboardConsent
+        ? api.restoreVersion(bookLabel, step, itemId, version, baseVersion, storyboardConsent)
+        : api.restoreVersion(bookLabel, step, itemId, version, baseVersion))
+      const invalidations = [
+        queryClient.invalidateQueries({ queryKey: ["books", bookLabel] }),
+      ]
+      if (step === "text-catalog-translation") {
+        invalidations.push(
+          queryClient.invalidateQueries({
+            queryKey: ["evaluations", "translations", bookLabel, itemId],
+          })
+        )
+      }
+      await Promise.all(invalidations)
+      if (scopeRef.current === scope && operationRef.current === operation) {
+        // Unlock and acknowledge synchronously, before the editor can accept
+        // another input. Never clear a later book/page/language's draft, nor a
+        // newer same-page draft or selection (cache invalidation above still ran).
+        const sameLifetime = operation.lifetime == null || operation.lifetime === editorLifetime.current.epoch
+        if (operation.unlock() !== false && sameLifetime) {
+          onRestored?.()
+          toast.success(t`Restored to v${version}`)
+        }
+      }
+    } catch (error) {
+      // Never throw to callers (they close popovers/dialogs after this) — a
+      // failed restore surfaces as a toast, not an unhandled rejection.
+      if (scopeRef.current === scope && operationRef.current === operation
+        && (operation.lifetime == null || operation.lifetime === editorLifetime.current.epoch)) {
+        // Only a refused Storyboard restore gets its shared translated copy;
+        // every other failure keeps the generic retry message.
+        const code = error instanceof ApiError ? sectioningErrorCode(error.message, error.code) : undefined
+        const unsafe = step === "web-rendering" && code === "STORYBOARD_RESTORE_UNSAFE"
+        toast.error((unsafe && sectioningErrorMessage(undefined, code))
+          || t`Couldn't restore v${version}. Please try again.`)
+      }
+    } finally {
+      if (operationRef.current === operation) {
+        operationRef.current = null
+        operation.unlock()
+        if (scopeRef.current === scope) setRestoring(false)
+      }
+    }
+  }
+
+  const storyboard = useStoryboardRestore({
+    enabled: step === "web-rendering" && !!onRestored,
+    bookLabel,
+    itemId,
+    currentVersion,
+    dirty,
+    saving,
+    isBusy: () => operationRef.current != null,
+    restore: restoreTo,
+    closeMenu: () => setOpen(false),
+  })
+  // Every web-rendering restore route (row, Go to latest, compare) reads a
+  // fresh snapshot first; other steps restore directly as before.
+  const restoreRoute = (version: number) =>
+    step === "web-rendering" ? storyboard.request(version, false) : restoreTo(version)
+
+  if (saving || restoring || storyboard.preparing) {
     return (
       <Loader2
         className={`h-3 w-3 animate-spin ${styling.variant === "header" ? "text-white/60" : ""}`}
@@ -300,56 +400,19 @@ export function VersionPicker({
     setHoverCandidate(null) // don't carry a stale hover-preview across open/close
     setHovered(null)
     if (next) {
+      // An older open's late response never overwrites the current menu.
+      const load = ++historyLoadRef.current
+      const latest = () => scopeRef.current === scope && historyLoadRef.current === load
       if (versions == null) setLoadingVersions(true)
       setLoadError(false)
+      void storyboard.loadStatus()
       try {
         const res = await api.getVersionHistory(bookLabel, step, itemId, true, step === "quiz-generation")
-        if (scopeRef.current === scope) setVersions(res.versions)
+        if (latest()) setVersions(res.versions)
       } catch {
-        if (scopeRef.current === scope) setLoadError(true)
+        if (latest()) setLoadError(true)
       } finally {
-        if (scopeRef.current === scope) setLoadingVersions(false)
-      }
-    }
-  }
-
-  // Roll back to an existing version: move the pointer (no new version) and
-  // refresh. Shared by the list rows and the compare dialog.
-  const restoreTo = async (version: number) => {
-    if (saving || operationRef.current || onRestoringChange?.(true) === false) return
-    const operation = { scope, unlock: () => onRestoringChange?.(false) }
-    operationRef.current = operation
-    setRestoring(true)
-    try {
-      await api.restoreVersion(bookLabel, step, itemId, version, currentVersion)
-      const invalidations = [
-        queryClient.invalidateQueries({ queryKey: ["books", bookLabel] }),
-      ]
-      if (step === "text-catalog-translation") {
-        invalidations.push(
-          queryClient.invalidateQueries({
-            queryKey: ["evaluations", "translations", bookLabel, itemId],
-          })
-        )
-      }
-      await Promise.all(invalidations)
-      if (scopeRef.current === scope && operationRef.current === operation) {
-        // Unlock and acknowledge synchronously, before the editor can accept
-        // another input. Never clear a later book/page/language's draft.
-        if (operation.unlock() !== false) {
-          onRestored?.()
-          toast.success(t`Restored to v${version}`)
-        }
-      }
-    } catch {
-      // Never throw to callers (they close popovers/dialogs after this) — a
-      // failed restore surfaces as a toast, not an unhandled rejection.
-      if (scopeRef.current === scope && operationRef.current === operation) toast.error(t`Couldn't restore v${version}. Please try again.`)
-    } finally {
-      if (operationRef.current === operation) {
-        operationRef.current = null
-        operation.unlock()
-        if (scopeRef.current === scope) setRestoring(false)
+        if (latest()) setLoadingVersions(false)
       }
     }
   }
@@ -367,7 +430,7 @@ export function VersionPicker({
       return
     }
     setOpen(false)
-    void restoreTo(v.version)
+    void restoreRoute(v.version)
   }
 
   const defaultCompare =
@@ -385,6 +448,17 @@ export function VersionPicker({
       {label}
     </div>
   )
+
+  // Storyboard authorship from the server's classification only, styled like
+  // "current"; unknown authorship has no label.
+  const authorshipLabel = (v: VersionEntry) => {
+    const label = step === "web-rendering" ? storyboardVersionLabel(v.storyboardClassification) : undefined
+    return label ? (
+      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        {i18n._(label)}
+      </span>
+    ) : null
+  }
 
   // A single thumbnail-chip row in the visual (renderPreview) popover.
   const visualRow = (v: VersionEntry) => {
@@ -427,6 +501,7 @@ export function VersionPicker({
               {t`current`}
             </span>
           )}
+          {authorshipLabel(v)}
         </span>
       </button>
     )
@@ -490,7 +565,7 @@ export function VersionPicker({
         type="button"
         onClick={() => {
           setOpen(false)
-          void restoreTo(latestVersion)
+          void restoreRoute(latestVersion)
         }}
         className="rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors hover:bg-accent cursor-pointer"
         style={{ color: accentColor }}
@@ -519,6 +594,8 @@ export function VersionPicker({
 
       {/* A3 — surface where "current" is and offer a jump to latest */}
       {notAtLatestBar}
+
+      {storyboard.action}
 
       {/* A2 — current pinned at the top, always visible */}
       {currentEntry && (
@@ -718,7 +795,7 @@ export function VersionPicker({
           renderPreview={renderPreview}
           accentColor={accentColor}
           icon={stageIcon}
-          onRestore={restoreTo}
+          onRestore={restoreRoute}
           cacheKey={`${bookLabel}:${step}:${itemId}`}
           initialViewport={previewViewport}
           getChangedViewports={getChangedPreviewViewports}
@@ -733,9 +810,10 @@ export function VersionPicker({
           descriptor={diff}
           accentColor={accentColor}
           icon={stageIcon}
-          onRestore={restoreTo}
+          onRestore={restoreRoute}
         />
       ) : null}
+      {storyboard.dialog}
     </>
   )
 }

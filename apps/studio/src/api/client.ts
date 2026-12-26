@@ -1,4 +1,4 @@
-import type { CurrentStoryboardReviewReuse } from "@adt/types"
+import type { CurrentStoryboardReviewReuse, StoryboardClassification } from "@adt/types"
 import type { TranslationSaveResponse, WordTimestampSaveRequest, WordTimestampSaveResponse, BookRecoveryCopyResult } from "@adt/types"
 export type { WordTimestampEditGuard, WordTimestampSaveResponse } from "@adt/types"
 import { i18n } from "@lingui/core"
@@ -15,6 +15,9 @@ import {
   PUBLISH_AUTHOR_NAME_HEADER,
   SetupChatAnswer,
   type SetupChatInput,
+  ResumePagesBody,
+  ResumePagesResponse,
+  type StoryboardConsent,
 } from "@adt/types"
 import type { z } from "zod"
 import type {
@@ -600,6 +603,10 @@ export interface PageSummaryItem {
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
   extractionWarning: ExtractionWarning | null
+  /** Server-owned classification of the page's selected Storyboard rendering.
+   *  The page list shows its marker only for `manual`; absent or any other
+   *  value shows nothing. */
+  storyboardClassification?: StoryboardClassification
 }
 
 export interface SectionRendering {
@@ -1103,6 +1110,8 @@ function promptModelQuery(modelId?: string | null): string {
 export interface VersionEntry {
   version: number
   data?: unknown
+  /** web-rendering only: the server's effective classification of this saved version. */
+  storyboardClassification?: import("@adt/types").StoryboardVersionEntry["storyboardClassification"]
 }
 
 export interface VersionListResponse {
@@ -1628,15 +1637,30 @@ export const api = {
     throw new Error(text || `Skip failed: ${res.status}`)
   },
 
-  resumePages: async (label: string, pageIds: string[]): Promise<{ restored?: string[]; fromStage?: string; toStage?: string }> => {
-    const res = await fetch(`${BASE_URL}/books/${label}/stages/resume-pages`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pageIds }),
+  /** Plain `pageIds` is the active-run Resume (original admission, no
+   *  credentials). `retry: true` asks an idle book for a scoped Retry plan and
+   *  only then sends the browser's own provider identity. Both directions are
+   *  validated by the shared schemas; nothing here queues or clears a skip. */
+  resumePages: async (
+    label: string,
+    pageIds: string[],
+    options?: { retry?: true; storyboardConsent?: StoryboardConsent; signal?: AbortSignal },
+  ): Promise<ResumePagesResponse> => {
+    const body = ResumePagesBody.safeParse({
+      pageIds,
+      ...(options?.retry ? { retry: true } : {}),
+      ...(options?.storyboardConsent ? { storyboardConsent: options.storyboardConsent } : {}),
     })
-    if (res.ok) return res.json()
-    const text = await res.text().catch(() => "")
-    throw new Error(text || `Resume failed: ${res.status}`)
+    if (!body.success) throw new ApiError(i18n._(msg`Could not retry the page.`), 400, "invalid-request")
+    const reply = await request<unknown>(`/books/${label}/stages/resume-pages`, {
+      method: "POST",
+      ...(body.data.retry ? { headers: await buildApiHeaders("") } : {}),
+      body: JSON.stringify(body.data),
+      signal: options?.signal,
+    })
+    const parsed = ResumePagesResponse.safeParse(reply)
+    if (!parsed.success) throw new ApiError(i18n._(msg`Could not retry the page.`), 502, "bad-reply")
+    return parsed.data
   },
 
   getPages: (label: string) =>
@@ -1676,11 +1700,16 @@ export const api = {
    * When true the Storyboard stage stays complete and only its dependents are
    * marked for re-run; pass false only when the HTML cannot be brought back in
    * sync. Requires `sectioning`, which is the only write it describes.
+   *
+   * `sourceTextMirror: true` is a command, not authority: it asks the server to
+   * mirror a known source-tree text edit into the selected rendering itself.
+   * It carries the source and both loaded bases and never HTML; the server
+   * derives the result and its classification.
    */
   saveStoryboard: (
     label: string,
     pageId: string,
-    data: { sectioning?: unknown; rendering?: unknown; renderingInSync?: boolean; baseVersion?: number; renderingBaseVersion?: number }
+    data: import("@adt/types").StoryboardSaveInput
   ) =>
     request<import("@adt/types").StoryboardSaveResult>(
       `/books/${label}/pages/${pageId}/storyboard`,
@@ -2064,10 +2093,17 @@ export const api = {
 
   /** Roll an entity back to an existing version (moves the current-version
    *  pointer; does not create a new version). */
-  restoreVersion: (label: string, node: string, itemId: string, version: number, baseVersion: number) =>
+  restoreVersion: (label: string, node: string, itemId: string, version: number, baseVersion: number, storyboardConsent?: import("@adt/types").StoryboardConsent) =>
     request<{ node: string; itemId: string; version: number }>(
       `/books/${label}/versions/${node}/${itemId}/restore`,
-      { method: "POST", body: JSON.stringify({ version, baseVersion }) }
+      { method: "POST", body: JSON.stringify(storyboardConsent ? { version, baseVersion, storyboardConsent } : { version, baseVersion }) }
+    ),
+
+  /** Revert availability. Only the explicit flag returns a fresh page-local
+   *  protection snapshot, read at the moment of a deliberate restore. */
+  getStoryboardRevertStatus: (label: string, pageId: string, storyboardProtection = false) =>
+    request<import("@adt/types").StoryboardRevertStatus>(
+      `/books/${label}/pages/${pageId}/storyboard-revert${storyboardProtection ? "?storyboardProtection=true" : ""}`
     ),
 
   inspectHistoryRecovery: (label: string, signal?: AbortSignal) =>
@@ -2094,9 +2130,12 @@ export const api = {
       body: JSON.stringify({ config }),
     }),
 
-  updateBookConfigWithReceipt: (label: string, config: Record<string, unknown>, storyboardSettingsDraft?: import("@adt/types").StoryboardSettingsDraft, storyboardSettingsConfirmation?: import("@adt/types").StoryboardSettingsConfirmation) =>
+  // An aggregate Storyboard draft is planned by the server with the provider
+  // identity the browser configured; an ordinary receipt Save sends none.
+  updateBookConfigWithReceipt: async (label: string, config: Record<string, unknown>, storyboardSettingsDraft?: import("@adt/types").StoryboardSettingsDraft, storyboardSettingsConfirmation?: import("@adt/types").StoryboardSettingsConfirmation) =>
     request<import("@adt/types").BookConfigSaveReceipt>(`/books/${label}/config`, {
       method: "PUT",
+      ...(storyboardSettingsDraft ? { headers: await buildApiHeaders("") } : {}),
       body: JSON.stringify({ config, includeEffectiveConfig: true, storyboardSettingsDraft, storyboardSettingsConfirmation }),
     }),
 
@@ -2331,10 +2370,14 @@ export const api = {
       { method: "POST" },
     ),
 
-  previewStoryboardSettingsDraft: (label: string, draft: import("@adt/types").StoryboardSettingsDraft, confirmation?: import("@adt/types").StoryboardSettingsConfirmation, signal?: AbortSignal) => request<import("@adt/types").StoryboardSettingsPreview>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ config: draft.config, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation }), signal }),
-  prepareStoryboardContext: (label: string, intent: import("@adt/types").StoryboardContextPreparationIntent, signal?: AbortSignal) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ intent }), signal }),
+  // Explicit Storyboard observation: freshness depends on the configured
+  // provider identity, so these carry the browser's own credential headers.
+  previewStoryboardSettingsDraft: async (label: string, draft: import("@adt/types").StoryboardSettingsDraft, confirmation?: import("@adt/types").StoryboardSettingsConfirmation, signal?: AbortSignal) => request<import("@adt/types").StoryboardSettingsPreview>(`/books/${label}/storyboard-protection`, { method: "POST", headers: await buildApiHeaders(""), body: JSON.stringify({ config: draft.config, storyboardSettingsDraft: draft, storyboardSettingsConfirmation: confirmation }), signal }),
+  prepareStoryboardContext: async (label: string, intent: import("@adt/types").StoryboardContextPreparationIntent, signal?: AbortSignal) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", headers: await buildApiHeaders(""), body: JSON.stringify({ intent }), signal }),
 
-  getStepStatus: (label: string, signal?: AbortSignal, storyboardProtection = false) =>
+  // Plain polling never discovers or sends credentials; only the explicit
+  // storyboardProtection observation does.
+  getStepStatus: async (label: string, signal?: AbortSignal, storyboardProtection = false) =>
     request<{
       storyboardProtection?: import("@adt/types").StoryboardProtectionSnapshot
       sourceUpdateStages: string[]
@@ -2354,7 +2397,7 @@ export const api = {
       extractRerun?: import("@adt/types").ExtractRerunStatus
       /** What a replace would discard; null unless `replace` is offered. */
       extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
-    }>(`/books/${label}/step-status${storyboardProtection ? "?storyboardProtection=true" : ""}`, { signal }),
+    }>(`/books/${label}/step-status${storyboardProtection ? "?storyboardProtection=true" : ""}`, { signal, ...(storyboardProtection ? { headers: await buildApiHeaders("") } : {}) }),
 
   getTTS: (label: string) =>
     request<TTSResponse>(`/books/${label}/tts`),

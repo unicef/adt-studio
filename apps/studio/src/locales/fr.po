@@ -823,6 +823,9 @@ msgstr "{pendingActivities} {pendingActivities, plural, one {page d’activité 
 msgid "{position} of {total}"
 msgstr "{position} sur {total}"
 
+#~ msgid "{prerequisitePages, plural, one {Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.} other {Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.}}"
+#~ msgstr "{prerequisitePages, plural, one {Le Sectionnement doit s’exécuter avant de pouvoir réessayer cette page. Cette étape ne remplacera pas le contenu de Scénarimage enregistré et ne retirera pas le statut ignoré de la page. Une fois le Sectionnement terminé, choisissez à nouveau Réessayer pour examiner la page mise à jour et confirmer tout remplacement.} other {Le Sectionnement doit s’exécuter avant de pouvoir réessayer ces # pages. Cette étape ne remplacera pas le contenu de Scénarimage enregistré et ne retirera pas le statut ignoré des pages. Une fois le Sectionnement terminé, choisissez à nouveau Réessayer pour examiner les pages mises à jour et confirmer tout remplacement.}}"
+
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{name} key rejected}}"
 msgstr "{providerKey, select, other {Clé {name} refusée}}"
@@ -5054,6 +5057,9 @@ msgstr "Chaque étape s'exécute dans votre bibliothèque — entièrement trans
 msgid "Earlier"
 msgstr "Antérieure"
 
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Des versions générées antérieures existent, mais aucune ne peut être restaurée en toute sécurité avec les sections et la mise en page actuelles de cette page."
+
 msgid "Earlier stages haven't run yet"
 msgstr "Les étapes précédentes n'ont pas encore été exécutées"
 
@@ -6173,6 +6179,9 @@ msgstr "Générer avec l'IA"
 
 msgid "Generate word timestamps"
 msgstr "Générer les horodatages de mots"
+
+msgid "generated"
+msgstr "généré"
 
 msgid "Generated before your latest edits"
 msgstr "Généré avant vos dernières modifications"
@@ -11752,6 +11761,9 @@ msgstr "Annuler les modifications manuelles de la page {pageNumber} ?"
 msgid "Revert to {originalLanguageName}"
 msgstr "Revenir à {originalLanguageName}"
 
+msgid "Revert to last generated version"
+msgstr "Revenir à la dernière version générée"
+
 msgid "Review"
 msgstr "Réviser"
 
@@ -12440,6 +12452,9 @@ msgstr "Mode de sectionnement"
 
 msgid "Sectioning Mode"
 msgstr "Mode de sectionnement"
+
+msgid "Sectioning must run before Retry can continue. It will fill in Sectioning for every page in this book that still lacks it. This step will not replace saved Storyboard content or clear saved skipped-page status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement."
+msgstr "Le Sectionnement doit s’exécuter avant que Réessayer puisse continuer. Il complétera le Sectionnement de chaque page de ce livre qui n’en a pas encore. Cette étape ne remplacera pas le contenu de Scénarimage enregistré et ne retirera pas le statut enregistré des pages ignorées. Une fois le Sectionnement terminé, choisissez à nouveau Réessayer pour examiner les pages mises à jour et confirmer tout remplacement."
 
 msgid "Sectioning Pages..."
 msgstr "Sectionnement des pages..."
@@ -15133,6 +15148,12 @@ msgstr "Cela restaure la police par défaut sur toutes les pages et efface les r
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "Cela restaure le dernier Sectionnement généré pour cette page. Votre version modifiée reste dans l’historique. Les autres pages conservent leurs modifications. Le remplacement ultérieur de cette page nécessite une confirmation distincte."
 
+msgid "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "Cela restaure la dernière version générée de cette page. Votre version modifiée reste dans l’historique. Les autres pages conservent leurs modifications. Cette page pourra être générée à nouveau."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "Cette version enregistrée du Scénarimage ne peut pas être restaurée en toute sécurité avec les sections et la mise en page actuelles de cette page."
+
 msgid "This screen couldn’t load"
 msgstr "Cet écran n'a pas pu se charger"
 
@@ -15166,6 +15187,9 @@ msgstr "Ce système ne peut pas afficher de notifications du bureau."
 
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "Cette table des matières contient des identités de chapitres en conflit. Restaurez une version antérieure avant de la modifier."
+
+msgid "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
+msgstr "Cette modification de texte n’a pas pu être reproduite en toute sécurité. Rien n’a été enregistré ; votre brouillon est conservé. Enregistrez à nouveau pour l’enregistrer comme modification manuelle du Storyboard."
 
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Ce texte n'est perceptible que par les technologies d'assistance."

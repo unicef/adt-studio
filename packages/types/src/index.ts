@@ -162,6 +162,13 @@ export {
   SkipPagesBody,
   PageSkips,
 } from "./page-error.js"
+export {
+  ResumePagesBody,
+  ResumePagesStoryboardProtection,
+  ResumePagesActiveResponse,
+  ResumePagesIdleResponse,
+  ResumePagesResponse,
+} from "./resume-pages.js"
 
 export {
   TaskKind,
@@ -341,6 +348,7 @@ export {
   RenderingSave,
   AiSectionEdit,
   StoryboardSave,
+  type StoryboardSaveInput,
   StoryboardSaveResult,
   webRenderingLLMSchema,
   htmlEditLLMSchema,

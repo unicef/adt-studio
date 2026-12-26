@@ -1,11 +1,12 @@
 import { storyboardInputSources } from "../services/storyboard-input-sources.js"
-import { readStoryboardProtection, assertStoryboardConsent, markStoryboardMerge, storyboardContentEqual } from "@adt/pipeline"
-import type { StoryboardMergeState } from "@adt/types"
+import { readStoryboardProtection, assertStoryboardConsent, markStoryboardMerge, stampStoryboardRendering, storyboardContentEqual, assertStoryboardRestorable, storyboardGeneratedRevert } from "@adt/pipeline"
+import { classifyStoryboardRendering } from "@adt/pipeline"
+import type { StoryboardMergeState, StoryboardClassification } from "@adt/types"
 import { StoryboardRenderOrigin, StoryboardConsent, StoryboardRenderRequest } from "@adt/types"
 import type { ReviewApplicationContext } from "@adt/pipeline"
 import { SourceGeneratorStep } from "@adt/types"
 import { putSourceNodeData, preserveRenderedOwnership, withSourceGenerationTracking, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
-import { captureStoryboardSource, publishSynchronizedStoryboardText } from "@adt/pipeline"
+import { captureStoryboardSource, publishSynchronizedStoryboardText, constructStoryboardSourceTextMirror, SectioningSafetyError } from "@adt/pipeline"
 import { cloneRenderedIdentities, stampRenderedOwner } from "@adt/pipeline"
 import { stampManualEdits } from "@adt/pipeline"
 import { AuthoredSaveGuard } from "@adt/types"
@@ -175,6 +176,9 @@ interface PageSummary {
   renderingVersion: number | null
   sectioningVersion: number | null
   sections: PageSummarySection[]
+  /** Canonical classification of the selected web-rendering row; `unknown` when
+   *  absent, null or unreadable. A read-only view, never replacement authority. */
+  storyboardClassification: StoryboardClassification
   /** `text-layer-missing` when the page's embedded text layer was empty but the
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
@@ -522,7 +526,7 @@ async function executeAiImageGeneration(params: AiImageGenParams): Promise<{
                 }
                 return { ...s, html }
               })
-              saveStoryboardNode(storage, "web-rendering", pageId, rendering)
+              saveStoryboardNode(storage, "web-rendering", pageId, rendering, { renderingOrigin: "authored-edit" })
             }
           }
         } finally {
@@ -678,7 +682,7 @@ function saveStoryboardNode(
   node: "page-sectioning" | "web-rendering",
   itemId: string,
   data: unknown,
-  { renderingInSync = false, renderingChanged = false, movedIds, movedContentIds, mergeState }: { renderingInSync?: boolean; renderingChanged?: boolean; movedIds?: ReadonlySet<string>; movedContentIds?: ReadonlySet<string>; mergeState?: StoryboardMergeState } = {}
+  { renderingInSync = false, renderingChanged = false, movedIds, movedContentIds, mergeState, renderingOrigin }: { renderingInSync?: boolean; renderingChanged?: boolean; movedIds?: ReadonlySet<string>; movedContentIds?: ReadonlySet<string>; mergeState?: StoryboardMergeState; renderingOrigin?: "authored-edit" | "source-carryover" } = {}
 ): number {
   if (node === "page-sectioning") assertNoActivePipelineRun(storage)
   return storage.transaction(() => {
@@ -697,6 +701,7 @@ function saveStoryboardNode(
     const extractedImageIds = storage.getPageImages(itemId).map((image) => image.imageId)
     const parsed = node === "web-rendering" ? WebRenderingOutput.safeParse(data) : null
     const priorSectioning = node === "page-sectioning" ? PageSectioningOutput.safeParse(storage.getLatestNodeData(node, itemId)?.data) : null
+    let unchangedVersion: number | undefined
     let saved = parsed?.success ? {
       ...parsed.data,
       sections: withLegacyRenderingOwnership(storage, itemId, parsed.data).sections.map((section) => {
@@ -719,10 +724,19 @@ function saveStoryboardNode(
           const owner = renderedSectionId(section)
           return owner ? { ...scopeLegacyActivityIds(section, owner), sectionId: owner } : section
         }) } : undefined
-        // An effective nonmerge edit ends the committed operation. A genuine
-        // no-op may retain only the marker already selected on the server.
-        saved = previous.success && previous.data.mergeState && storyboardContentEqual(normalized, content)
-          ? { ...content, mergeState: previous.data.mergeState } : content
+        // A no-op keeps the selected server metadata and version, rather than
+        // persisting the editor's content-only transport as a new authorship.
+        if (previous.success && storyboardContentEqual(normalized, content)) {
+          unchangedVersion = storage.getSelectedNodeVersion(node, itemId) ?? undefined
+        }
+        saved = content
+        if (unchangedVersion === undefined) {
+          if (!renderingOrigin) throw new Error("Rendering saves require an internal origin")
+          const stamped = stampStoryboardRendering(previous.success ? previous.data : undefined, content,
+            { kind: renderingOrigin === "authored-edit" ? "editor" : "automatic", scope: "page" })
+          const { mergeState: _endedMarker, ...withoutMarker } = stamped
+          saved = withoutMarker
+        }
       }
     }
     const identities = node === "page-sectioning" ? PageSectioningOutput.parse(saved).sections.map(section => section.sectionId)
@@ -730,6 +744,11 @@ function saveStoryboardNode(
     if (invalidPublicOutputIdentity(storage, itemId, identities) !== undefined) {
       throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: Section identities must be safe, unique and owned by this page." })
     }
+    if (node === "page-sectioning" && !mergeState && !renderingChanged && priorSectioning?.success
+      && inputSignature(priorSectioning.data.sections) === inputSignature(PageSectioningOutput.parse(saved).sections)) {
+      unchangedVersion = storage.getSelectedNodeVersion(node, itemId) ?? undefined
+    }
+    if (unchangedVersion !== undefined) return unchangedVersion
     if (node === "page-sectioning") {
       const before = PageSectioningOutput.safeParse(storage.getLatestNodeData(node, itemId)?.data)
       const after = PageSectioningOutput.parse(saved)
@@ -998,6 +1017,8 @@ export function createPageRoutes(
       // per page so we can compute per-section activity flags.
       const rendered = new Set<string>()
       const renderingByPage = new Map<string, { version: number; activityBySectionIndex: Map<number, boolean> }>()
+      // Projected from the same selected rows; absent/null/malformed stay unknown.
+      const classificationByPage = new Map<string, StoryboardClassification>()
       const renderRows = readCurrentNodeRows(db, "web-rendering")
       const seenRenderings = new Set<string>()
       for (const row of renderRows) {
@@ -1014,6 +1035,7 @@ export function createPageRoutes(
               activityAnswers?: Record<string, unknown>
             }>
           }
+          classificationByPage.set(row.item_id, classifyStoryboardRendering(parsed, row.item_id))
           const activityBySectionIndex = new Map<number, boolean>()
           for (const s of parsed.sections ?? []) {
             const hasActivity =
@@ -1169,6 +1191,7 @@ export function createPageRoutes(
         renderingVersion: renderingByPage.get(p.page_id)?.version ?? null,
         sectioningVersion: sectioningVersions.get(p.page_id) ?? null,
         sections: sectionsByPage.get(p.page_id) ?? [],
+        storyboardClassification: classificationByPage.get(p.page_id) ?? "unknown",
         // Cross-check: empty extracted text layer, but the Sectioning step
         // recovered text from the page image → the PDF isn't exposing this
         // page's text directly (scanned/image-only page).
@@ -1798,7 +1821,7 @@ export function createPageRoutes(
       const version = storage.transaction(() => {
         assertNoActivePipelineRun(storage)
         assertEditVersion(storage.getSelectedNodeVersion("web-rendering", pageId) ?? undefined, parsed.data.baseVersion)
-        return saveStoryboardNode(storage, "web-rendering", pageId, WebRenderingOutput.parse(parsed.data))
+        return saveStoryboardNode(storage, "web-rendering", pageId, WebRenderingOutput.parse(parsed.data), { renderingOrigin: "authored-edit" })
       })
       return c.json({ version })
     } finally {
@@ -1823,6 +1846,13 @@ export function createPageRoutes(
   // activity a re-render would flatten — and false is also the default, so the
   // Sectioning stage and the structural ops that drop HTML without re-rendering
   // (split, cross-page merge) keep marking the chain stale.
+  //
+  // Edit direction is never inferred from a paired payload: a direct preview
+  // edit and a source-tree edit can submit identical JSON. Any submitted
+  // rendering is an authored edit. `sourceTextMirror` is the explicit
+  // source-tree command: the client sends only the tree, and the server builds
+  // the mirrored rendering from the selected originals, retaining its
+  // classification, or refuses with nothing written.
   app.put("/books/:label/pages/:pageId/storyboard", async (c) => {
     const { label, pageId } = c.req.param()
     const safeLabel = parseBookLabel(label)
@@ -1832,7 +1862,9 @@ export function createPageRoutes(
     if (!parsed.success) {
       return c.json({ code: "STORYBOARD_REQUEST_INVALID", error: "STORYBOARD_REQUEST_INVALID: Invalid edit request" }, 400)
     }
-    const { sectioning, rendering, renderingInSync } = parsed.data
+    const { sectioning, rendering, sourceTextMirror } = parsed.data
+    // A server-constructed mirror is in sync by construction.
+    const renderingInSync = parsed.data.renderingInSync || !!sourceTextMirror
     if (!sectioning && !rendering) {
       throw new HTTPException(400, {
         message: "Storyboard save must include sectioning, rendering, or both",
@@ -1864,17 +1896,38 @@ export function createPageRoutes(
 
       // Rendering, sectioning, downstream invalidations, and step status are a
       // single editor save. If any statement fails, none of them may survive.
-      const previousSectioning = sectioning ? PageSectioningOutput.safeParse(storage.getLatestNodeData("page-sectioning", pageId)?.data) : null
       const saved = withSourceGenerationTracking(storage, () => {
         assertNoActivePipelineRun(storage)
+        // Both originals are read and validated before any write.
+        const originalSource = sectioning ? storage.getLatestNodeData("page-sectioning", pageId) : null
+        const originalRendering = rendering || sourceTextMirror ? storage.getLatestNodeData("web-rendering", pageId) : null
+        if (sectioning) assertEditVersion(originalSource?.version, parsed.data.baseVersion!)
         if (rendering) assertEditVersion(storage.getSelectedNodeVersion("web-rendering", pageId) ?? undefined, parsed.data.renderingBaseVersion!)
-        const synchronized = sectioning && rendering && renderingInSync
-        const priorSource = synchronized ? captureStoryboardSource(storage, pageId) : undefined
-        const oldRendering = synchronized ? WebRenderingOutput.safeParse(storage.getLatestNodeData("web-rendering", pageId)?.data) : undefined
+        if (sourceTextMirror) assertEditVersion(originalRendering?.version, parsed.data.renderingBaseVersion!)
+        const previousSectioning = sectioning ? PageSectioningOutput.safeParse(originalSource?.data) : null
+        const oldRendering = originalRendering ? WebRenderingOutput.safeParse(originalRendering.data) : undefined
         const priorRendering = oldRendering?.success ? withLegacyRenderingOwnership(storage, pageId, oldRendering.data) : undefined
-        if (rendering) saveStoryboardNode(storage, "web-rendering", pageId, rendering)
-        if (sectioning) saveStoryboardNode(storage, "page-sectioning", pageId, sectioning, { renderingInSync })
-        if (sectioning) {
+        let renderingWrite: { data: unknown; origin: "authored-edit" | "source-carryover" } | undefined
+        let sourceWrite = !!sectioning
+        if (sourceTextMirror) {
+          const mirror = priorRendering && previousSectioning?.success
+            ? constructStoryboardSourceTextMirror(previousSectioning.data, sectioning, priorRendering)
+            : { ok: false as const }
+          if (!mirror.ok) {
+            // Fixed safe message: never the helper's reason or a raw cause.
+            throw new SectioningSafetyError("STORYBOARD_TEXT_MIRROR_UNSUPPORTED", "This source text change cannot be mirrored exactly into the selected Storyboard. Nothing was saved.")
+          }
+          // An exact no-op keeps both versions, history and freshness.
+          if (mirror.changed) renderingWrite = { data: mirror.rendering, origin: "source-carryover" }
+          else sourceWrite = false
+        } else if (rendering) {
+          renderingWrite = { data: rendering, origin: "authored-edit" }
+        }
+        const synchronized = sectioning && renderingWrite && renderingInSync
+        const priorSource = synchronized ? captureStoryboardSource(storage, pageId) : undefined
+        if (renderingWrite) saveStoryboardNode(storage, "web-rendering", pageId, renderingWrite.data, { renderingOrigin: renderingWrite.origin })
+        if (sectioning && sourceWrite) {
+          saveStoryboardNode(storage, "page-sectioning", pageId, sectioning, { renderingInSync })
           const remap = sectionReorderMap(previousSectioning?.success ? previousSectioning.data : undefined, sectioning)
           if (remap) migrateEditableActivities(storage, pageId, { mapIndex: remap })
         }
@@ -1898,6 +1951,21 @@ export function createPageRoutes(
     }
   })
 
+  // Availability does not mint a replacement receipt. The version menu opts
+  // into one fresh page-local restore snapshot only on deliberate interaction.
+  app.get("/books/:label/pages/:pageId/storyboard-revert", c => {
+    const label = parseBookLabel(c.req.param("label")), pageId = c.req.param("pageId")
+    if (!fs.existsSync(path.join(path.resolve(booksDir), label, `${label}.db`))) throw new HTTPException(404, { message: "Book not found" })
+    const storage = createBookStorage(label, booksDir)
+    try {
+      if (!storage.getPages().some(page => page.pageId === pageId)) throw new HTTPException(404, { message: "Page not found" })
+      const targetLayout = isFixedLayoutBook(loadBookConfig(label, booksDir, configPath)) ? "fixed" : "reflowable"
+      const protection = c.req.query("storyboardProtection") === "true"
+        ? readStoryboardProtection(storage, label, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, label), undefined, [pageId]) : undefined
+      return c.json({ ...storyboardGeneratedRevert(storage, pageId, targetLayout), ...(protection ? { protection } : {}) })
+    } finally { storage.close() }
+  })
+
   // POST /books/:label/versions/:node/:itemId/restore — roll an entity back to
   // an existing version by moving its current-version pointer. Source restores
   // may first version inferred rendering ownership against the pre-edit source.
@@ -1914,7 +1982,7 @@ export function createPageRoutes(
     const node = parsedNode.data
 
     const parsed = z
-      .object({ version: z.number().int().positive(), ...AuthoredSaveGuard.shape })
+      .object({ version: z.number().int().positive(), ...AuthoredSaveGuard.shape, storyboardConsent: StoryboardConsent.optional() })
       .safeParse(await c.req.json().catch(() => ({})))
     if (!parsed.success) {
       throw new HTTPException(400, {
@@ -1931,20 +1999,30 @@ export function createPageRoutes(
 
     const storage = createBookStorage(safeLabel, booksDir)
     try {
-      assertAuthoredIdle(storage)
-      assertEditVersion(storage.getCurrentNodeVersion(node, itemId) ?? undefined, parsed.data.baseVersion)
-      return withSourceGenerationTracking(storage, () => {
-        const previousVersion = storage.getLatestNodeData(node, itemId)?.version
-        if (node === "page-sectioning") preserveRenderedOwnership(storage, itemId)
-        const ok = node === "tts" ? restoreSpeechOutput(storage, path.join(path.resolve(booksDir), safeLabel), itemId, version) : storage.setCurrentNodeVersion(node, itemId, version)
-        if (!ok) {
-          throw new HTTPException(404, {
-            message: `Version ${version} not found for ${node}/${itemId}`,
-          })
-        }
-        clearRestoredNodeDependents(storage, node, itemId, previousVersion)
-        return c.json({ node, itemId, version: storage.getCurrentNodeVersion(node, itemId) ?? version })
-      }, ["page-sectioning", "web-rendering", "image-filtering", "image-captioning"].includes(node) ? [itemId] : undefined)
+      return storage.transaction(() => {
+        assertAuthoredIdle(storage)
+        assertEditVersion(storage.getCurrentNodeVersion(node, itemId) ?? undefined, parsed.data.baseVersion)
+        return withSourceGenerationTracking(storage, () => {
+          if (node === "web-rendering") {
+            const consent = parsed.data.storyboardConsent
+            if (!consent || consent.pages.length !== 1 || consent.pages[0].pageId !== itemId || consent.sectionIds.length) throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: Review the current page before restoring it." })
+            const snapshot = assertStoryboardConsent(storage, safeLabel, booksDir, consent, "restore", configPath, storyboardInputSources(promptsDir, configPath, booksDir, safeLabel))
+            if (!storage.getAllNodeVersionsRaw(node, itemId).some(row => row.version === version)) throw new HTTPException(404, { message: `Version ${version} not found for ${node}/${itemId}` })
+            const pair = assertStoryboardRestorable(storage, itemId, version, snapshot.targetLayout)
+            if (pair.treeVersion && !storage.setCurrentNodeVersion("fixed-layout-sectioning", itemId, pair.treeVersion)) throw new HTTPException(409, { message: "STORYBOARD_RESTORE_UNSAFE: The matching layout is unavailable." })
+          }
+          const previousVersion = storage.getLatestNodeData(node, itemId)?.version
+          if (node === "page-sectioning") preserveRenderedOwnership(storage, itemId)
+          const ok = node === "tts" ? restoreSpeechOutput(storage, path.join(path.resolve(booksDir), safeLabel), itemId, version) : storage.setCurrentNodeVersion(node, itemId, version)
+          if (!ok) {
+            throw new HTTPException(404, {
+              message: `Version ${version} not found for ${node}/${itemId}`,
+            })
+          }
+          clearRestoredNodeDependents(storage, node, itemId, previousVersion)
+          return c.json({ node, itemId, version: storage.getCurrentNodeVersion(node, itemId) ?? version })
+        }, ["page-sectioning", "web-rendering", "image-filtering", "image-captioning"].includes(node) ? [itemId] : undefined)
+      })
     } finally {
       storage.close()
     }
@@ -2288,7 +2366,7 @@ export function createPageRoutes(
               const sectioning = storage.getLatestNodeData("page-sectioning", pageId)
               const renderingChanged = inputSignature(snapshot.rendering.sections.map(({ html, activityAnswers }) => ({ html, activityAnswers }))) !== inputSignature(updated.sections.map(({ html, activityAnswers }) => ({ html, activityAnswers })))
               if (sectioning) saveStoryboardNode(storage, "page-sectioning", pageId, sectioning.data, { renderingInSync: true, renderingChanged })
-              saveStoryboardNode(storage, "web-rendering", pageId, updated)
+              saveStoryboardNode(storage, "web-rendering", pageId, updated, { renderingOrigin: "authored-edit" })
               return { ...result, sectionIndex: idx }
             })
           } finally {
@@ -2526,7 +2604,7 @@ export function createPageRoutes(
           { renderingInSync: updatedRendering !== null }
         )
         if (updatedRendering) {
-          renderingVersion = saveStoryboardNode(storage, "web-rendering", pageId, updatedRendering)
+          renderingVersion = saveStoryboardNode(storage, "web-rendering", pageId, updatedRendering, { renderingOrigin: "source-carryover" })
         }
         migrateEditableActivities(storage, pageId, {
           mapIndex: (i) => (i > idx ? i + 1 : i),
@@ -2714,7 +2792,7 @@ export function createPageRoutes(
 
         const sectioningVersion = saveStoryboardNode(storage, "page-sectioning", pageId, updatedSectioning)
         if (updatedRendering) {
-          renderingVersion = saveStoryboardNode(storage, "web-rendering", pageId, updatedRendering)
+          renderingVersion = saveStoryboardNode(storage, "web-rendering", pageId, updatedRendering, { renderingOrigin: "source-carryover" })
         }
         // The split section's entry is dropped (like its rendering) — the stored
         // extraction covered the whole section and matches neither half.
@@ -3172,7 +3250,7 @@ export function createPageRoutes(
           { renderingInSync: updatedRendering !== null }
         )
         if (updatedRendering) {
-          renderingVersion = saveStoryboardNode(storage, "web-rendering", pageId, updatedRendering)
+          renderingVersion = saveStoryboardNode(storage, "web-rendering", pageId, updatedRendering, { renderingOrigin: "source-carryover" })
         }
         migrateEditableActivities(storage, pageId, {
           mapIndex: (i) => (i === idx ? null : i > idx ? i - 1 : i),

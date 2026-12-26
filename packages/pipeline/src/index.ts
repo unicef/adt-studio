@@ -648,7 +648,7 @@ export { publishedAdtDirectory } from "./packaging/publication-directory.js"
 export { packageFilesAvailable, assertPackageFilesAvailable, type MissingPackageAsset, type PackageFilesOptions } from "./packaging/bundle-files.js"
 export { isPublicOutputId, publicOutputOwners, ambiguousPublicOutputIds, ambiguousPublicOutputIdsFromOwners, invalidPublicOutputIdentity } from "./public-output-identity.js"
 
-export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedStoryboardText } from "./storyboard-source-state.js"
+export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedStoryboardText, constructStoryboardSourceTextMirror } from "./storyboard-source-state.js"
 
 export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
 // Auto mode (issue #333): the setup recommender.
@@ -681,7 +681,7 @@ export { prepareAndAdmitStoryboardOperation } from "./storyboard-operation.js"
 export { preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation, prepareStoryboardContextEvidence } from "./storyboard-context-preparation.js"
 export { readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest, assertStoryboardConsent } from "./storyboard-admission.js"
 
-export { markStoryboardMerge, storyboardContentEqual } from "./storyboard-preservation.js"
+export { markStoryboardMerge, storyboardContentEqual, stampStoryboardRendering } from "./storyboard-preservation.js"
 
 export { readStoryboardSettingsInputs, readStoryboardSettingsPreview, assertStoryboardSettingsConfirmation } from "./storyboard-settings.js"
 export { prepareStoryboardSettingsContextPreview, prepareStoryboardSettingsContextTransition, validateStoryboardSettingsContextTransition, finishStoryboardSettingsContextTransition } from "./storyboard-settings-context.js"
@@ -691,3 +691,6 @@ export { renderOrdinaryStoryboardPage } from "./storyboard-reuse.js"
 export { observeStoryboardProtection } from "./storyboard-admission.js"
 export { readStoryboardGenerationPlan } from "./storyboard-generation-run.js"
 export { storyboardReviewsScreenshots } from "./storyboard-render-dependencies.js"
+
+export { assertStoryboardRestorable, storyboardGeneratedRevert } from "./storyboard-restore.js"
+export { classifyStoryboardRendering } from "./storyboard-preservation.js"

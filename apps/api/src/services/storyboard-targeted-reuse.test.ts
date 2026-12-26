@@ -568,3 +568,138 @@ it("a current page changed during neighboring render work is refused at final ve
   expect(output()).toEqual(current)
   expect(versions("p1")).toBe(1)
 })
+
+// SB-AC-2 (SPEC-0002 effective no-op Save). Real stage admission, local HTTP
+// provider, render/review/cache/publication and the canonical guarded editor
+// route; only the screenshot device is replaced in the base fixture.
+const saveRoute = () => new Hono().onError(errorHandler).route("/", createPageRoutes(root, promptsDir, webAssetsDir, configPath, undefined, context))
+const editorSave = (body: Record<string, unknown>) => saveRoute().request("/books/book/pages/p1/storyboard", {
+  method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+})
+const protection = () => read(storage => readStoryboardProtection(storage, "book", root, configPath, storyboardInputSources(promptsDir, configPath, root, "book")))
+const sourceRow = () => read(storage => storage.getLatestNodeData("page-sectioning", "p1")!)
+/** Every persisted fact an effective no-op Save must leave untouched. */
+const persisted = () => read(storage => ({
+  rendering: storage.getAllNodeVersions("web-rendering", "p1"),
+  sectioning: storage.getAllNodeVersions("page-sectioning", "p1"),
+  selected: [storage.getSelectedNodeVersion("web-rendering", "p1"), storage.getSelectedNodeVersion("page-sectioning", "p1")],
+  output: storage.getLatestNodeData("web-rendering", "p1"),
+  source: storage.getLatestNodeData("page-sectioning", "p1"),
+  steps: storage.getStepRuns(),
+  downstream: storage.getAllNodeVersions("accessibility-assessment", "book"),
+  evidence: storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify(["p1", storage.getLatestNodeData("web-rendering", "p1")!.version]))?.data,
+}))
+const editableSource = () => {
+  const { source: _serverSource, ...editable } = PageSectioningOutput.parse(sourceRow().data)
+  return editable
+}
+
+it("SB-AC-2 identical editor save retains generated classification and version", async () => {
+  await run()
+  const generated = output()!, proof = evidence()
+  const response = await editorSave({ renderingBaseVersion: generated.version,
+    rendering: { sections: WebRenderingOutput.parse(generated.data).sections } })
+  expect(response.status).toBe(200)
+  expect(output()).toEqual(generated)
+  expect(evidence()).toEqual(proof)
+})
+
+it("SB-AC-2 identical rendering-only save is an effective no-op: exact rows, evidence, receipt and no provider/screenshot/cache work", async () => {
+  await run()
+  const generated = output()!
+  expect(StoryboardGenerationEvidence.parse(evidence())).toMatchObject({ pageId: "p1", renderingVersion: generated.version })
+  read(storage => { storage.putNodeData("accessibility-assessment", "book", { retained: "existing assessment" }) })
+  const before = persisted(), receipt = protection(), cache = { raw: raw(), accepted: accepted() }
+  expect(receipt.pages.find(page => page.pageId === "p1")?.classification).toBe("ai")
+  calls = []; device.calls = 0
+  // Public markers in the request cannot be promoted onto a no-op; the route
+  // retains only what the server already selected.
+  const response = await editorSave({ renderingBaseVersion: generated.version,
+    rendering: { source: "manual", mergeState: { kind: "merge" }, sections: WebRenderingOutput.parse(generated.data).sections } })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const result = await response.json() as { renderingVersion: number; rendering: unknown; sectioningVersion: number; sectioning: unknown }
+  expect(result).toMatchObject({ renderingVersion: generated.version, rendering: generated.data,
+    sectioningVersion: before.source!.version, sectioning: before.source!.data })
+  expect(persisted()).toEqual(before)
+  expect(WebRenderingOutput.parse(output()!.data).source).toBe(WebRenderingOutput.parse(generated.data).source)
+  expect(WebRenderingOutput.parse(output()!.data).mergeState).toBeUndefined()
+  expect(protection()).toEqual(receipt)
+  expect({ raw: raw(), accepted: accepted() }).toEqual(cache)
+  expect(calls).toEqual([])
+  expect(device.calls).toBe(0)
+  // Still current for the ordinary producer afterwards: no regeneration.
+  const [again] = await ordinary(["p1"])
+  expect(calls).toEqual([])
+  expect(again).toEqual({ version: generated.version, rendering: generated.data })
+})
+
+it("SB-AC-2 identical paired source/render save is an effective no-op on both sides", async () => {
+  await run()
+  const generated = output()!, source = sourceRow()
+  read(storage => { storage.putNodeData("accessibility-assessment", "book", { retained: "existing assessment" }) })
+  const before = persisted(), receipt = protection(), cache = { raw: raw(), accepted: accepted() }
+  calls = []; device.calls = 0
+  const response = await editorSave({ baseVersion: source.version, renderingBaseVersion: generated.version, renderingInSync: true,
+    sectioning: { ...editableSource(), source: "manual" },
+    rendering: { source: "manual", sections: WebRenderingOutput.parse(generated.data).sections } })
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(await response.json()).toMatchObject({ sectioningVersion: source.version, sectioning: source.data,
+    renderingVersion: generated.version, rendering: generated.data })
+  expect(persisted()).toEqual(before)
+  expect(protection()).toEqual(receipt)
+  expect(protection().pages.find(page => page.pageId === "p1")?.classification).toBe("ai")
+  expect({ raw: raw(), accepted: accepted() }).toEqual(cache)
+  expect(calls).toEqual([])
+  expect(device.calls).toBe(0)
+})
+
+it("SB-AC-2 an identical save against stale base versions is a 409 conflict with no writes", async () => {
+  await run()
+  const staleRendering = output()!.version, staleSource = sourceRow().version
+  // A real newer generation: source changes and the ordinary producer republishes.
+  changeSource("p1", "Text changed")
+  await ordinary(["p1"])
+  const current = output()!
+  expect(current.version).toBeGreaterThan(staleRendering)
+  expect(sourceRow().version).toBeGreaterThan(staleSource)
+  const before = persisted(), receipt = protection()
+  calls = []; device.calls = 0
+  const sections = WebRenderingOutput.parse(current.data).sections
+  const renderingOnly = await editorSave({ renderingBaseVersion: staleRendering, rendering: { sections } })
+  expect(renderingOnly.status).toBe(409)
+  const paired = await editorSave({ baseVersion: staleSource, renderingBaseVersion: current.version, renderingInSync: true,
+    sectioning: editableSource(), rendering: { sections } })
+  expect(paired.status).toBe(409)
+  expect(persisted()).toEqual(before)
+  expect(protection()).toEqual(receipt)
+  expect(calls).toEqual([])
+  expect(device.calls).toBe(0)
+})
+
+it.each(["style", "whitespace"] as const)("SB-AC-2 a meaningful %s edit creates one rendering version and stops being generated", async kind => {
+  await run()
+  const generated = output()!, proof = evidence(), source = sourceRow()
+  const sections = WebRenderingOutput.parse(generated.data).sections
+  expect(sections[0].html).not.toContain("color: red")
+  // Text/catalog equality is insufficient: only an inline style changes.
+  const edited = sections.map((section, index) => index === 0
+    ? { ...section, html: kind === "style" ? section.html.replace('<p data-id="p1_t1"', '<p data-id="p1_t1" style="color: red"') : section.html.replace(">Text</p>", ">Text </p>") } : section)
+  expect(edited[0].html).not.toBe(sections[0].html)
+  calls = []; device.calls = 0
+  const response = await editorSave({ renderingBaseVersion: generated.version, rendering: { sections: edited } })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const saved = output()!
+  expect(saved.version).toBe(generated.version + 1)
+  expect(await response.json()).toMatchObject({ renderingVersion: saved.version, rendering: saved.data })
+  expect(WebRenderingOutput.parse(saved.data).sections[0].html).toBe(edited[0].html)
+  // The generated version stays in history with its evidence; the edit has none.
+  expect(versions("p1")).toBe(generated.version + 1)
+  expect(read(storage => storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify(["p1", generated.version]))?.data)).toEqual(proof)
+  expect(evidence()).toBeUndefined()
+  // A rendering-only edit does not version the source.
+  expect(sourceRow()).toEqual(source)
+  // Protection follows the runtime's existing manual semantics; never generated.
+  expect(protection().pages.find(page => page.pageId === "p1")?.classification).not.toBe("ai")
+  expect(calls).toEqual([])
+  expect(device.calls).toBe(0)
+})

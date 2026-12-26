@@ -822,6 +822,9 @@ msgstr "Також треба виправити {pendingActivities} {pendingAct
 msgid "{position} of {total}"
 msgstr "{position} з {total}"
 
+#~ msgid "{prerequisitePages, plural, one {Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.} other {Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.}}"
+#~ msgstr "{prerequisitePages, plural, one {Перш ніж повторити # сторінку, має виконатися Поділ на секції. Цей крок не замінить збережений вміст Розкадрування і не зніме зі сторінки статус пропущеної. Після завершення Поділу на секції знову виберіть «Повторити», щоб переглянути оновлену сторінку й підтвердити будь-яку заміну.} few {Перш ніж повторити ці # сторінки, має виконатися Поділ на секції. Цей крок не замінить збережений вміст Розкадрування і не зніме зі сторінок статус пропущених. Після завершення Поділу на секції знову виберіть «Повторити», щоб переглянути оновлені сторінки й підтвердити будь-яку заміну.} many {Перш ніж повторити ці # сторінок, має виконатися Поділ на секції. Цей крок не замінить збережений вміст Розкадрування і не зніме зі сторінок статус пропущених. Після завершення Поділу на секції знову виберіть «Повторити», щоб переглянути оновлені сторінки й підтвердити будь-яку заміну.} other {Перш ніж повторити ці # сторінки, має виконатися Поділ на секції. Цей крок не замінить збережений вміст Розкадрування і не зніме зі сторінок статус пропущених. Після завершення Поділу на секції знову виберіть «Повторити», щоб переглянути оновлені сторінки й підтвердити будь-яку заміну.}}"
+
 #. providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.
 msgid "{providerKey, select, other {{name} key rejected}}"
 msgstr "{providerKey, select, other {Ключ {name} відхилено}}"
@@ -5053,6 +5056,9 @@ msgstr "Кожен етап виконується у вашій бібліот�
 msgid "Earlier"
 msgstr "Раніша"
 
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Є раніші згенеровані версії, але жодну з них не можна безпечно відновити з поточними секціями та макетом цієї сторінки."
+
 msgid "Earlier stages haven't run yet"
 msgstr "Попередні етапи ще не виконано"
 
@@ -6172,6 +6178,9 @@ msgstr "Згенерувати за допомогою ШІ"
 
 msgid "Generate word timestamps"
 msgstr "Згенерувати часові мітки слів"
+
+msgid "generated"
+msgstr "згенеровано"
 
 msgid "Generated before your latest edits"
 msgstr "Згенеровано до ваших останніх правок"
@@ -11751,6 +11760,9 @@ msgstr "Скасувати ручні зміни на сторінці {pageNumb
 msgid "Revert to {originalLanguageName}"
 msgstr "Повернути мову: {originalLanguageName}"
 
+msgid "Revert to last generated version"
+msgstr "Повернутися до останньої згенерованої версії"
+
 msgid "Review"
 msgstr "Перевірити"
 
@@ -12439,6 +12451,9 @@ msgstr "Режим поділу на секції"
 
 msgid "Sectioning Mode"
 msgstr "Режим поділу на секції"
+
+msgid "Sectioning must run before Retry can continue. It will fill in Sectioning for every page in this book that still lacks it. This step will not replace saved Storyboard content or clear saved skipped-page status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement."
+msgstr "Перш ніж «Повторити» зможе продовжити, має виконатися Поділ на секції. Він виконає Поділ на секції для кожної сторінки цієї книги, у якої його ще немає. Цей крок не замінить збережений вміст Розкадрування і не зніме збережений статус пропущених сторінок. Після завершення Поділу на секції знову виберіть «Повторити», щоб переглянути оновлені сторінки й підтвердити будь-яку заміну."
 
 msgid "Sectioning Pages..."
 msgstr "Поділ сторінок на секції..."
@@ -15132,6 +15147,12 @@ msgstr "На всіх сторінках буде відновлено типо�
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "Буде відновлено останній згенерований поділ цієї сторінки на секції. Ваша відредагована версія залишиться в історії. Зміни на інших сторінках збережуться. Щоб пізніше замінити цю сторінку, знадобиться окреме підтвердження."
 
+msgid "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "Буде відновлено останню згенеровану версію цієї сторінки. Ваша відредагована версія залишиться в історії. Зміни на інших сторінках збережуться. Цю сторінку можна буде згенерувати знову."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "Цю збережену версію Розкадрування не можна безпечно відновити з поточними секціями та макетом цієї сторінки."
+
 msgid "This screen couldn’t load"
 msgstr "Не вдалося завантажити цей екран"
 
@@ -15165,6 +15186,9 @@ msgstr "Ця система не може показувати сповіщен�
 
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "У цьому змісті є суперечливі ідентифікатори розділів. Відновіть одну з попередніх версій, перш ніж редагувати."
+
+msgid "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
+msgstr "Цю зміну тексту не вдалося безпечно віддзеркалити. Нічого не збережено; вашу чернетку збережено. Збережіть ще раз, щоб зберегти її як ручне редагування Storyboard."
 
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Цей текст сприймають лише допоміжні технології."
