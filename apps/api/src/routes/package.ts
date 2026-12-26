@@ -1,6 +1,6 @@
 import { storyboardPackageComplete, currentStoryboardCoverage } from "../services/storyboard-package-coverage.js"
 import { readRetainedPackageOwnership } from "../services/retained-package-reader.js"
-import { publishedAdtDirectory, activeSectioningPages, SectioningSafetyError, readerSettingsFromConfig } from "@adt/pipeline"
+import { publishedAdtDirectory, activeSectioningPages, SectioningSafetyError, readerSettingsFromConfig, storyboardSourceWarnings } from "@adt/pipeline"
 import fs from "node:fs"
 import path from "node:path"
 import { Hono } from "hono"
@@ -32,6 +32,7 @@ const PACKAGE_VERSION_LENGTH = 16
 interface PackagingCacheState {
   cached: boolean
   version: string
+  config: ReturnType<typeof loadBookConfig>
 }
 
 interface PackagingResult {
@@ -77,6 +78,19 @@ function readBuildWarnings(bookDir: string): PackagingWarning[] {
     // the warning is diagnostic, and the next real build rewrites it.
     return []
   }
+}
+
+/**
+ * A cache hit replays what its build left out, but Storyboard source evidence is
+ * bookkeeping outside the package hash (SPEC-0001 B3): recompute that one
+ * disclosure live, in the position the build emits it, and keep the rest.
+ */
+function cachedBuildWarnings(storage: Storage, bookDir: string, config: ReturnType<typeof loadBookConfig>): PackagingWarning[] {
+  const cached = readBuildWarnings(bookDir).filter(warning => warning.kind !== "storyboard-source-changed")
+  const live = storyboardSourceWarnings(storage, activeSectioningPages(storage, config, bookDir).map(page => page.pageId))
+  const at = cached.findIndex(warning => warning.kind !== "orphaned-rendering")
+  const index = at < 0 ? cached.length : at
+  return [...cached.slice(0, index), ...live, ...cached.slice(index)]
 }
 
 /**
@@ -140,6 +154,7 @@ function getPackagingCacheState(
   return {
     cached,
     version: cached ? readBuildVersion(bookDir, hash) : packageVersionFromHash(hash),
+    config,
   }
 }
 
@@ -234,7 +249,7 @@ export function createPackageRoutes(
           status: "completed",
           label: safeLabel,
           version: cacheState.version,
-          warnings: readBuildWarnings(bookDir),
+          warnings: cachedBuildWarnings(storage, bookDir, cacheState.config),
         })
       }
     } finally {
@@ -352,7 +367,7 @@ async function runPackaging(
     if (isBuildCacheValid(storage, bookDir, preHash, outputLanguages)) {
       return {
         version: readBuildVersion(bookDir, preHash),
-        warnings: readBuildWarnings(bookDir),
+        warnings: cachedBuildWarnings(storage, bookDir, config),
       }
     }
 
