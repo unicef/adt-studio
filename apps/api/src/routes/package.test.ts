@@ -12,7 +12,7 @@ import { exportAdt, exportScorm, exportWebpub, exportEpub, exportPnld, exportPro
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import { unzipSync } from "fflate"
-import { packageAdtWeb, packageWebpub, packageFilesAvailable, loadBookConfig, processFixedLayoutPages } from "@adt/pipeline"
+import { packageAdtWeb, packageWebpub, packageFilesAvailable, loadBookConfig, processFixedLayoutPages, captureStoryboardSource, putSourceNodeData } from "@adt/pipeline"
 import { createBookRoutes } from "./books.js"
 import { listBooks, getBook } from "../services/book-service.js"
 import type { TaskService } from "../services/task-service.js"
@@ -1444,6 +1444,52 @@ describe("Package routes", () => {
         warnings?: Array<{ kind: string; pageId: string; sectionIndex: number }>
       }
       expect(upgradedBody.warnings).toEqual(body.warnings)
+    })
+
+    it("R2: a cached bundle refreshes only its live source-change warning and keeps other cached warnings", { timeout: 30_000 }, async () => {
+      const label = "book-source-receipt"
+      createRenderedBook(label)
+      createWebAssets()
+      const tree = (role: string) => ({ reasoning: "ok", sections: [{ sectionId: "pg001_sec001", sectionType: "content",
+        backgroundColor: "#ffffff", textColor: "#000000", pageNumber: 1, isPruned: false,
+        nodes: [{ nodeId: "pg001_n0001", role, text: "Kept", isPruned: false }] }] })
+      // Receipt exactly as Storyboard publication records the selected version.
+      const recordReceipt = (storage: ReturnType<typeof createBookStorage>) => {
+        const observed = captureStoryboardSource(storage, "pg001")!
+        storage.putNodeData("source-generation-state", JSON.stringify(["web-rendering", "pg001", observed.version]),
+          { version: 1, sections: [...observed.sections.values()] })
+      }
+      let storage = createBookStorage(label, tmpDir)
+      storage.putNodeData("page-sectioning", "pg001", tree("text"))
+      storage.putNodeData("web-rendering", "pg001", { sections: [
+        { sectionId: "pg001_sec001", sectionIndex: 0, sectionType: "content", reasoning: "ok", html: '<main data-section-id="pg001_sec001"><p data-id="pg001_n0001">Kept</p></main>' },
+        { sectionIndex: 1, sectionType: "content", reasoning: "ok", html: "<main><p>Orphan</p></main>" },
+      ] })
+      recordReceipt(storage)
+      putSourceNodeData(storage, "page-sectioning", "pg001", tree("caption"))
+      storage.close()
+      const post = async () => {
+        const response = await app.request(`/api/books/${label}/package-adt`, { method: "POST" })
+        expect(response.status).toBe(200)
+        return await response.json() as { version: string; warnings: unknown[] }
+      }
+      const adt = path.join(tmpDir, label, "adt")
+      const artifact = () => ({ directory: fs.realpathSync(adt), hash: fs.readFileSync(path.join(adt, ".build-hash"), "utf8"),
+        page: fs.statSync(path.join(adt, "pg001_sec001.html"), { bigint: true }).mtimeNs })
+      const orphan = { kind: "orphaned-rendering", pageId: "pg001", sectionIndex: 1 }
+      const stale = await post()
+      expect(stale.warnings).toEqual([orphan, { kind: "storyboard-source-changed", pageId: "pg001" }])
+      const built = artifact()
+
+      storage = createBookStorage(label, tmpDir)
+      const rendering = storage.getAllNodeVersions("web-rendering", "pg001")
+      recordReceipt(storage)
+      expect(storage.getAllNodeVersions("web-rendering", "pg001")).toEqual(rendering)
+      storage.close()
+      const reused = await post()
+      expect(reused.warnings).toEqual([orphan])
+      expect(reused.version).toBe(stale.version)
+      expect(artifact()).toEqual(built)
     })
 
     it("stores accessibility assessment output after packaging", { timeout: 20_000 }, async () => {
