@@ -283,7 +283,9 @@ No AC is complete and no global gate, lock artifact or recovery flow exists yet.
 
 A third B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366) closes
 those mechanics over exactly two fixed domains, the book and global prompts, through a
-private factory called twice with literals; `book-writer.ts` is unchanged. Its
+private factory called twice with literals; `book-writer.ts` is unchanged. No caller
+can add a domain or supply its name, format, schema or error; the existing
+`recoverable` and `markIssued` callbacks remain per-call parameters. Its
 [evidence and residuals](../verification/spec-0011-b2-closed-admission-protocol-2026-12-26.md)
 record the checks and limits. The global owner record carries a required format
 literal, so neither domain's strict schema accepts the other's owner or reservation,
