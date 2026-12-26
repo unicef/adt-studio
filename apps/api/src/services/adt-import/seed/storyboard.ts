@@ -4,6 +4,7 @@ import {
   extractTextCatalogEntriesFromHtml,
   projectImportedFixedLayoutPage,
   projectImportedHtmlSection,
+  protectImportedStoryboard,
   recoverImportedActivityAnswers,
   rewriteRenderedIdentityReferences,
   type ImportedFixedLayoutProjection,
@@ -157,7 +158,11 @@ export function seedImportedStoryboard(
           })),
         })
       }
-      storage.putNodeData("web-rendering", pageId, {
+      // SPEC-0002: an intentional import is protected whatever the incoming
+      // HTML claims. `protectImportedStoryboard` marks it `imported` (so it
+      // classifies unknown, never AI and never a generated revert baseline)
+      // and drops any incoming merge state or render-tree authority.
+      storage.putNodeData("web-rendering", pageId, protectImportedStoryboard({
         sections: positioned
           ? positioned.map((section, sectionIndex) => ({
               sectionIndex,
@@ -182,7 +187,7 @@ export function seedImportedStoryboard(
                 ...(activityAnswers ? { activityAnswers } : {}),
               }
             }),
-      })
+      }))
       const captions = entries.flatMap((entry) => entry.projection.images)
         .filter((image) => Boolean(sourceTexts[image.imageId]) || image.alt.length > 0 || image.decorative)
         .map((image) => ({
