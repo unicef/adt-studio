@@ -128,7 +128,12 @@ type PromptsDir = { dir: string; dev: bigint; ino: bigint }
 
 /**
  * `<canonical book>/prompts`, only when it is a real directory whose canonical
- * path is exactly that one (so not a link, a file, or a differently cased name).
+ * path is exactly that one (so not a link or a file) and whose name is stored in
+ * the book directory as exactly `prompts`. The stored name is read from the
+ * directory listing: on a filesystem that ignores case `lstat` and `realpath`
+ * both answer for a stored `Prompts` and keep the spelling they were given, and
+ * history written there would be unreachable once the book is copied to a
+ * filesystem that respects case.
  * Everything below it is walked link-free by the primitives themselves.
  *
  * With `admitted`, the directory seen before `prepare`, it must first still be
@@ -148,7 +153,7 @@ function containedPromptsDir(canonicalBookDir: string, admitted?: PromptsDir): P
   if (admitted && (stat.dev !== admitted.dev || stat.ino !== admitted.ino)) {
     return fail("PROMPT_PATH_UNSAFE", "The book prompts directory changed")
   }
-  if (!stat.isDirectory() || fs.realpathSync(dir) !== dir) {
+  if (!stat.isDirectory() || fs.realpathSync(dir) !== dir || !fs.readdirSync(canonicalBookDir).includes(PROMPTS_DIR)) {
     return fail("PROMPT_PATH_UNSAFE", "The book prompts directory is not a real directory at its canonical path")
   }
   return { dir, dev: stat.dev, ino: stat.ino }

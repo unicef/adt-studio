@@ -75,7 +75,7 @@ no lock, lock file, wait protocol, recovery rule, cleanup, API, migration or cal
 
 ## Tests
 
-`packages/storage/src/__tests__/book-prompt-writer.test.ts`, 30 tests. Child
+`packages/storage/src/__tests__/book-prompt-writer.test.ts`, 32 tests. Child
 processes import the built `dist/` adapter and are killed or paused with real
 signals. **Build before running it**: `vitest run` alone after a source edit drives
 the children against a stale `dist/` adapter while the in-process tests use the source.
@@ -95,6 +95,8 @@ the children against a stale `dist/` adapter while the in-process tests use the 
 | Lease release failure | After a committed publication and after a primitive refusal: unknown outcome, never success; evidence retained; same process recovers later. Joined to an outer scope: the nested call returns its result and the outer scope's release throws `BOOK_BUSY` |
 | `PROMPT_PATH_UNSAFE` after commit | A link placed below the namespace right after B1's pointer rename: the call throws plain `PROMPT_PATH_UNSAFE`; once the link is undone the re-read shows the new selection committed |
 | Containment | Book path that is a regular file; missing `prompts`; `prompts` as link or file; link at `.prompt-store`; `prompts` replaced by a link during `prepare`; a byte-identical real directory swapped in during `prepare` (refused by device and inode, neither copy written); `prompts` removed during `prepare`; traversing families; caller-chosen root or scope. Nothing written outside |
+| Stored name of `prompts` (human review fix) | A book holding only `Prompts`, on a real filesystem that ignores case: Save, read and list each throw `PROMPT_PATH_UNSAFE`, `prepare` is not invoked, the book still holds only an empty `Prompts`. Skipped explicitly (`ctx.skip()`) where `prompts` does not resolve |
+| Canonical gate paths (human review fix) | The book named through a link to its parent folder: `prepare` receives `canonicalBookDir` and `promptsDir` without the link, and the save publishes |
 | Dormancy | No production source under `apps/*/src` or `packages/*/src` imports either subpath |
 
 Initialization, recovery and reaper predicates themselves are covered by the
@@ -158,9 +160,50 @@ Mutants, each applied to the adapter source and then restored:
 Not run: `pnpm test` in full, `pnpm lint` (no Studio change), any Windows or Linux
 host, any real book, any provider or network call.
 
+### Human review fix (validation on source based on `97dde4f74`)
+
+The [#1470 review](https://github.com/unicef/adt-studio/pull/1470) found that a
+stored `Prompts` was accepted on a filesystem that ignores case: `fs.realpathSync`
+keeps the spelling it is given, so the canonical-path comparison never failed.
+`containedPromptsDir` now also requires `prompts` to be an entry of the book
+directory's listing (`fs.readdirSync(canonicalBookDir).includes("prompts")`). The
+`lstat`, `realpath` and device and inode checks are unchanged, and so are the
+protocol, the exports and the callers (none).
+
+Same host and toolchain as above (APFS, case-insensitive), vitest 4.1.9.
+`pnpm exec tsc --build packages/types packages/llm packages/storage` ran before the
+red run and again after restoring the mutant and applying the fix, before the green runs.
+
+| Step | Result |
+|---|---|
+| Both new tests on the unfixed `97dde4f74` adapter | **Red**: 1 failed, 31 passed of 32. The `Prompts` test failed at its first assertion: the Save returned (`'no error'`) where `PROMPT_PATH_UNSAFE` was expected. The canonical-path test passed, as the review predicted |
+| Mutant on the unfixed adapter: `prepare` given `root.bookDir` and `path.join(root.bookDir, "prompts")` | Canonical-path test **failed**: it received `…/outside/parent/book` and `…/outside/parent/book/prompts`. Mutant then restored |
+| Focused file on the fixed adapter | 1 file, 32 passed, none skipped |
+| `pnpm exec vitest run packages/storage packages/llm packages/types --maxWorkers=4` | 90 files, 1,532 passed, 16 skipped |
+| `pnpm typecheck` | passed |
+| `git diff --check` | passed |
+
+Not rerun for this fix: the default-parallelism control, the temporary strict
+config, the earlier mutants, `pnpm test` in full.
+
+Limits of this fix:
+
+- The `Prompts` test ran on case-insensitive APFS only. Its skip path (a filesystem
+  that respects case, where the book is refused as missing with
+  `PROMPT_INVALID_INPUT`) is read from the code and was not observed. NTFS,
+  case-insensitive ext4 (`casefold`) and network filesystems are unexecuted.
+- Only the stored name of `prompts` is compared. The spelling of the book directory
+  and its ancestors is whatever `fs.realpathSync` returns for the caller's path,
+  which on a filesystem that ignores case keeps the caller's case.
+- Unicode normalization variants are not considered; `prompts` is ASCII.
+- The listing is one more non-atomic check, with the same limit as the others
+  against a process that ignores the book writer gate.
+
 ## Platform notes
 
-- No test is skipped on macOS. On Windows the paused-owner and PID 1 cases are
+- No test is skipped on macOS with its default case-insensitive APFS. The stored
+  `Prompts` test skips itself on any filesystem that respects case (Linux by
+  default, case-sensitive APFS). On Windows the paused-owner and PID 1 cases are
   declared with `it.skipIf` and report as skipped (no `SIGSTOP`; PID 1 is not a live
   process there). Windows and Linux are unexecuted, so that is read from the code,
   not observed.
@@ -187,7 +230,10 @@ host, any real book, any provider or network call.
 - `prepare` is trusted. Its own side effects, nested mutations included, are outside
   the adapter's outcome statements; D must not nest unless it means two publications.
 - A `Prompts` directory that differs from `prompts` only by case on a
-  case-insensitive filesystem is refused with `PROMPT_PATH_UNSAFE`.
+  case-insensitive filesystem is refused with `PROMPT_PATH_UNSAFE`, by its stored
+  name in the book directory's listing. This was not true at `97dde4f74`; see
+  [Human review fix](#human-review-fix-uncommitted-working-tree-on-97dde4f74).
+  Observed on APFS only.
 - A lease release that fails after a refusal raised before the primitive ran
   surfaces as `BOOK_BUSY` with the refusal as its `cause`.
 - A stage run in the same process that holds the book writer makes a book prompt

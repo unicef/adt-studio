@@ -539,6 +539,43 @@ describe("containment", () => {
     expect(fs.readdirSync(f.bookDir)).toEqual(["prompts"])
   })
 
+  // Real filesystem, no mock: APFS and NTFS ignore case by default, so `prompts` resolves to a stored `Prompts`.
+  it("refuses a stored Prompts directory that answers to prompts only because the filesystem ignores case", (ctx) => {
+    const legacy = read(fixture().bookDir).revision
+    const f = fixture(false)
+    const stored = path.join(f.bookDir, "Prompts")
+    fs.mkdirSync(stored)
+    // A filesystem that respects case has no `prompts` here: that is the missing-directory case, covered above.
+    if (!fs.existsSync(path.join(f.bookDir, "prompts"))) return ctx.skip()
+    expect(fs.readdirSync(f.bookDir)).toEqual(["Prompts"])
+    const prepare = vi.fn(() => saveInput(legacy, "X"))
+    expect(codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, prepare))).toBe("PROMPT_PATH_UNSAFE")
+    expect(prepare).not.toHaveBeenCalled()
+    expect(codeOf(() => read(f.bookDir))).toBe("PROMPT_PATH_UNSAFE")
+    expect(codeOf(() => list(f.bookDir))).toBe("PROMPT_PATH_UNSAFE")
+    expect(fs.readdirSync(f.bookDir)).toEqual(["Prompts"])
+    expect(fs.readdirSync(stored)).toEqual([])
+  })
+
+  it("hands prepare the canonical book and prompts paths when the book is named through a link to its parent", () => {
+    const f = fixture()
+    fs.symlinkSync(f.root, path.join(f.outside, "parent"), "dir")
+    const aliased = path.join(f.outside, "parent", "book")
+    expect(aliased).not.toBe(f.bookDir)
+    expect(fs.realpathSync(aliased)).toBe(f.bookDir)
+    let gate: BookPromptGate | undefined
+    const result = mutateBookPrompt(rootOf(aliased), FAMILY, true, (given) => {
+      gate = given
+      return saveInput(read(aliased).revision, "A")
+    })
+    expect(result.outcome).toBe("published")
+    expect(gate).toEqual({ canonicalBookDir: f.bookDir, promptsDir: path.join(f.bookDir, "prompts") })
+    expect(content(read(f.bookDir))).toBe("A")
+    expect(list(aliased)).toHaveLength(1)
+    expect(fs.readdirSync(f.bookDir)).toEqual(["prompts"])
+    expect(fs.readdirSync(f.outside)).toEqual(["parent"])
+  })
+
   it("re-checks after prepare, which could have replaced the prompts directory with a link", () => {
     const f = fixture()
     const prompts = path.join(f.bookDir, "prompts")
