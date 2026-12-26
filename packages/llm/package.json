@@ -6,7 +6,8 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": "./dist/index.js",
-    "./internal/prompt-phases": "./dist/prompt-phases-internal.js"
+    "./internal/prompt-phases": "./dist/prompt-phases-internal.js",
+    "./internal/prompt-store": "./dist/prompt-store-internal.js"
   },
   "dependencies": {
     "@adt/types": "workspace:*",

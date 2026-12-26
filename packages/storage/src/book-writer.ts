@@ -3,15 +3,15 @@ import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { BookWriterOwner, BookWriterReservation } from "@adt/types"
+import { BookWriterOwner } from "@adt/types"
+import {
+  BookBusyError, changeLease, entryExists, lockName, publishOwner, readOwner, readReservation, reserveAdmission,
+} from "./book-admission-protocol.js"
+import { linuxProcessIdentity, processOwnerKnownLive, processOwnerProvenDead } from "./process-ownership.js"
 
-export class BookBusyError extends Error {
-  readonly code = "BOOK_BUSY"
-  constructor(message = "This book may still be in use. Finish any active work and close other book apps, then retry. If it stays unavailable, go to Library, select this book, and choose Recover a copy. If recovery is also refused, restart your computer and try again.") {
-    super(`BOOK_BUSY: ${message}`)
-    this.name = "BookBusyError"
-  }
-}
+// One constructor for the whole package: defined beside the protocol that
+// throws it and re-exported here, so every existing importer is unchanged.
+export { BookBusyError }
 
 type Lease = { token: string; references: number; writers: number; databases: Set<string>; release: () => void }
 type WriterScope = { lease: Lease; active: boolean }
@@ -31,22 +31,10 @@ function rememberAbandoned(dir: string, token: string): void {
   abandoned.set(dir, tokens)
 }
 
-/** Rare sharing violations can outlive one syscall, especially on Windows.
- * The healthy path never waits; a persistent failure remains a typed refusal. */
-function changeLease(operation: () => void): void {
-  for (let attempt = 0; ; attempt++) {
-    try { operation(); return } catch (error) {
-      if (!["EPERM", "EBUSY", "EACCES"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
-      if (attempt === 4) throw new BookBusyError("Book ownership files are temporarily unavailable. Retry after the filesystem operation finishes.")
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10 * 2 ** attempt)
-    }
-  }
-}
 // Resolving a path must not create a book: admission for a deleted or
 // mistyped label is refused upstream, and new books reserve their directory
 // explicitly through withNewBookWriter.
 const canonical = (dir: string) => fs.realpathSync(dir)
-const lockName = ".book-writer.json"
 
 export function ownsBookWriter(bookDir: string): boolean {
   let dir: string
@@ -55,100 +43,9 @@ export function ownsBookWriter(bookDir: string): boolean {
   return !!scope?.active && scope.lease.writers > 0
 }
 
-/** Kernel evidence only: no timestamp/age estimate and no new lock protocol.
- * Unknown procfs/container layouts retain the conservative busy fallback. */
-function linuxProcess(pid: number): BookWriterOwner["linuxProcess"] {
-  if (process.platform !== "linux") return undefined
-  try {
-    // A custom proc mount may expose another namespace's numeric PIDs.
-    if (fs.readlinkSync("/proc/self") !== String(process.pid)) return undefined
-    const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8")
-    // comm (field 2) can contain spaces and parentheses. starttime is field 22.
-    const end = stat.lastIndexOf(") ")
-    if (end < 0 || !stat.startsWith(`${pid} (`)) return undefined
-    const startTicks = stat.slice(end + 2).trim().split(/\s+/)[19]
-    const bootId = fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim()
-    const pidNamespace = fs.readlinkSync(`/proc/${pid}/ns/pid`)
-    const parsed = BookWriterOwner.shape.linuxProcess.unwrap().safeParse({ bootId, pidNamespace, startTicks })
-    if (!parsed.success) return undefined
-
-    // Docker's daemon-owned bind mounts name the container, independently of
-    // its configurable hostname. They survive a restart; a sibling container
-    // has a different ID even if it shares the book volume and hostname.
-    // Require all three corroborating records. Custom/unknown layouts cannot
-    // authorize recovery across PID namespaces. No container state is created.
-    let dockerContainerId: string | undefined
-    try {
-      const mounts = fs.readFileSync(`/proc/${pid}/mountinfo`, "utf8").split("\n")
-      const ids = ["hostname", "hosts", "resolv.conf"].map((name) => {
-        const entries = mounts.map((line) => line.split(" ")).filter((fields) => fields[4] === `/etc/${name}`)
-        if (entries.length !== 1) return undefined
-        const match = entries[0][3].match(/\/containers\/([a-f0-9]{64})\/(hostname|hosts|resolv\.conf)$/)
-        return match?.[2] === name ? match[1] : undefined
-      })
-      const status = fs.readFileSync(`/proc/${pid}/status`, "utf8")
-      const capabilities = ["CapBnd", "CapPrm", "CapEff"].map((field) =>
-        status.match(new RegExp(`^${field}:\\s+([a-f0-9]+)$`, "m"))?.[1])
-      const uidMap = fs.readFileSync(`/proc/${pid}/uid_map`, "utf8").trim().split(/\s+/)
-      const seccomp = status.match(/^Seccomp:\s+(\d+)$/m)?.[1]
-      // Privileged/nested namespace setups cannot use the standard Docker
-      // lifecycle proof. CAP_SYS_ADMIN is bit 21. Restrict the proof to the
-      // shipped rootful/default-seccomp deployment; a custom seccomp filter
-      // cannot be identified from procfs and is not certified by this check.
-      const standardIsolation = capabilities.every((value) => value && (BigInt(`0x${value}`) & (1n << 21n)) === 0n) &&
-        uidMap.join(" ") === "0 0 4294967295" && seccomp === "2"
-      if (standardIsolation && ids[0] && ids.every((id) => id === ids[0])) dockerContainerId = ids[0]
-    } catch { /* Same-namespace identity remains usable without Docker evidence. */ }
-    return { ...parsed.data, ...(dockerContainerId ? { dockerContainerId } : {}) }
-  } catch { return undefined }
-}
-
-function readOwner(lock: string): BookWriterOwner {
-  const stat = fs.lstatSync(lock)
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1) throw new BookBusyError("Book ownership evidence is not a regular private file.")
-  return BookWriterOwner.parse(JSON.parse(fs.readFileSync(lock, "utf8")))
-}
-
-function provenDead(owner: BookWriterOwner): boolean {
-  if (owner.host !== os.hostname()) return false
-  const recorded = owner.linuxProcess
-  if (!recorded && process.platform === "linux") {
-    // Old leases have no PID namespace. In Docker, a missing numeric PID in
-    // this container says nothing about a sibling with the same custom host.
-    // Keep the usual default-hostname compatibility only when the daemon's
-    // container identity corroborates it. Recognized but unprovable Docker
-    // layouts must not fall through to native ESRCH recovery.
-    const here = linuxProcess(process.pid)
-    const mounts = fs.readFileSync("/proc/self/mountinfo", "utf8")
-    const docker = fs.existsSync("/.dockerenv") || /\/containers\/[a-f0-9]{64}\/(?:hostname|hosts|resolv\.conf) /.test(mounts)
-    if (docker && (!here?.dockerContainerId || !/^[a-f0-9]{12,64}$/.test(owner.host) ||
-      !here.dockerContainerId.startsWith(owner.host))) return false
-  }
-  if (recorded) {
-    const here = linuxProcess(process.pid)
-    if (!here) return false
-    if (recorded.bootId !== here.bootId || recorded.pidNamespace !== here.pidNamespace) {
-      // A standard Docker container cannot retain its old init/PID namespace
-      // across a restart. Do not extend that proof to sibling containers or
-      // arbitrary OCI/custom/nested-namespace layouts.
-      return !!recorded.dockerContainerId && recorded.dockerContainerId === here.dockerContainerId
-    }
-    if (recorded.dockerContainerId !== here.dockerContainerId) return false
-  }
-  try { process.kill(owner.pid, 0) } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "ESRCH"
-  }
-  if (!recorded) return false // A live legacy PID supplies no incarnation proof.
-  const current = linuxProcess(owner.pid)
-  return !!current && current.bootId === recorded.bootId &&
-    current.pidNamespace === recorded.pidNamespace &&
-    current.dockerContainerId === recorded.dockerContainerId &&
-    current.startTicks !== recorded.startTicks
-}
-
 function recoverableOwner(dir: string, owner: BookWriterOwner): boolean {
   return (!localLeases.has(dir) && owner.pid === process.pid && owner.host === os.hostname() &&
-    abandoned.get(dir)?.has(owner.token) === true) || provenDead(owner)
+    abandoned.get(dir)?.has(owner.token) === true) || processOwnerProvenDead(owner)
 }
 
 /** Explicit copy recovery may proceed with unknown ownership, but never with
@@ -156,16 +53,6 @@ function recoverableOwner(dir: string, owner: BookWriterOwner): boolean {
 export function assertNoKnownLiveBookOwner(bookDir: string): void {
   const dir = canonical(bookDir)
   if (localLeases.has(dir) || admitting.has(dir)) throw new BookBusyError()
-  const live = (owner: BookWriterOwner): boolean => {
-    if (owner.host !== os.hostname() || provenDead(owner)) return false
-    if (owner.linuxProcess) {
-      const here = linuxProcess(process.pid)
-      if (!here || here.bootId !== owner.linuxProcess.bootId || here.pidNamespace !== owner.linuxProcess.pidNamespace ||
-          here.dockerContainerId !== owner.linuxProcess.dockerContainerId) return false
-    }
-    try { process.kill(owner.pid, 0); return true }
-    catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM" }
-  }
   for (const name of fs.readdirSync(dir)) {
     if (name !== lockName && !name.startsWith(lockName + ".")) continue
     let owners: BookWriterOwner[] = []
@@ -184,7 +71,7 @@ export function assertNoKnownLiveBookOwner(bookDir: string): void {
         })
       } else owners = [readOwner(file)]
     } catch { /* Unverifiable evidence is copied and retained, never unlocked. */ }
-    if (owners.some(live)) throw new BookBusyError()
+    if (owners.some(owner => processOwnerKnownLive(owner))) throw new BookBusyError()
   }
 }
 
@@ -197,26 +84,6 @@ export async function withBookRecoverySource<T>(bookDir: string, operation: () =
   copyingSources.add(dir)
   try { return await operation() }
   finally { copyingSources.delete(dir) }
-}
-
-function syncLeaseDirectory(dir: string): void {
-  if (process.platform === "win32") return
-  const fd = fs.openSync(dir, "r")
-  try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) }
-}
-
-function entryExists(file: string): boolean {
-  try { fs.lstatSync(file); return true }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error }
-}
-
-function readReservation(file: string): BookWriterReservation {
-  const stat = fs.lstatSync(file)
-  if (!stat.isDirectory() || stat.isSymbolicLink() || fs.readdirSync(file).join() !== "owner.json") throw new BookBusyError()
-  const record = path.join(file, "owner.json")
-  const recordStat = fs.lstatSync(record)
-  if (!recordStat.isFile() || recordStat.isSymbolicLink() || recordStat.nlink !== 1) throw new BookBusyError()
-  return BookWriterReservation.parse(JSON.parse(fs.readFileSync(record, "utf8")))
 }
 
 /** Recognize only complete, inert protocol artifacts, never arbitrary files
@@ -270,113 +137,6 @@ function cleanAbandonedArtifacts(dir: string): boolean {
     catch { complete = false /* Inert artifacts do not block a read. */ }
   }
   return complete
-}
-
-/** The canonical reservation is never empty or partly written. rename of a
- * prepared nonempty directory cannot replace another nonempty reservation. */
-function publishReservation(file: string, record: BookWriterReservation): void {
-  const prepared = `${file}.preparing-${record.owner.token}`
-  fs.mkdirSync(prepared, { mode: 0o700 })
-  try {
-    const fd = fs.openSync(path.join(prepared, "owner.json"), "wx", 0o600)
-    try { fs.writeFileSync(fd, JSON.stringify(record)); fs.fsyncSync(fd) }
-    finally { fs.closeSync(fd) }
-    syncLeaseDirectory(prepared)
-    if (entryExists(file)) throw new BookBusyError()
-    changeLease(() => fs.renameSync(prepared, file))
-    syncLeaseDirectory(path.dirname(file))
-  } finally { if (entryExists(prepared)) changeLease(() => fs.rmSync(prepared, { recursive: true })) }
-}
-
-/** A dead reservation is extended, never unlinked by competing reapers. Its
- * token names one exclusive successor. After claiming a successor, revalidate
- * the root: a delayed contender cannot act on a completed/replaced chain.
- * Only the live leaf can change ownership. Completion atomically retires the
- * root FIRST, so death during cleanup cannot strand anonymous evidence. */
-function reserveAdmission(dir: string, owner: BookWriterOwner, markIssued: () => void) {
-  const recovery = path.join(dir, `${lockName}.recovery`)
-  const lock = path.join(dir, lockName)
-  let root: BookWriterReservation
-  const chain: Array<{ file: string; record: BookWriterReservation }> = []
-  if (!entryExists(recovery)) {
-    const previous = entryExists(lock) ? readOwner(lock) : undefined
-    if (previous && !recoverableOwner(dir, previous)) throw new BookBusyError()
-    root = { format: "adt-book-admission-v1", rootToken: owner.token, owner, ...(previous ? { previous } : {}) }
-    markIssued()
-    publishReservation(recovery, root)
-    chain.push({ file: recovery, record: root })
-  } else {
-    root = readReservation(recovery)
-    if (root.rootToken !== root.owner.token || root.predecessorToken) throw new BookBusyError()
-    let file = recovery, record = root
-    const seen = new Set<string>()
-    for (;;) {
-      if (seen.has(record.owner.token) || !recoverableOwner(dir, record.owner)) throw new BookBusyError()
-      seen.add(record.owner.token)
-      chain.push({ file, record })
-      file = `${recovery}.${record.owner.token}`
-      const predecessorToken = record.owner.token
-      if (entryExists(file)) {
-        record = readReservation(file)
-        if (record.rootToken !== root.rootToken || record.predecessorToken !== predecessorToken || record.previous) throw new BookBusyError()
-      } else {
-        record = { format: "adt-book-admission-v1", rootToken: root.rootToken, predecessorToken, owner }
-        markIssued()
-        publishReservation(file, record)
-        chain.push({ file, record })
-        try {
-          if (readReservation(recovery).rootToken !== root.rootToken) throw new BookBusyError()
-        } catch (error) { changeLease(() => fs.rmSync(file, { recursive: true })); throw error }
-        break
-      }
-    }
-  }
-  return {
-    previous: root.previous,
-    ownerTokens: new Set(chain.map(item => item.record.owner.token)),
-    release(completed: boolean) {
-      if (readReservation(recovery).rootToken !== root.rootToken) throw new BookBusyError()
-      if (!completed && chain.length > 1) {
-        // Refusal must preserve the predecessor's recovery evidence. Retire
-        // only our unused successor; no database or owner changes occurred.
-        const own = chain.at(-1)!
-        const retired = `${own.file}.completed-${owner.token}`
-        changeLease(() => fs.renameSync(own.file, retired))
-        syncLeaseDirectory(dir)
-        changeLease(() => fs.rmSync(retired, { recursive: true }))
-        return
-      }
-      const retired = `${recovery}.completed-${owner.token}`
-      changeLease(() => fs.renameSync(recovery, retired))
-      syncLeaseDirectory(dir)
-      changeLease(() => fs.rmSync(retired, { recursive: true }))
-      for (const item of chain.slice(1)) changeLease(() => fs.rmSync(item.file, { recursive: true }))
-    },
-  }
-}
-
-/** Replace complete lease bytes, including capability registration. A killed
- * process leaves either the prior valid lease or the next valid lease. */
-function publishOwner(lock: string, owner: BookWriterOwner): void {
-  const prepared = `${lock}.preparing-${randomUUID()}`
-  const fd = fs.openSync(prepared, "wx", 0o600)
-  let open = true
-  try {
-    const bytes = Buffer.from(JSON.stringify(owner))
-    let offset = 0
-    while (offset < bytes.length) {
-      const written = fs.writeSync(fd, bytes, offset, bytes.length - offset, offset)
-      if (written <= 0) throw new BookBusyError("Database ownership evidence could not be saved.")
-      offset += written
-    }
-    fs.fsyncSync(fd)
-    fs.closeSync(fd); open = false
-    changeLease(() => fs.renameSync(prepared, lock))
-    syncLeaseDirectory(path.dirname(lock))
-  } finally {
-    if (open) fs.closeSync(fd)
-    if (entryExists(prepared)) changeLease(() => fs.unlinkSync(prepared))
-  }
 }
 
 function databaseMutexes(dir: string, databases: readonly string[] = []): string[] {
@@ -438,7 +198,7 @@ function acquire(dir: string, databaseFile?: string): Lease {
 
 function acquireLease(dir: string, databaseFile: string | undefined, token: string, markIssued: () => void): Lease {
   const lock = path.join(dir, lockName)
-  const owner: BookWriterOwner = { token, pid: process.pid, host: os.hostname(), linuxProcess: linuxProcess(process.pid), coordinatedDatabases: [] }
+  const owner: BookWriterOwner = { token, pid: process.pid, host: os.hostname(), linuxProcess: linuxProcessIdentity(process.pid), coordinatedDatabases: [] }
   const removeOwn = () => {
     if (readOwner(lock).token !== token) throw new BookBusyError("Book ownership changed during admission.")
     changeLease(() => fs.unlinkSync(lock))
@@ -447,7 +207,7 @@ function acquireLease(dir: string, databaseFile: string | undefined, token: stri
   let changed = false
   let published = false
   try {
-    reservation = reserveAdmission(dir, owner, markIssued)
+    reservation = reserveAdmission(dir, owner, recorded => recoverableOwner(dir, recorded), markIssued)
     const previous = entryExists(lock) ? readOwner(lock) : undefined
     if (previous) {
       if (!recoverableOwner(dir, previous) || (previous.token !== reservation.previous?.token &&
