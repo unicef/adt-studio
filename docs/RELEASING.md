@@ -103,30 +103,38 @@ from the current build. Staging does not create a `v*` tag or a Docker image.
 ## Staging cleanup
 
 [`staging-cleanup.yml`](../.github/workflows/staging-cleanup.yml) tears down a
-PR's staging footprint automatically when the pull request closes (merged or
-not). It keys off the PR number (`pr-<n>`), deletes any pre-release ending in
+PR's staging footprint when the pull request has closed (merged or not). It
+keys off the PR number (`pr-<n>`), deletes any pre-release ending in
 `-beta-pr-<n>` (with its tag), and deletes the `staging/pr-<n>` branch. The
-automatic teardown only fires for PRs whose base is `develop`, mirroring the
-staging contract, so closing a same-branch PR that targets another base never
-removes the staging build.
+teardown only covers PRs whose base is `develop`, mirroring the staging
+contract, so closing a same-branch PR that targets another base never removes
+the staging build.
 
-The trigger is **`pull_request_target`**, not `pull_request`. A `pull_request`
-workflow runs the copy of the file that lives on the PR *head* branch, which
-would re-couple cleanup to the branch under test — a stale copy on an old
-feature branch would compute the wrong slug and delete the wrong release.
-`pull_request_target` always runs `develop`'s copy of this workflow with a write
-token, so cleanup behaviour is defined in exactly one place. It never checks out
-or executes PR code — it only calls the GitHub API by PR number — so it carries
-none of the untrusted-code risk that normally makes `pull_request_target`
-dangerous.
+The workflow runs as an **hourly scheduled sweep**. It lists every closed PR
+whose base is `develop` and removes whatever staging footprint each one still
+has, so a closed pull request is cleaned up within an hour instead of at the
+moment of closing. Cleanup behaviour is defined in exactly one place — the
+copy of the workflow on `develop` — and it never checks out or executes PR
+code: it only calls the GitHub API by PR number.
+
+The earlier design triggered on `pull_request_target`, which GitHub began
+blocking on public repositories that have no Actions event policy for it in
+December 2026: every closed pull request then produced a failed run at
+startup and nothing was cleaned (#1287). The scheduled sweep needs no such
+policy, and a plain `pull_request` trigger would not help — a fork's
+`pull_request` run gets a read-only token, so the deletions would fail, and it
+would also run the PR head's copy of the file.
 
 Every deletion is idempotent and silent: if the pre-release, tag, or branch is
 already gone, the step logs that it is skipping and exits successfully. It never
-fails a run because there was nothing left to remove.
+fails a run because there was nothing left to remove. A pull request that is
+still open keeps its footprint: the sweep only lists closed PRs.
 
-It can also be run manually from **Actions -> Staging cleanup -> Run workflow**,
-entering the PR number to clean up — useful when a PR has already been deleted
-or was closed before the workflow existed.
+It can also be run manually from **Actions -> Staging cleanup -> Run
+workflow**, entering the PR number to clean up — useful when a PR has already
+been deleted or was closed before the workflow existed. A manual run for one
+PR also posts the "Staging removed" comment on that PR; the scheduled sweep
+does not, so closing a pull request no longer produces a comment from it.
 
 GitHub requires manually dispatched workflows to exist on the repository's
 default branch. Both `staging.yml` and `staging-cleanup.yml` must be present on
