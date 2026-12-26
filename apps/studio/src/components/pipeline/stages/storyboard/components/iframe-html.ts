@@ -1,6 +1,30 @@
 // Pure HTML utilities used by BookPreviewFrame to massage iframe content.
 
-import { AUTO_FIT_SCRIPT_SRC } from "@adt/types"
+import DOMPurify from "dompurify"
+import { AUTO_FIT_SCRIPT_SRC, STORYBOARD_COMPONENT_TAG_PREFIX } from "@adt/types"
+
+const COMPONENT_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+
+function isComponentHostTag(tagName: string): boolean {
+  return (
+    tagName.startsWith(STORYBOARD_COMPONENT_TAG_PREFIX) &&
+    COMPONENT_KEY.test(tagName.slice(STORYBOARD_COMPONENT_TAG_PREFIX.length))
+  )
+}
+
+export function removeEmptyComponentHosts(root: ParentNode): void {
+  const hosts = Array.from(root.querySelectorAll("*")).filter((element) => isComponentHostTag(element.tagName.toLowerCase()))
+  for (const host of hosts.reverse()) {
+    if (!host.hasAttribute("data-id") && !host.querySelector("[data-id], img, video, audio")) host.remove()
+  }
+}
+
+export function sanitizePreviewHtml(html: string): string {
+  return DOMPurify.sanitize(html, {
+    FORBID_ATTR: ["contenteditable"],
+    CUSTOM_ELEMENT_HANDLING: { tagNameCheck: isComponentHostTag },
+  })
+}
 
 export function promoteFirstHeadingToH1(html: string): string {
   if (/<h1\b/i.test(html)) return html
@@ -170,6 +194,7 @@ export function removeElementFromSourceHtml(
     .map((node) => node.getAttribute("data-id"))
     .filter((id): id is string => !!id && !/^_el\d+$/.test(id))
   sourceTarget.remove()
+  removeEmptyComponentHosts(sourceRoot)
 
   return {
     html: serializeContentWrapper(sourceRoot),

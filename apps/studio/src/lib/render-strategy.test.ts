@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  canUseBookDesign,
   isFixedLayoutConfig,
   listDefaultRenderStrategies,
   listSelectableRenderStrategies,
@@ -126,6 +127,35 @@ describe("isFixedLayoutConfig", () => {
         render_strategies: strategies,
       })
     ).toBe(false)
+  })
+})
+
+describe("canUseBookDesign", () => {
+  const render_strategies = {
+    llm: { render_type: "llm" },
+    custom_ai: { render_type: "llm" },
+    two_column: { render_type: "template" },
+    fixed_layout: { render_type: "fixed_layout" },
+    activity_matching: { render_type: "activity" },
+  }
+
+  it.each([
+    ["the built-in AI strategy", { default_render_strategy: "llm" }, true],
+    ["a custom AI strategy id", { default_render_strategy: "custom_ai" }, true],
+    ["a template default with one AI section", { default_render_strategy: "two_column", section_render_strategies: { chapter: "custom_ai" } }, true],
+    ["an AI default with activity sections", { default_render_strategy: "llm", section_render_strategies: { activity_matching: "activity_matching" } }, true],
+    ["a missing default strategy, which the pipeline renders with AI", { default_render_strategy: "gone" }, true],
+    ["templates only", { default_render_strategy: "two_column", section_render_strategies: { chapter: "two_column" } }, false],
+    ["templates with activities", { default_render_strategy: "two_column", section_render_strategies: { activity_matching: "activity_matching" } }, true],
+    ["an activity mapping that is ignored because activities are off", { default_render_strategy: "two_column", generate_activities: false, section_render_strategies: { activity_matching: "llm" } }, false],
+    ["a fixed-layout default", { default_render_strategy: "fixed_layout" }, false],
+    ["a fixed-layout section in an AI book", { default_render_strategy: "llm", section_render_strategies: { cover: "fixed_layout" } }, false],
+  ])("AC-1: %s", (_name, config, expected) => {
+    expect(canUseBookDesign({ render_strategies, ...config })).toBe(expected)
+  })
+
+  it("is false until the config is known", () => {
+    expect(canUseBookDesign(undefined)).toBe(false)
   })
 })
 

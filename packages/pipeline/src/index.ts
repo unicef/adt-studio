@@ -120,8 +120,77 @@ export {
   type RenderNode,
   type LeafText,
   type ImageRef,
+  type StoryboardDesignSnapshot,
 } from "./web-rendering.js"
 export { renderSectionLlm, type VisualRefinementDeps } from "./render-llm.js"
+export {
+  STORYBOARD_COMPONENT_REGISTRATION_SCRIPT,
+  StoryboardCompositionError,
+  componentDefinitionErrors,
+  componentFromBuild,
+  componentLibraryErrors,
+  componentPlanErrors,
+  plannedComponentsFromLLMOutput,
+  type PlannedComponent,
+  componentPromptEntries,
+  componentTag,
+  expandStoryboardComponents,
+  expandedHostErrors,
+  preExpandedHostErrors,
+  renderedComponentUsage,
+  selectComponentCandidates,
+  storyboardComponentTags,
+  type ComponentExpansionResult,
+  type ComponentUse,
+} from "./storyboard-components.js"
+export {
+  buildStoryboardDesignInventory,
+  componentUsageScore,
+  patternFrequencyBand,
+  selectBatchPages,
+  selectRepresentativePages,
+  type StoryboardDesignInventory,
+} from "./storyboard-design-inventory.js"
+export {
+  buildComponentBatch,
+  buildStoryboardDesignConfig,
+  designTokenErrors,
+  generateStoryboardDesign,
+  planComponentBatches,
+  planStoryboardDesign,
+  prepareStoryboardFoundation,
+  selectAnchorComponents,
+  validateComponentBatch,
+  validateStoryboardDesignFoundation,
+  validateStoryboardDesignPlan,
+  type ComponentBuildBatch,
+  type StoryboardDesignFoundation,
+} from "./storyboard-design-generation.js"
+export {
+  readStoryboardDesign,
+  resolveStoryboardDesign,
+  storyboardComponentsEnabled,
+  storyboardDesignAvailability,
+  storyboardDesignFingerprint,
+  storyboardDesignFallbackMessage,
+  storyboardDesignSnapshot,
+  type StoryboardDesignResolution,
+  type ResolveStoryboardDesignOptions,
+} from "./storyboard-design.js"
+export { preparePartStoryboardDesign } from "./storyboard-design-parts.js"
+export { createStoryboardPrompts, type StoryboardPrompts } from "./storyboard-prompts.js"
+export {
+  getBookStyleguidesDir,
+  getBundledStyleguidesDir,
+  getGeneratedStyleguideName,
+  getStyleguideSearchDirs,
+  getWritableStyleguidesDir,
+  loadStyleguideContent,
+  resolveInsideStyleguideDir,
+  resolveStyleguideSource,
+  type ResolvedStyleguideSource,
+  type StyleguideSourceKind,
+} from "./styleguide-source.js"
 export {
   inspectOrderingActivityHtml,
   inspectOrderingSection,

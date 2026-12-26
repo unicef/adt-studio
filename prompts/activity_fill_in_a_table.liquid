@@ -102,7 +102,7 @@ Example fill in table activity:
 - Do NOT place literal text directly between <section> and its first child element.
 - If grouping text like "Title and Image" is needed, either omit it or place it in a <p> with a provided data-id.
 - Do not duplicate data-id values; each data-id must be unique within the document.
-{% endchat %}
+{% if design_guide.size > 0 %}{% include "_storyboard_design" %}{% endif %}{% endchat %}
 
 {% chat role: "user" %}
 This is the base64 image of the entire page from the textbook for context only.

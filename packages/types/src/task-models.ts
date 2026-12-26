@@ -2,6 +2,11 @@ import { z } from "zod"
 import { StepName } from "./pipeline.js"
 import { DEFAULT_LLM_MODEL_ID, LLMModelId, type AppConfig } from "./config.js"
 import { ReasoningEffort } from "./llm-inference.js"
+import {
+  STORYBOARD_DESIGN_COMPONENTS_PROMPT,
+  STORYBOARD_DESIGN_FOUNDATION_PROMPT,
+  STORYBOARD_DESIGN_PLAN_PROMPT,
+} from "./storyboard-design.js"
 
 export interface StepTaskModelTarget {
   configKey: string
@@ -92,6 +97,11 @@ export const STEP_TASK_MODEL_TARGETS: readonly StepTaskModelTarget[] = [
   },
   { configKey: "font_assignment", defaultPrompt: "font_assignment", extraPrompts: [] },
   { configKey: "styleguide_generation", defaultPrompt: "styleguide_generation", extraPrompts: [] },
+  {
+    configKey: "storyboard_design",
+    defaultPrompt: STORYBOARD_DESIGN_FOUNDATION_PROMPT,
+    extraPrompts: [STORYBOARD_DESIGN_PLAN_PROMPT, STORYBOARD_DESIGN_COMPONENTS_PROMPT],
+  },
   {
     configKey: "visual_review",
     defaultPrompt: "visual_review",

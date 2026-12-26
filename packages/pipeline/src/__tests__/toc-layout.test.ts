@@ -1,8 +1,62 @@
 import { describe, expect, it } from "vitest"
+import type { StoryboardComponentDefinition } from "@adt/types"
+import { expandStoryboardComponents, expandedHostErrors } from "../storyboard-components.js"
 import {
   repairTableOfContentsLayout,
   tableOfContentsLayoutErrors,
 } from "../toc-layout.js"
+
+describe("table of contents rows made with a component whose template owns the leader", () => {
+  const LEADER = '<span class="flex-1 border-b-2 border-dotted" data-part="leader" aria-hidden="true"></span>'
+  const row = (template: string): StoryboardComponentDefinition => ({
+    key: "contents-row", tag: "adt-c-contents-row", category: "layout", description: "Contents row", sectionTypes: ["table_of_contents"], roles: [], hostClasses: "block",
+    template, variants: [], example: "",
+    slots: [{ name: "title", description: "Title", required: true }, { name: "page", description: "Page number", required: false }],
+  })
+  const split = [
+    { text_id: "t1", text_type: "text", text: "Weather" },
+    { text_id: "p1", text_type: "text", text: "5" },
+    { text_id: "t2", text_type: "text", text: "Rain" },
+    { text_id: "p2", text_type: "text", text: "9" },
+  ]
+  const entry = (id: number, title: string, page: string) => `<adt-c-contents-row><span slot="title" data-id="t${id}">${title}</span><span slot="page" data-id="p${id}">${page}</span></adt-c-contents-row>`
+
+  it.each([
+    ["slots beside the leader", `<div class="flex items-baseline gap-2" data-part="row"><slot name="title"></slot>${LEADER}<slot name="page"></slot></div>`],
+    ["slots in their own wrappers", `<div class="flex items-baseline gap-2" data-part="row"><div data-part="title"><slot name="title"></slot></div>${LEADER}<div data-part="page"><slot name="page"></slot></div></div>`],
+    ["a dashed leader", `<div class="flex" data-part="row"><slot name="title"></slot>${LEADER.replace("border-dotted", "border-dashed")}<slot name="page"></slot></div>`],
+  ])("AC-4: accepts %s and adds no second leader", (_label, template) => {
+    const definition = row(template)
+    const expanded = expandStoryboardComponents(`<div>${entry(1, "Weather", "5")}${entry(2, "Rain", "9")}</div>`, [definition])
+    expect(expanded.errors).toEqual([])
+    const repaired = repairTableOfContentsLayout(expanded.html, split)
+    expect(repaired).toBe(expanded.html)
+    expect(tableOfContentsLayoutErrors(expanded.html, split)).toEqual([])
+    expect(repaired.match(/aria-hidden="true"/g)).toHaveLength(2)
+    expect(expandedHostErrors(repaired, [definition])).toEqual([])
+  })
+
+  it.each([
+    ["directly in the row", `<div class="flex" data-part="row"><slot name="title"></slot>${LEADER}<slot name="page"></slot></div>`],
+    ["in a wrapper", `<div class="flex" data-part="row"><div data-part="title"><slot name="title"></slot></div>${LEADER}<div data-part="page"><slot name="page"></slot></div></div>`],
+  ])("AC-4: an entry whose title and page are one text, %s, becomes an ordinary row with one leader", (_label, template) => {
+    const merged = [{ text_id: "t1", text_type: "text", text: "Weather.....5" }]
+    const { html } = expandStoryboardComponents('<adt-c-contents-row><p slot="title" data-id="t1">Weather.....5</p></adt-c-contents-row>', [row(template)])
+    const repaired = repairTableOfContentsLayout(html, merged)
+    expect(repaired).not.toContain("adt-c-")
+    expect(repaired).not.toContain("data-adt-component")
+    expect(repaired.match(/border-dotted/g)).toHaveLength(1)
+    expect(repaired).toContain('data-id="t1"')
+    expect(tableOfContentsLayoutErrors(repaired, merged)).toEqual([])
+  })
+
+  it("AC-4: rows written inside a component's slot are still normalized", () => {
+    const html = '<adt-c-panel data-adt-component="panel" class="block"><div data-part="frame"><div class="flex"><span data-id="t1">Weather</span><span data-id="p1">5</span></div><div class="flex"><span data-id="t2">Rain</span><span data-id="p2">9</span></div></div></adt-c-panel>'
+    const repaired = repairTableOfContentsLayout(html, split)
+    expect(repaired.match(/data-toc-leader="true"/g)).toHaveLength(2)
+    expect(tableOfContentsLayoutErrors(repaired, split)).toEqual([])
+  })
+})
 
 describe("repairTableOfContentsLayout", () => {
   it("splits a dotted TOC leaf into title, leader, and right-aligned page number", () => {

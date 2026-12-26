@@ -113,7 +113,7 @@ export {
  *  see the note in the module itself. Re-exported here for consumers that already carry zod. */
 export { readableTextColor } from "./commenter-color.js"
 
-export { PartRange, PartManifest, ExportedPartEntry, PartsLedger } from "./part.js"
+export { PartRange, PartManifest, ExportedPartEntry, PartsLedger, PART_STORYBOARD_DESIGN_FILE, PartStoryboardDesign } from "./part.js"
 
 export {
   ADT_ROUND_TRIP_FORMAT_VERSION,
@@ -499,6 +499,37 @@ export {
 export {
   StyleguideGenerationOutput,
 } from "./styleguide-generation.js"
+
+export {
+  STORYBOARD_DESIGN_NODE,
+  STORYBOARD_DESIGN_ITEM_ID,
+  STORYBOARD_DESIGN_SCHEMA_VERSION,
+  STORYBOARD_DESIGN_TASK_TYPE,
+  STORYBOARD_DESIGN_FOUNDATION_PROMPT,
+  STORYBOARD_DESIGN_PLAN_PROMPT,
+  STORYBOARD_DESIGN_COMPONENTS_PROMPT,
+  STORYBOARD_COMPONENT_TAG_PREFIX,
+  STORYBOARD_COMPONENT_CATEGORIES,
+  StoryboardComponentCategory,
+  STORYBOARD_DESIGN_LIMITS,
+  StoryboardDesignProgress,
+  STORYBOARD_DESIGN_MIN_SECTIONS,
+  STORYBOARD_COMPONENTS_MIN_SECTIONS,
+  StoryboardDesignToken,
+  StoryboardComponentSlot,
+  StoryboardComponentVariantPart,
+  StoryboardComponentVariant,
+  StoryboardComponentDefinition,
+  StoryboardDesignSource,
+  StoryboardDesignCoverage,
+  StoryboardDesign,
+  StoryboardDesignFoundationLLMOutput,
+  StoryboardDesignPlanLLMOutput,
+  StoryboardComponentBuildLLMOutput,
+  SectionDesignUsage,
+  StoryboardDesignAvailability,
+  StoryboardDesignResponse,
+} from "./storyboard-design.js"
 
 export {
   TocEntry,

@@ -9,7 +9,7 @@ type Publication = Awaited<ReturnType<typeof prepareStoryboardPublication>>
  * callback; policy code receives only sources, never the execution controller.
  * Creating this holder performs no reads. Fixed inputs have a separate holder. */
 export function createStoryboardRenderSession(admission: StoryboardAdmission,
-  acquireStaticInput: (pageId: string) => RenderPageInput) {
+  acquireStaticInput: (pageId: string) => RenderPageInput, readDesign?: () => RenderPageInput["design"]) {
   const held = new Map<string, { input: RenderPageInput } | { error: unknown }>()
   const compacted = new Set<string>()
   const preparedForExecution = new Set<string>()
@@ -25,7 +25,9 @@ export function createStoryboardRenderSession(admission: StoryboardAdmission,
     let entry = held.get(pageId)
     if (!entry) {
       try {
-        const input = preparedStoryboardPageInput(admission, pageId) ?? acquireStaticInput(pageId)
+        const prepared = preparedStoryboardPageInput(admission, pageId)
+        const design = prepared && readDesign?.()
+        const input = prepared ? { ...prepared, ...(design && { design }) } : acquireStaticInput(pageId)
         if (input && typeof (input as unknown as { then?: unknown }).then === "function") {
           void Promise.resolve(input).catch(() => undefined)
           throw new TypeError("Storyboard input acquisition must be synchronous")

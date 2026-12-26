@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import type sqlite from "node-sqlite3-wasm"
-import { EXTRACT_CONTENT_TOKEN_NODES, EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, PROJECT_IDENTITY_FILE, ProjectIdentity, STEP_TO_STAGE, type ExtractRerunBlockedReason } from "@adt/types"
+import { EXTRACT_CONTENT_TOKEN_NODES, EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, PART_STORYBOARD_DESIGN_FILE, PROJECT_IDENTITY_FILE, ProjectIdentity, STEP_TO_STAGE, type ExtractRerunBlockedReason } from "@adt/types"
 import { isBookWriterArtifact } from "./book-writer.js"
 import { BOOK_TABLES } from "./db.js"
 import { EXTRACTION_MANIFEST_FILE, extractionHash, isInitialRecoveryEvidence, registeredUploadFontFiles } from "./extraction-manifest.js"
@@ -42,7 +42,7 @@ const PARTS_LEDGER = "parts-ledger.json"
 
 function inspectFiles(bookDir: string, db: sqlite.Database): void {
   const label = path.basename(bookDir)
-  const plainFiles = new Set([`${label}.pdf`, `${label}.db`, `${label}.db-wal`, `${label}.db-shm`, "config.yaml", "part.json",
+  const plainFiles = new Set([`${label}.pdf`, `${label}.db`, `${label}.db-wal`, `${label}.db-shm`, "config.yaml", "part.json", PART_STORYBOARD_DESIGN_FILE,
     ".book-writer.json", ".DS_Store", EXTRACTION_MANIFEST_FILE, `${EXTRACTION_MANIFEST_FILE}.pending`])
   const emptyDirectories = new Set([`${label}.db.lock`, ".book-writer.json.recovery"])
   for (const entry of fs.readdirSync(bookDir, { withFileTypes: true })) {

@@ -422,6 +422,11 @@ msgstr "{0} de {1} itens"
 msgid "{0} of {1} pages had no extracted text"
 msgstr "{0} de {1} páginas não têm texto extraído"
 
+#. placeholder {0}: coverage.coveredPatternCount
+#. placeholder {1}: coverage.patternCount
+msgid "{0} of {1} section patterns covered"
+msgstr "{0} de {1} padrões de seção cobertos"
+
 #. placeholder {0}: String(displayPages.length)
 #. placeholder {0}: book.pageCount
 msgid "{0} pages"
@@ -538,6 +543,10 @@ msgstr "{activityTotal} encontradas, nenhuma para classificar"
 
 msgid "{availableCount} more you can generate after import:"
 msgstr "Mais {availableCount} que você pode gerar depois de importar:"
+
+#. placeholder {0}: coverage.plannedComponents
+msgid "{built} of {0} planned components built"
+msgstr "{built} de {0} componentes planejados criados"
 
 msgid "{changeCount, plural, one {# model change} other {# model changes}}"
 msgstr "{changeCount, plural, one {# alteração de modelo} other {# alterações de modelo}}"
@@ -682,6 +691,10 @@ msgstr "{inheritCount, plural, one {# tarefa herda} other {# tarefas herdam}}"
 
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# em andamento} other {# em andamento}}"
+
+#. placeholder {0}: coverage.totalPages
+msgid "{inspected} of {0} pages inspected"
+msgstr "{inspected} de {0} páginas analisadas"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "{issueCount} {issueCount, plural, one {problema para corrigir} other {problemas para corrigir}} antes de importar"
@@ -2862,6 +2875,19 @@ msgstr "Ilustrações do livro"
 msgid "Book coverage"
 msgstr "Cobertura do livro"
 
+msgid "Book design"
+msgstr "Design do livro"
+
+msgid "Book Design"
+msgstr "Design do livro"
+
+#. placeholder {0}: usage.version
+msgid "Book design v{0}"
+msgstr "Design do livro v{0}"
+
+msgid "Book design v{version}"
+msgstr "Design do livro v{version}"
+
 msgid "Book font"
 msgstr "Fonte do livro"
 
@@ -3101,6 +3127,9 @@ msgstr "Calcular marcações de tempo por palavra para todas as entradas"
 
 msgid "Callout"
 msgstr "Caixa de destaque"
+
+msgid "Callouts"
+msgstr "Caixas de destaque"
 
 msgid "Calls"
 msgstr "Chamadas"
@@ -3743,6 +3772,19 @@ msgstr "Progresso nas páginas que foram abertas e revisadas nesta sessão."
 msgid "Completion across the assigned page range for this reviewer session."
 msgstr "Progresso no intervalo de páginas atribuído a esta sessão de revisor."
 
+msgid "Component HTML"
+msgstr "HTML do componente"
+
+msgid "Components"
+msgstr "Componentes"
+
+msgid "Components were skipped because fewer than {STORYBOARD_COMPONENTS_MIN_SECTIONS} sections can use them. Pages still use the style guide and the shared styles."
+msgstr "Os componentes foram ignorados porque menos de {STORYBOARD_COMPONENTS_MIN_SECTIONS} seções podem usá-los. As páginas ainda usam o guia de estilo e os estilos compartilhados."
+
+#. placeholder {0}: keys.join(", ")
+msgid "Components: {0}"
+msgstr "Componentes: {0}"
+
 msgid "Comprehension checks per section."
 msgstr "Verificações de compreensão por seção."
 
@@ -3914,6 +3956,9 @@ msgstr "Tipos de contêiner"
 
 msgid "Content"
 msgstr "Conteúdo"
+
+msgid "Content areas"
+msgstr "Áreas de conteúdo"
 
 msgid "Content has not been generated or is unavailable."
 msgstr "O conteúdo não foi gerado ou está indisponível."
@@ -4283,6 +4328,9 @@ msgstr "Criar uma nova imagem para o glossário altera o conjunto de imagens do 
 
 msgid "Creating each piece in your Cloudflare account, in order."
 msgstr "Criando cada parte na sua conta Cloudflare, em ordem."
+
+msgid "Creating reusable components: {done} of {total} groups ready…"
+msgstr "Criando componentes reutilizáveis: {done} de {total} grupos prontos…"
 
 msgid "Creating the database"
 msgstr "Criando o banco de dados"
@@ -4670,6 +4718,9 @@ msgstr "Descrições faladas para as imagens."
 
 msgid "Deselect all"
 msgstr "Desmarcar tudo"
+
+msgid "Design"
+msgstr "Design"
 
 msgid "Desktop"
 msgstr "Desktop"
@@ -5179,11 +5230,17 @@ msgstr "Esforço"
 msgid "Either way, you choose the PDF next."
 msgstr "Nos dois casos, você escolhe o PDF em seguida."
 
+msgid "Element"
+msgstr "Elemento"
+
 msgid "Element audio"
 msgstr "Áudio do elemento"
 
 msgid "Element audio script"
 msgstr "Roteiro de áudio do elemento"
+
+msgid "Element classes"
+msgstr "Classes do elemento"
 
 msgid "Element duplicated. Authored element audio is not copied to the new element."
 msgstr "Elemento duplicado. O áudio autoral do elemento não é copiado para o novo elemento."
@@ -5434,6 +5491,9 @@ msgstr "Tudo se reorganiza em uma coluna fácil de ler."
 
 msgid "Everything was installed, but Cloudflare sometimes takes a minute to switch on a brand-new web address. Wait a moment and try again."
 msgstr "Tudo foi instalado, mas o Cloudflare às vezes leva um minuto para ativar um endereço web novo. Espere um momento e tente novamente."
+
+msgid "Example"
+msgstr "Exemplo"
 
 msgid "Example Books"
 msgstr "Livros de exemplo"
@@ -5743,6 +5803,15 @@ msgstr "Falha ao gerar o feedback"
 msgid "Fetching the details of your new setup."
 msgstr "Buscando os detalhes da sua nova configuração."
 
+msgid "Few sections can use a shared design, so this run uses standard page generation."
+msgstr "Poucas seções podem usar um design compartilhado, então esta execução usa a geração de páginas padrão."
+
+msgid "Few sections can use reusable components, so this run uses only the shared book styles."
+msgstr "Poucas seções podem usar componentes reutilizáveis, então esta execução usa apenas os estilos compartilhados do livro."
+
+msgid "Fewer than {STORYBOARD_DESIGN_MIN_SECTIONS} sections of this book can use a shared design, so Storyboard doesn't prepare one."
+msgstr "Menos de {STORYBOARD_DESIGN_MIN_SECTIONS} seções deste livro podem usar um design compartilhado, por isso o Storyboard não prepara um."
+
 msgid "figure"
 msgstr "figura"
 
@@ -5877,6 +5946,9 @@ msgstr "Fica fixo depois que o livro é configurado."
 
 msgid "Fixed two-column template layout"
 msgstr "Layout fixo de duas colunas (template)"
+
+msgid "Fixed-layout books keep the original page layout, so they don't use a shared design."
+msgstr "Livros de layout fixo mantêm o layout original da página, por isso não usam um design compartilhado."
 
 msgid "Fixed-layout books use the original page images as backgrounds with positioned text extracted from the PDF. Activities detection, figure extraction, and image cropping or segmentation don't apply to this layout."
 msgstr "Livros de layout fixo usam as imagens originais das páginas como fundo com texto posicionado extraído do PDF. Detecção de atividades, extração de figuras, recorte ou segmentação de imagens não se aplicam a este layout."
@@ -6463,6 +6535,10 @@ msgstr "Ocultar credencial"
 msgid "Hide details"
 msgstr "Ocultar detalhes"
 
+#. placeholder {0}: component.key
+msgid "Hide details of {0}"
+msgstr "Ocultar detalhes de {0}"
+
 msgid "Hide error details"
 msgstr "Ocultar detalhes do erro"
 
@@ -6825,6 +6901,9 @@ msgstr "Imagens"
 
 msgid "Images added in Extract (crops, segments and uploads)"
 msgstr "Imagens adicionadas em Extração (recortes, segmentos e envios)"
+
+msgid "Images and media"
+msgstr "Imagens e mídia"
 
 msgid "Images and other files"
 msgstr "Imagens e outros arquivos"
@@ -7728,6 +7807,9 @@ msgstr "Carregando versões beta…"
 msgid "Loading book config…"
 msgstr "Carregando configuração do livro…"
 
+msgid "Loading book design..."
+msgstr "Carregando o design do livro..."
+
 msgid "Loading book outline..."
 msgstr "Carregando a estrutura do livro..."
 
@@ -8320,6 +8402,10 @@ msgstr "Raciocínio do modelo"
 msgid "Model-specific prompt not found"
 msgstr "Prompt específico do modelo não encontrado"
 
+#. placeholder {0}: provenance.modelId
+msgid "Model: {0}"
+msgstr "Modelo: {0}"
+
 msgid "Models"
 msgstr "Modelos"
 
@@ -8569,6 +8655,9 @@ msgstr "Nova entrada"
 msgid "New here?"
 msgstr "Primeira vez aqui?"
 
+msgid "New pages don't use this design"
+msgstr "Novas páginas não usam este design"
+
 msgid "New session"
 msgstr "Nova sessão"
 
@@ -8676,6 +8765,9 @@ msgstr "Nenhuma versão beta está disponível."
 msgid "No beta versions found"
 msgstr "Nenhuma versão beta encontrada"
 
+msgid "No book design yet"
+msgstr "Ainda não há design do livro"
+
 msgid "No book outline has been extracted yet."
 msgstr "Nenhuma estrutura do livro foi extraída ainda."
 
@@ -8723,6 +8815,9 @@ msgstr "Sem comentários"
 
 msgid "No comments yet"
 msgstr "Nenhum comentário ainda"
+
+msgid "No components used"
+msgstr "Nenhum componente usado"
 
 msgid "No content processing needed"
 msgstr "Não é necessário processamento de conteúdo"
@@ -8978,6 +9073,9 @@ msgstr "Nenhuma sessão de validação de revisor foi iniciada ainda. Abra a Pr�
 
 msgid "No saved prompt versions yet."
 msgstr "Nenhuma versão de prompt salva ainda."
+
+msgid "No section of this book uses an AI layout that supports a shared design."
+msgstr "Nenhuma seção deste livro usa um layout de IA compatível com um design compartilhado."
 
 msgid "No sectioning data available."
 msgstr "Nenhum dado de seccionamento disponível."
@@ -9692,6 +9790,9 @@ msgstr "Colunas de opções"
 
 msgid "Option text"
 msgstr "Texto da opção"
+
+msgid "optional"
+msgstr "opcional"
 
 msgid "Optional"
 msgstr "Opcional"
@@ -10586,8 +10687,14 @@ msgstr "Prepara números, datas e abreviações para uma fala natural."
 msgid "Prepared speech text"
 msgstr "Texto preparado para narração"
 
+msgid "Prepares a shared style before the first page, plus reusable components when enough sections can use them, so pages look consistent. Adds a short preparation step to the first run; later runs reuse it. Small books skip it. Changing this only affects future runs."
+msgstr "Prepara um estilo compartilhado antes da primeira página, além de componentes reutilizáveis quando há seções suficientes que possam usá-los, para que as páginas fiquem consistentes. Adiciona uma breve etapa de preparação à primeira execução; as seguintes a reutilizam. Livros pequenos pulam essa etapa. Alterar isto só afeta execuções futuras."
+
 msgid "Prepares math and LaTeX as spoken words for audio."
 msgstr "Prepara matemática e LaTeX como palavras faladas para o áudio."
+
+msgid "Preparing reusable book styles…"
+msgstr "Preparando estilos reutilizáveis do livro…"
 
 msgid "Preparing speech..."
 msgstr "Preparando o áudio..."
@@ -10748,6 +10855,10 @@ msgstr "Prompts"
 
 msgid "prompts templates instructions"
 msgstr "prompts templates instruções"
+
+#. placeholder {0}: promptNames.join(", ")
+msgid "Prompts: {0}"
+msgstr "Prompts: {0}"
 
 msgid "Protected quizzes to replace:"
 msgstr "Questionários protegidos a substituir:"
@@ -11008,6 +11119,9 @@ msgstr "Reexecutar áudio"
 
 msgid "Re-run Storyboard"
 msgstr "Reexecutar Storyboard"
+
+msgid "Re-run Storyboard to apply the current setting to every page."
+msgstr "Execute o Storyboard novamente para aplicar a configuração atual a todas as páginas."
 
 msgid "Re-run these stages on the assembled book:"
 msgstr "Execute novamente estas etapas no livro montado:"
@@ -11306,6 +11420,9 @@ msgstr "Atualizar"
 msgid "Refresh all providers"
 msgstr "Atualizar todos os provedores"
 
+msgid "Refresh and try again."
+msgstr "Atualize e tente novamente."
+
 msgid "Refresh audio status before uploading a recording."
 msgstr "Atualize o status do áudio antes de enviar uma gravação."
 
@@ -11583,6 +11700,9 @@ msgstr "Exigir comentário em caso de falha"
 msgid "Require suggested modification"
 msgstr "Exigir sugestão de modificação"
 
+msgid "required"
+msgstr "obrigatório"
+
 msgid "Required"
 msgstr "Obrigatório"
 
@@ -11737,6 +11857,12 @@ msgstr "Devolver ao coordenador"
 
 msgid "Return to publishing"
 msgstr "Voltar à publicação"
+
+msgid "Reusable book styles could not be prepared. This run uses standard page generation and earlier designs are kept. Check the LLM log, then run Storyboard again."
+msgstr "Não foi possível preparar os estilos reutilizáveis do livro. Esta execução usa a geração de páginas padrão e os designs anteriores são mantidos. Verifique o registro de LLM e execute o Storyboard novamente."
+
+msgid "Reusable components did not work here, so this section uses standard page generation."
+msgstr "Os componentes reutilizáveis não funcionaram aqui, então esta seção usa a geração de páginas padrão."
 
 msgid "Revert language change"
 msgstr "Reverter alteração de idioma"
@@ -11984,6 +12110,9 @@ msgstr "Execute o Storyboard primeiro — o sumário lista as seções classific
 
 msgid "Run Storyboard first — translation needs the typed sections placed by Storyboard."
 msgstr "Execute o Storyboard primeiro — a tradução precisa das seções classificadas colocadas pelo Storyboard."
+
+msgid "Run Storyboard on the main book to try them again."
+msgstr "Execute o Storyboard no livro principal para tentar novamente."
 
 msgid "Run Storyboard to generate sections you can match sign-language videos to."
 msgstr "Execute o Storyboard para gerar seções às quais você possa associar vídeos em língua de sinais."
@@ -12415,6 +12544,9 @@ msgstr "Modo de seccionamento"
 msgid "Section not found."
 msgstr "Seção não encontrada."
 
+msgid "Section patterns not seen"
+msgstr "Padrões de seção não vistos"
+
 msgid "Section preview"
 msgstr "Prévia da seção"
 
@@ -12432,6 +12564,9 @@ msgstr "Seção sem tipo"
 
 msgid "Sectioning"
 msgstr "Seccionamento"
+
+msgid "Sectioning changed while the reusable book styles were being prepared, so they were not saved. This run uses standard page generation; run Storyboard again to use them."
+msgstr "O seccionamento mudou enquanto os estilos reutilizáveis do livro eram preparados, então eles não foram salvos. Esta execução usa a geração de páginas padrão; execute o Storyboard novamente para usá-los."
 
 msgid "Sectioning mode"
 msgstr "Modo de seccionamento"
@@ -12804,11 +12939,17 @@ msgstr "Compartilhado"
 msgid "Shared {0}"
 msgstr "Compartilhado em {0}"
 
+msgid "Shared book design"
+msgstr "Design compartilhado do livro"
+
 msgid "Shared books"
 msgstr "Livros compartilhados"
 
 msgid "Shared books live in your own Cloudflare account, so this list is empty until the Studio is connected to one. It is free and takes a few clicks."
 msgstr "Os livros compartilhados ficam na sua própria conta Cloudflare, então esta lista fica vazia até o Studio estar conectado a uma. É gratuito e leva alguns cliques."
+
+msgid "Shared styles"
+msgstr "Estilos compartilhados"
 
 msgid "Sharing"
 msgstr "Compartilhamento"
@@ -12915,6 +13056,10 @@ msgstr "Mostrar credencial"
 
 msgid "Show details"
 msgstr "Mostrar detalhes"
+
+#. placeholder {0}: component.key
+msgid "Show details of {0}"
+msgstr "Mostrar detalhes de {0}"
 
 msgid "Show error details"
 msgstr "Mostrar detalhes do erro"
@@ -13125,6 +13270,10 @@ msgstr "Atualização de software"
 msgid "Software update status"
 msgstr "Status da atualização de software"
 
+#. placeholder {0}: failed.join(", ")
+msgid "Some components could not be built: {0}"
+msgstr "Não foi possível criar alguns componentes: {0}"
+
 #. placeholder {0}: ownership.length
 msgid "Some content was left out of the bundle: {0} rendered section(s) on {pageTotal} page(s) (showing up to 20): {pageList} have no verified section owner, so they could not be included. Their content and history are retained. Review their section identities in Storyboard, then package again."
 msgstr "Parte do conteúdo foi omitida do pacote: {0} seção(ões) renderizada(s) em {pageTotal} página(s) (exibindo até 20): {pageList} não têm vínculo verificado com uma seção e não puderam ser incluídas. Seu conteúdo e histórico foram preservados. Revise as identidades das seções no Storyboard e gere o pacote novamente."
@@ -13164,6 +13313,12 @@ msgstr "Algumas páginas precisam de um tipo de atividade e outras não passam n
 
 msgid "Some pages or sections are missing Storyboard output. Existing pages remain available."
 msgstr "Algumas páginas ou seções não têm conteúdo de Storyboard. As páginas existentes continuam disponíveis."
+
+msgid "Some pages use an earlier book design"
+msgstr "Algumas páginas usam um design anterior do livro"
+
+msgid "Some pages were made with the shared book design"
+msgstr "Algumas páginas foram feitas com o design compartilhado do livro"
 
 msgid "Some permissions are missing"
 msgstr "Algumas permissões estão faltando"
@@ -13549,6 +13704,9 @@ msgstr "Livros literários, relatórios, a maioria dos guias."
 
 msgid "Storyboard"
 msgstr "Storyboard"
+
+msgid "Storyboard Design"
+msgstr "Design do Storyboard"
 
 msgid "Storyboard has already been run. Changes made here will not take effect until storyboard is re-run."
 msgstr "O Storyboard já foi executado. As alterações feitas aqui só terão efeito quando o Storyboard for reexecutado."
@@ -14032,6 +14190,9 @@ msgstr "Não foi possível encontrar o livro. Volte à Biblioteca e abra-o novam
 msgid "The book couldn't be exported"
 msgstr "O livro não pôde ser exportado"
 
+msgid "The book design could not be loaded"
+msgstr "Não foi possível carregar o design do livro"
+
 msgid "The book exported fine but couldn't be bundled into one file to send. Trying again usually works. If it keeps failing, check that this computer has free disk space."
 msgstr "O livro foi exportado corretamente, mas não pôde ser agrupado em um arquivo para enviar. Tentar novamente geralmente funciona. Se continuar falhando, verifique se este computador tem espaço livre em disco."
 
@@ -14134,6 +14295,9 @@ msgstr "Não foi possível validar a cópia. O livro original permanece inaltera
 msgid "The credits page."
 msgstr "A página de créditos."
 
+msgid "The current pages were made without the shared book design"
+msgstr "As páginas atuais foram feitas sem o design compartilhado do livro"
+
 msgid "The data sent within the body of a request or response message."
 msgstr "Os dados enviados no corpo de uma mensagem de requisição ou resposta."
 
@@ -14145,6 +14309,9 @@ msgstr "A página de atividade declarada está ausente."
 
 msgid "The default TTS instruction applied to every language unless overridden below. OpenAI uses it as a voice instruction and Gemini as in-prompt accent steering; Azure and ElevenLabs ignore it."
 msgstr "A instrução de TTS padrão aplicada a todos os idiomas, a menos que seja substituída abaixo. A OpenAI a usa como instrução de voz e o Gemini como direcionamento de sotaque no prompt; Azure e ElevenLabs a ignoram."
+
+msgid "The design is prepared the next time Storyboard runs."
+msgstr "O design será preparado na próxima execução do Storyboard."
 
 msgid "The design of the printed page matters."
 msgstr "O projeto gráfico da página impressa é importante."
@@ -14306,6 +14473,9 @@ msgstr "O modelo que responde às suas perguntas quando o assistente não conseg
 
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "O nome deste livro na sua biblioteca. Use letras, números, pontos, hifens e sublinhados, sem espaços."
+
+msgid "The next Storyboard run tries them again."
+msgstr "A próxima execução do Storyboard tentará criá-los novamente."
 
 msgid "The only activities are colouring or drawing."
 msgstr "As únicas atividades são colorir ou desenhar."
@@ -14537,6 +14707,13 @@ msgstr "As seções serão combinadas, mas não serão renderizadas novamente. D
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "A configuração parou antes de terminar. Nada foi perdido — tentar novamente continua de onde parou."
+
+msgid "The shared book design is turned off for this book."
+msgstr "O design compartilhado está desativado para este livro."
+
+#. placeholder {0}: design.schemaVersion
+msgid "The shared style and components Storyboard uses for this book. Format version {0}. View only."
+msgstr "O estilo e os componentes compartilhados que o Storyboard usa neste livro. Versão do formato {0}. Somente leitura."
 
 msgid "The sharing service couldn't be installed"
 msgstr "Não foi possível instalar o serviço de compartilhamento"
@@ -14879,6 +15056,9 @@ msgstr "Este computador vai esquecer a conexão com o Cloudflare, então você n
 msgid "This connection isn't available yet."
 msgstr "Esta conexão ainda não está disponível."
 
+msgid "This design has no components."
+msgstr "Este design não tem componentes."
+
 msgid "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 msgstr "Este texto de Leitura fácil é compartilhado entre seções. Salvá-lo atualiza todas as seções que o utilizam, inclusive as que estão fora do filtro atual."
 
@@ -14926,6 +15106,9 @@ msgstr "É assim que as notificações vão parecer e soar."
 
 msgid "This is nearly always a passing network problem. Try again — the parts already set up are kept, so it picks up where it left off."
 msgstr "Isso é quase sempre um problema de rede passageiro. Tente novamente — as partes já configuradas são mantidas, então continua de onde parou."
+
+msgid "This is part of a larger book. Its design comes from the main book when Storyboard runs here."
+msgstr "Esta é uma parte de um livro maior. O design vem do livro principal quando o Storyboard é executado aqui."
 
 msgid "This is Pip! He has a wiggly tail."
 msgstr "Este é o Pip! Ele tem um rabo que balança."
@@ -15049,6 +15232,9 @@ msgstr "A camada de texto incorporada desta página está vazia, mas a etapa de 
 
 msgid "This page's saved Sectioning is unreadable. Restore a valid historical version before replacing it. History and media are retained."
 msgstr "A divisão em seções salva desta página está ilegível. Restaure uma versão válida do histórico antes de substituí-la. O histórico e as mídias são mantidos."
+
+msgid "This part came without the book's reusable styles, so its pages use standard page generation. To share them, run Storyboard on the main book before splitting it, then export the part again."
+msgstr "Esta parte veio sem os estilos reutilizáveis do livro, então suas páginas usam a geração de páginas padrão. Para compartilhá-los, execute o Storyboard no livro principal antes de dividi-lo e exporte a parte novamente."
 
 msgid "This part cannot be merged"
 msgstr "Esta parte não pode ser mesclada"
@@ -15815,6 +16001,9 @@ msgstr "Usar {0} no lugar"
 msgid "Use 4 to 12 characters, with no spaces."
 msgstr "Use de 4 a 12 caracteres, sem espaços."
 
+msgid "Use a shared book design"
+msgstr "Usar um design compartilhado do livro"
+
 msgid "Use adjacent text as context"
 msgstr "Usar texto adjacente como contexto"
 
@@ -15953,6 +16142,9 @@ msgstr "Variáveis"
 
 msgid "Variables for this prompt"
 msgstr "Variáveis deste prompt"
+
+msgid "Variants"
+msgstr "Variantes"
 
 msgid "Variations"
 msgstr "Variações"
@@ -16251,6 +16443,9 @@ msgstr "O que a IA deve alterar?"
 msgid "What should the review focus on?"
 msgstr "Em que a revisão deve se concentrar?"
 
+msgid "What the AI looked at"
+msgstr "O que a IA analisou"
+
 msgid "What the AI wrote"
 msgstr "O que a IA escreveu"
 
@@ -16520,6 +16715,9 @@ msgstr "Você pode mudar até configurar o livro. Para ter o livro pronto em mai
 
 msgid "You can change this until you set up the book."
 msgstr "Você pode mudar isso até configurar o livro."
+
+msgid "You can change this when Storyboard finishes."
+msgstr "Você poderá alterar isto quando o Storyboard terminar."
 
 msgid "You can export at this stage"
 msgstr "Você já pode exportar"

@@ -18,7 +18,7 @@ export async function prepareAndAdmitStoryboardGeneration(options: Omit<Storyboa
   let generation: StoryboardGenerationRun | undefined
   let operation: Awaited<ReturnType<typeof prepareAndAdmitStoryboardOperation>> | undefined
   operation = await prepareAndAdmitStoryboardOperation({ ...options,
-    needsWork: (observation, review) => readStoryboardGenerationPlan({ ...options, observation, review }).plan.workCount > 0,
+    needsWork: (observation, review, bookDesign) => readStoryboardGenerationPlan({ ...options, observation, review, bookDesign }).plan.workCount > 0,
     acquireStaticInput: context => captureReflowableStoryboardInputs({
       storage: context.storage, label: context.label, pageId: context.pageId,
       dependencies: context.dependencies, shared: context.shared, language: context.language,

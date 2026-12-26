@@ -138,7 +138,7 @@ Word card content variants (each is a single draggable `word-card`):
 - Use color-coded category backgrounds for visual differentiation
 - Include proper ARIA labels and roles for accessibility
 - Text content should be wrapped in `<span data-id="...">` within word cards
-{% endchat %}
+{% if design_guide.size > 0 %}{% include "_storyboard_design" %}{% endif %}{% endchat %}
 
 {% chat role: "user" %}
 This is the base64 image of the entire page from the textbook for context only.

@@ -17,6 +17,7 @@ import {
   buildQuizGenerationConfig,
   buildRenderStrategyResolver,
   buildSegmentationConfig,
+  buildStoryboardDesignConfig,
   buildStyleguideGenerationConfig,
   buildTocGenerationConfig,
   loadConfig,
@@ -51,6 +52,7 @@ function runtimeModel(config: AppConfig, task: TaskModelEntry): string | undefin
     case "font_assignment": return buildFontAssignmentConfig(config.font_assignment, config.default_model).modelId
     case "styleguide_generation":
       return buildStyleguideGenerationConfig(config.styleguide_generation, config.default_model).modelId
+    case "storyboard_design": return buildStoryboardDesignConfig(config).modelId
     case "visual_review": return resolveVisualReviewModelId(config)
     default: throw new Error(`No runtime resolver for ${task.configKey}`)
   }

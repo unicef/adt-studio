@@ -1,0 +1,10 @@
+
+
+## BOOK DESIGN
+This book has a prepared design shared by every page.{% if styleguide != "" and _isActivity != true %} The STYLEGUIDE above has priority; this design only fills gaps it leaves open.{% endif %}{% if _isActivity %} It never changes the elements, classes, attributes or states this activity requires above; apply it to the panels, headings and spacing around them.{% endif %}
+
+{{ design_guide }}{% if design_tokens.size > 0 %}
+
+Design tokens (use these exact classes for the recurring purposes they name, instead of a near-duplicate). They are not the whole palette: a color, background or decoration visible on the page image that no token covers keeps its own value. Never replace a visibly different source color with a token, and never drop a decoration because no token matches:
+{% for t in design_tokens %}- {{ t.name }}: `{{ t.classes }}`{% if t.description != "" %} — {{ t.description }}{% endif %}
+{% endfor %}{% endif %}

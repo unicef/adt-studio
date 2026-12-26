@@ -71,6 +71,7 @@ import {
 import { buildBookOutlineEvidence } from "./book-outline-evidence.js"
 import { readTypeScale } from "./type-scale.js"
 import { PositionedTextOutput } from "@adt/types"
+import { storyboardDesignFallbackMessage } from "./storyboard-design.js"
 import {
   sectionPage,
   buildPageSectioningConfig,
@@ -705,6 +706,14 @@ async function runAdmittedFullPipeline(
         storage, label, booksDir: booksRoot, configPath, inputSources: cliStoryboardInputSources(promptsDir, templatesDir),
         mode: "cli", signal: options.signal, enablePromptPhases: true,
         prepareFonts: signal => ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksRoot), { signal }),
+        design: {
+          createModel: (modelId, engine) => createLLMModel({ modelId, cacheDir, promptEngine: engine, rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal }),
+          onProgress: message => p.emit({ type: "step-progress", step: "web-rendering", message }),
+          onResolved: resolution => {
+            const message = storyboardDesignFallbackMessage(resolution)
+            if (message) p.emit({ type: "step-progress", step: "web-rendering", message })
+          },
+        },
       })
       let executionFailed = false
       try {

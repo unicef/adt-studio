@@ -14,6 +14,12 @@ import {
   IDENTITY_HISTORY_NODES,
   type AppConfig,
   type PartRange,
+  PART_STORYBOARD_DESIGN_FILE,
+  PartStoryboardDesign,
+  STORYBOARD_DESIGN_ITEM_ID,
+  STORYBOARD_DESIGN_NODE,
+  StoryboardDesign,
+  WebRenderingOutput,
 } from "@adt/types"
 import {
   PER_PAGE_PROMPT_KEYS,
@@ -69,6 +75,75 @@ function diffSemanticKeys(target: AppConfig, incoming: AppConfig): string[] {
   const a = target as unknown as Record<string, unknown>
   const b = incoming as unknown as Record<string, unknown>
   return SEMANTIC_DIFF_KEYS.filter((k) => canonicalJson(a[k]) !== canonicalJson(b[k]))
+}
+
+function readStoryboardDesignHistory(db: sqlite.Database): PartStoryboardDesign | null {
+  const rows = db.all(
+    `SELECT nd.version AS version, nd.data AS data, nc.version AS selected
+       FROM node_data nd
+       LEFT JOIN node_current nc ON nc.node = nd.node AND nc.item_id = nd.item_id
+       WHERE nd.node = ? AND nd.item_id = ? AND nd.data IS NOT NULL ORDER BY nd.version`,
+    [STORYBOARD_DESIGN_NODE, STORYBOARD_DESIGN_ITEM_ID],
+  ) as Array<{ version: number; data: string; selected: number | null }>
+  if (rows.length === 0) return null
+  try {
+    const history = PartStoryboardDesign.safeParse({
+      selected: rows[0].selected === null ? rows.length - 1 : rows.findIndex((row) => row.version === rows[0].selected),
+      versions: rows.map((row) => JSON.parse(row.data)),
+    }).data
+    return history && selectedStoryboardDesign(history) ? history : null
+  } catch (error) {
+    if (error instanceof SyntaxError) return null
+    throw error
+  }
+}
+
+function selectedStoryboardDesign(history: PartStoryboardDesign | null): StoryboardDesign | undefined {
+  return history ? StoryboardDesign.safeParse(history.versions[history.selected]).data : undefined
+}
+
+function incomingStoryboardDesignVersions(target: PartStoryboardDesign | null, incoming: PartStoryboardDesign | null): PartStoryboardDesign | null {
+  if (!incoming || !target) return incoming
+  const targetFingerprint = selectedStoryboardDesign(target)?.fingerprint
+  const design = incoming.versions[incoming.selected]
+  const supersedesTarget = design.fingerprint !== targetFingerprint
+    && incoming.versions.slice(0, incoming.selected).some((version) => version.fingerprint === targetFingerprint)
+  return supersedesTarget ? { selected: 0, versions: [design] } : null
+}
+
+function targetStoryboardDesignHistory(label: string, booksDir: string): PartStoryboardDesign | null {
+  const paths = resolveBookPaths(label, path.resolve(booksDir))
+  if (!fs.existsSync(paths.dbPath)) return null
+  const db = openBookDb(paths.dbPath)
+  try {
+    return readStoryboardDesignHistory(db)
+  } finally {
+    db.close()
+  }
+}
+
+function pagesWithAnotherStoryboardDesign(
+  db: sqlite.Database,
+  pages: Array<{ page_id: string; page_number: number }>,
+  fingerprint: string,
+): number[] {
+  return pages.flatMap((page) => {
+    const [row] = db.all(
+      `SELECT nd.data AS data FROM node_data nd
+         LEFT JOIN node_current nc ON nc.node = nd.node AND nc.item_id = nd.item_id
+         WHERE nd.node = 'web-rendering' AND nd.item_id = ? ORDER BY ${CURRENT_VERSION_ORDER} LIMIT 1`,
+      [page.page_id],
+    ) as Array<{ data: string | null }>
+    if (!row?.data) return []
+    try {
+      const rendering = WebRenderingOutput.safeParse(JSON.parse(row.data)).data
+      const differs = rendering?.sections.some((section) => section.storyboardDesign && section.storyboardDesign.fingerprint !== fingerprint)
+      return differs ? [page.page_number] : []
+    } catch (error) {
+      if (error instanceof SyntaxError) return []
+      throw error
+    }
+  })
 }
 
 function throwInvalid(message: string): never {
@@ -307,6 +382,7 @@ export function exportPart(
 
   // Title (best-effort) from stored metadata.
   let title: string | null = null
+  let storyboardDesign: PartStoryboardDesign | null = null
   const paths = resolveBookPaths(safeLabel, resolvedDir)
   if (fs.existsSync(paths.dbPath)) {
     const db = openBookDb(paths.dbPath)
@@ -319,6 +395,7 @@ export function exportPart(
         const parsed = BookMetadata.safeParse(JSON.parse(rows[0].data))
         if (parsed.success) title = parsed.data.title
       }
+      storyboardDesign = readStoryboardDesignHistory(db)
     } finally {
       db.close()
     }
@@ -354,6 +431,7 @@ export function exportPart(
     { path: "part.json", data: enc.encode(JSON.stringify(manifest, null, 2) + "\n") },
     { path: `${safeLabel}.pdf`, data: new Uint8Array(pdfBytes) },
     { path: "config.yaml", data: enc.encode(yaml.dump(partConfig)) },
+    ...(storyboardDesign ? [{ path: PART_STORYBOARD_DESIGN_FILE, data: enc.encode(JSON.stringify(storyboardDesign)) }] : []),
   ])
 
   const baseName = `${title ?? safeLabel}-part-${window.startPage}-${window.endPage}`
@@ -448,6 +526,10 @@ export function importPart(zipBuffer: Buffer, booksDir: string): BookSummary {
     }
     // Remember this book is a part (used for the badge and re-export).
     fs.writeFileSync(path.join(bookDir, "part.json"), Buffer.from(entries["part.json"]))
+
+    if (entries[PART_STORYBOARD_DESIGN_FILE]) {
+      fs.writeFileSync(path.join(bookDir, PART_STORYBOARD_DESIGN_FILE), Buffer.from(entries[PART_STORYBOARD_DESIGN_FILE]))
+    }
 
     const identity = ensureProjectIdentity(bookDir, { sourceKind: "pdf" })
     const nowIso = new Date().toISOString()
@@ -658,6 +740,16 @@ export function previewMerge(
     }
 
     const pages = inWindowPages(part.db, manifest.range)
+    const targetDesign = targetStoryboardDesignHistory(safeTarget, booksDir)
+    const mergedDesign = selectedStoryboardDesign(incomingStoryboardDesignVersions(targetDesign, readStoryboardDesignHistory(part.db)) ?? targetDesign)
+    const otherDesignPages = mergedDesign ? pagesWithAnotherStoryboardDesign(part.db, pages, mergedDesign.fingerprint) : []
+    if (otherDesignPages.length > 0) {
+      const ranges = contiguousRanges(otherDesignPages).map(({ startPage, endPage }) => startPage === endPage ? `${startPage}` : `${startPage}-${endPage}`)
+      warnings.push(
+        `This part was rendered with a different version of the book's reusable styles than the target book (pages ${ranges.join(", ")}). Its pages still merge, but may look different until you run Storyboard on the assembled book.`,
+      )
+    }
+
     const existing = targetPageIds(safeTarget, booksDir)
     const addedPageNumbers: number[] = []
     const replacedPageNumbers: number[] = []
@@ -853,6 +945,21 @@ function mergeAdmittedPart(
           `INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?)
            ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version`,
           [row.node, row.item_id, nextVersion],
+        )
+      }
+      const designVersions = incomingStoryboardDesignVersions(readStoryboardDesignHistory(targetDb), readStoryboardDesignHistory(part.db))
+      if (designVersions) {
+        const [{ latest }] = targetDb.all(
+          "SELECT COALESCE(MAX(version), 0) AS latest FROM node_data WHERE node = ? AND item_id = ?",
+          [STORYBOARD_DESIGN_NODE, STORYBOARD_DESIGN_ITEM_ID],
+        ) as Array<{ latest: number }>
+        designVersions.versions.forEach((version, index) => {
+          insertNodeVersion(targetDb, STORYBOARD_DESIGN_NODE, STORYBOARD_DESIGN_ITEM_ID, latest + index + 1, JSON.stringify(version), "part-import")
+        })
+        targetDb.run(
+          `INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?)
+           ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version`,
+          [STORYBOARD_DESIGN_NODE, STORYBOARD_DESIGN_ITEM_ID, latest + designVersions.selected + 1],
         )
       }
       importHistoryReservations(targetDb, incomingHistory, incomingHistoryBookId)

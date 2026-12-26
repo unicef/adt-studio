@@ -34,7 +34,7 @@ Example:
   </ol>
 </section>
 ```
-{% endchat %}
+{% if design_guide.size > 0 %}{% include "_storyboard_design" %}{% endif %}{% endchat %}
 
 {% chat role: "user" %}
 This is the base64 image of the entire page from the textbook for context only.

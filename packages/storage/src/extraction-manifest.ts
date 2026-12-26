@@ -3,7 +3,7 @@ import fs from "node:fs"
 import path from "node:path"
 import type sqlite from "node-sqlite3-wasm"
 import { openCoordinatedDatabase } from "./database-admission.js"
-import { BookRecoveryCopyAudit, BookFontRegistry, FONT_REGISTRY_NODE, FONT_REGISTRY_ITEM_ID, ExtractionManifest, PROJECT_IDENTITY_FILE, ProjectIdentity, type ExtractionInputs } from "@adt/types"
+import { PART_STORYBOARD_DESIGN_FILE, BookRecoveryCopyAudit, BookFontRegistry, FONT_REGISTRY_NODE, FONT_REGISTRY_ITEM_ID, ExtractionManifest, PROJECT_IDENTITY_FILE, ProjectIdentity, type ExtractionInputs } from "@adt/types"
 import { assertBookWriter, BookBusyError, isBookWriterArtifact } from "./book-writer.js"
 import { ExtractionAdmissionError } from "./extraction-error.js"
 import { SETUP_LOG_STEPS, SETUP_RECOMMENDATION_FILE, setupNoteImageHashes } from "./setup-notes.js"
@@ -112,7 +112,7 @@ const DEBUG_IMAGE_NAME = /^([0-9a-f]{16})\.png$/
 
 function assertInitialDestination(bookDir: string, sourceHash: string): void {
   const label = path.basename(bookDir)
-  const allowedFiles = new Set([`${label}.pdf`, `${label}.db`, `${label}.db-wal`, `${label}.db-shm`, "config.yaml", "part.json", ".book-writer.json"])
+  const allowedFiles = new Set([`${label}.pdf`, `${label}.db`, `${label}.db-wal`, `${label}.db-shm`, "config.yaml", "part.json", PART_STORYBOARD_DESIGN_FILE, ".book-writer.json"])
   const emptyDirectories = new Set(["images", ".debug-images", "videos", `${label}.db.lock`, ".book-writer.json.recovery"])
   const fontFiles = new Set<string>()
   let setupNotes = false

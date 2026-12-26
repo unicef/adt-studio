@@ -99,4 +99,4 @@ The base (no-prefix) classes are the DESKTOP design — overlay and side-by-side
 
 ## WHEN YOU CANNOT IMPROVE THE HTML
 If you have identified a defect but cannot produce a fix that respects the data-id rules and structural constraints — for example, the source HTML is missing required elements, or the fix would require text/markup that isn't allowed — return `approved: false` with an **empty `content` string**. This signals that the loop should stop. Do NOT submit a token revision (e.g. the same HTML you already returned, or a near-identical variant) just to fill the field — that wastes iterations without making progress.
-{% endchat %}
+{% if design_guide.size > 0 %}{% include "_storyboard_review" %}{% endif %}{% endchat %}

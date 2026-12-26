@@ -82,6 +82,7 @@ export const PER_PAGE_PROMPT_KEYS = [
   "visual_review_max_iterations",
   "storyboard_effort",
   "storyboard_activity_mode",
+  "storyboard_components",
 ] as const
 
 export interface PipelineFingerprint {
@@ -165,8 +166,11 @@ export function computeFingerprint(input: {
     extraction: pick(config, EXTRACTION_CONFIG_KEYS),
   }
 
+  const perPagePrompts = pick(config, PER_PAGE_PROMPT_KEYS)
+  if (perPagePrompts.storyboard_components !== false) delete perPagePrompts.storyboard_components
+
   const semantics = {
-    promptsHash: sha256(canonicalJson(pick(config, PER_PAGE_PROMPT_KEYS))),
+    promptsHash: sha256(canonicalJson(perPagePrompts)),
     editingLanguage: config.editing_language ?? null,
   }
 

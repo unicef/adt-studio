@@ -11,7 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import type { PageSectioningSection } from "@adt/types"
+import type { PageSectioningSection, SectionDesignUsage } from "@adt/types"
+import { SectionDesignSummary } from "../SectionDesignSummary"
 import { useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
 import {
@@ -43,6 +44,7 @@ interface SectionEditPanelProps {
   activityAnswers?: Record<string, string | boolean | number>
   /** The section's rendered HTML — used to label activity answers. */
   activityHtml?: string
+  design?: { usage: SectionDesignUsage; html: string }
   onChangeSectionType: (type: string) => void
   onToggleSectionPruned: () => void
   onSectionChange: (next: PageSectioningSection) => void
@@ -89,6 +91,7 @@ export function SectionEditPanel({
   groupTypes,
   activityAnswers,
   activityHtml,
+  design,
   onChangeSectionType,
   onToggleSectionPruned,
   onSectionChange,
@@ -313,6 +316,7 @@ export function SectionEditPanel({
             <span className="text-[10px]">{section.textColor}</span>
           </div>
         )}
+        {design && !section.isPruned && <SectionDesignSummary bookLabel={bookLabel} usage={design.usage} html={design.html} />}
       </div>
 
       {pipelineRunning && (

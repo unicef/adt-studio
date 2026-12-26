@@ -17,7 +17,7 @@ export function readStoryboardRenderPageInput(
   options: {
     mode: "stage" | "targeted" | "cli";
     /** Resolved once for the operation, never scanned again per page. */
-    shared: Pick<RenderPageInput, "styleguide" | "bookFonts" | "typography" | "pageDirection">;
+    shared: Pick<RenderPageInput, "styleguide" | "bookFonts" | "typography" | "pageDirection" | "design">;
     signal?: AbortSignal;
   },
 ): RenderPageInput {

@@ -47,6 +47,7 @@ import {
   splitNodesBefore,
   PIPELINE,
   EDITABLE_ACTIVITY_NODE,
+  SectionDesignUsage,
   formatSectionId,
   CoreTtsCatalogOutput,
   TextCatalogOutput,
@@ -175,6 +176,7 @@ interface PageSummary {
   renderingVersion: number | null
   sectioningVersion: number | null
   sections: PageSummarySection[]
+  storyboardDesignFingerprints: string[]
   /** `text-layer-missing` when the page's embedded text layer was empty but the
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
@@ -997,7 +999,7 @@ export function createPageRoutes(
       // Check which pages have web-rendering output, and load latest rendering
       // per page so we can compute per-section activity flags.
       const rendered = new Set<string>()
-      const renderingByPage = new Map<string, { version: number; activityBySectionIndex: Map<number, boolean> }>()
+      const renderingByPage = new Map<string, { version: number; activityBySectionIndex: Map<number, boolean>; designFingerprints: string[] }>()
       const renderRows = readCurrentNodeRows(db, "web-rendering")
       const seenRenderings = new Set<string>()
       for (const row of renderRows) {
@@ -1012,8 +1014,10 @@ export function createPageRoutes(
               sectionIndex: number
               activityReasoning?: string
               activityAnswers?: Record<string, unknown>
+              storyboardDesign?: unknown
             }>
           }
+          const designFingerprints = new Set((parsed.sections ?? []).flatMap((section) => SectionDesignUsage.safeParse(section.storyboardDesign).data?.fingerprint ?? []))
           const activityBySectionIndex = new Map<number, boolean>()
           for (const s of parsed.sections ?? []) {
             const hasActivity =
@@ -1021,7 +1025,7 @@ export function createPageRoutes(
               (s.activityAnswers != null && Object.keys(s.activityAnswers).length > 0)
             if (hasActivity) activityBySectionIndex.set(s.sectionIndex, true)
           }
-          renderingByPage.set(row.item_id, { version: row.version, activityBySectionIndex })
+          renderingByPage.set(row.item_id, { version: row.version, activityBySectionIndex, designFingerprints: [...designFingerprints] })
         } catch {
           // Ignore malformed rendering rows — page still flagged as rendered.
         }
@@ -1169,6 +1173,7 @@ export function createPageRoutes(
         renderingVersion: renderingByPage.get(p.page_id)?.version ?? null,
         sectioningVersion: sectioningVersions.get(p.page_id) ?? null,
         sections: sectionsByPage.get(p.page_id) ?? [],
+        storyboardDesignFingerprints: renderingByPage.get(p.page_id)?.designFingerprints ?? [],
         // Cross-check: empty extracted text layer, but the Sectioning step
         // recovered text from the page image → the PDF isn't exposing this
         // page's text directly (scanned/image-only page).

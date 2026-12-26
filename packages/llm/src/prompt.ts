@@ -40,7 +40,13 @@ export interface PromptResolution {
   filePath: string
 }
 
+export interface PromptSource {
+  name: string
+  source: string
+}
+
 export interface PromptEngine {
+  sources(templateName: string, options?: PromptRenderOptions): PromptSource[]
   fingerprint(templateName: string, options?: PromptRenderOptions): string
   renderText(templateName: string, context: Record<string, unknown>, options?: PromptRenderOptions): Promise<string>
   renderPrompt(
@@ -801,6 +807,15 @@ export function createPromptEngine(
       // Paths/versions are incidental; resolved content and include order matter.
       return createHash("sha256").update(JSON.stringify([...sources.values()])).digest("hex")
     },
+    sources(templateName: string, renderOptions?: PromptRenderOptions): PromptSource[] {
+      const { files, sources, dynamic, missing } = promptDependencies(roots, pfs, templateName, renderOptions, basePromptModelId)
+      if (dynamic) throw new Error(`Prompt sources are only known at render time: ${templateName}`)
+      if (missing.length > 0) throw new Error(`Prompt sources not found: ${missing.join(", ")}`)
+      return files.map((file, index) => ({
+        name: index === 0 ? templateName : path.basename(file, LIQUID_EXTNAME),
+        source: sources[index].replace(/\r\n/g, "\n"),
+      }))
+    },
     resolvePrompt(templateName: string, renderOptions?: PromptRenderOptions): PromptResolution {
       return resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
     },
@@ -930,6 +945,7 @@ export function createContextBoundPromptEngine(captured: CapturedPromptContexts)
   if (!isCapturedPromptContexts(captured)) throw new TypeError("Expected factory-issued prompt context capture")
   const engine = createPromptEngine(captured)
   return {
+    sources: engine.sources,
     fingerprint: engine.fingerprint,
     resolvePrompt: engine.resolvePrompt,
     renderText: async (name, context, options) => engine.renderText(name, preparedPromptContext(captured, name, context, options), options),

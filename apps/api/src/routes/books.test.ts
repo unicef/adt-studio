@@ -389,6 +389,26 @@ describe("PUT /books/:label/config", () => {
     ).toBe(true)
   })
 
+  it("persists an explicit off and an explicit on for Storyboard reusable components", async () => {
+    createTestBook("components")
+    fs.writeFileSync(globalConfigPath, "structure_types: {}\nrole_types: {}\n")
+    const app = createBookRoutes(tmpDir, undefined, globalConfigPath)
+    const save = (config: Record<string, unknown>) => app.request("/books/components/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config, includeEffectiveConfig: true }) })
+    const stored = () => fs.readFileSync(path.join(tmpDir, "components", "config.yaml"), "utf8")
+    for (const value of [false, true]) {
+      const res = await save({ storyboard_components: value })
+      expect(res.status).toBe(200)
+      const receipt = await res.json()
+      expect(receipt.config).toEqual({ storyboard_components: value })
+      expect(receipt.activeConfig.merged.storyboard_components).toBe(value)
+      expect(stored()).toBe(`storyboard_components: ${value}\n`)
+      expect((await (await app.request("/books/components/config")).json()).config).toEqual({ storyboard_components: value })
+    }
+    const invalid = await save({ storyboard_components: "off" })
+    expect(invalid.status).toBe(400)
+    expect(stored()).toBe("storyboard_components: true\n")
+  })
+
   it("validates and normalizes book-level model overrides", async () => {
     createTestBook("model-overrides")
     const app = createBookRoutes(tmpDir)

@@ -16,6 +16,7 @@ import {
   pad3,
 } from "./web.js"
 import { htmlToXhtml } from "../html-semantics.js"
+import { projectStoryboardComponents } from "../storyboard-components.js"
 import { stripRuntimeBundle } from "./strip-runtime-bundle.js"
 import { PACKAGE_OWNERS_FILE } from "./bundle-ownership.js"
 import { inspectReaderXml } from "./reader-xml.js"
@@ -1308,7 +1309,7 @@ export function convertPageToXhtml(html: string): string {
   // Wrap words first on raw HTML (JSDOM is forgiving there); subsequent
   // htmlToXhtml normalises void-tag closing and entity references for the
   // EPUB consumer. Then mirror data-id → id for paragraph-level fragments.
-  const xhtmlBody = mirrorDataIdToId(htmlToXhtml(wrapWordSpans(html)))
+  const xhtmlBody = mirrorDataIdToId(htmlToXhtml(wrapWordSpans(projectStoryboardComponents(html))))
 
   // The htmlToXhtml parser strips the doctype and may mangle the html tag.
   // Rebuild a clean XHTML document with proper namespace.

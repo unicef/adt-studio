@@ -1,4 +1,5 @@
 import { serializeHtml } from "./html-serialize.js"
+import { isComponentTag } from "./storyboard-components.js"
 import type { LeafText } from "./web-rendering.js"
 import { DomUtils, parseDocument } from "htmlparser2"
 
@@ -22,6 +23,7 @@ interface SplitRow {
   leader: HtmlNode | null
 }
 
+const COMPONENT_LEADER_RE = /(?:^|\s)(?:border(?:-[trblxyse])?-(?:dotted|dashed)|flex-1|flex-auto|grow)(?:\s|$)/
 const PAGE_NUMBER_RE = /^\s*(?:[ivxlcdm]+|\d+)\s*$/i
 const DOT_RUN_RE = /^\s*\.(?:\s*\.)+\s*$/
 const ROW_CLASSES = ["flex", "items-baseline", "w-full", "min-w-0", "gap-0"]
@@ -148,6 +150,36 @@ function isLeader(element: HtmlNode): boolean {
   )
 }
 
+function componentHost(node: HtmlNode): HtmlNode | null {
+  for (let current = node; current; current = current.parent) {
+    if (current.type === "tag" && isComponentTag(current.name.toLowerCase())) return current
+  }
+  return null
+}
+
+function componentLeaders(host: HtmlNode, leafById: Map<string, string>): HtmlNode[] {
+  const inside = elements(host.children)
+  const entries = inside.filter((element) => {
+    const text = leafById.get(element.attribs?.["data-id"])
+    return text !== undefined && (PAGE_NUMBER_RE.test(text) || splitEntry(text) !== null)
+  })
+  if (entries.length !== 1) return []
+  return inside.filter((element) =>
+    element.attribs?.["aria-hidden"] === "true" &&
+    !element.attribs["data-id"] &&
+    element.attribs["data-toc-leader"] !== "true" &&
+    element.children.length === 0 &&
+    COMPONENT_LEADER_RE.test(element.attribs.class ?? ""),
+  )
+}
+
+function useOrdinaryRow(host: HtmlNode, leaders: HtmlNode[]): void {
+  host.name = "div"
+  delete host.attribs["data-adt-component"]
+  delete host.attribs["data-adt-variant"]
+  leaders.forEach(removeNode)
+}
+
 function createLeader(): HtmlNode {
   const leader = parseDocument("<span></span>").children[0]
   if (!leader) throw new Error("Failed to create TOC leader")
@@ -158,6 +190,8 @@ function findSplitRows(doc: HtmlNode, leafById: Map<string, string>): SplitRow[]
   const rows: SplitRow[] = []
   for (const row of elements(doc.children)) {
     if (row.attribs?.["data-id"] || /^h[1-6]$/i.test(row.name ?? "")) continue
+    const host = componentHost(row)
+    if (host && componentLeaders(host, leafById).length > 0) continue
     const children = directElements(row)
     const leaves = children.filter((child) => leafById.has(child.attribs?.["data-id"]))
     const pageNumber = leaves.at(-1)
@@ -259,6 +293,9 @@ export function repairTableOfContentsLayout(html: string, leafTexts: LeafText[])
     if (!row) continue
     const rowLike = /\b(?:flex|grid|items-baseline)\b/.test(row.attribs?.class ?? "")
     if (!parts.leader && !rowLike) continue
+    const host = componentHost(row)
+    const leaders = host ? componentLeaders(host, leafById) : []
+    if (host && leaders.length > 0) useOrdinaryRow(host, leaders)
     replaceMergedRow(row, parts)
     changed = true
   }

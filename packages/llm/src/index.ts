@@ -79,6 +79,7 @@ export {
   type PromptEngine,
   type PromptRenderOptions,
   type PromptResolution,
+  type PromptSource,
 } from "./prompt.js"
 
 export {

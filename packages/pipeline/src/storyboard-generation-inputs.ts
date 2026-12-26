@@ -15,6 +15,8 @@ import { inputSignature } from "./output-freshness.js"
 import { readTypography } from "./typography.js"
 import { resolveBookLanguage, resolvePageDirection } from "./language-context.js"
 import { resolveVisualReviewPrompt } from "./render-llm.js"
+import { storyboardDesignAccessFor } from "./storyboard-prompts.js"
+import type { StoryboardDesignAccessMap, StoryboardDesignSnapshot } from "./web-rendering.js"
 import type { TemplateEngine } from "./render-template.js"
 import type { StoryboardCapturedInputs } from "./storyboard-captured-inputs.js"
 import type { ScreenshotReviewResources } from "./screenshot-resources.js"
@@ -164,7 +166,8 @@ export function captureReflowableStoryboardInputs(options: {
   imageWitness?: ReturnType<typeof createStoryboardImageWitness>
   requireReferencedImages?: boolean
   language?: string
-  shared?: Pick<RenderPageInput, "styleguide" | "bookFonts" | "typography" | "pageDirection">
+  shared?: Pick<RenderPageInput, "styleguide" | "bookFonts" | "typography" | "pageDirection" | "design">
+  design?: StoryboardDesignSnapshot
 }) {
   const { storage, label, pageId, dependencies } = options
   const { captured } = dependencies
@@ -219,7 +222,8 @@ export function captureReflowableStoryboardInputs(options: {
     sourcePageImages: collectSourcePageImages(activeLlmSections, id => imageWitness.page(id)),
     ...(options.shared ?? { styleguide: captured.styleguide.content,
       bookFonts: buildBookFontsPromptContext(storage), typography: readTypography(storage),
-      pageDirection: resolvePageDirection(language, config.output_languages) }) }
+      pageDirection: resolvePageDirection(language, config.output_languages),
+      ...(options.design && { design: options.design }) }) }
   return { input, language, imageWitness: imageWitness.snapshot() }
 }
 
@@ -237,6 +241,8 @@ export function captureReflowableStoryboardGeneration(options: {
   requireReferencedImages?: boolean
   freshReviewPrompts?: ReadonlyMap<string, string>
   instructedSectionIds?: readonly string[]
+  design?: StoryboardDesignSnapshot
+  pendingDesignAccess?: StoryboardDesignAccessMap
 }) {
   const { dependencies } = options
   const config = dependencies.captured.config
@@ -257,6 +263,7 @@ export function captureReflowableStoryboardGeneration(options: {
       return resource.digest
     }
     if (render.renderType === "template") return { template: bind(dependencies.templateDigest(render.templateName)) }
+    if (storyboardDesignAccessFor(options.pendingDesignAccess, render)) uncertified.add(sectionId)
     const resources: StoryboardRenderResources = {
       prompt: bind(dependencies.promptDigest(render.promptName, render.modelId)),
       model: model(render.modelId, webRenderingLLMSchema, render.temperature, 32768, render.timeoutMs, render.reasoningEffort),

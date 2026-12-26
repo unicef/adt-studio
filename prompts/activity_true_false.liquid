@@ -124,7 +124,7 @@ Example true/false activity:
 - Add accessibility announcements at the end
 - Use consistent spacing with `ml-8` for radio button indentation
 - Include proper focus and hover states for accessibility
-{% endchat %}
+{% if design_guide.size > 0 %}{% include "_storyboard_design" %}{% endif %}{% endchat %}
 
 {% chat role: "user" %}
 This is the base64 image of the entire page from the textbook for context only.

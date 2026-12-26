@@ -17,6 +17,7 @@ import { planStoryboardWork, projectStoryboardWork } from "./storyboard-preserva
 import { captureFixedStoryboardGeneration, captureReflowableStoryboardGeneration, captureReflowableStoryboardInputs, createStoryboardGenerationDependencies,
   type StoryboardGenerationDependencies } from "./storyboard-generation-inputs.js"
 import type { PreparedReviewResources, ReviewDescriptor } from "./storyboard-review-seam.js"
+import { observeStoryboardBookDesign, type StoryboardBookDesign } from "./storyboard-book-design.js"
 
 /** The run was used without, or against, its one admission. This is never a
  * statement about a page: it is not caught as "freshness unknown". */
@@ -52,6 +53,7 @@ interface StoryboardGenerationRunOptions {
   consent?: StoryboardConsent
   imageWitnesses?: ReturnType<typeof createStoryboardImageWitnesses>
   requireReferencedImages?: boolean
+  bookDesign?: StoryboardBookDesign
   assertPageAdmission?: (pageId: string) => void
   /** Internal common-session handoff. The common operation owns these sources
    * and their terminal release; this policy only projects recipes from them. */
@@ -105,7 +107,8 @@ function createStoryboardGenerationRunInternal(options: StoryboardGenerationRunO
         registry: options.registry, freshReviewPrompts, instructedSectionIds,
         heldInputs: options.operationInputs?.readHeldInputs(pageId),
         preparedInput: preparedStoryboardPageInput(admission, pageId), imageWitness: options.imageWitnesses?.forPage(pageId),
-        requireReferencedImages: options.requireReferencedImages }) }
+        requireReferencedImages: options.requireReferencedImages, design: options.bookDesign?.snapshot,
+        pendingDesignAccess: options.bookDesign?.pendingAccess }) }
   }
   const initialize = (pageId: string) => {
     options.signal?.throwIfAborted()
@@ -373,13 +376,16 @@ export function readStoryboardGenerationPlan(options: {
   credentials?: ResolvedCredentials; registry?: ProviderRegistry; signal?: AbortSignal
   credentialsForPage?: (pageId: string) => ResolvedCredentials | undefined
   cacheDir?: string; consent?: StoryboardConsent
+  bookDesign?: StoryboardBookDesign
 }) {
   const { observation } = options
   const { snapshot } = observation
+  const bookDesign = options.bookDesign ?? observeStoryboardBookDesign({ storage: options.storage, label: options.label,
+    booksDir: options.booksDir, captured: observation.captured })
   const generation = createStoryboardGenerationRunInternal({ storage: options.storage, label: options.label, booksDir: options.booksDir,
     configPath: options.configPath, reviewEvidence: options.review, credentials: options.credentials,
     credentialsForPage: options.credentialsForPage, registry: options.registry,
-    signal: options.signal, cacheDir: options.cacheDir, consent: options.consent }, false)
+    signal: options.signal, cacheDir: options.cacheDir, consent: options.consent, bookDesign }, false)
   generation.bind(observation)
   try {
     const eligibleAi = (page: StoryboardPageProtection) => {

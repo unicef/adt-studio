@@ -69,3 +69,27 @@ it("binds actual layout strategies and sectioning mode while ignoring output-for
   expect(storyboardConfigInputs({ ...config, page_sectioning: { mode: "page" } }).sectioningMode).toBe("page")
   expect(storyboardConfigInputs(config).sectioningMode).toBe("dynamic")
 })
+
+it("AC-1: binds the effective Storyboard components setting, so a missing value equals the default-on value", () => {
+  const config = AppConfig.parse({ structure_types: {}, role_types: {} })
+  expect(config.storyboard_components).toBeUndefined()
+  const missing = storyboardConfigInputs(config)
+  const on = storyboardConfigInputs({ ...config, storyboard_components: true })
+  const off = storyboardConfigInputs({ ...config, storyboard_components: false })
+  expect(missing.storyboard_components).toBe(true)
+  expect(JSON.stringify(on)).toBe(JSON.stringify(missing))
+  expect(off.storyboard_components).toBe(false)
+  expect(JSON.stringify(off)).not.toBe(JSON.stringify(missing))
+  expect(JSON.stringify(storyboardConfigInputs({ ...config, storyboard_components: undefined }))).toBe(JSON.stringify(missing))
+  expect("storyboard_components" in sectioningConfigInputs(config)).toBe(false)
+})
+
+it("AC-6: binds the Storyboard design settings, and leaves Style Guide generation settings out", () => {
+  const config = AppConfig.parse({ structure_types: {}, role_types: {} })
+  const design = AppConfig.parse({ ...config, storyboard_design: { model: "openai:gpt-test", max_retries: 1 } })
+  expect(storyboardConfigInputs(design)).not.toEqual(storyboardConfigInputs(config))
+  expect(storyboardConfigInputs(design)).toMatchObject({ storyboard_design: { model: "openai:gpt-test", max_retries: 1 } })
+  expect(sectioningConfigInputs(design)).toEqual(sectioningConfigInputs(config))
+  const styleguide = AppConfig.parse({ ...config, styleguide_generation: { model: "openai:gpt-test" } })
+  expect(storyboardConfigInputs(styleguide)).toEqual(storyboardConfigInputs(config))
+})

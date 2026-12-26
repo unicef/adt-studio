@@ -1,0 +1,20 @@
+
+## BOOK DESIGN REFERENCE
+Use this guide to check consistency within the repair rules above. Saved content, accessibility, typography, user instructions and the user's style guide take precedence.
+{% if styleguide.size > 0 %}User style guide:
+{{ styleguide }}
+{% endif %}
+Book guide:
+{{ design_guide }}
+{% if design_tokens.size > 0 %}Design tokens (when a repair needs a color, border, corner or spacing, reuse these classes, unless the original page shows a visibly different one; never recolor or remove something that matches the original just to use a token):
+{% for t in design_tokens %}- {{ t.name }}: `{{ t.classes }}`
+{% endfor %}{% endif %}{% if design_components.size > 0 %}
+Reusable components are already expanded in the current HTML: each is an `<adt-c-*>` element carrying `data-adt-component` (and `data-adt-variant` when it has a variant) around its wrapper elements and the section content. A revision that breaks any of these rules is rejected:
+- Keep every expanded component exactly: the same tag, the same `data-adt-component` and `data-adt-variant` values, and inside it the same wrapper elements in the same order with the same attributes (`data-part`, `role`, `aria-hidden`) and the same classes. Do not add, remove, reorder or restyle those wrappers, and do not switch variants.
+- Inside a component, change only the section content placed in it (the elements that carry or contain `data-id`s), keeping the content order.
+- On the `<adt-c-*>` element itself, keep its existing classes; you may add Tailwind layout classes (no font sizes, only `max-lg:` and `max-sm:` responsive prefixes, no URLs, and never `hidden`, `invisible`, `collapse`, `sr-only`, `not-sr-only`, `opacity-0`, `fixed` or `sticky`, with or without a prefix). It takes no attribute other than `class`, `data-adt-component` and `data-adt-variant`.
+- Never write a new `<adt-c-*>` element or a component invocation with `slot` attributes. To stop using a component, replace the whole element with ordinary HTML, which is always valid.
+{% for c in design_components %}- `<{{ c.tag }}>`: {{ c.description }}
+  Slots in order: {% for s in c.slots %}{{ s.name }}{% unless forloop.last %}, {% endunless %}{% endfor %}
+{% for v in c.variants %}  Variant `{{ v.name }}`: {{ v.description }}
+{% endfor %}{% endfor %}{% endif %}

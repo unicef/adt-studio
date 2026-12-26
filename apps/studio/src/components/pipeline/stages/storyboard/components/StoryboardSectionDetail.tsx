@@ -3,6 +3,7 @@ import type { StoryboardConsent } from "@adt/types"
 import { useStoryboardProtection } from "@/hooks/use-storyboard-protection"
 import { useStoryboardPreviewReady } from "../../../components/storyboard-thumbnails"
 import { rebaseDraft } from "@/lib/rebase-draft"
+import { removeEmptyComponentHosts } from "./iframe-html"
 import { applyStoryboardSave, useStoryboardSaveReceipt } from "./use-storyboard-save-receipt"
 import type { StoryboardSaveResult } from "@adt/types"
 import { sectioningSaveFromRendering } from "../lib/back-propagate-text"
@@ -1473,6 +1474,7 @@ export function StoryboardSectionDetail({
           removed = true
         }
       }
+      if (removed) removeEmptyComponentHosts(doc)
 
       if (!removed) return null
 
@@ -3531,6 +3533,7 @@ export function StoryboardSectionDetail({
         groupTypes={groupTypes}
         activityAnswers={renderedSection?.activityAnswers}
         activityHtml={renderedSection?.html}
+        design={renderedSection?.storyboardDesign && { usage: renderedSection.storyboardDesign, html: renderedSection.html }}
         onChangeSectionType={changeSectionType}
         onToggleSectionPruned={toggleSectionPruned}
         onSectionChange={handleSectionChange}

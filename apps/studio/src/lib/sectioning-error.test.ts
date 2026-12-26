@@ -135,3 +135,10 @@ it("refuses conflicts and never treats arbitrary JSON as a code-qualified diagno
   expect(wrong).not.toContain(detailMarker)
   expect(wrong).not.toContain("GLOBAL prompt")
 })
+
+it("AC-12: tells a skipped design apart from skipped components, and neither reads as a failure", () => {
+  const design = sectioningErrorMessage("STORYBOARD_DESIGN_SKIPPED: design")
+  const components = sectioningErrorMessage("STORYBOARD_DESIGN_SKIPPED: components")
+  expect(design).toBe("Few sections can use a shared design, so this run uses standard page generation.")
+  expect(components).toBe("Few sections can use reusable components, so this run uses only the shared book styles.")
+})

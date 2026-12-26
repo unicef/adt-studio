@@ -9,6 +9,7 @@ export const SETTINGS_TAB_MESSAGE: Record<string, MessageDescriptor> = {
   history: msg`History recovery`,
   "global-prompts": msg`Global Prompts`,
   fonts: msg`Fonts`,
+  "book-design": msg`Book Design`,
   "image-processing": msg`Image Processing`,
   "section-types": msg`Section Types`,
   "container-types": msg`Container Types`,
@@ -69,6 +70,7 @@ export function getSettingsTabs(
     storyboard: [
       { key: "general", label: i18n._(SETTINGS_TAB_MESSAGE.general) },
       { key: "fonts", label: i18n._(SETTINGS_TAB_MESSAGE.fonts) },
+      { key: "book-design", label: i18n._(SETTINGS_TAB_MESSAGE["book-design"]) },
       { key: "rendering-prompt", label: i18n._(SETTINGS_TAB_MESSAGE["rendering-prompt"]) },
       { key: "rendering-template", label: i18n._(SETTINGS_TAB_MESSAGE["rendering-template"]) },
       { key: "activity-prompts", label: i18n._(SETTINGS_TAB_MESSAGE["activity-prompts"]) },

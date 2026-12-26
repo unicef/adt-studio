@@ -14,6 +14,7 @@ import {
   CLOUDFLARE_TOKEN_HEADER,
   PUBLISH_AUTHOR_NAME_HEADER,
   SetupChatAnswer,
+  StoryboardDesignResponse,
   type SetupChatInput,
 } from "@adt/types"
 import type { z } from "zod"
@@ -28,6 +29,7 @@ import type {
   BookSummary,
   BookOutlineAuditResponse,
   BookTypography,
+  SectionDesignUsage,
   ActivityOutline,
   EditableActivity,
   FontAssignmentOutput,
@@ -596,6 +598,7 @@ export interface PageSummaryItem {
   renderingVersion: number | null
   sectioningVersion: number | null
   sections: PageSummarySection[]
+  storyboardDesignFingerprints: string[]
   /** `text-layer-missing` when the page's embedded text layer was empty but the
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
@@ -610,6 +613,7 @@ export interface SectionRendering {
   html: string
   activityReasoning?: string
   activityAnswers?: Record<string, string | boolean | number>
+  storyboardDesign?: SectionDesignUsage
 }
 
 export interface ContentNode {
@@ -1396,6 +1400,9 @@ export const api = {
     request<{ data: BookTypography; version: number; isDefault: boolean; detected: BookTypography }>(
       `/books/${label}/typography`
     ),
+
+  getStoryboardDesign: async (label: string) =>
+    StoryboardDesignResponse.parse(await request<unknown>(`/books/${label}/storyboard-design`)),
 
   updateTypography: (label: string, data: BookTypography) =>
     request<{ version: number }>(`/books/${label}/typography`, {

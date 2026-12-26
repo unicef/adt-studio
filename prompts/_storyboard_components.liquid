@@ -1,0 +1,20 @@
+{% include "_storyboard_design" %}{% if design_components.size > 0 %}
+
+## REUSABLE COMPONENTS
+Use a component whenever this section contains its pattern, instead of rebuilding that markup. Content that matches no component uses ordinary HTML as usual. Components available for this section, most relevant first:
+{% for c in design_components %}
+### `<{{ c.tag }}>` — {{ c.description }}
+Slots, in reading order: {% for s in c.slots %}`{{ s.name }}`{% if s.required %} (required){% endif %} — {{ s.description }}{% unless forloop.last %}; {% endunless %}{% endfor %}
+{% if c.variants.size > 0 %}Variants (`variant` attribute): {% for v in c.variants %}`{{ v.name }}` — {{ v.description }}{% unless forloop.last %}; {% endunless %}{% endfor %}
+{% endif %}Example:
+```html
+{{ c.example }}
+```
+{% endfor %}
+Component rules:
+- Write the component element with only the optional `variant` attribute and optional layout classes in `class` (for example float or width; never `hidden`, `invisible`, `collapse`, `sr-only`, `not-sr-only`, `opacity-0`, `fixed` or `sticky`, with or without a prefix). Its implementation is inserted automatically: never write its inner structure yourself, and never write `data-adt-component` or `data-adt-variant`.
+- Every direct child of a component carries `slot="NAME"` naming one of its slots, and slots are filled in the order listed. Text never goes directly inside the component element.
+- Slotted children are ordinary content: keep their native tags (`h1`–`h6`, `p`, `ul`, `figure`, `img` …), exact text, `data-id`s and `adt-*` classes, following every RULE above.
+- Never place a component inside another component, at any depth. When content fits two of them, use one and write the rest as ordinary HTML.
+- Slots carry only content. Do not repeat decoration a component already draws, such as leaders, dividers, bullets or frames, and do not put a background behind slotted media unless the page image shows one.
+- Use only the components listed here.{% endif %}

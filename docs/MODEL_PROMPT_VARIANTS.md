@@ -403,7 +403,7 @@ The field exists on every `StepConfig` step (`metadata`, `book_summary`,
 `book_outline`, `page_sectioning`, `image_meaningfulness`, `image_segmentation`,
 `image_cropping`, `image_captioning`, `translation`, `quiz_generation`,
 `glossary`, `toc_generation`, `easy_read`, `font_assignment`,
-`styleguide_generation`, `visual_review`), on `core_tts` and on a render
+`styleguide_generation`, `storyboard_design`, `visual_review`), on `core_tts` and on a render
 strategy's `config` (HTML generation and activity answers). A task without its
 own value uses `default_reasoning_effort`; with neither, the model's own default
 applies (`low` on Sol, `medium` on Luna). Visual review reads `visual_review.reasoning_effort`,
@@ -596,13 +596,16 @@ introduce new required variables without a matching pipeline code change.
 | `quiz_generation` | `language`, `language_code`, `page_texts`, `page_texts[].pageId`, `page_texts[].text` |
 | `font_assignment` | `fonts`, `page_images`, `book_summary`, `book_title` |
 | `styleguide_generation` | `page_images`, `book_fonts` |
-| `web_generation_html` | `label`, `page_image_base64`, `source_pages`, `source_pages[].page_id`, `source_pages[].image_base64`, `section_id`, `section_type`, `nodes`, `leaf_texts`, `images`, `group_ids`, `styleguide`, `book_fonts`, `typography`, `viewports`, `user_instructions` |
+| `storyboard_design_foundation` | `patterns`, `patterns[].section_type`, `patterns[].roles`, `patterns[].structures`, `patterns[].count`, `patterns[].pages`, `total_pages`, `sampled_pages`, `sampled_pages[].page_id`, `sampled_pages[].page_number`, `sampled_pages[].image_base64`, `sampled_pages[].section_types`, `styleguide`, `typography`, `book_fonts`, `max_style_guide_chars`, `min_tokens`, `max_tokens`, `max_token_class_chars`, `max_token_description_chars` |
+| `storyboard_design_plan` | Same inventory and pages as `storyboard_design_foundation`, plus `design_guide`, `design_tokens`, `categories`, `max_components`, `max_per_category`, `max_pattern_refs`, `max_pattern_ref_chars`, `max_slots`, `max_description_chars`, `max_part_description_chars` |
+| `storyboard_design_components` | Same inventory and pages as `storyboard_design_foundation`, plus `design_guide`, `design_tokens`, `stage`, `category`, `has_exercise`, `anchors`, `other_components`, `components`, `max_variants`, `max_variant_parts`, `max_class_chars`, `max_template_chars`, `max_template_elements`, `max_template_depth`, `max_example_chars`, `max_part_description_chars` |
+| `web_generation_html` | `label`, `page_image_base64`, `source_pages`, `source_pages[].page_id`, `source_pages[].image_base64`, `section_id`, `section_type`, `nodes`, `leaf_texts`, `images`, `group_ids`, `styleguide`, `book_fonts`, `typography`, `viewports`, `user_instructions`; with a book design (through `_storyboard_components`): `design_guide`, `design_tokens`, `design_components` |
 | `web_generation_html_overlay` | `label`, `page_image_base64`, `section_id`, `section_type`, `nodes`, `leaf_texts`, `images`, `group_ids`, `styleguide`, `book_fonts`, `viewports`, `user_instructions` |
-| `visual_review` | `page_image_base64`, `section_type`, `current_html`, `nodes`, `leaf_texts`, `has_merged_content`, `viewports` |
-| `visual_review_flexible` | `page_image_base64`, `section_type`, `current_html`, `nodes`, `leaf_texts`, `has_merged_content`, `user_instructions`, `viewports` |
+| `visual_review` | `page_image_base64`, `section_type`, `current_html`, `nodes`, `leaf_texts`, `has_merged_content`, `viewports`; with a book design (through `_storyboard_review`): `styleguide`, `design_guide`, `design_tokens`, `design_components` |
+| `visual_review_flexible` | `page_image_base64`, `section_type`, `current_html`, `nodes`, `leaf_texts`, `has_merged_content`, `user_instructions`, `viewports`; with a book design (through `_storyboard_review`): `styleguide`, `design_guide`, `design_tokens`, `design_components` |
 | `html_edit` | `current_html`, `instruction`, `screenshots`, `previous_attempt_failure` |
 | `html_edit_verify` | `instruction`, `before_base64`, `after_base64` |
-| `activity_*` | Same as render prompts: `label`, `page_image_base64`, `section_id`, `section_type`, `nodes`, `leaf_texts`, `images`, `group_ids`, `styleguide`, `book_fonts`, `viewports`, `user_instructions` |
+| `activity_*` | Same as render prompts: `label`, `page_image_base64`, `section_id`, `section_type`, `nodes`, `leaf_texts`, `images`, `group_ids`, `styleguide`, `book_fonts`, `viewports`, `user_instructions`; with a book design (through `_storyboard_design`, not in `activity_*_answers`): `design_guide`, `design_tokens` |
 | `activity_*_answers` | Same as `activity_*`, plus `activity_html` |
 | `activity_open_ended_answer` | Same as `activity_*` |
 | `ai_image_generation` | `user_prompt`, `style`, `image_type` |
@@ -718,6 +721,9 @@ that step is not optimized for the model.
 | `toc_generation` | Generates or normalizes table-of-contents data. |
 | `quiz_generation` | Generates quizzes from book/page content. |
 | `styleguide_generation` | Derives a visual style guide for rendering pages. |
+| `storyboard_design_foundation` | Derives the book's concise style guide and design tokens before Storyboard renders pages. |
+| `storyboard_design_plan` | Plans the reusable components of the book, without markup. |
+| `storyboard_design_components` | Builds the planned components in batches. |
 | `font_assignment` | Assigns uploaded/detected fonts to semantic roles such as heading, body, caption, or decorative. |
 
 ### HTML Rendering And Review
@@ -785,6 +791,9 @@ quiz_generation
 book_summary
 toc_generation
 styleguide_generation
+storyboard_design_foundation
+storyboard_design_plan
+storyboard_design_components
 font_assignment
 web_generation_html
 web_generation_html_overlay
