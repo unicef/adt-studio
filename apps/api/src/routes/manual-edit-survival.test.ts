@@ -44,6 +44,14 @@ async function send(url: string, body: unknown, method = "PUT") {
     try { body = { baseVersion: db.getSelectedNodeVersion("web-rendering", page[1]) ?? 0, ...(body as object) } }
     finally { db.close() }
   }
+  const restore = /^versions\/web-rendering\/([^/]+)\/restore$/.exec(url)
+  if (restore && method === "POST") {
+    const storage = book()
+    try {
+      const state = readStoryboardProtection(storage, label, root, configPath, storyboardInputSources(prompts, configPath, root, label), undefined, [restore[1]])
+      body = { storyboardConsent: { action: "restore", inputReceipt: state.inputReceipt, pages: state.pages, sectionIds: [] }, ...(body as object) }
+    } finally { storage.close() }
+  }
   return app.request(`/books/${label}/${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
 }
 async function json(url: string) { const response = await app.request(`/books/${label}/${url}`); expect(response.status, await response.clone().text()).toBe(200); return response.json() }

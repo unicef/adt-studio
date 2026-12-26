@@ -220,6 +220,10 @@ describe("Page routes", () => {
       const node = restore?.[1] ?? (page?.[2] === "rendering" ? "web-rendering" : "page-sectioning"), id = restore?.[2] ?? page![1]
       body.baseVersion ??= storage?.getSelectedNodeVersion(node, id) ?? 0
       if ((page?.[2] === "storyboard" && body.rendering) || url.includes("/ai-edit")) body.renderingBaseVersion ??= storage?.getSelectedNodeVersion("web-rendering", id) ?? 0
+      if (storage && restore?.[1] === "web-rendering" && body.storyboardConsent === undefined) {
+        const state = readStoryboardProtection(storage, requestLabel, tmpDir, globalConfigPath, storyboardInputSources(path.join(tmpDir, "prompts"), globalConfigPath, tmpDir, requestLabel), undefined, [id])
+        body.storyboardConsent = { action: "restore", inputReceipt: state.inputReceipt, pages: state.pages, sectionIds: [] }
+      }
       if (url.includes("merge-cross-page") && storage) {
         const pages = storage.getPages()
         const index = pages.findIndex((p) => p.pageId === id)

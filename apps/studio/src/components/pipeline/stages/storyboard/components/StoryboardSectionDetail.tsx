@@ -2761,7 +2761,7 @@ export function StoryboardSectionDetail({
         itemId={pageId}
         currentVersion={page.versions.rendering}
         saving={saving || restoring || hasActiveTask || storyboardRunning}
-        dirty={renderingDirty}
+        dirty={dirty || renderingDirty}
         bookLabel={bookLabel}
         onRestoringChange={onRestoringChange}
         onRestored={discardAll}

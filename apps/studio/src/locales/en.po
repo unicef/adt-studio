@@ -5052,6 +5052,9 @@ msgstr "Each stage runs in your library — fully transparent, easy to rerun."
 msgid "Earlier"
 msgstr "Earlier"
 
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+
 msgid "Earlier stages haven't run yet"
 msgstr "Earlier stages haven't run yet"
 
@@ -6171,6 +6174,9 @@ msgstr "Generate with AI"
 
 msgid "Generate word timestamps"
 msgstr "Generate word timestamps"
+
+msgid "generated"
+msgstr "generated"
 
 msgid "Generated before your latest edits"
 msgstr "Generated before your latest edits"
@@ -11750,6 +11756,9 @@ msgstr "Revert manual edits on page {pageNumber}?"
 msgid "Revert to {originalLanguageName}"
 msgstr "Revert to {originalLanguageName}"
 
+msgid "Revert to last generated version"
+msgstr "Revert to last generated version"
+
 msgid "Review"
 msgstr "Review"
 
@@ -15130,6 +15139,12 @@ msgstr "This restores the default fallback font across every page and clears per
 
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
+
+msgid "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
 
 msgid "This screen couldn’t load"
 msgstr "This screen couldn’t load"

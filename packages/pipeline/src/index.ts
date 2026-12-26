@@ -691,3 +691,6 @@ export { renderOrdinaryStoryboardPage } from "./storyboard-reuse.js"
 export { observeStoryboardProtection } from "./storyboard-admission.js"
 export { readStoryboardGenerationPlan } from "./storyboard-generation-run.js"
 export { storyboardReviewsScreenshots } from "./storyboard-render-dependencies.js"
+
+export { assertStoryboardRestorable, storyboardGeneratedRevert } from "./storyboard-restore.js"
+export { classifyStoryboardRendering } from "./storyboard-preservation.js"

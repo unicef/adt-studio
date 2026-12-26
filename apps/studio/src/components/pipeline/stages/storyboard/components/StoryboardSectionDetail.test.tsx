@@ -14,6 +14,7 @@ import { i18n } from "@lingui/core"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { applyStoryboardSave } from "./use-storyboard-save-receipt"
 import type { StoryboardSaveResult } from "@adt/types"
+import { StoryboardConsent, StoryboardRevertStatus, StoryboardVersionEntry } from "@adt/types"
 import type { EditableActivity } from "@adt/types"
 import type { PageDetail } from "@/api/client"
 import type { SectionEditPanel } from "./SectionEditPanel"
@@ -31,7 +32,12 @@ const state = vi.hoisted(() => ({
   presentation: vi.fn(),
   convert: vi.fn(),
   headerSlot: null as HTMLElement | null,
-  pickers: {} as Record<string, {onRestoringChange: (busy: boolean) => void; onRestored: () => void}>,
+  pickers: {} as Record<string, {onRestoringChange: (busy: boolean) => void; onRestored: () => void; onDiscard: () => void; dirty: boolean}>,
+  // Opt-in: render the actual web-rendering VersionPicker (new cases only).
+  realVersionPicker: false,
+  history: vi.fn(),
+  revertStatus: vi.fn(),
+  restore: vi.fn(),
   frame: {} as {editable: boolean; onTextChanged?: (dataId: string, text: string) => void; onSelectElement?: (dataId: string, rect: DOMRect, tagName?: string) => void},
   panel: null as unknown as ComponentProps<typeof SectionEditPanel>,
   style: null as unknown as ComponentProps<typeof StyleEditorPanel>,
@@ -57,6 +63,8 @@ vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
     t: (s: TemplateStringsArray, ...v: unknown[]) =>
       s.reduce((r, x, i) => r + x + (v[i] ?? ""), ""),
+    // Only the actual VersionPicker reads this (message descriptors from `msg`).
+    i18n: { locale: "en", _: (d: { id?: string; message?: string }) => d.message ?? d.id ?? "" },
   }),
 }))
 vi.mock("@lingui/core/macro", () => ({
@@ -64,7 +72,10 @@ vi.mock("@lingui/core/macro", () => ({
 }))
 vi.mock("@/api/client", () => ({
   BASE_URL: "/api",
-  api: { getPage: state.page, mergeSection: state.merge, mergeSectionCrossPage: state.mergeCross, reRenderPages: state.generateBatch, getStepStatus: state.protection, prepareStoryboardContext: async (...args: unknown[]) => (await state.protection(...args)).storyboardProtection, getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit, uploadNewImage: state.upload },
+  ApiError: class ApiError extends Error {
+    constructor(message: string, readonly status: number, readonly code: string | null = null) { super(message) }
+  },
+  api: { getVersionHistory: state.history, getStoryboardRevertStatus: state.revertStatus, restoreVersion: state.restore, getPage: state.page, mergeSection: state.merge, mergeSectionCrossPage: state.mergeCross, reRenderPages: state.generateBatch, getStepStatus: state.protection, prepareStoryboardContext: async (...args: unknown[]) => (await state.protection(...args)).storyboardProtection, getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit, uploadNewImage: state.upload },
 }))
 vi.mock("@tanstack/react-query", async importOriginal => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>()
@@ -140,6 +151,7 @@ vi.mock("./BookPreviewFrame", async () => {
             return doc.body.innerHTML
           },
           refreshCss() {},
+          resetContent() {},
           getComputedTypographyStyles() {
             return null
           },
@@ -150,7 +162,18 @@ vi.mock("./BookPreviewFrame", async () => {
     }),
   }
 })
-vi.mock("@/components/pipeline/components/VersionPicker", () => ({ VersionPicker: (props: {step: string; onRestoringChange: (busy: boolean) => void; onRestored: () => void}) => { state.pickers[props.step] = props; return null } }))
+vi.mock("@/components/pipeline/components/VersionPicker", async () => {
+  const actual = await vi.importActual<typeof import("@/components/pipeline/components/VersionPicker")>("@/components/pipeline/components/VersionPicker")
+  return { VersionPicker: (props: ComponentProps<typeof actual.VersionPicker>) => {
+    if (props.onRestoringChange && props.onRestored) {
+      state.pickers[props.step] = {
+        onRestoringChange: props.onRestoringChange, onRestored: props.onRestored,
+        onDiscard: props.onDiscard, dirty: props.dirty,
+      }
+    }
+    return state.realVersionPicker && props.step === "web-rendering" ? <actual.VersionPicker {...props} /> : null
+  } }
+})
 vi.mock("./AddImageDialog", () => ({
   AddImageDialog: ({
     onSelectExisting,
@@ -259,7 +282,7 @@ function fixture(): PageDetail {
   } as PageDetail
 }
 beforeEach(() => {
-  state.editableQuery = {}; state.activeConfig = {}; state.realSectionPanel = false; state.protection.mockReset(); state.merge.mockReset(); state.mergeCross.mockReset(); state.generateBatch.mockReset(); state.page.mockReset(); state.realActivityPanel = false; state.realQuery = false
+  state.editableQuery = {}; state.activeConfig = {}; state.realSectionPanel = false; state.protection.mockReset(); state.merge.mockReset(); state.mergeCross.mockReset(); state.generateBatch.mockReset(); state.page.mockReset(); state.realActivityPanel = false; state.realQuery = false; state.realVersionPicker = false
   state.activitySave.mockReset().mockResolvedValue({ version: 3 })
   HTMLElement.prototype.scrollTo = vi.fn()
   i18n.load("en", {})
@@ -1335,4 +1358,110 @@ it("does not report an obsolete cross-page preparation failure over a newer merg
     await act(async () => finishMerge({ sourcePageId: "pg001", targetPageId: "pg002", continuations }))
     await waitFor(() => expect(state.generateBatch).toHaveBeenCalledTimes(1))
   } finally { cleanup(); client.clear() }
+})
+
+// The actual header web-rendering VersionPicker mounted inside the actual
+// Detail. Canonical shared-schema rows: current rendering v3 (manual), earlier
+// v1 (ai); the protection page is the selected v3 of pg001 / pg001_sec001.
+const sbReceipt = (c: string) => c.repeat(64)
+const sbProtectedPage = () => ({ pageId: "pg001", pageNumber: 1, exists: true, classification: "manual" as const, renderingVersion: 3,
+  sourceVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001"], receipt: sbReceipt("a"), contentReceipt: sbReceipt("b") })
+const sbStatus = (flagged: boolean) => StoryboardRevertStatus.parse({ generatedVersion: 1, unavailable: null,
+  ...(flagged ? { protection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: sbReceipt("c"), configurationReceipt: sbReceipt("d"), pages: [sbProtectedPage()], workCount: 0 } } : {}) })
+const sbHistory = () => ({ versions: ([[3, "manual"], [1, "ai"]] as const).map(([version, storyboardClassification]) => StoryboardVersionEntry.parse({ version, data: fixture().rendering, storyboardClassification })) })
+function sbDeferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>(done => { resolve = done })
+  return { promise, resolve }
+}
+const sbFlaggedReads = () => state.revertStatus.mock.calls.filter(call => call[2] === true)
+const sbKeepText = () => state.panel.section.nodes.find(node => node.nodeId === "keep")?.text
+const sbEditSource = (text: string) => act(() => state.panel.onSectionChange({ ...state.panel.section, nodes: state.panel.section.nodes.map(node => node.nodeId === "keep" ? { ...node, text } : node) }))
+const sbFlush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+function sbMountActualPicker() {
+  state.realVersionPicker = true
+  state.headerSlot = document.body
+  vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} })
+  state.history.mockResolvedValue(sbHistory())
+  state.revertStatus.mockImplementation(async (_book: string, _page: string, flag?: boolean) => sbStatus(flag === true))
+  state.restore.mockResolvedValue({ node: "web-rendering", itemId: "pg001", version: 1 })
+  const page = fixture()
+  page.versions = { sectioning: 1, rendering: 3 }
+  render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /><LeaveProbe /></FloatingSaveProvider>)
+}
+async function sbOpenMenu() {
+  fireEvent.click(screen.getByRole("button", { name: /^v\s*3$/ }))
+  await screen.findByText("Version history")
+}
+const sbRevertAction = () => screen.findByRole("button", { name: "Revert to last generated version" })
+const sbRow = (version: number) => screen.getByRole("button", { name: new RegExp(`^v\\s*${version}(?!\\d)`) })
+
+it("VersionPicker source draft: a source-only draft blocks the actual header row and Revert restores and keeps its text", async () => {
+  try {
+    sbMountActualPicker()
+    sbEditSource("Unsaved source text")
+    // Row restore from the actual menu: refused before any snapshot or POST.
+    await sbOpenMenu()
+    fireEvent.click(sbRow(1))
+    await sbFlush()
+    expect(sbKeepText()).toBe("Unsaved source text")
+    expect(sbFlaggedReads()).toEqual([])
+    expect(state.restore).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenLastCalledWith("Save or discard your edits first")
+    // Revert from the actual menu: refused the same way, no confirmation.
+    await sbOpenMenu()
+    fireEvent.click(await sbRevertAction())
+    await sbFlush()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(sbFlaggedReads()).toEqual([])
+    expect(state.restore).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledTimes(2)
+    expect(sbKeepText()).toBe("Unsaved source text")
+    expect(leaveAction.canSave).toBe(true)
+    // The binding itself: the mounted header picker receives the source draft.
+    expect(state.pickers["web-rendering"].dirty).toBe(true)
+  } finally { vi.unstubAllGlobals() }
+})
+
+it.each(["clean A to B to A", "successor draft"])("VersionPicker source draft: a source draft made and discarded while the Revert snapshot is held abandons it (%s)", async kind => {
+  try {
+    sbMountActualPicker()
+    const held = sbDeferred<StoryboardRevertStatus>()
+    state.revertStatus.mockImplementation((_book: string, _page: string, flag?: boolean) => flag === true ? held.promise : Promise.resolve(sbStatus(false)))
+    await sbOpenMenu()
+    fireEvent.click(await sbRevertAction())
+    await waitFor(() => expect(sbFlaggedReads()).toEqual([["fixture", "pg001", true]]))
+    sbEditSource("Draft during snapshot")
+    expect(sbKeepText()).toBe("Draft during snapshot")
+    // The existing user Discard operation passed to the header picker.
+    act(() => state.pickers["web-rendering"].onDiscard())
+    expect(sbKeepText()).toBe("Keep me")
+    if (kind === "successor draft") sbEditSource("Successor source draft")
+    await act(async () => { held.resolve(sbStatus(true)) })
+    await sbFlush()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Revert manual edits" })).toBeNull()
+    expect(state.restore).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(sbKeepText()).toBe(kind === "successor draft" ? "Successor source draft" : "Keep me")
+  } finally { vi.unstubAllGlobals() }
+})
+
+it("VersionPicker source draft: an unchanged source still reverts through the actual menu and dialog with the exact page consent", async () => {
+  try {
+    sbMountActualPicker()
+    expect(state.pickers["web-rendering"].dirty).toBe(false)
+    await sbOpenMenu()
+    fireEvent.click(await sbRevertAction())
+    const dialog = await screen.findByRole("dialog")
+    expect(within(dialog).getByText("Revert manual edits on page 1?")).toBeTruthy()
+    expect(sbFlaggedReads()).toEqual([["fixture", "pg001", true]])
+    expect(state.restore).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole("button", { name: "Revert manual edits" }))
+    await waitFor(() => expect(state.restore).toHaveBeenCalledTimes(1))
+    const consent = StoryboardConsent.parse({ action: "restore", inputReceipt: sbReceipt("c"), pages: [sbProtectedPage()], sectionIds: [] })
+    expect(state.restore).toHaveBeenCalledWith("fixture", "web-rendering", "pg001", 1, 3, consent)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Restored to v1"))
+    expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["books", "fixture"] })
+  } finally { vi.unstubAllGlobals() }
 })
