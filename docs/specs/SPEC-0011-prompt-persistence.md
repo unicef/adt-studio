@@ -247,6 +247,14 @@ legacy migration and production activation remain outstanding. The governing
 specification merged in #887 at `9a39d989`; its final technical review approved
 `f6ac8f60`. This evidence note does not alter those decisions or certify runtime delivery.
 
+### B2 book prompt writer evidence
+
+A dormant book-only adapter serializes the B1 primitives for `<book>/prompts`
+through the existing book writer admission, unchanged. Its
+[evidence and residuals](../verification/spec-0011-b2-book-prompt-writer-2026-12-26.md)
+record the contract, local checks and what remains. It is not the whole of B2: the
+global root, migration, readers and activation are outstanding, and no AC is complete.
+
 Historical green CI and the API-target Docker build do not certify these current integrated/platform behaviors. Run focused tests and the current repository checks on each completed slice, and obtain non-author re-review of the fixed findings. Release verification remains separate.
 
 ### Accepted dynamic-include measurement and follow-up

@@ -6,7 +6,8 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": "./dist/index.js",
-    "./internal/book-writer": "./dist/book-writer-internal.js"
+    "./internal/book-writer": "./dist/book-writer-internal.js",
+    "./internal/book-prompt-writer": "./dist/book-prompt-writer.js"
   },
   "dependencies": {
     "@adt/llm": "workspace:*",
