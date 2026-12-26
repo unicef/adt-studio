@@ -51,8 +51,8 @@ schema-valid record with A as root, predecessor and owner. The real `reserveAdmi
 module runs in a child process with an approving predicate, so the test process can kill it.
 
 - **Deadlines.** The child reports that it loaded the module (15 s); only then is the operation
-  started and timed (10 s). Not ready, ended without a report and operation deadline exceeded are
-  three different failures. Nothing sleeps; a child still running is always killed and awaited.
+  started and timed (10 s); exit after reporting has a separate 5 s limit. Readiness, operation,
+  missing-report and exit failures are distinct. Nothing sleeps; running children are killed and awaited.
 - **Pass condition.** Only a report passes, never a timeout: this domain's error name, code and
   default message, the predicate asked once about A, `markIssued` not called, the directory
   byte-identical, and the child ended by itself with code 0 and no signal.
@@ -110,7 +110,7 @@ budget, and 774 ignoring whitespace. An exception is requested, not assumed. The
 +529/−170 raw and +408/−49 ignoring whitespace, and the protocol module +184/−128 and +98/−42,
 because the shared code and cases moved one indentation level into the per-domain factory and
 suite; 77 added test lines are the cycle cases and their harness. This record is 130 lines; the
-types and spec files add 47. Splitting the global cases out would leave the second domain unpinned.
+types and spec files account for 47 changed lines. Splitting the global cases out would leave the second domain unpinned.
 
 ## Not verified, and what this does not provide
 
