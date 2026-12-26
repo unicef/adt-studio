@@ -267,6 +267,18 @@ does not by itself permit a copy. Callers still enforce local leases/admissions 
 inspect every reservation owner, as the ownership table above requires. No AC is
 complete and no global gate, lock artifact or recovery flow exists yet.
 
+### B2 book admission protocol evidence
+
+A second behaviour-preserving B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366)
+moves the existing reservation chain and owner publication out of `book-writer.ts`
+into a module private to `@adt/storage`, bodies unchanged. Its
+[evidence and residuals](../verification/spec-0011-b2-admission-protocol-2026-12-26.md)
+record the checks and what was not run. The recovery decision is passed in as a
+callback and stays in `book-writer.ts` with every registry, lease and database rule;
+`BookBusyError` remains one constructor. It is fixed to the book lock: no factory,
+configuration or lock-name parameter exists, so this is not a generic lock framework.
+No AC is complete and no global gate, lock artifact or recovery flow exists yet.
+
 Historical green CI and the API-target Docker build do not certify these current integrated/platform behaviors. Run focused tests and the current repository checks on each completed slice, and obtain non-author re-review of the fixed findings. Release verification remains separate.
 
 ### Accepted dynamic-include measurement and follow-up
