@@ -9,25 +9,29 @@ import { useDockContext } from "@/features/dock/context/dock-context";
 import { cn } from "@/shared/lib/utils";
 import { useIsMobile } from "@/shared/hooks/use-is-mobile";
 import { useTranslation } from "@/features/language/hooks/useTranslation";
+import { dockShortcutVariantAtom } from "@/features/activity/state/shortcut-experiment";
+import { ActivityDockShortcut } from "@/features/activity/components/ActivityShortcut";
 
 function ReaderDockContents() {
   const features = useAtomValue(appConfigAtom).features;
   const { isSpread } = useDockContext();
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  const variant = useAtomValue(dockShortcutVariantAtom);
+  const pageNavigation = features.showNavigationControls ? (
+    <div className={cn("flex flex-1 justify-center", variant ? "min-w-fit" : "min-w-0")}>
+      <PageNav />
+    </div>
+  ) : <div className="flex-1" />;
 
   if (isMobile) {
     return (
       <>
         <BookMetadata ariaLabel={t("main-menu-label") || "Main Menu"} />
-        {features.showNavigationControls ? (
-          <div className="flex min-w-0 flex-1 justify-center">
-            <PageNav />
-          </div>
-        ) : (
-          <div className="flex-1" />
-        )}
+        {!variant && pageNavigation}
+        <ActivityDockShortcut />
         <DockMenu />
+        {variant && pageNavigation}
       </>
     );
   }
@@ -71,6 +75,9 @@ type DockContainerProps = {
 function DockContainer({ children }: DockContainerProps) {
   const { t } = useTranslation();
   const { isCompact, isTop, shouldHide, ref, isSpread } = useDockContext();
+  const variant = useAtomValue(dockShortcutVariantAtom);
+  const isMobile = useIsMobile();
+  const experiment = variant !== null && isMobile;
   return (
     <div
       ref={ref}
@@ -80,6 +87,7 @@ function DockContainer({ children }: DockContainerProps) {
         "bg-popover/95 text-popover-foreground backdrop-blur-md",
         "shadow-lg ring-1 ring-border",
         "transition-all duration-200 ease-out will-change-transform",
+        experiment && "flex-wrap gap-[4px] p-[8px] transition-[opacity,transform] [&_button:not([data-slot=button])]:size-[44px] [&_button:not([data-slot=button])_svg]:size-[24px]",
         isCompact ? "rounded-2xl max-w-3xl" : "rounded-none",
         shouldHide && "opacity-0 pointer-events-none",
         shouldHide && (isTop ? "-translate-y-[150%]" : "translate-y-[150%]"),
@@ -95,9 +103,11 @@ function DockContainer({ children }: DockContainerProps) {
         ),
       )}
       role="group"
+      data-reader-dock=""
       aria-label={t("dock-label") || "Reader controls"}
       aria-hidden={shouldHide || undefined}
     >
+      {isMobile && <ActivityDockShortcut bar />}
       {children}
     </div>
   );
