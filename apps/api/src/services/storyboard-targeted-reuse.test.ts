@@ -155,6 +155,141 @@ const raw = () => {
 const accepted = () => read(storage => Object.fromEntries(storage.getNodeItemIds("accepted-llm-cache")
   .map(key => [key, storage.getLatestNodeData("accepted-llm-cache", key)!.data])))
 
+// Restore uses the public guarded pointer-selection route, not a new receipt
+// writer. Keep all versions of evidence as well as output in these assertions.
+const savedHistory = () => read(storage => ({
+  output: storage.getAllNodeVersions("web-rendering", "p1"),
+  proof: Object.fromEntries(storage.getNodeItemIds("storyboard-generation-evidence")
+    .map(key => [key, storage.getAllNodeVersions("storyboard-generation-evidence", key)])),
+}))
+const restoreRendering = async (version: number, baseVersion = read(storage => storage.getCurrentNodeVersion("web-rendering", "p1"))) => {
+  const app = new Hono().onError(errorHandler).route("/", createPageRoutes(root, promptsDir, configPath))
+  return app.request("/books/book/versions/web-rendering/p1/restore", { method: "POST",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version, baseVersion }) })
+}
+
+it("restore selects the saved version's current receipt without copying output or refreshing proof", async () => {
+  await run()
+  const first = output()!, firstProof = evidence()
+  renderClass = "fresh-version"
+  await fresh()
+  expect(output()!.version).toBeGreaterThan(first.version)
+  const history = savedHistory(), cache = accepted()
+  calls = []; lifecycle.events = []
+  const restored = await restoreRendering(first.version)
+  expect(restored.status, await restored.clone().text()).toBe(200)
+  expect(output()).toEqual(first)
+  expect(evidence()).toEqual(firstProof)
+  expect(savedHistory()).toEqual(history)
+  expect(calls).toEqual([])
+  expect(lifecycle.events).toEqual([])
+  await run()
+  expect(calls).toEqual([])
+  expect(lifecycle.events.filter(event => event.kind === "snapshot")).toEqual([])
+  expect(output()).toEqual(first)
+  expect(savedHistory()).toEqual(history)
+  expect(accepted()).toEqual(cache)
+})
+
+it("a restored stale receipt cannot borrow a newer version's current recipe", async () => {
+  await run()
+  const first = output()!, firstProof = evidence()
+  read(storage => {
+    const source = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", "p1")!.data)
+    source.sections[0].nodes[0].text = "Changed source"
+    storage.putNodeData("page-sectioning", "p1", source)
+  })
+  await run()
+  const current = output()!, history = savedHistory()
+  expect(current.version).toBeGreaterThan(first.version)
+  expect(WebRenderingOutput.parse(current.data).sections[0].html).toContain("Changed source")
+  calls = []; lifecycle.events = []
+  expect((await restoreRendering(first.version)).status).toBe(200)
+  expect(savedHistory()).toEqual(history)
+  expect(evidence()).toEqual(firstProof)
+  expect(calls).toEqual([])
+  await run()
+  expect(output()!.version).toBeGreaterThan(first.version)
+  expect(WebRenderingOutput.parse(output()!.data).sections[0].html).toContain("Changed source")
+  expect(lifecycle.events.some(event => event.kind === "snapshot")).toBe(true)
+  expect(read(storage => storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify(["p1", first.version]))!.data)).toEqual(firstProof)
+})
+
+it.each(["missing", "invalidated"] as const)("selected %s evidence does not inherit another version's receipt", async kind => {
+  await run()
+  const first = output()!
+  renderClass = "later"
+  await fresh()
+  const latest = output()!, latestProof = evidence()
+  let target = first.version
+  if (kind === "missing") {
+    // A compatibility writer has real output but no generation receipt.
+    target = read(storage => storage.putNodeData("web-rendering", "p1", {
+      ...WebRenderingOutput.parse(first.data), sections: WebRenderingOutput.parse(first.data).sections.map(section => ({ ...section, html: section.html.replace("Text", "Unreceipted") })),
+    }))
+    expect((await restoreRendering(latest.version)).status).toBe(200)
+  } else {
+    read(storage => storage.putNodeData("storyboard-generation-evidence", JSON.stringify(["p1", first.version]), null))
+  }
+  const history = savedHistory()
+  calls = []; lifecycle.events = []
+  expect((await restoreRendering(target)).status).toBe(200)
+  expect(savedHistory()).toEqual(history)
+  expect(evidence()).toBe(kind === "missing" ? undefined : null)
+  expect(calls).toEqual([])
+  await run()
+  expect(lifecycle.events.some(event => event.kind === "snapshot")).toBe(true)
+  expect(StoryboardGenerationEvidence.parse(evidence()).operationId).not.toBe(StoryboardGenerationEvidence.parse(latestProof).operationId)
+  expect(read(storage => storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify(["p1", latest.version]))!.data)).toEqual(latestProof)
+})
+
+it("an identical instructed trial retains the generated version for guarded restore; failed restore changes nothing", async () => {
+  await run()
+  const generated = output()!, generatedProof = evidence()
+  // Nonblank typed instructions are a manual-origin trial even when the
+  // provider returns identical publishable HTML. An ordinary editor no-op is
+  // a different origin and is not used as a stand-in for this contract.
+  await fresh(undefined, "Keep these exact words")
+  expect(WebRenderingOutput.parse(output()!.data).sections).toEqual(WebRenderingOutput.parse(generated.data).sections)
+  expect(WebRenderingOutput.parse(output()!.data).source).toBe("manual")
+  expect(output()!.version).toBeGreaterThan(generated.version)
+  const history = savedHistory()
+  calls = []; lifecycle.events = []
+  expect((await restoreRendering(generated.version, generated.version)).status).toBe(409)
+  expect(savedHistory()).toEqual(history)
+  expect(WebRenderingOutput.parse(output()!.data).source).toBe("manual")
+  expect((await restoreRendering(generated.version)).status).toBe(200)
+  expect(output()).toEqual(generated)
+  expect(evidence()).toEqual(generatedProof)
+  expect(savedHistory()).toEqual(history)
+  await run()
+  expect(output()).toEqual(generated)
+  expect(calls).toEqual([])
+  expect(lifecycle.events.filter(event => event.kind === "snapshot")).toEqual([])
+})
+
+it("selected output invalidation requires work while an explicit restore can select its retained accepted version", async () => {
+  await run()
+  const generated = output()!, proof = evidence()
+  const invalidated = read(storage => storage.putNodeData("web-rendering", "p1", null))
+  expect(invalidated).toBeGreaterThan(generated.version)
+  expect(read(storage => storage.getSelectedNodeVersion("web-rendering", "p1"))).toBe(invalidated)
+  lifecycle.events = []; calls = []
+  await run()
+  expect(lifecycle.events.some(event => event.kind === "snapshot")).toBe(true)
+  expect(output()!.version).toBeGreaterThan(invalidated)
+  const history = savedHistory()
+  expect((await restoreRendering(generated.version)).status).toBe(200)
+  expect(output()).toEqual(generated)
+  expect(evidence()).toEqual(proof)
+  expect(savedHistory()).toEqual(history)
+  calls = []; lifecycle.events = []
+  await run()
+  expect(calls).toEqual([])
+  expect(lifecycle.events.filter(event => event.kind === "snapshot")).toEqual([])
+  expect(savedHistory()).toEqual(history)
+})
+
 it("fresh section ignores prior exact cache, retains sibling, and commits fresh evidence/cache with its output", async () => {
   await run()
   const before = WebRenderingOutput.parse(output()!.data), oldRaw = raw()
