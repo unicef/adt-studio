@@ -11631,6 +11631,9 @@ msgstr "Zgjidh"
 msgid "Resolve {0}'s comment"
 msgstr "Zgjidh komentin nga {0}"
 
+msgid "Resolve conflicting edits before deleting"
+msgstr "Zgjidh ndryshimet në konflikt para fshirjes"
+
 msgid "Resolve conflicting edits before saving"
 msgstr "Zgjidh ndryshimet në konflikt para ruajtjes"
 

@@ -3,7 +3,7 @@ import React, { createContext, useContext, useState, type ReactNode } from "reac
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import type { QuizzesResponse } from "@/api/client"
+import { ApiError, type QuizzesResponse } from "@/api/client"
 
 const actions = vi.hoisted(() => ({ stay: async () => {} }))
 const join = (strings: TemplateStringsArray | { message: string }, ...values: unknown[]): string =>
@@ -232,4 +232,129 @@ it("retains a draft typed after opening history when the selected restore fails"
   await waitFor(() => expect(toast.error).toHaveBeenCalled())
   expect(api.restoreVersion).toHaveBeenCalledWith("book", "quiz-generation", "book", 1, 2)
   expect(screen.getByDisplayValue("Keep my draft")).toBeTruthy()
+})
+
+// #1040 / SPEC-0002 D2, AC-18: a Delete must never bypass an unresolved Save
+// conflict, and a Delete's own 409 must not fold the deletion into the draft.
+describe("quiz deletion against a guarded draft", () => {
+  const two = {
+    ...output,
+    quizzes: [
+      { ...output.quizzes[0], quizId: "qz1000", quizIndex: 0, question: "First question" },
+      { ...output.quizzes[0], quizId: "qz1001", quizIndex: 1, question: "Second question" },
+    ],
+  }
+  const withQuestions = (first: string, second: string) => ({
+    ...two,
+    quizzes: [{ ...two.quizzes[0], question: first }, { ...two.quizzes[1], question: second }],
+  })
+  const conflict = (message = "Quizzes changed since you started editing") => new ApiError(message, 409, "VERSION_CONFLICT")
+  const lastPut = () => vi.mocked(api.updateQuizzes).mock.lastCall?.[1] as { baseVersion: number; quizzes: { quizId?: string; question: string }[] }
+
+  async function editFirst() {
+    response = { quizzes: two, version: 1, historyVersion: 1 }
+    renderView()
+    fireEvent.change(await screen.findByDisplayValue("First question"), { target: { value: "Draft first" } })
+  }
+
+  async function deleteSecondWithOverlappingConflict() {
+    await editFirst()
+    vi.mocked(api.updateQuizzes).mockImplementationOnce(async () => {
+      response = { quizzes: withQuestions("Server first", "Second question"), version: 2, historyVersion: 2 }
+      throw conflict()
+    })
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
+    fireEvent.click(await screen.findByRole("button", { name: "Delete quiz" }))
+    await screen.findByRole("button", { name: /Keep my changes/ })
+    expect(screen.queryByRole("button", { name: "Delete quiz" })).toBeNull()
+    expect(screen.getByDisplayValue("Draft first")).toBeTruthy()
+    expect(screen.getByDisplayValue("Second question")).toBeTruthy()
+    expect(api.updateQuizzes).toHaveBeenCalledTimes(1)
+  }
+
+  it("keeps the target quiz in the draft after a conflicting Delete, so Save never commits the deletion", async () => {
+    await deleteSecondWithOverlappingConflict()
+    fireEvent.click(screen.getByRole("button", { name: /Keep my changes/ }))
+    expect(api.updateQuizzes).toHaveBeenCalledTimes(1)
+    vi.mocked(api.updateQuizzes).mockResolvedValue({} as never)
+    await act(async () => { await actions.stay() })
+    expect(api.updateQuizzes).toHaveBeenCalledTimes(2)
+    expect(lastPut().baseVersion).toBe(2)
+    expect(lastPut().quizzes.map((q) => [q.quizId, q.question])).toEqual([["qz1000", "Draft first"], ["qz1001", "Second question"]])
+  })
+
+  it("deletes only after an explicit retry once the conflict is resolved with my changes", async () => {
+    await deleteSecondWithOverlappingConflict()
+    fireEvent.click(screen.getByRole("button", { name: /Keep my changes/ }))
+    vi.mocked(api.updateQuizzes).mockResolvedValue({} as never)
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
+    fireEvent.click(await screen.findByRole("button", { name: "Delete quiz" }))
+    await waitFor(() => expect(api.updateQuizzes).toHaveBeenCalledTimes(2))
+    expect(lastPut().baseVersion).toBe(2)
+    expect(lastPut().quizzes.map((q) => [q.quizId, q.question])).toEqual([["qz1000", "Draft first"]])
+  })
+
+  it("refuses Delete while a Save conflict is unresolved, even from an already open dialog, then deletes from the latest values", async () => {
+    await editFirst()
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
+    const confirm = await screen.findByRole("button", { name: "Delete quiz" }) as HTMLButtonElement
+    vi.mocked(api.updateQuizzes).mockImplementationOnce(async () => {
+      response = { quizzes: withQuestions("Server first", "Second question"), version: 2, historyVersion: 2 }
+      throw conflict()
+    })
+    await act(async () => { await expect(actions.stay()).rejects.toThrow() })
+    await waitFor(() => expect(confirm.disabled).toBe(true))
+    expect(screen.getByText("Resolve conflicting edits before deleting")).toBeTruthy()
+    fireEvent.click(confirm)
+    await act(async () => {})
+    expect(api.updateQuizzes).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(screen.getByDisplayValue("Draft first")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: /Load latest saved values/ }))
+    expect(screen.getByDisplayValue("Server first")).toBeTruthy()
+    vi.mocked(api.updateQuizzes).mockResolvedValue({} as never)
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
+    fireEvent.click(await screen.findByRole("button", { name: "Delete quiz" }))
+    await waitFor(() => expect(api.updateQuizzes).toHaveBeenCalledTimes(2))
+    expect(lastPut().baseVersion).toBe(2)
+    expect(lastPut().quizzes.map((q) => [q.quizId, q.question])).toEqual([["qz1000", "Server first"]])
+  })
+
+  it.each([
+    ["stale", conflict(), withQuestions("First question", "Server second"), 2, "Server second"],
+    ["busy", conflict("Quiz generation is currently running. Wait for it to finish before editing quizzes."), two, 1, "Second question"],
+  ] as const)("retains the draft after a %s Delete without a conflict and needs an explicit retry on the new base", async (_kind, failure, latest, version, second) => {
+    await editFirst()
+    vi.mocked(api.updateQuizzes).mockImplementationOnce(async () => {
+      response = { quizzes: latest, version, historyVersion: version }
+      throw failure
+    })
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
+    fireEvent.click(await screen.findByRole("button", { name: "Delete quiz" }))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Delete quiz" })).toBeNull())
+    expect(screen.getByDisplayValue("Draft first")).toBeTruthy()
+    expect(screen.getByDisplayValue(second)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /Keep my changes/ })).toBeNull()
+    expect(api.updateQuizzes).toHaveBeenCalledTimes(1)
+
+    vi.mocked(api.updateQuizzes).mockResolvedValue({} as never)
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
+    fireEvent.click(await screen.findByRole("button", { name: "Delete quiz" }))
+    await waitFor(() => expect(api.updateQuizzes).toHaveBeenCalledTimes(2))
+    expect(lastPut().baseVersion).toBe(version)
+    expect(lastPut().quizzes.map((q) => [q.quizId, q.question])).toEqual([["qz1000", "Draft first"]])
+  })
+
+  it("retains the draft and writes nothing more when the reload after a Delete conflict fails", async () => {
+    await editFirst()
+    vi.mocked(api.updateQuizzes).mockRejectedValueOnce(conflict())
+    vi.mocked(api.getQuizzes).mockRejectedValueOnce(new Error("Reload failed"))
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
+    fireEvent.click(await screen.findByRole("button", { name: "Delete quiz" }))
+    await screen.findByText("Reload failed")
+    expect(screen.getByDisplayValue("Draft first")).toBeTruthy()
+    expect(screen.getByDisplayValue("Second question")).toBeTruthy()
+    expect(api.updateQuizzes).toHaveBeenCalledTimes(1)
+  })
 })

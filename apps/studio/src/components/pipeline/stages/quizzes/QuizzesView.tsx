@@ -311,9 +311,14 @@ export function QuizzesView({
   // positional. Rebuilding these objects field-by-field would drop the ids and
   // let the server re-derive them from the post-delete positions, handing each
   // survivor the previous quiz's translations and generated audio.
+  //
+  // An unresolved conflict blocks Delete exactly as it blocks Save: the draft
+  // already carries "my side" over a newer base version, so a PUT now would
+  // overwrite the other writer without a choice (#1040). The dialog is
+  // portalled outside the disabled fieldset, so the guard lives here too.
   const deleteQuiz = useCallback(
     async (idx: number) => {
-      if (mutationRef.current || restoringRef.current) return;
+      if (mutationRef.current || restoringRef.current || draft.conflict) return;
       const base = pending ?? data?.quizzes;
       if (!base) return;
       mutationRef.current = true;
@@ -332,7 +337,11 @@ export function QuizzesView({
         await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "quizzes"] });
       } catch (error) {
         if (isCurrent()) setSaveError(error instanceof Error ? error.message : t`Save failed`);
-        if (isCurrent()) await draft.handleError(error, next);
+        // Rebase the pre-delete draft, never `next`: a failed Delete must not
+        // become part of the draft that a later Save would commit. Once rebased,
+        // the positional target may name a different quiz, so close the dialog
+        // and require an explicit retry.
+        if (isCurrent()) await draft.handleError(error, draft.getPending(), () => setConfirmDeleteIdx(null));
       } finally {
         if (isCurrent()) { mutationRef.current = false; setDeleting(false); }
       }
@@ -773,7 +782,9 @@ export function QuizzesView({
                   {t`This quiz will be removed from the book. You can still restore it from the version history.`}
                 </DialogDescription>
               </DialogHeader>
-              {saveError && <p role="alert" className="text-xs text-destructive">{saveError}</p>}
+              {draft.conflict ? (
+                <p role="alert" className="text-xs text-destructive">{t`Resolve conflicting edits before deleting`}</p>
+              ) : saveError && <p role="alert" className="text-xs text-destructive">{saveError}</p>}
               <DialogFooter>
                 <Button
                   variant="outline"
@@ -787,7 +798,7 @@ export function QuizzesView({
                   onClick={() =>
                     confirmDeleteIdx != null && deleteQuiz(confirmDeleteIdx)
                   }
-                  disabled={deleting}
+                  disabled={deleting || !!draft.conflict}
                 >
                   {deleting ? (
                     <>
