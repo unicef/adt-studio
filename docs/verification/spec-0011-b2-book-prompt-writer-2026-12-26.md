@@ -232,7 +232,7 @@ Limits of this fix:
 - A `Prompts` directory that differs from `prompts` only by case on a
   case-insensitive filesystem is refused with `PROMPT_PATH_UNSAFE`, by its stored
   name in the book directory's listing. This was not true at `97dde4f74`; see
-  [Human review fix](#human-review-fix-uncommitted-working-tree-on-97dde4f74).
+  [Human review fix](#human-review-fix-validation-on-source-based-on-97dde4f74).
   Observed on APFS only.
 - A lease release that fails after a refusal raised before the primitive ran
   surfaces as `BOOK_BUSY` with the refusal as its `cause`.
