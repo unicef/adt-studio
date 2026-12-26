@@ -279,6 +279,18 @@ callback and stays in `book-writer.ts` with every registry, lease and database r
 configuration or lock-name parameter exists, so this is not a generic lock framework.
 No AC is complete and no global gate, lock artifact or recovery flow exists yet.
 
+### B2 closed two-domain admission protocol evidence
+
+A third B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366) closes
+those mechanics over exactly two fixed domains, the book and global prompts, through a
+private factory called twice with literals; `book-writer.ts` is unchanged. Its
+[evidence and residuals](../verification/spec-0011-b2-closed-admission-protocol-2026-12-26.md)
+record the checks and limits. The global owner record carries a required format
+literal, so neither domain's strict schema accepts the other's owner or reservation,
+and the artifacts use separate names. This supplies mechanics only: no global gate,
+recovery authority, lease lifetime, root, cleanup, adapter or production caller
+exists, and no AC is complete.
+
 Historical green CI and the API-target Docker build do not certify these current integrated/platform behaviors. Run focused tests and the current repository checks on each completed slice, and obtain non-author re-review of the fixed findings. Release verification remains separate.
 
 ### Accepted dynamic-include measurement and follow-up
