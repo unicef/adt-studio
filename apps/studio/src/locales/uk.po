@@ -11639,6 +11639,9 @@ msgstr "Позначити вирішеним"
 msgid "Resolve {0}'s comment"
 msgstr "Вирішити коментар користувача {0}"
 
+msgid "Resolve conflicting edits before deleting"
+msgstr "Усуньте конфлікт змін, перш ніж видаляти"
+
 msgid "Resolve conflicting edits before saving"
 msgstr "Усуньте конфлікт змін, перш ніж зберігати"
 
