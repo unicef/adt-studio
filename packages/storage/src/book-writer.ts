@@ -3,16 +3,15 @@ import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { BookWriterOwner, BookWriterReservation } from "@adt/types"
+import { BookWriterOwner } from "@adt/types"
+import {
+  BookBusyError, changeLease, entryExists, lockName, publishOwner, readOwner, readReservation, reserveAdmission,
+} from "./book-admission-protocol.js"
 import { linuxProcessIdentity, processOwnerKnownLive, processOwnerProvenDead } from "./process-ownership.js"
 
-export class BookBusyError extends Error {
-  readonly code = "BOOK_BUSY"
-  constructor(message = "This book may still be in use. Finish any active work and close other book apps, then retry. If it stays unavailable, go to Library, select this book, and choose Recover a copy. If recovery is also refused, restart your computer and try again.") {
-    super(`BOOK_BUSY: ${message}`)
-    this.name = "BookBusyError"
-  }
-}
+// One constructor for the whole package: defined beside the protocol that
+// throws it and re-exported here, so every existing importer is unchanged.
+export { BookBusyError }
 
 type Lease = { token: string; references: number; writers: number; databases: Set<string>; release: () => void }
 type WriterScope = { lease: Lease; active: boolean }
@@ -32,34 +31,16 @@ function rememberAbandoned(dir: string, token: string): void {
   abandoned.set(dir, tokens)
 }
 
-/** Rare sharing violations can outlive one syscall, especially on Windows.
- * The healthy path never waits; a persistent failure remains a typed refusal. */
-function changeLease(operation: () => void): void {
-  for (let attempt = 0; ; attempt++) {
-    try { operation(); return } catch (error) {
-      if (!["EPERM", "EBUSY", "EACCES"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
-      if (attempt === 4) throw new BookBusyError("Book ownership files are temporarily unavailable. Retry after the filesystem operation finishes.")
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10 * 2 ** attempt)
-    }
-  }
-}
 // Resolving a path must not create a book: admission for a deleted or
 // mistyped label is refused upstream, and new books reserve their directory
 // explicitly through withNewBookWriter.
 const canonical = (dir: string) => fs.realpathSync(dir)
-const lockName = ".book-writer.json"
 
 export function ownsBookWriter(bookDir: string): boolean {
   let dir: string
   try { dir = canonical(bookDir) } catch { return false } // A missing book owns nothing.
   const scope = context.getStore()?.get(dir)
   return !!scope?.active && scope.lease.writers > 0
-}
-
-function readOwner(lock: string): BookWriterOwner {
-  const stat = fs.lstatSync(lock)
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1) throw new BookBusyError("Book ownership evidence is not a regular private file.")
-  return BookWriterOwner.parse(JSON.parse(fs.readFileSync(lock, "utf8")))
 }
 
 function recoverableOwner(dir: string, owner: BookWriterOwner): boolean {
@@ -103,26 +84,6 @@ export async function withBookRecoverySource<T>(bookDir: string, operation: () =
   copyingSources.add(dir)
   try { return await operation() }
   finally { copyingSources.delete(dir) }
-}
-
-function syncLeaseDirectory(dir: string): void {
-  if (process.platform === "win32") return
-  const fd = fs.openSync(dir, "r")
-  try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) }
-}
-
-function entryExists(file: string): boolean {
-  try { fs.lstatSync(file); return true }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error }
-}
-
-function readReservation(file: string): BookWriterReservation {
-  const stat = fs.lstatSync(file)
-  if (!stat.isDirectory() || stat.isSymbolicLink() || fs.readdirSync(file).join() !== "owner.json") throw new BookBusyError()
-  const record = path.join(file, "owner.json")
-  const recordStat = fs.lstatSync(record)
-  if (!recordStat.isFile() || recordStat.isSymbolicLink() || recordStat.nlink !== 1) throw new BookBusyError()
-  return BookWriterReservation.parse(JSON.parse(fs.readFileSync(record, "utf8")))
 }
 
 /** Recognize only complete, inert protocol artifacts, never arbitrary files
@@ -176,113 +137,6 @@ function cleanAbandonedArtifacts(dir: string): boolean {
     catch { complete = false /* Inert artifacts do not block a read. */ }
   }
   return complete
-}
-
-/** The canonical reservation is never empty or partly written. rename of a
- * prepared nonempty directory cannot replace another nonempty reservation. */
-function publishReservation(file: string, record: BookWriterReservation): void {
-  const prepared = `${file}.preparing-${record.owner.token}`
-  fs.mkdirSync(prepared, { mode: 0o700 })
-  try {
-    const fd = fs.openSync(path.join(prepared, "owner.json"), "wx", 0o600)
-    try { fs.writeFileSync(fd, JSON.stringify(record)); fs.fsyncSync(fd) }
-    finally { fs.closeSync(fd) }
-    syncLeaseDirectory(prepared)
-    if (entryExists(file)) throw new BookBusyError()
-    changeLease(() => fs.renameSync(prepared, file))
-    syncLeaseDirectory(path.dirname(file))
-  } finally { if (entryExists(prepared)) changeLease(() => fs.rmSync(prepared, { recursive: true })) }
-}
-
-/** A dead reservation is extended, never unlinked by competing reapers. Its
- * token names one exclusive successor. After claiming a successor, revalidate
- * the root: a delayed contender cannot act on a completed/replaced chain.
- * Only the live leaf can change ownership. Completion atomically retires the
- * root FIRST, so death during cleanup cannot strand anonymous evidence. */
-function reserveAdmission(dir: string, owner: BookWriterOwner, markIssued: () => void) {
-  const recovery = path.join(dir, `${lockName}.recovery`)
-  const lock = path.join(dir, lockName)
-  let root: BookWriterReservation
-  const chain: Array<{ file: string; record: BookWriterReservation }> = []
-  if (!entryExists(recovery)) {
-    const previous = entryExists(lock) ? readOwner(lock) : undefined
-    if (previous && !recoverableOwner(dir, previous)) throw new BookBusyError()
-    root = { format: "adt-book-admission-v1", rootToken: owner.token, owner, ...(previous ? { previous } : {}) }
-    markIssued()
-    publishReservation(recovery, root)
-    chain.push({ file: recovery, record: root })
-  } else {
-    root = readReservation(recovery)
-    if (root.rootToken !== root.owner.token || root.predecessorToken) throw new BookBusyError()
-    let file = recovery, record = root
-    const seen = new Set<string>()
-    for (;;) {
-      if (seen.has(record.owner.token) || !recoverableOwner(dir, record.owner)) throw new BookBusyError()
-      seen.add(record.owner.token)
-      chain.push({ file, record })
-      file = `${recovery}.${record.owner.token}`
-      const predecessorToken = record.owner.token
-      if (entryExists(file)) {
-        record = readReservation(file)
-        if (record.rootToken !== root.rootToken || record.predecessorToken !== predecessorToken || record.previous) throw new BookBusyError()
-      } else {
-        record = { format: "adt-book-admission-v1", rootToken: root.rootToken, predecessorToken, owner }
-        markIssued()
-        publishReservation(file, record)
-        chain.push({ file, record })
-        try {
-          if (readReservation(recovery).rootToken !== root.rootToken) throw new BookBusyError()
-        } catch (error) { changeLease(() => fs.rmSync(file, { recursive: true })); throw error }
-        break
-      }
-    }
-  }
-  return {
-    previous: root.previous,
-    ownerTokens: new Set(chain.map(item => item.record.owner.token)),
-    release(completed: boolean) {
-      if (readReservation(recovery).rootToken !== root.rootToken) throw new BookBusyError()
-      if (!completed && chain.length > 1) {
-        // Refusal must preserve the predecessor's recovery evidence. Retire
-        // only our unused successor; no database or owner changes occurred.
-        const own = chain.at(-1)!
-        const retired = `${own.file}.completed-${owner.token}`
-        changeLease(() => fs.renameSync(own.file, retired))
-        syncLeaseDirectory(dir)
-        changeLease(() => fs.rmSync(retired, { recursive: true }))
-        return
-      }
-      const retired = `${recovery}.completed-${owner.token}`
-      changeLease(() => fs.renameSync(recovery, retired))
-      syncLeaseDirectory(dir)
-      changeLease(() => fs.rmSync(retired, { recursive: true }))
-      for (const item of chain.slice(1)) changeLease(() => fs.rmSync(item.file, { recursive: true }))
-    },
-  }
-}
-
-/** Replace complete lease bytes, including capability registration. A killed
- * process leaves either the prior valid lease or the next valid lease. */
-function publishOwner(lock: string, owner: BookWriterOwner): void {
-  const prepared = `${lock}.preparing-${randomUUID()}`
-  const fd = fs.openSync(prepared, "wx", 0o600)
-  let open = true
-  try {
-    const bytes = Buffer.from(JSON.stringify(owner))
-    let offset = 0
-    while (offset < bytes.length) {
-      const written = fs.writeSync(fd, bytes, offset, bytes.length - offset, offset)
-      if (written <= 0) throw new BookBusyError("Database ownership evidence could not be saved.")
-      offset += written
-    }
-    fs.fsyncSync(fd)
-    fs.closeSync(fd); open = false
-    changeLease(() => fs.renameSync(prepared, lock))
-    syncLeaseDirectory(path.dirname(lock))
-  } finally {
-    if (open) fs.closeSync(fd)
-    if (entryExists(prepared)) changeLease(() => fs.unlinkSync(prepared))
-  }
 }
 
 function databaseMutexes(dir: string, databases: readonly string[] = []): string[] {
@@ -353,7 +207,7 @@ function acquireLease(dir: string, databaseFile: string | undefined, token: stri
   let changed = false
   let published = false
   try {
-    reservation = reserveAdmission(dir, owner, markIssued)
+    reservation = reserveAdmission(dir, owner, recorded => recoverableOwner(dir, recorded), markIssued)
     const previous = entryExists(lock) ? readOwner(lock) : undefined
     if (previous) {
       if (!recoverableOwner(dir, previous) || (previous.token !== reservation.previous?.token &&
