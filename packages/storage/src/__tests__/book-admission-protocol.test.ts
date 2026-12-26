@@ -130,6 +130,66 @@ describe("error identity", () => {
   })
 })
 
+// A reservation whose owner is its own successor never reaches a leaf. A walk
+// that stopped detecting this would spin inside one synchronous call, which no
+// timer in the same process can interrupt. So the real reserveAdmission of the
+// built module (run `pnpm build` first) runs in a child process that this
+// process can kill. Only a report from the child passes: running out of time
+// is a failure, never a refusal.
+const builtProtocol = pathToFileURL(path.resolve(import.meta.dirname, "../../dist/book-admission-protocol.js")).href
+const chainWalker = `
+  const built = await import(process.argv[1])
+  const { reserveAdmission } = [built, built.globalPromptAdmission].find(instance => instance.lockName === process.argv[2])
+  process.on("message", ({ dir, owner }) => {
+    const asked = []
+    let issued = 0, outcome
+    try {
+      reserveAdmission(dir, owner, candidate => { asked.push(candidate.token); return true }, () => { issued++ })
+      outcome = { admitted: true }
+    } catch (error) { outcome = { refused: { name: error.name, code: error.code, message: error.message } } }
+    process.send({ ...outcome, asked, issued })
+  })
+  process.send({ ready: true })
+`
+type ChainWalk = { admitted?: true; refused?: { name: string; code?: string; message: string }; asked: string[]; issued: number }
+
+/** Start-up and the operation have separate deadlines and separate errors,
+ * and the child has always ended, by itself or by SIGKILL, when this settles. */
+async function walkChainInChild(lock: string, bookDir: string, me: { token: string }): Promise<{ report: ChainWalk; ended: string }> {
+  const child = spawn(process.execPath, ["--input-type=module", "-e", chainWalker, builtProtocol, lock], { stdio: ["ignore", "ignore", "pipe", "ipc"] })
+  let stderr = ""
+  child.stderr!.on("data", chunk => { stderr += String(chunk) })
+  const ended = new Promise<string>(resolve => {
+    child.once("exit", (code, signal) => resolve(`code ${code}, signal ${signal}`))
+    child.once("error", error => resolve(`not started: ${error.message}`))
+  })
+  const within = async <T>(ms: number, failure: string, wanted: Promise<T>): Promise<T> => {
+    let timer: NodeJS.Timeout | undefined
+    try {
+      return await Promise.race([wanted, new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${failure} within ${ms} ms; the child was killed`)), ms)
+      })])
+    } finally { clearTimeout(timer) }
+  }
+  // The child stays connected until told otherwise, so ending before a
+  // message is always a failure of the child and never a lost report.
+  const message = (phase: string) => Promise.race([
+    new Promise<unknown>(resolve => child.once("message", resolve)),
+    ended.then(how => { throw new Error(`${phase}: the child ended without reporting (${how})\n${stderr}`) }),
+  ])
+  try {
+    expect(await within(15_000, "READINESS FAILURE: the child did not load the built module", message("READINESS FAILURE"))).toEqual({ ready: true })
+    const reported = message("OPERATION FAILURE")
+    child.send({ dir: bookDir, owner: me })
+    const report = await within(10_000, "OPERATION DEADLINE: reserveAdmission did not return", reported) as ChainWalk
+    child.disconnect()
+    return { report, ended: await within(5_000, "EXIT FAILURE: the child did not end after reporting", ended) }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
+    await ended
+  }
+}
+
 type Domain<Owner extends { token: string }, Format extends string> = {
   name: string
   lock: string
@@ -239,6 +299,23 @@ function protocolSuite<Owner extends { token: string }, Format extends string>(
       expect(markIssued).not.toHaveBeenCalled()
       expect(snapshot()).toEqual(before)
     })
+  })
+
+  describe(`${name}: chain cycle`, () => {
+    it("refuses a reservation that is its own successor instead of walking it forever", async () => {
+      const [self] = abandonedChain(0)
+      writeReservation(`${recoveryDir()}.${self.token}`, { format, rootToken: self.token, predecessorToken: self.token, owner: self })
+      const before = snapshot()
+      expect(Object.keys(before)).toHaveLength(4)
+      const { report, ended } = await walkChainInChild(lock, dir, owner())
+      const busy: Error & { code?: string } = new Busy(), other: Error & { code?: string } = new Other()
+      // The predicate approved the one owner it was asked about, so this
+      // refusal is the walk's own and no token was issued for it.
+      expect(report).toEqual({ refused: { name: busy.name, code: busy.code, message: busy.message }, asked: [self.token], issued: 0 })
+      expect(busy.code).not.toBe(other.code)
+      expect(ended).toBe("code 0, signal null")
+      expect(snapshot()).toEqual(before)
+    }, 45_000)
   })
 
   describe(`${name}: markIssued ordering`, () => {
