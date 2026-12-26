@@ -110,10 +110,10 @@ macOS Darwin 25.6.0, Node v22.23.2, pnpm 10.32.1. Base
    the two independent reviews read that commit. Its `dist/` adapter had been built
    about three minutes before the last source edit, which changed comments and
    indentation only (compared by a reviewer, not rebuilt at the time).
-2. **Review fixes**, `f737a7c591c762fe1b92cf9f976f33c0ad997a4f` plus the uncommitted
-   working tree holding them. `tsc --build` ran after the last source edit and
-   before every test run below, so the child processes drove the same adapter the
-   in-process tests did.
+2. **Review fixes**, committed as `f113e1488714cddc0643f04d6cc6ef52cd48be23`.
+   The checks below ran on the source-equivalent correction tree. A fresh affected
+   build was run at this exact commit before the default-parallelism control,
+   ensuring child processes imported current `dist/` output.
 
 | Command | Original unit (1) | Review fixes (2) |
 |---|---|---|
@@ -124,15 +124,20 @@ macOS Darwin 25.6.0, Node v22.23.2, pnpm 10.32.1. Base
 | Temporary strict config over the adapter and its test file | passed; config removed | passed; config removed |
 | `git diff --check` | passed | passed |
 
-**Default parallelism is not established.** On tree 1 the same three-package run
-without `--maxWorkers` failed 13 and then 21 tests in eight and nine other files, 19
-of the 21 as 5-second timeouts, on a loaded machine; none was in the new file, and
-those nine files passed when rerun with two workers. No run was made on the base
-without this change, and the new file spawns Node child processes, so it is a
-plausible contributor and whether the load sensitivity predates it is unverified.
-Tree 2 was not run at default parallelism. A base-versus-head control under the same
-default parallelism is still owed before this unit is finalized; no timeout or worker
-setting was changed to make anything pass.
+**Default parallelism is not green.** Initial unrestricted runs on tree 1 failed
+13 and then 21 tests in other files, mostly five-second timeouts. A sequential
+base/head control subsequently ran the identical command
+`pnpm exec vitest run packages/storage packages/llm packages/types` on the same host,
+with separate built worktrees and no concurrent test run initiated by this task:
+
+- Base `9bb3796e8`: 89 files, 12 failed / 1,488 passed / 16 skipped; 70.09 seconds.
+- Head `f113e1488`: 90 files, 15 failed / 1,515 passed / 16 skipped; 70.48 seconds.
+
+All reported failures were five-second timeouts in existing files; the new 30-test
+file passed. This demonstrates baseline instability but does not establish that
+B2's child-process load adds no regression. Host load was not controlled globally.
+The four-worker result above passes; no repository timeout or worker configuration
+was changed. Hosted/full-suite and platform acceptance remain unclaimed.
 
 `packages/storage/src/book-writer.ts` and `packages/llm/src/prompt-store.ts` are
 byte-identical to the base in both trees (`git diff --quiet` against `9bb3796e8`).
@@ -190,3 +195,14 @@ host, any real book, any provider or network call.
   the wording and the mapping for that case.
 - Network and cross-host roots are uncertified.
 - No API, Storyboard, client or activation. AC-6 and every other AC stay incomplete.
+
+### Additional outcome/platform limits
+
+D must not interpret `BOOK_BUSY` from an outer writer scope as proof that nested
+prompt mutations did not commit. The adapter's outcome statements cover its own
+single B1 invocation; trusted `prepare` code can have independent side effects.
+Device/inode identity checks depend on filesystem support: zero, unstable or reused
+inodes on Windows/FAT/network filesystems are not certified. The book directory's
+own inode is not pinned across trusted `prepare`; the lease and canonical path are
+rechecked. No protection against a caller deliberately moving the entire book is
+claimed.
