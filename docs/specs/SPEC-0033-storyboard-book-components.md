@@ -5,7 +5,7 @@ status: in-review # draft | in-review | approved | in-progress | implemented | v
 owner: "@zignaggo"
 approvers: []
 issues: ["#1466"]
-prs: []
+prs: ["#1468"]
 adr: ""
 created: 2026-12-12
 updated: 2026-12-26
@@ -18,7 +18,7 @@ updated: 2026-12-26
 
 | Branch | Base | Content | Status |
 |---|---|---|---|
-| `feature/storyboard-book-components` | `origin/develop` @ `9bb3796e8` | Implementation of the design in this spec; the spec itself is proposed in its own PR | Draft PR, opened after this one |
+| `feature/storyboard-book-components` | `origin/develop` @ `9bb3796e8` | Implementation of the design in this spec; the spec itself is proposed in its own PR | PR #1468 (draft) |
 
 ## Problem (with evidence)
 
