@@ -247,6 +247,18 @@ legacy migration and production activation remain outstanding. The governing
 specification merged in #887 at `9a39d989`; its final technical review approved
 `f6ac8f60`. This evidence note does not alter those decisions or certify runtime delivery.
 
+### B2 process-ownership seam evidence
+
+A behaviour-preserving B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366)
+moves the existing `book-writer.ts` proof predicates into a module private to
+`@adt/storage`, so a later global slice reuses them instead of a weaker copy. Its
+[evidence and residuals](../verification/spec-0011-b2-process-ownership-seam-2026-12-26.md)
+record the checks, the Linux cases not run locally and the remaining obligations.
+The predicates are evidence, never authority: "neither proven dead nor known live"
+does not by itself permit a copy. Callers still enforce local leases/admissions and
+inspect every reservation owner, as the ownership table above requires. No AC is
+complete and no global gate, lock artifact or recovery flow exists yet.
+
 Historical green CI and the API-target Docker build do not certify these current integrated/platform behaviors. Run focused tests and the current repository checks on each completed slice, and obtain non-author re-review of the fixed findings. Release verification remains separate.
 
 ### Accepted dynamic-include measurement and follow-up
