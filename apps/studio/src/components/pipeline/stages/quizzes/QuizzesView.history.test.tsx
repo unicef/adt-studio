@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { createContext, useContext, useState, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ApiError, type QuizzesResponse } from "@/api/client"
 
@@ -337,10 +337,17 @@ describe("quiz deletion against a guarded draft", () => {
     expect(screen.getByDisplayValue(second)).toBeTruthy()
     expect(screen.queryByRole("button", { name: /Keep my changes/ })).toBeNull()
     expect(api.updateQuizzes).toHaveBeenCalledTimes(1)
+    // The draft notice still reports the rejection truthfully.
+    expect(screen.getByText(failure.message)).toBeTruthy()
 
     vi.mocked(api.updateQuizzes).mockResolvedValue({} as never)
     fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
-    fireEvent.click(await screen.findByRole("button", { name: "Delete quiz" }))
+    const reopened = await screen.findByRole("dialog")
+    // Nothing has been submitted from the reopened dialog, so it must not
+    // replay the previous attempt's rejection.
+    expect(within(reopened).queryByRole("alert")).toBeNull()
+    expect(within(reopened).queryByText(failure.message)).toBeNull()
+    fireEvent.click(within(reopened).getByRole("button", { name: "Delete quiz" }))
     await waitFor(() => expect(api.updateQuizzes).toHaveBeenCalledTimes(2))
     expect(lastPut().baseVersion).toBe(version)
     expect(lastPut().quizzes.map((q) => [q.quizId, q.question])).toEqual([["qz1000", "Draft first"]])
@@ -356,5 +363,49 @@ describe("quiz deletion against a guarded draft", () => {
     expect(screen.getByDisplayValue("Draft first")).toBeTruthy()
     expect(screen.getByDisplayValue("Second question")).toBeTruthy()
     expect(api.updateQuizzes).toHaveBeenCalledTimes(1)
+    // Nothing was rebased, so the dialog stays open with this attempt's error
+    // beside an enabled retry, which still targets the original base.
+    const open = screen.getByRole("dialog")
+    expect(within(open).getByText("Quizzes changed since you started editing")).toBeTruthy()
+    vi.mocked(api.updateQuizzes).mockResolvedValue({} as never)
+    fireEvent.click(within(open).getByRole("button", { name: "Delete quiz" }))
+    await waitFor(() => expect(api.updateQuizzes).toHaveBeenCalledTimes(2))
+    expect(lastPut().baseVersion).toBe(1)
+    expect(lastPut().quizzes.map((q) => [q.quizId, q.question])).toEqual([["qz1000", "Draft first"]])
+  })
+
+  it("keeps a non-conflict Delete failure in the open dialog until the retry", async () => {
+    await editFirst()
+    vi.mocked(api.updateQuizzes).mockRejectedValueOnce(new Error("Network unavailable"))
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
+    fireEvent.click(await screen.findByRole("button", { name: "Delete quiz" }))
+    const open = screen.getByRole("dialog")
+    await waitFor(() => expect(within(open).getByText("Network unavailable")).toBeTruthy())
+    expect(screen.getByDisplayValue("Draft first")).toBeTruthy()
+    expect(screen.getByDisplayValue("Second question")).toBeTruthy()
+
+    vi.mocked(api.updateQuizzes).mockResolvedValue({} as never)
+    fireEvent.click(within(open).getByRole("button", { name: "Delete quiz" }))
+    await waitFor(() => expect(api.updateQuizzes).toHaveBeenCalledTimes(2))
+    expect(lastPut().baseVersion).toBe(1)
+    expect(lastPut().quizzes.map((q) => [q.quizId, q.question])).toEqual([["qz1000", "Draft first"]])
+  })
+
+  // Every other test here rebases before deleting, so the query's version and
+  // the guarded draft's agree. A background refetch must not move the base of
+  // a draft that started earlier.
+  it("deletes against the version the draft started from, not a newer background refetch", async () => {
+    await editFirst()
+    response = { quizzes: withQuestions("Server first", "Second question"), version: 2, historyVersion: 2 }
+    await act(async () => { await client.refetchQueries({ queryKey: ["books", "book", "quizzes"] }) })
+    expect(client.getQueryData<QuizzesResponse>(["books", "book", "quizzes"])?.version).toBe(2)
+    expect(screen.getByDisplayValue("Draft first")).toBeTruthy()
+
+    vi.mocked(api.updateQuizzes).mockResolvedValue({} as never)
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete this quiz" })[1])
+    fireEvent.click(await screen.findByRole("button", { name: "Delete quiz" }))
+    await waitFor(() => expect(api.updateQuizzes).toHaveBeenCalledTimes(1))
+    expect(lastPut().baseVersion).toBe(1)
+    expect(lastPut().quizzes.map((q) => [q.quizId, q.question])).toEqual([["qz1000", "Draft first"]])
   })
 })

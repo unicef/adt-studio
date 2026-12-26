@@ -338,12 +338,20 @@ export function QuizzesView({
         void queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "outputs"] });
         await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "quizzes"] });
       } catch (error) {
-        if (isCurrent()) setSaveError(error instanceof Error ? error.message : t`Save failed`);
+        const message = error instanceof Error ? error.message : t`Save failed`;
+        if (isCurrent()) setSaveError(message);
         // Rebase the pre-delete draft, never `next`: a failed Delete must not
         // become part of the draft that a later Save would commit. Once rebased,
         // the positional target may name a different quiz, so close the dialog
-        // and require an explicit retry.
-        if (isCurrent()) await draft.handleError(error, draft.getPending(), () => setConfirmDeleteIdx(null));
+        // and require an explicit retry. The rebase answers this attempt's error
+        // (the draft notice keeps reporting it), so drop it from the dialog: a
+        // reopened dialog must not show it before anything new is submitted.
+        // Only this attempt's message is cleared; a failed reload or a non-409
+        // failure never rebases, so its error stays beside the retry.
+        if (isCurrent()) await draft.handleError(error, draft.getPending(), () => {
+          setConfirmDeleteIdx(null);
+          setSaveError((current) => (current === message ? null : current));
+        });
       } finally {
         if (isCurrent()) { mutationRef.current = false; setDeleting(false); }
       }
