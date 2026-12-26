@@ -22,7 +22,7 @@ issues: ["#629"]
 prs: ["#887"]
 adr: "docs/DECISIONS.md#027-prompt-overrides-use-writable-roots-and-versioned-selections"
 created: 2026-09-22
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 
 ## Approved decision

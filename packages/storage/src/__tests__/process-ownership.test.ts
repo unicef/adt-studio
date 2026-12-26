@@ -172,8 +172,22 @@ describe.skipIf(!kernelIdentity)("Linux kernel incarnation evidence", () => {
   it("does not prove death when procfs is unreadable, even for recycled-looking ticks", async () => {
     const { owner } = await liveProcess()
     const recycled = { ...owner.linuxProcess!, startTicks: (BigInt(owner.linuxProcess!.startTicks) + 1n).toString() }
-    vi.spyOn(fs, "readFileSync").mockImplementation(() => { throw Object.assign(new Error("denied"), { code: "EACCES" }) })
+    // Deny only the target's procfs entries. Every other read is forwarded, so
+    // this process's boot and namespace identity stays readable and the
+    // refusal comes from the target's missing incarnation evidence alone.
+    const target = `/proc/${owner.pid}/`
+    const readFileSync = fs.readFileSync
+    const denied: string[] = []
+    vi.spyOn(fs, "readFileSync").mockImplementation(((file: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
+      if (typeof file === "string" && file.startsWith(target)) {
+        denied.push(file)
+        throw Object.assign(new Error("denied"), { code: "EACCES" })
+      }
+      return Reflect.apply(readFileSync, fs, [file, ...rest])
+    }) as typeof fs.readFileSync)
+    expect(linuxProcessIdentity(process.pid)).toEqual(kernelIdentity)
     expect(processOwnerProvenDead({ ...owner, linuxProcess: recycled })).toBe(false)
+    expect(denied).toContain(`${target}stat`)
   })
 })
 
@@ -226,7 +240,19 @@ describe("package boundary", () => {
       expect(barrel).not.toHaveProperty(name)
     }
     const manifest = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../../package.json"), "utf8"))
-    expect(Object.keys(manifest.exports)).toEqual([".", "./internal/book-writer"])
+    // Reject only what would expose this module: a subpath or target naming
+    // it, or a wildcard pattern that could resolve to it. Unrelated exports
+    // are not pinned here.
+    const exposed = (value: unknown): string[] => typeof value === "string" ? [value]
+      : value && typeof value === "object" ? Object.entries(value).flatMap(([key, inner]) => [key, ...exposed(inner)])
+      : []
+    const entries = exposed(manifest.exports)
+    expect(entries).toContain(".")
+    for (const entry of entries) {
+      expect(entry).not.toMatch(/process-ownership/i)
+      expect(entry).not.toContain("*")
+      expect(entry.endsWith("/"), entry).toBe(false) // legacy directory mapping
+    }
   })
 
   it("leaves book-writer.ts with no second liveness probe", () => {

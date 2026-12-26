@@ -3,7 +3,8 @@
 Local evidence for one bounded, behaviour-preserving B2 unit of
 [#1366](https://github.com/unicef/adt-studio/issues/1366). Base: `develop` at
 `9bb3796e8`, not stacked. PR #1470 is not a dependency; this unit touches no
-`package.json`, `@adt/types` or `@adt/llm` file. Nothing here is committed or pushed.
+`package.json`, `@adt/types` or `@adt/llm` file. The unit is committed as `7c3ffe394`;
+the review fixes listed under [Review fixes](#review-fixes-after-7c3ffe394) follow it.
 
 ## What changed
 
@@ -37,7 +38,10 @@ for books, and a later global slice must supply its own equivalent. Two tests pi
 
 ## Checks
 
-macOS Darwin 25.6.0, Node v22.23.2, working tree on `9bb3796e8`. `pnpm build` ran
+These initial checks ran on macOS Darwin 25.6.0, Node v22.23.2, against the pre-commit
+source in a working tree on `9bb3796e8`; that source was then committed as `7c3ffe394`.
+They were not repeated in full on the commit itself (see
+[Review fixes](#review-fixes-after-7c3ffe394) for what was rerun). `pnpm build` ran
 before the first test run and again, after the mutants were reverted, before the final
 run reported below. Vitest ran with `--maxWorkers=4` (mutant runs: `2`).
 
@@ -58,6 +62,57 @@ host cannot verify. Probe outcomes (`EPERM`, `ESRCH`, other) and the "never both
 matrix use a `process.kill` spy. Linux incarnation tests run only when procfs supplies
 this process's identity; they are skipped, not simulated, elsewhere.
 
+## Review fixes after `7c3ffe394`
+
+Two tests in `process-ownership.test.ts` changed; `process-ownership.ts` and
+`book-writer.ts` did not.
+
+- The Linux unreadable-procfs case denied every `fs.readFileSync` call, which also hid
+  this process's own boot identity, so its refusal did not depend on the target's
+  procfs entries. It now denies only reads under `/proc/<owner pid>/` and forwards all
+  others, asserts that this process's identity is still readable, and asserts that the
+  target's `stat` read was denied.
+- The package-boundary case pinned the complete `exports` key list. It now rejects only
+  what would expose this module: an export key or target naming `process-ownership`, a
+  wildcard pattern, or a directory mapping. Unrelated exports, such as the internal one
+  PR #1470 adds, no longer fail it.
+
+Rerun on macOS (same host and Node as above) with those fixes in the working tree:
+
+| Check | Result |
+|---|---|
+| new `process-ownership.test.ts` | 17 passed, 5 skipped (Linux-only) |
+| `pnpm typecheck` (`tsc --build`) | passed |
+| strict out-of-tree `tsc -p` over the new module and test | passed |
+| all 13 affected files, `--maxWorkers=4` | 167 passed, 21 skipped, 0 failed |
+
+The revised unreadable-procfs case is one of the 5 Linux-only skips: it has been
+typechecked but has not executed on any host. `pnpm build` and the mutants were not
+rerun after the fixes; production source is unchanged from `7c3ffe394`.
+
+## Focused Docker Linux probe
+
+A single-file probe, not a test-suite run. It imported the built
+`packages/storage/dist/process-ownership.js` in a Docker Linux container (Node v22.23.3,
+kernel `7.0.12-linuxkit`) and asserted against real processes. The script and its
+one-line log are local working files (`.local-docs/b2-next/linux-probe.mjs` and
+`linux-probe.log`), not part of the repository. Every assertion passed:
+
+| Probe assertion | Observed |
+|---|---|
+| running child, recorded with its kernel identity | not proven dead, known live |
+| same PID with `startTicks` advanced by one (PID reuse) | proven dead, not known live |
+| `bootId` mismatch, and separately `pidNamespace` mismatch, with the container identity removed from the record | neither proven dead nor known live |
+| the child after `SIGKILL` and exit | proven dead, not known live |
+| `startTicks` comparison inverted in a copy of the built module | killed: the PID-reuse record is no longer proven dead |
+
+The recorded identity included a Docker container ID.
+
+What the probe does not show: it did not run Vitest, `process-ownership.test.ts`, any
+`book-writer*` suite or any of the 21 Linux-only cases as written. It did not exercise
+unreadable procfs, a permission-denied probe, legacy records without incarnation
+evidence, a non-Docker Linux host, a sibling container or a container restart.
+
 ## Mutation checks
 
 Each mutant was applied alone to `process-ownership.ts`, run against the new file plus
@@ -68,14 +123,16 @@ Each mutant was applied alone to `process-ownership.ts`, run against the new fil
 | `EPERM` probe treated as proven dead | killed by 2 new tests; no pre-existing test fails off Linux |
 | host check removed from proven-dead | killed by 2 new tests; no pre-existing test fails off Linux |
 | host check removed from known-live | killed by 4 new tests and 1 pre-existing recovery-copy test |
-| `startTicks` comparison inverted | **not killed here: the line is unreachable off Linux.** Not run on Linux. |
+| `startTicks` comparison inverted | **not killed here: the line is unreachable off Linux.** Killed on Linux by the probe's PID-reuse assertion ([Focused Docker Linux probe](#focused-docker-linux-probe)); not run against the Vitest file on Linux. |
 
 ## Not verified
 
-- No Linux or Docker run. The 21 skipped cases, including PID-reuse, boot/namespace
-  mismatch, unreadable procfs and the Docker identity checks, did not execute, and the
-  `startTicks` mutant is unproven. A Linux CI run of these files is required before
+- No Linux run of the test suite. The only Linux evidence is the focused Docker probe
+  above. The 21 skipped Vitest cases did not execute on Linux, including the revised
+  unreadable-procfs case and the pre-existing Docker identity checks, and the other
+  three mutants were not run there. A Linux CI run of these files is required before
   this unit is treated as verified there.
+- No full `pnpm test` or `pnpm lint` run on any host.
 - No Windows run.
 - No macOS or Windows incarnation evidence is added; PID reuse there stays on the
   conservative unverifiable-live path.
