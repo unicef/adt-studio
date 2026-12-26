@@ -1,8 +1,24 @@
+import fs from "node:fs"
+import path from "node:path"
 import type { Storage } from "@adt/storage"
-import { ImageClassificationOutput, PageSectioningOutput, type StoryboardRenderRequest } from "@adt/types"
+import { ImageClassificationOutput, PageSectioningOutput, PROJECT_IDENTITY_FILE, ProjectIdentity, type StoryboardRenderRequest } from "@adt/types"
 import { assertReflowableSectioning } from "./render-sectioning.js"
 import { SectioningSafetyError } from "./sectioning-errors.js"
 import { collectReferencedImageIds, collectSourcePageImages, type RenderPageInput } from "./web-rendering.js"
+
+/** SPEC-0002: an intentional ADT import has no source PDF, so its pages never
+ * had a page image. That absence is represented as "" — the value an inactive
+ * LLM page already carries and the prompt image tag omits — only when the
+ * book's durable identity (bound into the Storyboard configuration receipt)
+ * is `imported-adt` AND the page-image row itself does not exist. A present row
+ * that fails to read, and any missing page image of another book, still fail. */
+export function isImportedPageImageAbsent(storage: Storage, pageId: string): boolean {
+  if (!storage.bookDir) return false
+  const identityFile = path.join(storage.bookDir, PROJECT_IDENTITY_FILE)
+  if (!fs.existsSync(identityFile)) return false
+  if (ProjectIdentity.parse(JSON.parse(fs.readFileSync(identityFile, "utf8"))).sourceKind !== "imported-adt") return false
+  return storage.getImageMeta(`${pageId}_page`) === null
+}
 
 /** Read the same initial inputs used by the existing executors. The modes
  * retain their existing differences: CLI requires image-filtering output,
@@ -76,7 +92,7 @@ export function readStoryboardRenderPageInput(
     }
   }
   options.signal?.throwIfAborted()
-  const pageImageBase64 = storage.getPageImageBase64(pageId)
+  const pageImageBase64 = isImportedPageImageAbsent(storage, pageId) ? "" : storage.getPageImageBase64(pageId)
   const sourcePageImages = collectSourcePageImages(sectioning.sections, id => storage.getPageImageBase64(id))
   return {
     label, pageId, pageImageBase64, images, sourcePageImages,

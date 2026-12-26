@@ -20,6 +20,7 @@ import type { StoryboardCapturedInputs } from "./storyboard-captured-inputs.js"
 import type { ScreenshotReviewResources } from "./screenshot-resources.js"
 import type { ReviewDescriptor } from "./storyboard-review-seam.js"
 import { createStoryboardRenderDependencies } from "./storyboard-render-dependencies.js"
+import { isImportedPageImageAbsent } from "./storyboard-render-input.js"
 export { storyboardReviewsScreenshots, storyboardScreenshotStagingDir } from "./storyboard-render-dependencies.js"
 
 /** The supplied window is the preservation snapshot's active window. A targeted
@@ -215,7 +216,8 @@ export function captureReflowableStoryboardInputs(options: {
   }
   const language = options.language ?? resolveBookLanguage(storage, config)
   const input: RenderPageInput = options.preparedInput ? { ...options.preparedInput, sectioning } : { label, pageId, sectioning, images,
-    pageImageBase64: activeLlmSections.length ? imageWitness.page(pageId) : "",
+    // Same absent-page-image meaning as readStoryboardRenderPageInput.
+    pageImageBase64: activeLlmSections.length && !isImportedPageImageAbsent(storage, pageId) ? imageWitness.page(pageId) : "",
     sourcePageImages: collectSourcePageImages(activeLlmSections, id => imageWitness.page(id)),
     ...(options.shared ?? { styleguide: captured.styleguide.content,
       bookFonts: buildBookFontsPromptContext(storage), typography: readTypography(storage),
