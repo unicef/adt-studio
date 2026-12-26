@@ -70,7 +70,7 @@ Use `max-lg:` for tablet-and-smaller overrides and `max-sm:` for mobile override
 Apply these visual choices subject to the content contract, fixed typography, and editor-instruction priority above.
 
 {{ styleguide }}
-{% endif %}
+{% endif %}{% if design_guide.size > 0 %}{% include "_storyboard_components" %}{% endif %}
 {% if book_fonts.size > 0 %}
 
 ## BOOK FONTS

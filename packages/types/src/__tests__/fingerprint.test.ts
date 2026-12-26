@@ -117,6 +117,15 @@ describe("computeFingerprint", () => {
     expect(b.semanticsHash).toBe(a.semanticsHash)
   })
 
+  it("treats a missing storyboard_components as enabled and only false as a change", () => {
+    const missing = computeFingerprint({ config: baseConfig(), pdfSha256: PDF })
+    const enabled = computeFingerprint({ config: baseConfig({ storyboard_components: true }), pdfSha256: PDF })
+    const disabled = computeFingerprint({ config: baseConfig({ storyboard_components: false }), pdfSha256: PDF })
+    expect(enabled.semanticsHash).toBe(missing.semanticsHash)
+    expect(disabled.semanticsHash).not.toBe(missing.semanticsHash)
+    expect(disabled.identityHash).toBe(missing.identityHash)
+  })
+
   it("is independent of config key order", () => {
     const a = computeFingerprint({
       config: baseConfig({ render_strategies: { x: { render_type: "llm" }, y: { render_type: "template" } } }),

@@ -3,7 +3,7 @@ import { neutralizeDirectionMarkup } from "./direction-neutral-html.js"
 import { inputSignature } from "./output-freshness.js"
 import type { SectionRendering } from "@adt/types"
 import { webRenderingLLMSchema, activityAnswersLLMSchema } from "@adt/types"
-import type { LLMModel, ValidationResult } from "@adt/llm"
+import { AiProviderError, type LLMModel, type ValidationResult } from "@adt/llm"
 import { autoRepairUnderlineActivityHtml } from "./activity-underline-repair.js"
 import { validateSectionHtml, isEnumerationMarker } from "./validate-html.js"
 import type { ScreenshotRenderer } from "./screenshot.js"
@@ -20,6 +20,16 @@ import { DEFAULT_TYPOGRAPHY } from "@adt/types"
 import { validateTypographyHierarchy } from "./validate-typography-hierarchy.js"
 import { inspectOrderingActivityHtml } from "./ordering-contract.js"
 import { encodeLegacyEntities } from "./html-serialize.js"
+import type { StoryboardComponentDefinition } from "@adt/types"
+import {
+  StoryboardCompositionError,
+  expandStoryboardComponents,
+  expandedHostErrors,
+  preExpandedHostErrors,
+  renderedComponentUsage,
+  storyboardComponentTags,
+  unavailableComponentErrors,
+} from "./storyboard-components.js"
 
 const BUILT_IN_STRICT_REVIEW_PROMPT = "visual_review"
 const USER_DIRECTED_REVIEW_PROMPT = "visual_review_flexible"
@@ -71,10 +81,22 @@ export async function renderSectionLlm(
   const isActivity = config.renderType === "activity"
   const taskType = isActivity ? "activity-rendering" : "web-rendering"
   const { section, context: renderContext } = input
-  const { promptContext, userInstructions, sourcePages } = buildLlmRenderPromptContext(input, config)
+  const { promptContext, userInstructions, sourcePages, design, designContext } = buildLlmRenderPromptContext(input, config)
 
   const phaseModel = (role: "initial" | "answer" | "review", fallback: LLMModel) =>
     options.phaseModel ? options.phaseModel({ pageId: input.pageId, sectionId: section.sectionId, role }, fallback) : fallback
+
+  const designComponents = design?.components
+
+  let rejectedComponentUse = false
+  const validateGenerated = (candidate: unknown, context: Record<string, unknown>): ValidationResult => {
+    const check = validateWebRendering(candidate, context)
+    const content = (candidate as { content?: unknown } | null)?.content
+    if (!check.valid && designComponents && typeof content === "string" && storyboardComponentTags(content).length > 0) {
+      rejectedComponentUse = true
+    }
+    return check
+  }
 
   const result = await phaseModel("initial", llmModel).generateObject<{
     reasoning: string
@@ -83,7 +105,7 @@ export async function renderSectionLlm(
     schema: webRenderingLLMSchema,
     prompt: config.promptName,
     context: promptContext,
-    validate: validateWebRendering,
+    validate: validateGenerated,
     maxRetries: config.maxRetries,
     maxTokens: 32768,
     temperature: config.temperature,
@@ -95,8 +117,13 @@ export async function renderSectionLlm(
       pageId: input.pageId,
       promptName: config.promptName,
     },
+  }).catch((error: unknown) => {
+    const cancelled = options.signal?.aborted === true || (error instanceof Error && error.name === "AbortError")
+    if (!rejectedComponentUse || cancelled || AiProviderError.is(error)) throw error
+    throw new StoryboardCompositionError(error)
   })
 
+  const reviewValidationContext = input.design && designComponents ? { ...promptContext, _designLibrary: input.design.design.components } : promptContext
   let generatedHtml = result.object.content
 
   // Optional: visual refinement loop — screenshot the HTML and ask an LLM to review
@@ -132,6 +159,7 @@ export async function renderSectionLlm(
       pageImageBase64: input.pageImageBase64,
       additionalPageImages: input.sourcePages,
       promptContext: {
+        ...(designContext && { ...designContext, ...(!isActivity && { styleguide: promptContext.styleguide }) }),
         page_image_base64: input.pageImageBase64,
         section_type: section.sectionType,
         // Prompt text is the LLM cache key: keep the pre-#907 encoding.
@@ -150,7 +178,7 @@ export async function renderSectionLlm(
       validateHtml: (candidateHtml) => {
         const check = validateWebRendering(
           { reasoning: "visual-review", content: candidateHtml },
-          promptContext
+          reviewValidationContext
         )
         if (!check.valid) return { valid: false, errors: check.errors }
         const cleaned = check.cleaned as { reasoning: string; content: string } | undefined
@@ -244,6 +272,13 @@ export async function renderSectionLlm(
     html: generatedHtml,
     ...(activityReasoning !== undefined && { activityReasoning }),
     ...(activityAnswers !== undefined && { activityAnswers }),
+    ...(design && input.design && {
+      storyboardDesign: {
+        fingerprint: input.design.design.fingerprint,
+        version: input.design.version,
+        components: renderedComponentUsage(generatedHtml),
+      },
+    }),
   }, (id) => `${section.sectionId}_activity_${inputSignature({ id, html: legacyHtml() }).slice(0, 24)}`)
 }
 
@@ -291,7 +326,27 @@ function validateWebRendering(
   const imageUrlPrefix = `/api/books/${label}/images`
   const expectedTexts = new Map(leaf_texts.map((t) => [t.text_id, t.text]))
   const optionalTextIds = collectOptionalTextIds(leaf_texts)
-  let candidateHtml = autoRepairUnderlineActivityHtml(r.content, sectionType)
+  const designComponents = context._designComponents as StoryboardComponentDefinition[] | undefined
+  const designLibrary = context._designLibrary as StoryboardComponentDefinition[] | undefined
+  const compositionFailure = (errors: string[]): ValidationResult => ({
+    valid: false,
+    errors: errors.map((error) => `Component composition: ${error}`),
+  })
+  let composedHtml = r.content
+  if (designLibrary) {
+    const hostErrors = expandedHostErrors(r.content, designLibrary)
+    if (hostErrors.length > 0) return compositionFailure(hostErrors)
+  } else if (designComponents) {
+    const forgedErrors = preExpandedHostErrors(r.content)
+    if (forgedErrors.length > 0) return compositionFailure(forgedErrors)
+    const expansion = expandStoryboardComponents(r.content, designComponents)
+    if (expansion.errors.length > 0) return compositionFailure(expansion.errors)
+    composedHtml = expansion.html
+  } else {
+    const unavailable = unavailableComponentErrors(r.content)
+    if (unavailable.length > 0) return { valid: false, errors: unavailable }
+  }
+  let candidateHtml = autoRepairUnderlineActivityHtml(composedHtml, sectionType)
   if (sectionType === "table_of_contents") {
     candidateHtml = repairTableOfContentsLayout(candidateHtml, leaf_texts)
   }

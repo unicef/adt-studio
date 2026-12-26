@@ -18,6 +18,7 @@ import { createLLMModel, createPromptEngine } from "@adt/llm"
 import type { LLMModel, ResolvedCredentials } from "@adt/llm"
 import { renderPage, buildRenderStrategyResolver, buildBookFontsPromptContext, readTypography, buildTypographyCss, collectReferencedImageIds, collectSourcePageImages, createTemplateEngine, loadBookConfig, resolveBookLanguage, resolvePageDirection, createScreenshotRenderer, runVisualReviewLoop, DEFAULT_VISUAL_REVIEW_MODEL_ID, resolveVisualReviewModelId, buildScreenshotHtml, SCREENSHOT_VIEWPORTS, inspectOrderingActivityHtml, validateRetainedHeadingHierarchy } from "@adt/pipeline"
 import type { VisualRefinementDeps } from "@adt/pipeline"
+import { storyboardComponentTags } from "@adt/pipeline"
 import { PageSectioningOutput, WebRenderingOutput, htmlEditLLMSchema, editVerifyLLMSchema, DEFAULT_LLM_MODEL_ID } from "@adt/types"
 import { loadStyleguideContent } from "./styleguide.js"
 
@@ -254,6 +255,10 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
         // A page's recipe uses the credentials its own runtime model uses below.
         // `options` is this call's owned entry copy; duplicate pages are refused.
         credentialsForPage: pageId => (options.find(item => item.pageId === pageId) ?? options[0]).credentials,
+        design: {
+          createModel: (modelId, promptEngine) => createLLMModel({ modelId, promptEngine, cacheDir: path.join(path.resolve(booksDir), label, ".cache"),
+            onLog: entry => storage.appendLlmLog(entry), providerCredentials: options[0].credentials, signal: options[0].signal }),
+        },
         prepareFonts: async signal => { storage.assertHistoryEvidence?.(); await ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksDir), { signal }); signal?.throwIfAborted() },
         requests: (snapshot, transitions) => {
           const requests = storyboardRenderRequests(storage, options, snapshot)
@@ -624,6 +629,11 @@ export async function aiEditSection(
         errors.push(
           `AI editing cannot create or change images, but the result references images that are not in the current HTML: ${inventedImages.join(", ")}. Reuse only the images already in the section, or set feasible to false if the instruction needs new or changed images.`
         )
+      }
+      const existingComponents = new Set(storyboardComponentTags(currentHtml))
+      const inventedComponents = storyboardComponentTags(cleanedHtml).filter((tag) => !existingComponents.has(tag))
+      if (inventedComponents.length > 0) {
+        errors.push(`AI editing cannot add new book components: ${inventedComponents.map((tag) => `<${tag}>`).join(", ")}. Use ordinary HTML elements, or components already in the section.`)
       }
       if (originalOrdering.isOrdering) {
         const ordering = inspectOrderingActivityHtml(cleanedHtml)

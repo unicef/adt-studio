@@ -10,12 +10,14 @@ import {
   type TextDirection,
   type WebRenderingOutput,
   type ReasoningEffort,
+  type StoryboardDesign,
   DEFAULT_LLM_MAX_RETRIES,
   DEFAULT_LLM_MODEL_ID,
 } from "@adt/types"
 import type { LLMModel } from "@adt/llm"
 import type { BookFontPromptEntry } from "./fonts-bundle.js"
 import { renderSectionLlm, type VisualRefinementDeps } from "./render-llm.js"
+import { StoryboardCompositionError } from "./storyboard-components.js"
 import { renderSectionTemplate, type TemplateEngine } from "./render-template.js"
 import { repairTableOfContentsLayout } from "./toc-layout.js"
 
@@ -125,7 +127,19 @@ export interface RenderSectionInput {
   pageDirection?: TextDirection
   /** Optional user instructions appended to the LLM prompt during re-render */
   userPrompt?: string
+  design?: StoryboardDesignSnapshot
 }
+
+export interface StoryboardDesignSnapshot {
+  design: StoryboardDesign
+  version: number
+  access: StoryboardDesignAccessMap
+}
+
+export type StoryboardDesignAccess = "guide" | "components"
+export type StoryboardDesignAccessMap = Readonly<Record<string, StoryboardDesignAccess>>
+
+export type ComponentRenderTarget = Pick<RenderConfig, "renderType" | "promptName" | "modelId">
 
 export interface RenderPageInput {
   label: string
@@ -152,6 +166,7 @@ export interface RenderPageInput {
   pageDirection?: TextDirection
   /** Optional user instructions appended to the LLM prompt during re-render */
   userPrompt?: string
+  design?: StoryboardDesignSnapshot
 }
 
 export interface RenderExecutionOptions {
@@ -388,6 +403,7 @@ export function* buildRenderSectionInputs(
       typography: input.typography,
       pageDirection: input.pageDirection,
       userPrompt: input.userPrompt,
+      ...(input.design && { design: input.design }),
     }
 
     yield { section, context, config, sectionInput }
@@ -427,7 +443,7 @@ export async function renderPage(
       // Both "llm" and "activity" use the LLM renderer.
       // Activity-specific behaviour (looser validation, answer generation)
       // is driven by config fields (renderType, answerPromptName).
-      rendering = await renderSectionLlm(
+      rendering = await renderSectionWithDesignFallback(
         sectionInput,
         config,
         getLLMModel(llmModel, config.modelId),
@@ -452,6 +468,29 @@ export async function renderPage(
   }
 
   return { sections }
+}
+
+async function renderSectionWithDesignFallback(
+  input: RenderSectionInput,
+  config: RenderConfig,
+  llmModel: LLMModel,
+  visualRefinement: VisualRefinementDeps | undefined,
+  options: RenderExecutionOptions,
+): Promise<SectionRendering> {
+  try {
+    return await renderSectionLlm(input, config, llmModel, visualRefinement, options)
+  } catch (error) {
+    const design = input.design
+    if (!design || options.signal?.aborted || !(error instanceof StoryboardCompositionError)) throw error
+    console.warn(`[storyboard-design] ${input.pageId} section ${input.section.sectionId ?? input.sectionIndex}: component composition failed, using legacy rendering: ${error instanceof Error ? error.message : String(error)}`)
+    const legacyInput: RenderSectionInput = { ...input }
+    delete legacyInput.design
+    const rendering = await renderSectionLlm(legacyInput, config, llmModel, visualRefinement, options)
+    return {
+      ...rendering,
+      storyboardDesign: { fingerprint: design.design.fingerprint, version: design.version, components: [], fallback: "section-failed" },
+    }
+  }
 }
 
 const DEFAULT_RENDER_CONFIG = {

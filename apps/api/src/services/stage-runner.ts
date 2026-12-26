@@ -23,6 +23,7 @@ import { createHash } from "node:crypto"
 import { speechPageId, collectElementAudioTextIds, reconcileSpeechInputs, translateCatalog, inputSignature, reconcileTextCatalog, readOutputCatalog, buildImageInventory, selectedForGeneration, outputEvidence, assertOutputPublication, timestampInputSignature, deriveOutputStatus } from "@adt/pipeline"
 import { prepareSectioningRun, completeSectioning, storyboardCoverage, missingStoryboardInputMessage, activeSectioningPages, sectioningReplacementSignature } from "@adt/pipeline"
 import { admitSectioningRun, resetSectioningStoryboard, SectioningSafetyError } from "@adt/pipeline"
+import { storyboardDesignFallbackMessage } from "@adt/pipeline"
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
@@ -1835,6 +1836,36 @@ async function runStoryboardStep(
   const llmCredentials = buildLLMCredentials(options)
 
   const baseStorage = createBookStorage(label, booksDir)
+  const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
+  const onLlmLog = (entry: LlmLogEntry) => {
+    baseStorage.appendLlmLog(entry)
+    const step = entry.taskType as StepName
+    progress.emit({
+      type: "llm-log",
+      step,
+      itemId: entry.pageId ?? "",
+      promptName: entry.promptName,
+      modelId: entry.modelId,
+      cacheHit: entry.cacheHit,
+      durationMs: entry.durationMs,
+      inputTokens: entry.usage?.inputTokens,
+      outputTokens: entry.usage?.outputTokens,
+      validationErrors: entry.validationErrors,
+    })
+  }
+  let rateLimiter: ReturnType<typeof createRateLimiter> | undefined
+  const storyboardRateLimiter = (config: AppConfig) =>
+    (rateLimiter ??= config.rate_limit ? createRateLimiter(config.rate_limit.requests_per_minute) : undefined)
+  let renderingStarted = false
+  const startRendering = () => {
+    if (renderingStarted) return
+    renderingStarted = true
+    progress.emit({ type: "step-start", step: "web-rendering" })
+  }
+  const reportDesign = (message: string) => {
+    startRendering()
+    progress.emit({ type: "step-progress", step: "web-rendering", message })
+  }
   let resumeStopSignal: AbortSignal | undefined
   let operation: Awaited<ReturnType<typeof prepareAndAdmitStoryboardGeneration>> | undefined
   let publication: Awaited<ReturnType<typeof prepareAndAdmitStoryboardGeneration>>["publication"]
@@ -1851,6 +1882,17 @@ async function runStoryboardStep(
       credentials: llmCredentials,
       inputSources: storyboardInputSources(promptsDir, configPath, booksDir, label), consent: storyboardConsent, requests,
       review: storyboardReviewSeam(label, booksDir, webAssetsDir, options.reviewApplicationContext), signal: options.signal,
+      design: {
+        createModel: (modelId, engine, config) => createLLMModel({ modelId, cacheDir, promptEngine: engine, rateLimiter: storyboardRateLimiter(config),
+          onLog: onLlmLog, providerCredentials: llmCredentials, signal: options.signal }),
+        onProgress: reportDesign,
+        onResolved: resolution => {
+          const fallback = storyboardDesignFallbackMessage(resolution)
+          if (!fallback) return
+          console.warn(`[stage-run] ${label}: ${fallback}${resolution.mode === "legacy" && resolution.error ? ` (${resolution.error})` : ""}`)
+          reportDesign(fallback)
+        },
+      },
       prepareFonts: async signal => {
         baseStorage.assertHistoryEvidence?.()
         await ensureBookGoogleFontsCached(baseStorage, resolveFontsCacheDir(booksDir), { signal })
@@ -1926,7 +1968,7 @@ async function runStoryboardStep(
     const config = publication.captured.config
 
     if (!publication.work.length) {
-      progress.emit({ type: "step-start", step: "web-rendering" })
+      startRendering()
       finishPublication()
       includeRetainedSkips()
       completeStep(progress, "web-rendering", [skipWarning(skippedByStep, "web-rendering")])
@@ -1942,7 +1984,7 @@ async function runStoryboardStep(
       // already produced by the sectioning stage, so we don't re-emit its
       // progress here (that would wrongly re-mark the sectioning stage running).
       console.log(`[stage-run] ${label}: fixed-layout rendering for ${totalPages} pages`)
-      progress.emit({ type: "step-start", step: "web-rendering" })
+      startRendering()
       const { processFixedLayoutPages } = await import("@adt/pipeline")
       if (options.signal?.aborted) throw new RunCancelledError()
       const imageUrlPrefix = `/api/books/${label}/images`
@@ -2003,28 +2045,8 @@ async function runStoryboardStep(
     // Every page, retry and review iteration of this run renders from that
     // capture, so an edit saved meanwhile reaches only the next run.
     // Shared infrastructure for LLM calls
-    const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const promptEngine = operation!.generation.dependencies.promptEngine
-    const rateLimiter = config.rate_limit
-      ? createRateLimiter(config.rate_limit.requests_per_minute)
-      : undefined
-
-    const onLlmLog = (entry: LlmLogEntry) => {
-      storage.appendLlmLog(entry)
-      const step = entry.taskType as StepName
-      progress.emit({
-        type: "llm-log",
-        step,
-        itemId: entry.pageId ?? "",
-        promptName: entry.promptName,
-        modelId: entry.modelId,
-        cacheHit: entry.cacheHit,
-        durationMs: entry.durationMs,
-        inputTokens: entry.usage?.inputTokens,
-        outputTokens: entry.usage?.outputTokens,
-        validationErrors: entry.validationErrors,
-      })
-    }
+    const rateLimiter = storyboardRateLimiter(config)
 
     // Create template engine
     const templateEngine = operation!.generation.dependencies.templateEngine
@@ -2085,11 +2107,10 @@ async function runStoryboardStep(
     // step-progress event, i.e. after the first page has completed its full
     // render + visual-refinement loop — which reads as a minutes-long
     // "Starting…" on slow or retry-heavy models.
-    progress.emit({ type: "step-start", step: "web-rendering" })
+    startRendering()
 
     // Font registry maintenance is an admitted book write, not staged page
     // output. Keep the publication wrapper restricted to HTML/tree pairs.
-
 
     let completedRendering = 0
     const failedPages: FailedPage[] = []

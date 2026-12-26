@@ -23,6 +23,7 @@ import { CascadeWarning } from "@/components/pipeline/components/CascadeWarning"
 import { LandingPageWarning } from "@/components/pipeline/components/LandingPageWarning"
 import { SettingExplainer } from "@/components/pipeline/components/SettingExplainer"
 import { SettingsCard, SettingsField } from "@/components/pipeline/components/SettingsCard"
+import { ToggleCard } from "@/components/pipeline/components/ToggleCard"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import {
   Select,
@@ -38,12 +39,14 @@ import { useStageStatus } from "@/hooks/use-stage-status"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import {
+  canUseBookDesign,
   isFixedLayoutConfig,
   listDefaultRenderStrategies,
   normalizeDefaultRenderStrategy,
 } from "@/lib/render-strategy"
 import { RenderStrategyVisual } from "./components/RenderStrategyVisual"
 import { StoryboardPreview } from "./components/StoryboardPreview"
+import { StoryboardDesignNotice } from "./StoryboardDesignNotice"
 
 const STRATEGY_LABEL_MSGS: Record<string, MessageDescriptor> = {
   single_column: msg`Template One Column`,
@@ -165,6 +168,7 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
   const [renderStrategyItems, setRenderStrategyItems] = useState<LandingStrategyEntry[]>([])
   const [effort, setEffort] = useState<EffortKey>("medium")
   const [activityMode, setActivityMode] = useState<ActivityModeKey>("dynamic")
+  const [reusableComponents, setReusableComponents] = useState(true)
   const [hoveredStrategy, setHoveredStrategy] = useState<string | null>(null)
 
   const hasActiveActivities = useMemo(() => {
@@ -219,6 +223,7 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
     ) {
       setActivityMode(m.storyboard_activity_mode)
     }
+    setReusableComponents(m.storyboard_components !== false)
   }, [activeConfigData])
 
   const handleStrategyChange = (value: string) => {
@@ -239,6 +244,11 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
     persist({ storyboard_activity_mode: value })
   }
 
+  const handleReusableComponentsChange = (value: boolean) => {
+    setReusableComponents(value)
+    persist({ storyboard_components: value })
+  }
+
   // Protection comes from saved content, even when a restored/imported book
   // has no completed Sectioning attempt. Confirm the included stage as well.
   const fromStage = !extractCovered && !hasExtractedPages
@@ -254,6 +264,9 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
   }
 
   const isAi = AI_STRATEGIES.has(defaultRenderStrategy)
+  const bookDesignApplies = canUseBookDesign(
+    activeConfigData && { ...activeConfigData.merged, default_render_strategy: defaultRenderStrategy },
+  )
 
   const effortOptions = useMemo(
     () => [
@@ -324,6 +337,8 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
           }
         />
       ) : null}
+
+      {!status.isRunning && <StoryboardDesignNotice bookLabel={bookLabel} />}
 
       <SettingsCard>
         <SettingsField
@@ -428,6 +443,24 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
           </SettingsField>
         </CollapsibleField>
       </SettingsCard>
+
+      {bookDesignApplies && (
+        <ToggleCard
+          title={<Trans>Shared book design</Trans>}
+          description={status.isRunning ? <Trans>You can change this when Storyboard finishes.</Trans> : (
+            <Trans>
+              Prepares a shared style before the first page, plus reusable
+              components when enough sections can use them, so pages look
+              consistent. Adds a short preparation step to the first run; later
+              runs reuse it. Small books skip it. Changing this only affects
+              future runs.
+            </Trans>
+          )}
+          disabled={status.isRunning}
+          checked={reusableComponents}
+          onCheckedChange={handleReusableComponentsChange}
+        />
+      )}
 
       {/* {hasActiveActivities && (  disabled while we dont have the activities section */}
       { false && (

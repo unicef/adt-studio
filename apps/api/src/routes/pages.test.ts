@@ -477,6 +477,18 @@ describe("Page routes", () => {
       expect(body[1].hasRendering).toBe(false)
     })
 
+    it("AC-7: lists the designs each saved page was made with", async () => {
+      const storage = createBookStorage(label, tmpDir)
+      const saved = storage.getLatestNodeData("web-rendering", `${label}_p1`)!.data as import("@adt/types").WebRenderingOutput
+      const usage = { fingerprint: "design-a", version: 1, components: [] }
+      storage.putNodeData("web-rendering", `${label}_p1`, { ...saved, sections: saved.sections.map((section) => ({ ...section, storyboardDesign: usage })) })
+      storage.close()
+      const pages = await (await requestPageEdit(`/api/books/${label}/pages`)).json()
+      const designs = Object.fromEntries(pages.map((page: { pageId: string; storyboardDesignFingerprints: string[] }) => [page.pageId, page.storyboardDesignFingerprints]))
+      expect(designs[`${label}_p1`]).toEqual(["design-a"])
+      expect(designs[`${label}_p2`]).toEqual([])
+    })
+
     it("returns 404 for nonexistent book", async () => {
       const res = await requestPageEdit("/api/books/no-such-book/pages")
       expect(res.status).toBe(404)

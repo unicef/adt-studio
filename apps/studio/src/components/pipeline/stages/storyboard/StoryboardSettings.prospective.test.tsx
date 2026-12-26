@@ -13,7 +13,7 @@ vi.mock("@/hooks/use-settings-dirty-tabs", () => ({ useRegisterDirtyTabs: () => 
   const [markedTabs, setMarkedTabs] = React.useState<string[]>([])
   return { markedTabs, markTab: (tab: string) => setMarkedTabs(previous => previous.includes(tab) ? previous : [...previous, tab]), resetMarkedTabs: () => setMarkedTabs([]) }
 } }))
-vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ queueRun: state.queue, isRunning: false }) }))
+vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ queueRun: state.queue, isRunning: false, stageState: () => "idle" }) }))
 vi.mock("@/components/pipeline/components/floating-save", async importOriginal => {
   const actual = await importOriginal<typeof import("@/components/pipeline/components/floating-save")>()
   return { ...actual, useFloatingSave: (options: Parameters<typeof actual.useFloatingSave>[0]) => {
@@ -27,6 +27,7 @@ vi.mock("@/components/pipeline/settings-tabs", () => ({ getSettingsTabLabel: (_s
 vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: (label: string) => useQuery({ queryKey: ["debug", "config", label], queryFn: async () => state.active }) }))
 vi.mock("@/hooks/use-presets", () => ({ useStyleguides: () => ({}), useTemplates: () => ({ data: { templates: ["two_column"] } }), useGenerateStyleguide: () => ({}), useStyleguidePreview: () => ({}) }))
 vi.mock("./FontSettings", () => ({ FontSettings: () => <div>Font settings child</div> }))
+vi.mock("./StoryboardDesignView", () => ({ StoryboardDesignView: () => <div>Book design child</div> }))
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({}), usePageImage: () => ({}) }))
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (s: string) => s }))
 vi.mock("@/components/pipeline/components/PromptViewer", () => ({

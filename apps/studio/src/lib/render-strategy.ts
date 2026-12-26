@@ -113,6 +113,22 @@ function mergeConfigOverrides(
   return result
 }
 
+export function canUseBookDesign(
+  merged: Record<string, unknown> | undefined | null
+): boolean {
+  if (!merged || isFixedLayoutConfig(merged)) return false
+  const strategies = (merged.render_strategies ?? {}) as RenderStrategyMap
+  const sectionStrategies = Object.entries((merged.section_render_strategies ?? {}) as Record<string, string>)
+    .filter(([sectionType]) => merged.generate_activities !== false || !sectionType.startsWith("activity_"))
+    .map(([, name]) => name)
+  const defaultStrategy = strategies[String(merged.default_render_strategy ?? "")]
+  return [undefined, ...sectionStrategies].some((name) => {
+    const strategy = (name && strategies[name]) || defaultStrategy
+    const type = strategy?.render_type ?? "llm"
+    return type === "llm" || type === "activity"
+  })
+}
+
 export function normalizeDefaultRenderStrategy(
   requested: string | null | undefined,
   strategies: RenderStrategyMap

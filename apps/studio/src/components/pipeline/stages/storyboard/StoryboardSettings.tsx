@@ -37,12 +37,15 @@ import { msg } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import { i18n } from "@lingui/core"
 import {
+  canUseBookDesign,
   listDefaultRenderStrategies,
   normalizeDefaultRenderStrategy,
   isFixedLayoutConfig,
 } from "@/lib/render-strategy"
 import { getSectionTypeLabel } from "@/lib/section-constants"
+import { useStageStatus } from "@/hooks/use-stage-status"
 import { FontSettings } from "./FontSettings"
+import { StoryboardDesignView } from "./StoryboardDesignView"
 
 /** "two_column_story" → "Two Column Story" */
 function titleCase(slug: string): string {
@@ -160,6 +163,7 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
   const [renderingTemperature, setRenderingTemperature] = useState("")
   const [styleguide, setStyleguide] = useState("")
   const [applyBodyBackground, setApplyBodyBackground] = useState(true)
+  const [reusableComponents, setReusableComponents] = useState(true)
   const [renderingPromptDraft, setRenderingPromptDraft] = useState<PromptDraft | null>(null)
   const [renderingTemplateDraft, setRenderingTemplateDraft] = useState<string | null>(null)
   const [templateTabName, setTemplateTabName] = useState("")
@@ -292,6 +296,7 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     setStyleguide(typeof merged.styleguide === "string" ? merged.styleguide : "")
     // Body background
     setApplyBodyBackground(merged.apply_body_background !== false)
+    setReusableComponents(merged.storyboard_components !== false)
     // Rendering config comes from the default render strategy
     const defaultStrategy = normalizedDefaultRenderStrategy
       ? strategies[normalizedDefaultRenderStrategy]
@@ -364,6 +369,9 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     }
     if (shouldWrite("apply_body_background")) {
       overrides.apply_body_background = applyBodyBackground
+    }
+    if (shouldWrite("storyboard_components")) {
+      overrides.storyboard_components = reusableComponents
     }
     if (shouldWrite("visual_review_prompt")) {
       overrides.visual_review_prompt = visualReviewPrompt
@@ -480,6 +488,9 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     ...(imageGenPromptDraft != null || imageEditPromptDraft != null ? ["image-generation"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
 
+  const bookDesignApplies = canUseBookDesign(merged && { ...merged, default_render_strategy: defaultRenderStrategy })
+  const storyboardRunning = useStageStatus("storyboard").isRunning
+
   const settingsBar = useStageSettingsBar({
     stage: "storyboard",
     bookLabel,
@@ -573,7 +584,43 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
         </div>
       )}
 
+      {tab === "general" && bookDesignApplies && (
+        <div>
+          <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+            <Trans>Shared book design</Trans>
+          </h3>
+          <div className="flex items-center gap-3">
+            <Switch
+              id="storyboard-reusable-components"
+              checked={reusableComponents}
+              disabled={storyboardRunning}
+              aria-describedby="storyboard-reusable-components-help"
+              onCheckedChange={(v) => { setReusableComponents(v); markDirty("storyboard_components") }}
+            />
+            <Label htmlFor="storyboard-reusable-components" className="text-sm font-normal">
+              <Trans>Use a shared book design</Trans>
+            </Label>
+          </div>
+          <p id="storyboard-reusable-components-help" className="text-xs text-muted-foreground mt-1.5">
+            {storyboardRunning && (
+              <>
+                <Trans>You can change this when Storyboard finishes.</Trans>{" "}
+              </>
+            )}
+            <Trans>
+              Prepares a shared style before the first page, plus reusable
+              components when enough sections can use them, so pages look
+              consistent. Adds a short preparation step to the first run; later
+              runs reuse it. Small books skip it. Changing this only affects
+              future runs.
+            </Trans>
+          </p>
+        </div>
+      )}
+
       {tab === "fonts" && <FontSettings bookLabel={bookLabel} />}
+
+      {tab === "book-design" && <StoryboardDesignView bookLabel={bookLabel} />}
 
       {tab === "rendering-prompt" && (
         <div className="flex flex-col h-full">

@@ -19,6 +19,8 @@ import { resolveBookLanguage, resolvePageDirection } from "./language-context.js
 import { SectioningSafetyError } from "./sectioning-errors.js"
 import { isFixedLayoutBook } from "./fixed-layout-rendering.js"
 import type { RenderPageInput } from "./web-rendering.js"
+import { prepareStoryboardBookDesign, storyboardBookDesign, type StoryboardBookDesign, type StoryboardDesignPreparation } from "./storyboard-book-design.js"
+import type { StoryboardDesignResolution } from "./storyboard-design.js"
 import type { PreparedReviewResources, ReviewDescriptor, StoryboardReviewSeam } from "./storyboard-review-seam.js"
 
 type Publication = Awaited<ReturnType<typeof prepareStoryboardPublication>>
@@ -47,14 +49,15 @@ export interface StoryboardOperationOptions {
   review?: StoryboardReviewSeam
   prepareFonts?: (signal?: AbortSignal) => Promise<unknown>
   /** Read-only observation. No session, provider, or review materialization. */
-  needsWork?: (observation: StoryboardAdmission, review?: ReviewDescriptor) => boolean
+  needsWork?: (observation: StoryboardAdmission, review?: ReviewDescriptor, design?: StoryboardBookDesign) => boolean
+  design?: StoryboardDesignPreparation
   /** A new policy for each admission attempt; absent means preservation policy. */
   createPolicy?: () => StoryboardOperationPolicy
   /** Optional raw evidence collector. No recipes/providers; execution still
    * supplements through the original mode reader over these same observations. */
   acquireStaticInput?: (context: { storage: Storage; label: string; pageId: string;
     dependencies: Dependencies; language: string;
-    shared: Pick<RenderPageInput, "styleguide" | "bookFonts" | "typography" | "pageDirection">;
+    shared: Pick<RenderPageInput, "styleguide" | "bookFonts" | "typography" | "pageDirection" | "design">;
     imageWitness: ReturnType<ReturnType<typeof createStoryboardImageWitnesses>["forPage"]>;
     request: Pick<StoryboardRenderRequest, "pageId" | "origin" | "sectionIds"> }) => RenderPageInput
   accept?: ProducerOptions["accept"]
@@ -91,6 +94,7 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
   const consentSource = options.consent
   const ownedConsent = consentSource && structuredClone(consentSource)
   let writer: ReturnType<typeof captureCurrentBookWriter> | undefined
+  let designResolution: StoryboardDesignResolution | undefined
   for (let attempt = 0; ; attempt++) {
     options.signal?.throwIfAborted()
     const targeted = options.mode === "targeted"
@@ -105,12 +109,25 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
         throw error
       }
     }
+    const preparesFonts = !!options.prepareFonts && (!observation || selectStoryboardPages(observation.snapshot, ownedConsent).length > 0) && !isFixedLayoutBook(observedConfig)
+    let fontsPrepared = false
+    if (options.design && !designResolution && (!observation || selectStoryboardPages(observation.snapshot, ownedConsent).length > 0)) {
+      if (preparesFonts && !targeted) {
+        await options.prepareFonts!(options.signal)
+        fontsPrepared = true
+        options.signal?.throwIfAborted()
+      }
+      designResolution = await prepareStoryboardBookDesign({ storage: options.storage, label: options.label, booksDir: options.booksDir,
+        config: observedConfig, captured: observation?.captured, inputSources: options.inputSources, reuseOnly: targeted,
+        preparation: options.design, signal: options.signal })
+      options.signal?.throwIfAborted()
+    }
     const reviews = !!options.review && storyboardReviewsScreenshots(observedConfig)
     const descriptor = observation && ownedRequests === undefined && reviews && options.needsWork
       && selectStoryboardPages(observation.snapshot, ownedConsent).length > 0
       ? readReviewDescriptor(options.review!) : undefined
     const observedWork: unknown = !observation || ownedRequests !== undefined || (options.needsWork
-      ? options.needsWork(observation, descriptor)
+      ? options.needsWork(observation, descriptor, storyboardBookDesign(designResolution, observation.captured))
       : planStoryboardWork(observation.snapshot, ownedConsent).work.length > 0)
     if (typeof observedWork !== "boolean") {
       if (observedWork && typeof (observedWork as { then?: unknown }).then === "function") void Promise.resolve(observedWork).catch(() => undefined)
@@ -146,8 +163,8 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
       if (failure) throw failure.error
     }
     try {
-      const fontsNeeded = !!options.prepareFonts && (!observation || selectStoryboardPages(observation.snapshot, ownedConsent).length > 0) && !isFixedLayoutBook(observedConfig)
-      if (fontsNeeded) await options.prepareFonts!(options.signal)
+      const fontsNeeded = preparesFonts
+      if (fontsNeeded && !fontsPrepared) await options.prepareFonts!(options.signal)
       options.signal?.throwIfAborted()
       writer?.assertActive()
       if (work && reviews) {
@@ -159,7 +176,7 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
       let pair: StoryboardAdmission | undefined
       let requests: readonly StoryboardRenderRequest[] | undefined
       let evidence: ReviewDescriptor | undefined
-      let shared: Pick<RenderPageInput, "styleguide" | "bookFonts" | "typography" | "pageDirection"> | undefined
+      let shared: Pick<RenderPageInput, "styleguide" | "bookFonts" | "typography" | "pageDirection" | "design"> | undefined
       let language: string | undefined
       const sourceStorage = (pageId: string) => observations.storage(witnesses.forPage(pageId).storage)
       const getLanguage = () => {
@@ -171,7 +188,8 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
         if (!shared) {
           const source = observations.storage(options.storage)
           getLanguage()
-          shared = { styleguide: pair.captured.styleguide.content,
+          const design = storyboardBookDesign(designResolution, pair.captured).snapshot
+          shared = { ...(design && { design }), styleguide: pair.captured.styleguide.content,
             bookFonts: buildBookFontsPromptContext(source), typography: readTypography(source),
             pageDirection: resolvePageDirection(getLanguage(), pair.captured.config.output_languages) }
           observations.finishTypographyScan()
@@ -192,7 +210,7 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
           return options.acquireStaticInput ? options.acquireStaticInput(context)
             : readStoryboardRenderPageInput(context.storage, options.label, context.request,
               { mode: options.mode ?? "stage", shared: context.shared, signal: options.signal })
-        })
+        }, () => getShared().design)
         return session
       }
       if (options.createPolicy) {

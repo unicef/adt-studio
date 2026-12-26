@@ -1,5 +1,4 @@
 import { useRef, useMemo, useEffect, useState, useCallback, forwardRef, useImperativeHandle } from "react"
-import DOMPurify from "dompurify"
 import { BASE_URL, getBookFontFileUrl } from "@/api/client"
 import { useBookFonts } from "@/hooks/use-book-fonts"
 import { useBookTextDirection } from "@/hooks/use-book-text-direction"
@@ -15,6 +14,7 @@ import {
   promoteFirstHeadingToH1,
   reconstructHtmlWithEdit,
   removeElementFromSourceHtml,
+  sanitizePreviewHtml,
   serializeContentWrapper,
   usesViewportHeight,
 } from "./iframe-html"
@@ -403,7 +403,7 @@ export const BookPreviewFrame = forwardRef<BookPreviewFrameHandle, BookPreviewFr
   const measureTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const sanitizedHtml = useMemo(
-    () => DOMPurify.sanitize(html, { FORBID_ATTR: ["contenteditable"] }),
+    () => sanitizePreviewHtml(html),
     [html],
   )
   const viewportSizedContent = useMemo(

@@ -68,3 +68,11 @@ export const PartsLedger = z.object({
   pageCount: z.number().int().min(0).optional(),
 })
 export type PartsLedger = z.infer<typeof PartsLedger>
+
+export const PART_STORYBOARD_DESIGN_FILE = "storyboard-design.json"
+
+export const PartStoryboardDesign = z.object({
+  selected: z.number().int().min(0),
+  versions: z.array(z.record(z.string(), z.unknown())).min(1),
+}).refine((value) => value.selected < value.versions.length, { path: ["selected"], message: "selected must name one of the versions" })
+export type PartStoryboardDesign = z.infer<typeof PartStoryboardDesign>

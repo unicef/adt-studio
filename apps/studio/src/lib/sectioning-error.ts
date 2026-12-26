@@ -19,7 +19,7 @@ export function needsHistoryRecovery(error?: string | null, code?: string | null
  * Provider diagnostics keep their existing presentation when no code matches. */
 export function sectioningErrorMessage(error?: string, code?: string, details?: unknown): string | undefined {
   const diagnostic = error?.split(STORYBOARD_INPUT_DETAIL_MARKER, 1)[0]
-  const selected = code ?? diagnostic?.match(/\b(HISTORY_RECOVERY_BOOK_MISSING|HISTORY_RECOVERY_AUDIT_MISSING|HISTORY_RECOVERY_STALE|HISTORY_RECOVERY_UNVERIFIED|HISTORY_RECOVERY_REQUEST_CONFLICT|HISTORY_RECOVERY_NOT_NEEDED|HISTORY_RECOVERY_REQUEST_INVALID|HISTORY_REPAIR_REQUIRED|PACKAGE_RECOVERY_UNSAFE|STORYBOARD_REQUEST_INVALID|STORYBOARD_PAGE_OUTSIDE_WINDOW|PACKAGE_FILES_INCOMPLETE|PACKAGE_INPUTS_CHANGED|BOOK_CONFIG_INVALID|SECTIONING_WINDOW_INVALID|PIPELINE_PAGES_FAILED|BOOK_BUSY|STORYBOARD_INPUT_CHANGED|STORYBOARD_PUBLICATION_INCOMPLETE|STORYBOARD_PAGE_INPUT_MISSING|SECTIONING_INPUT_UNREADABLE|SECTIONING_REGENERATION_BLOCKED|UNSAFE_RESUME_UNAVAILABLE|VERSION_CONFLICT|REPLACEMENT_CONFIRMATION_INVALID|EXTRACTION_LEGACY|EXTRACTION_INCOMPLETE|EXTRACTION_SOURCE_CHANGED|EXTRACTION_INPUTS_CHANGED|EXTRACTION_ASSETS_INVALID|EXTRACTION_INPUT_INVALID|EXTRACTION_RERUN_STALE|EXTRACTION_PART_SETTINGS_CHANGED|IMAGE_TYPE_UNSUPPORTED|IMAGE_DIMENSIONS_UNREADABLE)\b/)?.[1]
+  const selected = code ?? diagnostic?.match(/\b(HISTORY_RECOVERY_BOOK_MISSING|HISTORY_RECOVERY_AUDIT_MISSING|HISTORY_RECOVERY_STALE|HISTORY_RECOVERY_UNVERIFIED|HISTORY_RECOVERY_REQUEST_CONFLICT|HISTORY_RECOVERY_NOT_NEEDED|HISTORY_RECOVERY_REQUEST_INVALID|HISTORY_REPAIR_REQUIRED|PACKAGE_RECOVERY_UNSAFE|STORYBOARD_REQUEST_INVALID|STORYBOARD_PAGE_OUTSIDE_WINDOW|PACKAGE_FILES_INCOMPLETE|PACKAGE_INPUTS_CHANGED|BOOK_CONFIG_INVALID|SECTIONING_WINDOW_INVALID|PIPELINE_PAGES_FAILED|BOOK_BUSY|STORYBOARD_INPUT_CHANGED|STORYBOARD_PUBLICATION_INCOMPLETE|STORYBOARD_PAGE_INPUT_MISSING|SECTIONING_INPUT_UNREADABLE|SECTIONING_REGENERATION_BLOCKED|UNSAFE_RESUME_UNAVAILABLE|VERSION_CONFLICT|REPLACEMENT_CONFIRMATION_INVALID|EXTRACTION_LEGACY|EXTRACTION_INCOMPLETE|EXTRACTION_SOURCE_CHANGED|EXTRACTION_INPUTS_CHANGED|EXTRACTION_ASSETS_INVALID|EXTRACTION_INPUT_INVALID|EXTRACTION_RERUN_STALE|EXTRACTION_PART_SETTINGS_CHANGED|IMAGE_TYPE_UNSUPPORTED|IMAGE_DIMENSIONS_UNREADABLE|STORYBOARD_DESIGN_PREPARING|STORYBOARD_DESIGN_COMPONENTS|STORYBOARD_DESIGN_SKIPPED|STORYBOARD_DESIGN_FALLBACK)\b/)?.[1]
   switch (selected) {
     case "HISTORY_RECOVERY_BOOK_MISSING": return i18n._(msg`The book could not be found. Return to the Library and open it again.`)
     case "HISTORY_RECOVERY_AUDIT_MISSING": return i18n._(msg`This recovery record could not be found. Inspect the book history again.`)
@@ -125,6 +125,21 @@ export function sectioningErrorMessage(error?: string, code?: string, details?: 
     case "SECTIONING_REGENERATION_BLOCKED": return i18n._(msg`Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF.`)
     case "UNSAFE_RESUME_UNAVAILABLE": return i18n._(msg`Existing-book extraction and CLI resume are unavailable here. Use Sectioning in Studio to review and confirm any replacement.`)
     case "VERSION_CONFLICT": return i18n._(msg`The saved content changed. Your draft is retained. Refresh and review the current versions before retrying.`)
+    case "STORYBOARD_DESIGN_PREPARING": return i18n._(msg`Preparing reusable book styles…`)
+    case "STORYBOARD_DESIGN_COMPONENTS": {
+      const done = error?.match(/STORYBOARD_DESIGN_COMPONENTS:\s*(\d+)\/\d+/)?.[1] ?? "0"
+      const total = error?.match(/STORYBOARD_DESIGN_COMPONENTS:\s*\d+\/(\d+)/)?.[1] ?? "0"
+      return i18n._(msg`Creating reusable components: ${done} of ${total} groups ready…`)
+    }
+    case "STORYBOARD_DESIGN_SKIPPED":
+      return error?.includes("components")
+        ? i18n._(msg`Few sections can use reusable components, so this run uses only the shared book styles.`)
+        : i18n._(msg`Few sections can use a shared design, so this run uses standard page generation.`)
+    case "STORYBOARD_DESIGN_FALLBACK": {
+      if (error?.includes("sources-changed")) return i18n._(msg`Sectioning changed while the reusable book styles were being prepared, so they were not saved. This run uses standard page generation; run Storyboard again to use them.`)
+      if (error?.includes("not-prepared")) return i18n._(msg`This part came without the book's reusable styles, so its pages use standard page generation. To share them, run Storyboard on the main book before splitting it, then export the part again.`)
+      return i18n._(msg`Reusable book styles could not be prepared. This run uses standard page generation and earlier designs are kept. Check the LLM log, then run Storyboard again.`)
+    }
     case "REPLACEMENT_CONFIRMATION_INVALID": return i18n._(msg`Review the affected pages and their current versions, then explicitly confirm replacement and the Storyboard reset.`)
     case "IMAGE_TYPE_UNSUPPORTED": return i18n._(msg`This image type is not supported. Upload a PNG or JPEG image.`)
     case "IMAGE_DIMENSIONS_UNREADABLE": return i18n._(msg`The image's dimensions could not be read. Upload a valid PNG or JPEG image.`)

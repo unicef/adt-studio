@@ -320,12 +320,14 @@ export const AppConfig = z
     visual_review_max_iterations: z.number().int().min(1).max(50).optional(),
     section_render_strategies: z.record(z.string(), z.string()).optional(),
     storyboard_effort: z.enum(["high", "medium", "relaxed"]).optional(),
+    storyboard_components: z.boolean().optional(),
     storyboard_activity_mode: z
       .enum(["dynamic", "match_source", "template"])
       .optional(),
     image_filters: ImageFilters.optional(),
     font_assignment: StepConfig.optional(),
     styleguide_generation: StepConfig.optional(),
+    storyboard_design: StepConfig.optional(),
     visual_review: StepConfig.optional(),
     image_meaningfulness: StepConfig.optional(),
     glossary: StepConfig.optional(),

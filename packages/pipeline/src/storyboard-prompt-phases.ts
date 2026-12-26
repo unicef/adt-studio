@@ -66,6 +66,7 @@ export function createStoryboardPromptPhases(pair: StoryboardAdmission, witness:
           assertActive(); if (name !== grant.name || modelId !== undefined && modelId !== grant.modelId) throw refuse()
         }
         const engine: PromptEngine = {
+          sources(name, options) { checkRequest(name, options?.modelId); return originalEngine.sources(name, { ...options, modelId: grant.modelId }) },
           fingerprint(name, options) { checkRequest(name, options?.modelId); return originalEngine.fingerprint(name, { ...options, modelId: grant.modelId }) },
           resolvePrompt(name, options) { checkRequest(name, options?.modelId); return originalEngine.resolvePrompt(name, { ...options, modelId: grant.modelId }) },
           async renderText(name, context, options) {

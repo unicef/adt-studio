@@ -2,6 +2,7 @@ import { z } from "zod"
 import { PageSectioningOutput } from "./page-sectioning.js"
 import { AuthoredContent, AuthoredSaveGuard } from "./content-authorship.js"
 import { StoryboardMergeState } from "./storyboard-preservation.js"
+import { SectionDesignUsage } from "./storyboard-design.js"
 
 /**
  * Max upscale for a fixed-layout page filling its viewport. Shared by the
@@ -30,6 +31,7 @@ export const SectionRendering = z.object({
   activityAnswers: z
     .record(z.string(), z.union([z.string(), z.boolean(), z.number()]))
     .optional(),
+  storyboardDesign: SectionDesignUsage.optional(),
 })
 export type SectionRendering = z.infer<typeof SectionRendering>
 

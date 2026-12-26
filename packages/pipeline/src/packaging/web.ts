@@ -12,6 +12,7 @@ import { collectElementAudioTextIds } from "../element-audio-ids.js"
 import { answerTextId, resolveQuizOptionId } from "@adt/types"
 import { scopeLegacyActivityIds } from "../catalog-reconciliation.js"
 import { reconcileSpeechInputs } from "../speech-inputs.js"
+import { STORYBOARD_COMPONENT_REGISTRATION, storyboardComponentTags } from "../storyboard-components.js"
 import { loadCoreTtsProfiles } from "../core-tts.js"
 import { readOutputCatalog } from "../output-catalog.js"
 import { createHash } from "node:crypto"
@@ -1822,6 +1823,10 @@ ${fallbackHeadingHtml}${contentBlock}
     <link href="${escapeAttr(googleFontsUrl)}" rel="stylesheet">`
     : ""
 
+  const componentRegistration = storyboardComponentTags(normalizedContent).length > 0
+    ? `\n    ${STORYBOARD_COMPONENT_REGISTRATION}`
+    : ""
+
   // 96 is the first-paint dock-band fallback; 0 in embed mode (dock hidden).
   const flFit = opts.fixedViewport ? fixedLayoutWebFit(opts.embed ? 0 : 96) : null
 
@@ -1845,7 +1850,7 @@ ${mathScript}${embedStyles}${bodyFontStyle}${flFit ? `${flFit.headStyle}\n` : ""
 
 <body${opts.fixedViewport ? ` style="margin:0;overflow:hidden;width:100%;height:100%"` : ` class="min-h-screen flex items-center justify-center"${bodyStyle}`}>
 ${mainBlock}
-${flFit ? `${flFit.bodyScript}\n` : ""}${answersScript}
+${flFit ? `${flFit.bodyScript}\n` : ""}${answersScript}${componentRegistration}
     <div class="relative z-50" id="interface-container"></div>
     <div class="relative z-50" id="nav-container"></div>
 ${opts.embed

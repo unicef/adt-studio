@@ -121,7 +121,7 @@ The pipeline is organized as a two-level directed acyclic graph (DAG) defined in
 
 ### Stages and Steps
 
-- **Stage** — A high-level grouping visible in the UI. Stages have inter-stage dependencies (e.g., Storyboard requires Extract to complete first).
+- **Stage** — A high-level grouping visible in the UI. Stages have inter-stage dependencies (e.g., Storyboard requires Sectioning to complete first).
 - **Step** — An atomic processing operation within a stage. Steps have intra-stage dependencies and can execute in parallel when their dependencies are met.
 
 ```
@@ -133,11 +133,12 @@ extract ────────────────────────
   ├── image-cropping        (after: image-segmentation)            │
   └── image-meaningfulness  (after: image-segmentation)  [parallel]│
                                                                    │
-storyboard ────────────────────────────────────────────────────────┤ (after: extract)
-  ├── page-sectioning       (tree-producing LLM step)              │
-  ├── book-summary          (after: page-sectioning)               │
-  ├── translation           (after: page-sectioning)  [parallel]   │
-  └── web-rendering         (after: page-sectioning)               │
+sectioning ────────────────────────────────────────────────────────┤ (after: extract)
+   ├── page-sectioning       (tree-producing LLM step)              │
+   └── translation           (after: page-sectioning)               │
+                                                                    │
+storyboard ────────────────────────────────────────────────────────┤ (after: sectioning)
+   └── web-rendering                                               │
                                                                    │
 quizzes   ─────────────────────────────────────────────────────────┤ (after: storyboard)
 captions  ─────────────────────────────────────────────────────────┤ (after: storyboard)

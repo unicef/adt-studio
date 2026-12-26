@@ -58,7 +58,7 @@ it("waits for the authoritative page read before choosing Extract from a cached 
     await act(async () => finish([{
       pageId: "pg001", pageNumber: 1, hasRendering: false, hasCaptioning: false,
       textPreview: "Historical page", imageCount: 0, wordCount: 2, sectionCount: 0,
-      prunedSections: [], renderingVersion: null, sectioningVersion: null, sections: [], extractionWarning: null,
+      prunedSections: [], renderingVersion: null, sectioningVersion: null, sections: [], extractionWarning: null, storyboardDesignFingerprints: [],
     }]))
     await waitFor(() => expect((screen.getByText("Run") as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(screen.getByText("Run"))

@@ -1,6 +1,36 @@
 import { DEFAULT_TYPOGRAPHY } from "@adt/types"
 import { getViewportBreakpoints } from "./screenshot.js"
-import type { RenderConfig, RenderSectionInput } from "./web-rendering.js"
+import type { StoryboardComponentDefinition, StoryboardDesignToken } from "@adt/types"
+import { componentPromptEntries, selectComponentCandidates } from "./storyboard-components.js"
+import { storyboardDesignAccessFor } from "./storyboard-prompts.js"
+import type { ComponentRenderTarget, RenderConfig, RenderContext, RenderSectionInput, StoryboardDesignSnapshot } from "./web-rendering.js"
+
+export interface ConsumedStoryboardDesign {
+  styleGuide: string
+  tokens: StoryboardDesignToken[]
+  components?: StoryboardComponentDefinition[]
+}
+
+export function consumedStoryboardDesign(
+  snapshot: StoryboardDesignSnapshot | undefined,
+  config: ComponentRenderTarget,
+  sectionType: string,
+  context: Pick<RenderContext, "leaf_texts" | "image_refs">,
+): ConsumedStoryboardDesign | undefined {
+  const access = storyboardDesignAccessFor(snapshot?.access, config)
+  if (!snapshot || !access) return undefined
+  const { styleGuide, tokens } = snapshot.design
+  return {
+    styleGuide,
+    tokens,
+    ...(access === "components" && {
+      components: selectComponentCandidates(snapshot.design, sectionType, [
+        ...context.leaf_texts.map((leaf) => leaf.text_type),
+        ...(context.image_refs.length > 0 ? ["image"] : []),
+      ]),
+    }),
+  }
+}
 
 /** The initial prompt context shared by dependency preparation and execution.
  * Provider-produced answer/review contexts are deliberately built later by
@@ -19,6 +49,13 @@ export function buildLlmRenderPromptContext(input: RenderSectionInput, config: R
     page_id: sp.pageId,
     image_base64: sp.imageBase64,
   }))
+
+  const design = consumedStoryboardDesign(input.design, config, section.sectionType, renderContext)
+  const designContext = design && {
+    design_guide: design.styleGuide.trim() || "Follow the design tokens below.",
+    design_tokens: design.tokens.map(({ name, classes, description }) => ({ name, classes, description })),
+    design_components: componentPromptEntries(design.components ?? []),
+  }
 
   const promptContext = {
     label: input.label,
@@ -41,7 +78,9 @@ export function buildLlmRenderPromptContext(input: RenderSectionInput, config: R
     // "rtl" switches on the writing-direction block in the prompts; any other
     // value renders nothing there (SPEC-0024).
     page_direction: input.pageDirection ?? "",
+    ...designContext,
+    ...(design?.components && { _designComponents: design.components }),
   }
 
-  return { promptContext, userInstructions, sourcePages }
+  return { promptContext, userInstructions, sourcePages, design, designContext }
 }

@@ -1,3 +1,4 @@
+import { projectStoryboardComponents } from "../storyboard-components.js"
 import fs from "node:fs"
 import { stripXmlInvalid } from "../html-escape.js"
 import path from "node:path"
@@ -238,7 +239,7 @@ export function rewriteContentPage(
   language = "pt-BR",
   fixedLayout = false,
 ): string {
-  let out = html
+  let out = projectStoryboardComponents(html)
     .replace(/\.\/content\/tailwind_output\.css/g, "../resources/styles/tailwind_output.css")
     .replace(/\.\/assets\/fonts\.css/g, "../resources/styles/fonts.css")
     .replace(

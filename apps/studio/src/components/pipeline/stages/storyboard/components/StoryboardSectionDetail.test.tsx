@@ -586,6 +586,23 @@ it("pruning a repeated image removes all local references and preserves the neig
   )
 })
 
+it("AC-9: deleting the last text of a book component removes its empty element from the saved page", async () => {
+  const page = fixture()
+  page.rendering!.sections[0].html =
+    '<section data-section-id="pg001_sec001"><p data-id="keep">Keep me</p><adt-c-callout data-adt-component="callout" class="block"><div data-part="frame"><span data-part="mark" aria-hidden="true"></span><p data-id="retire">Exclude me</p></div></adt-c-callout></section>'
+  render(
+    <FloatingSaveProvider>
+      <StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} />
+    </FloatingSaveProvider>
+  )
+  act(() => state.panel.onLeafDeleted("retire"))
+  fireEvent.click(screen.getByRole("button", { name: "Save", exact: true }))
+  await waitFor(() => expect(state.save).toHaveBeenCalledTimes(1))
+  expect(state.save.mock.calls[0][2].rendering.sections[0].html).toBe(
+    '<section data-section-id="pg001_sec001"><p data-id="keep">Keep me</p></section>'
+  )
+})
+
 it("source successor survives same-turn response before React commits state", async () => {
   let acknowledge!: (value: object) => void
   state.save.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve }))

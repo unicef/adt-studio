@@ -6,6 +6,7 @@ import { inputSignature } from "./output-freshness.js"
 import { hasRenderableContent } from "./renderable-content.js"
 import { buildRenderContext, type RenderConfig, type RenderPageInput } from "./web-rendering.js"
 import { getViewportBreakpoints } from "./screenshot.js"
+import { consumedStoryboardDesign } from "./llm-render-context.js"
 
 // Bump for changes to deterministic repairs, validation, IDs or rendering
 // contracts which affect accepted output. Prompt/template bytes have own hashes.
@@ -78,7 +79,8 @@ export function buildStoryboardGenerationRecipe(
         }),
         styleguide: input.styleguide ?? "", bookFonts: input.bookFonts ?? [],
         typography: (input.typography ?? DEFAULT_TYPOGRAPHY).styles,
-        pageDirection: input.pageDirection ?? "", viewports: getViewportBreakpoints() }
+        pageDirection: input.pageDirection ?? "", viewports: getViewportBreakpoints(),
+        design: consumedStoryboardDesign(input.design, config, section.sectionType, context) }
     }
     return [{ sectionId: section.sectionId, index, signature: inputSignature(consumed),
       ...(resources.freshReviewPrompt ? { freshReviewPrompt: resources.freshReviewPrompt } : {}) }]
