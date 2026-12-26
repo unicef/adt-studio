@@ -2,7 +2,9 @@
 
 Local evidence for one bounded, behaviour-preserving B2 unit of
 [#1366](https://github.com/unicef/adt-studio/issues/1366). Base: `464eb59ca`. The checks
-below ran against the working tree on that base, before any commit.
+below ran against the working tree on that base; that source was then committed as
+`84493c08c`. One test-only correction follows it, listed under
+[Review fix](#review-fix-after-84493c08c).
 
 ## What changed
 
@@ -90,6 +92,32 @@ not rebuilt per mutant, so child processes in those suites ran the unmutated bui
 | chain-owner callback check removed | killed by 4 new tests and 6 pre-existing tests |
 | root retired on a refused chain admission | killed by 1 new test and 1 pre-existing test |
 | root revalidation removed from `release` | killed by 2 new tests; no pre-existing test failed |
+
+## Review fix after `84493c08c`
+
+One line in `book-admission-protocol.test.ts` changed; no production source did.
+
+The only-production-importer case walks `packages`, `apps` and `scripts` and skipped
+build output by directory name, but not `release`, the gitignored Electron packaging
+directory under `apps/desktop`. A bundled API server there carries esbuild path
+comments naming the module, so the case would fail on a machine that had packaged the
+desktop app. `release` is now in the skipped names.
+
+Shown with a temporary synthetic file at
+`apps/desktop/release/synthetic-fixture/resources/api-server/api-server.mjs` containing
+such a path comment. `apps/desktop/release` did not exist beforehand and was removed
+afterwards. Same host and Node as above.
+
+| Check | Result |
+|---|---|
+| test as committed in `84493c08c`, fixture present | 1 failed (that case, listing the fixture), 28 passed |
+| corrected test, fixture present | 29 passed |
+| corrected test, fixture removed | 29 passed |
+| strict out-of-tree `tsc -p` over the new module, `book-writer.ts` and the corrected test | passed |
+
+Limits: the fixture is synthetic; no real desktop package was built. `pnpm build`,
+`pnpm typecheck`, the other affected suites and the mutants were not rerun, since
+production source is unchanged from `84493c08c`.
 
 ## Not verified
 

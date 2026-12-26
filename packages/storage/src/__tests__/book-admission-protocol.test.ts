@@ -343,7 +343,7 @@ describe("module boundary", () => {
       for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
         const file = path.join(folder, entry.name)
         if (entry.isDirectory()) {
-          if (!/^(node_modules|dist.*|out|build|coverage|__tests__|\..*)$/.test(entry.name)) walk(file)
+          if (!/^(node_modules|dist.*|out|build|release|coverage|__tests__|\..*)$/.test(entry.name)) walk(file)
         } else if (/\.[cm]?[jt]sx?$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name) &&
           entry.name !== "book-admission-protocol.ts" && fs.readFileSync(file, "utf8").includes("book-admission-protocol")) {
           importers.push(path.relative(repo, file).split(path.sep).join("/"))
