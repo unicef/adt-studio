@@ -14,7 +14,7 @@ import {
   readBookPromptNamespace,
   type BookPromptGate,
 } from "../book-prompt-writer.js"
-import { ownsBookWriter, withBookWriter } from "../book-writer.js"
+import { ownsBookWriter, retainBookDatabase, withBookWriter } from "../book-writer.js"
 
 // SPEC-0011 slice B2 (#1366). Real directories and real child processes that
 // import the built adapter, as `book-writer.test.ts` does. Admission, recovery
@@ -179,21 +179,25 @@ describe("another process owns the book", () => {
     expect(fs.readdirSync(f.bookDir)).toEqual(["prompts"])
   })
 
-  it.each([
-    { owner: "an unverifiable foreign-host owner", record: { pid: 4242, host: "another-machine.invalid" }, run: true },
-    // PID 1 exists and, for an unprivileged caller, answers EPERM: alive, never proven dead.
-    { owner: "a live PID that carries no incarnation proof (EPERM)", record: { pid: 1, host: os.hostname() }, run: posix },
-  ])("retains the evidence of $owner byte for byte", ({ record, run }) => {
-    if (!run) return
+  function retainsEvidenceOf(record: { pid: number; host: string }) {
     const f = fixture()
     save(f.bookDir, "A")
-    if (record.pid === 1 && process.getuid?.() !== 0) expect(codeOf(() => process.kill(1, 0))).toBe("EPERM")
     fs.writeFileSync(f.lock, JSON.stringify({ token: crypto.randomUUID(), coordinatedDatabases: [], ...record }))
     const before = tree(f.bookDir)
     expect(codeOf(() => save(f.bookDir, "B"))).toBe("BOOK_BUSY")
     expect(codeOf(() => save(f.bookDir, "B"))).toBe("BOOK_BUSY")
     expect(content(read(f.bookDir))).toBe("A")
     expect(tree(f.bookDir)).toEqual(before)
+  }
+
+  it("retains the evidence of an unverifiable foreign-host owner byte for byte", () => {
+    retainsEvidenceOf({ pid: 4242, host: "another-machine.invalid" })
+  })
+
+  // PID 1 exists on POSIX and, for an unprivileged caller, answers EPERM: alive, never proven dead.
+  it.skipIf(!posix)("retains the evidence of a live PID that carries no incarnation proof (EPERM) byte for byte", () => {
+    if (process.getuid?.() !== 0) expect(codeOf(() => process.kill(1, 0))).toBe("EPERM")
+    retainsEvidenceOf({ pid: 1, host: os.hostname() })
   })
 })
 
@@ -317,7 +321,17 @@ describe("inside one process", () => {
       for (const prepare of thenables) {
         expect(codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, prepare as never))).toBe("PROMPT_INVALID_INPUT")
       }
-      for (const prepare of [() => undefined, () => ({ kind: "delete", input: {} }), () => ({ kind: "save", input: { then: () => {} } })]) {
+      const malformed: Array<() => unknown> = [
+        () => undefined,
+        () => ({ kind: "delete", input: {} }),
+        () => ({ kind: "save", input: { then: () => {} } }),
+        // The top level is strict: a valid mutation carrying any other key is refused, not trimmed.
+        () => ({ ...saveInput(revision, "extra"), rootDir: f.outside }),
+        () => ({ ...saveInput(revision, "extra"), scope: "global" }),
+        () => [saveInput(revision, "array")],
+        () => ({ kind: "save" }),
+      ]
+      for (const prepare of malformed) {
         expect(codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, prepare as never))).toBe("PROMPT_INVALID_INPUT")
       }
       expect(codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, () => { throw Object.assign(new Error("digest failed"), { code: "CALLER" }) }))).toBe("CALLER")
@@ -350,6 +364,63 @@ describe("inside one process", () => {
     expect(fs.readFileSync(f.lock)).toEqual(successor)
     expect(tree(path.join(f.bookDir, "prompts"))).toEqual(before)
     expect(content(read(f.bookDir))).toBe("A")
+  })
+})
+
+describe("an admission that is already held", () => {
+  it("joins an outer writer scope: each call is its own publication and the outer scope releases the lease", () => {
+    const f = fixture()
+    withBookWriter(f.bookDir, () => {
+      const lease = fs.readFileSync(f.lock)
+      const first = read(f.bookDir).revision
+      expect(save(f.bookDir, "A").outcome).toBe("published")
+      expect(save(f.bookDir, "B").outcome).toBe("published")
+      expect(codeOf(() => save(f.bookDir, "C", first))).toBe("PROMPT_CONFLICT")
+      expect(ownsBookWriter(f.bookDir)).toBe(true)
+      expect(fs.readFileSync(f.lock)).toEqual(lease)
+    })
+    expect(ownsBookWriter(f.bookDir)).toBe(false)
+    expect(content(read(f.bookDir))).toBe("B")
+    expect(generation(read(f.bookDir))).toBe(2)
+    expect(list(f.bookDir)).toHaveLength(2)
+    expect(fs.readdirSync(f.bookDir)).toEqual(["prompts"])
+  })
+
+  it("lets a trusted prepare mutate on its own account, which makes the outer call's revision stale", () => {
+    const f = fixture()
+    const loaded = save(f.bookDir, "A").state.revision
+    let inner: string | undefined
+    const outer = codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, () => {
+      inner = save(f.bookDir, "inner", loaded).outcome
+      return saveInput(loaded, "outer")
+    }))
+    // The nested call published and stays published; only the outer call's own invocation was refused.
+    expect(inner).toBe("published")
+    expect(outer).toBe("PROMPT_CONFLICT")
+    expect(content(read(f.bookDir))).toBe("inner")
+    expect(generation(read(f.bookDir))).toBe(2)
+    expect(list(f.bookDir)).toHaveLength(2)
+    expect(fs.readdirSync(f.bookDir)).toEqual(["prompts"])
+  })
+
+  it("borrows the lease pinned by an open book database and leaves it to the pin", () => {
+    const f = fixture()
+    const releasePin = retainBookDatabase(path.join(f.bookDir, "book.db"))
+    try {
+      const pinned = fs.readFileSync(f.lock)
+      expect(JSON.parse(pinned.toString("utf8"))).toMatchObject({ pid: process.pid, coordinatedDatabases: ["book.db"] })
+      // A pin alone is not an admitted writer; the mutation takes its own scope on the pinned lease.
+      expect(ownsBookWriter(f.bookDir)).toBe(false)
+      const first = read(f.bookDir).revision
+      expect(save(f.bookDir, "A").outcome).toBe("published")
+      expect(codeOf(() => save(f.bookDir, "B", first))).toBe("PROMPT_CONFLICT")
+      expect(ownsBookWriter(f.bookDir)).toBe(false)
+      expect(fs.readFileSync(f.lock)).toEqual(pinned)
+    } finally { releasePin() }
+    expect(fs.readdirSync(f.bookDir)).toEqual(["prompts"])
+    expect(save(f.bookDir, "B").outcome).toBe("published")
+    expect(content(read(f.bookDir))).toBe("B")
+    expect(fs.readdirSync(f.bookDir)).toEqual(["prompts"])
   })
 })
 
@@ -398,6 +469,43 @@ describe("a lease release that fails after the primitive was invoked", () => {
     expect(content(read(f.bookDir))).toBe("A")
     expect(fs.existsSync(f.lock)).toBe(true)
   })
+
+  it("belongs to the outer scope when the call joined one: the nested call returns and the outer release fails", () => {
+    const f = fixture()
+    refuseRelease(f.lock)
+    let nested: string | undefined
+    expect(codeOf(() => withBookWriter(f.bookDir, () => { nested = save(f.bookDir, "A").outcome }))).toBe("BOOK_BUSY")
+    expect(nested).toBe("published")
+    expect(content(read(f.bookDir))).toBe("A")
+    expect(fs.existsSync(f.lock)).toBe(true)
+  })
+})
+
+describe("PROMPT_PATH_UNSAFE is an unknown outcome", () => {
+  it("can be raised by the primitive after its commit, so it never means the change was not saved", () => {
+    const f = fixture()
+    save(f.bookDir, "A")
+    const selections = path.join(f.store, FAMILY, "selections")
+    const aside = path.join(f.root, "selections-aside")
+    const rename = fs.renameSync
+    const spy = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      rename(from, to)
+      // Immediately after the pointer rename committed the selection, make the read-back cross a link.
+      if (String(to).endsWith("current.json")) { rename(selections, aside); fs.symlinkSync(aside, selections, "dir") }
+    })
+    const failure = codeOf(() => save(f.bookDir, "B"))
+    spy.mockRestore()
+    // The same code the adapter raises before any write (see containment), with nothing to tell them apart.
+    expect(failure).toBe("PROMPT_PATH_UNSAFE")
+    expect(fs.existsSync(f.lock)).toBe(false)
+    expect(codeOf(() => read(f.bookDir))).toBe("PROMPT_PATH_UNSAFE")
+
+    fs.unlinkSync(selections)
+    fs.renameSync(aside, selections)
+    expect(content(read(f.bookDir))).toBe("B")
+    expect(generation(read(f.bookDir))).toBe(2)
+    expect(list(f.bookDir)).toHaveLength(2)
+  })
 })
 
 describe("containment", () => {
@@ -412,6 +520,15 @@ describe("containment", () => {
     expect(fs.readdirSync(f.root).sort()).toEqual(["book", "outside"])
   })
 
+  it("refuses a book path that is a regular file as invalid input, taking no admission", () => {
+    const f = fixture()
+    const file = path.join(f.root, "book.txt")
+    fs.writeFileSync(file, "not a book")
+    expect(refusals(file)).toEqual(["PROMPT_INVALID_INPUT", "PROMPT_INVALID_INPUT", "PROMPT_INVALID_INPUT"])
+    expect(fs.readFileSync(file, "utf8")).toBe("not a book")
+    expect(fs.readdirSync(f.root).sort()).toEqual(["book", "book.txt", "outside"])
+  })
+
   it.each(["prompts-link", "prompts-file", "store-link"])("writes nothing outside the book through a %s", (shape) => {
     const f = fixture(shape === "store-link")
     if (shape === "prompts-link") fs.symlinkSync(f.outside, path.join(f.bookDir, "prompts"), "dir")
@@ -422,7 +539,7 @@ describe("containment", () => {
     expect(fs.readdirSync(f.bookDir)).toEqual(["prompts"])
   })
 
-  it("re-checks containment after prepare, which could have swapped the root", () => {
+  it("re-checks after prepare, which could have replaced the prompts directory with a link", () => {
     const f = fixture()
     const prompts = path.join(f.bookDir, "prompts")
     const revision = read(f.bookDir).revision
@@ -433,6 +550,33 @@ describe("containment", () => {
     }))).toBe("PROMPT_PATH_UNSAFE")
     expect(fs.readdirSync(f.outside)).toEqual([])
     expect(fs.readdirSync(f.bookDir)).toEqual(["prompts"])
+  })
+
+  it("refuses a real directory that prepare swapped in for prompts, by device and inode", () => {
+    const f = fixture()
+    const prompts = path.join(f.bookDir, "prompts")
+    const moved = path.join(f.bookDir, "prompts-moved")
+    // A byte-identical copy has the same revision (B1 contract 2), so only its identity tells it apart.
+    const revision = save(f.bookDir, "A").state.revision
+    const before = tree(prompts)
+    expect(codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, () => {
+      fs.renameSync(prompts, moved)
+      fs.cpSync(moved, prompts, { recursive: true })
+      expect(read(f.bookDir).revision).toBe(revision)
+      return saveInput(revision, "into the copy")
+    }))).toBe("PROMPT_PATH_UNSAFE")
+    expect(tree(prompts)).toEqual(before)
+    expect(tree(moved)).toEqual(before)
+
+    // Removed outright during prepare: refused the same way and not recreated.
+    fs.rmSync(prompts, { recursive: true })
+    fs.renameSync(moved, prompts)
+    expect(codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, () => {
+      fs.renameSync(prompts, moved)
+      return saveInput(revision, "into nothing")
+    }))).toBe("PROMPT_PATH_UNSAFE")
+    expect(fs.readdirSync(f.bookDir)).toEqual(["prompts-moved"])
+    expect(tree(moved)).toEqual(before)
   })
 
   it("accepts no caller-chosen root, scope or traversing family", () => {

@@ -17,7 +17,7 @@ production caller remain outstanding (see [Residuals](#residuals)).
 | `packages/storage/src/book-prompt-writer.ts` | The adapter: `mutateBookPrompt`, `readBookPromptNamespace`, `listBookPromptVersions`, `BookPromptOutcomeUnknownError` |
 | `packages/storage/package.json` | Subpath `@adt/storage/internal/book-prompt-writer`; not in the package index |
 | `packages/llm/src/prompt-store-internal.ts`, `packages/llm/package.json` | Re-export only, subpath `@adt/llm/internal/prompt-store`; not in the package index |
-| `packages/types/src/prompt-storage.ts` | Zod schemas `BookPromptRoot`, `BookPromptMutationKind`, `BookPromptMutation`, `BookPromptOutcomeUnknownCode` |
+| `packages/types/src/prompt-storage.ts` | Zod schemas `BookPromptRoot`, `BookPromptMutationKind`, `BookPromptMutation`, `BookPromptMutationEnvelope`, `BookPromptOutcomeUnknownCode` |
 | `packages/storage/src/__tests__/book-prompt-writer.test.ts` | Real directories and real child processes |
 
 `book-writer.ts` and `prompt-store.ts` are unchanged: the ownership proof, recovery
@@ -33,28 +33,52 @@ no lock, lock file, wait protocol, recovery rule, cleanup, API, migration or cal
   with `BOOK_BUSY`. Contention fails fast; nothing waits, queues or retries. A
   contender that loses the gate is therefore refused uncommitted with `BOOK_BUSY`,
   and one admitted after the winner gets `PROMPT_CONFLICT`. The caller maps both.
-- **`prepare`.** A synchronous callback run inside the gate, so the caller can
-  compute `boundInputsDigest` and `currentEffectiveContentSha256` from the files as
-  they are under the serialization (B1 contract 3). A thenable is refused before any
-  write and its rejection is marked handled. The result is copied to plain data, so
-  no caller code runs after the final check.
+- **`prepare`.** A synchronous, trusted callback run inside the gate, so the caller
+  can compute `boundInputsDigest` and `currentEffectiveContentSha256` from the files
+  as they are under the serialization (B1 contract 3). A thenable is refused before
+  the adapter writes anything and its rejection is marked handled. The result is
+  copied to plain data, so no caller code runs after the final check, and its top
+  level must be exactly `{ kind, input }` (`BookPromptMutationEnvelope`, strict): any
+  other key is refused with `PROMPT_INVALID_INPUT`, not trimmed. `input` itself is
+  still validated by the B1 primitive, so a missing revision stays
+  `PROMPT_REVISION_REQUIRED`.
+- **`prepare` is caller code holding the gate.** Whatever it does itself is its own
+  side effect; the adapter neither prevents nor undoes it. In particular a `prepare`
+  that calls `mutateBookPrompt` again publishes on its own account, and the outer
+  call then gets `PROMPT_CONFLICT` because its loaded revision went stale. The
+  outcome statements below therefore describe only the call's own single primitive
+  invocation, never what `prepare` did.
 - **Order.** `withBookWriter` → `captureCurrentBookWriter` → containment of
-  `prompts` → `prepare` → containment again → `assertActive()` → exactly one B1
-  primitive. Admission to read-back is synchronous.
-- **Outcomes.** Nothing was published when the call throws `BOOK_BUSY`, a refusal
-  raised by the adapter, or one of B1's five pre-write codes. If the lease cannot be
-  released after the primitive was invoked, the call throws
-  `BookPromptOutcomeUnknownError` (`BOOK_PROMPT_OUTCOME_UNKNOWN`) carrying the
-  primitive's result or error and the release failure. It is never returned as
-  success; the caller must re-read. The lease evidence stays on disk.
-- **Missing `prompts`.** Refused for reads and mutations (`PROMPT_INVALID_INPUT`).
-  The adapter creates no directory.
+  `prompts`, recording its device and inode → `prepare` → the same device and inode,
+  then containment again → `assertActive()` → exactly one B1 primitive. Admission to
+  read-back is synchronous.
+- **Joining an admission.** A call made where this book's writer is already held (an
+  outer `withBookWriter` scope, a nested `prepare`) joins that admission; a call made
+  while only a database pin holds the lease takes its own writer scope on the pinned
+  lease. Each call is one publication. The lease is then released by the outer scope
+  or the pin, so a release failure surfaces there and not as
+  `BookPromptOutcomeUnknownError` from the joined call.
+- **Outcomes.** The call's own primitive invocation published nothing when the call
+  throws `BOOK_BUSY`, or `PROMPT_INVALID_INPUT` or another of B1's five pre-write
+  codes. **Every `PROMPT_PATH_UNSAFE` is an unknown outcome**, including the ones the
+  adapter raises before the primitive runs: the error carries no provenance, B1 raises
+  the same code after its commit rename (its contract 4), and callers must not infer
+  which it was. If the lease cannot be released after the primitive was invoked, the
+  call throws `BookPromptOutcomeUnknownError` (`BOOK_PROMPT_OUTCOME_UNKNOWN`)
+  carrying the primitive's result or error and the release failure. For both, and for
+  every other error, the caller must re-read before reporting or retrying; none is
+  returned as success. The lease evidence stays on disk.
+- **Book path and missing `prompts`.** A book path that does not exist or is not a
+  directory, and a missing `prompts`, are refused for reads and mutations
+  (`PROMPT_INVALID_INPUT`). The adapter creates no directory.
 - **Reads.** Take no admission, write nothing and clean nothing.
 
 ## Tests
 
-`packages/storage/src/__tests__/book-prompt-writer.test.ts`, 23 tests. Child
-processes import the built `dist/` adapter and are killed or paused with real signals.
+`packages/storage/src/__tests__/book-prompt-writer.test.ts`, 30 tests. Child
+processes import the built `dist/` adapter and are killed or paused with real
+signals. **Build before running it**: `vitest run` alone after a source edit drives
+the children against a stale `dist/` adapter while the in-process tests use the source.
 
 | Area | What is asserted |
 |---|---|
@@ -65,10 +89,12 @@ processes import the built `dist/` adapter and are killed or paused with real si
 | Stale revision and A→B→A | A second process's publications make the loaded revision conflict, with current state |
 | Six processes, one revision | Exactly one `published`; the rest `BOOK_BUSY` or `PROMPT_CONFLICT`; generation +1, one new version |
 | Killed during publication | Before and after the pointer rename, and before the first namespace rename: old or new selection, never partial; next mutation succeeds |
-| Same process | `prepare` runs inside the gate; a second async context is refused; thenables, hostile `then`, non-data and unknown kinds refused with no write and no unhandled rejection |
+| Same process | `prepare` runs inside the gate; a second async context is refused; thenables, hostile `then`, non-data, unknown kinds, extra top-level keys, arrays and a missing `input` refused with no write and no unhandled rejection; a missing revision stays `PROMPT_REVISION_REQUIRED` |
 | Successor token | Token replaced during `prepare`: refused before publication; successor lease bytes and store unchanged |
-| Lease release failure | After a committed publication and after a primitive refusal: unknown outcome, never success; evidence retained; same process recovers later |
-| Containment | Missing `prompts`; `prompts` as link or file; link at `.prompt-store`; root swapped by `prepare`; traversing families; caller-chosen root or scope. Nothing written outside |
+| Admission already held | Inside an outer `withBookWriter`: two publications and one conflict, lease bytes unchanged, released by the outer scope. `prepare` mutating the same family: the nested call publishes, the outer call conflicts, one new version. Database pin (`retainBookDatabase`): the mutation publishes on the pinned lease, lease bytes unchanged afterwards, the lock is removed only when the pin is released |
+| Lease release failure | After a committed publication and after a primitive refusal: unknown outcome, never success; evidence retained; same process recovers later. Joined to an outer scope: the nested call returns its result and the outer scope's release throws `BOOK_BUSY` |
+| `PROMPT_PATH_UNSAFE` after commit | A link placed below the namespace right after B1's pointer rename: the call throws plain `PROMPT_PATH_UNSAFE`; once the link is undone the re-read shows the new selection committed |
+| Containment | Book path that is a regular file; missing `prompts`; `prompts` as link or file; link at `.prompt-store`; `prompts` replaced by a link during `prepare`; a byte-identical real directory swapped in during `prepare` (refused by device and inode, neither copy written); `prompts` removed during `prepare`; traversing families; caller-chosen root or scope. Nothing written outside |
 | Dormancy | No production source under `apps/*/src` or `packages/*/src` imports either subpath |
 
 Initialization, recovery and reaper predicates themselves are covered by the
@@ -76,23 +102,40 @@ existing `book-writer*.test.ts` suites, which this change does not alter.
 
 ## Local verification
 
-Base `9bb3796e8b80dfa4d3893a34c370e7701451b32f` plus the uncommitted working tree,
-macOS Darwin 25.6.0, Node v22.23.2, pnpm 10.32.1.
+macOS Darwin 25.6.0, Node v22.23.2, pnpm 10.32.1. Base
+`9bb3796e8b80dfa4d3893a34c370e7701451b32f`. Two trees were tested:
 
-| Command | Result |
-|---|---|
-| `pnpm exec tsc --build packages/types packages/llm packages/storage` | passed |
-| `pnpm exec vitest run packages/storage/src/__tests__/book-prompt-writer.test.ts` | 1 file, 23 tests passed |
-| `pnpm exec vitest run packages/storage packages/llm packages/types --maxWorkers=4` | 90 files, 1,523 passed, 16 skipped |
-| `pnpm typecheck` | passed |
-| Temporary strict config over the adapter and its test file | passed; config removed |
-| `git diff --check` | passed |
+1. **Original unit**, commit `f737a7c591c762fe1b92cf9f976f33c0ad997a4f`. Its checks
+   ran on the base plus the then-uncommitted working tree that became that commit;
+   the two independent reviews read that commit. Its `dist/` adapter had been built
+   about three minutes before the last source edit, which changed comments and
+   indentation only (compared by a reviewer, not rebuilt at the time).
+2. **Review fixes**, `f737a7c591c762fe1b92cf9f976f33c0ad997a4f` plus the uncommitted
+   working tree holding them. `tsc --build` ran after the last source edit and
+   before every test run below, so the child processes drove the same adapter the
+   in-process tests did.
 
-The same three-package run with default parallelism failed 13 and then 21 tests in
-eight and nine other files, 19 of the 21 as 5-second timeouts, on a loaded machine;
-none was in the new file, and those nine files passed when rerun with two workers.
-No run was made on the base without this change, so whether that load sensitivity
-predates it is unverified.
+| Command | Original unit (1) | Review fixes (2) |
+|---|---|---|
+| `pnpm exec tsc --build packages/types packages/llm packages/storage` | passed | passed |
+| `pnpm exec vitest run packages/storage/src/__tests__/book-prompt-writer.test.ts` | 1 file, 23 tests passed | 1 file, 30 tests passed, four consecutive runs |
+| `pnpm exec vitest run packages/storage packages/llm packages/types --maxWorkers=4` | 90 files, 1,523 passed, 16 skipped | 90 files, 1,530 passed, 16 skipped |
+| `pnpm typecheck` | passed | passed |
+| Temporary strict config over the adapter and its test file | passed; config removed | passed; config removed |
+| `git diff --check` | passed | passed |
+
+**Default parallelism is not established.** On tree 1 the same three-package run
+without `--maxWorkers` failed 13 and then 21 tests in eight and nine other files, 19
+of the 21 as 5-second timeouts, on a loaded machine; none was in the new file, and
+those nine files passed when rerun with two workers. No run was made on the base
+without this change, and the new file spawns Node child processes, so it is a
+plausible contributor and whether the load sensitivity predates it is unverified.
+Tree 2 was not run at default parallelism. A base-versus-head control under the same
+default parallelism is still owed before this unit is finalized; no timeout or worker
+setting was changed to make anything pass.
+
+`packages/storage/src/book-writer.ts` and `packages/llm/src/prompt-store.ts` are
+byte-identical to the base in both trees (`git diff --quiet` against `9bb3796e8`).
 
 Mutants, each applied to the adapter source and then restored:
 
@@ -101,8 +144,11 @@ Mutants, each applied to the adapter source and then restored:
 | Remove `witness.assertActive()` | successor token |
 | Replace the `prompts` link guard with a following `stat` | `prompts-link` containment |
 | Disable the thenable refusal | asynchronous `prepare` |
-| Remove the containment check after `prepare` | root swapped by `prepare` |
+| Remove the containment check after `prepare` | `prompts` replaced by a link during `prepare` |
 | Return the committed result when release fails | both lease-release tests |
+| Drop the device and inode comparison after `prepare` (review fix) | real directory swapped in by `prepare` |
+| Parse the envelope with `.passthrough()` (review fix) | asynchronous `prepare` (extra top-level key) |
+| Drop the book-path directory check (review fix) | book path that is a regular file |
 
 Not run: `pnpm test` in full, `pnpm lint` (no Studio change), any Windows or Linux
 host, any real book, any provider or network call.
@@ -110,7 +156,9 @@ host, any real book, any provider or network call.
 ## Platform notes
 
 - No test is skipped on macOS. On Windows the paused-owner and PID 1 cases are
-  skipped (no `SIGSTOP`; PID 1 is not a live process there); Windows is unexecuted.
+  declared with `it.skipIf` and report as skipped (no `SIGSTOP`; PID 1 is not a live
+  process there). Windows and Linux are unexecuted, so that is read from the code,
+  not observed.
 - The 16 skipped tests in the package run belong to other suites.
 - macOS and Windows record no process incarnation, so a reused PID stays busy
   rather than being recovered. Linux incarnation proof is exercised only by the
@@ -125,9 +173,20 @@ host, any real book, any provider or network call.
 - `BOOK_BUSY` for contended losers must be mapped by D; the adapter does not wait.
 - Unreferenced staging and version residue of an interrupted publication is never
   selected and is not cleaned.
-- Containment checks are link-free but not atomic against a process that ignores
-  the book writer gate.
+- Containment and identity checks are link-free but not atomic against a process
+  that ignores the book writer gate. The device and inode comparison detects a
+  directory swapped in during `prepare` while the original still exists; an inode
+  number reused after the original was deleted is not distinguished.
+- `PROMPT_PATH_UNSAFE` carries no provenance. D must re-read on every one and must
+  not treat any of them as "not saved".
+- `prepare` is trusted. Its own side effects, nested mutations included, are outside
+  the adapter's outcome statements; D must not nest unless it means two publications.
+- A `Prompts` directory that differs from `prompts` only by case on a
+  case-insensitive filesystem is refused with `PROMPT_PATH_UNSAFE`.
 - A lease release that fails after a refusal raised before the primitive ran
   surfaces as `BOOK_BUSY` with the refusal as its `cause`.
+- A stage run in the same process that holds the book writer makes a book prompt
+  save fail with `BOOK_BUSY`, whose default message speaks of another app. D owns
+  the wording and the mapping for that case.
 - Network and cross-host roots are uncertified.
 - No API, Storyboard, client or activation. AC-6 and every other AC stay incomplete.

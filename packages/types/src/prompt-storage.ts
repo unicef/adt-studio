@@ -367,6 +367,15 @@ export const BookPromptMutation = z.discriminatedUnion("kind", [
 export type BookPromptMutation = z.infer<typeof BookPromptMutation>
 
 /**
+ * The top level of a prepared mutation as the adapter enforces it: exactly a
+ * known `kind` and an `input`, nothing else. `input` is deliberately left to the
+ * storage primitive, whose own parse keeps a missing revision
+ * (`PROMPT_REVISION_REQUIRED`) distinct from invalid input.
+ */
+export const BookPromptMutationEnvelope = z.object({ kind: BookPromptMutationKind, input: z.unknown() }).strict()
+export type BookPromptMutationEnvelope = z.infer<typeof BookPromptMutationEnvelope>
+
+/**
  * The book writer lease could not be released after the storage primitive was
  * invoked. Whether the mutation committed is unknown to the caller, who must
  * re-read the namespace before reporting or retrying.
