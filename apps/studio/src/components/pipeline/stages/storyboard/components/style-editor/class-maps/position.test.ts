@@ -81,13 +81,19 @@ describe("rotateClassMap", () => {
   })
 
   it("emits readable classes for the quarter turns", () => {
-    expect(rotateClassMap.toClasses(0)).toEqual([])
+    expect(rotateClassMap.toClasses(0)).toEqual(["rotate-0"])
     expect(rotateClassMap.toClasses(90)).toEqual(["rotate-90"])
     expect(rotateClassMap.toClasses(180)).toEqual(["rotate-180"])
     expect(rotateClassMap.toClasses(270)).toEqual(["-rotate-90"])
     // wraps past a full turn
-    expect(rotateClassMap.toClasses(360)).toEqual([])
+    expect(rotateClassMap.toClasses(360)).toEqual(["rotate-0"])
     expect(rotateClassMap.toClasses(-90)).toEqual(["-rotate-90"])
+  })
+
+  it.each([17, 0.1, -2.5, 377.25, 1e-7])("round-trips the exact angle %s", (angle) => {
+    const normalized = angle < 0 ? 360 + angle : angle % 360
+    const classes = rotateClassMap.toClasses(angle)
+    expect(rotateClassMap.fromClasses(classes)).toBe(normalized)
   })
 
   it("does not match 3D rotate utilities", () => {
