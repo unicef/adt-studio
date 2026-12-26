@@ -112,10 +112,17 @@ it.each(["reflowable", "fixed"].flatMap(layout => [[false, false], [true, false]
 it.each(["p1", "p2"])("SB-AC-3; SB-AC-4: explicit skipped-page retry admits %s only with frozen replacement consent and retains siblings", async id => {
   const s = store(); s.putNodeData("page-skips", "book", { pageIds: [id] }); s.close()
   const before = [history("p1"), history("p2"), history("p3")]
-  const plan = await post("stages/resume-pages", { pageIds: [id] })
+  // A protected page is excluded from the unconfirmed plan; the confirmed
+  // Retry repeats the original requested IDs with the original consent.
+  const unconfirmed = await post("stages/resume-pages", { pageIds: [id], retry: true })
+  expect(unconfirmed.status).toBe(200)
+  expect(z.object({ restored: z.array(z.string()) }).parse(await unconfirmed.json()).restored).toEqual([])
+  const chosen = consent("stage", [id])
+  const plan = await post("stages/resume-pages", { pageIds: [id], retry: true, storyboardConsent: chosen })
   expect(plan.status).toBe(200)
   const retry = z.object({ fromStage: z.string(), toStage: z.string(), restored: z.array(z.string()) }).parse(await plan.json())
-  const response = await post("stages/run", { fromStage: retry.fromStage, toStage: retry.toStage, restorePageIds: retry.restored, storyboardConsent: consent("stage", [id]) })
+  expect(retry.restored).toEqual([id])
+  const response = await post("stages/run", { fromStage: retry.fromStage, toStage: retry.toStage, restorePageIds: retry.restored, storyboardConsent: chosen })
   expect(response.status).toBe(200)
   await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 })
   expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual([id])

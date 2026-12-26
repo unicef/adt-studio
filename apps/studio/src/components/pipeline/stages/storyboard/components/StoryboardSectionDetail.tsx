@@ -120,6 +120,7 @@ import { AiEditHistoryDrawer } from "./AiEditHistoryDrawer"
 import { AiEditNotice } from "./AiEditNotice"
 import { useAiEditOutcomes } from "./use-ai-edit-outcomes"
 import { LayoutMirrorDialog } from "./LayoutMirrorDialog"
+import { useStoryboardPageRetry } from "./use-storyboard-page-retry"
 import { GenerateActivityDialog } from "./GenerateActivityDialog"
 import { Input } from "@/components/ui/input"
 import { useLingui } from "@lingui/react/macro"
@@ -999,6 +1000,31 @@ export function StoryboardSectionDetail({
   const isFixedLayout = renderedSection?.sectionType === "fixed-layout-page"
   const targetedFixedLayout = activeConfigData?.merged?.layout_type === "fixed" || isFixedLayout
   const renderingDirty = pendingRendering != null || hasUnflushedEdits
+
+  // Idle Retry of a saved-skipped page. Active Resume stays the plain
+  // `resumePages`. The configured fixed layout needs no structured-text
+  // provider; the server snapshot's target layout is rechecked after observation.
+  const pageRetry = useStoryboardPageRetry({ bookLabel, scopeKey: draftScope, hasStructuredTextProvider })
+  const retryGuardRef = useRef({ page, hasActiveTask, storyboardRunning })
+  retryGuardRef.current = { page, hasActiveTask, storyboardRunning }
+  const idleRetryDisabled = hasActiveTask || dirty || renderingDirty || saving || restoring || pageRetry.busy
+    || (!hasStructuredTextProvider && activeConfigData?.merged?.layout_type !== "fixed")
+  const startIdleRetry = () => {
+    if (idleRetryDisabled || storyboardRunning || savingRef.current || restoringRef.current || !draftIsSaved()) return
+    // One clean action identity: scope object, edit-intent record and saved
+    // versions. Any edit, discard, navigation or save in between rejects it.
+    const scope = latestDraftRef.current.scope
+    const intent = mirrorIntent.current()
+    const { sectioning: sectioningVersion, rendering: renderingVersion } = page.versions
+    void pageRetry.retry([pageId], () => {
+      const guard = retryGuardRef.current
+      const latest = latestDraftRef.current
+      return latest.scope === scope && mirrorIntent.current() === intent
+        && !latest.sectioning && !latest.rendering && !pendingHtmlRef.current
+        && guard.page.versions.sectioning === sectioningVersion && guard.page.versions.rendering === renderingVersion
+        && !savingRef.current && !restoringRef.current && !guard.hasActiveTask && !guard.storyboardRunning
+    })
+  }
 
   // When server-delivered HTML for the current section changes to something we
   // haven't rendered before, refresh the iframe's Tailwind CSS so new classes
@@ -3092,14 +3118,18 @@ export function StoryboardSectionDetail({
             variant="outline"
             size="sm"
             className="h-7 shrink-0"
-            onClick={() => resumePages([pageId])}
-            disabled={!storyboardRunning && (hasActiveTask || !hasStructuredTextProvider)}
+            onClick={() => storyboardRunning ? resumePages([pageId]) : startIdleRetry()}
+            disabled={!storyboardRunning && idleRetryDisabled}
           >
             {storyboardRunning ? <Play className="mr-2 h-3.5 w-3.5" /> : <RotateCcw className="mr-2 h-3.5 w-3.5" />}
             {storyboardRunning ? t`Resume this page` : t`Retry this page`}
           </Button>
         </div>
       )}
+      {pageRetry.error && (
+        <div role="alert" className="mx-4 mt-2 shrink-0 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{pageRetry.error}</div>
+      )}
+      {pageRetry.dialog}
 
       {/* Preview — fills remaining space, scrolls independently */}
       <div
@@ -3306,8 +3336,8 @@ export function StoryboardSectionDetail({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => resumePages([pageId])}
-                    disabled={hasActiveTask || !hasStructuredTextProvider}
+                    onClick={startIdleRetry}
+                    disabled={idleRetryDisabled}
                   >
                     <RotateCcw className="mr-2 h-4 w-4" />
                     {t`Retry this page`}

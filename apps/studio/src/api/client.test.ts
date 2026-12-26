@@ -365,3 +365,99 @@ describe("Storyboard source-text mirror transport", () => {
     expect(fetch.mock.calls[1][1].body).toBe(JSON.stringify(ordinary))
   })
 })
+
+describe("Storyboard page Resume/Retry transport", () => {
+  const manifest = {
+    manifest: {
+      id: "custom", displayName: "Custom", modalities: ["structured-text"], defaultModels: {},
+      capabilities: { "structured-text": { strategies: ["json-mode"], recursiveSchemas: true, imageInput: false, temperature: true } },
+      credentialFields: [
+        { key: "apiKey", kind: "secret", label: { en: "k", "pt-BR": "k", es: "k", fr: "k", sq: "k", uk: "k" }, required: false, header: "X-Custom-API-Key", legacyHeaders: [], storageKey: "adt-studio-custom-api-key", legacyStorageKeys: [] },
+      ],
+    },
+    configuredOnServer: false,
+    fieldStatus: [{ key: "apiKey", configuredOnServer: false }],
+  }
+  const receipt = (c: string) => c.repeat(64)
+  const page = (pageId: string, classification: "ai" | "manual", r: string) => ({ pageId, pageNumber: Number(pageId.slice(2)), exists: true, classification, renderingVersion: 3, sourceVersion: 2, treeVersion: 1, activityVersion: 0, sectionIds: [`${pageId}_sec001`], receipt: receipt(r), contentReceipt: receipt(String.fromCharCode(r.charCodeAt(0) + 1)) })
+  const idle = {
+    ok: true, restored: ["pg001"], fromStage: "storyboard", toStage: "storyboard",
+    storyboardProtection: {
+      targetLayout: "reflowable", layoutSwitch: false, inputReceipt: receipt("1"), configurationReceipt: receipt("2"), workCount: 0,
+      pages: [page("pg001", "ai", "a")], workPageIds: [],
+      workProjection: { work: [], manual: [], unknown: [], workCount: 0, replacementWork: { manual: [], unknown: [] } },
+    },
+  }
+  let fetch: ReturnType<typeof vi.fn>
+  const answer = (body: unknown, status = 200) => {
+    fetch = vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify(String(url).endsWith("/providers") ? { providers: [manifest], defaults: {} } : body), { status: String(url).endsWith("/providers") ? 200 : status }))
+    vi.stubGlobal("fetch", fetch)
+  }
+  const bookCalls = () => fetch.mock.calls.filter(([url]) => !String(url).endsWith("/providers"))
+  const providerCalls = () => fetch.mock.calls.filter(([url]) => String(url).endsWith("/providers"))
+  beforeEach(() => { vi.resetModules(); window.localStorage.setItem("adt-studio-custom-api-key", "sk-synthetic-retry") })
+  afterEach(() => { window.localStorage.clear(); vi.unstubAllGlobals(); vi.resetModules() })
+
+  it("plain active Resume posts exactly { pageIds }, discovers no credentials and returns exactly { ok: true }", async () => {
+    answer({ ok: true })
+    const { api: client } = await import("./client")
+    await expect(client.resumePages("book", ["pg001"])).resolves.toEqual({ ok: true })
+    expect(providerCalls()).toHaveLength(0)
+    expect(bookCalls()).toHaveLength(1)
+    const [url, init] = bookCalls()[0]
+    expect([url, init.method, JSON.parse(init.body)]).toEqual(["/api/books/book/stages/resume-pages", "POST", { pageIds: ["pg001"] }])
+    expect(new Headers(init.headers).get("X-Custom-API-Key")).toBeNull()
+  })
+
+  it("explicit Retry sends retry:true with the browser's own provider identity and returns the validated idle plan", async () => {
+    answer(idle)
+    const { api: client } = await import("./client")
+    const signal = new AbortController().signal
+    await expect(client.resumePages("book", ["pg001"], { retry: true, signal })).resolves.toEqual(idle)
+    expect(providerCalls()).toHaveLength(1)
+    const [, init] = bookCalls()[0]
+    expect(JSON.parse(init.body)).toEqual({ pageIds: ["pg001"], retry: true })
+    expect(init.signal).toBe(signal)
+    expect(new Headers(init.headers).get("X-Custom-API-Key")).toBe("sk-synthetic-retry")
+    expect(init.body).not.toContain("sk-synthetic-retry")
+  })
+
+  it("explicit Retry carries the original stage consent unchanged", async () => {
+    answer(idle)
+    const { api: client } = await import("./client")
+    const storyboardConsent = { action: "stage" as const, inputReceipt: receipt("1"), configurationReceipt: receipt("2"), pages: [page("pg001", "manual", "c")], sectionIds: [] }
+    await client.resumePages("book", ["pg001"], { retry: true, storyboardConsent })
+    expect(JSON.parse(bookCalls()[0][1].body)).toEqual({ pageIds: ["pg001"], retry: true, storyboardConsent })
+  })
+
+  it("refuses consent without retry, or a non-stage consent, before any request", async () => {
+    answer(idle)
+    const { api: client, ApiError: Err } = await import("./client")
+    const storyboardConsent = { action: "stage" as const, inputReceipt: receipt("1"), pages: [], sectionIds: [] }
+    await expect(client.resumePages("book", ["pg001"], { storyboardConsent })).rejects.toBeInstanceOf(Err)
+    await expect(client.resumePages("book", ["pg001"], { retry: true, storyboardConsent: { ...storyboardConsent, action: "section" } })).rejects.toBeInstanceOf(Err)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["the old idle wire without a protection snapshot", { ok: true, restored: ["pg001"], fromStage: "storyboard", toStage: "storyboard" }],
+    ["an active reply with extra fields", { ok: true, restored: [] }],
+    ["a malformed stage name", { ...idle, fromStage: "nope" }],
+  ])("rejects %s through the translated client error", async (_name, body) => {
+    answer(body)
+    const { api: client, ApiError: Err } = await import("./client")
+    const failure = await client.resumePages("book", ["pg001"], { retry: true }).catch(error => error)
+    expect(failure).toBeInstanceOf(Err)
+    expect(failure).toMatchObject({ message: "Could not retry the page.", status: 502, code: "bad-reply" })
+  })
+
+  it("maps a refusal through the shared request error, never the raw JSON body", async () => {
+    answer({ error: "Pages can be retried once the current run ends" }, 409)
+    const { api: client, ApiError: Err } = await import("./client")
+    const failure = await client.resumePages("book", ["pg001"], { retry: true }).catch(error => error)
+    expect(failure).toBeInstanceOf(Err)
+    expect(failure.status).toBe(409)
+    expect(failure.message).toBe("Pages can be retried once the current run ends")
+    expect(failure.message).not.toContain("{")
+  })
+})
