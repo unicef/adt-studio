@@ -11637,6 +11637,9 @@ msgstr "Résoudre"
 msgid "Resolve {0}'s comment"
 msgstr "Résoudre le commentaire de {0}"
 
+msgid "Resolve conflicting edits before deleting"
+msgstr "Résolvez les modifications en conflit avant de supprimer"
+
 msgid "Resolve conflicting edits before saving"
 msgstr "Résolvez les modifications en conflit avant d’enregistrer"
 

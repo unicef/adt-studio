@@ -172,6 +172,37 @@ describe("PUT /api/books/:label/quizzes", () => {
     expect(ids).toEqual(["qz001", "qz003"])
     expect(ids).not.toContain("qz002")
   })
+
+  // A guarded delete is a PUT of the shortened list; a refused one must leave
+  // the quiz history exactly as it was (SPEC-0002 AC-18, #1040).
+  it("rejects a stale or running-step deletion without writing a quiz version", async () => {
+    await putQuizzes(output([quiz("one"), quiz("two")]))
+    await putQuizzes(output(storedQuizzes().map((q, i) => (i === 0 ? { ...q, question: "one edited" } : q))))
+    const versions = () => {
+      const storage = createBookStorage(label, tmpDir)
+      try { return storage.getAllNodeVersions("quiz-generation", "book").map((row) => row.version) } finally { storage.close() }
+    }
+    const before = versions()
+    expect(before).toHaveLength(2)
+    const deletion = { ...output([storedQuizzes()[0]]), quizzes: [{ ...storedQuizzes()[0], quizIndex: 0 }] }
+    const send = (baseVersion: number) => app.request(`/api/books/${label}/quizzes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...deletion, baseVersion }),
+    })
+
+    const stale = await send(1)
+    expect(stale.status).toBe(409)
+    expect(await stale.json()).toMatchObject({ currentVersion: 2, code: "VERSION_CONFLICT" })
+    expect(versions()).toEqual(before)
+
+    const busy = createBookStorage(label, tmpDir)
+    busy.markStepStarted("quiz-generation")
+    busy.close()
+    expect((await send(2)).status).toBe(409)
+    expect(versions()).toEqual(before)
+    expect(storedQuizzes().map((q) => q.question)).toEqual(["one edited", "two"])
+  })
 })
 
 describe("GET /api/books/:label/quizzes", () => {
