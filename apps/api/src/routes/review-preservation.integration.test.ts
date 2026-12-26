@@ -311,12 +311,38 @@ it("migrates repeated legacy activity IDs only on the saved page", async () => {
   other.sections[0].html = other.sections[0].html.replace("pg001_sec001", "pg002_sec001")
   storage.putNodeData("web-rendering", "pg002", other)
   const previousOther = storage.getLatestNodeData("web-rendering", "pg002")
+  const raw = (s: ReturnType<typeof db>, id: string) => ({
+    latest: s.getLatestNodeData("web-rendering", id),
+    selected: s.getSelectedNodeVersion("web-rendering", id),
+    history: s.getAllNodeVersions("web-rendering", id),
+  })
+  const legacyRaw = raw(storage, "pg001"), otherRaw = raw(storage, "pg002")
   storage.close()
+
+  // SPEC-0002 effective no-op: the unchanged legacy page writes no version and
+  // normalizes nothing; raw history, pointer and classification are retained.
   expect((await send("pages/pg001/rendering", legacy)).status).toBe(200)
+  const unchanged = db()
+  expect(raw(unchanged, "pg001")).toEqual(legacyRaw)
+  expect((unchanged.getLatestNodeData("web-rendering", "pg001")!.data as WebRenderingOutput).source).toBe(legacy.source)
+  expect(raw(unchanged, "pg002")).toEqual(otherRaw)
+  unchanged.close()
+
+  // A real style edit is an effective save: only then are the saved page's
+  // repeated legacy activity IDs scoped, deterministically, in a new version.
+  const edited = structuredClone(legacy)
+  edited.sections[0].html = legacy.sections[0].html.replaceAll('<p data-id="activity_gen_1">', '<p data-id="activity_gen_1" class="font-bold">')
+  expect((await send("pages/pg001/rendering", edited)).status).toBe(200)
   const reopened = db()
   const saved = reopened.getLatestNodeData("web-rendering", "pg001")!.data as WebRenderingOutput
   expect(saved.sections[0].html.match(/data-id="pg001_sec001__activity_gen_1"/g)).toHaveLength(2)
+  expect(saved.sections[0].html).not.toMatch(/data-id="activity_gen_1"/)
+  expect(saved.sections[0].html.match(/class="font-bold"/g)).toHaveLength(2)
+  const history = reopened.getAllNodeVersions("web-rendering", "pg001")
+  expect(history).toHaveLength(legacyRaw.history.length + 1)
+  expect(history.slice(0, -1)).toEqual(legacyRaw.history)
   expect(reopened.getLatestNodeData("web-rendering", "pg002")).toEqual(previousOther)
+  expect(raw(reopened, "pg002")).toEqual(otherRaw)
   reopened.close()
 })
 

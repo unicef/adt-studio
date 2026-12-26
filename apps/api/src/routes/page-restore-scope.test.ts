@@ -28,7 +28,7 @@ it("restores one page in a 150-page book without hydrating unrelated Storyboard 
   storage.transaction(() => {
     for (let n = 1; n <= 150; n++) {
       const id = "pg" + String(n).padStart(3, "0")
-      storage.putExtractedPage({ pageId: id, pageNumber: n, text: "source", images: [], pageImage: { imageId: id + "_page", buffer: Buffer.from("image"), hash: "image", format: "png", width: 10, height: 10 } })
+      storage.putExtractedPage({ pageId: id, pageNumber: n, text: "source", positionedText: { drawItems: [], pageWidth: 10, pageHeight: 10, renderWidth: 10, renderHeight: 10 }, images: [], pageImage: { pageId: id, imageId: id + "_page", buffer: Buffer.from("image"), hash: "image", format: "png", width: 10, height: 10 } })
       storage.putNodeData("page-sectioning", id, source(id, 1))
       storage.putNodeData("web-rendering", id, output(id, 1))
       storage.putNodeData("image-filtering", id, { images: [] })
@@ -41,12 +41,18 @@ it("restores one page in a 150-page book without hydrating unrelated Storyboard 
   })
   const neighbor = storage.getAllNodeVersions("web-rendering", "pg150")
   storage.close()
-  const app = new Hono().onError(errorHandler).route("/", createPageRoutes(root, "prompts"))
+  const prompts = path.join(root, "prompts"), config = path.join(root, "config.yaml")
+  fs.mkdirSync(prompts)
+  fs.writeFileSync(path.join(prompts, "render.liquid"), '{% chat role: "system" %}Render{% endchat %}')
+  fs.writeFileSync(config, "role_types: {}\nstructure_types: {}\npage_sectioning:\n  mode: page\ndefault_render_strategy: page\nrender_strategies:\n  page:\n    render_type: llm\n    config:\n      prompt: render\n")
+  const app = new Hono().onError(errorHandler).route("/", createPageRoutes(root, prompts, path.resolve("assets/adt"), config))
   for (const node of ["page-sectioning", "web-rendering", "image-filtering", "image-captioning"]) {
     for (const [version, baseVersion] of [[1, 2], [2, 1]]) {
+      const state = node === "web-rendering" ? await (await app.request("/books/book/pages/pg001/storyboard-revert?storyboardProtection=true")).json() as { protection: import("@adt/types").StoryboardProtectionSnapshot } : undefined
+      const storyboardConsent = state ? { action: "restore", inputReceipt: state.protection.inputReceipt, pages: state.protection.pages, sectionIds: [] } : undefined
       reads.length = 0
       const started = performance.now()
-      const response = await app.request(`/books/book/versions/${node}/pg001/restore`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version, baseVersion }) })
+      const response = await app.request(`/books/book/versions/${node}/pg001/restore`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version, baseVersion, storyboardConsent }) })
       expect(response.status, await response.clone().text()).toBe(200)
       const unrelated = reads.filter(([readNode, id]) => readNode === "web-rendering" && id !== "pg001")
       process.stdout.write(JSON.stringify({ node, version, pages: 150, durationMs: performance.now() - started, unrelatedRenderingReads: unrelated.length }) + "\n")

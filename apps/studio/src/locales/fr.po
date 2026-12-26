@@ -5054,6 +5054,9 @@ msgstr "Chaque étape s'exécute dans votre bibliothèque — entièrement trans
 msgid "Earlier"
 msgstr "Antérieure"
 
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Des versions générées antérieures existent, mais aucune ne peut être restaurée en toute sécurité avec les sections et la mise en page actuelles de cette page."
+
 msgid "Earlier stages haven't run yet"
 msgstr "Les étapes précédentes n'ont pas encore été exécutées"
 
@@ -6173,6 +6176,9 @@ msgstr "Générer avec l'IA"
 
 msgid "Generate word timestamps"
 msgstr "Générer les horodatages de mots"
+
+msgid "generated"
+msgstr "généré"
 
 msgid "Generated before your latest edits"
 msgstr "Généré avant vos dernières modifications"
@@ -11755,6 +11761,9 @@ msgstr "Annuler les modifications manuelles de la page {pageNumber} ?"
 msgid "Revert to {originalLanguageName}"
 msgstr "Revenir à {originalLanguageName}"
 
+msgid "Revert to last generated version"
+msgstr "Revenir à la dernière version générée"
+
 msgid "Review"
 msgstr "Réviser"
 
@@ -15135,6 +15144,12 @@ msgstr "Cela restaure la police par défaut sur toutes les pages et efface les r
 
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "Cela restaure le dernier Sectionnement généré pour cette page. Votre version modifiée reste dans l’historique. Les autres pages conservent leurs modifications. Le remplacement ultérieur de cette page nécessite une confirmation distincte."
+
+msgid "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "Cela restaure la dernière version générée de cette page. Votre version modifiée reste dans l’historique. Les autres pages conservent leurs modifications. Cette page pourra être générée à nouveau."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "Cette version enregistrée du Scénarimage ne peut pas être restaurée en toute sécurité avec les sections et la mise en page actuelles de cette page."
 
 msgid "This screen couldn’t load"
 msgstr "Cet écran n'a pas pu se charger"

@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest"
 vi.mock("@lingui/core/macro", () => ({ msg: (parts: TemplateStringsArray, ...values: unknown[]) => ({ id: parts.reduce((text, part, i) => text + part + (values[i] ?? ""), "") }) }))
 vi.mock("@lingui/core", () => ({ i18n: { _: (descriptor: { id: string }) => descriptor.id } }))
-const { sectioningErrorMessage, needsHistoryRecovery } = await import("./sectioning-error")
+const { sectioningErrorCode, sectioningErrorMessage, needsHistoryRecovery } = await import("./sectioning-error")
 
 it.each(["HISTORY_RECOVERY_BOOK_MISSING", "HISTORY_RECOVERY_AUDIT_MISSING", "HISTORY_RECOVERY_STALE", "HISTORY_RECOVERY_UNVERIFIED", "HISTORY_RECOVERY_REQUEST_CONFLICT", "HISTORY_RECOVERY_NOT_NEEDED", "HISTORY_RECOVERY_REQUEST_INVALID", "HISTORY_REPAIR_REQUIRED", "PACKAGE_RECOVERY_UNSAFE", "BOOK_CONFIG_INVALID", "STORYBOARD_REQUEST_INVALID", "SECTIONING_WINDOW_INVALID", "EXTRACTION_LEGACY", "EXTRACTION_INCOMPLETE", "EXTRACTION_SOURCE_CHANGED", "EXTRACTION_INPUTS_CHANGED", "EXTRACTION_ASSETS_INVALID", "EXTRACTION_INPUT_INVALID", "EXTRACTION_RERUN_STALE", "EXTRACTION_PART_SETTINGS_CHANGED", "SECTIONING_REGENERATION_BLOCKED", "UNSAFE_RESUME_UNAVAILABLE"])("RAC-16: maps %s consistently for HTTP codes and persisted/SSE diagnostics", code => {
   const diagnostic = `${code}: internal diagnostic; pnpm pipeline private-label private.pdf`
@@ -52,6 +52,18 @@ it.each([
   expect(message).not.toContain(code)
   expect(message).not.toContain(text)
   expect(message).toBe(sectioningErrorMessage(error))
+})
+
+it("maps a refused Storyboard restore from its typed code or HTTPException prefix, never the server text", () => {
+  const SAFE_COPY = "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+  const raw = "STORYBOARD_RESTORE_UNSAFE: internal layout diagnostic"
+  expect(sectioningErrorCode("Request failed", "STORYBOARD_RESTORE_UNSAFE")).toBe("STORYBOARD_RESTORE_UNSAFE")
+  expect(sectioningErrorCode(raw, null)).toBe("STORYBOARD_RESTORE_UNSAFE")
+  expect(sectioningErrorMessage("Request failed", "STORYBOARD_RESTORE_UNSAFE")).toBe(SAFE_COPY)
+  expect(sectioningErrorMessage(raw)).toBe(SAFE_COPY)
+  // Unknown server text has no code and keeps the raw fallback.
+  expect(sectioningErrorCode("Restore refused by layout", null)).toBeUndefined()
+  expect(sectioningErrorMessage("Restore refused by layout")).toBe("Restore refused by layout")
 })
 
 it("retains unrecognized provider diagnostics", () => {

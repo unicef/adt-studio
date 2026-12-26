@@ -5054,6 +5054,9 @@ msgstr "Çdo fazë ekzekutohet në bibliotekën tënde — plotësisht transpare
 msgid "Earlier"
 msgstr "Më i hershëm"
 
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Ekzistojnë versione të mëparshme të gjeneruara, por asnjë nuk mund të rikthehet në mënyrë të sigurt me seksionet dhe faqosjen aktuale të kësaj faqeje."
+
 msgid "Earlier stages haven't run yet"
 msgstr "Fazat e mëhershme nuk janë ekzekutuar ende"
 
@@ -6173,6 +6176,9 @@ msgstr "Gjenero me AI"
 
 msgid "Generate word timestamps"
 msgstr "Gjenero vulat kohore të fjalëve"
+
+msgid "generated"
+msgstr "gjeneruar"
 
 msgid "Generated before your latest edits"
 msgstr "Gjeneruar para ndryshimeve tuaja të fundit"
@@ -11755,6 +11761,9 @@ msgstr "Të zhbëhen ndryshimet manuale të faqes {pageNumber}?"
 msgid "Revert to {originalLanguageName}"
 msgstr "Kthehu te {originalLanguageName}"
 
+msgid "Revert to last generated version"
+msgstr "Kthehu te versioni i fundit i gjeneruar"
+
 msgid "Review"
 msgstr "Rishiko"
 
@@ -15135,6 +15144,12 @@ msgstr "Kjo rikthen fontin e parazgjedhur në çdo faqe dhe pastron mbishkrimet 
 
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "Kjo rikthen ndarjen e fundit të gjeneruar në seksione për këtë faqe. Versioni juaj i redaktuar mbetet në historik. Faqet e tjera i ruajnë ndryshimet e tyre. Zëvendësimi i kësaj faqeje më vonë kërkon konfirmim të veçantë."
+
+msgid "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "Kjo rikthen versionin e fundit të gjeneruar të kësaj faqeje. Versioni juaj i redaktuar mbetet në historik. Faqet e tjera i ruajnë ndryshimet e tyre. Kjo faqe mund të gjenerohet përsëri."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "Ky version i ruajtur i Storyboard nuk mund të rikthehet në mënyrë të sigurt me seksionet dhe faqosjen aktuale të kësaj faqeje."
 
 msgid "This screen couldn’t load"
 msgstr "Ky ekran nuk mund të ngarkohej"

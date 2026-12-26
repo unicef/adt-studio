@@ -5052,6 +5052,9 @@ msgstr "Cada etapa é executada na sua biblioteca — totalmente transparente e 
 msgid "Earlier"
 msgstr "Anterior"
 
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Existem versões geradas anteriores, mas nenhuma pode ser restaurada com segurança com as seções e o layout atuais desta página."
+
 msgid "Earlier stages haven't run yet"
 msgstr "As etapas anteriores ainda não foram executadas"
 
@@ -6171,6 +6174,9 @@ msgstr "Gerar com IA"
 
 msgid "Generate word timestamps"
 msgstr "Gerar marcações de tempo por palavra"
+
+msgid "generated"
+msgstr "gerado"
 
 msgid "Generated before your latest edits"
 msgstr "Gerado antes das suas últimas edições"
@@ -11753,6 +11759,9 @@ msgstr "Reverter as edições manuais da página {pageNumber}?"
 msgid "Revert to {originalLanguageName}"
 msgstr "Reverter para {originalLanguageName}"
 
+msgid "Revert to last generated version"
+msgstr "Voltar para a última versão gerada"
+
 msgid "Review"
 msgstr "Revisar"
 
@@ -15133,6 +15142,12 @@ msgstr "Isso restaura a fonte padrão em todas as páginas e limpa os ajustes de
 
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "Isso restaura a última divisão em seções gerada para esta página. Sua versão editada permanece no histórico. As outras páginas mantêm suas edições. A substituição desta página depois exige uma confirmação separada."
+
+msgid "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "Isso restaura a última versão gerada desta página. Sua versão editada permanece no histórico. As outras páginas mantêm suas edições. Esta página pode ser gerada novamente."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "Esta versão salva do Storyboard não pode ser restaurada com segurança com as seções e o layout atuais desta página."
 
 msgid "This screen couldn’t load"
 msgstr "Esta tela não pôde ser carregada"
