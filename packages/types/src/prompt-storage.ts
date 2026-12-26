@@ -343,3 +343,42 @@ export const PromptStoreErrorCode = z.enum([
   "PROMPT_VARIANT_EXISTS",
 ])
 export type PromptStoreErrorCode = z.infer<typeof PromptStoreErrorCode>
+
+/**
+ * SPEC-0011 slice B2 (#1366): the book-only prompt writer adapter. Inactive.
+ *
+ * A book's override root is always `<bookDir>/prompts`; the caller names the
+ * book and the adapter-supplied root identity, never a root directory, a scope
+ * or a global target.
+ */
+export const BookPromptRoot = z.object({ bookDir: z.string().min(1).max(4096), rootId: PromptRootId }).strict()
+export type BookPromptRoot = z.infer<typeof BookPromptRoot>
+
+export const BookPromptMutationKind = z.enum(["save", "restore", "reset", "unresolved-snapshot"])
+export type BookPromptMutationKind = z.infer<typeof BookPromptMutationKind>
+
+/** The single mutation a book prompt writer call publishes, prepared inside the book writer gate. */
+export const BookPromptMutation = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("save"), input: SavePromptInput }).strict(),
+  z.object({ kind: z.literal("restore"), input: RestorePromptInput }).strict(),
+  z.object({ kind: z.literal("reset"), input: ResetPromptInput }).strict(),
+  z.object({ kind: z.literal("unresolved-snapshot"), input: UnresolvedSnapshotInput }).strict(),
+])
+export type BookPromptMutation = z.infer<typeof BookPromptMutation>
+
+/**
+ * The top level of a prepared mutation as the adapter enforces it: exactly a
+ * known `kind` and an `input`, nothing else. `input` is deliberately left to the
+ * storage primitive, whose own parse keeps a missing revision
+ * (`PROMPT_REVISION_REQUIRED`) distinct from invalid input.
+ */
+export const BookPromptMutationEnvelope = z.object({ kind: BookPromptMutationKind, input: z.unknown() }).strict()
+export type BookPromptMutationEnvelope = z.infer<typeof BookPromptMutationEnvelope>
+
+/**
+ * The book writer lease could not be released after the storage primitive was
+ * invoked. Whether the mutation committed is unknown to the caller, who must
+ * re-read the namespace before reporting or retrying.
+ */
+export const BookPromptOutcomeUnknownCode = z.literal("BOOK_PROMPT_OUTCOME_UNKNOWN")
+export type BookPromptOutcomeUnknownCode = z.infer<typeof BookPromptOutcomeUnknownCode>

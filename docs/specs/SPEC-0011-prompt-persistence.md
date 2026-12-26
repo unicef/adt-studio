@@ -247,6 +247,14 @@ legacy migration and production activation remain outstanding. The governing
 specification merged in #887 at `9a39d989`; its final technical review approved
 `f6ac8f60`. This evidence note does not alter those decisions or certify runtime delivery.
 
+### B2 book prompt writer evidence
+
+A dormant book-only adapter serializes the B1 primitives for `<book>/prompts`
+through the existing book writer admission, unchanged. Its
+[evidence and residuals](../verification/spec-0011-b2-book-prompt-writer-2026-12-26.md)
+record the contract, local checks and what remains. It is not the whole of B2: the
+global root, migration, readers and activation are outstanding, and no AC is complete.
+
 ### B2 process-ownership seam evidence
 
 A behaviour-preserving B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366)
