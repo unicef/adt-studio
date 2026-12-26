@@ -167,7 +167,8 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
     catch (reason) { authorityRefusal = { reason }; throw reason }
   }
   const log = createLogger(logLevel)
-  const cache = options.cacheAccess ?? (cacheDir ? {
+  const cacheAccess = options.cacheAccess
+  const cache = cacheAccess ?? (cacheDir ? {
     read: <T>(key: string) => readCache<T>(cacheDir, key),
     write: (key: string, value: unknown) => writeCache(cacheDir, key, value),
     invalidate: (key: string) => bustCache(cacheDir, key),
@@ -572,9 +573,11 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             object: result,
             usage: totalUsage,
             cached: lastCacheHit,
-            ...(options.cacheAccess ? { discardCache: () => {
-              cache!.invalidate(hash)
-              for (const legacyHash of legacyHashes) cache!.invalidate(legacyHash)
+            ...(cacheAccess ? { discardCache: (scope?: "governed") => {
+              for (const key of [hash, ...legacyHashes]) {
+                if (scope === "governed" && !cacheAccess.requiresAcceptance(key)) continue
+                cache!.invalidate(key)
+              }
             } } : {}),
           }
         } catch (err) {

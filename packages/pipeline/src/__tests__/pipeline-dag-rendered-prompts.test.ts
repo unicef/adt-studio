@@ -8,7 +8,7 @@ import { createRequire } from "node:module"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { z } from "zod"
-import { PageSectioningOutput, WebRenderingOutput, type ProgressEvent } from "@adt/types"
+import { ACCEPTED_LLM_CACHE_NODE, DEFAULT_TYPOGRAPHY, PageSectioningOutput, StoryboardGenerationEvidence, WebRenderingOutput, type ProgressEvent } from "@adt/types"
 import { createBookStorage, writeSectioningLifecycle, ownsBookWriter, openBookDb, withBookWriter } from "@adt/storage"
 import { createLLMModel } from "@adt/llm"
 import type { StructuredTextRequest, LLMModel, PromptEngine } from "@adt/llm"
@@ -32,8 +32,17 @@ const provider = vi.hoisted(() => ({
   afterFixedAdmission: (_pageId: string) => {},
   fixedWrites: [] as Array<{ pageId: string; data: unknown }>,
   visualRefinements: [] as unknown[],
+  renderedPages: [] as string[],
+  /** Marks which attempt produced an answer; empty keeps the original bytes. */
+  tag: "",
   initialReceipts: [] as string[],
   finalReceipts: [] as string[],
+}))
+const cacheLifecycle = vi.hoisted(() => ({
+  active: new Map<object, number>(),
+  /** Cache identity of each model call, in start order. */
+  started: [] as object[],
+  events: [] as Array<{ kind: "snapshot" | "discard"; active: number; cache: object }>,
 }))
 vi.mock("../extraction-admission.ts", async (original) => ({
   ...await original<typeof import("../extraction-admission.js")>(), prepareExtractionAdmission: (_book: string, inputs: { startPage?: number; endPage?: number }) => ({ outcome: "fresh", inputs: { startPage: inputs.startPage ?? 1, endPage: inputs.endPage ?? 7 } }),
@@ -71,10 +80,34 @@ vi.mock("@adt/llm", async (original) => {
       }),
     }).freeze()
   return { ...real,
+    // Session seal/discard observed against the actual in-flight calls that
+    // use that session's cache identity (same pattern as the API targeted test).
+    createAcceptedCacheSession: (...args: Parameters<typeof real.createAcceptedCacheSession>) => {
+      const session = real.createAcceptedCacheSession(...args)
+      cacheLifecycle.active.set(session.cache, 0)
+      const snapshot = session.snapshot, discard = session.discard
+      session.snapshot = () => { cacheLifecycle.events.push({ kind: "snapshot", active: cacheLifecycle.active.get(session.cache)!, cache: session.cache }); return snapshot() }
+      session.discard = () => { cacheLifecycle.events.push({ kind: "discard", active: cacheLifecycle.active.get(session.cache)!, cache: session.cache }); discard() }
+      return session
+    },
     createLLMModel: (options: Parameters<typeof real.createLLMModel>[0]) => {
       let model!: LLMModel
       model = real.createLLMModel({ ...options, registry: registryFor(options.modelId, () => provider.models.push(model)) })
+      const generate = model.generateObject
+      model.generateObject = async <T>(...args: Parameters<typeof generate>) => {
+        const cache = options.cacheAccess
+        if (cache) { cacheLifecycle.active.set(cache, (cacheLifecycle.active.get(cache) ?? 0) + 1); cacheLifecycle.started.push(cache) }
+        try { return await generate<T>(...args) }
+        finally { if (cache) cacheLifecycle.active.set(cache, cacheLifecycle.active.get(cache)! - 1) }
+      }
       return model
+    },
+    // Reuse recipes certify the same provider the model calls: the CLI passes
+    // no registry, so both resolve this test's one registry, never a default
+    // registry that would silently leave the fake model uncertified.
+    fingerprintStructuredTextRequest: (...[options, request]: Parameters<typeof real.fingerprintStructuredTextRequest>) => {
+      expect(options.registry).toBeUndefined()
+      return real.fingerprintStructuredTextRequest({ ...options, registry: registryFor(options.modelId, () => {}) }, request)
     },
   }
 })
@@ -133,12 +166,17 @@ vi.mock("../web-rendering.js", async original => {
   const real = await original<typeof import("../web-rendering.js")>()
   return { ...real, renderPage: async (...args: Parameters<typeof real.renderPage>) => {
     provider.visualRefinements.push(args[4])
+    provider.renderedPages.push(args[0].pageId)
     try { return await real.renderPage(...args) } finally { provider.onRenderSettled(args[0].pageId) }
   } }
 })
 import { runFullPipeline } from "../pipeline-dag.js"
 import { loadBookConfig } from "../config.js"
 import { storyboardReviewsScreenshots } from "../storyboard-render-dependencies.js"
+import { observeStoryboardProtection } from "../storyboard-admission.js"
+import { prepareAndAdmitStoryboardGeneration } from "../storyboard-generation-policy.js"
+import { readStoryboardGenerationEvidence } from "../storyboard-generation-state.js"
+import { renderPage } from "../web-rendering.js"
 
 /** Passes the renderer's real validation: the render prompts print the
  * section they are asked for, so the answer is made from the bytes received. */
@@ -147,7 +185,7 @@ function answer(sent: string): unknown {
   const target = /target=\[([^|\]]*)\|([^|\]]*)\|([^\]]*)\]/.exec(sent)
   if (!target) throw new Error(`Unexpected provider request: ${sent}`)
   const leaves = target[3].split(";").filter(Boolean).map(leaf => leaf.split("~"))
-  return { reasoning: "rendered", content: `<div id="content" class="container"><section data-section-type="${target[1]}" data-section-id="${target[2]}">${leaves.map(([id, text]) => `<p data-id="${id}">${text}</p>`).join("")}</section></div>` }
+  return { reasoning: "rendered", content: `<div id="content" class="container"><section ${provider.tag ? `class="${provider.tag}" ` : ""}data-section-type="${target[1]}" data-section-id="${target[2]}">${leaves.map(([id, text]) => `<p data-id="${id}">${text}</p>`).join("")}</section></div>` }
 }
 
 const storageRequire = createRequire(createRequire(import.meta.url).resolve("@adt/storage"))
@@ -237,6 +275,9 @@ beforeEach(() => {
   provider.afterFixedAdmission = () => {}
   provider.fixedWrites = []
   provider.visualRefinements = []
+  provider.renderedPages = []
+  provider.tag = ""
+  cacheLifecycle.active.clear(); cacheLifecycle.started = []; cacheLifecycle.events = []
   provider.initialReceipts = []
   provider.finalReceipts = []
   provider.onCall = () => {}
@@ -282,8 +323,9 @@ it("CLI: derived global answer ambiguity refuses its provider after independent 
   try { ordinaryVersion = published.getLatestNodeData("web-rendering", "p2")!.version } finally { published.close() }
   clock.mockReturnValue(newest + 4000)
   await expect(run()).resolves.toBeDefined()
-  // Both initial requests hit the same ordinary cache on the fresh operation;
-  // only the previously refused dependent answer reaches a provider now.
+  // p2 was accepted by the first run and is now current: it is not admitted
+  // and makes no request. p7's initial activity request hits the same ordinary
+  // cache key; only the previously refused dependent answer reaches a provider.
   expect(provider.calls).toHaveLength(3)
   expect(provider.calls[2].sent).toMatch(/^ANSWER derived-global html=\[.*Words of page 7.*\]$/s)
   expect(output("p7")?.sections[0].html).toContain("Words of page 7")
@@ -291,7 +333,10 @@ it("CLI: derived global answer ambiguity refuses its provider after independent 
   try { expect(after.getLatestNodeData("web-rendering", "p2")!.version).toBe(ordinaryVersion) } finally { after.close() }
   expect(provider.initialReceipts).toHaveLength(2)
   expect(provider.finalReceipts).toEqual(provider.initialReceipts)
-  expect(provider.visualRefinements).toHaveLength(4)
+  // p2 was accepted by the first run, so the second admits only p7 (SPEC-0001
+  // AC-17): three renders in total, none with a review renderer.
+  expect(provider.renderedPages).toEqual(["p2", "p7", "p7"])
+  expect(provider.visualRefinements).toHaveLength(3)
   expect(provider.visualRefinements.every(value => value === undefined)).toBe(true)
   expect(provider.calls.some(call => call.sent.includes("REVIEW MUST NOT RUN"))).toBe(false)
   expect(fs.readFileSync(selected, "utf8")).toBe(selectedBody)
@@ -846,4 +891,353 @@ it("CLI: fixed processing targets admitted work while retaining protected neighb
   expect(provider.fixedWrites.map(write => write.pageId)).toEqual(["p7"])
   expect(output("p7")?.sections[0].html).toContain('data-fl-reference-width="400"')
   expect(provider.calls).toEqual([])
+})
+
+// ── SPEC-0001 ordinary reuse through the actual CLI executor ────────────────
+// Real storage, admission, reuse policy, accepted-cache session, renderer and
+// publication. Recipes and the model resolve the same fake provider registry.
+
+/** Every persisted entity row and selection, plus the inspectable call log. */
+function bookState() {
+  const db = openBookDb(path.join(root, label, "book.db"))
+  try {
+    return {
+      nodes: db.all("SELECT node, item_id, version, data FROM node_data ORDER BY node, item_id, version", []),
+      current: db.all("SELECT node, item_id, version FROM node_current ORDER BY node, item_id", []),
+      logs: (db.all("SELECT COUNT(*) AS n FROM llm_log", []) as Array<{ n: number }>)[0].n,
+    }
+  } finally { db.close() }
+}
+function accepted(pageId: string) {
+  const s = store()
+  try {
+    const version = s.getSelectedNodeVersion("web-rendering", pageId) ?? undefined
+    const parsed = StoryboardGenerationEvidence.safeParse(readStoryboardGenerationEvidence(s, pageId, version))
+    return { version, evidence: parsed.success ? parsed.data : undefined }
+  } finally { s.close() }
+}
+const acceptedCacheRows = () => { const s = store(); try { return s.getNodeItemIds(ACCEPTED_LLM_CACHE_NODE) } finally { s.close() } }
+const clearRawCache = () => fs.rmSync(path.join(root, label, ".cache"), { recursive: true, force: true })
+const sentPages = () => provider.calls.map(call => /target=\[[^|]*\|([^|]*)\|/.exec(call.sent)?.[1] ?? (call.sent.startsWith("ANSWER") ? "answer" : "?"))
+const cliSources = () => ({ promptsDir: prompts, templatesDir: templates, resolveStyleguide: () => undefined })
+const p2Owner = (sectionId: string, nodeId: string, text: string) =>
+  ({ ...section(2, "text"), sectionId, nodes: [{ nodeId, role: "text", text, isPruned: false }] })
+/** B (p2_sec001) then A (p2_sec002); optionally a genuinely new owner X
+ * (p2_sec003) inserted before both, which shifts A's page position. */
+const p2Sectioning = (firstText: string, inserted = false) => PageSectioningOutput.parse({ reasoning: "tree", sections: [
+  ...(inserted ? [p2Owner("p2_sec003", "p2_t003", "Inserted owner")] : []),
+  p2Owner("p2_sec001", "p2_t001", firstText),
+  p2Owner("p2_sec002", "p2_t002", "Second owner"),
+] })
+
+/** The existing explicit section Re-render contract (targeted, consented,
+ * fresh cache policy, sibling merge), published and accepted by the real
+ * producer, so its receipt is real acceptance rather than a fixture record. */
+async function acceptFreshSection(pageId: string, sectionId: string) {
+  await withBookWriter(path.join(root, label), () => acceptFreshSectionUnderWriter(pageId, sectionId))
+}
+async function acceptFreshSectionUnderWriter(pageId: string, sectionId: string) {
+  const s = store()
+  try {
+    const pair = observeStoryboardProtection(s, label, root, configPath, cliSources())
+    const operation = await prepareAndAdmitStoryboardGeneration({ storage: s, label, booksDir: root, configPath, inputSources: cliSources(), mode: "targeted",
+      requests: [{ pageId, origin: { kind: "section-rerender", scope: "section" }, sectionIds: [sectionId],
+        consent: { action: "section", inputReceipt: pair.snapshot.inputReceipt, pages: pair.snapshot.pages.filter(page => page.pageId === pageId), sectionIds: [sectionId] } }] })
+    try {
+      const prepared = operation.generation.prepare(pageId)
+      if (prepared.captured.kind !== "reflowable") throw new Error("fixture page is reflowable")
+      const { captured } = prepared
+      expect(prepared.session.cache.policy).toBe("fresh")
+      const input = { ...captured.input, sectioning: { ...captured.input.sectioning, sections: captured.input.sectioning.sections.map(owner =>
+        owner.sectionId === sectionId ? owner : { ...owner, isPruned: true }) } }
+      const model = (modelId: string) => createLLMModel({ modelId, promptEngine: captured.promptEngine, cacheAccess: prepared.session.cache, logLevel: "silent" })
+      const rendered = await renderPage(input, captured.resolveConfig, model, captured.templateEngine)
+      const replacement = rendered.sections.find(entry => entry.sectionId === sectionId)!
+      const previous = WebRenderingOutput.parse(s.getLatestNodeData("web-rendering", pageId)!.data)
+      const order = input.sectioning.sections.map(owner => owner.sectionId)
+      const merged = [...previous.sections.filter(entry => entry.sectionId !== sectionId), replacement]
+        .map(entry => ({ ...entry, sectionIndex: order.indexOf(entry.sectionId!) })).sort((a, b) => a.sectionIndex - b.sectionIndex)
+      operation.publication.storage.putNodeData("web-rendering", pageId, { ...previous, sections: merged })
+      operation.publication.publishPage(pageId, [sectionId])
+    } finally { operation.dispose() }
+  } finally { s.close() }
+}
+
+it("CLI reuse: first run accepts its output; an unchanged repeat after raw-cache deletion does no provider, output or receipt work", async () => {
+  await run()
+  expect(sentPages()).toEqual(["p2_sec001", "p7_sec001", "answer"])
+  for (const pageId of ["p2", "p7"]) {
+    const { version, evidence } = accepted(pageId)
+    expect(version).toBe(1)
+    // Complete, certifying page evidence for the exact published version.
+    expect(evidence).toMatchObject({ pageId, renderingVersion: 1, page: { recipe: expect.any(String), output: expect.any(String) } })
+  }
+  expect(acceptedCacheRows()).toEqual([])
+  const before = bookState(), rendered = provider.renderedPages.length, calls = provider.calls.length
+  // Currentness never depends on the disposable request cache.
+  clearRawCache()
+  await run()
+  expect(provider.calls).toHaveLength(calls)
+  expect(provider.renderedPages).toHaveLength(rendered)
+  expect(provider.completions).toEqual(["p2", "p7"])
+  expect(bookState()).toEqual(before)
+  expect(rawCacheFiles()).toEqual([])
+  expect(provider.disposals).toBe(2)
+  expect(ownsBookWriter(path.join(root, label))).toBe(false)
+})
+
+it("CLI reuse: one changed consumed input regenerates only its page and preserves the current neighbor", async () => {
+  await run()
+  const p2 = accepted("p2"), p2Output = output("p2")
+  const s = store()
+  try { s.putNodeData("page-sectioning", "p7", PageSectioningOutput.parse({ reasoning: "tree", sections: [{ ...section(7, "activity_multiple_choice"),
+    nodes: [{ nodeId: "p7_t001", role: "text", text: "Changed words of page 7", isPruned: false }] }] })) } finally { s.close() }
+  provider.calls = []; provider.renderedPages = []
+  await run()
+  expect(provider.calls.map(call => call.sent)).toEqual([
+    "ACTIVITY v1 target=[activity_multiple_choice|p7_sec001|p7_t001~Changed words of page 7;]",
+    expect.stringMatching(/^ANSWER v1 html=\[.*Changed words of page 7.*\]$/s),
+  ])
+  expect(provider.renderedPages).toEqual(["p7"])
+  expect(accepted("p2")).toEqual(p2)
+  expect(output("p2")).toEqual(p2Output)
+  const p7 = accepted("p7")
+  expect(p7.version).toBe(2)
+  expect(p7.evidence).toMatchObject({ renderingVersion: 2, page: expect.any(Object) })
+  expect(output("p7")?.sections[0].html).toContain("Changed words of page 7")
+})
+
+it("CLI reuse: a partially outdated page keeps its accepted fresh owner and recomputes section order", async () => {
+  const s = store()
+  try { s.putNodeData("page-sectioning", "p2", p2Sectioning("Words of page 2")) } finally { s.close() }
+  await run()
+  provider.tag = "fresh-trial"
+  await acceptFreshSection("p2", "p2_sec002")
+  const trial = accepted("p2")
+  expect(trial.evidence?.freshSections.map(owner => owner.sectionId)).toEqual(["p2_sec002"])
+  const freshA = WebRenderingOutput.parse(output("p2")).sections.find(entry => entry.sectionId === "p2_sec002")!
+  expect(freshA.html).toContain("fresh-trial")
+  expect(freshA.sectionIndex).toBe(1)
+
+  // A genuinely new owner X is inserted before both existing owners and B's
+  // consumed text changes, so accepted A moves from index 1 to index 2. The
+  // raw cache is removed: any regeneration of A would reach the provider and
+  // carry this run's tag.
+  const changed = store()
+  try { changed.putNodeData("page-sectioning", "p2", p2Sectioning("Changed first owner", true)) } finally { changed.close() }
+  clearRawCache()
+  provider.tag = "cli-run"
+  provider.calls = []; provider.renderedPages = []
+  const published: Array<[string, readonly string[] | undefined]> = []
+  provider.onOperation = operation => {
+    const publishPage = operation.publication.publishPage
+    operation.publication.publishPage = (pageId, sectionIds) => { published.push([pageId, sectionIds && [...sectionIds]]); return publishPage(pageId, sectionIds) }
+    // Changed membership reconciles the whole page; p7 stays current.
+    expect(operation.publication.work.map(page => [page.pageId, page.sectionIds])).toEqual([["p2", undefined]])
+  }
+  await run()
+  expect(provider.calls.map(call => call.sent)).toEqual([
+    "RENDER v1 rules v1 target=[text|p2_sec003|p2_t003~Inserted owner;]",
+    "RENDER v1 rules v1 target=[text|p2_sec001|p2_t001~Changed first owner;]",
+  ])
+  const after = WebRenderingOutput.parse(output("p2"))
+  expect(after.sections.map(entry => [entry.sectionId, entry.sectionIndex])).toEqual([["p2_sec003", 0], ["p2_sec001", 1], ["p2_sec002", 2]])
+  // A is the accepted fresh owner, byte for byte; only its position moved.
+  const { sectionIndex: _old, ...retainedA } = freshA
+  expect(after.sections[2]).toEqual({ ...retainedA, sectionIndex: 2 })
+  for (const [index, text] of [[0, "Inserted owner"], [1, "Changed first owner"]] as const) {
+    expect(after.sections[index].html).toContain("cli-run")
+    expect(after.sections[index].html).toContain(text)
+  }
+  // Publication refreshes only the owners this attempt rendered.
+  expect(published).toEqual([["p2", ["p2_sec003", "p2_sec001"]]])
+  const receipt = accepted("p2")
+  expect(receipt.version).toBe((trial.version ?? 0) + 1)
+  expect(receipt.evidence?.freshSections.map(owner => owner.sectionId)).toEqual(["p2_sec002"])
+  expect(receipt.evidence?.page).toBeDefined()
+
+  // The new receipt certifies the page: the next ordinary run does nothing.
+  provider.onOperation = () => {}
+  const state = bookState(), calls = provider.calls.length
+  await run()
+  expect(provider.calls).toHaveLength(calls)
+  expect(bookState()).toEqual(state)
+})
+
+it("CLI reuse: fixed layout accepts its pages, repeats without writes and regenerates only changed geometry", async () => {
+  useFixedInputs()
+  await run()
+  expect(provider.fixedWrites.map(write => write.pageId)).toEqual(["p2", "p7"])
+  for (const pageId of ["p2", "p7"]) expect(accepted(pageId).evidence).toMatchObject({ pageId, renderingVersion: 1, page: expect.any(Object) })
+  const state = bookState()
+  provider.fixedWrites = []
+  await run()
+  expect(provider.fixedWrites).toEqual([])
+  expect(bookState()).toEqual(state)
+
+  const p2 = accepted("p2"), p2Output = output("p2")
+  const s = store()
+  try {
+    // A narrower page's own geometry; the shared reference width is unchanged.
+    const row = s.getLatestNodeData("positioned-text", "p7")!
+    const data = row.data as { drawItems: Array<{ top: number }> }
+    s.putNodeData("positioned-text", "p7", { ...data, drawItems: data.drawItems.map(item => ({ ...item, top: 50 })) })
+  } finally { s.close() }
+  await run()
+  expect(provider.fixedWrites.map(write => write.pageId)).toEqual(["p7"])
+  expect(accepted("p2")).toEqual(p2)
+  expect(output("p2")).toEqual(p2Output)
+  expect(accepted("p7")).toMatchObject({ version: 2, evidence: { renderingVersion: 2, page: expect.any(Object) } })
+  expect(provider.calls).toEqual([])
+})
+
+it("CLI reuse: a pending provider drained after cancellation writes no candidate or acceptance; the earlier accepted page is retained", async () => {
+  const controller = new AbortController(), cancellation = new Error("cancel pending activity")
+  const started = deferred<void>(), release = deferred<void>()
+  provider.onBackend = async (_call, sent) => { if (sent.startsWith("ACTIVITY")) { started.resolve(); await release.promise } }
+  let settled = false
+  const pending = run(controller.signal).finally(() => { settled = true })
+  try {
+    await started.promise
+    const p2 = accepted("p2"), cache = rawCacheFiles()
+    expect(p2.evidence).toMatchObject({ renderingVersion: 1, page: expect.any(Object) })
+    // The held call's actual session, by the cache identity its model uses.
+    const held = cacheLifecycle.started.at(-1)!
+    const p2Sessions = new Set(cacheLifecycle.started.slice(0, -1))
+    expect(p2Sessions.has(held)).toBe(false)
+    expect(cacheLifecycle.events.filter(event => p2Sessions.has(event.cache))).toEqual([expect.objectContaining({ kind: "snapshot", active: 0 })])
+    expect(provider.completions).toEqual(["p2"])
+    expect(provider.signals.at(-1)).toBe(controller.signal)
+    controller.abort(cancellation)
+    for (let turn = 0; turn < 5; turn++) await new Promise<void>(resolve => setImmediate(resolve))
+    // Aborted but still in flight: no seal, no discard, no disposal, lease held.
+    expect(settled).toBe(false)
+    expect(cacheLifecycle.active.get(held)).toBe(1)
+    expect(cacheLifecycle.events.filter(event => event.cache === held)).toEqual([])
+    expect(provider.disposals).toBe(0)
+    expect(provider.revocations).toEqual(["p2"])
+    await expect(Promise.resolve().then(() => withBookWriter(path.join(root, label), () => undefined))).rejects.toMatchObject({ code: "BOOK_BUSY" })
+    release.resolve()
+    await expect(pending).rejects.toBe(cancellation)
+    // Only after the actual call settled: discarded, never sealed for acceptance.
+    expect(cacheLifecycle.active.get(held)).toBe(0)
+    const heldEvents = cacheLifecycle.events.filter(event => event.cache === held)
+    expect(heldEvents.length).toBeGreaterThan(0)
+    expect(heldEvents.every(event => event.kind === "discard" && event.active === 0)).toBe(true)
+    expect(cacheLifecycle.events.every(event => event.active === 0)).toBe(true)
+    expect(provider.completions).toEqual(["p2"])
+    expect(provider.revocations).toEqual(["p2", "p7"])
+    expect(accepted("p2")).toEqual(p2)
+    expect(output("p7")).toBeUndefined()
+    expect(accepted("p7")).toEqual({ version: undefined, evidence: undefined })
+    expect(acceptedCacheRows()).toEqual([])
+    expect(rawCacheFiles()).toEqual(cache)
+    expect(provider.disposals).toBe(1)
+    expect(ownsBookWriter(path.join(root, label))).toBe(false)
+  } finally { release.resolve(); await pending.catch(() => undefined) }
+
+  provider.onBackend = async () => {}
+  provider.calls = []
+  await run()
+  expect(sentPages()).toEqual(["p7_sec001", "answer"])
+  expect(accepted("p7").evidence).toMatchObject({ renderingVersion: 1, page: expect.any(Object) })
+})
+
+const rawCacheContents = () => Object.fromEntries(rawCacheFiles().map(name => [name, fs.readFileSync(path.join(root, label, ".cache", name), "utf8")]))
+function loggedMessages(step: string, pageId: string) {
+  const db = openBookDb(path.join(root, label, "book.db"))
+  try {
+    return (db.all("SELECT data FROM llm_log WHERE step=? AND item_id=? ORDER BY rowid", [step, pageId]) as Array<{ data: string }>)
+      .map(row => (JSON.parse(row.data) as { messages: Array<{ role: string }> }).messages.filter(message => message.role !== "assistant"))
+  } finally { db.close() }
+}
+
+it("CLI reuse: ordinary regeneration reads a governed accepted fresh response for its exact request, not the stale raw file", async () => {
+  await run()
+  const raw = rawCacheContents()
+  // The existing explicit fresh section action accepts a tagged response for
+  // p7's exact activity request; the original raw file is left in place.
+  provider.tag = "fresh-trial"
+  await acceptFreshSection("p7", "p7_sec001")
+  const trialOutput = output("p7")
+  expect(trialOutput?.sections[0].html).toContain("fresh-trial")
+  expect(rawCacheContents()).toEqual(raw)
+  const governed = acceptedCacheRows()
+  const staleKeys = governed.filter(key => raw[`${key}.json`] !== undefined)
+  expect(staleKeys.length).toBeGreaterThan(0)
+  for (const key of staleKeys) expect(raw[`${key}.json`]).not.toContain("fresh-trial")
+
+  // Typography is consumed by every generated owner's recipe but is not printed
+  // by these prompts: both pages become ordinary work with unchanged requests.
+  const s = store()
+  try { s.putNodeData("typography", "book", { styles: DEFAULT_TYPOGRAPHY.styles.map((style, index) => index === 0 ? { ...style, desktopPx: style.desktopPx + 7 } : style) }) } finally { s.close() }
+  provider.tag = ""
+  provider.calls = []; provider.renderedPages = []
+  const logs: Array<Extract<ProgressEvent, { type: "llm-log" }>> = []
+  await runFullPipeline({ label, booksRoot: root, pdfPath: path.join(root, "fixture.pdf"), promptsDir: prompts, templatesDir: templates, configPath }, {
+    emit(event) { if (event.type === "llm-log") logs.push(structuredClone(event)) },
+  })
+  expect(provider.renderedPages).toEqual(["p2", "p7"])
+  expect(provider.calls).toEqual([])
+  expect(logs.map(entry => [entry.step, entry.itemId, entry.cacheHit])).toEqual([
+    ["web-rendering", "p2", true], ["activity-rendering", "p7", true], ["activity-answers", "p7", true],
+  ])
+  // The literal activity request is byte-identical to the first run's.
+  const activity = loggedMessages("activity-rendering", "p7")
+  expect(activity).toHaveLength(2)
+  expect(activity[1]).toEqual(activity[0])
+  // The governed fresh value, never the stale raw response, is published.
+  expect(output("p7")).toEqual(trialOutput)
+  expect(rawCacheContents()).toEqual(raw)
+  expect(accepted("p7").evidence).toMatchObject({ page: expect.any(Object) })
+})
+
+it("CLI reuse: a completed ordinary call survives a later page failure and is reused by exact key without governed cache rows", async () => {
+  let failAnswer = true
+  provider.onBackend = async (_call, sent) => { if (sent.startsWith("ANSWER") && failAnswer) throw new Error("answer provider failed") }
+  await expect(run()).rejects.toThrow("answer provider failed")
+  expect(output("p7")).toBeUndefined()
+  expect(accepted("p2").evidence).toMatchObject({ renderingVersion: 1 })
+  const cache = rawCacheFiles()
+  expect(cache.length).toBeGreaterThanOrEqual(2)
+  failAnswer = false
+  provider.calls = []
+  const logs: Array<Extract<ProgressEvent, { type: "llm-log" }>> = []
+  await runFullPipeline({ label, booksRoot: root, pdfPath: path.join(root, "fixture.pdf"), promptsDir: prompts, templatesDir: templates, configPath }, {
+    emit(event) { if (event.type === "llm-log") logs.push(structuredClone(event)) },
+  })
+  // p2 is current; p7's completed activity render is an exact raw-cache hit.
+  expect(sentPages()).toEqual(["answer"])
+  expect(logs.map(entry => [entry.step, entry.itemId, entry.cacheHit])).toEqual([
+    ["activity-rendering", "p7", true], ["activity-answers", "p7", false],
+  ])
+  expect(acceptedCacheRows()).toEqual([])
+  expect(rawCacheFiles()).toEqual(expect.arrayContaining(cache))
+  expect(accepted("p7").evidence).toMatchObject({ renderingVersion: 1, page: expect.any(Object) })
+})
+// Added to the actual CLI rendered-prompts suite at final freeze. The same
+// malformed SECTIONING record remains page-local for static and dynamic prompt
+// acquisition; the suite's existing malformed Liquid fatal controls are separate.
+it.each([
+  ["static", "json"], ["static", "schema"],
+  ["dynamic", "json"], ["dynamic", "schema"],
+] as const)("CLI reuse: %s acquisition preserves a bad %s section record and publishes its healthy neighbor", async (kind, corruption) => {
+  if (kind === "dynamic") {
+    write(path.join(prompts, "web_generation_html.liquid"), system("{% assign name = section_type %}{% include name %}"))
+    write(path.join(prompts, "text.liquid"), `RENDER v1 rules v1 ${TARGET}`)
+  }
+  const bad = corruption === "json" ? "{malformed" : JSON.stringify({ reasoning: "invalid selected record", sections: "not an array" })
+  const db = openBookDb(path.join(root, label, "book.db"))
+  try { db.run("UPDATE node_data SET data=? WHERE node=? AND item_id=?", [bad, "page-sectioning", "p2"]) } finally { db.close() }
+  await expect(run()).rejects.toThrow(/p2/)
+  expect(output("p2")).toBeUndefined()
+  expect(accepted("p2").evidence).toBeUndefined()
+  expect(provider.calls.map(call => call.sent)).toEqual([
+    expect.stringContaining("ACTIVITY v1"), expect.stringContaining("ANSWER v1"),
+  ])
+  expect(output("p7")?.sections[0].html).toContain("Words of page 7")
+  expect(accepted("p7").evidence).toMatchObject({ pageId: "p7", page: expect.any(Object) })
+  const after = openBookDb(path.join(root, label, "book.db"))
+  try { expect(after.all("SELECT data FROM node_data WHERE node=? AND item_id=?", ["page-sectioning", "p2"])).toEqual([{ data: bad }]) } finally { after.close() }
+  expect(ownsBookWriter(path.join(root, label))).toBe(false)
 })

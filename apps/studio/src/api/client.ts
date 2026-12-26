@@ -1,4 +1,4 @@
-import type { CurrentStoryboardReviewReuse, StoryboardClassification } from "@adt/types"
+import type { CurrentStoryboardReviewReuse, LlmLogOperationAcceptance, StoryboardClassification } from "@adt/types"
 import type { TranslationSaveResponse, WordTimestampSaveRequest, WordTimestampSaveResponse, BookRecoveryCopyResult } from "@adt/types"
 export type { WordTimestampEditGuard, WordTimestampSaveResponse } from "@adt/types"
 import { i18n } from "@lingui/core"
@@ -1007,6 +1007,11 @@ export interface LlmLogEntry {
       >
     }>
   }
+  /** Server read projection beside (never inside) the stored attempt `data`:
+   *  this attempt's operation saved this page's Storyboard output at these
+   *  rendering versions. Not which response was accepted, nor a current cache
+   *  claim; absent means nothing is inferred. */
+  operationAcceptance?: LlmLogOperationAcceptance
 }
 
 export interface LlmLogsResponse {

@@ -6525,6 +6525,9 @@ msgstr "Këshillë kur gabon (mos e zbulo përgjigjen)"
 msgid "História e Sociedade - Vol. 1"
 msgstr "História e Sociedade - Vol. 1"
 
+msgid "Historical operation output"
+msgstr "Rezultati historik i operacionit"
+
 msgid "History recovery"
 msgstr "Rikuperimi i historikut"
 
@@ -9694,6 +9697,9 @@ msgstr "Po hapet kuizi…"
 msgid "Operation failed"
 msgstr "Veprimi dështoi"
 
+msgid "Operation ID"
+msgstr "ID-ja e operacionit"
+
 #. placeholder {0}: mutation.data.count
 msgid "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
 msgstr "Veprimi u regjistrua për {0} version(e). Shqyrtoni inspektimin aktual para se të vazhdoni. Gjenerimi nuk ka filluar."
@@ -11482,6 +11488,9 @@ msgstr "Kërkesa e Renderimit"
 
 msgid "Rendering this section..."
 msgstr "Duke renderuar këtë seksion..."
+
+msgid "Rendering versions"
+msgstr "Versionet e paraqitjes"
 
 msgid "Renders activities from a fixed template for consistent styling."
 msgstr "Renderimi i aktiviteteve nga një shabllon i fiksuar për stil të qëndrueshëm."
@@ -15003,6 +15012,9 @@ msgstr "Ky skedar prompti specifik për modelin nuk ekziston ende. Ruajtja ndër
 
 msgid "This only changes ADT Studio's interface. It does not affect the languages your books are generated in."
 msgstr "Kjo ndryshon vetëm ndërfaqen e ADT Studio. Nuk ndikon në gjuhët në të cilat gjenerohen librat tuaj."
+
+msgid "This operation saved Storyboard output at the versions listed below. This does not identify which response was accepted or whether a cache entry is currently reusable."
+msgstr "Ky operacion ruajti rezultatin e Storyboard në versionet e renditura më poshtë. Kjo nuk tregon cila përgjigje u pranua ose nëse një hyrje në cache mund të ripërdoret aktualisht."
 
 msgid "This option has no answer key entry"
 msgstr "Ky opsion nuk ka hyrje në çelësin e përgjigjeve"

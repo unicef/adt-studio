@@ -1,13 +1,21 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest"
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
+import { createServer } from "node:http"
 import { Hono } from "hono"
+import { z } from "zod"
+import { createAcceptedCacheSession, createLLMModel } from "@adt/llm"
 import { createBookStorage } from "@adt/storage"
 import { openBookDb } from "@adt/storage"
 import type { AccessibilityAssessmentOutput } from "@adt/types"
 import { errorHandler } from "../middleware/error-handler.js"
 import { createDebugRoutes } from "./debug.js"
+import { LlmLogOperationAcceptance, STORYBOARD_GENERATION_EVIDENCE_NODE, StoryboardGenerationEvidence } from "@adt/types"
+
+// CLIENT-BRIDGE only: the reviewed test-only Lingui macro initialization of the settings client bridge
+// (the Studio client imports `msg`; the debug routes do not use Lingui).
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ id: strings.reduce((out, text, i) => out + text + (values[i] ?? ""), "") }) }))
 
 describe("Debug routes", () => {
   let tmpDir: string
@@ -274,6 +282,54 @@ describe("Debug routes", () => {
       const res = await app.request("/api/books/no-such-book/debug/llm-logs")
       expect(res.status).toBe(404)
     })
+
+    it("CLIENT-BRIDGE: the real Studio client getLlmLogs receives the canonical operationAcceptance sibling beside unchanged stored data", async () => {
+      // Serialization seed only (not a guarded publication): one attempt whose cache records an
+      // operation, and a schema-valid evidence row at the writer's exact [pageId, renderingVersion] key.
+      const operationId = "3063e59c-901b-4617-af23-dd1bc886483d", pageId = `${label}_p1`
+      const dbPath = path.join(tmpDir, label, `${label}.db`)
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        for (const renderingVersion of [5, 2]) storage.putNodeData(STORYBOARD_GENERATION_EVIDENCE_NODE, JSON.stringify([pageId, renderingVersion]),
+          StoryboardGenerationEvidence.parse({ version: 1, pageId, renderingVersion, operationId, freshSections: [] }))
+      } finally { storage.close() }
+      const attempt = { promptName: "render_page", modelId: "fixture", cacheHit: false, success: false, error: "Candidate failed", durationMs: 9,
+        messages: [], params: { cache: { operationId, acceptance: "pending" } } }
+      const seed = openBookDb(dbPath)
+      try { seed.run("INSERT INTO llm_log (timestamp, step, item_id, data) VALUES (?, ?, ?, ?)", [new Date().toISOString(), "web-rendering", pageId, JSON.stringify(attempt)]) }
+      finally { seed.close() }
+      const stored = () => { const db = openBookDb(dbPath); try { return { log: db.all("SELECT * FROM llm_log ORDER BY id"), nodes: db.all("SELECT * FROM node_data ORDER BY node, item_id, version"), current: db.all("SELECT * FROM node_current ORDER BY node, item_id") } } finally { db.close() } }
+      const before = stored()
+      // The fetch shim sends only the client's /api requests to this mounted Hono app and records them; anything else fails.
+      const sent: Array<{ method: string; path: string; headers: Record<string, string>; status: number; response: string }> = []
+      vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://localhost")
+        if (url.hostname !== "localhost" || !url.pathname.startsWith("/api/")) throw new Error(`Unexpected request ${url.href}`)
+        const response = await app.request(`${url.pathname}${url.search}`, init)
+        sent.push({ method: init?.method ?? "GET", path: `${url.pathname}${url.search}`, headers: Object.fromEntries(new Headers(init?.headers).entries()), status: response.status, response: await response.clone().text() })
+        return response
+      })
+      try {
+        const { api } = await import("../../../studio/src/api/client.js")
+        const all = await api.getLlmLogs(label)
+        const filtered = await api.getLlmLogs(label, { itemId: pageId })
+        // The client returns the server's actual JSON unchanged.
+        expect([all, filtered]).toEqual(sent.map(request => JSON.parse(request.response)))
+        expect(sent.map(request => [request.method, request.path, request.status, request.headers])).toEqual([
+          ["GET", `/api/books/${label}/debug/llm-logs`, 200, {}], ["GET", `/api/books/${label}/debug/llm-logs?itemId=${pageId}`, 200, {}]])
+        for (const body of [all, filtered]) {
+          const [attemptRow, ...others] = body.logs
+          // Sibling beside data: canonical, sorted saved rendering versions, stored attempt data byte-equal.
+          expect(LlmLogOperationAcceptance.parse(attemptRow.operationAcceptance)).toEqual({ scope: "operation", operationId, pageId, renderingVersions: [2, 5] })
+          expect(attemptRow.data).toEqual(attempt)
+          expect(attemptRow.data).not.toHaveProperty("operationAcceptance")
+          // Rows without an operation or evidence get no invented sibling.
+          for (const other of others) expect(other).not.toHaveProperty("operationAcceptance")
+        }
+        expect(all.logs).toHaveLength(5)
+        expect(stored()).toEqual(before)
+      } finally { vi.unstubAllGlobals() }
+    })
   })
 
   describe("GET /api/books/:label/debug/stats", () => {
@@ -358,6 +414,63 @@ describe("Debug routes", () => {
             row.data.skippedReason === "no-speakable-text"
         )
       ).toBe(true)
+    })
+
+    // SPEC-0001 AC-28: rows come from the real client and real SQLite log writer.
+    // Only the provider is a local OpenAI-compatible listener.
+    it("excludes an actual cancelled-before-retry event from calls, latency and errors while real failed attempts stay counted", async () => {
+      const eventLabel = "backoff-cancelled"
+      const storage = createBookStorage(eventLabel, tmpDir)
+      const controller = new AbortController()
+      let requests = 0
+      const listener = createServer(async (request, response) => {
+        for await (const chunk of request) void chunk
+        requests++
+        if (requests === 1) {
+          // A schema-valid response the caller's validator rejects: real usage/cost.
+          response.writeHead(200, { "Content-Type": "application/json" })
+          response.end(JSON.stringify({ id: "fixture", object: "chat.completion", created: 0, model: "fixture",
+            choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify({ ok: false }) } }],
+            usage: { prompt_tokens: 5, completion_tokens: 8, total_tokens: 13 } }))
+          return
+        }
+        // Transient provider failure; the run is cancelled during its backoff.
+        setTimeout(() => controller.abort(new Error("stop during backoff")), 20)
+        response.writeHead(503, { "Content-Type": "application/json" })
+        response.end(JSON.stringify({ error: { message: "temporarily unavailable", type: "server_error" } }))
+      })
+      await new Promise<void>(resolve => listener.listen(0, "127.0.0.1", resolve))
+      try {
+        const address = listener.address()
+        if (!address || typeof address === "string") throw new Error("Missing listener")
+        const session = createAcceptedCacheSession({ policy: "ordinary", cacheDir: path.join(tmpDir, eventLabel, ".cache"), accepted: { read: () => undefined } })
+        const model = createLLMModel({ modelId: "custom:fixture", providerCredentials: { custom: { baseUrl: `http://127.0.0.1:${address.port}/v1` } },
+          cacheAccess: session.cache, logLevel: "silent", onLog: entry => storage.appendLlmLog(entry) })
+        await expect(model.generateObject({ schema: z.object({ ok: z.boolean() }), messages: [{ role: "user", content: "fixture" }],
+          signal: controller.signal, maxRetries: 2, validate: (value: unknown) => (value as { ok: boolean }).ok ? { valid: true, errors: [] } : { valid: false, errors: ["not ok"] },
+          log: { taskType: "web-rendering", pageId: "p1", promptName: "fixture" } })).rejects.toThrow("stop during backoff")
+      } finally {
+        storage.close()
+        listener.closeAllConnections()
+        await new Promise<void>(resolve => listener.close(() => resolve()))
+      }
+      expect(requests).toBe(2)
+
+      const logs = await (await app.request(`/api/books/${eventLabel}/debug/llm-logs`)).json()
+      const stored = (logs.logs as Array<{ data: Record<string, unknown> }>).map(row => row.data).reverse()
+      expect(stored).toHaveLength(3)
+      expect(stored[0]).toMatchObject({ success: false, validationErrors: ["not ok"], usage: { inputTokens: 5, outputTokens: 8 } })
+      expect(stored[1]).toMatchObject({ success: false, errorCount: 1 })
+      expect(stored[1]).not.toHaveProperty("skippedReason")
+      expect(stored[2]).toMatchObject({ success: false, cancelled: true, skippedReason: "cancelled-before-retry", errorCount: 0,
+        usage: { inputTokens: 0, outputTokens: 0 }, params: { event: "retry-backoff-cancelled", providerCall: false, publication: "cancelled" } })
+
+      const body = await (await app.request(`/api/books/${eventLabel}/debug/stats`)).json()
+      const step = body.steps.find((s: { step: string }) => s.step === "web-rendering")
+      const providerDurations = stored.slice(0, 2).map(row => row.durationMs as number)
+      expect(step).toMatchObject({ calls: 2, cacheHits: 0, cacheMisses: 2, errorCount: 2, skipped: 1, inputTokens: 5, outputTokens: 8,
+        avgDurationMs: Math.round((providerDurations[0] + providerDurations[1]) / 2) })
+      expect(body.totals).toMatchObject({ calls: 2, errorCount: 2, skipped: 1, inputTokens: 5, outputTokens: 8 })
     })
 
     it("returns null pipeline run timing", async () => {

@@ -1,6 +1,7 @@
 import { serializeHtml } from "../html-serialize.js"
 import { setImmediate as yieldToEventLoop } from "node:timers/promises"
 import { storyboardSourceWarnings } from "../storyboard-source-state.js"
+import { isStoryboardSourceReceipt, storyboardOutputSignature } from "../storyboard-generation.js"
 import { recordPackagedOwners } from "./bundle-ownership.js"
 import { createPackageStaging, openPackageWork, publishedAdtDirectory, removePackageStaging } from "./publication-directory.js"
 import { isBundleLocale, assertPackageFilesAvailable, type MissingPackageAsset } from "./bundle-files.js"
@@ -43,7 +44,7 @@ import type {
   AdtExportLineage,
   PackagingWarning, AppConfig, OutputStatus,
 } from "@adt/types"
-import { WebRenderingOutput as WebRenderingOutputSchema, isHeadingRole, isTtsExcluded, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, elementAudioTextId, type AuthoredElementAudioIds, parseElementAudioTextId, resolveEntryVoiceSlot, FIXED_LAYOUT_MAX_SCALE, resolveQuizId, withResolvedQuizIds } from "@adt/types"
+import { WebRenderingOutput as WebRenderingOutputSchema, ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE, isHeadingRole, isTtsExcluded, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, elementAudioTextId, type AuthoredElementAudioIds, parseElementAudioTextId, resolveEntryVoiceSlot, FIXED_LAYOUT_MAX_SCALE, resolveQuizId, withResolvedQuizIds } from "@adt/types"
 import { resolveNarratorLabel } from "../speech.js"
 import {
   ADT_EDITING_CONTRACT_VERSION,
@@ -260,12 +261,19 @@ export interface ComputePackagingInputHashOptions {
 export function computePackagingInputHash(options: ComputePackagingInputHashOptions): string {
   const hash = createHash("sha256")
 
-  // 1. Storage entity versions and content (exclude outputs like accessibility-assessment)
-  const fingerprint = options.storage.getNodeVersionFingerprint(["accessibility-assessment"])
+  // 1. Storage entity versions and content (exclude outputs like accessibility-assessment).
+  // SPEC-0001 B3/AC-26: accepted cache rows, recipe evidence and the exact
+  // Storyboard source receipt are bookkeeping, not publishable content; callers
+  // recompute source warnings live. A schema-valid selected rendering is
+  // identified by its reader-consumed output, not its version or provenance.
+  const fingerprint = options.storage.getNodeVersionFingerprint(["accessibility-assessment", ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE])
+    .filter((entry) => !isStoryboardSourceReceipt(entry.node, entry.itemId))
     .map((entry) => {
       let dataHash: string
       try {
         const row = options.storage.getLatestNodeData(entry.node, entry.itemId)
+        const rendering = entry.node === "web-rendering" ? WebRenderingOutputSchema.safeParse(row?.data) : undefined
+        if (rendering?.success) return { node: entry.node, itemId: entry.itemId, output: storyboardOutputSignature(rendering.data) }
         dataHash = hashValue(row?.data ?? null)
       } catch (error) {
         if (!(error instanceof SyntaxError)) throw error

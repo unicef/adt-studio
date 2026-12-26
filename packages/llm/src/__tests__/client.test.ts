@@ -809,6 +809,64 @@ describe("publication-bound cache operations", () => {
     expect(() => valid.discardCache?.()).toThrow("closed")
   })
 
+  it("AC-25: governed-scope discard in a fresh session supersedes the candidate like the default", async () => {
+    const f = setup()
+    const { model, session } = f.create("fresh")
+    const review = await model.generateObject({ schema, messages })
+    review.discardCache!("governed")
+    // The request key and each consulted legacy key: none stays an accepted candidate.
+    const states = session.snapshot().map(write => write.entry.state)
+    expect(states.length).toBeGreaterThan(0)
+    expect(states.every(state => state === "superseded")).toBe(true)
+    expect(f.accepted.size).toBe(0)
+  })
+
+  it("AC-24a: governed-scope discard keeps ungoverned ordinary raw entries, including a promoted legacy variant", async () => {
+    const f = setup(), legacy = computeHash({ modelId: "fake:fake-1", messages, schema })
+    writeCache(f.cacheDir, legacy, { ok: true })
+    const hit = await f.create("ordinary").model.generateObject({ schema, messages })
+    expect(hit.cached).toBe(true)
+    const files = fs.readdirSync(f.cacheDir).sort()
+    expect(files.length).toBe(2) // legacy + promoted current key
+    hit.discardCache!("governed")
+    expect(fs.readdirSync(f.cacheDir).sort()).toEqual(files)
+    expect(readCache(f.cacheDir, legacy)).toEqual({ ok: true })
+    expect((await f.create("ordinary").model.generateObject({ schema, messages })).cached).toBe(true)
+    expect(f.generate).not.toHaveBeenCalled()
+  })
+
+  it("AC-23: governed-scope discard in an ordinary session supersedes only overlay-governed keys", async () => {
+    const f = setup()
+    const first = await f.create("ordinary").model.generateObject({ schema, messages })
+    expect(first.cached).toBe(false)
+    const [file] = fs.readdirSync(f.cacheDir)
+    const key = file.replace(/\.json$/, "")
+    f.accepted.set(key, { version: 1, operationId: "earlier", state: "superseded" })
+    const { model, session } = f.create("ordinary")
+    const again = await model.generateObject({ schema, messages })
+    expect(again.cached).toBe(false)
+    again.discardCache!("governed")
+    expect(session.snapshot()).toEqual([{ key, expected: expect.any(String), entry: expect.objectContaining({ state: "superseded" }) }])
+    expect(fs.readdirSync(f.cacheDir)).toEqual([file])
+    expect(f.accepted.get(key)).toEqual({ version: 1, operationId: "earlier", state: "superseded" })
+  })
+
+  it("governed discard uses the original call's cache port after constructor options change", async () => {
+    const f = setup()
+    const original = f.create("ordinary")
+    const options = { modelId: "fake:fake-1", registry: f.registry, cacheDir: f.cacheDir,
+      cacheAccess: original.session.cache, logLevel: "silent" as const }
+    const model = createLLMModel(options)
+    const result = await model.generateObject({ schema, messages })
+    const files = fs.readdirSync(f.cacheDir)
+    expect(files).toHaveLength(1)
+    options.cacheAccess = f.create("fresh").session.cache
+    result.discardCache!("governed")
+    expect(fs.readdirSync(f.cacheDir)).toEqual(files)
+    expect((await f.create("ordinary").model.generateObject({ schema, messages })).cached).toBe(true)
+    expect(f.generate).toHaveBeenCalledOnce()
+  })
+
   it("AC-23: malformed durable records fail closed instead of reviving an old exact file", () => {
     const f = setup()
     const key = "a".repeat(64)

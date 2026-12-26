@@ -6523,6 +6523,9 @@ msgstr "Pista cuando falla (no reveles la respuesta)"
 msgid "História e Sociedade - Vol. 1"
 msgstr "Historia y Sociedad - Vol. 1"
 
+msgid "Historical operation output"
+msgstr "Resultado histórico de la operación"
+
 msgid "History recovery"
 msgstr "Recuperación del historial"
 
@@ -9692,6 +9695,9 @@ msgstr "Abriendo el cuestionario…"
 msgid "Operation failed"
 msgstr "La operación falló"
 
+msgid "Operation ID"
+msgstr "ID de la operación"
+
 #. placeholder {0}: mutation.data.count
 msgid "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
 msgstr "Operación registrada para {0} versión(es). Revisa la inspección actual antes de continuar. No se ha iniciado la generación."
@@ -11480,6 +11486,9 @@ msgstr "Prompt de renderización"
 
 msgid "Rendering this section..."
 msgstr "Renderizando esta sección..."
+
+msgid "Rendering versions"
+msgstr "Versiones de renderizado"
 
 msgid "Renders activities from a fixed template for consistent styling."
 msgstr "Renderiza actividades desde una plantilla fija para un estilo consistente."
@@ -15001,6 +15010,9 @@ msgstr "Este archivo de prompt específico del modelo aún no existe. Guardar mi
 
 msgid "This only changes ADT Studio's interface. It does not affect the languages your books are generated in."
 msgstr "Esto solo cambia la interfaz de ADT Studio. No afecta los idiomas en los que se generan tus libros."
+
+msgid "This operation saved Storyboard output at the versions listed below. This does not identify which response was accepted or whether a cache entry is currently reusable."
+msgstr "Esta operación guardó el resultado de Storyboard en las versiones que se indican abajo. Esto no indica qué respuesta se aceptó ni si una entrada de caché se puede reutilizar actualmente."
 
 msgid "This option has no answer key entry"
 msgstr "Esta opción no tiene entrada en la clave de respuestas"
