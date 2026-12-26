@@ -24,6 +24,7 @@ already holds its number — check both before taking one
 | [SPEC-0018](SPEC-0018-gemini-tts-resilience.md) | Gemini TTS failure recovery and transparent audio outcomes | approved | @gbergengruen | Approver: @ksokolovic; #846 / #849 |
 | [SPEC-0021](SPEC-0021-source-pdf-assessment.md) | Source PDF assessment | in-progress | @gbergengruen | #1016 |
 | [SPEC-0024](SPEC-0024-rtl-direction-neutral-pages.md) | Right-to-left books — direction-neutral page generation | in-progress | @elasticsounds | — |
+| [SPEC-0027](SPEC-0027-studio-accessibility-baseline.md) | Studio accessibility baseline and screen-reader operability | draft | @gbergengruen | #1252 (tracks #1247) |
 | [SPEC-0028](SPEC-0028-reader-text-size.md) | Reader text-size setting | in-review | @gbergengruen | #1212 |
 
 SPEC-0002 was approved by @elasticsounds on 2026-11-01 within its agreed scope and
