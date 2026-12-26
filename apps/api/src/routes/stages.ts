@@ -270,7 +270,7 @@ export function createStageRoutes(
         .some((stage) => IMPORTED_ADT_LOCKED_STAGES.has(stage))
       if (includesLockedStage) {
         throw new HTTPException(409, {
-          message: "Extract, Sectioning, and Storyboard regeneration are not available while imported HTML is the source. Open Storyboard to edit the imported HTML, or run an enhancement stage.",
+          message: "Extract and Sectioning are not available while imported HTML is the source. Open Storyboard to edit the imported HTML, or run Storyboard or an enhancement stage.",
         })
       }
     }

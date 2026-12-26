@@ -267,14 +267,15 @@ export function isImportedAdtUnavailableStage(
 }
 
 /**
- * Stages an imported-ADT project must never re-run. This is a superset of
- * `IMPORTED_ADT_UNAVAILABLE_STAGES`: Storyboard stays browsable so the user can
- * edit the imported HTML, but regenerating it would overwrite that HTML with
- * output derived from source entities the import never had.
+ * Stages an imported-ADT project must never re-run: those that need the source
+ * PDF the import never had. Storyboard is deliberately absent (SPEC-0002):
+ * importing creates no permanent Storyboard lock. Each imported rendering is
+ * seeded `imported`, so it classifies as unknown and stays protected per page —
+ * an ordinary Storyboard run keeps it, and only explicit, scoped replacement
+ * consent may regenerate a chosen imported page.
  */
 export const IMPORTED_ADT_LOCKED_STAGES: ReadonlySet<StageName> = new Set<StageName>([
   ...IMPORTED_ADT_UNAVAILABLE_STAGES,
-  "storyboard",
 ])
 
 /** Catalog output ownership, derived through the shared step-to-stage map. */
