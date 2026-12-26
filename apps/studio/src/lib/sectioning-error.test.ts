@@ -147,3 +147,13 @@ it("refuses conflicts and never treats arbitrary JSON as a code-qualified diagno
   expect(wrong).not.toContain(detailMarker)
   expect(wrong).not.toContain("GLOBAL prompt")
 })
+
+it("maps only the explicit text-mirror refusal code to the manual-save notice, distinct from stale copy", () => {
+  const notice = "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
+  expect(sectioningErrorMessage("STORYBOARD_TEXT_MIRROR_UNSUPPORTED: leaf p1_text owner diagnostic", "STORYBOARD_TEXT_MIRROR_UNSUPPORTED")).toBe(notice)
+  expect(sectioningErrorMessage(undefined, "STORYBOARD_TEXT_MIRROR_UNSUPPORTED")).toBe(notice)
+  // Code-less text is never recognized as the refusal; the raw diagnostic stays on its existing path.
+  expect(sectioningErrorCode("STORYBOARD_TEXT_MIRROR_UNSUPPORTED: leaf")).toBeUndefined()
+  expect(sectioningErrorMessage("STORYBOARD_TEXT_MIRROR_UNSUPPORTED: leaf")).not.toBe(notice)
+  for (const code of ["VERSION_CONFLICT", "STORYBOARD_INPUT_CHANGED"]) expect(sectioningErrorMessage(undefined, code)).not.toBe(notice)
+})

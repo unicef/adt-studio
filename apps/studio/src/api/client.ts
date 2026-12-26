@@ -1678,11 +1678,16 @@ export const api = {
    * When true the Storyboard stage stays complete and only its dependents are
    * marked for re-run; pass false only when the HTML cannot be brought back in
    * sync. Requires `sectioning`, which is the only write it describes.
+   *
+   * `sourceTextMirror: true` is a command, not authority: it asks the server to
+   * mirror a known source-tree text edit into the selected rendering itself.
+   * It carries the source and both loaded bases and never HTML; the server
+   * derives the result and its classification.
    */
   saveStoryboard: (
     label: string,
     pageId: string,
-    data: { sectioning?: unknown; rendering?: unknown; renderingInSync?: boolean; baseVersion?: number; renderingBaseVersion?: number }
+    data: import("@adt/types").StoryboardSaveInput
   ) =>
     request<import("@adt/types").StoryboardSaveResult>(
       `/books/${label}/pages/${pageId}/storyboard`,

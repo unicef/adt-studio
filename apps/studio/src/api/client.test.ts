@@ -17,6 +17,7 @@ vi.mock("@/lib/utils", () => ({
 }))
 
 import { isElectron } from "@/lib/utils"
+import { StoryboardSave, type StoryboardSaveInput } from "@adt/types"
 import {
   api,
   ApiError,
@@ -337,5 +338,30 @@ describe("Storyboard safe restore transport", () => {
       ["/api/books/book/versions/web-rendering/pg001/restore", "POST", { version: 1, baseVersion: 3, storyboardConsent: consent }],
     ])
     expect(fetch.mock.calls[0][1].body).toBe(JSON.stringify({ version: 1, baseVersion: 2 }))
+  })
+})
+
+describe("Storyboard source-text mirror transport", () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const answering = () => vi.fn().mockImplementation(async () => new Response(JSON.stringify({}), { status: 200 }))
+  const sectioning = { reasoning: "r", sections: [] }
+  const command: StoryboardSaveInput = { sectioning, baseVersion: 4, renderingBaseVersion: 7, sourceTextMirror: true }
+
+  it("sends the mirror command with source and both bases, never HTML, and keeps the ordinary body exact", async () => {
+    const fetch = answering()
+    vi.stubGlobal("fetch", fetch)
+    await api.saveStoryboard("book", "pg001", command)
+    const ordinary: StoryboardSaveInput = { rendering: { sections: [{ sectionIndex: 0, sectionType: "text_only", reasoning: "r", html: "<p>x</p>" }] }, sectioning, renderingInSync: true, baseVersion: 4, renderingBaseVersion: 7 }
+    // Both bodies are valid requests under the shared server schema.
+    expect([StoryboardSave.safeParse(command).success, StoryboardSave.safeParse(ordinary).success]).toEqual([true, true])
+    expect(StoryboardSave.safeParse({ ...command, rendering: ordinary.rendering }).success).toBe(false)
+    await api.saveStoryboard("book", "pg001", ordinary)
+    expect(fetch.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+      ["/api/books/book/pages/pg001/storyboard", "PUT"],
+      ["/api/books/book/pages/pg001/storyboard", "PUT"],
+    ])
+    expect(fetch.mock.calls[0][1].body).toBe(JSON.stringify({ sectioning, baseVersion: 4, renderingBaseVersion: 7, sourceTextMirror: true }))
+    expect(fetch.mock.calls[0][1].body).not.toContain("rendering\"")
+    expect(fetch.mock.calls[1][1].body).toBe(JSON.stringify(ordinary))
   })
 })
