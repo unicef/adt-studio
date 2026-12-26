@@ -6,7 +6,7 @@ import path from "node:path"
 import { Hono } from "hono"
 import { getBookConfig } from "../services/book-service.js"
 import { HTTPException } from "hono/http-exception"
-import { AccessibilityAssessmentOutput, parseBookLabel, withResolvedQuizIds, type QuizGenerationOutput } from "@adt/types"
+import { AccessibilityAssessmentOutput, LlmLogOperationAcceptance, STORYBOARD_GENERATION_EVIDENCE_NODE, StoryboardGenerationEvidence, parseBookLabel, withResolvedQuizIds, type QuizGenerationOutput } from "@adt/types"
 import { openBookDb, readCurrentNodeRow } from "@adt/storage"
 
 function getDbPath(label: string, booksDir: string): string {
@@ -23,6 +23,40 @@ function requireDb(label: string, booksDir: string) {
     })
   }
   return { safeLabel, dbPath }
+}
+
+/**
+ * Historical operation acceptance for logged attempts, read from the guarded
+ * Storyboard writer's committed evidence (every retained version, so a later
+ * output change or invalidation does not erase it). It states only that the
+ * attempt's operation had this page's output accepted at these rendering
+ * versions. It is not a claim that this response, retry or candidate was
+ * accepted (a rejected review revision belongs to an accepted operation), nor
+ * that its exact cache entry is current. Unvalidated, mis-keyed or other-page
+ * evidence proves nothing, and absence proves no discard.
+ */
+function readOperationAcceptance(db: ReturnType<typeof openBookDb>, logs: ReadonlyArray<{ itemId: string; data: unknown }>) {
+  const operationIds = [...new Set(logs.flatMap(log => {
+    const operationId = (log.data as { params?: { cache?: { operationId?: unknown } } } | null)?.params?.cache?.operationId
+    return typeof operationId === "string" ? [operationId] : []
+  }))]
+  const accepted = new Map<string, Set<number>>()
+  if (operationIds.length === 0) return accepted
+  const rows = db.all(
+    `SELECT item_id, data FROM node_data WHERE node = ? AND json_valid(data)
+      AND json_extract(data, '$.operationId') IN (${operationIds.map(() => "?").join(", ")})`,
+    [STORYBOARD_GENERATION_EVIDENCE_NODE, ...operationIds]
+  ) as Array<{ item_id: string; data: string }>
+  for (const row of rows) {
+    const parsed = StoryboardGenerationEvidence.safeParse(JSON.parse(row.data))
+    if (!parsed.success || parsed.data.operationId === undefined) continue
+    const { operationId, pageId, renderingVersion } = parsed.data
+    // The writer's exact receipt key; a row stored elsewhere is not its commit.
+    if (row.item_id !== JSON.stringify([pageId, renderingVersion])) continue
+    const key = JSON.stringify([operationId, pageId])
+    accepted.set(key, (accepted.get(key) ?? new Set()).add(renderingVersion))
+  }
+  return accepted
 }
 
 function parseLogsQuery(query: Record<string, string>) {
@@ -81,13 +115,22 @@ export function createDebugRoutes(
         [...params, limit, offset]
       ) as Array<{ id: number; timestamp: string; step: string; item_id: string; data: string }>
 
-      const logs = logRows.map((row) => ({
+      const stored = logRows.map((row) => ({
         id: row.id,
         timestamp: row.timestamp,
         step: row.step,
         itemId: row.item_id,
         data: JSON.parse(row.data),
       }))
+      // Projected beside, never into, the stored record.
+      const acceptance = readOperationAcceptance(db, stored)
+      const logs = stored.map((log) => {
+        const operationId = (log.data as { params?: { cache?: { operationId?: unknown } } } | null)?.params?.cache?.operationId
+        const versions = typeof operationId === "string" ? acceptance.get(JSON.stringify([operationId, log.itemId])) : undefined
+        // One response-shape authority: the canonical schema.
+        return versions ? { ...log, operationAcceptance: LlmLogOperationAcceptance.parse({ scope: "operation", operationId,
+          pageId: log.itemId, renderingVersions: [...versions].sort((a, b) => a - b) }) } : log
+      })
 
       return c.json({ logs, total, ...(reviewReuse ? { currentStoryboardReviewReuse: reviewReuse } : {}) })
     } finally {

@@ -13,6 +13,7 @@ import { reRenderPage, reRenderPages } from "./page-edit-service.js"
 import { createPageRoutes } from "../routes/pages.js"
 import { createPackageRoutes } from "../routes/package.js"
 import { createAdtPreviewRoutes } from "../routes/adt-preview.js"
+import { createDebugRoutes } from "../routes/debug.js"
 import { errorHandler } from "../middleware/error-handler.js"
 
 // Only the screenshot device is replaced. The API stage, HTTP provider client,
@@ -1114,4 +1115,137 @@ it("R2 AC-26: a generated→manual transition keeps reader identity; a real HTML
   expect(damaged).not.toBe(changed)
   read(storage => storage.putNodeData("web-rendering", "p1", { sections: "damaged" }))
   expect(await previewVersion()).not.toBe(damaged)
+})
+
+// SPEC-0001 B8/AC-23/AC-28 (#1313 R4): the debug log read may state that an
+// attempt's operation committed page output, sourced only from the guarded
+// writer's StoryboardGenerationEvidence history. It is never a response-level
+// or current-cache claim and never rewrites the stored attempt record.
+type DebugCache = { policy: string; operationId: string; key: string; disposition?: string; acceptance: string }
+type DebugLog = { id: number; timestamp: string; step: string; itemId: string
+  data: { taskType: string; success: boolean; params?: { cache?: DebugCache } }; operationAcceptance?: unknown }
+const debugApp = (reviewReuse?: Parameters<typeof createDebugRoutes>[3]) =>
+  new Hono().onError(errorHandler).route("/api", createDebugRoutes(root, promptsDir, configPath, reviewReuse))
+const debugLogs = async (query = "?limit=200", app = debugApp()) => {
+  const response = await app.request(`/api/books/book/debug/llm-logs${query}`)
+  expect(response.status).toBe(200)
+  return await response.json() as { logs: DebugLog[]; total: number; currentStoryboardReviewReuse?: unknown }
+}
+/** Every persisted table the read could touch, byte for byte. */
+const bookRows = () => {
+  const db = openBookDb(path.join(root, "book", "book.db"))
+  try {
+    return {
+      log: db.all("SELECT id, timestamp, step, item_id, data FROM llm_log ORDER BY id DESC") as Array<{ id: number; timestamp: string; step: string; item_id: string; data: string }>,
+      nodes: db.all("SELECT node, item_id, version, data FROM node_data ORDER BY node, item_id, version"),
+      current: db.all("SELECT * FROM node_current ORDER BY node, item_id"),
+    }
+  } finally { db.close() }
+}
+const operationOf = (log: DebugLog) => log.data.params?.cache?.operationId
+/** The failed attempt may be revoked before its review logs; use the newest real row. */
+const newestOperation = () => {
+  const operationId = (JSON.parse(bookRows().log[0].data) as DebugLog["data"]).params?.cache?.operationId
+  expect(operationId).toEqual(expect.any(String))
+  return operationId!
+}
+const committed = (operationId: string, renderingVersions: number[]) => ({ scope: "operation", operationId, pageId: "p1", renderingVersions })
+
+it("AC-23/AC-28: debug logs project committed operation acceptance beside unchanged stored attempts, never a response or current-cache claim", async () => {
+  twoReviewIterations()
+  await run()
+  const ordinaryProof = StoryboardGenerationEvidence.parse(evidence()), ordinaryVersion = output()!.version
+  renderClass = "fresh"; reviews = [rejectedRevision, approval]
+  await fresh()
+  const freshProof = StoryboardGenerationEvidence.parse(evidence()), freshVersion = output()!.version
+  // A real failed fresh operation: provider calls made, publication refused.
+  let reviewsSeen = 0
+  onRequest = async kind => { if (kind === "review" && ++reviewsSeen === 1) lifecycle.revoke!() }
+  await expect(fresh()).rejects.toThrow()
+  onRequest = async () => {}
+  const failedOperation = newestOperation()
+  // A later accepted output change must not erase the earlier operation's history.
+  renderClass = "later"
+  await fresh()
+  const laterProof = StoryboardGenerationEvidence.parse(evidence()), laterVersion = output()!.version
+  expect(new Set([ordinaryProof.operationId, freshProof.operationId, failedOperation, laterProof.operationId]).size).toBe(4)
+  expect(laterVersion).toBeGreaterThan(freshVersion)
+
+  const before = bookRows()
+  const body = await debugLogs()
+  expect(body.total).toBe(before.log.length)
+  // The stored record, its order, keys, retry history, usage and dispositions are returned unchanged.
+  expect(body.logs.map(({ operationAcceptance: _projection, ...row }) => row)).toEqual(before.log.map(row =>
+    ({ id: row.id, timestamp: row.timestamp, step: row.step, itemId: row.item_id, data: JSON.parse(row.data) })))
+  const byOperation = (operationId: string | undefined) => body.logs.filter(log => operationOf(log) === operationId)
+  for (const [proof, version] of [[ordinaryProof, ordinaryVersion], [freshProof, freshVersion], [laterProof, laterVersion]] as const) {
+    const rows = byOperation(proof.operationId)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) expect(row.operationAcceptance).toEqual(committed(proof.operationId!, [version]))
+  }
+  const failedRows = byOperation(failedOperation)
+  expect(failedRows.length).toBeGreaterThan(0)
+  for (const row of failedRows) expect(row).not.toHaveProperty("operationAcceptance")
+  for (const row of body.logs.filter(log => operationOf(log) === undefined)) expect(row).not.toHaveProperty("operationAcceptance")
+
+  // The structurally rejected revision belongs to an accepted operation but was
+  // itself discarded: its record still says pending and the overlay supersedes it.
+  const [rejected, approved] = byOperation(freshProof.operationId).filter(log => log.data.taskType === "visual-review").reverse()
+  const overlay = accepted()
+  expect(overlay[rejected.data.params!.cache!.key]).toEqual({ version: 1, operationId: freshProof.operationId, state: "superseded" })
+  expect(rejected.data.params!.cache).toMatchObject({ policy: "fresh", disposition: "staged-write", acceptance: "pending-publication" })
+  expect(approved.data.params!.cache!.acceptance).toBe("pending-publication")
+  expect(rejected.operationAcceptance).toEqual(approved.operationAcceptance)
+  // Ordinary raw-cache history stays distinguishable.
+  expect(byOperation(ordinaryProof.operationId).filter(log => log.data.taskType === "visual-review")
+    .map(log => [log.data.params!.cache!.disposition, log.data.params!.cache!.acceptance])).toContainEqual(["raw-write", "file-cache"])
+
+  // Read-only and idempotent.
+  expect(await debugLogs()).toEqual(body)
+  expect(bookRows()).toEqual(before)
+
+  // Filters, totals and pagination are computed exactly as before; the
+  // current-process envelope is untouched.
+  const reviewReuse = { scope: "current-process" as const, capability: { reusable: false as const, reason: "custom-application-code-without-identity" as const } }
+  const reviewRowsDesc = before.log.filter(row => row.step === "visual-review" && row.item_id === "p1")
+  const page = await debugLogs("?step=visual-review&itemId=p1&limit=2&offset=1", debugApp(reviewReuse))
+  expect(page.total).toBe(reviewRowsDesc.length)
+  expect(page.logs.map(log => log.id)).toEqual(reviewRowsDesc.slice(1, 3).map(row => row.id))
+  expect(page.logs).toEqual(body.logs.filter(log => page.logs.some(row => row.id === log.id)))
+  expect(page.currentStoryboardReviewReuse).toEqual(reviewReuse)
+  expect(bookRows()).toEqual(before)
+
+  // Historical: invalidating the selected receipt later does not rewrite the
+  // fact that this operation's output was committed.
+  read(storage => storage.putNodeData("storyboard-generation-evidence", JSON.stringify(["p1", freshVersion]), null))
+  for (const row of (await debugLogs()).logs.filter(log => operationOf(log) === freshProof.operationId)) {
+    expect(row.operationAcceptance).toEqual(committed(freshProof.operationId!, [freshVersion]))
+  }
+})
+
+it("AC-23: missing, malformed, mis-keyed or other-page evidence for a failed operation projects no acceptance", async () => {
+  await run()
+  onRequest = async kind => { if (kind === "review") lifecycle.revoke!() }
+  await expect(fresh()).rejects.toThrow()
+  const failedOperation = newestOperation()
+  const version = output()!.version
+  const projectedFor = async (operationId: string) => (await debugLogs()).logs.filter(log => operationOf(log) === operationId)
+  expect((await projectedFor(failedOperation)).every(log => !("operationAcceptance" in log))).toBe(true)
+  // Metadata that merely names the failed operation is not committed evidence.
+  const valid = { version: 1, pageId: "p1", renderingVersion: version, operationId: failedOperation, freshSections: [] }
+  read(storage => {
+    storage.putNodeData("storyboard-generation-evidence", JSON.stringify(["p1", version + 50]), { version: 1, pageId: "p1", operationId: failedOperation })
+    // Correctly keyed but schema-invalid: only canonical validation rejects these.
+    const { freshSections: _omitted, ...withoutSections } = { ...valid, renderingVersion: version + 80 }
+    storage.putNodeData("storyboard-generation-evidence", JSON.stringify(["p1", version + 80]), withoutSections)
+    storage.putNodeData("storyboard-generation-evidence", JSON.stringify(["p1", version + 90]), { ...valid, version: 2, renderingVersion: version + 90 })
+    storage.putNodeData("storyboard-generation-evidence", JSON.stringify(["p1", version + 60]), { ...valid, operationId: "not-a-uuid" })
+    storage.putNodeData("storyboard-generation-evidence", JSON.stringify(["p1", version + 70]), valid)
+    storage.putNodeData("storyboard-generation-evidence", "p1", valid)
+    storage.putNodeData("storyboard-generation-evidence", JSON.stringify(["p9", version]), { ...valid, pageId: "p9" })
+  })
+  const rows = await projectedFor(failedOperation)
+  expect(rows.length).toBeGreaterThan(0)
+  for (const row of rows) expect(row).not.toHaveProperty("operationAcceptance")
+
 })
