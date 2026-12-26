@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { BookWriterOwner } from "./output-freshness.js"
 
 /**
  * SPEC-0011 slice B1 (#1366): durable prompt-override storage schemas.
@@ -382,3 +383,33 @@ export type BookPromptMutationEnvelope = z.infer<typeof BookPromptMutationEnvelo
  */
 export const BookPromptOutcomeUnknownCode = z.literal("BOOK_PROMPT_OUTCOME_UNKNOWN")
 export type BookPromptOutcomeUnknownCode = z.infer<typeof BookPromptOutcomeUnknownCode>
+
+/**
+ * Owner evidence of the global prompt writer admission protocol. The required
+ * `format` is what separates the two domains: a book owner has no such key and
+ * the strict book schema rejects it, so neither schema accepts the other's
+ * record. The remaining fields are the book owner's, so the existing process
+ * proof predicates read this record unchanged. There is deliberately no
+ * `coordinatedDatabases`: the global root has no database mutex.
+ */
+export const GlobalPromptWriterOwner = z.object({
+  format: z.literal("adt-global-prompt-owner-v1"),
+  token: BookWriterOwner.shape.token,
+  pid: BookWriterOwner.shape.pid,
+  host: BookWriterOwner.shape.host,
+  linuxProcess: BookWriterOwner.shape.linuxProcess,
+}).strict()
+export type GlobalPromptWriterOwner = z.infer<typeof GlobalPromptWriterOwner>
+
+/** Immutable global admission reservation: the book's chain shape, its own format. */
+export const GlobalPromptWriterReservation = z.object({
+  format: z.literal("adt-global-prompt-admission-v1"),
+  rootToken: z.string().uuid(),
+  owner: GlobalPromptWriterOwner,
+  previous: GlobalPromptWriterOwner.optional(),
+  predecessorToken: z.string().uuid().optional(),
+}).strict()
+export type GlobalPromptWriterReservation = z.infer<typeof GlobalPromptWriterReservation>
+
+export const GlobalPromptBusyCode = z.literal("GLOBAL_PROMPTS_BUSY")
+export type GlobalPromptBusyCode = z.infer<typeof GlobalPromptBusyCode>
