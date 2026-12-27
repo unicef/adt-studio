@@ -16,6 +16,7 @@ export function RevertSectioningEdits({
   currentVersion,
   disabledReason,
   onBusyChange,
+  onRestored,
 }: {
   bookLabel: string
   pageId: string
@@ -23,6 +24,8 @@ export function RevertSectioningEdits({
   currentVersion: number
   disabledReason?: string
   onBusyChange: (busy: boolean) => void
+  /** Runs after a successful restore, once the restored page has been refetched. */
+  onRestored?: () => void
 }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
@@ -62,6 +65,7 @@ export function RevertSectioningEdits({
       invalidateStoryboardDependents(queryClient, bookLabel)
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel] })
       await queryClient.invalidateQueries({ queryKey: ["editable-activities", bookLabel, pageId] })
+      onRestored?.()
       toast.success(t`Manual edits reverted for page ${pageNumber}`)
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
