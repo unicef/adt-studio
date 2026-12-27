@@ -43,24 +43,28 @@ export function SettingsNavList({ activeKey, className }: SettingsNavListProps) 
                     : "text-foreground hover:bg-black/5 dark:hover:bg-white/5",
                 )}
               >
-                <Icon className="size-[17px]" />
-                <span className="flex-1 truncate text-left">{i18n._(tab.label)}</span>
-                {attention[tab.key] === "missing" ? (
-                  <span className="flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-800 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-300 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
-                    <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />
-                    {t`Not connected`}
-                  </span>
-                ) : attention[tab.key] === "rejected" ? (
-                  <span className="flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-red-700 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-300 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-                    <span aria-hidden className="size-1.5 rounded-full bg-red-500" />
-                    {t`Key rejected`}
-                  </span>
-                ) : pending[tab.key] ? (
-                  <span className="flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-brand-700 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-300">
-                    <span aria-hidden className="size-1.5 rounded-full bg-brand-600" />
-                    {t`Update`}
-                  </span>
-                ) : null}
+                <Icon className="size-[17px] shrink-0" />
+                {/* The label keeps its full width; a status badge that no longer fits beside it
+                    drops under the label instead of cutting it short (long labels in some locales). */}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="grow text-left">{i18n._(tab.label)}</span>
+                  {attention[tab.key] === "missing" ? (
+                    <span className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-800 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-300 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+                      <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />
+                      {t`Not connected`}
+                    </span>
+                  ) : attention[tab.key] === "rejected" ? (
+                    <span className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-red-700 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-300 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+                      <span aria-hidden className="size-1.5 rounded-full bg-red-500" />
+                      {t`Key rejected`}
+                    </span>
+                  ) : pending[tab.key] ? (
+                    <span className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-brand-700 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-300">
+                      <span aria-hidden className="size-1.5 rounded-full bg-brand-600" />
+                      {t`Update`}
+                    </span>
+                  ) : null}
+                </span>
               </Link>
             )
           })}

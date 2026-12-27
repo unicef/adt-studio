@@ -2,10 +2,11 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { createBookStorage } from "@adt/storage"
-import { PageSectioningOutput } from "@adt/types"
+import { createBookStorage, openBookDb } from "@adt/storage"
+import { PageSectioningOutput, type WebRenderingOutput } from "@adt/types"
 import { putSourceNodeData, withSourceGenerationTracking } from "../source-generation-state.js"
-import { captureStoryboardSource, publishStoryboardSource, storyboardSourceWarnings } from "../storyboard-source-state.js"
+import { JSDOM } from "jsdom"
+import { captureStoryboardSource, inheritStoryboardSource, publishStoryboardSource, storyboardSourceWarnings, constructStoryboardSourceTextMirror } from "../storyboard-source-state.js"
 import { storyboardCoverage } from "../storyboard-coverage.js"
 
 let root: string, storage: ReturnType<typeof createBookStorage>
@@ -99,4 +100,143 @@ it("ownership stamping preserves source evidence when legacy HTML has no explici
   putSourceNodeData(storage, "page-sectioning", "p1", tree("Changed"))
   expect(storyboardSourceWarnings(storage)).toEqual([{ kind: "storyboard-source-changed", pageId: "p1" }])
   expect(storyboardCoverage(storage).complete).toBe(true)
+})
+
+
+/** Independent browser reference: the source-tree editor's textContent mirror. */
+function browserMirror(markup: string, id: string, text: string) {
+  const browser = new JSDOM("")
+  try {
+    const doc = new browser.window.DOMParser().parseFromString(markup, "text/html")
+    doc.querySelector(`[data-id="${id}"]`)!.textContent = text
+    return doc.body.innerHTML
+  } finally { browser.window.close() }
+}
+
+it("constructs the source-text mirror server-side, retaining classification, metadata, answers and siblings", () => {
+  const after = tree(); after.sections[0].nodes[0].text = "Changed1"
+  const oldHtml = { ...html(), source: "ai" as const, renderTreeVersion: 3 }
+  Object.assign(oldHtml.sections[0], { activityAnswers: { one: "kept" } })
+  const result = constructStoryboardSourceTextMirror(tree(), after, oldHtml)
+  expect(result).toEqual({ ok: true, changed: true, rendering: {
+    ...oldHtml,
+    sections: [{ ...oldHtml.sections[0], html: browserMirror(oldHtml.sections[0].html, "p1_t1", "Changed1") }, oldHtml.sections[1]],
+  } })
+})
+
+it("an unchanged source tree is an exact no-op mirror", () => {
+  const oldHtml = html()
+  expect(constructStoryboardSourceTextMirror(tree(), tree(), oldHtml)).toEqual({ ok: true, changed: false, rendering: oldHtml })
+})
+
+it("nested markup and entities follow browser textContent parity", () => {
+  const before = tree(); before.sections[0].nodes[0].text = 'Question A & "quotes"'
+  const after = structuredClone(before); after.sections[0].nodes[0].text = 'Mirrored <A> & "new"'
+  const oldHtml = html()
+  oldHtml.sections[0].html = `<section data-section-id='p1_sec001'><p data-id='p1_t1' title='a &quot;b&quot;'>Question <em>A</em> &amp; &quot;quotes&quot;</p></section>`
+  const result = constructStoryboardSourceTextMirror(before, after, oldHtml)
+  expect(result.ok && result.rendering.sections[0].html).toBe(browserMirror(oldHtml.sections[0].html, "p1_t1", after.sections[0].nodes[0].text!))
+  expect(result.ok && result.rendering.sections[0].html).toContain('<p data-id="p1_t1" title="a &quot;b&quot;">Mirrored &lt;A&gt; &amp; "new"</p>')
+})
+
+it.each(["source-role", "source-color", "owner", "duplicate-leaf", "cross-section-leaf", "interactive", "diverged-text", "missing-leaf", "hoisted-style", "fixed-layout"] as const)("unsupported source-text mirror refuses without fallback: %s", mode => {
+  const before = tree(), after = tree()
+  after.sections[0].nodes[0].text = "Changed1"
+  const oldHtml = html()
+  if (mode === "source-role") after.sections[0].nodes[0].role = "heading"
+  if (mode === "source-color") after.sections[0].backgroundColor = "red"
+  if (mode === "owner") { oldHtml.sections[1].sectionId = "p1_sec001"; oldHtml.sections[1].html = oldHtml.sections[1].html.replace("p1_sec002", "p1_sec001") }
+  if (mode === "duplicate-leaf") oldHtml.sections[0].html += '<p data-id="p1_t1">Original1</p>'
+  if (mode === "cross-section-leaf") oldHtml.sections[1].html += '<p data-id="p1_t1">Original1</p>'
+  if (mode === "interactive") oldHtml.sections[0].html = oldHtml.sections[0].html.replace("Original1", 'Original1<input data-activity-item="one">')
+  if (mode === "diverged-text") oldHtml.sections[0].html = oldHtml.sections[0].html.replace("Original1", "Rendered differently")
+  if (mode === "missing-leaf") oldHtml.sections[0].html = oldHtml.sections[0].html.replace(' data-id="p1_t1"', "")
+  if (mode === "hoisted-style") oldHtml.sections[0].html = "<style>p{color:red}</style>" + oldHtml.sections[0].html
+  if (mode === "fixed-layout") { before.sections[0].sectionType = after.sections[0].sectionType = "fixed-layout-page" }
+  const result = constructStoryboardSourceTextMirror(before, after, oldHtml)
+  expect(result.ok).toBe(false)
+})
+
+it.each(["modern-pair", "fixed-entry-only"] as const)("a selected fixed rendering over logical sectioning refuses the mirror: %s", mode => {
+  // Modern fixed books keep logical semantic sectioning; the positioned tree is
+  // separate, so only the selected rendering itself shows that it is fixed.
+  const before = tree(), after = tree()
+  after.sections[0].nodes[0].text = "Changed1"
+  const oldHtml: WebRenderingOutput = html()
+  oldHtml.sections[0].sectionType = "fixed-layout-page"
+  oldHtml.sections[0].html = '<div id="content" data-section-id="p1_sec001" style="position:relative;width:10px;height:20px"><p data-id="p1_t1" style="position:absolute;left:0px;top:0px">Original1</p></div>'
+  // The modern pair is bound to its separate positioned tree.
+  if (mode === "modern-pair") oldHtml.renderTreeVersion = 1
+  expect(before.sections[0].sectionType).toBe("text")
+  expect(constructStoryboardSourceTextMirror(before, after, oldHtml)).toEqual({ ok: false, reason: "owner" })
+})
+
+it.each(["nested-image-id", "nested-plain-img", "nested-owned-leaf"] as const)("a target containing owned or image content refuses before textContent can erase it: %s", mode => {
+  const before = tree()
+  if (mode === "nested-owned-leaf") before.sections[0].nodes.push({ nodeId: "p1_t1_inner", role: "text", text: "1", isPruned: false })
+  const after = structuredClone(before)
+  after.sections[0].nodes[0].text = "Changed1"
+  const oldHtml = html()
+  // Each target's old textContent still equals its unchanged source text.
+  const inner = mode === "nested-image-id" ? 'Original1<img data-id="p1_img1">'
+    : mode === "nested-plain-img" ? 'Original1<img alt="">'
+    : 'Original<span data-id="p1_t1_inner">1</span>'
+  oldHtml.sections[0].html = oldHtml.sections[0].html.replace("Original1", inner)
+  expect(constructStoryboardSourceTextMirror(before, after, oldHtml)).toEqual({ ok: false, reason: "leaf" })
+})
+
+// R2 / AC-26: repeated equal source evidence writes nothing; damaged evidence
+// is replaced by a fresh receipt; only JSON corruption is treated as damage.
+const receiptKey = (version: number) => JSON.stringify(["web-rendering", "p1", version])
+const receiptVersions = (version = 1) => storage.getAllNodeVersions("source-generation-state", receiptKey(version))
+
+it("R2: repeating an equal accepted source receipt appends no receipt version", () => {
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  const first = receiptVersions()
+  expect(first).toHaveLength(1)
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  storage.transaction(() => publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1")))
+  expect(receiptVersions()).toEqual(first)
+  // Changed proof is still recorded and refreshes the live warning.
+  putSourceNodeData(storage, "page-sectioning", "p1", tree("Changed"))
+  expect(storyboardSourceWarnings(storage)).toHaveLength(1)
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  expect(receiptVersions()).toHaveLength(2)
+  expect(storyboardSourceWarnings(storage)).toEqual([])
+  // An equal manual-save inheritance into an existing equal key writes nothing.
+  inheritStoryboardSource(storage, "p1", 1, 1)
+  expect(receiptVersions()).toHaveLength(2)
+})
+
+it.each(["schema-invalid", "unreadable-json"] as const)("R2: a %s selected receipt is recovered by a fresh valid receipt", kind => {
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  const valid = receiptVersions()[0].data
+  if (kind === "schema-invalid") storage.putNodeData("source-generation-state", receiptKey(1), { version: 1, sections: "damaged" })
+  else {
+    storage.close()
+    const db = openBookDb(path.join(root, "book", "book.db"))
+    try {
+      db.run("INSERT INTO node_data (node, item_id, version, data) VALUES (?, ?, ?, ?)", ["source-generation-state", receiptKey(1), 2, "{damaged"])
+      db.run("UPDATE node_current SET version = 2 WHERE node = ? AND item_id = ?", ["source-generation-state", receiptKey(1)])
+    } finally { db.close() }
+    storage = createBookStorage("book", root)
+  }
+  if (kind === "unreadable-json") expect(() => storage.getLatestNodeData("source-generation-state", receiptKey(1))).toThrow(SyntaxError)
+  else expect(storage.getLatestNodeData("source-generation-state", receiptKey(1))?.version).toBe(2)
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  expect(storage.getLatestNodeData("source-generation-state", receiptKey(1))).toEqual({ version: 3, data: valid })
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  expect(storage.getLatestNodeData("source-generation-state", receiptKey(1))?.version).toBe(3)
+})
+
+it("R2: an operational error reading the existing receipt propagates without writing", () => {
+  publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+  const failure = new Error("disk read failed")
+  const failing = { ...storage, getLatestNodeData: (node: string, itemId: string) => {
+    if (node === "source-generation-state" && itemId === receiptKey(2)) throw failure
+    return storage.getLatestNodeData(node, itemId)
+  } }
+  const fingerprint = storage.getNodeVersionFingerprint()
+  expect(() => inheritStoryboardSource(failing, "p1", 1, 2)).toThrow(failure)
+  expect(storage.getNodeVersionFingerprint()).toEqual(fingerprint)
 })

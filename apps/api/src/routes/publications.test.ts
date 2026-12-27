@@ -4,8 +4,7 @@ import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
 import { openBookDb, withBookWriter } from "@adt/storage"
-import { PUBLISH_WORKER_VERSION, type PublishProgressEvent } from "@adt/types"
-import type { PublishRunSnapshot } from "../services/publish-run-progress.js"
+import { PUBLISH_WORKER_VERSION, PublishProgressEvent, PublishRunSnapshot } from "@adt/types"
 import { bookWriterMiddleware } from "../middleware/book-writer.js"
 import { errorHandler } from "../middleware/error-handler.js"
 import { createConnectionStore } from "../services/cloudflare/connection-store.js"
@@ -17,10 +16,12 @@ import {
 import { readPublicationRecord, savePublicationRecord } from "../services/publish-service.js"
 import { createPublishWorkerClient } from "../services/publish-worker-client.js"
 import type { PublishWorkerClient } from "../services/publish-worker-client.js"
-import { createPublishRoutes } from "./publications.js"
+import { createPublishRoutes, type PublishRoutesDeps } from "./publications.js"
+import { BookHostDeployError } from "../services/cloudflare/book-host-deploy.js"
 import { createFakeBookHost } from "../services/cloudflare/fake-book-host.js"
 import type { FakeCloudflareOptions } from "../services/cloudflare/fake-cloudflare-api.js"
 import { bookHostAuthorSecret, bookWorkerName } from "../services/cloudflare/book-host.js"
+import { CloudflareOAuthError } from "../services/cloudflare/oauth.js"
 
 const LABEL = "raven"
 const TOKEN = "TokenRavenTokenRavenTokenRaven12"
@@ -100,6 +101,8 @@ function routes(
     bookHostFetch?: FetchLike
     /** Passed to the fake Cloudflare account behind this book's own Worker. */
     cloudflare?: FakeCloudflareOptions
+    /** False exercises production credential resolution without signing in. */
+    bookHost?: PublishRoutesDeps["bookHost"] | false
     /** Lets a test hold the first step open to catch a run mid-way. */
     prepareExportFn?: never
     /** Tokens handed out in order, one per share; the last one repeats. */
@@ -122,7 +125,7 @@ function routes(
     generateToken: () => (tokens.length > 1 ? tokens.shift()! : tokens[0]!),
     sleep: async () => {},
     prepareExportFn: options.prepareExportFn ?? ((async () => ({})) as never),
-    bookHost: async () => bookHost.deps,
+    ...(options.bookHost === false ? {} : { bookHost: options.bookHost ?? (async () => bookHost.deps) }),
     ...(options.bookHostFetch === undefined ? {} : { fetchFn: options.bookHostFetch }),
     createClient: () =>
       Object.assign(
@@ -309,6 +312,24 @@ describe("the publications dashboard", () => {
     expect(response.status).toBe(502)
     expect(worker.state.publications.has(TOKEN)).toBe(true)
     expect(readPublicationRecord(LABEL, tmpDir)).not.toBeNull()
+  })
+
+  it("requires sign-in to delete a publication and preserves its records", async () => {
+    const { app, worker, cloudflare } = routes()
+    await publishOnce(app)
+    const record = readPublicationRecord(LABEL, tmpDir)
+    expect(record?.token).toBe(TOKEN)
+    const cloudflareFetch = vi.fn<FetchLike>().mockRejectedValue(new Error("Unexpected Cloudflare request"))
+    const signedOut = routes({ worker, bookHost: false, bookHostFetch: cloudflareFetch })
+
+    const response = await signedOut.app.request(`/publications/${TOKEN}`, { method: "DELETE" })
+
+    expect(response.status).toBe(401)
+    expect(await response.json()).toMatchObject({ code: "reconnect_required" })
+    expect(cloudflareFetch).not.toHaveBeenCalled()
+    expect(worker.state.publications.has(TOKEN)).toBe(true)
+    expect(cloudflare.state.scripts.has(bookWorkerName(TOKEN))).toBe(true)
+    expect(readPublicationRecord(LABEL, tmpDir)).toEqual(record)
   })
 })
 
@@ -563,6 +584,26 @@ describe("publishing a book over SSE", () => {
     const events = await publishOnce(app)
 
     expect(events.at(-1)).toMatchObject({ type: "error", code: "package_failed" })
+  })
+
+  it.each([false, true])("keeps the reconnect code in the stream and snapshot (wrapped: %s)", async (wrapped) => {
+    const oauthError = new CloudflareOAuthError("reconnect_required", "Sign in to Cloudflare again")
+    const { app } = routes({
+      bookHost: async () => {
+        throw wrapped ? new BookHostDeployError("Could not deploy", oauthError) : oauthError
+      },
+    })
+
+    const events = await publishOnce(app)
+    expect(PublishProgressEvent.parse(events.at(-1))).toMatchObject({
+      type: "error", code: "reconnect_required", step_id: "upload",
+    })
+
+    const response = await app.request(`/books/${LABEL}/publication/run`)
+    const { run } = await response.json() as { run: unknown }
+    expect(PublishRunSnapshot.parse(run)).toMatchObject({
+      status: "error", failure: { code: "reconnect_required" }, finished_at: NOW,
+    })
   })
 
   it("adds a version through Update site and keeps the link", async () => {

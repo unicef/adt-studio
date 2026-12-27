@@ -3,8 +3,9 @@ import React, { type ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-const translate = (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "")
-vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray, ...v: unknown[]) => ({message: translate(s, ...v)}) }))
+const translate = (strings: TemplateStringsArray | { message: string }, ...values: unknown[]): string =>
+  "message" in strings ? strings.message : strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "")
+vi.mock("@lingui/core/macro", () => ({ plural: (n: number, forms: { one: string; other: string }) => (n === 1 ? forms.one : forms.other).replace("#", String(n)),  msg: (s: TemplateStringsArray, ...v: unknown[]) => ({message: translate(s, ...v)}) }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({children}: {children: ReactNode}) => <>{children}</>, useLingui: () => ({t: translate, i18n: {_: (d: {message: string}) => d.message}}) }))
 vi.mock("../../../components/floating-save", () => ({useFloatingSave: () => {}, PendingChip: ({children}: {children: ReactNode}) => <>{children}</>}))
 vi.mock("@/components/ui/sonner", () => ({toast: {success: vi.fn(), error: vi.fn()}}))
@@ -33,6 +34,8 @@ vi.mock("@/api/client", () => ({BASE_URL: "", api: {
 }}))
 const {api} = await import("@/api/client")
 const {ExtractPageDetail} = await import("./ExtractPageDetail")
+const scrollIntoView = vi.fn()
+Element.prototype.scrollIntoView = scrollIntoView
 let client: QueryClient
 const page = {
   pageNumber: 1,
@@ -98,6 +101,19 @@ it("uploads a file and adds it to the page in one request", async () => {
   expect(api.uploadNewImage).toHaveBeenCalledWith("book", "pg001", file, {addToPage: true})
   // The server adds it to the page's image list; no second save to fail.
   expect(api.updateImageClassification).not.toHaveBeenCalled()
+})
+
+it("brings a failed upload's error into view", async () => {
+  vi.mocked(api.uploadNewImage).mockRejectedValue(new Error("This image type is not supported."))
+  Object.assign(URL, {createObjectURL: vi.fn(() => "blob:preview"), revokeObjectURL: vi.fn()})
+  const {container} = setup()
+  openAddDialog()
+  fireEvent.click(screen.getByRole("button", {name: /Upload image/}))
+  fireEvent.change(container.querySelector("input[type=file]")!, {target: {files: [new File(["png"], "figure.png", {type: "image/png"})]}})
+  await act(async () => { fireEvent.click(screen.getByRole("button", {name: "Add Image"})) })
+  const notice = screen.getByRole("alert")
+  expect(notice.textContent).toBe("This image type is not supported.")
+  expect(scrollIntoView.mock.contexts).toContain(notice)
 })
 
 // The server creates the crop and adds it to the page atomically, so a failed

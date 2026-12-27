@@ -12,6 +12,7 @@ import {
 } from "./language-context.js"
 
 import { inputSignature, outputEvidence, deriveOutputStatus, withOutputLocations, selectedForGeneration } from "./output-freshness.js"
+import { processWithConcurrency } from "./concurrency.js"
 
 export interface CatalogTranslationConfig {
   promptSignature?: string
@@ -31,7 +32,6 @@ export function buildCatalogTranslationConfig(
     promptName: appConfig.translation?.prompt ?? "translation",
     modelId:
       appConfig.translation?.model ??
-      appConfig.page_sectioning?.model ??
       appConfig.default_model ??
       "openai:gpt-4.1",
     maxRetries: appConfig.translation?.max_retries ?? DEFAULT_LLM_MAX_RETRIES,
@@ -167,8 +167,21 @@ export async function translateCatalog(options: {
   excluded?: ReadonlySet<string>
   signal?: AbortSignal
   references?: OutputReference[]
+  concurrency?: number
+  /** Eligible windows completed, not provider calls (which may retry or hit cache). */
+  onProgress?: (completed: number, total: number) => void
 }): Promise<TextCatalogOutput> {
   const { entries, config, language, llmModel } = options
+  options.signal?.throwIfAborted()
+  // Count-mismatch recovery can make several sequential requests per window.
+  // Check cancellation before each one, including calls after a failed attempt.
+  const model: LLMModel = {
+    ...llmModel,
+    generateObject: request => {
+      options.signal?.throwIfAborted()
+      return llmModel.generateObject({ ...request, signal: options.signal })
+    },
+  }
   const previous = firstCatalogEntries(options.previous?.entries ?? [])
   const conflicts = conflictingCatalogHashes(options.previous?.entries ?? [])
   const pending = new Set(entries.filter((entry) => {
@@ -185,20 +198,34 @@ export async function translateCatalog(options: {
     }
     return selectedForGeneration(status, prior, options.scope)
   }).map((entry) => entry.id))
-  const generated = new Map<string, TextCatalogEntry>()
+  const batches: TextCatalogEntry[][] = []
   for (let offset = 0; offset < entries.length; offset += config.batchSize) {
-    options.signal?.throwIfAborted()
     // Form windows before eligibility filtering so edits never shift later requests.
     const batch = entries.slice(offset, offset + config.batchSize).filter((entry) => pending.has(entry.id) && !outputSkipped(options.scope, { kind: "translation", id: entry.id, language }))
-    if (!batch.length) continue
-    const translated = await translateCatalogBatch(batch, language, config, llmModel)
-    options.signal?.throwIfAborted()
-    for (const entry of translated) {
-      if (outputSkipped(options.scope, { kind: "translation", id: entry.id, language })) continue
-      const source = batch.find((item) => item.id === entry.id)!
-      generated.set(entry.id, { ...entry, locations: source.locations, source: "ai", input: outputEvidence(translationInputSignature(source, language, config), entry.text, options.references) })
-    }
+    if (batch.length) batches.push(batch)
   }
+  let completed = 0
+  let total = batches.length
+  const results: TextCatalogEntry[][] = []
+  options.onProgress?.(completed, total)
+  await processWithConcurrency(batches.map((batch, index) => ({ batch, index })), options.concurrency ?? 1, async ({ batch: planned, index }) => {
+    const batch = planned.filter(entry => !outputSkipped(options.scope, { kind: "translation", id: entry.id, language }))
+    // A queued window skipped during the run no longer requires a request.
+    if (!batch.length) {
+      options.onProgress?.(completed, --total)
+      return
+    }
+    const translated = await translateCatalogBatch(batch, language, config, model)
+    options.signal?.throwIfAborted()
+    results[index] = translated.flatMap(entry => {
+      if (outputSkipped(options.scope, { kind: "translation", id: entry.id, language })) return []
+      const source = batch.find((item) => item.id === entry.id)!
+      return [{ ...entry, locations: source.locations, source: "ai" as const, input: outputEvidence(translationInputSignature(source, language, config), entry.text, options.references) }]
+    })
+    options.onProgress?.(++completed, total)
+  }, options.signal)
+  // Completion order must not change catalog order or duplicate-ID precedence.
+  const generated = new Map(results.flat().map(entry => [entry.id, entry]))
   const activeIds = new Set(entries.map((entry) => entry.id))
   const retired = (options.previous?.entries ?? []).some((entry) => !activeIds.has(entry.id))
   if (!generated.size && !retired) return options.previous ?? { entries: [], generatedAt: new Date().toISOString() }

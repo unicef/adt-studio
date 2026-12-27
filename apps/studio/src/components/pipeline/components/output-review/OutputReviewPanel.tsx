@@ -1,6 +1,6 @@
-import { useId, useMemo, useState, type ReactNode } from "react"
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
-import { AlertCircle, ChevronDown, ChevronRight } from "lucide-react"
+import { AlertCircle, ChevronDown, ChevronRight, ChevronUp } from "lucide-react"
 import type { CatalogConflict, OutputStatus } from "@adt/types"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -21,9 +21,14 @@ function matchesLocation(output: OutputStatus | CatalogConflict, page: string, s
   return (!page || output.pageIds.includes(page)) && (!section || sectionsOnPage(output, page).includes(section))
 }
 
-export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [], disclosure, renderDetail, defaultOpen = false }: {
+/** `onCollapsedChange` opts the box into collapsing; without it the box is
+ * always full. Collapsing is presentation only: the full box stays mounted
+ * (hidden) so a bulk action in flight, its result and its errors are unchanged. */
+export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [], disclosure, renderDetail, defaultOpen = false, collapsed: collapsedPreference = false, onCollapsedChange }: {
   bookLabel: string; outputs: OutputStatus[]; catalog: OutputStatus[]; disclosure: boolean
   defaultOpen?: boolean
+  collapsed?: boolean
+  onCollapsedChange?: (collapsed: boolean) => void
   conflicts?: CatalogConflict[]
   renderDetail: (output: OutputStatus) => ReactNode
 }) {
@@ -35,6 +40,26 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
   const [page, setPage] = useState("")
   const [section, setSection] = useState("")
   const id = useId()
+  const fullId = useId()
+  const collapsed = !!onCollapsedChange && collapsedPreference
+  const collapseButton = useRef<HTMLButtonElement>(null)
+  const reviewButton = useRef<HTMLButtonElement>(null)
+  // Keyboard focus follows the control the user just used to its counterpart;
+  // a box that merely mounts collapsed (or resets) never takes focus. A layout
+  // effect, so focus never rests on the just-hidden button for a painted frame.
+  const moveFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    ;(collapsed ? reviewButton : collapseButton).current?.focus()
+  }, [collapsed])
+  const clearFilters = () => { setCategory(""); setLanguage(""); setStatus(""); setPage(""); setSection("") }
+  // Filters are kept across a collapse: clearing them would change the scope
+  // key and so dismiss a pending Replace confirmation in the hidden box.
+  const setCollapsed = (value: boolean) => {
+    moveFocus.current = true
+    onCollapsedChange?.(value)
+  }
   // The catalog statuses carry the source locations, including the
   // `element-audio` role; that is the artifact-aware signal for grouping.
   const authoredElementAudioIds = useMemo(
@@ -70,11 +95,16 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
   const visibleConflicts = !status || status === "warning" ? scopedConflicts : []
   const filtered = !!(category || language || status || page || section)
   const count = visible.length + visibleConflicts.length
+  // The collapsed row always shows the stage's whole count, matching the
+  // sidebar, whatever filters this window holds and however it was collapsed.
+  const total = affected.length + conflicts.length
+  // One message for both rows, so the catalogs hold a single string.
+  const attention = (count: number) => t`Items needing attention: ${count}`
   if (!affected.length && !conflicts.length) return null
   const heading = <div className="space-y-1.5">
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <AlertCircle className="h-4 w-4 text-amber-600" />
-      <span className="text-sm font-medium">{t`Items needing attention: ${count}`}</span>
+      <span className="text-sm font-medium">{attention(count)}</span>
       <span className="text-xs text-muted-foreground">{filtered ? t`Filtered items` : t`Across this book`}</span>
     </div>
     <div role="group" aria-label={t`Issue types`} className="flex flex-wrap gap-1">
@@ -87,11 +117,26 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
       </button>)}
     </div>
   </div>
-  const detailsButton = <Button size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={id}>
-    {open ? t`Hide details` : t`Review items`}{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-  </Button>
+  const detailsButton = <>
+    <Button size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={id}>
+      {open ? t`Hide details` : t`Review items`}{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+    </Button>
+    {onCollapsedChange && <Button ref={collapseButton} size="sm" variant="ghost" onClick={() => setCollapsed(true)} aria-expanded aria-controls={fullId}>
+      {t`Collapse`}<ChevronUp className="h-3.5 w-3.5" />
+    </Button>}
+  </>
   // min-w-0: long item text must never widen a flex/grid parent (dialog, page).
   return <section className="my-2 min-w-0 rounded-lg border bg-background" aria-label={t`Content updates`}>
+    {collapsed && <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+      <div className="flex items-center gap-2">
+        <AlertCircle className="h-4 w-4 text-amber-600" />
+        <span className="text-sm font-medium">{attention(total)}</span>
+      </div>
+      <Button ref={reviewButton} size="sm" variant="ghost" onClick={() => setCollapsed(false)} aria-expanded={false} aria-controls={fullId}>
+        {t`Review`}<ChevronRight className="h-3.5 w-3.5" />
+      </Button>
+    </div>}
+    <div id={fullId} hidden={collapsed}>
     {disclosure ? <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">{heading}{detailsButton}</div>
       : <ReviewActions scopeKey={`${category}|${language}|${status}|${page}|${section}`} bookLabel={bookLabel} outputs={visible} catalog={catalog} filtered={filtered} heading={heading} detailsButton={detailsButton} />}
     {open && <div id={id} className="border-t">
@@ -111,7 +156,7 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
         <select aria-label={t`Status`} className="h-8 rounded border bg-background px-2" value={status} onChange={(event) => setStatus(event.target.value)}>
           <option value="">{t`All issues`}</option>{issues.map((issue) => <option key={issue.value} value={issue.value}>{issue.label}</option>)}
         </select>
-        {filtered && <Button size="sm" variant="ghost" onClick={() => { setCategory(""); setLanguage(""); setStatus(""); setPage(""); setSection("") }}>{t`Clear filters`}</Button>}
+        {filtered && <Button size="sm" variant="ghost" onClick={clearFilters}>{t`Clear filters`}</Button>}
       </div>
       <div className="max-h-72 divide-y overflow-auto">
         {visibleConflicts.map(({ id, pageIds }) => <div key={id} role="alert" className="space-y-1 px-3 py-2 text-xs">
@@ -123,5 +168,6 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
         {!visible.length && !visibleConflicts.length && <p className="px-3 py-5 text-sm text-muted-foreground">{t`No items need attention with these filters.`}</p>}
       </div>
     </div>}
+    </div>
   </section>
 }

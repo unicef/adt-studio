@@ -1,3 +1,4 @@
+import type { FocusEvent, KeyboardEvent } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { StepperField } from "@/components/ui/stepper-input"
 
@@ -12,6 +13,8 @@ interface PageRangeFieldProps {
   /** Marks both inputs invalid and wires aria-describedby to the error. */
   invalid?: boolean
   errorId?: string
+  /** On Enter or when focus leaves the whole range, not From alone, which would reorder a half-typed range. */
+  onCommit?: () => void
 }
 
 /**
@@ -28,11 +31,20 @@ export function PageRangeField({
   endLabel,
   invalid,
   errorId,
+  onCommit,
 }: PageRangeFieldProps) {
   const { t } = useLingui()
   const [start, end] = value
+  const commit = onCommit && {
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter") onCommit()
+    },
+  }
+  const leave = onCommit && ((e: FocusEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit()
+  })
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-2 gap-3" onBlur={leave}>
       <StepperField
         label={startLabel ?? t`From page`}
         value={start}
@@ -42,6 +54,7 @@ export function PageRangeField({
         invalid={invalid}
         errorId={errorId}
         onValueChange={(n) => { if (n != null) onChange([n, end]) }}
+        {...commit}
       />
       <StepperField
         label={endLabel ?? t`To page`}
@@ -52,6 +65,7 @@ export function PageRangeField({
         invalid={invalid}
         errorId={errorId}
         onValueChange={(n) => { if (n != null) onChange([start, n]) }}
+        {...commit}
       />
     </div>
   )

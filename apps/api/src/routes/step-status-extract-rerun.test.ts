@@ -262,6 +262,25 @@ describe("RAC-24: step-status reports actions and reason", { timeout: 30_000 }, 
     expect(afterRecord.contentToken).not.toBe(afterUpload)
   })
 
+  it("AC-42: a new assessment version does not change the content token", async () => {
+    const f = fixture()
+    const before = await extractRerun(f.root)
+    expect(before).toMatchObject({ actions: ["replace"], contentToken: digest })
+
+    // The first version, then a second one as a Reassess or a settings change appends.
+    f.edit(storage => storage.putNodeData("source-assessment", "book", { trigger: "extract" }))
+    const assessed = await extractRerun(f.root)
+    expect(assessed).toEqual(before)
+    f.edit(storage => storage.putNodeData("source-assessment", "book", { trigger: "settings-change" }))
+    expect(await extractRerun(f.root)).toEqual(before)
+
+    // An edit that changes the book still changes the token.
+    f.edit(storage => storage.putNodeData("metadata", "book", { title: "Edited" }))
+    const edited = await extractRerun(f.root)
+    expect(edited).toMatchObject({ actions: ["replace"], contentToken: digest })
+    expect(edited.contentToken).not.toBe(before.contentToken)
+  })
+
   it("binds a book that has no extraction record", async () => {
     const f = fixture()
     fs.rmSync(path.join(f.bookDir, "extraction.json"))

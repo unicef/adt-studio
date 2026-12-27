@@ -69,7 +69,7 @@ export function TypographySection() {
     { value: "left", icon: AlignLeft, label: t`Align left` },
     { value: "center", icon: AlignCenter, label: t`Align center` },
     { value: "right", icon: AlignRight, label: t`Align right` },
-    { value: "justify", icon: AlignJustify, label: t`Justify` },
+    { value: "justify", icon: AlignJustify, label: t({ message: "Justify", context: "text align" }) },
   ]
 
   return (

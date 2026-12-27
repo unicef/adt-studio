@@ -69,6 +69,7 @@ export const geminiManifest: ProviderManifest = {
     es: "Modelos nativos de voz de Gemini. Solo salida wav/pcm; el límite documentado de solicitudes es solo un punto de partida, así que el limitador se autoajusta.",
     fr: "Modèles vocaux natifs de Gemini. Sortie wav/pcm uniquement ; le plafond de requêtes documenté n'est qu'un point de départ, le limiteur s'auto-ajuste.",
     sq: "Modele native të të folurit të Gemini. Vetëm dalje wav/pcm; kufiri i dokumentuar i kërkesave është vetëm një pikënisje, ndaj kufizuesi vetë-rregullohet.",
+    uk: "Власні мовленнєві моделі Gemini. Аудіо лише у форматі wav/pcm; задокументована межа кількості запитів — лише відправна точка, тому обмежувач частоти запитів підлаштовується сам.",
   },
   docsUrl: "https://ai.google.dev/gemini-api/docs/speech-generation",
 }

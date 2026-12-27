@@ -13,6 +13,7 @@ interface TemplateViewerProps {
   /** Short description shown above the editor */
   description: string
   /** Called when the user edits the template content (null = reverted to original) */
+  contentDraft?: string | null
   onContentChange?: (content: string | null) => void
 }
 
@@ -38,6 +39,7 @@ export function TemplateViewer({
   title,
   description,
   onContentChange,
+  contentDraft,
 }: TemplateViewerProps) {
   const { data: templateData, isLoading } = useQuery({
     queryKey: ["templates", templateName, bookLabel],
@@ -51,11 +53,11 @@ export function TemplateViewer({
   // Reset draft when template data loads or changes
   useEffect(() => {
     setDraft(null)
-    onContentChange?.(null)
+    if (contentDraft === undefined) onContentChange?.(null)
   }, [templateData?.content])
 
   const currentContent = templateData?.content ?? ""
-  const displayContent = draft ?? currentContent
+  const displayContent = (contentDraft === undefined ? draft : contentDraft) ?? currentContent
 
   const highlighted = useMemo(() => highlightTemplate(displayContent), [displayContent])
 

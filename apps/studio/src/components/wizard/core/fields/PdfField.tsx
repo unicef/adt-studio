@@ -6,7 +6,7 @@ import { useStore } from "@tanstack/react-form"
 import { Button } from "@/components/ui/button"
 import { FileDropOverlay, useFileDropZone } from "@/components/ui/file-drop-overlay"
 import { fitPageRange, useWizardForm } from "@/components/wizard/core/wizardForm"
-import { useBooks } from "@/hooks/use-books"
+import { useSuggestedLabel } from "./useSuggestedLabel"
 import { getPdfPageCount } from "@/components/wizard/core/pdf/pdfMetadata"
 import { getPresetAccent } from "@/components/wizard/core/constants"
 import { cn, formatBytes } from "@/lib/utils"
@@ -19,28 +19,12 @@ function waitTwoAnimationFrames(): Promise<void> {
   })
 }
 
-export function suggestLabel(file: File) {
-  return file.name
-    .replace(/\.pdf$/i, "")
-    .replace(/[^a-zA-Z0-9._-]/g, "-")
-    .replace(/^[^a-zA-Z0-9]+/, "")
-    .slice(0, 64)
-}
-
-export function suggestUniqueLabel(file: File, existingLabels: string[]): string {
-  const base = suggestLabel(file)
-  if (!existingLabels.includes(base)) return base
-  let i = 2
-  while (existingLabels.includes(`${base}-${i}`)) i++
-  return `${base}-${i}`
-}
-
 const pdfCache = { file: null as File | null, totalPages: 0 }
 
 export function usePdfField() {
   const form = useWizardForm()
   const { i18n } = useLingui()
-  const { data: books } = useBooks()
+  const suggest = useSuggestedLabel()
   const file = useStore(form.store, (s) => s.values.file)
   const [totalPages, setTotalPages] = useState(pdfCache.file === file ? pdfCache.totalPages : 0)
   const [pdfError, setPdfError] = useState<string | null>(null)
@@ -88,11 +72,10 @@ export function usePdfField() {
 
   const setFile = useCallback(
     (f: File) => {
-      const existingLabels = books?.map((b: { label: string }) => b.label) ?? []
       form.setFieldValue("file", f)
-      form.setFieldValue("label", suggestUniqueLabel(f, existingLabels))
+      suggest(f)
     },
-    [form, books],
+    [form, suggest],
   )
 
   const clearFile = useCallback(() => {

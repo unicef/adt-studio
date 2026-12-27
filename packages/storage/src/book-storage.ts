@@ -6,8 +6,8 @@ import path from "node:path"
 import type sqlite from "node-sqlite3-wasm"
 import type { ExtractedPage, ExtractedImage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import { TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, ELEMENT_AUDIO_NODE, STAGE_OUTPUT_NODES, PIPELINE, EXTRACT_OWNED_NODES } from "@adt/types"
-import type { Storage, PageData, ImageData, NodeDataRow, CroppedImageInput, SegmentedImageInput, SignLanguageVideoData, TranslatedImageInput } from "./storage.js"
+import { ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE, TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, ELEMENT_AUDIO_NODE, STAGE_OUTPUT_NODES, PIPELINE, EXTRACT_OWNED_NODES, type StepWarning } from "@adt/types"
+import type { Storage, PageData, ImageData, NodeDataRow, CroppedImageInput, SegmentedImageInput, SignLanguageVideoData, TranslatedImageInput, StepRunRow } from "./storage.js"
 import { assertRecoveryCopyReady, openBookDb } from "./db.js"
 import { readCurrentNodeRow } from "./node-current.js"
 import { historyBookId, insertNodeVersion, checkpointBeforeRetirement, readIdentityHistory, readIdentityHistoryIds } from "./history-evidence.js"
@@ -16,6 +16,7 @@ import { assertHistoryEvidence } from "./history-schema.js"
 import { invalidateSectioningLifecycle } from "./sectioning-transition.js"
 import { inspectExtractOnly, readExtractContentToken } from "./extract-only.js"
 import { setupNoteImageHashes } from "./setup-notes.js"
+import { readStepWarnings, stepWarningsEnvelope } from "./step-warnings.js"
 
 const storageDirectories = new WeakMap<Storage, string>()
 const EXTRACT_STEPS: string[] = PIPELINE.find((stage) => stage.name === "extract")!.steps.map((step) => step.name)
@@ -200,10 +201,21 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
           // Best effort — the DB rows are removed regardless.
         }
       }
-      db.run("DELETE FROM images WHERE page_id = ?", [pageId])
-      db.run("DELETE FROM pages WHERE page_id = ?", [pageId])
-      db.run("DELETE FROM node_data WHERE item_id = ?", [pageId])
-      db.run("DELETE FROM node_current WHERE item_id = ?", [pageId])
+      transaction(() => {
+        // This existing destructive page retirement may later recreate the same
+        // ID with version 1. Tombstone current receipts, retaining history,
+        // so a different page incarnation cannot borrow them or fail their CAS.
+        // Book-level exact-request cache responses/masks remain untouched.
+        const retiredEvidence = db.all(
+          "SELECT DISTINCT item_id FROM node_data WHERE node = ? AND CASE WHEN json_valid(item_id) THEN json_extract(item_id, '$[0]') END = ?",
+          [STORYBOARD_GENERATION_EVIDENCE_NODE, pageId],
+        ) as Array<{ item_id: string }>
+        for (const row of retiredEvidence) this.clearNodesByType([STORYBOARD_GENERATION_EVIDENCE_NODE], row.item_id)
+        db.run("DELETE FROM images WHERE page_id = ?", [pageId])
+        db.run("DELETE FROM pages WHERE page_id = ?", [pageId])
+        db.run("DELETE FROM node_data WHERE item_id = ?", [pageId])
+        db.run("DELETE FROM node_current WHERE item_id = ?", [pageId])
+      })
     },
 
     getPages(): PageData[] {
@@ -512,31 +524,29 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     markStepStarted(step: string): void {
       telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, started_at) VALUES (?, 'running', ?)
-         ON CONFLICT (step) DO UPDATE SET status='running', started_at=excluded.started_at, completed_at=NULL, error=NULL, message=NULL`,
+         ON CONFLICT (step) DO UPDATE SET status='running', started_at=excluded.started_at, completed_at=NULL, error=NULL, message=NULL, warnings=NULL`,
         [step, new Date().toISOString()]
       )
     },
 
-    markStepCompleted(step: string, message?: string): void {
-      if (message !== undefined) {
-        telemetryRun("step_runs",
-          `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'done', ?, ?)
-           ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at, message=excluded.message`,
-          [step, new Date().toISOString(), message]
-        )
-        return
-      }
+    markStepCompleted(step: string, message?: string, warnings?: StepWarning[]): void {
+      // One timestamp, written twice in one statement: the envelope's stamp is
+      // what tells this completion apart from a later one by an older app.
+      // Every completion gets an envelope (empty when clean) and sets message,
+      // so nothing from an earlier run is carried forward (SPEC-0021, §Step warnings).
+      const completedAt = new Date().toISOString()
       telemetryRun("step_runs",
-        `INSERT INTO step_runs (step, status, completed_at) VALUES (?, 'done', ?)
-         ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at`,
-        [step, new Date().toISOString()]
+        `INSERT INTO step_runs (step, status, completed_at, message, warnings) VALUES (?, 'done', ?, ?, ?)
+         ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at, message=excluded.message, warnings=excluded.warnings`,
+        [step, completedAt, message ?? null, JSON.stringify(stepWarningsEnvelope(completedAt, warnings))]
       )
     },
 
+    // A skipped step keeps its free-text message, as before; it never has warnings.
     markStepSkipped(step: string, message?: string): void {
       telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'skipped', ?, ?)
-         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at, message=excluded.message`,
+         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at, message=excluded.message, warnings=NULL`,
         [step, new Date().toISOString(), message ?? null]
       )
     },
@@ -544,7 +554,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     recordStepError(step: string, error: string): void {
       telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, error) VALUES (?, 'error', ?)
-         ON CONFLICT (step) DO UPDATE SET status='error', error=excluded.error`,
+         ON CONFLICT (step) DO UPDATE SET status='error', error=excluded.error, warnings=NULL`,
         [step, error]
       )
     },
@@ -557,10 +567,14 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       )
     },
 
-    getStepRuns(): Array<{ step: string; status: string; error: string | null; message: string | null }> {
-      return db.all("SELECT step, status, error, message FROM step_runs") as Array<{
-        step: string; status: string; error: string | null; message: string | null
+    getStepRuns(): StepRunRow[] {
+      const rows = db.all("SELECT step, status, error, message, completed_at, warnings FROM step_runs") as Array<{
+        step: string; status: string; error: string | null; message: string | null; completed_at: string | null; warnings: string | null
       }>
+      return rows.map(({ completed_at, warnings, ...row }) => ({
+        ...row,
+        ...readStepWarnings({ step: row.step, status: row.status, completedAt: completed_at, message: row.message, stored: warnings }),
+      }))
     },
 
     clearStepRuns(steps: string[]): void {
@@ -594,6 +608,13 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
         version: row.version,
         data: JSON.parse(row.data),
       }
+    },
+
+    getAllNodeVersionsRaw(node: string, itemId: string): Array<{ version: number; data: string | null }> {
+      return db.all(
+        "SELECT version, data FROM node_data WHERE node = ? AND item_id = ? ORDER BY version",
+        [node, itemId]
+      ) as Array<{ version: number; data: string | null }>
     },
 
     getAllNodeVersions(node: string, itemId: string): NodeDataRow[] {
@@ -738,8 +759,10 @@ function clearExtractedRows(db: sqlite.Database): void {
   try {
     checkpointBeforeRetirement(db)
     invalidateQuizOutput(db)
-    db.run("DELETE FROM node_data WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation')")
-    db.run("DELETE FROM node_current WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation')")
+    // Accepted exact-key responses/tombstones survive extraction reset just as
+    // .cache does. Dropping only the overlay would revive superseded file hits.
+    db.run("DELETE FROM node_data WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation', ?)", [ACCEPTED_LLM_CACHE_NODE])
+    db.run("DELETE FROM node_current WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation', ?)", [ACCEPTED_LLM_CACHE_NODE])
     db.run("DELETE FROM images")
     db.run("DELETE FROM pages")
     db.run("DELETE FROM step_runs")

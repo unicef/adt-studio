@@ -3,10 +3,11 @@ import { randomUUID } from "node:crypto"
 import { z } from "zod"
 import type { Storage } from "@adt/storage"
 import { WebRenderingOutput, PageSectioningOutput } from "@adt/types"
-import { withSourceGenerationTracking, putSourceNodeData, stampRenderedOwner, resolveRenderedSection, withLegacyRenderingOwnership } from "@adt/pipeline"
+import { withSourceGenerationTracking, stampRenderedOwner, resolveRenderedSection, withLegacyRenderingOwnership } from "@adt/pipeline"
 import { createLLMModel } from "@adt/llm"
 import type { AgentCredentials } from "./credentials.js"
 import { buildSectioningSectionFromHtml } from "./tools/build-sectioning.js"
+import { publishAssistantPage } from "./tools/book-tools.js"
 import {
   LAYOUT_MIRROR_SYSTEM_PROMPT,
   buildLayoutMirrorUserPrompt,
@@ -260,8 +261,8 @@ export async function mirrorLayout(
         if (storage.getLatestNodeData("web-rendering", target.pageId)?.version !== renderingVersion || storage.getLatestNodeData("page-sectioning", target.pageId)?.version !== sectioningVersion) {
           throw new Error("Section changed while mirroring. Refresh before trying again.")
         }
-        putSourceNodeData(storage, "page-sectioning", target.pageId, updatedSectioning)
-        return putSourceNodeData(storage, "web-rendering", target.pageId, updated)
+        // An accepted mirror is an assistant edit; an unchanged result writes nothing.
+        return publishAssistantPage(storage, target.pageId, { sectioning: updatedSectioning, rendering: updated }, { sectionIndex: target.sectionIndex, sectionId })
       })
       results.push({
         ...target,

@@ -79,7 +79,7 @@ function LandingPageContent({
   secondaryAction?: { label: ReactNode; onClick: () => void; disabled?: boolean }
   previewLabel: string
   previewBodyClassName?: string
-  onRun: (options?: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements">) => void
+  onRun: (options?: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements" | "storyboardConsent">) => void
   preview: ReactNode
   /**
    * When set, pressing Run first shows an advisory warning modal (e.g. the
@@ -95,9 +95,9 @@ function LandingPageContent({
   const [warnOpen, setWarnOpen] = useState(false)
   const downstreamAffected = useDownstreamWithOutput(stageSlug)
   const { isCancelling, cancelRun } = useBookRun()
-  const available = !isRunning && canRun && !extraDisabled
+  const available = !isRunning && canRun && !extraDisabled && !(confirmationStageSlug === "storyboard" && isCancelling)
   const confirmation = useStageRunConfirmation({
-    bookLabel, stage: confirmationStageSlug, available,
+    bookLabel, stage: confirmationStageSlug, available, currentStoryboard: confirmationStageSlug === "storyboard",
     affectedStages: downstreamAffected,
     confirmDownstream: isCompleted && downstreamAffected.length > 0,
     confirmLabel: rerunLabel,
@@ -206,7 +206,7 @@ function LandingPageContent({
                 className={cn("flex items-center gap-1.5 text-sm font-medium text-[#737373] hover:text-[#0a0a0a] transition-colors", secondaryAction && "whitespace-nowrap")}
               >
                 <Settings className="w-3.5 h-3.5" />
-                <Trans>Advanced Settings</Trans>
+                <Trans context="stage footer link">Advanced Settings</Trans>
               </Link>
             ) : (
               <span />

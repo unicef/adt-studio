@@ -12,6 +12,7 @@ import {
   Search,
 } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
+import { useQueryClient } from "@tanstack/react-query"
 import { publicationStateAt, type PublicationSummary } from "@adt/types"
 import { apiErrorCode } from "@/api/client"
 import { cn } from "@/lib/utils"
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/select"
 import { StageEmptyState } from "@/components/pipeline/components/StageEmptyState"
 import { PublishingSettingsLink } from "@/components/pipeline/stages/publish/PublishingSettingsLink"
+import { cloudflareConnectionKey } from "@/hooks/use-cloudflare-connection"
 import {
   useDeletePublication,
   usePublications,
@@ -131,6 +133,7 @@ interface PublicationsDashboardProps {
 }
 
 export function PublicationsDashboard({ embedded = false, onReconnect }: PublicationsDashboardProps) {
+  const queryClient = useQueryClient()
   const overview = usePublications()
   const stop = useStopSharing()
   const resume = useResumeSharing()
@@ -382,10 +385,16 @@ export function PublicationsDashboard({ embedded = false, onReconnect }: Publica
                 className="bg-destructive text-white hover:bg-destructive/90"
                 onClick={() => {
                   if (!pendingDelete) return
-                  remove.mutate({
-                    token: pendingDelete.token,
-                    label: pendingDelete.book_label,
-                  })
+                  remove.mutate(
+                    { token: pendingDelete.token, label: pendingDelete.book_label },
+                    {
+                      onError: (error) => {
+                        if (apiErrorCode(error) === "reconnect_required") {
+                          void queryClient.invalidateQueries({ queryKey: cloudflareConnectionKey })
+                        }
+                      },
+                    },
+                  )
                   setPendingDelete(null)
                 }}
               >

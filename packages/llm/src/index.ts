@@ -10,7 +10,7 @@ export type {
   ValidationResult,
 } from "./types.js"
 
-export { createLLMModel, type CreateLLMModelOptions } from "./client.js"
+export { createLLMModel, fingerprintStructuredTextRequest, type CreateLLMModelOptions } from "./client.js"
 
 export {
   mergeResolvedCredentials,
@@ -40,6 +40,8 @@ export {
   type RunAgentLoopOptions,
 } from "./agent-loop.js"
 
+export { MODEL_PRICES, estimateCost, type ModelPrice } from "./pricing.js"
+
 export {
   sanitizeMessages,
   imageDimensions,
@@ -51,6 +53,24 @@ export {
 
 export {
   createPromptEngine,
+  capturePromptSources,
+  captureLiquidSources,
+  capturedLiquidFs,
+  capturedSourceEntries,
+  isCapturedLiquidSources,
+  capturePromptContexts, createContextBoundPromptEngine, assertPromptContextCaptureCurrent, promptContextEvaluationError,
+  isCapturedPromptContexts,
+  resolvePromptDependencies,
+  type CapturePromptContextsOptions,
+  type CapturedPromptContexts,
+  type PromptContextEvaluation,
+  type PromptContextEvidence,
+  type PromptContextLookup,
+  type CapturedLiquidSources,
+  type CapturedPromptSources,
+  type CapturedLiquidRequest,
+  type LiquidSourceRequest,
+  type PromptDependencies,
   renderLiquidTemplate,
   resolvePromptModelId,
   promptModelFolderName,
@@ -202,3 +222,5 @@ export {
 } from "./providers/shared/endpoint.js"
 
 export { CONNECTION_ATTEMPT_TIMEOUT_MS, configureOutboundConnections } from "./network.js"
+
+export { createAcceptedCacheSession, acceptedCacheSignature, reconcileImportedAcceptedCache, type LLMCacheAccess, type AcceptedCacheReader } from "./accepted-cache.js"

@@ -150,11 +150,12 @@ describe("buildCaptionConfig", () => {
     expect(config.maxRetries).toBe(5)
   })
 
-  it("falls back to page_sectioning model", () => {
+  it("follows default_model, not page_sectioning's model", () => {
     const appConfig: AppConfig = {
       structure_types: { paragraph: "Paragraph" },
       role_types: { text: "Main body text" },
-      page_sectioning: { model: "openai:gpt-5.4" },
+      default_model: "openai:gpt-5.4",
+      page_sectioning: { model: "openai:gpt-6.1-sol" },
     }
     const config = buildCaptionConfig(appConfig)
     expect(config.modelId).toBe("openai:gpt-5.4")

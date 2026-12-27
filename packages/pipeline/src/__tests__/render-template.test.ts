@@ -2,6 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
 import { describe, expect, it, beforeEach, afterEach } from "vitest"
+import { captureLiquidSources } from "@adt/llm"
 import { setLeafRole, type ContentNodeData, type PageSectioningSection } from "@adt/types"
 import { createTemplateEngine, renderSectionTemplate } from "../render-template.js"
 import {
@@ -737,6 +738,25 @@ describe("two_column_story.liquid", () => {
     expect(result.html).toContain('data-id="pg001_gp001_tx001"')
     expect(result.html).toContain('data-id="pg001_im001"')
   })
+
+  it("aligns the story text to the start edge, not a physical side (#1131)", async () => {
+    // A template-rendered section is stored as the template writes it, so a
+    // physical `text-left` pins a right-to-left book's story text to the wrong
+    // side. `text-start` is the left in LTR and the right in RTL.
+    const engine = createTemplateEngine(templatesDir)
+    const input = makeInput({
+      nodes: [
+        groupNode("pg001_gp001", "paragraph", [
+          leafNode("pg001_gp001_tx001", "text", "ایک دفعہ کا ذکر ہے"),
+        ]),
+      ],
+    })
+    const config = { ...templateConfig, templateName: "two_column_story" }
+    const result = await renderSectionTemplate(input, config, engine)
+
+    expect(result.html).toContain("lg:text-start")
+    expect(result.html).not.toMatch(/\btext-(left|right)\b/)
+  })
 })
 
 describe("buildRenderContext image availability", () => {
@@ -775,4 +795,26 @@ describe("buildRenderContext image availability", () => {
     // Every emitted ref carries real bytes — never an undefined payload.
     expect(ctx.image_refs.every((r) => Boolean(r.image_base64))).toBe(true)
   })
+})
+
+
+it("renders captured templates after the original directory is removed", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "template-capture-"))
+  try {
+    fs.writeFileSync(path.join(dir, "main.liquid"), "Hello {% include 'part.html' %}")
+    fs.writeFileSync(path.join(dir, "part.html"), "{{ name }}")
+    const captured = captureLiquidSources(dir, { versioned: false, requests: [{ name: "main" }] })
+    const expected = await createTemplateEngine(dir).render("main", { name: "reader" })
+    fs.rmSync(dir, { recursive: true, force: true })
+    expect(await createTemplateEngine(captured).render("main", { name: "reader" })).toBe(expected)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+it("rejects a versioned prompt capture in the template engine", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "template-capture-mode-"))
+  try {
+    fs.writeFileSync(path.join(dir, "main.liquid"), "main")
+    const captured = captureLiquidSources(dir, { versioned: true, requests: [{ name: "main" }] })
+    expect(() => createTemplateEngine(captured)).toThrow("Template engine requires a non-versioned capture")
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })

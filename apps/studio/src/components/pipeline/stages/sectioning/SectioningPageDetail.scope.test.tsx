@@ -318,3 +318,129 @@ describe("Sectioning editor book/page sessions", () => {
     expect(mocks.update).toHaveBeenLastCalledWith("B", "pg001", expect.objectContaining({ baseVersion: 3 }))
   })
 })
+
+describe("Sectioning Revert over a net-clean draft (#1039)", () => {
+  const generated = "A/pg001 generated text"
+  function restoreGenerated(book: string, pageId: string) {
+    const current = stored.get(storageKey(book, pageId))!
+    const tree = structuredClone(current.sectioningTree!)
+    tree.source = "ai"
+    tree.sections[0].nodes[0].text = generated
+    stored.set(storageKey(book, pageId), { ...current, versions: { ...current.versions, sectioning: 3 }, sectioningTree: tree })
+    return { version: 3 }
+  }
+  const revertButton = () => screen.getByRole("button", { name: "Revert manual edits" }) as HTMLButtonElement
+  async function netCleanDraftThenRevert() {
+    edit("temporary edit")
+    edit("A/pg001 authored text")
+    expect(screen.getByLabelText("Pending changes").textContent).toBe("false")
+    await waitFor(() => expect(revertButton().disabled).toBe(false))
+    fireEvent.click(revertButton()); confirm()
+  }
+
+  it("shows the restored content and saves the next edit against the restored version", async () => {
+    mocks.restore.mockImplementation(async (book: string, _node: string, pageId: string) => restoreGenerated(book, pageId))
+    setup()
+    await netCleanDraftThenRevert()
+    await waitFor(() => expect(mocks.success).toHaveBeenCalled())
+    expect(mocks.restore).toHaveBeenCalledExactlyOnceWith("A", "page-sectioning", "pg001", 1, 2)
+    await waitFor(() => expect(visibleText()).toBe(generated))
+    expect(screen.getByLabelText("Pending changes").textContent).toBe("false")
+    edit("edit after restore")
+    await act(async () => { await entry.onSaveStay!() })
+    expect(mocks.update).toHaveBeenLastCalledWith("A", "pg001", expect.objectContaining({ baseVersion: 3 }))
+    expect(stored.get(storageKey("A"))!.sectioningTree).toMatchObject({ source: "manual", reasoning: "retained" })
+    expect(textOf(stored.get(storageKey("A"))!)).toBe("edit after restore")
+    expect(stored.get(storageKey("A", "pg002"))).toEqual(makePage("A", "pg002"))
+  })
+
+  it.each([
+    ["a rejected restore", () => mocks.restore.mockRejectedValue(new ApiError("Content changed", 409))],
+    ["a failed restore", () => mocks.restore.mockRejectedValue(new Error("offline"))],
+  ])("keeps the draft and saved content after %s", async (_case, arrange) => {
+    arrange()
+    setup()
+    await netCleanDraftThenRevert()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalled())
+    await waitFor(() => expect(revertButton().disabled).toBe(false))
+    expect(visibleText()).toBe("A/pg001 authored text")
+    expect(stored.get(storageKey("A"))).toEqual(makePage("A", "pg001"))
+    edit("kept edit")
+    await act(async () => { await entry.onSaveStay!() })
+    expect(mocks.update).toHaveBeenLastCalledWith("A", "pg001", expect.objectContaining({ baseVersion: 2 }))
+    expect(textOf(stored.get(storageKey("A"))!)).toBe("kept edit")
+  })
+
+  it("keeps the draft and its base version when the restore is rejected after another writer changed the page", async () => {
+    mocks.restore.mockImplementation(async (book: string, _node: string, pageId: string) => {
+      restoreGenerated(book, pageId)
+      throw new ApiError("Content changed", 409)
+    })
+    setup()
+    await netCleanDraftThenRevert()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(client.getQueryData<PageDetail>(queryKey("A"))!.versions.sectioning).toBe(3))
+    await waitFor(() => expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false))
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(visibleText()).toBe("A/pg001 authored text")
+    edit("kept edit")
+    expect(screen.getByLabelText("Pending changes").textContent).toBe("true")
+    await act(async () => { await expect(entry.onSaveStay!()).rejects.toThrow("Content changed") })
+    expect(mocks.update).toHaveBeenCalledTimes(1)
+    expect(mocks.update).toHaveBeenLastCalledWith("A", "pg001", expect.objectContaining({ baseVersion: 2 }))
+    expect(stored.get(storageKey("A"))).toMatchObject({ versions: { sectioning: 3 }, sectioningTree: { source: "ai" } })
+    expect(textOf(stored.get(storageKey("A"))!)).toBe(generated)
+  })
+
+  it("keeps the draft when the confirmation is cancelled", async () => {
+    setup()
+    edit("temporary edit")
+    edit("A/pg001 authored text")
+    await waitFor(() => expect(revertButton().disabled).toBe(false))
+    fireEvent.click(revertButton())
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }))
+    expect(mocks.restore).not.toHaveBeenCalled()
+    edit("kept edit")
+    expect(screen.getByLabelText("Pending changes").textContent).toBe("true")
+    await act(async () => { await entry.onSaveStay!() })
+    expect(textOf(stored.get(storageKey("A"))!)).toBe("kept edit")
+  })
+
+  it("locks the editor during the restore and accepts a Discard made meanwhile", async () => {
+    const pending = deferred<{ version: number }>()
+    mocks.restore.mockImplementation(async (book: string, _node: string, pageId: string) => {
+      await pending.promise
+      return restoreGenerated(book, pageId)
+    })
+    setup()
+    await netCleanDraftThenRevert()
+    await waitFor(() => expect(mocks.restore).toHaveBeenCalled())
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true)
+    act(() => entry.onDiscard?.())
+    await act(async () => { pending.resolve({ version: 3 }); await pending.promise })
+    await waitFor(() => expect(mocks.success).toHaveBeenCalled())
+    await waitFor(() => expect(visibleText()).toBe(generated))
+    expect(screen.getByLabelText("Pending changes").textContent).toBe("false")
+    edit("edit after restore")
+    await act(async () => { await entry.onSaveStay!() })
+    expect(mocks.update).toHaveBeenLastCalledWith("A", "pg001", expect.objectContaining({ baseVersion: 3 }))
+  })
+
+  it("does not clear the draft of a different book opened during the restore", async () => {
+    const pending = deferred<{ version: number }>()
+    mocks.restore.mockImplementation(async (book: string, _node: string, pageId: string) => {
+      await pending.promise
+      return restoreGenerated(book, pageId)
+    })
+    const view = setup()
+    await netCleanDraftThenRevert()
+    await waitFor(() => expect(mocks.restore).toHaveBeenCalled())
+    view.change("B")
+    edit("B draft")
+    await act(async () => { pending.resolve({ version: 3 }); await pending.promise })
+    await waitFor(() => expect(mocks.success).toHaveBeenCalled())
+    expect(visibleText()).toBe("B draft")
+    expect(screen.getByLabelText("Pending changes").textContent).toBe("true")
+    expect(stored.get(storageKey("B"))).toEqual(makePage("B", "pg001"))
+  })
+})

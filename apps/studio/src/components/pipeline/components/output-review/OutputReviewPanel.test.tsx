@@ -339,3 +339,148 @@ it("discloses shared Easy Read scope before a filtered bulk update with details 
   await waitFor(() => expect(calls.run).toHaveBeenCalledTimes(1))
   expect(calls.run.mock.calls[0][2].outputScope.selection.identities).toEqual([shared.identity])
 })
+
+function Collapsible({ outputs, onChange }: { outputs: OutputStatus[]; onChange?: (collapsed: boolean) => void }) {
+  const [collapsed, setCollapsed] = React.useState(false)
+  return <OutputReviewPanel bookLabel="book" outputs={outputs} catalog={outputs} disclosure={false} collapsed={collapsed}
+    onCollapsedChange={(value) => { onChange?.(value); setCollapsed(value) }} renderDetail={(item) => <p>{item.identity.id}</p>} />
+}
+function setupCollapsible(outputs: OutputStatus[], onChange?: (collapsed: boolean) => void) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  clients.push(client)
+  return render(<QueryClientProvider client={client}><Collapsible outputs={outputs} onChange={onChange} /></QueryClientProvider>)
+}
+const buttonNames = () => screen.getAllByRole("button").map((button) => button.textContent)
+/** The full box stays mounted but hidden while collapsed; assert what is shown. */
+const shown = (text: string) => screen.queryAllByText(text).filter((element) => !element.closest("[hidden]")).length
+
+it("is never collapsible or collapsed without the explicit opt-in", () => {
+  const client = new QueryClient()
+  clients.push(client)
+  render(<QueryClientProvider client={client}>
+    <OutputReviewPanel bookLabel="book" outputs={[output("a")]} catalog={[output("a")]} disclosure={false} collapsed renderDetail={() => null} />
+  </QueryClientProvider>)
+  expect(screen.getByRole("button", { name: "Update all" })).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "Collapse" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "Review" })).toBeNull()
+})
+
+it("starts full with Update all, collapses to the count and Review, and Review restores the full box", () => {
+  const onChange = vi.fn()
+  setupCollapsible([output("a"), output("b"), output("kept", { protected: true, manual: true, updateNeeded: false, warnings: [{ reason: "source-changed" }] })], onChange)
+  expect(buttonNames()).toEqual(expect.arrayContaining(["Update all", "Keep all existing content", "Replace edits…", "Review items", "Collapse"]))
+  expect(screen.getByRole("group", { name: "Issue types" })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole("button", { name: "Collapse" }))
+  expect(onChange).toHaveBeenLastCalledWith(true)
+  expect(shown("Items needing attention: 3")).toBe(1)
+  // Nothing else is reachable: no bulk action, filter, issue chip or list.
+  expect(buttonNames()).toEqual(["Review"])
+  expect(screen.queryByRole("group", { name: "Issue types" })).toBeNull()
+  expect(screen.queryByRole("combobox")).toBeNull()
+  const review = screen.getByRole("button", { name: "Review" })
+  expect(review.getAttribute("aria-expanded")).toBe("false")
+  expect(document.activeElement).toBe(review)
+
+  fireEvent.click(review)
+  expect(onChange).toHaveBeenLastCalledWith(false)
+  expect(screen.queryByRole("button", { name: "Review" })).toBeNull()
+  expect(buttonNames()).toEqual(expect.arrayContaining(["Update all", "Keep all existing content", "Replace edits…", "Review items", "Collapse"]))
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Collapse" }))
+})
+
+it("collapses to the whole count, not a filtered one, and keeps the filters for Review", () => {
+  setupCollapsible([output("a"), output("b", { missing: true, usable: false })])
+  fireEvent.click(screen.getByRole("button", { name: /^Missing/ }))
+  expect(screen.getByText("Items needing attention: 1")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Collapse" }))
+  expect(shown("Items needing attention: 2")).toBe(1)
+  expect(shown("Items needing attention: 1")).toBe(0)
+  fireEvent.click(screen.getByRole("button", { name: "Review" }))
+  expect(shown("Items needing attention: 1")).toBe(1)
+  expect(screen.getByRole("button", { name: /^Missing/ }).getAttribute("aria-pressed")).toBe("true")
+})
+
+function External({ outputs, collapsed }: { outputs: OutputStatus[]; collapsed: boolean }) {
+  return <OutputReviewPanel bookLabel="book" outputs={outputs} catalog={outputs} disclosure={false} collapsed={collapsed}
+    onCollapsedChange={() => {}} renderDetail={(item) => <p>{item.identity.id}</p>} />
+}
+function setupExternal(outputs: OutputStatus[], collapsed: boolean) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  clients.push(client)
+  const ui = (value: boolean) => <QueryClientProvider client={client}><External outputs={outputs} collapsed={value} /></QueryClientProvider>
+  const view = render(ui(collapsed))
+  return { ...view, set: (value: boolean) => view.rerender(ui(value)) }
+}
+
+it("shows the whole count when another window collapses a filtered box, without taking focus", () => {
+  const view = setupExternal([output("a"), output("b", { missing: true, usable: false })], false)
+  const chip = screen.getByRole("button", { name: /^Missing/ })
+  fireEvent.click(chip)
+  chip.focus()
+  expect(screen.getByText("Items needing attention: 1")).toBeTruthy()
+  // The preference changes without this window's Collapse button being used.
+  view.set(true)
+  expect(shown("Items needing attention: 2")).toBe(1)
+  expect(shown("Items needing attention: 1")).toBe(0)
+  expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "Review" }))
+  // A reset back to full (a confirmed zero elsewhere) takes no focus either.
+  view.set(false)
+  expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "Collapse" }))
+  expect(shown("Items needing attention: 1")).toBe(1)
+})
+
+it("a box that mounts collapsed does not take focus", () => {
+  setupExternal([output("a")], true)
+  expect(buttonNames()).toEqual(["Review"])
+  expect(document.activeElement).toBe(document.body)
+})
+
+it("collapsing does not dismiss a pending Replace confirmation", () => {
+  setupCollapsible([output("kept", { protected: true, manual: true, updateNeeded: false, warnings: [{ reason: "source-changed" }] })])
+  fireEvent.click(screen.getByRole("button", { name: /^Needs review/ }))
+  fireEvent.click(screen.getByRole("button", { name: "Replace edits…" }))
+  const pending = buttonNames()
+  fireEvent.click(screen.getByRole("button", { name: "Collapse" }))
+  expect(buttonNames()).toEqual(["Review"])
+  fireEvent.click(screen.getByRole("button", { name: "Review" }))
+  expect(buttonNames()).toEqual(pending)
+  expect(calls.run).not.toHaveBeenCalled()
+})
+
+it("collapsing and reviewing call nothing, and Update all afterwards is the same request", async () => {
+  const plain = [output("a"), output("b", { missing: true, usable: false })]
+  setup(plain)
+  fireEvent.click(screen.getByRole("button", { name: "Update all" }))
+  await waitFor(() => expect(calls.run).toHaveBeenCalledTimes(1))
+  const expected = calls.run.mock.calls[0]
+  cleanup(); calls.run.mockClear(); calls.review.mockClear(); calls.status.mockClear()
+
+  setupCollapsible(plain)
+  fireEvent.click(screen.getByRole("button", { name: "Collapse" }))
+  fireEvent.click(screen.getByRole("button", { name: "Review" }))
+  fireEvent.click(screen.getByRole("button", { name: "Collapse" }))
+  fireEvent.click(screen.getByRole("button", { name: "Review" }))
+  expect(calls.run).not.toHaveBeenCalled()
+  expect(calls.review).not.toHaveBeenCalled()
+  expect(calls.status).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "Update all" }))
+  await waitFor(() => expect(calls.run).toHaveBeenCalledTimes(1))
+  expect(calls.run.mock.calls[0]).toEqual(expected)
+})
+
+it("an update started before collapsing finishes once and its failure is still shown on Review", async () => {
+  let fail!: (error: Error) => void
+  calls.run.mockImplementation(() => new Promise((_resolve, reject) => { fail = reject }))
+  setupCollapsible([output("a")])
+  fireEvent.click(screen.getByRole("button", { name: "Update all" }))
+  await waitFor(() => expect(calls.run).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole("button", { name: "Collapse" }))
+  expect(buttonNames()).toEqual(["Review"])
+  fail(new Error("provider refused"))
+  await waitFor(() => expect(screen.getByText(/provider refused/, { ignore: "script" })).toBeTruthy())
+  expect(screen.queryByRole("alert")).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "Review" }))
+  expect(screen.getByRole("alert").textContent).toContain("provider refused")
+  expect(calls.run).toHaveBeenCalledTimes(1)
+})

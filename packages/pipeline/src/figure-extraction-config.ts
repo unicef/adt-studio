@@ -15,3 +15,11 @@ export function figureExtractionFlags(
   const mode = resolveFigureExtractionMode(config)
   return { vectorTextGrouping: mode !== "off", keepCoveredRasters: mode === "auto" }
 }
+
+/** The mode an extraction ran with, from the flags it recorded: the reverse of `figureExtractionFlags`. */
+export function figureExtractionModeFromFlags(
+  flags: { vectorTextGrouping: boolean; keepCoveredRasters: boolean },
+): FigureExtractionMode {
+  if (!flags.vectorTextGrouping) return "off"
+  return flags.keepCoveredRasters ? "auto" : "all"
+}

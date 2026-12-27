@@ -8,6 +8,7 @@ import {
   ProviderCliLoginStatus,
   ProviderHealthResponse,
   ProvidersResponse,
+  DEFAULT_LLM_MODEL_ID,
 } from "@adt/types"
 import { createProviderRegistry, type AnyProviderModule, type CliLoginSession } from "@adt/llm"
 import {
@@ -94,9 +95,9 @@ describe("GET /providers", () => {
     expect(text).not.toContain("cacheFingerprint")
   })
 
-  it("falls back to built-in defaults when config.yaml is absent", async () => {
+  it("AC-1: falls back to built-in defaults when config.yaml is absent", async () => {
     const body = await getProviders()
-    expect(body.defaults["structured-text"]).toBe("openai:gpt-5.4")
+    expect(body.defaults["structured-text"]).toBe(DEFAULT_LLM_MODEL_ID)
     expect(body.defaults.agent).toBe("openai:gpt-5.5")
     expect(body.defaults.image).toBe("openai:gpt-image-2.6-flare")
     expect(body.defaults.tts).toBe("openai:gpt-4o-mini-tts")
@@ -219,14 +220,14 @@ describe("GET /providers", () => {
     expect(body.defaults.agent).toBe("google:gemini-2.5-pro")
   })
 
-  it("tolerates a malformed config.yaml instead of failing the request", async () => {
+  it("AC-1: uses the default model for malformed config.yaml without failing the request", async () => {
     fs.writeFileSync(
       configPath,
       "structure_types: {}\nrole_types: {}\ndefault_model: [not, a, string]\n",
       "utf-8",
     )
     const body = await getProviders()
-    expect(body.defaults["structured-text"]).toBe("openai:gpt-5.4")
+    expect(body.defaults["structured-text"]).toBe(DEFAULT_LLM_MODEL_ID)
   })
 
   it("exposes localized labels for every supported locale", async () => {
@@ -234,7 +235,7 @@ describe("GET /providers", () => {
     for (const provider of body.providers) {
       for (const field of provider.manifest.credentialFields) {
         expect(Object.keys(field.label).sort()).toEqual(
-          ["en", "es", "fr", "pt-BR", "sq"].sort(),
+          ["en", "es", "fr", "pt-BR", "sq", "uk"].sort(),
         )
       }
     }
@@ -338,7 +339,7 @@ describe("GET /providers/:id/health", () => {
 })
 
 describe("CLI sign-in routes", () => {
-  const localized = (en: string) => ({ en, "pt-BR": en, es: en, fr: en, sq: en })
+  const localized = (en: string) => ({ en, "pt-BR": en, es: en, fr: en, sq: en, uk: en })
 
   function deferred() {
     let resolve!: () => void

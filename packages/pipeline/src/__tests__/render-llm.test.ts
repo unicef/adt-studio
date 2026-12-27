@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import type { GenerateObjectOptions, GenerateObjectResult, LLMModel } from "@adt/llm"
 import {
   collectOptionalTextIds,
   minimumLearnerResponseCount,
   renderSectionLlm,
 } from "../render-llm.js"
-import type { RenderConfig, RenderSectionInput } from "../web-rendering.js"
+import type { RenderConfig, RenderNode, RenderSectionInput } from "../web-rendering.js"
 
 describe("collectOptionalTextIds", () => {
   it("marks single-underscore blank-cell leaves as optional (crossword cells)", () => {
@@ -97,6 +97,28 @@ describe("collectOptionalTextIds", () => {
 })
 
 describe("minimumLearnerResponseCount", () => {
+  it("does not require controls for rhetorical prose, captions or framing questions", () => {
+    expect(minimumLearnerResponseCount([
+      { node_id: "intro", role: "text", text: "But where does this information come from?" },
+      { node_id: "answer", role: "text", text: "Meteorologists collect data about weather." },
+      { node_id: "caption", role: "caption", text: "What makes turbines spin? The wind pushes their blades." },
+      { node_id: "sidebar", structure: "sidebar", children: [
+        { node_id: "heading", role: "subheading", text: "Big Question" },
+        { node_id: "question", role: "text", text: "What do meteorologists do?" },
+      ] },
+    ])).toBe(0)
+  })
+
+  it("counts the explicit exercise but not nearby rhetorical questions on a mixed page", () => {
+    expect(minimumLearnerResponseCount([
+      { node_id: "rhetorical", role: "text", text: "Why does it rain? Water condenses in clouds." },
+      { node_id: "exercise", structure: "activity", children: [
+        { node_id: "instruction", role: "activity_instruction", text: "Explain your answer to a partner." },
+        { node_id: "question", role: "activity_question", text: "How does the diagram show condensation?" },
+      ] },
+    ])).toBe(1)
+  })
+
   it("does not double-count a question and its response blank", () => {
     expect(minimumLearnerResponseCount([
       {
@@ -108,6 +130,87 @@ describe("minimumLearnerResponseCount", () => {
         ],
       },
     ])).toBe(1)
+  })
+
+  it("counts extra writing lines under one answer once, so they can share a textarea", () => {
+    expect(minimumLearnerResponseCount([
+      { node_id: "a", structure: "activity", children: [
+        { node_id: "q1", role: "activity_question", text: "Write about life in the village." },
+        { node_id: "l1", role: "activity_fill_in_the_blank", text: "___" },
+        { node_id: "l2", role: "activity_fill_in_the_blank", text: "___" },
+        { node_id: "l3", role: "activity_fill_in_the_blank", text: "___" },
+        { node_id: "i2", role: "activity_instruction", text: "Continue the sentence." },
+        { node_id: "s1", role: "activity_fill_in_the_blank", text: "Many people prefer the village because ___" },
+        { node_id: "s2", role: "activity_fill_in_the_blank", text: "___" },
+      ] },
+    ])).toBe(2)
+  })
+
+  it("still counts per-letter cells and separately labelled fields one by one", () => {
+    expect(minimumLearnerResponseCount([
+      { node_id: "grid", structure: "activity", children: [
+        { node_id: "c1", role: "activity_fill_in_the_blank", text: "_" },
+        { node_id: "c2", role: "activity_fill_in_the_blank", text: "_" },
+        { node_id: "c3", role: "activity_fill_in_the_blank", text: "_" },
+      ] },
+      { node_id: "venn", structure: "image_group", children: [
+        { node_id: "label1", role: "label", text: "Another village" },
+        { node_id: "f1", role: "activity_fill_in_the_blank", text: "___" },
+        { node_id: "label2", role: "label", text: "In common" },
+        { node_id: "f2", role: "activity_fill_in_the_blank", text: "___" },
+      ] },
+    ])).toBe(5)
+  })
+
+  it("requires one response per question even when the questions share one writing area", () => {
+    expect(minimumLearnerResponseCount([
+      { node_id: "a", structure: "activity", children: [
+        { node_id: "q1", role: "activity_question", text: "What are children's rights?" },
+        { node_id: "q2", role: "activity_question", text: "What is the fairest way?" },
+        { node_id: "q3", role: "activity_question", text: "How do you understand the saying?" },
+        { node_id: "shared", role: "activity_fill_in_the_blank", text: "___" },
+      ] },
+    ])).toBe(3)
+  })
+
+  it("counts the true and false cells of one true/false row as one statement", () => {
+    const row = (n: number): RenderNode => ({ node_id: `r${n}`, structure: "table_row", children: [
+      { node_id: `r${n}t`, structure: "table_cell", children: [{ node_id: `r${n}s`, role: "text", text: `Statement ${n}` }] },
+      { node_id: `r${n}v`, structure: "table_cell", children: [{ node_id: `r${n}vb`, role: "activity_fill_in_the_blank", text: "___" }] },
+      { node_id: `r${n}g`, structure: "table_cell", children: [{ node_id: `r${n}gb`, role: "activity_fill_in_the_blank", text: "___" }] },
+    ] })
+    const table: RenderNode[] = [{ node_id: "t", structure: "table", children: [row(1), row(2), row(3)] }]
+    expect(minimumLearnerResponseCount(table, "activity_true_false")).toBe(3)
+    expect(minimumLearnerResponseCount(table, "activity_fill_in_a_table")).toBe(6)
+  })
+
+  it("counts only the empty cells of a letter-cell word, not the given letters", () => {
+    const cells = ["A", "_", "A", "R", "_", "-", "_", "A"].map((text, i): RenderNode => ({ node_id: `c${i}`, role: "activity_fill_in_the_blank", text }))
+    expect(minimumLearnerResponseCount([{ node_id: "a", structure: "activity", children: cells }], "activity_fill_in_the_blank")).toBe(3)
+  })
+
+  it("still counts word prompts that sit apart from the section's placeholder blanks", () => {
+    // "Make one sentence per word" items, each in its own list item, next to a
+    // separate exercise whose blanks show `___`: every word needs an answer.
+    const item = (id: string, text: string): RenderNode => ({ node_id: id, structure: "list_item", children: [{ node_id: `${id}t`, role: "activity_fill_in_the_blank", text }] })
+    const nodes: RenderNode[] = [{ node_id: "a", structure: "activity", children: [
+      { node_id: "l1", structure: "list", children: [item("w1", "1. bingwa"), item("w2", "2. heshimu"), item("w3", "3. azimia")] },
+      { node_id: "l2", structure: "list", children: [item("p1", "1. ___ kwamba ___"), item("p2", "2. ___ kuwa ___")] },
+    ] }]
+    expect(minimumLearnerResponseCount(nodes, "activity_fill_in_the_blank")).toBe(5)
+  })
+
+  it("treats a passage split into consecutive question sentences as one choice question", () => {
+    const option = (id: string): RenderNode => ({ node_id: id, structure: "activity_option", children: [{ node_id: `${id}t`, role: "text", text: id }] })
+    const nodes: RenderNode[] = [{ node_id: "a", structure: "activity", children: [
+      { node_id: "q1", role: "activity_question", text: "Episode one." }, option("o1"), option("o2"),
+      { node_id: "q2a", role: "activity_question", text: "The grandfather challenged her." },
+      { node_id: "q2b", role: "activity_question", text: "Elena accepted." },
+      { node_id: "q2c", role: "activity_question", text: "Sometimes she lost." }, option("o3"), option("o4"),
+    ] }]
+    expect(minimumLearnerResponseCount(nodes, "activity_multiple_choice")).toBe(2)
+    // Open-ended questions listed together are still separate answers.
+    expect(minimumLearnerResponseCount(nodes, "activity_open_ended_answer")).toBe(4)
   })
 
   it("requires one response for non-English activity instructions", () => {
@@ -264,6 +367,55 @@ describe("renderSectionLlm visual review routing", () => {
     expect(calls).toHaveLength(1)
     expect(calls[0].promptName).toBe("visual_review")
     expect(calls[0].context.user_instructions).toBe("")
+  })
+
+  it("dispatches actual initial, review and answer calls by stable role even when prompt names coincide", async () => {
+    const roles: Array<{ pageId: string; sectionId: string; role: "initial" | "answer" | "review" }> = []
+    const { model: review, calls } = makeReviewModel()
+    const answerCalls: GenerateObjectOptions[] = []
+    const answer: LLMModel = { renderPrompt: async () => [], generateObject: async <T>(options: GenerateObjectOptions) => {
+      answerCalls.push(options)
+      return { object: { reasoning: "answers", answers: [{ id: "one", value: "answer" }] } as T }
+    } }
+    const fallback: LLMModel = { renderPrompt: async () => [], generateObject: async () => { throw new Error("must use the scoped model") } }
+    const models = { initial: renderModel, review, answer }
+    const result = await renderSectionLlm(makeInput("Use yellow"), { ...config, renderType: "activity", promptName: "shared", answerPromptName: "shared",
+      visualRefinement: { ...config.visualRefinement!, promptName: "shared" } }, fallback, makeDeps(fallback), {
+      phaseModel(scope, old) {
+        expect(old).toBe(fallback)
+        roles.push(scope)
+        return models[scope.role]
+      },
+    })
+    expect(roles).toEqual(["initial", "review", "answer"].map(role => ({ pageId: "pg001", sectionId: "s1", role })))
+    expect(calls.map(call => call.promptName)).toEqual(["shared"])
+    expect(answerCalls[0]).toMatchObject({ prompt: "shared", context: { activity_html: expect.stringContaining("Hello") } })
+    expect(result.activityAnswers).toBeDefined()
+  })
+
+  it("propagates scoped dispatch refusal without starting the fallback model", async () => {
+    const reason = { refused: "actual renderer scope" }, generateObject = vi.fn()
+    const fallback: LLMModel = { renderPrompt: async () => [], generateObject: async <T>(): Promise<GenerateObjectResult<T>> => { generateObject(); throw new Error("fallback must remain unused") } }
+    await expect(renderSectionLlm(makeInput(), config, fallback, undefined,
+      { phaseModel() { throw reason } })).rejects.toBe(reason)
+    expect(generateObject).not.toHaveBeenCalled()
+  })
+
+  it("does not dispatch review when its actual dependency path is absent", async () => {
+    const roles: string[] = []
+    await renderSectionLlm(makeInput(), config, renderModel, undefined, { phaseModel(scope, fallback) { roles.push(scope.role); return fallback } })
+    expect(roles).toEqual(["initial"])
+  })
+
+  it("derives ordering answers without selecting an answer phase model", async () => {
+    const roles: string[] = [], input = makeInput()
+    input.section = { ...input.section, sectionType: "activity_ordering" }
+    const html = '<section data-section-id="s1" data-section-type="activity_ordering" data-correct-order="second,first"><ol data-activity-order-list><li data-activity-item="first">One</li><li data-activity-item="second">Two</li></ol></section>'
+    const initial: LLMModel = { renderPrompt: async () => [], generateObject: async <T>() => ({ object: { reasoning: "ordering", content: html } as T }) }
+    const result = await renderSectionLlm(input, { ...config, renderType: "activity", answerPromptName: "must_not_run", visualRefinement: undefined }, initial, undefined,
+      { phaseModel(scope, fallback) { roles.push(scope.role); return fallback } })
+    expect(roles).toEqual(["initial"])
+    expect(Object.values(result.activityAnswers!).sort()).toEqual(["1", "2"])
   })
 })
 

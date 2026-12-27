@@ -1,6 +1,6 @@
 import { catalogOutputs } from "../services/catalog-output-service.js"
 import { bookStateKey } from "../services/book-state-memo.js"
-import { partScopedPages, requiredPartRange, buildTextCatalogSnapshot, reconcileSpeechInputs, loadCoreTtsProfiles, scopeLegacyActivityIds, activeEasyRead, buildEasyReadSourceBlocks, collectElementAudioTextIds } from "@adt/pipeline"
+import { partScopedPages, requiredPartRange, buildTextCatalogSnapshot, reconcileSpeechInputs, loadCoreTtsProfiles, scopeLegacyActivityIds, activeEasyRead, buildEasyReadSourceBlocks, collectElementAudioTextIds, isStoryboardSourceReceipt, storyboardOutputSignature } from "@adt/pipeline"
 import fs from "node:fs"
 import path from "node:path"
 import { createHash } from "node:crypto"
@@ -23,6 +23,8 @@ import {
 } from "@adt/types"
 import {
   WebRenderingOutput,
+  ACCEPTED_LLM_CACHE_NODE,
+  STORYBOARD_GENERATION_EVIDENCE_NODE,
   type SpeechConfig,
   type TextCatalogOutput,
   type EasyReadOutput,
@@ -161,7 +163,11 @@ function getPreviewContentVersion(storage: Storage, webAssetsDir: string): strin
     range: storage.bookDir ? requiredPartRange(storage.bookDir) : null,
     pages: storage.getPages().map(({ pageId, pageNumber }) => ({ pageId, pageNumber })),
   }
-  const fingerprint = storage.getNodeVersionFingerprint(["accessibility-assessment"])
+  // SPEC-0001 B3/AC-26: identify reader content, not Storyboard reuse
+  // bookkeeping (accepted cache, recipe evidence, exact source receipt) or a
+  // schema-valid rendering's version/provenance.
+  const fingerprint = storage.getNodeVersionFingerprint(["accessibility-assessment", ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE])
+    .filter((entry) => !isStoryboardSourceReceipt(entry.node, entry.itemId))
     .map((entry) => {
       let data: unknown
       try { data = storage.getLatestNodeData(entry.node, entry.itemId)?.data ?? null }
@@ -174,6 +180,8 @@ function getPreviewContentVersion(storage: Storage, webAssetsDir: string): strin
         }
         throw error
       }
+      const rendering = entry.node === "web-rendering" ? WebRenderingOutput.safeParse(data) : undefined
+      if (rendering?.success) return { node: entry.node, itemId: entry.itemId, output: storyboardOutputSignature(rendering.data) }
       return {
         ...entry,
         dataHash: hashValue(data),
@@ -670,8 +678,8 @@ export function createAdtPreviewRoutes(
 
     // Auto-build the runtime bundle on-the-fly if it's missing OR stale
     // relative to apps/adt-runtime/src (dev mode). Normally pre-built by
-    // `pnpm --filter @adt/api bundle`. Skip in packaged mode
-    // (ADT_RESOURCES_ZIP) where esbuild isn't available inside the pkg'd binary.
+    // `pnpm --filter @adt/runtime build`. Skipped under Electron, which always
+    // sets ADT_RESOURCES_ZIP and serves the pre-built bundles.
     if (
       (assetPath === "base.bundle.min.js" || assetPath === "base.bundle.local.js") &&
       !process.env.ADT_RESOURCES_ZIP

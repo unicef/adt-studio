@@ -60,7 +60,7 @@ import { bookWorkerName } from "../services/cloudflare/book-host.js"
 import { deleteBookHost } from "../services/cloudflare/book-host-deploy.js"
 import { createCloudflareClient, type CloudflareClient } from "../services/cloudflare/client.js"
 import { resolveCloudflareCredentials } from "../services/cloudflare/credentials.js"
-import { createCloudflareOAuthService, type CloudflareOAuthService } from "../services/cloudflare/oauth.js"
+import { createCloudflareOAuthService, isCloudflareOAuthError, type CloudflareOAuthService } from "../services/cloudflare/oauth.js"
 import {
   loadBookHostArtifact,
   resolveWorkerArtifactPaths,
@@ -104,7 +104,7 @@ export interface PublishRoutesDeps {
   createClient?: (connection: CloudflareConnectionRecord) => PublishWorkerClient
 }
 
-type GuardStatus = 409 | 412 | 502
+type GuardStatus = 401 | 409 | 412 | 502
 
 function failure(
   c: Context,
@@ -597,6 +597,9 @@ export function createPublishRoutes(deps: PublishRoutesDeps): Hono {
     try {
       await deleteBookHost(await cloudflareClientFor(c, connection), token.data)
     } catch (error) {
+      if (isCloudflareOAuthError(error) && error.code === "reconnect_required") {
+        return failure(c, 401, error.code, error.message)
+      }
       return failure(
         c,
         502,

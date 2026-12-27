@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 interface StubImage { imageId: string; width: number; height: number }
 interface StubRequest { log?: { taskType?: string }; context?: { images?: StubImage[] } }
-type Fault = "after-record" | "after-files" | "leftover-file" | "extracting"
+type Fault = "after-record" | "after-files" | "leftover-file" | "extracting" | "assessment"
 const stub = vi.hoisted(() => ({ calls: [] as string[], fault: null as Fault | null }))
 vi.mock("@adt/llm", async original => ({
   ...await original<typeof import("@adt/llm")>(),
@@ -31,7 +31,8 @@ vi.mock("@adt/pipeline", async original => ({
 }))
 /** Fault injection at the reset steps (SPEC-0003 "Reset order"): after the
  * record is written as failed, after the image files are deleted, a file the
- * post-reset check must find, and while pages are being extracted. */
+ * post-reset check must find, and while pages are being extracted. One more
+ * for SPEC-0021: while the new attempt writes its source assessment. */
 vi.mock("@adt/storage", async original => {
   const real = await original<typeof import("@adt/storage")>()
   return { ...real, createBookStorage: (...args: Parameters<typeof real.createBookStorage>) => {
@@ -45,13 +46,18 @@ vi.mock("@adt/storage", async original => {
     }
     const put = storage.putExtractedPage.bind(storage)
     storage.putExtractedPage = page => { put(page); if (stub.fault === "extracting") throw new Error("fault while extracting") }
+    const putNode = storage.putNodeData.bind(storage)
+    storage.putNodeData = (node, itemId, data) => {
+      if (stub.fault === "assessment" && node === "source-assessment") throw new Error("fault while writing the assessment")
+      return putNode(node, itemId, data)
+    }
     return storage
   } }
 })
 
 import { createBookStorage, openBookDb, writeSectioningLifecycle } from "@adt/storage"
 import type { Storage } from "@adt/storage"
-import { FONT_REGISTRY_NODE, PIPELINE, PROJECT_IDENTITY_FILE, type ExtractRerunRequest, type ExtractRerunStatus } from "@adt/types"
+import { FONT_REGISTRY_NODE, PIPELINE, PROJECT_IDENTITY_FILE, SourceAssessment, type ExtractRerunRequest, type ExtractRerunStatus } from "@adt/types"
 import { canonicalJson, computeFingerprint, hashPdfBytes, type PipelineFingerprint } from "@adt/types/fingerprint"
 import { loadBookConfig } from "@adt/pipeline"
 import { createStageRunner } from "./stage-runner.js"
@@ -122,6 +128,8 @@ function book(): Book {
 const statuses = (b: Book) => Object.fromEntries(b.read(storage => storage.getStepRuns()).map(run => [run.step, run.status]))
 const allDone = Object.fromEntries(extractSteps.map(step => [step, "done"]))
 const count = (b: Book, table: string) => b.rows<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)[0].n
+/** Every version of the book's source assessment (SPEC-0021), oldest first. */
+const assessments = (b: Book) => b.read(storage => storage.getAllNodeVersions("source-assessment", "book")).map(row => SourceAssessment.parse(row.data))
 /** The writer lease of a run that has just settled is not book content. */
 const listing = (dir: string): string[] => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
   .filter(entry => !entry.name.startsWith(".book-writer") && !entry.name.endsWith(".lock"))
@@ -275,6 +283,46 @@ describe("SPEC-0003 Extract retry", { timeout: 60_000 }, () => {
       expect(await offered()).toMatchObject({ actions: ["retry"] })
       expect(stub.calls).toEqual([])
     })
+
+  it("AC-31 (SPEC-0021): a retry or a replace starts the assessment again with the new extraction (retry)", async () => {
+    const b = book()
+    const { offered, run } = server(b.root)
+    // The failed attempt wrote no assessment: one is written only for a complete extraction.
+    expect(b.record().status).toBe("failed")
+    expect(assessments(b)).toEqual([])
+
+    // A retry whose new attempt fails too leaves a book without one, which can be retried.
+    stub.fault = "extracting"
+    expect((await run(extractRun(b.retry()))).type).toBe("stage-run-error")
+    expect(b.record().status).toBe("failed")
+    expect(assessments(b)).toEqual([])
+    expect(await offered()).toMatchObject({ actions: ["retry"] })
+
+    stub.fault = null
+    expect(await run(extractRun(b.retry()))).toEqual({ type: "stage-run-complete", label })
+    const record = b.record()
+    expect(record.status).toBe("complete")
+    expect(assessments(b).map(version => [version.trigger, version.assessedExtraction])).toEqual([["extract", record.attemptId]])
+    expect(assessments(b)[0].pages.map(page => page.pageId)).toEqual(["pg001", "pg002"])
+  })
+
+  it("AC-38 (SPEC-0021): a failing assessment never fails or changes an extraction (the attempt a retry starts)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const b = book()
+    const { offered, run } = server(b.root)
+    stub.fault = "assessment"
+
+    expect(await run(extractRun(b.retry()))).toEqual({ type: "stage-run-complete", label })
+
+    const record = b.record()
+    expect(record.status).toBe("complete")
+    expect(record.pages).toHaveLength(2)
+    expect(statuses(b)).toEqual(allDone)
+    expect(assessments(b)).toEqual([])
+    expect(await offered()).toMatchObject({ actions: ["replace"], attemptId: record.attemptId })
+    expect(warn.mock.calls.flat().join("\n")).toContain("fault while writing the assessment")
+    warn.mockRestore()
+  })
 
   it("RAC-22: retry is refused once anything but Extract output exists", async () => {
     const sectioned = book()

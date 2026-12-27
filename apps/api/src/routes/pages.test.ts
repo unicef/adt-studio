@@ -1,3 +1,7 @@
+import { PageSectioningOutput, WebRenderingOutput, StoryboardClassification } from "@adt/types"
+import { randomUUID } from "node:crypto"
+import * as pipelineModule from "@adt/pipeline"
+import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
@@ -8,12 +12,17 @@ import * as storageModule from "@adt/storage"
 import { errorHandler } from "../middleware/error-handler.js"
 import { createPageRoutes } from "./pages.js"
 import type { TaskExecutor, TaskService } from "../services/task-service.js"
-import { resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings } from "@adt/pipeline"
-import { aiEditSection } from "../services/page-edit-service.js"
+import { resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings, readStoryboardProtection } from "@adt/pipeline"
+import { aiEditSection, reRenderPages } from "../services/page-edit-service.js"
+import { writeSkippedPageIds } from "../services/page-skips.js"
+
+// CLIENT-BRIDGE only: the reviewed test-only Lingui macro initialization of the settings client bridge
+// (the Studio client imports `msg`; the server routes do not use Lingui).
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ id: strings.reduce((out, text, i) => out + text + (values[i] ?? ""), "") }) }))
 
 vi.mock("../services/page-edit-service.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../services/page-edit-service.js")>()
-  return { ...actual, aiEditSection: vi.fn(actual.aiEditSection) }
+  return { ...actual, aiEditSection: vi.fn(actual.aiEditSection), reRenderPages: vi.fn(actual.reRenderPages) }
 })
 
 describe("Page routes", () => {
@@ -217,6 +226,10 @@ describe("Page routes", () => {
       const node = restore?.[1] ?? (page?.[2] === "rendering" ? "web-rendering" : "page-sectioning"), id = restore?.[2] ?? page![1]
       body.baseVersion ??= storage?.getSelectedNodeVersion(node, id) ?? 0
       if ((page?.[2] === "storyboard" && body.rendering) || url.includes("/ai-edit")) body.renderingBaseVersion ??= storage?.getSelectedNodeVersion("web-rendering", id) ?? 0
+      if (storage && restore?.[1] === "web-rendering" && body.storyboardConsent === undefined) {
+        const state = readStoryboardProtection(storage, requestLabel, tmpDir, globalConfigPath, storyboardInputSources(path.join(tmpDir, "prompts"), globalConfigPath, tmpDir, requestLabel), undefined, [id])
+        body.storyboardConsent = { action: "restore", inputReceipt: state.inputReceipt, pages: state.pages, sectionIds: [] }
+      }
       if (url.includes("merge-cross-page") && storage) {
         const pages = storage.getPages()
         const index = pages.findIndex((p) => p.pageId === id)
@@ -225,6 +238,36 @@ describe("Page routes", () => {
       }
     } finally { storage?.close() }
     return app.request(url, { ...init, headers: { "Content-Type": "application/json", ...init?.headers }, body: JSON.stringify(body) })
+  }
+
+  // Explicitly emulate the current merge confirmation, separately from the
+  // version-only editor helper. Negative guard tests keep their original path.
+  function requestMerge(url: string, init: RequestInit) {
+    const match = /\/pages\/([^/]+)\/sections\/(\d+)\/(merge-cross-page|merge)/.exec(url)
+    if (!match) throw new Error("Expected a merge fixture request")
+    const storage = createBookStorage(label, tmpDir)
+    let storyboardConsent
+    try {
+      const source = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", match[1])!.data)
+      const index = Number(match[2]), previous = url.includes("direction=prev")
+      let pageIds = [match[1]], sectionIds: string[]
+      if (match[3] === "merge-cross-page") {
+        const pages = storage.getPages(), position = pages.findIndex(page => page.pageId === match[1]), target = pages[position + (previous ? -1 : 1)]
+        const targetSource = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", target.pageId)!.data)
+        pageIds.push(target.pageId)
+        sectionIds = [source.sections[index].sectionId, targetSource.sections[previous ? targetSource.sections.length - 1 : 0].sectionId]
+      } else sectionIds = source.sections.slice(previous ? index - 1 : index, previous ? index + 1 : index + 2).map(section => section.sectionId)
+      const snapshot = readStoryboardProtection(storage, label, tmpDir, globalConfigPath, storyboardInputSources(tmpDir, globalConfigPath, tmpDir, label))
+      storyboardConsent = { action: "merge", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => pageIds.includes(page.pageId)), sectionIds }
+    } finally { storage.close() }
+    return requestPageEdit(url, { ...init, body: JSON.stringify({ ...JSON.parse(String(init.body ?? "{}")), storyboardConsent }) })
+  }
+  function batchConsent(pageIds: string[]) {
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      const snapshot = readStoryboardProtection(storage, label, tmpDir, globalConfigPath, storyboardInputSources(tmpDir, globalConfigPath, tmpDir, label))
+      return { action: "stage", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => pageIds.includes(page.pageId)), sectionIds: [] }
+    } finally { storage.close() }
   }
 
   beforeEach(() => {
@@ -322,6 +365,171 @@ describe("Page routes", () => {
   })
 
   describe("GET /api/books/:label/pages", () => {
+    // SPEC-0002 SB-AC-1/12: read-only projection of the selected rendering's
+    // canonical classification for the page-list thumbnail marker.
+    describe("storyboardClassification", () => {
+      const p1 = `${label}_p1`
+      const p2 = `${label}_p2`
+      const dbFile = () => path.join(tmpDir, label, `${label}.db`)
+      const rendering = (extra: Partial<WebRenderingOutput> = {}) => WebRenderingOutput.parse({
+        sections: [{ sectionIndex: 0, sectionId: `${label}_p1_sec001`, sectionType: "content", reasoning: "rendered", html: "<div>Hello world</div>" }],
+        ...extra,
+      })
+      const pageMerge = (pageIds: string[]) => WebRenderingOutput.parse({ sections: [], source: "ai", mergeState: { operationId: randomUUID(), pageIds, scope: "page", sectionIds: [] } })
+      const write = (data: WebRenderingOutput | null, id = p1) => {
+        const storage = createBookStorage(label, tmpDir)
+        try { return storage.putNodeData("web-rendering", id, data) } finally { storage.close() }
+      }
+      const select = (version: number, id = p1) => {
+        const storage = createBookStorage(label, tmpDir)
+        try { expect(storage.setCurrentNodeVersion("web-rendering", id, version)).toBe(true) } finally { storage.close() }
+      }
+      /** Raw SQL only for rows Storage cannot write: SQL NULL and damaged JSON. */
+      const writeRaw = (data: string | null, id = p1) => {
+        const db = openBookDb(dbFile())
+        try {
+          const { version } = db.get("SELECT MAX(version) AS version FROM node_data WHERE node='web-rendering' AND item_id=?", [id]) as { version: number }
+          db.run("INSERT INTO node_data (node,item_id,version,data) VALUES ('web-rendering',?,?,?)", [id, version + 1, data])
+          db.run("INSERT OR REPLACE INTO node_current (node,item_id,version) VALUES ('web-rendering',?,?)", [id, version + 1])
+          return version + 1
+        } finally { db.close() }
+      }
+      const state = () => {
+        const db = openBookDb(dbFile())
+        try { return { data: db.all("SELECT * FROM node_data ORDER BY node,item_id,version"), current: db.all("SELECT * FROM node_current ORDER BY node,item_id") } }
+        finally { db.close() }
+      }
+      async function listPages() {
+        const before = state()
+        const response = await app.request(`/api/books/${label}/pages`)
+        expect(response.status, await response.clone().text()).toBe(200)
+        const pages = await response.json() as Array<{ pageId: string; storyboardClassification: unknown; renderingVersion: number | null; hasRendering: boolean; sectionCount: number }>
+        expect(pages.map(page => page.pageId)).toEqual([p1, p2])
+        for (const page of pages) expect(StoryboardClassification.parse(page.storyboardClassification)).toBe(page.storyboardClassification)
+        expect(state()).toEqual(before)
+        return Object.fromEntries(pages.map(page => [page.pageId, page]))
+      }
+
+      it.each([
+        { name: "selected manual", seed: () => write(rendering({ source: "manual" })), expected: "manual" },
+        { name: "selected AI", seed: () => write(rendering({ source: "ai" })), expected: "ai" },
+        { name: "legacy (no source)", seed: () => 1, expected: "unknown" },
+        { name: "imported AI", seed: () => write(rendering({ source: "ai", imported: true })), expected: "unknown" },
+        { name: "imported manual", seed: () => write(rendering({ source: "manual", imported: true })), expected: "manual" },
+        { name: "manual with empty output", seed: () => write(rendering({ source: "manual", sections: [] })), expected: "manual" },
+        { name: "page-bound merge-invalidated", seed: () => write(pageMerge([p1, p2])), expected: "merge-invalidated" },
+        { name: "merge state bound to other pages", seed: () => write(pageMerge([p2, `${label}_p3`])), expected: "unknown" },
+      ] as const)("emits the canonical classification for a $name selected rendering", async ({ seed, expected }) => {
+        const version = seed()
+        const pages = await listPages()
+        expect(pages[p1]).toMatchObject({ storyboardClassification: expected, renderingVersion: version, sectionCount: 1 })
+        // A page without any rendering row has no classification to project.
+        expect(pages[p2]).toMatchObject({ storyboardClassification: "unknown", renderingVersion: null, hasRendering: false })
+      })
+
+      it("classifies from the selected rendering, not a manual Sectioning source tree", async () => {
+        const storage = createBookStorage(label, tmpDir)
+        try {
+          const source = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", p1)!.data)
+          storage.putNodeData("page-sectioning", p1, PageSectioningOutput.parse({ ...source, source: "manual" }))
+          storage.putNodeData("web-rendering", p1, rendering({ source: "ai" }))
+        } finally { storage.close() }
+        expect((await listPages())[p1]).toMatchObject({ storyboardClassification: "ai", hasRendering: true })
+      })
+
+      it("keeps a manual page manual when its Sectioning output is pruned", async () => {
+        const storage = createBookStorage(label, tmpDir)
+        try {
+          const source = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", p1)!.data)
+          storage.putNodeData("page-sectioning", p1, PageSectioningOutput.parse({ ...source, sections: source.sections.map(section => ({ ...section, isPruned: true })) }))
+          storage.putNodeData("web-rendering", p1, rendering({ source: "manual" }))
+        } finally { storage.close() }
+        expect((await listPages())[p1]).toMatchObject({ storyboardClassification: "manual" })
+      })
+
+      it.each([
+        { name: "SQL NULL", seed: () => writeRaw(null) },
+        { name: "JSON null", seed: () => write(null) },
+        { name: "malformed JSON", seed: () => writeRaw("{broken") },
+      ])("emits unknown for a selected $name row without falling back to earlier manual history", async ({ seed }) => {
+        const manual = write(rendering({ source: "manual" }))
+        const selected = seed()
+        expect(selected).toBe(manual + 1)
+        const pages = await listPages()
+        expect(pages[p1].storyboardClassification).toBe("unknown")
+      })
+
+      it("follows the selected pointer: a restored older AI row beats newer manual history until manual is selected again", async () => {
+        const ai = write(rendering({ source: "ai" }))
+        const manual = write(rendering({ source: "manual" }))
+        select(ai)
+        expect((await listPages())[p1]).toMatchObject({ storyboardClassification: "ai", renderingVersion: ai })
+        const history = state().data
+        select(manual)
+        expect(state().data).toEqual(history)
+        expect((await listPages())[p1]).toMatchObject({ storyboardClassification: "manual", renderingVersion: manual })
+      })
+
+      it("projects the existing selected web-rendering bulk rows without a planner read", async () => {
+        write(rendering({ source: "ai" }))
+        const original = storageModule.readCurrentNodeRows
+        // Pass the real selected rows through, rewriting only p1's selected JSON:
+        // the classification must come from this bulk result, not another read.
+        const reader = vi.spyOn(storageModule, "readCurrentNodeRows").mockImplementation((raw, node, ...rest) => {
+          const rows = original(raw, node, ...rest)
+          return node === "web-rendering"
+            ? rows.map(row => row.item_id === p1 ? { ...row, data: JSON.stringify(rendering({ source: "manual" })) } : row)
+            : rows
+        })
+        const planner = vi.spyOn(pipelineModule, "readStoryboardProtection")
+        try {
+          const pages = await listPages()
+          expect(pages[p1].storyboardClassification).toBe("manual")
+          expect(reader.mock.calls.filter(([, node]) => node === "web-rendering")).toHaveLength(1)
+          expect(planner).not.toHaveBeenCalled()
+        } finally { reader.mockRestore(); planner.mockRestore() }
+        // The stored selected row is still AI; nothing was written by the read.
+        expect((await listPages())[p1].storyboardClassification).toBe("ai")
+      })
+
+      it("CLIENT-BRIDGE: the real Studio client getPages receives the selected classification from this route without discovery, credentials or writes", async () => {
+        const ai = write(rendering({ source: "ai" }))
+        const manual = write(rendering({ source: "manual" }))
+        // The fetch shim sends only the client's /api requests to this mounted Hono app and records them; anything else fails.
+        const sent: Array<{ method: string; path: string; headers: Record<string, string>; body: unknown; status: number; response: string }> = []
+        vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://localhost")
+          if (url.hostname !== "localhost" || !url.pathname.startsWith("/api/")) throw new Error(`Unexpected request ${url.href}`)
+          const response = await app.request(`${url.pathname}${url.search}`, init)
+          sent.push({ method: init?.method ?? "GET", path: url.pathname, headers: Object.fromEntries(new Headers(init?.headers).entries()), body: init?.body, status: response.status, response: await response.clone().text() })
+          return response
+        })
+        try {
+          const { api } = await import("../../../studio/src/api/client.js")
+          const viaClient = async () => {
+            const before = state()
+            const pages = await api.getPages(label)
+            // The client returns the server's actual response unchanged, and the read writes nothing.
+            expect(pages).toEqual(JSON.parse(sent.at(-1)!.response))
+            for (const page of pages) expect(StoryboardClassification.parse(page.storyboardClassification)).toBe(page.storyboardClassification)
+            expect(state()).toEqual(before)
+            return pages.map(page => [page.pageId, page.storyboardClassification, page.renderingVersion])
+          }
+          // Selected manual (newest) and a page without rendering.
+          expect(await viaClient()).toEqual([[p1, "manual", manual], [p2, "unknown", null]])
+          // Restored older AI row is selected: the client receives ai, not the newer manual history.
+          select(ai)
+          expect(await viaClient()).toEqual([[p1, "ai", ai], [p2, "unknown", null]])
+          select(manual)
+          const reselected = await api.getPages(label)
+          expect(reselected.filter(page => page.storyboardClassification === "manual").map(page => page.pageId)).toEqual([p1])
+          // Three plain GETs of this route only: 200, no body, no headers at all (no provider manifest discovery or credential header).
+          expect(sent.map(request => [request.method, request.path, request.status, request.body, request.headers])).toEqual(
+            Array.from({ length: 3 }, () => ["GET", `/api/books/${label}/pages`, 200, undefined, {}]))
+        } finally { vi.unstubAllGlobals() }
+      })
+    })
+
     it("includes referenced glossary images before captions exist without double counting extraction images", async () => {
       const storage = createBookStorage(label, tmpDir)
       const pageId = `${label}_p1`
@@ -1725,7 +1933,7 @@ describe("Page routes", () => {
         storage.close()
       }
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${pageId}/sections/0/merge?direction=next`,
         { method: "POST" }
       )
@@ -1782,7 +1990,7 @@ describe("Page routes", () => {
         storage.close()
       }
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge?direction=next`,
         { method: "POST" }
       )
@@ -1955,7 +2163,7 @@ describe("Page routes", () => {
       // TOC entry, sign-language video and answer-text catalog keys on two
       // pages at once. The existing tests for this endpoint use single-section
       // pages, so nothing there could have caught it.
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p2/sections/0/merge-cross-page?direction=prev`,
         { method: "POST" }
       )
@@ -2068,7 +2276,7 @@ describe("Page routes", () => {
       }
 
       // Merge sections 0 and 1: `_sec001` survives, `_sec002` is retired.
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge?direction=next`,
         { method: "POST" }
       )
@@ -2350,7 +2558,7 @@ describe("Page routes", () => {
       data.sections[0].nodes.push({ ...source, nodeId: `${source.nodeId}_easy_read`, text: "Legacy second source" })
       db.putNodeData("page-sectioning", `${label}_p1`, data)
       db.close()
-      const response = await requestPageEdit(`/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`, { method: "POST" })
+      const response = await requestMerge(`/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`, { method: "POST" })
       expect(response.status).toBe(200)
       const after = createBookStorage(label, tmpDir)
       try {
@@ -2363,7 +2571,7 @@ describe("Page routes", () => {
     it("records the source page in the target section's sourcePageIds", async () => {
       seedBothPages()
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`,
         { method: "POST" }
       )
@@ -2394,7 +2602,7 @@ describe("Page routes", () => {
     it("carries prior provenance from the moved section", async () => {
       seedBothPages({ sourcePageIds: [`${label}_p0`] })
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`,
         { method: "POST" }
       )
@@ -2432,7 +2640,7 @@ describe("Page routes", () => {
         storage.close()
       }
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`,
         { method: "POST" }
       )
@@ -2500,7 +2708,7 @@ describe("Page routes", () => {
         storage.close()
       }
 
-      const res = await requestPageEdit(
+      const res = await requestMerge(
         `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next&renderingInSync=1`,
         { method: "POST" }
       )
@@ -2659,7 +2867,8 @@ describe("Page routes", () => {
       try {
         storage.putNodeData("page-sectioning", `${label}_p2`, {
           reasoning: "sectioned",
-          sections: [],
+          sections: [{ sectionId: `${label}_p2_sec001`, sectionType: "text", pageNumber: 2, isPruned: false, backgroundColor: "white", textColor: "black",
+            nodes: [{ nodeId: `${label}_p2_text`, role: "text", text: "Affected second page", isPruned: false }] }],
         })
         storage.markStepCompleted("web-rendering")
       } finally {
@@ -2686,7 +2895,7 @@ describe("Page routes", () => {
           "Content-Type": "application/json",
           "X-OpenAI-Key": "sk-test",
         },
-        body: JSON.stringify({ pageIds: [`${label}_p1`, `${label}_p2`] }),
+        body: JSON.stringify({ pageIds: [`${label}_p1`, `${label}_p2`], consent: batchConsent([`${label}_p1`, `${label}_p2`]) }),
       })
 
       expect(res.status).toBe(200)
@@ -2698,6 +2907,58 @@ describe("Page routes", () => {
         expect(verify.getStepRuns()).toContainEqual(
           expect.objectContaining({ step: "web-rendering", status: "running" })
         )
+      } finally {
+        verify.close()
+      }
+    })
+
+    // The batch completes the whole step for a few pages. It must not wipe the
+    // warning for pages that are still skipped (AC-30).
+    it("AC-30: completes the Storyboard step still naming the saved skipped pages", async () => {
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        writeSkippedPageIds(storage, [`${label}_p2`, "gone_p9"])
+      } finally {
+        storage.close()
+      }
+      vi.mocked(reRenderPages).mockResolvedValueOnce([{ version: 2, rendering: { sections: [] } }])
+
+      const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
+        body: JSON.stringify({ pageIds: [`${label}_p1`], consent: batchConsent([`${label}_p1`]) }),
+      })
+
+      expect(res.status).toBe(200)
+      const verify = createBookStorage(label, tmpDir)
+      try {
+        expect(verify.getStepRuns()).toContainEqual(expect.objectContaining({
+          step: "web-rendering",
+          status: "done",
+          message: `Completed with 1 page(s) skipped: ${label}_p2.`,
+          warnings: [{ kind: "pages-skipped", count: 1, pageIds: [`${label}_p2`] }],
+          warningSource: "recorded",
+        }))
+      } finally {
+        verify.close()
+      }
+    })
+
+    it("completes the Storyboard step without a warning when no page is skipped", async () => {
+      vi.mocked(reRenderPages).mockResolvedValueOnce([{ version: 2, rendering: { sections: [] } }])
+
+      const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
+        body: JSON.stringify({ pageIds: [`${label}_p1`], consent: batchConsent([`${label}_p1`]) }),
+      })
+
+      expect(res.status).toBe(200)
+      const verify = createBookStorage(label, tmpDir)
+      try {
+        const run = verify.getStepRuns().find((row) => row.step === "web-rendering")
+        expect(run).toEqual(expect.objectContaining({ status: "done", message: null, warningSource: "recorded" }))
+        expect(run?.warnings ?? []).toEqual([])
       } finally {
         verify.close()
       }

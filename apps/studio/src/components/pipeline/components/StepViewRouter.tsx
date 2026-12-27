@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { Trans } from "@lingui/react/macro";
 import { StepHeaderBar } from "./StepHeaderBar";
 import { useBook } from "@/hooks/use-books";
+import { useBookRun } from "@/hooks/use-book-run";
 import {
   isImportedAdtUnavailableStage,
   type ImportedAdtUnavailableStage,
@@ -123,6 +124,7 @@ export function StepViewRouter({
   const entry = VIEW_MAP[step];
   const stepConfig = STAGES.find((s) => s.slug === step);
   const { data: book } = useBook(bookLabel);
+  const { stageState } = useBookRun();
   const [headerExtra, setHeaderExtra] = useState<ReactNode>(null);
   const [labelClickHandler, setLabelClickHandler] = useState<{
     fn: () => void;
@@ -194,7 +196,7 @@ export function StepViewRouter({
           )}
         </StepHeaderBar>
         <SourceGenerationNotice bookLabel={bookLabel} stage={step} />
-        {(Object.values(OUTPUT_KIND_TO_STAGE).some((stage) => stage === step) || step === "preview") && <div className="px-4"><CatalogSummary bookLabel={bookLabel} stage={STAGE_ORDER.find((stage) => stage === step)} disclosure={step === "preview"} /></div>}
+        {(Object.values(OUTPUT_KIND_TO_STAGE).some((stage) => stage === step) || step === "preview") && <div className="px-4"><CatalogSummary bookLabel={bookLabel} stage={STAGE_ORDER.find((stage) => stage === step)} disclosure={step === "preview"} collapsible={step !== "preview"} speechRunActive={["running", "queued"].includes(stageState("speech"))} /></div>}
 
         {/* Step content */}
         {unavailableForImportedHtml && unavailableCopy ? (

@@ -160,7 +160,7 @@ function QuizPageChip({
         {src && <img src={src} alt="" className="w-full h-full object-cover" />}
       </div>
       <span className="text-[10px] font-mono text-muted-foreground">
-        {page ? `pg ${page.pageNumber}` : pageId}
+        {page ? <Trans>pg {String(page.pageNumber)}</Trans> : pageId}
       </span>
     </div>
   )

@@ -7,6 +7,7 @@ import {
   type ProviderRegistry,
   type TokenUsage,
 } from "@adt/llm"
+import type { ReasoningEffort } from "@adt/types"
 import type { AgentCredentials } from "./credentials.js"
 
 export interface AgentStepEvent {
@@ -35,6 +36,7 @@ export interface RunAgentOptions {
   log?: AgentLogContext
   registry?: ProviderRegistry
   signal?: AbortSignal
+  reasoningEffort?: ReasoningEffort
 }
 
 export interface RunAgentResult {
@@ -54,6 +56,7 @@ export async function runAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
     maxSteps: opts.maxSteps,
     timeoutMs: opts.timeoutMs,
     signal: opts.signal,
+    reasoningEffort: opts.reasoningEffort,
     registry: opts.registry,
     credentials: opts.credentials,
     cacheDir: opts.cacheDir,

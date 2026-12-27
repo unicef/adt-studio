@@ -1,7 +1,7 @@
 import type { IdentityHistoryRecord } from "@adt/types"
 import type { ExtractedPage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import type { ExtractRerunDiscards, OutputInputEvidence, RenderMethodValue } from "@adt/types"
+import type { ExtractRerunDiscards, OutputInputEvidence, RenderMethodValue, StepWarning, StepWarningSource, StepWarningView } from "@adt/types"
 import type { ExtractOnlyInspection } from "./extract-only.js"
 
 export interface PageData {
@@ -75,6 +75,19 @@ export interface SignLanguageVideoData {
   createdAt: string
 }
 
+export interface StepRunRow {
+  step: string
+  status: string
+  error: string | null
+  message: string | null
+  /** A done step's warnings (SPEC-0021, §Step warnings); null when it has none or is not done. */
+  warnings: StepWarningView[] | null
+  /** `recorded` by this app, a `legacy` completion by an older one, or `mixed` (an assembled book with legacy parts); null when the step is not done. */
+  warningSource: StepWarningSource | null
+  /** For a `mixed` step of an assembled book, the number of parts an older app completed; null otherwise. */
+  legacyParts: number | null
+}
+
 export interface Storage {
   /** Canonical book-owned asset root, available on real filesystem storage. */
   readonly bookDir?: string
@@ -143,6 +156,9 @@ export interface Storage {
    * retired one.
    */
   getAllNodeVersions(node: string, itemId: string): NodeDataRow[]
+  /** Exact history bytes on this connection; restore isolates malformed rows
+   * without weakening strict identity-history reads. */
+  getAllNodeVersionsRaw(node: string, itemId: string): Array<{ version: number; data: string | null }>
   /** Extant history plus verified retired evidence, for existing ID allocators. */
   readIdentityHistory?(nodes: readonly string[], itemId?: string): IdentityHistoryRecord[]
   /** Validate the tracking schema before work that must append witnessed output.
@@ -170,9 +186,10 @@ export interface Storage {
 
   /** Mark a pipeline step as started (running). */
   markStepStarted(step: string): void
-  /** Mark a pipeline step as completed successfully. Optionally persist a
-   *  completion message (e.g. "Completed — 2 page(s) skipped"). */
-  markStepCompleted(step: string, message?: string): void
+  /** Mark a pipeline step as completed. `message` is its English note (NULL
+   *  when omitted); `warnings` are persisted typed in an envelope stamped with
+   *  this completion, empty when clean (SPEC-0021, §Step warnings). */
+  markStepCompleted(step: string, message?: string, warnings?: StepWarning[]): void
   /** Mark a pipeline step as skipped. */
   markStepSkipped(step: string, message?: string): void
   /** Record a step error. Can be called multiple times (last error wins). */
@@ -180,7 +197,7 @@ export interface Storage {
   /** Update the progress message for a running step (e.g., "5/120"). */
   updateStepMessage(step: string, message: string): void
   /** Get all step run records. */
-  getStepRuns(): Array<{ step: string; status: string; error: string | null; message: string | null }>
+  getStepRuns(): StepRunRow[]
   /** Clear step run records for specific steps (used when clearing downstream data). */
   clearStepRuns(steps: string[]): void
   /** Delete step run records still marked 'running'. Used when a run is

@@ -52,6 +52,12 @@ export function screenFacts(rec: SetupRecommendation, answers: FactAnswers, scre
   return ids.map(fact).filter((f): f is SetupFact => !!f)
 }
 
+export function activitiesQuestions(rec: SetupRecommendation, answers: FactAnswers): { facts: SetupFact[]; sectioning: boolean; stacked: boolean } {
+  const facts = screenFacts(rec, answers, "activities")
+  const sectioning = settingsFor(rec, answers).preset?.value === "textbook"
+  return { facts, sectioning, stacked: facts.length + (sectioning ? 1 : 0) > 1 }
+}
+
 /** Sure: the engine asked nothing on this screen, so it opens on its pick with "Looks right". */
 export function screenSure(rec: SetupRecommendation, answers: FactAnswers, screen: ScreenId): boolean {
   return !screenFacts(rec, answers, screen).some((f) => f.ask)
@@ -103,8 +109,8 @@ const add = (done: ScreenId[], ...ids: ScreenId[]) => [...new Set([...done, ...i
 
 /**
  * Moving through Check. Next passes the screen (back to the summary after an Edit from it); Back
- * goes one screen back; Go opens a passed screen (from the list or the summary); End takes the
- * guesses for the rest and opens the last screen.
+ * goes one screen back; Go opens a passed screen (from the list), any screen from the summary's
+ * Edit, or the last screen once every one before it is passed; End takes the guesses for the rest and opens the last screen.
  */
 export function moveCheck(state: CheckState, action: CheckAction, screens: ScreenId[]): CheckState {
   const at = shownScreen(state, screens)
@@ -112,15 +118,38 @@ export function moveCheck(state: CheckState, action: CheckAction, screens: Scree
   const last = screens[screens.length - 1]!
   switch (action.type) {
     case "next": {
-      const to = state.back && state.back !== at ? state.back : (screens[i + 1] ?? at)
-      return { at: to, done: add(state.done, at), back: null }
+      const done = add(state.done, at)
+      if (state.back && state.back !== at) {
+        // An answer may have brought in a screen not seen yet (a school book's Activities): that one first, then the summary.
+        const unseen = screens.find((s) => s !== last && !done.includes(s))
+        return unseen ? { at: unseen, done, back: state.back } : { at: state.back, done, back: null }
+      }
+      return { at: screens[i + 1] ?? at, done, back: null }
     }
     case "back":
       return { ...state, at: screens[Math.max(0, i - 1)]!, back: null }
-    case "go":
-      if (action.to !== at && !state.done.includes(action.to)) return state
+    case "go": {
+      // An Edit from the summary opens any screen on it, even one that came in after it was passed.
+      const editable = action.edit && screens.includes(action.to)
+      if (!editable && action.to !== at && !state.done.includes(action.to) && !(action.to === last && screens.every((s) => s === last || state.done.includes(s)))) return state
       return { ...state, at: action.to, back: action.edit ? at : null }
+    }
     case "end":
       return { at: last, done: add(state.done, ...screens.filter((s) => s !== last)), back: null }
   }
 }
+
+/** What Check's bottom bar does; a `-back` mode sends the summary back to the screen whose pick is missing. */
+export type BarMode = "open" | "variety" | "variety-back" | "layout" | "layout-back" | "create" | "return" | "sure" | "go"
+
+export function barMode(s: { at: ScreenId; noVariety: boolean; noLayout: boolean; returning: boolean; sure: boolean; ended: boolean }): BarMode {
+  const last = s.at === "name"
+  if (last && s.ended) return "open"
+  if (s.noVariety && (s.at === "language" || last)) return last ? "variety-back" : "variety"
+  if (s.noLayout && (s.at === "look" || last)) return last ? "layout-back" : "layout"
+  if (last) return "create"
+  if (s.returning) return "return"
+  return s.sure ? "sure" : "go"
+}
+
+export const barLeads = (mode: BarMode) => mode === "variety" || mode === "variety-back" || mode === "layout" || mode === "layout-back"
