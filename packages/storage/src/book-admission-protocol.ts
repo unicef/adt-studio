@@ -1,6 +1,7 @@
 // Private to @adt/storage: keep this module out of the package barrel and the
-// package.json exports map. book-writer.ts is its only importer and re-exports
-// BookBusyError, so the package still has exactly one such constructor.
+// package.json exports map. Its only importers are the two gates:
+// book-writer.ts, which re-exports BookBusyError so the package still has
+// exactly one such constructor, and global-prompt-writer.ts.
 //
 // It holds the on-disk mechanics of admission only: the owner record, the
 // reservation chain and their publication. It decides nothing about who may
@@ -10,10 +11,11 @@
 //
 // The mechanics are closed over exactly two fixed domains: the book, exported
 // under its original names, and global prompts (`globalPromptAdmission`),
-// which no production code calls yet. Their lock names, formats, schemas and
-// errors are literals below; nothing is caller-configurable. The global
-// instance is mechanics only: no gate, recovery authority, registry, lease
-// lifetime, root location or residue cleanup exists for it.
+// whose only caller is the dormant gate in global-prompt-writer.ts. Their lock
+// names, formats, schemas and errors are literals below; nothing is
+// caller-configurable. Both instances are mechanics only, including the
+// recognition of their own inert artifacts: recovery authority, registries,
+// lease lifetimes and the decision to clean anything stay with the two gates.
 //
 // The default `fs` object is imported deliberately: tests intercept this same
 // object, exactly as they did while this code lived in book-writer.ts.
@@ -200,11 +202,55 @@ function admissionProtocol<Owner extends { token: string }, Format extends strin
     }
   }
 
-  return { lockName, changeLease, readOwner, readReservation, reserveAdmission, publishOwner }
+  const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
+  // The lock name is one of the two literals below, quoted for use in a pattern.
+  const quoted = lockName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+  /** Recognize only complete, inert protocol artifacts, never arbitrary files
+   * sharing a prefix, symlinks, SQLite mutexes or canonical active reservations.
+   * It names the artifact's owner; whether that owner may be cleaned up is the
+   * caller's recovery decision, exactly as for `recoverable`. */
+  function artifactOwner(dir: string, name: string): Owner | undefined {
+    if (!name.startsWith(lockName + ".")) return undefined
+    try {
+      if (new RegExp(`^${quoted}\\.preparing-${uuid}$`).test(name)) return readOwner(path.join(dir, name))
+      const orphan = name.match(new RegExp(`^${quoted}\\.recovery\\.(${uuid})$`))
+      if (orphan) {
+        const record = readReservation(path.join(dir, name))
+        if (record.predecessorToken !== orphan[1] || record.previous || record.rootToken === record.owner.token) return undefined
+        const root = path.join(dir, `${lockName}.recovery`)
+        if (entryExists(root) && readReservation(root).rootToken === record.rootToken) return undefined
+        return record.owner
+      }
+      const match = name.match(new RegExp(`^${quoted}\\.recovery(?:\\.(${uuid}))?\\.(preparing|completed)-(${uuid})$`))
+      if (!match) return undefined
+      const record = readReservation(path.join(dir, name))
+      if (record.predecessorToken) {
+        if (record.rootToken === record.owner.token || record.previous) return undefined
+      } else if (record.rootToken !== record.owner.token) return undefined
+      if (match[1] ? record.predecessorToken !== match[1] : !!record.predecessorToken) return undefined
+      // A completed root may be retired by a later successor. A preparation
+      // or completed successor always bears its own owner's token.
+      if ((match[2] === "preparing" || match[1]) && record.owner.token !== match[3]) return undefined
+      return record.owner
+    } catch { return undefined }
+  }
+
+  /** Death immediately after mkdir can leave an empty preparation. It holds
+   * no data and names no owner, so nothing permits deleting it automatically. */
+  function emptyPreparation(dir: string, name: string): boolean {
+    if (!new RegExp(`^${quoted}\\.recovery(?:\\.${uuid})?\\.(?:preparing|completed)-${uuid}$`).test(name)) return false
+    try {
+      const file = path.join(dir, name)
+      return fs.lstatSync(file).isDirectory() && fs.readdirSync(file).length === 0
+    } catch { return false }
+  }
+
+  return { lockName, changeLease, readOwner, readReservation, reserveAdmission, publishOwner, artifactOwner, emptyPreparation }
 }
 
 // The book instance keeps its original export names, lock name and messages.
-export const { lockName, changeLease, readOwner, readReservation, reserveAdmission, publishOwner } = admissionProtocol({
+export const { lockName, changeLease, readOwner, readReservation, reserveAdmission, publishOwner, artifactOwner, emptyPreparation } = admissionProtocol({
   lockName: ".book-writer.json",
   format: "adt-book-admission-v1",
   parseOwner: value => BookWriterOwner.parse(value),

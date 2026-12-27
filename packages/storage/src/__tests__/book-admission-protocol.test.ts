@@ -588,8 +588,8 @@ describe("domain isolation", () => {
 })
 
 // Real processes against the built module (run `pnpm build` first). This shows
-// the reservation mechanics under competition and a killed holder; it is not a
-// global gate, whose authority, lifetime and cleanup do not exist yet.
+// the reservation mechanics alone under competition and a killed holder. The
+// gate's authority, lifetime and cleanup are in global-prompt-writer.test.ts.
 describe("global prompts: competing processes", () => {
   const built = pathToFileURL(path.resolve(import.meta.dirname, "../../dist/book-admission-protocol.js")).href
   const contender = `
@@ -667,12 +667,12 @@ describe("module boundary", () => {
 
   it("exposes only what book-writer.ts calls, plus the fixed global instance and its error", () => {
     expect(Object.keys(protocol).sort()).toEqual([
-      "BookBusyError", "GlobalPromptBusyError", "changeLease", "entryExists", "globalPromptAdmission", "lockName",
-      "publishOwner", "readOwner", "readReservation", "reserveAdmission",
+      "BookBusyError", "GlobalPromptBusyError", "artifactOwner", "changeLease", "emptyPreparation", "entryExists",
+      "globalPromptAdmission", "lockName", "publishOwner", "readOwner", "readReservation", "reserveAdmission",
     ])
     expect(protocol.lockName).toBe(".book-writer.json")
     expect(Object.keys(globalPromptAdmission).sort())
-      .toEqual(["changeLease", "lockName", "publishOwner", "readOwner", "readReservation", "reserveAdmission"])
+      .toEqual(["artifactOwner", "changeLease", "emptyPreparation", "lockName", "publishOwner", "readOwner", "readReservation", "reserveAdmission"])
     expect(globalPromptAdmission.lockName).toBe(".global-prompt-writer.json")
     expect(Object.isFrozen(globalPromptAdmission)).toBe(true)
   })
@@ -681,7 +681,7 @@ describe("module boundary", () => {
     const text = source("book-admission-protocol.ts")
     expect(text.match(/\badmissionProtocol\b/g)).toHaveLength(3)
     expect(text).toMatch(/^function admissionProtocol</m)
-    expect(text).toMatch(/^export const \{ lockName, changeLease, readOwner, readReservation, reserveAdmission, publishOwner \} = admissionProtocol\(\{$/m)
+    expect(text).toMatch(/^export const \{ lockName, changeLease, readOwner, readReservation, reserveAdmission, publishOwner, artifactOwner, emptyPreparation \} = admissionProtocol\(\{$/m)
     expect(text).toMatch(/^export const globalPromptAdmission = Object\.freeze\(admissionProtocol\(\{$/m)
     expect([...text.matchAll(/^  lockName: (.*),$/gm)].map(match => match[1])).toEqual(['".book-writer.json"', '".global-prompt-writer.json"'])
     expect([...text.matchAll(/^  format: (.*),$/gm)].map(match => match[1])).toEqual(['"adt-book-admission-v1"', '"adt-global-prompt-admission-v1"'])
@@ -706,11 +706,14 @@ describe("module boundary", () => {
     }
   })
 
-  it("has book-writer.ts as its only production importer and no production caller of the global instance", () => {
-    expect(productionFiles(/book-admission-protocol/)).toEqual(["packages/storage/src/book-writer.ts"])
-    expect(productionFiles(/globalPromptAdmission|GlobalPromptBusyError|\.global-prompt-writer/)).toEqual([])
+  it("has the two gates as its only production importers, and the dormant global gate as the only user of the global instance", () => {
+    const gates = ["packages/storage/src/book-writer.ts", "packages/storage/src/global-prompt-writer.ts"]
+    expect(productionFiles(/book-admission-protocol/)).toEqual(gates)
+    expect(productionFiles(/globalPromptAdmission|GlobalPromptBusyError|\.global-prompt-writer/)).toEqual([gates[1]])
     expect(productionFiles(/GlobalPromptWriter(Owner|Reservation)|GlobalPromptBusyCode|adt-global-prompt-/))
-      .toEqual(["packages/types/src/prompt-storage.ts"])
+      .toEqual([gates[1], "packages/types/src/prompt-storage.ts"])
+    // The global gate itself has no production importer.
+    expect(productionFiles(/global-prompt-writer\.js|withGlobalPromptWriter/)).toEqual([gates[1]])
   })
 
   it("imports no liveness evidence, registry or writer module, and book-writer.ts keeps the recovery decision", () => {

@@ -5,7 +5,7 @@ import os from "node:os"
 import path from "node:path"
 import { BookWriterOwner } from "@adt/types"
 import {
-  BookBusyError, changeLease, entryExists, lockName, publishOwner, readOwner, readReservation, reserveAdmission,
+  BookBusyError, artifactOwner, changeLease, emptyPreparation, entryExists, lockName, publishOwner, readOwner, reserveAdmission,
 } from "./book-admission-protocol.js"
 import { linuxProcessIdentity, processOwnerKnownLive, processOwnerProvenDead } from "./process-ownership.js"
 
@@ -86,46 +86,12 @@ export async function withBookRecoverySource<T>(bookDir: string, operation: () =
   finally { copyingSources.delete(dir) }
 }
 
-/** Recognize only complete, inert protocol artifacts, never arbitrary files
- * sharing a prefix, symlinks, SQLite mutexes or canonical active reservations. */
-function artifactOwner(dir: string, name: string): BookWriterOwner | undefined {
-  if (!name.startsWith(lockName + ".")) return undefined
-  const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
-  try {
-    if (new RegExp(`^\\.book-writer\\.json\\.preparing-${uuid}$`).test(name)) return readOwner(path.join(dir, name))
-    const orphan = name.match(new RegExp(`^\\.book-writer\\.json\\.recovery\\.(${uuid})$`))
-    if (orphan) {
-      const record = readReservation(path.join(dir, name))
-      if (record.predecessorToken !== orphan[1] || record.previous || record.rootToken === record.owner.token) return undefined
-      const root = path.join(dir, `${lockName}.recovery`)
-      if (entryExists(root) && readReservation(root).rootToken === record.rootToken) return undefined
-      return record.owner
-    }
-    const match = name.match(new RegExp(`^\\.book-writer\\.json\\.recovery(?:\\.(${uuid}))?\\.(preparing|completed)-(${uuid})$`))
-    if (!match) return undefined
-    const record = readReservation(path.join(dir, name))
-    if (record.predecessorToken) {
-      if (record.rootToken === record.owner.token || record.previous) return undefined
-    } else if (record.rootToken !== record.owner.token) return undefined
-    if (match[1] ? record.predecessorToken !== match[1] : !!record.predecessorToken) return undefined
-    // A completed root may be retired by a later successor. A preparation
-    // or completed successor always bears its own owner's token.
-    if ((match[2] === "preparing" || match[1]) && record.owner.token !== match[3]) return undefined
-    return record.owner
-  } catch { return undefined }
-}
-
+/** Complete inert protocol artifacts, and an empty preparation left by death
+ * immediately after mkdir. The latter holds no book data and need not pollute
+ * backups or reject first extraction. Preserve it on disk: no owner evidence
+ * permits deleting it automatically. */
 export function isBookWriterArtifact(bookDir: string, name: string): boolean {
-  if (artifactOwner(bookDir, name) !== undefined) return true
-  // Death immediately after mkdir can leave an empty preparation. It holds
-  // no book data and need not pollute backups or reject first extraction.
-  // Preserve it on disk: no owner evidence permits deleting it automatically.
-  const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
-  if (!new RegExp(`^\\.book-writer\\.json\\.recovery(?:\\.${uuid})?\\.(?:preparing|completed)-${uuid}$`).test(name)) return false
-  try {
-    const file = path.join(bookDir, name)
-    return fs.lstatSync(file).isDirectory() && fs.readdirSync(file).length === 0
-  } catch { return false }
+  return artifactOwner(bookDir, name) !== undefined || emptyPreparation(bookDir, name)
 }
 
 function cleanAbandonedArtifacts(dir: string): boolean {
