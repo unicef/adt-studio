@@ -1,0 +1,3 @@
+# Exact-byte qualification fixture source (docs/qualification/fixtures.json
+# records its SHA-256): always check out with LF, whatever core.autocrlf says.
+packages/llm/src/__tests__/image-fixtures.ts text eol=lf

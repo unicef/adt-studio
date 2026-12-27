@@ -85,13 +85,43 @@ run and are not covered by the hash.
 
 ### Line endings
 
-The hash is over exact bytes, so it needs a checkout that preserves the
-repository's LF line endings. With `core.autocrlf=true` (common on Windows) the
-source file is checked out with CRLF, its hash differs, and validation fails on
-purpose. No line-ending normalisation is applied, and no Windows qualification
-is claimed.
+The hash is over exact bytes; the validator applies no line-ending
+normalisation and would report a CRLF copy as a changed file. To keep the
+catalogued source stable across Git configurations, the root `.gitattributes`
+has one path-specific rule:
+
+```
+packages/llm/src/__tests__/image-fixtures.ts text eol=lf
+```
+
+It makes Git check that one file out with LF even when `core.autocrlf=true`
+(common on Windows). It applies to no other path: other text files still follow
+the checkout's own `core.autocrlf` setting. The file's committed bytes and its
+recorded hash are unchanged by the rule. Pulling this rule does not necessarily
+rewrite a CRLF file already present in an existing working tree. Preserve any
+local edits and use a fresh checkout to obtain the LF bytes; do not discard
+local changes just to satisfy an identity check.
+
+The validator's test file covers this with disposable local Git repositories
+seeded from this checkout's real catalog, validator, fixture source, assertion
+test file and `.gitattributes`, using isolated Git configuration and no network.
+It checks that a fresh default checkout and a `core.autocrlf=true` checkout both
+reproduce the exact source bytes and give a valid CLI receipt; that the
+`core.autocrlf=true` checkout fails with a hash mismatch when `.gitattributes`
+is left out; that an unlisted text file still receives CRLF; and that changing
+the checked-out source bytes still fails validation.
+
+This is Git checkout compatibility exercised on the host where the tests run
+(macOS when this was written). It is not Windows runtime qualification, and none
+is claimed. A file that reaches the working tree with different bytes by some
+other route (an editor, an archive extraction, a tool outside Git) still fails
+validation by design.
 
 ## Changing a fixture
+
+When adding another text source to the catalog, add its own narrow LF checkout
+rule and extend the disposable Git seed and assertions to cover its source and
+test paths. The current checkout regression deliberately covers this one set.
 
 A hash mismatch is a deliberate stop. Review the diff of the fixture source,
 then update `source.sha256` (plus `provenance.description`,

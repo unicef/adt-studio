@@ -33,7 +33,7 @@
         "The validator does not run the test. No pass/fail result is claimed by this entry or by a validator receipt.",
         "Two tiny 4x6 images exercising one validation function. Not a representative image corpus, and not evidence of platform, accessibility or performance qualification; no acceptance threshold is defined.",
         "The validator does not verify that the source file is tracked by git or that introducedInCommit exists or first added it. The receipt's run.gitHead is the checked-out HEAD only and does not prove the hashed file is committed or unmodified.",
-        "Exact-byte validation requires a checkout that preserves LF line endings. With core.autocrlf=true the file is checked out with CRLF and validation fails intentionally; no Windows qualification is claimed."
+        "Validation hashes exact bytes with no line-ending normalisation. A path-specific root .gitattributes rule (text eol=lf for this file only) makes Git check it out with LF, including under core.autocrlf=true; bytes that reach the working tree differently by other means still fail validation. That Git checkout behaviour is exercised on the test host only; no Windows runtime qualification is claimed."
       ]
     }
   ]

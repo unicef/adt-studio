@@ -340,3 +340,149 @@ describe("CLI", () => {
     expect(result.stderr).toMatch(/Usage:/);
   });
 });
+
+// Git checkout compatibility of the catalogued source, exercised with real
+// local git repositories on the host OS. This is not Windows runtime evidence.
+// The fixture source and its assertion test are only copied and hashed, never
+// imported or executed.
+const gitAvailable = spawnSync("git", ["--version"], { encoding: "utf8" }).status === 0;
+
+describe.skipIf(!gitAvailable)("git checkout of the catalogued source", () => {
+  const FIXTURE_ID = "llm.generated-image.tiny-png-jpeg";
+  const committed = JSON.parse(readFileSync(path.join(repoRoot, CATALOG_RELATIVE_PATH), "utf8"));
+  const fixture = committed.fixtures.find((candidate) => candidate.id === FIXTURE_ID);
+  const SOURCE_PATH = fixture.source.path;
+  const TEST_PATH = fixture.assertions.testPath;
+  const RECORDED_SHA = fixture.source.sha256;
+  const toNative = (relative) => path.join(...relative.split("/"));
+  const crlfCount = (buffer) => (buffer.toString("latin1").match(/\r\n/g) ?? []).length;
+  const TIMEOUT = 30_000;
+
+  let owned = [];
+  let env;
+
+  beforeEach(() => {
+    const gitHome = mkdtempSync(path.join(tmpdir(), "qual-git-home-"));
+    owned = [gitHome];
+    const emptyConfig = path.join(gitHome, "empty-gitconfig");
+    writeFileSync(emptyConfig, "");
+    // Inherit nothing git-specific from the caller and read no user or system
+    // config: XDG points at an owned empty directory, the global config is
+    // an empty owned file, and the system config is disabled.
+    env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+    Object.assign(env, {
+      XDG_CONFIG_HOME: gitHome,
+      GIT_CONFIG_GLOBAL: emptyConfig,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_TERMINAL_PROMPT: "0",
+    });
+  });
+
+  afterEach(() => {
+    for (const dir of owned) rmSync(dir, { recursive: true, force: true });
+    owned = [];
+  });
+
+  const tempDir = (prefix) => {
+    const dir = mkdtempSync(path.join(tmpdir(), prefix));
+    owned.push(dir);
+    return dir;
+  };
+
+  const git = (cwd, args) => {
+    const result = spawnSync("git", args, { cwd, env, encoding: "utf8", timeout: 10_000 });
+    expect(result.status, `git ${args.join(" ")}\n${result.stderr}`).toBe(0);
+    return result.stdout.trim();
+  };
+
+  // Seeds a repository from this checkout's real files, including the real
+  // .gitattributes unless `withAttributes` is false. Committed with LF bytes.
+  const seedRepository = ({ withAttributes }) => {
+    const seed = tempDir("qual-git-seed-");
+    const files = [CATALOG_RELATIVE_PATH, "scripts/validate-qualification-fixtures.mjs", SOURCE_PATH, TEST_PATH];
+    if (withAttributes) files.push(".gitattributes");
+    for (const relative of files) {
+      const target = path.join(seed, toNative(relative));
+      mkdirSync(path.dirname(target), { recursive: true });
+      copyFileSync(path.join(repoRoot, toNative(relative)), target);
+    }
+    git(seed, ["-c", "init.defaultBranch=main", "init", "-q"]);
+    git(seed, ["-c", "core.autocrlf=false", "add", "-A"]);
+    git(seed, [
+      "-c", "user.name=Qualification Test",
+      "-c", "user.email=qualification-test@example.invalid",
+      "-c", "commit.gpgsign=false",
+      "-c", "core.autocrlf=false",
+      "commit", "-q", "--no-verify", "-m", "seed",
+    ]);
+    return seed;
+  };
+
+  // Local clone (a filesystem path, no network); `config` is applied to the
+  // new repository before its first checkout.
+  const cloneFrom = (seed, config = []) => {
+    const clone = path.join(tempDir("qual-git-clone-"), "checkout");
+    git(tmpdir(), ["clone", "-q", ...config.flatMap((entry) => ["-c", entry]), "--", seed, clone]);
+    return clone;
+  };
+
+  const runCli = (clone) =>
+    spawnSync(process.execPath, [path.join(clone, "scripts", "validate-qualification-fixtures.mjs")], {
+      cwd: tmpdir(),
+      env,
+      encoding: "utf8",
+      timeout: 10_000,
+    });
+
+  const expectValidCheckout = (clone) => {
+    const original = readFileSync(path.join(repoRoot, toNative(SOURCE_PATH)));
+    const checkedOut = readFileSync(path.join(clone, toNative(SOURCE_PATH)));
+    expect(crlfCount(checkedOut)).toBe(0);
+    expect(checkedOut.equals(original)).toBe(true);
+    expect(createHash("sha256").update(checkedOut).digest("hex")).toBe(RECORDED_SHA);
+
+    const result = runCli(clone);
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    const receipt = JSON.parse(result.stdout);
+    expect(receipt.status).toBe("valid");
+    expect(receipt.fixtures).toContainEqual({ id: FIXTURE_ID, sourcePath: SOURCE_PATH, sourceSha256: RECORDED_SHA });
+    expect(receipt.run.gitHead).toBe(git(clone, ["rev-parse", "HEAD"]));
+  };
+
+  it("keeps exact source bytes in a fresh default checkout", () => {
+    const clone = cloneFrom(seedRepository({ withAttributes: true }));
+    expectValidCheckout(clone);
+  }, TIMEOUT);
+
+  it("keeps exact source bytes with core.autocrlf=true, and only for that path", () => {
+    const clone = cloneFrom(seedRepository({ withAttributes: true }), ["core.autocrlf=true"]);
+    expect(git(clone, ["config", "core.autocrlf"])).toBe("true");
+    expect(git(clone, ["check-attr", "eol", "--", SOURCE_PATH])).toBe(`${SOURCE_PATH}: eol: lf`);
+    expectValidCheckout(clone);
+    // The rule is narrow: an unlisted text file in the same checkout still
+    // gets CRLF from autocrlf.
+    expect(git(clone, ["check-attr", "eol", "--", TEST_PATH])).toBe(`${TEST_PATH}: eol: unspecified`);
+    expect(crlfCount(readFileSync(path.join(clone, toNative(TEST_PATH))))).toBeGreaterThan(0);
+  }, TIMEOUT);
+
+  it("fails the core.autocrlf=true checkout when the attributes file is absent", () => {
+    const clone = cloneFrom(seedRepository({ withAttributes: false }), ["core.autocrlf=true"]);
+    expect(crlfCount(readFileSync(path.join(clone, toNative(SOURCE_PATH))))).toBeGreaterThan(0);
+    const result = runCli(clone);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(`${SOURCE_PATH} changed (recorded ${RECORDED_SHA}`);
+  }, TIMEOUT);
+
+  it("still reports a hash mismatch when the checked-out source bytes change", () => {
+    const clone = cloneFrom(seedRepository({ withAttributes: true }), ["core.autocrlf=true"]);
+    const source = path.join(clone, toNative(SOURCE_PATH));
+    writeFileSync(source, Buffer.concat([readFileSync(source), Buffer.from("// changed\n")]));
+    const result = runCli(clone);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(/Qualification fixture catalog is invalid/);
+    expect(result.stderr).toContain(`${SOURCE_PATH} changed (recorded ${RECORDED_SHA}`);
+  }, TIMEOUT);
+});
