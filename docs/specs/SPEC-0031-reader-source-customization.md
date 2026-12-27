@@ -347,9 +347,12 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 - **Schema and data:** a new node name and a bumped `PACKAGING_FORMAT_VERSION`. No
   migration, since no book holds reader customization today.
 - **Docs:**
-  - `docs/ARCHITECTURE.md`: the book tree and the `.cache/reader-runtime` cache.
-  - `AGENTS.md`: `<BOOKS_DIR>/.reader-source`, the externals and the runtime source shipping.
-  - `docs/SECURITY_MODEL.md` (planned): author code runs unsandboxed.
+  - In #1288 (phase 7): `docs/ARCHITECTURE.md` (the book tree and the
+    `.cache/reader-runtime` cache), `AGENTS.md` (`<BOOKS_DIR>/.reader-source`) and
+    the `docs/INVARIANTS.md` row.
+  - With phase 9: `AGENTS.md` (the externals and the runtime source shipping).
+  - `docs/SECURITY_MODEL.md` is still planned: it gets the note that author code
+    runs unsandboxed when it exists.
 - **Collisions:**
   - SPEC-0004 (style guide and Styles panel), for the reader-vs-page theming
     boundary.
@@ -459,7 +462,7 @@ the budget.
 | 2 | spec PR | This spec, reviewed and approved | — |
 | 3 | `feature/reader-source-customization` | **In PR #1288:** compiler + plugin + shared build module + `reader-source` entity + global layer storage + API routes + packaging. Shipping the runtime with the installers is phase 9 | AC-6…AC-15, AC-17…AC-20 |
 | 5 | same | **In PR #1288:** Reader step: visual designer, Options drawer, live preview, error boundary; the Reader entry hidden where the reader source is not available | AC-26, AC-28, AC-32…AC-34, AC-41 |
-| 7 | same | Docs: ARCHITECTURE, INVARIANTS, AGENTS, SECURITY_MODEL | — |
+| 7 | same | **In PR #1288:** docs: the `reader-source` row in `docs/INVARIANTS.md`, `<BOOKS_DIR>/.reader-source` in `AGENTS.md`, the book tree and `.cache/reader-runtime` in `docs/ARCHITECTURE.md`. `docs/SECURITY_MODEL.md` is still planned and gets its note when it exists. The externals and the runtime source shipping in `AGENTS.md` land with phase 9 | — |
 | 8 | own PR, after #1288 | Global mode in the visual designer: one global write route and the Studio entry | AC-39 |
 | 9 | own PR, after the phase 1 finding | Distribution: ship the runtime source per the chosen option (`install-server-runtime.mjs`, `bundle-server.mjs`, `Dockerfile`); the designer works in the desktop app and in Docker, and the Reader entry is shown there | AC-40 |
 
