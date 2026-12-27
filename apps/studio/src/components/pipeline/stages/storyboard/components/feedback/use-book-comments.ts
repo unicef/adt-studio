@@ -4,6 +4,7 @@ import { useBookPublication } from "@/hooks/use-book-publication"
 import { usePages } from "@/hooks/use-pages"
 import { usePublicationComments } from "@/hooks/use-publication-feedback"
 import { currentSectionLocations } from "./current-section-locations"
+import { storyboardSections } from "../../lib/render-owners"
 
 export interface CommentedSection {
   sectionId: string
@@ -36,7 +37,7 @@ export function useBookComments(bookLabel: string) {
     const bySection = new Map<string, CommentedSection>()
     const ordered: CommentedSection[] = []
     for (const page of pages.data ?? []) {
-      for (const section of page.sections) {
+      for (const section of storyboardSections(page)) {
         const sectionId = section.sectionId
         if (!locations.has(sectionId)) continue
         const here = waiting.filter((thread) => thread.pageSectionId === sectionId)

@@ -42,6 +42,7 @@ import { rebaseSectioningDraft } from "./rebase-sectioning-draft"
 import { moveBetweenSections } from "./move-between-sections"
 import { RevertSectioningEdits } from "./RevertSectioningEdits"
 import { HistoryRecoveryLink } from "../../components/HistoryRecoveryLink"
+import { FixedLayoutBoundaryNote } from "./FixedLayoutBoundaryNote"
 
 /** Book-local page IDs and versions do not identify an editing session. */
 export function SectioningPageDetail(props: ComponentProps<typeof SectioningPageSession>) {
@@ -540,6 +541,7 @@ function SectioningPageSession({
             )}
           </div>
         )}
+        {page.renderTree != null && <FixedLayoutBoundaryNote />}
         {page.extractionWarning && (
           <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
             <Eye className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />

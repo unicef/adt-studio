@@ -59,6 +59,7 @@ import { classifyExtractionWarning, flattenVisibleSectioningText } from "../serv
 import { openBookDb } from "@adt/storage"
 import { createBookStorage } from "@adt/storage"
 import { readCurrentNodeRow, readCurrentNodeRows } from "@adt/storage"
+import { projectPageRenderOwners, projectPageRenderTree } from "./page-render-owners.js"
 import type { Storage } from "@adt/storage"
 import {
   detectSpreads,
@@ -183,10 +184,16 @@ interface PageSummary {
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
   extractionWarning: ExtractionWarning | null
+  /** Positioned render owners (fixed layout); null when the page renders from
+   *  `sections`. Additive: `sections` stays the semantic Sectioning tree. */
+  renderOwners: import("@adt/types").PageRenderOwners | null
 }
 
 interface PageDetail {
   sectioningSynchronization: import("@adt/types").SectioningSynchronization | null
+  /** Positioned tree the page is rendered from (fixed layout), read-only;
+   *  null when it renders from `sectioningTree`. */
+  renderTree: import("@adt/types").PageRenderTree | null
   pageId: string
   pageNumber: number
   text: string
@@ -1177,6 +1184,10 @@ export function createPageRoutes(
         }
       }
 
+      // One bounded read of the selected positioned rows; history is not read.
+      const renderOwnersByPage = new Map(readCurrentNodeRows(db, "fixed-layout-sectioning")
+        .map(row => [row.item_id, projectPageRenderOwners(row)] as const))
+
       const coverage = currentStoryboardCoverageByPage(storage, path.dirname(dbPath), pages.map(page => page.page_id))
       for (const page of pages) {
         if (coverage.get(page.page_id)!.rendered === 0) rendered.delete(page.page_id)
@@ -1199,6 +1210,7 @@ export function createPageRoutes(
         // recovered text from the page image → the PDF isn't exposing this
         // page's text directly (scanned/image-only page).
         extractionWarning: classifyExtractionWarning(p.text, structuredText.get(p.page_id)),
+        renderOwners: renderOwnersByPage.get(p.page_id) ?? null,
       }))
 
       return c.json(result)
@@ -1356,6 +1368,7 @@ export function createPageRoutes(
       finally { catalogStorage.close() }
       const result: PageDetail = {
         sectioningSynchronization,
+        renderTree: projectPageRenderTree(readCurrentNodeRow(db, "fixed-layout-sectioning", pageId)),
         captionSourceSignature,
         pageId: page.page_id,
         pageNumber: page.page_number,

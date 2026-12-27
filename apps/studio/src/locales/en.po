@@ -5158,6 +5158,9 @@ msgstr "Edit the Liquid/HTML template below. Changes are saved when you click Sa
 msgid "Edit this image"
 msgstr "Edit this image"
 
+msgid "Edit this page’s sections in Sectioning"
+msgstr "Edit this page’s sections in Sectioning"
+
 msgid "Edit this section"
 msgstr "Edit this section"
 
@@ -5891,11 +5894,17 @@ msgstr "Fix in Quizzes"
 msgid "Fix in Storyboard"
 msgstr "Fix in Storyboard"
 
+msgid "fixed layout"
+msgstr "fixed layout"
+
 msgid "Fixed layout"
 msgstr "Fixed layout"
 
 msgid "Fixed Layout"
 msgstr "Fixed Layout"
+
+msgid "Fixed layout page"
+msgstr "Fixed layout page"
 
 msgid "Fixed once the book is set up: the pages are cut into screens when the book is made."
 msgstr "Fixed once the book is set up: the pages are cut into screens when the book is made."
@@ -9592,6 +9601,9 @@ msgstr "Open in any EPUB 3 reader, e-reader, or accessibility tool."
 msgid "Open it"
 msgstr "Open it"
 
+msgid "Open it in Sectioning"
+msgstr "Open it in Sectioning"
+
 msgid "Open Liquid guide"
 msgstr "Open Liquid guide"
 
@@ -13003,6 +13015,9 @@ msgstr "Show reviewer comments, and only the pages that have them"
 msgid "Show reviewer validation"
 msgstr "Show reviewer validation"
 
+msgid "Show the fixed page"
+msgstr "Show the fixed page"
+
 msgid "Show unchanged"
 msgstr "Show unchanged"
 
@@ -14963,6 +14978,9 @@ msgstr "This feature is not compatible with Fixed Layout. If you proceed, you ma
 msgid "This file couldn't be read as a ZIP archive"
 msgstr "This file couldn't be read as a ZIP archive"
 
+msgid "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
+msgstr "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
+
 msgid "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 msgstr "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 
@@ -15092,11 +15110,20 @@ msgstr "This page is empty and will be re-rendered automatically."
 msgid "This page is empty. Run Storyboard to render it again. Previous versions stay in history."
 msgstr "This page is empty. Run Storyboard to render it again. Previous versions stay in history."
 
+msgid "This page is published with a fixed layout drawn from the PDF. Changes saved here are kept with these sections, but they don’t change the fixed page in Storyboard, Preview or export, and re-running Storyboard won’t apply them."
+msgstr "This page is published with a fixed layout drawn from the PDF. Changes saved here are kept with these sections, but they don’t change the fixed page in Storyboard, Preview or export, and re-running Storyboard won’t apply them."
+
 msgid "This page is unavailable in the imported archive."
 msgstr "This page is unavailable in the imported archive."
 
 msgid "This page may have manual edits. Only this section will be replaced. The current version stays in history."
 msgstr "This page may have manual edits. Only this section will be replaced. The current version stays in history."
+
+msgid "This page uses a fixed layout drawn from the PDF. Merging, splitting, duplicating, deleting or excluding it isn’t available in Storyboard. Edit its sections in Sectioning."
+msgstr "This page uses a fixed layout drawn from the PDF. Merging, splitting, duplicating, deleting or excluding it isn’t available in Storyboard. Edit its sections in Sectioning."
+
+msgid "This page uses a fixed layout drawn from the PDF. Storyboard shows the whole page as it is published, so its sections, text roles and exclusions aren’t edited here."
+msgstr "This page uses a fixed layout drawn from the PDF. Storyboard shows the whole page as it is published, so its sections, text roles and exclusions aren’t edited here."
 
 #~ msgid "This page uses fixed layout. To replace it, re-run Storyboard and choose to regenerate this page. Previous versions stay in history."
 #~ msgstr "This page uses fixed layout. To replace it, re-run Storyboard and choose to regenerate this page. Previous versions stay in history."
@@ -15112,6 +15139,9 @@ msgstr "This page will not be rendered in this run"
 
 msgid "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
+
+msgid "This page’s fixed layout could not be read, so Storyboard has nothing to show for it. Its saved content and history are preserved."
+msgstr "This page’s fixed layout could not be read, so Storyboard has nothing to show for it. Its saved content and history are preserved."
 
 msgid "This page's saved Sectioning is unreadable. Restore a valid historical version before replacing it. History and media are retained."
 msgstr "This page's saved Sectioning is unreadable. Restore a valid historical version before replacing it. History and media are retained."
@@ -15205,6 +15235,10 @@ msgstr "This saved Storyboard version cannot be safely restored with this page�
 
 msgid "This screen couldn’t load"
 msgstr "This screen couldn’t load"
+
+#. placeholder {0}: String(sectioningOnly.pageNumber)
+msgid "This section belongs to Sectioning. Page {0} uses a fixed layout drawn from the PDF, so Storyboard shows the whole page instead of this section."
+msgstr "This section belongs to Sectioning. Page {0} uses a fixed layout drawn from the PDF, so Storyboard shows the whole page instead of this section."
 
 msgid "This section doesn't exist in this version."
 msgstr "This section doesn't exist in this version."

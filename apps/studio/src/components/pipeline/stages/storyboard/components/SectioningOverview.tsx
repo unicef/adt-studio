@@ -27,6 +27,7 @@ import { Plural, Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react/macro"
 import { toast } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
+import { FixedLayoutSectioningNote } from "./FixedLayoutSectioningNote"
 
 type DetailPanel = "preview" | "metadata" | "content" | "images" | "prunedImages"
 const ALL_PANELS: DetailPanel[] = ["preview", "metadata", "content", "images", "prunedImages"]
@@ -35,9 +36,12 @@ interface SectioningOverviewProps {
   bookLabel: string
   pages: PageSummaryItem[]
   onNavigateToSection?: (pageId: string, sectionIndex: number) => void
+  /** Storyboard lists a fixed-layout page's positioned render owners, read-only
+   *  for structure; Sectioning always lists the semantic sections (#1206). */
+  surface?: "sectioning" | "storyboard"
 }
 
-export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: SectioningOverviewProps) {
+export function SectioningOverview({ bookLabel, pages, onNavigateToSection, surface = "sectioning" }: SectioningOverviewProps) {
   const { t } = useLingui()
   const prepareMerge = useStoryboardMergeConsent(bookLabel)
   const queryClient = useQueryClient()
@@ -90,7 +94,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
     | undefined
 
   // Fetch full page details for all pages that have sections
-  const pagesWithSections = pages.filter((p) => p.sectionCount > 0)
+  const pagesWithSections = pages.filter((p) => p.sectionCount > 0 || (surface === "storyboard" && p.renderOwners != null))
   const pageQueries = useQueries({
     queries: pagesWithSections.map((p) => ({
       queryKey: ["books", bookLabel, "pages", p.pageId],
@@ -319,6 +323,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
                   <PageSectionRows
                     key={page.pageId}
                     page={page}
+                    surface={surface}
                     bookLabel={bookLabel}
                     hasPrevPage={hasPrevPage}
                     hasNextPage={hasNextPage}
@@ -414,6 +419,7 @@ function ConfirmDialog({
 
 function PageSectionRows({
   page,
+  surface,
   bookLabel,
   hasPrevPage,
   hasNextPage,
@@ -432,6 +438,7 @@ function PageSectionRows({
   containerStructures,
 }: {
   page: PageDetail
+  surface: "sectioning" | "storyboard"
   bookLabel: string
   hasPrevPage: boolean
   hasNextPage: boolean
@@ -453,22 +460,29 @@ function PageSectionRows({
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [reasoningOpen, setReasoningOpen] = useState(false)
 
+  // Storyboard shows a fixed-layout page as its positioned render owners. They
+  // are never mapped onto semantic rows by index or ID.
+  const renderTree = surface === "storyboard" ? page.renderTree ?? null : null
+  const positioned = renderTree?.status === "positioned"
+  const sections: PageSectioningSection[] | null = renderTree
+    ? renderTree.status === "positioned" ? renderTree.sections : []
+    : page.sectioningTree?.sections ?? null
   const lastTick = useRef(expandSignal.tick)
   useEffect(() => {
     if (expandSignal.tick === lastTick.current) return
     lastTick.current = expandSignal.tick
-    if (!page.sectioningTree) return
+    if (!sections) return
     if (expandSignal.action === "expand") {
-      setExpanded(new Set(page.sectioningTree.sections.map((_, i) => i)))
+      setExpanded(new Set(sections.map((_, i) => i)))
     } else {
       setExpanded(new Set())
     }
-  }, [expandSignal, page.sectioningTree])
+  }, [expandSignal, sections])
 
-  if (!page.sectioningTree) return null
+  if (!sections) return null
 
-  const sections = page.sectioningTree.sections
-  const reasoning = page.sectioningTree.reasoning
+  // Sectioning's reasoning explains the semantic tree, not the positioned page.
+  const reasoning = renderTree ? undefined : page.sectioningTree?.reasoning
 
   const toggleSection = (idx: number) => {
     setExpanded((prev) => {
@@ -509,6 +523,11 @@ function PageSectionRows({
                 <Trans>vision</Trans>
               </span>
             )}
+            {positioned && (
+              <span className="text-[10px] bg-sky-100 dark:bg-sky-900/30 text-sky-800 dark:text-sky-300 px-1 rounded">
+                <Trans>fixed layout</Trans>
+              </span>
+            )}
             {reasoning && reasoning !== "No content to section" && (
               <>
                 {reasoningOpen ? (
@@ -532,6 +551,11 @@ function PageSectionRows({
               </div>
             </div>
           )}
+          {renderTree?.status === "unreadable" && (
+            <p role="status" className="px-3 pb-2 text-xs text-amber-800">
+              <Trans>This page’s fixed layout could not be read, so Storyboard has nothing to show for it. Its saved content and history are preserved.</Trans>
+            </p>
+          )}
         </td>
       </tr>
 
@@ -541,7 +565,7 @@ function PageSectionRows({
 
         // Get rendering reasoning if available
         const renderSection = page.rendering?.sections.find(
-          (r) => r.sectionIndex === idx
+          (r) => positioned ? r.sectionId === section.sectionId : r.sectionIndex === idx
         )
 
         return (
@@ -551,6 +575,7 @@ function PageSectionRows({
             section={section}
             sectionIndex={idx}
             sectionCount={sections.length}
+            positioned={positioned}
             hasPrevPage={hasPrevPage}
             hasNextPage={hasNextPage}
             isExpanded={isExpanded}
@@ -586,6 +611,7 @@ function SectionRow({
   section,
   sectionIndex,
   sectionCount,
+  positioned,
   hasPrevPage,
   hasNextPage,
   isExpanded,
@@ -610,6 +636,8 @@ function SectionRow({
   section: PageSectioningSection
   sectionIndex: number
   sectionCount: number
+  /** A positioned render owner: structural actions are not supported here. */
+  positioned: boolean
   hasPrevPage: boolean
   hasNextPage: boolean
   isExpanded: boolean
@@ -734,7 +762,10 @@ function SectionRow({
             }}
             onTogglePrune={onTogglePrune}
             onConfirmMerge={(_label, action) => action()}
-            disabled={isMutating}
+            disabled={isMutating || positioned}
+            disabledReason={positioned
+              ? t`This page uses a fixed layout drawn from the PDF. Merging, splitting, duplicating, deleting or excluding it isn’t available in Storyboard. Edit its sections in Sectioning.`
+              : undefined}
           />
         </td>
       </tr>
@@ -746,6 +777,7 @@ function SectionRow({
             <SectionDetail
               section={section}
               sectionIndex={sectionIndex}
+              positioned={positioned}
               imageLeaves={imageLeaves}
               renderReasoning={renderReasoning}
               bookLabel={bookLabel}
@@ -773,6 +805,7 @@ function SectionRow({
 function SectionDetail({
   section,
   sectionIndex,
+  positioned,
   imageLeaves,
   renderReasoning,
   bookLabel,
@@ -788,6 +821,7 @@ function SectionDetail({
 }: {
   section: PageSectioningSection
   sectionIndex: number
+  positioned: boolean
   imageLeaves: ContentNodeData[]
   renderReasoning?: string
   bookLabel: string
@@ -819,11 +853,12 @@ function SectionDetail({
   const [aiImageTarget, setAiImageTarget] = useState<string | null>(null)
 
   const handleImageClick = useCallback((e: React.MouseEvent, img: { imageId: string; isPruned: boolean }) => {
-    if (storyboardRunning) return
+    // Image actions write the semantic tree by index; never for a positioned owner.
+    if (storyboardRunning || positioned) return
     e.stopPropagation()
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     setSelectedImage({ imageId: img.imageId, isPruned: img.isPruned, rect })
-  }, [storyboardRunning])
+  }, [storyboardRunning, positioned])
 
   const handleCrop = useCallback((dataId: string) => {
     setSelectedImage(null)
@@ -1009,8 +1044,13 @@ function SectionDetail({
             </>
           )}
 
+          {/* A positioned owner's content is edited in Sectioning, not here. */}
+          {visiblePanels.has("content") && positioned && (
+            <FixedLayoutSectioningNote bookLabel={bookLabel} pageId={pageId} />
+          )}
+
           {/* Content tree */}
-          {visiblePanels.has("content") && section.nodes.length > 0 && (
+          {visiblePanels.has("content") && !positioned && section.nodes.length > 0 && (
             <div>
               <h4 className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">
                 <Trans>Content</Trans>

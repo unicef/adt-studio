@@ -5159,6 +5159,9 @@ msgstr "Відредагуйте шаблон Liquid/HTML нижче. Зміни
 msgid "Edit this image"
 msgstr "Редагувати це зображення"
 
+msgid "Edit this page’s sections in Sectioning"
+msgstr "Редагувати секції цієї сторінки в «Поділі на секції»"
+
 msgid "Edit this section"
 msgstr "Редагувати цю секцію"
 
@@ -5892,11 +5895,17 @@ msgstr "Виправити в тестах"
 msgid "Fix in Storyboard"
 msgstr "Виправити в розкадруванні"
 
+msgid "fixed layout"
+msgstr "фіксована верстка"
+
 msgid "Fixed layout"
 msgstr "Фіксований макет"
 
 msgid "Fixed Layout"
 msgstr "Фіксований макет"
+
+msgid "Fixed layout page"
+msgstr "Сторінка з фіксованою версткою"
 
 msgid "Fixed once the book is set up: the pages are cut into screens when the book is made."
 msgstr "Після налаштування книги змінити не можна: сторінки розподіляються на екрани під час створення книги."
@@ -9593,6 +9602,9 @@ msgstr "Відкривайте в будь-якій програмі для чи
 msgid "Open it"
 msgstr "Відкрити"
 
+msgid "Open it in Sectioning"
+msgstr "Відкрити в «Поділі на секції»"
+
 msgid "Open Liquid guide"
 msgstr "Відкрити посібник із Liquid"
 
@@ -13004,6 +13016,9 @@ msgstr "Показати коментарі рецензентів і лише �
 msgid "Show reviewer validation"
 msgstr "Показати перевірку рецензентом"
 
+msgid "Show the fixed page"
+msgstr "Показати фіксовану сторінку"
+
 msgid "Show unchanged"
 msgstr "Показати незмінене"
 
@@ -14964,6 +14979,9 @@ msgstr "Ця функція несумісна з фіксованим маке�
 msgid "This file couldn't be read as a ZIP archive"
 msgstr "Цей файл не вдалося прочитати як ZIP-архів"
 
+msgid "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
+msgstr "Цю сторінку з фіксованою версткою виключено з порядку читання. Повернути її в «Розкадруванні» неможливо."
+
 msgid "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 msgstr "Ліцензія цього шрифту не є відкритою й обмежує вбудовування — поширення його в пакеті книги може бути незаконним."
 
@@ -15093,11 +15111,20 @@ msgstr "Ця сторінка порожня, і її буде автомати�
 msgid "This page is empty. Run Storyboard to render it again. Previous versions stay in history."
 msgstr "Ця сторінка порожня. Запустіть Storyboard, щоб зверстати її знову. Попередні версії залишаться в історії."
 
+msgid "This page is published with a fixed layout drawn from the PDF. Changes saved here are kept with these sections, but they don’t change the fixed page in Storyboard, Preview or export, and re-running Storyboard won’t apply them."
+msgstr "Ця сторінка публікується з фіксованою версткою, взятою з PDF. Зміни, збережені тут, залишаються в цих секціях, але не змінюють фіксовану сторінку в «Розкадруванні», перегляді чи експорті, а повторний запуск «Розкадрування» їх не застосує."
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Цієї сторінки немає в імпортованому архіві."
 
 msgid "This page may have manual edits. Only this section will be replaced. The current version stays in history."
 msgstr "Ця сторінка може містити ручні зміни. Буде замінено лише цей розділ. Поточна версія залишиться в історії."
+
+msgid "This page uses a fixed layout drawn from the PDF. Merging, splitting, duplicating, deleting or excluding it isn’t available in Storyboard. Edit its sections in Sectioning."
+msgstr "Ця сторінка має фіксовану верстку, взяту з PDF. Об’єднувати, розділяти, дублювати, видаляти чи виключати її в «Розкадруванні» неможливо. Редагуйте її секції в «Поділі на секції»."
+
+msgid "This page uses a fixed layout drawn from the PDF. Storyboard shows the whole page as it is published, so its sections, text roles and exclusions aren’t edited here."
+msgstr "Ця сторінка має фіксовану верстку, взяту з PDF. «Розкадрування» показує всю сторінку так, як її опубліковано, тож її секції, ролі тексту та виключення тут не редагуються."
 
 #~ msgid "This page uses fixed layout. To replace it, re-run Storyboard and choose to regenerate this page. Previous versions stay in history."
 #~ msgstr "Ця сторінка використовує фіксований макет. Щоб замінити її, запустіть Storyboard знову та виберіть повторне генерування цієї сторінки. Попередні версії залишаться в історії."
@@ -15113,6 +15140,9 @@ msgstr "Цю сторінку не буде зверстано під час ц�
 
 msgid "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Вбудований текстовий шар цієї сторінки порожній, але на етапі «Поділ на секції» текст відновлено із зображення сторінки — тож це, схоже, сканована сторінка або сторінка, що складається лише із зображення. Конвеєр може працювати й з відновленим текстом, але щоб отримати кращі короткі виклади, метадані та переклади, спробуйте знайти текстову версію цього PDF (зі справжнім текстовим шаром), а не скановану копію."
+
+msgid "This page’s fixed layout could not be read, so Storyboard has nothing to show for it. Its saved content and history are preserved."
+msgstr "Не вдалося прочитати фіксовану верстку цієї сторінки, тож «Розкадрування» не має що показати. Її збережений вміст та історію збережено."
 
 msgid "This page's saved Sectioning is unreadable. Restore a valid historical version before replacing it. History and media are retained."
 msgstr "Збережений поділ на секції цієї сторінки не вдається прочитати. Відновіть дійсну версію з історії, перш ніж замінювати його. Історію та медіафайли збережено."
@@ -15206,6 +15236,10 @@ msgstr "Цю збережену версію Розкадрування не м�
 
 msgid "This screen couldn’t load"
 msgstr "Не вдалося завантажити цей екран"
+
+#. placeholder {0}: String(sectioningOnly.pageNumber)
+msgid "This section belongs to Sectioning. Page {0} uses a fixed layout drawn from the PDF, so Storyboard shows the whole page instead of this section."
+msgstr "Ця секція належить до «Поділу на секції». Сторінка {0} має фіксовану верстку, взяту з PDF, тож «Розкадрування» показує всю сторінку замість цієї секції."
 
 msgid "This section doesn't exist in this version."
 msgstr "У цій версії цієї секції немає."

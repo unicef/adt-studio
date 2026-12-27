@@ -607,6 +607,9 @@ export interface PageSummaryItem {
    *  The page list shows its marker only for `manual`; absent or any other
    *  value shows nothing. */
   storyboardClassification?: StoryboardClassification
+  /** Positioned render owners of a fixed-layout page; null/absent when the page
+   *  renders from `sections`. `sections` always stays the semantic tree. */
+  renderOwners?: import("@adt/types").PageRenderOwners | null
 }
 
 export interface SectionRendering {
@@ -660,6 +663,9 @@ export type AiEditResult =
 
 export interface PageDetail {
   sectioningSynchronization?: import("@adt/types").SectioningSynchronization | null
+  /** Positioned tree a fixed-layout page is rendered from (read-only); null or
+   *  absent when it renders from `sectioningTree`. */
+  renderTree?: import("@adt/types").PageRenderTree | null
   captionSourceSignature: string
   pageId: string
   pageNumber: number
