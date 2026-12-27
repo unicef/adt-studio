@@ -15,21 +15,31 @@ const creation = { createBook: vi.fn(), willExtract: vi.fn(() => false), startEx
 
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))
 vi.mock("../../../core/wizardForm", () => ({ useWizardForm: () => form, defaultWizardValues: {} }))
-vi.mock("../../../core/useBookCreation", () => ({
+// The real error classifier.
+vi.mock("../../../core/useBookCreation", async () => ({
   useBookCreation: () => creation,
-  classifyCreateError: (error: unknown) => ({ kind: "unknown", detail: String(error) }),
+  classifyCreateError: (await import("../../../core/createErrors")).classifyCreateError,
 }))
 
 const { useCreateRun } = await import("./useCreateRun")
 
 function deferred<T>() {
   let resolve!: (v: T) => void
-  const promise = new Promise<T>((r) => (resolve = r))
-  return { promise, resolve }
+  let reject!: (e: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 beforeEach(() => {
+  form.setFieldValue.mockClear()
+  form.state.values = { label: "Volcanoes" }
   creation.createBook.mockReset()
+  creation.willExtract.mockReset().mockReturnValue(false)
+  creation.startExtract.mockReset()
+  creation.openBook.mockReset()
 })
 afterEach(cleanup)
 
@@ -73,5 +83,82 @@ describe("useCreateRun", () => {
     await act(() => result.current.start(rec.settings, rec.id))
     await waitFor(() => expect(result.current.runs.map((r) => r.status)).toEqual(["done"]))
     expect(result.current.runs[0]!.label).toBe("new-book")
+  })
+
+  it("a failed save unlocks and keeps the attempt without extracting, and a retry creates once with the current name", async () => {
+    creation.willExtract.mockReturnValue(true)
+    creation.startExtract.mockResolvedValue(undefined)
+    creation.createBook.mockRejectedValueOnce(new Error("disk full"))
+    const { result } = renderHook(() => useCreateRun())
+    await act(() => result.current.start(rec.settings, rec.id))
+    expect(result.current.runs).toEqual([
+      { n: 0, name: "Volcanoes", extract: true, split: false, status: "failed", failure: { kind: "failed", detail: "disk full" } },
+    ])
+    expect(result.current.locked).toBe(false)
+    expect(creation.startExtract).not.toHaveBeenCalled()
+
+    // The retry reads the updated name from the form.
+    form.state.values = { label: "  Volcanoes of Iceland " }
+    const retry = deferred<{ label: string }>()
+    creation.createBook.mockReturnValueOnce(retry.promise)
+    let pending!: Promise<void>
+    act(() => {
+      pending = result.current.start(rec.settings, rec.id)
+    })
+    expect(result.current.runs.map((r) => r.status)).toEqual(["failed", "saving"])
+    expect(result.current.runs[1]!.name).toBe("Volcanoes of Iceland")
+    expect(result.current.locked).toBe(true)
+
+    // A second click while the retry is still out doesn't start another create.
+    await act(() => result.current.start(rec.settings, rec.id))
+    expect(creation.createBook).toHaveBeenCalledTimes(2)
+    expect(creation.createBook).toHaveBeenNthCalledWith(1, { label: "Volcanoes" }, rec.id)
+    expect(creation.createBook).toHaveBeenNthCalledWith(2, { label: "  Volcanoes of Iceland " }, rec.id)
+
+    await act(async () => {
+      retry.resolve({ label: "volcanoes-of-iceland" })
+      await pending
+    })
+    expect(result.current.runs.map((r) => r.status)).toEqual(["failed", "done"])
+    expect(result.current.runs[1]).toMatchObject({ label: "volcanoes-of-iceland", extract: true })
+    expect(result.current.runs[1]!.warning).toBeUndefined()
+    expect(result.current.locked).toBe(true)
+    expect(creation.startExtract).toHaveBeenCalledOnce()
+    expect(creation.startExtract).toHaveBeenCalledWith("volcanoes-of-iceland")
+  })
+
+  it("a saved book whose extraction fails keeps its saved label and the warning, delegates open with that label, and isn't created twice", async () => {
+    creation.willExtract.mockReturnValue(true)
+    creation.createBook.mockResolvedValueOnce({ label: "volcanoes" })
+    const extract = deferred<void>()
+    creation.startExtract.mockReturnValueOnce(extract.promise)
+    const { result } = renderHook(() => useCreateRun())
+    let pending!: Promise<void>
+    act(() => {
+      pending = result.current.start(rec.settings, rec.id)
+    })
+    expect(result.current.runs.map((r) => r.status)).toEqual(["saving"])
+    await waitFor(() => expect(result.current.runs.map((r) => r.status)).toEqual(["extracting"]))
+    expect(result.current.runs[0]!.label).toBe("volcanoes")
+    expect(creation.startExtract).toHaveBeenCalledWith("volcanoes")
+    expect(result.current.locked).toBe(true)
+
+    await act(async () => {
+      extract.reject(new Error("No AI provider responded"))
+      await pending
+    })
+    expect(result.current.runs).toEqual([
+      { n: 0, name: "Volcanoes", extract: true, split: false, status: "done", label: "volcanoes", warning: "No AI provider responded" },
+    ])
+    expect(result.current.locked).toBe(true)
+
+    result.current.open(result.current.runs[0]!.label!)
+    expect(creation.openBook).toHaveBeenCalledWith("volcanoes", form.state.values)
+
+    // The book exists: starting again doesn't create a second one.
+    await act(() => result.current.start(rec.settings, rec.id))
+    expect(creation.createBook).toHaveBeenCalledOnce()
+    expect(creation.startExtract).toHaveBeenCalledOnce()
+    expect(result.current.runs).toHaveLength(1)
   })
 })
