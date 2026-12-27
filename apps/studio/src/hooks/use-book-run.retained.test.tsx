@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import React, { type ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, cleanup, renderHook, render, screen, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 vi.mock("@lingui/core", () => ({ i18n: { _: (value: {message?: string}) => value.message ?? "message" } }))
-vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ message: strings.join("") }) }))
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ message: strings.reduce((text, part, i) => text + part + (values[i] ?? ""), "") }) }))
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ credentials: {} }) }))
 vi.mock("@/components/a11y/LiveRegionAnnouncer", () => ({ useAnnouncer: () => ({ announce: vi.fn() }) }))
@@ -120,4 +120,30 @@ it("AC-25: queuing a stage clears the warnings of the steps it resets, and keeps
   expect(status.stepWarningSources).toEqual({ "image-cropping": "mixed" })
   expect(status.stepWarningLegacyParts).toEqual({ "image-cropping": 2 })
   await waitFor(() => expect(mocked.run).toHaveBeenCalledTimes(1))
+})
+
+it.each([true, false])("renders safe global ambiguity guidance for persisted steps and live task errors without machine JSON (valid=%s)", async valid => {
+  const encoded = 'STORYBOARD_INPUT_CHANGED: internal; storyboard-input-detail=' + JSON.stringify({ kind: "global-prompt-ambiguous", promptName: valid ? "nested/render_page" : "/private/secret" })
+  client.setQueryData(["books", "retained", "step-status"], { stages: {}, steps: {}, stepErrors: { "web-rendering": encoded } })
+  client.setQueryData(["tasks", "retained"], { tasks: [{ taskId: "task", status: "running", kind: "re-render" }] })
+  const listeners = new Map<string, (event: { data: string }) => void>()
+  vi.stubGlobal("EventSource", class {
+    addEventListener(name: string, handler: (event: { data: string }) => void) { listeners.set(name, handler) }
+    close() {}
+  })
+  function Guidance() {
+    const run = useBookRunStatus("retained")
+    const tasks = useQuery<{ tasks: Array<{ error?: string }> }>({ queryKey: ["tasks", "retained"], enabled: false })
+    return <><p>{run.stepError("web-rendering")}</p><p>{tasks.data?.tasks[0]?.error}</p></>
+  }
+  render(<Guidance />, { wrapper })
+  const guidance = valid ? /GLOBAL prompt nested\/render_page/ : /Storyboard inputs changed or/
+  expect(screen.getByText(guidance)).toBeTruthy()
+  await waitFor(() => expect(listeners.has("task")).toBe(true))
+  act(() => listeners.get("task")!({ data: JSON.stringify({ type: "task-error", taskId: "task", kind: "re-render", error: encoded }) }))
+  await waitFor(() => expect(screen.getAllByText(guidance)).toHaveLength(2))
+  expect(document.body.textContent).not.toContain("storyboard-input-detail")
+  expect(document.body.textContent).not.toContain("global-prompt-ambiguous")
+  expect(document.body.textContent).not.toContain("internal")
+  expect(document.body.textContent).not.toContain("private")
 })

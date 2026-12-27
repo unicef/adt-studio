@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -140,6 +141,30 @@ describe("content revision", () => {
 
     save("web-rendering")
     expect(readContentRevision(LABEL, tmpDir)).toBeGreaterThan(before!)
+  })
+
+  it("R2: ignores only canonical Storyboard reuse bookkeeping, never other content or source state", () => {
+    const put = (node: string, itemId: string, data: unknown) => {
+      const storage = createBookStorage(LABEL, tmpDir)
+      try { storage.putNodeData(node, itemId, data) } finally { storage.close() }
+    }
+    put("web-rendering", "pg001", { sections: [] })
+    const content = readContentRevision(LABEL, tmpDir)!
+    // Schema-valid bookkeeping records committed by accepted Storyboard work.
+    put("accepted-llm-cache", "a".repeat(64), { version: 1, operationId: randomUUID(), state: "accepted", value: { reasoning: "r", content: "<p>x</p>" } })
+    put("storyboard-generation-evidence", JSON.stringify(["pg001", 1]), { version: 1, pageId: "pg001", renderingVersion: 1, freshSections: [], page: { recipe: "b".repeat(64), output: "c".repeat(64) } })
+    put("source-generation-state", JSON.stringify(["web-rendering", "pg001", 1]), { version: 1, sections: [{ sectionId: "pg001_sec001", layout: "reflowable", signature: "d".repeat(64) }] })
+    expect(readContentRevision(LABEL, tmpDir)).toBe(content)
+    // Other source-generator state and non-canonical receipt-shaped keys remain revisions.
+    let previous = content
+    for (const itemId of ["quiz-generation", JSON.stringify(["web-rendering", "pg001", 0]), JSON.stringify(["web-rendering", "pg001", 1, "x"]), "[\"web-rendering\",\"pg001\",1"]) {
+      put("source-generation-state", itemId, { version: 1, needsUpdate: true, policy: {} })
+      const next = readContentRevision(LABEL, tmpDir)!
+      expect(next, itemId).toBeGreaterThan(previous)
+      previous = next
+    }
+    put("web-rendering", "pg001", { sections: [], source: "manual" })
+    expect(readContentRevision(LABEL, tmpDir)).toBeGreaterThan(previous)
   })
 })
 

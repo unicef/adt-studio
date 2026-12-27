@@ -7,7 +7,9 @@ prompt variants for a new model, and which prompt templates should be reviewed.
 
 Prompt templates are Liquid files on disk. They are not stored in the database.
 
-Global prompts live in:
+Bundled templates and legacy global edits use the following tree. Under SPEC-0011, shipped files remain read-only and new global edits use the separate writable deployment root (`PROMPT_OVERRIDES_DIR` or desktop user data); the model naming convention remains the same.
+
+Bundled/legacy tree:
 
 ```text
 prompts/
@@ -61,8 +63,8 @@ prompts/page_sectioning__openai_gpt_5_5.liquid
 New project-level prompt variants should use model folders instead of the flat
 filename format.
 
-Book-level edits use the same resolved prompt name, but are stored as immutable
-versions:
+Historical book-level variants used the resolved prompt name and immutable
+versions (SPEC-0011 migrates these without deleting history):
 
 ```text
 books/<book-label>/prompts/.versions/page_sectioning__openai_gpt_5_5/<timestamp>-000.liquid
@@ -70,28 +72,14 @@ books/<book-label>/prompts/.versions/page_sectioning__openai_gpt_5_5/<timestamp>
 
 ## Runtime Resolution
 
-Prompt resolution is exact-model based, not family based.
+[SPEC-0011](specs/SPEC-0011-prompt-persistence.md) defines the revised contract below; its reader/migration slices must land before this is claimed as runtime behavior. The historical implementation searched exact-model candidates across book/global/bundled roots before generic candidates, hiding a book-base edit behind shipped variants. The revised contract intentionally reverses that case.
 
-When a pipeline step renders `page_sectioning` with model
-`openai:gpt-5.5`, the prompt engine tries:
+1. A newly saved or materialized active book edit for the logical prompt family wins for **every model**. Its immutable version records the model at Save for history display, not applicability. Save/Restore selects one family edit.
+2. With no active book edit, search the requested exact-model variant in writable global then bundled roots; if absent, search generic global then bundled text. Global variants remain exact-model based. A generic global edit may be shadowed by a shipped variant.
+3. Book **Use default** clears the family edit and inherits applicable global then shipped text. Global **Use default** suppresses that candidate’s global/legacy history and resolves shipped model then shipped generic text, including custom variants without a shipped counterpart. Both retain history. Show a tuned-model hint only when reset actually yields tuned text.
+4. Explicit selected immutable versions supersede compatible legacy files; never select an uncommitted orphan by filename order. Legacy per-model copies migrate with retained history and a reviewed deterministic winner, as specified in SPEC-0011; timestamps cannot establish intent.
 
-1. `books/<book-label>/prompts/.versions/page_sectioning__openai_gpt_5_5/<latest>.liquid`
-2. `books/<book-label>/prompts/openai_gpt_5_5/page_sectioning.liquid`
-3. `books/<book-label>/prompts/page_sectioning__openai_gpt_5_5.liquid`
-4. `prompts/.versions/page_sectioning__openai_gpt_5_5/<latest>.liquid`
-5. `prompts/openai_gpt_5_5/page_sectioning.liquid`
-6. `prompts/page_sectioning__openai_gpt_5_5.liquid`
-7. `books/<book-label>/prompts/.versions/page_sectioning/<latest>.liquid`
-8. `books/<book-label>/prompts/page_sectioning.liquid`
-9. `prompts/.versions/page_sectioning/<latest>.liquid`
-10. `prompts/page_sectioning.liquid`
-
-If no model-specific prompt exists, the base prompt is used.
-
-A global model variant precedes a book's base edit. To override a Sol prompt
-for one book, edit that book's Sol variant; editing its base prompt alone does
-not override the shipped Sol variant. The prompt response exposes `resolvedName`
-and its source, and structured-call logs record the resolved file path.
+Use the effective task model after `STEP_TASK_MODEL_TARGETS` inheritance, not just `default_model`. Shared reviewer prompts use their owning editing model; `html_edit_verify` also uses its effort. Editor, API, agent and CLI must resolve and log the same actual text. Sol → Luna retains the edit; Use default resumes model-aware inheritance. No model-switch popup or book fallback badge is added.
 
 ### Shipped Sol variants
 
@@ -460,7 +448,7 @@ HTML edit reads `page_sectioning.reasoning_effort`, activity feedback
 `image_segmentation.reasoning_effort`. The activity agent has no task value and
 uses `default_reasoning_effort`. The verification pass after an HTML edit
 (`html_edit_verify`), translation evaluation and Add Book's setup recommender do
-not read the field yet. The effective options and
+not read the field yet. SPEC-0011 slice C requires `html_edit_verify` to use the editing model and its effort, with default-install and divergent-model transport tests; the other two actions remain outside that change. The effective options and
 adapter/endpoint identity participate in caching; legacy caches cannot satisfy
 Sol requests. Reasoning continuation travels with the cached book transcript
 using `store: false` and encrypted reasoning items.

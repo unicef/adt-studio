@@ -165,6 +165,8 @@ export interface RenderPageInput {
 
 export interface RenderExecutionOptions {
   signal?: AbortSignal
+  /** Internal operation-owned model dispatch; wire context cannot grant scope. */
+  phaseModel?: (scope: { pageId: string; sectionId: string; role: "initial" | "answer" | "review" }, fallback: LLMModel) => LLMModel
 }
 
 export type ResolveLLMModel = LLMModel | ((modelId: string) => LLMModel)
@@ -356,22 +358,14 @@ export function buildRenderContext(
   }
 }
 
-/**
- * Render all sections for a page. Pure function — no side effects.
- * The caller handles concurrency, storage writes, and progress.
- *
- * Dispatches each section to the appropriate renderer based on config.renderType.
- */
-export async function renderPage(
+/** Build the exact section inputs shared by pre-provider dependency
+ * preparation and rendering. Iteration preserves the renderer's cancellation,
+ * missing-content checks, section indices and source-page image mapping. */
+export function* buildRenderSectionInputs(
   input: RenderPageInput,
   resolveConfig: (sectionType: string) => RenderConfig,
-  llmModel: ResolveLLMModel,
-  templateEngine?: TemplateEngine,
-  visualRefinement?: VisualRefinementDeps,
   options: RenderExecutionOptions = {},
-): Promise<WebRenderingOutput> {
-  const sections: SectionRendering[] = []
-
+) {
   for (let i = 0; i < input.sectioning.sections.length; i++) {
     throwIfAborted(options.signal)
 
@@ -412,6 +406,27 @@ export async function renderPage(
       userPrompt: input.userPrompt,
     }
 
+    yield { section, context, config, sectionInput }
+  }
+}
+
+/**
+ * Render all sections for a page. Pure function — no side effects.
+ * The caller handles concurrency, storage writes, and progress.
+ *
+ * Dispatches each section to the appropriate renderer based on config.renderType.
+ */
+export async function renderPage(
+  input: RenderPageInput,
+  resolveConfig: (sectionType: string) => RenderConfig,
+  llmModel: ResolveLLMModel,
+  templateEngine?: TemplateEngine,
+  visualRefinement?: VisualRefinementDeps,
+  options: RenderExecutionOptions = {},
+): Promise<WebRenderingOutput> {
+  const sections: SectionRendering[] = []
+
+  for (const { section, context, config, sectionInput } of buildRenderSectionInputs(input, resolveConfig, options)) {
     let rendering: SectionRendering
     if (config.renderType === "template") {
       if (!templateEngine) {

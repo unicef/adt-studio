@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { errorHandler } from "../middleware/error-handler.js"
+import { SectioningSafetyError } from "@adt/pipeline"
+import { ResumePagesIdleResponse } from "@adt/types"
 import { openBookDb, createBookStorage, withBookWriter, writeSectioningLifecycle } from "@adt/storage"
 import { createBookEventBus, type BookSSEEvent } from "./book-event-bus.js"
 import { createStageRoutes } from "../routes/stages.js"
@@ -51,15 +54,24 @@ function stepRunStatuses(label: string): Map<string, string> {
 }
 
 /** A runner whose run() blocks until we resolve it, and observes the signal. */
-function controllableRunner() {
+function controllableRunner(admittedPages?: readonly string[]) {
   let resolveRun: (() => void) | undefined
   let rejectRun: ((err: unknown) => void) | undefined
   let capturedSignal: AbortSignal | undefined
   let started = false
+  let starts = 0
+  let admit: (() => void) | undefined
   const runner: StageRunner = {
     run(_label: string, options: StageRunOptions, _progress: StageRunProgress) {
       started = true
+      starts++
       capturedSignal = options.signal
+      // This service-unit runner stands in for the worker's explicit admission
+      // notification; real publisher authority is covered by stage integration.
+      const notify = options.pageSkips?.admit
+      admit = admittedPages && notify ? () => notify(admittedPages, ids => {
+        if (ids.some(id => !admittedPages.includes(id))) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Outside the worker's admitted fixture scope")
+      }) : undefined
       return new Promise<void>((resolve, reject) => {
         resolveRun = resolve
         rejectRun = reject
@@ -72,6 +84,8 @@ function controllableRunner() {
     fail: (err: unknown) => rejectRun?.(err),
     signal: () => capturedSignal,
     hasStarted: () => started,
+    starts: () => starts,
+    admit: () => { if (!admit) throw new Error("Controlled worker has not reached Storyboard admission"); admit() },
   }
 }
 
@@ -540,6 +554,11 @@ describe("saved page skips", () => {
     makeBook(label)
     const storage = createBookStorage(label, tmpDir)
     try {
+      // Real extracted pages without selected Sectioning: the idle plan
+      // validates active page identity and routes them through Sectioning.
+      for (const [index, pageId] of ["pg001", "pg002"].entries()) storage.putExtractedPage({ pageId, pageNumber: index + 1, text: "Text", images: [],
+        positionedText: { drawItems: [], pageWidth: 1, pageHeight: 1, renderWidth: 1, renderHeight: 1 },
+        pageImage: { pageId, imageId: `${pageId}_page`, buffer: Buffer.from(pageId), hash: pageId, width: 1, height: 1, format: "png" } })
       writeSkippedPageIds(storage, ["pg001", "pg002"])
       storage.markStepCompleted("image-captioning")
     } finally {
@@ -547,9 +566,9 @@ describe("saved page skips", () => {
     }
     const bus = createBookEventBus()
     const decisions = createPageErrorDecisions(bus)
-    const runner = controllableRunner()
+    const runner = controllableRunner(["pg001"])
     const service = createStageService(runner.runner, bus, decisions)
-    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "").onError(errorHandler)
     const resume = (pageIds: string[]) => app.request(`/books/${label}/stages/resume-pages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -561,7 +580,8 @@ describe("saved page skips", () => {
     const restored = await resume(["pg001"])
     expect(restored.status).toBe(200)
     const plan = await restored.json()
-    expect(plan).toEqual({ ok: true, restored: ["pg001"], fromStage: "sectioning", toStage: "storyboard" })
+    expect(plan).toMatchObject({ ok: true, restored: ["pg001"], fromStage: "sectioning", toStage: "storyboard" })
+    expect(ResumePagesIdleResponse.parse(plan).storyboardProtection.pages.map(page => page.pageId)).toEqual(["pg001"])
     const afterPlan = await (await app.request(`/books/${label}/step-status`)).json()
     expect(afterPlan.skippedPages).toEqual(["pg001", "pg002"])
     expect(afterPlan.steps["image-captioning"]).toBe("done")
@@ -569,6 +589,9 @@ describe("saved page skips", () => {
     expect((await resume(["pg003"])).status).toBe(409)
 
     service.startStageRun(label, { ...baseOptions(label), fromStage: plan.fromStage, toStage: plan.toStage, restorePageIds: plan.restored })
+    expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(["pg001", "pg002"])
+    await vi.waitFor(() => expect(runner.hasStarted()).toBe(true))
+    runner.admit()
     const during = await (await app.request(`/books/${label}/step-status`)).json()
     expect(during.skippedPages).toEqual(["pg002"])
     expect(during.steps["image-captioning"]).toBe("done")
@@ -588,9 +611,9 @@ describe("saved page skips", () => {
     }
     const bus = createBookEventBus()
     const decisions = createPageErrorDecisions(bus)
-    const runner = controllableRunner()
+    const runner = controllableRunner(["pg001"])
     const service = createStageService(runner.runner, bus, decisions)
-    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "").onError(errorHandler)
 
     service.startStageRun(label, { ...baseOptions(label), fromStage: "quizzes", toStage: "quizzes" })
     expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(["pg001"])
@@ -599,6 +622,10 @@ describe("saved page skips", () => {
     await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull())
 
     service.startStageRun(label, baseOptions(label))
+    expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(["pg001"])
+    await vi.waitFor(() => expect(runner.starts()).toBe(2))
+    runner.admit()
+    await vi.waitFor(async () => expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual([]))
     expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual([])
     runner.finish()
     await tick()

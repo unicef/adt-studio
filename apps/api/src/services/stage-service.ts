@@ -1,3 +1,4 @@
+import type { ReviewApplicationContext } from "@adt/pipeline"
 import { randomUUID } from "node:crypto"
 import { requireExistingBook } from "../utils/book-exists.js"
 import { STAGE_ORDER, type OutputRunScope, type OutputIdentity, type ProgressEvent } from "@adt/types"
@@ -29,6 +30,9 @@ export interface StageRunJob {
   controller: AbortController
   outputScope: OutputRunScope
   restorePageIds?: string[]
+  /** Live work from the admitted publisher, never client-supplied IDs. */
+  storyboardPageIds?: readonly string[]
+  storyboardResumeAdmission?: (pageIds: readonly string[]) => void
 }
 
 export interface QueuedStageRun {
@@ -55,6 +59,9 @@ export interface BookRunStatus {
 }
 
 export interface StageRunOptions {
+  storyboardConsent?: import("@adt/types").StoryboardConsent
+  /** Process-owned review binding; consumed by the preservation caller migration. */
+  readonly reviewApplicationContext?: ReviewApplicationContext
   replaceManual?: boolean
   protectedReplacements?: import("@adt/types").AuthoredReplacement[]
   outputScope?: OutputRunScope
@@ -88,6 +95,8 @@ export interface StageRunOptions {
     error: string
   }) => Promise<PageErrorAction>
   pageSkips?: {
+    admit?(pageIds: readonly string[], validate: (pageIds: readonly string[]) => void): void
+    clearSkipped?(pageId: string): void
     isSkipped(pageId: string): boolean
     onSkip(listener: (pageId: string) => void): () => void
     onResume?(listener: (pageId: string) => void): () => void
@@ -174,9 +183,11 @@ export function createStageService(
       pageSkips: decisions
         ? {
             isSkipped: (pageId) => decisions.isPageSkipped(label, pageId),
+            clearSkipped: (pageId) => decisions.clearSkippedPage(label, pageId),
             onSkip: (listener) => decisions.onPageSkip(label, listener),
             onResume: (listener) => decisions.onPageResume(label, listener),
-            close: () => decisions.closePageSkips(label),
+            admit: (pageIds, validate) => { job.storyboardPageIds = [...pageIds]; job.storyboardResumeAdmission = validate },
+            close: () => { job.storyboardPageIds = []; job.storyboardResumeAdmission = undefined; decisions.closePageSkips(label) },
           }
         : undefined,
     }

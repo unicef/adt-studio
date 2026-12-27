@@ -1,6 +1,8 @@
+import { withPromptMutationWriters } from "../utils/prompt-mutation-writer.js"
 import path from "node:path"
 import fs from "node:fs"
 import { Hono } from "hono"
+import { HTTPException } from "hono/http-exception"
 import { loadConfig } from "@adt/pipeline"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, parseBookLabel, safeParseModelId } from "@adt/types"
 import { resolvePromptModelId } from "@adt/llm"
@@ -79,8 +81,10 @@ export function createPromptRoutes(
       if (!models.includes(modelId)) models.push(modelId)
     }
 
-    writePromptModels(promptsDir, models)
-    return c.json({ models })
+    return withPromptMutationWriters(booksDir, [{ path: path.join(promptsDir, PROMPT_MODELS_FILE) }], () => {
+        writePromptModels(promptsDir, models)
+        return c.json({ models })
+    })
   })
 
   // GET /prompts - list global prompt template names and model variants
@@ -132,13 +136,16 @@ export function createPromptRoutes(
       return c.json({ error: "Prompt version not found" }, 404)
     }
 
-    writeCurrentPromptVersion(versionDir, version)
-    const prompt = readPrompt({ promptsDir, name, modelId })
-    if (!prompt) {
-      return c.json({ error: "Prompt not found" }, 404)
-    }
+    return withPromptMutationWriters(booksDir, [{ path: versionPath }, { path: path.join(versionDir, PROMPT_CURRENT_VERSION_FILE) }], () => {
+      if (!fs.existsSync(versionPath)) return c.json({ error: "Prompt version not found" }, 404)
+      writeCurrentPromptVersion(versionDir, version)
+      const prompt = readPrompt({ promptsDir, name, modelId })
+      if (!prompt) {
+        return c.json({ error: "Prompt not found" }, 404)
+      }
 
-    return c.json(prompt)
+      return c.json(prompt)
+    })
   })
 
   // GET /prompts/:name - read global prompt template content
@@ -182,11 +189,13 @@ export function createPromptRoutes(
 
     const resolvedName = promptNameForResolvedModel(name, modelId)
     const versionDir = path.join(promptsDir, PROMPT_VERSIONS_DIR, resolvedName)
-    fs.mkdirSync(versionDir, { recursive: true })
     const version = createPromptVersionName(versionDir)
-    fs.writeFileSync(path.join(versionDir, version), body.content, "utf-8")
-    writeCurrentPromptVersion(versionDir, version)
-    return c.json({ name, resolvedName, content: body.content, source: "global", modelId, version })
+    return withPromptMutationWriters(booksDir, [{ path: versionDir }, { path: path.join(versionDir, version) }, { path: path.join(versionDir, PROMPT_CURRENT_VERSION_FILE) }], () => {
+      fs.mkdirSync(versionDir, { recursive: true })
+      fs.writeFileSync(path.join(versionDir, version), body.content, "utf-8")
+      writeCurrentPromptVersion(versionDir, version)
+      return c.json({ name, resolvedName, content: body.content, source: "global", modelId, version })
+    })
   })
 
   // DELETE /prompts/:name - reset global prompt to its shipped flat-file default
@@ -206,16 +215,18 @@ export function createPromptRoutes(
 
     const resolvedName = promptNameForResolvedModel(name, modelId)
     const versionDir = path.join(promptsDir, PROMPT_VERSIONS_DIR, resolvedName)
-    if (fs.existsSync(versionDir)) {
-      fs.rmSync(versionDir, { recursive: true, force: true })
-    }
+    return withPromptMutationWriters(booksDir, [{ path: versionDir, entry: true, removeTree: true }], () => {
+      if (fs.existsSync(versionDir)) {
+        fs.rmSync(versionDir, { recursive: true, force: true })
+      }
 
-    const prompt = readPrompt({ promptsDir, name, modelId })
-    if (!prompt) {
-      return c.json({ error: "Prompt not found" }, 404)
-    }
+      const prompt = readPrompt({ promptsDir, name, modelId })
+      if (!prompt) {
+        return c.json({ error: "Prompt not found" }, 404)
+      }
 
-    return c.json(prompt)
+      return c.json(prompt)
+    })
   })
 
   // GET /books/:label/prompts/:name/versions - list versioned book prompt overrides
@@ -392,16 +403,7 @@ export function createPromptRoutes(
       return c.json({ error: "Prompt not found" }, 404)
     }
 
-    // Write an immutable book-level prompt version. Existing flat overrides are
-    // still read for compatibility, but new saves are versioned.
-    const bookPromptsDir = path.join(booksDir, label, "prompts")
-    const resolvedName = promptNameForResolvedModel(name, modelId)
-    const versionDir = path.join(bookPromptsDir, PROMPT_VERSIONS_DIR, resolvedName)
-    fs.mkdirSync(versionDir, { recursive: true })
-    const version = createPromptVersionName(versionDir)
-    fs.writeFileSync(path.join(versionDir, version), body.content, "utf-8")
-    writeCurrentPromptVersion(versionDir, version)
-    return c.json({ name, resolvedName, content: body.content, source: "book", modelId, version })
+    return c.json(writeBookPromptOverride(booksDir, label, name, modelId, body.content))
   })
 
   // --- Render templates (Liquid layout templates used by template-based strategies) ---
@@ -451,8 +453,10 @@ export function createPromptRoutes(
       return c.json({ error: "Template not found" }, 404)
     }
 
-    fs.writeFileSync(filePath, body.content, "utf-8")
-    return c.json({ name, content: body.content })
+    return withPromptMutationWriters(booksDir, [{ path: filePath }], () => {
+        fs.writeFileSync(filePath, body.content, "utf-8")
+        return c.json({ name, content: body.content })
+    })
   })
 
   // GET /books/:label/templates/:name - read book override, fall back to global
@@ -506,11 +510,7 @@ export function createPromptRoutes(
       return c.json({ error: "Template not found" }, 404)
     }
 
-    const bookTemplatesDir = path.join(booksDir, label, "templates")
-    fs.mkdirSync(bookTemplatesDir, { recursive: true })
-    const bookPath = path.join(bookTemplatesDir, `${name}.liquid`)
-    fs.writeFileSync(bookPath, body.content, "utf-8")
-    return c.json({ name, content: body.content, source: "book" })
+    return c.json(writeBookTemplateOverride(booksDir, label, name, body.content))
   })
 
   return app
@@ -998,4 +998,33 @@ function promptModelFolderName(modelId: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
+}
+
+/** Shared by existing book routes and the aggregate Storyboard Settings save.
+ * Validation has no writes; callers retain their existing writer admission. */
+export function validateBookPromptOverride(promptsDir: string, name: string, model: string | null, baseModel: string): { modelId: string | null; resolvedName: string } {
+  if (!VALID_NAME.test(name)) throw new HTTPException(400, { message: "Invalid prompt name" })
+  const modelId = resolvePromptModelId(model ?? undefined, baseModel)
+  if (!isValidPromptModelId(promptsDir, modelId)) throw new HTTPException(400, { message: "Invalid model id" })
+  if (!fs.existsSync(path.join(promptsDir, `${name}.liquid`))) throw new HTTPException(404, { message: "Prompt not found" })
+  return { modelId, resolvedName: promptNameForResolvedModel(name, modelId) }
+}
+export function validateBookTemplateOverride(templatesDir: string, name: string): void {
+  if (!VALID_NAME.test(name)) throw new HTTPException(400, { message: "Invalid template name" })
+  if (!fs.existsSync(path.join(templatesDir, `${name}.liquid`))) throw new HTTPException(404, { message: "Template not found" })
+}
+export function writeBookPromptOverride(booksDir: string, label: string, name: string, modelId: string | null, content: string) {
+  const resolvedName = promptNameForResolvedModel(name, modelId)
+  const versionDir = path.join(booksDir, parseBookLabel(label), "prompts", PROMPT_VERSIONS_DIR, resolvedName)
+  fs.mkdirSync(versionDir, { recursive: true })
+  const version = createPromptVersionName(versionDir)
+  fs.writeFileSync(path.join(versionDir, version), content, "utf-8")
+  writeCurrentPromptVersion(versionDir, version)
+  return { name, resolvedName, content, source: "book", modelId, version }
+}
+export function writeBookTemplateOverride(booksDir: string, label: string, name: string, content: string) {
+  const bookTemplatesDir = path.join(booksDir, parseBookLabel(label), "templates")
+  fs.mkdirSync(bookTemplatesDir, { recursive: true })
+  fs.writeFileSync(path.join(bookTemplatesDir, `${name}.liquid`), content, "utf-8")
+  return { name, content, source: "book" }
 }

@@ -34,6 +34,8 @@ vi.mock("@/api/client", () => ({BASE_URL: "", api: {
 }}))
 const {api} = await import("@/api/client")
 const {ExtractPageDetail} = await import("./ExtractPageDetail")
+const scrollIntoView = vi.fn()
+Element.prototype.scrollIntoView = scrollIntoView
 let client: QueryClient
 const page = {
   pageNumber: 1,
@@ -99,6 +101,19 @@ it("uploads a file and adds it to the page in one request", async () => {
   expect(api.uploadNewImage).toHaveBeenCalledWith("book", "pg001", file, {addToPage: true})
   // The server adds it to the page's image list; no second save to fail.
   expect(api.updateImageClassification).not.toHaveBeenCalled()
+})
+
+it("brings a failed upload's error into view", async () => {
+  vi.mocked(api.uploadNewImage).mockRejectedValue(new Error("This image type is not supported."))
+  Object.assign(URL, {createObjectURL: vi.fn(() => "blob:preview"), revokeObjectURL: vi.fn()})
+  const {container} = setup()
+  openAddDialog()
+  fireEvent.click(screen.getByRole("button", {name: /Upload image/}))
+  fireEvent.change(container.querySelector("input[type=file]")!, {target: {files: [new File(["png"], "figure.png", {type: "image/png"})]}})
+  await act(async () => { fireEvent.click(screen.getByRole("button", {name: "Add Image"})) })
+  const notice = screen.getByRole("alert")
+  expect(notice.textContent).toBe("This image type is not supported.")
+  expect(scrollIntoView.mock.contexts).toContain(notice)
 })
 
 // The server creates the crop and adds it to the page atomically, so a failed

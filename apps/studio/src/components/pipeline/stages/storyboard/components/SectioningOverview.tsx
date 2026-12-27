@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useStoryboardMergeConsent } from "@/hooks/use-storyboard-merge-consent"
+import type { StoryboardConsent } from "@adt/types"
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react"
 import { useQueries, useQuery, useQueryClient, useMutation } from "@tanstack/react-query"
 import { api, BASE_URL, type PageSummaryItem, type PageDetail } from "@/api/client"
 import type { ContentNodeData, PageSectioningOutput, PageSectioningSection } from "@adt/types"
@@ -37,12 +39,22 @@ interface SectioningOverviewProps {
 
 export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: SectioningOverviewProps) {
   const { t } = useLingui()
+  const prepareMerge = useStoryboardMergeConsent(bookLabel)
   const queryClient = useQueryClient()
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const { stageState } = useBookRun()
   const storyboardRunning = stageState("storyboard") === "running" || stageState("storyboard") === "queued"
   const [confirmDialog, setConfirmDialog] = useState<{ message: string; onConfirm: () => void } | null>(null)
+  const confirmationEpoch = useRef(0)
+  const requestConfirmation = useCallback((dialog: { message: string; onConfirm: () => void } | null) => {
+    ++confirmationEpoch.current
+    setConfirmDialog(dialog)
+  }, [])
+  useLayoutEffect(() => {
+    requestConfirmation(null)
+    return () => { ++confirmationEpoch.current }
+  }, [bookLabel, requestConfirmation])
   const [visiblePanels, setVisiblePanels] = useState<Set<DetailPanel>>(() => new Set(ALL_PANELS))
   const [allExpanded, setAllExpanded] = useState(false)
   const [expandSignal, setExpandSignal] = useState<{ action: "expand" | "collapse"; tick: number }>({ action: "collapse", tick: 0 })
@@ -106,16 +118,43 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
   const sectionVersion = (pageId: string) => pageDetails.find((p) => p.pageId === pageId)?.versions.sectioning ?? 0
 
   const mergeMutation = useMutation({
-    mutationFn: ({ pageId, sectionIndex, direction }: { pageId: string; sectionIndex: number; direction: "prev" | "next" }) =>
-      api.mergeSection(bookLabel, pageId, sectionIndex, direction, false, sectionVersion(pageId)),
+    mutationFn: ({ pageId, sectionIndex, direction, consent }: { pageId: string; sectionIndex: number; direction: "prev" | "next"; consent: StoryboardConsent }) =>
+      api.mergeSection(bookLabel, pageId, sectionIndex, direction, false, consent.pages[0].sourceVersion, consent),
     onSuccess: (_data, vars) => invalidatePages(vars.pageId),
   })
 
   const mergeCrossPageMutation = useMutation({
-    mutationFn: ({ pageId, sectionIndex, direction }: { pageId: string; sectionIndex: number; direction: "prev" | "next" }) =>
-      api.mergeSectionCrossPage(bookLabel, pageId, sectionIndex, direction, sectionVersion(pageId)),
+    mutationFn: ({ pageId, sectionIndex, direction, consent, targetBaseVersion }: { pageId: string; sectionIndex: number; direction: "prev" | "next"; consent: StoryboardConsent; targetBaseVersion: number }) =>
+      api.mergeSectionCrossPage(bookLabel, pageId, sectionIndex, direction, consent.pages.find(p => p.pageId === pageId)!.sourceVersion, targetBaseVersion, consent),
     onSuccess: (data) => invalidatePages(data.sourcePageId, data.targetPageId),
   })
+
+  const requestMerge = async (page: PageDetail, sectionIndex: number, direction: "prev" | "next", crossPage: boolean) => {
+    const request = ++confirmationEpoch.current
+    const ownsConfirmation = () => confirmationEpoch.current === request
+    setConfirmDialog(null)
+    try {
+      const prepared = await prepareMerge(page.pageId, sectionIndex, direction, crossPage, page)
+      if (!ownsConfirmation()) return
+      const mergeAction = crossPage ? direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page` : direction === "prev" ? t`merge with previous section` : t`merge with next section`
+      const entries = page.rendering?.sections.filter(s => s.sectionIndex === sectionIndex || s.sectionIndex === sectionIndex + (direction === "next" ? 1 : -1)) ?? []
+      const sourceTypes = page.sectioningTree?.sections.filter((_s, i) => i === sectionIndex || i === sectionIndex + (direction === "next" ? 1 : -1)).map(s => s.sectionType) ?? []
+      const types = [...entries.map(s => s.sectionType), ...sourceTypes]
+      const fixed = prepared.targetLayout === "fixed" || types.includes("fixed-layout-page")
+      const custom = sourceTypes.some(type => type.startsWith("activity_custom"))
+      const recovery = crossPage ? t`Both pages will be emptied. Run Storyboard to render them again. Previous versions stay in history.`
+        : prepared.consent.pages[0].classification === "merge-invalidated" ? t`This page is empty. Run Storyboard to render it again. Previous versions stay in history.`
+        : fixed ? t`Section Re-render is unavailable for this content. Review saved versions in version history.`
+        : custom ? entries.some(s => s.html) ? t`Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history.` : t`Section Re-render is unavailable for this content. Review saved versions in version history.`
+        : t`The sections will be combined but not re-rendered. Once an AI provider is set up, use Re-render on the combined section.`
+      setConfirmDialog({ message: [t`Are you sure you want to ${mergeAction}?`, prepared.disclosure, recovery].join(" "), onConfirm: () => {
+        if (!ownsConfirmation()) return
+        const variables = { pageId: page.pageId, sectionIndex, direction, consent: prepared.consent }
+        const action = crossPage ? mergeCrossPageMutation.mutateAsync({ ...variables, targetBaseVersion: prepared.targetBaseVersion }) : mergeMutation.mutateAsync(variables)
+        void action.catch(error => { if (ownsConfirmation()) toast.error(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) })
+      } })
+    } catch (error) { if (ownsConfirmation() && !(error instanceof DOMException && error.name === "AbortError")) toast.error(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
+  }
 
   const cloneMutation = useMutation({
     mutationFn: ({ pageId, sectionIndex }: { pageId: string; sectionIndex: number }) =>
@@ -151,8 +190,9 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
       // it. Render just that section rather than marking the whole stage stale —
       // this is the normal way content gets brought in, one section at a time.
       const wasPruned = page.sectioningTree.sections[sectionIndex]?.isPruned ?? false
+      const owner = page.sectioningTree.sections[sectionIndex]?.sectionId
       const hasHtml = (page.rendering?.sections ?? []).some(
-        (s) => s.sectionIndex === sectionIndex && !!s.html
+        s => (s.sectionId ? s.sectionId === owner : s.sectionIndex === sectionIndex) && !!s.html
       )
       const needsRerender = wasPruned && !hasHtml
       return api
@@ -169,7 +209,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
           // never reaches the runner, so take the completion mark back here.
           if (!needsRerender || !hasStructuredTextProvider) return result
           try {
-            await api.reRenderPage(bookLabel, pageId, apiKey, sectionIndex)
+            await api.reRenderPage(bookLabel, pageId, apiKey, sectionIndex, undefined, { origin: { kind: "unprune", scope: "section" }, targetSectionId: owner })
           } catch (err) {
             await api
               .saveStoryboard(bookLabel, pageId, { sectioning: updated, renderingInSync: false, baseVersion: result.sectioningVersion ?? 0 })
@@ -180,6 +220,10 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
         })
     },
     onSuccess: (_data, vars) => invalidatePages(vars.pageId),
+    onError: (_error, vars) => {
+      invalidatePages(vars.pageId)
+      toast.error(t`The section update did not finish. Reload the page to review its saved content and version history.`)
+    },
   })
 
   const isMutating = storyboardRunning || mergeMutation.isPending || mergeCrossPageMutation.isPending || cloneMutation.isPending || deleteMutation.isPending || togglePruneMutation.isPending
@@ -280,10 +324,10 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
                     hasNextPage={hasNextPage}
                     onNavigateToSection={onNavigateToSection}
                     onMerge={(sectionIndex, direction) =>
-                      mergeMutation.mutate({ pageId: page.pageId, sectionIndex, direction })
+                      void requestMerge(page, sectionIndex, direction, false)
                     }
                     onMergeCrossPage={(sectionIndex, direction) =>
-                      mergeCrossPageMutation.mutate({ pageId: page.pageId, sectionIndex, direction })
+                      void requestMerge(page, sectionIndex, direction, true)
                     }
                     onClone={(sectionIndex) =>
                       cloneMutation.mutate({ pageId: page.pageId, sectionIndex })
@@ -294,7 +338,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
                     onTogglePrune={(sectionIndex) =>
                       togglePruneMutation.mutate({ pageId: page.pageId, sectionIndex })
                     }
-                    onConfirmAction={setConfirmDialog}
+                    onConfirmAction={requestConfirmation}
                     isMutating={isMutating}
                     visiblePanels={visiblePanels}
                     expandSignal={expandSignal}
@@ -317,7 +361,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
             confirmDialog.onConfirm()
             setConfirmDialog(null)
           }}
-          onCancel={() => setConfirmDialog(null)}
+          onCancel={() => requestConfirmation(null)}
         />
       )}
     </div>
@@ -689,12 +733,7 @@ function SectionRow({
               })
             }}
             onTogglePrune={onTogglePrune}
-            onConfirmMerge={(label, action) => {
-              onConfirmAction({
-                message: t`Are you sure you want to ${label}? This action cannot be undone.`,
-                onConfirm: action,
-              })
-            }}
+            onConfirmMerge={(_label, action) => action()}
             disabled={isMutating}
           />
         </td>

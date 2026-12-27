@@ -156,6 +156,9 @@ export interface Storage {
    * retired one.
    */
   getAllNodeVersions(node: string, itemId: string): NodeDataRow[]
+  /** Exact history bytes on this connection; restore isolates malformed rows
+   * without weakening strict identity-history reads. */
+  getAllNodeVersionsRaw(node: string, itemId: string): Array<{ version: number; data: string | null }>
   /** Extant history plus verified retired evidence, for existing ID allocators. */
   readIdentityHistory?(nodes: readonly string[], itemId?: string): IdentityHistoryRecord[]
   /** Validate the tracking schema before work that must append witnessed output.

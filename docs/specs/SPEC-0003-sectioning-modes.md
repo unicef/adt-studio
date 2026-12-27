@@ -8,7 +8,7 @@ issues: ["#708", "#1214"]
 prs: ["#884", "#1215", "#1216", "#1218", "#1219", "#1220"]
 adr: "docs/DECISIONS.md#025-sectioning-generation-preferences-scoped-reset-and-per-page-publication"
 created: 2026-09-22
-updated: 2026-12-01
+updated: 2026-12-06
 ---
 
 ## Approved product amendment
@@ -218,6 +218,15 @@ failed, skipped, cancelled or stale required input leaves the old layout pair
 active and reports the incomplete switch. No previous active output means first
 generation, which is incremental. Successful fixed → reflowable publication
 deactivates positioned trees transactionally and retains their history.
+
+**Draft Storyboard preservation follow-up (2026-12-06):**
+[SPEC-0002's draft #1204 amendment](SPEC-0002-manual-edit-preservation.md#storyboard-rerun-amendment--draft-2026-12-06)
+defines rendered-page authorship and explicit manual/unknown replacement consent
+on top of these publication boundaries. It is not approved by this spec's existing
+approval. It must preserve RAC-9–11 and keep ordinary Storyboard active until
+successful replacement; the separately confirmed Sectioning pre-generation reset
+above must not become the default for Storyboard. #1205 owns selection/cache
+semantics; #1206 owns the later Sectioning/Storyboard source-alignment work.
 
 ### Coverage, output readers and coordination
 

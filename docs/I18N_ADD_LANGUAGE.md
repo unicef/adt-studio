@@ -111,7 +111,13 @@ You can auto-fill all empty `msgstr` entries using the translate script:
 OPENAI_API_KEY=<key> pnpm --filter @adt/studio translate:missing
 ```
 
-This calls the OpenAI API and patches the `.po` file in place. CI runs this automatically when `OPENAI_API_KEY` is set as a repository secret.
+This calls the OpenAI API and patches the `.po` files in place.
+
+CI runs `extract --clean` before `compile --strict --verbose` to check active messages.
+On pull requests, if compilation fails and Lingui finds empty active translations,
+CI tries the translation script when `OPENAI_API_KEY` is available to the job.
+CI compiles again before committing translations. If the key is unavailable or there
+are no active gaps, check the original compiler output and fix the catalogs locally.
 
 Alternatively, translate manually by editing `apps/studio/src/locales/<locale>.po` directly:
 

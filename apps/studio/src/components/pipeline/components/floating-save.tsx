@@ -64,6 +64,8 @@ export interface FloatingSaveEntry {
    * The leave dialog then words its action as a plain save. Defaults to true.
    */
   rerunOnLeave?: boolean
+  /** Prepared Settings action identity; changes refresh the existing leave surface before Save. */
+  leaveActionKey?: string
   /** The save-and-run button's name when the surface names what its run does
    * (Extract re-runs). Defaults to "Save & Re-run". */
   rerunLabel?: string
@@ -90,6 +92,7 @@ function signature(e: FloatingSaveEntry): string {
     e.onSaveStay ? "1" : "0",
     e.rerunOnLeave === false ? "0" : "1",
     e.rerunLabel ?? "",
+    e.leaveActionKey ?? "",
     e.onReset ? "1" : "0",
     e.saveDisabledReason ?? "",
     e.rerunDisabledReason ?? "",
@@ -271,6 +274,8 @@ export function useFloatingSaveDirtyEntries(): FloatingSaveDirtyEntry[] {
 }
 
 export interface FloatingSaveLeaveAction {
+  actionKey: string
+  disabledReason?: string
   canSave: boolean
   willRerun: boolean
   /** The lone surface's name for its save-and-run, when it has one. */
@@ -300,7 +305,7 @@ export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
       store.active().map((e) => Promise.resolve((e.onSaveStay ?? e.onSave)?.())),
     )
   }
-  return { canSave, willRerun, rerunLabel, resetStages, saveAndStay }
+  return { canSave, willRerun, rerunLabel, resetStages, saveAndStay, actionKey: entries.flatMap(e => e.leaveActionKey ? [e.leaveActionKey] : []).join("|"), disabledReason: entries.find(e => e.saveDisabledReason)?.saveDisabledReason }
 }
 
 /**

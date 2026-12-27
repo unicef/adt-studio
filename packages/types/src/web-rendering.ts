@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { PageSectioningOutput } from "./page-sectioning.js"
-import { AuthoredSaveGuard } from "./content-authorship.js"
+import { AuthoredContent, AuthoredSaveGuard } from "./content-authorship.js"
+import { StoryboardMergeState } from "./storyboard-preservation.js"
 
 /**
  * Max upscale for a fixed-layout page filling its viewport. Shared by the
@@ -32,8 +33,14 @@ export const SectionRendering = z.object({
 })
 export type SectionRendering = z.infer<typeof SectionRendering>
 
-export const WebRenderingOutput = z.object({
+export const WebRenderingOutput = AuthoredContent.extend({
   sections: z.array(SectionRendering),
+  /** Import is a trust boundary even when the archive claims AI authorship. */
+  imported: z.literal(true).optional(),
+  /** Server-owned continuation evidence; never a completed generated baseline. */
+  mergeState: StoryboardMergeState.optional(),
+  /** Exact positioned-tree partner recorded by successful publication. */
+  renderTreeVersion: z.number().int().positive().optional(),
 })
 export type WebRenderingOutput = z.infer<typeof WebRenderingOutput>
 
@@ -47,7 +54,8 @@ export const StoryboardSaveResult = z.object({
 })
 export type StoryboardSaveResult = z.infer<typeof StoryboardSaveResult>
 
-export const RenderingSave = WebRenderingOutput.extend(AuthoredSaveGuard.shape)
+/** Clients edit content, not provenance or structural-operation evidence. */
+export const RenderingSave = WebRenderingOutput.pick({ sections: true }).extend(AuthoredSaveGuard.shape)
 export type RenderingSave = z.infer<typeof RenderingSave>
 export const AiSectionEdit = z.object({
   ...AuthoredSaveGuard.shape,
@@ -59,10 +67,18 @@ export type AiSectionEdit = z.infer<typeof AiSectionEdit>
 export const StoryboardSave = z.object({
   sectioning: PageSectioningOutput.omit({ source: true }).optional(),
   baseVersion: AuthoredSaveGuard.shape.baseVersion.optional(),
-  rendering: WebRenderingOutput.optional(),
+  rendering: WebRenderingOutput.pick({ sections: true }).optional(),
   renderingBaseVersion: AuthoredSaveGuard.shape.baseVersion.optional(),
   renderingInSync: z.boolean().default(false),
+  /** Server-owned command: mirror the submitted source text into the selected
+   * rendering. The server constructs that rendering; client HTML is refused. */
+  sourceTextMirror: z.literal(true).optional(),
 }).superRefine((value, ctx) => {
+  if (value.sourceTextMirror) {
+    if (value.rendering) ctx.addIssue({ code: "custom", path: ["rendering"], message: "sourceTextMirror does not accept a submitted rendering" })
+    if (!value.sectioning) ctx.addIssue({ code: "custom", path: ["sectioning"], message: "sourceTextMirror requires sectioning" })
+    if (value.renderingBaseVersion === undefined) ctx.addIssue({ code: "custom", path: ["renderingBaseVersion"], message: "sourceTextMirror requires renderingBaseVersion" })
+  }
   if (value.rendering && value.renderingBaseVersion === undefined) {
     ctx.addIssue({ code: "custom", path: ["renderingBaseVersion"], message: "renderingBaseVersion is required for rendering saves" })
   }
@@ -71,6 +87,8 @@ export const StoryboardSave = z.object({
   }
 })
 export type StoryboardSave = z.infer<typeof StoryboardSave>
+/** Client request shape: defaulted fields such as renderingInSync may be omitted. */
+export type StoryboardSaveInput = z.input<typeof StoryboardSave>
 
 export const webRenderingLLMSchema = z.object({
   reasoning: z.string(),

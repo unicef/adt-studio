@@ -6,6 +6,7 @@ import { createPromptEngine } from "@adt/llm"
 import type { GenerateObjectOptions, GenerateObjectResult, LLMModel, Message } from "@adt/llm"
 import type { ContentNodeData, PageSectioningSection } from "@adt/types"
 import { collectHiddenTexts, comparableText, hiddenTextLeakErrors } from "../hidden-text.js"
+import { buildLlmRenderPromptContext } from "../llm-render-context.js"
 import { renderSectionLlm } from "../render-llm.js"
 import { buildRenderContext, type RenderConfig, type RenderSectionInput } from "../web-rendering.js"
 
@@ -262,6 +263,21 @@ describe("renderSectionLlm rejects a rendering that brings hidden text back (#10
   it("never stores a rendering that keeps the hidden text", async () => {
     const { model } = makeModel([LEAKING_HTML, LEAKING_HTML, LEAKING_HTML])
     await expect(renderSectionLlm(makeInput(), config, model)).rejects.toThrow("Hidden content must not be rendered")
+  })
+
+  // Storyboard dependency preparation evaluates a dynamic prompt with the
+  // context from `buildLlmRenderPromptContext`, and a context-bound engine only
+  // renders that exact context, so the renderer must send the same one.
+  it("sends the context dependency preparation evaluates, with or without hidden text", async () => {
+    const plain = makeSection([leaf("pg009_gp001_tx001", "Lee el texto.")])
+    for (const target of [section, plain]) {
+      const input = { ...makeInput(), section: target, context: buildRenderContext(target, new Map(), "book") }
+      const { model, contexts } = makeModel([CLEAN_HTML])
+      await renderSectionLlm(input, config, model)
+      const prepared = buildLlmRenderPromptContext(input, config).promptContext
+      expect(JSON.stringify(contexts[0])).toBe(JSON.stringify(prepared))
+      expect("hidden_texts" in prepared).toBe(target === section)
+    }
   })
 
   it("accepts the same decoration when the text is not hidden", async () => {

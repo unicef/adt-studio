@@ -7,7 +7,7 @@ function isWithin(baseDir: string, target: string): boolean {
 }
 
 /** Canonicalize existing ancestors without treating dangling links as missing files. */
-function resolveWithMissingTail(target: string): string | null {
+export function resolveWithMissingTail(target: string): string | null {
   let ancestor = target
   const missing: string[] = []
   while (true) {

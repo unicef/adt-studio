@@ -214,3 +214,28 @@ describe("normalizeDefaultRenderStrategy", () => {
     expect(normalizeDefaultRenderStrategy("dynamic", strategies)).toBe("")
   })
 })
+
+describe("isFixedLayoutConfig with book overrides", () => {
+  const base = {
+    default_render_strategy: "fixed",
+    render_strategies: {
+      llm: { render_type: "llm", config: { model: "openai:gpt-4.1-mini" } },
+      fixed: { render_type: "fixed_layout" },
+    },
+  }
+
+  it("keeps an inherited fixed strategy when the override map is partial", () => {
+    expect(isFixedLayoutConfig(base, { render_strategies: { llm: { config: { max_retries: 2 } } } })).toBe(true)
+  })
+
+  it("projects a new layout in either direction", () => {
+    expect(isFixedLayoutConfig(base, { default_render_strategy: "llm" })).toBe(false)
+    expect(isFixedLayoutConfig({ ...base, default_render_strategy: "llm" }, { default_render_strategy: "fixed" })).toBe(true)
+    expect(isFixedLayoutConfig({ ...base, default_render_strategy: "llm" }, { section_render_strategies: { cover: "fixed" } })).toBe(true)
+  })
+
+  it("deletes keys set to null and ignores undefined values", () => {
+    expect(isFixedLayoutConfig(base, { render_strategies: { fixed: null } })).toBe(false)
+    expect(isFixedLayoutConfig(base, { default_render_strategy: undefined })).toBe(true)
+  })
+})

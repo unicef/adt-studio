@@ -484,7 +484,7 @@ export async function processFixedLayoutPages(
   storage: Storage,
   imageUrlPrefix: string,
   targetPageIds?: readonly string[],
-  events?: { onPage?: (pageId: string) => void | Promise<void>; onUnavailable?: (pageId: string) => void; signal?: AbortSignal },
+  events?: { beforePage?: (pageId: string) => boolean; onPage?: (pageId: string) => void | Promise<void>; onUnavailable?: (pageId: string) => void; signal?: AbortSignal },
 ): Promise<void> {
   const pages = storage.getPages()
   const targets = targetPageIds ? new Set(targetPageIds) : undefined
@@ -568,6 +568,14 @@ export async function processFixedLayoutPages(
     // single page keeps the same spread scale as its untouched neighbours.
     if (targets && !targets.has(page.pageId)) continue
     events?.signal?.throwIfAborted()
+    if (events?.beforePage) {
+      const proceed = events.beforePage(page.pageId)
+      if (typeof proceed !== "boolean") {
+        if (proceed && typeof (proceed as { then?: unknown }).then === "function") void Promise.resolve(proceed).catch(() => undefined)
+        throw new TypeError("Fixed page preparation must synchronously return a boolean")
+      }
+      if (!proceed) continue
+    }
     const sectioning = sectionFixedLayoutPage({
       pageId: page.pageId,
       pageNumber: page.pageNumber,
