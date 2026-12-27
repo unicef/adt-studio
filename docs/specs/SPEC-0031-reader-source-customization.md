@@ -110,7 +110,7 @@ Binding for every implementation PR of this spec.
 
 ### Decisions
 
-Decisions D1, D2, D5 and D10 were set by the owner on 2026-11-25; D12 on
+Decisions D1, D2, D5 and D10 were set by @zignaggo on 2026-11-25; D12 on
 2026-12-03.
 
 - **D1 — Layered overlay, chosen per book.**
@@ -175,7 +175,7 @@ Decisions D1, D2, D5 and D10 were set by the owner on 2026-11-25; D12 on
   - The Reader step is a Studio sidebar entry beside Preview. It is UI only and
     adds no `PIPELINE` stage or steps.
   - Studio reuses the storyboard device frames for the preview.
-- **D12 — Visual designer only; no file editor, no chat (2026-12-03, owner).**
+- **D12 — Visual designer only; no file editor, no chat (2026-12-03, @zignaggo).**
   - The Reader step is the visual designer. Its design is saved as
     `src/reader-ui.json` (`@adt/types/reader-ui`), a `reader-source` file, so every
     save is a version and it travels with the book.
@@ -300,7 +300,7 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 
 ### Studio UI (Reader step)
 
-- **Visual designer (2026-11-29, owner request):** the live preview (device frames)
+- **Visual designer (2026-11-29, @zignaggo):** the live preview (device frames)
   with a palette whose "Toolbar" and "Panels" chips are dragged (Pragmatic drag and
   drop) onto drop zones over the preview: the toolbar to the top, bottom, left or
   right edge; panels to a left or right drawer, or back to a floating popover, with
@@ -314,12 +314,12 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 - **Saving:** Save and Discard live in the shared floating save bar, like every
   other step, so leaving with unsaved changes goes through the same guard. Edits
   made while a save is running stay in the draft.
-- **Reset to default (2026-12-11, owner):** clears the draft; saving it calls
+- **Reset to default (2026-12-11, @zignaggo):** clears the draft; saving it calls
   `follow-global` instead of writing an empty `reader-ui.json`. The book's rows
   stay (principle 2) and are ignored, the tree is back on the base, the package
   has no `readerSource` and ships the prebuilt bundle. The next save detaches the
   book again (D5). There is no separate "follow the global reader" control (D12).
-- **Readers' own toolbar choice (2026-12-11, owner):** a book whose design sets a
+- **Readers' own toolbar choice (2026-12-11, @zignaggo):** a book whose design sets a
   layout ships that layout, and Settings has no Toolbar section. A book without a
   designed layout keeps the reader's Toolbar section (position, width, alignment),
   as before this spec.
@@ -491,8 +491,8 @@ for the API behaviour they exercised.
 
 ## Resolved decisions
 
-**2026-11-25 (owner).** The owner asked to start implementation before the spec PR
-review.
+**2026-11-25 (@zignaggo).** @zignaggo, the spec owner, chose to start implementation
+before the spec PR review.
 
 1. **Global layer:** a book with any customization stops following the global layer
    entirely (D1, D5).
@@ -500,10 +500,10 @@ review.
    develop (D10).
 3. **Editable scope:** all of `src/` is addressable through the API (D2).
 
-**2026-12-03 (owner).** The chat and the file editor are removed from this work. The
+**2026-12-03 (@zignaggo).** The chat and the file editor are removed from this work. The
 Reader step is the visual designer only (D12).
 
-**2026-12-11 (owner, after review).** The spec is renumbered SPEC-0031. Reset to
+**2026-12-11 (@zignaggo, after review).** The spec is renumbered SPEC-0031. Reset to
 default uses `follow-global`. Readers keep their Toolbar section in books without a
 designed layout. Installations without the reader source show the Reader step as
 unavailable, and packaging a customized book there still fails.
