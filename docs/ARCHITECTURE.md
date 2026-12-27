@@ -307,6 +307,8 @@ books/
     ├── config.yaml         Per-book config overrides (merges onto global config.yaml)
     ├── setup-recommendation.json  Add Book assistant's recommendation and the config it applied (books made with it)
     ├── .debug-images/      Hash-named images the LLM log shows: visual-review screenshots, the assistant's page images
+    ├── .cache/
+    │   └── reader-runtime/ Compiled reader builds for the book's overrides, one folder per hash (derived output)
     └── images/
         ├── pg001_page.png  Full-page render (2x scale, ~144 DPI)
         ├── pg001_img001.png Extracted image
@@ -314,6 +316,13 @@ books/
 ```
 
 The `.db` file uses entity versioning: `putNodeData()` inserts a new row with `version = MAX(version) + 1`. The sole physical-recovery exception is explicitly confirmed restoration of a damaged historical tuple to proven exact bytes with an immutable damage audit; the selected repaired entity also receives a fresh version. Arbitrary historical edits remain forbidden.
+
+Reader customization (SPEC-0031) is stored as `node_data` too:
+
+- `reader-source` holds one versioned override per file of the reader runtime's `src/`. Its `item_id` is the `src/`-relative path, for example `reader-ui.json`, the file the Reader step saves.
+- `reader-source-mode` records whether the book follows the global layer. No row means it does.
+- The global layer is not book data. It lives in `<BOOKS_DIR>/.reader-source/files/<src path>/NNNNNN.json`, one file per version, never rewritten. A book's first save copies the current global overrides into the book, so a customized book stays self-contained.
+- `.cache/reader-runtime/<hash>/` is the compiled bundle for a set of overrides. It is derived output, not an entity: a new build keeps the three most recently used, and project exports leave the folder out.
 
 Additional book-local persistence used by SPEC-0003:
 
