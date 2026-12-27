@@ -744,8 +744,11 @@ function saveStoryboardNode(
     if (invalidPublicOutputIdentity(storage, itemId, identities) !== undefined) {
       throw new HTTPException(409, { message: "STORYBOARD_INPUT_CHANGED: Section identities must be safe, unique and owned by this page." })
     }
-    if (node === "page-sectioning" && !mergeState && !renderingChanged && priorSectioning?.success
-      && inputSignature(priorSectioning.data.sections) === inputSignature(PageSectioningOutput.parse(saved).sections)) {
+    // A changed rendering only re-stamps the owning page's authorship. Once the
+    // page is already manual, the stamped tree is the selected row: keep it.
+    if (node === "page-sectioning" && !mergeState && priorSectioning?.success
+      && inputSignature(priorSectioning.data.sections) === inputSignature(PageSectioningOutput.parse(saved).sections)
+      && (!renderingChanged || priorSectioning.data.source === PageSectioningOutput.parse(saved).source)) {
       unchangedVersion = storage.getSelectedNodeVersion(node, itemId) ?? undefined
     }
     if (unchangedVersion !== undefined) return unchangedVersion
