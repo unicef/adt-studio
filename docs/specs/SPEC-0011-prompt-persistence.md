@@ -293,6 +293,24 @@ and the artifacts use separate names. This supplies mechanics only: no global ga
 recovery authority, lease lifetime, root, cleanup, adapter or production caller
 exists, and no AC is complete.
 
+### B2 global prompt writer gate evidence
+
+A fourth B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366) adds
+the dormant, private gate over the global instance: `withGlobalPromptWriter`, its
+ownership check and a read-only scope witness. The lock partition is the physical
+directory (canonical path, device and inode), never a logical root id; a missing root
+is refused and never created. Before owner publication, reservation release and residue
+removal, the gate confirms that the path still names the admitted directory. These
+path-based checks do not exclude replacement between a check and its following call.
+Recovery uses the existing process-ownership predicate
+and this process's own unwound tokens for that same directory, as the book does. A
+failed release is reported in place of the operation's outcome, which it carries;
+nothing is rolled back. Recognition of inert protocol artifacts moved from
+`book-writer.ts` into the closed two-domain protocol without changing book behaviour.
+Its [evidence and residuals](../verification/spec-0011-b2-global-writer-gate-2026-12-27.md)
+record the checks and limits. No mutation adapter, root location or provisioning, copy
+recovery, reader or production caller exists, and no AC is complete.
+
 Historical green CI and the API-target Docker build do not certify these current integrated/platform behaviors. Run focused tests and the current repository checks on each completed slice, and obtain non-author re-review of the fixed findings. Release verification remains separate.
 
 ### Accepted dynamic-include measurement and follow-up
