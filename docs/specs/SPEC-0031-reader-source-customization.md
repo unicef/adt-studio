@@ -412,7 +412,7 @@ AC-6…AC-38, AC-41 and AC-42, the phase 8 PR for AC-39 and the phase 9 PR for A
 
 **Installed builds (resolved 2026-12-27)**
 - [ ] AC-40: In the packaged desktop app and in the Docker `app` image, the Reader step opens the designer, a saved design compiles, and the book packages with the customized reader.
-- [ ] AC-41: In an installation without the reader source, `GET /reader-source/status` answers `{ available: false, followsGlobal }` instead of 503. The sidebar has no Reader entry for a book that follows the global layer, and shows it for a customized book, where it opens the unavailable screen.
+- [ ] AC-41: In an installation without the reader source, `GET /reader-source/status` answers `{ available: false, followsGlobal }` instead of 503. The sidebar and the book overview have no Reader entry for a book that follows the global layer, and show it for a customized book, where it opens the unavailable screen.
 - [ ] AC-42: In an installation without the reader source, the unavailable screen of a customized book offers Reset to default behind a confirmation. It calls `follow-global`: the book follows the global layer again, its `reader-source` rows are kept, and it packages with the default reader.
 
 **Withdrawn by D12** (not in this spec; a later amendment may bring them back)
@@ -452,8 +452,8 @@ AC-6…AC-38, AC-41 and AC-42, the phase 8 PR for AC-39 and the phase 9 PR for A
 | AC-38 | unit | `apps/studio/src/components/pipeline/stages/reader/hooks/use-reader-ui-draft.test.tsx` | `AC-38: keeps edits made while a save is running`; `AC-38: Reset to default puts a customized book back on the default reader instead of saving an empty design` |
 | AC-39 | unit + API | lands with phase 8 | — |
 | AC-40 | script + manual | lands with phase 9: a packaging test that the desktop bundle and the Docker `app` image carry the runtime source; the designer checked on a built installer and a built image | — |
-| AC-41 | API + unit | `reader-source.test.ts`; `apps/studio/src/components/pipeline/StageSidebar.test.tsx` | `AC-41: status answers without the reader source`; `AC-41: the Reader entry is hidden without the reader source unless the book is customized` |
-| AC-42 | API + unit | `reader-source.test.ts`; `apps/studio/src/components/pipeline/stages/reader/ReaderView.test.tsx` | `AC-42: follow-global answers without the reader source and keeps the book's rows`; `AC-42: the unavailable screen resets a customized book to the default reader after confirmation` |
+| AC-41 | API + unit | `reader-source.test.ts`; `apps/studio/src/components/pipeline/stages/reader/hooks/use-reader-status.test.tsx`; `apps/studio/src/components/pipeline/StageSidebar.test.tsx` | `AC-41: status answers without the reader source`; `AC-41: status … gives …` (four cases); `AC-41: the Reader entry is hidden without the reader source unless the book is customized` |
+| AC-42 | API + unit | `reader-source.test.ts`; `apps/studio/src/components/pipeline/stages/reader/components/ReaderUnavailable.test.tsx` | `AC-42: follow-global answers without the reader source and keeps the book's rows`; `AC-42: the unavailable screen resets a customized book to the default reader after confirmation` |
 
 ## Rollout
 
