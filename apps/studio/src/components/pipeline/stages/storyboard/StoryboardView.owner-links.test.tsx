@@ -106,12 +106,16 @@ const notice = () => within(screen.getByRole("list", { name: "Sections with chan
 const owner = () => screen.getByTestId("editor-owner").textContent
 const draft = () => screen.getByLabelText("draft") as HTMLTextAreaElement
 const location = (router: ReturnType<typeof mount>) => ({ path: router.state.location.pathname, sectionId: (router.state.location.search as { sectionId?: string }).sectionId, section: (router.state.location.search as { section?: number }).section })
+// The guard disables Save & leave while a save is pending; once it is enabled
+// again the failed save has settled and the dialog has had its chance to close.
+const saveSettled = () => waitFor(() => expect((screen.getByRole("button", { name: "Save & leave" }) as HTMLButtonElement).disabled).toBe(false))
 const type = (text: string) => fireEvent.change(draft(), { target: { value: text } })
 
 afterEach(cleanup)
 beforeEach(() => {
   // Summary order differs from ID suffixes: links must use identity, not position.
-  state.pages = { pg001: ["pg001_sec002", "pg001_sec001", "pg001_sec003"], pg002: ["pg002_sec001", "pg002_sec002"], pg003: ["dup", "dup"] }
+  // pg003_fixed is also a semantic row: a fixed owner must not be linked to it.
+  state.pages = { pg001: ["pg001_sec002", "pg001_sec001", "pg001_sec003"], pg002: ["pg002_sec001", "pg002_sec002"], pg003: ["dup", "dup", "pg003_fixed"] }
   state.detail = {}
   state.differences = [
     { pageId: "pg001", sectionId: "pg001_sec001", layout: "reflowable" },
@@ -180,7 +184,7 @@ it("dirty same-page link: a failed Save stays put; a successful Save opens exact
   state.failSave = true
   fireEvent.click(notice().getAllByRole("link")[0])
   fireEvent.click(await screen.findByRole("button", { name: "Save & leave" }))
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+  await saveSettled()
   expect(screen.getByRole("alertdialog")).toBeTruthy()
   expect(location(router).sectionId).toBeUndefined()
   expect([owner(), draft().value]).toEqual(["pg001_sec002", "keep me"])
@@ -291,7 +295,7 @@ it("stale URL: a failed Save stays on B; a successful Save saves B and opens A",
   const router = await staleUrlDraft("b draft")
   state.failSave = true
   fireEvent.click(await screen.findByRole("button", { name: "Save & leave" }))
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+  await saveSettled()
   expect([owner(), draft().value, location(router).sectionId]).toEqual(["pg001_sec003", "b draft", undefined])
   state.failSave = false
   fireEvent.click(screen.getByRole("button", { name: "Save & leave" }))
