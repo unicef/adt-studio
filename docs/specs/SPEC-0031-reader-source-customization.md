@@ -8,7 +8,7 @@ issues: ["#1292"]
 prs: ["#1288"]
 adr: ""
 created: 2026-11-25
-updated: 2026-12-20
+updated: 2026-12-27
 ---
 
 > Number: SPEC-0031. First filed as SPEC-0027 on 2026-11-25; renumbered on
@@ -61,7 +61,8 @@ Most of what code-level customization needs already exists:
   changes the theme, colours, fonts, sizes, layout and reader tools. Every save is a
   version the author can roll back.
 - G2. A **global default** that applies to every book without a customized version
-  of a file. Each book can override any file.
+  of a file. Each book can override any file. Not reachable by a user until
+  phase 8: until then nothing outside code writes the global layer.
 - G3. The effective files are **compiled into the book**: the packaged bundle runs
   the customized reader.
 - G4. Customized code can import **only the libraries already installed** in
@@ -128,7 +129,7 @@ Decisions D1, D2, D5 and D10 were set by the owner on 2026-11-25; D12 on
     exclusive write and never rewritten.
   - **Latest version:** the highest number.
   - **Writer:** `writeGlobalVersion`, guarded by `baseVersion`. No route calls it
-    since D12.
+    between D12 and phase 8, which brings back one global write route (AC-39).
 - **D5 — Any customization detaches a book from the global layer.**
   - A global change reaches every book that follows the global layer, at its next
     build or preview.
@@ -180,6 +181,8 @@ Decisions D1, D2, D5 and D10 were set by the owner on 2026-11-25; D12 on
     drafts (and the in-memory draft builds) and every global layer route are
     removed. Every version stays in the `.db` (principle 2); restoring one needs
     a later amendment with its UI.
+  - Phase 8 brings back one global write route for the designer's global mode
+    (resolved 2026-12-17, AC-39).
 
 ### Compiler — `packages/pipeline/src/reader-runtime/compile.ts`
 
@@ -373,6 +376,9 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 - [x] AC-37: `compile` answers while a pipeline run holds the book's writer lease.
 - [x] AC-38: Reset to default, once saved, makes the book follow the global layer again; edits made while a save runs stay in the draft.
 
+**Global mode (phase 8; resolved 2026-12-17)**
+- [ ] AC-39: The visual designer has a global mode. Saving there writes a new global-layer version of `src/reader-ui.json`, guarded by `baseVersion` and never rewritten. A book that follows the global layer shows it at its next preview or build; a customized book does not change.
+
 **Withdrawn by D12** (not in this spec; a later amendment may bring them back)
 - AC-1…AC-5: chat foundation (`feature/book-chat`).
 - AC-16: revert and restore of a book file (routes removed).
@@ -408,6 +414,7 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 | AC-36 | unit | `reader-runtime.test.ts`; `apps/api/src/services/zip-util.test.ts` | `keeps only the most recently used builds of a book`; `project backups keep the LLM cache and leave out compiled reader builds` |
 | AC-37 | API | `reader-source.test.ts` | `compiles while a pipeline run holds the book` |
 | AC-38 | unit | `apps/studio/src/components/pipeline/stages/reader/hooks/use-reader-ui-draft.test.tsx` | `keeps edits made while a save is running`; `Reset to default puts a customized book back on the default reader instead of saving an empty design` |
+| AC-39 | unit + API | lands with phase 8 | — |
 
 ## Rollout
 
@@ -416,14 +423,18 @@ spec in PR #1288.
 
 | Phase | Branch | Content | ACs |
 |---|---|---|---|
-| 1 | experiment | Spike: compile the runtime with an overlay from shipped source in Electron and Docker; record sizes and times; pick distribution option A or B and amend this spec | — |
+| 1 | experiment (#1493, by 2027-01-08) | Spike: compile the runtime with an overlay from shipped source in Electron and Docker; record sizes and times; pick distribution option A or B and amend this spec | — |
 | 2 | spec PR | This spec, reviewed and approved | — |
 | 3 | `feature/reader-source-customization` | **In PR #1288:** compiler + plugin + shared build module + `reader-source` entity + global layer storage + API routes + packaging. Shipping the runtime with the installers waits for phase 1 | AC-6…AC-15, AC-17…AC-20 |
 | 5 | same | **In PR #1288:** Reader step: visual designer, Options drawer, live preview, error boundary | AC-26, AC-28, AC-32…AC-34 |
 | 7 | same | Docs: ARCHITECTURE, INVARIANTS, AGENTS, SECURITY_MODEL | — |
+| 8 | own PR, after #1288 | Global mode in the visual designer: one global write route and the Studio entry | AC-39 |
 
 Phases 0, 4 and 6 (chat foundation, chat reader tools, inspect mode) were withdrawn
 by D12.
+
+Until phase 8 lands, nothing outside code writes the global layer, so G2 is not
+something a user can reach.
 
 - **Revert story:** with no overrides the bundle is byte-identical to today (AC-9).
   Reverting phase 5 removes the Reader step and leaves saved overrides compiling.
@@ -471,14 +482,15 @@ default uses `follow-global`. Readers keep their Toolbar section in books withou
 designed layout. Installations without the reader source show the Reader step as
 unavailable, and packaging a customized book there still fails.
 
+**2026-12-17 (default applied).** A UI for the global layer: the visual designer
+gets a global mode that saves the same `src/reader-ui.json` to the global layer
+(phase 8, AC-39). Settings → Reader and the global routes were removed by D12, so
+until phase 8 nothing outside code writes the global layer.
+
 ## Open questions
 
 Each has a default that applies if it isn't answered by its date.
 
-1. **Distribution option A or B.** Owner @zignaggo, decided by the phase 1 finding.
+1. **Distribution option A or B.** Owner @zignaggo, by 2027-01-08, decided by the
+   phase 1 finding (#1493).
    Default: A, unless the installer grows more than ~60 MB.
-2. **A UI for the global layer.** Owner @zignaggo, by 2026-12-17. Settings → Reader
-   and the global routes were removed, so nothing outside code writes the global
-   layer.
-   Default: the visual designer gets a global mode that saves the same
-   `src/reader-ui.json` to the global layer.
