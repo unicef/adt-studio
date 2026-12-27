@@ -1961,6 +1961,9 @@ msgstr "Додає потрібні таблиці. Те, що вже є, зал
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Додає настанови універсального дизайну навчання (проста мова, клавіатура й клацання як альтернатива перетягуванню, оцінювання з aria-live, відгук не лише кольором). Вимкніть, щоб порівняти результат без цих настанов."
 
+msgid "Adjacent page no longer exists"
+msgstr "Сусідньої сторінки більше не існує"
+
 msgid "ADT Book"
 msgstr "Книга ADT"
 
