@@ -48,7 +48,7 @@ export function ImportReview({
   onReplace: () => void
 }) {
   const { t } = useLingui()
-  const model = useReviewModel(preview, unresolvedActivityCount, validationError)
+  const model = useReviewModel(preview, unresolvedActivityCount, validationError, decidedSectionIds)
   const title = previewTitle(preview)
   const importing = importState === "importing"
   const adt = isAdtBundleImportPreview(preview) ? preview : null
@@ -75,7 +75,7 @@ export function ImportReview({
 
   let columns
   if (model.mode === "repair" && adt?.agentGuide && model.status) {
-    columns = <RepairView preview={adt} status={model.status} activityNotice={model.activityNotice} issueGroups={model.issueGroups} />
+    columns = <RepairView preview={adt} archiveName={file.name} status={model.status} activityNotice={model.activityNotice} issueGroups={model.issueGroups} />
   } else {
     const attention = model.mode === "activity" || model.mode === "blocked"
     columns = (

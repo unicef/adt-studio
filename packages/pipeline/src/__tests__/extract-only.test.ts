@@ -49,7 +49,7 @@ describe("SPEC-0003 Extract-only inspection", { timeout: 30_000 }, () => {
   it("names every node Extract writes and the configuration it retains", () => {
     expect(EXTRACT_OWNED_NODES).toEqual(expect.arrayContaining([
       ...PIPELINE.find(stage => stage.name === "extract")!.steps.map(step => step.name),
-      "positioned-text", "extraction-debug", "spread-suggestions", "font-profile", TYPE_SCALE_NODE,
+      "positioned-text", "source-assessment", "extraction-debug", "spread-suggestions", "font-profile", TYPE_SCALE_NODE,
     ]))
     expect(EXTRACT_RETAINED_CONFIG_NODES).toEqual(expect.arrayContaining([FONT_REGISTRY_NODE, "font-assignment", TYPOGRAPHY_NODE, "legacy-output-baseline"]))
     expect(EXTRACT_OWNED_NODES.filter(node => EXTRACT_RETAINED_CONFIG_NODES.includes(node))).toEqual([])

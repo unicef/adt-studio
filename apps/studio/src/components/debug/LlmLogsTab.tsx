@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useId } from "react"
 import { RefreshCw, AlertTriangle, MinusCircle } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react/macro"
@@ -17,7 +17,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useLlmLogs } from "@/hooks/use-debug"
 import { BASE_URL, type LlmLogEntry } from "@/api/client"
-import { ALL_STEP_NAMES } from "@adt/types"
+import { ALL_STEP_NAMES, LlmLogOperationAcceptance } from "@adt/types"
 
 const STEP_FILTERS = Array.from(ALL_STEP_NAMES)
 
@@ -31,13 +31,14 @@ interface LlmLogsTabProps {
   isRunning: boolean
 }
 
-type RowStatus = "success" | "cached" | "error" | "skipped"
+type RowStatus = "success" | "cached" | "error" | "skipped" | "cancelled"
 
 const STATUS_DOT: Record<RowStatus, string> = {
   success: "bg-green-500",
   cached: "bg-yellow-400",
   error: "bg-red-500",
   skipped: "bg-slate-400",
+  cancelled: "bg-slate-400",
 }
 
 function formatSeconds(ms: number): string {
@@ -51,6 +52,7 @@ function formatSeconds(ms: number): string {
  * cache hit is the part worth pinning down.
  */
 export function getStatus(entry: LlmLogEntry): RowStatus {
+  if (entry.data.cancelled) return "cancelled"
   if (entry.data.success === false) return "error"
   if (
     entry.data.success === undefined &&
@@ -143,7 +145,49 @@ export function ParamGrid({ title, data }: { title: string; data: Record<string,
   )
 }
 
-function LogDetail({ data, label }: { data: LlmLogEntry["data"]; label: string }) {
+/**
+ * The server's historical operation-output projection for this attempt, shown
+ * only when it matches the canonical schema. It says the attempt's operation
+ * saved Storyboard output at these rendering versions — not that this response
+ * was accepted or that a cache entry is reusable — so the row's own status stays
+ * as recorded. No projection means the subsection is omitted, nothing inferred.
+ */
+function OperationOutput({ projection }: { projection: LlmLogEntry["operationAcceptance"] }) {
+  const { t } = useLingui()
+  const headingId = useId()
+  const parsed = LlmLogOperationAcceptance.safeParse(projection)
+  if (!parsed.success) return null
+  const { operationId, renderingVersions } = parsed.data
+
+  return (
+    <section aria-labelledby={headingId}>
+      <div id={headingId} className="font-medium text-muted-foreground mb-1">
+        {t`Historical operation output`}
+      </div>
+      <div className="bg-muted p-3 rounded space-y-2">
+        <p className="text-muted-foreground">
+          {t`This operation saved Storyboard output at the versions listed below. This does not identify which response was accepted or whether a cache entry is currently reusable.`}
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <div className="text-muted-foreground mb-0.5">{t`Operation ID`}</div>
+            <div className="font-medium font-mono break-all">{operationId}</div>
+          </div>
+          <div>
+            <div className="text-muted-foreground mb-0.5">{t`Rendering versions`}</div>
+            <ul className="flex flex-wrap gap-2 font-medium tabular-nums">
+              {renderingVersions.map((version) => (
+                <li key={version}>{version.toLocaleString()}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function LogDetail({ data, label, operationAcceptance }: { data: LlmLogEntry["data"]; label: string; operationAcceptance: LlmLogEntry["operationAcceptance"] }) {
   const { t } = useLingui()
 
   return (
@@ -203,6 +247,8 @@ function LogDetail({ data, label }: { data: LlmLogEntry["data"]; label: string }
         {/* What was actually sent to the provider. Only present for call types
             that record it — currently ElevenLabs TTS. */}
         {data.params && <ParamGrid title={t`Request settings`} data={data.params} />}
+
+        <OperationOutput projection={operationAcceptance} />
 
         {data.system && (
           <div>
@@ -309,6 +355,7 @@ function HistoryLogRow({ entry, label }: { entry: LlmLogEntry; label: string }) 
     cached: t`Cached`,
     error: t`Error`,
     skipped: t`No audio`,
+    cancelled: t`Cancelled`,
   }
 
   function formatTimestamp(iso: string): string {
@@ -357,7 +404,7 @@ function HistoryLogRow({ entry, label }: { entry: LlmLogEntry; label: string }) 
       </tr>
       {expanded && (
         <tr className="border-b border-border/50">
-          <LogDetail data={entry.data} label={label} />
+          <LogDetail data={entry.data} label={label} operationAcceptance={entry.operationAcceptance} />
         </tr>
       )}
     </>
@@ -445,6 +492,29 @@ export function LlmLogsTab({ label, isRunning }: LlmLogsTabProps) {
           </span>
         </div>
       </div>
+
+      {data?.currentStoryboardReviewReuse?.scope === "current-process" &&
+        data.currentStoryboardReviewReuse.capability.reusable === false &&
+        data.currentStoryboardReviewReuse.capability.reason === "custom-application-code-without-identity" && (
+          <p className="px-4 py-2 text-xs text-muted-foreground">
+            <Trans>With the current application configuration, Storyboard visual reviews cannot be reused because custom application code has no declared identity. Rendering remains available.</Trans>
+          </p>
+        )}
+
+      {data?.currentStoryboardReviewReuse?.scope === "current-process" &&
+        data.currentStoryboardReviewReuse.capability.reusable === false &&
+        data.currentStoryboardReviewReuse.capability.reason === "declared-sources-outside-application" && (
+          <div className="px-4 py-2 text-xs text-muted-foreground">
+            <p><Trans>With the current application configuration, declared sources outside the application are omitted. Storyboard visual reviews cannot be reused. Unused-class rules and theme variables may differ. Rendering remains available.</Trans></p>
+            <ul className="list-disc pl-4">
+              {data.currentStoryboardReviewReuse.capability.excludedDeclarations.map(declaration => (
+                <li key={JSON.stringify([declaration.entryStylesheet, declaration.sourceOrdinal])}>
+                  <Trans>Entry stylesheet: {declaration.entryStylesheet}; source ordinal: {declaration.sourceOrdinal}</Trans>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
       <div>
         <table className="w-full text-xs">

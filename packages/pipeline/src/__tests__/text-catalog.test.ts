@@ -870,7 +870,7 @@ describe("buildTextCatalog — element-audio (SPEC-0014)", () => {
     expect(second.entries).toContainEqual(expect.objectContaining({ id: "pg001_im001_audio", text: "Mago" }))
   })
 
-  it("AC-23: does not synthesise the script when the page has no web-rendering (artifact kept)", async () => {
+  it("AC-8/AC-23: does not synthesise the script when the page has no web-rendering (artifact kept)", async () => {
     const storage = createMockStorage(artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]))
 
     const result = await buildTextCatalog(storage, [page])

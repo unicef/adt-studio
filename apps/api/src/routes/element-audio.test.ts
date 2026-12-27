@@ -484,7 +484,7 @@ describe("element-audio route (SPEC-0014)", () => {
     ])
   })
 
-  it("AC-23: a pruned element keeps its row but is not shown or catalogued", async () => {
+  it("AC-8/AC-23: a pruned element keeps its row but is not shown or catalogued", async () => {
     await put("pg001", { versions: {}, entries: [entry("pg001_im001", "Mago")] })
 
     const db = storage()
@@ -498,6 +498,16 @@ describe("element-audio route (SPEC-0014)", () => {
       status: 200,
       body: { pageId: "pg001", versions: { pg001: 1 }, entries: [] },
     })
+
+    // Deleting the element from the rendering must not delete its text.
+    const after = storage()
+    try {
+      expect(after.getLatestNodeData("element-audio", "pg001")?.data).toMatchObject({
+        entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+      })
+    } finally {
+      after.close()
+    }
   })
 
   it("AC-1: the page's own orphaned row is still the baseline for a new script", async () => {
@@ -824,7 +834,7 @@ describe("element-audio route (SPEC-0014)", () => {
     expect(conflicted.body.code).toBe("element-audio-duplicate")
   })
 
-  it("AC-1: restores an earlier script version without touching the tts row", async () => {
+  it("AC-1/AC-15: restores an earlier script version without touching the tts row", async () => {
     await put("pg001", { versions: {}, entries: [entry("pg001_im001", "Mago")] })
     await put("pg001", { versions: { pg001: 1 }, entries: [entry("pg001_im001", "Maga")] })
 
@@ -907,7 +917,7 @@ describe("element-audio route (SPEC-0014)", () => {
     expect((await get("pg001")).body.entries).toEqual([])
   })
 
-  it("AC-1: carries a failed Speech Preparation on the entry, in any language", async () => {
+  it("AC-16: carries a failed Speech Preparation on the entry, in any language", async () => {
     await put("pg001", {
       versions: {},
       entries: [entry("pg001_im001", "Mago"), entry("pg001_im002", "Maga")],
@@ -943,7 +953,7 @@ describe("element-audio route (SPEC-0014)", () => {
     ])
   })
 
-  it("AC-1: a failed status for another element or an emptied script is not reported", async () => {
+  it("AC-16: a failed status for another element or an emptied script is not reported", async () => {
     await put("pg001", {
       versions: {},
       entries: [entry("pg001_im001", "Mago"), entry("pg001_im002", "")],

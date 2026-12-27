@@ -143,6 +143,27 @@ describe("prepareCoreTtsCatalog", () => {
     }
   })
 
+  it("AC-16: an authored script is prepared from its display text when normalization is disabled", async () => {
+    const authored = new Set(["pg001_im001_audio"])
+    const profile = { key: "default", guidance: "Normalize." }
+    const llm = modelWith([])
+
+    const result = await prepareCoreTtsCatalog({
+      entries: [{ id: "pg001_im001_audio", text: "Mago" }],
+      language: "en",
+      config: { ...config, languageNormalization: false, latexToSpeech: false },
+      profile,
+      authoredElementAudioIds: authored,
+      llmModel: llm,
+    })
+
+    const entry = result.entries.find((item) => item.id === "pg001_im001_audio")
+    expect(entry?.speechText).toBe("Mago")
+    expect(entry?.status).toBe("ready")
+    expect(entry?.fallbackReason).toBeUndefined()
+    expect(llm.generateObject).not.toHaveBeenCalled()
+  })
+
   it("uses one structured call for LaTeX and normalization", async () => {
     const llm = modelWith([{ id: "t1", speech_text: "one half", transformation_kinds: ["latex-to-speech", "language-normalization"], failure_reason: null }])
     const result = await prepareCoreTtsCatalog({

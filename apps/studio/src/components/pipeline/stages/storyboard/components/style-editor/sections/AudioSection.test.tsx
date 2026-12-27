@@ -77,7 +77,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe("AudioSection (SPEC-0014)", () => {
-  it("loads the authored script, saves a new value and reports completion", async () => {
+  it("AC-1: loads the authored script, saves a new value and reports completion", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -110,7 +110,7 @@ describe("AudioSection (SPEC-0014)", () => {
     await screen.findByText("Saved")
   })
 
-  it("authors a new entry under the current page", async () => {
+  it("AC-1: authors a new entry under the current page", async () => {
     calls.getElementAudio.mockResolvedValue({ pageId: "pg001", versions: {}, entries: [] })
     calls.updateElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Nuevo", sourcePageId: "pg001" }]),
@@ -130,7 +130,7 @@ describe("AudioSection (SPEC-0014)", () => {
     })
   })
 
-  it("surfaces a save conflict and reloads the stored row on Retry", async () => {
+  it("AC-1: surfaces a save conflict and reloads the stored row on Retry", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -159,7 +159,7 @@ describe("AudioSection (SPEC-0014)", () => {
     expect((textarea as HTMLTextAreaElement).value).toBe("Maga (other session)")
   })
 
-  it("reloads the stored row on a duplicate-nodeId conflict", async () => {
+  it("AC-1/AC-26: reloads the stored row on a duplicate-nodeId conflict", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -190,7 +190,7 @@ describe("AudioSection (SPEC-0014)", () => {
     expect((textarea as HTMLTextAreaElement).value).toBe("Mago")
   })
 
-  it("shows an id collision without offering a useless Retry", async () => {
+  it("AC-24: shows an id collision without offering a useless Retry", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -214,7 +214,7 @@ describe("AudioSection (SPEC-0014)", () => {
     expect((textarea as HTMLTextAreaElement).value).toBe("Maga")
   })
 
-  it("retries a busy-pipeline 409 without reloading or discarding the draft", async () => {
+  it("AC-1: retries a busy-pipeline 409 without reloading or discarding the draft", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -246,7 +246,7 @@ describe("AudioSection (SPEC-0014)", () => {
     expect(calls.getElementAudio).toHaveBeenCalledTimes(1)
   })
 
-  it("retries a non-conflict save without discarding the draft", async () => {
+  it("AC-1: retries a non-conflict save without discarding the draft", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -276,7 +276,7 @@ describe("AudioSection (SPEC-0014)", () => {
     expect(calls.getElementAudio).toHaveBeenCalledTimes(1)
   })
 
-  it("discards the draft back to the saved script", async () => {
+  it("AC-1: discards the draft back to the saved script", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -291,7 +291,7 @@ describe("AudioSection (SPEC-0014)", () => {
     expect(calls.updateElementAudio).not.toHaveBeenCalled()
   })
 
-  it("keeps the draft's base versions when a background refetch advances the row", async () => {
+  it("AC-1: keeps the draft's base versions when a background refetch advances the row", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -323,7 +323,7 @@ describe("AudioSection (SPEC-0014)", () => {
     })
   })
 
-  it("discards to the latest saved script after a background refetch", async () => {
+  it("AC-1: discards to the latest saved script after a background refetch", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )
@@ -365,7 +365,7 @@ describe("AudioSection (SPEC-0014)", () => {
     })
   })
 
-  it("keeps an unsaved draft when the author inspects another element and returns", async () => {
+  it("AC-1: keeps an unsaved draft when the author inspects another element and returns", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([
         { nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" },
@@ -390,7 +390,7 @@ describe("AudioSection (SPEC-0014)", () => {
     )
   })
 
-  it("keeps the draft's base versions across a selection switch after a refetch", async () => {
+  it("AC-1: keeps the draft's base versions across a selection switch after a refetch", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([
         { nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" },
@@ -431,7 +431,7 @@ describe("AudioSection (SPEC-0014)", () => {
     })
   })
 
-  it("surfaces a failed Speech Preparation instead of silently dropping the audio", async () => {
+  it("AC-16: surfaces a failed Speech Preparation instead of silently dropping the audio", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([
         {
@@ -451,7 +451,7 @@ describe("AudioSection (SPEC-0014)", () => {
     expect(calls.getTextCatalog).not.toHaveBeenCalled()
   })
 
-  it("unlocks the editor after Save even when an invalidated refetch never settles", async () => {
+  it("AC-1: unlocks the editor after Save even when an invalidated refetch never settles", async () => {
     calls.getElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
     )

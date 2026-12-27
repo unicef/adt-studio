@@ -1,14 +1,33 @@
-import { visualReviewLLMSchema } from "@adt/types"
+import { visualReviewLLMSchema, DEFAULT_LLM_MODEL_ID, type AppConfig, type ReasoningEffort } from "@adt/types"
 import type { LLMModel, Message, ContentPart } from "@adt/llm"
 import { buildScreenshotHtml } from "./screenshot-html.js"
+import type { ScreenshotReviewResources } from "./screenshot-resources.js"
 import { SCREENSHOT_VIEWPORTS, getViewportBreakpoints, type ScreenshotRenderer } from "./screenshot.js"
+import { encodeLegacyEntities } from "./html-serialize.js"
 
-export const DEFAULT_VISUAL_REVIEW_MODEL_ID = "openai:gpt-5.4"
+export const DEFAULT_VISUAL_REVIEW_MODEL_ID = DEFAULT_LLM_MODEL_ID
+
+export function resolveVisualReviewModelId(config: AppConfig): string {
+  return config.visual_review?.model ?? config.default_model ?? DEFAULT_VISUAL_REVIEW_MODEL_ID
+}
 
 export interface VisualReviewDeps {
   llmModel: LLMModel
   screenshotRenderer: ScreenshotRenderer
+  /** Web assets directory, read on every iteration when no
+   *  `screenshotResources` handle is given. */
   webAssetsDir: string
+  /**
+   * Stylesheet, font and class-scan resources captured once by
+   * `prepareStoryboardReviewResources`. Every iteration then builds its
+   * screenshot from these same bytes and the web assets directory is never
+   * read. A handle that is not frozen fails the review with
+   * `ScreenshotResourcesNotFrozenError` before any prompt is rendered or
+   * request sent; it does not fall back to the directory.
+   * The handle only decides what the screenshots are built from: it adds
+   * nothing to the review request, so request and cache identity are unchanged.
+   */
+  screenshotResources?: ScreenshotReviewResources
   storeScreenshot?: (base64: string) => void
   /** Book typography CSS so review screenshots use the same pinned sizes the
    *  packaged book does (avoids the reviewer fighting the shared scale). */
@@ -34,6 +53,7 @@ export interface RunVisualReviewLoopOptions {
   maxIterations: number
   timeoutMs: number
   temperature?: number
+  reasoningEffort?: ReasoningEffort
   pageImageBase64?: string
   /**
    * Page images for content merged into the section from other pages —
@@ -169,6 +189,7 @@ export async function runVisualReviewLoop(
     maxIterations,
     timeoutMs,
     temperature,
+    reasoningEffort,
     pageImageBase64,
     additionalPageImages,
     promptContext,
@@ -181,6 +202,8 @@ export async function runVisualReviewLoop(
   } = options
 
   throwIfAborted(signal)
+  // An incomplete capture is refused here, before any prompt or request.
+  deps.screenshotResources?.assertFrozen()
   const initialMessages = await deps.llmModel.renderPrompt(promptName, {
     ...(promptContext ?? {}),
     viewports: getViewportBreakpoints(),
@@ -205,6 +228,7 @@ export async function runVisualReviewLoop(
       label,
       images,
       webAssetsDir: deps.webAssetsDir,
+      screenshotResources: deps.screenshotResources,
       typographyCss: deps.typographyCss,
       language: deps.language,
     })
@@ -252,7 +276,8 @@ export async function runVisualReviewLoop(
     userParts.push(...screenshotParts)
     userParts.push({
       type: "text",
-      text: `\n${trailingContextText}\n\nCurrent HTML:\n\`\`\`html\n${html}\n\`\`\``,
+      // Prompt text is the LLM cache key: keep the pre-#907 encoding.
+      text: `\n${trailingContextText}\n\nCurrent HTML:\n<current_html>\n${encodeLegacyEntities(html)}\n</current_html>`,
     })
     if (pendingValidationFeedback) {
       userParts.push({ type: "text", text: pendingValidationFeedback })
@@ -273,6 +298,7 @@ export async function runVisualReviewLoop(
       maxRetries: 2,
       maxTokens: 16384,
       temperature,
+      reasoningEffort,
       timeoutMs,
       signal,
       log: {
@@ -305,6 +331,11 @@ export async function runVisualReviewLoop(
       seenRevisions.add(fingerprint)
       html = cleaned
     } else {
+      // A structurally rejected revision is not an accepted response: exclude
+      // only this request's governed candidate (SPEC-0001 AC-25). An ungoverned
+      // ordinary raw response is kept, so identical work reuses it (AC-24a).
+      // The last valid HTML and every other candidate are unaffected.
+      reviewResult.discardCache?.("governed")
       pendingValidationFeedback =
         "Your previous revision failed structural validation with these errors:\n" +
         check.errors.map((e) => `- ${e}`).join("\n") +

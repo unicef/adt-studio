@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 const { tMock } = vi.hoisted(() => ({
   tMock(strings: TemplateStringsArray, ...values: unknown[]) {
@@ -36,11 +36,14 @@ vi.mock("@/components/ui/select", () => ({
   Select: ({
     children,
     disabled,
+    onValueChange,
   }: {
     children: React.ReactNode
     disabled?: boolean
+    onValueChange: (value: string) => void
   }) => (
     <div data-testid="section-type-select" data-disabled={disabled ? "true" : "false"}>
+      <button disabled={disabled} onClick={() => onValueChange("edited")}>edit</button>
       {children}
     </div>
   ),
@@ -113,28 +116,6 @@ vi.mock("../../components/CascadeResetDialog", () => ({
   ),
 }))
 
-// Stub the tree editor down to one button that reports a local section edit,
-// which is what makes the component dirty.
-vi.mock("@/components/section-tree-editor/SectionTreeEditor", () => ({
-  SectionTreeEditor: ({
-    section,
-    onChange,
-    disabled,
-  }: {
-    section: { sectionId: string }
-    onChange: (next: unknown) => void
-    disabled?: boolean
-  }) => (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={() => onChange({ ...section, sectionType: "edited" })}
-    >
-      edit
-    </button>
-  ),
-}))
-
 vi.mock("@/components/pipeline/stages/storyboard/components/SectionActionsDropdown", () => ({
   SectionActionsDropdown: ({ onClone }: { onClone: () => void }) => (
     <button type="button" onClick={onClone}>duplicate section</button>
@@ -157,16 +138,33 @@ const page = {
   },
 } as unknown as PageDetail
 
-function renderDetail() {
+function renderDetail(detail = page) {
   return render(
     <SectioningPageDetail
       bookLabel="bk"
       pageId="bk_p1"
-      page={page}
+      page={detail}
       navigationExtra={null}
       navigationArrows={null}
     />,
   )
+}
+
+async function dragToEmptySection(handle: HTMLElement, destination: HTMLElement) {
+  const data = new Map<string, string>()
+  const dataTransfer = {
+    setData: (type: string, value: string) => data.set(type, value),
+    getData: (type: string) => data.get(type),
+    get types() { return [...data.keys()] },
+  }
+  fireEvent.dragStart(handle, { dataTransfer })
+  const slot = await waitFor(() => {
+    const zone = destination.querySelector<HTMLElement>(".relative.h-2")
+    expect(zone).toBeTruthy()
+    return zone!
+  })
+  expect(fireEvent.dragOver(slot, { dataTransfer })).toBe(false)
+  fireEvent.drop(slot, { dataTransfer })
 }
 
 /** Make a local edit, then trigger the floating bar's Save. */
@@ -187,6 +185,74 @@ describe("SectioningPageDetail — save confirmation", () => {
     isFixedLayout.mockReturnValue(false)
   })
   afterEach(cleanup)
+
+  it("moves a duplicated heading to an empty section and saves both sections together (#818)", async () => {
+    const heading = { nodeId: "heading", role: "heading", text: "Chapter one", isPruned: false }
+    const original = page.sectioningTree!.sections[0]
+    renderDetail({
+      ...page,
+      sectioningTree: {
+        ...page.sectioningTree!,
+        sections: [{ ...original, nodes: [heading] }, { ...original, sectionId: "second" }],
+      },
+    })
+    const [source, destination] = screen.getAllByTestId("section-tree-editor")
+    fireEvent.keyDown(within(source).getByRole("button", { name: "Node actions" }), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Duplicate" }))
+    const copy = source.querySelectorAll<HTMLElement>("[data-node-id]")[1]
+    const copyId = copy.dataset.nodeId
+    expect(copyId).toBeTruthy()
+    expect(copyId).not.toBe(heading.nodeId)
+
+    await dragToEmptySection(within(copy).getByTitle("Drag to move"), destination)
+    expect(within(source).getAllByText(heading.text)).toHaveLength(1)
+    expect(within(destination).getByText(heading.text)).toBeTruthy()
+    expect(updateSectioning).not.toHaveBeenCalled()
+    await act(async () => { await savedEntry.onSaveStay!() })
+    expect(updateSectioning).toHaveBeenCalledTimes(1)
+    expect(updateSectioning).toHaveBeenCalledWith("bk", "bk_p1", {
+      baseVersion: 1, reasoning: "r",
+      sections: [{ ...original, nodes: [heading] }, { ...original, sectionId: "second", nodes: [{ ...heading, nodeId: copyId }] }],
+    })
+  })
+
+  it.each([
+    ["Keep my changes", 1],
+    ["Load latest saved values", 2],
+  ] as const)("resolves competing heading moves with %s at the refreshed version", async (choice, chosenIndex) => {
+    const heading = { nodeId: "heading", role: "heading", text: "Chapter one", isPruned: false }
+    const original = page.sectioningTree!.sections[0]
+    const sections = ["first", "second", "third"].map((sectionId, i) => ({
+      ...original, sectionId, nodes: i === 0 ? [heading] : [],
+    }))
+    const latestSections = sections.map((section, i) => ({
+      ...section, nodes: i === 2 ? [heading] : [], textColor: "#abc",
+    }))
+    renderDetail({ ...page, sectioningTree: { reasoning: "r", sections } })
+    const [source, destination] = screen.getAllByTestId("section-tree-editor")
+    await dragToEmptySection(within(source).getByTitle("Drag to move"), destination)
+    fireEvent.click(screen.getAllByText("edit")[0])
+    getPage.mockResolvedValueOnce({
+      ...page, versions: { sectioning: 2 }, sectioningTree: { reasoning: "r", sections: latestSections },
+    })
+    updateSectioning.mockRejectedValueOnce(new ApiError("Content changed", 409))
+    await act(async () => { await expect(savedEntry.onSaveStay!()).rejects.toThrow("Content changed") })
+    expect(screen.queryByText("Conflicting changes detected")).toBeTruthy()
+    await expect(savedEntry.onSaveStay!()).rejects.toThrow("Resolve conflicting edits")
+    expect(updateSectioning).toHaveBeenCalledTimes(1)
+    // The editor remains usable while the choice is pending.
+    fireEvent.click(screen.getAllByText("edit")[2])
+    fireEvent.click(screen.getByRole("button", { name: choice }))
+    await act(async () => { await savedEntry.onSaveStay!() })
+    expect(updateSectioning).toHaveBeenLastCalledWith("bk", "bk_p1", {
+      baseVersion: 2, reasoning: "r",
+      sections: latestSections.map((section, i) => ({
+        ...section,
+        sectionType: i === 1 ? section.sectionType : "edited",
+        nodes: i === chosenIndex ? [heading] : [],
+      })),
+    })
+  })
 
   it("confirms before saving when completed downstream stages would be reset", () => {
     renderDetail()
@@ -255,7 +321,7 @@ describe("SectioningPageDetail — save confirmation", () => {
     cloneSection.mockImplementationOnce(() => cloneResult)
     renderDetail()
 
-    const editButton = screen.getByRole("button", { name: "edit" }) as HTMLButtonElement
+    const editButton = screen.getByRole("button", { name: "Add" }) as HTMLButtonElement
     const typeSelect = screen.getByTestId("section-type-select")
     expect(editButton.disabled).toBe(false)
     expect(typeSelect.getAttribute("data-disabled")).toBe("false")

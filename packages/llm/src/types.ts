@@ -1,3 +1,4 @@
+import type { ReasoningEffort } from "@adt/types"
 import type { PromptRenderOptions } from "./prompt.js"
 
 export interface LLMModel {
@@ -41,6 +42,8 @@ export interface GenerateObjectOptions {
   maxRetries?: number
   maxTokens?: number
   temperature?: number
+  providerOptions?: Record<string, unknown>
+  reasoningEffort?: ReasoningEffort
   timeoutMs?: number
   /** External cancellation signal. Combined with the internal request timeout;
    *  when it aborts, the in-flight call aborts and the retry loop stops. */
@@ -59,6 +62,19 @@ export interface GenerateObjectResult<T> {
   object: T
   usage?: TokenUsage
   cached?: boolean
+  /** Present only when the call ran through a cache port (`cacheAccess`).
+   * Never mutates the prior shared accepted cache before publication.
+   *
+   * - Default (no scope): invalidate this request's key and every legacy key it
+   *   consulted, exactly as a failed in-call validation would. In an ordinary
+   *   session that deletes ungoverned raw file-cache entries (including a
+   *   promoted legacy hit); governed keys are staged as superseded.
+   * - `"governed"`: downstream exclusion of a governed candidate only (SPEC-0001
+   *   AC-25). Only keys the port reports as `requiresAcceptance` (every key
+   *   in a fresh session; overlay-governed or already-staged keys in an
+   *   ordinary one) are staged as superseded. Ungoverned ordinary raw entries,
+   *   including unrelated legacy variants, are kept for reuse (AC-24a). */
+  discardCache?: (scope?: "governed") => void
 }
 
 export interface Message {

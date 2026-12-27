@@ -1,3 +1,4 @@
+import { StoryboardGlobalPromptAmbiguityDetail, STORYBOARD_INPUT_DETAIL_MARKER } from "@adt/types"
 import { i18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 
@@ -14,11 +15,17 @@ export function needsHistoryRecovery(error?: string | null, code?: string | null
   return code === "HISTORY_REPAIR_REQUIRED" || /\bHISTORY_REPAIR_REQUIRED\b/.test(error ?? "") || (!!error && recoverableMessages.has(error))
 }
 
+/** The explicit HTTP code, else a recognized code in the diagnostic text. */
+export function sectioningErrorCode(error?: string | null, code?: string | null): string | undefined {
+  return code ?? error?.split(STORYBOARD_INPUT_DETAIL_MARKER, 1)[0].match(/\b(STORYBOARD_RESTORE_UNSAFE|HISTORY_RECOVERY_BOOK_MISSING|HISTORY_RECOVERY_AUDIT_MISSING|HISTORY_RECOVERY_STALE|HISTORY_RECOVERY_UNVERIFIED|HISTORY_RECOVERY_REQUEST_CONFLICT|HISTORY_RECOVERY_NOT_NEEDED|HISTORY_RECOVERY_REQUEST_INVALID|HISTORY_REPAIR_REQUIRED|PACKAGE_RECOVERY_UNSAFE|STORYBOARD_REQUEST_INVALID|STORYBOARD_PAGE_OUTSIDE_WINDOW|PACKAGE_FILES_INCOMPLETE|PACKAGE_INPUTS_CHANGED|BOOK_CONFIG_INVALID|SECTIONING_WINDOW_INVALID|PIPELINE_PAGES_FAILED|BOOK_BUSY|STORYBOARD_INPUT_CHANGED|STORYBOARD_PUBLICATION_INCOMPLETE|STORYBOARD_PAGE_INPUT_MISSING|SECTIONING_INPUT_UNREADABLE|SECTIONING_REGENERATION_BLOCKED|UNSAFE_RESUME_UNAVAILABLE|VERSION_CONFLICT|REPLACEMENT_CONFIRMATION_INVALID|EXTRACTION_LEGACY|EXTRACTION_INCOMPLETE|EXTRACTION_SOURCE_CHANGED|EXTRACTION_INPUTS_CHANGED|EXTRACTION_ASSETS_INVALID|EXTRACTION_INPUT_INVALID|EXTRACTION_RERUN_STALE|EXTRACTION_PART_SETTINGS_CHANGED|IMAGE_TYPE_UNSUPPORTED|IMAGE_DIMENSIONS_UNREADABLE)\b/)?.[1]
+}
+
 /** HTTP codes and persisted/SSE code-prefixed errors use the same translations.
  * Provider diagnostics keep their existing presentation when no code matches. */
-export function sectioningErrorMessage(error?: string, code?: string): string | undefined {
-  const selected = code ?? error?.match(/\b(HISTORY_RECOVERY_BOOK_MISSING|HISTORY_RECOVERY_AUDIT_MISSING|HISTORY_RECOVERY_STALE|HISTORY_RECOVERY_UNVERIFIED|HISTORY_RECOVERY_REQUEST_CONFLICT|HISTORY_RECOVERY_NOT_NEEDED|HISTORY_RECOVERY_REQUEST_INVALID|HISTORY_REPAIR_REQUIRED|PACKAGE_RECOVERY_UNSAFE|STORYBOARD_REQUEST_INVALID|STORYBOARD_PAGE_OUTSIDE_WINDOW|PACKAGE_FILES_INCOMPLETE|PACKAGE_INPUTS_CHANGED|BOOK_CONFIG_INVALID|SECTIONING_WINDOW_INVALID|PIPELINE_PAGES_FAILED|BOOK_BUSY|STORYBOARD_INPUT_CHANGED|STORYBOARD_PUBLICATION_INCOMPLETE|STORYBOARD_PAGE_INPUT_MISSING|SECTIONING_INPUT_UNREADABLE|SECTIONING_REGENERATION_BLOCKED|UNSAFE_RESUME_UNAVAILABLE|VERSION_CONFLICT|REPLACEMENT_CONFIRMATION_INVALID|EXTRACTION_LEGACY|EXTRACTION_INCOMPLETE|EXTRACTION_SOURCE_CHANGED|EXTRACTION_INPUTS_CHANGED|EXTRACTION_ASSETS_INVALID|EXTRACTION_INPUT_INVALID|EXTRACTION_RERUN_STALE)\b/)?.[1]
+export function sectioningErrorMessage(error?: string, code?: string, details?: unknown): string | undefined {
+  const selected = sectioningErrorCode(error, code)
   switch (selected) {
+    case "STORYBOARD_RESTORE_UNSAFE": return i18n._(msg`This saved Storyboard version cannot be safely restored with this page’s current sections and layout.`)
     case "HISTORY_RECOVERY_BOOK_MISSING": return i18n._(msg`The book could not be found. Return to the Library and open it again.`)
     case "HISTORY_RECOVERY_AUDIT_MISSING": return i18n._(msg`This recovery record could not be found. Inspect the book history again.`)
     case "HISTORY_RECOVERY_STALE": return i18n._(msg`The book changed after inspection. Inspect its history again and review the affected versions before confirming recovery.`)
@@ -69,6 +76,25 @@ export function sectioningErrorMessage(error?: string, code?: string): string | 
     }
     case "BOOK_BUSY": return i18n._(msg`This book may still be in use. Finish any active work and close other book apps, then retry. If it stays unavailable, go to Library, select this book, and choose Recover a copy. If recovery is also refused, restart your computer and try again.`)
     case "STORYBOARD_INPUT_CHANGED": {
+      const marker = error?.indexOf(STORYBOARD_INPUT_DETAIL_MARKER) ?? -1
+      let suffix: unknown
+      let invalidSuffix = false
+      if (marker >= 0) {
+        try {
+          if (error!.indexOf(STORYBOARD_INPUT_DETAIL_MARKER, marker + STORYBOARD_INPUT_DETAIL_MARKER.length) >= 0) throw new Error()
+          suffix = JSON.parse(error!.slice(marker + STORYBOARD_INPUT_DETAIL_MARKER.length))
+        } catch { invalidSuffix = true }
+      }
+      const explicit = details === undefined ? undefined : StoryboardGlobalPromptAmbiguityDetail.safeParse(details)
+      const encoded = marker < 0 ? undefined : StoryboardGlobalPromptAmbiguityDetail.safeParse(suffix)
+      const valid = !invalidSuffix && (!explicit || explicit.success) && (!encoded || encoded.success)
+      const detail = explicit?.success ? explicit.data : encoded?.success ? encoded.data : undefined
+      if (valid && detail && (!explicit?.success || !encoded?.success || explicit.data.promptName === encoded.data.promptName)) {
+        const { promptName } = detail
+        return i18n._(msg`The GLOBAL prompt ${promptName} could not be verified for this run. Run again to use its current version.`)
+      }
+      if (marker >= 0 || details !== undefined) return i18n._(msg`Storyboard inputs changed or the requested scope is incompatible with this layout. Refresh the saved content and render the affected pages again.`)
+
       const pages = error?.match(/STORYBOARD_INPUT_CHANGED:\s*([^;]*)/)?.[1]?.trim() ?? ""
       const total = error?.match(/; total=(\d+)/)?.[1]
       if (total) return i18n._(msg`Storyboard inputs changed on ${total} page(s) (showing up to 20): ${pages}. Refresh the saved content before retrying. Previous output is retained.`)
@@ -93,17 +119,21 @@ export function sectioningErrorMessage(error?: string, code?: string): string | 
       return i18n._(msg`This page's saved Sectioning is unreadable. Restore a valid historical version before replacing it. History and media are retained.`)
     }
     case "EXTRACTION_LEGACY": return i18n._(msg`This book has no verified extraction record. Saved content is retained. Start extraction in a new book.`)
-    case "EXTRACTION_INCOMPLETE": return i18n._(msg`Extraction did not finish. Partial data is retained. Start extraction in a new book.`)
+    case "EXTRACTION_INCOMPLETE": return i18n._(msg`Extraction did not finish. Open Extract and retry it.`)
     case "EXTRACTION_SOURCE_CHANGED": return i18n._(msg`The source PDF has changed. Existing content is retained. Import the changed PDF as a new book.`)
     case "EXTRACTION_INPUTS_CHANGED": return i18n._(msg`Extraction settings have changed. Existing content is retained. Start extraction in a new book.`)
     case "EXTRACTION_ASSETS_INVALID": return i18n._(msg`Original extraction data is missing or unreadable. Existing data is retained. Restore a verified book copy or import the PDF as a new book.`)
     case "EXTRACTION_INPUT_INVALID": return i18n._(msg`The PDF or extraction settings are invalid. Check the file and settings before trying again.`)
     case "EXTRACTION_RERUN_STALE": return i18n._(msg`This book has changed since this screen loaded, so the run was not started. Reload the book and try again.`)
+    case "EXTRACTION_PART_SETTINGS_CHANGED": return i18n._(msg`This part's extraction settings no longer match the book it was split from, so it could not be merged back. Nothing was changed. Restore the part's spread, figure extraction and watermark settings, then retry.`)
     // Thrown only for a run from Extract on a book that already has pages.
     case "SECTIONING_REGENERATION_BLOCKED": return i18n._(msg`Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF.`)
     case "UNSAFE_RESUME_UNAVAILABLE": return i18n._(msg`Existing-book extraction and CLI resume are unavailable here. Use Sectioning in Studio to review and confirm any replacement.`)
+    case "STORYBOARD_TEXT_MIRROR_UNSUPPORTED": return i18n._(msg`This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit.`)
     case "VERSION_CONFLICT": return i18n._(msg`The saved content changed. Your draft is retained. Refresh and review the current versions before retrying.`)
     case "REPLACEMENT_CONFIRMATION_INVALID": return i18n._(msg`Review the affected pages and their current versions, then explicitly confirm replacement and the Storyboard reset.`)
-    default: return error
+    case "IMAGE_TYPE_UNSUPPORTED": return i18n._(msg`This image type is not supported. Upload a PNG or JPEG image.`)
+    case "IMAGE_DIMENSIONS_UNREADABLE": return i18n._(msg`The image's dimensions could not be read. Upload a valid PNG or JPEG image.`)
+    default: return error?.includes(STORYBOARD_INPUT_DETAIL_MARKER) ? i18n._(msg`Saved content could not be verified. Try again.`) : error
   }
 }

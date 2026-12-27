@@ -4,8 +4,12 @@ import os from "node:os"
 import path from "node:path"
 import { runInNewContext } from "node:vm"
 import { JSDOM } from "jsdom"
-import type { Storage, PageData } from "@adt/storage"
-import { AdtRoundTripManifest } from "@adt/types"
+import { randomUUID } from "node:crypto"
+import { createBookStorage, type Storage, type PageData } from "@adt/storage"
+import { AcceptedLLMCacheEntry, AdtRoundTripManifest, StoryboardGenerationEvidence, StoryboardSourceState, WebRenderingOutput } from "@adt/types"
+import { ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE } from "../storyboard-generation-state.js"
+import { storyboardOutputSignature } from "../storyboard-generation.js"
+import { captureStoryboardSource, publishStoryboardSource } from "../storyboard-source-state.js"
 import {
   computePackagingInputHash,
   buildImageMap,
@@ -1126,6 +1130,12 @@ describe("packageAdtWeb", () => {
             generatedAt: "2026-01-01T00:00:00.000Z",
           },
         },
+        "element-audio": {
+          pg001: {
+            entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+            generatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
         "easy-read": {
           book: {
             generatedAt: "2026-01-02T00:00:00.000Z",
@@ -1773,6 +1783,787 @@ describe("packageAdtWeb", () => {
     expect(Object.keys(timecodes)).toEqual(["pg001_t001"])
   })
 
+  it("AC-2: remaps authored element audio to the element id", async () => {
+    const bookDir = path.join(tmpDir, "book")
+    const webAssetsDir = path.join(tmpDir, "assets-web")
+    const audioDir = path.join(bookDir, "audio", "en")
+    fs.mkdirSync(bookDir, { recursive: true })
+    fs.mkdirSync(audioDir, { recursive: true })
+    createWebAssets(webAssetsDir)
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_audio.mp3"), "audio")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_audio--secondary.mp3"), "audio-secondary")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_easy_read.mp3"), "audio-easy-read")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001.mp3"), "caption-audio")
+
+    const pages: PageData[] = [{ pageId: "pg001", pageNumber: 1, text: "Page one" }]
+
+    const storage = createMockStorage(pages, {
+      "web-rendering": {
+        pg001: {
+          sections: [
+            {
+              sectionIndex: 0,
+              sectionType: "content",
+              reasoning: "ok",
+              html: '<img data-id="pg001_im001" alt="Mago" />',
+            },
+          ],
+        },
+      },
+      "page-sectioning": {
+        pg001: {
+          reasoning: "ok",
+          sections: [
+            {
+              sectionId: "pg001_sec001",
+              sectionType: "content",
+              nodes: [],
+              backgroundColor: "#fff",
+              textColor: "#000",
+              pageNumber: 1,
+              isPruned: false,
+            },
+          ],
+        },
+      },
+      "element-audio": {
+        pg001: {
+          entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "core-tts-catalog": {
+        en: {
+          language: "en",
+          generatedAt: "2026-01-01T00:00:00.000Z",
+          entries: [
+            {
+              id: "pg001_im001_audio",
+              displayText: "Mago",
+              speechText: "Mago",
+              changed: false,
+              transformations: [],
+              status: "ready",
+              generation: {
+                mode: "unchanged",
+                generatedAt: "2026-01-01T00:00:00.000Z",
+                enabledTransformations: [],
+                sourceTextHash: "source",
+                contextHash: "context",
+              },
+            },
+            {
+              id: "pg001_im001_easy_read",
+              displayText: "Mago easy",
+              speechText: "Mago easy",
+              changed: false,
+              transformations: [],
+              status: "ready",
+              generation: {
+                mode: "unchanged",
+                generatedAt: "2026-01-01T00:00:00.000Z",
+                enabledTransformations: [],
+                sourceTextHash: "source",
+                contextHash: "context",
+              },
+            },
+            {
+              // The image's own caption is a different catalog entry; the
+              // authored script must still win under the element id.
+              id: "pg001_im001",
+              displayText: "Caption",
+              speechText: "Caption speech",
+              changed: false,
+              transformations: [],
+              status: "ready",
+              generation: {
+                mode: "unchanged",
+                generatedAt: "2026-01-01T00:00:00.000Z",
+                enabledTransformations: [],
+                sourceTextHash: "source",
+                contextHash: "context",
+              },
+            },
+          ],
+        },
+      },
+      tts: {
+        en: {
+          entries: [
+            {
+              textId: "pg001_im001_audio",
+              language: "en",
+              fileName: "pg001_im001_audio.mp3",
+              voice: "alloy",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+            {
+              textId: "pg001_im001_audio",
+              language: "en",
+              fileName: "pg001_im001_audio--secondary.mp3",
+              voice: "shimmer",
+              voiceSlot: "secondary",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+            {
+              textId: "pg001_im001_easy_read",
+              language: "en",
+              fileName: "pg001_im001_easy_read.mp3",
+              voice: "alloy",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+            {
+              // Written after the authored entry: the post-pass, not the order,
+              // decides the winner under `pg001_im001`.
+              textId: "pg001_im001",
+              language: "en",
+              fileName: "pg001_im001.mp3",
+              voice: "alloy",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+          ],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "tts-timestamps": {
+        en: {
+          entries: {
+            pg001_im001_audio: {
+              textId: "pg001_im001_audio",
+              language: "en",
+              duration: 0.5,
+              words: [{ word: "Mago", start: 0, end: 0.5 }],
+            },
+          },
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+    })
+
+    await packageAdtWeb(storage, {
+      bookDir,
+      label: "book",
+      language: "en",
+      outputLanguages: ["en"],
+      title: "Book Title",
+      webAssetsDir,
+      speechConfig: { word_highlighting: true },
+    })
+
+    const localeDir = path.join(bookDir, "adt", "content", "i18n", "en")
+
+    // Audio and speech publish under the element's own id, not the synthetic one.
+    const audios = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "audios.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(audios).toEqual({ pg001_im001: "pg001_im001_audio.mp3" })
+
+    const speechTexts = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "speech_texts.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(speechTexts).toEqual({ pg001_im001: "Mago" })
+
+    // The optional manifest lists exactly the authored elements with audio.
+    const elementAudio = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "element_audio.json"), "utf-8"),
+    ) as string[]
+    expect(elementAudio).toEqual(["pg001_im001"])
+
+    // Both narrator slots publish under the element id too.
+    const voices = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "audio_voices.json"), "utf-8"),
+    ) as { voices: Record<string, { audios: Record<string, string> }> }
+    expect(voices.voices.primary.audios).toEqual({ pg001_im001: "pg001_im001_audio.mp3" })
+    expect(voices.voices.secondary.audios).toEqual({
+      pg001_im001: "pg001_im001_audio--secondary.mp3",
+    })
+
+    // The authored script is speech, not display text.
+    const texts = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "texts.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(texts.pg001_im001_audio).toBeUndefined()
+    expect(texts.pg001_im001).toBeUndefined()
+
+    // No word timecodes for an authored element script (block highlight only).
+    const timecodes = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "timecode", "timecode_output.json"), "utf-8"),
+    ) as Record<string, unknown>
+    expect(Object.keys(timecodes)).toEqual([])
+
+    // The offline preloader must inline the manifest too, or a file:// export
+    // silently loses the authored audio.
+    const preloader = fs.readFileSync(
+      path.join(bookDir, "adt", "assets", "offline-preloader.js"),
+      "utf-8",
+    )
+    expect(preloader).toContain(
+      '"./content/i18n/en/element_audio.json":["pg001_im001"]',
+    )
+  })
+
+  it("AC-9: leaves the static page HTML unchanged when an authored script is packaged", async () => {
+    const pages: PageData[] = [{ pageId: "pg001", pageNumber: 1, text: "Page one" }]
+    const nodeData = {
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "content",
+            reasoning: "ok",
+            html: '<img data-id="pg001_im001" alt="Mago" />',
+          }],
+        },
+      },
+      "page-sectioning": {
+        pg001: {
+          reasoning: "ok",
+          sections: [{
+            sectionId: "pg001_sec001",
+            sectionType: "content",
+            nodes: [],
+            backgroundColor: "#fff",
+            textColor: "#000",
+            pageNumber: 1,
+            isPruned: false,
+          }],
+        },
+      },
+    }
+    const webAssetsDir = path.join(tmpDir, "assets-web")
+    createWebAssets(webAssetsDir)
+    const audioDir = path.join(tmpDir, "with-script", "audio", "en")
+    fs.mkdirSync(audioDir, { recursive: true })
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_audio.mp3"), "audio")
+
+    async function packageInto(name: string, storage: Storage) {
+      const bookDir = path.join(tmpDir, name)
+      fs.mkdirSync(bookDir, { recursive: true })
+      await packageAdtWeb(storage, {
+        bookDir,
+        label: name,
+        language: "en",
+        outputLanguages: ["en"],
+        title: "Book Title",
+        webAssetsDir,
+        speechConfig: { word_highlighting: true },
+      })
+      return {
+        html: readFirstPage(path.join(bookDir, "adt")),
+        localeDir: path.join(bookDir, "adt", "content", "i18n", "en"),
+      }
+    }
+
+    const baseline = await packageInto("no-script", createMockStorage(pages, nodeData))
+    const authored = await packageInto("with-script", createMockStorage(pages, {
+      ...nodeData,
+      "element-audio": {
+        pg001: {
+          entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "core-tts-catalog": { en: readyCoreTtsCatalog("pg001_im001_audio") },
+      tts: {
+        en: {
+          entries: [{
+            textId: "pg001_im001_audio",
+            language: "en",
+            fileName: "pg001_im001_audio.mp3",
+            voice: "alloy",
+            model: "gpt-4o-mini-tts",
+            cached: false,
+          }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+    }))
+
+    // The script really published: the runtime manifest is there.
+    expect(JSON.parse(fs.readFileSync(
+      path.join(authored.localeDir, "element_audio.json"),
+      "utf-8",
+    ))).toEqual(["pg001_im001"])
+
+    // tabindex, role and the badge are runtime-only; packaging must not add
+    // them, or the axe audit would be looking at different HTML.
+    expect(authored.html).toBe(baseline.html)
+    expect(authored.html).not.toContain("tabindex")
+    expect(authored.html).not.toContain("data-element-audio-badge")
+  })
+
+  it("AC-18: an authored script replaces the element's easy-read audio and speech", async () => {
+    const bookDir = path.join(tmpDir, "easy-book")
+    const webAssetsDir = path.join(tmpDir, "easy-assets-web")
+    const audioDir = path.join(bookDir, "audio", "en")
+    fs.mkdirSync(bookDir, { recursive: true })
+    fs.mkdirSync(audioDir, { recursive: true })
+    createWebAssets(webAssetsDir)
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_audio.mp3"), "audio")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_audio--secondary.mp3"), "audio-secondary")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_easy_read.mp3"), "audio-easy-read")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001.mp3"), "caption-audio")
+
+    const pages: PageData[] = [{ pageId: "pg001", pageNumber: 1, text: "Page one" }]
+
+    const storage = createMockStorage(pages, {
+      "web-rendering": {
+        pg001: {
+          sections: [
+            {
+              sectionIndex: 0,
+              sectionType: "content",
+              reasoning: "ok",
+              html: '<img data-id="pg001_im001" alt="Mago" />',
+            },
+          ],
+        },
+      },
+      "page-sectioning": {
+        pg001: {
+          reasoning: "ok",
+          sections: [
+            {
+              sectionId: "pg001_sec001",
+              sectionType: "content",
+              nodes: [],
+              backgroundColor: "#fff",
+              textColor: "#000",
+              pageNumber: 1,
+              isPruned: false,
+            },
+          ],
+        },
+      },
+      "element-audio": {
+        pg001: {
+          entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "core-tts-catalog": {
+        en: {
+          language: "en",
+          generatedAt: "2026-01-01T00:00:00.000Z",
+          entries: [
+            {
+              id: "pg001_im001_audio",
+              displayText: "Mago",
+              speechText: "Mago",
+              changed: false,
+              transformations: [],
+              status: "ready",
+              generation: {
+                mode: "unchanged",
+                generatedAt: "2026-01-01T00:00:00.000Z",
+                enabledTransformations: [],
+                sourceTextHash: "source",
+                contextHash: "context",
+              },
+            },
+            {
+              id: "pg001_im001_easy_read",
+              displayText: "Mago easy",
+              speechText: "Mago easy",
+              changed: false,
+              transformations: [],
+              status: "ready",
+              generation: {
+                mode: "unchanged",
+                generatedAt: "2026-01-01T00:00:00.000Z",
+                enabledTransformations: [],
+                sourceTextHash: "source",
+                contextHash: "context",
+              },
+            },
+            {
+              // The image's own caption is a different catalog entry; the
+              // authored script must still win under the element id.
+              id: "pg001_im001",
+              displayText: "Caption",
+              speechText: "Caption speech",
+              changed: false,
+              transformations: [],
+              status: "ready",
+              generation: {
+                mode: "unchanged",
+                generatedAt: "2026-01-01T00:00:00.000Z",
+                enabledTransformations: [],
+                sourceTextHash: "source",
+                contextHash: "context",
+              },
+            },
+          ],
+        },
+      },
+      tts: {
+        en: {
+          entries: [
+            {
+              textId: "pg001_im001_audio",
+              language: "en",
+              fileName: "pg001_im001_audio.mp3",
+              voice: "alloy",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+            {
+              textId: "pg001_im001_audio",
+              language: "en",
+              fileName: "pg001_im001_audio--secondary.mp3",
+              voice: "shimmer",
+              voiceSlot: "secondary",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+            {
+              textId: "pg001_im001_easy_read",
+              language: "en",
+              fileName: "pg001_im001_easy_read.mp3",
+              voice: "alloy",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+            {
+              // Written after the authored entry: the post-pass, not the order,
+              // decides the winner under `pg001_im001`.
+              textId: "pg001_im001",
+              language: "en",
+              fileName: "pg001_im001.mp3",
+              voice: "alloy",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+          ],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "text-catalog": {
+        book: {
+          entries: [{ id: "pg001_im001", text: "Caption", pageId: "pg001" }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "easy-read": {
+        book: {
+          generatedAt: "2026-01-02T00:00:00.000Z",
+          blocks: [
+            {
+              pageId: "pg001",
+              pageNumber: 1,
+              sectionId: "pg001_sec001",
+              sectionIndex: 0,
+              sectionType: "content",
+              entries: [
+                {
+                  sourceId: "pg001_im001",
+                  easyReadId: "pg001_im001_easy_read",
+                  originalText: "Caption",
+                  text: "Mago easy",
+                  pageId: "pg001",
+                  sectionId: "pg001_sec001",
+                  sectionIndex: 0,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      "tts-timestamps": {
+        en: {
+          entries: {
+            pg001_im001_audio: {
+              textId: "pg001_im001_audio",
+              language: "en",
+              duration: 0.5,
+              words: [{ word: "Mago", start: 0, end: 0.5 }],
+            },
+          },
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+    })
+
+    await packageAdtWeb(storage, {
+      bookDir,
+      label: "book",
+      language: "en",
+      outputLanguages: ["en"],
+      title: "Book Title",
+      webAssetsDir,
+    })
+
+    const localeDir = path.join(bookDir, "adt", "content", "i18n", "en")
+    const read = (file: string) =>
+      JSON.parse(fs.readFileSync(path.join(localeDir, file), "utf-8")) as Record<string, unknown>
+
+    // Easy Read is on for this book, so its text is present; the element's
+    // easy-read speech and audio are not, because the authored script wins.
+    expect((read("texts.json") as Record<string, string>).pg001_im001_easy_read).toBe("Mago easy")
+    expect(read("audios.json")).toEqual({ pg001_im001: "pg001_im001_audio.mp3" })
+    expect(read("speech_texts.json")).toEqual({ pg001_im001: "Mago" })
+    const voices = read("audio_voices.json") as { voices: Record<string, { audios: Record<string, string> }> }
+    expect(voices.voices.primary.audios).toEqual({ pg001_im001: "pg001_im001_audio.mp3" })
+    expect(voices.voices.secondary.audios).toEqual({ pg001_im001: "pg001_im001_audio--secondary.mp3" })
+  })
+
+  it("AC-21: a muted authored script keeps the caption speech text", async () => {
+    const bookDir = path.join(tmpDir, "muted-book")
+    const webAssetsDir = path.join(tmpDir, "muted-assets-web")
+    const audioDir = path.join(bookDir, "audio", "en")
+    fs.mkdirSync(bookDir, { recursive: true })
+    fs.mkdirSync(audioDir, { recursive: true })
+    createWebAssets(webAssetsDir)
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_audio.mp3"), "audio")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001.mp3"), "caption-audio")
+
+    const coreEntry = (id: string, speechText: string) => ({
+      id,
+      displayText: speechText,
+      speechText,
+      changed: false,
+      transformations: [],
+      status: "ready",
+      generation: {
+        mode: "unchanged",
+        generatedAt: "2026-01-01T00:00:00.000Z",
+        enabledTransformations: [],
+        sourceTextHash: "source",
+        contextHash: "context",
+      },
+    })
+
+    const storage = createMockStorage(
+      [{ pageId: "pg001", pageNumber: 1, text: "Page one" }],
+      {
+        "web-rendering": {
+          pg001: {
+            sections: [
+              {
+                sectionIndex: 0,
+                sectionType: "content",
+                reasoning: "ok",
+                html: '<p data-id="pg001_im001">Caption</p>',
+              },
+            ],
+          },
+        },
+        "page-sectioning": {
+          pg001: {
+            reasoning: "ok",
+            sections: [
+              {
+                sectionId: "pg001_sec001",
+                sectionType: "content",
+                nodes: [],
+                backgroundColor: "#fff",
+                textColor: "#000",
+                pageNumber: 1,
+                isPruned: false,
+              },
+            ],
+          },
+        },
+        "element-audio": {
+          pg001: {
+            entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+            generatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+        "core-tts-catalog": {
+          en: {
+            language: "en",
+            generatedAt: "2026-01-01T00:00:00.000Z",
+            entries: [
+              coreEntry("pg001_im001_audio", "Mago"),
+              coreEntry("pg001_im001", "Caption speech"),
+            ],
+          },
+        },
+        tts: {
+          en: {
+            entries: [
+              {
+                textId: "pg001_im001_audio",
+                language: "en",
+                fileName: "pg001_im001_audio.mp3",
+                voice: "alloy",
+                model: "gpt-4o-mini-tts",
+                cached: false,
+              },
+              {
+                textId: "pg001_im001",
+                language: "en",
+                fileName: "pg001_im001.mp3",
+                voice: "alloy",
+                model: "gpt-4o-mini-tts",
+                cached: false,
+              },
+            ],
+            generatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+      },
+    )
+
+    await packageAdtWeb(storage, {
+      bookDir,
+      label: "book",
+      language: "en",
+      outputLanguages: ["en"],
+      title: "Book Title",
+      webAssetsDir,
+      speechConfig: { word_highlighting: true, excluded_text_ids: ["pg001_im001_audio"] },
+    })
+
+    const localeDir = path.join(bookDir, "adt", "content", "i18n", "en")
+    const audios = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "audios.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(audios).toEqual({ pg001_im001: "pg001_im001.mp3" })
+
+    const speechTexts = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "speech_texts.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(speechTexts).toEqual({ pg001_im001: "Caption speech" })
+    expect(fs.existsSync(path.join(localeDir, "element_audio.json"))).toBe(false)
+  })
+
+  it("AC-14/AC-24: a legacy image id ending _audio is not remapped", async () => {
+    const bookDir = path.join(tmpDir, "book")
+    const webAssetsDir = path.join(tmpDir, "assets-web")
+    const audioDir = path.join(bookDir, "audio", "en")
+    fs.mkdirSync(bookDir, { recursive: true })
+    fs.mkdirSync(audioDir, { recursive: true })
+    createWebAssets(webAssetsDir)
+    fs.writeFileSync(path.join(audioDir, "pg003_im007_audio.mp3"), "audio")
+    fs.writeFileSync(path.join(audioDir, "pg003_im007_audio--secondary.mp3"), "audio-secondary")
+
+    const storage = createMockStorage(
+      [{ pageId: "pg003", pageNumber: 1, text: "Page three" }],
+      {
+        "web-rendering": {
+          pg003: {
+            sections: [
+              {
+                sectionIndex: 0,
+                sectionType: "images_only",
+                reasoning: "ok",
+                html: '<img data-id="pg003_im007_audio" alt="Mago" />',
+              },
+            ],
+          },
+        },
+        "page-sectioning": {
+          pg003: {
+            reasoning: "ok",
+            sections: [
+              {
+                sectionId: "pg003_sec001",
+                sectionType: "images_only",
+                nodes: [],
+                backgroundColor: "#fff",
+                textColor: "#000",
+                pageNumber: 1,
+                isPruned: false,
+              },
+            ],
+          },
+        },
+        "image-captioning": {
+          pg003: {
+            captions: [{ imageId: "pg003_im007_audio", caption: "Mago" }],
+          },
+        },
+        "core-tts-catalog": { en: readyCoreTtsCatalog("pg003_im007_audio") },
+        tts: {
+          en: {
+            entries: [
+              {
+                textId: "pg003_im007_audio",
+                language: "en",
+                fileName: "pg003_im007_audio.mp3",
+                voice: "alloy",
+                model: "gpt-4o-mini-tts",
+                cached: false,
+              },
+              {
+                textId: "pg003_im007_audio",
+                language: "en",
+                fileName: "pg003_im007_audio--secondary.mp3",
+                voice: "shimmer",
+                voiceSlot: "secondary",
+                model: "gpt-4o-mini-tts",
+                cached: false,
+              },
+            ],
+            generatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+        "tts-timestamps": {
+          en: {
+            entries: {
+              pg003_im007_audio: {
+                textId: "pg003_im007_audio",
+                language: "en",
+                duration: 0.5,
+                words: [{ word: "Mago", start: 0, end: 0.5 }],
+              },
+            },
+            generatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+      },
+    )
+
+    await packageAdtWeb(storage, {
+      bookDir,
+      label: "book",
+      language: "en",
+      outputLanguages: ["en"],
+      title: "Book Title",
+      webAssetsDir,
+      speechConfig: { word_highlighting: true },
+    })
+
+    const localeDir = path.join(bookDir, "adt", "content", "i18n", "en")
+    const audios = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "audios.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(audios).toEqual({ pg003_im007_audio: "pg003_im007_audio.mp3" })
+
+    const speechTexts = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "speech_texts.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(speechTexts).toEqual({ pg003_im007_audio: "pg003_im007_audio" })
+
+    const voices = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "audio_voices.json"), "utf-8"),
+    ) as { voices: Record<string, { audios: Record<string, string> }> }
+    expect(voices.voices.primary.audios).toEqual({ pg003_im007_audio: "pg003_im007_audio.mp3" })
+    expect(voices.voices.secondary.audios).toEqual({
+      pg003_im007_audio: "pg003_im007_audio--secondary.mp3",
+    })
+
+    // No authored artifact -> no manifest, and nothing for the preloader.
+    expect(fs.existsSync(path.join(localeDir, "element_audio.json"))).toBe(false)
+    const preloader = fs.readFileSync(
+      path.join(bookDir, "adt", "assets", "offline-preloader.js"),
+      "utf-8",
+    )
+    expect(preloader).not.toContain("element_audio.json")
+
+    // The caption keeps its word timings.
+    const timecodes = JSON.parse(
+      fs.readFileSync(path.join(localeDir, "timecode", "timecode_output.json"), "utf-8"),
+    ) as Record<string, unknown>
+    expect(Object.keys(timecodes)).toEqual(["pg003_im007_audio"])
+  })
+
   it("emits defaultSettings and lockedSettings in config.json when provided", async () => {
     const bookDir = path.join(tmpDir, "book")
     const webAssetsDir = path.join(tmpDir, "assets-web")
@@ -2122,7 +2913,7 @@ describe("packageAdtWeb", () => {
     expect(timecodes).toEqual({})
   })
 
-  it("keeps legacy _audio timecodes and withholds authored ones through packageAdtWeb", async () => {
+  it("AC-2/AC-5/AC-14: keeps legacy _audio timecodes and withholds authored ones through packageAdtWeb", async () => {
     const bookDir = path.join(tmpDir, "timecode-book")
     const webAssetsDir = path.join(tmpDir, "timecode-assets-web")
     const audioDir = path.join(bookDir, "audio", "en")
@@ -3325,6 +4116,16 @@ describe("rewriteImageUrls", () => {
     expect(packaged.html).toContain('src="https://example.test/api/books/original/images/img1"')
     expect(packaged.referencedImages).toEqual(["img1"])
   })
+
+  it("keeps non-ASCII text and alt/title literal and escapes only what HTML requires (#907)", () => {
+    const html = `<p title="Año “x”">Niño á ¿Qué? &amp; &lt;b&gt;</p><img src="/api/books/mybook/images/abc123">`
+    const imageMap = new Map([["abc123", "photo.jpg"]])
+    const altText = new Map([["abc123", 'Niño "feliz"']])
+    const { html: out } = rewriteImageUrls(html, "mybook", imageMap, altText)
+    expect(out).toContain('<p title="Año “x”">Niño á ¿Qué? &amp; &lt;b&gt;</p>')
+    expect(out).toContain('alt="Niño &quot;feliz&quot;"')
+    expect(out).not.toMatch(/&#x/)
+  })
   it("rewrites src URL from API path to local images/ path", () => {
     const html = `<img src="/api/books/mybook/images/abc123">`
     const imageMap = new Map([["abc123", "photo.jpg"]])
@@ -3485,6 +4286,61 @@ describe("rewriteImageUrls", () => {
     expect(out).not.toContain("A caption that should be ignored")
   })
 
+  describe("an image whose figcaption already states its description (#495)", () => {
+    const imageMap = new Map([["im1", "photo.jpg"]])
+    const figure = (caption: string) =>
+      `<figure><img data-id="im1" src="/api/books/mybook/images/im1"><figcaption data-id="tx1">${caption}</figcaption></figure>`
+
+    it.each([
+      ["the same text", "Figure 2: The water cycle.", "Figure 2: The water cycle."],
+      ["case, punctuation and spacing only", "Figure 2 — the  WATER cycle", "figure 2: The water cycle."],
+      ["a longer caption that contains it", "Figure 2: The water cycle. Source: UNESCO.", "The water cycle"],
+    ])("leaves the alt empty and marks the image: %s", (_case, caption, description) => {
+      const { html: out } = rewriteImageUrls(figure(caption), "mybook", imageMap, new Map([["im1", description]]))
+      expect(out).toContain('<img data-id="im1" src="images/photo.jpg" alt="" data-alt-in-figcaption="true">')
+      // Not decorative: the image stays exposed and is named by its caption.
+      expect(out).not.toContain("aria-hidden")
+      expect(out).not.toContain('role="presentation"')
+    })
+
+    it("keeps a description that says more than the caption", () => {
+      const description = "Arrows show water rising from the sea, forming clouds and falling as rain."
+      const { html: out } = rewriteImageUrls(figure("Figure 2: The water cycle."), "mybook", imageMap, new Map([["im1", description]]))
+      expect(out).toContain(`alt="${description}"`)
+      expect(out).not.toContain("data-alt-in-figcaption")
+    })
+
+    it("does not match a description that is only part of a caption word", () => {
+      const { html: out } = rewriteImageUrls(figure("Waterfalls"), "mybook", imageMap, new Map([["im1", "Water"]]))
+      expect(out).toContain('alt="Water"')
+    })
+
+    it("ignores caption-like text that is not the image's own figcaption", () => {
+      const html = `<img data-id="im1" src="/api/books/mybook/images/im1"><p data-id="tx1">The water cycle</p><figure><figcaption>The water cycle</figcaption></figure>`
+      const { html: out } = rewriteImageUrls(html, "mybook", imageMap, new Map([["im1", "The water cycle"]]))
+      expect(out).toContain('alt="The water cycle"')
+    })
+
+    it("clears a stale marker once the description no longer repeats the caption", () => {
+      const html = `<figure><img data-id="im1" src="/api/books/mybook/images/im1" alt="" data-alt-in-figcaption="true"><figcaption>The water cycle</figcaption></figure>`
+      const { html: out } = rewriteImageUrls(html, "mybook", imageMap, new Map([["im1", "Rain falling on a hill"]]))
+      expect(out).toContain('alt="Rain falling on a hill"')
+      expect(out).not.toContain("data-alt-in-figcaption")
+    })
+  })
+
+  it("leaves the word alt inside other attribute values and scripts untouched (#1109)", () => {
+    const html = [
+      '<img src="/api/books/mybook/images/abc123" title="press the alt key" aria-label="the alt text">',
+      "<script>const tag = '<img alt >'</script>",
+    ].join("")
+    const { html: out } = rewriteImageUrls(html, "mybook", new Map([["abc123", "photo.jpg"]]))
+    expect(out).toBe(
+      '<img src="images/photo.jpg" title="press the alt key" aria-label="the alt text" alt="">' +
+        "<script>const tag = '<img alt >'</script>",
+    )
+  })
+
   it("does not include unreferenced images in referencedImages", () => {
     const html = `<img src="/api/books/mybook/images/unknown">`
     const imageMap = new Map([["abc123", "photo.jpg"]])
@@ -3501,6 +4357,12 @@ describe("rewriteImageUrls", () => {
 })
 
 describe("convertLatexToMathml", () => {
+  it("leaves accented prose with an undelimited LaTeX marker as prose around the math", () => {
+    const result = convertLatexToMathml("<p>Calcula además también área total: x^2 + 3x</p>")
+    expect(result).toContain("Calcula además también área total")
+    expect(result).not.toMatch(/^<p><math/)
+  })
+
   it("converts inline $...$ LaTeX to MathML", () => {
     const result = convertLatexToMathml("<p>The equation $x^2$ is simple.</p>")
     expect(result).toContain("<math")
@@ -4301,6 +5163,66 @@ describe("packageWebpub", () => {
 
     expect('console.log("alpha")\n'.length).toBe('console.log("omega")\n'.length)
     expect(firstHash).not.toBe(secondHash)
+  })
+
+  // R2 / SPEC-0001 B3 + AC-26, over real SQLite records: package identity is
+  // reader content. Only accepted cache, recipe evidence and the exact
+  // Storyboard source receipt tuple are bookkeeping.
+  it("R2: ignores Storyboard reuse bookkeeping while every reader-consumed or malformed change invalidates", () => {
+    const bookDir = path.join(tmpDir, "r2-book")
+    const webAssetsDir = path.join(tmpDir, "r2-assets")
+    createWebAssets(webAssetsDir)
+    const storage = createBookStorage("r2-book", tmpDir)
+    try {
+      storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text: "Text", images: [],
+        pageImage: { imageId: "p1_page", pageId: "p1", buffer: Buffer.from("pixels"), hash: "pixels", width: 100, height: 100, format: "png" } })
+      storage.putNodeData("page-sectioning", "p1", { reasoning: "", sections: [{ sectionId: "p1_sec001", sectionType: "activity_multiple_choice",
+        backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false, nodes: [{ nodeId: "p1_t1", role: "text", text: "Text", isPruned: false }] }] })
+      const generated = WebRenderingOutput.parse({ source: "ai", sections: [{ sectionId: "p1_sec001", sectionIndex: 0, sectionType: "activity_multiple_choice",
+        reasoning: "model reasoning", activityReasoning: "answer reasoning", activityAnswers: { choice: "a" },
+        html: '<section data-section-id="p1_sec001"><p data-id="p1_t1">Text</p><script>window.score = 1</script></section>' }] })
+      storage.putNodeData("web-rendering", "p1", generated)
+      const hash = () => computePackagingInputHash({ storage, bookDir, label: "r2-book", language: "en", outputLanguages: ["en"], title: "R2", webAssetsDir, config: {} })
+      const receiptKey = (version: number) => JSON.stringify(["web-rendering", "p1", version])
+      const base = hash()
+
+      // First and changed accepted evidence/cache rows plus equal-content receipts.
+      const cacheKey = "e".repeat(64)
+      storage.putNodeData(ACCEPTED_LLM_CACHE_NODE, cacheKey, AcceptedLLMCacheEntry.parse({ version: 1, operationId: randomUUID(), state: "accepted", value: { reasoning: "r", content: "<p>x</p>" } }))
+      storage.putNodeData(ACCEPTED_LLM_CACHE_NODE, cacheKey, AcceptedLLMCacheEntry.parse({ version: 1, operationId: randomUUID(), state: "superseded" }))
+      for (const recipe of ["b", "f"]) storage.putNodeData(STORYBOARD_GENERATION_EVIDENCE_NODE, JSON.stringify(["p1", 1]), StoryboardGenerationEvidence.parse({
+        version: 1, pageId: "p1", renderingVersion: 1, freshSections: [], page: { recipe: recipe.repeat(64), output: storyboardOutputSignature(generated) } }))
+      publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+      storage.putNodeData("source-generation-state", receiptKey(1), StoryboardSourceState.parse({ version: 1, sections: [{ sectionId: "p1_sec001", layout: "reflowable", signature: "d".repeat(64) }] }))
+      expect(hash()).toBe(base)
+      // Honest generated→manual version with identical reader content; diagnostics only.
+      storage.putNodeData("web-rendering", "p1", { ...generated, source: "manual" })
+      storage.putNodeData("web-rendering", "p1", { ...generated, sections: [{ ...generated.sections[0], reasoning: "edited", activityReasoning: "edited" }] })
+      expect(hash()).toBe(base)
+
+      const invalidates = (label: string, mutate: () => void) => {
+        const before = hash()
+        mutate()
+        expect(hash(), label).not.toBe(before)
+      }
+      const withSection = (patch: Partial<WebRenderingOutput["sections"][number]>) => () =>
+        storage.putNodeData("web-rendering", "p1", { ...generated, sections: [{ ...generated.sections[0], ...patch }] })
+      invalidates("answers", withSection({ activityAnswers: { choice: "b" } }))
+      invalidates("script", withSection({ html: generated.sections[0].html.replace("score = 1", "score = 2") }))
+      invalidates("section type", withSection({ sectionType: "text" }))
+      invalidates("section identity", withSection({ sectionId: "p1_sec002" }))
+      invalidates("order", withSection({ sectionIndex: 1 }))
+      storage.putNodeData("web-rendering", "p1", generated)
+      invalidates("schema-malformed selected rendering", () => storage.putNodeData("web-rendering", "p1", { sections: "damaged" }))
+      invalidates("another malformed version", () => storage.putNodeData("web-rendering", "p1", { sections: "damaged" }))
+      storage.putNodeData("web-rendering", "p1", generated)
+      invalidates("source tree", () => storage.putNodeData("page-sectioning", "p1", { reasoning: "", sections: [] }))
+      invalidates("other source generator state", () => storage.putNodeData("source-generation-state", "quiz-generation", { version: 1, needsUpdate: true, policy: {} }))
+      for (const itemId of [JSON.stringify(["web-rendering", "p1", 0]), JSON.stringify(["web-rendering", "p1", 1, 1]), JSON.stringify(["toc-generation", "p1", 1]), "[\"web-rendering\",\"p1\",1"]) {
+        invalidates(itemId, () => storage.putNodeData("source-generation-state", itemId, { version: 1, sections: [] }))
+      }
+      invalidates("unrelated node", () => storage.putNodeData("glossary", "book", { items: [] }))
+    } finally { storage.close() }
   })
 
   it("changes the packaging hash when node data changes without changing versions", () => {

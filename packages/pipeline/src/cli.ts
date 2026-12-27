@@ -8,6 +8,7 @@ import { configureOutboundConnections } from "@adt/llm"
 import { parseCliArgs, USAGE } from "./cli-args.js"
 import { runFullPipeline } from "./pipeline-dag.js"
 import { diagnoseBook, diagnoseBooks, formatDiagnosis, hasFindings } from "./book-doctor.js"
+import { runExtractReport } from "./extract-report.js"
 import type { Progress } from "./progress.js"
 import { ExtractionAdmissionError, BookBusyError } from "@adt/storage"
 
@@ -79,6 +80,11 @@ function createCliProgress(): Progress & { stop(): void } {
       if (event.type === "step-complete") {
         const bar = bars.get(event.step)
         if (bar) bar.update(bar.getTotal())
+        // The multibar's own log keeps the bars intact on a TTY but is a no-op without one.
+        if (event.message) {
+          if (process.stderr.isTTY) multibar.log(`${event.step}: ${event.message}\n`)
+          else process.stderr.write(`${event.step}: ${event.message}\n`)
+        }
         return
       }
 
@@ -142,6 +148,11 @@ async function main(): Promise<void> {
 
   if (args[0] === "doctor") {
     runDoctor(args.slice(1))
+    return
+  }
+
+  if (args[0] === "extract-report") {
+    process.exitCode = runExtractReport(args.slice(1), (text) => process.stdout.write(text))
     return
   }
 

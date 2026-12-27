@@ -22,6 +22,7 @@ import { useBookRun } from "@/hooks/use-book-run"
 import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import { useOutputSummary } from "@/hooks/use-outputs"
+import { useResetStageAttentionCollapseAtZero } from "@/hooks/use-stage-attention-collapse"
 import { StageOutputStatus } from "./StageOutputStatus"
 import { useDirtyTabsForStage } from "@/hooks/use-settings-dirty-tabs"
 import { getSettingsTabs } from "../settings-tabs"
@@ -105,7 +106,11 @@ export function StageSidebar({
   useNewCommentAlerts(bookLabel)
   const shareRunning = useShareRunning(bookLabel)
   const { tasks } = useBookTasks(bookLabel)
-  const { data: catalog } = useOutputSummary(bookLabel)
+  const outputSummary = useOutputSummary(bookLabel)
+  const { data: catalog } = outputSummary
+  // The sidebar sees every stage, so a stage that reaches zero while its page
+  // is closed still shows its next warnings in full.
+  useResetStageAttentionCollapseAtZero(bookLabel, outputSummary, ["running", "queued"].includes(stageState("speech")))
   const activeDirtyTabs = useDirtyTabsForStage(activeStep)
   const { data: sidebarPages } = usePages(bookLabel, { enabled: false })
   // Only the overview and the landing pages carry the key banner, so a key the
@@ -222,7 +227,8 @@ export function StageSidebar({
     const attentionLabel = sourceNeedsUpdate ? i18n._(msg`Generated before your latest edits`) : updates || reviews || warnings || missing
       ? i18n._(msg`Updates: ${updates}. Needs review: ${reviews}. Warnings: ${warnings}. Missing: ${missing}.`)
       : undefined
-    const stageCompleted = !sourceNeedsUpdate && (visibleContent?.current || (!(updates || missing) && state === "done"))
+    const storyboardIncomplete = step.slug === "storyboard" && storyboardCoverage?.complete === false
+    const stageCompleted = !sourceNeedsUpdate && !storyboardIncomplete && (visibleContent?.current || (!(updates || missing) && state === "done"))
     // Overview is the stage's landing page, and its Run button. Always keep it:
     // a reset can keep a stage's content (SPEC-0001), and its own view then
     // shows that content instead of the landing page, so hiding Overview would
@@ -236,7 +242,7 @@ export function StageSidebar({
     const settingsTabs = getSettingsTabs(step.slug, i18n, showOverviewTab)
     const showSubTabs = isActive && isSettings && !!settingsTabs
 
-    const stageNeedsRerun = sourceNeedsUpdate || updates > 0 || missing > 0
+    const stageNeedsRerun = sourceNeedsUpdate || storyboardIncomplete || updates > 0 || missing > 0
     const activeAttempt = state === "running" || state === "queued"
     /* Sharing isn't a pipeline stage, so its run shows on the ring alone — never as the stage's
        running state, which would offer the pipeline's cancel button for it. */
@@ -998,7 +1004,7 @@ function PageRow({
             {page.textPreview || i18n._(msg`Untitled`)}
           </span>
           <span className="text-[9px] font-mono opacity-50 leading-none">
-            {`pg ${String(page.pageNumber)}`}
+            <Trans>pg {String(page.pageNumber)}</Trans>
             {page.sectionCount > 1 && (
               <span className="ml-1 inline-flex items-center justify-center min-w-[14px] h-[12px] px-0.5 rounded bg-black/10 text-[8px] font-semibold not-italic leading-none">
                 {page.sectionCount}

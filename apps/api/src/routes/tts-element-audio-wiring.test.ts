@@ -125,7 +125,7 @@ afterEach(() => {
 })
 
 describe("generate-one element-audio wiring", () => {
-  it("passes the artifact-derived set to speechPageId", async () => {
+  it("AC-17: passes the artifact-derived set to speechPageId", async () => {
     writeConfig("gemini")
     seedBook("route-page-id")
     const app = createTTSRoutes(tmpDir, configPath)
@@ -142,7 +142,7 @@ describe("generate-one element-audio wiring", () => {
     expect(set?.has("pg001_im001_audio")).toBe(true)
   })
 
-  it("passes the artifact-derived set to findAdjacentSpeechText", async () => {
+  it("AC-15/AC-17: passes the artifact-derived set to findAdjacentSpeechText", async () => {
     writeConfig("elevenlabs", "  elevenlabs_use_context: true\n")
     seedBook("route-context")
     const app = createTTSRoutes(tmpDir, configPath)

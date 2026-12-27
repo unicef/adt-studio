@@ -44,6 +44,7 @@ function LandingPageContent({
   requiresProvider = false,
   runLabel,
   rerunLabel,
+  secondaryAction,
   previewLabel,
   previewBodyClassName,
   onRun,
@@ -73,9 +74,12 @@ function LandingPageContent({
   requiresProvider?: boolean
   runLabel: ReactNode
   rerunLabel: ReactNode
+  /** A second way to run the stage, shown beside the run button while nothing
+   * is running (Extract: replace, when the run button finishes unfinished steps). */
+  secondaryAction?: { label: ReactNode; onClick: () => void; disabled?: boolean }
   previewLabel: string
   previewBodyClassName?: string
-  onRun: (options?: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements">) => void
+  onRun: (options?: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements" | "storyboardConsent">) => void
   preview: ReactNode
   /**
    * When set, pressing Run first shows an advisory warning modal (e.g. the
@@ -91,9 +95,9 @@ function LandingPageContent({
   const [warnOpen, setWarnOpen] = useState(false)
   const downstreamAffected = useDownstreamWithOutput(stageSlug)
   const { isCancelling, cancelRun } = useBookRun()
-  const available = !isRunning && canRun && !extraDisabled
+  const available = !isRunning && canRun && !extraDisabled && !(confirmationStageSlug === "storyboard" && isCancelling)
   const confirmation = useStageRunConfirmation({
-    bookLabel, stage: confirmationStageSlug, available,
+    bookLabel, stage: confirmationStageSlug, available, currentStoryboard: confirmationStageSlug === "storyboard",
     affectedStages: downstreamAffected,
     confirmDownstream: isCompleted && downstreamAffected.length > 0,
     confirmLabel: rerunLabel,
@@ -187,16 +191,22 @@ function LandingPageContent({
         </div>
 
         {!hideFooter && (
-          <div className="shrink-0 border-t border-[#e5e5e5] px-6 py-4 flex items-center justify-between">
+          <div
+            className={cn(
+              "shrink-0 border-t border-[#e5e5e5] px-6 py-4 flex items-center justify-between",
+              // Two buttons may not fit beside the settings link: they move to their own row.
+              secondaryAction && "flex-wrap gap-x-4 gap-y-3",
+            )}
+          >
             {!hideAdvancedSettings ? (
               <Link
                 to="/books/$label/$step/settings"
                 params={{ label: bookLabel, step: stageSlug }}
                 search={{ tab: settingsTab }}
-                className="flex items-center gap-1.5 text-sm font-medium text-[#737373] hover:text-[#0a0a0a] transition-colors"
+                className={cn("flex items-center gap-1.5 text-sm font-medium text-[#737373] hover:text-[#0a0a0a] transition-colors", secondaryAction && "whitespace-nowrap")}
               >
                 <Settings className="w-3.5 h-3.5" />
-                <Trans>Advanced Settings</Trans>
+                <Trans context="stage footer link">Advanced Settings</Trans>
               </Link>
             ) : (
               <span />
@@ -205,28 +215,41 @@ function LandingPageContent({
             <div
               className={cn(
                 "transition-all duration-200 ease-out",
+                secondaryAction && "ml-auto",
                 hideRunButton
                   ? "pointer-events-none translate-y-1 opacity-0"
                   : "translate-y-0 opacity-100",
               )}
               inert={hideRunButton || undefined}
             >
-              {showTooltip ? (
-                <TooltipProvider delayDuration={150}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span tabIndex={0} className="inline-flex cursor-help">
-                        <span className="pointer-events-none">{runButton}</span>
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" align="end" className="max-w-[260px] text-center">
-                      {disabledReason}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              ) : (
-                runButton
-              )}
+              <div className="flex items-center gap-2">
+                {secondaryAction && !isRunning && (
+                  <Button
+                    variant="outline"
+                    onClick={secondaryAction.onClick}
+                    disabled={secondaryAction.disabled}
+                    className="h-10 px-4 font-medium"
+                  >
+                    {secondaryAction.label}
+                  </Button>
+                )}
+                {showTooltip ? (
+                  <TooltipProvider delayDuration={150}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span tabIndex={0} className="inline-flex cursor-help">
+                          <span className="pointer-events-none">{runButton}</span>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" align="end" className="max-w-[260px] text-center">
+                        {disabledReason}
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                ) : (
+                  runButton
+                )}
+              </div>
             </div>
           </div>
         )}

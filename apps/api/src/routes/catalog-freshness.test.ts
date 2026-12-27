@@ -181,6 +181,15 @@ describe("catalog freshness through real API/storage boundaries", () => {
     db.putNodeData("page-sectioning", "pg001", { ...source, sections: [...source.sections, { ...source.sections[0], sectionId: "pg001_sec002" }] })
     db.putNodeData("web-rendering", "pg001", legacy)
     const retained = db.getLatestNodeData("text-catalog-translation", "fr")
+    // SPEC-0002 effective no-op: an unchanged Save returns the existing version
+    // and writes nothing, so the exact raw stored rendering, its selected
+    // pointer and its history are the oracle (not a GET-hydrated projection).
+    const rawSnapshot = (s: ReturnType<typeof storage>) => ({
+      latest: s.getLatestNodeData("web-rendering", "pg001"),
+      selected: s.getSelectedNodeVersion("web-rendering", "pg001"),
+      history: s.getAllNodeVersions("web-rendering", "pg001"),
+    })
+    const beforeSave = rawSnapshot(db)
     db.close()
     expect((await app.request(`/books/${label}/pages/pg001`)).status).toBe(200)
     const projected = await (await app.request(`/books/${label}/outputs`)).json()
@@ -188,13 +197,18 @@ describe("catalog freshness through real API/storage boundaries", () => {
     expect(projected.conflicts[0].id).toBe("pg001_t001")
     expect((await app.request(`/books/${label}/text-catalog`)).status).toBe(200)
     expect((await send("pages/pg001/rendering", legacy)).status).toBe(200)
+    const afterUnchanged = storage()
+    expect(rawSnapshot(afterUnchanged)).toEqual(beforeSave)
+    expect(afterUnchanged.getLatestNodeData("text-catalog-translation", "fr")).toEqual(retained)
+    afterUnchanged.close()
     const changed = structuredClone(legacy)
     changed.sections[1].html = '<p data-id="pg001_t002">New conflicting copy</p>'
     const rejected = await send("pages/pg001/rendering", changed)
     expect(rejected.status).toBe(409)
     expect(await rejected.text()).toContain("pg001_t002")
     const verify = storage()
-    expect(verify.getLatestNodeData("web-rendering", "pg001")?.data).toEqual({ sections: [{ ...legacy.sections[0], sectionId: "pg001_sec001" }, legacy.sections[1]] })
+    expect(rawSnapshot(verify)).toEqual(beforeSave)
+    expect(verify.getLatestNodeData("web-rendering", "pg001")?.data).toEqual(legacy)
     expect(verify.getLatestNodeData("text-catalog-translation", "fr")).toEqual(retained)
     verify.close()
   })

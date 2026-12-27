@@ -1,10 +1,11 @@
+import { storyboardInputSources } from "./storyboard-input-sources.js"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage, writeSectioningLifecycle } from "@adt/storage"
-import { runFullPipeline } from "@adt/pipeline"
+import { readStoryboardProtection, runFullPipeline } from "@adt/pipeline"
 import { createStageRunner } from "./stage-runner.js"
 import { reRenderPages } from "./page-edit-service.js"
 import { createBookEventBus } from "./book-event-bus.js"
@@ -14,14 +15,20 @@ import { createStageRoutes } from "../routes/stages.js"
 import { createPageRoutes } from "../routes/pages.js"
 import { errorHandler } from "../middleware/error-handler.js"
 
-const render = vi.hoisted(() => vi.fn(async () => ({ sections: [] })))
-vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage: render }))
+const render = vi.hoisted(() => vi.fn<typeof import("@adt/pipeline").renderPage>(async () => ({ sections: [] })))
+// The ordinary reuse wrapper calls the renderer internally; route both
+// entrypoints to the same controlled renderer.
+vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage: render,
+  renderOrdinaryStoryboardPage: async (_accepted: unknown, ...args: Parameters<typeof import("@adt/pipeline").renderPage>) =>
+    ({ rendering: await render(...args), reused: false, retainedSectionIds: [] }) }))
 let root: string
 let dir: string
 let configPath: string
 const label = "book"
-const section = { sectionId: "p2_sec009", sectionType: "text", backgroundColor: "white", textColor: "black", pageNumber: 2, isPruned: false, nodes: [] }
-const output = (n = 1) => ({ reasoning: "retained", sections: Array.from({ length: n }, (_, index) => ({ ...section, sectionId: `p2_sec00${index + 1}` })) })
+const section = { sectionId: "p2_sec009", sectionType: "text", backgroundColor: "white", textColor: "black", pageNumber: 2, isPruned: false }
+// Each section consumes one text leaf, so it is a renderable recipe owner.
+const output = (n = 1) => ({ reasoning: "retained", sections: Array.from({ length: n }, (_, index) => ({ ...section, sectionId: `p2_sec00${index + 1}`,
+  nodes: [{ nodeId: `p2_sec00${index + 1}_t1`, role: "text", text: "text", isPruned: false }] })) })
 function store() { return createBookStorage(label, root) }
 function history() { const s = store(); try { return s.getPages().map((p) => s.getAllNodeVersions("web-rendering", p.pageId)) } finally { s.close() } }
 const options = () => ({ booksDir: root, promptsDir: root, configPath, fromStage: "storyboard", toStage: "storyboard", credentials: {} })
@@ -30,13 +37,18 @@ beforeEach(() => {
   dir = path.join(root, label)
   configPath = path.join(root, "global.yaml")
   fs.writeFileSync(configPath, 'structure_types: {}\nrole_types: {}\ndefault_model: "ollama:llama3"\nconcurrency: 1\npage_sectioning:\n  mode: page\n')
+  // The selected Storyboard prompt is captured at admission.
+  fs.writeFileSync(path.join(root, "web_generation_html.liquid"), '{% chat role: "user" %}fixture render{% endchat %}')
   const s = store()
   for (const n of [2, 7]) {
     s.putExtractedPage({ pageId: `p${n}`, pageNumber: n, text: "text", pageImage: { imageId: `p${n}_page`, buffer: Buffer.from("image"), hash: "test", width: 4, height: 6, format: "png" }, images: [] })
     const tree = output(n === 7 ? 2 : 1)
-    for (const section of tree.sections) section.sectionId = section.sectionId.replace("p2_", `p${n}_`)
+    for (const section of tree.sections) {
+      section.sectionId = section.sectionId.replace("p2_", `p${n}_`)
+      for (const node of section.nodes) node.nodeId = node.nodeId.replace("p2_", `p${n}_`)
+    }
     s.putNodeData("page-sectioning", `p${n}`, tree)
-    s.putNodeData("web-rendering", `p${n}`, rendered({ sectioning: tree }))
+    s.putNodeData("web-rendering", `p${n}`, rendered({ sectioning: tree }, "Current output"))
   }
   s.close()
   writeSectioningLifecycle(dir, "page", true)
@@ -45,8 +57,8 @@ beforeEach(() => {
 })
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
-function rendered(input: { sectioning: ReturnType<typeof output> }) {
-  return { sections: input.sectioning.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "fixture", html: `<section data-section-id="${section.sectionId}">Current output</section>` })) }
+function rendered(input: Pick<Parameters<typeof import("@adt/pipeline").renderPage>[0], "sectioning">, content = "Fresh output") {
+  return { source: "ai" as const, sections: input.sectioning.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "fixture", html: `<section data-section-id="${section.sectionId}">${content}</section>` })) }
 }
 function app() { return new Hono().onError(errorHandler).route("/", createPageRoutes(root, root, undefined, configPath)) }
 
@@ -87,21 +99,45 @@ describe("revised saved-content and per-page publication boundaries", () => {
   })
 
   it("manual counts do not block immediate or batched targeted HTTP rendering of another page", async () => {
-    render.mockImplementation(async (input) => rendered(input))
+    // Rendered bytes follow the consumed text, so a changed source yields a genuinely new version.
+    render.mockImplementation(async (input) => rendered(input, `Fresh ${input.sectioning.sections[0].nodes[0].text}`))
     const before = history()[1]
-    for (const [suffix, body] of [["p2/re-render", {}], ["re-render", { pageIds: ["p2"] }]] as const) {
+    const edit = (text: string) => { const s = store(); try { const tree = output(1); tree.sections[0].nodes[0].text = text; s.putNodeData("page-sectioning", "p2", tree) } finally { s.close() } }
+    const request = async (suffix: string, body: object) => {
       const response = await app().request(`/books/${label}/pages/${suffix}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       expect(response.status, await response.clone().text()).toBe(200)
     }
-    expect(history()[1]).toEqual(before)
+    // The seeded p2 output has no generation evidence, so the first immediate request renders it.
+    await request("p2/re-render", {})
+    expect(render).toHaveBeenCalledTimes(1)
+    const accepted = history()[0]
+    // Unchanged inputs: immediate, batched and service requests are current and do no work.
+    await request("p2/re-render", {})
+    await request("re-render", { pageIds: ["p2"] })
+    await reRenderPages([{ ...options(), label, pageId: "p2" }])
+    expect(render).toHaveBeenCalledTimes(1)
+    expect(history()[0]).toEqual(accepted)
+    // A changed consumed source renders through the batched route, then through the service.
+    edit("batched edit")
+    await request("re-render", { pageIds: ["p2"] })
+    expect(render).toHaveBeenCalledTimes(2)
+    expect(history()[0]).toHaveLength(accepted.length + 1)
+    edit("service edit")
     await reRenderPages([{ ...options(), label, pageId: "p2" }])
     expect(render).toHaveBeenCalledTimes(3)
+    expect(history()[0]).toHaveLength(accepted.length + 2)
+    expect(JSON.stringify(history()[0].at(-1)?.data)).toContain("Fresh service edit")
+    expect(history()[1]).toEqual(before)
   })
 
   it("a targeted layout switch refuses a subset before provider calls", async () => {
     fs.appendFileSync(configPath, '\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n')
-    const before = history()
-    await expect(reRenderPages([{ ...options(), label, pageId: "p2" }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
+    const before = history(), s = store()
+    const snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(root, configPath, root, label))
+    s.close()
+    expect(snapshot.layoutSwitch).toBe(true)
+    const consent = { action: "layout-switch" as const, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: [] }
+    await expect(reRenderPages([{ ...options(), label, pageId: "p2", consent }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
     expect(history()).toEqual(before)
     expect(render).not.toHaveBeenCalled()
   })

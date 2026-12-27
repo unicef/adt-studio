@@ -4,6 +4,9 @@ import { afterEach, expect, it, vi } from "vitest"
 import { renderHook, cleanup, act, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query"
 
+// Vitest does not transform Lingui macros; mirror the hook translation contract.
+vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "") }) }))
+
 vi.mock("@/api/client", () => ({ api: { updateBookConfig: vi.fn().mockResolvedValue({}), getBookConfig: vi.fn() } }))
 
 const { useUpdateBookConfig } = await import("./use-book-config")

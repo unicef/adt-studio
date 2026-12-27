@@ -38,5 +38,6 @@ export const LOCALE_OPTIONS: LocaleOption[] = [
   { key: "es", code: msg`ES`, name: msg`Spanish`, native: "Español" },
   { key: "fr", code: msg`FR`, name: msg`French`, native: "Français" },
   { key: "sq", code: msg`SQ`, name: msg`Albanian`, native: "Shqip" },
+  { key: "uk", code: msg`UK`, name: msg`Ukrainian`, native: "Українська" },
 ]
 /* eslint-enable lingui/no-unlocalized-strings */

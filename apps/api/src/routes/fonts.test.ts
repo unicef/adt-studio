@@ -1,3 +1,4 @@
+import { PageSectioningOutput, WebRenderingOutput } from "@adt/types"
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
@@ -310,6 +311,80 @@ describe("POST /books/:label/fonts/apply", () => {
       storage.close()
     }
   }
+
+  it("book-wide role typography preserves selected AI provenance and writes only an actual HTML change", async () => {
+    createTestBook("provenance")
+    seedRenderedPage("provenance", '<section data-section-id="pg001_sec001"><p data-id="text">Saved words</p></section>')
+    const storage = createBookStorage("provenance", tmpDir)
+    const initial = WebRenderingOutput.parse(storage.getLatestNodeData("web-rendering", "pg001")!.data)
+    storage.putNodeData("web-rendering", "pg001", { ...initial, source: "ai" })
+    const selected = storage.getLatestNodeData("web-rendering", "pg001")!, history = storage.getAllNodeVersions("web-rendering", "pg001")
+    storage.close()
+    const app = createFontRoutes(tmpDir, promptsDir)
+    const apply = () => app.request("/books/provenance/fonts/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope: "paragraph", font: { kind: "reflowable", id: "lexend" } }) })
+    const response = await apply()
+    expect(response.status, await response.clone().text()).toBe(200)
+    expect(await response.json()).toMatchObject({ pagesUpdated: 1 })
+    const after = createBookStorage("provenance", tmpDir)
+    try {
+      const saved = after.getLatestNodeData("web-rendering", "pg001")!
+      expect(WebRenderingOutput.parse(saved.data).sections[0].html).toMatch(/font-family[^>]*Lexend/)
+      expect(saved.version).toBe(selected.version + 1)
+      expect(WebRenderingOutput.parse(saved.data).source).toBe("ai")
+      expect(after.getAllNodeVersions("web-rendering", "pg001").slice(0, -1)).toEqual(history)
+    } finally { after.close() }
+    const again = await apply()
+    expect(again.status).toBe(200)
+    expect(await again.json()).toMatchObject({ pagesUpdated: 0 })
+    const unchanged = createBookStorage("provenance", tmpDir)
+    try { expect(unchanged.getLatestNodeData("web-rendering", "pg001")!.version).toBe(selected.version + 1) } finally { unchanged.close() }
+  })
+
+  it.each([
+    { source: "manual" as const },
+    {},
+    { source: "ai" as const, imported: true as const },
+    { source: "manual" as const, mergeState: { operationId: "b01a7f21-056a-40ce-b777-d4522ac12d51", pageIds: ["pg001"], scope: "section" as const, sectionIds: ["pg001_sec001"] } },
+  ])("retains selected classification metadata during typography: %j", async (metadata) => {
+    createTestBook("metadata")
+    seedRenderedPage("metadata", '<section data-section-id="pg001_sec001"><p>Words</p></section>')
+    const storage = createBookStorage("metadata", tmpDir)
+    const original = WebRenderingOutput.parse(storage.getLatestNodeData("web-rendering", "pg001")!.data)
+    const selected = { ...original, ...metadata }
+    storage.putNodeData("web-rendering", "pg001", selected)
+    storage.close()
+    const response = await createFontRoutes(tmpDir, promptsDir).request("/books/metadata/fonts/apply", {
+      method: "POST", body: JSON.stringify({ scope: "paragraph", font: { kind: "reflowable", id: "lexend" } }),
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ pagesUpdated: 1 })
+    const after = createBookStorage("metadata", tmpDir)
+    try {
+      const saved = WebRenderingOutput.parse(after.getLatestNodeData("web-rendering", "pg001")!.data)
+      expect({ ...saved, sections: selected.sections }).toEqual(selected)
+      expect(saved.sections[0].html).toContain("Lexend")
+    } finally { after.close() }
+  })
+
+  it("retains the selected fixed tree partner while a reflowable target is pending", async () => {
+    createTestBook("paired")
+    seedRenderedPage("paired", '<section data-section-id="pg001_sec001"><p>Words</p></section>')
+    const storage = createBookStorage("paired", tmpDir)
+    const tree = PageSectioningOutput.parse({ reasoning: "", sections: [{ sectionId: "pg001_sec001", sectionType: "fixed-layout-page", backgroundColor: "#fff", textColor: "#000", pageNumber: 1, isPruned: false, nodes: [], viewport: { width: 600, height: 800 } }] })
+    const treeVersion = storage.putNodeData("fixed-layout-sectioning", "pg001", tree)
+    const original = WebRenderingOutput.parse(storage.getLatestNodeData("web-rendering", "pg001")!.data)
+    storage.putNodeData("web-rendering", "pg001", { ...original, source: "ai", renderTreeVersion: treeVersion, sections: original.sections.map(section => ({ ...section, sectionType: "fixed-layout-page" })) })
+    const history = storage.getAllNodeVersions("fixed-layout-sectioning", "pg001")
+    storage.close()
+    const response = await createFontRoutes(tmpDir, promptsDir).request("/books/paired/fonts/apply", { method: "POST", body: JSON.stringify({ scope: "paragraph", font: { kind: "reflowable", id: "lexend" } }) })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ pagesUpdated: 1 })
+    const after = createBookStorage("paired", tmpDir)
+    try {
+      expect(WebRenderingOutput.parse(after.getLatestNodeData("web-rendering", "pg001")!.data)).toMatchObject({ source: "ai", renderTreeVersion: treeVersion })
+      expect(after.getAllNodeVersions("fixed-layout-sectioning", "pg001")).toEqual(history)
+    } finally { after.close() }
+  })
 
   it("removes every inline font-family for a whole-book reset", async () => {
     createTestBook("recolor")

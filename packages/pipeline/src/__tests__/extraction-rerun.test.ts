@@ -8,7 +8,7 @@ const done = extractSteps.map(step => ({ step, status: "done" }))
 const contentToken = "c".repeat(64)
 const input = (overrides: Partial<ExtractRerunInput> = {}): ExtractRerunInput => ({
   inspection: { extractOnly: true }, record: "complete", attemptId, contentToken, pageCount: 3,
-  stepRuns: done, isPart: false, runActive: false, ...overrides,
+  stepRuns: done, isPart: false, runActive: false, settingsChanged: false, ...overrides,
 })
 
 describe("SPEC-0003 decideExtractRerun", () => {
@@ -47,6 +47,15 @@ describe("SPEC-0003 decideExtractRerun", () => {
   it.each(["error", "running", "missing"])("offers resume then replace when an Extract step is %s", status => {
     const stepRuns = status === "missing" ? done.slice(1) : [...done.slice(1), { step: done[0].step, status }]
     expect(decideExtractRerun(input({ stepRuns }))).toEqual({ actions: ["resume", "replace"], attemptId, contentToken, blockedReason: null })
+  })
+
+  it("RAC-21: withholds resume when the extraction settings are no longer the ones the extraction used", () => {
+    const stepRuns = done.slice(1)
+    // Finishing runs on the existing pages and would ignore the change: only a replace applies it.
+    expect(decideExtractRerun(input({ stepRuns, settingsChanged: true }))).toEqual({ actions: ["replace"], attemptId, contentToken, blockedReason: null })
+    expect(decideExtractRerun(input({ stepRuns, settingsChanged: false })).actions).toEqual(["resume", "replace"])
+    // With nothing unfinished there is no resume to withhold.
+    expect(decideExtractRerun(input({ settingsChanged: true })).actions).toEqual(["replace"])
   })
 
   it("treats an older book with pages and no extraction record like a complete one", () => {

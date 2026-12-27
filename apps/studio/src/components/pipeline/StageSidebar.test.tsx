@@ -16,7 +16,10 @@ const searchMock = { tab: "reviewer-checklist" }
 let workingSource = "pdf"
 const ttsMock = vi.fn((): { data?: import("@/api/client").TTSResponse } => ({}))
 vi.mock("@/hooks/use-tts", () => ({ useTTSData: () => ttsMock() }))
-const outputsMock = vi.fn((): { data?: { summaries: { stages: Record<string, { applicable: number; current: boolean; updates: number; warnings: number; missing: number }> } } } => ({}))
+const outputsMock = vi.fn((): { data?: { summaries: { stages: Record<string, { applicable: number; current: boolean; updates: number; reviews?: number; warnings: number; missing: number }> } } } => ({}))
+/** Query status the sidebar's summary read reports. Empty by default: a result
+ * without status, which the zero reset must not treat as a confirmed read. */
+let outputQueryStatus: { isSuccess?: boolean; isFetching?: boolean; isPlaceholderData?: boolean; dataUpdatedAt?: number } = {}
 vi.mock("@/hooks/use-outputs", () => ({ useOutputSummary: () => {
   const data = outputsMock().data
   if (!data) return {}
@@ -25,7 +28,7 @@ vi.mock("@/hooks/use-outputs", () => ({ useOutputSummary: () => {
   const attempted = (stage: string) => stage === "speech"
     ? !["running", "queued"].includes(stageStateMock(stage)) && (["done", "error"].includes(stageStateMock(stage)) || Object.values(ttsMock().data?.languages ?? {}).some((language) => language.entries.length || language.failed?.length))
     : ["done", "error"].includes(stageStateMock(stage)) || stages[stage].applicable > stages[stage].missing
-  return { data: { stages,
+  return { ...outputQueryStatus, data: { stages,
     stagesWithoutMissing: Object.fromEntries(Object.entries(stages).map(([stage, summary]) => [stage, summary.missing ? { applicable: 0, current: true, updates: 0, reviews: 0, warnings: 0, missing: 0 } : summary])),
     missingStages: Object.keys(stages).filter(attempted),
   } }
@@ -209,6 +212,7 @@ afterEach(() => {
   stageStateMock.mockImplementation(defaultStageState)
   workingSource = "pdf"
   outputsMock.mockReturnValue({})
+  outputQueryStatus = {}
   ttsMock.mockReturnValue({})
   publicationStatusMock.mockReturnValue(undefined)
   feedbackBadgeMock.mockReturnValue({ published: false, unresolvedCount: 0, loaded: false, unavailable: false })
@@ -301,6 +305,40 @@ describe("StageSidebar", () => {
     view.rerender(<StageSidebar bookLabel="demo-book" activeStep="book" />)
     expect(screen.queryByRole("button", { name: /Review Speech outputs/ })).toBeNull()
   })
+  // The reset hook and the store are the real ones; only the summary read is
+  // supplied. This fails if the sidebar stops calling the reset.
+  it("forgets a closed stage's collapsed choice once its summary read settles at zero", async () => {
+    const KEY = "adt.stage-attention-collapsed"
+    const store = await import("@/hooks/use-stage-attention-collapse")
+    const { StageSidebar } = await import("./components/StageSidebar")
+    try {
+      store.setStageAttentionCollapsed("demo-book", "captions", true)
+      store.setStageAttentionCollapsed("demo-book", "translate", true)
+      store.setStageAttentionCollapsed("other-book", "captions", true)
+      stageStateMock.mockReturnValue("done")
+      // Captions has nothing left; Language still has items that need review.
+      outputsMock.mockReturnValue({ data: { summaries: { stages: {
+        captions: { applicable: 3, current: true, updates: 0, reviews: 0, warnings: 0, missing: 0 },
+        translate: { applicable: 4, current: false, updates: 0, reviews: 2, warnings: 0, missing: 0 },
+      } } } })
+
+      // The Captions page is not open: the sidebar is the only thing mounted.
+      const view = render(<StageSidebar bookLabel="demo-book" activeStep="book" />)
+      // A read that has not settled is not a zero.
+      expect(store.isStageAttentionCollapsed("demo-book", "captions")).toBe(true)
+
+      outputQueryStatus = { isSuccess: true, isFetching: false, isPlaceholderData: false, dataUpdatedAt: Date.now() }
+      view.rerender(<StageSidebar bookLabel="demo-book" activeStep="book" />)
+      expect(store.isStageAttentionCollapsed("demo-book", "captions")).toBe(false)
+      expect(store.isStageAttentionCollapsed("demo-book", "translate")).toBe(true)
+      expect(store.isStageAttentionCollapsed("other-book", "captions")).toBe(true)
+      expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ "demo-book": ["translate"], "other-book": ["captions"] })
+    } finally {
+      store.clearBookAttentionCollapse("demo-book")
+      store.clearBookAttentionCollapse("other-book")
+    }
+  })
+
   it("AC-15 shows existing stale/protected outputs despite a completed job and opens the affected items", async () => {
     stageStateMock.mockReturnValue("done")
     outputsMock.mockReturnValue({ data: { summaries: { stages: { translate: { applicable: 4, current: false, updates: 1, warnings: 2, missing: 0 } } } } })

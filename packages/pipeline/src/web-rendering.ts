@@ -9,6 +9,7 @@ import {
   type BookTypography,
   type TextDirection,
   type WebRenderingOutput,
+  type ReasoningEffort,
   DEFAULT_LLM_MAX_RETRIES,
   DEFAULT_LLM_MODEL_ID,
 } from "@adt/types"
@@ -24,6 +25,7 @@ export interface VisualRefinementConfig {
   promptName: string
   timeoutMs: number
   temperature: number
+  reasoningEffort?: ReasoningEffort
 }
 
 export interface RenderConfig {
@@ -34,6 +36,7 @@ export interface RenderConfig {
   maxRetries: number
   timeoutMs: number
   temperature: number
+  reasoningEffort?: ReasoningEffort
   // activity fields — answer generation prompt
   answerPromptName: string
   // template fields
@@ -153,6 +156,8 @@ export interface RenderPageInput {
 
 export interface RenderExecutionOptions {
   signal?: AbortSignal
+  /** Internal operation-owned model dispatch; wire context cannot grant scope. */
+  phaseModel?: (scope: { pageId: string; sectionId: string; role: "initial" | "answer" | "review" }, fallback: LLMModel) => LLMModel
 }
 
 export type ResolveLLMModel = LLMModel | ((modelId: string) => LLMModel)
@@ -337,22 +342,14 @@ export function buildRenderContext(
   return { nodes, leaf_texts, image_refs, group_ids }
 }
 
-/**
- * Render all sections for a page. Pure function — no side effects.
- * The caller handles concurrency, storage writes, and progress.
- *
- * Dispatches each section to the appropriate renderer based on config.renderType.
- */
-export async function renderPage(
+/** Build the exact section inputs shared by pre-provider dependency
+ * preparation and rendering. Iteration preserves the renderer's cancellation,
+ * missing-content checks, section indices and source-page image mapping. */
+export function* buildRenderSectionInputs(
   input: RenderPageInput,
   resolveConfig: (sectionType: string) => RenderConfig,
-  llmModel: ResolveLLMModel,
-  templateEngine?: TemplateEngine,
-  visualRefinement?: VisualRefinementDeps,
   options: RenderExecutionOptions = {},
-): Promise<WebRenderingOutput> {
-  const sections: SectionRendering[] = []
-
+) {
   for (let i = 0; i < input.sectioning.sections.length; i++) {
     throwIfAborted(options.signal)
 
@@ -393,6 +390,27 @@ export async function renderPage(
       userPrompt: input.userPrompt,
     }
 
+    yield { section, context, config, sectionInput }
+  }
+}
+
+/**
+ * Render all sections for a page. Pure function — no side effects.
+ * The caller handles concurrency, storage writes, and progress.
+ *
+ * Dispatches each section to the appropriate renderer based on config.renderType.
+ */
+export async function renderPage(
+  input: RenderPageInput,
+  resolveConfig: (sectionType: string) => RenderConfig,
+  llmModel: ResolveLLMModel,
+  templateEngine?: TemplateEngine,
+  visualRefinement?: VisualRefinementDeps,
+  options: RenderExecutionOptions = {},
+): Promise<WebRenderingOutput> {
+  const sections: SectionRendering[] = []
+
+  for (const { section, context, config, sectionInput } of buildRenderSectionInputs(input, resolveConfig, options)) {
     let rendering: SectionRendering
     if (config.renderType === "template") {
       if (!templateEngine) {
@@ -496,6 +514,7 @@ export function buildRenderStrategyResolver(
       maxRetries: cfg?.max_retries ?? DEFAULT_RENDER_CONFIG.max_retries,
       timeoutMs: (cfg?.timeout ?? DEFAULT_RENDER_CONFIG.timeout) * 1000,
       temperature: cfg?.temperature ?? DEFAULT_RENDER_CONFIG.temperature,
+      reasoningEffort: cfg?.reasoning_effort ?? appConfig.default_reasoning_effort,
       answerPromptName: cfg?.answer_prompt ?? "",
       templateName: cfg?.template ?? "",
       ...(vr?.enabled && {
@@ -508,6 +527,8 @@ export function buildRenderStrategyResolver(
           promptName: appConfig.visual_review_prompt ?? vr.prompt ?? DEFAULT_VISUAL_REFINEMENT.prompt,
           timeoutMs: (vr.timeout ?? DEFAULT_VISUAL_REFINEMENT.timeout) * 1000,
           temperature: vr.temperature ?? DEFAULT_VISUAL_REFINEMENT.temperature,
+          reasoningEffort:
+            appConfig.visual_review?.reasoning_effort ?? vr.reasoning_effort ?? appConfig.default_reasoning_effort,
         },
       }),
     }

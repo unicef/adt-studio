@@ -38,7 +38,7 @@ export function UnsavedChangesGuard() {
   const dirtyEntries = useDirtyTabEntries()
   const floatingDirtyEntries = useFloatingSaveDirtyEntries()
   const ephemeralDirtyTabs = useEphemeralDirtyTabs()
-  const { canSave, willRerun, resetStages, saveAndStay } = useFloatingSaveLeaveAction()
+  const { canSave, willRerun, rerunLabel, resetStages, saveAndStay, actionKey, disabledReason } = useFloatingSaveLeaveAction()
   const [saving, setSaving] = useState(false)
 
   const hasUnsavedRef = useRef(hasUnsaved)
@@ -87,12 +87,15 @@ export function UnsavedChangesGuard() {
   // otherwise it visibly degrades mid-save into a generic, button-less
   // "Heads up" with no pending-edit chips.
   const liveSnapshot = {
+    actionKey,
+    disabledReason,
     isSettings,
     primaryStage,
     changeChips: liveChangeChips,
     editorLabels: liveEditorLabels,
     canSave,
     willRerun,
+    rerunLabel,
     resetStages,
   }
   const snapshot = useRef(liveSnapshot)
@@ -100,7 +103,7 @@ export function UnsavedChangesGuard() {
   if (status !== "blocked") {
     snapshot.current = liveSnapshot
     snapshotLocked.current = false
-  } else if (!snapshotLocked.current && hasUnsaved) {
+  } else if ((!snapshotLocked.current || (!saving && snapshot.current.actionKey !== actionKey)) && hasUnsaved) {
     // Capture once when navigation first blocks. Multi-entry saves settle at
     // different times, so continuing to refresh while blocked would change the
     // stage attribution, pending chips, and Save & Re-run wording mid-save.
@@ -118,6 +121,7 @@ export function UnsavedChangesGuard() {
     editorLabels,
     canSave: showCanSave,
     willRerun: showWillRerun,
+    rerunLabel: showRerunLabel,
     resetStages: showResetStages,
   } = shown
   const resetStageDefs = showResetStages
@@ -192,6 +196,7 @@ export function UnsavedChangesGuard() {
             </div>
           )}
 
+          {shown.disabledReason && <p role="status" className="text-sm text-muted-foreground">{shown.disabledReason}</p>}
           {resetStageDefs.length > 0 && (
             <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-3">
               <p className="text-xs leading-relaxed text-amber-900">
@@ -251,7 +256,7 @@ export function UnsavedChangesGuard() {
                 ) : showWillRerun ? (
                   <Play className="mr-1.5 h-3.5 w-3.5" />
                 ) : null}
-                {showWillRerun ? t`Save & Re-run` : t`Save & leave`}
+                {showWillRerun ? showRerunLabel ?? t`Save & Re-run` : t`Save & leave`}
               </Button>
             )}
           </div>

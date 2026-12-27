@@ -59,7 +59,7 @@ export function EngineError({ failure, onRetry, onManual, current }: { failure: 
       {current && (
         <div className="flex flex-wrap gap-1.5 pt-1">
           {failure.kind === "auth" ? (
-            <Link to="/settings/providers" className="inline-flex h-11 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-[14.5px] font-medium text-primary-foreground transition-[transform,background-color] duration-150 hover:bg-brand-600/90 active:scale-[0.97]">
+            <Link to="/settings/providers" className="inline-flex h-11 items-center gap-1.5 rounded-full bg-brand-700 px-4 text-[14.5px] font-medium text-primary-foreground transition-[transform,background-color] duration-150 hover:bg-brand-800 active:scale-[0.97]">
               <Plug className="size-4" />
               <Trans>Open AI providers</Trans>
             </Link>

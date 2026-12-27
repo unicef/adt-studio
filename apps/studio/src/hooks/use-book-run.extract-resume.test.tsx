@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react
 import { PIPELINE, type ExtractRerunStatus } from "@adt/types"
 
 vi.mock("@/api/client", () => ({ BASE_URL: "", api: { getStepStatus: vi.fn(), runStages: vi.fn(async () => ({})) } }))
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }))
+const router = vi.hoisted(() => ({ navigate: vi.fn() }))
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => router.navigate }))
 vi.mock("./use-api-key", () => ({ useApiKey: () => ({ ownCredentials: {} }) }))
 vi.mock("./use-books", () => ({ useBook: () => ({ data: undefined }) }))
 vi.mock("./use-page-mutations", () => ({ invalidateStoryboardDependents: vi.fn() }))
@@ -34,7 +35,7 @@ class Events {
     for (const listener of this.listeners.get(type) ?? []) listener(new MessageEvent(type, { data: JSON.stringify(data) }))
   }
 }
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); window.history.replaceState({}, "", "/") })
 
 const extractRerun: ExtractRerunStatus = { actions: ["resume", "replace"], attemptId: "7b0e9d4c-52a1-4a43-9c0e-2f6f3f1f8a11", contentToken: "c".repeat(64), blockedReason: null }
 const pagesKey = ["books", "book", "pages"]
@@ -118,4 +119,85 @@ it("a dropped connection does not refetch the page list", async () => {
     await act(async () => { for (const listener of Events.current.listeners.get("error") ?? []) listener(new MessageEvent("error")) })
     expect(readPages).not.toHaveBeenCalled()
   } finally { stop(); close() }
+})
+
+it.each(["retry", "replace"] as const)("RAC-24: queueRun empties the page list for a %s, which extracts every page again", async action => {
+  const { client, hook, close } = setup()
+  try {
+    client.setQueryData(pagesKey, pages)
+    const extraction = { action, attemptId: extractRerun.attemptId, contentToken: extractRerun.contentToken! }
+    act(() => hook.result.current.queueRun({ fromStage: "extract", toStage: "extract", apiKey: "key", extraction, viewAfterStart: true }))
+    expect(client.getQueryData(pagesKey)).toEqual([])
+    expect(status(client).stages.extract).toBe("queued")
+    expect(status(client).steps).toMatchObject({ extract: "idle", metadata: "idle", "book-summary": "idle", "image-meaningfulness": "idle" })
+    // The view follows the run only once the server has accepted it.
+    expect(router.navigate).not.toHaveBeenCalled()
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/books/$label/$step", params: { label: "book", step: "extract" } }))
+    expect(vi.mocked(api.runStages).mock.calls[0].slice(0, 3)).toEqual(["book", "key", expect.objectContaining({ fromStage: "extract", toStage: "extract", extraction })])
+  } finally { close() }
+})
+
+it("RAC-24: a refused replace brings the page list back and does not leave the page", async () => {
+  const { client, hook, close } = setup()
+  vi.mocked(api.runStages).mockRejectedValueOnce(new Error("EXTRACTION_RERUN_STALE: The book changed after this Extract run was requested."))
+  const readPages = vi.fn(async () => pages)
+  const stop = new QueryObserver(client, { queryKey: pagesKey, queryFn: readPages, staleTime: Infinity }).subscribe(() => {})
+  try {
+    await waitFor(() => expect(client.getQueryData(pagesKey)).toEqual(pages))
+    readPages.mockClear()
+    const extraction = { action: "replace" as const, attemptId: extractRerun.attemptId, contentToken: extractRerun.contentToken! }
+    act(() => hook.result.current.queueRun({ fromStage: "extract", toStage: "extract", apiKey: "key", extraction, viewAfterStart: true }))
+    expect(client.getQueryData(pagesKey)).toEqual([])
+    await waitFor(() => expect(readPages).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(client.getQueryData(pagesKey)).toEqual(pages))
+    expect(router.navigate).not.toHaveBeenCalled()
+  } finally { stop(); close() }
+})
+
+it("RAC-24: an accepted re-run does not pull the user back to Extract after they left the page", async () => {
+  const { hook, close } = setup()
+  let accept!: () => void
+  vi.mocked(api.runStages).mockImplementationOnce(() => new Promise(resolve => { accept = () => resolve({} as never) }))
+  try {
+    window.history.replaceState({}, "", "/books/book/extract/settings")
+    const extraction = { action: "replace" as const, attemptId: extractRerun.attemptId, contentToken: extractRerun.contentToken! }
+    act(() => hook.result.current.queueRun({ fromStage: "extract", toStage: "extract", apiKey: "key", extraction, viewAfterStart: true }))
+    await waitFor(() => expect(api.runStages).toHaveBeenCalledTimes(1))
+    // The user opens the Library while the server is still admitting the run.
+    window.history.pushState({}, "", "/")
+    await act(async () => { accept(); await Promise.resolve() })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(router.navigate).not.toHaveBeenCalled()
+  } finally { close() }
+})
+
+it("RAC-24: an accepted re-run still opens Extract when only the settings tab changed", async () => {
+  const { hook, close } = setup()
+  let accept!: () => void
+  vi.mocked(api.runStages).mockImplementationOnce(() => new Promise(resolve => { accept = () => resolve({} as never) }))
+  try {
+    window.history.replaceState({}, "", "/books/book/extract/settings?tab=overview")
+    const extraction = { action: "replace" as const, attemptId: extractRerun.attemptId, contentToken: extractRerun.contentToken! }
+    act(() => hook.result.current.queueRun({ fromStage: "extract", toStage: "extract", apiKey: "key", extraction, viewAfterStart: true }))
+    await waitFor(() => expect(api.runStages).toHaveBeenCalledTimes(1))
+    window.history.replaceState({}, "", "/books/book/extract/settings?tab=general")
+    await act(async () => { accept(); await Promise.resolve() })
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/books/$label/$step", params: { label: "book", step: "extract" } }))
+  } finally { close() }
+})
+
+it("RAC-24: the check before a re-run answers with the server's status, even when a refresh cancels the shared read", async () => {
+  const { client, hook, close } = setup()
+  try {
+    // The book changed on the server; the cache still holds the earlier status.
+    const changed = { ...unfinished(), extractRerun: { ...extractRerun, contentToken: "d".repeat(64) } }
+    let answer!: () => void
+    vi.mocked(api.getStepStatus).mockImplementationOnce(() => new Promise(resolve => { answer = () => resolve(changed as never) }))
+    const fresh = hook.result.current.refreshExtractRerun()
+    await waitFor(() => expect(api.getStepStatus).toHaveBeenCalledTimes(1))
+    // An SSE event or a reconnect refreshes the shared status while the read is in flight.
+    await act(async () => { await client.cancelQueries({ queryKey: statusKey, exact: true }) })
+    answer()
+    await expect(fresh).resolves.toEqual(changed.extractRerun)
+  } finally { close() }
 })
