@@ -358,38 +358,41 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 
 ## Acceptance criteria
 
+A box is ticked by the implementation PR that carries its tests: #1288 for
+AC-6…AC-38 and AC-41, the phase 8 PR for AC-39 and the phase 9 PR for AC-40.
+
 **Compiler and packaging**
-- [x] AC-6: An effective file resolves book version, else global version, else base; a tombstone at a layer falls through to the next one.
-- [x] AC-7: A bare import not in the runtime `dependencies` or `@adt/types/*` fails the compile with an error naming the import; `node:*`, absolute paths and relative paths escaping `src/` fail the same way.
-- [x] AC-8: Syntax and resolve errors are returned as `{ path, line, column, message }` with `src/`-relative paths.
-- [x] AC-9: With no overrides, the packaged `base.bundle.min.js` and `base.bundle.local.js` are byte-identical to the prebuilt ones.
-- [x] AC-10: Compiling the same base and overlay twice returns the cached output without invoking esbuild.
-- [x] AC-11: A Tailwind class used only in an override appears in the packaged `tailwind_output.css`; the effective `globals.css` is the Tailwind input.
-- [x] AC-12: The packaging input hash changes when any effective file changes; a compile failure fails packaging with the error list and writes no bundle.
-- [x] AC-13: The packaged `config.json` lists each overridden file with its layer and version.
+- [ ] AC-6: An effective file resolves book version, else global version, else base; a tombstone at a layer falls through to the next one.
+- [ ] AC-7: A bare import not in the runtime `dependencies` or `@adt/types/*` fails the compile with an error naming the import; `node:*`, absolute paths and relative paths escaping `src/` fail the same way.
+- [ ] AC-8: Syntax and resolve errors are returned as `{ path, line, column, message }` with `src/`-relative paths.
+- [ ] AC-9: With no overrides, the packaged `base.bundle.min.js` and `base.bundle.local.js` are byte-identical to the prebuilt ones.
+- [ ] AC-10: Compiling the same base and overlay twice returns the cached output without invoking esbuild.
+- [ ] AC-11: A Tailwind class used only in an override appears in the packaged `tailwind_output.css`; the effective `globals.css` is the Tailwind input.
+- [ ] AC-12: The packaging input hash changes when any effective file changes; a compile failure fails packaging with the error list and writes no bundle.
+- [ ] AC-13: The packaged `config.json` lists each overridden file with its layer and version.
 
 **Storage, layers and versioning**
-- [x] AC-14: Saving a file writes a new `reader-source` version (MAX+1) and never updates a row in place.
-- [x] AC-15: A save with a stale `baseVersion` is rejected with 409 and writes nothing.
-- [x] AC-17: A file whose `baseHash` differs from the current hash of its base file is reported `outdated`.
-- [x] AC-18: Any path under `src/` can be read and written; paths outside `src/` or escaping it are rejected (400/403).
-- [x] AC-19: No stage rerun or clear list deletes `reader-source` rows (source-scan invariant test).
-- [x] AC-20: A global change reaches a book that follows the global layer and never reaches a customized book; the first save in a book copies the current global overrides into it; "follow global again" makes the global layer apply again without deleting book rows.
+- [ ] AC-14: Saving a file writes a new `reader-source` version (MAX+1) and never updates a row in place.
+- [ ] AC-15: A save with a stale `baseVersion` is rejected with 409 and writes nothing.
+- [ ] AC-17: A file whose `baseHash` differs from the current hash of its base file is reported `outdated`.
+- [ ] AC-18: Any path under `src/` can be read and written; paths outside `src/` or escaping it are rejected (400/403).
+- [ ] AC-19: No stage rerun or clear list deletes `reader-source` rows (source-scan invariant test).
+- [ ] AC-20: A global change reaches a book that follows the global layer and never reaches a customized book; the first save in a book copies the current global overrides into it; "follow global again" makes the global layer apply again without deleting book rows.
 
 **Preview**
-- [x] AC-26: `adt-preview` serves the saved overlay build and its CSS, and the prebuilt bundle when the book has no overrides.
-- [x] AC-28: A component that throws during render in the reader chrome leaves the page content visible and reports `{ path, message }` to Studio.
+- [ ] AC-26: `adt-preview` serves the saved overlay build and its CSS, and the prebuilt bundle when the book has no overrides.
+- [ ] AC-28: A component that throws during render in the reader chrome leaves the page content visible and reports `{ path, message }` to Studio.
 
 **Studio**
-- [x] AC-32: The Reader step shows the live preview with the layout palette, the Options drawer and Reset to default, with Save and Discard in the shared floating save bar; a saved design is one new `reader-source` version of `src/reader-ui.json`; Studio has no file editor (D12).
-- [x] AC-33: All new Studio strings exist in `en`, `pt-BR`, `es`, `fr`, `sq` and `uk` with no empty `msgstr`.
-- [x] AC-34: The design file is validated by its schema: an invalid saved file shows the defaults with a warning, and text and icon sizes are px within their ranges. A save of `reader-ui.json` that fails the schema is rejected with 400.
+- [ ] AC-32: The Reader step shows the live preview with the layout palette, the Options drawer and Reset to default, with Save and Discard in the shared floating save bar; a saved design is one new `reader-source` version of `src/reader-ui.json`; Studio has no file editor (D12).
+- [ ] AC-33: All new Studio strings exist in `en`, `pt-BR`, `es`, `fr`, `sq` and `uk` with no empty `msgstr`.
+- [ ] AC-34: The design file is validated by its schema: an invalid saved file shows the defaults with a warning, and text and icon sizes are px within their ranges. A save of `reader-ui.json` that fails the schema is rejected with 400.
 
 **Host safety and housekeeping (review of 2026-12-11)**
-- [x] AC-35: A `styles/globals.css` override with `@plugin`, `@config`, `@source`, `@reference`, `@tailwind`, an escaped at-rule or an `@import` other than `tailwindcss` / `tw-animate-css` is rejected on save (400), reported by compile, and never loads a module in preview or packaging, including when the row was stored without a save.
-- [x] AC-36: A new compiled reader build leaves at most `KEPT_READER_BUILDS` builds in the book's cache; project exports leave `.cache/reader-runtime` out; a book without overrides compiles nothing.
-- [x] AC-37: `compile` answers while a pipeline run holds the book's writer lease.
-- [x] AC-38: Reset to default, once saved, makes the book follow the global layer again; edits made while a save runs stay in the draft.
+- [ ] AC-35: A `styles/globals.css` override with `@plugin`, `@config`, `@source`, `@reference`, `@tailwind`, an escaped at-rule or an `@import` other than `tailwindcss` / `tw-animate-css` is rejected on save (400), reported by compile, and never loads a module in preview or packaging, including when the row was stored without a save.
+- [ ] AC-36: A new compiled reader build leaves at most `KEPT_READER_BUILDS` builds in the book's cache; project exports leave `.cache/reader-runtime` out; a book without overrides compiles nothing.
+- [ ] AC-37: `compile` answers while a pipeline run holds the book's writer lease.
+- [ ] AC-38: Reset to default, once saved, makes the book follow the global layer again; edits made while a save runs stay in the draft.
 
 **Global mode (phase 8; resolved 2026-12-17)**
 - [ ] AC-39: The visual designer has a global mode. Saving there writes a new global-layer version of `src/reader-ui.json`, guarded by `baseVersion` and never rewritten. A book that follows the global layer shows it at its next preview or build; a customized book does not change.
@@ -476,8 +479,9 @@ for the API behaviour they exercised.
 - A draft edit to `styles/globals.css` compiled, and the preview showed the change.
 - A draft syntax error in `boot.tsx` listed `boot.tsx:132:16 Unexpected end of
   file` above the preview and kept the last version that compiled in the preview.
-- **Not checked in the UI:** the visual designer after D12. It is covered by unit
-  tests (AC-32, AC-34) only.
+- **Checked in the UI since D12:** the visual designer was exercised in a local dev
+  build by @zignaggo and in two reviews of #1288 by @gbergengruen. Not checked on a
+  packaged build; that is AC-40.
 
 ## Implementation notes — phase 5
 
