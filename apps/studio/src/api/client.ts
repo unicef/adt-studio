@@ -23,6 +23,7 @@ import type {
   BookDetail,
   ReaderSourceCompileResult,
   ReaderSourceFile,
+  ReaderSourceStatus,
   ReaderSourceTree,
   BookFont,
   BookFontRole,
@@ -1845,6 +1846,8 @@ export const api = {
         signal: AbortSignal.timeout(30_000),
       },
     ),
+
+  readerSourceStatus: (prefix: string) => request<ReaderSourceStatus>(`${prefix}/status`),
 
   readerSourceTree: (prefix: string) => request<ReaderSourceTree>(`${prefix}/tree`),
 

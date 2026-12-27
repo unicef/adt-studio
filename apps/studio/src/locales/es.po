@@ -11857,6 +11857,9 @@ msgstr "Restablecer fuentes"
 msgid "Reset fonts to default?"
 msgstr "¿Restablecer las fuentes predeterminadas?"
 
+msgid "Reset this book to the default reader?"
+msgstr "¿Restablecer el lector predeterminado en este libro?"
+
 msgid "Reset to default"
 msgstr "Restablecer el predeterminado"
 
@@ -14393,6 +14396,9 @@ msgstr "El libro se queda en su propio idioma, así que no se traduce nada."
 msgid "The book summary covers the whole book — regenerate it on the assembled book once you've merged your last part."
 msgstr "El resumen del libro abarca todo el libro: regéneralo en el libro ensamblado una vez que hayas fusionado tu última parte."
 
+msgid "The book will be previewed and exported with the default reader. Its own design is kept in the book file, but ADT Studio cannot bring it back yet."
+msgstr "El libro se previsualizará y se exportará con el lector predeterminado. Su diseño propio se conserva en el archivo del libro, pero ADT Studio todavía no puede recuperarlo."
+
 msgid "The book's exercises become activities the reader can answer on screen."
 msgstr "Los ejercicios del libro se convierten en actividades que el lector puede responder en pantalla."
 
@@ -14828,6 +14834,9 @@ msgstr "La solicitud aparece como <0>Wrangler</0> — la propia herramienta de C
 msgid "The requested pages are outside the active page window ({total} total; showing up to 20): {pages}. Select pages within the current window. Saved content is retained."
 msgstr "Las páginas solicitadas están fuera del intervalo de páginas activo ({total} en total; se muestran hasta 20): {pages}. Selecciona páginas dentro del intervalo actual. El contenido guardado se conserva."
 
+msgid "The reset did not go through. Nothing was changed."
+msgstr "El restablecimiento no se completó. No se cambió nada."
+
 msgid "The rules ADT Studio checks. Your assistant gets them with the repair request."
 msgstr "Las reglas que comprueba ADT Studio. Tu asistente las recibe con la solicitud de reparación."
 
@@ -15104,6 +15113,9 @@ msgstr "Este libro se ha dividido en partes. Su extracción se mantiene fija par
 msgid "This book has changed since this screen loaded, so the run was not started. Reload the book and try again."
 msgstr "Este libro cambió desde que se cargó esta pantalla, así que la ejecución no se inició. Vuelve a cargar el libro e inténtalo de nuevo."
 
+msgid "This book has its own reader design, made in another installation of ADT Studio. This installation cannot change it or export the book with it. Reset to default to export the book with the default reader."
+msgstr "Este libro tiene un diseño de lector propio, creado en otra instalación de ADT Studio. Esta instalación no puede cambiarlo ni exportar el libro con él. Restablece el predeterminado para exportar el libro con el lector predeterminado."
+
 msgid "This book has no images to caption"
 msgstr "Este libro no tiene imágenes para subtitular"
 
@@ -15153,6 +15165,9 @@ msgstr "Este libro no está compartido en este momento"
 
 msgid "This book may still be in use. Finish any active work and close other book apps, then retry. If it stays unavailable, go to Library, select this book, and choose Recover a copy. If recovery is also refused, restart your computer and try again."
 msgstr "Este libro podría seguir en uso. Termina cualquier trabajo activo y cierra otras aplicaciones de libros; luego vuelve a intentarlo. Si sigue sin estar disponible, ve a Biblioteca, selecciona este libro y elige Recuperar una copia. Si tampoco se permite la recuperación, reinicia el equipo y vuelve a intentarlo."
+
+msgid "This book now uses the default reader."
+msgstr "Este libro ahora usa el lector predeterminado."
 
 msgid "This book renders fixed-layout, so it keeps the original PDF fonts. Attached fonts still guide the AI for activities and generated pages."
 msgstr "Este libro se renderiza con diseño fijo, por lo que mantiene las fuentes originales del PDF. Las fuentes adjuntas igualmente guían a la IA en actividades y páginas generadas."

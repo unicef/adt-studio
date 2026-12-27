@@ -37,6 +37,7 @@ import { getSourcePdfUrl } from "@/api/client"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import { usePages, usePageImage } from "@/hooks/use-pages"
 import { useSignLanguageVideos } from "@/hooks/use-sign-language-videos"
+import { useReaderStatus } from "./reader/hooks/use-reader-status"
 import { Badge } from "@/components/ui/badge"
 import { MissingKeyNotice } from "../components/MissingKeyNotice"
 import { BookPartsPanel } from "@/components/parts/BookPartsPanel"
@@ -61,7 +62,8 @@ export function BookView({ bookLabel }: ViewProps) {
   const { t } = useLingui()
   const { data: book } = useBook(bookLabel)
   const usesImportedHtml = book?.workingSource === "imported-adt"
-  const overviewSteps = getBookOverviewStages()
+  const readerStatus = useReaderStatus(bookLabel)
+  const overviewSteps = getBookOverviewStages().filter((step) => step.slug !== "reader" || !readerStatus.hidden)
   const {
     stageState,
     stepState,

@@ -11859,6 +11859,9 @@ msgstr "Rivendos fontet"
 msgid "Reset fonts to default?"
 msgstr "Të rivendosen fontet në parazgjedhje?"
 
+msgid "Reset this book to the default reader?"
+msgstr "Të rikthehet lexuesi i parazgjedhur për këtë libër?"
+
 msgid "Reset to default"
 msgstr "Rikthe parazgjedhjen"
 
@@ -14395,6 +14398,9 @@ msgstr "Libri mbetet në gjuhën e vet, ndaj nuk përkthehet asgjë."
 msgid "The book summary covers the whole book — regenerate it on the assembled book once you've merged your last part."
 msgstr "Përmbledhja e librit mbulon të gjithë librin — rigjeneroje në librin e bashkuar pasi të kesh bashkuar pjesën tënde të fundit."
 
+msgid "The book will be previewed and exported with the default reader. Its own design is kept in the book file, but ADT Studio cannot bring it back yet."
+msgstr "Libri do të shfaqet në parapamje dhe do të eksportohet me lexuesin e parazgjedhur. Dizajni i tij ruhet në skedarin e librit, por ADT Studio ende nuk mund ta rikthejë."
+
 msgid "The book's exercises become activities the reader can answer on screen."
 msgstr "Ushtrimet e librit kthehen në aktivitete që lexuesi mund t'u përgjigjet në ekran."
 
@@ -14830,6 +14836,9 @@ msgstr "Kërkesa shfaqet si <0>Wrangler</0> — mjeti i vetë Cloudflare, përme
 msgid "The requested pages are outside the active page window ({total} total; showing up to 20): {pages}. Select pages within the current window. Saved content is retained."
 msgstr "Faqet e kërkuara janë jashtë intervalit aktiv të faqeve ({total} gjithsej; shfaqen deri në 20): {pages}. Zgjidhni faqe brenda intervalit aktual. Përmbajtja e ruajtur mbahet."
 
+msgid "The reset did not go through. Nothing was changed."
+msgstr "Rikthimi nuk u krye. Asgjë nuk u ndryshua."
+
 msgid "The rules ADT Studio checks. Your assistant gets them with the repair request."
 msgstr "Rregullat që kontrollon ADT Studio. Asistenti juaj i merr bashkë me kërkesën për riparim."
 
@@ -15106,6 +15115,9 @@ msgstr "Ky libër është ndarë në pjesë. Nxjerrja e tij mbetet e pandryshuar
 msgid "This book has changed since this screen loaded, so the run was not started. Reload the book and try again."
 msgstr "Ky libër ka ndryshuar që kur u ngarkua ky ekran, prandaj ekzekutimi nuk u nis. Ringarkoni librin dhe provoni sërish."
 
+msgid "This book has its own reader design, made in another installation of ADT Studio. This installation cannot change it or export the book with it. Reset to default to export the book with the default reader."
+msgstr "Ky libër ka dizajnin e vet të lexuesit, të krijuar në një instalim tjetër të ADT Studio. Ky instalim nuk mund ta ndryshojë atë dhe as ta eksportojë librin me të. Riktheni parazgjedhjen për ta eksportuar librin me lexuesin e parazgjedhur."
+
 msgid "This book has no images to caption"
 msgstr "Ky libër nuk ka imazhe për t'i titulluar"
 
@@ -15155,6 +15167,9 @@ msgstr "Ky libër nuk është ndarë tani"
 
 msgid "This book may still be in use. Finish any active work and close other book apps, then retry. If it stays unavailable, go to Library, select this book, and choose Recover a copy. If recovery is also refused, restart your computer and try again."
 msgstr "Ky libër mund të jetë ende në përdorim. Përfundoni çdo punë aktive dhe mbyllni aplikacionet e tjera të librave, pastaj provoni përsëri. Nëse mbetet i padisponueshëm, shkoni te Biblioteka, zgjidhni këtë libër dhe zgjidhni Rikupero një kopje. Nëse refuzohet edhe rikuperimi, rinisni kompjuterin dhe provoni përsëri."
+
+msgid "This book now uses the default reader."
+msgstr "Ky libër tani përdor lexuesin e parazgjedhur."
 
 msgid "This book renders fixed-layout, so it keeps the original PDF fonts. Attached fonts still guide the AI for activities and generated pages."
 msgstr "Ky libër shfaqet me strukturë fikse, kështu që ruan fontet origjinale të PDF-së. Fontet e bashkëngjitura gjithsesi udhëzojnë IA-në për aktivitetet dhe faqet e gjeneruara."

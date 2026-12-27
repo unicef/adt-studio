@@ -28,6 +28,7 @@ import {
   type ReaderSourceCompileResult,
   type ReaderSourceFile,
   type ReaderSourceLayer,
+  type ReaderSourceStatus,
   type ReaderSourceTree,
   type ReaderSourceTreeEntry,
 } from "@adt/types"
@@ -119,6 +120,13 @@ export function createReaderSourceService(booksDir: string, webAssetsDir: string
   }
 
   return {
+    status(label: string): ReaderSourceStatus {
+      return withBook(label, (storage) => ({
+        available: readerRuntimeDir(webAssetsDir) !== null,
+        followsGlobal: readReaderSourceMode(storage).followsGlobal,
+      }))
+    },
+
     tree(label: string): ReaderSourceTree {
       return withBook(label, (storage) => {
         const { followsGlobal } = readReaderSourceMode(storage)

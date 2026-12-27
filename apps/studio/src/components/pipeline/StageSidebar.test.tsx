@@ -177,9 +177,9 @@ vi.mock("@/hooks/use-sign-language-videos", () => ({
   useSignLanguageVideos: () => ({ data: { videos: [] } }),
 }))
 
-const readerCustomizedMock = vi.fn(() => false)
-vi.mock("./stages/reader/hooks/use-reader-customized", () => ({
-  useReaderCustomized: () => readerCustomizedMock(),
+const readerStatusMock = vi.fn(() => ({ customized: false, hidden: false }))
+vi.mock("./stages/reader/hooks/use-reader-status", () => ({
+  useReaderStatus: () => readerStatusMock(),
 }))
 
 vi.mock("@/hooks/use-stage-missing-counts", () => ({
@@ -255,10 +255,23 @@ describe("StageSidebar — reader row", () => {
     const view = render(<StageSidebar bookLabel="my-book" activeStep="book" />)
     expect(screen.getByTitle("Reader").querySelector(".bg-purple-600")).toBeNull()
 
-    readerCustomizedMock.mockReturnValue(true)
+    readerStatusMock.mockReturnValue({ customized: true, hidden: false })
     view.rerender(<StageSidebar bookLabel="my-book" activeStep="book" />)
     expect(screen.getByTitle("Reader").querySelector(".bg-purple-600")).not.toBeNull()
-    readerCustomizedMock.mockReturnValue(false)
+    readerStatusMock.mockReturnValue({ customized: false, hidden: false })
+  })
+
+  it("AC-41: the Reader entry is hidden without the reader source unless the book is customized", async () => {
+    const { StageSidebar } = await import("./components/StageSidebar")
+    readerStatusMock.mockReturnValue({ customized: false, hidden: true })
+    const view = render(<StageSidebar bookLabel="my-book" activeStep="book" />)
+    expect(screen.queryByTitle("Reader")).toBeNull()
+    expect(screen.getByTitle("Preview")).toBeTruthy()
+
+    readerStatusMock.mockReturnValue({ customized: true, hidden: false })
+    view.rerender(<StageSidebar bookLabel="my-book" activeStep="book" />)
+    expect(screen.getByTitle("Reader")).toBeTruthy()
+    readerStatusMock.mockReturnValue({ customized: false, hidden: false })
   })
 })
 

@@ -18,6 +18,7 @@ export function createReaderSourceRoutes(booksDir: string, webAssetsDir: string)
   const app = new Hono()
   const service = createReaderSourceService(booksDir, webAssetsDir)
 
+  app.get("/books/:label/reader-source/status", (c) => c.json(service.status(label(c))))
   app.get("/books/:label/reader-source/tree", (c) => c.json(service.tree(label(c))))
   app.get("/books/:label/reader-source/file", (c) => c.json(service.file(label(c), queryPath(c))))
 

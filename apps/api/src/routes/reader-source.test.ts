@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage, withBookWriter } from "@adt/storage"
-import { globalReaderSourceDir, writeGlobalVersion } from "@adt/pipeline"
+import { globalReaderSourceDir, listBookLatest, writeGlobalVersion } from "@adt/pipeline"
 import {
   getStageRerunClearNodes,
   IMAGE_SET_CHANGE_CLEAR_NODE_TYPES,
@@ -39,6 +39,8 @@ describe("reader source routes", () => {
   const send = (method: string, url: string, body: unknown) =>
     app.request(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   const json = async (response: Response) => ({ status: response.status, body: await response.json() })
+  const withoutReaderSource = () =>
+    new Hono().onError(errorHandler).route("/", createReaderSourceRoutes(booksDir, path.join(booksDir, "no-runtime", "assets", "adt")))
 
   it("serves the base tree and file before any customization", async () => {
     const tree = await json(await app.request(`/books/${label}/reader-source/tree`))
@@ -126,7 +128,36 @@ describe("reader source routes", () => {
     expect(tree.body.followsGlobal).toBe(true)
   })
 
-  it("compiles while a pipeline run holds the book", async () => {
+  it("AC-41: status answers without the reader source", async () => {
+    const status = await json(await app.request(`/books/${label}/reader-source/status`))
+    expect(status).toEqual({ status: 200, body: { available: true, followsGlobal: true } })
+
+    const bare = withoutReaderSource()
+    const bareStatus = await json(await bare.request(`/books/${label}/reader-source/status`))
+    expect(bareStatus).toEqual({ status: 200, body: { available: false, followsGlobal: true } })
+    expect((await bare.request(`/books/${label}/reader-source/tree`)).status).toBe(503)
+  })
+
+  it("AC-42: follow-global answers without the reader source and keeps the book's rows", async () => {
+    await send("PUT", `/books/${label}/reader-source/file`, { path: "reader-ui.json", content: JSON.stringify({ radius: 1 }), baseVersion: null })
+    const bare = withoutReaderSource()
+    const customized = await json(await bare.request(`/books/${label}/reader-source/status`))
+    expect(customized.body).toEqual({ available: false, followsGlobal: false })
+
+    const reset = await bare.request(`/books/${label}/reader-source/follow-global`, { method: "POST" })
+    expect(reset.status).toBe(200)
+    const after = await json(await bare.request(`/books/${label}/reader-source/status`))
+    expect(after.body).toEqual({ available: false, followsGlobal: true })
+
+    const storage = createBookStorage(label, booksDir)
+    try {
+      expect(listBookLatest(storage).map((entry) => entry.path)).toEqual(["reader-ui.json"])
+    } finally {
+      storage.close()
+    }
+  })
+
+  it("AC-37: compiles while a pipeline run holds the book", async () => {
     const guarded = new Hono()
       .onError(errorHandler)
       .use("/books/:label/*", bookWriterMiddleware(booksDir))

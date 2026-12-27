@@ -15,13 +15,16 @@ import { LayoutDropZones } from "./components/LayoutDnd/LayoutDropZones"
 import { LayoutPalette } from "./components/LayoutDnd/LayoutPalette"
 import { ReaderOptionsDrawer } from "./components/ReaderOptionsDrawer/ReaderOptionsDrawer"
 import { ReaderPreviewFrame } from "./components/ReaderPreviewFrame"
+import { ReaderUnavailable } from "./components/ReaderUnavailable"
 import { useReaderPreview } from "./hooks/use-reader-preview"
+import { useReaderStatus } from "./hooks/use-reader-status"
 import { useReaderUiDraft, type ReaderColorMode } from "./hooks/use-reader-ui-draft"
 
 export function ReaderView({ bookLabel }: { bookLabel: string }) {
   const { t } = useLingui()
   const { data: pages, isLoading } = usePages(bookLabel)
   const draft = useReaderUiDraft(bookLabel)
+  const status = useReaderStatus(bookLabel)
   const [colorMode, setColorMode] = useState<ReaderColorMode>("light")
   const preview = useReaderPreview(bookLabel, draft.value, colorMode)
   const [optionsOpen, setOptionsOpen] = useState(false)
@@ -40,19 +43,7 @@ export function ReaderView({ bookLabel }: { bookLabel: string }) {
     onDiscard: draft.discard,
   })
 
-  if (draft.unavailable) {
-    return (
-      <div role="status" className="flex h-full items-center justify-center p-8">
-        <div className="flex max-w-md flex-col items-center gap-3 text-center">
-          <Palette className="h-8 w-8 text-muted-foreground" />
-          <h3 className="text-sm font-semibold"><Trans>Reader design is not available in this version</Trans></h3>
-          <p className="text-sm text-muted-foreground">
-            <Trans>This installation of ADT Studio cannot change the reader yet. Books use the default reader. A book whose reader was designed in another installation cannot be exported here.</Trans>
-          </p>
-        </div>
-      </div>
-    )
-  }
+  if (draft.unavailable) return <ReaderUnavailable bookLabel={bookLabel} customized={status.customized} />
   if (isLoading || draft.isLoading) return <LoadingState stageSlug="reader" label={<Trans>Loading reader...</Trans>} />
   if (!(pages ?? []).some((page) => page.hasRendering)) {
     return <StageBlockedState bookLabel={bookLabel} reason="storyboard-missing" stageLabel={<Trans>Reader</Trans>} />

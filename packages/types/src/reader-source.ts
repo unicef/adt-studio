@@ -26,6 +26,9 @@ export type ReaderSourceVersionData = z.infer<typeof ReaderSourceVersionData>
 export const ReaderSourceMode = z.object({ followsGlobal: z.boolean() })
 export type ReaderSourceMode = z.infer<typeof ReaderSourceMode>
 
+export const ReaderSourceStatus = z.object({ available: z.boolean(), followsGlobal: z.boolean() })
+export type ReaderSourceStatus = z.infer<typeof ReaderSourceStatus>
+
 export const ReaderSourceTreeEntry = z.object({
   path: z.string(),
   layer: ReaderSourceLayer,

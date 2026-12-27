@@ -32,7 +32,7 @@ import { publicationLifecycle, useBookPublication } from "@/hooks/use-book-publi
 import { useFeedbackBadge } from "../../publication-feedback/use-feedback-badge"
 import { useNewCommentAlerts } from "../../publication-feedback/use-new-comment-alerts"
 import { useShareRunning } from "@/hooks/use-publish-run-notice"
-import { useReaderCustomized } from "../stages/reader/hooks/use-reader-customized"
+import { useReaderStatus } from "../stages/reader/hooks/use-reader-status"
 import { StepProgressRing } from "./StepProgressRing"
 import { StoryboardIndex } from "./StoryboardIndex"
 import { useSectionNav } from "@/routes/books.$label"
@@ -105,7 +105,7 @@ export function StageSidebar({
   const feedback = useFeedbackBadge(bookLabel)
   useNewCommentAlerts(bookLabel)
   const shareRunning = useShareRunning(bookLabel)
-  const readerCustomized = useReaderCustomized(bookLabel)
+  const readerStatus = useReaderStatus(bookLabel)
   const { tasks } = useBookTasks(bookLabel)
   const { data: catalog } = useOutputSummary(bookLabel)
   const activeDirtyTabs = useDirtyTabsForStage(activeStep)
@@ -175,12 +175,13 @@ export function StageSidebar({
     preview: previewCompleted,
     export: exportCompleted,
     publish: shared,
-    reader: readerCustomized,
+    reader: readerStatus.customized,
   }
 
   const stageItems: ReactNode[] = []
   let prevGroup: StageGroup | undefined
   STAGES.forEach((step, index) => {
+    if (step.slug === "reader" && readerStatus.hidden) return
     const stepGroup = "group" in step ? (step as { group?: StageGroup }).group : undefined
     if (stepGroup && stepGroup !== prevGroup) {
       stageItems.push(
