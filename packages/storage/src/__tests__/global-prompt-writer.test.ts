@@ -383,6 +383,49 @@ describe("lifetime and scope", () => {
     expect(tree()).toEqual(STORE)
   })
 
+  it("refuses a leftover continuation of a settled nested scope while the outer scope still holds", async () => {
+    let resume!: () => void
+    let leftover: Promise<unknown> | undefined
+    await withGlobalPromptWriter(root, async () => {
+      const bytes = fs.readFileSync(lockFile())
+      await withGlobalPromptWriter(root, async () => {
+        // Registered inside the nested scope; it runs only after that scope settled.
+        leftover = new Promise<void>(resolve => { resume = resolve }).then(() => {
+          try { return withGlobalPromptWriter(root, () => "joined") } catch (error) { return error }
+        })
+      })
+      resume()
+      const outcome = await leftover
+      expect(outcome).toBeInstanceOf(GlobalPromptBusyError)
+      expect((outcome as Error).message).toBe(BUSY)
+      expect(ownsGlobalPromptWriter(root)).toBe(true)
+      expect(fs.readFileSync(lockFile())).toEqual(bytes)
+    })
+    expect(tree()).toEqual(STORE)
+  })
+
+  it("refuses a captured witness called from another async context while its own scope is still active", async () => {
+    let witness!: ReturnType<typeof captureCurrentGlobalPromptWriter>
+    let captured!: () => void, finish!: () => void
+    const ready = new Promise<void>(resolve => { captured = resolve })
+    const held = withGlobalPromptWriter(root, async () => {
+      witness = captureCurrentGlobalPromptWriter(root)
+      captured()
+      await new Promise<void>(resolve => { finish = resolve })
+      witness.assertActive()
+    })
+    await ready
+    const before = tree()
+    // This context holds no scope for the root, and neither does one holding another root.
+    refused(() => witness.assertActive())
+    const other = path.join(base, "other")
+    fs.mkdirSync(other)
+    withGlobalPromptWriter(other, () => { refused(() => witness.assertActive()) })
+    expect(tree()).toEqual(before)
+    finish(); await held
+    expect(tree()).toEqual(STORE)
+  })
+
   it("gives a frozen read-only witness of one scope: nested expiry, reacquisition and other contexts", async () => {
     refused(() => captureCurrentGlobalPromptWriter(root))
     let first: ReturnType<typeof captureCurrentGlobalPromptWriter> | undefined
@@ -749,6 +792,25 @@ describe("residue and domain isolation", () => {
     expect(tree()).toEqual(replacement)
   })
 
+  it("admits when a recognized inert artifact cannot be removed, keeping it as evidence until a later admission removes it", () => {
+    const artifact = path.join(root, completed(ownerRecord(exitedPid())))
+    const rm = fs.rmSync
+    let failures = 0
+    const spy = vi.spyOn(fs, "rmSync").mockImplementation((file, options) => {
+      if (String(file) === artifact) { failures++; throw Object.assign(new Error("injected sharing violation"), { code: "EPERM" }) }
+      return rm(file, options)
+    })
+    const before = tree()
+    const operation = vi.fn(() => "admitted")
+    expect(withGlobalPromptWriter(root, operation)).toBe("admitted")
+    expect(operation).toHaveBeenCalledTimes(1)
+    expect(failures).toBe(5)
+    expect(tree()).toEqual(before)
+    spy.mockRestore()
+    expect(withGlobalPromptWriter(root, () => "cleaned")).toBe("cleaned")
+    expect(tree()).toEqual(STORE)
+  })
+
   it("keeps an anonymous empty preparation left by SIGKILL and still admits", () => {
     const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
       import fs from "node:fs"
@@ -850,7 +912,8 @@ describe("module boundary", () => {
       }
     }
     for (const tier of ["packages", "apps", "scripts"]) walk(path.join(repo, tier))
-    // The protocol module only names this file in a comment.
-    expect(found).toEqual(["packages/storage/src/book-admission-protocol.ts"])
+    // The protocol module only names this file in a comment; the dormant
+    // mutation adapter is its one importer and has none itself.
+    expect(found).toEqual(["packages/storage/src/book-admission-protocol.ts", "packages/storage/src/global-prompt-mutations.ts"])
   })
 })
