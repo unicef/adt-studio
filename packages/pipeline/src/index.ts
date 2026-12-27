@@ -410,6 +410,7 @@ export { buildPreviewTailwindCss } from "./tailwind.js"
 export { htmlToXhtml } from "./html-semantics.js"
 export {
   packageAdtWeb,
+  prepareRuntimeBundles,
   computePackagingInputHash,
   getWordTimestamps,
   buildRuntimeTimecodeMap,
