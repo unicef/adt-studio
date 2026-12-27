@@ -413,3 +413,41 @@ export type GlobalPromptWriterReservation = z.infer<typeof GlobalPromptWriterRes
 
 export const GlobalPromptBusyCode = z.literal("GLOBAL_PROMPTS_BUSY")
 export type GlobalPromptBusyCode = z.infer<typeof GlobalPromptBusyCode>
+
+/**
+ * SPEC-0011 slice B2 (#1366): the global prompt mutation adapter. Inactive.
+ *
+ * Two identities, never interchangeable. `rootDir` names the physical directory
+ * whose writer gate authorizes a mutation: the gate keys its lock on that
+ * directory's canonical path, device and inode. `rootId` is the logical identity
+ * B1 mixes into revisions; it selects, joins and grants no lock. The caller
+ * names a directory that already exists; the adapter creates none.
+ */
+export const GlobalPromptRoot = z.object({ rootDir: z.string().min(1).max(4096), rootId: PromptRootId }).strict()
+export type GlobalPromptRoot = z.infer<typeof GlobalPromptRoot>
+
+/** One global candidate of one family; the scope is fixed by the adapter. */
+export const GlobalPromptTarget = z.object({ family: PromptFamilyName, candidate: PromptCandidate }).strict()
+export type GlobalPromptTarget = z.infer<typeof GlobalPromptTarget>
+
+/**
+ * The same four kinds and input shapes as a book mutation. B1 decides what each
+ * means for a global target: reset publishes a shipped-default selection,
+ * create-variant applies only to a model candidate, and an unresolved snapshot
+ * holds exactly the target's own candidate.
+ */
+export const GlobalPromptMutationKind = BookPromptMutationKind
+export type GlobalPromptMutationKind = BookPromptMutationKind
+export const GlobalPromptMutation = BookPromptMutation
+export type GlobalPromptMutation = BookPromptMutation
+/** Exactly a known `kind` and an `input`; `input` is left to the primitive, as for books. */
+export const GlobalPromptMutationEnvelope = BookPromptMutationEnvelope
+export type GlobalPromptMutationEnvelope = BookPromptMutationEnvelope
+
+/**
+ * The global writer lease could not be released after the storage primitive was
+ * invoked. Whether the mutation committed is unknown to the caller, who must
+ * re-read the namespace before reporting or retrying. It is never a busy refusal.
+ */
+export const GlobalPromptOutcomeUnknownCode = z.literal("GLOBAL_PROMPT_OUTCOME_UNKNOWN")
+export type GlobalPromptOutcomeUnknownCode = z.infer<typeof GlobalPromptOutcomeUnknownCode>

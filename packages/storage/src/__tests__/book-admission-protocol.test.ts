@@ -712,8 +712,8 @@ describe("module boundary", () => {
     expect(productionFiles(/globalPromptAdmission|GlobalPromptBusyError|\.global-prompt-writer/)).toEqual([gates[1]])
     expect(productionFiles(/GlobalPromptWriter(Owner|Reservation)|GlobalPromptBusyCode|adt-global-prompt-/))
       .toEqual([gates[1], "packages/types/src/prompt-storage.ts"])
-    // The global gate itself has no production importer.
-    expect(productionFiles(/global-prompt-writer\.js|withGlobalPromptWriter/)).toEqual([gates[1]])
+    // The global gate's only external non-test importer is the dormant mutation adapter.
+    expect(productionFiles(/global-prompt-writer\.js|withGlobalPromptWriter/)).toEqual(["packages/storage/src/global-prompt-mutations.ts", gates[1]])
   })
 
   it("imports no liveness evidence, registry or writer module, and book-writer.ts keeps the recovery decision", () => {

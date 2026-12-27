@@ -311,6 +311,21 @@ Its [evidence and residuals](../verification/spec-0011-b2-global-writer-gate-202
 record the checks and limits. No mutation adapter, root location or provisioning, copy
 recovery, reader or production caller exists, and no AC is complete.
 
+### B2 global prompt mutation adapter evidence
+
+A fifth B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366) adds the
+dormant, private global counterpart of the book adapter. It serializes the B1 primitives for
+one global candidate through the global gate, unchanged, and adds two gate-free reads. The
+physical root (canonical path, device and inode) decides admission; the logical `rootId`
+enters revisions only and grants no lock. A missing root is refused before admission and never
+created. `prepare` is trusted, synchronous plain data. After it returns, the root's identity and
+then the gate's witness are re-checked before the single primitive call. These checks act by
+path, and no atomicity against concurrent replacement is claimed. A release failure after the
+primitive was invoked is an unknown outcome, never a busy refusal. Its
+[evidence and residuals](../verification/spec-0011-b2-global-mutation-adapter-2026-12-27.md)
+record the checks, mutants and limits. No production caller, root location or provisioning,
+migration, resolver, copy recovery or Settings flow exists, and no AC is complete.
+
 Historical green CI and the API-target Docker build do not certify these current integrated/platform behaviors. Run focused tests and the current repository checks on each completed slice, and obtain non-author re-review of the fixed findings. Release verification remains separate.
 
 ### Accepted dynamic-include measurement and follow-up

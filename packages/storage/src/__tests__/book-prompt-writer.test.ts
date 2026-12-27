@@ -635,6 +635,8 @@ describe("containment", () => {
 it("stays dormant: no production source imports the internal subpaths and no barrel exports them", () => {
   const repo = path.resolve(import.meta.dirname, "../../../..")
   const adapter = path.join(repo, "packages/storage/src/book-prompt-writer.ts")
+  // The dormant global adapter is the store's one other importer; its own suite pins that it has none.
+  const globalAdapter = path.join(repo, "packages/storage/src/global-prompt-mutations.ts")
   const importers: string[] = []
   for (const tier of ["apps", "packages"]) {
     for (const project of fs.readdirSync(path.join(repo, tier))) {
@@ -644,7 +646,7 @@ it("stays dormant: no production source imports the internal subpaths and no bar
         const file = path.join(entry.parentPath, entry.name)
         if (!entry.isFile() || !/\.(ts|tsx|mts|js|mjs)$/.test(entry.name) || /__tests__|\.test\./.test(file)) continue
         const source = fs.readFileSync(file, "utf8")
-        const usesStore = file !== adapter && /internal\/prompt-store|prompt-store(-internal)?\.js/.test(source) && !/packages\/llm\/src\/prompt-store(-internal)?\.ts$/.test(file)
+        const usesStore = file !== adapter && file !== globalAdapter && /internal\/prompt-store|prompt-store(-internal)?\.js/.test(source) && !/packages\/llm\/src\/prompt-store(-internal)?\.ts$/.test(file)
         if (usesStore || (file !== adapter && /book-prompt-writer/.test(source))) importers.push(path.relative(repo, file))
       }
     }
