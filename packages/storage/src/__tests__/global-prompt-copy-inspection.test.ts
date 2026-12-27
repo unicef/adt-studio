@@ -315,6 +315,62 @@ describe("recorded evidence", () => {
   })
 })
 
+describe("descriptor identity", () => {
+  // Synthetic metadata fault: the opened descriptor reports another inode than
+  // the path's `lstat`. No file is replaced and no race is orchestrated.
+  it("refuses a reservation record whose descriptor reports a different identity, without reading it", () => {
+    const first = owner(exitedPid())
+    const source = `${LOCK}.recovery/owner.json`
+    const successor = `${LOCK}.recovery.${first.token}/owner.json`
+    write(source, { format: "adt-global-prompt-admission-v1", rootToken: first.token, owner: first })
+    write(successor, { format: "adt-global-prompt-admission-v1", rootToken: first.token, predecessorToken: first.token, owner: owner(exitedPid()) })
+    const bytes = { source: fs.readFileSync(path.join(root, source)), successor: fs.readFileSync(path.join(root, successor)) }
+    const stamp = () => { const s = fs.lstatSync(root, { bigint: true }); return `${s.dev}:${s.ino}:${s.mtimeNs}:${s.ctimeNs}` }
+    const before = { tree: tree(), stamp: stamp() }
+    // Without the fault the same evidence passes, so only the injected identity can refuse it.
+    expect(inspect(root)).toBeUndefined()
+
+    const target = path.join(root, source)
+    const { openSync, fstatSync } = fs
+    let fd: number | undefined
+    vi.spyOn(fs, "openSync").mockImplementation(((file: fs.PathLike, flags: fs.OpenMode, mode?: fs.Mode | null) => {
+      const opened = openSync(file, flags, mode)
+      if (String(file) === target) fd = opened
+      return opened
+    }) as typeof fs.openSync)
+    const faults = vi.spyOn(fs, "fstatSync").mockImplementation(((descriptor: number, options?: fs.StatSyncOptions) => {
+      if (descriptor !== fd) return fstatSync(descriptor, options)
+      // The inspector reads this descriptor's identity as bigint.
+      const real = fstatSync(descriptor, { bigint: true })
+      return Object.assign(Object.create(Object.getPrototypeOf(real)), real, { ino: real.ino + 1n })
+    }) as typeof fs.fstatSync)
+    const closed = vi.spyOn(fs, "closeSync")
+    const read = vi.spyOn(fs, "readFileSync")
+    const mutators = (["writeFileSync", "writeSync", "renameSync", "unlinkSync", "rmSync", "rmdirSync", "mkdirSync", "symlinkSync", "linkSync", "chmodSync", "utimesSync"] as const)
+      .map(name => vi.spyOn(fs, name))
+
+    const error = refused(() => inspect(root), NOT_INSPECTED)
+    // The guard's own refusal: no filesystem error, the descriptor never read, then closed.
+    expect(error.cause).toBeUndefined()
+    expect(fd).toBeTypeOf("number")
+    expect(faults.mock.calls.filter(([descriptor]) => descriptor === fd)).toHaveLength(1)
+    expect(read.mock.calls.filter(([file]) => file === fd)).toHaveLength(0)
+    expect(closed.mock.calls.filter(([descriptor]) => descriptor === fd)).toHaveLength(1)
+    for (const spy of mutators) expect(spy).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+    expect(() => fs.fstatSync(fd!)).toThrow(expect.objectContaining({ code: "EBADF" }))
+
+    // The root did not move or change, so the stability re-check was not what refused.
+    expect(stamp()).toBe(before.stamp)
+    expect(tree()).toEqual(before.tree)
+    expect(fs.readFileSync(path.join(root, source))).toEqual(bytes.source)
+    expect(fs.readFileSync(path.join(root, successor))).toEqual(bytes.successor)
+    // Nothing was admitted or left held: a fresh inspection passes the unchanged evidence.
+    expect(inspect(root)).toBeUndefined()
+    expect(stamp()).toBe(before.stamp)
+  })
+})
+
 describe("unstable roots", () => {
   /** Run `change` once, right after the root has been listed. */
   function afterListing(change: () => void) {
