@@ -1,0 +1,40 @@
+{
+  "format": "adt-qualification-fixture-catalog",
+  "formatVersion": 1,
+  "fixtures": [
+    {
+      "id": "llm.generated-image.tiny-png-jpeg",
+      "kind": "fixture-source",
+      "source": {
+        "path": "packages/llm/src/__tests__/image-fixtures.ts",
+        "sha256": "1f9b9483c4b0a2a58b68c39c850f0a718b617b9a7087f4cae82e5653fdc14a4d"
+      },
+      "provenance": {
+        "origin": "synthetic",
+        "description": "Test module exporting two synthetic images: `png`, a hard-coded base64 constant for a 4x6 PNG, and `jpg`, a 4x6 JPEG produced at import time by jpeg-js `encode` from an all-0xFF RGBA buffer (Buffer.alloc(4 * 6 * 4, 255)) with no explicit quality argument. The source records no further origin for the PNG constant. introducedInCommit is the merged develop commit that first added this file; it stays fixed when the file is revised.",
+        "introducedInCommit": "a9333ae344c1085aa79098aa65c14dc796476ee5"
+      },
+      "rights": "Tracked repository test code. No independent asset-rights audit was performed and nothing was retrieved from outside the repository; no licensing assurance beyond the repository's own terms is claimed.",
+      "scenario": "Decode-before-save validation of model-generated image payloads by validateGeneratedImage (packages/llm/src/image-validation.ts): supported PNG/JPEG output is accepted with its dimensions, and malformed, mislabeled, corrupt, unsupported or oversized payloads derived from the same two fixtures are rejected.",
+      "assertions": {
+        "testPath": "packages/llm/src/__tests__/image-validation.test.ts",
+        "expected": [
+          "`png` labeled image/png and `jpg` labeled image/jpeg each return { base64, mimeType, width: 4, height: 6 } unchanged apart from the added dimensions.",
+          "`jpg` with its first SOF0 marker byte (ffc0) rewritten to SOF1 (ffc1) and a 7004-byte APP1 (ffe1) segment inserted directly after SOI still returns width 4 and height 6.",
+          "Each of these throws an error matching /Invalid|could not be decoded/: SOI+EOI-only bytes (ffd8ffd9) labeled image/jpeg; `png` labeled image/jpeg; `jpg` with its last 4 base64 characters removed; `png` with '!' appended to the base64; an empty base64 string; a null base64 value.",
+          "`png` with byte 50 XORed with 0xff (header, dimensions and trailer intact) throws an error containing 'could not be decoded'.",
+          "base64 'R0lGODlh' labeled image/gif throws an error containing 'Unsupported generated image format'.",
+          "`png` with the IHDR width (offset 16) set to 100000 throws an error containing 'image too large'."
+        ]
+      },
+      "limits": [
+        "Identity covers the exact bytes of the fixture SOURCE file only. The JPEG bytes are generated when the module is imported and depend on the jpeg-js version resolved by the lockfile; they are neither hashed nor pinned here.",
+        "The assertion test file is checked for presence only. Its contents are not hashed, so the expectations above are a description of the test at cataloging time, not a verified result.",
+        "The validator does not run the test. No pass/fail result is claimed by this entry or by a validator receipt.",
+        "Two tiny 4x6 images exercising one validation function. Not a representative image corpus, and not evidence of platform, accessibility or performance qualification; no acceptance threshold is defined.",
+        "The validator does not verify that the source file is tracked by git or that introducedInCommit exists or first added it. The receipt's run.gitHead is the checked-out HEAD only and does not prove the hashed file is committed or unmodified.",
+        "Exact-byte validation requires a checkout that preserves LF line endings. With core.autocrlf=true the file is checked out with CRLF and validation fails intentionally; no Windows qualification is claimed."
+      ]
+    }
+  ]
+}
