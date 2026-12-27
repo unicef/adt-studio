@@ -10,7 +10,6 @@ already holds its number — check both before taking one
 
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
-| [SPEC-0034](SPEC-0034-measured-coverage-baseline.md) | Measured deliverable 9.3 coverage baseline | in-review | @ksokolovic | #1496; policy and ownership review |
 | [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment approved (pre-merge record, PR #1309) |
 | [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: approved |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
@@ -26,6 +25,7 @@ already holds its number — check both before taking one
 | [SPEC-0021](SPEC-0021-source-pdf-assessment.md) | Source PDF assessment | in-progress | @gbergengruen | #1016 |
 | [SPEC-0024](SPEC-0024-rtl-direction-neutral-pages.md) | Right-to-left books — direction-neutral page generation | in-progress | @elasticsounds | — |
 | [SPEC-0028](SPEC-0028-reader-text-size.md) | Reader text-size setting | in-review | @gbergengruen | #1212 |
+| [SPEC-0034](SPEC-0034-measured-coverage-baseline.md) | Measured deliverable 9.3 coverage baseline | in-review | @ksokolovic | #1496; policy and ownership review |
 
 SPEC-0002 was approved by @elasticsounds on 2026-11-01 within its agreed scope and
 explicit deferrals; see its [approval and follow-up record](SPEC-0002-manual-edit-preservation.md#approval-and-follow-up--2026-11-01).
