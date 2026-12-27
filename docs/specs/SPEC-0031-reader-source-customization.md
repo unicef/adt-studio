@@ -38,7 +38,7 @@ book.
   - An author still couldn't change a component's markup, spacing, icon or
     arrangement.
   - Each new setting costs a schema change, runtime support, a Studio control and
-    strings in 5 locales.
+    strings in 6 locales.
   - It saved to `config.yaml`, which is overwritten on save
     (`apps/api/src/services/book-service.ts`, `updateBookConfig`). It had no
     history, which breaks principle 2.
@@ -323,7 +323,7 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
   layout ships that layout, and Settings has no Toolbar section. A book without a
   designed layout keeps the reader's Toolbar section (position, width, alignment),
   as before this spec.
-- **i18n:** every string goes through Lingui in `en`, `pt-BR`, `es`, `fr` and `sq`.
+- **i18n:** every string goes through Lingui in `en`, `pt-BR`, `es`, `fr`, `sq` and `uk`.
 
 ## Impact map
 
@@ -382,7 +382,7 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 
 **Studio**
 - [x] AC-32: The Reader step shows the live preview with the layout palette, the Options drawer and Reset to default, with Save and Discard in the shared floating save bar; a saved design is one new `reader-source` version of `src/reader-ui.json`; Studio has no file editor (D12).
-- [x] AC-33: All new Studio strings exist in `en`, `pt-BR`, `es`, `fr` and `sq` with no empty `msgstr`.
+- [x] AC-33: All new Studio strings exist in `en`, `pt-BR`, `es`, `fr`, `sq` and `uk` with no empty `msgstr`.
 - [x] AC-34: The design file is validated by its schema: an invalid saved file shows the defaults with a warning, and text and icon sizes are px within their ranges. A save of `reader-ui.json` that fails the schema is rejected with 400.
 
 **Host safety and housekeeping (review of 2026-12-11)**
