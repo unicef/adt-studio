@@ -371,6 +371,27 @@ describe("Sectioning Revert over a net-clean draft (#1039)", () => {
     expect(textOf(stored.get(storageKey("A"))!)).toBe("kept edit")
   })
 
+  it("keeps the draft and its base version when the restore is rejected after another writer changed the page", async () => {
+    mocks.restore.mockImplementation(async (book: string, _node: string, pageId: string) => {
+      restoreGenerated(book, pageId)
+      throw new ApiError("Content changed", 409)
+    })
+    setup()
+    await netCleanDraftThenRevert()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(client.getQueryData<PageDetail>(queryKey("A"))!.versions.sectioning).toBe(3))
+    await waitFor(() => expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false))
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(visibleText()).toBe("A/pg001 authored text")
+    edit("kept edit")
+    expect(screen.getByLabelText("Pending changes").textContent).toBe("true")
+    await act(async () => { await expect(entry.onSaveStay!()).rejects.toThrow("Content changed") })
+    expect(mocks.update).toHaveBeenCalledTimes(1)
+    expect(mocks.update).toHaveBeenLastCalledWith("A", "pg001", expect.objectContaining({ baseVersion: 2 }))
+    expect(stored.get(storageKey("A"))).toMatchObject({ versions: { sectioning: 3 }, sectioningTree: { source: "ai" } })
+    expect(textOf(stored.get(storageKey("A"))!)).toBe(generated)
+  })
+
   it("keeps the draft when the confirmation is cancelled", async () => {
     setup()
     edit("temporary edit")
