@@ -68,6 +68,13 @@ Most of what code-level customization needs already exists:
 - G4. Customized code can import **only the libraries already installed** in
   `apps/adt-runtime`.
 
+**What ships after #1288.** The designer must work in the desktop app and in Docker
+(AC-40). The installers and the Docker image carry the reader source only from
+phase 9, so after #1288 only a development checkout can design the reader. Until
+phase 9 lands, an installed build hides the Reader entry for a book that follows
+the global layer; for a book customized elsewhere the entry is shown and opens the
+unavailable screen (AC-41). This is user-facing scope and needs product sign-off.
+
 ## Non-goals
 
 Binding for every implementation PR of this spec.
@@ -183,6 +190,8 @@ Decisions D1, D2, D5 and D10 were set by the owner on 2026-11-25; D12 on
     a later amendment with its UI.
   - Phase 8 brings back one global write route for the designer's global mode
     (resolved 2026-12-17, AC-39).
+  - A status route is added for installations without the reader source
+    (resolved 2026-12-27, AC-41).
 
 ### Compiler — `packages/pipeline/src/reader-runtime/compile.ts`
 
@@ -249,13 +258,18 @@ runtime's `dependencies` on disk next to the API.
 - **Option B (fallback):** at runtime-build time, emit one pre-bundled ESM "vendor"
   file per allowed library, and have the plugin resolve bare imports to those files.
 
-The spike records installer size delta, Docker image size delta and cold/warm
-compile time, then picks one option. That choice amends this section.
+The spike (#1493) records installer size delta, Docker image size delta and
+cold/warm compile time, then picks one option. That choice amends this section, and
+phase 9 implements it: the designer must work in the desktop app and in Docker
+(AC-40).
 
-Until then, Docker and the desktop app ship `assets/` only and the routes answer
-503. The Reader step then shows that this installation cannot design the reader,
-and packaging a book customized elsewhere fails with a clear error (it never falls
-back to the default reader, see Packaging).
+Until phase 9 lands, Docker and the desktop app ship `assets/` only, and the tree,
+file, save and compile routes answer 503. The status route never does: it answers
+`{ available, followsGlobal }`, and Studio hides the Reader entry when the reader
+source is not available and the book follows the global layer (AC-41). For a book
+customized elsewhere the entry stays and opens a screen saying that this
+installation cannot design the reader. Packaging that book fails with a clear error
+(it never falls back to the default reader, see Packaging).
 
 ### API (`apps/api/src/routes/reader-source.ts`)
 
@@ -266,6 +280,7 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 | `GET /books/:label/reader-source/tree` | Effective tree with per-file layer (`base`, `global`, `book`), `outdated` and `followsGlobal` |
 | `GET /books/:label/reader-source/file?path=` | Effective content + layer + version + `baseHash` + `headVersion` |
 | `PUT /books/:label/reader-source/file` | `{ path, content, baseVersion }` → new version; 409 when the version is stale; 400 when `reader-ui.json` fails `ReaderUiConfig` or `styles/globals.css` uses a rejected at-rule |
+| `GET /books/:label/reader-source/status` | `{ available, followsGlobal }`. It reads only the mode entity and never answers 503, so Studio can decide whether to show the Reader entry (AC-41) |
 | `POST /books/:label/reader-source/follow-global` | → `reader-source-mode` version with `followsGlobal: true` |
 | `POST /books/:label/reader-source/compile` | → `{ ok, hash, errors }` for the saved overlay. It reads the book and fills the derived cache only, so it skips the writer lease like the other preview POSTs and works while a pipeline run holds the book |
 
@@ -322,7 +337,7 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
   - `apps/api/src/routes/reader-source.ts` (new), `adt-preview.ts`.
   - `apps/studio/src/components/pipeline/stages/reader/*` (new), `stage-config.ts`
     (sidebar entry).
-- **Still to change (distribution, phase 1):**
+- **Still to change (distribution, phase 9):**
   `scripts/install-server-runtime.mjs`, `bundle-server.mjs`, `Dockerfile`.
 - **Invariants:**
   - Entity versioning: a new authored entity, never overwritten.
@@ -379,6 +394,10 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 **Global mode (phase 8; resolved 2026-12-17)**
 - [ ] AC-39: The visual designer has a global mode. Saving there writes a new global-layer version of `src/reader-ui.json`, guarded by `baseVersion` and never rewritten. A book that follows the global layer shows it at its next preview or build; a customized book does not change.
 
+**Installed builds (resolved 2026-12-27)**
+- [ ] AC-40: In the packaged desktop app and in the Docker `app` image, the Reader step opens the designer, a saved design compiles, and the book packages with the customized reader.
+- [ ] AC-41: In an installation without the reader source, `GET /reader-source/status` answers `{ available: false, followsGlobal }` instead of 503. The sidebar has no Reader entry for a book that follows the global layer, and shows it for a customized book, where it opens the unavailable screen.
+
 **Withdrawn by D12** (not in this spec; a later amendment may bring them back)
 - AC-1…AC-5: chat foundation (`feature/book-chat`).
 - AC-16: revert and restore of a book file (routes removed).
@@ -415,6 +434,8 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 | AC-37 | API | `reader-source.test.ts` | `compiles while a pipeline run holds the book` |
 | AC-38 | unit | `apps/studio/src/components/pipeline/stages/reader/hooks/use-reader-ui-draft.test.tsx` | `keeps edits made while a save is running`; `Reset to default puts a customized book back on the default reader instead of saving an empty design` |
 | AC-39 | unit + API | lands with phase 8 | — |
+| AC-40 | script + manual | lands with phase 9: a packaging test that the desktop bundle and the Docker `app` image carry the runtime source; the designer checked on a built installer and a built image | — |
+| AC-41 | API + unit | `reader-source.test.ts`; `apps/studio/src/components/pipeline/StageSidebar.test.tsx` | `AC-41: status answers without the reader source`; `AC-41: the Reader entry is hidden without the reader source unless the book is customized` |
 
 ## Rollout
 
@@ -425,16 +446,21 @@ spec in PR #1288.
 |---|---|---|---|
 | 1 | experiment (#1493, by 2027-01-08) | Spike: compile the runtime with an overlay from shipped source in Electron and Docker; record sizes and times; pick distribution option A or B and amend this spec | — |
 | 2 | spec PR | This spec, reviewed and approved | — |
-| 3 | `feature/reader-source-customization` | **In PR #1288:** compiler + plugin + shared build module + `reader-source` entity + global layer storage + API routes + packaging. Shipping the runtime with the installers waits for phase 1 | AC-6…AC-15, AC-17…AC-20 |
-| 5 | same | **In PR #1288:** Reader step: visual designer, Options drawer, live preview, error boundary | AC-26, AC-28, AC-32…AC-34 |
+| 3 | `feature/reader-source-customization` | **In PR #1288:** compiler + plugin + shared build module + `reader-source` entity + global layer storage + API routes + packaging. Shipping the runtime with the installers is phase 9 | AC-6…AC-15, AC-17…AC-20 |
+| 5 | same | **In PR #1288:** Reader step: visual designer, Options drawer, live preview, error boundary; the Reader entry hidden where the reader source is not available | AC-26, AC-28, AC-32…AC-34, AC-41 |
 | 7 | same | Docs: ARCHITECTURE, INVARIANTS, AGENTS, SECURITY_MODEL | — |
 | 8 | own PR, after #1288 | Global mode in the visual designer: one global write route and the Studio entry | AC-39 |
+| 9 | own PR, after the phase 1 finding | Distribution: ship the runtime source per the chosen option (`install-server-runtime.mjs`, `bundle-server.mjs`, `Dockerfile`); the designer works in the desktop app and in Docker, and the Reader entry is shown there | AC-40 |
 
 Phases 0, 4 and 6 (chat foundation, chat reader tools, inspect mode) were withdrawn
 by D12.
 
 Until phase 8 lands, nothing outside code writes the global layer, so G2 is not
 something a user can reach.
+
+Until phase 9 lands, only a development checkout can design the reader. Docker and
+the desktop app hide the Reader entry, except for a book customized elsewhere
+(AC-41). The spec is not `implemented` before AC-40 passes.
 
 - **Revert story:** with no overrides the bundle is byte-identical to today (AC-9).
   Reverting phase 5 removes the Reader step and leaves saved overrides compiling.
@@ -486,6 +512,12 @@ unavailable, and packaging a customized book there still fails.
 gets a global mode that saves the same `src/reader-ui.json` to the global layer
 (phase 8, AC-39). Settings → Reader and the global routes were removed by D12, so
 until phase 8 nothing outside code writes the global layer.
+
+**2026-12-27 (@zignaggo, after review).** The designer must work in the desktop app
+and in Docker; this is an acceptance criterion (AC-40), delivered by phase 9 after
+the spike (#1493). #1288 merges first and hides the Reader entry in installations
+without the reader source, except for a book customized elsewhere (AC-41). Product
+sign-off is requested on this PR.
 
 ## Open questions
 
