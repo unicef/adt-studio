@@ -38,14 +38,14 @@ export function OnboardingCardBody({
   const stepKey = step.id;
   const animationClass =
     direction === "forward"
-      ? "animate-step-enter-forward"
-      : "animate-step-enter-back";
+      ? "motion-safe:animate-step-enter-forward"
+      : "motion-safe:animate-step-enter-back";
 
   return (
     <>
       {!isLast && (
         <div
-          className="relative z-20 flex min-h-11 items-center px-4 pt-2 animate-onboarding-fade-in [animation-delay:200ms]"
+          className="relative z-20 flex min-h-11 items-center px-4 pt-2 motion-safe:animate-onboarding-fade-in [animation-delay:200ms]"
           style={DRAG_REGION}
         >
           <div style={NO_DRAG_REGION}>
@@ -67,7 +67,7 @@ export function OnboardingCardBody({
       </OnboardingStepContainer>
 
       {!isLast && !isFirst && (
-        <div className="relative z-20 flex min-h-[56px] items-center justify-between border-t border-[var(--ob-border)] px-6 py-3 animate-onboarding-fade-in [animation-delay:400ms]">
+        <div className="relative z-20 flex min-h-[56px] items-center justify-between border-t border-[var(--ob-border)] px-6 py-3 motion-safe:animate-onboarding-fade-in [animation-delay:400ms]">
           <div className="min-w-[120px]">
             <Button
               variant="ghost"

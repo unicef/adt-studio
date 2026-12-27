@@ -77,6 +77,7 @@ export const SETTINGS_TAB_BY_KEY = Object.fromEntries(
 export const SETTINGS_ANCHORS = {
   themeMode: "settings-theme-mode",
   reduceMotion: "settings-reduce-motion",
+  assistant: "settings-assistant",
   notificationPosition: "settings-notification-position",
   notificationSound: "settings-notification-sound",
   notificationAutoDismiss: "settings-notification-auto-dismiss",

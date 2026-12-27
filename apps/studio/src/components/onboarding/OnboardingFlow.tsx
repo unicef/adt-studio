@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { OnboardingLayout } from "./OnboardingLayout";
 import { OnboardingCardBody } from "./OnboardingCardBody";
 import { ONBOARDING_STEPS } from "./steps";
+import { enterAdvances } from "./enterKey";
 import {
   finishOnboardingViaBridge,
   markOnboardingCompleted,
@@ -38,9 +39,7 @@ export function OnboardingFlow() {
   const isLast = index === ONBOARDING_STEPS.length - 1;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Enter") return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
+      if (e.key !== "Enter" || e.defaultPrevented || !enterAdvances(e.target)) return;
       if (isLast) onSkip();
       else onNext();
     };

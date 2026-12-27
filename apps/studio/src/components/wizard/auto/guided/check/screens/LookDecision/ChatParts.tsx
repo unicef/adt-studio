@@ -21,14 +21,14 @@ export function WizardTyping() {
   )
 }
 
-export function Says({ children }: { children: ReactNode }) {
+export function Says({ children, replyReady }: { children: ReactNode; replyReady?: boolean }) {
   const { t } = useLingui()
   const name = useAssistantName()
   return (
     <SpeechBubble
       avatar={
         <span className="mt-1 flex w-10 shrink-0">
-          <Assistant mood="idle" size={40} />
+          <Assistant mood="idle" size={40} replyReady={replyReady} />
         </span>
       }
       className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none"

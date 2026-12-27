@@ -244,7 +244,7 @@ export function ProviderSceneColor(_props: OnboardingStepProps) {
   ]
 
   return (
-    <div className="animate-onboarding-fade-in flex h-full w-full flex-col px-8 pb-2 pt-6">
+    <div className="motion-safe:animate-onboarding-fade-in flex h-full w-full flex-col px-8 pb-2 pt-6">
       {/* header */}
       <div className="min-w-0">
         <h2 className="text-[21px] font-semibold tracking-[-0.02em] text-[var(--ob-fg)]">

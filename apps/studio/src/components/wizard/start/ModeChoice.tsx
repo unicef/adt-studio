@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react"
+import { onWizardActivation } from "../auto/guided/shared/live/loop"
 import { flushSync } from "react-dom"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ArrowRight, SlidersHorizontal, Sparkles } from "lucide-react"
@@ -8,16 +9,18 @@ import { BetaTag } from "../core/BetaTag"
 import { Illustration } from "../core/Illustration"
 import { usePageScale } from "../core/usePageScale"
 import { useWide } from "../auto/guided/layout/useWide"
+import { useAssistantId } from "../auto/guided/shared/useAssistantId"
+import { StillBuddy } from "../auto/guided/shared/live/StillBuddy"
 import "../core/look.css"
 
 
 /** View-transition names for the morph out (timing in guided.css); only the chosen option is named, so the other leaves with the page. */
-const NAMES = { auto: { card: "gd-bubble", art: "gd-orb" }, manual: { card: "st-grow", art: undefined } } as const
+const NAMES = { auto: { card: "gd-bubble", art: "gd-avatar" }, manual: { card: "st-grow", art: undefined } } as const
 
 const ENTER = "animate-st-in motion-reduce:animate-none"
 const enterDelay = (i: number) => `${i * 70 + 40}ms`
 
-function Option({ way, picked, art, fallback, title, tag, text, suggested, index, onPick }: { way: "auto" | "manual"; picked: boolean; art: string; fallback: ReactNode; title: ReactNode; tag?: ReactNode; text: ReactNode; suggested?: boolean; index: number; onPick: () => void }) {
+function Option({ artNode, way, picked, art, fallback, title, tag, text, suggested, index, onPick }: { /** Drawn instead of the `art` picture (the picked assistant). */ artNode?: ReactNode; way: "auto" | "manual"; picked: boolean; art?: string; fallback: ReactNode; title: ReactNode; tag?: ReactNode; text: ReactNode; suggested?: boolean; index: number; onPick: () => void }) {
   const id = useId()
   const names = picked ? NAMES[way] : null
   return (
@@ -43,7 +46,7 @@ function Option({ way, picked, art, fallback, title, tag, text, suggested, index
         className="grid h-[clamp(140px,22vh,210px)] shrink-0 place-items-center overflow-hidden px-6 pt-5"
       >
         <span className="block h-full w-full motion-safe:[transition:scale_0.45s_var(--lc-out),rotate_0.45s_var(--lc-out)] motion-safe:group-hover:-rotate-1 motion-safe:group-hover:scale-[1.04]" style={names?.art ? { viewTransitionName: names.art } : undefined}>
-          <Illustration name={art} fallback={fallback} />
+          {artNode ?? (art ? <Illustration name={art} fallback={fallback} /> : fallback)}
         </span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 pr-16 pt-4 lg:px-4 lg:pr-[68px] lg:pt-5">
@@ -76,6 +79,7 @@ function Option({ way, picked, art, fallback, title, tag, text, suggested, index
 /** Before the first step: set the book up with the assistant (Beta) or step by step in the classic wizard. */
 export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () => void; onManual: () => void; entrance?: boolean }) {
   const { t } = useLingui()
+  const assistant = useAssistantId()
   // Same column and scale as the assistant's pages, so the top bar doesn't move on the way in.
   const scroller = useRef<HTMLDivElement>(null)
   const { scale } = usePageScale(scroller)
@@ -100,7 +104,7 @@ export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () =
 
   return (
     // st-topbar keeps the top bar still when step by step is picked (guided.css).
-    <div className={cn("lc-root flex h-full min-h-0 flex-1 flex-col", !entrance && "[&_[data-st-in]]:animate-none", picked === "manual" && "[&>header]:[view-transition-name:st-topbar]")}>
+    <div onClickCapture={onWizardActivation} className={cn("lc-root flex h-full min-h-0 flex-1 flex-col", !entrance && "[&_[data-st-in]]:animate-none", picked === "manual" && "[&>header]:[view-transition-name:st-topbar]")}>
       <FlowTopBar title={t`Add Book`} contentWidth={(wide ? 880 : 760) * scale} />
       <div ref={scroller} className="flex flex-1 flex-col overflow-y-auto">
         <div className="m-auto flex w-full max-w-[760px] flex-col px-4 py-10 sm:px-6 lg:max-w-[880px]" style={{ zoom: scale } as CSSProperties}>
@@ -118,7 +122,7 @@ export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () =
               picked={picked === "auto"}
               index={1}
               suggested
-              art="wizard-hello"
+              artNode={<StillBuddy id={assistant} className="h-full w-full" />}
               fallback={<Sparkles className="size-10 text-brand-500" />}
               title={<Trans>With the assistant</Trans>}
               tag={<BetaTag quiet />}

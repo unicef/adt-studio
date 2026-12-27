@@ -1,30 +1,28 @@
 import type { ReactNode } from "react"
 import { Plural, Trans } from "@lingui/react/macro"
-import { AlertTriangle, ArrowRight, BookOpenCheck, Check, FileText, FileUp, ListChecks, ScanSearch } from "lucide-react"
+import { AlertTriangle, ArrowRight, Check, FileText, FileUp } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PrimaryButton } from "../../core/ui"
 import type { UploadFlow } from "../../start/upload/useUploadFlow"
 import { Attachment } from "./shared/Attachment"
 import { LC_PRIMARY } from "./shared/Create"
-import { Illustration } from "../../core/Illustration"
+import { useAssistantId } from "./shared/useAssistantId"
+import { assistantScene, type AssistantScene } from "./shared/assistants"
 
 /** The three steps ahead, shown above the drop zone. */
-const STEPS: { image: string; icon: ReactNode; title: ReactNode; text: ReactNode }[] = [
+const STEPS: { image: Exclude<AssistantScene, "scan">; title: ReactNode; text: ReactNode }[] = [
   {
     image: "step-read",
-    icon: <ScanSearch className="size-5" />,
     title: <Trans>I read your PDF</Trans>,
     text: <Trans>A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet.</Trans>,
   },
   {
     image: "step-check",
-    icon: <ListChecks className="size-5" />,
     title: <Trans>We pick the settings together</Trans>,
     text: <Trans>A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert.</Trans>,
   },
   {
     image: "step-create",
-    icon: <BookOpenCheck className="size-5" />,
     title: <Trans>I set up the book</Trans>,
     text: <Trans>With those settings. Then you open it and start the conversion from the book page, and review it in the editor.</Trans>,
   },
@@ -181,6 +179,7 @@ function Again() {
  * is checked (opening, then OK or why not). Back on this step later: the PDF with its page choice.
  */
 export function UploadPanel({ flow, rejected, onContinue }: { flow: UploadFlow; rejected: boolean; onContinue: (() => void) | null }) {
+  const assistant = useAssistantId()
   if (flow.file && flow.pageCount > 0 && !flow.error && onContinue)
     return (
       <div className="flex flex-col items-start gap-4">
@@ -195,8 +194,13 @@ export function UploadPanel({ flow, rejected, onContinue }: { flow: UploadFlow; 
       <ol className="grid gap-3 sm:grid-cols-3 lg:gap-4">
         {STEPS.map((s, i) => (
           <li key={s.image} className={cn("lc-surface flex flex-row items-center gap-4 p-3 sm:flex-col sm:items-stretch sm:gap-3 lg:p-4")}>
-            <span className="grid h-[84px] w-[112px] shrink-0 place-items-center overflow-hidden rounded-[14px] bg-[var(--lc-stage,var(--muted))] p-1.5 sm:h-[max(80px,calc(clamp(96px,calc(var(--gd-vh,1vh)*15),210px)-var(--gd-squeeze,0px)))] sm:w-auto sm:p-3">
-              <Illustration key={s.image} name={`${s.image}-wizard`} fallback={<span className="grid size-12 place-items-center rounded-full bg-[var(--lc-accent-soft)] text-[var(--lc-accent-text)]">{s.icon}</span>} />
+            <span className="grid h-[84px] w-[112px] shrink-0 place-items-center overflow-hidden rounded-[14px] bg-[var(--lc-stage,var(--muted))] p-1.5 sm:h-[max(80px,calc(clamp(96px,calc(var(--gd-vh,1vh)*15),210px)-var(--gd-squeeze,0px)))] sm:w-auto sm:px-3 sm:py-1.5">
+              {/* The picked character's own scene for the step (a different prop for each). The pictures share one
+                  canvas (same character size, feet on the same line) that carries its own margin, so the box keeps
+                  only a thin padding above and below. */}
+              <span className="relative h-full w-full">
+                <img src={assistantScene(assistant, s.image)} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />
+              </span>
             </span>
             <span className="flex min-w-0 flex-col gap-1 sm:px-1 sm:pb-1">
               <span className="flex items-center gap-2 text-[15.5px] font-semibold leading-tight lg:text-[17px]">

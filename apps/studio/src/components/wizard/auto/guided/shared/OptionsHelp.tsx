@@ -7,7 +7,7 @@ import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { PrimaryButton } from "../../../core/ui"
-import { WizardPose } from "./WizardPose"
+import { AssistantPose } from "./AssistantPose"
 import { Screen } from "./Screen"
 import { screenPages, useScreenImages } from "./screens/pages"
 import type { LookOption } from "./PreviewChoices"
@@ -185,7 +185,7 @@ function CardBody({ o, options, rec, page, file, show }: BodyProps) {
         <HelpPicture rec={rec} option={o} page={page} file={file} />
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex items-center gap-2.5">
-            <WizardPose pose="hello" size={48} className="-my-1 shrink-0" />
+            <AssistantPose pose="hello" size={48} className="-my-1 shrink-0" />
             <p className="flex flex-wrap items-center gap-2 text-[22px] font-semibold leading-tight tracking-[-0.01em]">
               {o.label}
               {o.term && <TermTag className="text-[12.5px]">{o.term}</TermTag>}

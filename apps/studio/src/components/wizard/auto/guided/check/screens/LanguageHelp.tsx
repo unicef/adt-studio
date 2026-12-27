@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { Trans } from "@lingui/react/macro"
 import { Languages, RefreshCw, Sparkles } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { WizardPose } from "../../shared/WizardPose"
+import { AssistantPose } from "../../shared/AssistantPose"
 import { useReturnFocus } from "../../shared/useReturnFocus"
 
 /** What the two language choices do, in the assistant's words, for the "How do languages work?" link. */
@@ -12,7 +12,7 @@ export function LanguageHelp({ open, onOpenChange, found }: { open: boolean; onO
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent onCloseAutoFocus={returnFocus} className="top-[6vh] max-h-[88vh] max-w-[620px] translate-y-0 gap-0 overflow-y-auto p-0">
         <div className="flex items-center gap-3 border-b border-border px-6 py-5 pr-14">
-          <WizardPose pose="hello" size={60} className="-my-2 shrink-0" />
+          <AssistantPose pose="hello" size={60} className="-my-2 shrink-0" />
           <div className="min-w-0">
             <DialogTitle className="text-[18px] font-semibold">
               <Trans>How languages work</Trans>

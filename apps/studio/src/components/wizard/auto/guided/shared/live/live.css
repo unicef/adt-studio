@@ -1,0 +1,17 @@
+/* The live buddy's body motion: a hop when it arrives, a squish when poked, a slow breath while idle.
+   All off with reduced motion. */
+.lb-body { transform-origin: 50% 90%; }
+@media (prefers-reduced-motion: no-preference) {
+  .lb-buddy[data-phase="idle"] .lb-body,
+  .lb-buddy[data-phase="talk"] .lb-body { animation: lb-breathe 3.4s ease-in-out infinite; }
+  .lb-buddy[data-phase="arrive"] .lb-body { animation: lb-arrive 560ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+  .lb-buddy[data-phase="poke"] .lb-body { animation: lb-poke 500ms cubic-bezier(0.3, 0.7, 0.3, 1); }
+}
+@keyframes lb-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(-2%) scale(1.012, 0.99); } }
+@keyframes lb-arrive {
+  0% { transform: translateY(30%) scale(0.7, 0.8); opacity: 0; }
+  45% { transform: translateY(-8%) scale(1.04, 0.96); opacity: 1; }
+  70% { transform: translateY(2%) scale(0.98, 1.02); }
+  100% { transform: none; }
+}
+@keyframes lb-poke { 0% { transform: none; } 30% { transform: scale(1.06, 0.92); } 60% { transform: translateY(-6%) rotate(-3deg); } 100% { transform: none; } }
