@@ -13,7 +13,9 @@ const rec = textbook as unknown as SetupRecommendation
 const form = { setFieldValue: vi.fn(), state: { values: { label: "Volcanoes" } } }
 const creation = { createBook: vi.fn(), willExtract: vi.fn(() => false), startExtract: vi.fn(), openBook: vi.fn() }
 
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))
+const queryClient = { invalidateQueries: vi.fn() }
+
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => queryClient }))
 vi.mock("../../../core/wizardForm", () => ({ useWizardForm: () => form, defaultWizardValues: {} }))
 // The real error classifier.
 vi.mock("../../../core/useBookCreation", async () => ({
@@ -40,6 +42,7 @@ beforeEach(() => {
   creation.willExtract.mockReset().mockReturnValue(false)
   creation.startExtract.mockReset()
   creation.openBook.mockReset()
+  queryClient.invalidateQueries.mockClear()
 })
 afterEach(cleanup)
 
@@ -96,6 +99,7 @@ describe("useCreateRun", () => {
     ])
     expect(result.current.locked).toBe(false)
     expect(creation.startExtract).not.toHaveBeenCalled()
+    expect(queryClient.invalidateQueries).not.toHaveBeenCalled()
 
     // The retry reads the updated name from the form.
     form.state.values = { label: "  Volcanoes of Iceland " }
@@ -125,6 +129,41 @@ describe("useCreateRun", () => {
     expect(result.current.locked).toBe(true)
     expect(creation.startExtract).toHaveBeenCalledOnce()
     expect(creation.startExtract).toHaveBeenCalledWith("volcanoes-of-iceland")
+  })
+
+  it("a taken name fails as taken, invalidates the books query once without extracting, and a renamed retry creates the book", async () => {
+    creation.willExtract.mockReturnValue(true)
+    creation.startExtract.mockResolvedValue(undefined)
+    creation.createBook.mockRejectedValueOnce(new Error("Book already exists: volcanoes"))
+    const { result } = renderHook(() => useCreateRun())
+    await act(() => result.current.start(rec.settings, rec.id))
+    expect(result.current.runs).toEqual([
+      {
+        n: 0,
+        name: "Volcanoes",
+        extract: true,
+        split: false,
+        status: "failed",
+        failure: { kind: "taken", detail: "Book already exists: volcanoes" },
+      },
+    ])
+    expect(queryClient.invalidateQueries).toHaveBeenCalledOnce()
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["books"] })
+    expect(result.current.locked).toBe(false)
+    expect(creation.startExtract).not.toHaveBeenCalled()
+
+    // Unlocked: a retry under a new name goes through.
+    form.state.values = { label: "Volcanoes 2" }
+    creation.createBook.mockResolvedValueOnce({ label: "volcanoes-2" })
+    await act(() => result.current.start(rec.settings, rec.id))
+    expect(creation.createBook).toHaveBeenCalledTimes(2)
+    expect(creation.createBook).toHaveBeenLastCalledWith({ label: "Volcanoes 2" }, rec.id)
+    expect(result.current.runs.map((r) => r.status)).toEqual(["failed", "done"])
+    expect(result.current.runs[1]).toMatchObject({ name: "Volcanoes 2", label: "volcanoes-2" })
+    expect(creation.startExtract).toHaveBeenCalledOnce()
+    expect(creation.startExtract).toHaveBeenCalledWith("volcanoes-2")
+    expect(queryClient.invalidateQueries).toHaveBeenCalledOnce()
+    expect(result.current.locked).toBe(true)
   })
 
   it("a saved book whose extraction fails keeps its saved label and the warning, delegates open with that label, and isn't created twice", async () => {
