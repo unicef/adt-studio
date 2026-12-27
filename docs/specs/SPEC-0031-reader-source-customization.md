@@ -269,7 +269,8 @@ file, save and compile routes answer 503. The status route never does: it answer
 source is not available and the book follows the global layer (AC-41). For a book
 customized elsewhere the entry stays and opens a screen saying that this
 installation cannot design the reader. Packaging that book fails with a clear error
-(it never falls back to the default reader, see Packaging).
+(it never falls back to the default reader, see Packaging), so the screen offers
+Reset to default (AC-42); `follow-global` does not need the reader source.
 
 ### API (`apps/api/src/routes/reader-source.ts`)
 
@@ -323,6 +324,15 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
   layout ships that layout, and Settings has no Toolbar section. A book without a
   designed layout keeps the reader's Toolbar section (position, width, alignment),
   as before this spec.
+- **Unavailable installations (2026-12-27, @zignaggo):** where the reader source is
+  not available, the Reader entry is hidden for a book that follows the global
+  layer (AC-41). For a customized book the step says that this installation cannot
+  design the reader and offers **Reset to default** (AC-42). It asks for
+  confirmation, because there is no draft to discard and the design cannot be
+  brought back in that installation. It then calls `follow-global`, so the book
+  packages with the default reader. If the global layer itself has overrides,
+  packaging still needs the reader source; nothing writes that layer before
+  phase 8.
 - **i18n:** every string goes through Lingui in `en`, `pt-BR`, `es`, `fr`, `sq` and `uk`.
 
 ## Impact map
@@ -362,7 +372,7 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 ## Acceptance criteria
 
 A box is ticked by the implementation PR that carries its tests: #1288 for
-AC-6…AC-38 and AC-41, the phase 8 PR for AC-39 and the phase 9 PR for AC-40.
+AC-6…AC-38, AC-41 and AC-42, the phase 8 PR for AC-39 and the phase 9 PR for AC-40.
 
 **Compiler and packaging**
 - [ ] AC-6: An effective file resolves book version, else global version, else base; a tombstone at a layer falls through to the next one.
@@ -403,6 +413,7 @@ AC-6…AC-38 and AC-41, the phase 8 PR for AC-39 and the phase 9 PR for AC-40.
 **Installed builds (resolved 2026-12-27)**
 - [ ] AC-40: In the packaged desktop app and in the Docker `app` image, the Reader step opens the designer, a saved design compiles, and the book packages with the customized reader.
 - [ ] AC-41: In an installation without the reader source, `GET /reader-source/status` answers `{ available: false, followsGlobal }` instead of 503. The sidebar has no Reader entry for a book that follows the global layer, and shows it for a customized book, where it opens the unavailable screen.
+- [ ] AC-42: In an installation without the reader source, the unavailable screen of a customized book offers Reset to default behind a confirmation. It calls `follow-global`: the book follows the global layer again, its `reader-source` rows are kept, and it packages with the default reader.
 
 **Withdrawn by D12** (not in this spec; a later amendment may bring them back)
 - AC-1…AC-5: chat foundation (`feature/book-chat`).
@@ -436,12 +447,13 @@ AC-6…AC-38 and AC-41, the phase 8 PR for AC-39 and the phase 9 PR for AC-40.
 | AC-33 | CI | `i18n` job in `.github/workflows/ci.yml` | — |
 | AC-34 | unit + API | `packages/types/src/__tests__/reader-ui.test.ts`; `apps/studio/src/components/pipeline/stages/reader/lib/size-value.test.ts`; `reader-source.test.ts` | `AC-34: a reader design that fails its schema is rejected with 400 and writes nothing` |
 | AC-35 | unit + API | `packages/pipeline/src/__tests__/reader-stylesheet.test.ts`; `reader-source.test.ts`; `adt-preview-reader-source.test.ts`; `package-reader-source.test.ts` | `AC-35: the test plugin runs when Tailwind compiles it unguarded`; `AC-35: a @plugin line in the override never loads its module, in preview or packaging`; `AC-35: a stylesheet that could load code is rejected with 400 and writes nothing`; `AC-35: a stored stylesheet with @plugin is reported and never loads its module in the preview`; `AC-35: packaging a book whose stylesheet has @plugin fails without loading the module` |
-| AC-36 | unit | `reader-runtime.test.ts`; `apps/api/src/services/zip-util.test.ts` | `keeps only the most recently used builds of a book`; `project backups keep the LLM cache and leave out compiled reader builds` |
-| AC-37 | API | `reader-source.test.ts` | `compiles while a pipeline run holds the book` |
-| AC-38 | unit | `apps/studio/src/components/pipeline/stages/reader/hooks/use-reader-ui-draft.test.tsx` | `keeps edits made while a save is running`; `Reset to default puts a customized book back on the default reader instead of saving an empty design` |
+| AC-36 | unit | `reader-runtime.test.ts`; `apps/api/src/services/zip-util.test.ts` | `AC-36: keeps only the most recently used builds of a book`; `AC-36: project backups keep the LLM cache and leave out compiled reader builds` |
+| AC-37 | API | `reader-source.test.ts` | `AC-37: compiles while a pipeline run holds the book` |
+| AC-38 | unit | `apps/studio/src/components/pipeline/stages/reader/hooks/use-reader-ui-draft.test.tsx` | `AC-38: keeps edits made while a save is running`; `AC-38: Reset to default puts a customized book back on the default reader instead of saving an empty design` |
 | AC-39 | unit + API | lands with phase 8 | — |
 | AC-40 | script + manual | lands with phase 9: a packaging test that the desktop bundle and the Docker `app` image carry the runtime source; the designer checked on a built installer and a built image | — |
 | AC-41 | API + unit | `reader-source.test.ts`; `apps/studio/src/components/pipeline/StageSidebar.test.tsx` | `AC-41: status answers without the reader source`; `AC-41: the Reader entry is hidden without the reader source unless the book is customized` |
+| AC-42 | API + unit | `reader-source.test.ts`; `apps/studio/src/components/pipeline/stages/reader/ReaderView.test.tsx` | `AC-42: follow-global answers without the reader source and keeps the book's rows`; `AC-42: the unavailable screen resets a customized book to the default reader after confirmation` |
 
 ## Rollout
 
@@ -461,7 +473,7 @@ the budget.
 | 1 | experiment (#1493, by 2027-01-08) | Spike: compile the runtime with an overlay from shipped source in Electron and Docker; record sizes and times; pick distribution option A or B and amend this spec | — |
 | 2 | spec PR | This spec, reviewed and approved | — |
 | 3 | `feature/reader-source-customization` | **In PR #1288:** compiler + plugin + shared build module + `reader-source` entity + global layer storage + API routes + packaging. Shipping the runtime with the installers is phase 9 | AC-6…AC-15, AC-17…AC-20 |
-| 5 | same | **In PR #1288:** Reader step: visual designer, Options drawer, live preview, error boundary; the Reader entry hidden where the reader source is not available | AC-26, AC-28, AC-32…AC-34, AC-41 |
+| 5 | same | **In PR #1288:** Reader step: visual designer, Options drawer, live preview, error boundary; the Reader entry hidden where the reader source is not available, and Reset to default on the unavailable screen | AC-26, AC-28, AC-32…AC-34, AC-41, AC-42 |
 | 7 | same | **In PR #1288:** docs: the `reader-source` row in `docs/INVARIANTS.md`, `<BOOKS_DIR>/.reader-source` in `AGENTS.md`, the book tree and `.cache/reader-runtime` in `docs/ARCHITECTURE.md`. `docs/SECURITY_MODEL.md` is still planned and gets its note when it exists. The externals and the runtime source shipping in `AGENTS.md` land with phase 9 | — |
 | 8 | own PR, after #1288 | Global mode in the visual designer: one global write route and the Studio entry | AC-39 |
 | 9 | own PR, after the phase 1 finding | Distribution: ship the runtime source per the chosen option (`install-server-runtime.mjs`, `bundle-server.mjs`, `Dockerfile`); the designer works in the desktop app and in Docker, and the Reader entry is shown there | AC-40 |
@@ -531,8 +543,9 @@ until phase 8 nothing outside code writes the global layer.
 **2026-12-27 (@zignaggo, after review).** The designer must work in the desktop app
 and in Docker; this is an acceptance criterion (AC-40), delivered by phase 9 after
 the spike (#1493). #1288 merges first and hides the Reader entry in installations
-without the reader source, except for a book customized elsewhere (AC-41). Product
-sign-off is requested on this PR.
+without the reader source, except for a book customized elsewhere (AC-41). There
+the unavailable screen offers Reset to default, so the book can be packaged with
+the default reader (AC-42). Product sign-off is requested on this PR.
 
 ## Open questions
 
