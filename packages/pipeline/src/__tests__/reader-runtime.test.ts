@@ -132,7 +132,7 @@ describe("compileReaderRuntime", () => {
     expect(second).toMatchObject({ ok: true, cached: true, hash: first.hash })
   }, 60_000)
 
-  it("keeps only the most recently used builds of a book", async () => {
+  it("AC-36: keeps only the most recently used builds of a book", async () => {
     const buildsDir = path.join(cacheDir(), "reader-runtime")
     const stale = ["a", "b", "c", "d"].map((letter, index) => {
       const dir = path.join(buildsDir, letter.repeat(64))

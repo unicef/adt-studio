@@ -46,7 +46,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe("useReaderUiDraft", () => {
-  it("keeps edits made while a save is running", async () => {
+  it("AC-38: keeps edits made while a save is running", async () => {
     const { result } = setup({ content: "{}", followsGlobal: true })
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     const pending = deferred()
@@ -65,7 +65,7 @@ describe("useReaderUiDraft", () => {
     expect(result.current.dirty).toBe(true)
   })
 
-  it("Reset to default puts a customized book back on the default reader instead of saving an empty design", async () => {
+  it("AC-38: Reset to default puts a customized book back on the default reader instead of saving an empty design", async () => {
     const { result } = setup({ content: JSON.stringify({ radius: 1 }), followsGlobal: false })
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(result.current.customized).toBe(true)

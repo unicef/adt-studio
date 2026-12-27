@@ -25,7 +25,7 @@ afterEach(() => {
   fs.rmSync(bookDir, { recursive: true, force: true })
 })
 
-it("project backups keep the LLM cache and leave out compiled reader builds", () => {
+it("AC-36: project backups keep the LLM cache and leave out compiled reader builds", () => {
   expect(collectFilePaths(bookDir, "", PROJECT_BACKUP_EXCLUDED_DIRS).sort()).toEqual([
     ".cache/llm/call.json",
     "book.db",
