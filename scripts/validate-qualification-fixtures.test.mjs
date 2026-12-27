@@ -117,7 +117,7 @@ describe("validateQualificationFixtures", () => {
   it("fails on wrong format, unsupported version and empty fixtures", () => {
     writeCatalog({ format: "other", formatVersion: 2, fixtures: [] });
     const errors = errorsOf();
-    expect(errors).toMatch(/catalog\.format/);
+    expect(errors).toMatch(/catalog\.format: must be/);
     expect(errors).toMatch(/catalog\.formatVersion: unsupported/);
     expect(errors).toMatch(/catalog\.fixtures: must be a non-empty array/);
   });
