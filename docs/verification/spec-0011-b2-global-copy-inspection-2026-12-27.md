@@ -64,7 +64,7 @@ does.
 
 ## What the tests cover
 
-`global-prompt-copy-inspection.test.ts`: 47 tests, none skipped on this host. Repeated inspection cases assert both calls and a whole-tree snapshot (entry type, inode, link count and bytes) unchanged; other cases assert their specific refusal or release outcome.
+`global-prompt-copy-inspection.test.ts`: 48 tests, none skipped on this host (47 from the original unit, one added by the descriptor-identity follow-up below). Repeated inspection cases assert both calls and a whole-tree snapshot (entry type, inode, link count and bytes) unchanged; other cases assert their specific refusal or release outcome.
 Child processes import the built gate.
 
 | Area | Asserted |
@@ -74,6 +74,7 @@ Child processes import the built gate.
 | Local state | Own scope refused from inside, through a link and from another async context; refused while held after the lock was removed or replaced by a dead owner; refused during admission before any evidence is on disk; a held root moved away is refused under its new name even when its lock names a dead owner, and a copy at the old name is refused by its live owner. |
 | Recorded evidence | A live owner in the lock, an owner preparation, the reservation's owner or previous owner, a successor, a retired reservation, a reservation with extra entries or malformed metadata, beside a malformed owner, or under an unknown name sharing the prefix: refused. The same evidence with a provably gone owner: passes. |
 | Unknown evidence | Linked lock, hard-linked lock, linked reservation, linked reservation record, malformed bytes, a book owner, an owner with an extra key and a FIFO: passes without following or opening them, and the gate then still refuses, unchanged. |
+| Descriptor identity | A reservation `owner.json` whose descriptor's `fstat` is made to report another inode than its `lstat` (synthetic metadata fault; the files are not changed) refuses as could-not-be-inspected without a `cause`, without reading that descriptor and after closing it; source and successor reservation bytes, the whole tree and the root's device, inode, modification time and change time are unchanged, nothing is written or admitted, and the same evidence passes before and after. |
 | Read failures | An unreadable lock and an unlistable reservation (mode 0, unprivileged POSIX only) refuse with `cause.code === "EACCES"`. |
 | Unstable root | An entry appearing, an entry vanishing and the root replaced during the scan each refuse; nothing changes and a fresh inspection probes again. A missing root, a path below it and a file are refused with `ENOENT`/`ENOTDIR`, creating nothing. |
 | Read-only | No `write*`, `rename`, `unlink`, `rm`, `rmdir`, `mkdir`, `symlink`, `link`, `chmod` or `utimes` call; every `open` is `O_RDONLY|O_NOFOLLOW`. |
@@ -97,8 +98,7 @@ run, and the source restored and rebuilt. Source (sha256 `3822d302…`) and buil
 | Exact lock name only | 10 placement and read-failure cases |
 | Liveness not checked | 15 cases, including every real-process case |
 
-The `fstat` identity check after `open` was not mutated: replacing a record between `lstat` and
-`open` was not reproduced.
+The `fstat` identity check after `open` was not mutated in the original unit; see the follow-up below.
 
 ## Checks
 
@@ -114,6 +114,37 @@ Checks ran on macOS. The install log records pnpm 10.32.1; the test receipts do 
 | `pnpm typecheck` | exit 0 |
 | strict `tsc -p` (`strict`, `noUnusedLocals`, `noUnusedParameters`) over the gate and both test files | exit 0 |
 | `git diff --check` | exit 0 |
+
+## Follow-up: descriptor identity (synthetic fault)
+
+A test-only follow-up adds the descriptor-identity case above. Runtime source is unchanged
+(`global-prompt-writer.ts` sha256 `3822d302…`, built module `55779c56…`). The case injects the
+mismatch by wrapping `fs.fstatSync` for the one descriptor opened on the reservation record; it does
+not replace a file between `lstat` and `open`, orchestrate a race or exercise concurrent replacement. It therefore
+covers only that a reported identity mismatch is refused, and not that a real replacement on any
+filesystem or platform is reported as one.
+
+Checks ran on macOS (darwin-arm64) with Node 22.23.2, pnpm 10.32.1, Vitest 4.1.9 and TypeScript
+5.9.3. Installation preceded the final test revision; all final compilation, test and mutation checks below used test file sha256 `2e55cbaa…`:
+
+| Command | Result |
+|---|---|
+| `pnpm install --offline --frozen-lockfile` | exit 0 |
+| strict `tsc -p` (`strict`, `noUnusedLocals`, `noUnusedParameters`) over the gate and the inspection suite | exit 0 |
+| `pnpm exec tsc --build packages/types packages/llm packages/storage`, then the inspection suite | exit 0, exit 0: 48 passed |
+| Guard removed (the `dev`/`ino`/`nlink` comparison after `fstat` deleted; source `c3c31caf…`, rebuilt module `e10f0ea8…`), rebuilt, inspection suite | build exit 0; suite exit 1: only the new case failed ("expected a refusal"), 47 passed |
+| Source restored and rebuilt | build exit 0; source and built module hashes identical to before the mutation |
+| inspection, gate, mutation adapter, admission protocol, process-ownership and book recovery copy suites | exit 0: 264 passed, 5 skipped (Linux-only process-ownership cases) |
+| `git diff --check` | exit 0 |
+
+No full `pnpm test`, `pnpm typecheck`, lint, Linux or Windows run was made for the follow-up. It adds
+56 test lines and this section; the size figures below describe the original unit.
+
+Earlier attempts: two superseded test revisions failed strict compilation (TS2556/TS2352,
+then TS2345). Two test invocations exited 1 before running tests: one used the wrong working
+directory and one passed an unsplit file list. An earlier mutant result used a superseded test
+revision. The final checks and mutant receipts above all use the corrected test hash; those
+earlier attempts do not establish final-candidate validation.
 
 ## Size
 
