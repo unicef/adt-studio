@@ -1185,4 +1185,23 @@ describe("processFixedLayoutPages", () => {
       fs.rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it.each(["native", "custom"])("refuses a %s async before-page hook before writing fixed output", async kind => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fl-checked-attempt-"))
+    tmpDirs.push(dir)
+    const storage = createBookStorage("book", dir)
+    try {
+      storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text: "", images: [],
+        pageImage: makeImage("p1_page", "p1", 2, 2) })
+      storage.putNodeData("positioned-text", "p1", { drawItems: [], pageWidth: 2, pageHeight: 2, renderWidth: 2, renderHeight: 2 })
+      storage.putNodeData("image-filtering", "p1", { images: [] })
+      const invalid = (() => kind === "native" ? Promise.reject(new Error("invalid preparation"))
+        : { then(_resolve: unknown, reject: (error: Error) => void) { reject(new Error("invalid preparation")) } }) as unknown as () => boolean
+      await expect(processFixedLayoutPages(storage, "/images", ["p1"], { beforePage: invalid })).rejects.toThrow("synchronously")
+      expect(storage.getLatestNodeData("web-rendering", "p1")).toBeNull()
+      expect(storage.getLatestNodeData("fixed-layout-sectioning", "p1")).toBeNull()
+      await Promise.resolve()
+    } finally { storage.close() }
+  })
+
 })

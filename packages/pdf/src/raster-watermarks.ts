@@ -43,7 +43,7 @@ import mupdf, {
 } from "mupdf";
 import { imageHasMask } from "./mupdf-image-refs.js";
 import { unitImageBbox } from "./page-stream-recorder.js";
-import { renderPageFiltered, spreadPageIndices, type WatermarkSignature } from "./watermarks.js";
+import { renderPageFiltered, spreadPageIndices, type FilteredRenderOptions, type WatermarkSignature } from "./watermarks.js";
 
 type AnyPage = ReturnType<MupdfDocument["loadPage"]>;
 
@@ -1913,10 +1913,12 @@ export function renderPageWithoutRasterWatermark(
   scale: number,
   model: RasterWatermark,
   textWatermarks: WatermarkSignature[] = [],
+  onPixmap?: FilteredRenderOptions["onPixmap"],
 ): { png: Buffer; cleaned: CleanedRaster[] } | null {
   const cleaned: CleanedRaster[] = [];
   const png = renderPageFiltered(page, scale, {
     watermarks: textWatermarks,
+    onPixmap,
     replaceImage(image, ctm) {
       try {
         const result = cleanDrawnImage(image, ctm, scale, model);

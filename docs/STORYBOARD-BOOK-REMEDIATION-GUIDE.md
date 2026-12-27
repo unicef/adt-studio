@@ -78,6 +78,7 @@ The goal is not merely to pass automated checks. The digital book should preserv
 - Avoid fixed pixel dimensions that shrink the image below a useful reading size.
 - Allow an image or diagram to use the full mobile width; provide zoom or a larger view when dense labels cannot remain legible.
 - Keep captions adjacent to the image and associate them with `<figure>`/`<figcaption>`.
+- A description that only repeats the printed caption is left out of the packaged page: when an image's `<figcaption>` already contains every word of its description, the image is written with `alt=""` and `data-alt-in-figcaption="true"`, so a screen reader reads the caption once (#495). The description stays in the caption store and the text catalog. To give such an image its own alt text, edit its description so it says something the caption does not.
 
 ### Exercises and activities
 

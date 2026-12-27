@@ -18,7 +18,7 @@ function descriptor(): ProviderDescriptor {
         {
           key: "token",
           kind: "secret",
-          label: { en: "Token", "pt-BR": "Token", es: "Token", fr: "Token", sq: "Token" },
+          label: { en: "Token", "pt-BR": "Token", es: "Token", fr: "Token", sq: "Token", uk: "Token" },
           required: true,
           header: "X-ADT-Provider-Fake-Token",
           legacyHeaders: [],

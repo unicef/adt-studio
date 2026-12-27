@@ -25,6 +25,7 @@ const HELP_API_KEY: LocalizedText = {
   es: "Opcional. Déjelo vacío para usar el inicio de sesión del Codex CLI ya presente en este equipo. Si se rellena, las solicitudes se facturan a esta clave de API de OpenAI.",
   fr: "Facultatif. Laissez vide pour utiliser la session Codex CLI déjà présente sur cette machine. Si renseignée, les requêtes sont facturées sur cette clé d'API OpenAI.",
   sq: "Opsionale. Lëreni bosh për të përdorur hyrjen e Codex CLI që ndodhet në këtë makinë. Kur plotësohet, kërkesat faturohen në këtë kyç API të OpenAI.",
+  uk: "Необов'язково. Залиште порожнім, щоб використовувати вхід Codex CLI, уже виконаний на цьому комп'ютері. Якщо заповнити, запити оплачуватимуться за цим ключем API OpenAI.",
 }
 
 const LOCALIZED_HELP: LocalizedText = {
@@ -34,6 +35,7 @@ const LOCALIZED_HELP: LocalizedText = {
   es: "Ejecuta los prompts mediante el Codex CLI de este equipo, reutilizando su inicio de sesión cuando no hay clave de API. El CLI se busca en el PATH, en las ubicaciones de instalación habituales o dentro de la aplicación de escritorio de ChatGPT (CODEX_EXECUTABLE tiene prioridad); inicie sesión con su cuenta de ChatGPT desde esta pantalla o con `codex login`. El sandbox es de solo lectura y la búsqueda web, las aprobaciones y la configuración del usuario están desactivadas para mantener resultados reproducibles.",
   fr: "Exécute les prompts via le CLI Codex de cette machine, en réutilisant sa session lorsqu'aucune clé d'API n'est définie. Le CLI est recherché dans le PATH, dans les emplacements d'installation courants ou dans l'application de bureau ChatGPT (CODEX_EXECUTABLE a la priorité) ; connectez-vous avec votre compte ChatGPT depuis cet écran ou avec `codex login`. Le bac à sable est en lecture seule et la recherche web, les approbations et la configuration utilisateur sont désactivées afin que les résultats restent reproductibles.",
   sq: "Ekzekuton promptet përmes Codex CLI të kësaj makine, duke ripërdorur hyrjen e tij kur nuk është caktuar kyç API. CLI kërkohet në PATH, në vendndodhjet e zakonshme të instalimit ose brenda aplikacionit ChatGPT për desktop (CODEX_EXECUTABLE ka përparësi); hyni me llogarinë tuaj ChatGPT nga ky ekran ose me `codex login`. Sandboxi është vetëm për lexim dhe kërkimi në web, miratimet dhe konfigurimi i përdoruesit janë të çaktivizuara për t'i mbajtur rezultatet të riprodhueshme.",
+  uk: "Запускає промпти через Codex CLI на цьому комп'ютері й використовує його вхід, якщо ключ API не задано. CLI шукається в PATH, у типових місцях встановлення або всередині настільного застосунку ChatGPT (CODEX_EXECUTABLE має пріоритет); увійдіть в обліковий запис ChatGPT із цього екрана або командою `codex login`. Пісочниця працює лише для читання, а вебпошук, підтвердження та конфігурацію користувача вимкнено, щоб результати залишалися відтворюваними.",
 }
 
 export const codexManifest: ProviderManifest = {

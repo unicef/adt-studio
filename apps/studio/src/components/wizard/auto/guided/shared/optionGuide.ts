@@ -15,6 +15,12 @@ export type OptionGuide = {
   making?: { ai: boolean; says: MessageDescriptor }
 }
 
+const EXERCISES_YES: OptionGuide = {
+  fits: [msg`Pages have questions, blanks, matching or tick boxes for the reader.`, msg`There are lines or boxes to write answers in, on a few pages or on most.`],
+  better: [{ when: msg`The tasks are only colouring or drawing.`, go: "none" }],
+  examples: msg`Workbooks, school books with exercises, a story with a quiz at the end.`,
+}
+
 const AI_MAKING = { ai: true, says: msg`The AI builds every page, so setting up takes longer and uses the AI service set up in Settings, which may charge for it.` }
 const TEMPLATE_MAKING = { ai: false, says: msg`The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra.` }
 
@@ -46,25 +52,18 @@ export const FACT_GUIDE: Record<string, Record<string, OptionGuide>> = {
       examples: msg`Reports, manuals, guides, articles, leaflets.`,
     },
   },
+  // Asked as Yes or No: "some" and "many" are both Yes, so they share one guide.
   exercises: {
     none: {
       fits: [msg`The reader only reads.`, msg`The only activities are colouring or drawing.`, msg`Questions are asked in the text, but there is no place on the page to answer them.`],
-      better: [{ when: msg`Some pages have blanks, lines or boxes to write in.`, go: "some" }],
+      better: [
+        { when: msg`Some pages have blanks, lines or boxes to write in.`, go: "some" },
+        { when: msg`Some pages have blanks, lines or boxes to write in.`, go: "many" },
+      ],
       examples: msg`Story books, reports, most guides.`,
     },
-    some: {
-      fits: [msg`A few pages have questions, blanks, matching or tick boxes.`, msg`Most pages are for reading.`],
-      better: [
-        { when: msg`Almost every page has a task.`, go: "many" },
-        { when: msg`The tasks are only colouring or drawing.`, go: "none" },
-      ],
-      examples: msg`A story with a quiz at the end, a guide with a short check.`,
-    },
-    many: {
-      fits: [msg`Most pages ask the reader to write, match, circle or tick.`, msg`There are lines or boxes to write answers in.`],
-      better: [{ when: msg`Only a few pages have tasks.`, go: "some" }],
-      examples: msg`Workbooks, exercise books, practice sheets.`,
-    },
+    some: EXERCISES_YES,
+    many: EXERCISES_YES,
   },
   composition: {
     "text-in-art": {
@@ -152,7 +151,8 @@ export const LAYOUT_GUIDE: Record<string, OptionGuide> = {
  * The page layouts at a glance, on the Look screen: one line on what you get (the card), the books
  * it suits, and what happens on a phone.
  */
-export const LAYOUT_AT_A_GLANCE: Record<string, { line: MessageDescriptor; best: MessageDescriptor; phone: MessageDescriptor; /** Its downside, said plainly. */ watch: MessageDescriptor }> = {
+export type LayoutGlance = { line: MessageDescriptor; best: MessageDescriptor; phone: MessageDescriptor; /** Its downside, said plainly. */ watch: MessageDescriptor }
+export const LAYOUT_AT_A_GLANCE: Record<string, LayoutGlance> = {
   fixed_layout: {
     line: msg`Your page, exactly as printed.`,
     best: msg`Picture books where the words are part of the art.`,

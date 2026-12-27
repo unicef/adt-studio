@@ -5,7 +5,7 @@ import { EXTRACTION_CONTRACT_VERSION, ExtractionInputs, PartManifest, PROJECT_ID
 import { z } from "zod"
 import { canonicalJson, computeFingerprint, hashPdfBytes } from "@adt/types/fingerprint"
 import { extractionHash, readExtractionManifest, inspectExtractionDestination, ExtractionAdmissionError, BookBusyError, assertBookWriter, resolveBookPaths } from "@adt/storage"
-import type { ExtractOptions } from "./pdf-extraction.js"
+import type { AssessmentSettings, ExtractOptions } from "./pdf-extraction.js"
 import { figureExtractionFlags } from "./figure-extraction-config.js"
 import { isFixedLayoutBook } from "./fixed-layout-rendering.js"
 import { loadBookConfig } from "./config.js"
@@ -21,6 +21,17 @@ export function extractionOptionsFromConfig(pdfPath: string, config: AppConfig):
     ...figureExtractionFlags(config),
     removeWatermarks: config.remove_watermarks === true,
     fixedLayout: isFixedLayoutBook(config),
+  }
+}
+
+/** The settings the source assessment records beside the extraction inputs
+ * (SPEC-0021): the ones later steps read, which an extraction never does. The
+ * API and the CLI both resolve them here. The editing language is the one the
+ * configuration names; the book language is not known before the metadata step. */
+export function assessmentSettingsFromConfig(config: AppConfig): AssessmentSettings {
+  return {
+    editingLanguage: config.editing_language ?? null,
+    segmentationEnabled: config.image_filters?.segmentation === true,
   }
 }
 
@@ -158,7 +169,13 @@ export function currentExtractionInputs(label: string, booksRoot: string, config
 }
 
 interface ResetInputs { previous: ExtractionManifest | null; config: AppConfig }
-interface ResolvedExtraction<Outcome> { pdfBuffer: Buffer; sourceHash: string; inputs: ExtractionInputs; outcome: Outcome; expectedPages: number }
+interface ResolvedExtraction<Outcome> {
+  pdfBuffer: Buffer; sourceHash: string; inputs: ExtractionInputs; outcome: Outcome
+  /** Pages the extraction will store: one per single page or spread in the window. */
+  expectedPages: number
+  /** Pages of the PDF itself. */
+  sourcePages: number
+}
 function resolveExtraction(bookDir: string, options: ExtractOptions): ResolvedExtraction<"initial" | "reused">
 function resolveExtraction(bookDir: string, options: ExtractOptions, reset: ResetInputs): ResolvedExtraction<"reset">
 function resolveExtraction(bookDir: string, options: ExtractOptions, reset?: ResetInputs): ResolvedExtraction<"initial" | "reused" | "reset"> {
@@ -169,10 +186,11 @@ function resolveExtraction(bookDir: string, options: ExtractOptions, reset?: Res
     const pdfBuffer = fs.readFileSync(options.pdfPath)
     const sourceHash = extractionHash(pdfBuffer)
     if (previous && sourceHash !== previous.sourceHash) throw new ExtractionAdmissionError("EXTRACTION_SOURCE_CHANGED")
-    const { inputs, groups } = resolveExtractionInputs(bookDir, options, countPdfPages(pdfBuffer))
+    const sourcePages = countPdfPages(pdfBuffer)
+    const { inputs, groups } = resolveExtractionInputs(bookDir, options, sourcePages)
     const outcome = reset ? assertResetSource(bookDir, sourceHash) : inspectExtractionDestination(bookDir, sourceHash, inputs)
     if (reset) assertPartStillMerges(bookDir, reset.config, pdfBuffer)
-    return { pdfBuffer, sourceHash, inputs, outcome, expectedPages: groups.length }
+    return { pdfBuffer, sourceHash, inputs, outcome, expectedPages: groups.length, sourcePages }
   } catch (error) {
     if (error instanceof ExtractionAdmissionError || error instanceof BookBusyError) throw error
     throw new ExtractionAdmissionError("EXTRACTION_INPUT_INVALID")

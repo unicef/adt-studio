@@ -27,7 +27,7 @@ vi.mock("@/hooks/use-api-key", () => ({
 }))
 vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({
   stageState: () => state.stage, stepState: () => "idle", stepProgress: () => undefined,
-  stepError: () => undefined, queueRun: state.queueRun, extractRerun: state.rerun,
+  stepError: () => undefined, stepWarnings: () => [], stepWarningSource: () => undefined, queueRun: state.queueRun, extractRerun: state.rerun,
 }) }))
 vi.mock("../../components/StepViewRouter", () => ({ useStepHeader: () => ({ setExtra: state.setExtra, setOnLabelClick: state.setOnLabelClick }) }))
 vi.mock("../../pipeline-i18n", () => ({

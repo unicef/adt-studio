@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import React, { type ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, cleanup, renderHook, render, screen, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 vi.mock("@lingui/core", () => ({ i18n: { _: (value: {message?: string}) => value.message ?? "message" } }))
-vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ message: strings.join("") }) }))
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ message: strings.reduce((text, part, i) => text + part + (values[i] ?? ""), "") }) }))
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ credentials: {} }) }))
 vi.mock("@/components/a11y/LiveRegionAnnouncer", () => ({ useAnnouncer: () => ({ announce: vi.fn() }) }))
@@ -76,4 +76,74 @@ it("maps a persisted run error after reconnect instead of exposing a raw contrac
   const { result } = renderHook(() => useBookRunStatus("retained"), { wrapper })
   expect(result.current.error).toContain("saved Sectioning is unreadable")
   expect(result.current.error).not.toContain("SECTIONING_INPUT_UNREADABLE")
+})
+
+it("#1201: exposes live translation batch progress and restores its saved message after reconnect", async () => {
+  const listeners = new Map<string, (event: { data: string }) => void>()
+  vi.stubGlobal("EventSource", class {
+    addEventListener(name: string, handler: (event: { data: string }) => void) { listeners.set(name, handler) }
+    close() {}
+  })
+  const hook = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  await waitFor(() => expect(listeners.has("progress")).toBe(true))
+  act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-start", step: "catalog-translation" }) }))
+  act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-progress", step: "catalog-translation", message: "2/6", page: 2, totalPages: 6 }) }))
+  expect(hook.result.current.stepState("catalog-translation")).toBe("running")
+  expect(hook.result.current.stepProgress("catalog-translation")).toEqual({ message: "2/6", page: 2, totalPages: 6 })
+  expect(client.getQueryData(["books", "retained", "step-status"])).toMatchObject({ stepMessages: { "catalog-translation": "2/6" } })
+  hook.unmount()
+  const reconnected = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  expect(reconnected.result.current.stepProgress("catalog-translation")).toEqual({ message: "2/6" })
+  act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-complete", step: "catalog-translation" }) }))
+  await waitFor(() => expect(reconnected.result.current.stepProgress("catalog-translation")).toBeUndefined())
+})
+
+it("AC-25: queuing a stage clears the warnings of the steps it resets, and keeps the others", async () => {
+  const unchanged = [{ kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "HTTP 500" }] }]
+  const skipped = [{ kind: "pages-skipped", count: 1 }]
+  client.setQueryData(["books", "retained", "step-status"], {
+    stages: { extract: "done", sectioning: "done", storyboard: "done" },
+    steps: { "image-cropping": "done", "page-sectioning": "done" },
+    stepWarnings: { "image-cropping": unchanged, "page-sectioning": skipped },
+    stepWarningSources: { "image-cropping": "mixed", "page-sectioning": "mixed" },
+    stepWarningLegacyParts: { "image-cropping": 2, "page-sectioning": 1 },
+    error: null,
+  })
+  const hook = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  // A done step exposes the count of parts an older version completed; any other step does not.
+  expect(hook.result.current.stepLegacyParts("image-cropping")).toBe(2)
+  expect(hook.result.current.stepLegacyParts("glossary")).toBeUndefined()
+  act(() => hook.result.current.queueRun({ fromStage: "sectioning", toStage: "sectioning", apiKey: "" }))
+  const status = client.getQueryData<{ steps: Record<string, string>; stepWarnings: unknown; stepWarningSources: unknown; stepWarningLegacyParts: unknown }>(["books", "retained", "step-status"])!
+  expect(status.steps["page-sectioning"]).toBe("idle")
+  expect(status.stepWarnings).toEqual({ "image-cropping": unchanged })
+  expect(status.stepWarningSources).toEqual({ "image-cropping": "mixed" })
+  expect(status.stepWarningLegacyParts).toEqual({ "image-cropping": 2 })
+  await waitFor(() => expect(mocked.run).toHaveBeenCalledTimes(1))
+})
+
+it.each([true, false])("renders safe global ambiguity guidance for persisted steps and live task errors without machine JSON (valid=%s)", async valid => {
+  const encoded = 'STORYBOARD_INPUT_CHANGED: internal; storyboard-input-detail=' + JSON.stringify({ kind: "global-prompt-ambiguous", promptName: valid ? "nested/render_page" : "/private/secret" })
+  client.setQueryData(["books", "retained", "step-status"], { stages: {}, steps: {}, stepErrors: { "web-rendering": encoded } })
+  client.setQueryData(["tasks", "retained"], { tasks: [{ taskId: "task", status: "running", kind: "re-render" }] })
+  const listeners = new Map<string, (event: { data: string }) => void>()
+  vi.stubGlobal("EventSource", class {
+    addEventListener(name: string, handler: (event: { data: string }) => void) { listeners.set(name, handler) }
+    close() {}
+  })
+  function Guidance() {
+    const run = useBookRunStatus("retained")
+    const tasks = useQuery<{ tasks: Array<{ error?: string }> }>({ queryKey: ["tasks", "retained"], enabled: false })
+    return <><p>{run.stepError("web-rendering")}</p><p>{tasks.data?.tasks[0]?.error}</p></>
+  }
+  render(<Guidance />, { wrapper })
+  const guidance = valid ? /GLOBAL prompt nested\/render_page/ : /Storyboard inputs changed or/
+  expect(screen.getByText(guidance)).toBeTruthy()
+  await waitFor(() => expect(listeners.has("task")).toBe(true))
+  act(() => listeners.get("task")!({ data: JSON.stringify({ type: "task-error", taskId: "task", kind: "re-render", error: encoded }) }))
+  await waitFor(() => expect(screen.getAllByText(guidance)).toHaveLength(2))
+  expect(document.body.textContent).not.toContain("storyboard-input-detail")
+  expect(document.body.textContent).not.toContain("global-prompt-ambiguous")
+  expect(document.body.textContent).not.toContain("internal")
+  expect(document.body.textContent).not.toContain("private")
 })

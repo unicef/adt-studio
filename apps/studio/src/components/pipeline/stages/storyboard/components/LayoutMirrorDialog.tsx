@@ -2,7 +2,7 @@ import { useState, useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Loader2, Layers, X } from "lucide-react"
 import { api } from "@/api/client"
-import { useLingui } from "@lingui/react/macro"
+import { Plural, useLingui } from "@lingui/react/macro"
 
 interface LayoutMirrorDialogProps {
   bookLabel: string
@@ -125,11 +125,7 @@ export function LayoutMirrorDialog({
                             {t`Page ${p.pageNumber}`}
                           </span>
                           <span className="text-muted-foreground ml-2">
-                            ({p.sectionCount}{" "}
-                            {p.sectionCount === 1
-                              ? t`section`
-                              : t`sections`}
-                            )
+                            (<Plural value={p.sectionCount} one="# section" other="# sections" />)
                           </span>
                           {!p.hasRendering && (
                             <span className="text-muted-foreground ml-2 italic">

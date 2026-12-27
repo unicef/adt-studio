@@ -1,4 +1,5 @@
 import { Liquid } from "liquidjs"
+import { capturedLiquidFs, isCapturedLiquidSources, type CapturedLiquidSources } from "@adt/llm"
 import { isHeadingRole, type SectionRendering } from "@adt/types"
 import { validateSectionHtml } from "./validate-html.js"
 import { validateTypographyHierarchy } from "./validate-typography-hierarchy.js"
@@ -212,13 +213,22 @@ export interface TemplateEngine {
  * the template itself and for every partial it includes. Callers that know
  * the book pass `[<book>/templates, <global templates>]`, so a template saved
  * for one book is the one that book renders with (#1230). A root that does
- * not exist is skipped.
+ * not exist is skipped. Storyboard passes a capture of those same roots
+ * (`captureStoryboardInputs`), served from the bytes read at admission.
  */
-export function createTemplateEngine(templatesDir: string | readonly string[]): TemplateEngine {
+export function createTemplateEngine(templatesDir: string | readonly string[] | CapturedLiquidSources): TemplateEngine {
+  // A capture is served as it was read; the engine never reaches the disk.
+  const captured = isCapturedLiquidSources(templatesDir) ? templatesDir : undefined
+  const roots = captured ? undefined : typeof templatesDir === "string" ? [templatesDir]
+    : Array.isArray(templatesDir) && templatesDir.every((root) => typeof root === "string") ? [...(templatesDir as readonly string[])]
+    : undefined
+  if (!captured && !roots) throw new TypeError("Expected template root or a factory-issued capture")
+  if (captured?.versioned) throw new TypeError("Template engine requires a non-versioned capture")
   const liquid = new Liquid({
-    root: typeof templatesDir === "string" ? [templatesDir] : [...templatesDir],
+    root: captured ? [...captured.roots] : roots!,
     extname: ".liquid",
     strictVariables: false,
+    ...(captured ? { fs: capturedLiquidFs(captured) } : {}),
   })
 
   return {

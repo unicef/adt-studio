@@ -74,7 +74,7 @@ export function QuizzesScene() {
     <FeatureScene
       slug="quizzes"
       panelLabel={<Trans>Quiz</Trans>}
-      eyebrow={<Trans>Interactive</Trans>}
+      eyebrow={<Trans context="onboarding feature">Interactive</Trans>}
       title={<Trans>Learn by doing.</Trans>}
       desc={
         <Trans>

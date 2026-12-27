@@ -3,7 +3,8 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, type Storage } from "@adt/storage"
-import { SOURCE_GENERATION_RESET_STEPS } from "@adt/types"
+import { SOURCE_GENERATION_RESET_STEPS, WebRenderingOutput, type PageSectioningOutput } from "@adt/types"
+import { storyboardSourceWarnings } from "@adt/pipeline"
 const { generateObject } = vi.hoisted(() => ({ generateObject: vi.fn() }))
 vi.mock("@adt/llm", () => ({ createLLMModel: () => ({ generateObject }) }))
 import { mirrorLayout } from "../layout-mirror.js"
@@ -62,6 +63,64 @@ it.each(["unique", "ambiguous"])("uses pre-edit leaf ownership for %s legacy mir
     expect(db.getLatestNodeData("web-rendering", "pg001")?.data).toMatchObject({ sections: [{ sectionId: owner }] })
     expect(db.getStepRuns().map(run => run.step)).toEqual(expect.arrayContaining(SOURCE_GENERATION_RESET_STEPS))
   } else expect(db.getAllNodeVersions("web-rendering", "pg001")).toEqual(history)
+})
+
+// SB-AC-1/2: an accepted mirror is an authored assistant edit; an unchanged
+// result retains the selected pair. Real Storage; only LLM transport is mocked.
+const sibling = { sectionId: "pg001_sec002", sectionIndex: 1, sectionType: "text", reasoning: "fixture", html: '<section data-section-id="pg001_sec002"><p data-id="pg001_t005">Fifth</p></section>', activityAnswers: { "item-1": "kept" } }
+function seedAiMirror(legacyOwner = false) {
+  const source = db.getLatestNodeData("page-sectioning", "pg001")!.data as PageSectioningOutput
+  db.putNodeData("page-sectioning", "pg001", { ...source, source: "ai", sections: [...source.sections, { ...source.sections[0], sectionId: sibling.sectionId, nodes: [{ nodeId: "pg001_t005", role: "text", text: "Fifth", isPruned: false }] }] })
+  const selected: WebRenderingOutput = { source: "ai", renderTreeVersion: 4, sections: [legacyOwner ? { ...rendering.sections[0], sectionId: undefined, html: html.replace(` data-section-id="${owner}"`, "") } : rendering.sections[0], sibling] }
+  db.putNodeData("web-rendering", "pg001", selected)
+  return selected
+}
+const pairState = () => ({ fingerprint: db.getNodeVersionFingerprint(), warnings: storyboardSourceWarnings(db), steps: db.getStepRuns(),
+  source: db.getAllNodeVersions("page-sectioning", "pg001"), rendering: db.getAllNodeVersions("web-rendering", "pg001") })
+const mirrorOnce = () => mirrorLayout({ storage: db, bookLabel: "book", booksDir: root, source: { pageId: "pg001", sectionIndex: 0 }, targets: [{ pageId: "pg001", sectionIndex: 0 }], modelId: "fixture" })
+
+it("SB-AC-1 an accepted meaningful mirror on an AI page stamps the page manual and keeps the sibling exact", async () => {
+  const selected = seedAiMirror()
+  const before = pairState()
+  const mirrored = html.replace("<section ", '<section class="grid" ')
+  generateObject.mockResolvedValue({ object: { reasoning: "mirror", content: mirrored } })
+  const result = await mirrorOnce()
+  expect(result.results[0]).toMatchObject({ ok: true, version: before.rendering.at(-1)!.version + 1 })
+  const saved = WebRenderingOutput.parse(db.getLatestNodeData("web-rendering", "pg001")!.data)
+  expect(saved.source).toBe("manual")
+  expect(saved.renderTreeVersion).toBe(4)
+  expect(saved.sections[0].html).toContain('class="grid"')
+  expect(saved.sections[1]).toEqual(selected.sections[1])
+  expect(db.getAllNodeVersions("web-rendering", "pg001").slice(0, -1)).toEqual(before.rendering)
+  // A class-only rewrite keeps the HTML source basis, so the builder reuses the
+  // base section: the selected sectioning row, history and AI source stay exact.
+  expect(db.getAllNodeVersions("page-sectioning", "pg001")).toEqual(before.source)
+  expect((before.source.at(-1)!.data as PageSectioningOutput).source).toBe("ai")
+})
+
+it.each(["owned", "legacy-owner"] as const)("SB-AC-2 an unchanged %s mirror result retains the selected pair, history, freshness and attempts", async mode => {
+  const selected = seedAiMirror(mode === "legacy-owner")
+  const before = pairState()
+  generateObject.mockResolvedValue({ object: { reasoning: "already matches", content: selected.sections[0].html } })
+  const result = await mirrorOnce()
+  expect(result.results[0]).toMatchObject({ ok: true, version: before.rendering.at(-1)!.version, reasoning: "already matches" })
+  // The explicit attempt still reached the (mocked) model client exactly once.
+  // This mock does not prove a persisted book log entry.
+  expect(generateObject).toHaveBeenCalledTimes(1)
+  expect(pairState()).toEqual(before)
+})
+
+it("SB-AC-2 an unchanged mirror result over a stale original still refuses without writing", async () => {
+  const selected = seedAiMirror()
+  generateObject.mockImplementation(async () => {
+    db.putNodeData("web-rendering", "pg001", selected)
+    return { object: { reasoning: "already matches", content: selected.sections[0].html } }
+  })
+  const result = await mirrorOnce()
+  const after = pairState()
+  expect(result.results[0]).toMatchObject({ ok: false, error: expect.stringContaining("changed while mirroring") })
+  expect(after.rendering.at(-1)!.data).toEqual(selected)
+  expect(after.rendering).toHaveLength(3)
 })
 
 it("mirrors the section displayed by the editor after source reorder, retaining the other legacy owner", async () => {

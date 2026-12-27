@@ -193,7 +193,7 @@ export function TocView({ bookLabel }: { bookLabel: string }) {
       a.sectionId === b.sectionId &&
       a.href === b.href &&
       a.level === b.level,
-    noun: { one: t`entry`, other: t`entries` },
+    noun: "entry",
   })
 
   const filteredEntries = useMemo(() => {

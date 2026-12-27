@@ -18,6 +18,9 @@ vi.mock("@lingui/react/macro", () => {
   }
   return {
     Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    Plural: ({ value, one, other }: { value: number; one: string; other: string }) => (
+      <>{(value === 1 ? one : other).replace("#", String(value))}</>
+    ),
     useLingui: () => ({
       t: templateToString,
       i18n: { _: (descriptor: { id?: string }) => descriptor?.id ?? "" },

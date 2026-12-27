@@ -32,6 +32,7 @@ import {
   isFixedLayoutBook,
   loadBookConfig,
   applyFontToHtml,
+  putSourceNodeData,
   type FontScope,
 } from "@adt/pipeline"
 import {
@@ -429,6 +430,7 @@ export function createFontRoutes(
 
       const model = createLLMModel({
         modelId: assignmentConfig.modelId,
+        reasoningEffort: config.font_assignment?.reasoning_effort ?? config.default_reasoning_effort,
         cacheDir: llmCacheDir,
         promptEngine,
         rateLimiter,
@@ -546,7 +548,7 @@ export function createFontRoutes(
           return { ...s, html }
         })
         if (changed) {
-          storage.putNodeData("web-rendering", page.pageId, { sections })
+          putSourceNodeData(storage, "web-rendering", page.pageId, { ...parsed.data, sections })
           pagesUpdated++
         }
       }

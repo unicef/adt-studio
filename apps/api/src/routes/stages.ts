@@ -1,3 +1,6 @@
+import { storyboardWorkProjector } from "../services/storyboard-review.js"
+import { storyboardInputSources } from "../services/storyboard-input-sources.js"
+import type { ReviewApplicationContext } from "@adt/pipeline"
 import { requireExistingBook } from "../utils/book-exists.js"
 import { storyboardPackageComplete, currentStoryboardCoverage, currentStoryboardSourceWarnings } from "../services/storyboard-package-coverage.js"
 import fs from "node:fs"
@@ -7,12 +10,12 @@ import { streamSSE } from "hono/streaming"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { createBookStorage, openBookDb, withBookWriter, ExtractionAdmissionError } from "@adt/storage"
-import type { Storage } from "@adt/storage"
-import type { ExtractRerunDiscards, ExtractRerunStatus } from "@adt/types"
-import { ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
+import type { Storage, StepRunRow } from "@adt/storage"
+import type { ExtractRerunDiscards, ExtractRerunStatus, StepWarningSource, StepWarningView } from "@adt/types"
+import { StoryboardConsent, ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, SkipPagesBody, ResumePagesBody, ResumePagesActiveResponse, ResumePagesIdleResponse, ResumePagesStoryboardProtection, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
-  loadBookConfig, AuthoredReplacementError,
+  loadBookConfig, AuthoredReplacementError, readStoryboardProtection, observeStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest,
   getSourceGenerationUpdates,
   keepSourceGeneration,
   withSourceGenerationTracking,
@@ -25,6 +28,8 @@ import {
   retireSectionIds,
   NOTHING_RETIRED,
   PAGE_SECTIONING_NODE,
+  prepareStoryboardContextEvidence,
+  SectioningSafetyError,
 } from "@adt/pipeline"
 import type { SectionIdRetirementResult } from "@adt/pipeline"
 import { isImportedAdtProjectLabel } from "../services/adt-import/source.js"
@@ -33,17 +38,20 @@ import type { BookEventBus, BookSSEEvent } from "../services/book-event-bus.js"
 import type { PageErrorDecisions } from "../services/page-error-decisions.js"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { protectedAuthoredRecords } from "../services/authored-output-service.js"
+import { onlySkippedPagesMissing, readSkippedPageIds, restoreRunPlan } from "../services/page-skips.js"
 import { retireWithPreservedRecordings, DETACHED_AUDIO_DIR } from "../services/detached-audio.js"
 
 const StageRunBody = z
   .object({
     ...AuthoredRunOptions.shape,
+    storyboardConsent: StoryboardConsent.optional(),
     fromStage: StageName,
     toStage: StageName,
     renderOnly: z.boolean().optional(),
     pageErrorPolicy: PageErrorPolicy.optional(),
     outputScope: OutputRunScope.optional(),
     extraction: ExtractRerunRequest.optional(),
+    restorePageIds: SkipPagesBody.shape.pageIds.optional(),
   })
   .strict()
   // SPEC-0003 RAC-21: an Extract re-run never extends into later stages.
@@ -142,6 +150,11 @@ export function retireSectionIdsForClearedSectioning(
 /** Invalidate downstream execution status while retaining authored output.
  *  The returned function is idempotent — only runs once even if called multiple times.
  *  Exported so tests can pin the preserve-retirement-clear boundary. */
+function runIncludesStoryboard(run: { fromStage: string; toStage: string }): boolean {
+  const storyboard = STAGE_ORDER.indexOf("storyboard")
+  return STAGE_ORDER.indexOf(run.fromStage as StageName) <= storyboard && storyboard <= STAGE_ORDER.indexOf(run.toStage as StageName)
+}
+
 export function makeBeforeRun(label: string, fromStage: StageName, toStage: StageName, booksDir: string, outputScope?: OutputRunScope, configPath?: string, extraction?: ExtractRerunRequest): () => void {
   let ran = false
   return () => {
@@ -220,7 +233,8 @@ export function createStageRoutes(
   booksDir: string,
   promptsDir: string,
   webAssetsDir: string,
-  configPath?: string
+  configPath?: string,
+  reviewApplicationContext?: ReviewApplicationContext
 ): Hono {
   const app = new Hono()
 
@@ -243,7 +257,8 @@ export function createStageRoutes(
       })
     }
 
-    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, extraction } = parsed.data
+    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, storyboardConsent, extraction, restorePageIds } = parsed.data
+    if (storyboardConsent && fromStage !== "storyboard") throw new HTTPException(400, { message: "STORYBOARD_REQUEST_INVALID: Storyboard replacement consent requires a run starting at Storyboard." })
     const credentials = readProviderCredentials(c)
 
     const fromIndex = STAGE_ORDER.indexOf(fromStage)
@@ -255,7 +270,7 @@ export function createStageRoutes(
         .some((stage) => IMPORTED_ADT_LOCKED_STAGES.has(stage))
       if (includesLockedStage) {
         throw new HTTPException(409, {
-          message: "Extract, Sectioning, and Storyboard regeneration are not available while imported HTML is the source. Open Storyboard to edit the imported HTML, or run an enhancement stage.",
+          message: "Extract and Sectioning are not available while imported HTML is the source. Open Storyboard to edit the imported HTML, or run Storyboard or an enhancement stage.",
         })
       }
     }
@@ -291,6 +306,11 @@ export function createStageRoutes(
         const storage = createBookStorage(label, booksDir)
         try {
           admitSectioningRun(storage, label, booksDir, { fromStage, toStage, replaceManual, protectedReplacements, outputScope }, configPath, promptsDir)
+          if (requestedStages.includes("storyboard")) {
+            const snapshot = readStoryboardProtection(storage, label, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, label))
+            selectStoryboardPages(snapshot, storyboardConsent)
+            for (const pageId of restorePageIds ?? []) assertStoryboardRenderRequest(storage, snapshot, { pageId, origin: { kind: "stage", scope: "page" }, sectionIds: [], consent: storyboardConsent })
+          }
         }
         finally { storage.close() }
       })
@@ -300,12 +320,18 @@ export function createStageRoutes(
       const storage = createBookStorage(label, booksDir)
       try {
         admitSectioningRun(storage, label, booksDir, { fromStage, toStage, replaceManual, protectedReplacements, outputScope }, configPath, promptsDir)
+          if (requestedStages.includes("storyboard")) {
+            const snapshot = readStoryboardProtection(storage, label, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, label))
+            selectStoryboardPages(snapshot, storyboardConsent)
+            for (const pageId of restorePageIds ?? []) assertStoryboardRenderRequest(storage, snapshot, { pageId, origin: { kind: "stage", scope: "page" }, sectionIds: [], consent: storyboardConsent })
+          }
       }
       finally { storage.close() }
       prepare()
     }
 
     const result = stageService.startStageRun(label, {
+      reviewApplicationContext,
       booksDir,
       credentials,
       promptsDir,
@@ -316,9 +342,11 @@ export function createStageRoutes(
       outputScope,
       replaceManual,
       protectedReplacements,
+      storyboardConsent,
       renderOnly,
       pageErrorPolicy,
       extraction,
+      restorePageIds,
       // Queued jobs clear data when they start executing
       beforeRun: clearData,
     })
@@ -390,6 +418,126 @@ export function createStageRoutes(
     return c.json({ ok: true })
   })
 
+  app.post("/books/:label/stages/skip-pages", async (c) => {
+    const { label } = c.req.param()
+    let body: unknown
+    try {
+      body = await c.req.json()
+    } catch {
+      throw new HTTPException(400, { message: "Invalid JSON body" })
+    }
+    const parsed = SkipPagesBody.safeParse(body)
+    if (!parsed.success) {
+      throw new HTTPException(400, {
+        message: `Invalid skip request: ${parsed.error.message}`,
+      })
+    }
+    if (!decisions.skipPages(label, parsed.data.pageIds)) {
+      throw new HTTPException(409, { message: "No Storyboard rendering to skip pages in" })
+    }
+    return c.json({ ok: true })
+  })
+
+  app.post("/books/:label/stages/resume-pages", async (c) => {
+    const { label } = c.req.param()
+    let body: unknown
+    try {
+      body = await c.req.json()
+    } catch {
+      throw new HTTPException(400, { message: "Invalid JSON body" })
+    }
+    const parsed = ResumePagesBody.safeParse(body)
+    if (!parsed.success) {
+      throw new HTTPException(400, {
+        message: `Invalid resume request: ${parsed.error.message}`,
+      })
+    }
+    const { pageIds, retry, storyboardConsent } = parsed.data
+    const runActive = () => {
+      const status = stageService.getStatus(label).active?.status
+      return status === "running" || status === "cancelling"
+    }
+    const busy = () => new HTTPException(409, { message: "Pages can be retried once the current run ends" })
+    const active = stageService.getStatus(label).active
+    // A fresh Retry expects an idle book: it never reaches these active Resume
+    // paths, which belong to the running operation's original admission.
+    if (!retry) {
+      // Before Storyboard starts, undo only an in-memory skip. This grants no
+      // admission and never removes a saved skip; the eventual planner still
+      // applies protection and the original run's consent.
+      if (active?.status === "running" && active.storyboardPageIds === undefined
+        && pageIds.every(pageId => decisions.isPageSkipped(label, pageId))
+        && decisions.resumePages(label, pageIds)) return c.json(ResumePagesActiveResponse.parse({ ok: true }))
+      if (active?.status === "running" && active.storyboardResumeAdmission) {
+        active.storyboardResumeAdmission(pageIds)
+        if (decisions.resumePages(label, pageIds)) return c.json(ResumePagesActiveResponse.parse({ ok: true }))
+      }
+    }
+    if (active?.status === "running" || active?.status === "cancelling") throw busy()
+    requireExistingBook(label, booksDir)
+    const safeLabel = parseBookLabel(label)
+    const storage = createBookStorage(safeLabel, booksDir)
+    try {
+      // Plan data only. Nothing here queues, clears a skip or writes output,
+      // evidence or cache; stages/run and its own admission remain authority.
+      const requested = new Set(pageIds)
+      const saved = readSkippedPageIds(storage).filter((pageId) => requested.has(pageId))
+      if (saved.length === 0) throw new HTTPException(409, { message: "None of these pages are skipped" })
+      const sources = storyboardInputSources(promptsDir, configPath, booksDir, safeLabel)
+      // The request-owned pair: a plain observation, or for a confirmed choice
+      // the existing stage preparation whose scope derives from that consent.
+      const owned = storyboardConsent
+        ? await prepareStoryboardContextEvidence(storage, safeLabel, booksDir, configPath, sources,
+          { intent: { kind: "stage", priorConsent: storyboardConsent }, signal: c.req.raw.signal })
+        : observeStoryboardProtection(storage, safeLabel, booksDir, configPath, sources)
+      // A run admitted meanwhile owns the book; this old request cannot plan for it.
+      if (runActive()) throw busy()
+      const { snapshot } = owned
+      const activeIds = new Set(snapshot.pages.map(page => page.pageId))
+      if (saved.some(pageId => !activeIds.has(pageId))) {
+        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Review the current pages before retrying.")
+      }
+      const scope = new Set(saved)
+      if (storyboardConsent?.action === "stage" && storyboardConsent.pages.some(page => !scope.has(page.pageId))) {
+        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Review the current pages before retrying.")
+      }
+      const projected = storyboardWorkProjector({ storage, label: safeLabel, booksDir, configPath, webAssetsDir,
+        applicationContext: reviewApplicationContext, credentials: readProviderCredentials(c), signal: c.req.raw.signal })(owned)
+      let restored: string[]
+      let storyboardProtection: z.input<typeof ResumePagesStoryboardProtection>
+      if (snapshot.layoutSwitch) {
+        // The complete window and disclosure. Only explicit full-window
+        // switch consent (validated by preparation) selects executable scope.
+        restored = storyboardConsent ? selectStoryboardPages(snapshot, storyboardConsent) : []
+        storyboardProtection = { ...projected.snapshot, workProjection: projected.plan, workCount: projected.plan.workCount,
+          workPageIds: projected.plan.work.map(page => page.pageId) }
+      } else {
+        const selected = new Set(selectStoryboardPages(snapshot, storyboardConsent))
+        restored = saved.filter(pageId => selected.has(pageId))
+        const inScope = <T extends { pageId: string }>(items: readonly T[]) => items.filter(item => scope.has(item.pageId))
+        const plan = projected.plan
+        const work = inScope(plan.work)
+        storyboardProtection = { ...projected.snapshot, pages: inScope(snapshot.pages),
+          workProjection: { work, manual: inScope(plan.manual), unknown: inScope(plan.unknown), workCount: work.length,
+            replacementWork: { manual: inScope(plan.replacementWork.manual), unknown: inScope(plan.replacementWork.unknown) } },
+          workCount: work.length, workPageIds: work.map(page => page.pageId),
+          ...(snapshot.contextClosures ? { contextClosures: inScope(snapshot.contextClosures) } : {}) }
+      }
+      const canonical = isFixedLayoutBook(owned.captured.config)
+        ? { fromStage: "storyboard" as const, toStage: "storyboard" as const } : restoreRunPlan(storage, restored)
+      // stages/run binds Storyboard consent only to runs starting at Storyboard.
+      // A confirmed retry needing upstream Sectioning therefore gets the honest
+      // prerequisite-only range (the existing book-level missing-fill, not
+      // limited to `restored`). Storyboard then needs a new Retry choice; a
+      // receipt is invalidated only where the prerequisite changed its facts.
+      const range = storyboardConsent && canonical.fromStage === "sectioning"
+        ? { fromStage: "sectioning" as const, toStage: "sectioning" as const } : canonical
+      return c.json(ResumePagesIdleResponse.parse({ ok: true, restored, ...range, storyboardProtection }))
+    } finally {
+      storage.close()
+    }
+  })
+
   // GET /books/:label/step-status — Unified stage + step status
   // DB step_runs is the single source of truth for step/stage state.
   // Only "queued" comes from the in-memory run queue.
@@ -442,7 +590,7 @@ export function createStageRoutes(
     const storage = fs.existsSync(dbPath) ? createBookStorage(safeLabel, booksDir) : undefined
     try {
       // Read step_runs from DB (or empty if no DB)
-      let stepRunRows: Array<{ step: string; status: string; error: string | null; message: string | null }> = []
+      let stepRunRows: StepRunRow[] = []
       let sourceUpdateStages: string[] = []
       if (storage) {
         stepRunRows = storage.getStepRuns()
@@ -455,6 +603,9 @@ export function createStageRoutes(
       const steps: Record<string, string> = {}
       const stepErrors: Record<string, string> = {}
       const stepMessages: Record<string, string> = {}
+      const stepWarnings: Record<string, StepWarningView[]> = {}
+      const stepWarningSources: Record<string, StepWarningSource> = {}
+      const stepWarningLegacyParts: Record<string, number> = {}
       for (const stage of PIPELINE) {
         for (const step of stage.steps) {
           const row = stepRunMap.get(step.name)
@@ -472,9 +623,21 @@ export function createStageRoutes(
           if ((status === "running" || status === "done" || status === "skipped") && row?.message) {
             stepMessages[step.name] = row.message
           }
+          // Typed warnings of a finished step, for Studio to translate, and who
+          // recorded them: this app, or an older one (SPEC-0021, §Step warnings).
+          if (status === "done" && row?.warningSource) {
+            stepWarningSources[step.name] = row.warningSource
+            // For a "mixed" step: how many parts an older version completed.
+            if (row.legacyParts) stepWarningLegacyParts[step.name] = row.legacyParts
+            if (row.warnings) stepWarnings[step.name] = row.warnings
+          }
         }
       }
 
+      const savedSkips = storage ? readSkippedPageIds(storage) : []
+      const allSkippedPages = [...new Set([...savedSkips, ...decisions.getSkippedPages(label)])]
+      const retrying = new Set(active?.status === "running" && runIncludesStoryboard(active) ? active.storyboardPageIds ?? [] : [])
+      const skippedPages = allSkippedPages.filter((pageId) => !retrying.has(pageId) || decisions.isPageSkipped(label, pageId))
       let coverage: ReturnType<typeof storyboardCoverage> | undefined
       let packagedComplete = false
       if (storage) {
@@ -483,7 +646,7 @@ export function createStageRoutes(
         coverage = currentStoryboardCoverage(storage, path.dirname(dbPath), pageIds)
         if (currentStoryboardSourceWarnings(storage, path.dirname(dbPath), pageIds).length) sourceUpdateStages.push("storyboard")
         packagedComplete = storyboardPackageComplete(storage, path.dirname(dbPath), pageIds, config)
-        if (!coverage.complete && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
+        if (!onlySkippedPagesMissing(coverage, allSkippedPages) && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
       }
 
       // Derive stage state from steps.
@@ -563,7 +726,13 @@ export function createStageRoutes(
           console.error(`[stages] ${safeLabel}: what an Extract replace discards could not be counted: ${error instanceof Error ? error.message : String(error)}`)
         }
       }
+      let storyboardProtection: ReturnType<typeof readStoryboardProtection> | null = null
+      if (storage && c.req.query("storyboardProtection") === "true") {
+        try { storyboardProtection = storyboardWorkProjector({ storage, label: safeLabel, booksDir, configPath, webAssetsDir, applicationContext: reviewApplicationContext, credentials: readProviderCredentials(c), signal: c.req.raw.signal })(observeStoryboardProtection(storage, safeLabel, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, safeLabel))).snapshot }
+        catch (error) { if (!(error instanceof AuthoredReplacementError)) throw error }
+      }
       return c.json({
+        storyboardProtection,
         protectedWork,
         coverage,
         stages,
@@ -574,10 +743,14 @@ export function createStageRoutes(
         error,
         stepErrors: hasStepErrors ? stepErrors : null,
         stepMessages: hasStepMessages ? stepMessages : null,
+        stepWarnings: Object.keys(stepWarnings).length > 0 ? stepWarnings : null,
+        stepWarningSources: Object.keys(stepWarningSources).length > 0 ? stepWarningSources : null,
+        stepWarningLegacyParts: Object.keys(stepWarningLegacyParts).length > 0 ? stepWarningLegacyParts : null,
         runStatus,
         runRevision,
         publicationAgeMs,
         pendingDecisions,
+        skippedPages,
       })
     } finally { storage?.close() }
   })

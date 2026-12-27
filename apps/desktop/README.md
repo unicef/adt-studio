@@ -4,7 +4,7 @@ Electron desktop wrapper for ADT Studio.
 
 ## Overview
 
-This app packages the Studio frontend and API sidecar into a desktop build using `electron-vite` + `electron-builder`.
+This app packages the Studio frontend and the bundled API server into a desktop build using `electron-vite` + `electron-builder`. At runtime, the Electron main process starts the API bundle in an Electron utility process.
 
 During build, it:
 - builds Studio and API artifacts first;
@@ -14,7 +14,7 @@ During build, it:
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22.19 or later on the 22 line, or 24.2 or later
 - `pnpm`
 - Java (required for Windows signing via `jsign.jar`)
 - Platform toolchains for your target OS:

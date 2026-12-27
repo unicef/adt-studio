@@ -20,7 +20,7 @@ export function SectioningModeVisual() {
   )
 }
 
-function PageModeDiagram() {
+export function PageModeDiagram() {
   const accent = (op: number) => ({ background: ACCENT_VAR, opacity: op })
   return (
     <div className="flex items-center justify-center gap-2.5">
@@ -61,7 +61,7 @@ function PageModeDiagram() {
   )
 }
 
-function DynamicModeDiagram() {
+export function DynamicModeDiagram() {
   const accent = (op: number) => ({ background: ACCENT_VAR, opacity: op })
   return (
     <div className="flex items-center justify-center gap-2.5">

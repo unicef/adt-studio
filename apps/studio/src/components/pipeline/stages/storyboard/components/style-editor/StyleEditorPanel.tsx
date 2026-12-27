@@ -262,7 +262,7 @@ function ElementLabel({
     if (tagName === "a") return <Trans>Link</Trans>
     if (tagName === "button") return <Trans>Button</Trans>
     if (tagName === "input" || tagName === "textarea") return <Trans>Input</Trans>
-    return <Trans>Interactive</Trans>
+    return <Trans context="style editor element">Interactive</Trans>
   }
   if (elementType === "container") {
     if (tagName === "section") return <Trans>Section</Trans>

@@ -836,7 +836,7 @@ export function LanguageView({
     next: pendingEntries && visibleTranslations(pendingEntries),
     keyOf: (e) => e.id,
     isEqual: (a, b) => a.text === b.text,
-    noun: { one: t`translation`, other: t`translations` },
+    noun: "translation",
   });
 
   // Recovery or a refetch can converge with the saved text without a keystroke.
@@ -3444,7 +3444,7 @@ function AudioAction({
           ) : (
             <Upload className={cn("h-3 w-3", !audio && "mr-1")} />
           )}
-          {!audio && t`Upload`}
+          {!audio && t({ message: "Upload", context: "audio upload button" })}
         </Button>
       </>
     ) : null;
