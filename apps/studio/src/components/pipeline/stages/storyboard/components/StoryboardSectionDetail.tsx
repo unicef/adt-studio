@@ -1263,7 +1263,7 @@ export function StoryboardSectionDetail({
       if (renderingDirty) return saveRendering(true)
       if (pendingSectioning) return saveSectioning(true)
     },
-    onDiscard: () => { if (!restoringRef.current) discardAll() },
+    onDiscard: () => { if (restoringRef.current) return false; discardAll() },
   })
 
   // Clone current section

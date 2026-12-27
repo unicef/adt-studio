@@ -2386,6 +2386,8 @@ export const api = {
     request<{
       storyboardProtection?: import("@adt/types").StoryboardProtectionSnapshot
       sourceUpdateStages: string[]
+      /** Exact stable owners behind the Storyboard source warning (#1206); absent from older servers. */
+      storyboardSourceDifferences?: import("@adt/types").StoryboardSourceDifference[]
       stages: Record<string, string>
       steps: Record<string, string>
       error: string | null

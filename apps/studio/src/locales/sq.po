@@ -236,6 +236,10 @@ msgstr "{0, plural, one {Shqyrto # koment} other {Shqyrto # komente}}"
 msgid "{0} — type country or Enter for base"
 msgstr "{0} — shkruani vendin ose Enter për bazë"
 
+#. placeholder {0}: entry.sectionId
+msgid "{0} (appears more than once, not linked)"
+msgstr "{0} (shfaqet më shumë se një herë, pa lidhje)"
+
 #. placeholder {0}: String(defaultValue ?? min)
 msgid "{0} (default)"
 msgstr "{0} (parazgjedhje)"
@@ -244,6 +248,14 @@ msgstr "{0} (parazgjedhje)"
 msgctxt "book font"
 msgid "{0} (default)"
 msgstr "{0} (e parazgjedhur)"
+
+#. placeholder {0}: entry.sectionId
+msgid "{0} (fixed layout, not linked)"
+msgstr "{0} (faqosje fikse, pa lidhje)"
+
+#. placeholder {0}: entry.sectionId
+msgid "{0} (not available in the current pages)"
+msgstr "{0} (nuk është i disponueshëm në faqet aktuale)"
 
 #. placeholder {0}: tab.label
 msgid "{0} (unsaved changes)"
@@ -953,6 +965,9 @@ msgstr "{target} u shkarkua."
 
 msgid "{target} is ready to download."
 msgstr "{target} është gati për shkarkim."
+
+msgid "{text} (open)"
+msgstr "{text} (e hapur)"
 
 msgid "{textCount} text leaves"
 msgstr "{textCount} gjethe teksti"
@@ -2055,6 +2070,10 @@ msgstr "Tregime Aventure - Vol. 1"
 
 msgid "Affected pages"
 msgstr "Faqet e prekura"
+
+#. placeholder {0}: String(count)
+msgid "Affected sections: {0}"
+msgstr "Seksionet e prekura: {0}"
 
 msgid "After"
 msgstr "Pas"
@@ -9974,6 +9993,10 @@ msgstr "Titujt e faqes {0}"
 msgid "Page {0} of {1}"
 msgstr "Faqja {0} nga {1}"
 
+#. placeholder {0}: String(location.pageNumber)
+msgid "Page {0}, section {ordinal}"
+msgstr "Faqja {0}, seksioni {ordinal}"
+
 msgid "Page {a}"
 msgstr "Faqja {a}"
 
@@ -12420,6 +12443,9 @@ msgstr "Seksioni {0} (i shkurtuar)"
 msgid "Section {number} · {count} waiting"
 msgstr "Seksioni {number} · {count} në pritje"
 
+msgid "Section {ordinal}"
+msgstr "Seksioni {ordinal}"
+
 msgid "Section 3 · Overview"
 msgstr "Seksioni 3 · Përmbledhje"
 
@@ -12491,6 +12517,9 @@ msgstr "Seksione"
 
 msgid "Sections of one page are split apart in the reading order."
 msgstr "Seksionet e një faqeje janë të ndara në rendin e leximit."
+
+msgid "Sections with changed source"
+msgstr "Seksione me përmbajtje burimore të ndryshuar"
 
 msgid "Securing the service"
 msgstr "Sigurimi i shërbimit"
@@ -12916,6 +12945,10 @@ msgstr "Përgjigje e shkurtër"
 
 msgid "Short, simple sentences for kindergarten through 5th grade."
 msgstr "Fjali të shkurtra dhe të thjeshta për klasën e parë deri në të pestën."
+
+#. placeholder {0}: String(count)
+msgid "Show {0} affected sections"
+msgstr "Shfaq {0} seksionet e prekura"
 
 msgid "Show accessibility summary"
 msgstr "Shfaq përmbledhjen e aksesueshmërisë"
@@ -15186,6 +15219,9 @@ msgstr "Ky seksion nuk ka ende renderim storyboard"
 
 msgid "This section is pruned and isn't rendered."
 msgstr "Ky seksion është prerë dhe nuk renderizohet."
+
+msgid "This section is unavailable in the current book."
+msgstr "Ky seksion nuk është i disponueshëm në librin aktual."
 
 msgid "This session is using an older reviewer checklist snapshot. Newer checklist settings will apply only to newly created reviewer sessions."
 msgstr "Kjo sesion po përdor një fotografi të vjetër të listës së kontrollit të rishikuesit. Cilësimet e reja të listës do të zbatohen vetëm për sesionet e rishikuesit të krijuara rishtazi."

@@ -70,7 +70,8 @@ export interface FloatingSaveEntry {
    * (Extract re-runs). Defaults to "Save & Re-run". */
   rerunLabel?: string
   onReset?: () => void
-  onDiscard?: () => void
+  /** Returns false when the surface refuses to discard now (e.g. during a restore). */
+  onDiscard?: () => void | boolean
   saveDisabledReason?: string
   rerunDisabledReason?: string
   resetDisabledReason?: string
@@ -282,6 +283,10 @@ export interface FloatingSaveLeaveAction {
   rerunLabel?: string
   resetStages: StageName[]
   saveAndStay: () => Promise<void>
+  /** Every dirty surface can discard in place (a same-page leave keeps it mounted). */
+  canDiscard: boolean
+  /** False when any surface refused; its draft is still dirty. */
+  discardAll: () => boolean
 }
 
 export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
@@ -305,7 +310,12 @@ export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
       store.active().map((e) => Promise.resolve((e.onSaveStay ?? e.onSave)?.())),
     )
   }
-  return { canSave, willRerun, rerunLabel, resetStages, saveAndStay, actionKey: entries.flatMap(e => e.leaveActionKey ? [e.leaveActionKey] : []).join("|"), disabledReason: entries.find(e => e.saveDisabledReason)?.saveDisabledReason }
+  const canDiscard = entries.length > 0 && entries.every((e) => !!e.onDiscard)
+  // Not transactional: every surface is asked in turn, so with several dirty
+  // surfaces one refusing does not restore the others. Storyboard activity
+  // sections can register an activity draft alongside the section editor.
+  const discardAll = () => (store?.active() ?? []).map((e) => e.onDiscard?.()).every((result) => result !== false)
+  return { canSave, willRerun, rerunLabel, resetStages, saveAndStay, canDiscard, discardAll, actionKey: entries.flatMap(e => e.leaveActionKey ? [e.leaveActionKey] : []).join("|"), disabledReason: entries.find(e => e.saveDisabledReason)?.saveDisabledReason }
 }
 
 /**
