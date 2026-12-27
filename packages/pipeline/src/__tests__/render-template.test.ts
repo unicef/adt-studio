@@ -4,7 +4,10 @@ import os from "node:os"
 import { describe, expect, it, beforeEach, afterEach } from "vitest"
 import { captureLiquidSources } from "@adt/llm"
 import { setLeafRole, type ContentNodeData, type PageSectioningSection } from "@adt/types"
+import { loadBookConfig } from "../config.js"
 import { createTemplateEngine, renderSectionTemplate } from "../render-template.js"
+import { captureStoryboardInputs } from "../storyboard-captured-inputs.js"
+import { createStoryboardRenderDependencies } from "../storyboard-render-dependencies.js"
 import {
   buildRenderContext,
   type RenderConfig,
@@ -237,6 +240,103 @@ describe("renderSectionTemplate", () => {
 
     expect(result.html).toContain('data-id="pg001_gp001_tx001"')
     expect(result.html).toContain('data-id="pg001_im001"')
+  })
+})
+
+// #1230: a template saved for one book must be the one that book renders with.
+describe("createTemplateEngine with a book root before the global root", () => {
+  const globalTemplatesDir = path.resolve(__dirname, "../../../../templates")
+  let bookTemplatesDir: string
+
+  beforeEach(() => {
+    bookTemplatesDir = fs.mkdtempSync(path.join(os.tmpdir(), "book-templates-"))
+  })
+
+  afterEach(() => {
+    fs.rmSync(bookTemplatesDir, { recursive: true, force: true })
+  })
+
+  it("renders the book's template instead of the global one of the same name", async () => {
+    const globalSource = fs.readFileSync(path.join(globalTemplatesDir, "two_column_story.liquid"), "utf-8")
+    fs.writeFileSync(
+      path.join(bookTemplatesDir, "two_column_story.liquid"),
+      globalSource.replace('class="w-full"', 'class="w-full book-override-marker"'),
+    )
+    const config = { ...templateConfig, templateName: "two_column_story" }
+
+    const overridden = await renderSectionTemplate(
+      makeInput(),
+      config,
+      createTemplateEngine([bookTemplatesDir, globalTemplatesDir]),
+    )
+    const global = await renderSectionTemplate(makeInput(), config, createTemplateEngine(globalTemplatesDir))
+
+    expect(overridden.html).toContain("book-override-marker")
+    // The override includes `_render_node`, which only the global root holds.
+    expect(overridden.html).toContain('data-id="pg001_gp001_tx001"')
+    expect(global.html).not.toContain("book-override-marker")
+  })
+
+  it("uses the global template for a name the book does not override", async () => {
+    fs.writeFileSync(path.join(bookTemplatesDir, "two_column_story.liquid"), "<section>book</section>")
+    const config = { ...templateConfig, templateName: "one_column_render" }
+
+    const result = await renderSectionTemplate(
+      makeInput(),
+      config,
+      createTemplateEngine([bookTemplatesDir, globalTemplatesDir]),
+    )
+
+    expect(result.html).toContain('data-id="pg001_gp001_tx001"')
+  })
+
+  it("uses the global template when the book has no templates folder", async () => {
+    const missingDir = path.join(bookTemplatesDir, "does-not-exist")
+    const config = { ...templateConfig, templateName: "one_column_render" }
+
+    const result = await renderSectionTemplate(
+      makeInput(),
+      config,
+      createTemplateEngine([missingDir, globalTemplatesDir]),
+    )
+
+    expect(result.html).toContain('data-id="pg001_gp001_tx001"')
+  })
+
+  // Stage runs, targeted and page re-renders and the CLI all render with the
+  // engine built from Storyboard's admitted capture, not from a live root.
+  it("renders the book's template through the admitted Storyboard capture", async () => {
+    const bookRoot = fs.mkdtempSync(path.join(os.tmpdir(), "book-"))
+    try {
+      fs.mkdirSync(path.join(bookRoot, "templates"))
+      const globalSource = fs.readFileSync(path.join(globalTemplatesDir, "two_column_story.liquid"), "utf-8")
+      fs.writeFileSync(
+        path.join(bookRoot, "templates", "two_column_story.liquid"),
+        globalSource.replace('class="w-full"', 'class="w-full book-override-marker"'),
+      )
+      fs.writeFileSync(path.join(bookRoot, "config.yaml"), "default_render_strategy: two_column_story\n")
+      const appConfig = loadBookConfig(
+        path.basename(bookRoot),
+        path.dirname(bookRoot),
+        path.resolve(__dirname, "../../../../config.yaml"),
+      )
+      const sources = { templatesDir: globalTemplatesDir, resolveStyleguide: () => undefined }
+      const config = { ...templateConfig, templateName: "two_column_story" }
+
+      const captured = captureStoryboardInputs(bookRoot, appConfig, sources)
+      const { templateEngine } = createStoryboardRenderDependencies(captured)
+      const result = await renderSectionTemplate(makeInput(), config, templateEngine)
+
+      expect(captured.templates.complete).toBe(true)
+      expect(result.html).toContain("book-override-marker")
+      expect(result.html).toContain('data-id="pg001_gp001_tx001"')
+
+      fs.rmSync(path.join(bookRoot, "templates"), { recursive: true, force: true })
+      const shared = createStoryboardRenderDependencies(captureStoryboardInputs(bookRoot, appConfig, sources))
+      expect((await renderSectionTemplate(makeInput(), config, shared.templateEngine)).html).not.toContain("book-override-marker")
+    } finally {
+      fs.rmSync(bookRoot, { recursive: true, force: true })
+    }
   })
 })
 

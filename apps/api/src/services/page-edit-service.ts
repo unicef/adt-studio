@@ -397,6 +397,8 @@ async function reRenderAdmittedPage(
 
     // Create LLM model resolver (model-specific, cached)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
+    // Book templates before the shared ones (#1230): `captureStoryboardInputs`
+    // captured `[<book>/templates, <shared templates>]` at admission.
     const promptEngine = operation.generation.dependencies.promptEngine
     const templateEngine = operation.generation.dependencies.templateEngine
     const makeRenderModel = (modelId: string, engine = promptEngine, assertActive?: () => void): LLMModel => {

@@ -2048,6 +2048,8 @@ async function runStoryboardStep(
     }
 
     // Create template engine
+    // Book templates before the shared ones (#1230): `captureStoryboardInputs`
+    // captured `[<book>/templates, <shared templates>]` at admission.
     const templateEngine = operation!.generation.dependencies.templateEngine
 
     // Create render model resolver (cached factory)
