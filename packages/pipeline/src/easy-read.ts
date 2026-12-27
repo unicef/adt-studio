@@ -3,7 +3,7 @@ import { outputSkipped } from "./output-freshness.js"
 import { z } from "zod"
 import { parseDocument, DomUtils } from "htmlparser2"
 import type { AppConfig, EasyReadOutput, OutputRunScope, TextCatalogEntry, WebRenderingOutput, PageSectioningOutput } from "@adt/types"
-import { DEFAULT_LLM_MAX_RETRIES, EasyReadOutput as EasyReadOutputSchema, WebRenderingOutput as WebRenderingOutputSchema } from "@adt/types"
+import { DEFAULT_LLM_MAX_RETRIES, isImageId, EasyReadOutput as EasyReadOutputSchema, WebRenderingOutput as WebRenderingOutputSchema } from "@adt/types"
 import type { LLMModel, ValidationResult } from "@adt/llm"
 import type { Storage, PageData } from "@adt/storage"
 import { buildLanguageContext, normalizeLocale } from "./language-context.js"
@@ -73,12 +73,6 @@ const easyReadSchema = z.object({
   texts: z.array(z.string()),
 })
 
-const IMAGE_ID_RE = /(?:^|_)im\d{3}(?:_|$)/
-
-function hasImageDataId(dataId: string | undefined): boolean {
-  return !!dataId && IMAGE_ID_RE.test(dataId)
-}
-
 function hasActivityGeneratedDataId(dataId: string | undefined): boolean {
   return !!dataId && (dataId.startsWith("activity_gen_") || dataId.includes("__activity_gen_") || dataId.includes("_activity_"))
 }
@@ -115,7 +109,7 @@ export function getEasyReadElementEligibility(
   if (!dataId) return { eligible: false, reason: "missing-data-id" }
   if (hasActivityGeneratedDataId(dataId)) return { eligible: false, reason: "activity-generated" }
   if (el.name === "img") return { eligible: false, reason: "image" }
-  if (hasImageDataId(dataId)) return { eligible: false, reason: "image-caption" }
+  if (isImageId(dataId)) return { eligible: false, reason: "image-caption" }
   if (isHeadingTag(el.name)) return { eligible: false, reason: "heading" }
   if (hasExcludedAncestor(el)) return { eligible: false, reason: "excluded-context" }
   const text = DomUtils.textContent(el as never).replace(/\s+/g, " ").trim()
