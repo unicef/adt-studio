@@ -9,6 +9,7 @@ import { parseBookLabel, PackagingWarning, type PackagingStatus } from "@adt/typ
 import { createBookStorage, HistoryRecoveryError } from "@adt/storage"
 import {
   packageAdtWeb,
+  prepareRuntimeBundles,
   packageFilesAvailable,
   computePackagingInputHash,
   loadBookConfig,
@@ -230,16 +231,32 @@ export function createPackageRoutes(
       })
     }
 
-    let cacheState: PackagingCacheState
-    const storage = createBookStorage(safeLabel, booksDir)
+    const renderingStorage = createBookStorage(safeLabel, booksDir)
     try {
-      const hasRendering = currentStoryboardCoverage(storage, bookDir, storage.getPages().map(page => page.pageId)).rendered > 0
+      const hasRendering = currentStoryboardCoverage(renderingStorage, bookDir, renderingStorage.getPages().map(page => page.pageId)).rendered > 0
       if (!hasRendering) {
         throw new HTTPException(409, {
           message: "At least one page must have a web rendering before packaging",
         })
       }
+    } finally {
+      renderingStorage.close()
+    }
 
+    // A source checkout generates missing reader runtime bundles on demand.
+    // That changes the asset fingerprint, so it must finish before the
+    // admission version and the build's own hash are taken (#1484). Prebuilt
+    // assets and installs without the build script are untouched.
+    try {
+      await prepareRuntimeBundles(webAssetsDir)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      throw new HTTPException(500, { message: `Packaging failed: reader runtime build failed: ${message}` })
+    }
+
+    let cacheState: PackagingCacheState
+    const storage = createBookStorage(safeLabel, booksDir)
+    try {
       // Fast path: skip task submission entirely when build cache is valid.
       // The bundle on disk is whatever the cached build produced, omissions
       // included, so replay that build's warnings rather than reporting none.

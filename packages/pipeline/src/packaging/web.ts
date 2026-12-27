@@ -2665,34 +2665,51 @@ function convertLatexInFragment(html: string): string {
 // JS bundle build (base.js → base.bundle.min.js via esbuild)
 // ---------------------------------------------------------------------------
 
+const runtimeBundlePreparations = new Map<string, Promise<void>>()
+
+/**
+ * Generate the reader runtime bundles in a source checkout when they are
+ * missing. The bundles are produced by apps/adt-runtime/build.config.mjs and
+ * emitted into webAssetsDir as base.bundle.min.js (ESM) + base.bundle.local.js
+ * (IIFE). `pnpm build` pre-builds these and the desktop app ships them, so
+ * prebuilt assets and installs without the build script are left untouched.
+ *
+ * The package route calls this before it hashes the asset directory (#1484):
+ * generating the bundles changes that fingerprint, so a build started after the
+ * hash would refuse its own publication. Concurrent callers for one assets root
+ * share a single in-flight build and never observe partially emitted bundles.
+ */
+export function prepareRuntimeBundles(webAssetsDir: string): Promise<void> {
+  const root = path.resolve(webAssetsDir)
+  const inFlight = runtimeBundlePreparations.get(root)
+  if (inFlight) return inFlight
+  const preBuiltEsm = path.join(root, "base.bundle.min.js")
+  const preBuiltIife = path.join(root, "base.bundle.local.js")
+  if (fs.existsSync(preBuiltEsm) && fs.existsSync(preBuiltIife)) return Promise.resolve()
+  // Resolve apps/adt-runtime/build.config.mjs relative to webAssetsDir (which
+  // is typically <monorepo>/assets/adt). The script writes the bundles back
+  // into webAssetsDir.
+  const buildScript = path.resolve(root, "../../apps/adt-runtime/build.config.mjs")
+  if (!fs.existsSync(buildScript)) return Promise.resolve()
+  // Convert to a file:// URL so Node's ESM loader doesn't read the Windows
+  // drive letter as a URL scheme.
+  const buildScriptUrl = pathToFileURL(buildScript)
+  buildScriptUrl.searchParams.set("t", String(Date.now()))
+  const preparation = import(buildScriptUrl.href)
+    .then(() => undefined)
+    .finally(() => { runtimeBundlePreparations.delete(root) })
+  runtimeBundlePreparations.set(root, preparation)
+  return preparation
+}
+
 async function buildJsBundle(
   webAssetsDir: string,
   outputAssetsDir: string,
 ): Promise<void> {
-  // The runtime bundle is produced by apps/adt-runtime/build.config.mjs and
-  // emitted into webAssetsDir as base.bundle.min.js (ESM) +
-  // base.bundle.local.js (IIFE). `pnpm build` pre-builds these, and the
-  // desktop app ships them. In a source checkout we trigger the build script
-  // on-demand if the pre-built files are missing.
+  // Direct callers that did not prepare the runtime keep the on-demand build.
+  await prepareRuntimeBundles(webAssetsDir)
   const preBuiltEsm = path.join(webAssetsDir, "base.bundle.min.js")
   const preBuiltIife = path.join(webAssetsDir, "base.bundle.local.js")
-
-  if (!fs.existsSync(preBuiltEsm) || !fs.existsSync(preBuiltIife)) {
-    // Resolve apps/adt-runtime/build.config.mjs relative to webAssetsDir
-    // (which is typically <monorepo>/assets/adt). The script writes the
-    // bundles back into webAssetsDir.
-    const buildScript = path.resolve(
-      webAssetsDir,
-      "../../apps/adt-runtime/build.config.mjs",
-    )
-    if (fs.existsSync(buildScript)) {
-      // Convert to a file:// URL so Node's ESM loader doesn't read the
-      // Windows drive letter as a URL scheme.
-      const buildScriptUrl = pathToFileURL(buildScript)
-      buildScriptUrl.searchParams.set("t", String(Date.now()))
-      await import(buildScriptUrl.href)
-    }
-  }
 
   if (fs.existsSync(preBuiltEsm)) {
     fs.copyFileSync(preBuiltEsm, path.join(outputAssetsDir, "base.bundle.min.js"))
