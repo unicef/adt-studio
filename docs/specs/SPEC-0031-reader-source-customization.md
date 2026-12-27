@@ -442,8 +442,16 @@ AC-6…AC-38 and AC-41, the phase 8 PR for AC-39 and the phase 9 PR for AC-40.
 
 ## Rollout
 
-Each phase is revertable on its own. Phases 3 and 5 are reviewed together with this
-spec in PR #1288.
+Each phase is revertable on its own. Phases 3, 5 and 7 land together in PR #1288;
+this spec is reviewed in its own PR (#1393).
+
+**Review budget exception.** #1288 is +9,667/−330 at `5593a0082`, against the
+budget of about 1,000 changed lines per PR (SDD §9). Of those, 2,724 are the six
+translation catalogs and 1,550 are tests; about 5,400 are source. Phases 3 and 5
+were built together, before this spec had its own PR, and the designer cannot be
+exercised without the compiler, storage and routes under it. @gbergengruen reviewed
+the PR whole twice, so it is not split. Phases 8 and 9 each get their own PR within
+the budget.
 
 | Phase | Branch | Content | ACs |
 |---|---|---|---|
