@@ -326,6 +326,21 @@ primitive was invoked is an unknown outcome, never a busy refusal. Its
 record the checks, mutants and limits. No production caller, root location or provisioning,
 migration, resolver, copy recovery or Settings flow exists, and no AC is complete.
 
+### B2 global known-live owner inspection evidence
+
+A sixth B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366) adds the dormant,
+private global counterpart of the book's known-live owner inspection to the global gate. It refuses
+while this process holds or is admitting the physical root (canonical path, device and inode) in any
+async context, and when any parseable current or previous owner in the gate's fixed artifacts is
+known-live or unverifiable-live under the shared predicate. Links, hard links, non-regular entries
+and records the strict schema rejects are unknown: not followed, retained, no authority. A record it
+cannot read, or a root that moves or changes during the inspection, is refused rather than read as a
+negative result. It writes, removes, cleans and admits nothing. Returning normally is negative
+evidence at that instant only: not copy authorization, source coherence or writer authority. Its
+[evidence and residuals](../verification/spec-0011-b2-global-copy-inspection-2026-12-27.md) record
+the checks, mutants and limits. No copy, activation, root selection or provisioning, resolver,
+Settings flow or production caller exists, and no AC is complete.
+
 Historical green CI and the API-target Docker build do not certify these current integrated/platform behaviors. Run focused tests and the current repository checks on each completed slice, and obtain non-author re-review of the fixed findings. Release verification remains separate.
 
 ### Accepted dynamic-include measurement and follow-up

@@ -877,9 +877,10 @@ describe("module boundary", () => {
   const packageRoot = path.resolve(import.meta.dirname, "../..")
   const text = fs.readFileSync(path.join(packageRoot, "src", "global-prompt-writer.ts"), "utf8")
 
-  it("exposes exactly the gate, its witness and its two errors, privately", () => {
+  it("exposes exactly the gate, its witness, its copy inspection and its two errors, privately", () => {
     expect(Object.keys(gate).sort()).toEqual([
-      "GlobalPromptBusyError", "GlobalPromptReleaseError", "captureCurrentGlobalPromptWriter", "ownsGlobalPromptWriter", "withGlobalPromptWriter",
+      "GlobalPromptBusyError", "GlobalPromptReleaseError", "assertNoKnownLiveGlobalPromptOwner", "captureCurrentGlobalPromptWriter",
+      "ownsGlobalPromptWriter", "withGlobalPromptWriter",
     ])
     for (const name of Object.keys(gate)) expect(barrel).not.toHaveProperty(name)
     const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8"))
@@ -895,6 +896,9 @@ describe("module boundary", () => {
     expect(text).not.toMatch(/process\.env|mkdir|process\.kill\(|\/proc\/|PROMPT_OVERRIDES_DIR|rootId|\.book-writer|writeFileSync|copyFileSync|cpSync/)
     expect(text).toContain("abandoned.get(key)?.has(owner.token) === true) || processOwnerProvenDead(owner)")
     expect(text).toContain("reserveAdmission(root.dir, owner, recorded => recoverableOwner(root.key, recorded), markIssued)")
+    // Copy inspection reuses the shared liveness predicate and the physical key; it has no probe of its own.
+    expect(text).toContain("if (localLeases.has(root.key) || admitting.has(root.key)) throw new GlobalPromptBusyError()")
+    expect(text).toContain("if (owners.some(owner => processOwnerKnownLive(owner))) throw new GlobalPromptBusyError()")
   })
 
   it("has no production importer", () => {
@@ -906,7 +910,7 @@ describe("module boundary", () => {
         if (entry.isDirectory()) {
           if (!/^(node_modules|dist.*|out|build|release|coverage|__tests__|\..*)$/.test(entry.name)) walk(file)
         } else if (/\.[cm]?[jt]sx?$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name) && entry.name !== "global-prompt-writer.ts" &&
-          /global-prompt-writer|withGlobalPromptWriter|captureCurrentGlobalPromptWriter|ownsGlobalPromptWriter|GlobalPromptReleaseError/.test(fs.readFileSync(file, "utf8"))) {
+          /global-prompt-writer|withGlobalPromptWriter|captureCurrentGlobalPromptWriter|ownsGlobalPromptWriter|GlobalPromptReleaseError|assertNoKnownLiveGlobalPromptOwner/.test(fs.readFileSync(file, "utf8"))) {
           found.push(path.relative(repo, file).split(path.sep).join("/"))
         }
       }

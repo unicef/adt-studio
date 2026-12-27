@@ -53,15 +53,29 @@
  *    operation's result or error, which it carries as `operation`. Nothing the
  *    operation did is undone. A caller must treat the outcome as unknown and
  *    re-read before reporting or retrying.
+ *
+ * 6. COPY INSPECTION IS NEGATIVE EVIDENCE ONLY. `assertNoKnownLiveGlobalPromptOwner`
+ *    takes no admission and writes, removes, cleans or recovers nothing. It
+ *    refuses while this process holds or is admitting the physical root, in any
+ *    async context and under any path that resolves to it, and when any owner
+ *    record it can read names a known-live or unverifiable-live process (the
+ *    shared predicate). It also refuses when a candidate record cannot be read,
+ *    or when the root moved or its entries changed during the inspection: an
+ *    unread record is not a negative result. Links, hard links, non-regular
+ *    entries and records the strict schema rejects are unknown: never followed,
+ *    retained as found, and no permission of any kind. Returning normally means
+ *    only that, at that instant, none of those refusals applied. It does not
+ *    authorize a copy, prove the source coherent or grant writer authority, and
+ *    a later step must inspect again; every call probes afresh.
  */
 import { AsyncLocalStorage } from "node:async_hooks"
 import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import type { GlobalPromptWriterOwner } from "@adt/types"
+import { GlobalPromptWriterOwner } from "@adt/types"
 import { GlobalPromptBusyError, entryExists, globalPromptAdmission } from "./book-admission-protocol.js"
-import { linuxProcessIdentity, processOwnerProvenDead } from "./process-ownership.js"
+import { linuxProcessIdentity, processOwnerKnownLive, processOwnerProvenDead } from "./process-ownership.js"
 
 export { GlobalPromptBusyError }
 
@@ -70,6 +84,7 @@ const { lockName, changeLease, readOwner, reserveAdmission, publishOwner, artifa
 const NOT_RECOVERED = "Global prompt ownership could not be recovered. Recovery evidence has been preserved."
 const CHANGED = "Global prompt ownership changed while it was held. Recovery evidence has been preserved."
 const NOT_RELEASED = "Global prompt ownership could not be released, and its evidence has been preserved. Whatever the operation changed was not undone. Reload the prompts before retrying."
+const NOT_INSPECTED = "Global prompt ownership could not be inspected. Its evidence has been preserved."
 const NOT_IDENTIFIED = "The global prompt folder could not be identified on this filesystem, so its ownership cannot be established."
 
 /** What the operation itself did before the release failed. */
@@ -147,6 +162,61 @@ function cleanAbandonedArtifacts(root: Root): boolean {
     catch { complete = false /* Inert artifacts do not block an admission. */ }
   }
   return complete
+}
+
+/** The directory's identity and the last change to its entries. */
+function entriesStamp(dir: string): string {
+  const stat = fs.lstatSync(dir, { bigint: true })
+  return `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}`
+}
+
+/** The JSON value of one regular single-link record, read without following a
+ * link; anything else is unknown and is not opened. Filesystem errors are
+ * thrown, never read as an absent record. */
+function inspectRecord(file: string): unknown {
+  const before = fs.lstatSync(file, { bigint: true })
+  if (!before.isFile() || before.nlink !== 1n) return undefined
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW)
+  let text: string
+  try {
+    const opened = fs.fstatSync(fd, { bigint: true })
+    if (opened.dev !== before.dev || opened.ino !== before.ino || opened.nlink !== 1n) throw new GlobalPromptBusyError(NOT_INSPECTED)
+    text = fs.readFileSync(fd, "utf8")
+  } finally { fs.closeSync(fd) }
+  try { return JSON.parse(text) } catch { return undefined }
+}
+
+function parsedOwners(...values: unknown[]): GlobalPromptWriterOwner[] {
+  return values.flatMap(value => {
+    const parsed = GlobalPromptWriterOwner.safeParse(value)
+    return parsed.success ? [parsed.data] : []
+  })
+}
+
+/** Refusal-only inspection before a copy of this root; see contract 6. */
+export function assertNoKnownLiveGlobalPromptOwner(rootDir: string): void {
+  const root = physicalRoot(rootDir)
+  if (localLeases.has(root.key) || admitting.has(root.key)) throw new GlobalPromptBusyError()
+  try {
+    const before = entriesStamp(root.dir)
+    const owners: GlobalPromptWriterOwner[] = []
+    for (const name of fs.readdirSync(root.dir)) {
+      if (name !== lockName && !name.startsWith(lockName + ".")) continue
+      const file = path.join(root.dir, name)
+      if (fs.lstatSync(file).isDirectory()) {
+        // Extra entries or a malformed enclosing record can still name a live
+        // owner. Their structural invalidity does not waive the refusal.
+        if (!fs.readdirSync(file).includes("owner.json")) continue
+        const record = inspectRecord(path.join(file, "owner.json")) as { owner?: unknown; previous?: unknown } | null | undefined
+        if (record && typeof record === "object") owners.push(...parsedOwners(record.owner, record.previous))
+      } else owners.push(...parsedOwners(inspectRecord(file)))
+    }
+    if (!unmoved(root) || entriesStamp(root.dir) !== before) throw new GlobalPromptBusyError(NOT_INSPECTED)
+    if (owners.some(owner => processOwnerKnownLive(owner))) throw new GlobalPromptBusyError()
+  } catch (error) {
+    if (error instanceof GlobalPromptBusyError) throw error
+    throw Object.assign(new GlobalPromptBusyError(NOT_INSPECTED), { cause: error })
+  }
 }
 
 function verifyLease(lease: Lease): void {
