@@ -4,7 +4,7 @@ import { useStoryboardProtection } from "@/hooks/use-storyboard-protection"
 import { useStoryboardPreviewReady } from "../../../components/storyboard-thumbnails"
 import { rebaseDraft } from "@/lib/rebase-draft"
 import { applyStoryboardSave, useStoryboardSaveReceipt } from "./use-storyboard-save-receipt"
-import type { StoryboardSaveResult } from "@adt/types"
+import { isImageId, type StoryboardSaveResult } from "@adt/types"
 import { sectioningSaveFromRendering } from "../lib/back-propagate-text"
 import { canUseSourceTextMirror, isTextOnlySectionChange, useSourceTextMirrorIntent, type SourceTextMirrorIntent } from "./source-text-mirror-intent"
 import { EditorBusyBoundary, useVersionRestoreBusy } from "../../../components/version-restore"
@@ -2602,7 +2602,7 @@ export function StoryboardSectionDetail({
     const isImage =
       tag === "img" ||
       leaf?.role === "image" ||
-      (!leaf && !tag && dataId.includes("_im"))
+      (!leaf && !tag && isImageId(dataId))
 
     const isContainer = !isImage && (!tag || !TEXT_LIKE_TAGS.has(tag))
 

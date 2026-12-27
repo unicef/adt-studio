@@ -429,6 +429,8 @@ export {
   assertQuizIdCapacity,
 } from "./quiz.js"
 
+export { isImageId } from "./image-id.js"
+
 export {
   TextCatalogEntry,
   TextCatalogOutput,
