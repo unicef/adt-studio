@@ -16,7 +16,8 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useLingui: () => ({ t: translate, i18n: { locale: "en", _: (value: { message: string }) => value.message } }),
 }))
-vi.mock("@/api/client", () => ({
+vi.mock("@/api/client", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/api/client")>(),
   BASE_URL: "",
   api: {
     updateCoreTtsEntry: calls.speech,
@@ -30,6 +31,7 @@ vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ isRunning: false }
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (value: string) => value }))
 
 const { CoreTtsSpeechEditor } = await import("./CoreTtsSpeechEditor")
+const { ApiError } = await import("@/api/client")
 const { FloatingSaveProvider, useFloatingSaveLeaveAction, useFloatingSaveDirtyEntries } = await import("../../../components/floating-save")
 const { TooltipProvider } = await import("@/components/ui/tooltip")
 
@@ -206,4 +208,70 @@ it("blocks editing and aggregate saving while a restore owns the editor", async 
   expect(leave.canSave).toBe(false)
   await expect(leave.saveAndStay()).rejects.toThrow("Please wait")
   expect(calls.speech).not.toHaveBeenCalled()
+})
+
+// #1204/#747: the display translation was saved (or won the aggregate Save
+// race) while this speech draft was open, so the server refuses the draft's old
+// source receipt with 409. The retained draft must be retryable, never
+// silently saved, and keeps its own base version for the server's entry guard.
+const sourceConflict = () => new ApiError("Source or settings changed. Your draft has not been saved. Refresh before retrying.", 409)
+
+it("retries a retained speech draft against the refreshed source after a concurrent translation save", async () => {
+  calls.speech.mockRejectedValueOnce(sourceConflict()).mockResolvedValue({ version: 2, entry: { ...entry, speechText: "Mine" } })
+  const view = setup(<CoreTtsSpeechEditor {...props} />)
+  const refreshed = vi.spyOn(client, "invalidateQueries")
+  edit("Mine")
+  await act(async () => { await expect(leave.saveAndStay()).rejects.toThrow("Source or settings changed") })
+  expect(refreshed).toHaveBeenCalledWith({ queryKey: ["books", "book", "text-catalog"] })
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Mine")
+  expect(dirtyIds).toEqual(["speech-text:fr:phrase"])
+  // The refetch after the translation save: same speech row, new source.
+  view.rerender(<CoreTtsSpeechEditor {...props} displayText="Display changed" sourceSignature="source-after-translation" />)
+  expect(calls.speech).toHaveBeenCalledTimes(1)
+
+  await act(async () => { await leave.saveAndStay() })
+  expect(calls.speech.mock.calls.map(call => call.slice(3))).toEqual([["Mine", 1, "source"], ["Mine", 1, "source-after-translation"]])
+  expect(dirtyIds).toEqual([])
+})
+
+it("adopts a refreshed source that arrived while the refused save was in flight", async () => {
+  let refuse!: (error: Error) => void
+  calls.speech.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject })).mockResolvedValue({ version: 2, entry })
+  const view = setup(<CoreTtsSpeechEditor {...props} />)
+  edit("Mine")
+  let first!: Promise<void>
+  act(() => { first = leave.saveAndStay() })
+  view.rerender(<CoreTtsSpeechEditor {...props} sourceSignature="source-after-translation" />)
+  await act(async () => {
+    refuse(sourceConflict())
+    await expect(first).rejects.toThrow("Source or settings changed")
+  })
+  await act(async () => { await leave.saveAndStay() })
+  expect(calls.speech.mock.calls.map(call => call.slice(3))).toEqual([["Mine", 1, "source"], ["Mine", 1, "source-after-translation"]])
+})
+
+it("keeps the draft's own base version when the refreshed read is newer", async () => {
+  calls.speech.mockRejectedValueOnce(sourceConflict()).mockRejectedValueOnce(new ApiError("Speech text changed. Refresh before saving.", 409))
+  const view = setup(<CoreTtsSpeechEditor {...props} />)
+  edit("Mine")
+  await act(async () => { await leave.saveAndStay().catch(() => {}) })
+  view.rerender(<CoreTtsSpeechEditor {...props} version={2} sourceSignature="source-2" entry={{ ...entry, speechText: "Theirs" }} />)
+  await act(async () => { await expect(leave.saveAndStay()).rejects.toThrow("Speech text changed") })
+  expect(calls.speech.mock.calls.map(call => call.slice(3))).toEqual([["Mine", 1, "source"], ["Mine", 1, "source-2"]])
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Mine")
+  expect(dirtyIds).toEqual(["speech-text:fr:phrase"])
+})
+
+it.each([
+  ["a refetch without a rejected save", null],
+  ["a non-conflict failure", new ApiError("Network down", 500)],
+])("does not adopt a refreshed source after %s", async (_name, failure) => {
+  if (failure) calls.speech.mockRejectedValueOnce(failure)
+  calls.speech.mockResolvedValue({ version: 2, entry })
+  const view = setup(<CoreTtsSpeechEditor {...props} />)
+  edit("Mine")
+  if (failure) await act(async () => { await leave.saveAndStay().catch(() => {}) })
+  view.rerender(<CoreTtsSpeechEditor {...props} sourceSignature="source-after-translation" />)
+  await act(async () => { await leave.saveAndStay().catch(() => {}) })
+  expect(calls.speech.mock.calls.at(-1)?.slice(3)).toEqual(["Mine", 1, "source"])
 })
