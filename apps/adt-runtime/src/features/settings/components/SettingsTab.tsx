@@ -1,6 +1,7 @@
 import { useAtom, useAtomValue } from "jotai";
 import { ToggleRow } from "@/features/settings/components/ToggleRow";
 import { SegmentedRow } from "@/features/settings/components/SegmentedRow";
+import { TextSizeRow } from "@/features/settings/components/TextSizeRow";
 import { SettingsSection } from "@/features/settings/components/SettingsSection";
 import { DockLayoutPicker } from "@/features/settings/components/DockLayoutPicker";
 import { KeyboardShortcutsSection } from "@/features/settings/components/KeyboardShortcutsSection";
@@ -17,6 +18,7 @@ import {
   iconSizeAtom,
   reduceMotionAtom,
   stateModeAtom,
+  textSizeAtom,
   themeAtom,
   type IconSize,
   type Theme,
@@ -39,8 +41,12 @@ export function SettingsTab() {
   const themeLocked = isSettingLocked(config, "theme");
   const iconSizeLocked = isSettingLocked(config, "iconSize");
   const reduceMotionLocked = isSettingLocked(config, "reduceMotion");
+  // The text size cannot be locked, so a reflowable book always has this
+  // section. A fixed-layout book has no text-size row (SPEC-0028).
+  const showTextSize = config.fixedLayout !== true;
   const showAccessibilitySection =
-    !themeLocked || !iconSizeLocked || !reduceMotionLocked;
+    showTextSize || !themeLocked || !iconSizeLocked || !reduceMotionLocked;
+  const [textSize, setTextSize] = useAtom(textSizeAtom);
   const [easyRead, setEasyRead] = useAtom(easyReadModeAtom);
   const [stateMode, setStateMode] = useAtom(stateModeAtom);
   const [readAloud, setReadAloud] = useAtom(readAloudModeAtom);
@@ -158,6 +164,15 @@ export function SettingsTab() {
         <SettingsSection
           title={t("settings-section-accessibility", {}, "Accessibility")}
         >
+          {showTextSize ? (
+            <TextSizeRow
+              value={textSize}
+              onChange={(size) => {
+                trackToggleEvent(`TextSize:${size}`, true);
+                setTextSize(size);
+              }}
+            />
+          ) : null}
           {!themeLocked ? (
             <SegmentedRow<Theme>
               label={t("theme-label", {}, "Theme")}

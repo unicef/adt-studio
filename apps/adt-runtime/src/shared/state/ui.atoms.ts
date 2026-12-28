@@ -1,9 +1,12 @@
+import { atom } from "jotai"
 import {
   ephemeralAtom,
   persistedBoolAtom,
   persistedJsonAtom,
+  persistedNumberAtom,
   persistedStringAtom,
 } from "@/shared/state/persist"
+import { normalizeTextSize, type TextSize } from "@/features/settings/lib/text-scale"
 
 export const easyReadModeAtom = persistedBoolAtom("easyReadMode", false)
 export const eli5ModeAtom = persistedBoolAtom("eli5Mode", false)
@@ -23,6 +26,16 @@ export const dockAlignAtom = persistedStringAtom("dockAlign", "spread")
 export type IconSize = "sm" | "md" | "lg"
 export const iconSizeAtom = persistedStringAtom("iconSize", "md")
 export const reduceMotionAtom = persistedBoolAtom("reduceMotion", false)
+
+/**
+ * The text size the person reading chose, in percent (SPEC-0028). Storage may
+ * hold anything; what is not one of the five sizes is read as 100.
+ */
+const storedTextSizeAtom = persistedNumberAtom("textSize", 100)
+export const textSizeAtom = atom(
+  (get) => normalizeTextSize(get(storedTextSizeAtom)),
+  (_get, set, size: TextSize) => set(storedTextSizeAtom, size),
+)
 
 export type Theme = "light" | "dark" | "system"
 export const themeAtom = persistedStringAtom("theme", "dark")

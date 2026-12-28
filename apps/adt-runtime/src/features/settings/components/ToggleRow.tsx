@@ -36,13 +36,13 @@ export function ToggleRow({
         className,
       )}
     >
-      <label htmlFor={id} className="flex flex-col gap-1 cursor-pointer">
+      <label htmlFor={id} className="flex min-w-0 flex-col gap-1 break-words cursor-pointer">
         <span className="text-base font-medium text-foreground">{label}</span>
         {description ? (
           <span className="text-base text-muted-foreground">{description}</span>
         ) : null}
       </label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} />
+      <Switch id={id} className="shrink-0" checked={checked} onCheckedChange={onChange} disabled={disabled} />
     </div>
   )
 }

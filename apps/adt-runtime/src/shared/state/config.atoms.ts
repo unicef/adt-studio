@@ -76,6 +76,8 @@ export interface AppConfig {
   analytics?: AppAnalytics
   defaultSettings?: DefaultSettings
   lockedSettings?: LockableSetting[]
+  /** Set by packaging for a fixed-layout book: its text is positioned in px and cannot re-wrap. */
+  fixedLayout?: boolean
 }
 
 const DEFAULT_CONFIG: AppConfig = {
