@@ -1,6 +1,8 @@
 import { AuthorshipBadge } from "../../components/AuthorshipBadge"
 import { useGuardedDraft } from "@/hooks/use-guarded-draft"
 import { DraftConflict } from "../../components/DraftConflict"
+import { HistoryRecoveryLink } from "../../components/HistoryRecoveryLink"
+import { needsHistoryRecovery } from "@/lib/sectioning-error"
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { EditorBusyBoundary, useVersionRestoreBusy } from "../../components/version-restore"
 import {
@@ -568,7 +570,7 @@ export function QuizzesView({
 
   return (
     <EditorBusyBoundary busy={restoring || saving || deleting}>
-    {saveError && !draft.error && <p role="alert" className="p-3 text-xs text-destructive">{saveError}</p>}
+    {saveError && !draft.error && <p role="alert" className="p-3 text-xs text-destructive">{saveError} <HistoryRecoveryLink bookLabel={bookLabel} error={saveError} /></p>}
     <StageContentGuard
       stageSlug="quizzes"
       isLoading={isLoading && !effective}
@@ -577,6 +579,11 @@ export function QuizzesView({
       runCard={null}
     >
       <DraftConflict error={draft.error} paths={draft.conflict?.paths} onResolve={draft.resolve} />
+      {/* A refused Save or Delete keeps its error in the draft notice (HISTORY_REPAIR_REQUIRED is a 409, so
+          the draft rebases); link it to History recovery unless conflict choices replace the message. */}
+      {!draft.conflict && needsHistoryRecovery(draft.error) && (
+        <p className="-mt-2 mb-4 px-4 text-xs sm:pl-20"><HistoryRecoveryLink bookLabel={bookLabel} error={draft.error} /></p>
+      )}
 
       {showPerPageEmpty ? (
         <StageEmptyState
@@ -794,7 +801,7 @@ export function QuizzesView({
               </DialogHeader>
               {draft.conflict ? (
                 <p role="alert" className="text-xs text-destructive">{t`Resolve conflicting edits before deleting`}</p>
-              ) : saveError && <p role="alert" className="text-xs text-destructive">{saveError}</p>}
+              ) : saveError && <p role="alert" className="text-xs text-destructive">{saveError} <HistoryRecoveryLink bookLabel={bookLabel} error={saveError} /></p>}
               <DialogFooter>
                 <Button
                   variant="outline"
