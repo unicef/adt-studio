@@ -86,6 +86,16 @@ resolution, and the
 - **#1495 module.** The logic is unchanged. Its header and dormancy test now name `prompt-inputs.ts`
   as the only importer.
 
+- **Store read capability.** `prompt-inputs.ts` reaches the dormant B1 store only through
+  `packages/llm/src/prompt-store-read.ts`. That one-line, read-only facade re-exports
+  `readPromptNamespace` and nothing else. It is not in the package index or in any `package.json`
+  export path.
+  - Mutations (`savePromptVersion`, `restorePromptVersion`, `resetPromptSelection`,
+    `publishUnresolvedSnapshot`), version listing and the store module namespace are not exposed
+    to production consumers. The store module is loaded through the facade and has no top-level
+    I/O; production holds only the `readPromptNamespace` binding.
+  - The writer adapters and all production writes stay dormant.
+
 ## Compatibility boundary (before D)
 
 Production passes `LEGACY_PROMPT_PRECEDENCE`: the historical model-first lookup over
@@ -240,6 +250,50 @@ All were fixed in the tests or the source and re-run.
 
 Not run: the full test suite; lint (no Studio change); packaged, platform or browser checks; any
 paid provider or real book.
+
+## CI correction (PR #1501, run 52315887074)
+
+**Failure.** The CI test job failed one test (11,659 passed, 5 skipped):
+`packages/storage/src/__tests__/book-prompt-writer.test.ts` › "stays dormant". It expected `[]`
+and got `["packages/llm/src/prompt-inputs.ts"]`.
+- The consumer imported `readPromptNamespace` directly from `./prompt-store.js`, the full store
+  module, which also exports every mutation. The blanket dormant-store rule correctly refused it.
+- Reproduced locally before any change: the same assertion, exit 1.
+
+**Fix.** It retains writer dormancy and pins the read edge:
+- The consumer imports the read-only facade described under *Store read capability* instead of the
+  store module.
+- The dormancy rule now names the one capability exactly: file `packages/llm/src/prompt-inputs.ts`,
+  statement `import { readPromptNamespace } from "./prompt-store-read.js"`, once. Any other store
+  reference in that file, and any store or facade reference in any other production source, is
+  refused. This covers static, namespace, renamed, dynamic and `require` imports, re-exports, and
+  the `@adt/llm/internal/prompt-store` subpath.
+- The existing writer rule is kept, and the dormant adapters remain the only exemptions.
+- New tests pin:
+  - the facade's single re-export;
+  - the unchanged `@adt/llm` export map;
+  - an index with no store reference;
+  - the capability's single holder.
+- Nineteen negative fixtures run against the rule: writes, wider or dynamic access, re-exports and
+  barrels from the consumer and from other sources. A positive control is the exact capability with
+  a `.prompt-store` comment.
+- In addition, a real forbidden import was temporarily added to the actual tree, then the file was
+  restored byte-identical. The dormancy test failed (exit 1) in each case:
+  - a write import added to `prompt-inputs.ts`;
+  - a dynamic facade import added to `prompt-inputs.ts`;
+  - an internal-subpath import added to `packages/pipeline/src/easy-read.ts`.
+
+**Checks after the fix** (local, on `c67a749e7` + `72aa5e3be` + the fix):
+
+| Command | Result |
+|---|---|
+| `tsc --build packages/types packages/llm packages/storage packages/pipeline apps/api` | exit 0 |
+| `pnpm typecheck` | exit 0 |
+| Strict no-emit compile of the changed tests (the storage suite included) | exit 0 |
+| Storage `book-prompt-writer`, `global-prompt-mutations`, `global-prompt-copy-inspection`; llm `prompt-store`, `prompt-inputs`, `legacy-family-projection` | 6 files, 162 tests, exit 0 |
+| The API integration file | 9 tests, exit 0 |
+
+Not run: the full suite.
 
 ## Residuals
 

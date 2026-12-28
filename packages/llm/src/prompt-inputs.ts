@@ -49,7 +49,7 @@ import {
   type CapturedPromptSources,
   type PromptEngine,
 } from "./prompt.js"
-import { readPromptNamespace } from "./prompt-store.js"
+import { readPromptNamespace } from "./prompt-store-read.js"
 import { projectLegacyFamilySelection } from "./legacy-family-projection.js"
 
 export type PromptInputUnavailableReason = "missing" | "unreadable" | "namespace-unavailable"
