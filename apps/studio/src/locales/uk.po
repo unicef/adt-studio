@@ -14282,6 +14282,9 @@ msgstr "Внутрішній бік обкладинки книги."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "Остання дата, відома цьому комп'ютеру. Її можна буде змінити, коли служба знову запрацює."
 
+msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+msgstr "Останній згенерований зміст не має записів. Перегляд і експорт показують його порожнім, доки його не буде згенеровано знову."
+
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "Остання перевірка перекладу завершилася помилкою й не дала надійних результатів для окремих записів. Знову запустіть перевірку видимих перекладів."
 
@@ -15203,6 +15206,9 @@ msgstr "Буде відновлено останню згенеровану ве
 
 msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
 msgstr "Цю збережену версію Розкадрування не можна безпечно відновити з поточними секціями та макетом цієї сторінки."
+
+msgid "This saved table of contents has no entries and is kept as saved. Preview and export show it empty. Re-running replaces it only after you confirm; the saved version stays in history."
+msgstr "Цей збережений зміст не має записів і зберігається без змін. Перегляд і експорт показують його порожнім. Повторний запуск замінить його лише після вашого підтвердження; збережена версія залишиться в історії."
 
 msgid "This screen couldn’t load"
 msgstr "Не вдалося завантажити цей екран"
