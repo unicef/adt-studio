@@ -306,3 +306,61 @@ describe("AC-3/4/12 Easy Read prompt input parity", () => {
     expect((await app.request(`/books/missing/prompts/easy_read?task=easy_read`)).status).toBe(404)
   })
 })
+
+describe("C2 editor draft preview: the task read with unsaved Easy Read fields", () => {
+  const draftRead = async (app: Hono, query: string) => {
+    const response = await app.request(`/books/${label}/prompts/easy_read?task=easy_read&${query}`)
+    expect(response.status, await response.clone().text()).toBe(200)
+    return response.json() as ReturnType<typeof readTaskPrompt>
+  }
+
+  it("blank-to-inherit previews what Save would persist, writes nothing, and the saved config's run renders it", async () => {
+    seedBook(1, "translation:\n  model: ollama:trans-model\neasy_read:\n  model: ollama:task-model\n")
+    writePrompt("easy_read.liquid", "BASE")
+    writePrompt("ollama_trans_model/easy_read.liquid", "TRANSLATION-VARIANT")
+    writePrompt("easy_read__ollama_task_model.liquid", "TASK-VARIANT")
+    const app = apiApp()
+    const persisted = await readTaskPrompt(app)
+    // The persisted fields as a draft are the persisted read.
+    expect(await draftRead(app, "draftModel=ollama%3Atask-model&draftPrompt=easy_read")).toEqual(persisted)
+
+    const before = promptTree()
+    const preview = await draftRead(app, "draftModel=&draftPrompt=easy_read")
+    expect(preview.content).toBe(TEMPLATE("TRANSLATION-VARIANT"))
+    expect(preview.input.model).toEqual({ effective: "ollama:trans-model", source: { kind: "task", taskId: "translation" }, promptModelId: "ollama:trans-model" })
+    expect(promptTree()).toEqual(before)
+    expect(await readTaskPrompt(app)).toEqual(persisted)
+
+    // Save: the settings screen writes easy_read without its own model.
+    fs.writeFileSync(path.join(booksDir, label, "config.yaml"), "editing_language: en\noutput_languages: [en]\nconcurrency: 1\ntranslation:\n  model: ollama:trans-model\neasy_read:\n  enabled: true\n  prompt: easy_read\n")
+    expect(await readTaskPrompt(app)).toEqual(preview)
+    await runStage()
+    expect(sent.map((call) => call.model)).toEqual(["trans-model"])
+    expect(sent[0].text).toContain("TRANSLATION-VARIANT")
+  })
+
+  it("an unsaved pin the default provider does not apply previews the model that would actually run", async () => {
+    seedBook(1, "translation:\n  model: ollama:trans-model\n")
+    writePrompt("easy_read.liquid", "BASE")
+    writePrompt("ollama_trans_model/easy_read.liquid", "TRANSLATION-VARIANT")
+    writePrompt("openai_gpt_6_1_sol/easy_read.liquid", "SOL-VARIANT")
+    const app = apiApp()
+    // A non-OpenAI default drops OpenAI task pins (withApplicableTaskModels), so the run inherits Translation.
+    const preview = await draftRead(app, "draftModel=openai%3Agpt-6.1-sol&draftPrompt=easy_read")
+    expect(preview.content).toBe(TEMPLATE("TRANSLATION-VARIANT"))
+    expect(preview.input.model.effective).toBe("ollama:trans-model")
+  })
+
+  it("rejects a draft prompt that is not the prompt read, an oversized model and a model query alongside", async () => {
+    seedBook(1, "")
+    writePrompt("easy_read.liquid", "BASE")
+    const app = apiApp()
+    expect((await app.request(`/books/${label}/prompts/easy_read?task=easy_read&draftPrompt=other`)).status).toBe(400)
+    expect((await app.request(`/books/${label}/prompts/easy_read?task=easy_read&draftModel=${"x".repeat(257)}`)).status).toBe(400)
+    expect((await app.request(`/books/${label}/prompts/easy_read?task=easy_read&draftModel=&model=ollama:x`)).status).toBe(400)
+    // The configured-prompt check still applies when no draft prompt is given.
+    writePrompt("easy_read_plain.liquid", "PLAIN")
+    expect((await app.request(`/books/${label}/prompts/easy_read_plain?task=easy_read&draftModel=`)).status).toBe(400)
+    expect((await app.request(`/books/${label}/prompts/easy_read_plain?task=easy_read&draftPrompt=easy_read_plain`)).status).toBe(200)
+  })
+})

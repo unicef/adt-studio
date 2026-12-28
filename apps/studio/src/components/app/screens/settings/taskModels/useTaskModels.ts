@@ -49,6 +49,9 @@ export function useTaskModels(): TaskModelsState {
       if (saved) queryClient.setQueryData(TASK_MODELS_QUERY_KEY, saved)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["global-config"] }),
+        // Prompt reads resolve their model from these pins (a book editor's
+        // task read inherits them), as the default-model writer also refreshes.
+        queryClient.invalidateQueries({ queryKey: ["prompts"] }),
         queryClient.invalidateQueries({ queryKey: ["debug", "config"] }),
       ])
       toast.success(t`Task models updated.`)

@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { api } from "@/api/client"
+import { invalidateTaskPromptReads } from "@/hooks/task-prompt-query"
 import type { PromptDraft } from "./types"
 
 export async function savePromptDraft(
@@ -13,6 +14,7 @@ export async function savePromptDraft(
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ["prompts", promptName, bookLabel, draft.modelId] }),
     queryClient.invalidateQueries({ queryKey: ["prompt-versions", promptName, draft.modelId, bookLabel] }),
+    invalidateTaskPromptReads(queryClient, bookLabel),
   ])
   return savedPrompt
 }

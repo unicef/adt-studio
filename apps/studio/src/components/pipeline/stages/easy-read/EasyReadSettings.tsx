@@ -72,13 +72,15 @@ export function EasyReadSettings({
 
   const save = async () => {
     const promptToSave = promptName.trim() || DEFAULT_PROMPT
-    if (promptDraft != null) {
-      await savePromptDraft(queryClient, promptToSave, bookLabel, promptDraft)
+    const sentDraft = promptDraft
+    if (sentDraft != null) {
+      await savePromptDraft(queryClient, promptToSave, bookLabel, sentDraft)
     }
 
     await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
     setDirty({})
-    setPromptDraft(null)
+    // Saving acknowledges only the draft sent; typing during Save stays unsaved.
+    setPromptDraft((current) => current === sentDraft ? null : current)
   }
 
   const isDirty = Object.keys(dirty).length > 0 || promptDraft != null
@@ -133,6 +135,7 @@ export function EasyReadSettings({
         title={t`Easy Read Prompt`}
         description={t`The prompt template used to generate editable Easy Read text blocks.`}
         draft={promptDraft}
+        task="easy_read"
         model={easyRead.model}
         onModelChange={easyRead.onModelChange}
         maxRetries={easyRead.maxRetries}

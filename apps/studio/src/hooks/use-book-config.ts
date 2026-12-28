@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient, useIsMutating } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import { isRunConfirmationQuery } from "./run-confirmation-query"
+import { invalidateTaskPromptReads } from "./task-prompt-query"
 import { useLingui } from "@lingui/react/macro"
 
 const configMutationKey = ["book-config-update"]
@@ -71,6 +72,8 @@ export function useUpdateBookConfig({ withReceipt = false } = {}) {
         queryClient.invalidateQueries({ queryKey: ["package-adt-status", label] }),
         queryClient.invalidateQueries({ queryKey: ["validation", "catalog", label] }),
         queryClient.invalidateQueries({ queryKey: ["debug"], predicate: query => query.queryKey[2] === label && query.queryKey[1] !== "config" }),
+        // A task prompt read resolves its model from this config (SPEC-0011 C2).
+        invalidateTaskPromptReads(queryClient, label),
       ])
       // The validated receipt already supplies both authoritative projections.
       return data && "activeConfig" in data && data.activeConfig ? undefined : authoritative

@@ -1078,9 +1078,19 @@ export interface PromptResponse {
   resolvedName?: string
   content: string
   source?: "book" | "global"
+  /** The model of the candidate whose text was read (null for the base prompt). */
   modelId?: string | null
   version?: string
+  /**
+   * Task reads only (`getTaskPrompt`): the captured input the task executes.
+   * `input.model.promptModelId` is the model the task requests — the variant a
+   * Save must target — even when `modelId` shows the text came from the base.
+   */
+  input?: import("@adt/types").CapturedPromptInput
 }
+
+/** Prompt tasks whose editor reads what the task executes (SPEC-0011 C2). */
+export type PromptTask = "easy_read"
 
 export interface PromptSummary {
   name: string
@@ -2165,6 +2175,16 @@ export const api = {
     return request<PromptResponse>(
       bookLabel ? `/books/${bookLabel}/prompts/${name}${query}` : `/prompts/${name}${query}`
     )
+  },
+
+  /**
+   * The prompt a book task executes, resolved by the API from the book's
+   * config with this editor's unsaved model field (empty: inherit) and prompt
+   * name applied as Save would persist them.
+   */
+  getTaskPrompt: (name: string, bookLabel: string, task: PromptTask, draftModel: string) => {
+    const query = new URLSearchParams({ task, draftModel, draftPrompt: name })
+    return request<PromptResponse>(`/books/${bookLabel}/prompts/${name}?${query.toString()}`)
   },
 
   updatePrompt: (name: string, content: string, bookLabel?: string, modelId?: string | null) => {
