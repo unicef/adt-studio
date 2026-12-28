@@ -3,8 +3,8 @@
 Bounded F1 slice of [#1206](https://github.com/unicef/adt-studio/issues/1206). It links to #1206 and does
 **not** close it.
 
-- **Base:** a local merge of #1492 (`5f1268c`) with `develop` (`f3454a20e`). #1492 is unmerged and still
-  needs review, so this slice should land after it.
+- **Base:** reconciled onto `develop` at `beac008157ed6996e2b3146f67ac28ee39cd31de` after #1492 merged.
+  The F1 executable patch and all reviewed source/test hashes are unchanged. Reconciliation checks pass: 166 F1/guard tests, 15 runtime dock tests, workspace and runtime typechecks. Earlier browser and mutation evidence was not rerun; the added base change touches only runtime dock labels and their tests.
 - **Product decisions applied:**
   - P1: on fixed pages, semantic editing stays in Sectioning. Storyboard explains this and links to it.
   - P2: structural actions on a positioned owner are disabled with a reason. Whole-page exclusion is deferred.
