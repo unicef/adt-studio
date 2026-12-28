@@ -451,3 +451,132 @@ export type GlobalPromptMutationEnvelope = BookPromptMutationEnvelope
  */
 export const GlobalPromptOutcomeUnknownCode = z.literal("GLOBAL_PROMPT_OUTCOME_UNKNOWN")
 export type GlobalPromptOutcomeUnknownCode = z.infer<typeof GlobalPromptOutcomeUnknownCode>
+
+/**
+ * SPEC-0011 slice C (#1367): the pure legacy book-family selection projection. Inactive.
+ *
+ * Input is what an adapter observed, frozen, for one book family that has no
+ * committed namespace: the effective model of every consuming task (resolved
+ * upstream from `STEP_TASK_MODEL_TARGETS` and the operation's config snapshot),
+ * and the supported legacy reader's result over the book root alone for each
+ * of those models and for the base family. A source id is the identity of the
+ * file the reader selected (for example the capture's logical name); two
+ * sources with equal bytes are still two sources.
+ */
+export const PromptLegacySourceId = z.string().min(1).max(1024)
+export type PromptLegacySourceId = z.infer<typeof PromptLegacySourceId>
+
+/** `unavailable`: the reader could not decide. It is never treated as absence. */
+export const PromptLegacyObservation = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("present"), sourceId: PromptLegacySourceId, contentSha256: PromptSha256 }).strict(),
+  z.object({ status: z.literal("absent") }).strict(),
+  z.object({ status: z.literal("unavailable") }).strict(),
+])
+export type PromptLegacyObservation = z.infer<typeof PromptLegacyObservation>
+
+/** A task (its `configKey`) that renders the family, with its frozen effective model. */
+export const PromptLegacyConsumer = z.object({ task: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), modelId: PromptModelId }).strict()
+export type PromptLegacyConsumer = z.infer<typeof PromptLegacyConsumer>
+
+/** What `readPromptNamespace` returned for the family, or the store error code it threw. */
+export const PromptLegacyNamespaceObservation = z.union([
+  PromptNamespaceState,
+  z.object({ state: z.literal("unreadable"), code: PromptStoreErrorCode }).strict(),
+])
+export type PromptLegacyNamespaceObservation = z.infer<typeof PromptLegacyNamespaceObservation>
+
+export const LegacyFamilyProjectionInput = z
+  .object({
+    family: PromptFamilyName,
+    namespace: PromptLegacyNamespaceObservation,
+    consumers: z.array(PromptLegacyConsumer).min(1).max(PROMPT_SNAPSHOT_MAX_ENTRIES),
+    /** Exactly one per distinct consumer model, none for a model no consumer uses. */
+    modelEdits: z
+      .array(z.object({ modelId: PromptModelId, observation: PromptLegacyObservation }).strict())
+      .max(PROMPT_SNAPSHOT_MAX_ENTRIES),
+    baseEdit: PromptLegacyObservation,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const issue = (message: string, key: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [key] })
+    if (new Set(value.consumers.map((c) => c.task)).size !== value.consumers.length) issue("consumer tasks must be distinct", "consumers")
+    const observed = new Set(value.modelEdits.map((m) => m.modelId))
+    if (observed.size !== value.modelEdits.length) issue("model observations must be distinct", "modelEdits")
+    const used = new Set(value.consumers.map((c) => c.modelId))
+    if (used.size !== observed.size || [...used].some((model) => !observed.has(model))) {
+      issue("every consumer model needs exactly one observation, and only those", "modelEdits")
+    }
+    const sources = new Map<string, { sha: string; base: boolean }>()
+    const present = [
+      ...value.modelEdits.map((m) => ({ observation: m.observation, base: false })),
+      { observation: value.baseEdit, base: true },
+    ]
+    for (const { observation, base } of present) {
+      if (observation.status !== "present") continue
+      const seen = sources.get(observation.sourceId)
+      if (seen && (seen.sha !== observation.contentSha256 || seen.base !== base)) {
+        issue("one source cannot have two contents or be both a base and a model edit", "modelEdits")
+      }
+      sources.set(observation.sourceId, { sha: observation.contentSha256, base })
+    }
+  })
+export type LegacyFamilyProjectionInput = z.infer<typeof LegacyFamilyProjectionInput>
+
+export const PromptLegacyEditSelection = z
+  .object({ kind: z.literal("edit"), candidate: PromptCandidate, sourceId: PromptLegacySourceId, contentSha256: PromptSha256 })
+  .strict()
+export const PromptLegacyConsumerSelection = z
+  .object({
+    task: PromptLegacyConsumer.shape.task,
+    modelId: PromptModelId,
+    selected: z.discriminatedUnion("kind", [PromptLegacyEditSelection, z.object({ kind: z.literal("inherit") }).strict()]),
+  })
+  .strict()
+export type PromptLegacyConsumerSelection = z.infer<typeof PromptLegacyConsumerSelection>
+
+/**
+ * `initialized`: a committed namespace exists, so it, not this projection, is
+ * authoritative. `unavailable`: a consulted observation could not be decided.
+ * `selected`: the family selection D would materialize; for an edit chosen as a
+ * common winner, `candidates` lists every candidate through which the reader
+ * reached that one source. `unresolved`: the per-model edits D would retain as
+ * a compatibility snapshot; inheriting consumers have no entry. `perConsumer`
+ * covers exactly the supplied consumers and nothing else: it is evidence for a
+ * later consent comparison, not a claim of consent equivalence.
+ */
+export const LegacyFamilyProjection = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("initialized"), state: z.enum(["materialized", "unresolved"]) }).strict(),
+  z
+    .object({
+      outcome: z.literal("unavailable"),
+      cause: z.enum(["namespace-unreadable", "model-edit-unavailable", "base-edit-unavailable"]),
+      code: PromptStoreErrorCode.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      outcome: z.literal("selected"),
+      rule: z.enum(["common", "base-edit"]),
+      selection: z.discriminatedUnion("kind", [
+        z
+          .object({
+            kind: z.literal("edit"),
+            sourceId: PromptLegacySourceId,
+            contentSha256: PromptSha256,
+            candidates: z.array(PromptCandidate).min(1),
+          })
+          .strict(),
+        z.object({ kind: z.literal("inherit") }).strict(),
+      ]),
+      perConsumer: z.array(PromptLegacyConsumerSelection).min(1),
+    })
+    .strict(),
+  z
+    .object({
+      outcome: z.literal("unresolved"),
+      snapshot: z.array(PromptLegacyEditSelection).min(1).max(PROMPT_SNAPSHOT_MAX_ENTRIES),
+      perConsumer: z.array(PromptLegacyConsumerSelection).min(2),
+    })
+    .strict(),
+])
+export type LegacyFamilyProjection = z.infer<typeof LegacyFamilyProjection>
