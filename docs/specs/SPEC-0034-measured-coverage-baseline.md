@@ -1,9 +1,9 @@
 ---
 id: SPEC-0034
 title: Measured deliverable 9.3 coverage baseline
-status: in-review
+status: approved
 owner: "@ksokolovic"
-approvers: []
+approvers: ["@rechkunov"] # https://github.com/unicef/adt-studio/pull/1497#pullrequestreview-6533745061
 issues: ["#1496"]
 prs: []
 adr: ""
