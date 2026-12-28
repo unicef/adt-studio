@@ -1,11 +1,11 @@
 import { withPromptMutationWriters } from "../utils/prompt-mutation-writer.js"
 import path from "node:path"
 import fs from "node:fs"
-import { Hono } from "hono"
+import { Hono, type Context } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { loadConfig } from "@adt/pipeline"
+import { captureEasyReadPromptInput, loadBookConfig, loadConfig } from "@adt/pipeline"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, parseBookLabel, safeParseModelId } from "@adt/types"
-import { resolvePromptModelId } from "@adt/llm"
+import { PromptInputUnavailableError, resolvePromptModelId } from "@adt/llm"
 
 const VALID_NAME = /^[a-zA-Z0-9_]+$/
 const PROMPT_VERSIONS_DIR = ".versions"
@@ -314,6 +314,11 @@ export function createPromptRoutes(
     if (!VALID_NAME.test(name)) {
       return c.json({ error: "Invalid prompt name" }, 400)
     }
+    const task = c.req.query("task")
+    if (task !== undefined) {
+      if (c.req.query("model") !== undefined) return c.json({ error: "Use either task or model, not both" }, 400)
+      return readTaskPrompt(c, label, name, task)
+    }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
     if (!isValidPromptModelId(promptsDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
@@ -326,6 +331,39 @@ export function createPromptRoutes(
 
     return c.json(prompt)
   })
+
+  /**
+   * SPEC-0011 C (#1367): `?task=` reads the prompt the task executes, through
+   * the same producer, book config and model inheritance as the task's runs.
+   * Opt-in and additive: the historical `?model=` read above is unchanged, and
+   * only a task whose runs use that producer is accepted (Easy Read today).
+   */
+  function readTaskPrompt(c: Context, label: string, name: string, task: string) {
+    if (task !== "easy_read") return c.json({ error: "Task prompt reads support only easy_read" }, 400)
+    const bookDir = path.join(path.resolve(booksDir), label)
+    if (!fs.existsSync(path.join(bookDir, `${label}.db`))) return c.json({ error: "Book not found" }, 404)
+    const config = loadBookConfig(label, booksDir, configPath)
+    const promptName = config.easy_read?.prompt ?? "easy_read"
+    if (name !== promptName) return c.json({ error: `Task ${task} renders ${promptName}` }, 400)
+    let frozen: ReturnType<typeof captureEasyReadPromptInput>
+    try {
+      frozen = captureEasyReadPromptInput(config, { book: path.join(bookDir, "prompts"), prompts: promptsDir })
+    } catch (error) {
+      if (error instanceof PromptInputUnavailableError && error.reason === "missing") return c.json({ error: "Prompt not found" }, 404)
+      throw error
+    }
+    const { input } = frozen
+    const resolvedName = input.selection.resolvedName
+    return c.json({
+      name,
+      resolvedName,
+      content: frozen.content,
+      source: input.selection.tier === "book" ? "book" : "global",
+      modelId: resolvedName === name ? null : input.model.promptModelId,
+      ...(input.selection.kind === "legacy-file" && input.selection.version ? { version: input.selection.version } : {}),
+      input,
+    })
+  }
 
   // DELETE /books/:label/prompts/:name - reset book prompt override to global fallback
   app.delete("/books/:label/prompts/:name", (c) => {

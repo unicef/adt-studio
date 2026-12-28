@@ -82,6 +82,15 @@ export {
 } from "./prompt.js"
 
 export {
+  captureTaskPromptInput,
+  PromptInputRequestError,
+  PromptInputUnavailableError,
+  type CaptureTaskPromptInputOptions,
+  type FrozenPromptInput,
+  type PromptInputUnavailableReason,
+} from "./prompt-inputs.js"
+
+export {
   createRateLimiter,
   createAdaptiveRateLimiter,
   type RateLimiter,

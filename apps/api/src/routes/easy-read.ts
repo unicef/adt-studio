@@ -10,6 +10,7 @@ import type { BookMetadata, EasyReadOutput as EasyReadOutputType } from "@adt/ty
 import { createBookStorage } from "@adt/storage"
 import {
   buildEasyReadConfig,
+  captureEasyReadPromptInput,
   buildEasyReadSourceBlocks,
   flattenEasyReadEntries,
   generateEasyRead,
@@ -20,7 +21,7 @@ import {
   retainedEasyRead,
   activeEasyRead,
 } from "@adt/pipeline"
-import { createLLMModel, createPromptEngine, createRateLimiter } from "@adt/llm"
+import { createLLMModel, createRateLimiter } from "@adt/llm"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 
 function getDbPath(label: string, booksDir: string): string {
@@ -178,7 +179,9 @@ export function createEasyReadRoutes(
       const blocks = buildEasyReadSourceBlocks(storage, pages)
       const cacheDir = path.join(path.resolve(booksDir), safeLabel, ".cache")
       const bookPromptsDir = path.join(path.resolve(booksDir), safeLabel, "prompts")
-      const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
+      // SPEC-0011 C: one capture feeds every call of this request and its signature.
+      const promptRoots = { book: bookPromptsDir, prompts: promptsDir }
+      const promptEngine = captureEasyReadPromptInput(config, promptRoots).engine
       const rateLimiter = config.rate_limit
         ? createRateLimiter(config.rate_limit.requests_per_minute)
         : undefined
@@ -208,7 +211,7 @@ export function createEasyReadRoutes(
       // the public projection intentionally contains no applicable outputs.
       const latestConfig = loadBookConfig(safeLabel, booksDir, configPath)
       const latestEasy = buildEasyReadConfig(latestConfig, readLanguage(metadata, latestConfig))
-      const latestEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: latestConfig.base_prompt_model })
+      const latestEngine = captureEasyReadPromptInput(latestConfig, promptRoots).engine
       assertEditSource(inputSignature({ ...latestEasy, enabled: true, promptSignature: latestEngine.fingerprint(latestEasy.promptName, { modelId: latestEasy.modelId }) }), inputSignature(easyReadConfig))
       assertEditVersion(storage.getLatestNodeData("easy-read", "book")?.version, previousRow?.version ?? 0)
       assertEditSource(inputSignature(buildEasyReadSourceBlocks(storage, storage.getPages())), sourceBefore)

@@ -151,6 +151,7 @@ export {
 } from "./project-identity.js"
 
 export * from "./prompt-storage.js"
+export * from "./prompt-inputs.js"
 
 export { ProgressEvent } from "./progress.js"
 
@@ -854,6 +855,8 @@ export {
   UpdateTaskModelRequest,
   UpdateDefaultReasoningEffortRequest,
   resolveInheritedTaskModel,
+  resolveTaskModel,
+  TaskModelSource,
   taskConfigPath,
   taskModelApplies,
   withApplicableTaskModels,

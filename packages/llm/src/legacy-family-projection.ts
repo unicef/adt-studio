@@ -1,8 +1,10 @@
 /**
  * SPEC-0011 slice C (#1367): pure legacy book-family selection projection.
  *
- * INACTIVE. Nothing in production imports this module and it is exported from
- * neither the package index nor an internal entry point. It predicts the family
+ * Not exported from the package index or an internal entry point. Its only
+ * importer is `prompt-inputs.ts`, which evaluates it as recorded evidence and
+ * only under the explicit `namespace` precedence; production passes `legacy`,
+ * so it never runs there and never chooses bytes. It predicts the family
  * selection D (#1368) would materialize for a legacy book family, following the
  * transition contract's D rule; production keeps the historical model-first
  * resolution until D activates the new precedence.

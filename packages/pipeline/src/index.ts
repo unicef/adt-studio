@@ -272,6 +272,9 @@ export {
 } from "./core-tts.js"
 export {
   buildEasyReadConfig,
+  captureEasyReadPromptInput,
+  easyReadTaskModel,
+  LEGACY_PROMPT_PRECEDENCE,
   buildEasyReadSourceBlocks,
   buildPageEasyReadBlocks,
   createEmptyEasyReadOutput,

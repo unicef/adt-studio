@@ -72,3 +72,5 @@ browser or provider check. No real book was used.
 - Pointer-less legacy listings remain `unavailable` through the scoped reader until its separate
   listing decision; the projection does not convert them.
 - No AC is closed. Tests are tagged as AC-3/AC-12/AC-14 preparation.
+
+Later (2026-12-28): the Easy Read prompt-input slice imports this module from `prompt-inputs.ts`, only under explicit `namespace` precedence; production still never calls it. See [its evidence](spec-0011-c-easy-read-prompt-inputs-2026-12-28.md).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { taskModelApplies, withApplicableTaskModels, type AppConfig } from "../index.js"
+import { resolveTaskModel, taskModelApplies, withApplicableTaskModels, type AppConfig } from "../index.js"
 
 const base = {
   structure_types: {},
@@ -45,5 +45,15 @@ describe("Shipped Sol task pins under another provider's default (#964 review)",
     expect(config.render_strategies?.llm).toBe(base.render_strategies?.llm)
     // The input is not mutated.
     expect(base.page_sectioning?.model).toBe("openai:gpt-6.1-sol")
+  })
+})
+
+describe("resolveTaskModel", () => {
+  it("uses the task's own model, else STEP_TASK_MODEL_TARGETS inheritance, else the default", () => {
+    const config = { ...base, easy_read: { model: "ollama:task" } } as unknown as AppConfig
+    expect(resolveTaskModel(config, "easy_read", "d")).toEqual({ model: "ollama:task", source: { kind: "own" } })
+    expect(resolveTaskModel(base, "easy_read", "d")).toEqual({ model: "openai:gpt-4o", source: { kind: "task", taskId: "translation" } })
+    expect(resolveTaskModel({ ...base, translation: {} } as AppConfig, "easy_read", "d")).toEqual({ model: "d", source: { kind: "default" } })
+    expect(() => resolveTaskModel(base, "not_a_task", "d")).toThrow("Unknown step task")
   })
 })
