@@ -2,7 +2,7 @@ import { storyboardWorkProjector } from "../services/storyboard-review.js"
 import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import type { ReviewApplicationContext } from "@adt/pipeline"
 import { requireExistingBook } from "../utils/book-exists.js"
-import { storyboardPackageComplete, currentStoryboardCoverage, currentStoryboardSourceWarnings } from "../services/storyboard-package-coverage.js"
+import { storyboardPackageComplete, currentStoryboardCoverage, currentStoryboardSourceDifferences } from "../services/storyboard-package-coverage.js"
 import fs from "node:fs"
 import path from "node:path"
 import { Hono } from "hono"
@@ -11,7 +11,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { createBookStorage, openBookDb, withBookWriter, ExtractionAdmissionError } from "@adt/storage"
 import type { Storage, StepRunRow } from "@adt/storage"
-import type { ExtractRerunDiscards, ExtractRerunStatus, StepWarningSource, StepWarningView } from "@adt/types"
+import type { ExtractRerunDiscards, ExtractRerunStatus, StepWarningSource, StepWarningView, StoryboardSourceDifference } from "@adt/types"
 import { StoryboardConsent, ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, SkipPagesBody, ResumePagesBody, ResumePagesActiveResponse, ResumePagesIdleResponse, ResumePagesStoryboardProtection, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
@@ -640,11 +640,14 @@ export function createStageRoutes(
       const skippedPages = allSkippedPages.filter((pageId) => !retrying.has(pageId) || decisions.isPageSkipped(label, pageId))
       let coverage: ReturnType<typeof storyboardCoverage> | undefined
       let packagedComplete = false
+      let storyboardSourceDifferences: StoryboardSourceDifference[] = []
       if (storage) {
         const config = loadBookConfig(safeLabel, booksDir, configPath)
         const pageIds = activeSectioningPages(storage, config, path.dirname(dbPath)).map(page => page.pageId)
         coverage = currentStoryboardCoverage(storage, path.dirname(dbPath), pageIds)
-        if (currentStoryboardSourceWarnings(storage, path.dirname(dbPath), pageIds).length) sourceUpdateStages.push("storyboard")
+        // Exact owners and the stage flag come from one cached projection.
+        storyboardSourceDifferences = currentStoryboardSourceDifferences(storage, path.dirname(dbPath), pageIds)
+        if (storyboardSourceDifferences.length) sourceUpdateStages.push("storyboard")
         packagedComplete = storyboardPackageComplete(storage, path.dirname(dbPath), pageIds, config)
         if (!onlySkippedPagesMissing(coverage, allSkippedPages) && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
       }
@@ -740,6 +743,7 @@ export function createStageRoutes(
         extractRerun,
         extractRerunDiscards,
         sourceUpdateStages,
+        storyboardSourceDifferences,
         error,
         stepErrors: hasStepErrors ? stepErrors : null,
         stepMessages: hasStepMessages ? stepMessages : null,

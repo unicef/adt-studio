@@ -111,10 +111,12 @@ async function ok<T = Record<string, unknown>>(method: string, url: string, body
 /** Only the response fields these assertions read. */
 type RenderedSection = { sectionId: string; html: string } & Record<string, unknown>
 type PageResponse = { sectioningTree: Tree; versions: { sectioning: number; rendering: number }; rendering: { sections: RenderedSection[] } & Record<string, unknown> }
-type StatusResponse = { sourceUpdateStages: string[]; coverage: { complete: boolean; missingSections: unknown[] }; storyboardProtection?: unknown }
+type StatusResponse = { sourceUpdateStages: string[]; storyboardSourceDifferences: Array<{ pageId: string; sectionId: string; layout: string }>; coverage: { complete: boolean; missingSections: unknown[] }; storyboardProtection?: unknown }
 const page = (pageId: string) => ok<PageResponse>("GET", `/books/${label}/pages/${pageId}`)
 const status = () => ok<StatusResponse>("GET", `/books/${label}/step-status`)
 const stageFlagged = async () => (await status()).sourceUpdateStages.includes("storyboard")
+/** #1206: the exact stable owners step-status names, in page and rendering order. */
+const owners = async () => (await status()).storyboardSourceDifferences.map(owner => `${owner.pageId}:${owner.sectionId}:${owner.layout}`)
 /** Exact page identities from the live warning list (the package route reads it even on a cache hit). */
 async function flaggedPages() {
   const packaged = await ok<{ warnings: Array<{ kind: string; pageId: string }> }>("POST", `/books/${label}/package-adt`)
@@ -123,6 +125,8 @@ async function flaggedPages() {
 async function expectFlagged(pages: string[]) {
   expect(await flaggedPages()).toEqual(pages)
   expect(await stageFlagged()).toBe(pages.length > 0)
+  // The owner projection and the page warning come from the same facts.
+  expect([...new Set((await owners()).map(owner => owner.split(":")[0]))].sort()).toEqual(pages)
 }
 
 const versions = (pageId: string) => read(storage => ({
@@ -178,12 +182,16 @@ async function editBothPages() {
 }
 /** Attempt records neither create nor clear the source difference. */
 async function expectAttemptIndependence(expected: boolean) {
+  const named = await owners()
   read(storage => storage.recordStepError("web-rendering", "fixture failure"))
   expect(await stageFlagged()).toBe(expected)
+  expect(await owners()).toEqual(named)
   read(storage => storage.clearStepRuns(["web-rendering"]))
   expect(await stageFlagged()).toBe(expected)
+  expect(await owners()).toEqual(named)
   read(storage => storage.markStepCompleted("web-rendering"))
   expect(await stageFlagged()).toBe(expected)
+  expect(await owners()).toEqual(named)
 }
 
 it("legacy output is observed before a source edit, and attempt records neither create nor clear the difference", async () => {
@@ -192,6 +200,7 @@ it("legacy output is observed before a source edit, and attempt records neither 
   // An older book with no recorded source evidence is not reported as changed.
   expect(evidenceKeys("p1")).toEqual([])
   expect(await stageFlagged()).toBe(false)
+  expect(await owners()).toEqual([])
   await expectAttemptIndependence(false)
   const legacyRendering = versions("p1")
 
@@ -200,6 +209,7 @@ it("legacy output is observed before a source edit, and attempt records neither 
   expect(evidenceKeys("p1")).toEqual([JSON.stringify(["web-rendering", "p1", legacyRendering.selectedRendering])])
   expectVersionDelta(legacyRendering, versions("p1"), 1, 0)
   await expectFlagged(["p1", "p2"])
+  expect(await owners()).toEqual(["p1:p1_sec001:reflowable", "p1:p1_sec002:reflowable", "p2:p2_sec002:reflowable"])
   expect((await status()).coverage.complete).toBe(true)
   await expectAttemptIndependence(true)
   expect(provider.calls).toEqual([])
@@ -209,6 +219,7 @@ it("updating stable owners clears only their own difference, and the last one cl
   app = await createApp()
   seed()
   await editBothPages()
+  expect(await owners()).toEqual(["p1:p1_sec001:reflowable", "p1:p1_sec002:reflowable", "p2:p2_sec002:reflowable"])
 
   // Updating p2's changed owner clears only p2; p1 and its evidence are untouched.
   const p1 = untouched("p1")
@@ -216,19 +227,21 @@ it("updating stable owners clears only their own difference, and the last one cl
   expect(provider.calls).toHaveLength(1)
   expect(provider.calls[0]).toContain("p2_text2~heading~Words 2.2")
   await expectFlagged(["p1"])
+  expect(await owners()).toEqual(["p1:p1_sec001:reflowable", "p1:p1_sec002:reflowable"])
   expect(untouched("p1")).toEqual(p1)
 
-  // Updating one of p1's two changed owners keeps the page reported. No route
-  // exposes section identities, so this is inferred from the stage flag: p2 is
-  // proven clear and unchanged, so the flag can only come from p1.
+  // Updating one of p1's two changed owners keeps the page reported and names
+  // exactly the remaining owner.
   const p2 = untouched("p2")
   expect((await rerenderSection("p1", 0)).status).toBe(200)
   expect(provider.calls[1]).toContain("p1_text1~text~Edited 1.1")
   expect(await stageFlagged()).toBe(true)
+  expect(await owners()).toEqual(["p1:p1_sec002:reflowable"])
   expect(untouched("p2")).toEqual(p2)
   // Updating the last changed owner clears the notice for the whole book.
   expect((await rerenderSection("p1", 1)).status).toBe(200)
   expect(await stageFlagged()).toBe(false)
+  expect(await owners()).toEqual([])
   expect(untouched("p2")).toEqual(p2)
   expect(provider.calls).toHaveLength(3)
 })
@@ -254,6 +267,7 @@ it("selecting the old rendering reintroduces the difference, and a reopened book
   expect(restored.evidence).toEqual(beforeRestore.evidence)
   expect(restored.media).toEqual(beforeRestore.media)
   await expectFlagged(["p1"])
+  expect(await owners()).toEqual(["p1:p1_sec001:reflowable"])
   expect(untouched("p2")).toEqual(p2Current)
 
   // Reopen the persisted book directory (writer lock artifacts excluded) under
@@ -273,6 +287,7 @@ it("selecting the old rendering reintroduces the difference, and a reopened book
   expect(await ok("GET", `/books/${label}`)).toMatchObject({ storyboardNeedsReview: true })
   expect(await card()).toMatchObject({ storyboardNeedsReview: true })
   await expectFlagged(["p1"])
+  expect(await owners()).toEqual(["p1:p1_sec001:reflowable"])
   expect(untouched("p1")).toEqual(restored)
   expect(provider.calls).toHaveLength(1)
 })
@@ -381,4 +396,19 @@ it("unpruning a section without HTML: a failed render and its fallback save add 
   expect((await missing()).complete).toBe(true)
   expect(await stageFlagged()).toBe(false)
   expect(untouched("p2")).toEqual(p2)
+})
+
+it("#1206: step-status names only owners in the active part window, and reading them writes nothing", async () => {
+  app = await createApp()
+  seed()
+  await editBothPages()
+  const before = { p1: untouched("p1"), p2: untouched("p2") }
+  fs.writeFileSync(path.join(root, label, "part.json"), JSON.stringify({ adtPart: 1, sourceLabel: label, title: null, range: { startPage: 2, endPage: 2 }, pageCount: 2,
+    fingerprint: {}, identityHash: "id", semanticsHash: "sem", createdAt: "test", partLabelSuggestion: "part" }))
+  expect(await owners()).toEqual(["p2:p2_sec002:reflowable"])
+  expect(await stageFlagged()).toBe(true)
+  fs.rmSync(path.join(root, label, "part.json"))
+  expect(await owners()).toEqual(["p1:p1_sec001:reflowable", "p1:p1_sec002:reflowable", "p2:p2_sec002:reflowable"])
+  expect({ p1: untouched("p1"), p2: untouched("p2") }).toEqual(before)
+  expect(provider.calls).toEqual([])
 })

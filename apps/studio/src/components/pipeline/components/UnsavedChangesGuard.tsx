@@ -38,7 +38,7 @@ export function UnsavedChangesGuard() {
   const dirtyEntries = useDirtyTabEntries()
   const floatingDirtyEntries = useFloatingSaveDirtyEntries()
   const ephemeralDirtyTabs = useEphemeralDirtyTabs()
-  const { canSave, willRerun, rerunLabel, resetStages, saveAndStay, actionKey, disabledReason } = useFloatingSaveLeaveAction()
+  const { canSave, willRerun, rerunLabel, resetStages, saveAndStay, actionKey, disabledReason, canDiscard, discardAll } = useFloatingSaveLeaveAction()
   const [saving, setSaving] = useState(false)
 
   const hasUnsavedRef = useRef(hasUnsaved)
@@ -46,9 +46,18 @@ export function UnsavedChangesGuard() {
   const ephemeralDirtyRef = useRef(ephemeralDirtyTabs)
   ephemeralDirtyRef.current = ephemeralDirtyTabs
 
+  // #1206: a Storyboard owner link on the same page changes only its stable
+  // sectionId; the editor stays mounted, so Discard must clear it in place.
+  const ownerChangeRef = useRef(false)
   const shouldBlockFn = useCallback<ShouldBlockFn>(({ current, next }) => {
     if (!hasUnsavedRef.current) return false
+    ownerChangeRef.current = false
     if (current.pathname !== next.pathname) return true
+    const link = (search: unknown) => { const s = search as { sectionId?: string; comment?: string; section?: number } | undefined; return JSON.stringify([s?.sectionId, s?.comment, s?.section]) }
+    if ((next.params as { step?: string }).step === "storyboard" && (next.search as { sectionId?: string } | undefined)?.sectionId && link(next.search) !== link(current.search)) {
+      ownerChangeRef.current = true
+      return true
+    }
     const nextTab = (next.search as { tab?: string } | undefined)?.tab
     const currentTab = (current.search as { tab?: string } | undefined)?.tab
     if (nextTab === "overview" && currentTab !== "overview") return true
@@ -233,14 +242,18 @@ export function UnsavedChangesGuard() {
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t bg-muted/20 px-6 py-4">
-          <Button
+          {(!ownerChangeRef.current || (canDiscard && !hasDirtyTab)) ? <Button
             variant="ghost"
             disabled={saving}
-            onClick={() => proceed?.()}
+            onClick={() => {
+              // A refused in-place discard keeps the draft: stay, never switch owner later.
+              if (ownerChangeRef.current && !discardAll()) { reset?.(); return }
+              proceed?.()
+            }}
             className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
             <Trans>Discard &amp; leave</Trans>
-          </Button>
+          </Button> : <span />}
           <div className="flex items-center gap-2">
             <AlertDialogCancel disabled={saving} className="mt-0">
               <Trans>Stay</Trans>

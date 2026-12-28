@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 const interpolate = (strings: TemplateStringsArray, ...values: unknown[]) => {
   let text = ""
@@ -21,8 +21,9 @@ vi.mock("@lingui/react/macro", () => ({
 // is not what these tests exercise.
 const proceed = vi.fn()
 const reset = vi.fn()
+const blocker = vi.hoisted(() => ({ shouldBlockFn: null as null | ((args: unknown) => boolean) }))
 vi.mock("@tanstack/react-router", () => ({
-  useBlocker: () => ({ status: "blocked", proceed, reset }),
+  useBlocker: (options: { shouldBlockFn: (args: unknown) => boolean }) => { blocker.shouldBlockFn = options.shouldBlockFn; return { status: "blocked", proceed, reset } },
 }))
 
 // The floating bar renders the same pending label and Save buttons as the
@@ -196,5 +197,43 @@ describe("UnsavedChangesGuard", () => {
     )
 
     expect(screen.getByRole("button", { name: /save & re-run/i })).toBeTruthy()
+  })
+
+  // #1206: same-page Storyboard owner links change only the stable sectionId.
+  it("blocks a dirty same-page Storyboard owner change, and Discard clears the editor in place", () => {
+    const discard = vi.fn()
+    function OwnerEditor({ onDiscard }: { onDiscard?: () => void | boolean }) {
+      useFloatingSave({ id: "storyboard", stage: "storyboard", dirty: true, saving: false, onSaveStay: async () => {}, onDiscard })
+      return null
+    }
+    const view = render(<FloatingSaveProvider><SettingsDirtyTabsProvider><OwnerEditor onDiscard={discard} /><UnsavedChangesGuard /></SettingsDirtyTabsProvider></FloatingSaveProvider>)
+    const at = (step: string, search: Record<string, unknown>) => ({ pathname: `/books/b/${step}/pg001`, params: { label: "b", step, pageId: "pg001" }, search })
+    const blocks = (from: Record<string, unknown>, to: Record<string, unknown>, step = "storyboard") => blocker.shouldBlockFn!({ current: at(step, from), next: at(step, to), action: "PUSH" })
+    expect(blocks({}, { sectionId: "pg001_sec002" }, "sectioning")).toBe(false)
+    expect(blocks({ sectionId: "pg001_sec002" }, { sectionId: "pg001_sec002" })).toBe(false)
+    expect(blocks({}, {})).toBe(false)
+    expect(blocks({ sectionId: "pg001_sec002", comment: "c1" }, { sectionId: "pg001_sec002" })).toBe(true)
+    expect(blocks({}, { sectionId: "pg001_sec002" })).toBe(true)
+    view.rerender(<FloatingSaveProvider><SettingsDirtyTabsProvider><OwnerEditor onDiscard={discard} /><UnsavedChangesGuard /></SettingsDirtyTabsProvider></FloatingSaveProvider>)
+    fireEvent.click(screen.getByRole("button", { name: /discard & leave/i }))
+    expect(discard).toHaveBeenCalledTimes(1)
+    expect(proceed).toHaveBeenCalledTimes(1)
+    cleanup(); proceed.mockClear(); reset.mockClear()
+    // A surface that refuses to discard now (a restore is running): stay, no proceed.
+    const refused = () => <FloatingSaveProvider><SettingsDirtyTabsProvider><OwnerEditor onDiscard={() => false} /><UnsavedChangesGuard /></SettingsDirtyTabsProvider></FloatingSaveProvider>
+    const refusedView = render(refused())
+    expect(blocks({}, { sectionId: "pg001_sec002" })).toBe(true)
+    refusedView.rerender(refused())
+    fireEvent.click(screen.getByRole("button", { name: /discard & leave/i }))
+    expect(proceed).not.toHaveBeenCalled()
+    expect(reset).toHaveBeenCalledTimes(1)
+    cleanup()
+    // A surface that cannot discard in place offers no Discard for an owner change.
+    const tree = () => <FloatingSaveProvider><SettingsDirtyTabsProvider><OwnerEditor /><UnsavedChangesGuard /></SettingsDirtyTabsProvider></FloatingSaveProvider>
+    const second = render(tree())
+    expect(blocks({}, { sectionId: "pg001_sec002" })).toBe(true)
+    second.rerender(tree()) // the router re-renders the guard once it blocks
+    expect(screen.queryByRole("button", { name: /discard & leave/i })).toBeNull()
+    expect(screen.getByRole("button", { name: /stay/i })).toBeTruthy()
   })
 })

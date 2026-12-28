@@ -234,6 +234,10 @@ msgstr "{0, plural, one {Review # comment} other {Review # comments}}"
 msgid "{0} — type country or Enter for base"
 msgstr "{0} — type country or Enter for base"
 
+#. placeholder {0}: entry.sectionId
+msgid "{0} (appears more than once, not linked)"
+msgstr "{0} (appears more than once, not linked)"
+
 #. placeholder {0}: String(defaultValue ?? min)
 msgid "{0} (default)"
 msgstr "{0} (default)"
@@ -242,6 +246,14 @@ msgstr "{0} (default)"
 msgctxt "book font"
 msgid "{0} (default)"
 msgstr "{0} (default)"
+
+#. placeholder {0}: entry.sectionId
+msgid "{0} (fixed layout, not linked)"
+msgstr "{0} (fixed layout, not linked)"
+
+#. placeholder {0}: entry.sectionId
+msgid "{0} (not available in the current pages)"
+msgstr "{0} (not available in the current pages)"
 
 #. placeholder {0}: tab.label
 msgid "{0} (unsaved changes)"
@@ -951,6 +963,9 @@ msgstr "{target} has been downloaded."
 
 msgid "{target} is ready to download."
 msgstr "{target} is ready to download."
+
+msgid "{text} (open)"
+msgstr "{text} (open)"
 
 msgid "{textCount} text leaves"
 msgstr "{textCount} text leaves"
@@ -2053,6 +2068,10 @@ msgstr "Adventure Tales - Vol. 1"
 
 msgid "Affected pages"
 msgstr "Affected pages"
+
+#. placeholder {0}: String(count)
+msgid "Affected sections: {0}"
+msgstr "Affected sections: {0}"
 
 msgid "After"
 msgstr "After"
@@ -9972,6 +9991,10 @@ msgstr "Page {0} captions"
 msgid "Page {0} of {1}"
 msgstr "Page {0} of {1}"
 
+#. placeholder {0}: String(location.pageNumber)
+msgid "Page {0}, section {ordinal}"
+msgstr "Page {0}, section {ordinal}"
+
 msgid "Page {a}"
 msgstr "Page {a}"
 
@@ -12418,6 +12441,9 @@ msgstr "Section {0} (pruned)"
 msgid "Section {number} · {count} waiting"
 msgstr "Section {number} · {count} waiting"
 
+msgid "Section {ordinal}"
+msgstr "Section {ordinal}"
+
 msgid "Section 3 · Overview"
 msgstr "Section 3 · Overview"
 
@@ -12489,6 +12515,9 @@ msgstr "Sections"
 
 msgid "Sections of one page are split apart in the reading order."
 msgstr "Sections of one page are split apart in the reading order."
+
+msgid "Sections with changed source"
+msgstr "Sections with changed source"
 
 msgid "Securing the service"
 msgstr "Securing the service"
@@ -12914,6 +12943,10 @@ msgstr "Short answer"
 
 msgid "Short, simple sentences for kindergarten through 5th grade."
 msgstr "Short, simple sentences for kindergarten through 5th grade."
+
+#. placeholder {0}: String(count)
+msgid "Show {0} affected sections"
+msgstr "Show {0} affected sections"
 
 msgid "Show accessibility summary"
 msgstr "Show accessibility summary"
@@ -15184,6 +15217,9 @@ msgstr "This section has no storyboard rendering yet"
 
 msgid "This section is pruned and isn't rendered."
 msgstr "This section is pruned and isn't rendered."
+
+msgid "This section is unavailable in the current book."
+msgstr "This section is unavailable in the current book."
 
 msgid "This session is using an older reviewer checklist snapshot. Newer checklist settings will apply only to newly created reviewer sessions."
 msgstr "This session is using an older reviewer checklist snapshot. Newer checklist settings will apply only to newly created reviewer sessions."

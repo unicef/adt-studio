@@ -1,12 +1,15 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterEach, beforeEach, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { createBookStorage, openBookDb } from "@adt/storage"
 import { PageSectioningOutput, type WebRenderingOutput } from "@adt/types"
 import { putSourceNodeData, withSourceGenerationTracking } from "../source-generation-state.js"
 import { JSDOM } from "jsdom"
-import { captureStoryboardSource, inheritStoryboardSource, publishStoryboardSource, storyboardSourceWarnings, constructStoryboardSourceTextMirror } from "../storyboard-source-state.js"
+import { captureStoryboardSource, inheritStoryboardSource, publishStoryboardSource, storyboardSourceDifferences, storyboardSourceWarnings, constructStoryboardSourceTextMirror } from "../storyboard-source-state.js"
+import { inputSignature } from "../output-freshness.js"
+import { getRenderSectioning } from "../render-sectioning.js"
+import { SOURCE_GENERATION_STATE_NODE, sourceGenerationBasis } from "../source-generation-state.js"
 import { storyboardCoverage } from "../storyboard-coverage.js"
 
 let root: string, storage: ReturnType<typeof createBookStorage>
@@ -15,7 +18,7 @@ const html = () => ({ sections: [1, 2].map((n, sectionIndex) => ({ sectionId: `p
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "storyboard-source-"))
   storage = createBookStorage("book", root)
-  storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text: "Original", pageImage: { imageId: "p1_page", buffer: Buffer.from("retained image"), hash: "image", width: 100, height: 100, format: "png" }, images: [] })
+  storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text: "Original", positionedText: { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 }, pageImage: { pageId: "p1", imageId: "p1_page", buffer: Buffer.from("retained image"), hash: "image", width: 100, height: 100, format: "png" }, images: [] })
   storage.putNodeData("page-sectioning", "p1", tree())
   storage.putNodeData("web-rendering", "p1", html())
 })
@@ -239,4 +242,71 @@ it("R2: an operational error reading the existing receipt propagates without wri
   const fingerprint = storage.getNodeVersionFingerprint()
   expect(() => inheritStoryboardSource(failing, "p1", 1, 2)).toThrow(failure)
   expect(storage.getNodeVersionFingerprint()).toEqual(fingerprint)
+})
+
+// #1206: the exact stable owners behind each page warning.
+describe("storyboardSourceDifferences", () => {
+  const owners = () => storyboardSourceDifferences(storage).map(({ pageId, sectionId, layout }) => `${pageId}:${sectionId}:${layout}`)
+  const addPage2 = () => {
+    storage.putExtractedPage({ pageId: "p2", pageNumber: 2, text: "Two", positionedText: { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 }, pageImage: { pageId: "p2", imageId: "p2_page", buffer: Buffer.from("two"), hash: "two", width: 100, height: 100, format: "png" }, images: [] })
+    const two = tree(); for (const section of two.sections) { section.sectionId = section.sectionId.replace("p1", "p2"); section.nodes[0].nodeId = section.nodes[0].nodeId.replace("p1", "p2") }
+    const out = html(); for (const entry of out.sections) { entry.sectionId = entry.sectionId!.replace("p1", "p2"); entry.html = entry.html.replaceAll("p1_", "p2_") }
+    storage.putNodeData("page-sectioning", "p2", two); storage.putNodeData("web-rendering", "p2", out)
+    return two
+  }
+
+  it("names each changed owner once per page, clears them individually and reintroduces them on restore", () => {
+    const two = addPage2()
+    expect(owners()).toEqual([]) // legacy: no recorded baseline is unknown, never changed
+    const changed = tree("Changed")
+    putSourceNodeData(storage, "page-sectioning", "p1", changed)
+    two.sections[1].nodes[0].role = "heading"
+    putSourceNodeData(storage, "page-sectioning", "p2", two)
+    expect(owners()).toEqual(["p1:p1_sec001:reflowable", "p1:p1_sec002:reflowable", "p2:p2_sec002:reflowable"])
+    // The compatible page warning is derived: one entry per page, page order.
+    expect(storyboardSourceWarnings(storage)).toEqual([{ kind: "storyboard-source-changed", pageId: "p1" }, { kind: "storyboard-source-changed", pageId: "p2" }])
+    expect(storyboardSourceDifferences(storage, ["p2"])).toEqual([{ pageId: "p2", sectionId: "p2_sec002", layout: "reflowable" }])
+    // Partial: a targeted publication clears only its own owner.
+    storage.transaction(() => {
+      const prior = captureStoryboardSource(storage, "p1")
+      storage.putNodeData("web-rendering", "p1", html())
+      publishStoryboardSource(storage, "p1", prior, ["p1_sec001"])
+    })
+    expect(owners()).toEqual(["p1:p1_sec002:reflowable", "p2:p2_sec002:reflowable"])
+    for (const pageId of ["p1", "p2"]) storage.transaction(() => {
+      const prior = captureStoryboardSource(storage, pageId)
+      storage.putNodeData("web-rendering", pageId, storage.getLatestNodeData("web-rendering", pageId)!.data)
+      publishStoryboardSource(storage, pageId, prior)
+    })
+    expect(owners()).toEqual([])
+    expect(storyboardSourceWarnings(storage)).toEqual([])
+    // Restoring the old p1 rendering restores its old baseline and both owners.
+    withSourceGenerationTracking(storage, () => storage.setCurrentNodeVersion("web-rendering", "p1", 1))
+    expect(owners()).toEqual(["p1:p1_sec001:reflowable", "p1:p1_sec002:reflowable"])
+  })
+
+  it("reports a recorded layout change even when the signature is equal, and never names pruned or unrendered owners", () => {
+    const observed = captureStoryboardSource(storage, "p1")!
+    const sections = [...observed.sections.values()].map(section => section.sectionId === "p1_sec002" ? { ...section, layout: "fixed" as const } : section)
+    storage.putNodeData(SOURCE_GENERATION_STATE_NODE, JSON.stringify(["web-rendering", "p1", observed.version]), { version: 1, sections })
+    expect(owners()).toEqual(["p1:p1_sec002:reflowable"])
+    const pruned = tree(); pruned.sections[1].isPruned = true
+    putSourceNodeData(storage, "page-sectioning", "p1", pruned)
+    expect(owners()).toEqual([])
+  })
+
+  it("keeps the legacy fixed-proof qualification: an old whole-inventory signature is not a difference until inputs change", () => {
+    const fixedTree = { reasoning: "fixed", sections: [{ ...tree().sections[0], sectionType: "fixed-layout-page", viewport: { width: 10, height: 20 }, placement: {} }] }
+    const version = storage.putNodeData("fixed-layout-sectioning", "p1", fixedTree)
+    storage.putNodeData("positioned-text", "p1", { drawItems: [], pageWidth: 10, pageHeight: 20, renderWidth: 10, renderHeight: 20 })
+    const rendered = storage.putNodeData("web-rendering", "p1", { renderTreeVersion: version, sections: [{ sectionId: "p1_sec001", sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "", html: "Retained fixed" }] })
+    const legacy = inputSignature({ tree: sourceGenerationBasis("fixed-layout-sectioning", getRenderSectioning(storage, "p1")), positioned: storage.getLatestNodeData("positioned-text", "p1")?.data,
+      filtering: storage.getLatestNodeData("image-filtering", "p1")?.data, images: storage.getPageImages("p1", true).map(({ storedAsset: _asset, ...image }) => image) })
+    storage.putNodeData(SOURCE_GENERATION_STATE_NODE, JSON.stringify(["web-rendering", "p1", rendered]), { version: 1, sections: [{ sectionId: "p1_sec001", layout: "fixed", signature: legacy }] })
+    expect(captureStoryboardSource(storage, "p1")!.sections.get("p1_sec001")?.layout).toBe("fixed")
+    expect(owners()).toEqual([])
+    storage.putNodeData("positioned-text", "p1", { drawItems: [], pageWidth: 11, pageHeight: 20, renderWidth: 11, renderHeight: 20 })
+    expect(owners()).toEqual(["p1:p1_sec001:fixed"])
+    expect(storyboardSourceWarnings(storage)).toEqual([{ kind: "storyboard-source-changed", pageId: "p1" }])
+  })
 })

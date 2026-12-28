@@ -1,6 +1,6 @@
 import { useStoryboardPreviewReady } from "../../components/storyboard-thumbnails"
 import { StoryboardSourceNotice } from "../../components/StoryboardSourceNotice"
-import { useEffect, useRef, useCallback, useState, useMemo, type ReactNode } from "react"
+import { useEffect, useRef, useCallback, useState, useMemo, type MouseEvent, type ReactNode } from "react"
 import { useSearch, useNavigate } from "@tanstack/react-router"
 import { ArrowLeft, ArrowRight, DownloadCloud, LayoutGrid, ListTree, RotateCcw, Table2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -28,6 +28,7 @@ import { parseQuizRouteId } from "@/lib/quiz-route"
 import { usePublicationComments } from "@/hooks/use-publication-feedback"
 import { useCommentsMode } from "./components/feedback/use-comments-mode"
 import { currentSectionLocations } from "./components/feedback/current-section-locations"
+import { sourceOwnerGroups, type SourceOwnerEntry } from "./components/source-owner-links"
 
 
 export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, onSelectPage }: { bookLabel: string; selectedPageId?: string; onSelectPage?: (pageId: string | null) => void }) {
@@ -38,7 +39,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   const [outlineMode, setOutlineMode] = useState(false)
   const hasUnsavedChanges = useHasUnsavedChanges()
   const { setExtra, setOnLabelClick } = useStepHeader()
-  const { stageState, queueRun, storyboardCoverage, sourceUpdateStages = [] } = useBookRun()
+  const { stageState, queueRun, storyboardCoverage, sourceUpdateStages = [], storyboardSourceDifferences } = useBookRun()
   const { apiKey } = useApiKey()
   const { data: book } = useBook(bookLabel)
   const storyboardState = stageState("storyboard")
@@ -81,6 +82,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   // selecting anything; the ordinal must never choose the owner of feedback.
   const linkedId = search.comment ? linkedComment?.page_section_id : search.sectionId
   const locations = useMemo(() => currentSectionLocations(pages ?? []), [pages])
+  const ownerGroups = useMemo(() => sourceOwnerGroups(storyboardSourceDifferences ?? [], pages ?? []), [storyboardSourceDifferences, pages])
   const linkedLocation = linkedId ? locations.get(linkedId) : undefined
   const hasFeedbackLink = !!(search.comment || search.sectionId)
   const linkKey = JSON.stringify([search.comment, search.sectionId, search.section, selectedPageIdProp])
@@ -152,10 +154,17 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
       }
       if (linkedIndex === undefined) return
       if (search.comment) commentsMode.open(search.comment, linkedId)
+      // With the target's detail already cached, arrival lands in the page
+      // change's own commit, before the book layout's section reset runs.
+      if (effectPageRef.current !== selectedPageIdProp) skipNextResetRef.current = true
       setSectionIndex(linkedIndex)
     } else if (search.section !== undefined) setSectionIndex(search.section)
     appliedSectionRef.current = linkKey
-  }, [linkKey, hasUnsavedChanges, hasFeedbackLink, linkedId, linkedLocation, linkedIndex, selectedPageIdProp, search.comment, search.section, setSectionIndex, commentsMode.open, navigate, bookLabel])
+  }, [linkKey, hasUnsavedChanges, hasFeedbackLink, linkedId, linkedLocation, linkedIndex, selectedPageIdProp, search.comment, search.section, setSectionIndex, skipNextResetRef, commentsMode.open, navigate, bookLabel])
+  // Declared after the arrival effect: during a page change's commit that
+  // effect still sees the previous page here.
+  const effectPageRef = useRef(selectedPageIdProp)
+  useEffect(() => { effectPageRef.current = selectedPageIdProp }, [selectedPageIdProp])
 
   const confirmUnsavedNavigation = useCallback(
     () =>
@@ -171,6 +180,30 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     },
     [confirmUnsavedNavigation, sectionIndex, setSectionIndex],
   )
+
+  // Any in-page move away from an applied link (arrows, header, sidebar) would
+  // leave the URL naming the old owner, so a later owner link to it would be a
+  // same-URL no-op. Drop the stale identity (and a legacy ordinal) once the
+  // link has been applied, so that link is a real navigation the
+  // unsaved-changes guard decides (#1206). Feedback (comment) links keep theirs.
+  const linkApplied = appliedSectionRef.current === linkKey
+  const openSectionId = page?.sectioningTree?.sections[sectionIndex]?.sectionId
+  const staleLink = linkApplied && !search.comment && !!openSectionId && (search.sectionId
+    ? openSectionId !== search.sectionId
+    : search.section !== undefined && search.section !== sectionIndex)
+  useEffect(() => {
+    if (!staleLink || !selectedPageIdProp) return
+    void navigate({ to: "/books/$label/$step/$pageId", params: { label: bookLabel, step: "storyboard", pageId: selectedPageIdProp },
+      search: (previous: Record<string, unknown>) => ({ ...previous, sectionId: undefined, section: undefined }), replace: true })
+  }, [staleLink, selectedPageIdProp, navigate, bookLabel])
+
+  // A section link followed while the overview grid is shown opens its owner.
+  const overviewLinkRef = useRef(linkKey)
+  useEffect(() => {
+    if (overviewLinkRef.current === linkKey) return
+    overviewLinkRef.current = linkKey
+    if (search.sectionId || search.comment) setOverviewMode(false)
+  }, [linkKey, search.sectionId, search.comment])
 
   // Resolve pending "last section" once page data loads
   useEffect(() => {
@@ -214,6 +247,14 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   // Navigation elements for the purple header — passed to StoryboardSectionDetail
   // which controls the full header content (nav + version + AI + panel toggle)
   const currentSection = page?.sectioningTree?.sections[sectionIndex]
+  // #1206 owner links navigate by stable sectionId through the router, so the
+  // unsaved-changes guard decides; arrival re-resolves against current detail.
+  const handleOwnerClick = (event: MouseEvent<HTMLAnchorElement>, owner: SourceOwnerEntry) => {
+    if (isGeneratingRef.current && !window.confirm(t`An AI image is being generated. Cancel it and navigate?`)) { event.preventDefault(); return }
+    if (owner.location?.pageId !== selectedPageIdProp) return
+    // Already selected (open, or behind the overview grid): nothing to navigate.
+    if (currentSection?.sectionId === owner.sectionId) { event.preventDefault(); setOverviewMode(false) }
+  }
   const navigationExtra = selectedPageSummary && sectionCount > 0 ? (
     <>
       <span className="text-white/40 text-sm">/</span>
@@ -434,7 +475,8 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   // Adding/removing its wrapper would silently discard local editor drafts.
   const withStaleBanner = (content: ReactNode) => (
       <div className="flex flex-col h-full min-h-0">
-        {sourceUpdateStages.includes("storyboard") && <StoryboardSourceNotice />}
+        {sourceUpdateStages.includes("storyboard") && <StoryboardSourceNotice bookLabel={bookLabel} groups={ownerGroups}
+          currentSectionId={overviewMode ? undefined : currentSection?.sectionId} onOwnerClick={handleOwnerClick} />}
         {importedNote}
         {canRegenerate && storyboardStale && <div className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2">
           <div className="text-xs text-amber-900">
@@ -541,7 +583,9 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
       return <LoadingState stageSlug="storyboard" label={<Trans>Loading page...</Trans>} />
     }
     if (!linkedLocation || linkedIndex === undefined) {
-      return <p role="status" className="p-4 text-sm"><Trans>This comment’s section is unavailable in the current book. Its feedback remains in Sharing.</Trans></p>
+      return <p role="status" className="p-4 text-sm">{search.comment
+        ? <Trans>This comment’s section is unavailable in the current book. Its feedback remains in Sharing.</Trans>
+        : <Trans>This section is unavailable in the current book.</Trans>}</p>
     }
   }
 

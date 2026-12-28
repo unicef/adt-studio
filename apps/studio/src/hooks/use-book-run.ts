@@ -80,6 +80,7 @@ export interface QueueRunOptions {
 /** Shape returned by the enriched GET /books/:label/step-status endpoint. */
 interface StepStatusResponse {
   sourceUpdateStages?: string[]
+  storyboardSourceDifferences?: import("@adt/types").StoryboardSourceDifference[]
   stages: Record<string, string>
   steps: Record<string, string>
   error: string | null
@@ -110,6 +111,8 @@ export interface BookRunContextValue {
   bookLabel?: string
   /** Retained generator content affected by a source edit; independent of run state. */
   sourceUpdateStages?: string[]
+  /** Stable owners whose saved Storyboard output predates a source edit (#1206). */
+  storyboardSourceDifferences?: import("@adt/types").StoryboardSourceDifference[]
   /** Actual saved-output coverage, independent of the last attempt. */
   storyboardCoverage?: import("@adt/types").StoryboardCoverage
   /** Which Extract re-run actions the book allows (SPEC-0003 RAC-24). */
@@ -170,6 +173,8 @@ export function useBookRun(): BookRunContextValue {
 // ---------------------------------------------------------------------------
 
 const stepStatusKey = (label: string) => ["books", label, "step-status"] as const
+/** Stable reference for responses without owners (older servers, no book DB). */
+const EMPTY_DIFFERENCES: import("@adt/types").StoryboardSourceDifference[] = []
 
 // ---------------------------------------------------------------------------
 // Hook
@@ -1111,6 +1116,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
 
   return {
     sourceUpdateStages: data?.sourceUpdateStages ?? [],
+    storyboardSourceDifferences: data?.storyboardSourceDifferences ?? EMPTY_DIFFERENCES,
     storyboardCoverage: data?.coverage,
     extractRerun: data?.extractRerun,
     extractRerunDiscards: data?.extractRerunDiscards,

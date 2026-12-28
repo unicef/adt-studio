@@ -16,6 +16,11 @@ export function currentStoryboardSourceWarnings(storage: Storage, bookDir: strin
   return readStoryboardModel(storage, bookDir, pageIds).warnings
 }
 
+/** The exact stable owners behind `currentStoryboardSourceWarnings`, from the same cached facts. */
+export function currentStoryboardSourceDifferences(storage: Storage, bookDir: string, pageIds: string[]) {
+  return readStoryboardModel(storage, bookDir, pageIds).differences
+}
+
 /** A retained partial bundle remains usable, but newly rendered source HTML
  * cannot establish that the bundle already contains all its required sections.
  * This checks membership only; ordinary freshness warnings remain independent. */

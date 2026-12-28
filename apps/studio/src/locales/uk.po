@@ -235,6 +235,10 @@ msgstr "{0, plural, one {Переглянути # коментар} few {Пер�
 msgid "{0} — type country or Enter for base"
 msgstr "{0} — введіть країну або натисніть Enter для базової мови"
 
+#. placeholder {0}: entry.sectionId
+msgid "{0} (appears more than once, not linked)"
+msgstr "{0} (трапляється більше одного разу, без посилання)"
+
 #. placeholder {0}: String(defaultValue ?? min)
 msgid "{0} (default)"
 msgstr "{0} (типово)"
@@ -243,6 +247,14 @@ msgstr "{0} (типово)"
 msgctxt "book font"
 msgid "{0} (default)"
 msgstr "{0} (типовий)"
+
+#. placeholder {0}: entry.sectionId
+msgid "{0} (fixed layout, not linked)"
+msgstr "{0} (фіксований макет, без посилання)"
+
+#. placeholder {0}: entry.sectionId
+msgid "{0} (not available in the current pages)"
+msgstr "{0} (недоступно на поточних сторінках)"
 
 #. placeholder {0}: tab.label
 msgid "{0} (unsaved changes)"
@@ -952,6 +964,9 @@ msgstr "Версію {target} завантажено."
 
 msgid "{target} is ready to download."
 msgstr "Версія {target} готова до завантаження."
+
+msgid "{text} (open)"
+msgstr "{text} (відкрито)"
 
 msgid "{textCount} text leaves"
 msgstr "Текстових вузлів: {textCount}"
@@ -2054,6 +2069,10 @@ msgstr "Пригодницькі історії — том 1"
 
 msgid "Affected pages"
 msgstr "Сторінки, яких це стосується"
+
+#. placeholder {0}: String(count)
+msgid "Affected sections: {0}"
+msgstr "Зачеплені розділи: {0}"
 
 msgid "After"
 msgstr "Після"
@@ -9973,6 +9992,10 @@ msgstr "Описи зображень сторінки {0}"
 msgid "Page {0} of {1}"
 msgstr "Сторінка {0} із {1}"
 
+#. placeholder {0}: String(location.pageNumber)
+msgid "Page {0}, section {ordinal}"
+msgstr "Сторінка {0}, розділ {ordinal}"
+
 msgid "Page {a}"
 msgstr "Сторінка {a}"
 
@@ -12419,6 +12442,9 @@ msgstr "Секція {0} (вилучено)"
 msgid "Section {number} · {count} waiting"
 msgstr "Секція {number} · чекає: {count}"
 
+msgid "Section {ordinal}"
+msgstr "Розділ {ordinal}"
+
 msgid "Section 3 · Overview"
 msgstr "Розділ 3 · Огляд"
 
@@ -12490,6 +12516,9 @@ msgstr "Секції"
 
 msgid "Sections of one page are split apart in the reading order."
 msgstr "Секції однієї сторінки роз'єднано в порядку читання."
+
+msgid "Sections with changed source"
+msgstr "Розділи зі зміненим вихідним вмістом"
 
 msgid "Securing the service"
 msgstr "Захист служби"
@@ -12915,6 +12944,10 @@ msgstr "Коротка відповідь"
 
 msgid "Short, simple sentences for kindergarten through 5th grade."
 msgstr "Короткі прості речення — від дитячого садка до 5 класу."
+
+#. placeholder {0}: String(count)
+msgid "Show {0} affected sections"
+msgstr "Показати зачеплені розділи ({0})"
 
 msgid "Show accessibility summary"
 msgstr "Показати зведення щодо доступності"
@@ -15185,6 +15218,9 @@ msgstr "Цю секцію ще не зверстано в розкадруван
 
 msgid "This section is pruned and isn't rendered."
 msgstr "Цю секцію вилучено, тому її не зверстано."
+
+msgid "This section is unavailable in the current book."
+msgstr "Цей розділ недоступний у поточній книзі."
 
 msgid "This session is using an older reviewer checklist snapshot. Newer checklist settings will apply only to newly created reviewer sessions."
 msgstr "Цей сеанс використовує старішу копію контрольного списку рецензента. Новіші налаштування списку застосовуватимуться лише до новостворених сеансів рецензента."

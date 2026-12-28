@@ -1,6 +1,6 @@
 import { JSDOM } from "jsdom"
 import type { Storage } from "@adt/storage"
-import { PageSectioningOutput, PositionedTextOutput, StoryboardSourceState, WebRenderingOutput, type ContentNodeData, type PageSectioningSection } from "@adt/types"
+import { PageSectioningOutput, PositionedTextOutput, StoryboardSourceState, WebRenderingOutput, type ContentNodeData, type PageSectioningSection, type StoryboardSourceDifference } from "@adt/types"
 import { DomUtils, parseDocument } from "htmlparser2"
 import { inputSignature } from "./output-freshness.js"
 import { getRenderSectioning, resolveRenderedSection, withLegacyRenderingOwnership } from "./render-sectioning.js"
@@ -249,14 +249,28 @@ function matchesLegacyFixedSource(storage: Storage, pageId: string, signature: s
     .some(inventory => inputSignature({ ...inputs, images: inventory.map(legacyImage) }) === signature)
 }
 
-/** Warning-only projection; missing/ambiguous output is handled by coverage. */
-export function storyboardSourceWarnings(storage: Storage, pageIds = storage.getPages().map(page => page.pageId)) {
+/** Stable owners whose selected rendering's recorded source differs from
+ * today's, in page then rendering order. Warning-only: missing/ambiguous
+ * output is handled by coverage, and absent baselines (legacy) are unknown. */
+export function storyboardSourceDifferences(storage: Storage, pageIds = storage.getPages().map(page => page.pageId)): StoryboardSourceDifference[] {
   return pageIds.flatMap(pageId => {
     const current = captureStoryboardSource(storage, pageId)
-    return current && [...current.sections].some(([id, input]) => {
-      const prior = current.baseline?.get(id)
+    if (!current) return []
+    return [...current.sections].flatMap(([sectionId, input]) => {
+      const prior = current.baseline?.get(sectionId)
       return prior && (prior.layout !== input.layout || (prior.signature !== input.signature &&
         !(input.layout === "fixed" && matchesLegacyFixedSource(storage, pageId, prior.signature))))
-    }) ? [{ kind: "storyboard-source-changed" as const, pageId }] : []
+        ? [{ pageId, sectionId, layout: input.layout }] : []
+    })
   })
+}
+
+/** One page warning per page with any owner difference (package-compatible shape). */
+export function storyboardSourceWarningsFrom(differences: readonly StoryboardSourceDifference[]) {
+  return [...new Set(differences.map(difference => difference.pageId))].map(pageId => ({ kind: "storyboard-source-changed" as const, pageId }))
+}
+
+/** Warning-only projection; missing/ambiguous output is handled by coverage. */
+export function storyboardSourceWarnings(storage: Storage, pageIds = storage.getPages().map(page => page.pageId)) {
+  return storyboardSourceWarningsFrom(storyboardSourceDifferences(storage, pageIds))
 }
