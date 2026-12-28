@@ -79,7 +79,8 @@ counts, so they are not cited as assertion evidence.
 
 - The Storyboard notice still names no affected pages or sections, and nothing links to them.
   `storyboardSourceWarnings` returns page identities only; the stage status exposes a single flag.
-- The fixed-layout contract for the sidebar, overview and editor is undecided. The editor resolves
-  the rendered entry by index while the sidebar lists semantic sections. This needs a reproduction
-  on a fixed-layout book before a contract is chosen.
+- The fixed-layout editor resolves rendered entries by index while the sidebar lists semantic sections.
+  The [fixed-layout reproduction and API acceptance](issue-1206-fixed-publication-acceptance.md) records
+  the ownership mismatch. The approved follow-up uses positioned Storyboard owners and keeps semantic
+  editing in Sectioning with an explanation/link; that UI change is not implemented by these tests.
 - The fixed-layout explanation when a semantic edit cannot change positioned output.
