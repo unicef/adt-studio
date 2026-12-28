@@ -22,7 +22,8 @@ No current coverage percentage is asserted.
 
 Spec lane applies under SDD §3 triggers 4 (coverage dependency) and 6 (measurement contract).
 The four policy decisions below were ratified by @rechkunov on 2026-12-28.
-Spec approval remains pending correction review; implementation does not start yet.
+The original spec was approved and merged in #1497. Any in-review amendment below
+retains its own approval gate.
 
 ## Proposed measurement and ownership
 
@@ -129,8 +130,8 @@ application implementation merely to increase percentages.
 
 ## Rollout and decisions required
 
-1. The four decisions below are recorded. Await @rechkunov approval of the corrected
-   spec and merge of this PR into develop before implementation.
+1. The four decisions and original approval are recorded; #1497 merged into develop.
+   Any subsequent design amendment must be approved and merged before its implementation.
 2. Same owner implements compatibility plus measurement and publishes the actual
    baseline/results in the instrumentation PR. Infrastructure without that receipt
    does not close AC-4. Implementation starts only after this spec is approved on develop, merge of this spec PR into develop is confirmed, with dependency justification recorded in the implementation PR per decision 4.
@@ -240,8 +241,8 @@ at head `1e8b2eb094e961ac86bead97cd9dd9f3997ddab9`:
    Justify the new @vitest/coverage-istanbul dev dependency in docs/DECISIONS.md in
    the implementation PR, as Principle 5 requires.
 
-The review requests the export-mapping and executable-line-set clarifications before
-approval. These decisions do not constitute approval of this corrected head or a merge.
+The requested export-mapping and executable-line-set clarifications were approved
+in review 6533745061 and #1497 merged as 61c836537. Later amendments retain separate review.
 Same owner continues after approval and parent-coordinated merge into develop.
 apps/publish-service/vitest.config.ts is an expected implementation surface, not a
 known #489 overlap. The contractual target is tracked in #1496; no private contract
@@ -250,3 +251,90 @@ is published or implied by that issue.
 Single-provider implementation estimate remains 9–12 source/config/documentation files including focused
 tests; split-provider instrumentation adds a second dependency/run path and equivalence
 checks (roughly 3–5 additional files), so is not the default approved scope.
+
+## Proposed amendment: retain project coverage evidence (2026-12-28)
+
+Amendment status: **in review**; the existing approved policy remains unchanged.
+Implementation of the observer below waits for @rechkunov approval and merge.
+
+### Measured reason
+
+Compatibility work on source `61c83653735282c0d6099055d0f58b2ff260b138`
+with Vitest/Istanbul 4.1.9 and worker pool 0.18.8 passed 84 room tests both normally
+and instrumented, and 166 identity tests in both modes with identical pass/fail/skip
+sets. Real workerd counters and canonical source paths were observed. Isolated maps
+matched executable-line sets for 115 Node/worker files and 389 files across package,
+API, Studio and reader smoke runs. These are scoped checks, not a full baseline.
+
+The installed Istanbul provider remaps each project/environment, then immediately
+merges its map into a combined map. Istanbul FileCoverage.merge adds statement
+locations present in either map; the combined report can therefore conceal a line-set
+disagreement. Vitest deletes its temporary raw files after reporting. The standard
+coverage-final.json alone cannot enforce the approved AC-3 refusal with project identity.
+An independent source/receipt review confirmed this; no actual mismatch was observed
+in the isolated smoke maps. Reporter/CI/full-baseline implementation is parked.
+
+### Proposed bounded change
+
+Permit `provider: "custom"` only as the Vitest adapter setting for a thin observer
+around the exact-version Istanbul provider. It must retain the same Istanbul
+instrumenter, source aliases, transforms, remapping and merge algorithm; no V8 or
+second instrumentation engine. Capture each **post-remap project/environment map**
+and the uncovered-file map separately, before merge, with project/environment identity.
+Also retain each instrumented file’s pre-remap statementMap and identity, including
+explicit empty maps. No observed instrumentation is not an empty-map proof: a manifest
+file never instrumented remains incomplete. The uncovered-file map participates in
+line-set equality checks just like every project/environment map; it cannot silently
+define a different denominator.
+Use only public package exports with a fail-closed assertion on the pinned version.
+If no suitable exported extension point exists, stop and report that finding; do not
+patch installed dependencies, copy a provider implementation, or silently change design.
+
+Before baseline work resumes, rerun only the existing room smoke and prove the captured
+maps merge to the same semantic coverage map as the vanilla provider for equivalent
+inputs. Account for runtime-dependent hit counts by comparing one observer run's
+captured-map merge against that same run's normal final report; compare statement,
+function/branch locations and hit-line sets with vanilla. Any location or hit-line set
+difference fails the proof; only runtime-dependent hit counts may differ.
+The captured-map merge versus same-run final-map equality is a fail-closed check on
+every run, including the full baseline, not only this smoke. Include an unimported
+source fixture to exercise the uncovered-map path in the smoke. The observer may
+write evidence but may not change counters or omit files. AC-3 continues
+to reject differing executable-line sets before any aggregate calculation.
+Add focused AC-2/AC-3 checks for identity retention, equal-map non-interference and
+incompatible-map refusal. This is one small adapter, not a replacement coverage framework.
+
+### Zero-line evidence and generated artifacts
+
+Two publish entry files containing `export default createApp()` or
+`export default createBookHostApp()` were absent from final maps. This is **not yet a
+proven remapping defect**: Istanbul may give export declarations no statement counter.
+Retain their instrumenter's pre-remap statementMap. An empty map is a disclosed zero-line
+file under the already-ratified metric; a nonempty map lost after remapping remains an
+incomplete-baseline blocker. Partial statement loss during remapping also blocks the
+baseline until every lost statement is reconciled to its canonical source location.
+Do not rewrite production entry code, exclude either file,
+or use a source-text heuristic as proof. The baseline must explicitly disclose that
+executable default-export calls may be invisible to this statement-start-line metric.
+Apply instrumenter-derived zero-line evidence to absent manifest files generally.
+
+Build-generated assets were also matched by filesystem globs. Continue excluding only
+generated/non-source artifacts as already approved, and fail reconciliation if a tracked
+source path is removed by an additional filesystem guard such as assets/adt/*.bundle.*.
+Guards apply only to provider filesystem includes and may remove only untracked
+generated paths; the git manifest remains authoritative. Keep guards visible in the
+run manifest; no new authored-source exclusion is approved.
+
+Archive all pre-remap, project/environment and uncovered maps with AC-4 evidence under
+the already-approved 25 MB split/checksum attachment rule. Allow two additional adapter/
+test files (revised estimate 11–14 files excluding lockfile), still under the review budget.
+
+### Decision and continuation
+
+Requested decision: @rechkunov ratifies this evidence-only observer and the explicit
+zero-line diagnostic rule; until approved and merged, the observer/full baseline remain
+parked. No threshold, group, source attribution, skip policy, #489 ownership, production
+export or dependency addition changes. Same owner then completes the bounded proof,
+implements the grouped reporter, and runs/publishes the actual baseline and deficits.
+If the proof fails, preserve the diagnostic receipts and return the concrete failure;
+do not weaken the denominator or claim infrastructure delivery as completion of 9.3.
