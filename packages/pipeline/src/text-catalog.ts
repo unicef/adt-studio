@@ -89,6 +89,7 @@ function exportedElementText(el: any): string {
     el.children ?? [],
     true,
   ) !== null
+  if (el.attribs?.["data-segments"] !== undefined && hasLineBreak(el)) return segmentedTextWithLineBreaks(el, hasMath)
   if (!hasMath) return textContentExcludingScripts(el).replace(/\s+/g, " ").trim()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const children: any[] = el.children ?? []
@@ -110,6 +111,61 @@ function serializeMathAwareText(node: any, inMath: boolean): string {
     .map(([key, value]) => ` ${key}="${value.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`)
     .join("")
   return `<${node.name}${attributes}>${inner}</${node.name}>`
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function hasLineBreak(el: any): boolean {
+  return DomUtils.findOne(
+    (child) => child.type === "tag" && child.name.toLowerCase() === "br" && !insideExcluded(child, el),
+    el.children ?? [],
+    true,
+  ) !== null
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function insideExcluded(node: any, root: any): boolean {
+  for (let p = node.parent; p && p !== root; p = p.parent) {
+    const name = String(p.name ?? "").toLowerCase()
+    if (name === "script" || name === "style" || name === "math") return true
+  }
+  return false
+}
+
+/**
+ * A fixed-layout paragraph's line break (an author's Shift+Enter, stored as
+ * "\n" in `data-segments` and <br> in the HTML) is part of its text: the reader
+ * swaps the paragraph's content for its catalog text on boot and renders "\n"
+ * as <br> (`applyPlainTextWithLineBreaks`). Each <br> ends a line; within a
+ * line, text follows the same rules as above (whitespace collapsed, scripts
+ * and styles excluded, math kept as escaped MathML).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function segmentedTextWithLineBreaks(el: any, hasMath: boolean): string {
+  const lines: string[] = [""]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const visit = (node: any) => {
+    if (node.type === "text") {
+      lines[lines.length - 1] += hasMath ? serializeMathAwareText(node, false) : node.data ?? ""
+      return
+    }
+    const name = String(node.name ?? "").toLowerCase()
+    if (name === "script" || name === "style") return
+    if (name === "br") {
+      lines.push("")
+      return
+    }
+    if (name === "math") {
+      lines[lines.length - 1] += serializeMathAwareText(node, false)
+      return
+    }
+    for (const child of node.children ?? []) visit(child)
+  }
+  for (const child of el.children ?? []) visit(child)
+  return lines
+    .map((line) => hasMath
+      ? line.replace(/[ \t\n\r\f]+/g, " ").replace(/^ +| +$/g, "")
+      : line.replace(/\s+/g, " ").trim())
+    .join("\n")
 }
 
 function escapeMathText(text: string): string {

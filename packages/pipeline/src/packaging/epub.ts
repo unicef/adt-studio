@@ -1134,6 +1134,18 @@ export function wrapWordSpans(html: string): string {
 }
 
 /**
+ * A "\n" in segment text is a line break (an author's Shift+Enter; the reader
+ * renders it as <br> via `applyPlainTextWithLineBreaks`). A newline text node
+ * would collapse to a space under normal white-space, so emit <br> for it.
+ */
+function appendTextWithLineBreaks(target: Element, text: string, doc: Document): void {
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (i > 0) target.appendChild(doc.createElement("br"))
+    if (line) target.appendChild(doc.createTextNode(line))
+  })
+}
+
+/**
  * Fixed-layout path: re-emit the paragraph's children from `data-segments`,
  * tokenising the concatenated segment text and using positional overlap to
  * split words across style runs where needed. Replaces the paragraph's
@@ -1183,13 +1195,13 @@ function wrapBySegments(
       if (styleStr) {
         const span = doc.createElement("span")
         span.setAttribute("style", styleStr)
-        span.appendChild(doc.createTextNode(slice))
+        appendTextWithLineBreaks(span, slice, doc)
         out.push(span)
       } else {
         // Wrap unstyled text in a span so callers always get Element nodes;
         // the only consumer (appendChild loop below) handles both.
         const span = doc.createElement("span")
-        span.appendChild(doc.createTextNode(slice))
+        appendTextWithLineBreaks(span, slice, doc)
         out.push(span)
       }
     }

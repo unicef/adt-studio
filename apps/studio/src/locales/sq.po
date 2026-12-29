@@ -14986,6 +14986,9 @@ msgstr "Ky skedar nuk mund të lexohej si arkiv ZIP"
 msgid "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
 msgstr "Kjo faqe me faqosje fikse është përjashtuar nga rendi i leximit. Përfshirja e saj përsëri nuk është e disponueshme te Storyboard."
 
+msgid "This fixed-layout page can only save text and line-break edits. Remove the added formatting (such as bold or a new style), or discard the edit."
+msgstr "Kjo faqe me paraqitje fikse mund të ruajë vetëm ndryshime teksti dhe ndërprerje rreshti. Hiqni formatimin e shtuar (si shkronjat e trasha ose një stil të ri) ose hidheni poshtë ndryshimin."
+
 msgid "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 msgstr "Licenca e këtij fonti nuk është open-source dhe kufizon përfshirjen — shpërndarja e tij brenda paketës së librit mund të jetë e paligjshme."
 

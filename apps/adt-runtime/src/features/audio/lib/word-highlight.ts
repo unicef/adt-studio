@@ -310,7 +310,13 @@ function wrapWordsFromSegments(element: HTMLElement, segments: Segment[]): boole
       const span = doc.createElement("span")
       const styleStr = styleToInline(segments[i].style)
       if (styleStr) span.setAttribute("style", styleStr)
-      span.appendChild(doc.createTextNode(slice))
+      // A "\n" in segment text is a line break (same contract as
+      // applyPlainTextWithLineBreaks); a newline text node would collapse to a
+      // space and pull the next line up while read-aloud plays.
+      slice.split(/\r?\n/).forEach((line, j) => {
+        if (j > 0) span.appendChild(doc.createElement("br"))
+        if (line) span.appendChild(doc.createTextNode(line))
+      })
       out.push(span)
     }
     return out

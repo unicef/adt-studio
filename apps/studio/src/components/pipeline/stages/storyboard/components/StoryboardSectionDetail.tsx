@@ -119,6 +119,7 @@ import { ReplaceFromBookDialog } from "./ReplaceFromBookDialog"
 import { SegmentPreviewDialog, type SegmentRegion } from "./SegmentPreviewDialog"
 import { AiEditHistoryDrawer } from "./AiEditHistoryDrawer"
 import { AiEditNotice } from "./AiEditNotice"
+import { unsupportedFixedRenderingEdits } from "./fixed-layout-segments"
 import { useAiEditOutcomes } from "./use-ai-edit-outcomes"
 import { LayoutMirrorDialog } from "./LayoutMirrorDialog"
 import { useStoryboardPageRetry } from "./use-storyboard-page-retry"
@@ -1012,6 +1013,14 @@ export function StoryboardSectionDetail({
   const isFixedLayout = renderedSection?.sectionType === "fixed-layout-page"
   const targetedFixedLayout = activeConfigData?.merged?.layout_type === "fixed" || isFixedLayout
   const renderingDirty = pendingRendering != null || hasUnflushedEdits
+  // #1206: a fixed-layout paragraph's segments carry text and line breaks only.
+  // An edit with other formatting stays in the draft as typed, but it cannot be
+  // saved until the author removes that formatting or discards the edit.
+  const unsupportedFixedMessage = t`This fixed-layout page can only save text and line-break edits. Remove the added formatting (such as bold or a new style), or discard the edit.`
+  const hasUnsupportedFixedEdit = useMemo(
+    () => unsupportedFixedRenderingEdits(pendingRendering, page.rendering).length > 0,
+    [pendingRendering, page.rendering],
+  )
 
   // Idle Retry of a saved-skipped page. Active Resume stays the plain
   // `resumePages`. The configured fixed layout needs no structured-text
@@ -1097,6 +1106,7 @@ export function StoryboardSectionDetail({
       // Use renderingFromPrune if we just stripped pruned elements above,
       // since React state won't have updated yet within this async call.
       const renderingToSave = renderingFromPrune ?? renderingDraft
+      if (unsupportedFixedRenderingEdits(renderingToSave, page.rendering).length > 0) throw new Error(unsupportedFixedMessage)
       const sourceSave = renderingToSave ? sectioningSaveFromRendering(
         page.sectioningTree as SectioningData | null, pendingSectioning, sectionIndex,
         getRenderedSectionByIndex(renderingToSave, renderIndex)?.html ?? "",
@@ -1193,6 +1203,7 @@ export function StoryboardSectionDetail({
     setSaving(true)
     setPanelOpen(false)
     try {
+      if (unsupportedFixedRenderingEdits(renderingToSave, page.rendering).length > 0) throw new Error(unsupportedFixedMessage)
       const minDelay = new Promise((r) => setTimeout(r, 400))
 
       // Back-propagate text changes into sectioning. `renderingToSave` already
@@ -1256,7 +1267,9 @@ export function StoryboardSectionDetail({
     stage: "storyboard",
     dirty: dirty || renderingDirty,
     saving: saving || restoring,
-    saveDisabledReason: restoring ? t`Please wait for the current operation to finish` : undefined,
+    saveDisabledReason: restoring
+      ? t`Please wait for the current operation to finish`
+      : hasUnsupportedFixedEdit ? unsupportedFixedMessage : undefined,
     labelKey: pendingChipCats.join(","),
     label:
       pendingChipCats.length > 0 ? (
@@ -3063,6 +3076,12 @@ export function StoryboardSectionDetail({
             <X className="h-4 w-4" />
           </button>
         </div>
+      </Alert>
+    )}
+    {hasUnsupportedFixedEdit && (
+      <Alert role="status" className="shrink-0 rounded-none border-x-0 border-t-0 border-amber-200 bg-amber-50 text-amber-900">
+        <AlertTriangle className="h-4 w-4" />
+        <AlertDescription>{unsupportedFixedMessage}</AlertDescription>
       </Alert>
     )}
     <div className="flex-1 min-h-0 flex overflow-hidden">

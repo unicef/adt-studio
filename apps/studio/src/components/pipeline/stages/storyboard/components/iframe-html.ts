@@ -2,6 +2,8 @@
 
 import { AUTO_FIT_SCRIPT_SRC } from "@adt/types"
 
+import { syncFixedParagraphEdit } from "./fixed-layout-segments"
+
 export function promoteFirstHeadingToH1(html: string): string {
   if (/<h1\b/i.test(html)) return html
   return html.replace(/<h([2-6])(\b[^>]*)>([\s\S]*?)<\/h\1>/i, '<h1$2>$3</h1>')
@@ -193,7 +195,10 @@ export function reconstructHtmlWithEdit(
     const doc = parser.parseFromString(`<div id="__root">${originalHtml}</div>`, "text/html")
     const el = doc.querySelector(`[data-id="${CSS.escape(dataId)}"]`)
     if (!el) return null
+    const source = el.cloneNode(true) as Element
     el.innerHTML = editedInnerHtml
+    // A fixed-layout paragraph's `data-segments` must follow its edited runs.
+    if (el.hasAttribute("data-segments")) syncFixedParagraphEdit(el, source)
     // eslint-disable-next-line lingui/no-unlocalized-strings -- Internal DOM id, not user-visible
     const wrapper = doc.getElementById("content") ?? doc.getElementById("__root")
     if (!wrapper) return null
