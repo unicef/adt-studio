@@ -78,6 +78,8 @@ const { TooltipProvider } = await import("@/components/ui/tooltip")
 const label = "parity"
 const LUNA = "openai:gpt-6-luna"
 const OTHER = "openai:gpt-6-other"
+/** DEFAULT_BASE_PROMPT_MODEL_ID: the model whose variant is the base prompt. */
+const BASE_PROMPT_MODEL = "openai:gpt-5.4"
 const TEMPLATE = (marker: string) => `{% chat role: "user" %}${marker}{% endchat %}`
 const MAIN = "page_sectioning"
 const REVIEWER = "page_sectioning_refinement"
@@ -269,6 +271,24 @@ describe("C2/C3 Sectioning editor and shared reviewer ↔ execution parity (moun
     expect(executed(REVIEWER)).toMatchObject({ model: OTHER, content: TEMPLATE("REVIEWER-EDITED") })
   })
 
+  it("F1: Save from the Sectioning tab after switching to the base prompt model writes the base reviewer, not the old variant", async () => {
+    seedBook(`page_sectioning:\n  model: ${LUNA}\n`)
+    const view = render(tree("refinement-prompt"))
+    await editorShows(TEMPLATE(`${REVIEWER}:LUNA`))
+    await type(TEMPLATE("REVIEWER-EDITED"))
+    view.rerender(tree("sectioning-prompt"))
+    await editorShows(TEMPLATE(`${MAIN}:LUNA`))
+    // The built-in base prompt model: its variant is the base prompt itself (target null).
+    fireEvent.change(modelInput(), { target: { value: BASE_PROMPT_MODEL } })
+    fireEvent.keyDown(modelInput(), { key: "Enter" })
+    await editorShows(TEMPLATE(`${MAIN}:BASE`))
+    await save()
+    expect(promptWrites()).toEqual([[REVIEWER, null]])
+    expect(bookConfigFile()).toContain(`model: ${BASE_PROMPT_MODEL}`)
+    expect(executed(REVIEWER)).toMatchObject({ model: BASE_PROMPT_MODEL, content: TEMPLATE("REVIEWER-EDITED") })
+    expect(fs.existsSync(path.join(booksDir, label, "prompts", `${REVIEWER}__openai_gpt_6_luna.liquid`))).toBe(false)
+  })
+
   it("R1 guard: the Sectioning prompt's own draft still asks before a model change discards it", async () => {
     seedBook(`page_sectioning:\n  model: ${LUNA}\n`)
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
@@ -323,6 +343,9 @@ describe("C2/C3 Sectioning editor and shared reviewer ↔ execution parity (moun
     expect(await status("html_edit_verify?task=page_sectioning")).toBe(200)
     expect(await status("easy_read?task=page_sectioning")).toBe(400)
     expect(await status(`${MAIN}?task=metadata`)).toBe(400)
+    // A prompt the other task does render: rejected by the task guard itself, not by the name check.
+    writePrompt("metadata_extraction.liquid", "METADATA")
+    expect(await status("metadata_extraction?task=metadata")).toBe(400)
     // Sectioning has no prompt name field: a draft prompt name never renames what runs.
     expect(await status(`${REVIEWER}?task=page_sectioning&draftModel=&draftPrompt=${REVIEWER}`)).toBe(200)
     expect(await status(`${REVIEWER}?task=page_sectioning&draftPrompt=${MAIN}`)).toBe(400)

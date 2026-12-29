@@ -388,7 +388,7 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
           queryKey: taskPromptQueryKey("page_sectioning_refinement", bookLabel, "page_sectioning", draftModel),
           queryFn: () => api.getTaskPrompt("page_sectioning_refinement", bookLabel, "page_sectioning", draftModel),
         })
-        await savePromptDraft(queryClient, "page_sectioning_refinement", bookLabel, { ...refinementPromptDraft, modelId: target.input?.model.promptModelId ?? refinementPromptDraft.modelId })
+        await savePromptDraft(queryClient, "page_sectioning_refinement", bookLabel, { ...refinementPromptDraft, modelId: target.input ? target.input.model.promptModelId : refinementPromptDraft.modelId })
       }
 
       await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
