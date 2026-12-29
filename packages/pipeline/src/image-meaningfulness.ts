@@ -12,7 +12,7 @@ import {
 import type { LLMModel, ValidationResult } from "@adt/llm"
 import type { ExtractionDebugOutput } from "@adt/pdf"
 import type { ImageData, Storage } from "@adt/storage"
-import { resolveFigureExtractionMode } from "./pdf-extraction.js"
+import { resolveFigureExtractionMode } from "./figure-extraction-config.js"
 
 export interface FigureExtractionContext {
   /** Selectable PDF text participated in this crop and remains available as page text. */

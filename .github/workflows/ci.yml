@@ -23,6 +23,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      # The Docker image and the desktop app run these esbuild bundles, which can
+      # fail at startup even when the unbundled build and the tests pass (#1518).
+      - name: Start built API server bundles
+        run: |
+          pnpm --filter @adt/api build:server
+          node apps/api/scripts/bundle-electron-server.mjs
+          node scripts/check-api-bundle-startup.mjs
 
   docker:
     runs-on: ubuntu-latest
