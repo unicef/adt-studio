@@ -14,6 +14,7 @@ export const INTERACTIVE_SCRIPT = `<script>
   var editing = null;
   var savedDisplayHtml = null;
   var savedOriginalText = null;
+  var savedOriginalHtml = null;
   var containerIdCounter = 0;
   var hoveredLink = null;
   var ACTIVITY_INTERACTIVE_SELECTOR = [
@@ -114,7 +115,16 @@ export const INTERACTIVE_SCRIPT = `<script>
   function findContainer(target) {
     var el = target;
     while (el && el !== document.body && el.id !== 'content') {
-      if (el.nodeType === 1) return el;
+      if (el.nodeType === 1) {
+        // A fixed-layout paragraph's styled runs (its data-segments spans) are
+        // not stored entities: the paragraph's own persistent data-id is what
+        // the stored source can find, so a click on a run edits the paragraph.
+        if (!el.hasAttribute('data-id') && el.closest) {
+          var positioned = el.closest('[data-id][data-segments]');
+          if (positioned) return positioned;
+        }
+        return el;
+      }
       el = el.parentElement;
     }
     return null;
@@ -161,12 +171,16 @@ export const INTERACTIVE_SCRIPT = `<script>
     // Save the current MathML display before swapping to LaTeX
     savedDisplayHtml = el.innerHTML;
     var dataId = el.getAttribute('data-id');
-    if (window.__origTexts && window.__origTexts[dataId] != null) {
+    // Swap only when the source differs (MathML shown, LaTeX stored): an
+    // identical swap would replace the clicked child node — e.g. a fixed-layout
+    // run — and the browser's mousedown focus would then fall to <body>.
+    if (window.__origTexts && window.__origTexts[dataId] != null && el.innerHTML !== window.__origTexts[dataId]) {
       el.innerHTML = window.__origTexts[dataId];
     }
     // Capture original text AFTER the LaTeX swap so the comparison
     // in finishEditing compares LaTeX-to-LaTeX, not MathML-to-LaTeX
     savedOriginalText = el.textContent || '';
+    savedOriginalHtml = el.innerHTML;
     el.contentEditable = 'true';
     el.setAttribute('data-adt-editing', 'true');
     el.focus();
@@ -178,16 +192,22 @@ export const INTERACTIVE_SCRIPT = `<script>
     var el = editing;
     var restoreHtml = savedDisplayHtml;
     var origText = savedOriginalText;
+    var origHtml = savedOriginalHtml;
     editing = null;
     savedDisplayHtml = null;
     savedOriginalText = null;
+    savedOriginalHtml = null;
     el.contentEditable = 'false';
     el.removeAttribute('data-adt-editing');
     var newText = el.textContent || '';
     var dataId = el.getAttribute('data-id');
+    // A fixed-layout paragraph's line breaks and runs are part of its stored
+    // segments, so a Shift+Enter (only a <br>) or added formatting is an edit
+    // even when the text is unchanged; the parent decides whether it can save.
+    var segmentsChanged = el.hasAttribute('data-segments') && origHtml != null && el.innerHTML !== origHtml;
     // If nothing changed, restore the saved MathML display so math content
     // re-renders (startEditing had swapped it to LaTeX source).
-    if (newText === origText) {
+    if (newText === origText && !segmentsChanged) {
       if (restoreHtml != null) el.innerHTML = restoreHtml;
       return;
     }

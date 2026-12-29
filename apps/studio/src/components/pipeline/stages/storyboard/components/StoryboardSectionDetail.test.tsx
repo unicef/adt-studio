@@ -9,7 +9,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { i18n } from "@lingui/core"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { applyStoryboardSave } from "./use-storyboard-save-receipt"
@@ -233,6 +233,7 @@ vi.mock("./GenerateActivityDialog", () => ({
 
 import { FloatingSaveProvider, useFloatingSaveLeaveAction, useHasUnsavedChanges } from "../../../components/floating-save"
 import { StoryboardSectionDetail } from "./StoryboardSectionDetail"
+import { reconstructHtmlWithEdit } from "./iframe-html"
 
 let leaveAction: ReturnType<typeof useFloatingSaveLeaveAction>
 function LeaveProbe() {
@@ -1906,6 +1907,98 @@ it("#1206: an inline edit on a fixed page saves only the owner's rendering, neve
   expect(body).not.toHaveProperty("renderingInSync")
   expect(body.rendering).toEqual({ sections: [{ ...fixedFixture().rendering!.sections[0], html: edited }] })
   expect(body).toMatchObject({ baseVersion: 3, renderingBaseVersion: 1 })
+})
+
+it("#1206: a fixed inline edit stays rendering-only even when a semantic leaf reuses the positioned paragraph ID", async () => {
+  const page = fixedFixture()
+  // Intentional collision: the semantic leaf carries the positioned paragraph's ID and the same text.
+  page.sectioningTree!.sections[0].nodes[0] = { ...page.sectioningTree!.sections[0].nodes[0], nodeId: "pg001_p001" }
+  const semanticBefore = JSON.stringify(page.sectioningTree)
+  fixedMount(page)
+  await waitFor(() => expect(state.frame.onTextChanged).toBeTypeOf("function"))
+  const edited = '<section data-section-id="pg001_sec001"><p data-id="pg001_p001"><span style="font-size:18px">Rivers carry water to the ocean.</span></p><p data-id="pg001_p002">Mountains are tall.</p></section>'
+  act(() => { state.frame.onTextChanged?.("pg001_p001", "Rivers carry water to the ocean.", edited) })
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
+  await waitFor(() => expect(state.save).toHaveBeenCalledTimes(1))
+  const body = state.save.mock.calls[0][2] as Record<string, unknown>
+  expect(body).not.toHaveProperty("sectioning")
+  expect(body.rendering).toEqual({ sections: [{ ...fixedFixture().rendering!.sections[0], html: edited }] })
+  expect(JSON.stringify(page.sectioningTree)).toBe(semanticBefore)
+})
+
+// #1206 approved policy: a fixed paragraph's segments carry text and line breaks only.
+describe("#1206 fixed inline edits with formatting the segments cannot carry", () => {
+  type WithCSS = { CSS?: { escape: (s: string) => string } }
+  if (typeof (globalThis as WithCSS).CSS?.escape !== "function") {
+    ;(globalThis as WithCSS).CSS = { escape: (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, (c) => `\\${c}`) }
+  }
+  const segs = (text: string) => JSON.stringify([{ text, style: { "font-size": "18px" } }]).replace(/"/g, "&quot;")
+  const run = (text: string) => `<span style="font-size:18px">${text}</span>`
+  const SAVED = `<div id="content" data-section-id="pg001_sec001" style="position:relative;width:600px;height:800px"><p data-id="pg001_p001" data-segments="${segs("Rivers carry water.")}" style="position:absolute;top:60px;left:40px">${run("Rivers carry water.")}</p><p data-id="pg001_p002" data-segments="${segs("Mountains are tall.")}" style="position:absolute;top:140px;left:40px">${run("Mountains are tall.")}</p></div>`
+  const MESSAGE = "This fixed-layout page can only save text and line-break edits. Remove the added formatting (such as bold or a new style), or discard the edit."
+  const page = () => {
+    const p = fixedFixture()
+    p.rendering!.sections[0] = { ...p.rendering!.sections[0], html: SAVED }
+    return p
+  }
+  // The frame splices the iframe's edited innerHTML through the real reconstruction.
+  const typeInFrame = (source: string, edited: string) => {
+    const html = reconstructHtmlWithEdit(source, "pg001_p001", edited)!
+    act(() => { state.frame.onTextChanged?.("pg001_p001", "", html) })
+    return html
+  }
+
+  it("keeps the bolded draft in the preview, explains it, and blocks every save path until the formatting is removed", async () => {
+    fixedMount(page())
+    await waitFor(() => expect(state.frame.onTextChanged).toBeTypeOf("function"))
+    const bolded = typeInFrame(SAVED, `<span style="font-size:18px">Rivers carry <b>clear</b> water.</span>`)
+    // Retained as typed in the live draft, with a visible explanation.
+    await waitFor(() => expect(state.frame.html).toContain("<b>clear</b>"))
+    expect(screen.getByRole("status").textContent).toContain(MESSAGE)
+    const save = screen.getByRole("button", { name: "Save" })
+    expect(save).toHaveProperty("disabled", true)
+    fireEvent.click(save)
+    // The leave dialog cannot save it either; it shows the same reason.
+    expect(leaveAction.canSave).toBe(false)
+    expect(leaveAction.disabledReason).toBe(MESSAGE)
+    expect(state.save).not.toHaveBeenCalled()
+    // An ordinary re-render keeps the draft.
+    act(() => { state.frame.onSelectElement?.("pg001_p002", {} as DOMRect) })
+    expect(state.frame.html).toContain("<b>clear</b>")
+    // Removing the formatting (editing again from the draft) makes it savable.
+    const fixed = typeInFrame(bolded, `<span style="font-size:18px">Rivers carry clear water.</span>`)
+    await waitFor(() => expect(screen.queryByText(MESSAGE)).toBeNull())
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(state.save).toHaveBeenCalledTimes(1))
+    const body = state.save.mock.calls[0][2] as { rendering: { sections: { html: string }[] } }
+    expect(body).not.toHaveProperty("sectioning")
+    expect(body.rendering.sections[0].html).toBe(fixed)
+    expect(fixed).not.toContain("<b>")
+    expect(fixed).toContain(`data-segments="${segs("Rivers carry clear water.")}"`)
+  })
+
+  it("Discard drops the unsupported draft and its explanation without writing", async () => {
+    fixedMount(page())
+    await waitFor(() => expect(state.frame.onTextChanged).toBeTypeOf("function"))
+    typeInFrame(SAVED, `<span style="font-size:18px">Rivers carry <i>cold</i> water.</span>`)
+    await screen.findByText(MESSAGE)
+    act(() => { leaveAction.discardAll() })
+    await waitFor(() => expect(screen.queryByText(MESSAGE)).toBeNull())
+    expect(state.frame.html).toBe(SAVED)
+    expect(state.save).not.toHaveBeenCalled()
+  })
+
+  it("a supported line-break edit saves with segments that follow it", async () => {
+    fixedMount(page())
+    await waitFor(() => expect(state.frame.onTextChanged).toBeTypeOf("function"))
+    const broken = typeInFrame(SAVED, `<span style="font-size:18px">Rivers carry<br>water.</span>`)
+    expect(screen.queryByText(MESSAGE)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(state.save).toHaveBeenCalledTimes(1))
+    const body = state.save.mock.calls[0][2] as { rendering: { sections: { html: string }[] } }
+    expect(body.rendering.sections[0].html).toBe(broken)
+    expect(broken).toContain(`data-segments="${segs("Rivers carry\nwater.")}"`)
+  })
 })
 
 it("#1206 B1: a positioned owner offers no semantic prune or role controls; the header toggle is disabled with the fixed-layout reason", async () => {

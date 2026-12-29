@@ -14981,6 +14981,9 @@ msgstr "This file couldn't be read as a ZIP archive"
 msgid "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
 msgstr "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
 
+msgid "This fixed-layout page can only save text and line-break edits. Remove the added formatting (such as bold or a new style), or discard the edit."
+msgstr "This fixed-layout page can only save text and line-break edits. Remove the added formatting (such as bold or a new style), or discard the edit."
+
 msgid "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 msgstr "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 

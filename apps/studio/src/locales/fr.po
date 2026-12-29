@@ -14983,6 +14983,9 @@ msgstr "Ce fichier n'a pas pu être lu comme une archive ZIP"
 msgid "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
 msgstr "Cette page à mise en page fixe est exclue de l’ordre de lecture. La réintégrer n’est pas possible dans le Scénarimage."
 
+msgid "This fixed-layout page can only save text and line-break edits. Remove the added formatting (such as bold or a new style), or discard the edit."
+msgstr "Cette page à mise en page fixe ne peut enregistrer que des modifications de texte et de sauts de ligne. Supprimez la mise en forme ajoutée (comme le gras ou un nouveau style) ou annulez la modification."
+
 msgid "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 msgstr "La licence de cette police n'est pas open source et restreint l'intégration — la distribuer dans le paquet du livre peut être illégal."
 

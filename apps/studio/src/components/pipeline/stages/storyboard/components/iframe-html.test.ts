@@ -6,6 +6,7 @@ import {
   serializeContentWrapper,
   usesViewportHeight,
 } from "./iframe-html"
+import { unsupportedFixedEdits } from "./fixed-layout-segments"
 
 // jsdom does not implement CSS.escape, which reconstructHtmlWithEdit relies on
 // (present in real browsers / Electron). The fixtures use plain-identifier
@@ -116,6 +117,165 @@ describe("reconstructHtmlWithEdit", () => {
 
   it("returns null when the data-id is not found", () => {
     expect(reconstructHtmlWithEdit(FIXED_LAYOUT, "missing", "x")).toBeNull()
+  })
+})
+
+// #1206: a fixed-layout paragraph carries its styled runs twice — as the
+// rendered children and as `data-segments` (one entry per run), from which EPUB
+// packaging, read-aloud and ADT round-trip import rebuild the text. An inline
+// edit of text and line breaks is mapped back onto the paragraph's own segment
+// style maps; formatting no map describes is kept in the draft and reported.
+describe("reconstructHtmlWithEdit on fixed-layout runs", () => {
+  const attr = (v: unknown) => JSON.stringify(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+  const A = { color: "#c00", "font-size": "20px" }
+  const B = { "font-size": "20px", "font-family": "Chokle" }
+  const SEGMENTS = [{ text: "Hello ", style: A }, { text: "world", style: B }, { text: "!" }]
+  // What the renderer writes: one span per styled run (font-family gets the
+  // bundled fallback in the inline style only), bare text for an unstyled run.
+  const SPAN_A = `<span style="color:#c00;font-size:20px">`
+  const SPAN_B = `<span style="font-size:20px;font-family:Chokle,Merriweather,serif">`
+  const RUNS = `${SPAN_A}Hello </span>${SPAN_B}world</span>!`
+  const P1 = `<p data-id="pg001_p001" data-segments="${attr(SEGMENTS)}" data-adt-fit="1" style="position:absolute;top:60px;left:40px;line-height:20px;width:300px;height:24px">${RUNS}</p>`
+  const P2 = `<p data-id="pg001_p002" data-segments="${attr([{ text: "Untouched", style: { "font-size": "18px" } }])}" style="position:absolute;top:140px;left:40px;line-height:24px"><span style="font-size:18px">Untouched</span></p>`
+  const SOURCE = `<div id="content" data-section-id="pg001_sec001" data-fl-reference-width="600" style="position:relative;width:600px;height:800px">${P1}${P2}</div>`
+  const paragraph = (html: string, id: string) =>
+    new DOMParser().parseFromString(html, "text/html").querySelector(`[data-id="${id}"]`)!
+  const segmentsOf = (html: string, id = "pg001_p001") => JSON.parse(paragraph(html, id).getAttribute("data-segments")!)
+  const sourceP1 = paragraph(SOURCE, "pg001_p001")
+  const edit = (edited: string, id = "pg001_p001", source = SOURCE) => reconstructHtmlWithEdit(source, id, edited)!
+
+  const keepsPlacement = (out: string) => {
+    for (const name of ["data-id", "data-adt-fit", "style"]) {
+      expect(paragraph(out, "pg001_p001").getAttribute(name)).toBe(sourceP1.getAttribute(name))
+    }
+    expect(paragraph(out, "pg001_p002").outerHTML).toBe(paragraph(SOURCE, "pg001_p002").outerHTML)
+    expect(out).toContain('data-fl-reference-width="600"')
+  }
+
+  it("carries edited run text into its own segment, keeping every original style map and the geometry", () => {
+    const out = edit(RUNS.replace(">world<", ">there &amp; back<"))
+    expect(segmentsOf(out)).toEqual([SEGMENTS[0], { text: "there & back", style: B }, SEGMENTS[2]])
+    expect(paragraph(out, "pg001_p001").innerHTML).toBe(`${SPAN_A}Hello </span>${SPAN_B}there &amp; back</span>!`)
+    expect(unsupportedFixedEdits(out, SOURCE)).toEqual([])
+    keepsPlacement(out)
+  })
+
+  it("stores a line break (Shift+Enter) as a newline in its run's segment and as <br> in the HTML", () => {
+    const out = edit(`${SPAN_A}Hello </span>${SPAN_B}wor<br>ld</span>!`)
+    expect(segmentsOf(out)).toEqual([SEGMENTS[0], { text: "wor\nld", style: B }, SEGMENTS[2]])
+    expect(paragraph(out, "pg001_p001").innerHTML).toBe(`${SPAN_A}Hello </span>${SPAN_B}wor<br>ld</span>!`)
+    // A break typed outside any run belongs to the unstyled text around it.
+    const trailing = edit(`${RUNS}<br>and more`)
+    expect(segmentsOf(trailing)).toEqual([SEGMENTS[0], SEGMENTS[1], { text: "!\nand more" }])
+    expect(unsupportedFixedEdits(trailing, SOURCE)).toEqual([])
+    // WebKit opens the new line as a <div> holding a copy of the run (seen in a
+    // real Shift+Enter); it is the same break, written back as <br> in that run.
+    const webkit = edit(`${SPAN_A}Hello </span>${SPAN_B}wor</span><div>${SPAN_B}ld!</span></div>`)
+    expect(segmentsOf(webkit)).toEqual([SEGMENTS[0], { text: "wor\nld!", style: B }])
+    expect(paragraph(webkit, "pg001_p001").innerHTML).toBe(`${SPAN_A}Hello </span>${SPAN_B}wor<br>ld!</span>`)
+    // Text after a closed <div> line renders on a line of its own, and is stored so.
+    const after = edit(`${SPAN_A}Hello </span>${SPAN_B}wor</span><div>${SPAN_B}ld</span></div>!`)
+    expect(segmentsOf(after)).toEqual([SEGMENTS[0], { text: "wor\nld\n", style: B }, { text: "!" }])
+    // An empty line is a <div><br></div>; text after a closed line starts a new one.
+    const blank = edit(`${RUNS}<div><br></div><div>end</div>`)
+    expect(segmentsOf(blank)).toEqual([SEGMENTS[0], SEGMENTS[1], { text: "!\n\nend" }])
+    for (const out of [webkit, after, blank]) {
+      expect(unsupportedFixedEdits(out, SOURCE)).toEqual([])
+      keepsPlacement(out)
+    }
+    // A <div> carrying anything but a known style, or any other pasted block,
+    // is unsupported; it is kept in the draft even though parsing the draft
+    // later splits the block out after the paragraph.
+    for (const block of [`<div class="x">more</div>`, `<h2>more</h2>`, `<p>more</p>`, `<ul><li>more</li></ul>`, `${SPAN_B}<div style="color:#00c">more</div></span>`]) {
+      const out = edit(`${RUNS}${block}`)
+      expect(out).toContain("more")
+      expect(unsupportedFixedEdits(out, SOURCE)).toEqual(["pg001_p001"])
+    }
+  })
+
+  it("follows runs the author deleted or added, without inventing a style", () => {
+    // Deleting the whole first run removes its segment.
+    const deleted = edit(`${SPAN_B}world</span>!`)
+    expect(segmentsOf(deleted)).toEqual([SEGMENTS[1], SEGMENTS[2]])
+    // A pasted copy of an existing run is a new segment with that run's original style map.
+    const added = edit(`${SPAN_A}Hello </span>${SPAN_B}big </span>${SPAN_B}world</span>!`)
+    expect(segmentsOf(added)).toEqual([SEGMENTS[0], { text: "big ", style: B }, SEGMENTS[1], SEGMENTS[2]])
+    // Text left outside every run is an unstyled segment, as it renders.
+    const bare = edit(`Hello ${SPAN_B}world</span>!`)
+    expect(segmentsOf(bare)).toEqual([{ text: "Hello " }, SEGMENTS[1], SEGMENTS[2]])
+    // Deleting everything leaves no segments and no content.
+    const empty = edit("")
+    expect(segmentsOf(empty)).toEqual([])
+    expect(paragraph(empty, "pg001_p001").innerHTML).toBe("")
+    for (const out of [deleted, added, bare, empty]) {
+      expect(unsupportedFixedEdits(out, SOURCE)).toEqual([])
+      keepsPlacement(out)
+    }
+  })
+
+  it("maps the browser's re-serialized and nested spans back to the original style maps", () => {
+    // contentEditable rewrites inline styles (spacing, rgb colours) and nests
+    // spans when runs are merged; the stored HTML is written back in the
+    // renderer's own form.
+    const out = edit(
+      `<span style="color: rgb(204, 0, 0); font-size: 20px;">Hi </span>${SPAN_B}wo<span style="font-size: 20px;">rl</span>d<span>!</span></span>`,
+    )
+    expect(segmentsOf(out)).toEqual([{ text: "Hi ", style: A }, { text: "world!", style: B }])
+    expect(paragraph(out, "pg001_p001").innerHTML).toBe(`${SPAN_A}Hi </span>${SPAN_B}world!</span>`)
+    expect(unsupportedFixedEdits(out, SOURCE)).toEqual([])
+    // Chromium carries a deleted run's colour into the text typed in its place
+    // as <font color> inside the next run (seen in a real Backspace + type);
+    // colour plus that run's size is still the deleted run's original map.
+    const RED = { "font-size": "18px", color: "#c00000" }
+    const PLAIN = { "font-size": "18px" }
+    const warning = `<div id="content"><p data-id="pg001_p004" data-segments="${attr([{ text: "Warning: ", style: RED }, { text: "stay", style: PLAIN }])}" style="position:absolute;top:0"><span style="font-size:18px;color:#c00000">Warning: </span><span style="font-size:18px">stay</span></p></div>`
+    const carried = reconstructHtmlWithEdit(warning, "pg001_p004", `<span style="font-size:18px"><font color="#c00000">Please&nbsp;</font>stay</span>`)!
+    expect(segmentsOf(carried, "pg001_p004")).toEqual([{ text: "Please\u00a0", style: RED }, { text: "stay", style: PLAIN }])
+    expect(paragraph(carried, "pg001_p004").innerHTML).toBe(`<span style="font-size:18px;color:#c00000">Please&nbsp;</span><span style="font-size:18px">stay</span>`)
+    expect(unsupportedFixedEdits(carried, warning)).toEqual([])
+    // WebKit wraps the same carried text in a caret-color span (seen in a real
+    // Backspace + type); the caret colour is not text formatting.
+    const webkitCarried = reconstructHtmlWithEdit(warning, "pg001_p004", `<span style="font-size:18px"><font color="#c00000"><span style="caret-color: rgb(192, 0, 0);">Please&nbsp;</span></font>stay</span>`)!
+    expect(paragraph(webkitCarried, "pg001_p004").innerHTML).toBe(paragraph(carried, "pg001_p004").innerHTML)
+    expect(segmentsOf(webkitCarried, "pg001_p004")).toEqual(segmentsOf(carried, "pg001_p004"))
+  })
+
+  it("keeps new or nested formatting in the draft, reports it, and never rewrites the segments from it", () => {
+    for (const edited of [
+      RUNS.replace(">world<", "><b>world</b><"), // bold added inside a run
+      RUNS.replace("color:#c00;font-size:20px", "color:#00c;font-size:20px"), // a style no segment has
+      RUNS.replace(SPAN_A, `<span class="note" style="color:#c00;font-size:20px">`), // extra markup on a run
+      `${RUNS}<i>new</i>`, // a new formatted node
+      RUNS.replace(">world<", '><font color="#00c">world</font><'), // a carried colour no segment has
+      RUNS.replace(">world<", '><font size="5">world</font><'), // a font size the maps cannot describe
+    ]) {
+      const out = edit(edited)
+      const p = paragraph(out, "pg001_p001")
+      // The author's draft is retained exactly as typed…
+      expect(p.innerHTML).toBe(new DOMParser().parseFromString(`<p>${edited}</p>`, "text/html").querySelector("p")!.innerHTML)
+      // …its segments are not rewritten from formatting they cannot describe…
+      expect(p.getAttribute("data-segments")).toBe(sourceP1.getAttribute("data-segments"))
+      // …and the paragraph is reported, so the draft cannot be saved as it is.
+      expect(unsupportedFixedEdits(out, SOURCE)).toEqual(["pg001_p001"])
+      keepsPlacement(out)
+    }
+  })
+
+  it("accepts the draft again once the author removes the unsupported formatting", () => {
+    const flagged = edit(RUNS.replace(">world<", "><b>world</b><"))
+    expect(unsupportedFixedEdits(flagged, SOURCE)).toEqual(["pg001_p001"])
+    // The next edit starts from the retained draft; un-bolding maps onto the original segment maps.
+    const fixed = edit(`${SPAN_A}Hello </span>${SPAN_B}world, again</span>!`, "pg001_p001", flagged)
+    expect(segmentsOf(fixed)).toEqual([SEGMENTS[0], { text: "world, again", style: B }, SEGMENTS[2]])
+    expect(unsupportedFixedEdits(fixed, SOURCE)).toEqual([])
+  })
+
+  it("leaves an unchanged paragraph byte-identical and reports nothing for untouched paragraphs", () => {
+    const unchanged = edit(`<span style="color: rgb(204, 0, 0); font-size: 20px;">Hello </span>${SPAN_B}world</span>!`)
+    expect(paragraph(unchanged, "pg001_p001").outerHTML).toBe(sourceP1.outerHTML)
+    expect(unsupportedFixedEdits(SOURCE, SOURCE)).toEqual([])
+    const single = edit(`<span style="font-size:18px">Edited now</span>`, "pg001_p002")
+    expect(segmentsOf(single, "pg001_p002")).toEqual([{ text: "Edited now", style: { "font-size": "18px" } }])
   })
 })
 

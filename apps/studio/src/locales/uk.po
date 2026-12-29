@@ -14982,6 +14982,9 @@ msgstr "Цей файл не вдалося прочитати як ZIP-архі
 msgid "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
 msgstr "Цю сторінку з фіксованою версткою виключено з порядку читання. Повернути її в «Розкадруванні» неможливо."
 
+msgid "This fixed-layout page can only save text and line-break edits. Remove the added formatting (such as bold or a new style), or discard the edit."
+msgstr "На цій сторінці з фіксованою версткою можна зберегти лише зміни тексту та розриви рядків. Видаліть додане форматування (наприклад, жирний шрифт або новий стиль) або скасуйте зміну."
+
 msgid "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 msgstr "Ліцензія цього шрифту не є відкритою й обмежує вбудовування — поширення його в пакеті книги може бути незаконним."
 
