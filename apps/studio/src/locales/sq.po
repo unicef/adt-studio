@@ -14298,6 +14298,9 @@ msgstr "Kapaku i brendshëm i librit."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "Data e fundit që njeh ky kompjuter. Mund të ndryshohet sapo shërbimi të rikthehet."
 
+msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+msgstr "Tabela e fundit e përmbajtjes e gjeneruar nuk ka hyrje. Pamja paraprake dhe eksporti e shfaqin bosh derisa të rigjenerohet."
+
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "Rishikimi i fundit i përkthimit dështoi para se të prodhonte rezultate të besueshme në nivel artikulli. Ekzekutoni Rishikimin përsëri për përkthimet e dukshme."
 
@@ -15237,6 +15240,9 @@ msgstr "Kjo rikthen versionin e fundit të gjeneruar të kësaj faqeje. Versioni
 
 msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
 msgstr "Ky version i ruajtur i Storyboard nuk mund të rikthehet në mënyrë të sigurt me seksionet dhe faqosjen aktuale të kësaj faqeje."
+
+msgid "This saved table of contents has no entries and is kept as saved. Preview and export show it empty. Re-running replaces it only after you confirm; the saved version stays in history."
+msgstr "Kjo tabelë e ruajtur e përmbajtjes nuk ka hyrje dhe mbahet siç është ruajtur. Pamja paraprake dhe eksporti e shfaqin bosh. Ri-ekzekutimi e zëvendëson vetëm pasi ta konfirmoni; versioni i ruajtur mbetet në historik."
 
 msgid "This screen couldn’t load"
 msgstr "Ky ekran nuk mund të ngarkohej"

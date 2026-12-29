@@ -14298,6 +14298,9 @@ msgstr "La page de garde du livre."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "La dernière date connue de cet ordinateur. Elle pourra être modifiée dès que le service sera de retour."
 
+msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+msgstr "La dernière table des matières générée ne contient aucune entrée. L’aperçu et l’export l’affichent vide jusqu’à ce qu’elle soit régénérée."
+
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "La dernière révision de traduction a échoué avant de produire des résultats fiables par élément. Relancez Réviser pour les traductions visibles."
 
@@ -15237,6 +15240,9 @@ msgstr "Cela restaure la dernière version générée de cette page. Votre versi
 
 msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
 msgstr "Cette version enregistrée du Scénarimage ne peut pas être restaurée en toute sécurité avec les sections et la mise en page actuelles de cette page."
+
+msgid "This saved table of contents has no entries and is kept as saved. Preview and export show it empty. Re-running replaces it only after you confirm; the saved version stays in history."
+msgstr "Cette table des matières enregistrée ne contient aucune entrée et est conservée telle qu’enregistrée. L’aperçu et l’export l’affichent vide. La relancer ne la remplace qu’après votre confirmation ; la version enregistrée reste dans l’historique."
 
 msgid "This screen couldn’t load"
 msgstr "Cet écran n'a pas pu se charger"

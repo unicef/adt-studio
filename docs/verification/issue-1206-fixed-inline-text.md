@@ -3,8 +3,9 @@
 This is a bounded follow-up to the fixed-surfaces slice of [#1206](https://github.com/unicef/adt-studio/issues/1206) (acceptance criterion 1). It links to #1206 and does **not** close it.
 
 **Base:**
-- Built and verified on top of the fixed-surfaces branch (#1499) at `aa8db136e29e4216bfc8b01d99ddc6b024d9ae5e`. That branch is a **prerequisite**: it provides the positioned-owner editor and the rendering-only save this fix relies on.
-- This change has **not** been integrated with or accepted against `develop` at `4718b2c4c`. None of the evidence below was run on that base.
+- Integrated on `develop` at `85f3d7c8eec4a7d51201131cab1bb0e69f9b0658`. That commit contains the fixed-surfaces change (#1499), which provides the positioned-owner editor and the rendering-only save this fix relies on.
+- Against that base, this change touches the same 20 files with the same content as the reviewed candidate. The only difference is that the 6 locale catalogs also keep `develop`'s own new entries.
+- The browser, consumer-render and produced-bundle receipts below were recorded on the candidate stacked on #1499 at `aa8db136e29e4216bfc8b01d99ddc6b024d9ae5e`; "base commit" in the tables means that pin. See "Integrated checks on `develop`" for what was re-run on the integrated tree and why the rest stands.
 
 ## Background
 On a fixed-layout page each paragraph is a positioned owner whose text sits in styled runs. The fixed renderer (`renderSegmentsToHtml`) writes one `<span style>` per styled segment, or bare text for an unstyled one. It writes the same runs as `data-segments` JSON:
@@ -177,6 +178,22 @@ What happens:
 | `pnpm lint` | exit 0 (2 warnings in files this change does not touch) |
 | `lingui extract` (catalogs unchanged, 0 missing in every locale), `lingui compile --strict` | exit 0 |
 
+### Integrated checks on `develop` (`85f3d7c8e`)
+| Check | Result |
+|---|---|
+| Merge tree against `develop` + this change's reviewed patch | identical tree; 14 of the 20 files byte-identical to the reviewed candidate, the 6 locale catalogs differ from it only by `develop`'s two new table-of-contents entries |
+| Focused Studio tests: iframe-html, iframe-fixed-text-edit, iframe-interactive, StoryboardSectionDetail, SectioningOverview.fixed-surfaces | 156/156 |
+| Catalog and consumer tests: `text-catalog`, `package-epub`, `word-highlight` | 73/73 |
+| Tests that `develop` added or changed next to this change (`text-catalog.speech-order`, `storyboard-fixed-publication-acceptance`, `manual-edit-survival`) and the #1499 fixed-surfaces tests (`StoryboardIndex`, `StoryboardView`) | 76/76 |
+| `pnpm typecheck`, `@adt/runtime` typecheck | exit 0 |
+| `pnpm lint` | exit 0 (2 warnings in files this change does not touch) |
+| `lingui extract` (catalogs unchanged, 0 missing in every locale), `lingui compile --strict` | exit 0 |
+
+The browser and produced-bundle runs were not repeated on the integrated tree, for three reasons:
+- the changed Studio, runtime and catalog source is byte-identical to what those runs exercised;
+- `develop`'s other changes since the pin touch none of the storyboard editor, the reader runtime, the export catalog or EPUB packaging;
+- the reader assets are unchanged.
+
 **Strict TypeScript check of the test files** (each compiled alone with a no-emit config extending `apps/studio/tsconfig.json`):
 - `iframe-html.test.ts`: 0 errors.
 - `iframe-fixed-text-edit.test.ts`: only `TS7016`. `jsdom` has no type declarations; existing test files show the same error, and clearing it needs a new `@types/jsdom` dependency.
@@ -208,4 +225,4 @@ What happens:
   - The produced-bundle check opened the actual packaged reader. It used the bundle's committed runtime assets, config and catalog, booting from its own entry with nothing injected.
   - In the produced bundle, the generated offline preloader answers the reader's catalog request from its inlined copy of `texts.json`, on HTTP as well as `file://`. The packaged file and the inlined copy carry the same text.
   - The produced-bundle check covers the source-language initial load only.
-- **Not run:** EPUB and Webpub packaging (`packageEpub`, `packageWebpub`), audio playback, the full suite, real books, and `develop` integration.
+- **Not run:** EPUB and Webpub packaging (`packageEpub`, `packageWebpub`), audio playback, the full suite, real books, and browser or bundle runs on the integrated `develop` tree (see above).

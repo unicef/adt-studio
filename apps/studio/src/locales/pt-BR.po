@@ -14296,6 +14296,9 @@ msgstr "A parte interna da capa do livro."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "A última data que este computador conhece. Ela pode ser alterada quando o serviço voltar."
 
+msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+msgstr "O último sumário gerado não tem entradas. A prévia e a exportação o mostram vazio até que ele seja gerado novamente."
+
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "A última revisão de tradução falhou antes de produzir resultados confiáveis por item. Execute a revisão novamente para as traduções visíveis."
 
@@ -15235,6 +15238,9 @@ msgstr "Isso restaura a última versão gerada desta página. Sua versão editad
 
 msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
 msgstr "Esta versão salva do Storyboard não pode ser restaurada com segurança com as seções e o layout atuais desta página."
+
+msgid "This saved table of contents has no entries and is kept as saved. Preview and export show it empty. Re-running replaces it only after you confirm; the saved version stays in history."
+msgstr "Este sumário salvo não tem entradas e é mantido como foi salvo. A prévia e a exportação o mostram vazio. Reexecutar o substitui somente depois que você confirmar; a versão salva permanece no histórico."
 
 msgid "This screen couldn’t load"
 msgstr "Esta tela não pôde ser carregada"
