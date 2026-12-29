@@ -312,6 +312,22 @@ it("stale URL: Discard clears B's draft and opens A", async () => {
 })
 })
 
+// An arrow key handled at the commit that shows a link's owner, before React's
+// passive effects flush, must move from that owner (CI saw it lost, #1206).
+it("an arrow pressed at a link arrival's commit moves from the arrived owner", async () => {
+  const router = mount()
+  await waitFor(() => expect(owner()).toBe("pg001_sec002"))
+  let pressed = false
+  const observer = new MutationObserver(() => {
+    if (pressed || screen.queryByTestId("editor-owner")?.textContent !== "pg001_sec001") return
+    pressed = true; observer.disconnect(); fireEvent.keyDown(window, { key: "ArrowRight" })
+  })
+  observer.observe(document.body, { childList: true, characterData: true, subtree: true })
+  fireEvent.click(notice().getByRole("link", { name: "Page 1, section 2" }))
+  await waitFor(() => expect(pressed).toBe(true))
+  await waitFor(() => expect([owner(), location(router).sectionId]).toEqual(["pg001_sec003", undefined]))
+})
+
 it("a stale legacy section ordinal leaves the URL with the stale owner", async () => {
   const router = mount("/books/book/storyboard/pg001?sectionId=pg001_sec001&section=1")
   await waitFor(() => expect(owner()).toBe("pg001_sec001"))
