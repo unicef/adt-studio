@@ -1090,7 +1090,7 @@ export interface PromptResponse {
 }
 
 /** Prompt tasks whose editor reads what the task executes (SPEC-0011 C2). */
-export type PromptTask = "easy_read"
+export type PromptTask = "easy_read" | "page_sectioning"
 
 export interface PromptSummary {
   name: string

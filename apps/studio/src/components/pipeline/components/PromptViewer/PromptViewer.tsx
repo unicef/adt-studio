@@ -59,10 +59,11 @@ export function PromptViewer({
   const effectiveDefaultModel = useEffectiveDefaultModel(bookLabel)
   const effectiveBasePromptModel = useEffectiveBasePromptModel(bookLabel)
   // A task read lets the API resolve the model the task runs with (its own,
-  // an inherited task's, or the default) instead of this client.
-  const taskRead = task && bookLabel && !hideModel ? { task, bookLabel, draftModel: (model ?? "").trim() } : null
+  // an inherited task's, or the default) instead of this client. Without a
+  // picker, `model` is the owning task's unsaved model field.
+  const taskRead = task && bookLabel ? { task, bookLabel, draftModel: (model ?? "").trim() } : null
 
-  const { data: promptData, isLoading } = useQuery({
+  const { data: promptData, isLoading, isFetching } = useQuery({
     queryKey: taskRead
       ? taskPromptQueryKey(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel)
       : ["prompts", promptName, bookLabel, hideModel ? null : promptModelForSelectedModel(model, effectiveBasePromptModel)],
@@ -72,11 +73,12 @@ export function PromptViewer({
     enabled,
   })
   // The variant drafts, Save, Versions and Reset target: for a task read the
-  // model the task requests, even when its text resolved from the base prompt.
-  const promptModelId = hideModel
-    ? null
-    : taskRead
-      ? promptData?.input?.model.promptModelId ?? null
+  // model the task requests, even when its text resolved from the base prompt
+  // (also for a prompt without its own picker, which runs with its task's model).
+  const promptModelId = taskRead
+    ? promptData?.input?.model.promptModelId ?? null
+    : hideModel
+      ? null
       : promptModelForSelectedModel(model, effectiveBasePromptModel)
   const resolvedModelPlaceholder = modelPlaceholder
     ?? (taskRead ? promptData?.input?.model.effective : undefined)
@@ -98,6 +100,16 @@ export function PromptViewer({
   const expectedModelPromptName = promptModelId
     ? promptNameForSelectedModel(promptName, promptModelId, effectiveBasePromptModel)
     : null
+
+  // A prompt without its own picker runs with its task's model, which changes
+  // elsewhere (the owning step's model field). Once the task read for the
+  // current field has settled, an unsaved draft keyed to the previous model is
+  // carried to the model now requested: it stays visible and Save writes what runs.
+  const settledHiddenTarget = taskRead && hideModel && promptData?.input && !isFetching ? promptModelId : undefined
+  useEffect(() => {
+    if (settledHiddenTarget === undefined || externalDraft == null || externalDraft.modelId === settledHiddenTarget) return
+    onContentChange?.(externalDraft.content === currentContent ? null : externalDraft.content, settledHiddenTarget)
+  }, [settledHiddenTarget, externalDraft, currentContent, onContentChange])
 
   const isUsingModelFallback = Boolean(
     promptModelId
