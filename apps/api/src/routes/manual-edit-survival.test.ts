@@ -15,7 +15,7 @@ import { createGlossaryRoutes } from "./glossary.js"
 import { createStageRoutes } from "./stages.js"
 import { createDebugRoutes } from "./debug.js"
 import { createOutputRoutes } from "./outputs.js"
-import type { OutputStatus, TextCatalogOutput } from "@adt/types"
+import type { AuthoredReplacement, OutputStatus, TextCatalogOutput } from "@adt/types"
 import { createAdtPreviewRoutes } from "./adt-preview.js"
 import { createTaskService } from "../services/task-service.js"
 import { createStageRunner } from "../services/stage-runner.js"
@@ -1220,3 +1220,43 @@ it.each(["manual", "unknown"] as const)("protects a readable legacy %s translati
   expect([read("page-sectioning", "pg002"), read("web-rendering", "pg002")]).toEqual(neighbors)
   expect(JSON.stringify(await json("adt-preview/content/i18n/fr/texts.json"))).toContain("Legacy correction pg001_t001")
 }, 30_000)
+
+it.each(["missing", "ai", "manual", "unknown"] as const)("#1041: a %s TOC keeps its stored emptiness until a named replacement publishes", async (kind) => {
+  const generated = { entries: [{ id: "toc1", title: "Generated chapter", sectionId: "pg001_sec001", href: "pg001_sec001.html", chapterId: "ch1", level: 1 }], pageCount: 3, generatedAt: "new" }
+  generateToc.mockResolvedValue(generated)
+  const db = book()
+  if (kind === "missing") db.clearNodesByType(["toc-generation"])
+  else for (const generatedAt of ["older", "saved"]) db.putNodeData("toc-generation", "book", { entries: [], pageCount: 3, generatedAt, ...(kind === "unknown" ? {} : { source: kind }) })
+  db.close()
+  const before = read("toc-generation")
+  const listed = async () => ((await json("step-status")) as { protectedWork: AuthoredReplacement[] }).protectedWork.filter((record) => record.node === "toc-generation")
+  if (kind === "missing") expect(before).toBeNull()
+  // Every stored empty TOC projects as empty: no inferred headings (owner decision 2026-11-01).
+  else expect(await json("adt-preview/content/toc.json")).toEqual([])
+  if (kind === "manual" || kind === "unknown") {
+    expect(await listed()).toEqual([{ node: "toc-generation", itemId: "book", version: before!.version }])
+    // An ordinary run is not consent: no model call, no write, still empty in Preview.
+    expect((await run("toc")).status).toBe("completed")
+    expect(generateToc).not.toHaveBeenCalled()
+    expect(read("toc-generation")!.version).toBe(before!.version)
+    expect(await json("adt-preview/content/toc.json")).toEqual([])
+    // A consent naming an older saved version is rejected before any work.
+    const stale = { fromStage: "toc", toStage: "toc", replaceManual: true, protectedReplacements: [{ node: "toc-generation", itemId: "book", version: before!.version - 1 }] }
+    expect((await send("stages/run", stale, "POST")).status).toBe(409)
+    expect(generateToc).not.toHaveBeenCalled()
+    const named = { replaceManual: true, protectedReplacements: await listed() }
+    expect((await run("toc", named)).status).toBe("completed")
+  } else {
+    expect(await listed()).toEqual([])
+    expect((await run("toc")).status).toBe("completed")
+  }
+  expect(generateToc).toHaveBeenCalledOnce()
+  const after = read("toc-generation")!
+  // A missing current TOC still has invalidated history, so only compare stored ones.
+  if (before) expect(after.version).toBe(before.version + 1)
+  expect(after.data).toMatchObject({ source: "ai", entries: generated.entries })
+  if (before) {
+    const history = await json("debug/versions/toc-generation/book?includeData=true")
+    expect(JSON.stringify(history)).toContain('"generatedAt":"saved"')
+  }
+})

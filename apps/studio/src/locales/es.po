@@ -14281,6 +14281,9 @@ msgstr "La portada interior del libro."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "La última fecha que conoce esta computadora. Podrás cambiarla cuando el servicio vuelva."
 
+msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+msgstr "El último índice generado no tiene entradas. La previsualización y la exportación lo muestran vacío hasta que se vuelva a generar."
+
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "La última revisión de traducción falló antes de producir resultados fiables por elemento. Vuelve a ejecutar Revisar para las traducciones visibles."
 
@@ -15202,6 +15205,9 @@ msgstr "Esto restaura la última versión generada de esta página. Tu versión 
 
 msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
 msgstr "Esta versión guardada de Storyboard no se puede restaurar de forma segura con las secciones y el diseño actuales de esta página."
+
+msgid "This saved table of contents has no entries and is kept as saved. Preview and export show it empty. Re-running replaces it only after you confirm; the saved version stays in history."
+msgstr "Este índice guardado no tiene entradas y se conserva tal como se guardó. La previsualización y la exportación lo muestran vacío. Volver a ejecutar lo reemplaza solo después de que lo confirmes; la versión guardada permanece en el historial."
 
 msgid "This screen couldn’t load"
 msgstr "Esta pantalla no pudo cargarse"
