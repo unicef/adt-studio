@@ -3,7 +3,7 @@ import path from "node:path"
 import fs from "node:fs"
 import { Hono, type Context } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { captureEasyReadPromptInput, loadBookConfig, loadConfig } from "@adt/pipeline"
+import { captureEasyReadPromptInput, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig } from "@adt/pipeline"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, parseBookLabel, safeParseModelId } from "@adt/types"
 import { PromptInputUnavailableError, resolvePromptModelId } from "@adt/llm"
 
@@ -337,12 +337,25 @@ export function createPromptRoutes(
    * the same producer, book config and model inheritance as the task's runs.
    * Opt-in and additive: the historical `?model=` read above is unchanged, and
    * only a task whose runs use that producer is accepted (Easy Read today).
+   *
+   * C2: an editor previews its unsaved fields with `draftModel` (the task's own
+   * model field; empty means unset, so the task inherits) and `draftPrompt`
+   * (the prompt name field, which must be `:name`). They are applied to the
+   * book's persisted overrides exactly as the Easy Read settings Save writes
+   * them, then resolved through the same merge, inheritance and capture as a
+   * run. Nothing is written; without them the read is the persisted config's.
    */
   function readTaskPrompt(c: Context, label: string, name: string, task: string) {
     if (task !== "easy_read") return c.json({ error: "Task prompt reads support only easy_read" }, 400)
+    const draftModel = c.req.query("draftModel")
+    const draftPrompt = c.req.query("draftPrompt")
+    if (draftPrompt !== undefined && draftPrompt !== name) return c.json({ error: "draftPrompt must be the prompt being read" }, 400)
+    if (draftModel !== undefined && draftModel.length > 256) return c.json({ error: "Invalid draftModel" }, 400)
     const bookDir = path.join(path.resolve(booksDir), label)
     if (!fs.existsSync(path.join(bookDir, `${label}.db`))) return c.json({ error: "Book not found" }, 404)
-    const config = loadBookConfig(label, booksDir, configPath)
+    const config = draftModel === undefined && draftPrompt === undefined
+      ? loadBookConfig(label, booksDir, configPath)
+      : mergeBookConfig(label, withEasyReadDraft(loadBookConfigOverrides(label, booksDir), draftModel, draftPrompt), configPath)
     const promptName = config.easy_read?.prompt ?? "easy_read"
     if (name !== promptName) return c.json({ error: `Task ${task} renders ${promptName}` }, 400)
     let frozen: ReturnType<typeof captureEasyReadPromptInput>
@@ -638,6 +651,27 @@ function normalizePromptModelId(value: string): string {
 function isWellFormedPromptModelId(modelId: string): boolean {
   const parsed = safeParseModelId(modelId)
   return parsed.ok && !parsed.value.usedLegacyDefault
+}
+
+/**
+ * The book overrides Easy Read settings Save would write for these unsaved
+ * fields: `easy_read.model` is the trimmed field or absent (inherit), and
+ * `easy_read.prompt` the prompt name. Every other override is kept as is.
+ */
+function withEasyReadDraft(
+  overrides: Record<string, unknown> | null,
+  draftModel: string | undefined,
+  draftPrompt: string | undefined,
+): Record<string, unknown> {
+  const existing = overrides?.easy_read
+  const easyRead: Record<string, unknown> = existing && typeof existing === "object" && !Array.isArray(existing) ? { ...existing } : {}
+  if (draftModel !== undefined) {
+    const model = draftModel.trim()
+    if (model) easyRead.model = model
+    else delete easyRead.model
+  }
+  if (draftPrompt !== undefined) easyRead.prompt = draftPrompt
+  return { ...overrides, easy_read: easyRead }
 }
 
 function isValidPromptModelId(promptsDir: string, modelId: string | null): boolean {

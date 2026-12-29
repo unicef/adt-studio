@@ -127,7 +127,13 @@ export function loadBookConfigReadOnly(
   return mergeBookConfig(label, readBookConfigOverrides(label, booksRoot), configPath)
 }
 
-function mergeBookConfig(label: string, overrides: Record<string, unknown> | null, configPath?: string): AppConfig {
+/**
+ * The effective config for `overrides` as a book's `config.yaml`: the same
+ * preset merge, validation and task-pin applicability as `loadBookConfig`.
+ * Reads only. SPEC-0011 C2 (#1367): the prompt task read evaluates an editor's
+ * unsaved model/prompt fields through this, exactly as Save would persist them.
+ */
+export function mergeBookConfig(label: string, overrides: Record<string, unknown> | null, configPath?: string): AppConfig {
   // Merge onto the global config as written: a book that sets its own default
   // LLM decides which of the global task pins apply.
   const base = loadConfigAsWritten(configPath)

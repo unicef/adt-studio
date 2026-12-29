@@ -1,3 +1,4 @@
+import type { PromptTask } from "@/api/client"
 import type { ModelGroup } from "../ModelSelect"
 
 export interface PromptViewerBaseProps {
@@ -25,6 +26,12 @@ export interface PromptViewerBaseProps {
   enabled?: boolean
   /** When true, the prompt is shown as a read-only preview (no editing). */
   readOnly?: boolean
+  /**
+   * Opt-in (book editors only): read the prompt this task executes from the
+   * API, with `model` as the unsaved model field (empty: inherit), and target
+   * drafts, Save, Versions and Reset at the model the task requests.
+   */
+  task?: PromptTask
 }
 
 export type PromptViewerProps =

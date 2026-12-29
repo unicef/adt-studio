@@ -33,6 +33,7 @@ import type { PromptViewerProps } from "./types"
 import { useEffectiveDefaultModel } from "@/hooks/use-effective-default-model"
 import { useIsDarkMode } from "@/hooks/use-dark-mode"
 import { useEffectiveBasePromptModel } from "@/hooks/use-effective-base-prompt-model"
+import { invalidateTaskPromptReads, taskPromptQueryKey } from "@/hooks/task-prompt-query"
 
 export function PromptViewer({
   promptName,
@@ -50,22 +51,36 @@ export function PromptViewer({
   enabled = true,
   hideModel = false,
   readOnly = false,
+  task,
 }: PromptViewerProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const isDark = useIsDarkMode()
   const effectiveDefaultModel = useEffectiveDefaultModel(bookLabel)
   const effectiveBasePromptModel = useEffectiveBasePromptModel(bookLabel)
-  const resolvedModelPlaceholder = modelPlaceholder ?? effectiveDefaultModel
-  const promptModelId = hideModel
-    ? null
-    : promptModelForSelectedModel(model, effectiveBasePromptModel)
+  // A task read lets the API resolve the model the task runs with (its own,
+  // an inherited task's, or the default) instead of this client.
+  const taskRead = task && bookLabel && !hideModel ? { task, bookLabel, draftModel: (model ?? "").trim() } : null
 
   const { data: promptData, isLoading } = useQuery({
-    queryKey: ["prompts", promptName, bookLabel, promptModelId],
-    queryFn: () => api.getPrompt(promptName, bookLabel, promptModelId),
+    queryKey: taskRead
+      ? taskPromptQueryKey(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel)
+      : ["prompts", promptName, bookLabel, hideModel ? null : promptModelForSelectedModel(model, effectiveBasePromptModel)],
+    queryFn: () => taskRead
+      ? api.getTaskPrompt(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel)
+      : api.getPrompt(promptName, bookLabel, hideModel ? null : promptModelForSelectedModel(model, effectiveBasePromptModel)),
     enabled,
   })
+  // The variant drafts, Save, Versions and Reset target: for a task read the
+  // model the task requests, even when its text resolved from the base prompt.
+  const promptModelId = hideModel
+    ? null
+    : taskRead
+      ? promptData?.input?.model.promptModelId ?? null
+      : promptModelForSelectedModel(model, effectiveBasePromptModel)
+  const resolvedModelPlaceholder = modelPlaceholder
+    ?? (taskRead ? promptData?.input?.model.effective : undefined)
+    ?? effectiveDefaultModel
 
   const [draft, setDraft] = useState<string | null>(null)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
@@ -123,6 +138,7 @@ export function PromptViewer({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["prompts", changedPromptName, bookLabel, changedModelId] }),
       queryClient.invalidateQueries({ queryKey: ["prompt-versions", changedPromptName, changedModelId, bookLabel] }),
+      ...(taskRead ? [invalidateTaskPromptReads(queryClient, bookLabel)] : []),
     ])
   }
 
@@ -142,6 +158,7 @@ export function PromptViewer({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["prompts", promptName, bookLabel, promptModelId] }),
       queryClient.invalidateQueries({ queryKey: ["prompt-versions", promptName, promptModelId, bookLabel] }),
+      ...(taskRead ? [invalidateTaskPromptReads(queryClient, bookLabel)] : []),
     ])
   }
 
