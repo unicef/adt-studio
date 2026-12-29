@@ -16,7 +16,7 @@ import path from "node:path"
 import { createBookStorage } from "@adt/storage"
 import { createLLMModel, createPromptEngine } from "@adt/llm"
 import type { LLMModel, ResolvedCredentials } from "@adt/llm"
-import { renderPage, buildRenderStrategyResolver, buildBookFontsPromptContext, readTypography, buildTypographyCss, collectReferencedImageIds, collectSourcePageImages, createTemplateEngine, loadBookConfig, resolveBookLanguage, resolvePageDirection, createScreenshotRenderer, runVisualReviewLoop, DEFAULT_VISUAL_REVIEW_MODEL_ID, resolveVisualReviewModelId, buildScreenshotHtml, SCREENSHOT_VIEWPORTS, inspectOrderingActivityHtml, validateRetainedHeadingHierarchy } from "@adt/pipeline"
+import { renderPage, buildRenderStrategyResolver, buildBookFontsPromptContext, readTypography, buildTypographyCss, collectReferencedImageIds, collectSourcePageImages, createTemplateEngine, loadBookConfig, resolveBookLanguage, resolvePageDirection, createScreenshotRenderer, runVisualReviewLoop, resolveVisualReviewModelId, buildScreenshotHtml, SCREENSHOT_VIEWPORTS, inspectOrderingActivityHtml, validateRetainedHeadingHierarchy } from "@adt/pipeline"
 import type { VisualRefinementDeps } from "@adt/pipeline"
 import { PageSectioningOutput, WebRenderingOutput, htmlEditLLMSchema, editVerifyLLMSchema, DEFAULT_LLM_MODEL_ID } from "@adt/types"
 import { loadStyleguideContent } from "./styleguide.js"
@@ -545,6 +545,9 @@ export async function aiEditSection(
     const config = loadBookConfig(label, booksDir, configPath)
     const modelId =
       config.page_sectioning?.model ?? config.default_model ?? DEFAULT_LLM_MODEL_ID
+    // The edit and its verification both belong to the Sectioning task
+    // (STEP_TASK_MODEL_TARGETS), so both run with its model and effort.
+    const reasoningEffort = config.page_sectioning?.reasoning_effort ?? config.default_reasoning_effort
     // Screenshots follow the book's writing direction, as the reader does.
     const language = resolveBookLanguage(storage, config)
     const pageDirection = resolvePageDirection(language, config.output_languages) ?? ""
@@ -559,7 +562,7 @@ export async function aiEditSection(
       promptEngine,
       onLog: (entry) => storage.appendLlmLog(entry),
       providerCredentials: credentials,
-      reasoningEffort: config.page_sectioning?.reasoning_effort ?? config.default_reasoning_effort,
+      reasoningEffort,
     })
 
     // Gather the imageIds referenced in the HTML so screenshots render their
@@ -693,20 +696,22 @@ export async function aiEditSection(
     let verification: AiEditVerification | undefined
 
     // Lightweight verification: screenshot the edited HTML at desktop width and
-    // ask a small vision model whether the instruction was actually applied.
-    // If not, retry the edit once, then re-verify so the history UI reflects
-    // the retry's real outcome (turn.verify is last-write-wins in the history
-    // endpoint). Skipped when webAssetsDir isn't available.
+    // ask the editing (Sectioning) model, at the same effort, whether the
+    // instruction was actually applied (SPEC-0011, #1304 item 2). If not, retry
+    // the edit once, then re-verify so the history UI reflects the retry's real
+    // outcome (turn.verify is last-write-wins in the history endpoint). Skipped
+    // when webAssetsDir isn't available.
     const desktopBefore = screenshots.find((s) => s.label === "desktop")?.base64
     if (webAssetsDir && desktopBefore) {
       const assetsDir = webAssetsDir
       const desktopVp = SCREENSHOT_VIEWPORTS.find((v) => v.label === "desktop")!
       const verifyModel = createLLMModel({
-        modelId: config.default_model ?? DEFAULT_VISUAL_REVIEW_MODEL_ID,
+        modelId,
         cacheDir,
         promptEngine,
         onLog: (entry) => storage.appendLlmLog(entry),
         providerCredentials: credentials,
+        reasoningEffort,
       })
 
       const runVerify = async (candidateHtml: string) => {

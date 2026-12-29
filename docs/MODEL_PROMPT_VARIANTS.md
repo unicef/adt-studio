@@ -447,8 +447,10 @@ HTML edit reads `page_sectioning.reasoning_effort`, activity feedback
 `quiz_generation.reasoning_effort` and manual image re-segmentation
 `image_segmentation.reasoning_effort`. The activity agent has no task value and
 uses `default_reasoning_effort`. The verification pass after an HTML edit
-(`html_edit_verify`), translation evaluation and Add Book's setup recommender do
-not read the field yet. SPEC-0011 slice C requires `html_edit_verify` to use the editing model and its effort, with default-install and divergent-model transport tests; the other two actions remain outside that change. The effective options and
+(`html_edit_verify`) runs with the editing (Sectioning) model and the same
+`page_sectioning.reasoning_effort ?? default_reasoning_effort` as the edit.
+Translation evaluation and Add Book's setup recommender do not read the field
+yet. The effective options and
 adapter/endpoint identity participate in caching; legacy caches cannot satisfy
 Sol requests. Reasoning continuation travels with the cached book transcript
 using `store: false` and encrypted reasoning items.
