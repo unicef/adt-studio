@@ -18,6 +18,7 @@ import type { Quiz } from "@adt/types"
 import { parseQuizRouteId } from "@/lib/quiz-route"
 import { useBookComments } from "../stages/storyboard/components/feedback/use-book-comments"
 import { useCommentsMode } from "../stages/storyboard/components/feedback/use-comments-mode"
+import { hasPositionedOwners, storyboardSections } from "../stages/storyboard/lib/render-owners"
 
 /**
  * Sidebar list shown only on the storyboard stage. Lists every section
@@ -63,7 +64,8 @@ export function StoryboardIndex({
 
     const out: StoryboardListItem[] = []
     for (const page of pages) {
-      for (const section of page.sections) {
+      // Fixed-layout pages list their positioned render owners (#1206).
+      for (const section of storyboardSections(page)) {
         if (filtering && !bookComments.bySection.has(section.sectionId)) continue
         out.push({
           kind: "section",
@@ -143,7 +145,8 @@ export function StoryboardIndex({
   /** From the filtered list a click goes to the section the ordinary way — unsaved-changes check
    *  and all — and asks that section to open its newest waiting comment. */
   const openComments = (pageId: string, sectionIndex: number) => {
-    const entry = bookComments.bySection.get(pages?.find((page) => page.pageId === pageId)?.sections.find((section) => section.sectionIndex === sectionIndex)?.sectionId ?? "")
+    const page = pages?.find((entry) => entry.pageId === pageId)
+    const entry = bookComments.bySection.get((page ? storyboardSections(page) : []).find((section) => section.sectionIndex === sectionIndex)?.sectionId ?? "")
     if (entry) commentsMode.open(entry.latestThreadId, entry.sectionId)
     onSelectSection?.(pageId, sectionIndex)
   }
@@ -345,6 +348,9 @@ function SectionRow({
   const sectionSkipped = skipped && !section.isPruned
 
   const previewLabel = section.textPreview?.trim() || i18n._(msg`Section ${section.sectionIndex + 1}`)
+  const sectionCount = storyboardSections(page).length
+  // Sectioning's version says nothing about a positioned page's rendering.
+  const positioned = hasPositionedOwners(page)
 
   return (
     <button
@@ -442,9 +448,9 @@ function SectionRow({
         </span>
         <span className="mt-1 inline-flex items-center text-[10px] opacity-60 leading-none">
           <Trans>pg {String(page.pageNumber)}</Trans>
-          {page.sectionCount > 1 && (
+          {sectionCount > 1 && (
             <span className="ml-1 inline-flex items-center justify-center min-w-[15px] h-[13px] px-0.5 rounded bg-black/10 text-[9px] font-semibold leading-none">
-              {`${section.sectionIndex + 1}/${page.sectionCount}`}
+              {`${section.sectionIndex + 1}/${sectionCount}`}
             </span>
           )}
         </span>
@@ -463,6 +469,7 @@ function SectionRow({
             isActivity={section.isActivity}
             isPruned={section.isPruned}
             isStale={
+              !positioned &&
               !section.isPruned &&
               page.renderingVersion != null &&
               page.sectioningVersion != null &&

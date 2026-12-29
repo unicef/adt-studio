@@ -5160,6 +5160,9 @@ msgstr "Modifiez le modèle Liquid/HTML ci-dessous. Les modifications sont enreg
 msgid "Edit this image"
 msgstr "Modifier cette image"
 
+msgid "Edit this page’s sections in Sectioning"
+msgstr "Modifier les sections de cette page dans Sectionnement"
+
 msgid "Edit this section"
 msgstr "Modifier cette section"
 
@@ -5893,11 +5896,17 @@ msgstr "Corriger dans Quiz"
 msgid "Fix in Storyboard"
 msgstr "Corriger dans le Storyboard"
 
+msgid "fixed layout"
+msgstr "mise en page fixe"
+
 msgid "Fixed layout"
 msgstr "Mise en page fixe"
 
 msgid "Fixed Layout"
 msgstr "Mise en page fixe"
+
+msgid "Fixed layout page"
+msgstr "Page à mise en page fixe"
 
 msgid "Fixed once the book is set up: the pages are cut into screens when the book is made."
 msgstr "Fixé une fois le livre créé : les pages sont découpées en écrans à la création du livre."
@@ -9594,6 +9603,9 @@ msgstr "Ouvrez-le dans n'importe quelle liseuse EPUB 3 ou outil d'accessibilité
 msgid "Open it"
 msgstr "Ouvrez-le"
 
+msgid "Open it in Sectioning"
+msgstr "L’ouvrir dans Sectionnement"
+
 msgid "Open Liquid guide"
 msgstr "Ouvrir le guide Liquid"
 
@@ -13005,6 +13017,9 @@ msgstr "Afficher les commentaires des relecteurs, et uniquement les pages qui en
 msgid "Show reviewer validation"
 msgstr "Afficher la validation du réviseur"
 
+msgid "Show the fixed page"
+msgstr "Afficher la page fixe"
+
 msgid "Show unchanged"
 msgstr "Afficher les inchangés"
 
@@ -14968,6 +14983,9 @@ msgstr "Cette fonctionnalité n'est pas compatible avec la mise en page fixe. Si
 msgid "This file couldn't be read as a ZIP archive"
 msgstr "Ce fichier n'a pas pu être lu comme une archive ZIP"
 
+msgid "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
+msgstr "Cette page à mise en page fixe est exclue de l’ordre de lecture. La réintégrer n’est pas possible dans le Scénarimage."
+
 msgid "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 msgstr "La licence de cette police n'est pas open source et restreint l'intégration — la distribuer dans le paquet du livre peut être illégal."
 
@@ -15097,11 +15115,20 @@ msgstr "Cette page est vide et son rendu sera régénéré automatiquement."
 msgid "This page is empty. Run Storyboard to render it again. Previous versions stay in history."
 msgstr "Cette page est vide. Lancez Storyboard pour générer à nouveau son rendu. Les versions précédentes restent dans l’historique."
 
+msgid "This page is published with a fixed layout drawn from the PDF. Changes saved here are kept with these sections, but they don’t change the fixed page in Storyboard, Preview or export, and re-running Storyboard won’t apply them."
+msgstr "Cette page est publiée avec une mise en page fixe tirée du PDF. Les modifications enregistrées ici sont conservées dans ces sections, mais elles ne modifient pas la page fixe dans le Scénarimage, l’Aperçu ou l’export, et relancer le Scénarimage ne les appliquera pas."
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Cette page n'est pas disponible dans l'archive importée."
 
 msgid "This page may have manual edits. Only this section will be replaced. The current version stays in history."
 msgstr "Cette page peut comporter des modifications manuelles. Seule cette section sera remplacée. La version actuelle reste dans l’historique."
+
+msgid "This page uses a fixed layout drawn from the PDF. Merging, splitting, duplicating, deleting or excluding it isn’t available in Storyboard. Edit its sections in Sectioning."
+msgstr "Cette page utilise une mise en page fixe tirée du PDF. La fusionner, la scinder, la dupliquer, la supprimer ou l’exclure n’est pas possible dans le Scénarimage. Modifiez ses sections dans Sectionnement."
+
+msgid "This page uses a fixed layout drawn from the PDF. Storyboard shows the whole page as it is published, so its sections, text roles and exclusions aren’t edited here."
+msgstr "Cette page utilise une mise en page fixe tirée du PDF. Le Scénarimage affiche la page entière telle qu’elle est publiée : ses sections, rôles de texte et exclusions ne se modifient donc pas ici."
 
 #~ msgid "This page uses fixed layout. To replace it, re-run Storyboard and choose to regenerate this page. Previous versions stay in history."
 #~ msgstr "Cette page utilise une mise en page fixe. Pour la remplacer, relancez Storyboard et choisissez de régénérer cette page. Les versions précédentes restent dans l’historique."
@@ -15117,6 +15144,9 @@ msgstr "Cette page ne sera pas rendue lors de cette exécution"
 
 msgid "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "La couche de texte intégrée de cette page est vide, mais l'étape de Sectionnement a récupéré du texte à partir de l'image de la page — elle semble donc numérisée ou uniquement composée d'images. Le pipeline peut toujours fonctionner à partir du texte récupéré, mais pour de meilleurs résumés, métadonnées et traductions, essayez d'obtenir une version de ce PDF basée sur du texte (avec une vraie couche de texte) plutôt qu'une copie numérisée."
+
+msgid "This page’s fixed layout could not be read, so Storyboard has nothing to show for it. Its saved content and history are preserved."
+msgstr "La mise en page fixe de cette page n’a pas pu être lue : le Scénarimage n’a donc rien à afficher. Son contenu enregistré et son historique sont conservés."
 
 msgid "This page's saved Sectioning is unreadable. Restore a valid historical version before replacing it. History and media are retained."
 msgstr "Le Sectionnement enregistré de cette page est illisible. Restaurez une version valide de l’historique avant de le remplacer. L’historique et les médias sont conservés."
@@ -15213,6 +15243,10 @@ msgstr "Cette table des matières enregistrée ne contient aucune entrée et est
 
 msgid "This screen couldn’t load"
 msgstr "Cet écran n'a pas pu se charger"
+
+#. placeholder {0}: String(sectioningOnly.pageNumber)
+msgid "This section belongs to Sectioning. Page {0} uses a fixed layout drawn from the PDF, so Storyboard shows the whole page instead of this section."
+msgstr "Cette section appartient au Sectionnement. La page {0} utilise une mise en page fixe tirée du PDF : le Scénarimage affiche donc la page entière au lieu de cette section."
 
 msgid "This section doesn't exist in this version."
 msgstr "Cette section n'existe pas dans cette version."

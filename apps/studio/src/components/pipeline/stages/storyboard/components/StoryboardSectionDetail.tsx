@@ -80,6 +80,7 @@ import {
   type ComputedTypographyStyles,
 } from "./BookPreviewFrame"
 import { SectionEditPanel } from "./SectionEditPanel"
+import { FixedLayoutContentPanel } from "./FixedLayoutContentPanel"
 import { writeCustomAnswerToHtml } from "../lib/activity-answer-labels"
 import { updateOrderingAnswer } from "../lib/ordering-answers"
 import { detectChangedStoryboardViewports } from "../lib/storyboard-viewport-changes"
@@ -426,6 +427,10 @@ export function StoryboardSectionDetail({
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const { page, current: acknowledgedPage, acknowledge: acknowledgePage } = useStoryboardSaveReceipt(bookLabel, pageId, incomingPage)
+  // #1206: a fixed-layout page is shown as its positioned render owner. Its
+  // semantic tree belongs to Sectioning and is never written from here, and
+  // the owner is never inferred from a semantic index or ID coincidence.
+  const positionedSections = page.renderTree?.status === "positioned" ? page.renderTree.sections : null
   const {
     apiKey,
     hasImageProvider,
@@ -499,6 +504,7 @@ export function StoryboardSectionDetail({
   // A response can arrive in the same batch as a successor edit.
   const setPendingSectioning = useCallback((next: SetStateAction<SectioningData | null>) => {
     if (restoringRef.current) return
+    if (positionedSections && next !== null) return
     let value = typeof next === "function" ? next(latestDraftRef.current.sectioning) : next
     const canonical = acknowledgedPage.current.sectioningTree
     if (value && !latestDraftRef.current.sectioning && canonical && page.sectioningTree && canonical !== page.sectioningTree) value = rebaseDraft(page.sectioningTree as SectioningData, value, canonical as SectioningData).value
@@ -511,7 +517,7 @@ export function StoryboardSectionDetail({
       renderingDraftBase.current ??= page.rendering
     }
     setPendingSectioningState(value)
-  }, [page.versions.sectioning, page.versions.rendering, page.rendering, page.sectioningTree, acknowledgedPage, mirrorIntent])
+  }, [page.versions.sectioning, page.versions.rendering, page.rendering, page.sectioningTree, acknowledgedPage, mirrorIntent, positionedSections])
   const setPendingRendering = useCallback((next: SetStateAction<RenderingData | null>) => {
     if (restoringRef.current) return
     let value = typeof next === "function" ? next(latestDraftRef.current.rendering) : next
@@ -602,10 +608,16 @@ export function StoryboardSectionDetail({
   const sectioningData = pendingSectioning ?? (page.sectioningTree as SectioningData | null)
   const dirty = pendingSectioning != null
 
-  // Current section data
-  const section = sectioningData?.sections[sectionIndex]
+  // Current section data: the positioned owner on a fixed-layout page.
+  const section = positionedSections ? positionedSections[sectionIndex] : sectioningData?.sections[sectionIndex]
+  // The rendered entry belongs to the owner by stable ID on a fixed-layout
+  // page; elsewhere the existing index contract is unchanged.
+  const renderIndex = positionedSections
+    ? page.rendering?.sections.find((entry) => !!section && entry.sectionId === section.sectionId)?.sectionIndex ?? -1
+    : sectionIndex
 
-  const onScreenSectionId = section?.sectionId && sectioningData?.sections.filter((entry) => entry.sectionId === section.sectionId).length === 1 ? section.sectionId : ""
+  const listedSections = positionedSections ?? sectioningData?.sections
+  const onScreenSectionId = section?.sectionId && listedSections?.filter((entry) => entry.sectionId === section.sectionId).length === 1 ? section.sectionId : ""
   const feedbackCount = useSectionFeedbackCount(bookLabel, onScreenSectionId)
 
   /** A comment asked for from anywhere — a link, the page list, "Next with comments" — opens
@@ -977,21 +989,21 @@ export function StoryboardSectionDetail({
   /** Every section of this page, so the sidebar can group threads the way the author sees them.
    *  Sectioning is the reliable source — rendering skips pruned sections. */
   const pageSectionIds = useMemo(
-    () => (sectioningData?.sections ?? []).map((entry) => entry.sectionId && sectioningData?.sections.filter((candidate) => candidate.sectionId === entry.sectionId).length === 1 ? entry.sectionId : ""),
-    [sectioningData, pageId],
+    () => (listedSections ?? []).map((entry) => entry.sectionId && listedSections?.filter((candidate) => candidate.sectionId === entry.sectionId).length === 1 ? entry.sectionId : ""),
+    [listedSections, pageId],
   )
 
   // Keep the viewed section in range — e.g. after rolling back to a version
   // with fewer sections, clamp to the last one instead of showing a blank pane.
   useEffect(() => {
-    const count = sectioningData?.sections.length ?? 0
+    const count = listedSections?.length ?? 0
     if (count > 0 && sectionIndex >= count) {
       onNavigateSection?.(count - 1)
     }
-  }, [sectioningData, sectionIndex, onNavigateSection])
+  }, [listedSections, sectionIndex, onNavigateSection])
 
   const renderingData = pendingRendering ?? page.rendering
-  const renderedSection = getRenderedSectionByIndex(renderingData, sectionIndex)
+  const renderedSection = getRenderedSectionByIndex(renderingData, renderIndex)
   // Fixed-layout pages style every element via inline CSS (the `<p>`'s own
   // `style` + per-run `data-segments`), not Tailwind classes — so the class
   // editor's changes are always overridden and never apply. Disable the
@@ -1033,14 +1045,14 @@ export function StoryboardSectionDetail({
   // server-side changes (AI edit complete, re-render complete).
   const serverHtmlByIndexRef = useRef<Map<number, string>>(new Map())
   useEffect(() => {
-    const html = getRenderedSectionByIndex(page.rendering, sectionIndex)?.html
+    const html = getRenderedSectionByIndex(page.rendering, renderIndex)?.html
     if (!html) return
     const prev = serverHtmlByIndexRef.current.get(sectionIndex)
     serverHtmlByIndexRef.current.set(sectionIndex, html)
     if (prev !== undefined && prev !== html) {
       previewFrameRef.current?.refreshCss(html)
     }
-  }, [page.rendering, sectionIndex])
+  }, [page.rendering, sectionIndex, renderIndex])
 
   // Tree nodes for the current section (empty if section missing — hooks still run)
   const nodes = section?.nodes ?? []
@@ -1087,8 +1099,8 @@ export function StoryboardSectionDetail({
       const renderingToSave = renderingFromPrune ?? renderingDraft
       const sourceSave = renderingToSave ? sectioningSaveFromRendering(
         page.sectioningTree as SectioningData | null, pendingSectioning, sectionIndex,
-        getRenderedSectionByIndex(renderingToSave, sectionIndex)?.html ?? "",
-        getRenderedSectionByIndex(page.rendering, sectionIndex)?.html ?? "",
+        getRenderedSectionByIndex(renderingToSave, renderIndex)?.html ?? "",
+        getRenderedSectionByIndex(page.rendering, renderIndex)?.html ?? "",
         needsRerenderRef.current,
       ) : { sectioning: pendingSectioning, renderingInSync }
 
@@ -1186,13 +1198,14 @@ export function StoryboardSectionDetail({
       // Back-propagate text changes into sectioning. `renderingToSave` already
       // includes the flushed inspector edit; the closure `pendingRendering`
       // is stale until React re-renders.
-      const editedHtml = getRenderedSectionByIndex(renderingToSave, sectionIndex)?.html
-      const sourceSave = sectioningSaveFromRendering(
+      const editedHtml = getRenderedSectionByIndex(renderingToSave, renderIndex)?.html
+      // A positioned page's HTML never maps back onto its semantic tree.
+      const sourceSave = positionedSections ? {} : sectioningSaveFromRendering(
         page.sectioningTree as SectioningData | null,
         pendingSectioning,
         sectionIndex,
         editedHtml ?? "",
-        getRenderedSectionByIndex(page.rendering, sectionIndex)?.html ?? "",
+        getRenderedSectionByIndex(page.rendering, renderIndex)?.html ?? "",
         needsRerenderRef.current,
       )
       const sentIntent = mirrorIntent.current()
@@ -1487,8 +1500,8 @@ export function StoryboardSectionDetail({
     // Build edit instructions from pending changes
     let editInstructions = ""
     if (pendingRendering && page.rendering) {
-      const savedHtml = getRenderedSectionByIndex(page.rendering, sectionIndex)?.html ?? ""
-      const pendingHtml = getRenderedSectionByIndex(pendingRendering, sectionIndex)?.html ?? ""
+      const savedHtml = getRenderedSectionByIndex(page.rendering, renderIndex)?.html ?? ""
+      const pendingHtml = getRenderedSectionByIndex(pendingRendering, renderIndex)?.html ?? ""
       editInstructions = buildEditInstructions(savedHtml, pendingHtml)
     }
 
@@ -1524,7 +1537,7 @@ export function StoryboardSectionDetail({
     (dataIds: string[], renderingDraft?: RenderingData | null): RenderingData | null => {
       const rBase = renderingDraft ?? pendingRendering ?? page.rendering
       if (!rBase) return null
-      const currentSection = getRenderedSectionByIndex(rBase, sectionIndex)
+      const currentSection = getRenderedSectionByIndex(rBase, renderIndex)
       if (!currentSection?.html) return null
 
       const parser = new DOMParser()
@@ -1557,7 +1570,7 @@ export function StoryboardSectionDetail({
       const updated: RenderingData = {
         ...rBase,
         sections: rBase.sections.map((s) => {
-          if (s.sectionIndex !== sectionIndex) return s
+          if (s.sectionIndex !== renderIndex) return s
           return { ...s, html: newHtml }
         }),
       }
@@ -1565,7 +1578,7 @@ export function StoryboardSectionDetail({
       markPending("elements")
       return updated
     },
-    [pendingRendering, page.rendering, sectionIndex, markPending]
+    [pendingRendering, page.rendering, sectionIndex, renderIndex, markPending]
   )
 
   // Clone data-id elements in the rendered HTML and insert after the originals.
@@ -1575,7 +1588,7 @@ export function StoryboardSectionDetail({
     (mappings: Array<{ sourceDataId: string; newDataId: string }>) => {
       const rBase = pendingRendering ?? page.rendering
       if (!rBase) return
-      const currentSection = getRenderedSectionByIndex(rBase, sectionIndex)
+      const currentSection = getRenderedSectionByIndex(rBase, renderIndex)
       if (!currentSection?.html) return
 
       const parser = new DOMParser()
@@ -1625,14 +1638,14 @@ export function StoryboardSectionDetail({
       const updated: RenderingData = {
         ...rBase,
         sections: rBase.sections.map((s) => {
-          if (s.sectionIndex !== sectionIndex) return s
+          if (s.sectionIndex !== renderIndex) return s
           return { ...s, html: newHtml }
         }),
       }
       setPendingRendering(updated)
       markPending("elements")
     },
-    [pendingRendering, page.rendering, sectionIndex, markPending]
+    [pendingRendering, page.rendering, sectionIndex, renderIndex, markPending]
   )
 
   // Replace textContent of a single [data-id="..."] element in the rendered
@@ -1644,7 +1657,7 @@ export function StoryboardSectionDetail({
     if (restoringRef.current) return false
       const rBase = pendingRendering ?? page.rendering
       if (!rBase) return false
-      const currentSection = getRenderedSectionByIndex(rBase, sectionIndex)
+      const currentSection = getRenderedSectionByIndex(rBase, renderIndex)
       if (!currentSection?.html) return false
       const parser = new DOMParser()
       const doc = parser.parseFromString(currentSection.html, "text/html")
@@ -1663,7 +1676,7 @@ export function StoryboardSectionDetail({
       const updated: RenderingData = {
         ...rBase,
         sections: rBase.sections.map((s) => {
-          if (s.sectionIndex !== sectionIndex) return s
+          if (s.sectionIndex !== renderIndex) return s
           return { ...s, html: newHtml }
         }),
       }
@@ -1671,7 +1684,7 @@ export function StoryboardSectionDetail({
       markPending("text")
       return true
     },
-    [pendingRendering, page.rendering, sectionIndex, markPending]
+    [pendingRendering, page.rendering, sectionIndex, renderIndex, markPending]
   )
 
   // Atomic multi-key answer update — marking a multiple-choice option correct
@@ -1693,7 +1706,7 @@ export function StoryboardSectionDetail({
       if (!rBase) return
       const isCustom = section?.sectionType.startsWith("activity_custom") ?? false
       const isOrdering = section?.sectionType === "activity_ordering"
-      const currentSection = rBase.sections.find((s) => s.sectionIndex === sectionIndex)
+      const currentSection = rBase.sections.find((s) => s.sectionIndex === renderIndex)
       let orderingUpdate: ReturnType<typeof updateOrderingAnswer> = null
       if (isOrdering) {
         const entries = Object.entries(patch)
@@ -1710,7 +1723,7 @@ export function StoryboardSectionDetail({
       const updated = {
         ...rBase,
         sections: rBase.sections.map((s) => {
-          if (s.sectionIndex !== sectionIndex) return s
+          if (s.sectionIndex !== renderIndex) return s
           let html = orderingUpdate?.html ?? s.html
           if (isCustom && html) {
             for (const [itemKey, value] of Object.entries(patch)) {
@@ -1727,7 +1740,7 @@ export function StoryboardSectionDetail({
       setPendingRendering(updated)
       markPending("text")
     },
-    [pendingRendering, page.rendering, sectionIndex, markPending, section]
+    [pendingRendering, page.rendering, sectionIndex, renderIndex, markPending, section]
   )
 
   // Update a single activity answer value in the rendering
@@ -1752,7 +1765,7 @@ export function StoryboardSectionDetail({
         // the text catalog and TTS.
         const removed = previewFrameRef.current?.removeElement(dataId)
         if (removed) {
-          pendingHtmlRef.current = { html: removed.html, sectionIndex }
+          pendingHtmlRef.current = { html: removed.html, sectionIndex: renderIndex }
           setHasUnflushedEdits(true)
           markPending("elements")
           for (const id of removed.removedDataIds) treeIds.add(id)
@@ -1768,7 +1781,7 @@ export function StoryboardSectionDetail({
       }
       setSelectedElement(null)
     },
-    [removeElementsFromRendering, pendingSectioning, page.sectioningTree, sectionIndex, section, markPending]
+    [removeElementsFromRendering, pendingSectioning, page.sectioningTree, sectionIndex, renderIndex, section, markPending]
   )
 
   // Replace the current section with an updated copy (from SectionTreeEditor).
@@ -1782,7 +1795,7 @@ export function StoryboardSectionDetail({
       if (isTextOnlySectionChange(base.sections[sectionIndex], next)) mirrorIntent.asSourceText(write)
       else write()
     },
-    [pendingSectioning, page.sectioningTree, sectionIndex, mirrorIntent]
+    [pendingSectioning, page.sectioningTree, sectionIndex, renderIndex, mirrorIntent]
   )
 
   // Toggle isPruned on a leaf or container in the current section (by nodeId).
@@ -1799,7 +1812,7 @@ export function StoryboardSectionDetail({
       // Unpruning restores the element to the render — LLM re-render required.
       if (wasPruned) needsRerenderRef.current = true
     },
-    [pendingSectioning, page.sectioningTree, sectionIndex, section]
+    [pendingSectioning, page.sectioningTree, sectionIndex, renderIndex, section]
   )
 
   // Toggle isPruned on the current section
@@ -1815,9 +1828,7 @@ export function StoryboardSectionDetail({
     // `web-rendering.ts` skips pruned sections, so it has no HTML to restore.
     const unpruning = base.sections[sectionIndex]?.isPruned ?? false
     const renderedHtml = getRenderedSectionByIndex(
-      pendingRendering ?? page.rendering,
-      sectionIndex
-    )?.html
+      pendingRendering ?? page.rendering, renderIndex)?.html
     if (unpruning && !renderedHtml) needsRerenderRef.current = true
     const updated: SectioningData = {
       ...base,
@@ -1855,7 +1866,7 @@ export function StoryboardSectionDetail({
       setPendingSectioning(withSectionNodes(base, sectionIndex, nextNodes))
       needsRerenderRef.current = true
     },
-    [pendingSectioning, page.sectioningTree, sectionIndex, section]
+    [pendingSectioning, page.sectioningTree, sectionIndex, renderIndex, section]
   )
 
   // SectionTreeEditor callbacks — mirror tree changes into the preview HTML.
@@ -1887,7 +1898,7 @@ export function StoryboardSectionDetail({
       if (nextNodes === currentSection.nodes) return
       setPendingSectioning(withSectionNodes(base, sectionIndex, nextNodes))
     },
-    [updateElementTextInRendering, pendingSectioning, page.sectioningTree, sectionIndex]
+    [updateElementTextInRendering, pendingSectioning, page.sectioningTree, sectionIndex, renderIndex]
   )
 
   const handleLeafDuplicated = useCallback(
@@ -1921,14 +1932,14 @@ export function StoryboardSectionDetail({
       const updated: RenderingData = {
         ...base,
         sections: base.sections.map((s) => {
-          if (s.sectionIndex !== sectionIndex) return s
+          if (s.sectionIndex !== renderIndex) return s
           return { ...s, html: fullHtml }
         }),
       }
       setPendingRendering(updated)
       markPending("text")
     },
-    [page.rendering, pendingRendering, sectionIndex, markPending]
+    [page.rendering, pendingRendering, sectionIndex, renderIndex, markPending]
   )
 
   // Handle element selection from BookPreviewFrame
@@ -1992,11 +2003,11 @@ export function StoryboardSectionDetail({
       if (!fullHtml) return
       setSelectedElementClasses(classes)
       previewFrameRef.current?.refreshCss(fullHtml)
-      pendingHtmlRef.current = { html: fullHtml, sectionIndex }
+      pendingHtmlRef.current = { html: fullHtml, sectionIndex: renderIndex }
       setHasUnflushedEdits(true)
       markPending("style")
     },
-    [page.rendering, sectionIndex, markPending]
+    [page.rendering, sectionIndex, renderIndex, markPending]
   )
 
   // Inline-style edits (e.g. per-element font-family). Unlike class edits these
@@ -2012,11 +2023,11 @@ export function StoryboardSectionDetail({
       setSelectedComputedTypography(
         previewFrameRef.current?.getComputedTypographyStyles(dataId) ?? null
       )
-      pendingHtmlRef.current = { html: fullHtml, sectionIndex }
+      pendingHtmlRef.current = { html: fullHtml, sectionIndex: renderIndex }
       setHasUnflushedEdits(true)
       markPending("style")
     },
-    [page.rendering, sectionIndex, markPending]
+    [page.rendering, sectionIndex, renderIndex, markPending]
   )
 
   const flushPendingHtml = useCallback((): RenderingData | null => {
@@ -2085,7 +2096,7 @@ export function StoryboardSectionDetail({
         const updatedRendering: RenderingData = {
           ...rBase,
           sections: rBase.sections.map((s) => {
-            if (s.sectionIndex !== sectionIndex) return s
+            if (s.sectionIndex !== renderIndex) return s
             let html = s.html
             html = html.replace(new RegExp(`data-id="${escapeRegex(cropTarget)}"`, "g"), `data-id="${result.imageId}"`)
             html = html.replace(new RegExp(escapeRegex(oldSrc), "g"), newSrc)
@@ -2100,7 +2111,7 @@ export function StoryboardSectionDetail({
       setRecropPageSrc(null)
       setSelectedElement(null)
     },
-    [cropTarget, bookLabel, pageId, pendingSectioning, page.sectioningTree, pendingRendering, page.rendering, sectionIndex, section]
+    [cropTarget, bookLabel, pageId, pendingSectioning, page.sectioningTree, pendingRendering, page.rendering, sectionIndex, renderIndex, section]
   )
 
   // Recrop from page: fetch the full page image and open crop dialog with it
@@ -2154,7 +2165,7 @@ export function StoryboardSectionDetail({
         const updatedRendering: RenderingData = {
           ...rBase,
           sections: rBase.sections.map((s) => {
-            if (s.sectionIndex !== sectionIndex) return s
+            if (s.sectionIndex !== renderIndex) return s
             let html = s.html
             html = html.replace(new RegExp(`data-id="${escapeRegex(targetId)}"`, "g"), `data-id="${result.imageId}"`)
             html = html.replace(new RegExp(escapeRegex(oldSrc), "g"), newSrc)
@@ -2165,7 +2176,7 @@ export function StoryboardSectionDetail({
         markPending("images")
       }
     },
-    [bookLabel, pageId, pendingSectioning, page.sectioningTree, pendingRendering, page.rendering, sectionIndex, section, t]
+    [bookLabel, pageId, pendingSectioning, page.sectioningTree, pendingRendering, page.rendering, sectionIndex, renderIndex, section, t]
   )
 
   // Replace from book: open picker dialog
@@ -2196,7 +2207,7 @@ export function StoryboardSectionDetail({
         const updatedRendering: RenderingData = {
           ...rBase,
           sections: rBase.sections.map((s) => {
-            if (s.sectionIndex !== sectionIndex) return s
+            if (s.sectionIndex !== renderIndex) return s
             let html = s.html
             html = html.replace(new RegExp(`data-id="${escapeRegex(targetId)}"`, "g"), `data-id="${newImageId}"`)
             html = html.replace(new RegExp(escapeRegex(oldSrc), "g"), newSrc)
@@ -2207,7 +2218,7 @@ export function StoryboardSectionDetail({
         markPending("images")
       }
     },
-    [bookLabel, replaceFromBookTarget, pendingSectioning, page.sectioningTree, pendingRendering, page.rendering, sectionIndex, section]
+    [bookLabel, replaceFromBookTarget, pendingSectioning, page.sectioningTree, pendingRendering, page.rendering, sectionIndex, renderIndex, section]
   )
 
   // Open AI image dialog for a specific image
@@ -2296,7 +2307,7 @@ export function StoryboardSectionDetail({
           return {
             ...rBase,
             sections: rBase.sections.map((s) => {
-              if (s.sectionIndex !== sectionIndex) return s
+              if (s.sectionIndex !== renderIndex) return s
               let html = s.html
               const segImgs = result.segments
                 .map(
@@ -2317,7 +2328,7 @@ export function StoryboardSectionDetail({
         setAiError(err instanceof Error ? err.message : t`Segmentation apply failed`)
       }
     },
-    [segmentPreview, bookLabel, pageId, page.sectioningTree, page.rendering, sectionIndex, t]
+    [segmentPreview, bookLabel, pageId, page.sectioningTree, page.rendering, sectionIndex, renderIndex, t]
   )
 
   // Swap a generated/edited image into pending sectioning + rendering.
@@ -2351,7 +2362,7 @@ export function StoryboardSectionDetail({
         return {
           ...rBase,
           sections: rBase.sections.map((s) => {
-            if (s.sectionIndex !== sectionIndex) return s
+            if (s.sectionIndex !== renderIndex) return s
             let html = s.html
             html = html.replace(new RegExp(`data-id="${escapeRegex(targetId)}"`, "g"), `data-id="${newImageId}"`)
             html = html.replace(new RegExp(escapeRegex(oldSrc), "g"), newSrc)
@@ -2372,7 +2383,7 @@ export function StoryboardSectionDetail({
         }
       })
     },
-    [bookLabel, sectionIndex]
+    [bookLabel, sectionIndex, renderIndex]
   )
 
   // Add a new image leaf to the current section (at root) and inject into HTML.
@@ -2396,7 +2407,7 @@ export function StoryboardSectionDetail({
         return {
           ...rBase,
           sections: rBase.sections.map((s) => {
-            if (s.sectionIndex !== sectionIndex) return s
+            if (s.sectionIndex !== renderIndex) return s
             const closingIdx = s.html.lastIndexOf("</section>")
             const html = closingIdx >= 0
               ? s.html.slice(0, closingIdx) + imgTag + s.html.slice(closingIdx)
@@ -2406,7 +2417,7 @@ export function StoryboardSectionDetail({
         }
       })
     },
-    [bookLabel, sectionIndex]
+    [bookLabel, sectionIndex, renderIndex]
   )
 
   // Refresh page data when AI image task completes (server auto-saves new version)
@@ -2480,7 +2491,7 @@ export function StoryboardSectionDetail({
         console.error("[ai-image] Task submission failed:", err)
       }
     },
-    [bookLabel, pageId, apiKey, sectionIndex]
+    [bookLabel, pageId, apiKey, sectionIndex, renderIndex]
   )
 
   // Submit from AI image dialog: close dialog, submit task for generation
@@ -2505,7 +2516,7 @@ export function StoryboardSectionDetail({
         console.error("[ai-image] Task submission failed:", err)
       }
     },
-    [aiImageDialogTarget, bookLabel, pageId, apiKey, sectionIndex]
+    [aiImageDialogTarget, bookLabel, pageId, apiKey, sectionIndex, renderIndex]
   )
 
   // AI edit handler
@@ -2515,7 +2526,7 @@ export function StoryboardSectionDetail({
     setAiError(null)
     dismissAiEditNotice()
 
-    const currentHtml = getRenderedSectionByIndex(page.rendering, sectionIndex)?.html
+    const currentHtml = getRenderedSectionByIndex(page.rendering, renderIndex)?.html
     const instruction = aiInstruction.trim()
     const target = { pageId, sectionIndex, instruction }
     setAiInstruction("")
@@ -2631,8 +2642,8 @@ export function StoryboardSectionDetail({
 
     // Diff rendered HTML for text edits + image src swaps
     if (pendingRendering && page.rendering) {
-      const savedHtml = getRenderedSectionByIndex(page.rendering, sectionIndex)?.html ?? ""
-      const pendingHtml = getRenderedSectionByIndex(pendingRendering, sectionIndex)?.html ?? ""
+      const savedHtml = getRenderedSectionByIndex(page.rendering, renderIndex)?.html ?? ""
+      const pendingHtml = getRenderedSectionByIndex(pendingRendering, renderIndex)?.html ?? ""
       if (savedHtml !== pendingHtml) {
         const parser = new DOMParser()
         const savedDoc = parser.parseFromString(savedHtml, "text/html")
@@ -2679,7 +2690,7 @@ export function StoryboardSectionDetail({
     }
 
     return changes
-  }, [pendingRendering, pendingSectioning, page.rendering, page.sectioningTree, sectionIndex])
+  }, [pendingRendering, pendingSectioning, page.rendering, page.sectioningTree, sectionIndex, renderIndex])
 
   // Are there any text leaves or image leaves in the section tree?
   const leafNodes = useMemo(() => collectLeafNodes(nodes), [nodes])
@@ -2803,19 +2814,15 @@ export function StoryboardSectionDetail({
   const getChangedPreviewViewports = useCallback(
     (currentData: unknown, selectedData: unknown) => {
       const currentSection = getRenderedSectionByIndex(
-        currentData as RenderingData,
-        sectionIndex
-      )
+        currentData as RenderingData, renderIndex)
       const selectedSection = getRenderedSectionByIndex(
-        selectedData as RenderingData,
-        sectionIndex
-      )
+        selectedData as RenderingData, renderIndex)
       return detectChangedStoryboardViewports(
         currentSection?.html ?? "",
         selectedSection?.html ?? ""
       )
     },
-    [sectionIndex]
+    [sectionIndex, renderIndex]
   )
 
   // Header controls rendered via portal into the purple step header
@@ -2825,12 +2832,16 @@ export function StoryboardSectionDetail({
       <button
         type="button"
         onClick={toggleSectionPruned}
-        className={`flex items-center justify-center w-7 h-7 rounded transition-colors cursor-pointer ${
+        // #1206 P2: excluding or including a positioned owner is not a Storyboard write.
+        disabled={!!positionedSections}
+        className={`flex items-center justify-center w-7 h-7 rounded transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
           section?.isPruned
             ? "bg-amber-500/30 hover:bg-amber-500/40"
             : "bg-white/10 hover:bg-white/20"
         }`}
-        title={section?.isPruned ? t`Restore section to flow` : t`Prune section from flow`}
+        title={positionedSections
+          ? t`This page uses a fixed layout drawn from the PDF. Merging, splitting, duplicating, deleting or excluding it isn’t available in Storyboard. Edit its sections in Sectioning.`
+          : section?.isPruned ? t`Restore section to flow` : t`Prune section from flow`}
       >
         {section?.isPruned ? (
           <EyeOff className="h-3.5 w-3.5 text-amber-200" />
@@ -2853,7 +2864,7 @@ export function StoryboardSectionDetail({
         previewViewport={deviceView}
         getChangedPreviewViewports={getChangedPreviewViewports}
         renderPreview={(data, onReady, opts) => {
-          const sec = getRenderedSectionByIndex(data as RenderingData, sectionIndex)
+          const sec = getRenderedSectionByIndex(data as RenderingData, renderIndex)
           if (!sec) {
             return (
               <ReadyOnMount onReady={onReady}>
@@ -3373,6 +3384,9 @@ export function StoryboardSectionDetail({
               <EyeOff className="w-5 h-5 text-amber-600" />
             </div>
             <p className="text-sm font-medium text-muted-foreground">{t`Section pruned from flow`}</p>
+            {positionedSections ? (
+              <p className="text-xs text-muted-foreground">{t`This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard.`}</p>
+            ) : (
             <button
               type="button"
               onClick={toggleSectionPruned}
@@ -3380,6 +3394,7 @@ export function StoryboardSectionDetail({
             >
               {t`Restore`}
             </button>
+            )}
           </div>
         </div>
       )}
@@ -3478,7 +3493,7 @@ export function StoryboardSectionDetail({
               const updated: RenderingData = {
                 ...base,
                 sections: base.sections.map((s) => {
-                  if (s.sectionIndex !== sectionIndex) return s
+                  if (s.sectionIndex !== renderIndex) return s
                   return { ...s, html: e.target.value }
                 }),
               }
@@ -3603,8 +3618,12 @@ export function StoryboardSectionDetail({
         />
       )}
 
-      {/* Slide-out section data panel */}
-      {section && (
+      {/* Slide-out section data panel. A positioned owner is not edited as a
+          semantic section here (#1206): explain and link to Sectioning. */}
+      {section && positionedSections && (
+        <FixedLayoutContentPanel open={panelOpen} onClose={() => setPanelOpen(false)} bookLabel={bookLabel} pageId={pageId} />
+      )}
+      {section && !positionedSections && (
       <SectionEditPanel
         open={panelOpen}
         onClose={() => setPanelOpen(false)}
@@ -3691,8 +3710,10 @@ export function StoryboardSectionDetail({
                 textTypes,
                 imageSrc: selectedInfo.imageSrc,
                 segmenting,
+                // #1206: a positioned owner's prune and text roles live in its
+                // semantic tree, which Storyboard never writes (Sectioning does).
                 onChangeTextType:
-                  storyboardRunning || selectedInfo.isContainer
+                  storyboardRunning || selectedInfo.isContainer || positionedSections
                     ? undefined
                     : handleToolbarChangeTextType,
                 // Containers with a sectioning-tree node prune like any leaf
@@ -3703,6 +3724,7 @@ export function StoryboardSectionDetail({
                 // container gets none either: its own flag changes nothing.
                 onTogglePrune:
                   storyboardRunning ||
+                  positionedSections ||
                   selectedInfo.ancestorPruned ||
                   (selectedInfo.isContainer && !selectedInfo.hasTreeNode)
                     ? undefined

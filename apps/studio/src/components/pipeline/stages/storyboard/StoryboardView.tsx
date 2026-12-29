@@ -1,7 +1,7 @@
 import { useStoryboardPreviewReady } from "../../components/storyboard-thumbnails"
 import { StoryboardSourceNotice } from "../../components/StoryboardSourceNotice"
 import { useEffect, useRef, useCallback, useState, useMemo, type MouseEvent, type ReactNode } from "react"
-import { useSearch, useNavigate } from "@tanstack/react-router"
+import { useSearch, useNavigate, Link } from "@tanstack/react-router"
 import { ArrowLeft, ArrowRight, DownloadCloud, LayoutGrid, ListTree, RotateCcw, Table2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { usePages, usePage } from "@/hooks/use-pages"
@@ -29,6 +29,7 @@ import { usePublicationComments } from "@/hooks/use-publication-feedback"
 import { useCommentsMode } from "./components/feedback/use-comments-mode"
 import { currentSectionLocations } from "./components/feedback/current-section-locations"
 import { sourceOwnerGroups, type SourceOwnerEntry } from "./components/source-owner-links"
+import { semanticOnlyLocation, storyboardDetailSections } from "./lib/render-owners"
 
 
 export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, onSelectPage }: { bookLabel: string; selectedPageId?: string; onSelectPage?: (pageId: string | null) => void }) {
@@ -132,17 +133,21 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   const editorScope = JSON.stringify([bookLabel, selectedPageId, sectionIndex])
   const editorPageRef = useRef<{ scope: string; page: NonNullable<typeof latestPage> } | null>(null)
   const previousEditor = editorPageRef.current
-  const previousSection = previousEditor?.page.sectioningTree?.sections[sectionIndex]
-  const latestSection = latestPage?.sectioningTree?.sections[sectionIndex]
+  // Fixed-layout pages navigate their positioned render owners (#1206).
+  const previousSection = previousEditor ? storyboardDetailSections(previousEditor.page)[sectionIndex] : undefined
+  const latestSection = latestPage ? storyboardDetailSections(latestPage)[sectionIndex] : undefined
   const retainDraftContext = hasUnsavedChanges && previousEditor?.scope === editorScope && !!previousSection && (
     !latestSection || latestSection.sectionId !== previousSection.sectionId
   )
   if (!retainDraftContext && latestPage) editorPageRef.current = { scope: editorScope, page: latestPage }
   const page = retainDraftContext ? previousEditor?.page : latestPage
 
-  const sectionCount = page?.sectioningTree?.sections.length ?? 0
+  const boardSections = page ? storyboardDetailSections(page) : []
+  const sectionCount = boardSections.length
+  const positionedPage = page?.renderTree?.status === "positioned"
+  const boardTreeReady = positionedPage || (!page?.renderTree && !!page?.sectioningTree)
 
-  const linkedSections = (page?.sectioningTree?.sections ?? []).flatMap((section, index) => section.sectionId === linkedId ? [index] : [])
+  const linkedSections = boardSections.flatMap((section, index) => section.sectionId === linkedId ? [index] : [])
   const linkedIndex = linkedSections.length === 1 ? linkedSections[0] : undefined
   useEffect(() => {
     if (appliedSectionRef.current === linkKey || hasUnsavedChanges) return
@@ -187,7 +192,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   // link has been applied, so that link is a real navigation the
   // unsaved-changes guard decides (#1206). Feedback (comment) links keep theirs.
   const linkApplied = appliedSectionRef.current === linkKey
-  const openSectionId = page?.sectioningTree?.sections[sectionIndex]?.sectionId
+  const openSectionId = boardSections[sectionIndex]?.sectionId
   const staleLink = linkApplied && !search.comment && !!openSectionId && (search.sectionId
     ? openSectionId !== search.sectionId
     : search.section !== undefined && search.section !== sectionIndex)
@@ -246,7 +251,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
 
   // Navigation elements for the purple header — passed to StoryboardSectionDetail
   // which controls the full header content (nav + version + AI + panel toggle)
-  const currentSection = page?.sectioningTree?.sections[sectionIndex]
+  const currentSection = boardSections[sectionIndex]
   // #1206 owner links navigate by stable sectionId through the router, so the
   // unsaved-changes guard decides; arrival re-resolves against current detail.
   const handleOwnerClick = (event: MouseEvent<HTMLAnchorElement>, owner: SourceOwnerEntry) => {
@@ -264,7 +269,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
       <span className="text-white/40 text-sm">/</span>
       <div className="flex items-center gap-0.5">
         {Array.from({ length: sectionCount }, (_, i) => {
-          const section = page?.sectioningTree?.sections[i]
+          const section = boardSections[i]
           const pruned = section?.isPruned
           return (
             <button
@@ -398,7 +403,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     // When StoryboardSectionDetail or StoryboardQuizDetail is rendered, those
     // components manage the header themselves.
     if (isQuizRoute) return
-    if (page?.sectioningTree && sectionCount > 0) return
+    if (boardTreeReady && sectionCount > 0) return
 
     if (selectedPageSummary) {
       setOnLabelClick(null)
@@ -436,7 +441,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
       setExtra(null)
       setOnLabelClick(null)
     }
-  }, [selectedPageId, selectedPageSummary?.pageNumber, sectionIndex, sectionCount, canGoPrev, canGoNext, prevPageId, nextPageId, setExtra, setOnLabelClick, page?.sectioningTree, showRunCard, overviewMode, outlineMode, isQuizRoute])
+  }, [selectedPageId, selectedPageSummary?.pageNumber, sectionIndex, sectionCount, canGoPrev, canGoNext, prevPageId, nextPageId, setExtra, setOnLabelClick, boardTreeReady, showRunCard, overviewMode, outlineMode, isQuizRoute])
 
   // Keyboard arrow navigation
   useEffect(() => {
@@ -501,7 +506,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     !hasUnsavedChanges && !!linkedLocation && linkedLocation.pageId !== selectedPageIdProp
   useStoryboardPreviewReady(!selectingInitialPage && !redirectingFeedback && (
     (!pagesLoading && showRunCard && !retainDraftContext) || overviewMode || outlineMode || isQuizRoute ||
-    (!pagesLoading && (pageList.length === 0 || (!pageLoading && (!page?.sectioningTree || sectionCount === 0)))) ||
+    (!pagesLoading && (pageList.length === 0 || (!pageLoading && (!boardTreeReady || sectionCount === 0)))) ||
     (hasFeedbackLink && appliedSectionRef.current !== linkKey && !hasUnsavedChanges && !pagesLoading && !pageLoading && !(search.comment && linkedComments.isPending) && (!linkedLocation || linkedIndex === undefined))
   ))
 
@@ -538,6 +543,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     return withStaleBanner(
       <SectioningOverview
         bookLabel={bookLabel}
+        surface="storyboard"
         pages={pageList}
         onNavigateToSection={(pageId, sectionIdx) => {
           setOverviewMode(false)
@@ -582,6 +588,20 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     if ((search.comment && linkedComments.isPending) || (linkedLocation && linkedLocation.pageId !== selectedPageIdProp)) {
       return <LoadingState stageSlug="storyboard" label={<Trans>Loading page...</Trans>} />
     }
+    const sectioningOnly = !search.comment && !linkedLocation ? semanticOnlyLocation(pageList, linkedId) : undefined
+    if (sectioningOnly) {
+      // A Sectioning identity on a fixed-layout page: it exists, but this page
+      // is drawn from its positioned PDF layout, so Storyboard cannot open it.
+      return <div role="status" className="space-y-2 p-4 text-sm">
+        <p><Trans>This section belongs to Sectioning. Page {String(sectioningOnly.pageNumber)} uses a fixed layout drawn from the PDF, so Storyboard shows the whole page instead of this section.</Trans></p>
+        <p className="flex flex-wrap gap-3">
+          <Link className="font-medium text-violet-700 underline underline-offset-2" to="/books/$label/$step/$pageId"
+            params={{ label: bookLabel, step: "sectioning", pageId: sectioningOnly.pageId }}><Trans>Open it in Sectioning</Trans></Link>
+          <Link className="font-medium text-violet-700 underline underline-offset-2" to="/books/$label/$step/$pageId"
+            params={{ label: bookLabel, step: "storyboard", pageId: sectioningOnly.pageId }} search={{}}><Trans>Show the fixed page</Trans></Link>
+        </p>
+      </div>
+    }
     if (!linkedLocation || linkedIndex === undefined) {
       return <p role="status" className="p-4 text-sm">{search.comment
         ? <Trans>This comment’s section is unavailable in the current book. Its feedback remains in Sharing.</Trans>
@@ -595,7 +615,13 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
       </div>
     )
 
-  if (!page.sectioningTree) {
+  if (page.renderTree?.status === "unreadable") {
+    return <p role="status" className="p-4 text-sm">
+      <Trans>This page’s fixed layout could not be read, so Storyboard has nothing to show for it. Its saved content and history are preserved.</Trans>
+    </p>
+  }
+
+  if (!boardTreeReady) {
     if (storyboardRunning) {
       return <LoadingState stageSlug="storyboard" label={<Trans>Waiting for page to be processed...</Trans>} />
     }

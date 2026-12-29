@@ -194,6 +194,8 @@ vi.mock("./AddImageDialog", () => ({
   ),
 }))
 vi.mock("./AiEditHistoryDrawer", () => ({ AiEditHistoryDrawer: () => null }))
+// #1206 fixed-owner cases: the note's link needs a router, which this harness has not.
+vi.mock("./FixedLayoutSectioningNote", () => ({ FixedLayoutSectioningNote: ({ pageId }: { pageId: string }) => <p data-testid="fixed-sectioning-note">{`Sectioning ${pageId}`}</p> }))
 vi.mock("./EditableActivityPanel", async (original) => {
   const actual = await original<typeof import("./EditableActivityPanel")>()
   return { EditableActivityPanel: (props: ComponentProps<typeof actual.EditableActivityPanel>) => state.realActivityPanel
@@ -1838,4 +1840,119 @@ it("mirror refusal recovery: a refused ordinary retry makes no further transitio
   expect(sbKeepText()).toBe("Twice refused")
   mrSecondIsOrdinary(await smSave(3), "Twice refused")
   expect(state.generate).not.toHaveBeenCalled()
+})
+
+// #1206 F1: a fixed-layout page is edited as its positioned render owner. The
+// semantic tree (here pg001_sec002/003, with no pg001_sec001) is never mapped
+// onto it by index or ID, and Storyboard never writes it.
+function fixedFixture(): PageDetail {
+  const semantic = (sectionId: string, nodeId: string, text: string, isPruned = false) => ({ sectionId, sectionType: "text_only", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned,
+    nodes: [{ nodeId, role: "body_text", isPruned: false, text }] })
+  const html = '<section data-section-id="pg001_sec001"><p data-id="pg001_p001">Rivers carry water.</p><p data-id="pg001_p002">Mountains are tall.</p></section>'
+  return {
+    pageId: "pg001", pageNumber: 1, versions: { sectioning: 3, rendering: 1 },
+    sectioningTree: { reasoning: "semantic", sections: [semantic("pg001_sec002", "pg001_gp001_tx001", "Rivers carry water."), semantic("pg001_sec003", "pg001_gp002_tx001", "Mountains are tall.")] },
+    renderTree: { status: "positioned", version: 1, sections: [{ sectionId: "pg001_sec001", sectionType: "fixed-layout-page", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false,
+      nodes: [{ nodeId: "pg001_p001", role: "text", isPruned: false, text: "Rivers carry water." }, { nodeId: "pg001_p002", role: "text", isPruned: false, text: "Mountains are tall." }] }] },
+    rendering: { sections: [{ sectionId: "pg001_sec001", sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "fixed", html }] },
+  } as PageDetail
+}
+const fixedMount = (page = fixedFixture()) => (state.panel = null as never, render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /><LeaveProbe /></FloatingSaveProvider>))
+
+it("#1206: a fixed page previews its positioned owner whatever the semantic order, and explains instead of semantic editing", async () => {
+  fixedMount()
+  await waitFor(() => expect(state.frame.html).toContain("Mountains are tall."))
+  const shown = state.frame.html
+  expect(shown).toContain('data-section-id="pg001_sec001"')
+  // No semantic SectionEditPanel; the fixed panel explains and links instead.
+  expect(state.panel).toBeNull()
+  expect(screen.getByTestId("fixed-sectioning-note").textContent).toBe("Sectioning pg001")
+  expect(screen.queryByText("No rendered content for this section")).toBeNull()
+  cleanup()
+  // Reordering (and pruning) the semantic sections changes nothing here.
+  const reordered = fixedFixture()
+  reordered.sectioningTree!.sections.reverse()
+  reordered.sectioningTree!.sections[0].isPruned = true
+  fixedMount(reordered)
+  await waitFor(() => expect(state.frame.html).toBe(shown))
+  expect(screen.queryByText("Section pruned from flow")).toBeNull()
+})
+
+it("#1206: the pruned banner follows the positioned owner, not a colliding semantic section", async () => {
+  const page = fixedFixture()
+  // Collision: the first semantic section reuses the positioned owner's ID and is pruned.
+  page.sectioningTree!.sections[0] = { ...page.sectioningTree!.sections[0], sectionId: "pg001_sec001", isPruned: true }
+  fixedMount(page)
+  await waitFor(() => expect(state.frame.html).toContain("Mountains"))
+  expect(screen.queryByText("Section pruned from flow")).toBeNull()
+  cleanup()
+  const pruned = fixedFixture()
+  if (pruned.renderTree?.status === "positioned") pruned.renderTree.sections[0].isPruned = true
+  fixedMount(pruned)
+  await screen.findByText("Section pruned from flow")
+  // No Restore: excluding or including a whole fixed page is not a Storyboard write.
+  expect(screen.queryByRole("button", { name: "Restore" })).toBeNull()
+})
+
+it("#1206: an inline edit on a fixed page saves only the owner's rendering, never the semantic tree", async () => {
+  fixedMount()
+  await waitFor(() => expect(state.frame.onTextChanged).toBeTypeOf("function"))
+  const edited = '<section data-section-id="pg001_sec001"><p data-id="pg001_p001">Rivers carry water to the ocean.</p><p data-id="pg001_p002">Mountains are tall.</p></section>'
+  act(() => { state.frame.onTextChanged?.("pg001_p001", "Rivers carry water to the ocean.", edited) })
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
+  await waitFor(() => expect(state.save).toHaveBeenCalledTimes(1))
+  const body = state.save.mock.calls[0][2] as Record<string, unknown>
+  expect(body).not.toHaveProperty("sectioning")
+  expect(body).not.toHaveProperty("renderingInSync")
+  expect(body.rendering).toEqual({ sections: [{ ...fixedFixture().rendering!.sections[0], html: edited }] })
+  expect(body).toMatchObject({ baseVersion: 3, renderingBaseVersion: 1 })
+})
+
+it("#1206 B1: a positioned owner offers no semantic prune or role controls; the header toggle is disabled with the fixed-layout reason", async () => {
+  const reason = "This page uses a fixed layout drawn from the PDF. Merging, splitting, duplicating, deleting or excluding it isn’t available in Storyboard. Edit its sections in Sectioning."
+  for (const pruned of [false, true]) {
+    const header = document.createElement("div"); document.body.appendChild(header); state.headerSlot = header
+    try {
+      const page = fixedFixture()
+      if (pruned && page.renderTree?.status === "positioned") page.renderTree.sections[0].isPruned = true
+      fixedMount(page)
+      await waitFor(() => expect(state.frame.onSelectElement).toBeTypeOf("function"))
+      // The real header toggle: never an enabled Prune/Restore on a positioned owner.
+      expect(header.querySelector('button[title="Prune section from flow"]')).toBeNull()
+      expect(header.querySelector('button[title="Restore section to flow"]')).toBeNull()
+      const toggle = header.querySelector<HTMLButtonElement>(`button[title="${reason}"]`)
+      expect(toggle).not.toBeNull()
+      expect(toggle!.disabled).toBe(true)
+      fireEvent.click(toggle!)
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull()
+      // The real element toolbar props: no semantic prune or text-role action; Delete stays.
+      act(() => state.frame.onSelectElement!("pg001_p002", new DOMRect(), "p"))
+      const props = await waitFor(() => {
+        const elementProps = (state.style as { elementProps?: Record<string, unknown> }).elementProps
+        expect(elementProps?.onDelete).toBeTypeOf("function")
+        return elementProps!
+      })
+      expect(props.onTogglePrune).toBeUndefined()
+      expect(props.onChangeTextType).toBeUndefined()
+    } finally { cleanup(); header.remove(); state.headerSlot = null }
+  }
+})
+
+it("#1206: deleting a positioned element edits only the owner's rendering, never a semantic section", async () => {
+  fixedMount()
+  await waitFor(() => expect(state.frame.onSelectElement).toBeTypeOf("function"))
+  act(() => state.frame.onSelectElement!("pg001_p002", new DOMRect(), "p"))
+  const props = await waitFor(() => {
+    const elementProps = (state.style as { elementProps?: { onDelete?: (id: string) => void } }).elementProps
+    expect(elementProps?.onDelete).toBeTypeOf("function")
+    return elementProps!
+  })
+  act(() => props.onDelete!("pg001_p002"))
+  fireEvent.click(screen.getByRole("button", { name: "Save" }))
+  await waitFor(() => expect(state.save).toHaveBeenCalledTimes(1))
+  const body = state.save.mock.calls[0][2] as { sectioning?: unknown; rendering: { sections: Array<{ sectionId: string; html: string }> } }
+  expect(body.sectioning).toBeUndefined()
+  expect(body.rendering.sections.map(section => section.sectionId)).toEqual(["pg001_sec001"])
+  expect(body.rendering.sections[0].html).not.toContain("pg001_p002")
+  expect(body.rendering.sections[0].html).toContain("pg001_p001")
 })
