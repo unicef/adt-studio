@@ -443,22 +443,32 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     }
   }, [selectedPageId, selectedPageSummary?.pageNumber, sectionIndex, sectionCount, canGoPrev, canGoNext, prevPageId, nextPageId, setExtra, setOnLabelClick, boardTreeReady, showRunCard, overviewMode, outlineMode, isQuizRoute])
 
-  // Keyboard arrow navigation
+  // Keyboard arrow navigation.
+  //
+  // The handlers are reached through a ref rather than closed over. A listener
+  // re-subscribed by a passive effect still held the previous section between
+  // a commit (e.g. an owner link's arrival) and that effect, so an arrow key in
+  // that window moved from the old index and was lost. The ref is current from
+  // render, before the commit, and this keeps one listener for the view.
+  const navRef = useRef({ goPrev, goNext, canGoPrev, canGoNext })
+  navRef.current = { goPrev, goNext, canGoPrev, canGoNext }
+
   useEffect(() => {
     if (!selectedPageId || showRunCard) return
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't hijack arrows when user is typing in an input, textarea, or contenteditable
       const tag = (e.target as HTMLElement)?.tagName
       if (tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement)?.isContentEditable) return
-      if (e.key === "ArrowLeft" && canGoPrev) {
-        goPrev()
-      } else if (e.key === "ArrowRight" && canGoNext) {
-        goNext()
+      const nav = navRef.current
+      if (e.key === "ArrowLeft" && nav.canGoPrev) {
+        nav.goPrev()
+      } else if (e.key === "ArrowRight" && nav.canGoNext) {
+        nav.goNext()
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [selectedPageId, sectionIndex, sectionCount, canGoPrev, canGoNext, prevPageId, nextPageId, showRunCard])
+  }, [selectedPageId, showRunCard])
 
   // Attempt state is not evidence that Sectioning changed. Only the shared
   // saved-output read model can identify genuinely missing output here.
