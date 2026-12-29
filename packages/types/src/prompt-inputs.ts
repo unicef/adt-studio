@@ -1,0 +1,151 @@
+import { z } from "zod"
+import {
+  LegacyFamilyProjection,
+  PromptLegacyConsumer,
+  PromptLegacyObservation,
+  PromptRevision,
+  PromptRootId,
+  PromptSha256,
+  PromptShippedBase,
+} from "./prompt-storage.js"
+import { STEP_TASK_MODEL_TARGETS, TaskModelSource } from "./task-models.js"
+import { QualifiedModelId } from "./model-id.js"
+
+/**
+ * SPEC-0011 slice C (#1367): the frozen prompt input one consumer operation
+ * renders, captured once at admission and shared by its execution, its input
+ * fingerprint and the API prompt read.
+ *
+ * Before D (#1368) every production caller uses `legacy` precedence: the
+ * historical model-first resolution over the book and prompts roots, with the
+ * book's new-format namespace store not read at all. `namespace` precedence is
+ * C's read capability for initialized families; it is reached only through an
+ * explicit parameter and is not activated by this slice.
+ */
+export const PromptPrecedence = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("legacy") }).strict(),
+  z.object({ mode: z.literal("namespace"), bookRootId: PromptRootId }).strict(),
+])
+export type PromptPrecedence = z.infer<typeof PromptPrecedence>
+
+/** A prompt or variant name as the prompt routes accept it. */
+export const PromptInputName = z.string().regex(/^[A-Za-z0-9_]{1,160}$/)
+export type PromptInputName = z.infer<typeof PromptInputName>
+
+/** A step task in `STEP_TASK_MODEL_TARGETS`, by its `configKey`. */
+export const PromptInputTask = PromptLegacyConsumer.shape.task.refine(
+  (task) => STEP_TASK_MODEL_TARGETS.some((target) => target.configKey === task),
+  "unknown step task",
+)
+
+/**
+ * What a caller asks the producer for. Parsed before any filesystem access;
+ * the effective model is normalized as a qualified model id (provider lower-cased,
+ * model part case-preserved).
+ */
+export const CaptureTaskPromptInputRequest = z
+  .object({
+    name: PromptInputName,
+    task: PromptInputTask,
+    model: z.object({ effective: QualifiedModelId, source: TaskModelSource }).strict(),
+    basePromptModelId: QualifiedModelId,
+    roots: z.object({ book: z.string().min(1).max(4096), prompts: z.string().min(1).max(4096) }).strict(),
+    precedence: PromptPrecedence,
+  })
+  .strict()
+export type CaptureTaskPromptInputRequest = z.input<typeof CaptureTaskPromptInputRequest>
+
+/**
+ * What the reader knows about the book family's namespace. `not-observed`:
+ * legacy precedence never reads it, so no absence is claimed.
+ */
+export const PromptInputNamespace = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("not-observed") }).strict(),
+  z.object({ status: z.literal("no-book-root") }).strict(),
+  z
+    .object({
+      status: z.literal("observed"),
+      state: z.enum(["legacy", "materialized", "unresolved"]),
+      revision: PromptRevision,
+      generation: z.number().int().positive().nullable(),
+      selectionId: z.string().uuid().nullable(),
+    })
+    .strict(),
+])
+export type PromptInputNamespace = z.infer<typeof PromptInputNamespace>
+
+/**
+ * Read revision of the whole input: binds the precedence, namespace identity,
+ * task, effective model, selection, opaque capture-root identities and the
+ * captured closure (so a flat-file edit, another root or a same-byte new
+ * version each change it). Content identity is kept separately in `content`.
+ */
+export const PromptInputRevision = z.string().regex(/^pi1-[a-f0-9]{64}$/)
+export type PromptInputRevision = z.infer<typeof PromptInputRevision>
+
+/** A legacy observation, or `not-observed` when the reader did not consult it. */
+export const PromptInputLegacyObservation = z.union([
+  PromptLegacyObservation,
+  z.object({ status: z.literal("not-observed") }).strict(),
+])
+export type PromptInputLegacyObservation = z.infer<typeof PromptInputLegacyObservation>
+
+/**
+ * Which source the operation renders and why. `tier` `prompts-dir` cannot tell a
+ * global override from a shipped default (both live in `PROMPTS_DIR` before D),
+ * so provenance stays unknown rather than guessed. `sourceId` is a logical
+ * identity, never a host path.
+ */
+export const PromptInputSelection = z
+  .object({
+    kind: z.enum(["legacy-file", "namespace-version", "namespace-unresolved-entry", "namespace-inherit"]),
+    tier: z.enum(["book", "prompts-dir"]),
+    sourceId: z.string().min(1).max(1024),
+    resolvedName: PromptInputName,
+    /** Legacy `.versions` file name, or the namespace version id. */
+    version: z.string().min(1).max(256).nullable(),
+  })
+  .strict()
+export type PromptInputSelection = z.infer<typeof PromptInputSelection>
+
+export const CapturedPromptInput = z
+  .object({
+    format: z.literal(1),
+    name: PromptInputName,
+    task: PromptLegacyConsumer.shape.task,
+    model: z
+      .object({
+        /** The model the task runs with, resolved upstream from `STEP_TASK_MODEL_TARGETS`. */
+        effective: z.string().min(1).max(256),
+        source: TaskModelSource,
+        /** Canonical id used for variant lookup; null when it is the base prompt model. */
+        promptModelId: z.string().min(1).max(256).nullable(),
+      })
+      .strict(),
+    precedence: z.enum(["legacy", "namespace"]),
+    namespace: PromptInputNamespace,
+    selection: PromptInputSelection,
+    revision: PromptInputRevision,
+    /** Content identity: the selected template bytes and the whole captured closure. */
+    content: z.object({ sha256: PromptSha256, closureDigest: PromptSha256 }).strict(),
+    /**
+     * The legacy reader's book-root result for this consumer's model edit and
+     * the base family. Under legacy precedence it is taken from the execution
+     * capture alone, so a base shadowed by a variant is `not-observed`; under
+     * namespace precedence with no committed namespace it is a separate
+     * book-only observation (`unavailable` if unreadable); for an initialized
+     * family legacy files are not consulted. Evidence for D, never a selection.
+     */
+    legacyBookObservations: z
+      .object({ modelEdit: PromptInputLegacyObservation, baseEdit: PromptInputLegacyObservation })
+      .strict(),
+    provenance: z.object({ shippedBase: PromptShippedBase }).strict(),
+    /**
+     * #1495's prediction for this single consumer, only when the namespace was
+     * observed. Evidence for a later comparison, never used to choose bytes and
+     * never a claim of migration or consent equivalence.
+     */
+    projection: LegacyFamilyProjection.nullable(),
+  })
+  .strict()
+export type CapturedPromptInput = z.infer<typeof CapturedPromptInput>

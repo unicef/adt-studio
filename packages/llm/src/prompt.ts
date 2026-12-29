@@ -85,6 +85,8 @@ export interface CapturedLiquidSources {
   readonly uninstalledFiles: readonly string[]
   readonly absentDirectories: readonly string[]
   readonly roots: readonly string[]
+  /** Roots a requested template itself may come from; see `CaptureOptions.familyRoots`. */
+  readonly familyRoots: readonly string[]
   /**
    * `closure`: exactly the files the requested templates resolve to, with
    * their literal include/render/layout targets. `namespace`: every selected
@@ -248,7 +250,7 @@ function diskPromptFs(overrides: Readonly<Record<string, string>>): PromptFs {
  * Filesystem-wide atomicity is not claimed.
  */
 /** Capture boundaries follow canonical paths; disk engines retain their legacy reader. */
-interface CapturedRootBinding { readonly canonical: string; readonly identity: string }
+interface CapturedRootBinding { readonly canonical: string; readonly identity: string; readonly root: string }
 function capturePathGuard(roots: readonly string[]) {
   const rootBindings = new Map<string, CapturedRootBinding>()
   const canonicalRoots: string[] = []
@@ -258,7 +260,7 @@ function capturePathGuard(roots: readonly string[]) {
     catch (error) { if (isMissing(error)) continue; throw error }
     const canonical = fs.realpathSync(root)
     canonicalRoots.push(canonical)
-    if (stat.isDirectory()) rootBindings.set(root, Object.freeze({ canonical, identity: versionAncestorIdentity(stat, canonical) }))
+    if (stat.isDirectory()) rootBindings.set(root, Object.freeze({ canonical, identity: versionAncestorIdentity(stat, canonical), root: JSON.stringify([canonical, String(stat.dev), String(stat.ino)]) }))
   }
   const guard = (file: string): string | undefined => {
     if (!roots.some((root) => containsPath(root, file))) throw new Error(`Capture path outside roots: ${file}`)
@@ -459,6 +461,13 @@ interface CaptureOptions {
   /** The templates the operation renders. Without it the whole namespace is captured. */
   requests?: readonly LiquidSourceRequest[]
   basePromptModelId?: string
+  /**
+   * Roots that may supply a requested template itself (a subset of the roots,
+   * in order). Defaults to every root. Includes, renders and layouts still
+   * search every root, so a family suppressed in a root keeps that root's
+   * partials.
+   */
+  familyRoots?: readonly string[]
 }
 
 interface RawCapture {
@@ -593,6 +602,7 @@ interface RequestDependencies { request: LiquidSourceRequest; modelId: string | 
 
 function requestDependencies(
   roots: string[], pfs: PromptFs, requests: readonly LiquidSourceRequest[], versioned: boolean, basePromptModelId: string,
+  familyRoots: string[] = roots,
 ): RequestDependencies[] {
   const seen = new Set<string>()
   const result: RequestDependencies[] = []
@@ -602,7 +612,7 @@ function requestDependencies(
     if (seen.has(key)) continue
     seen.add(key)
     const dependencies = versioned
-      ? promptDependencies(roots, pfs, request.name, { modelId: request.modelId }, basePromptModelId)
+      ? promptDependencies(roots, pfs, request.name, { modelId: request.modelId }, basePromptModelId, familyRoots)
       : templateDependencies(roots, pfs, request.name)
     result.push({ request, modelId, dependencies })
   }
@@ -647,12 +657,14 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   const installedOverrides = Object.freeze(Object.keys(overrides).filter((file) => capturePathExists(file)))
   const versioned = options.versioned !== false
   const basePromptModelId = options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
+  const familyRoots = (options.familyRoots ?? roots).map((root) => path.resolve(root))
+  if (familyRoots.some((root) => !roots.includes(root))) throw new TypeError("Family roots must be capture roots")
 
   let raw: RawCapture | undefined
   let resolved: RequestDependencies[] = []
   if (options.requests) {
     const recording = recordingPromptFs(overrides, roots, installedOverrides)
-    resolved = requestDependencies(roots, recording.pfs, options.requests, versioned, basePromptModelId)
+    resolved = requestDependencies(roots, recording.pfs, options.requests, versioned, basePromptModelId, familyRoots)
     if (!resolved.some(({ dependencies }) => dependencies.dynamic)) {
       raw = recordedClosure(recording, overrides)
     }
@@ -663,10 +675,10 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   const files = sealedMap(raw.files)
   const selectedVersions = sealedMap(raw.selectedVersions)
   const versionListings = sealedMap([...raw.versionListings].map(([dir, listing]): [string, readonly string[]] => [dir, Object.freeze([...listing])]))
-  const base = { scope, versioned, basePromptModelId, uninstalledFiles: Object.freeze(raw.uninstalledFiles), absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories), installedOverrides, kind: "captured-liquid-sources" as const, roots: Object.freeze(roots), files, selectedVersions, versionListings, overrides: Object.freeze([...raw.overrides]) }
+  const base = { scope, versioned, basePromptModelId, uninstalledFiles: Object.freeze(raw.uninstalledFiles), absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories), installedOverrides, kind: "captured-liquid-sources" as const, roots: Object.freeze(roots), familyRoots: Object.freeze(familyRoots), files, selectedVersions, versionListings, overrides: Object.freeze([...raw.overrides]) }
   // A namespace capture re-read the roots: describe the requests as it sees them.
   if (scope === "namespace" && options.requests) {
-    resolved = requestDependencies(roots, capturedPromptFs(base), options.requests, versioned, basePromptModelId)
+    resolved = requestDependencies(roots, capturedPromptFs(base), options.requests, versioned, basePromptModelId, familyRoots)
   }
   const selectedFiles = new Set(raw.selectedVersions.values())
   const requests = Object.freeze(resolved.map(({ request, modelId, dependencies }): CapturedLiquidRequest => Object.freeze({
@@ -677,6 +689,8 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   })))
   const digest = createHash("sha256").update(JSON.stringify({
     scope, versioned, basePromptModelId,
+    // Absent unless narrowed, so existing digests are unchanged.
+    ...(familyRoots.length !== roots.length ? { familyRoots: familyRoots.map((root) => roots.indexOf(root)) } : {}),
     overrides: raw.overrides.filter((file) => !selectedFiles.has(file)).map((file) => [logicalName(roots, selectedFiles, file), installedOverrides.includes(file)]).sort(),
     sources: logicalSourceEntries(roots, raw.files, raw.selectedVersions),
     requests: requests.map((request) => [request.name, request.modelId, request.resolved, request.missing]),
@@ -694,6 +708,20 @@ export function capturePromptSources(
   options: Omit<CaptureOptions, "versioned"> = {},
 ): CapturedPromptSources {
   return captureLiquidSources(promptsDir, options)
+}
+
+/**
+ * Opaque identity of each capture root as observed at capture time (canonical
+ * location, device and inode, hashed), in root order; null for a root that
+ * did not exist. Never a host path.
+ */
+export function capturedRootIdentities(captured: CapturedLiquidSources): ReadonlyArray<string | null> {
+  if (!isCapturedLiquidSources(captured)) throw new TypeError("Expected factory-issued capture")
+  const bindings = captureRootBindings.get(captured)
+  return Object.freeze(captured.roots.map((root) => {
+    const binding = bindings?.get(root)
+    return binding ? createHash("sha256").update(binding.root).digest("hex") : null
+  }))
 }
 
 /** Captured sources as `[logical name, source]`, independent of version file names. */
@@ -721,9 +749,10 @@ export function capturedLiquidFs(captured: CapturedLiquidSources) {
 
 function promptDependencies(
   roots: string[], pfs: PromptFs, templateName: string, renderOptions: PromptRenderOptions | undefined, basePromptModelId: string,
+  familyRoots: string[] = roots,
 ): PromptDependencies {
   let resolved: PromptResolution
-  try { resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs) }
+  try { resolved = resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs) }
   catch (error) {
     if (!(error instanceof Error) || !error.message.startsWith("Prompt template not found:")) throw error
     return { resolution: null, sources: [], files: [], dynamic: false, missing: [templateName] }
@@ -752,7 +781,7 @@ export function resolvePromptDependencies(
   if (captured && (!captured.versioned || options.sourceOverrides || (options.basePromptModelId && options.basePromptModelId !== captured.basePromptModelId))) {
     throw new TypeError("Captured prompt resolver options conflict with capture parameters")
   }
-  return promptDependencies(roots, pfs, templateName, options, captured?.basePromptModelId ?? options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID)
+  return promptDependencies(roots, pfs, templateName, options, captured?.basePromptModelId ?? options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID, captured ? [...captured.familyRoots] : roots)
 }
 
 /**
@@ -779,10 +808,12 @@ export function createPromptEngine(
     throw new TypeError("Captured prompt engine options conflict with capture parameters")
   }
   const basePromptModelId = captured?.basePromptModelId ?? options?.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
+  // A requested template comes only from these; render roots stay complete.
+  const familyRoots = captured ? [...captured.familyRoots] : roots
 
   return {
     fingerprint(templateName: string, renderOptions?: PromptRenderOptions): string {
-      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
+      const resolved = resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs)
       const searchRoots = renderRootsForResolution(roots, resolved)
       const sources = new Map<string, string>()
       const visit = (filePath: string) => {
@@ -802,11 +833,11 @@ export function createPromptEngine(
       return createHash("sha256").update(JSON.stringify([...sources.values()])).digest("hex")
     },
     resolvePrompt(templateName: string, renderOptions?: PromptRenderOptions): PromptResolution {
-      return resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
+      return resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs)
     },
 
     async renderText(templateName, context, renderOptions) {
-      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
+      const resolved = resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs)
       return rendered(createLiquidEngine(renderRootsForResolution(roots, resolved), renderFs).parseAndRender(pfs.read(resolved.filePath), context))
     },
     async renderPrompt(
@@ -814,7 +845,7 @@ export function createPromptEngine(
       context: Record<string, unknown>,
       renderOptions?: PromptRenderOptions,
     ): Promise<Message[]> {
-      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
+      const resolved = resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs)
       const template = pfs.read(resolved.filePath)
       const engine = createLiquidEngine(renderRootsForResolution(roots, resolved), renderFs)
       const raw = await rendered(engine.parseAndRender(template, context))
@@ -1472,7 +1503,7 @@ export async function capturePromptContexts(
   const complete = !requests.some((request) => request.dynamic)
   const view: CapturedLiquidSources = Object.freeze({
     kind: "captured-liquid-sources" as const, scope: "closure" as const, versioned: true, complete, basePromptModelId, digest, requests,
-    roots: Object.freeze(roots), installedOverrides, overrides: Object.freeze([...raw.overrides]),
+    roots: Object.freeze(roots), familyRoots: Object.freeze(roots), installedOverrides, overrides: Object.freeze([...raw.overrides]),
     uninstalledFiles: Object.freeze(raw.uninstalledFiles), absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories),
     files: sealedMap(raw.files), selectedVersions: sealedMap(raw.selectedVersions),
     versionListings: sealedMap([...raw.versionListings].map(([dir, listing]): [string, readonly string[]] => [dir, Object.freeze([...listing])])),

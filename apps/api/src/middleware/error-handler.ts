@@ -6,7 +6,7 @@ import type { ErrorHandler } from "hono"
 import { BookBusyError, BookRecoveryCopyError, ExtractionAdmissionError, HistoryRecoveryError, HistoryIntegrityError } from "@adt/storage"
 import { SectioningSafetyError, AuthoredReplacementError } from "@adt/pipeline"
 import { HTTPException } from "hono/http-exception"
-import { AiProviderError } from "@adt/llm"
+import { AiProviderError, PromptInputRequestError, PromptInputUnavailableError } from "@adt/llm"
 import type { AiProviderErrorCode } from "@adt/types"
 
 /** A missing or unusable provider selection is a request problem, not a bug. */
@@ -28,6 +28,9 @@ export const errorHandler: ErrorHandler = (err, c) => {
   if (err instanceof HistoryRecoveryError) return c.json({ error: err.message, code: err.code }, err.status)
   if (err instanceof BookBusyError || err instanceof BookRecoveryCopyError || err instanceof SectioningSafetyError || err instanceof ExtractionAdmissionError || err instanceof HistoryIntegrityError) return c.json({ error: err.message, code: err.code }, 409)
   if (err instanceof BookConfigError) return c.json({ code: "BOOK_CONFIG_INVALID", error: err.message }, 409)
+  // A required prompt that cannot be read fails its operation before any provider call.
+  if (err instanceof PromptInputUnavailableError) return c.json({ code: err.code, error: err.message, prompt: err.prompt, reason: err.reason }, err.reason === "missing" ? 404 : 409)
+  if (err instanceof PromptInputRequestError) return c.json({ code: err.code, error: err.message }, 400)
   if (err instanceof HTTPException) {
     return c.json({ error: err.message }, err.status)
   }

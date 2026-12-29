@@ -632,24 +632,95 @@ describe("containment", () => {
   })
 })
 
-it("stays dormant: no production source imports the internal subpaths and no barrel exports them", () => {
-  const repo = path.resolve(import.meta.dirname, "../../../..")
-  const adapter = path.join(repo, "packages/storage/src/book-prompt-writer.ts")
-  // The dormant global adapter is the store's one other importer; its own suite pins that it has none.
-  const globalAdapter = path.join(repo, "packages/storage/src/global-prompt-mutations.ts")
-  const importers: string[] = []
+const REPO = path.resolve(import.meta.dirname, "../../../..")
+// The dormant adapters are the store's only mutation importers; the global one's own suite pins that it has none.
+const STORE_ADAPTERS = ["packages/storage/src/book-prompt-writer.ts", "packages/storage/src/global-prompt-mutations.ts"]
+const STORE_MODULES = ["packages/llm/src/prompt-store.ts", "packages/llm/src/prompt-store-internal.ts", "packages/llm/src/prompt-store-read.ts"]
+/**
+ * SPEC-0011 C's one read capability: the committed-namespace read, through the
+ * read-only facade, by the one consumer that may hold it. Exactly this static
+ * named import; no other store binding is permitted in that file.
+ */
+const READ_CAPABILITY = { file: "packages/llm/src/prompt-inputs.ts", statement: 'import { readPromptNamespace } from "./prompt-store-read.js"' }
+// Any store module specifier (`.prompt-store` directory names and comments are not specifiers).
+const STORE_REFERENCE = /internal\/prompt-store|(?<![.\w-])prompt-store(?:-internal|-read)?(?:\.[cm]?[jt]sx?)?["'`]/
+
+/** Why a production source breaks the dormant-store boundary, or null. Pure, so fixtures can probe it. */
+function storeBoundaryViolation(relative: string, source: string): string | null {
+  if (STORE_MODULES.includes(relative)) return null
+  let rest = source
+  if (relative === READ_CAPABILITY.file) {
+    if (source.split(READ_CAPABILITY.statement).length !== 2) return "read capability must be imported exactly once, as its named static import"
+    rest = source.replace(READ_CAPABILITY.statement, "")
+  }
+  if (!STORE_ADAPTERS.includes(relative) && STORE_REFERENCE.test(rest)) return "prompt store"
+  if (relative !== STORE_ADAPTERS[0] && /book-prompt-writer/.test(rest)) return "book prompt writer"
+  return null
+}
+
+function productionSources(): Array<{ relative: string; source: string }> {
+  const out: Array<{ relative: string; source: string }> = []
   for (const tier of ["apps", "packages"]) {
-    for (const project of fs.readdirSync(path.join(repo, tier))) {
-      const src = path.join(repo, tier, project, "src")
+    for (const project of fs.readdirSync(path.join(REPO, tier))) {
+      const src = path.join(REPO, tier, project, "src")
       if (!fs.existsSync(src)) continue
       for (const entry of fs.readdirSync(src, { recursive: true, withFileTypes: true })) {
         const file = path.join(entry.parentPath, entry.name)
         if (!entry.isFile() || !/\.(ts|tsx|mts|js|mjs)$/.test(entry.name) || /__tests__|\.test\./.test(file)) continue
-        const source = fs.readFileSync(file, "utf8")
-        const usesStore = file !== adapter && file !== globalAdapter && /internal\/prompt-store|prompt-store(-internal)?\.js/.test(source) && !/packages\/llm\/src\/prompt-store(-internal)?\.ts$/.test(file)
-        if (usesStore || (file !== adapter && /book-prompt-writer/.test(source))) importers.push(path.relative(repo, file))
+        out.push({ relative: path.relative(REPO, file).split(path.sep).join("/"), source: fs.readFileSync(file, "utf8") })
       }
     }
   }
-  expect(importers).toEqual([])
+  return out
+}
+
+it("stays dormant: no production source imports the store or writer, except C's one named read capability", () => {
+  const sources = productionSources()
+  const violations = sources.flatMap(({ relative, source }) => {
+    const reason = storeBoundaryViolation(relative, source)
+    return reason ? [`${relative}: ${reason}`] : []
+  })
+  expect(violations).toEqual([])
+  // The capability is actually held (the rule above is not vacuous) and only there.
+  expect(sources.filter(({ source }) => source.includes("prompt-store-read")).map(({ relative }) => relative)).toEqual([READ_CAPABILITY.file])
+})
+
+it("the read facade exposes exactly the committed-namespace read, and no barrel or export path exposes it", () => {
+  const facade = fs.readFileSync(path.join(REPO, "packages/llm/src/prompt-store-read.ts"), "utf8")
+  expect(facade.replace(/\/\*[\s\S]*?\*\//g, "").trim()).toBe('export { readPromptNamespace } from "./prompt-store.js"')
+  const exportsMap = JSON.parse(fs.readFileSync(path.join(REPO, "packages/llm/package.json"), "utf8")).exports as Record<string, string>
+  expect(Object.keys(exportsMap)).toEqual([".", "./internal/prompt-phases", "./internal/prompt-store"])
+  expect(JSON.stringify(exportsMap)).not.toContain("prompt-store-read")
+  expect(fs.readFileSync(path.join(REPO, "packages/llm/src/index.ts"), "utf8")).not.toMatch(/prompt-store/)
+})
+
+it("the boundary rule refuses mutations, wider or dynamic store access and barrels, from the consumer and from any source", () => {
+  const consumer = READ_CAPABILITY.file
+  const allowed = READ_CAPABILITY.statement
+  // Positive control: the consumer holding exactly its capability (plus an unrelated `.prompt-store` comment).
+  expect(storeBoundaryViolation(consumer, `${allowed}\n// the book's \`.prompt-store\` is not written\n`)).toBeNull()
+  const refused: Array<[string, string]> = [
+    // The consumer reaching for a write, the store module, the adapter subpath or a writer.
+    [consumer, `${allowed}\nimport { savePromptVersion } from "./prompt-store.js"`],
+    [consumer, 'import { readPromptNamespace, savePromptVersion } from "./prompt-store.js"'],
+    [consumer, 'import { readPromptNamespace, publishUnresolvedSnapshot } from "./prompt-store-read.js"'],
+    [consumer, 'import * as store from "./prompt-store-read.js"'],
+    [consumer, 'import { readPromptNamespace as read } from "./prompt-store-read.js"'],
+    [consumer, `${allowed}\n${allowed}`],
+    [consumer, `${allowed}\nconst store = await import("./prompt-store.js")`],
+    [consumer, 'const { readPromptNamespace } = await import("./prompt-store-read.js")'],
+    [consumer, `${allowed}\nimport { resetPromptSelection } from "@adt/llm/internal/prompt-store"`],
+    [consumer, `${allowed}\nexport { readPromptNamespace } from "./prompt-store-read.js"`],
+    [consumer, `${allowed}\nimport { mutateBookPrompt } from "@adt/storage/src/book-prompt-writer.js"`],
+    // Any other production source, even with the exact consumer statement.
+    ["packages/pipeline/src/easy-read.ts", allowed],
+    ["packages/llm/src/prompt.ts", 'import { readPromptNamespace } from "./prompt-store-read"'],
+    ["apps/api/src/routes/prompts.ts", 'import { savePromptVersion } from "@adt/llm/internal/prompt-store"'],
+    ["apps/api/src/services/stage-runner.ts", 'const store = require("@adt/llm/internal/prompt-store")'],
+    ["packages/llm/src/index.ts", 'export * from "./prompt-store-read.js"'],
+    ["packages/llm/src/index.ts", 'export { readPromptNamespace } from "./prompt-store.js"'],
+    ["packages/storage/src/index.ts", 'export { mutateBookPrompt } from "./book-prompt-writer.js"'],
+    ["packages/storage/src/global-prompt-mutations.ts", 'import { mutateBookPrompt } from "./book-prompt-writer.js"'],
+  ]
+  for (const [file, source] of refused) expect(storeBoundaryViolation(file, source), `${file}: ${source}`).not.toBeNull()
 })

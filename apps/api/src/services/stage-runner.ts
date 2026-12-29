@@ -85,6 +85,7 @@ import {
   getRenderSectioning,
   buildTextCatalog,
   buildEasyReadConfig,
+  captureEasyReadPromptInput,
   buildEasyReadSourceBlocks,
   createEmptyEasyReadOutput,
   generateEasyRead,
@@ -2839,7 +2840,6 @@ async function runEasyReadStep(
     const config = loadBookConfig(label, booksDir, configPath)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -2898,13 +2898,19 @@ async function runEasyReadStep(
       ...baseEasyReadConfig,
       enabled: explicitEasyReadRun || baseEasyReadConfig.enabled,
     }
-    easyReadConfig.promptSignature = promptEngine.fingerprint(easyReadConfig.promptName, { modelId: easyReadConfig.modelId })
     let easyReadEntries: TextCatalogEntry[] = []
 
     if (!easyReadConfig.enabled) {
+      // A disabled step reads no prompt and validates no prompt input.
       progress.emit({ type: "step-skip", step: "easy-read" })
       console.log(`[stage-run] ${label}: easy read skipped (disabled)`)
     } else {
+      // SPEC-0011 C: captured once at admission, before the step starts (where
+      // the signature was always taken for an enabled run). Every Easy Read call
+      // of this run renders these bytes, and its input signature fingerprints
+      // the same capture.
+      const promptEngine = captureEasyReadPromptInput(config, { book: bookPromptsDir, prompts: promptsDir }).engine
+      easyReadConfig.promptSignature = promptEngine.fingerprint(easyReadConfig.promptName, { modelId: easyReadConfig.modelId })
       progress.emit({ type: "step-start", step: "easy-read" })
       const blocks = buildEasyReadSourceBlocks(storage, pages)
       if (blocks.length === 0) {

@@ -171,7 +171,7 @@ describe("legacy family projection dormancy and purity", () => {
     expect(text).not.toMatch(/process\.|node:|Date|Math\.random|randomUUID|STEP_TASK_MODEL_TARGETS|require\(/)
   })
 
-  it("is exported from no entry point and has no production importer", () => {
+  it("is exported from no entry point and is imported only by the prompt-input producer", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8")) as { exports: Record<string, string> }
     expect(Object.values(manifest.exports).some((target) => target.includes("legacy-family-projection"))).toBe(false)
     const repo = path.resolve(packageRoot, "../..")
@@ -188,6 +188,8 @@ describe("legacy family projection dormancy and purity", () => {
       }
     }
     for (const tier of ["packages", "apps", "scripts"]) walk(path.join(repo, tier))
-    expect(found).toEqual([])
+    // prompt-inputs.ts evaluates it only under explicit `namespace` precedence
+    // (see prompt-inputs.test.ts); production callers pass `legacy`.
+    expect(found).toEqual(["packages/llm/src/prompt-inputs.ts"])
   })
 })

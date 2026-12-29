@@ -138,6 +138,35 @@ export function resolveInheritedTaskModel(
   return { model: defaultModel, source: { kind: "default" } }
 }
 
+/** Where a step task's effective model came from: its own pin, an inherited task, or the default. */
+export const TaskModelSource = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("own") }).strict(),
+  z.object({ kind: z.literal("task"), taskId: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("default") }).strict(),
+])
+export type TaskModelSource = z.infer<typeof TaskModelSource>
+
+/**
+ * The model a step task actually runs with under `config` (already passed
+ * through `withApplicableTaskModels`): its own `model`, else the first
+ * `inheritsFrom` task in `STEP_TASK_MODEL_TARGETS` with a model, else
+ * `defaultModel`. The caller supplies its existing default fallback.
+ */
+export function resolveTaskModel(
+  config: AppConfig,
+  configKey: string,
+  defaultModel: string,
+): { model: string; source: TaskModelSource } {
+  const target = STEP_TASK_MODEL_TARGETS.find((entry) => entry.configKey === configKey)
+  if (!target) throw new Error(`Unknown step task: ${configKey}`)
+  const modelOf = (taskId: string) =>
+    ((config as Record<string, unknown>)[taskId] as { model?: string | null } | undefined)?.model
+  const own = modelOf(configKey)
+  if (own) return { model: own, source: { kind: "own" } }
+  const inherited = resolveInheritedTaskModel({ inheritsFrom: [...(target.inheritsFrom ?? [])] }, modelOf, defaultModel)
+  return { model: inherited.model, source: inherited.source.kind === "task" ? inherited.source : { kind: "default" } }
+}
+
 function providerOf(model: string): string {
   return model.split(":", 1)[0]
 }
