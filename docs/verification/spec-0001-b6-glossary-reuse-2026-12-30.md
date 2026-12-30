@@ -200,4 +200,4 @@ The servers were stopped and the temporary directory was removed.
 - The browser check used English only. Other locales are covered by the catalogs (0 missing),
   not by a browser run.
 - No real provider, real book or packaged desktop run; no full suite.
-- CI and the implementation PR number are pending.
+- Implementation PR: #1538. Hosted CI and human review are pending.

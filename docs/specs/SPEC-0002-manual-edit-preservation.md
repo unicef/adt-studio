@@ -20,7 +20,7 @@ amendments:
     prs: ["#1524"]
     approvers: ["@rechkunov"]
     technical_reviewer: "@rechkunov"
-    implementation: in-progress # SPEC-0001 B6 TOC consumer landed (#1529); glossary clause in progress; quiz clause not implemented
+    implementation: in-progress # SPEC-0001 B6 TOC consumer landed (#1529); glossary clause in review (#1538); quiz clause not implemented
 adr: ""
 created: 2026-09-21
 updated: 2026-12-30

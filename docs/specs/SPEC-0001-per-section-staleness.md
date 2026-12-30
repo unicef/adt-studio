@@ -25,8 +25,8 @@ amendments:
     approvers: ["@rechkunov"]
     technical_reviewer: "@rechkunov"
     product_direction: "recorded 2026-12-30 by the spec owner; see #1205-b6-amendment"
-    implementation: in-progress # TOC consumer landed (#1529); Glossary consumer in progress
-    implementation_prs: ["#1529"]
+    implementation: in-progress # TOC consumer landed (#1529); Glossary consumer in review (#1538)
+    implementation_prs: ["#1529", "#1538"]
 ---
 
 ## Decision under review
