@@ -20,7 +20,7 @@ const transport = vi.hoisted(() => ({
   calls: [] as Array<{ modelId: string; sent: string }>,
   run: undefined as Promise<unknown> | undefined,
   /** The options cli.ts actually passed to runFullPipeline. */
-  options: undefined as { promptsDir: string; templatesDir: string; webAssetsDir?: string; startPage?: number; endPage?: number } | undefined,
+  options: undefined as { promptsDir: string; templatesDir: string; webAssetsDir?: string; configPath?: string; startPage?: number; endPage?: number } | undefined,
   exits: [] as unknown[],
 }))
 vi.mock("../extraction-admission.ts", async (original) => ({
@@ -67,6 +67,7 @@ vi.mock("@adt/llm", async (original) => {
 import { captureTaskPromptInput } from "@adt/llm"
 import { LEGACY_PROMPT_PRECEDENCE } from "../easy-read.js"
 import { loadBookConfig } from "../config.js"
+import { runFullPipeline } from "../pipeline-dag.js"
 
 const MARKER = "GLOBAL-OVERRIDE-M11"
 const DECOY = "CWD-DECOY-NOT-CONFIGURED"
@@ -107,10 +108,12 @@ afterEach(() => {
   fs.rmSync(workspace, { recursive: true, force: true })
 })
 
-async function runCli({ bounded = true, promptsEnv }: { bounded?: boolean; promptsEnv?: string } = {}) {
-  const argv = process.argv, env = process.env.PROMPTS_DIR
+async function runCli({ bounded = true, promptsEnv, configEnv }: { bounded?: boolean; promptsEnv?: string; configEnv?: string } = {}) {
+  const argv = process.argv, env = process.env.PROMPTS_DIR, configVar = process.env.CONFIG_PATH
   if (promptsEnv === undefined) delete process.env.PROMPTS_DIR
   else process.env.PROMPTS_DIR = promptsEnv
+  if (configEnv === undefined) delete process.env.CONFIG_PATH
+  else process.env.CONFIG_PATH = configEnv
   vi.spyOn(process, "cwd").mockReturnValue(workspace)
   vi.spyOn(process, "exit").mockImplementation(((code?: number) => { transport.exits.push(code) }) as typeof process.exit)
   vi.spyOn(process.stderr, "write").mockImplementation(() => true)
@@ -124,6 +127,8 @@ async function runCli({ bounded = true, promptsEnv }: { bounded?: boolean; promp
     process.argv = argv
     if (env === undefined) delete process.env.PROMPTS_DIR
     else process.env.PROMPTS_DIR = env
+    if (configVar === undefined) delete process.env.CONFIG_PATH
+    else process.env.CONFIG_PATH = configVar
     vi.restoreAllMocks()
   }
 }
@@ -156,6 +161,8 @@ it("M11: bounded CLI Sectioning sends the global override selected for the effec
   // PROMPTS_DIR unset: the CLI's default roots are unchanged.
   expect(transport.options).toMatchObject({ startPage: 2, endPage: 2, promptsDir: path.join(workspace, "prompts"),
     templatesDir: path.join(workspace, "templates"), webAssetsDir: path.join(workspace, "assets", "adt") })
+  // CONFIG_PATH unset: no configPath is passed, so the global config stays cwd/config.yaml.
+  expect(transport.options!.configPath).toBeUndefined()
 }, 30_000)
 
 it.each([
@@ -202,4 +209,62 @@ it("M11 control: without the global selection the same CLI run sends the bundled
   expect(transport.calls).toHaveLength(1)
   expect(transport.calls[0].modelId).toBe(TASK_MODEL)
   expect(transport.calls[0].sent).not.toContain(MARKER)
+}, 30_000)
+
+it.each([
+  { run: "ordinary", bounded: false, env: (deploy: string) => path.join(deploy, "config.yaml") },
+  { run: "bounded", bounded: true, env: () => path.join("deploy", "config.yaml") }, // relative, resolved against the CLI's cwd
+])("C4: $run CLI honours a configured CONFIG_PATH over the cwd config, so the effective task model matches the API", async ({ bounded, env }) => {
+  // The configured config pins the Sectioning model; cwd/config.yaml is a decoy without that pin.
+  const deploy = path.join(workspace, "deploy")
+  fs.mkdirSync(deploy)
+  fs.copyFileSync(path.join(workspace, "config.yaml"), path.join(deploy, "config.yaml"))
+  const decoy = fs.readFileSync(path.join(workspace, "config.yaml"), "utf8").replace(`  model: ${TASK_MODEL}\n`, "")
+  expect(decoy).not.toContain(TASK_MODEL)
+  fs.writeFileSync(path.join(workspace, "config.yaml"), decoy)
+
+  await runCli({ bounded, configEnv: env(deploy) })
+  expect(transport.exits).toEqual([])
+  // The configured file reaches runFullPipeline; prompt roots and the page window are unchanged.
+  expect(transport.options).toMatchObject({ configPath: path.join(deploy, "config.yaml"), promptsDir: path.join(workspace, "prompts"),
+    templatesDir: path.join(workspace, "templates"), startPage: bounded ? 2 : undefined, endPage: bounded ? 2 : undefined })
+
+  // The API's model resolution and producer, given the configured file.
+  const config = loadBookConfig("bounded", books, path.join(deploy, "config.yaml"))
+  const resolved = resolveTaskModel(config, "page_sectioning", config.default_model!)
+  expect(resolved).toEqual({ model: TASK_MODEL, source: { kind: "own" } })
+  const frozen = captureTaskPromptInput({ name: "page_sectioning", task: "page_sectioning",
+    model: { effective: resolved.model, source: resolved.source }, basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots: { book: path.join(books, "bounded", "prompts"), prompts: path.join(workspace, "prompts") }, precedence: LEGACY_PROMPT_PRECEDENCE })
+  expect(frozen.input.selection).toMatchObject({ tier: "prompts-dir", resolvedName: VARIANT, version: "20261230T000000000Z.liquid" })
+
+  const pages = bounded ? ["Page 2 words"] : ["Page 2 words", "Page 7 words"]
+  expect(transport.calls).toHaveLength(pages.length)
+  for (const call of transport.calls) {
+    expect(call.modelId).toBe(TASK_MODEL)
+    expect(call.modelId).not.toBe(DEFAULT_MODEL)
+    expect(call.sent).toContain(MARKER)
+  }
+  for (const page of pages) expect(transport.calls.some(call => call.sent.includes(page))).toBe(true)
+}, 30_000)
+
+it("C4: an explicit programmatic configPath still wins over CONFIG_PATH; only the CLI entry reads the variable", async () => {
+  const deploy = path.join(workspace, "deploy")
+  fs.mkdirSync(deploy)
+  fs.copyFileSync(path.join(workspace, "config.yaml"), path.join(deploy, "config.yaml"))
+  const decoy = path.join(workspace, "decoy.yaml")
+  fs.writeFileSync(decoy, fs.readFileSync(path.join(workspace, "config.yaml"), "utf8").replace(`  model: ${TASK_MODEL}\n`, ""))
+  fs.copyFileSync(decoy, path.join(workspace, "config.yaml"))
+  const configVar = process.env.CONFIG_PATH
+  process.env.CONFIG_PATH = decoy
+  try {
+    await runFullPipeline({ label: "bounded", pdfPath: path.join(workspace, "fixture.pdf"), booksRoot: books, startPage: 2, endPage: 2,
+      configPath: path.join(deploy, "config.yaml"), promptsDir: path.join(workspace, "prompts"), templatesDir: path.join(workspace, "templates") })
+  } finally {
+    if (configVar === undefined) delete process.env.CONFIG_PATH
+    else process.env.CONFIG_PATH = configVar
+  }
+  expect(transport.calls).toHaveLength(1)
+  expect(transport.calls[0].modelId).toBe(TASK_MODEL)
+  expect(transport.calls[0].sent).toContain(MARKER)
 }, 30_000)

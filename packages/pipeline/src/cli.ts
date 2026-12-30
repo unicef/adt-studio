@@ -166,6 +166,7 @@ async function main(): Promise<void> {
   const promptsDir = path.resolve(process.env.PROMPTS_DIR ?? path.join(process.cwd(), "prompts"))
   const templatesDir = path.join(path.dirname(promptsDir), "templates")
   const webAssetsDir = path.resolve(process.cwd(), "assets", "adt")
+  const configPath = process.env.CONFIG_PATH === undefined ? undefined : path.resolve(process.env.CONFIG_PATH)
   const progress = createCliProgress()
 
   try {
@@ -181,6 +182,7 @@ async function main(): Promise<void> {
         promptsDir,
         templatesDir,
         webAssetsDir,
+        configPath,
         logLevel: "silent",
       },
       progress,
