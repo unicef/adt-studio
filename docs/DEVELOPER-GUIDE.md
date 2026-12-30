@@ -119,7 +119,7 @@ For Kubernetes, a single `Deployment` using the combined Docker image is the sim
 
 These variables configure the API server process. Set them in your process manager, container environment, or shell.
 
-The `pnpm pipeline` CLI reads `PROMPTS_DIR` (taking templates from its sibling `templates/`) and `CONFIG_PATH` in the same way; when either is unset, it uses `prompts/` and `templates/`, or `config.yaml`, in its working directory.
+A `pnpm pipeline` run reads `PROMPTS_DIR` (taking templates from its sibling `templates/`) and `CONFIG_PATH` in the same way; when either is unset, it uses `prompts/` and `templates/`, or `config.yaml`, in its working directory.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
