@@ -114,6 +114,9 @@ import {
 } from "@adt/pipeline"
 import { AiProviderError, assertModelCredentials, createLLMModel, createPromptEngine, renderLiquidTemplate, generateImageWithCache } from "@adt/llm"
 import type { ResolvedCredentials } from "@adt/llm"
+import { captureTaskPromptInput, PromptInputRequestError, PromptInputUnavailableError } from "@adt/llm"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, resolveTaskModel } from "@adt/types"
+import { LEGACY_PROMPT_PRECEDENCE } from "@adt/pipeline"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { retireWithPreservedRecordings, DETACHED_AUDIO_DIR } from "../services/detached-audio.js"
 import { getImportedAdtPresentationAssets } from "../services/adt-import/presentation.js"
@@ -3628,7 +3631,7 @@ export function createPageRoutes(
         return c.json({ error: `Image not found: ${imageId}` }, 404)
       }
 
-      // Build segmentation config — always use default model for manual segmentation
+      // Build segmentation config — the task model, else the default model
       const config = loadBookConfig(safeLabel, booksDir, configPath)
       const modelId =
         config.image_segmentation?.model
@@ -3639,7 +3642,18 @@ export function createPageRoutes(
         config.image_segmentation?.max_retries ?? DEFAULT_LLM_MAX_RETRIES
 
       const bookPromptsDir = path.join(path.resolve(booksDir), safeLabel, "prompts")
-      const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
+      // SPEC-0011 C3: the prompt is captured once at admission through the
+      // shared producer (legacy model-first precedence before D) for the model
+      // this call runs with; an unreadable or missing prompt is reported
+      // precisely before any provider call.
+      const promptEngine = captureTaskPromptInput({
+        name: promptName,
+        task: "image_segmentation",
+        model: { effective: modelId, source: resolveTaskModel(config, "image_segmentation", modelId).source },
+        basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+        roots: { book: bookPromptsDir, prompts: promptsDir },
+        precedence: LEGACY_PROMPT_PRECEDENCE,
+      }).engine
       const cacheDir = path.join(path.resolve(booksDir), safeLabel, ".cache")
       const llmModel = createLLMModel({
         modelId,
@@ -3692,7 +3706,7 @@ export function createPageRoutes(
         })),
       })
     } catch (err) {
-      if (AiProviderError.is(err)) throw err
+      if (AiProviderError.is(err) || err instanceof PromptInputUnavailableError || err instanceof PromptInputRequestError) throw err
       console.error(`[segment] Error analyzing ${imageId}:`, err)
       return c.json({ error: err instanceof Error ? err.message : "Segmentation failed" }, 500)
     } finally {
