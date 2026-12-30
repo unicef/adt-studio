@@ -411,6 +411,8 @@ export {
   GlossaryOutput,
   GlossaryEditRequest,
   glossaryLLMSchema,
+  GLOSSARY_GENERATION_EVIDENCE_NODE,
+  GlossaryGenerationEvidence,
 } from "./glossary.js"
 
 export {

@@ -20,7 +20,7 @@ amendments:
     prs: ["#1524"]
     approvers: ["@rechkunov"]
     technical_reviewer: "@rechkunov"
-    implementation: in-progress # SPEC-0001 B6 TOC consumer first; quiz and glossary clauses not implemented
+    implementation: in-progress # SPEC-0001 B6 TOC consumer landed (#1529); glossary clause in review (#1538); quiz clause not implemented
 adr: ""
 created: 2026-09-21
 updated: 2026-12-30
@@ -458,8 +458,9 @@ Companion to the [SPEC-0001 #1205 B6 generator reuse amendment](SPEC-0001-per-se
 which owns the reuse contract, evidence binding and acceptance (AC-29–AC-42). Product
 direction for its four behaviour groups and the two later details (Q1, Q2) is recorded there.
 @rechkunov approved it with that amendment (#1524, head `b2552a599`, merged as `c8185e3ab`), so
-the clauses below are in force. Implementation is in progress, TOC first; the quiz and glossary
-clauses are not yet implemented, so until their slices land those runs behave as before.
+the clauses below are in force. Implementation is in progress: the TOC consumer landed (#1529) and
+the glossary clause is in progress; the quiz clause is not yet implemented on `develop`, so until
+its slice lands quiz runs behave as before.
 
 - **Decision 8 / AC-4 (quizzes).** Protected-group skipping after batching, no regrouping,
   history retention, ordering by `afterPageId`, explicit Add Quiz → Replace and the identity

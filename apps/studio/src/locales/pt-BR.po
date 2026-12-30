@@ -8011,8 +8011,8 @@ msgstr "Edição manual"
 msgid "Manual edits reverted for page {pageNumber}"
 msgstr "Edições manuais revertidas na página {pageNumber}"
 
-msgid "Manual only"
-msgstr "Somente manual"
+#~ msgid "Manual only"
+#~ msgstr "Somente manual"
 
 msgid "Manual review"
 msgstr "Revisão manual"
@@ -8899,8 +8899,8 @@ msgstr "Nenhuma entrada de registro encontrada ainda."
 msgid "No login found on this machine. Sign in with the provider's CLI or set an API key."
 msgstr "Nenhum login encontrado nesta máquina. Faça login pela CLI do provedor ou defina uma chave de API."
 
-msgid "No manual terms yet"
-msgstr "Nenhum termo manual ainda"
+#~ msgid "No manual terms yet"
+#~ msgstr "Nenhum termo manual ainda"
 
 msgid "No mapped variables for this prompt yet."
 msgstr "Ainda não há variáveis mapeadas para este prompt."
@@ -10801,6 +10801,9 @@ msgstr "Prompts"
 
 msgid "prompts templates instructions"
 msgstr "prompts templates instruções"
+
+msgid "Protected only"
+msgstr "Somente protegidos"
 
 msgid "Protected quizzes to replace:"
 msgstr "Questionários protegidos a substituir:"
@@ -13000,8 +13003,8 @@ msgstr "Mostrar menos"
 msgid "Show only entries missing audio"
 msgstr "Mostrar apenas as entradas sem áudio"
 
-msgid "Show only the terms you added manually"
-msgstr "Mostrar apenas os termos que você adicionou manualmente"
+#~ msgid "Show only the terms you added manually"
+#~ msgstr "Mostrar apenas os termos que você adicionou manualmente"
 
 msgid "Show page {page} larger"
 msgstr "Ampliar a página {page}"
@@ -13027,8 +13030,8 @@ msgstr "Mostrar:"
 msgid "Showing {start}–{end} of {totalItems} books"
 msgstr "Mostrando {start}–{end} de {totalItems} livros"
 
-msgid "Showing only terms you added — click to show all"
-msgstr "Mostrando apenas os termos que você adicionou — clique para mostrar todos"
+#~ msgid "Showing only terms you added — click to show all"
+#~ msgstr "Mostrando apenas os termos que você adicionou — clique para mostrar todos"
 
 msgid "Shown after page {afterNumber}"
 msgstr "Exibido após a página {afterNumber}"

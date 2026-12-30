@@ -25,8 +25,8 @@ amendments:
     approvers: ["@rechkunov"]
     technical_reviewer: "@rechkunov"
     product_direction: "recorded 2026-12-30 by the spec owner; see #1205-b6-amendment"
-    implementation: in-progress # TOC consumer first
-    implementation_prs: ["#1529"]
+    implementation: in-progress # TOC consumer landed (#1529); Glossary consumer in review (#1538)
+    implementation_prs: ["#1529", "#1538"]
 ---
 
 ## Decision under review
@@ -39,7 +39,8 @@ The historical #879 metadata and acceptance limits below remain separate.
 
 The separate [#1205 B6 generator reuse amendment](#1205-b6-amendment) (Quizzes, Glossary,
 TOC) is approved: @rechkunov approved head `b2552a599` of #1524, which merged with green CI as
-`c8185e3ab`. Its TOC consumer is in progress; Quiz and Glossary reuse are not implemented.
+`c8185e3ab`. Its TOC consumer landed in #1529 and its Glossary consumer is in progress; Quiz reuse is
+not implemented on `develop`.
 
 Implementation of the September 27 contract is prepared on this PR's branch.
 The owner authorized implementation before approval; this specification and
@@ -1313,8 +1314,9 @@ are not technical/spec approval.
 **Lifecycle.** Approved: @rechkunov (non-author technical/spec reviewer) approved head
 `b2552a599` of #1524, merged with green CI as `c8185e3ab` (SDD §4, §9). The evidence format,
 storage, prompt capture and runner structure in B6.4 and B6.9 were technical choices for that
-review, not product decisions. Implementation is `in-progress`, TOC consumer first (B6.11);
-Quiz and Glossary reuse are not implemented, and no criterion is closed by approval alone. It does not close #1205, which
+review, not product decisions. Implementation is `in-progress`: the TOC consumer landed in #1529
+and the Glossary consumer is in progress (B6.11); Quiz reuse is not implemented on `develop`, and
+no criterion is closed by approval alone. It does not close #1205, which
 remains tracked through the A6 ledger, and does not change A6's remaining B2/B7 rows or the
 shipped-update, receiving-baseline or fresh-attempt boundaries.
 
@@ -1538,7 +1540,8 @@ regenerates affected AI units, because Keep records an accepted baseline, not a 
 
 ### B6.8 Acceptance criteria
 
-All unchecked. Implementation is in progress, TOC consumer first; a criterion is ticked only by
+All unchecked. Implementation is in progress (TOC consumer landed in #1529; Glossary consumer in
+progress, [verification note](../verification/spec-0001-b6-glossary-reuse-2026-12-30.md)); a criterion is ticked only by
 the PR whose evidence closes it for every generator it names.
 
 - [ ] <a id="ac-29"></a>**AC-29** Unchanged rerun: for each generator, after an evidenced run, a second unchanged ordinary run makes zero adapter requests and provider calls, writes no content version, and leaves quiz IDs, option IDs and order, and catalog keys byte-identical.

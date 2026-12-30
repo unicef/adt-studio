@@ -39,3 +39,23 @@ export const glossaryLLMSchema = z.object({
     })
   ),
 })
+
+/** SPEC-0001 B6 (#1205): accepted whole-document glossary generation. */
+export const GLOSSARY_GENERATION_EVIDENCE_NODE = "glossary-generation-evidence"
+
+const GlossaryEvidenceDigest = z.string().regex(/^[a-f0-9]{64}$/)
+
+/**
+ * One book-level item, appended only by a successful ordinary generation
+ * publication in the same transaction as the glossary version it names
+ * (`glossaryVersion`, the proof of that publication). `items` is the published
+ * set of `ai` terms (ID and content digest). Freshness evidence only, never
+ * authorship; reuse is not bound to the selected version.
+ */
+export const GlossaryGenerationEvidence = z.object({
+  version: z.literal(1),
+  glossaryVersion: z.number().int().positive(),
+  recipe: GlossaryEvidenceDigest,
+  items: z.array(z.object({ id: z.string().min(1), content: GlossaryEvidenceDigest }).strict()),
+}).strict()
+export type GlossaryGenerationEvidence = z.infer<typeof GlossaryGenerationEvidence>

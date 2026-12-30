@@ -8013,8 +8013,8 @@ msgstr "Ndryshim manual"
 msgid "Manual edits reverted for page {pageNumber}"
 msgstr "Ndryshimet manuale të faqes {pageNumber} u zhbënë"
 
-msgid "Manual only"
-msgstr "Vetëm manual"
+#~ msgid "Manual only"
+#~ msgstr "Vetëm manual"
 
 msgid "Manual review"
 msgstr "Rishikim manual"
@@ -8901,8 +8901,8 @@ msgstr "Nuk u gjetën ende hyrje regjistrimi."
 msgid "No login found on this machine. Sign in with the provider's CLI or set an API key."
 msgstr "Nuk u gjet hyrje në këtë makinë. Hyni me CLI-n e ofruesit ose caktoni një kyç API."
 
-msgid "No manual terms yet"
-msgstr "Nuk ka terma manualë ende"
+#~ msgid "No manual terms yet"
+#~ msgstr "Nuk ka terma manualë ende"
 
 msgid "No mapped variables for this prompt yet."
 msgstr "Ende nuk ka variabla të mapuara për këtë prompt."
@@ -10803,6 +10803,9 @@ msgstr "Promptet"
 
 msgid "prompts templates instructions"
 msgstr "udhëzime shabllone"
+
+msgid "Protected only"
+msgstr "Vetëm të mbrojturat"
 
 msgid "Protected quizzes to replace:"
 msgstr "Kuizet e mbrojtura për t’u zëvendësuar:"
@@ -13002,8 +13005,8 @@ msgstr "Shfaq më pak"
 msgid "Show only entries missing audio"
 msgstr "Shfaq vetëm hyrjet pa audio"
 
-msgid "Show only the terms you added manually"
-msgstr "Shfaq vetëm termat që shtuat manualisht"
+#~ msgid "Show only the terms you added manually"
+#~ msgstr "Shfaq vetëm termat që shtuat manualisht"
 
 msgid "Show page {page} larger"
 msgstr "Shfaq faqen {page} më të madhe"
@@ -13029,8 +13032,8 @@ msgstr "Shfaq:"
 msgid "Showing {start}–{end} of {totalItems} books"
 msgstr "Duke shfaqur {start}–{end} nga {totalItems} libra"
 
-msgid "Showing only terms you added — click to show all"
-msgstr "Po shfaqen vetëm termat që shtuat — klikoni për të shfaqur të gjitha"
+#~ msgid "Showing only terms you added — click to show all"
+#~ msgstr "Po shfaqen vetëm termat që shtuat — klikoni për të shfaqur të gjitha"
 
 msgid "Shown after page {afterNumber}"
 msgstr "Shfaqur pas faqes {afterNumber}"

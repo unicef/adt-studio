@@ -8011,8 +8011,8 @@ msgstr "Edición manual"
 msgid "Manual edits reverted for page {pageNumber}"
 msgstr "Se deshicieron los cambios manuales de la página {pageNumber}"
 
-msgid "Manual only"
-msgstr "Solo manual"
+#~ msgid "Manual only"
+#~ msgstr "Solo manual"
 
 msgid "Manual review"
 msgstr "Revisión manual"
@@ -8899,8 +8899,8 @@ msgstr "Aún no hay entradas de registro."
 msgid "No login found on this machine. Sign in with the provider's CLI or set an API key."
 msgstr "No se encontró ningún inicio de sesión en este equipo. Inicie sesión con la CLI del proveedor o configure una clave de API."
 
-msgid "No manual terms yet"
-msgstr "Aún no hay términos manuales"
+#~ msgid "No manual terms yet"
+#~ msgstr "Aún no hay términos manuales"
 
 msgid "No mapped variables for this prompt yet."
 msgstr "Todavía no hay variables mapeadas para este prompt."
@@ -10801,6 +10801,9 @@ msgstr "Prompts"
 
 msgid "prompts templates instructions"
 msgstr "indicaciones plantillas instrucciones"
+
+msgid "Protected only"
+msgstr "Solo protegidos"
 
 msgid "Protected quizzes to replace:"
 msgstr "Cuestionarios protegidos que se reemplazarán:"
@@ -13000,8 +13003,8 @@ msgstr "Mostrar menos"
 msgid "Show only entries missing audio"
 msgstr "Mostrar solo las entradas sin audio"
 
-msgid "Show only the terms you added manually"
-msgstr "Mostrar solo los términos que agregaste manualmente"
+#~ msgid "Show only the terms you added manually"
+#~ msgstr "Mostrar solo los términos que agregaste manualmente"
 
 msgid "Show page {page} larger"
 msgstr "Ver la página {page} más grande"
@@ -13027,8 +13030,8 @@ msgstr "Mostrar:"
 msgid "Showing {start}–{end} of {totalItems} books"
 msgstr "Mostrando {start}–{end} de {totalItems} libros"
 
-msgid "Showing only terms you added — click to show all"
-msgstr "Mostrando solo los términos que agregaste — haz clic para mostrar todos"
+#~ msgid "Showing only terms you added — click to show all"
+#~ msgstr "Mostrando solo los términos que agregaste — haz clic para mostrar todos"
 
 msgid "Shown after page {afterNumber}"
 msgstr "Se muestra después de la página {afterNumber}"
