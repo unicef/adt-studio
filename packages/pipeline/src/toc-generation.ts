@@ -2,22 +2,25 @@ import type {
   AppConfig,
   ContentNodeData,
   PageSectioningSection,
+  PromptPrecedence,
   TocEntry,
   TocGenerationOutput,
 } from "@adt/types"
 import {
   tocLLMSchema,
   WebRenderingOutput,
+  DEFAULT_BASE_PROMPT_MODEL_ID,
   DEFAULT_LLM_MAX_RETRIES,
   isHeadingRole,
   headingLevelForRole,
 } from "@adt/types"
-import type { LLMModel } from "@adt/llm"
+import { captureTaskPromptInput, type FrozenPromptInput, type LLMModel } from "@adt/llm"
 import type { Storage, PageData } from "@adt/storage"
 import { buildLanguageContext } from "./language-context.js"
 import { stripHtml } from "./glossary.js"
 import { withLegacyRenderingOwnership, getRenderSectioning, getSemanticSectioning, resolveRenderedSection } from "./render-sectioning.js"
 import { resolveReadingOrder } from "./reading-order.js"
+import { LEGACY_PROMPT_PRECEDENCE } from "./easy-read.js"
 
 export interface TocGenerationConfig {
   promptName: string
@@ -43,7 +46,7 @@ export function buildTocGenerationConfig(
   }
 }
 
-interface HeadingInfo {
+export interface TocHeading {
   sectionId: string
   title: string
   textId: string
@@ -70,8 +73,8 @@ function findFirstHeading(section: PageSectioningSection): ContentNodeData | nul
 export function collectHeadingsAndToc(
   storage: Storage,
   pages: PageData[],
-): { headings: HeadingInfo[]; originalTocText: string | null } {
-  const headings: HeadingInfo[] = []
+): { headings: TocHeading[]; originalTocText: string | null } {
+  const headings: TocHeading[] = []
   let originalTocText: string | null = null
 
   for (const page of pages) {
@@ -145,22 +148,82 @@ export function collectHeadingsAndToc(
   return { headings, originalTocText }
 }
 
+/**
+ * The TOC prompt input, captured once through the SPEC-0011 producer with the
+ * production legacy precedence: generation renders only these bytes and B6
+ * evidence names them, so both describe one resolution.
+ */
+export function captureTocPromptInput(
+  appConfig: AppConfig,
+  config: TocGenerationConfig,
+  roots: { book: string; prompts: string },
+  precedence: PromptPrecedence = LEGACY_PROMPT_PRECEDENCE,
+): FrozenPromptInput {
+  return captureTaskPromptInput({
+    name: config.promptName,
+    task: "toc_generation",
+    model: { effective: config.modelId, source: appConfig.toc_generation?.model ? { kind: "own" } : { kind: "default" } },
+    basePromptModelId: appConfig.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots,
+    precedence,
+  })
+}
+
+/** Everything one TOC generation consumes, read once from storage. */
+export interface PreparedTocGeneration {
+  /** First headings in reading order; they also shape the entries. */
+  headings: TocHeading[]
+  /** The provider request, or null when there is no heading and no call is made. */
+  request: { context: Record<string, unknown>; maxTokens: number } | null
+}
+
+export function prepareTocGeneration(
+  storage: Storage,
+  pages: PageData[],
+  config: TocGenerationConfig,
+): PreparedTocGeneration {
+  const { headings, originalTocText } = collectHeadingsAndToc(storage, pages)
+  if (headings.length === 0) return { headings, request: null }
+  return {
+    headings,
+    request: {
+      context: {
+        ...buildLanguageContext(config.language),
+        headings: headings.map((h) => ({
+          sectionId: h.sectionId,
+          title: h.title,
+          textType: h.roleType,
+          ...(h.headingLevel !== null && { headingLevel: h.headingLevel }),
+        })),
+        // Dynamic mode ignores the original TOC even when one is present —
+        // the model rewrites titles from heading text instead of mirroring
+        // the printed TOC.
+        has_original_toc: config.mode === "extract" && originalTocText !== null,
+        original_toc_text:
+          config.mode === "extract" ? (originalTocText ?? "") : "",
+        mode: config.mode,
+      },
+      maxTokens: Math.max(8192, headings.length * 80),
+    },
+  }
+}
+
 export interface GenerateTocOptions {
   storage: Storage
   pages: PageData[]
   config: TocGenerationConfig
   llmModel: LLMModel
+  /** Inputs already read for this run; generation consumes exactly these. */
+  prepared?: PreparedTocGeneration
 }
 
 export async function generateToc(
   options: GenerateTocOptions,
 ): Promise<TocGenerationOutput> {
   const { storage, pages, config, llmModel } = options
-  const languageContext = buildLanguageContext(config.language)
+  const { headings, request } = options.prepared ?? prepareTocGeneration(storage, pages, config)
 
-  const { headings, originalTocText } = collectHeadingsAndToc(storage, pages)
-
-  if (headings.length === 0) {
+  if (!request) {
     return {
       entries: [],
       pageCount: pages.length,
@@ -174,24 +237,9 @@ export async function generateToc(
   }>({
     schema: tocLLMSchema,
     prompt: config.promptName,
-    context: {
-      ...languageContext,
-      headings: headings.map((h) => ({
-        sectionId: h.sectionId,
-        title: h.title,
-        textType: h.roleType,
-        ...(h.headingLevel !== null && { headingLevel: h.headingLevel }),
-      })),
-      // Dynamic mode ignores the original TOC even when one is present —
-      // the model rewrites titles from heading text instead of mirroring
-      // the printed TOC.
-      has_original_toc: config.mode === "extract" && originalTocText !== null,
-      original_toc_text:
-        config.mode === "extract" ? (originalTocText ?? "") : "",
-      mode: config.mode,
-    },
+    context: request.context,
     maxRetries: config.maxRetries,
-    maxTokens: Math.max(8192, headings.length * 80),
+    maxTokens: request.maxTokens,
     log: {
       taskType: "toc-generation",
       promptName: config.promptName,

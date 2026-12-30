@@ -14298,8 +14298,11 @@ msgstr "La page de garde du livre."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "La dernière date connue de cet ordinateur. Elle pourra être modifiée dès que le service sera de retour."
 
-msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
-msgstr "La dernière table des matières générée ne contient aucune entrée. L’aperçu et l’export l’affichent vide jusqu’à ce qu’elle soit régénérée."
+#~ msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+#~ msgstr "La dernière table des matières générée ne contient aucune entrée. L’aperçu et l’export l’affichent vide jusqu’à ce qu’elle soit régénérée."
+
+msgid "The last generated table of contents has no entries. Preview and export show it empty. An ordinary run reuses this empty table when saved generation evidence confirms unchanged inputs. Changes to content, language, model, prompts or settings may require generation."
+msgstr "La dernière table des matières générée ne contient aucune entrée. L’aperçu et l’export l’affichent vide. Une exécution ordinaire réutilise cette table vide lorsque les preuves de génération enregistrées confirment que les données d’entrée n’ont pas changé. Une modification du contenu, de la langue, du modèle, des prompts ou des paramètres peut nécessiter une génération."
 
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "La dernière révision de traduction a échoué avant de produire des résultats fiables par élément. Relancez Réviser pour les traductions visibles."

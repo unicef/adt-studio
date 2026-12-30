@@ -14296,8 +14296,11 @@ msgstr "La portada interior del libro."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "La última fecha que conoce esta computadora. Podrás cambiarla cuando el servicio vuelva."
 
-msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
-msgstr "El último índice generado no tiene entradas. La previsualización y la exportación lo muestran vacío hasta que se vuelva a generar."
+#~ msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+#~ msgstr "El último índice generado no tiene entradas. La previsualización y la exportación lo muestran vacío hasta que se vuelva a generar."
+
+msgid "The last generated table of contents has no entries. Preview and export show it empty. An ordinary run reuses this empty table when saved generation evidence confirms unchanged inputs. Changes to content, language, model, prompts or settings may require generation."
+msgstr "El último índice generado no tiene entradas. La previsualización y la exportación lo muestran vacío. Una ejecución normal reutiliza este índice vacío cuando la evidencia de generación guardada confirma que los datos de entrada no cambiaron. Los cambios en el contenido, el idioma, el modelo, los prompts o la configuración pueden requerir una nueva generación."
 
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "La última revisión de traducción falló antes de producir resultados fiables por elemento. Vuelve a ejecutar Revisar para las traducciones visibles."

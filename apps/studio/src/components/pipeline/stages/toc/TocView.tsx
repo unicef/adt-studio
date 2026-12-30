@@ -373,7 +373,7 @@ export function TocView({ bookLabel }: { bookLabel: string }) {
           disabled={!hasStructuredTextProvider || tocRunning || !!confirmation.disabledReason}
         >
           {storedEmpty && !tocRunning && (data.source === "ai"
-            ? <p className="text-xs text-muted-foreground"><Trans>The last generated table of contents has no entries. Preview and export show it empty until it is regenerated.</Trans></p>
+            ? <p className="text-xs text-muted-foreground"><Trans>The last generated table of contents has no entries. Preview and export show it empty. An ordinary run reuses this empty table when saved generation evidence confirms unchanged inputs. Changes to content, language, model, prompts or settings may require generation.</Trans></p>
             : <div className="space-y-1.5 text-xs text-muted-foreground">
               <AuthorshipBadge source={data.source} />
               <p><Trans>This saved table of contents has no entries and is kept as saved. Preview and export show it empty. Re-running replaces it only after you confirm; the saved version stays in history.</Trans></p>

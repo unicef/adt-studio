@@ -14297,8 +14297,11 @@ msgstr "Внутрішній бік обкладинки книги."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "Остання дата, відома цьому комп'ютеру. Її можна буде змінити, коли служба знову запрацює."
 
-msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
-msgstr "Останній згенерований зміст не має записів. Перегляд і експорт показують його порожнім, доки його не буде згенеровано знову."
+#~ msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+#~ msgstr "Останній згенерований зміст не має записів. Перегляд і експорт показують його порожнім, доки його не буде згенеровано знову."
+
+msgid "The last generated table of contents has no entries. Preview and export show it empty. An ordinary run reuses this empty table when saved generation evidence confirms unchanged inputs. Changes to content, language, model, prompts or settings may require generation."
+msgstr "Останній згенерований зміст не має записів. Перегляд і експорт показують його порожнім. Звичайний запуск повторно використовує цей порожній зміст, коли збережені свідчення генерації підтверджують незмінність вхідних даних. Зміни вмісту, мови, моделі, промптів або налаштувань можуть потребувати генерації."
 
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "Остання перевірка перекладу завершилася помилкою й не дала надійних результатів для окремих записів. Знову запустіть перевірку видимих перекладів."

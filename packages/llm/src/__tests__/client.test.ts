@@ -380,6 +380,15 @@ describe("resolved request recipes", () => {
     expect(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 1000 })).toBe(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 5000 }))
     expect(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 1000 })).not.toBe(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 90000 }))
   })
+  it("leaves only the effective timeout out when asked; the default still binds it", () => {
+    const fake = makeRegistry({ minimumRequestTimeoutMs: 60000 })
+    const options = { modelId: "fake:fake-1", registry: fake.registry }
+    const withoutTimeout = (timeoutMs: number, maxTokens = 100) => fingerprintStructuredTextRequest(options, { schema, timeoutMs, maxTokens }, { timeout: false })
+    expect(withoutTimeout(1000)).toBe(withoutTimeout(90000))
+    expect(withoutTimeout(1000)).not.toBe(withoutTimeout(1000, 200))
+    expect(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 90000 }, {})).toBe(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 90000 }))
+    expect(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 1000, maxTokens: 100 })).not.toBe(withoutTimeout(1000))
+  })
 })
 
 describe("publication-bound cache operations", () => {

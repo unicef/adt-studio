@@ -14296,8 +14296,11 @@ msgstr "A parte interna da capa do livro."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "A última data que este computador conhece. Ela pode ser alterada quando o serviço voltar."
 
-msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
-msgstr "O último sumário gerado não tem entradas. A prévia e a exportação o mostram vazio até que ele seja gerado novamente."
+#~ msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+#~ msgstr "O último sumário gerado não tem entradas. A prévia e a exportação o mostram vazio até que ele seja gerado novamente."
+
+msgid "The last generated table of contents has no entries. Preview and export show it empty. An ordinary run reuses this empty table when saved generation evidence confirms unchanged inputs. Changes to content, language, model, prompts or settings may require generation."
+msgstr "O último sumário gerado não tem entradas. A prévia e a exportação o mostram vazio. Uma execução comum reutiliza este sumário vazio quando as evidências de geração salvas confirmam que os dados de entrada não mudaram. Mudanças no conteúdo, no idioma, no modelo, nos prompts ou nas configurações podem exigir uma nova geração."
 
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "A última revisão de tradução falhou antes de produzir resultados confiáveis por item. Execute a revisão novamente para as traduções visíveis."

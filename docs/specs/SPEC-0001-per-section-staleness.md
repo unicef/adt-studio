@@ -20,11 +20,13 @@ amendments:
     implementation_prs: ["#1313"]
   - issue: "#1205"
     scope: "B6 generator reuse"
-    status: in-review
+    status: approved
     prs: ["#1524"]
-    approvers: []
+    approvers: ["@rechkunov"]
+    technical_reviewer: "@rechkunov"
     product_direction: "recorded 2026-12-30 by the spec owner; see #1205-b6-amendment"
-    implementation: not-authorized
+    implementation: in-progress # TOC consumer first; implementation PR number pending
+    implementation_prs: []
 ---
 
 ## Decision under review
@@ -36,8 +38,8 @@ Its lifecycle and named reviewers are recorded in [INDEX](INDEX.md).
 The historical #879 metadata and acceptance limits below remain separate.
 
 The separate [#1205 B6 generator reuse amendment](#1205-b6-amendment) (Quizzes, Glossary,
-TOC) is `in-review`: product direction is recorded, non-author technical/spec approval is
-pending, and no implementation is authorized.
+TOC) is approved: @rechkunov approved head `b2552a599` of #1524, which merged with green CI as
+`c8185e3ab`. Its TOC consumer is in progress; Quiz and Glossary reuse are not implemented.
 
 Implementation of the September 27 contract is prepared on this PR's branch.
 The owner authorized implementation before approval; this specification and
@@ -640,7 +642,7 @@ merge either implementation. Remaining #1204 work
 | B3 | Existing supported section Re-render is fresh even with empty or repeated instructions. Retain accepted results on ordinary runs; failure/cancel keeps prior output. No new button or book-wide fresh run. |
 | B4 / A2 | Typed rerender instructions set page-level manual protection, displayed by the thumbnail marker. Protection survives generation settings changes until revert or explicit replacement. This replaces the earlier persistent-input-only retention proposal. |
 | B5 | Kept pages keep their existing visual-review result/status and incur no repeat review cost. Unapproved review remains shown as today; no new label. |
-| B6 | Generator reuse approved **in direction**, with its own later amendment. This draft does not approve quiz/glossary/TOC policy implementation. That amendment is now the separate, in-review [B6 section](#1205-b6-amendment). |
+| B6 | Generator reuse approved **in direction**, with its own later amendment. This draft does not approve quiz/glossary/TOC policy implementation. That amendment is now the separate, approved [B6 section](#1205-b6-amendment). |
 | B7 | Save starts no generation. Existing needs-update markers and each stage's own update action are the offer; no downstream prompt after Save. Speech never implicitly starts Translate. Broad integration is later. |
 | B8 | Section parallelism, reviewer sampling and stopping-policy changes await measurement. A retry response is never stored under the original request's key. |
 | C1 | Plain Settings Save (subject to #1204's layout-safety boundary) and a later trial are separate; cancelling the trial retains the saved prompt. Consume #1204's revised Settings contract: same-layout Save & Re-run confirms before Save when protected pages would be kept, as does an actual layout switch. Cancel saves/runs nothing and keeps the draft. No protected pages/no switch retains save-then-queue without a dialog; current AI reuse alone does not trigger confirmation. General post-save rollback remains #1254. |
@@ -1223,7 +1225,7 @@ presentation work, not this amendment or the later update offer.
 | [#837](https://github.com/unicef/adt-studio/issues/837): refinement reuse, billing/drift, temperature and first-structural-failure stop proposal | AC-17/23/25/28. Existing last-valid policy retained; reviewer sampling and stopping experiments deferred until measurement and separate decision. |
 | [#731](https://github.com/unicef/adt-studio/issues/731): empty/repeated instructions, no-op cache hits, write-through across rendering/answers/review | AC-20/23/24/25. Existing supported section action only; no new fresh control. |
 | [#131](https://github.com/unicef/adt-studio/issues/131): edits and explicit translations, speech, captions and associated quizzes | Original free-Save/catalog contract and AC-27 boundary. Existing needs-update markers/stage actions are the offer. Broader affected downstream/group integration is later B7; Save never generates and Speech never starts Translate. Shared-source deduplication, language/voice namespaces and immutable media/history remain required. |
-| B6: unchanged quiz/glossary/TOC generator reuse | Approved in direction only. **Separate later amendment** must reconcile current generator replacement/group/identity policy and protected manual/unknown items. No generator implementation slices or acceptance closure in this amendment. Proposed in the in-review [B6 generator reuse amendment](#1205-b6-amendment); this row stands until that is approved. |
+| B6: unchanged quiz/glossary/TOC generator reuse | Approved in direction only. **Separate later amendment** must reconcile current generator replacement/group/identity policy and protected manual/unknown items. No generator implementation slices or acceptance closure in this amendment. Superseded by the approved [B6 generator reuse amendment](#1205-b6-amendment) (#1524). |
 
 ### A7. Implementation handoff and limits
 
@@ -1286,7 +1288,7 @@ local runtime checks, hosted CI, human technical review, product sign-off and
 release acceptance are distinct; this draft claims only documentation checks.
 
 <a id="1205-b6-amendment"></a>
-## #1205 B6 generator reuse amendment — 30 December 2026 (in review)
+## #1205 B6 generator reuse amendment — 30 December 2026 (approved; implementation in progress)
 
 ### B6.1 Source, lifecycle and boundary
 
@@ -1308,10 +1310,11 @@ authorship are shown as "Legacy · protected", and the "Manual only" filter beco
 only" covering manual and unknown entries. No GitHub review records these approvals, and they
 are not technical/spec approval.
 
-**Lifecycle.** `in-review`. Merge requires one non-author maintainer technical/spec approval
-and green CI (SDD §4, §9). The evidence format, storage, prompt capture and runner structure
-in B6.4 and B6.9 are technical choices subject to that review, not product decisions. This
-text authorizes no implementation and closes no criterion. It does not close #1205, which
+**Lifecycle.** Approved: @rechkunov (non-author technical/spec reviewer) approved head
+`b2552a599` of #1524, merged with green CI as `c8185e3ab` (SDD §4, §9). The evidence format,
+storage, prompt capture and runner structure in B6.4 and B6.9 were technical choices for that
+review, not product decisions. Implementation is `in-progress`, TOC consumer first (B6.11);
+Quiz and Glossary reuse are not implemented, and no criterion is closed by approval alone. It does not close #1205, which
 remains tracked through the A6 ledger, and does not change A6's remaining B2/B7 rows or the
 shipped-update, receiving-baseline or fresh-attempt boundaries.
 
@@ -1366,6 +1369,11 @@ recipe follows the code. This amendment owns neither ordering nor eligibility.
 
 Version numbers remain concurrency guards, never freshness evidence. A config save or
 version bump with equal values changes nothing.
+
+The table lists what each generator can consume; its recipe holds what it actually consumes on
+that run. A TOC with no first heading makes no request, so its generator reads no prompt, model
+or setting and its output is deterministically empty; its recipe is the empty heading list, and
+a later heading is the input change that regenerates it.
 
 ### B6.4 Accepted generation evidence
 
@@ -1496,8 +1504,9 @@ regenerates affected AI units, because Keep records an accepted baseline, not a 
 - Editing one page's text regenerates only its quiz group; the glossary, and the TOC if a
   first heading changed, regenerate as wholes. Inserting or removing an eligible page
   regenerates that quiz group and every later one (existing batching).
-- Changing a generator's prompt, model or settings regenerates its AI output on the next run;
-  manual and unknown work stays protected.
+- Changing a generator's prompt, model or settings regenerates its AI output on the next run
+  when that output consumed them (B6.3: a TOC with no heading consumes none); manual and unknown
+  work stays protected.
 - **First run after upgrade.** It regenerates AI output as today, because no evidence exists; later
   unchanged runs reuse. For quizzes, AI quizzes present before that run have no receipt, so they
   are kept as extras (B6.5 item 12) beside the newly generated quizzes until the author deletes
@@ -1516,20 +1525,21 @@ regenerates affected AI units, because Keep records an accepted baseline, not a 
   writes a `source`.
 - **Empty AI TOC.** Today an ordinary Run on an empty AI TOC publishes a new `ai` version
   ([saved-empty TOC evidence](../verification/spec-0002-d3-empty-toc-run-2026-12-28.md), "Empty AI"
-  row). After this amendment an unchanged Run does no work. The TOC card's current copy, "The
+  row). After this amendment an unchanged Run does no work. The TOC card's earlier copy, "The
   last generated table of contents has no entries. Preview and export show it empty until it is
   regenerated.", no longer describes what Run does. The implementing change replaces it, in all
   supported locales, with: "The last generated table of contents has no entries. Preview and
   export show it empty. An ordinary run reuses this empty table when saved generation evidence
   confirms unchanged inputs. Changes to content, language, model, prompts or settings may require
-  generation." That exact wording is proposed and needs product confirmation during
-  this review; the approved behaviour does not depend on it, and confirming or rewording it
-  does not gate publication of this amendment. This amendment changes no string; stored-empty Preview/export projection is
+  generation." Product confirmed that exact wording on 2026-12-30, after this amendment was
+  approved; the TOC consumer change implements it in all supported locales. The protected
+  (manual or unknown) empty-TOC copy is unchanged, and stored-empty Preview/export projection is
   unchanged.
 
 ### B6.8 Acceptance criteria
 
-All unchecked; no implementation exists.
+All unchecked. Implementation is in progress, TOC consumer first; a criterion is ticked only by
+the PR whose evidence closes it for every generator it names.
 
 - [ ] <a id="ac-29"></a>**AC-29** Unchanged rerun: for each generator, after an evidenced run, a second unchanged ordinary run makes zero adapter requests and provider calls, writes no content version, and leaves quiz IDs, option IDs and order, and catalog keys byte-identical.
 - [ ] <a id="ac-30"></a>**AC-30** Input sensitivity: one fixture per B6.3 input class changes only that input and makes the affected unit work; a config save or version bump with equal values, or a timeout-only change, does not.
@@ -1597,4 +1607,6 @@ subject to technical review.
 - Rollout after approval: evidence types and recipe builders with no behaviour change; Quiz reuse
   with identity retention; TOC reuse; Glossary reuse and unknown-authorship protection, each within
   the review budget and independently revertable (without evidence, behaviour is today's).
+  Implementation authorized after approval takes TOC first, bundling the TOC evidence type and
+  recipe builder with its consumer; this ordering adds no product policy.
 - This amendment authorizes only the reuse described here and claims documentation checks only.

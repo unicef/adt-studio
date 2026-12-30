@@ -135,10 +135,14 @@ function resolveStructuredTextInference(
 }
 
 /** Same backend, schema, effective inference options and initial timeout as a
- * real call, without transport/cache access or secret-bearing evidence. */
+ * real call, without transport/cache access or secret-bearing evidence.
+ * `timeout: false` leaves the effective timeout out, for evidence whose
+ * contract does not compare timeouts; the default and every cache key are
+ * unchanged. */
 export function fingerprintStructuredTextRequest(
   options: Pick<CreateLLMModelOptions, "modelId" | "registry" | "credentials" | "providerCredentials" | "reasoningEffort">,
   request: Pick<GenerateObjectOptions, "schema" | "recursiveSchema" | "looseSchema" | "mode" | "temperature" | "maxTokens" | "timeoutMs" | "reasoningEffort" | "providerOptions">,
+  projection: { timeout?: boolean } = {},
 ): string {
   const registry = options.registry ?? getDefaultProviderRegistry()
   const resolved = registry.resolveStructuredText(options.modelId, { credentials:
@@ -149,7 +153,7 @@ export function fingerprintStructuredTextRequest(
     fingerprint: resolved.fingerprint, operation: "structured-text", messages: [], schema: request.schema,
     structuredOutputStrategy: strategy, temperature: effectiveTemperature, maxTokens: request.maxTokens,
     providerOptions: effective.providerOptions })
-  return computeCacheHash({ identity, timeoutMs: effectiveTimeoutMs })
+  return computeCacheHash(projection.timeout === false ? { identity } : { identity, timeoutMs: effectiveTimeoutMs })
 }
 
 /**

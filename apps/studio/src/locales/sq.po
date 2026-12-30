@@ -14298,8 +14298,11 @@ msgstr "Kapaku i brendshëm i librit."
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "Data e fundit që njeh ky kompjuter. Mund të ndryshohet sapo shërbimi të rikthehet."
 
-msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
-msgstr "Tabela e fundit e përmbajtjes e gjeneruar nuk ka hyrje. Pamja paraprake dhe eksporti e shfaqin bosh derisa të rigjenerohet."
+#~ msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+#~ msgstr "Tabela e fundit e përmbajtjes e gjeneruar nuk ka hyrje. Pamja paraprake dhe eksporti e shfaqin bosh derisa të rigjenerohet."
+
+msgid "The last generated table of contents has no entries. Preview and export show it empty. An ordinary run reuses this empty table when saved generation evidence confirms unchanged inputs. Changes to content, language, model, prompts or settings may require generation."
+msgstr "Tabela e fundit e përmbajtjes e gjeneruar nuk ka hyrje. Pamja paraprake dhe eksporti e shfaqin bosh. Një ekzekutim i zakonshëm e ripërdor këtë tabelë bosh kur dëshmitë e ruajtura të gjenerimit konfirmojnë se të dhënat hyrëse nuk kanë ndryshuar. Ndryshimet në përmbajtje, gjuhë, model, prompte ose cilësime mund të kërkojnë gjenerim."
 
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "Rishikimi i fundit i përkthimit dështoi para se të prodhonte rezultate të besueshme në nivel artikulli. Ekzekutoni Rishikimin përsëri për përkthimet e dukshme."
