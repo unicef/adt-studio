@@ -221,6 +221,8 @@ protected, unknown and receipt-less quizzes stay).
 
 ## Reused-quiz asset binding (AC-29, AC-31)
 
+Acceptance addition: [#1540](https://github.com/unicef/adt-studio/pull/1540).
+
 One route case in `quiz-generation-reuse.test.ts` ("a reused evidenced AI quiz keeps its catalog
 keys, stored translation and recording through unchanged and mixed runs") runs on `develop`
 `cc8debaee`. It uses the same real run route and offline adapter as the other cases.
