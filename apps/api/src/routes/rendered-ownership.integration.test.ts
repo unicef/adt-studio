@@ -4,7 +4,7 @@ import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
 import { buildTextCatalogSnapshot, buildImageInventory, buildEasyReadSourceBlocks, resolveReadingOrder, packageAdtWeb, loadBookConfig, renderingOwnershipWarnings, readStoryboardProtection, storyboardSourceWarnings } from "@adt/pipeline"
-import { StoryboardSave, type PageSectioningOutput, type WebRenderingOutput, type StoryboardConsent } from "@adt/types"
+import { StoryboardSave, WebRenderingOutput, type PageSectioningOutput, type StoryboardConsent } from "@adt/types"
 // Test-only: the actual Studio preview back-propagation builds the paired payload.
 import { sectioningSaveFromRendering } from "../../../studio/src/components/pipeline/stages/storyboard/lib/back-propagate-text.js"
 import { createPageRoutes } from "./pages.js"
@@ -656,6 +656,31 @@ it.each(["structure", "interactive-leaf", "diverged-text", "duplicate-leaf", "ne
     expect((saved.data as WebRenderingOutput).sections[0].html).toBe(authoredHtml)
     expect(after.getAllNodeVersions("page-sectioning", "pg001")).toEqual(before.source)
     for (const row of before.rendering) expect(after.getAllNodeVersions("web-rendering", "pg001")).toContainEqual(row)
+  } finally { after.close() }
+})
+
+it("SB-AC-2 an unreadable selected rendering refuses sourceTextMirror with its typed code and zero writes", async () => {
+  const { baseVersion } = seedMirror("ai")
+  // Valid JSON that is not a WebRenderingOutput, selected over readable history:
+  // the selected row cannot supply mirror originals.
+  const unreadable = { sections: "unreadable" }
+  const db = storage()
+  const renderingBaseVersion = (() => { try { return db.putNodeData("web-rendering", "pg001", unreadable) } finally { db.close() } })()
+  expect(WebRenderingOutput.safeParse(unreadable).success).toBe(false)
+  const before = pageState()
+  const provider = vi.fn(() => { throw new Error("A refused mirror must not generate") }); vi.stubGlobal("fetch", provider)
+  const response = await storyboardPut({ sectioning: mirroredTree(), baseVersion, renderingBaseVersion, sourceTextMirror: true })
+  expect(response.status).toBe(409)
+  expect(await response.json()).toEqual({
+    code: "STORYBOARD_TEXT_MIRROR_UNSUPPORTED",
+    error: "STORYBOARD_TEXT_MIRROR_UNSUPPORTED: This source text change cannot be mirrored exactly into the selected Storyboard. Nothing was saved.",
+  })
+  expect(pageState()).toEqual(before)
+  expect(provider).not.toHaveBeenCalled()
+  const after = storage()
+  try {
+    expect(after.getSelectedNodeVersion("web-rendering", "pg001")).toBe(renderingBaseVersion)
+    expect(after.getLatestNodeData("web-rendering", "pg001")).toEqual({ version: renderingBaseVersion, data: unreadable })
   } finally { after.close() }
 })
 
