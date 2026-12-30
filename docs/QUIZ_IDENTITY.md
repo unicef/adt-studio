@@ -29,7 +29,9 @@ version and versions newer than a restored version.
   changes full-stage regeneration so that an AI quiz whose page group has matching
   accepted generation evidence is reused with its ID, option identities and content,
   with no model call and no new version when nothing else changes. Fresh IDs and
-  retirement of prior AI quizzes then apply only to regenerated groups. A retired
+  retirement then apply only to a regenerated group's evidenced quiz; AI quizzes that
+  are no group's evidenced quiz (Add Quiz results, legacy duplicates) keep their IDs,
+  and Add Quiz writes no generation evidence. A retired
   identity is still never reused, including for identical or cached output, and
   Add Quiz → Replace still allocates a fresh ID. Until that amendment is approved
   and implemented, the rule above describes the actual behaviour.

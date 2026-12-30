@@ -1151,8 +1151,8 @@ made. Before generation, an ordinary run compares each AI unit (a quiz page grou
 glossary document, the TOC document) with accepted generation evidence written only by a
 successful generation publication, and reuses matching units without a call or content
 version. Evidence is versioned book-local metadata bound to unit identity and accepted
-content, never proof of authorship; missing evidence means ordinary work. Reused quizzes keep
-their identities, which is the identity-policy change recorded in SPEC-0002's #1205 B6
+content, never proof of authorship; missing evidence means ordinary work. Reused quizzes, and
+AI quizzes that are no group's evidenced quiz, keep their identities, which is the identity-policy change recorded in SPEC-0002's #1205 B6
 reconciliation and `docs/QUIZ_IDENTITY.md`. Explicit replacement and its caching are unchanged.
 Storage shape remains an implementation choice under technical review. This ADR stays proposed;
 no runtime behavior is delivered by these docs.

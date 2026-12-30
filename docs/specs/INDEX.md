@@ -79,7 +79,7 @@ remains B1/B3/B4/B5; broad B2/B6/B7 stay later, with B6 requiring its own amendm
 That [B6 generator reuse amendment](SPEC-0001-per-section-staleness.md#1205-b6-amendment),
 with its [SPEC-0002 reconciliation](SPEC-0002-manual-edit-preservation.md#1205-b6-reconciliation),
 is in review: product direction is recorded, non-author technical/spec approval is pending,
-AC-29–AC-40 are unchecked and no implementation is authorized.
+AC-29–AC-42 are unchecked and no implementation is authorized.
 The current landing sequence permits approved specs #1310 → #1309 first;
 implementations remain #1312 → #1313 in the same release with no beta between them.
 A1 retains the earlier 12 December sequence as historical. After preservation lands, merge develop without rebase, verify
