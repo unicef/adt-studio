@@ -18,23 +18,44 @@ version and versions newer than a restored version.
 - Editing, deleting, or repositioning an existing quiz preserves its ID.
 - Full-stage regeneration preserves manual and unknown-authorship quizzes with
   their exact IDs and skips batches with the same complete source-page set.
-  Filtering happens after batching, so remaining groups do not shift. It creates
-  fresh IDs for generated AI quizzes only in unprotected groups. Prior AI
-  alternatives leave the active set on rerun but remain in version history;
-  protected quizzes are never deduplicated. Identical or
-  cached model output does not reuse a retired identity. Generate-one replacement
-  must name the protected quiz IDs at that position and supply the current version.
-- **Pending contract, not implemented:** the in-review
-  [SPEC-0001 #1205 B6 amendment](specs/SPEC-0001-per-section-staleness.md#1205-b6-amendment)
-  changes full-stage regeneration so that an AI quiz whose page group has matching
-  accepted generation evidence is reused with its ID, option identities and content,
-  with no model call and no new version when nothing else changes. Fresh IDs and
-  retirement then apply only to a regenerated group's evidenced quiz; AI quizzes that
-  are no group's evidenced quiz (Add Quiz results, legacy duplicates) keep their IDs,
-  and Add Quiz writes no generation evidence. A retired
-  identity is still never reused, including for identical or cached output, and
-  Add Quiz → Replace still allocates a fresh ID. Until that amendment is approved
-  and implemented, the rule above describes the actual behaviour.
+  Filtering happens after batching, so remaining groups do not shift. Protected
+  quizzes are never deduplicated. Identical or cached model output does not reuse
+  a retired identity. Generate-one replacement must name the protected quiz IDs at
+  that position and supply the current version.
+- Generation evidence ([SPEC-0001 #1205 B6](specs/SPEC-0001-per-section-staleness.md#1205-b6-amendment)):
+  each successful ordinary publication writes, in the same transaction, one
+  `quiz-generation-evidence` receipt per generated AI quiz, keyed by its `quizId`:
+  the ordered page group as batched, a digest of the quiz's content (every field
+  except `quizIndex`) and the group's recipe. On the next run, a group whose single
+  valid receipt names a current `ai` quiz with unchanged content and an equal recipe
+  is reused with its ID, option identities and content; no model call is made.
+  Zero receipts, or several naming different quizzes, make the group ordinary work;
+  `pageIds` alone never select a quiz. A regenerated group's evidenced quiz leaves
+  the active set (it stays in history), and so does an obsolete evidenced quiz: an
+  AI quiz whose single, content-matching receipt names a captured group that is no
+  current batch. Every other AI quiz — Add Quiz results, legacy quizzes without a
+  receipt, edited or ambiguously evidenced quizzes, an AI alternative beside a
+  protected quiz (its group is still a batch) — is kept unchanged. Regenerated groups get fresh IDs. When every group is
+  reused or protected, no quiz version is written. Add Quiz, Save, restore and Keep
+  write no evidence.
+- Inserting, removing or pruning an eligible page, or changing `pages_per_quiz` or
+  the quiz section types, changes the groups. Former unedited quizzes whose captured
+  group is no current batch retire to history, with no successor, while changed or
+  new groups regenerate. A run whose only change is such a retirement (for example
+  pruning a page of one-page groups, leaving the other groups unchanged) publishes
+  once with no model call and writes no group receipt; if no group remains, it
+  appends the empty receipt, as every no-group publication does. A retired ID is not made current again when its group returns: the
+  former receipt certifies only a current quiz, so the group gets a fresh ID.
+- If current quiz or option IDs do not resolve uniquely (duplicate or invalid IDs,
+  for example from an external edit), an ordinary run is refused with the existing
+  quiz identity error before any model call. Nothing is repaired, relabelled,
+  retired or written; every quiz, version and receipt stays as stored. GET and PUT
+  already refuse such sets.
+- Order in a mixed publication: the current active order is kept, each retiring
+  evidenced quiz is replaced in place by its group's new quiz, quizzes for groups
+  without an evidenced quiz are appended, and the existing stable sort by
+  `afterPageId` page order then applies, so a new quiz lands after the quizzes
+  already anchored on its page.
 - Restoring a version selects its existing quizzes and IDs. It does not allocate
   new entities or release IDs used by later versions.
 - Removing quizzes, restoring a version, or rerunning extraction does not
@@ -46,9 +67,14 @@ version and versions newer than a restored version.
   subtraction to avoid overflowing the safe-integer bound.
 
 Full quiz reruns keep prior quiz output until successful persistence. A failed
-run leaves that output available; a successful run with no eligible pages saves
-the protected quizzes and drops prior AI quizzes. (Under the pending B6 amendment,
-evidenced empty AI output with unchanged inputs is reused without a new version.) New CLI/DAG output is stamped
+run leaves that output available. A run with no eligible pages generates nothing.
+It keeps every current quiz except obsolete evidenced quizzes, which retire because
+no group is a current batch.
+Its publication writes one book-level empty-run receipt (the empty recipe and the
+version that publication wrote). A later run with no eligible pages reuses it, with
+no new version, while any quiz version is selected, including after an author Save
+or a restore; an invalidated (absent) selection is published again. A legacy empty
+or no-eligible-page set without that receipt is published once, with no model call. New CLI/DAG output is stamped
 AI; this does not establish full CLI rerun preservation or complete SPEC-0010.
 
 Ordinary upstream run preparation retains active quizzes. Explicit storage
@@ -118,3 +144,7 @@ bytes across web, WebPub, and EPUB output. Storage tests additionally cover
 invalidation transaction rollback and both current-row readers. A Studio
 component test exercises the real quiz view and version picker through restore,
 restore failure, and selection of an invalidation version.
+
+`apps/api/src/routes/quiz-generation-reuse.test.ts` and
+`packages/pipeline/src/__tests__/quiz-generation-evidence.test.ts` cover B6 reuse;
+see the [verification note](verification/spec-0001-b6-quiz-reuse-2026-12-30.md).

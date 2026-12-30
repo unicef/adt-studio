@@ -40,7 +40,6 @@ import {
 import type { LLMModel, LlmLogEntry, LogLevel, TTSSynthesizer } from "@adt/llm"
 import type {
   StepName,
-  QuizGenerationOutput,
   BookMetadata,
   BookSummaryOutput,
   GlossaryOutput,
@@ -98,9 +97,9 @@ import {
 } from "./glossary-generation-evidence.js"
 import { generateToc, buildTocGenerationConfig, captureTocPromptInput, prepareTocGeneration } from "./toc-generation.js"
 import { tocBackendFingerprint, tocGenerationRecipe, reusableTocVersion, publishGeneratedToc, retainReusedToc } from "./toc-generation-evidence.js"
-import { generateAllQuizzes, buildQuizGenerationConfig, batchPages } from "./quiz-generation.js"
-import { saveQuizOutput, assertQuizGenerationCapacity } from "./quiz-ids.js"
-import { isProtectedContent } from "./manual-edits.js"
+import { generateAllQuizzes, buildQuizGenerationConfig, captureQuizPromptInput } from "./quiz-generation.js"
+import { assertQuizGenerationCapacity } from "./quiz-ids.js"
+import { prepareQuizRun, planQuizRun, quizBackendFingerprint, publishQuizRun, retainQuizRun } from "./quiz-generation-evidence.js"
 import { buildTextCatalog } from "./text-catalog.js"
 import { buildEasyReadConfig, buildEasyReadSourceBlocks, createEmptyEasyReadOutput, generateEasyRead, flattenEasyReadEntries, isDeterministicEmptyEasyReadOutput } from "./easy-read.js"
 import { retainedEasyRead } from "./retained-catalog.js"
@@ -836,33 +835,47 @@ async function runAdmittedFullPipeline(
       const language = getLanguage(storage, config)
       const quizConfig = buildQuizGenerationConfig(config, language)
       if (!quizConfig) return
-      const model = getModel(quizConfig.modelId, config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort)
+      const reasoningEffort = config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort
       const quizPages = collectQuizPages(storage)
       const sourceReceipt = captureSourceGeneration(storage, "quiz-generation", { quiz: quizConfig })
-      const previous = storage.getLatestNodeData("quiz-generation", "book")?.data as QuizGenerationOutput | undefined
-      const protectedPageGroups = (previous?.quizzes ?? []).filter(isProtectedContent).map((quiz) => quiz.pageIds)
-      if (quizPages.length > 0) {
-        assertQuizGenerationCapacity(storage, batchPages(quizPages, quizConfig.pagesPerQuiz, quizConfig.quizSectionTypes, protectedPageGroups).length)
-        const result = await generateAllQuizzes(quizPages, quizConfig, model, {
-          concurrency: effectiveConcurrency,
-          protectedPageGroups,
-          onQuizComplete: (completed, total) => {
-            p.emit({
-              type: "step-progress",
-              step: "quiz-generation",
-              message: `${completed}/${total}`,
-              page: completed,
-              totalPages: total,
-            })
-          },
-        })
-        publishSourceGeneration(storage, sourceReceipt, () => saveQuizOutput(storage, result, "replace"), protectedPageGroups.length === 0)
-      } else {
-        publishSourceGeneration(storage, sourceReceipt, () => saveQuizOutput(storage, {
+      // SPEC-0001 B6: the same units, recipe and receipts as the API runner.
+      // This adds no CLI preservation or resume guarantee.
+      const prepared = prepareQuizRun(storage, quizPages, quizConfig)
+      const needsPrompt = prepared.units.some((unit) => !unit.protected)
+      const prompt = needsPrompt ? captureQuizPromptInput(config, quizConfig, { book: path.join(bookDir, "prompts"), prompts: promptsDir }) : undefined
+      const plan = planQuizRun(storage, prepared, { config: quizConfig, prompt: prompt?.input,
+        backend: needsPrompt ? quizBackendFingerprint({ modelId: quizConfig.modelId, reasoningEffort }) : undefined })
+      const completeOutput = prepared.protectedPageGroups.length === 0
+      if (!plan.publish) {
+        retainQuizRun(storage, sourceReceipt, plan, completeOutput)
+        return
+      }
+      if (plan.work.length === 0) {
+        publishQuizRun(storage, sourceReceipt, plan, {
           generatedAt: new Date().toISOString(), language: quizConfig.language,
           pagesPerQuiz: quizConfig.pagesPerQuiz, quizzes: [],
-        }, "replace"), protectedPageGroups.length === 0)
+        }, completeOutput)
+        return
       }
+      assertQuizGenerationCapacity(storage, plan.work.length)
+      const model = prompt
+        ? createLLMModel({ modelId: quizConfig.modelId, cacheDir, promptEngine: prompt.engine, rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
+        : getModel(quizConfig.modelId, reasoningEffort)
+      const result = await generateAllQuizzes(quizPages, quizConfig, model, {
+        concurrency: effectiveConcurrency,
+        protectedPageGroups: prepared.protectedPageGroups,
+        batches: plan.work.map((unit) => unit.batch),
+        onQuizComplete: (completed, total) => {
+          p.emit({
+            type: "step-progress",
+            step: "quiz-generation",
+            message: `${completed}/${total}`,
+            page: completed,
+            totalPages: total,
+          })
+        },
+      })
+      publishQuizRun(storage, sourceReceipt, plan, result, completeOutput)
     })
 
     // ── Captions stage ──────────────────────────────────────────

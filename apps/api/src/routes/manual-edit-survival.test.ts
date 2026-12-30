@@ -6,7 +6,8 @@ import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, openBookDb, withBookWriter } from "@adt/storage"
 import { reconcileTextCatalog, packageAdtWeb, loadBookConfig, readStoryboardProtection } from "@adt/pipeline"
-import { PIPELINE } from "@adt/types"
+import { PIPELINE, QuizGenerationOutput } from "@adt/types"
+import { z } from "zod"
 import { createPageRoutes } from "./pages.js"
 import { createTextCatalogRoutes } from "./text-catalog.js"
 import { createTocRoutes } from "./toc.js"
@@ -430,8 +431,8 @@ it.each(["manual", "unknown"] as const)("AC-4: repeated HTTP reruns skip the %s 
   db.putNodeData("quiz-generation", "book", { generatedAt: "fixture", language: "en", pagesPerQuiz: 3, quizzes: [
     { ...covered, quizId: "qz001", ...(authorship === "manual" ? { source: "ai" } : {}) },
     { ...quiz("Unprotected neighbor"), quizId: "qz002", source: "ai", afterPageId: "pg011", pageIds: ["pg009", "pg010", "pg011"] },
-    // An alternative created by the old behavior should leave the active set
-    // on an ordinary rerun while remaining recoverable in history.
+    // An alternative created by the old behavior has no generation receipt. As
+    // amended by SPEC-0001 B6 (AC-4/AC-41) it stays active and unchanged.
     { ...covered, quizId: "qz003", source: "ai" },
   ] })
   db.close()
@@ -442,27 +443,36 @@ it.each(["manual", "unknown"] as const)("AC-4: repeated HTTP reruns skip the %s 
     loaded.quizzes.quizzes[0].answerIndex = 1
     expect((await send("quizzes", { ...loaded.quizzes, baseVersion: loaded.version })).status).toBe(200)
   }
-  const protectedQuiz = (await json("quizzes")).quizzes.quizzes[0]
+  const QuizzesResponse = z.object({ quizzes: QuizGenerationOutput }).passthrough()
+  const before = QuizzesResponse.parse(await json("quizzes")).quizzes.quizzes
+  const protectedQuiz = before[0]
   const actual = await vi.importActual<typeof import("@adt/pipeline")>("@adt/pipeline")
   generateAllQuizzes.mockImplementation(actual.generateAllQuizzes)
   generateObject.mockImplementation(async () => ({ object: { question: "Generated neighbor", options: quiz().options, answer_index: 0, reasoning: "fixture" } }))
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    generateObject.mockClear()
-    expect((await run("quizzes")).status).toBe("completed")
-    const current = (await json("quizzes")).quizzes.quizzes
-    expect(current).toHaveLength(2)
-    expect(current[0]).toEqual(protectedQuiz)
-    expect(current[1]).toMatchObject({ source: "ai", pageIds: ["pg009", "pg010", "pg011"] })
-    expect(generateObject).toHaveBeenCalledTimes(1)
-    expect(generateObject.mock.calls[0][0].context.page_texts.map((page: { pageId: string }) => page.pageId)).toEqual(["pg009", "pg010", "pg011"])
-  }
-  const history = await json("debug/versions/quiz-generation/book?includeData=true")
-  expect(JSON.stringify(history)).toContain('"qz003"')
+  // The neighbor qz002 has no receipt, so its group is generated beside it once;
+  // the protected group is skipped and gains no alternative.
+  generateObject.mockClear()
+  expect((await run("quizzes")).status).toBe("completed")
+  const first: unknown = await json("quizzes")
+  const current = QuizzesResponse.parse(first).quizzes.quizzes
+  expect(current.map((q) => q.quizId)).toEqual(["qz001", "qz003", "qz002", "qz004"])
+  expect(current[0]).toEqual(protectedQuiz)
+  expect(current[1]).toEqual({ ...before[2], quizIndex: 1 })
+  expect(current[2]).toEqual({ ...before[1], quizIndex: 2 })
+  expect(current[3]).toMatchObject({ source: "ai", pageIds: ["pg009", "pg010", "pg011"] })
+  expect(generateObject).toHaveBeenCalledTimes(1)
+  expect(generateObject.mock.calls[0][0].context.page_texts.map((page: { pageId: string }) => page.pageId)).toEqual(["pg009", "pg010", "pg011"])
+  // Repeated rerun: the protected group is still skipped without an alternative,
+  // and the evidenced 9–11 quiz is reused (B6 AC-29): no request, no version.
+  generateObject.mockClear()
+  expect((await run("quizzes")).status).toBe("completed")
+  expect(await json("quizzes")).toEqual(first)
+  expect(generateObject).not.toHaveBeenCalled()
 
-  // Protect the last AI group: rerunning now needs zero model requests.
+  // Protect the last AI group: rerunning still needs zero model requests.
   const loaded = await json("quizzes")
-  loaded.quizzes.quizzes[1].question = "My neighboring correction"
+  loaded.quizzes.quizzes[3].question = "My neighboring correction"
   expect((await send("quizzes", { ...loaded.quizzes, baseVersion: loaded.version })).status).toBe(200)
   const allProtected = (await json("quizzes")).quizzes.quizzes
   generateObject.mockClear()
@@ -471,7 +481,7 @@ it.each(["manual", "unknown"] as const)("AC-4: repeated HTTP reruns skip the %s 
   expect(generateObject).not.toHaveBeenCalled()
 })
 
-it("keeps protected quiz and option identities, translations and recordings while replacing AI neighbors, including no eligible pages", async () => {
+it("keeps protected quiz and option identities, translations and recordings beside AI neighbors, including no eligible pages", async () => {
   fs.appendFileSync(configPath, "quiz_generation:\n  pages_per_quiz: 1\n")
   generateAllQuizzes.mockResolvedValue({ generatedAt: "new", language: "en", pagesPerQuiz: 1, quizzes: [{ ...quiz("New AI question"), afterPageId: "pg003", pageIds: ["pg003"] }] })
   const db = book()
@@ -499,14 +509,20 @@ it("keeps protected quiz and option identities, translations and recordings whil
   const current = (await json("quizzes")).quizzes.quizzes
   expect(current.find((q: { quizId: string }) => q.quizId === "qz001")).toEqual(prior[0])
   expect(current.find((q: { quizId: string }) => q.quizId === "qz002")).toMatchObject({ question: "Legacy question" })
-  expect(current.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002", "qz004"])
+  // SPEC-0001 B6 item 12: the old AI qz003 has no receipt, so it stays unchanged
+  // and its group is generated beside it.
+  expect(current.find((q: { quizId: string }) => q.quizId === "qz003")).toEqual({ ...prior[2], quizIndex: 2 })
+  expect(current.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002", "qz003", "qz004"])
   expect(fs.readFileSync(path.join(root, label, "audio/en/qz001_que.mp3"), "utf8")).toBe("UNCHANGED RECORDING")
   expect(read("tts", "en")!.data).toMatchObject({ entries: [expect.objectContaining({ textId: "qz001_que", provider: "manual" })] })
   const noPages = book(); noPages.clearNodesByType(["web-rendering"]); noPages.close()
   generateAllQuizzes.mockClear()
   expect((await run("quizzes")).status).toBe("completed")
   expect(generateAllQuizzes).not.toHaveBeenCalled()
-  expect((await json("quizzes")).quizzes.quizzes.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002"])
+  // No group remains. The evidenced, unedited qz004 has a captured group that is
+  // no current batch, so it retires to history (SPEC-0001 B6.5 item 12); the
+  // protected qz001, unknown qz002 and receipt-less qz003 are kept unchanged.
+  expect((await json("quizzes")).quizzes.quizzes.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002", "qz003"])
   expect(read("reading-order")).toEqual(priorOrder)
 })
 

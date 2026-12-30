@@ -431,6 +431,9 @@ export {
   QuizIdentityError,
   MAX_QUIZ_SEQ,
   assertQuizIdCapacity,
+  QUIZ_GENERATION_EVIDENCE_NODE,
+  QuizGroupEvidence,
+  QuizEmptyEvidence,
 } from "./quiz.js"
 
 export { isImageId } from "./image-id.js"

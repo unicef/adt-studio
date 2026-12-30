@@ -83,16 +83,32 @@ function reconcileLegacyUpdate(output: QuizGenerationOutput, current: Quiz[]): Q
   return { ...output, quizzes }
 }
 
+/** SPEC-0001 B6 ordinary-run retention for `replace`. Without it, `replace`
+ * keeps only protected quizzes (unchanged behaviour). */
+export interface QuizReplaceRetention {
+  /** Current AI quiz IDs kept exactly as stored: reused evidenced quizzes and
+   * every AI quiz that is no group's evidenced quiz. */
+  retain: readonly string[]
+  /** Evidenced quizzes retiring because their group regenerated: quizId → the
+   * group's ordered page IDs (`JSON.stringify`). The group's generated quiz
+   * takes the retiring quiz's position before the anchor sort. */
+  successors?: ReadonlyMap<string, string>
+}
+
 /** All quiz writes share one atomic allocation/persistence boundary.
  * - edit: reconcile compatible legacy requests before allocating additions.
  * - insert: existing quizzes already carry IDs; every missing ID is new.
  * - replace: retain protected groups; allocate fresh entities for other groups,
- *   even when their LLM output is cached.
+ *   even when their LLM output is cached. With `retention`, the named current
+ *   AI quizzes are also kept; retained quizzes keep their relative order, each
+ *   regenerated group's quiz replaces its retiring evidenced quiz in place,
+ *   other generated quizzes are appended, then the stable anchor sort applies.
  * No generation or filesystem work is performed while the transaction is held. */
 export function saveQuizOutput(
   storage: Storage,
   output: QuizGenerationOutput,
   mode: "edit" | "insert" | "replace",
+  retention?: QuizReplaceRetention,
 ): { output: QuizGenerationOutput; version: number } {
   return storage.transaction(() => {
     const spent = collectSpentQuizIds(storage)
@@ -104,12 +120,32 @@ export function saveQuizOutput(
     const protectedQuizzes = mode === "replace" && currentData ? withResolvedQuizIds({ ...currentData, quizzes: currentData.quizzes.flatMap((quiz, index) =>
       isProtectedContent(quiz) ? [{ ...quiz, quizId: quiz.quizId ?? formatQuizId(index + 1) }] : []
     ) }).quizzes : []
+    const retainIds = new Set(mode === "replace" ? retention?.retain ?? [] : [])
+    const currentResolved = mode === "replace" && retention && currentData ? withResolvedQuizIds(currentData).quizzes : []
+    const retainedQuizzes = currentResolved.filter((quiz) => !isProtectedContent(quiz) && retainIds.has(quiz.quizId!))
     if (mode === "replace") {
       // Recheck coverage at publication too: a retained/cached candidate must
       // never append an AI alternative to the protected quiz for that group.
       const protectedGroups = new Set(protectedQuizzes.map((quiz) => quizPageGroupKey(quiz.pageIds)))
       const generated = output.quizzes.filter((quiz) => !protectedGroups.has(quizPageGroupKey(quiz.pageIds)))
-      incoming = { ...output, quizzes: [...protectedQuizzes, ...generated.map(({ quizId: _id, ...quiz }) => ({ ...quiz, source: "ai" as const }))] }
+        .map(({ quizId: _id, ...quiz }) => ({ ...quiz, source: "ai" as const }))
+      if (!retention) {
+        incoming = { ...output, quizzes: [...protectedQuizzes, ...generated] }
+      } else {
+        const kept = new Map([...protectedQuizzes, ...retainedQuizzes].map((quiz) => [quiz.quizId!, quiz]))
+        const pending = [...generated]
+        const take = (group: string) => {
+          const index = pending.findIndex((quiz) => JSON.stringify(quiz.pageIds) === group)
+          return index < 0 ? [] : pending.splice(index, 1)
+        }
+        const ordered = currentResolved.flatMap((quiz): Quiz[] => {
+          const keep = kept.get(quiz.quizId!)
+          if (keep) return [keep]
+          const group = retention.successors?.get(quiz.quizId!)
+          return group === undefined ? [] : take(group)
+        })
+        incoming = { ...output, quizzes: [...ordered, ...pending] }
+      }
     } else {
       const row = storage.getLatestNodeData("quiz-generation", "book")
       const current = row ? withResolvedQuizIds(row.data as QuizGenerationOutput).quizzes : []
@@ -123,10 +159,10 @@ export function saveQuizOutput(
     }
     const stamped = ensureQuizIds(incoming, spent).output
     const priorRow = storage.getLatestNodeData("quiz-generation", "book")
-    const prior = mode === "replace" ? protectedQuizzes : priorRow ? withResolvedQuizIds(priorRow.data as QuizGenerationOutput).quizzes : []
+    const prior = mode === "replace" ? [...protectedQuizzes, ...retainedQuizzes] : priorRow ? withResolvedQuizIds(priorRow.data as QuizGenerationOutput).quizzes : []
     const quizzes = stamped.quizzes.map((quiz, quizIndex) => {
       const old = prior.find((item) => item.quizId === quiz.quizId)
-      if (mode === "replace" && old && isProtectedContent(old)) return { ...old, quizIndex }
+      if (mode === "replace" && old && (isProtectedContent(old) || retainIds.has(old.quizId!))) return { ...old, quizIndex }
       const claimed = new Set(quiz.options.flatMap((option) => option.optionId ? [option.optionId] : []))
       const options = quiz.options.map((option, index) => {
         if (mode !== "replace" && option.optionId) {
