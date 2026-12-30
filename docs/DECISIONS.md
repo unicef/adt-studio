@@ -1140,6 +1140,23 @@ new product approval question. Broad B2/B6/B7 and B8 concurrency/sampling/stoppi
 remain deferred as recorded in SPEC-0001; B8's exact retry-key rule is existing
 behavior pinned by regression.
 
+### #1205 B6 generator extension — proposed
+
+The in-review [SPEC-0001 B6 amendment](specs/SPEC-0001-per-section-staleness.md#1205-b6-amendment)
+narrows one statement above for Quizzes, Glossary and TOC only: the deferral of B6 in the
+Storyboard extension. The V1 exclusion still holds: generators stay outside catalog-scoped
+execution, their generation algorithms and C1 input review (including each
+generator's baseline rule) are unchanged, and no request-cache or accepted-cache change is
+made. Before generation, an ordinary run compares each AI unit (a quiz page group, the
+glossary document, the TOC document) with accepted generation evidence written only by a
+successful generation publication, and reuses matching units without a call or content
+version. Evidence is versioned book-local metadata bound to unit identity and accepted
+content, never proof of authorship; missing evidence means ordinary work. Reused quizzes keep
+their identities, which is the identity-policy change recorded in SPEC-0002's #1205 B6
+reconciliation and `docs/QUIZ_IDENTITY.md`. Explicit replacement and its caching are unchanged.
+Storage shape remains an implementation choice under technical review. This ADR stays proposed;
+no runtime behavior is delivered by these docs.
+
 ### Alternatives Considered
 
 - Whole-stage execution: fallback only with disclosed scope and the same protection,
