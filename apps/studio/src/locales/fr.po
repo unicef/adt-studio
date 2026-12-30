@@ -8013,8 +8013,8 @@ msgstr "Modification manuelle"
 msgid "Manual edits reverted for page {pageNumber}"
 msgstr "Modifications manuelles annulées pour la page {pageNumber}"
 
-msgid "Manual only"
-msgstr "Manuel uniquement"
+#~ msgid "Manual only"
+#~ msgstr "Manuel uniquement"
 
 msgid "Manual review"
 msgstr "Révision manuelle"
@@ -8901,8 +8901,8 @@ msgstr "Aucune entrée de journal trouvée."
 msgid "No login found on this machine. Sign in with the provider's CLI or set an API key."
 msgstr "Aucune session trouvée sur cette machine. Connectez-vous avec la CLI du fournisseur ou renseignez une clé d'API."
 
-msgid "No manual terms yet"
-msgstr "Pas encore de termes manuels"
+#~ msgid "No manual terms yet"
+#~ msgstr "Pas encore de termes manuels"
 
 msgid "No mapped variables for this prompt yet."
 msgstr "Aucune variable n'est encore mappée pour ce prompt."
@@ -10803,6 +10803,9 @@ msgstr "Prompts"
 
 msgid "prompts templates instructions"
 msgstr "invites modèles instructions"
+
+msgid "Protected only"
+msgstr "Protégés uniquement"
 
 msgid "Protected quizzes to replace:"
 msgstr "Quiz protégés à remplacer :"
@@ -13002,8 +13005,8 @@ msgstr "Afficher moins"
 msgid "Show only entries missing audio"
 msgstr "Afficher uniquement les entrées sans audio"
 
-msgid "Show only the terms you added manually"
-msgstr "Afficher uniquement les termes que vous avez ajoutés manuellement"
+#~ msgid "Show only the terms you added manually"
+#~ msgstr "Afficher uniquement les termes que vous avez ajoutés manuellement"
 
 msgid "Show page {page} larger"
 msgstr "Agrandir la page {page}"
@@ -13029,8 +13032,8 @@ msgstr "Afficher:"
 msgid "Showing {start}–{end} of {totalItems} books"
 msgstr "Affichage de {start}–{end} sur {totalItems} livres"
 
-msgid "Showing only terms you added — click to show all"
-msgstr "Affichage uniquement des termes que vous avez ajoutés — cliquez pour tout afficher"
+#~ msgid "Showing only terms you added — click to show all"
+#~ msgstr "Affichage uniquement des termes que vous avez ajoutés — cliquez pour tout afficher"
 
 msgid "Shown after page {afterNumber}"
 msgstr "Affiché après la page {afterNumber}"

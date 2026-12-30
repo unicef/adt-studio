@@ -8011,8 +8011,8 @@ msgstr "Manual edit"
 msgid "Manual edits reverted for page {pageNumber}"
 msgstr "Manual edits reverted for page {pageNumber}"
 
-msgid "Manual only"
-msgstr "Manual only"
+#~ msgid "Manual only"
+#~ msgstr "Manual only"
 
 msgid "Manual review"
 msgstr "Manual review"
@@ -8899,8 +8899,8 @@ msgstr "No log entries found yet."
 msgid "No login found on this machine. Sign in with the provider's CLI or set an API key."
 msgstr "No login found on this machine. Sign in with the provider's CLI or set an API key."
 
-msgid "No manual terms yet"
-msgstr "No manual terms yet"
+#~ msgid "No manual terms yet"
+#~ msgstr "No manual terms yet"
 
 msgid "No mapped variables for this prompt yet."
 msgstr "No mapped variables for this prompt yet."
@@ -10801,6 +10801,9 @@ msgstr "Prompts"
 
 msgid "prompts templates instructions"
 msgstr "prompts templates instructions"
+
+msgid "Protected only"
+msgstr "Protected only"
 
 msgid "Protected quizzes to replace:"
 msgstr "Protected quizzes to replace:"
@@ -13000,8 +13003,8 @@ msgstr "Show fewer"
 msgid "Show only entries missing audio"
 msgstr "Show only entries missing audio"
 
-msgid "Show only the terms you added manually"
-msgstr "Show only the terms you added manually"
+#~ msgid "Show only the terms you added manually"
+#~ msgstr "Show only the terms you added manually"
 
 msgid "Show page {page} larger"
 msgstr "Show page {page} larger"
@@ -13027,8 +13030,8 @@ msgstr "Show:"
 msgid "Showing {start}–{end} of {totalItems} books"
 msgstr "Showing {start}–{end} of {totalItems} books"
 
-msgid "Showing only terms you added — click to show all"
-msgstr "Showing only terms you added — click to show all"
+#~ msgid "Showing only terms you added — click to show all"
+#~ msgstr "Showing only terms you added — click to show all"
 
 msgid "Shown after page {afterNumber}"
 msgstr "Shown after page {afterNumber}"
