@@ -324,7 +324,7 @@ cd adt-studio
 pnpm install
 
 # Install Playwright Chromium (required for visual refinement)
-pnpm exec playwright install chromium
+pnpm --filter @adt/pipeline exec playwright install chromium
 
 # Start API + Studio dev servers in parallel
 pnpm dev
@@ -335,7 +335,7 @@ pnpm dev
 On Linux, install Chromium OS packages if needed:
 
 ```bash
-pnpm exec playwright install --with-deps chromium
+pnpm --filter @adt/pipeline exec playwright install --with-deps chromium
 ```
 
 On first run, `pnpm dev` compiles all packages (~1 min). Subsequent runs use incremental TypeScript builds and are fast.
