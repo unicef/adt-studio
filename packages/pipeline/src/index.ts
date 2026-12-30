@@ -197,9 +197,19 @@ export {
 export {
   generateToc,
   buildTocGenerationConfig,
+  captureTocPromptInput,
+  prepareTocGeneration,
   type TocGenerationConfig,
   type GenerateTocOptions,
+  type PreparedTocGeneration,
 } from "./toc-generation.js"
+export {
+  tocBackendFingerprint,
+  tocGenerationRecipe,
+  reusableTocVersion,
+  publishGeneratedToc,
+  retainReusedToc,
+} from "./toc-generation-evidence.js"
 export { validateSectionHtml } from "./validate-html.js"
 export { validateRetainedHeadingHierarchy } from "./validate-typography-hierarchy.js"
 export {

@@ -76,6 +76,13 @@ import {
   buildGlossaryConfig,
   generateToc,
   buildTocGenerationConfig,
+  captureTocPromptInput,
+  prepareTocGeneration,
+  tocBackendFingerprint,
+  tocGenerationRecipe,
+  reusableTocVersion,
+  publishGeneratedToc,
+  retainReusedToc,
   generateAllQuizzes,
   saveQuizOutput,
   assertQuizGenerationCapacity,
@@ -2740,7 +2747,6 @@ async function runTocStep(
     const config = loadBookConfig(label, booksDir, configPath)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -2768,17 +2774,7 @@ async function runTocStep(
     }
 
     const tocConfig = buildTocGenerationConfig(config, language)
-    const tocModel = createLLMModel({
-      modelId: tocConfig.modelId,
-      reasoningEffort: config.toc_generation?.reasoning_effort ?? config.default_reasoning_effort,
-      cacheDir,
-      promptEngine,
-      rateLimiter,
-      onLog: onLlmLog,
-      providerCredentials: llmCredentials,
-      signal: options.signal,
-    })
-
+    const reasoningEffort = config.toc_generation?.reasoning_effort ?? config.default_reasoning_effort
     const pages = storage.getPages()
 
     progress.emit({ type: "step-start", step: "toc-generation" })
@@ -2786,17 +2782,44 @@ async function runTocStep(
     console.log(`[stage-run] ${label}: generating TOC from ${pages.length} pages`)
 
     const sourceReceipt = captureSourceGeneration(storage, "toc-generation", { tocMode: tocConfig.mode })
+    // SPEC-0001 B6: read the consumed inputs once. Generation renders exactly
+    // these prompt bytes and the recipe names them.
+    const prepared = prepareTocGeneration(storage, pages, tocConfig)
+    const prompt = prepared.request ? captureTocPromptInput(config, tocConfig, { book: bookPromptsDir, prompts: promptsDir }) : undefined
+    const recipe = tocGenerationRecipe({ config: tocConfig, prepared, prompt: prompt?.input,
+      backend: tocBackendFingerprint({ modelId: tocConfig.modelId, reasoningEffort, providerCredentials: llmCredentials }, prepared) })
+    // Named replacement consent is never reused or treated as a no-op.
+    const reused = confirmed ? null : reusableTocVersion(storage, recipe)
+    if (recipe !== null && reused !== null && reused === previous?.version) {
+      retainReusedToc(storage, sourceReceipt, recipe, reused,
+        () => assertEditVersion(storage.getLatestNodeData("toc-generation", "book")?.version, previous.version))
+      const entries = (previous.data as { entries: unknown[] }).entries.length
+      progress.emit({ type: "step-progress", step: "toc-generation", message: `${entries} entries` })
+      progress.emit({ type: "step-complete", step: "toc-generation" })
+      console.log(`[stage-run] ${label}: TOC unchanged, reused version ${reused} (${entries} entries)`)
+      return
+    }
+
+    const tocModel = createLLMModel({
+      modelId: tocConfig.modelId,
+      reasoningEffort,
+      cacheDir,
+      promptEngine: prompt?.engine,
+      rateLimiter,
+      onLog: onLlmLog,
+      providerCredentials: llmCredentials,
+      signal: options.signal,
+    })
     const toc = await generateToc({
       storage,
       pages,
       config: tocConfig,
       llmModel: tocModel,
+      prepared,
     })
     options.signal?.throwIfAborted()
-    publishSourceGeneration(storage, sourceReceipt, () => {
-      assertEditVersion(storage.getLatestNodeData("toc-generation", "book")?.version, previous?.version ?? 0)
-      storage.putNodeData("toc-generation", "book", { ...toc, source: "ai" })
-    })
+    publishGeneratedToc(storage, sourceReceipt, toc, recipe,
+      () => assertEditVersion(storage.getLatestNodeData("toc-generation", "book")?.version, previous?.version ?? 0))
 
     progress.emit({
       type: "step-progress",

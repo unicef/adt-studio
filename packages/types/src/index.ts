@@ -516,6 +516,8 @@ export {
   TocEntry,
   TocGenerationOutput,
   tocLLMSchema,
+  TOC_GENERATION_EVIDENCE_NODE,
+  TocGenerationEvidence,
 } from "./toc.js"
 
 export {

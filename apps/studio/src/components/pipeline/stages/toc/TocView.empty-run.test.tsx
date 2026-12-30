@@ -39,6 +39,9 @@ async function runButton() {
   await waitFor(() => expect(button.disabled).toBe(false))
   return button
 }
+// SPEC-0001 B6.7 / SPEC-0002 D3: the approved copy, matched whole so a drift in either branch fails.
+const AI_EMPTY_COPY = "The last generated table of contents has no entries. Preview and export show it empty. An ordinary run reuses this empty table when saved generation evidence confirms unchanged inputs. Changes to content, language, model, prompts or settings may require generation."
+const PROTECTED_EMPTY_COPY = "This saved table of contents has no entries and is kept as saved. Preview and export show it empty. Re-running replaces it only after you confirm; the saved version stays in history."
 const emptyToc = (source?: "ai" | "manual"): TocGenerationOutput => ({ entries: [], pageCount: 3, generatedAt: "saved", version: 4, ...(source ? { source } : {}) })
 
 beforeEach(() => {
@@ -53,8 +56,8 @@ it.each(["manual", "unknown"] as const)("a stored empty %s TOC Run names its sav
   state.toc = emptyToc(authorship === "manual" ? "manual" : undefined)
   state.protectedWork = [{ node: "toc-generation", itemId: "book", version: 4 }]
   mount()
-  expect(await screen.findByText(/This saved table of contents has no entries/)).toBeTruthy()
-  expect(screen.getByText(/Preview and export show it empty/).textContent).toContain("only after you confirm")
+  expect((await screen.findByText(/This saved table of contents has no entries/)).textContent).toBe(PROTECTED_EMPTY_COPY)
+  expect(screen.queryByText(/The last generated table of contents/)).toBeNull()
   fireEvent.click(await runButton())
   const dialog = await screen.findByRole("dialog")
   expect(dialog.textContent).toContain("This replaces the manually edited or legacy table of contents. Its saved version remains in history.")
@@ -82,11 +85,13 @@ it("consent names the version read when Run is clicked, not an earlier cached st
   await waitFor(() => expect(state.queue).toHaveBeenCalledWith(expect.objectContaining({ protectedReplacements: [{ node: "toc-generation", itemId: "book", version: 5 }] })))
 })
 
-it("a stored empty AI TOC runs ordinarily without replacement consent and says it stays empty until changed", async () => {
+it("a stored empty AI TOC shows the approved reuse copy and runs ordinarily without replacement consent", async () => {
   state.toc = emptyToc("ai")
   state.protectedWork = []
   mount()
-  expect(await screen.findByText(/The last generated table of contents has no entries/)).toBeTruthy()
+  expect((await screen.findByText(/The last generated table of contents has no entries/)).textContent).toBe(AI_EMPTY_COPY)
+  expect(screen.queryByText(/until it is regenerated/)).toBeNull()
+  expect(screen.queryByText(/This saved table of contents/)).toBeNull()
   fireEvent.click(await runButton())
   await waitFor(() => expect(state.queue).toHaveBeenCalledExactlyOnceWith({ fromStage: "toc", toStage: "toc", apiKey: "test-only" }))
   expect(screen.queryByRole("dialog")).toBeNull()
