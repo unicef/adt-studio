@@ -10,8 +10,8 @@ already holds its number — check both before taking one
 
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
-| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment approved (pre-merge record, PR #1309) |
-| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: approved |
+| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment approved (pre-merge record, PR #1309); #1205 B6 generator amendment in review |
+| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: approved; #1205 B6 reconciliation in review |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
 | SPEC-0005 | Acceptance harness over the acceptance set                      | draft  | TBD         | Block 1   |
@@ -76,6 +76,10 @@ Draft implementation [#1313](https://github.com/unicef/adt-studio/pull/1313) is 
 with no application changes in #1309. Alexey accepted the full draft and approved
 its exact `2fb978d8` head; future revisions need renewed review. Immediate scope
 remains B1/B3/B4/B5; broad B2/B6/B7 stay later, with B6 requiring its own amendment.
+That [B6 generator reuse amendment](SPEC-0001-per-section-staleness.md#1205-b6-amendment),
+with its [SPEC-0002 reconciliation](SPEC-0002-manual-edit-preservation.md#1205-b6-reconciliation),
+is in review: product direction is recorded, non-author technical/spec approval is pending,
+AC-29–AC-42 are unchecked and no implementation is authorized.
 The current landing sequence permits approved specs #1310 → #1309 first;
 implementations remain #1312 → #1313 in the same release with no beta between them.
 A1 retains the earlier 12 December sequence as historical. After preservation lands, merge develop without rebase, verify

@@ -24,6 +24,17 @@ version and versions newer than a restored version.
   protected quizzes are never deduplicated. Identical or
   cached model output does not reuse a retired identity. Generate-one replacement
   must name the protected quiz IDs at that position and supply the current version.
+- **Pending contract, not implemented:** the in-review
+  [SPEC-0001 #1205 B6 amendment](specs/SPEC-0001-per-section-staleness.md#1205-b6-amendment)
+  changes full-stage regeneration so that an AI quiz whose page group has matching
+  accepted generation evidence is reused with its ID, option identities and content,
+  with no model call and no new version when nothing else changes. Fresh IDs and
+  retirement then apply only to a regenerated group's evidenced quiz; AI quizzes that
+  are no group's evidenced quiz (Add Quiz results, legacy duplicates) keep their IDs,
+  and Add Quiz writes no generation evidence. A retired
+  identity is still never reused, including for identical or cached output, and
+  Add Quiz → Replace still allocates a fresh ID. Until that amendment is approved
+  and implemented, the rule above describes the actual behaviour.
 - Restoring a version selects its existing quizzes and IDs. It does not allocate
   new entities or release IDs used by later versions.
 - Removing quizzes, restoring a version, or rerunning extraction does not
@@ -36,7 +47,8 @@ version and versions newer than a restored version.
 
 Full quiz reruns keep prior quiz output until successful persistence. A failed
 run leaves that output available; a successful run with no eligible pages saves
-the protected quizzes and drops prior AI quizzes. New CLI/DAG output is stamped
+the protected quizzes and drops prior AI quizzes. (Under the pending B6 amendment,
+evidenced empty AI output with unchanged inputs is reused without a new version.) New CLI/DAG output is stamped
 AI; this does not establish full CLI rerun preservation or complete SPEC-0010.
 
 Ordinary upstream run preparation retains active quizzes. Explicit storage
