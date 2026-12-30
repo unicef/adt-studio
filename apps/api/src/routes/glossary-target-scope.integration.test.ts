@@ -87,6 +87,8 @@ beforeEach(() => {
   fs.writeFileSync(configPath, "role_types: { section_text: Text }\nstructure_types: { paragraph: Paragraph }\nediting_language: en\n")
   const promptsDir = path.join(root, "prompts")
   fs.mkdirSync(promptsDir)
+  // The route captures its term prompt at admission (SPEC-0011 C3), before the model seam.
+  fs.writeFileSync(path.join(promptsDir, "glossary_one.liquid"), `{% chat role: "user" %}{{ word }}{% endchat %}`)
   useStorage((s) => {
     s.putNodeData("metadata", "book", { title: "Fixture", authors: [], publisher: null, language_code: "en", cover_page_number: 1, reasoning: "fixture" })
     s.putExtractedPage({
