@@ -29,13 +29,14 @@ export interface PromptViewerBaseProps {
   /**
    * Opt-in (book editors only): read the prompt this task executes from the
    * API, with `model` as the unsaved model field (empty: inherit), and target
-   * drafts, Save, Versions and Reset at the model the task requests.
+   * drafts, Save, Versions and Reset at the model the task requests. With
+   * `hideModel`, `model` is the owning task's unsaved model field (read only).
    */
   task?: PromptTask
 }
 
 export type PromptViewerProps =
-  | (PromptViewerBaseProps & { hideModel: true; model?: never; onModelChange?: never })
+  | (PromptViewerBaseProps & { hideModel: true; model?: string; onModelChange?: never })
   | (PromptViewerBaseProps & { hideModel?: false; model: string; onModelChange: (model: string) => void })
 
 export interface PromptDraft {

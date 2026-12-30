@@ -21,6 +21,8 @@ import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
 import { useStepConfig } from "@/hooks/use-step-config"
+import { taskPromptQueryKey } from "@/hooks/task-prompt-query"
+import { api } from "@/api/client"
 import { Trans } from "@lingui/react/macro"
 import { msg } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
@@ -136,6 +138,11 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
   const previousConfig = useRef<Record<string, unknown>>({})
   const sectioning = useStepConfig(merged, "page_sectioning", markDirty, !!dirty.page_sectioning)
+  // SPEC-0011 C2/C3: both prompts read what the Sectioning stage executes with
+  // its model, once the model field has loaded. A configured custom prompt has
+  // no field here, so that main editor keeps its historical read.
+  const configuredPrompt = (merged?.page_sectioning as { prompt?: unknown } | undefined)?.prompt
+  const sectioningPromptTask = configuredPrompt == null || configuredPrompt === "page_sectioning" ? "page_sectioning" : undefined
 
   // Load from merged config
   useEffect(() => {
@@ -373,7 +380,15 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
         await savePromptDraft(queryClient, "page_sectioning", bookLabel, sectioningPromptDraft)
       }
       if (refinementPromptDraft != null) {
-        await savePromptDraft(queryClient, "page_sectioning_refinement", bookLabel, refinementPromptDraft)
+        // The reviewer runs with the Sectioning model: a draft typed before a
+        // model change (its viewer may be unmounted) saves to the variant the
+        // model being saved requests, as resolved by the reviewer's task read.
+        const draftModel = sectioning.model.trim()
+        const target = await queryClient.fetchQuery({
+          queryKey: taskPromptQueryKey("page_sectioning_refinement", bookLabel, "page_sectioning", draftModel),
+          queryFn: () => api.getTaskPrompt("page_sectioning_refinement", bookLabel, "page_sectioning", draftModel),
+        })
+        await savePromptDraft(queryClient, "page_sectioning_refinement", bookLabel, { ...refinementPromptDraft, modelId: target.input ? target.input.model.promptModelId : refinementPromptDraft.modelId })
       }
 
       await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
@@ -629,6 +644,8 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
               readOnly={runConfirmation.busy}
               promptName="page_sectioning"
               bookLabel={bookLabel}
+              task={sectioningPromptTask}
+              enabled={merged != null}
               title={t`Page Sectioning Prompt`}
               description={t`The prompt template used to split each page into logical sections. This is a Liquid template processed with page context.`}
               draft={sectioningPromptDraft}
@@ -681,6 +698,9 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
               description={t`The prompt used by the reviewer pass to inspect and correct a candidate sectioning tree. Shares the model and retry settings of the sectioning prompt.`}
               draft={refinementPromptDraft}
               hideModel
+              task="page_sectioning"
+              model={sectioning.model}
+              enabled={merged != null}
               onContentChange={(content, modelId) => setRefinementPromptDraft(toPromptDraft(content, modelId))}
             />
           </div>
