@@ -71,8 +71,10 @@ DAG scheduling (Sectioning stage only) and the provider transport (an offline st
 - In-process `cli.ts` with extraction, scheduling and provider isolated. Not a spawned
   end-to-end run, a real PDF, a real book or a paid provider. Sectioning only.
 - The API reference is its resolver and producer, not a request to the API route.
-- The API reads `CONFIG_FOLDER_PATH` for speech and voice settings. The CLI still uses
-  `<cwd>/config` for these. That gap is not addressed here.
+- Speech settings were not addressed here. The API reads them from the `config/` folder
+  beside `CONFIG_PATH`, but the CLI still used `<cwd>/config`. The API uses
+  `CONFIG_FOLDER_PATH` only for reviewer validation, not for speech or voice settings.
+  See [spec-0011-c4-cli-speech-config-2026-12-30.md](spec-0011-c4-cli-speech-config-2026-12-30.md).
 - Defaults differ by design: the API falls back to `PROJECT_ROOT/config.yaml`, the CLI to
   `<cwd>/config.yaml`. Both are unchanged.
 - Not covered: setup chat and recommendation, AC-8 stranded-lock and corrupt-input runs,
