@@ -342,36 +342,49 @@ describe("quiz identity validation and legacy compatibility", () => {
 })
 
 describe("full-stage quiz regeneration", () => {
-  it("allocates fresh IDs on each full rerun and after rollback, even for identical model output", async () => {
+  // Re-scoped by SPEC-0001 B6 (B6.9): fresh identities on reruns without usable
+  // generation evidence. Legacy AI quizzes have no receipt and stay as extras.
+  it("allocates fresh IDs on reruns without usable evidence and after rollback, even for identical model output", async () => {
     seed([quiz("Legacy one"), quiz("Legacy two")])
     makeBeforeRun(label, "quizzes", "quizzes", root)()
     await runStage("quizzes")
-    expect(stored().quizzes.map((q) => q.quizId)).toEqual(["qz003"])
+    expect(stored().quizzes.map((q) => q.quizId)).toEqual(["qz001", "qz002", "qz003"])
+    useStorage((s) => s.clearNodesByType(["quiz-generation-evidence"]))
     makeBeforeRun(label, "quizzes", "quizzes", root)()
     await runStage("quizzes")
-    expect(stored().quizzes.map((q) => q.quizId)).toEqual(["qz004"])
+    expect(stored().quizzes.map((q) => q.quizId)).toEqual(["qz001", "qz002", "qz003", "qz004"])
     useStorage((s) => expect(s.setCurrentNodeVersion("quiz-generation", "book", 1)).toBe(true))
     expect(stored().quizzes[0].question).toBe("Legacy one")
     makeBeforeRun(label, "quizzes", "quizzes", root)()
     await runStage("quizzes")
-    expect(stored().quizzes.map((q) => q.quizId)).toEqual(["qz005"])
+    expect(stored().quizzes.map((q) => q.quizId)).toEqual(["qz001", "qz002", "qz005"])
     expect(history()).toHaveLength(4)
   })
 
-  it("can regenerate corrupt imported identities while retaining their history", async () => {
-    seed([quiz("First", "qz001"), quiz("Duplicate", "qz001")])
+  // SPEC-0001 B6 (B6.5 item 12): an ordinary run over unresolvable current
+  // identities is refused with the existing typed identity error before any
+  // provider call. Nothing is repaired, stamped, retired or written.
+  it("refuses a run over corrupt current identities, keeping the extra, the manual quiz and history unchanged", async () => {
+    seed([{ ...quiz("Mine", "qz001"), source: "manual" }, quiz("Added extra", "qz002", "pg002"), quiz("First", "qz003"), quiz("Duplicate", "qz003", "pg002")])
+    const before = history()
     makeBeforeRun(label, "quizzes", "quizzes", root)()
-    await runStage("quizzes")
-    expect(stored().quizzes[0].quizId).toBe("qz002")
-    expect(history()).toHaveLength(2)
+    await expect(runStage("quizzes")).rejects.toThrow("Duplicate quiz id: qz003")
+    expect(generateObjectMock).not.toHaveBeenCalled()
+    expect(history()).toEqual(before)
+    expect(useStorage((s) => s.getNodeItemIds("quiz-generation-evidence"))).toEqual([])
   })
 
-  it("publishes an empty result if no pages remain eligible, without erasing history", async () => {
+  // SPEC-0001 B6: with no group, the AI quiz is no group's evidenced quiz and is
+  // kept; the empty run is published once with evidence, then reused (AC-36).
+  it("publishes an empty run once if no pages remain eligible, keeping its AI quiz and history", async () => {
     seed([quiz("Original", "qz001")])
     useStorage((s) => s.clearNodesByType(["web-rendering"]))
     makeBeforeRun(label, "quizzes", "quizzes", root)()
     await runStage("quizzes")
-    expect(stored().quizzes).toEqual([])
+    expect(stored().quizzes).toEqual([expect.objectContaining({ quizId: "qz001", question: "Original", source: "ai" })])
+    expect(history()).toHaveLength(2)
+    makeBeforeRun(label, "quizzes", "quizzes", root)()
+    await runStage("quizzes")
     expect(history()).toHaveLength(2)
     expect(generateObjectMock).not.toHaveBeenCalled()
   })
@@ -381,10 +394,12 @@ describe("full-stage quiz regeneration", () => {
     makeBeforeRun(label, "quizzes", "quizzes", root)()
     await runStage("quizzes")
     expect(history()).toHaveLength(2)
-    expect(stored().quizzes[0].quizId).toBe("qz1000")
+    // The 999 legacy AI quizzes have no receipt and stay (SPEC-0001 B6 item 12).
+    expect(stored().quizzes.map((q) => q.quizId).slice(-2)).toEqual(["qz999", "qz1000"])
+    useStorage((s) => s.clearNodesByType(["quiz-generation-evidence"]))
     makeBeforeRun(label, "quizzes", "quizzes", root)()
     await runStage("quizzes")
-    expect(stored().quizzes[0].quizId).toBe("qz1001")
+    expect(stored().quizzes.map((q) => q.quizId).slice(-2)).toEqual(["qz1000", "qz1001"])
     expect(history()).toHaveLength(3)
   })
 
@@ -436,7 +451,8 @@ describe("full-stage quiz regeneration", () => {
     makeBeforeRun(label, "quizzes", "speech", root)()
     expect(useStorage((s) => s.getLatestNodeData("tts", "en"))).not.toBeNull()
     await runStage("quizzes")
-    expect(stored().quizzes[0].quizId).toBe("qz002")
+    // The legacy qz001 has no receipt and stays with its recording (B6 item 12).
+    expect(stored().quizzes.map((q) => q.quizId)).toEqual(["qz001", "qz002"])
     // Seed the intermediate ready catalog; the actual Speech runner, cache and
     // output writer execute below. Only the provider's audio bytes are stubbed.
     useStorage((s) => s.putNodeData("core-tts-catalog", "en", {

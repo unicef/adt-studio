@@ -6,7 +6,7 @@ export {
   createConsoleProgress,
 } from "./progress.js"
 export { processWithConcurrency, createSemaphore, type Semaphore } from "./concurrency.js"
-export { collectSpentQuizIds, assertQuizGenerationCapacity, saveQuizOutput } from "./quiz-ids.js"
+export { collectSpentQuizIds, assertQuizGenerationCapacity, saveQuizOutput, type QuizReplaceRetention } from "./quiz-ids.js"
 export {
   extractPDF,
   reextractPDF,
@@ -219,9 +219,23 @@ export {
   extractTextFromHtml,
   isContentPage,
   batchPages,
+  captureQuizPromptInput,
   type QuizConfig,
   type QuizPageInput,
 } from "./quiz-generation.js"
+export {
+  quizBackendFingerprint,
+  quizGroupRecipe,
+  quizContentDigest,
+  prepareQuizRun,
+  planQuizRun,
+  publishQuizRun,
+  retainQuizRun,
+  type PreparedQuizRun,
+  type QuizRunPlan,
+  type QuizUnit,
+  type QuizUnitDecision,
+} from "./quiz-generation-evidence.js"
 export {
   buildTextCatalog,
   extractTextCatalogEntriesFromHtml,

@@ -237,3 +237,32 @@ export const quizLLMSchema = z.object({
   ),
   answer_index: z.number().int(),
 })
+
+/** SPEC-0001 B6 (#1205) accepted generation evidence for quizzes, written only by
+ * a successful ordinary publication in the same transaction. Separate from quiz
+ * content and authorship; never certifies output by itself. */
+export const QUIZ_GENERATION_EVIDENCE_NODE = "quiz-generation-evidence"
+const QuizEvidenceDigest = z.string().regex(/^[a-f0-9]{64}$/)
+/** One generated quiz, keyed by its `quizId` (IDs are never reused): the group
+ * as batched (ordered page IDs), a digest of every authored field except
+ * `quizIndex`, and the recipe digest that produced it. */
+export const QuizGroupEvidence = z.object({
+  version: z.literal(1),
+  kind: z.literal("group"),
+  quizId: QuizId,
+  group: z.array(z.string().min(1)).min(1),
+  content: QuizEvidenceDigest,
+  recipe: QuizEvidenceDigest,
+}).strict()
+export type QuizGroupEvidence = z.infer<typeof QuizGroupEvidence>
+/** The accepted empty unit set (a publication with no quiz group at all): one
+ * book-level item, appended only by that publication. `quizVersion` names the
+ * version it wrote, as proof of the actual publication; reuse is not bound to
+ * the selected version, but needs a selected (non-invalidated) quiz version. */
+export const QuizEmptyEvidence = z.object({
+  version: z.literal(1),
+  kind: z.literal("empty"),
+  quizVersion: z.number().int().positive(),
+  recipe: QuizEvidenceDigest,
+}).strict()
+export type QuizEmptyEvidence = z.infer<typeof QuizEmptyEvidence>

@@ -84,10 +84,14 @@ import {
   publishGeneratedToc,
   retainReusedToc,
   generateAllQuizzes,
-  saveQuizOutput,
   assertQuizGenerationCapacity,
-  batchPages,
   buildQuizGenerationConfig,
+  captureQuizPromptInput,
+  prepareQuizRun,
+  planQuizRun,
+  quizBackendFingerprint,
+  publishQuizRun,
+  retainQuizRun,
   // Master step imports
   getRenderSectioning,
   buildTextCatalog,
@@ -185,7 +189,6 @@ import { beginSpeechRun, endSpeechRun } from "./speech-progress.js"
 import type {
   AppConfig,
   BookMetadata,
-  QuizGenerationOutput,
   WebRenderingOutput,
   ImageCaptioningOutput,
   TextCatalogOutput,
@@ -2328,19 +2331,9 @@ async function runQuizzesStep(
   const storage = createBookStorage(label, booksDir)
 
   try {
-    const previous = storage.getLatestNodeData("quiz-generation", "book")
-    const previousVersion = previous?.version ?? 0
-    const protectedPageGroups = ((previous?.data as QuizGenerationOutput | undefined)?.quizzes ?? [])
-      .filter(isProtectedContent).map((quiz) => quiz.pageIds)
-    const publish = (output: Parameters<typeof saveQuizOutput>[1]) => storage.transaction(() => {
-      options.signal?.throwIfAborted()
-      assertEditVersion(storage.getLatestNodeData("quiz-generation", "book")?.version, previousVersion)
-      return saveQuizOutput(storage, output, "replace")
-    })
     const config = loadBookConfig(label, booksDir, configPath)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -2374,17 +2367,7 @@ async function runQuizzesStep(
       console.log(`[stage-run] ${label}: quizzes skipped (disabled in config)`)
       return
     }
-
-    const quizModel = createLLMModel({
-      modelId: quizConfig.modelId,
-      reasoningEffort: config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort,
-      cacheDir,
-      promptEngine,
-      rateLimiter,
-      onLog: onLlmLog,
-      providerCredentials: llmCredentials,
-      signal: options.signal,
-    })
+    const reasoningEffort = config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort
 
     const effectiveConcurrency = config.concurrency ?? 32
 
@@ -2393,12 +2376,42 @@ async function runQuizzesStep(
     const pages = storage.getPages()
     const quizPages = collectQuizPages(storage)
     const sourceReceipt = captureSourceGeneration(storage, "quiz-generation", { quiz: quizConfig })
+    // SPEC-0001 B6: one read of the current quizzes and the batches (formed
+    // before protected filtering). The prompt is captured once, only when an
+    // unprotected group exists; generation renders exactly those bytes.
+    const prepared = prepareQuizRun(storage, quizPages, quizConfig)
+    const previousVersion = prepared.previous?.version ?? storage.getLatestNodeData("quiz-generation", "book")?.version ?? 0
+    const assertCurrent = () => {
+      options.signal?.throwIfAborted()
+      assertEditVersion(storage.getLatestNodeData("quiz-generation", "book")?.version, previousVersion)
+    }
+    const needsPrompt = prepared.units.some((unit) => !unit.protected)
+    const prompt = needsPrompt ? captureQuizPromptInput(config, quizConfig, { book: bookPromptsDir, prompts: promptsDir }) : undefined
+    const plan = planQuizRun(storage, prepared, { config: quizConfig, prompt: prompt?.input,
+      backend: needsPrompt ? quizBackendFingerprint({ modelId: quizConfig.modelId, reasoningEffort, providerCredentials: llmCredentials }) : undefined })
+    const completeOutput = prepared.protectedPageGroups.length === 0
+    const reused = plan.units.filter((unit) => unit.outcome === "reuse").length
 
-    if (quizPages.length > 0) {
-      assertQuizGenerationCapacity(storage, batchPages(quizPages, quizConfig.pagesPerQuiz, quizConfig.quizSectionTypes, protectedPageGroups).length)
+    if (!plan.publish) {
+      retainQuizRun(storage, sourceReceipt, plan, completeOutput, assertCurrent)
+      console.log(`[stage-run] ${label}: quizzes unchanged (${reused} reused, ${plan.units.length - reused} protected group(s)); no new version`)
+      progress.emit({ type: "step-progress", step: "quiz-generation", message: `${reused} quizzes reused` })
+    } else if (plan.work.length > 0) {
+      assertQuizGenerationCapacity(storage, plan.work.length)
+      const quizModel = createLLMModel({
+        modelId: quizConfig.modelId,
+        reasoningEffort,
+        cacheDir,
+        promptEngine: prompt?.engine,
+        rateLimiter,
+        onLog: onLlmLog,
+        providerCredentials: llmCredentials,
+        signal: options.signal,
+      })
       const quizResult = await generateAllQuizzes(quizPages, quizConfig, quizModel, {
         concurrency: effectiveConcurrency,
-        protectedPageGroups,
+        protectedPageGroups: prepared.protectedPageGroups,
+        batches: plan.work.map((unit) => unit.batch),
         onQuizComplete: (completed, total) => {
           progress.emit({
             type: "step-progress",
@@ -2410,9 +2423,9 @@ async function runQuizzesStep(
         },
       })
       options.signal?.throwIfAborted()
-      publishSourceGeneration(storage, sourceReceipt, () => publish(quizResult), protectedPageGroups.length === 0)
+      publishQuizRun(storage, sourceReceipt, plan, quizResult, completeOutput, assertCurrent)
       console.log(
-        `[stage-run] ${label}: generated ${quizResult.quizzes.length} quiz(zes) from ${quizPages.length} page(s)`
+        `[stage-run] ${label}: generated ${quizResult.quizzes.length} quiz(zes), reused ${reused}, from ${quizPages.length} page(s)`
       )
       progress.emit({
         type: "step-progress",
@@ -2420,13 +2433,15 @@ async function runQuizzesStep(
         message: `${quizResult.quizzes.length} quizzes from ${quizPages.length} pages`,
       })
     } else {
-      // With no eligible pages, retire previous AI quizzes while the shared
-      // publisher retains protected quizzes and all prior versions.
+      // No group at all: publish the retained quizzes once with empty-run
+      // evidence; protected quizzes, extras and all prior versions remain.
       options.signal?.throwIfAborted()
-      publishSourceGeneration(storage, sourceReceipt, () => publish({
+      publishQuizRun(storage, sourceReceipt, plan, {
         generatedAt: new Date().toISOString(), language: quizConfig.language,
         pagesPerQuiz: quizConfig.pagesPerQuiz, quizzes: [],
-      }), protectedPageGroups.length === 0)
+      }, completeOutput, assertCurrent)
+    }
+    if (quizPages.length === 0) {
       // Nothing to generate. This is the silent "finished instantly, no quizzes"
       // case — surface it loudly instead of completing green with no output.
       console.warn(

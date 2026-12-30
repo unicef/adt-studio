@@ -5,13 +5,15 @@ import { getSemanticSectioning } from "./render-sectioning.js"
 import type {
   AppConfig,
   PageSectioningOutput,
+  PromptPrecedence,
   QuizGenerationOutput,
   Quiz,
 } from "@adt/types"
-import { quizLLMSchema, DEFAULT_LLM_MAX_RETRIES, DEFAULT_LLM_MODEL_ID, WebRenderingOutput as WebRenderingSchema } from "@adt/types"
-import type { LLMModel, ValidationResult } from "@adt/llm"
+import { quizLLMSchema, DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MAX_RETRIES, DEFAULT_LLM_MODEL_ID, WebRenderingOutput as WebRenderingSchema } from "@adt/types"
+import { captureTaskPromptInput, type FrozenPromptInput, type LLMModel, type ValidationResult } from "@adt/llm"
 import { processWithConcurrency } from "./concurrency.js"
 import { buildLanguageContext, normalizeLocale } from "./language-context.js"
+import { LEGACY_PROMPT_PRECEDENCE } from "./easy-read.js"
 
 export interface QuizConfig {
   language: string
@@ -86,6 +88,26 @@ export function buildQuizGenerationConfig(
       appConfig.quiz_generation?.max_retries ?? DEFAULT_LLM_MAX_RETRIES,
     timeoutMs: (appConfig.quiz_generation?.timeout ?? 90) * 1000,
   }
+}
+
+/**
+ * SPEC-0001 B6 / SPEC-0011: read the configured quiz prompt once. Generation
+ * renders exactly these bytes (through `engine`) and the recipe names them.
+ */
+export function captureQuizPromptInput(
+  appConfig: AppConfig,
+  config: QuizConfig,
+  roots: { book: string; prompts: string },
+  precedence: PromptPrecedence = LEGACY_PROMPT_PRECEDENCE,
+): FrozenPromptInput {
+  return captureTaskPromptInput({
+    name: config.promptName,
+    task: "quiz_generation",
+    model: { effective: config.modelId, source: appConfig.quiz_generation?.model ? { kind: "own" } : { kind: "default" } },
+    basePromptModelId: appConfig.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots,
+    precedence,
+  })
 }
 
 /**
@@ -247,10 +269,13 @@ export async function generateAllQuizzes(
   options?: {
     concurrency?: number
     protectedPageGroups?: readonly (readonly string[])[]
+    /** Generate exactly these batches, already formed by `batchPages` (B6
+     * planned work). Omitted: every unprotected batch, as before. */
+    batches?: readonly QuizPageInput[][]
     onQuizComplete?: (completed: number, total: number) => void
   }
 ): Promise<QuizGenerationOutput> {
-  const batches = batchPages(pages, config.pagesPerQuiz, config.quizSectionTypes, options?.protectedPageGroups)
+  const batches = options?.batches ?? batchPages(pages, config.pagesPerQuiz, config.quizSectionTypes, options?.protectedPageGroups)
   const quizzes: Quiz[] = []
   const concurrency = options?.concurrency ?? 1
   let completed = 0

@@ -1313,8 +1313,9 @@ are not technical/spec approval.
 **Lifecycle.** Approved: @rechkunov (non-author technical/spec reviewer) approved head
 `b2552a599` of #1524, merged with green CI as `c8185e3ab` (SDD §4, §9). The evidence format,
 storage, prompt capture and runner structure in B6.4 and B6.9 were technical choices for that
-review, not product decisions. Implementation is `in-progress`, TOC consumer first (B6.11);
-Quiz and Glossary reuse are not implemented, and no criterion is closed by approval alone. It does not close #1205, which
+review, not product decisions. Implementation is `in-progress`, TOC consumer first (B6.11),
+then the Quiz consumer ([quiz verification note](../verification/spec-0001-b6-quiz-reuse-2026-12-30.md));
+Glossary reuse is not implemented, and no criterion is closed by approval alone. It does not close #1205, which
 remains tracked through the A6 ledger, and does not change A6's remaining B2/B7 rows or the
 shipped-update, receiving-baseline or fresh-attempt boundaries.
 
@@ -1503,7 +1504,10 @@ regenerates affected AI units, because Keep records an accepted baseline, not a 
   no new version; quiz translations and recordings stay attached.
 - Editing one page's text regenerates only its quiz group; the glossary, and the TOC if a
   first heading changed, regenerate as wholes. Inserting or removing an eligible page
-  regenerates that quiz group and every later one (existing batching).
+  regenerates that quiz group and every later one (existing batching). The former quizzes of
+  those groups no longer match a current group, so they are no group's evidenced quiz and stay
+  active beside the regenerated ones (B6.5 items 5 and 12) until the author deletes or replaces
+  them.
 - Changing a generator's prompt, model or settings regenerates its AI output on the next run
   when that output consumed them (B6.3: a TOC with no heading consumes none); manual and unknown
   work stays protected.
@@ -1538,7 +1542,7 @@ regenerates affected AI units, because Keep records an accepted baseline, not a 
 
 ### B6.8 Acceptance criteria
 
-All unchecked. Implementation is in progress, TOC consumer first; a criterion is ticked only by
+All unchecked. Implementation is in progress: TOC and Quiz consumers; Glossary open; a criterion is ticked only by
 the PR whose evidence closes it for every generator it names.
 
 - [ ] <a id="ac-29"></a>**AC-29** Unchanged rerun: for each generator, after an evidenced run, a second unchanged ordinary run makes zero adapter requests and provider calls, writes no content version, and leaves quiz IDs, option IDs and order, and catalog keys byte-identical.

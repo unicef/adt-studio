@@ -1,0 +1,450 @@
+// SPEC-0001 B6 (#1205) quiz group reuse, through the real run route and worker.
+// Only the provider adapter is replaced by an offline recorder; batching,
+// generation, prompt capture, backend fingerprint, identity allocation, the
+// generate-one route, C1 and storage are real.
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { Hono } from "hono"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { createBookStorage } from "@adt/storage"
+import { runFullPipeline, withSourceGenerationTracking } from "@adt/pipeline"
+import { QUIZ_GENERATION_EVIDENCE_NODE, type Quiz, type QuizGenerationOutput } from "@adt/types"
+import type { LlmLogEntry } from "@adt/llm"
+import { createQuizRoutes } from "./quizzes.js"
+import { createStageRoutes } from "./stages.js"
+import { createDebugRoutes } from "./debug.js"
+import { createPageRoutes } from "./pages.js"
+import { createStageRunner } from "../services/stage-runner.js"
+import { createStageService } from "../services/stage-service.js"
+import { createBookEventBus } from "../services/book-event-bus.js"
+import { createPageErrorDecisions } from "../services/page-error-decisions.js"
+import { bookWriterMiddleware } from "../middleware/book-writer.js"
+import { errorHandler } from "../middleware/error-handler.js"
+
+type Request = { context: { page_texts: Array<{ pageId: string; text: string }> } }
+const { generateObject } = vi.hoisted(() => ({ generateObject: vi.fn() }))
+vi.mock("@adt/llm", async (original) => ({
+  ...await original<typeof import("@adt/llm")>(),
+  createLLMModel: (options: { modelId: string; onLog?: (entry: LlmLogEntry) => void }) => ({
+    generateObject: async (request: Request & { prompt: string }) => {
+      const result = await generateObject(request)
+      options.onLog?.({ requestId: `r${generateObject.mock.calls.length}`, timestamp: new Date().toISOString(), taskType: "quiz-generation",
+        promptName: request.prompt, modelId: options.modelId, cacheHit: false, success: true, errorCount: 0, attempt: 0, durationMs: 1, messages: [] })
+      return result
+    },
+  }),
+}))
+
+// The supported DAG executor, run directly: scheduling and extraction admission
+// are stubbed (as in the TOC reuse test). No CLI resume is claimed.
+vi.mock("../../../../packages/pipeline/dist/dag.js", async (actual) => ({ ...await actual<object>(),
+  runPipelineDAG: async (executors: Map<string, (p: unknown) => Promise<void>>, progress: unknown) => { await executors.get("quiz-generation")!(progress); return { status: "completed" } } }))
+vi.mock("../../../../packages/pipeline/dist/extraction-admission.js", async (actual) => ({ ...await actual<object>(), prepareExtractionAdmission: () => ({ outcome: "fresh" }) }))
+
+let root: string, app: Hono, configPath: string
+let bus: ReturnType<typeof createBookEventBus>
+const label = "quiz-reuse"
+const prompts = path.resolve("prompts"), assets = path.resolve("assets/adt")
+const baseConfig = "default_model: ollama:tinyllama\nediting_language: en\nrole_types:\n  section_text: Text\nstructure_types: {}\n"
+const book = () => createBookStorage(label, root)
+function current(): { version: number; data: QuizGenerationOutput } {
+  const db = book()
+  try { const row = db.getLatestNodeData("quiz-generation", "book")!; return { version: row.version, data: row.data as QuizGenerationOutput } }
+  finally { db.close() }
+}
+const ids = () => current().data.quizzes.map((q) => q.quizId)
+const byId = (id: string) => current().data.quizzes.find((q) => q.quizId === id)
+function versions() { const db = book(); try { return db.getAllNodeVersions("quiz-generation", "book").length } finally { db.close() } }
+function historyIds() {
+  const db = book()
+  try { return new Set(db.getAllNodeVersions("quiz-generation", "book").flatMap((row) => ((row.data as QuizGenerationOutput | null)?.quizzes ?? []).map((q) => q.quizId))) }
+  finally { db.close() }
+}
+function evidenceWrites() {
+  const db = book()
+  try { return db.getNodeItemIds(QUIZ_GENERATION_EVIDENCE_NODE).reduce((sum, item) => sum + db.getAllNodeVersions(QUIZ_GENERATION_EVIDENCE_NODE, item).length, 0) }
+  finally { db.close() }
+}
+function sourceState() { const db = book(); try { return db.getLatestNodeData("source-generation-state", "quiz-generation")?.data } finally { db.close() } }
+function setConfig(extra: string) { fs.writeFileSync(configPath, baseConfig + extra) }
+async function json(url: string) { const response = await app.request(`/books/${label}/${url}`); expect(response.status, await response.clone().text()).toBe(200); return response.json() }
+function send(url: string, body: unknown, method = "PUT") {
+  return app.request(`/books/${label}/${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+async function run() {
+  let done: { status: string; error?: string } | undefined
+  const dispose = bus.addListener(label, (event) => {
+    if (event.type === "stage-run-complete") done = { status: "completed" }
+    if (event.type === "stage-run-error") done = { status: "failed", error: event.error }
+    if (event.type === "stage-run-cancelled") done = { status: "cancelled" }
+  })
+  try {
+    const response = await send("stages/run", { fromStage: "quizzes", toStage: "quizzes" }, "POST")
+    expect(response.status, await response.clone().text()).toBe(200)
+    await vi.waitFor(() => expect(done).toBeDefined(), { timeout: 5000 })
+    return done!
+  } finally { dispose() }
+}
+async function runDag() {
+  const pdfPath = path.join(root, "fixture.pdf")
+  fs.writeFileSync(pdfPath, "stub; extraction is not exercised by this executor probe")
+  await runFullPipeline({ label, booksRoot: root, pdfPath, promptsDir: prompts, templatesDir: path.resolve("templates"), configPath }, { emit() {} })
+}
+async function addQuiz(body: { pageIds: string[]; afterPageId: string; placement: "after" | "replace"; replaceQuizIds?: string[] }) {
+  const response = await send("quizzes/generate-one", { baseVersion: current().version, ...body }, "POST")
+  expect(response.status, await response.clone().text()).toBe(200)
+  return (await response.json()).quiz as Quiz
+}
+const pageId = (n: number) => `pg00${n}`
+function writePage(n: number, text: string, pruned = false) {
+  const id = pageId(n)
+  const db = book()
+  try {
+    withSourceGenerationTracking(db, () => {
+      db.putNodeData("page-sectioning", id, { source: "ai", reasoning: "", sections: [{ sectionId: `${id}_sec001`, sectionType: "content", backgroundColor: "#fff", textColor: "#000", pageNumber: n, isPruned: pruned,
+        nodes: [{ nodeId: `${id}_t001`, role: "section_text", text, isPruned: false }] }] })
+      db.putNodeData("web-rendering", id, { sections: [{ sectionId: `${id}_sec001`, sectionIndex: 0, sectionType: "content", reasoning: "", html: `<p data-id="${id}_t001">${text}</p>` }] })
+    })
+  } finally { db.close() }
+}
+function seed(pageCount: number, pruned: number[] = []) {
+  const db = book()
+  try {
+    for (let n = 1; n <= pageCount; n++) {
+      db.putExtractedPage({ pageId: pageId(n), pageNumber: n, text: "", positionedText: { drawItems: [], pageWidth: 10, pageHeight: 10, renderWidth: 10, renderHeight: 10 }, images: [],
+        pageImage: { pageId: pageId(n), imageId: `${pageId(n)}_page`, buffer: Buffer.from("x"), format: "png", hash: `h${n}`, width: 10, height: 10 } })
+    }
+    db.putNodeData("metadata", "book", { language_code: "en", title: "Fixture" })
+  } finally { db.close() }
+  for (let n = 1; n <= pageCount; n++) writePage(n, `Lesson ${n}`, pruned.includes(n))
+}
+const pagesOf = (call: number) => (generateObject.mock.calls[call][0] as Request).context.page_texts.map((p) => p.pageId)
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-quiz-reuse-"))
+  configPath = path.join(root, "config.yaml")
+  setConfig("quiz_generation:\n  pages_per_quiz: 1\n")
+  generateObject.mockReset().mockImplementation(async ({ context }: Request) => ({
+    object: { reasoning: "fixture", question: `About ${context.page_texts.map((p) => p.pageId).join("+")}?`, answer_index: 0,
+      options: ["a", "b", "c"].map((text) => ({ text, explanation: `${text}-why` })) },
+  }))
+  bus = createBookEventBus()
+  const decisions = createPageErrorDecisions(bus)
+  const service = createStageService(createStageRunner(), bus, decisions)
+  app = new Hono().use("/books/:label/*", bookWriterMiddleware(root))
+    .route("/", createQuizRoutes(root, prompts, configPath))
+    .route("/", createDebugRoutes(root, prompts, configPath))
+    .route("/", createPageRoutes(root, prompts, assets, configPath))
+    .route("/", createStageRoutes(service, bus, decisions, root, prompts, assets, configPath))
+  app.onError(errorHandler)
+})
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+
+it("AC-29: an unchanged ordinary rerun reuses every evidenced quiz group with no provider request and no version", async () => {
+  seed(2)
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(2)
+  const first = current()
+  expect(first.data.quizzes.map((q) => [q.source, q.pageIds])).toEqual([["ai", ["pg001"]], ["ai", ["pg002"]]])
+  expect(evidenceWrites()).toBe(2)
+
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(2)
+  expect(current()).toEqual(first)
+  expect(versions()).toBe(1)
+  expect(evidenceWrites()).toBe(2)
+  // AC-38 (C1): with no protected group the reuse run records the baseline as a publication would.
+  expect(sourceState()).toMatchObject({ needsUpdate: false })
+  // AC-40: the LLM log shows exactly the provider calls made.
+  expect((await json("debug/llm-logs?step=quiz-generation")).logs).toHaveLength(2)
+})
+
+it("B6.5 item 12 / AC-41: an Add-after AI quiz is kept unchanged by an ordinary run and Add writes no evidence", async () => {
+  seed(2)
+  expect(await run()).toEqual({ status: "completed" })
+  const writesAfterRun = evidenceWrites()
+  // Pages pg001+pg002 form no batch at pages_per_quiz 1: the result is an extra.
+  const extra = await addQuiz({ pageIds: ["pg001", "pg002"], afterPageId: "pg002", placement: "after" })
+  expect(evidenceWrites()).toBe(writesAfterRun)
+
+  expect(await run()).toEqual({ status: "completed" })
+  expect(byId(extra.quizId!)).toEqual(extra)
+})
+
+it("AC-31: a text change on one page regenerates only its group with a never-used ID; the others keep identity", async () => {
+  seed(3)
+  await run()
+  const before = current().data.quizzes
+  writePage(2, "Lesson 2, revised")
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(4)
+  expect(pagesOf(3)).toEqual(["pg002"])
+  expect(ids()).toEqual(["qz001", "qz004", "qz003"])
+  expect(byId("qz001")).toEqual(before[0])
+  expect(byId("qz003")).toEqual(before[2])
+  expect(versions()).toBe(2)
+  // The retired evidenced quiz stays in history only.
+  expect(historyIds().has("qz002")).toBe(true)
+})
+
+it("AC-31: making a page eligible before group k regenerates groups k and later; earlier groups are reused", async () => {
+  setConfig("quiz_generation:\n  pages_per_quiz: 2\n")
+  seed(5, [3])
+  await run()
+  expect(current().data.quizzes.map((q) => q.pageIds)).toEqual([["pg001", "pg002"], ["pg004", "pg005"]])
+  const before = current().data.quizzes
+  writePage(3, "Lesson 3")
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(4)
+  expect([pagesOf(2), pagesOf(3)]).toEqual([["pg003", "pg004"], ["pg005"]])
+  expect(byId("qz001")).toEqual(before[0])
+  // The old [pg004, pg005] quiz's captured group no longer exists, so it is no
+  // group's evidenced quiz and stays unchanged as an extra (B6.5 item 12).
+  expect(byId("qz002")).toEqual({ ...before[1], quizIndex: 2 })
+  expect(current().data.quizzes.map((q) => [q.quizId, q.pageIds])).toEqual([
+    ["qz001", ["pg001", "pg002"]], ["qz003", ["pg003", "pg004"]], ["qz002", ["pg004", "pg005"]], ["qz004", ["pg005"]],
+  ])
+})
+
+it.each([
+  ["prompt bytes", () => {
+    const dir = path.join(root, label, "prompts")
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, "quiz_generation.liquid"), fs.readFileSync(path.join(prompts, "quiz_generation.liquid"), "utf8") + "\nBe brief.")
+  }, true],
+  ["model", () => setConfig("quiz_generation:\n  pages_per_quiz: 1\n  model: ollama:other\n"), true],
+  ["retry limit", () => setConfig("quiz_generation:\n  pages_per_quiz: 1\n  max_retries: 7\n"), true],
+  ["language", () => fs.writeFileSync(configPath, baseConfig.replace("editing_language: en", "editing_language: fr") + "quiz_generation:\n  pages_per_quiz: 1\n"), true],
+  ["section types", () => setConfig("quiz_generation:\n  pages_per_quiz: 1\n  quiz_section_types: [content]\n"), true],
+  ["an equal-value config save (default retry limit written explicitly)", () => setConfig("quiz_generation:\n  pages_per_quiz: 1\n  max_retries: 5\n"), false],
+  ["a timeout-only change", () => setConfig("quiz_generation:\n  pages_per_quiz: 1\n  timeout: 300\n"), false],
+] as const)("AC-30: %s", async (_name, change, regenerates) => {
+  seed(2)
+  await run()
+  change()
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(regenerates ? 4 : 2)
+  expect(versions()).toBe(regenerates ? 2 : 1)
+})
+
+it("AC-33: an author edit of one quiz and a reorder of others leave a following unchanged run at zero calls and versions", async () => {
+  seed(3)
+  await run()
+  const loaded = await json("quizzes")
+  const [a, b, c] = loaded.quizzes.quizzes
+  const evidence = evidenceWrites()
+  const response = await send("quizzes", { ...loaded.quizzes, quizzes: [{ ...a, question: "My own question" }, c, b], baseVersion: loaded.version })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const saved = current()
+  expect(saved.data.quizzes.find((q) => q.quizId === "qz001")).toMatchObject({ source: "manual" })
+  expect(evidenceWrites()).toBe(evidence)
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(3)
+  expect(current()).toEqual(saved)
+})
+
+it("AC-41 / B6.5 items 5, 10, 12: a mixed run keeps protected, reused and extra quizzes, replaces only the retiring evidenced quiz in place", async () => {
+  seed(3)
+  await run()
+  // An Add-after quiz on exactly group 2's pages: several current AI quizzes now
+  // have pageIds ["pg002"], but only the receipt selects qz002.
+  const extra = await addQuiz({ pageIds: ["pg002"], afterPageId: "pg002", placement: "after" })
+  expect(ids()).toEqual(["qz001", "qz002", "qz004", "qz003"])
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(4)
+  // Protect group 1 by an author edit.
+  const loaded = await json("quizzes")
+  loaded.quizzes.quizzes[0].question = "My own question"
+  expect((await send("quizzes", { ...loaded.quizzes, baseVersion: loaded.version })).status).toBe(200)
+  const before = current().data.quizzes
+  const evidence = evidenceWrites()
+
+  writePage(2, "Lesson 2, revised")
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(5)
+  expect(pagesOf(4)).toEqual(["pg002"])
+  // Retained relative order; the regenerated quiz takes qz002's place before the
+  // shared-anchor extra; the stable anchor sort is unchanged.
+  expect(ids()).toEqual(["qz001", "qz005", "qz004", "qz003"])
+  expect(byId("qz001")).toEqual(before[0])
+  expect(byId("qz004")).toEqual({ ...extra, quizIndex: 2 })
+  expect(byId("qz003")).toEqual(before[3])
+  expect(evidenceWrites()).toBe(evidence + 1)
+  // B6.6: with a protected group the C1 baseline is left for an explicit Keep.
+  expect(sourceState()).toMatchObject({ needsUpdate: true })
+})
+
+it("AC-41: Add Quiz → Replace writes no evidence; the group then has no receipt and is generated beside the added quiz", async () => {
+  seed(2)
+  await run()
+  const evidence = evidenceWrites()
+  const replaced = await addQuiz({ pageIds: ["pg001"], afterPageId: "pg001", placement: "replace" })
+  expect(replaced.quizId).toBe("qz003")
+  expect(evidenceWrites()).toBe(evidence)
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(4)
+  expect(pagesOf(3)).toEqual(["pg001"])
+  // Appended after the quiz already at its anchor; no retired ID is current.
+  expect(ids()).toEqual(["qz003", "qz004", "qz002"])
+  expect(byId("qz003")).toEqual({ ...replaced, quizIndex: 0 })
+})
+
+it("AC-37: legacy AI quizzes without receipts are regenerated beside, kept as extras, then reused", async () => {
+  seed(2)
+  const db = book()
+  db.putNodeData("quiz-generation", "book", { generatedAt: "legacy", language: "en", pagesPerQuiz: 1, quizzes: [1, 2].map((n, index) => ({
+    quizId: `qz00${n}`, quizIndex: index, afterPageId: pageId(n), pageIds: [pageId(n)], question: `Legacy ${n}?`, answerIndex: 0, reasoning: "legacy", source: "ai",
+    options: ["a", "b", "c"].map((text) => ({ text, explanation: `${text}-why` })),
+  })) })
+  db.close()
+  const legacy = (await json("quizzes")).quizzes.quizzes
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(2)
+  expect(ids()).toEqual(["qz001", "qz003", "qz002", "qz004"])
+  expect(byId("qz001")).toEqual({ ...legacy[0], quizIndex: 0 })
+  expect(evidenceWrites()).toBe(2)
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(2)
+  expect(versions()).toBe(2)
+})
+
+it("AC-36: legacy empty output without proof is published once (no call), then the evidenced empty run is reused; one eligible page regenerates", async () => {
+  seed(2, [1, 2])
+  // Legacy empty output with no empty receipt: looking empty certifies nothing.
+  const db = book(); db.putNodeData("quiz-generation", "book", { generatedAt: "legacy", language: "en", pagesPerQuiz: 1, quizzes: [] }); db.close()
+  expect(await run()).toEqual({ status: "completed" })
+  expect(current()).toMatchObject({ version: 2, data: { quizzes: [] } })
+  expect(evidenceWrites()).toBe(1)
+  expect(await run()).toEqual({ status: "completed" })
+  expect([versions(), evidenceWrites()]).toEqual([2, 1])
+  expect(generateObject).not.toHaveBeenCalled()
+  writePage(2, "Lesson 2")
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(1)
+  expect(ids()).toEqual(["qz001"])
+})
+
+it("AC-33 / AC-36: an evidenced empty run stays reused after an author PUT and an HTTP restore; an invalidated selection is not", async () => {
+  seed(2, [1, 2])
+  expect(await run()).toEqual({ status: "completed" })
+  expect([versions(), evidenceWrites()]).toEqual([1, 1])
+  const loaded = await json("quizzes")
+  const added = { quizIndex: 0, afterPageId: "pg001", pageIds: ["pg001"], question: "My own?", answerIndex: 0, reasoning: "",
+    options: ["a", "b", "c"].map((text) => ({ text, explanation: `${text}-why` })) }
+  const saved = await send("quizzes", { ...loaded.quizzes, quizzes: [added], baseVersion: loaded.version })
+  expect(saved.status, await saved.clone().text()).toBe(200)
+  expect(current()).toMatchObject({ version: 2, data: { quizzes: [{ source: "manual", question: "My own?" }] } })
+  expect(evidenceWrites()).toBe(1)
+  expect(await run()).toEqual({ status: "completed" })
+  expect([versions(), current().version, evidenceWrites()]).toEqual([2, 2, 1])
+
+  const restored = await send("versions/quiz-generation/book/restore", { version: 1, baseVersion: 2 }, "POST")
+  expect(restored.status, await restored.clone().text()).toBe(200)
+  expect([versions(), current().version, evidenceWrites()]).toEqual([2, 1, 1])
+  expect(await run()).toEqual({ status: "completed" })
+  expect([versions(), current().version, evidenceWrites()]).toEqual([2, 1, 1])
+  expect(generateObject).not.toHaveBeenCalled()
+
+  // An invalidated selection is absent output: the old proof does not certify it.
+  const db = book(); db.clearNodesByType(["quiz-generation"]); db.close()
+  expect(await run()).toEqual({ status: "completed" })
+  expect([versions(), current().version, evidenceWrites()]).toEqual([4, 4, 2])
+  expect(generateObject).not.toHaveBeenCalled()
+})
+
+it("AC-38: after a restore reuse follows only the binding, and the restore writes no evidence", async () => {
+  seed(2)
+  await run()
+  writePage(2, "Lesson 2, revised")
+  await run()
+  expect(ids()).toEqual(["qz001", "qz003"])
+  const evidence = evidenceWrites()
+  const db = book(); expect(db.setCurrentNodeVersion("quiz-generation", "book", 1)).toBe(true); db.close()
+  expect(evidenceWrites()).toBe(evidence)
+  expect(await run()).toEqual({ status: "completed" })
+  // qz001 still matches its receipt; restored qz002's recipe names the old text.
+  expect(generateObject).toHaveBeenCalledTimes(4)
+  expect(pagesOf(3)).toEqual(["pg002"])
+  expect(ids()).toEqual(["qz001", "qz004"])
+})
+
+it("AC-38: a failed generation keeps the prior output and evidence", async () => {
+  seed(2)
+  await run()
+  const before = current()
+  writePage(2, "Lesson 2, revised")
+  generateObject.mockRejectedValueOnce(new Error("provider unavailable"))
+  expect((await run()).status).toBe("failed")
+  expect(current()).toEqual(before)
+  expect(evidenceWrites()).toBe(2)
+})
+
+it("AC-38: cancelling before publication keeps the prior output, evidence and history", async () => {
+  seed(2)
+  await run()
+  const before = current()
+  writePage(2, "Lesson 2, revised")
+  let finish: (() => void) | undefined
+  generateObject.mockImplementationOnce(({ context }: Request) => new Promise((resolve) => {
+    finish = () => resolve({ object: { reasoning: "", question: `About ${context.page_texts[0].pageId}?`, answer_index: 0, options: ["a", "b", "c"].map((text) => ({ text, explanation: text })) } })
+  }))
+  const cancelled = run()
+  await vi.waitFor(() => expect(finish).toBeDefined())
+  expect((await send("stages/cancel", {}, "POST")).status).toBe(202)
+  finish?.()
+  expect(await cancelled).toEqual({ status: "cancelled" })
+  expect(current()).toEqual(before)
+  expect([versions(), evidenceWrites()]).toEqual([1, 2])
+  // The next run regenerates only the changed group.
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(4)
+  expect(pagesOf(3)).toEqual(["pg002"])
+})
+
+it("AC-38: inputs changed during the call fail without publishing reused or generated units", async () => {
+  seed(2)
+  await run()
+  writePage(2, "Lesson 2, revised")
+  generateObject.mockImplementationOnce(async ({ context }: Request) => {
+    writePage(1, "Lesson 1, changed during the call")
+    return { object: { reasoning: "", question: `About ${context.page_texts[0].pageId}?`, answer_index: 0, options: ["a", "b", "c"].map((text) => ({ text, explanation: text })) } }
+  })
+  const result = await run()
+  expect(result.status).toBe("failed")
+  expect(result.error).toContain("Source inputs changed")
+  expect(versions()).toBe(1)
+  expect(evidenceWrites()).toBe(2)
+})
+
+it("AC-38: Keep writes no evidence and does not certify the changed group", async () => {
+  seed(2)
+  await run()
+  writePage(2, "Lesson 2, revised")
+  expect(sourceState()).toMatchObject({ needsUpdate: true })
+  expect((await send("source-generation/quizzes/keep", {}, "POST")).status).toBe(200)
+  expect(sourceState()).toMatchObject({ needsUpdate: false })
+  expect(evidenceWrites()).toBe(2)
+  await run()
+  expect(generateObject).toHaveBeenCalledTimes(3)
+  expect(pagesOf(2)).toEqual(["pg002"])
+})
+
+it("AC-40: receipts written by either runner are accepted by the other on unchanged inputs", async () => {
+  seed(2)
+  await runDag()
+  expect(generateObject).toHaveBeenCalledTimes(2)
+  expect(evidenceWrites()).toBe(2)
+  await run()
+  expect(generateObject).toHaveBeenCalledTimes(2)
+  expect(versions()).toBe(1)
+
+  writePage(2, "Lesson 2, revised")
+  await run()
+  expect(generateObject).toHaveBeenCalledTimes(3)
+  expect(versions()).toBe(2)
+  await runDag()
+  expect(generateObject).toHaveBeenCalledTimes(3)
+  expect(versions()).toBe(2)
+  expect((await json("debug/llm-logs?step=quiz-generation")).logs).toHaveLength(3)
+})
