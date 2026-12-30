@@ -302,6 +302,22 @@ describe("Storyboard layout publication", () => {
     after.close()
   })
 
+  it("clears the saved skip of a page re-rendered by hand (#1336)", async () => {
+    fs.writeFileSync(configPath, config)
+    const seeded = store()
+    seeded.putNodeData("page-skips", "book", { pageIds: ["p2", "p7"] })
+    seeded.close()
+    const skips = () => {
+      const s = store()
+      try { return (s.getLatestNodeData("page-skips", "book")?.data as { pageIds: string[] }).pageIds }
+      finally { s.close() }
+    }
+    await reRenderPages([{ ...options(), label, pageId: "p2" }])
+    expect(skips()).toEqual(["p7"])
+    await reRenderPages([{ ...options(), label, pageId: "p7" }])
+    expect(skips()).toEqual([])
+  })
+
   it("flushes a catch-up event for a late subscriber even while the worker is silent", async () => {
     const bus = createBookEventBus()
     const decisions = createPageErrorDecisions(bus)
