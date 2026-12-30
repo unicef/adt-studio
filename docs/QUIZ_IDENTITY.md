@@ -30,15 +30,22 @@ version and versions newer than a restored version.
   valid receipt names a current `ai` quiz with unchanged content and an equal recipe
   is reused with its ID, option identities and content; no model call is made.
   Zero receipts, or several naming different quizzes, make the group ordinary work;
-  `pageIds` alone never select a quiz. Only a regenerated group's evidenced quiz
-  leaves the active set (it stays in history); every other AI quiz — Add Quiz
-  results, legacy quizzes without a receipt, an AI alternative beside a protected
-  quiz — is kept unchanged. Regenerated groups get fresh IDs. When every group is
+  `pageIds` alone never select a quiz. A regenerated group's evidenced quiz leaves
+  the active set (it stays in history), and so does an obsolete evidenced quiz: an
+  AI quiz whose single, content-matching receipt names a captured group that is no
+  current batch. Every other AI quiz — Add Quiz results, legacy quizzes without a
+  receipt, edited or ambiguously evidenced quizzes, an AI alternative beside a
+  protected quiz (its group is still a batch) — is kept unchanged. Regenerated groups get fresh IDs. When every group is
   reused or protected, no quiz version is written. Add Quiz, Save, restore and Keep
   write no evidence.
-- Inserting or removing an eligible page shifts later groups. Their former quizzes
-  no longer match a current group, so they are no group's evidenced quiz and stay
-  active beside the regenerated ones until the author deletes or replaces them.
+- Inserting, removing or pruning an eligible page, or changing `pages_per_quiz` or
+  the quiz section types, changes the groups. Former unedited quizzes whose captured
+  group is no current batch retire to history, with no successor, while changed or
+  new groups regenerate. A run whose only change is such a retirement (for example
+  pruning a page of one-page groups, leaving the other groups unchanged) publishes
+  once with no model call and writes no group receipt; if no group remains, it
+  appends the empty receipt, as every no-group publication does. A retired ID is not made current again when its group returns: the
+  former receipt certifies only a current quiz, so the group gets a fresh ID.
 - If current quiz or option IDs do not resolve uniquely (duplicate or invalid IDs,
   for example from an external edit), an ordinary run is refused with the existing
   quiz identity error before any model call. Nothing is repaired, relabelled,
@@ -60,8 +67,9 @@ version and versions newer than a restored version.
   subtraction to avoid overflowing the safe-integer bound.
 
 Full quiz reruns keep prior quiz output until successful persistence. A failed
-run leaves that output available. A run with no eligible pages generates nothing
-and keeps every current quiz (no group regenerates, so no evidenced quiz retires).
+run leaves that output available. A run with no eligible pages generates nothing.
+It keeps every current quiz except obsolete evidenced quizzes, which retire because
+no group is a current batch.
 Its publication writes one book-level empty-run receipt (the empty recipe and the
 version that publication wrote). A later run with no eligible pages reuses it, with
 no new version, while any quiz version is selected, including after an author Save

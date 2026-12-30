@@ -2441,8 +2441,10 @@ async function runQuizzesStep(
         message: `${quizResult.quizzes.length} quizzes from ${quizPages.length} pages`,
       })
     } else {
-      // No group at all: publish the retained quizzes once with empty-run
-      // evidence; protected quizzes, extras and all prior versions remain.
+      // No generation work (no group, or only obsolete evidenced quizzes
+      // retiring): publish the retained quizzes with no provider call (the
+      // empty receipt only for no group); protected quizzes, extras and all
+      // prior versions remain.
       options.signal?.throwIfAborted()
       publishQuizRun(storage, sourceReceipt, plan, {
         generatedAt: new Date().toISOString(), language: quizConfig.language,

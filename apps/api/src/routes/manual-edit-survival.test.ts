@@ -519,8 +519,10 @@ it("keeps protected quiz and option identities, translations and recordings besi
   generateAllQuizzes.mockClear()
   expect((await run("quizzes")).status).toBe("completed")
   expect(generateAllQuizzes).not.toHaveBeenCalled()
-  // No group remains: every AI quiz is now no group's evidenced quiz and is kept.
-  expect((await json("quizzes")).quizzes.quizzes.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002", "qz003", "qz004"])
+  // No group remains. The evidenced, unedited qz004 has a captured group that is
+  // no current batch, so it retires to history (SPEC-0001 B6.5 item 12); the
+  // protected qz001, unknown qz002 and receipt-less qz003 are kept unchanged.
+  expect((await json("quizzes")).quizzes.quizzes.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002", "qz003"])
   expect(read("reading-order")).toEqual(priorOrder)
 })
 

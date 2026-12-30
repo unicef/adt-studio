@@ -81,29 +81,40 @@ generator makes no request and reads no prompt, model or setting (B6.3 consumed 
   writes receipts. Failure, a changed source or a changed selected version publishes nothing
   and keeps the prior output and evidence.
 - **Retention:** every current `ai` quiz is kept byte-for-byte except a work unit's evidenced
-  quiz. Kept quizzes are reused quizzes and extras: Add Quiz results, legacy quizzes without a
-  receipt, an AI alternative beside a protected quiz, and a quiz whose receipt became invalid.
-  The retired quiz stays in history. Regenerated quizzes get fresh IDs from the existing
+  quiz and an obsolete evidenced quiz (below). Kept quizzes are reused quizzes and extras: Add
+  Quiz results, legacy quizzes without a receipt, an AI alternative beside a protected quiz, an
+  edited quiz and a quiz whose receipt became invalid or is ambiguous. A retired quiz stays in
+  history. Regenerated quizzes get fresh IDs from the existing
   history-wide allocator, so no retired ID becomes current. Extras get no stamping or
   relabelling.
-- **Page insertion or removal** shifts later groups (existing batching). The former quizzes of
-  those groups no longer match a current group, so they are no group's evidenced quiz and stay
-  active beside the regenerated quizzes until the author deletes or replaces them (B6.5 items 5
-  and 12; B6.7).
+- **Obsolete evidenced quizzes** (B6.5 item 12, amended after review of #1534): a current `ai`
+  quiz whose single valid receipt (content digest matches) names a captured group that is no
+  current batch retires to history with no successor. Page insertion, removal or pruning and a
+  `pages_per_quiz` or section-type change shift the groups (existing batching), so the former
+  quizzes retire and the changed or new groups regenerate with fresh IDs. A protected batch is still a current batch,
+  so its AI alternative is not obsolete. Two valid receipts for one captured group, an edited
+  quiz or a quiz without a receipt never authorize retirement. A former receipt certifies only
+  a current quiz, so a retired ID is not made current again when its group returns. A run
+  whose only change is such a retirement (the remaining batches unchanged, as when a page of
+  one-page groups is pruned) publishes once through the same no-generation publication path,
+  with no provider call and no group receipt; when no group remains, that publication appends
+  the empty receipt (AC-36), even if an earlier valid one exists. Publication rechecks each
+  retirement's receipt (B6.5 items 5, 10 and 12; B6.7).
 - **Order** (mixed publication): walk the current active order. Keep each protected, reused or
   extra quiz in place. Replace each retiring evidenced quiz in place by its group's new quiz.
   Append quizzes for groups with no evidenced quiz. Then apply the existing stable `afterPageId`
   page-order sort. A new quiz therefore lands after quizzes already anchored on its page. This
   is regressed in a shared-anchor case (Add-after quiz on the same page as a regenerated group).
 - **No eligible page (empty):** nothing is generated and no group regenerates, so every
-  current quiz is kept (before this change, AI quizzes were dropped). The publication appends
+  current quiz is kept except obsolete evidenced quizzes, which retire because no group is a
+  current batch (before this change, all AI quizzes were dropped). The publication appends
   the book-level empty receipt: the empty recipe and, as proof of that actual publication, the
   quiz version it wrote. A later empty run reuses it, with no version or evidence write, when
   the receipt's recipe matches, its named version exists in history with output, and a quiz
   version is selected. The receipt is not bound to the selected version, so an author Save
   (PUT) or a restore keeps reuse. An invalidated (absent) selection is never certified by it
   and is published once more. Retained AI extras and protected quizzes do not affect it: an
-  empty unit set regenerates and retires nothing. A legacy empty or no-eligible-page set with
+  empty unit set regenerates nothing (obsolete evidenced quizzes still retire, as in any run). A legacy empty or no-eligible-page set with
   no receipt is published once, with no model call, and is reused from then on.
 - **Unresolvable current IDs** (duplicate or invalid quiz or option IDs): `prepareQuizRun`
   lets the existing `withResolvedQuizIds` throw its typed `QuizIdentityError`, before any prompt
@@ -162,8 +173,9 @@ approved amendment removes. Only those expectations changed:
 
 - `manual-edit-survival` AC-4: the repeated-rerun case now expects the first run to generate
   only the unprotected group, and the second run to make zero calls with an identical GET. The
-  AI neighbour beside a protected quiz is kept unchanged, including after a no-eligible-page
-  run.
+  AI neighbour beside a protected quiz is kept unchanged. After a no-eligible-page run the
+  protected, unknown and receipt-less quizzes are kept and the evidenced `qz004` retires (B1
+  re-scope, below).
 - `quiz-identity-regressions`: fresh-ID-on-rerun and rollback cases clear the evidence node
   first, so they still prove fresh allocation without usable evidence. The no-eligible-page
   case expects one empty publication that keeps the AI quiz. The audio case expects reuse. The
@@ -173,26 +185,63 @@ approved amendment removes. Only those expectations changed:
 - `quiz-generation-reuse` AC-36: the legacy-empty step now starts from a book with no empty
   receipt, since an existing receipt correctly keeps reuse across a new selected version.
 
+## Obsolete evidenced retirement (review of #1534, item B1)
+
+Integrated on `develop` 30a33a259 (merge commit, no rebase). Same Node and pnpm.
+
+```
+pnpm tsc --build                                                         # exit 0
+npx vitest run --no-file-parallelism <5 files: quiz-generation-reuse, quiz-identity-regressions,
+  manual-edit-survival (API), quiz-generation-evidence, quiz-generation (pipeline)>
+                                                                         # baseline before change: 161 passed
+                                                                         # after: 168 passed
+npx vitest run --no-file-parallelism \
+  apps/api/src/routes/toc-generation-reuse.test.ts \
+  apps/api/src/routes/glossary-generation-reuse.test.ts                 # 45 passed (shared helpers unaffected)
+npx tsc -p <temp config listing the 3 changed test files>               # same diagnostic count as the merge base
+                                                                         # for each file (route 12, manual-edit-survival
+                                                                         # 107, unit 0); none on new lines
+```
+
+Before the change, 4 new route cases and 1 new unit case failed: with 6 eligible pages,
+`pages_per_quiz` 2→3 left 5 active quizzes instead of 2; pruning one of 4 single-page groups
+wrote no version; the DAG prune case likewise. After it, `pages_per_quiz` 2→3→2→4 gives 3, 2, 3
+and 2 active ordinary quizzes, each with an ID never used before, and the prior quizzes are in
+history; the prune case retires the obsolete quiz with no provider call and one version, keeps
+the other quizzes byte-for-byte (only `quizIndex` renumbers), writes no evidence (groups remain,
+so no empty receipt) and leaves C1 current; a repeated run then makes no call and writes no
+version. Controls keep a manual edit, an Add-after quiz and a receipt-less AI quiz through the
+membership change; unit cases keep edited, unknown, manual, receipt-less and ambiguous (two
+valid receipts) quizzes and do not treat a protected batch's group as obsolete. Making the rule accept several valid receipts
+failed the ambiguous control; the source was then restored byte-for-byte.
+
+Re-scoped: the existing AC-31 insert case (the former quiz of the shifted group now retires)
+and the `manual-edit-survival` no-eligible-page step (the evidenced `qz004` now retires; the
+protected, unknown and receipt-less quizzes stay).
+
 ## Acceptance coverage (Quiz parts only)
 
 | Criterion | Covered by |
 |---|---|
 | AC-29 | unchanged rerun: 0 calls, 0 versions, quiz and option IDs and order identical, C1 current, LLM log rows only for real calls. Catalog keys derive from those IDs and are not separately asserted |
 | AC-30 | prompt bytes, model, retry limit, language and section types regenerate; an equal-value config and a timeout-only change do not; recipe unit test covers page text and backend |
-| AC-31 | a text change on one page regenerates only its group, with a never-used ID; an eligible page inserted before group k regenerates k and later only. Protected groups are unchanged (mixed case). Translation and recording files of reused AI quizzes are not separately asserted (their IDs are unchanged and no version is written) |
+| AC-31 | a text change on one page regenerates only its group, with a never-used ID; an eligible page inserted before group k regenerates k and later only, and the former quiz whose group no longer exists retires to history. Protected groups are unchanged (mixed case). Translation and recording files of reused AI quizzes are not separately asserted (their IDs are unchanged and no version is written) |
 | AC-33 | PUT edit of one quiz plus reorder → next unchanged run makes 0 calls and 0 versions and PUT writes no evidence; on an evidenced empty book, a PUT adding a manual quiz → next run 0 calls, 0 versions, 0 evidence writes |
 | AC-36 (quiz) | legacy empty published once (no call), then reused; reuse survives a PUT and an HTTP restore; an invalidated selection is published again; one eligible page regenerates |
 | AC-37 | legacy AI quizzes without receipts regenerate beside, stay as extras, then reuse; GET, PUT, Add (both placements) and version selection write no evidence |
 | AC-38 (partial) | the HTTP restore route (empty case) and a storage selection (group case) write no evidence, and reuse then follows only the binding; cancellation through `POST /stages/cancel` during a deferred model call keeps output, evidence and history, and the next run regenerates only the changed group; a failing run guard stops both retain and publication before any write (unit); failure keeps output and evidence; a source change during the call publishes nothing; Keep writes no evidence and does not certify. Not covered: non-source input changes mid-run (frozen admitted snapshot) |
 | AC-39 (quiz) | `quizzes.test.ts` (SPEC-0002 AC-16 quiz half, generate-one Replace) passes unchanged; no new control, route or string |
 | AC-40 (quiz) | DAG-written receipts accepted by the API run and the reverse; LLM log shows exactly the real calls |
-| AC-41 | single receipt selects only its quiz beside an equal-`pageIds` extra; two valid receipts or none fail closed; Add after (no batch) and Add Quiz → Replace write no evidence; extras kept in all-reuse and mixed runs; a group whose evidenced quiz was replaced is generated beside it |
+| AC-41 | single receipt selects only its quiz beside an equal-`pageIds` extra; two valid receipts or none fail closed; Add after (no batch) and Add Quiz → Replace write no evidence; extras kept in all-reuse and mixed runs; a group whose evidenced quiz was replaced is generated beside it; obsolete evidenced quizzes retire (membership 2→3→2→4, prune with no call, DAG prune) while manual, Add-after, receipt-less, edited and ambiguous quizzes stay; a protected batch's group is not obsolete |
 
 ## Limits and remaining work
 
 - Every criterion stays unchecked. The Glossary parts (AC-32, 34, 35, 42, and the glossary halves
-  of the others) are open.
-- Membership shift keeps former quizzes active beside regenerated ones (see above), as approved.
+  of the others) are covered by the Glossary consumer (#1538) and its own verification note, not
+  here.
+- Membership shift retires only obsolete evidenced quizzes (see above). Edited, Add Quiz,
+  legacy and ambiguously evidenced quizzes from an earlier grouping stay active until the
+  author deletes or replaces them.
 - A book with unresolvable current quiz identities cannot run Quizzes until its data is fixed
   outside this change; no repair is offered.
 - No real provider, real book, packaged desktop run or full suite.

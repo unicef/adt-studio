@@ -1308,8 +1308,15 @@ approval of two further details raised in technical review: (Q1) AI quizzes that
 evidenced output, such as Add Quiz results and legacy duplicates, are kept unchanged in every
 ordinary run, and Add Quiz writes no generation evidence; (Q2) glossary entries without
 authorship are shown as "Legacy · protected", and the "Manual only" filter becomes "Protected
-only" covering manual and unknown entries. No GitHub review records these approvals, and they
-are not technical/spec approval.
+only" covering manual and unknown entries. (Q3) After technical review of the Quiz consumer
+(#1534) showed that, under item 12 as first approved, membership changes (inserting, removing or
+pruning an eligible page, `pages_per_quiz`, `quiz_section_types`) kept every earlier ordinary
+quiz active, the spec owner recorded product approval of a narrow retirement rule: an AI quiz
+that still has its own single, content-matching generation receipt is provably unedited output
+of an earlier ordinary run, and when that receipt's captured group is no longer any current
+batch, the quiz retires (B6.5 item 12). Add Quiz results, legacy quizzes and edited, manual,
+unknown or ambiguously evidenced quizzes are unaffected. No GitHub review records these
+approvals, and they are not technical/spec approval.
 
 **Lifecycle.** Approved: @rechkunov (non-author technical/spec reviewer) approved head
 `b2552a599` of #1524, merged with green CI as `c8185e3ab` (SDD §4, §9). The evidence format,
@@ -1446,7 +1453,8 @@ run could otherwise replace.
    `pageIds` and content, so its catalog keys, translations and recordings stay attached.
    Regenerated groups receive fresh IDs from the existing factory, never one present in any
    retained version. When a group with an evidenced quiz regenerates, that quiz leaves the
-   active set and remains in history; no other AI quiz is retired by an ordinary run (item 12).
+   active set and remains in history. The only other AI quiz an ordinary run retires is an
+   obsolete evidenced quiz (item 12).
    Ordering by `afterPageId` is unchanged.
 6. **Glossary pruning exception.** Pruned words are sent to every glossary request as excluded
    words, but a prune alone does not invalidate a reused glossary: the current document already
@@ -1469,19 +1477,33 @@ run could otherwise replace.
     item 12 included), so the run writes no content version and completes the step. A run that
     regenerates any unit publishes one content version holding reused, regenerated and protected
     units and every retained extra unchanged, and records evidence for the regenerated units in
-    the same transaction. Reused units' evidence and inputs are rechecked at publication; inputs
+    the same transaction. A run whose only change is retiring obsolete evidenced quizzes (item
+    12) publishes one content version without them, with no provider call and no group
+    evidence; when no current group remains, that publication appends the existing empty
+    receipt (AC-36), even if an earlier valid empty receipt exists.
+    Reused units' evidence, obsolete retirements and inputs are rechecked at publication; inputs
     changed during the run fail with the existing source-input error and publish nothing.
     Failure or cancellation keeps prior output and evidence.
 11. **No new action.** Ordinary Run is reuse-aware. No button, route, option or string is added
     to regenerate unchanged AI output; changing an input or setting, or Quiz Replace for one
     quiz, remain the ways to obtain different output.
-12. **AI quizzes that are no group's evidenced quiz** ("extras": Add Quiz results, legacy
-    duplicates, and AI quizzes without a valid receipt) are kept with their `quizId`, option IDs
-    and order, `afterPageId`, `pageIds`, content and media, identically whether every unit is
-    reused or another group regenerates. Keeping an extra does not relabel it, make it manual or
-    protected, or certify it current; it never suppresses work for a group. A group without an
-    evidenced quiz is generated as usual, so its new AI quiz can appear beside an extra with the
-    same pages. Explicit Delete and Add Quiz → Replace remain the ways to remove extras.
+12. **Obsolete evidenced quizzes and extras.** An AI quiz with exactly one valid receipt (its
+    own, with matching content) whose captured group is no current batch is an *obsolete
+    evidenced quiz*: provably unedited output of an earlier ordinary run whose group membership
+    changed. It retires like a regenerating group's evidenced quiz: it leaves the active set,
+    stays in history and its retirement publishes (item 10); it has no successor. Batches are
+    formed before protected-group filtering, so a protected group is still a current batch.
+    Several valid receipts for one captured group fail closed: those quizzes are retained. A
+    later run whose batches again include that captured group does not bring the retired quiz
+    back: its receipt certifies only a current quiz, and the group is generated with a fresh ID.
+    Every other AI quiz that is no group's evidenced quiz ("extras": Add Quiz results, legacy
+    duplicates, and AI quizzes without a valid receipt, including edited ones) is kept with its
+    `quizId`, option IDs and order, `afterPageId`, `pageIds`, content and media, identically
+    whether every unit is reused or another group regenerates. Keeping an extra does not relabel
+    it, make it manual or protected, or certify it current; it never suppresses work for a group.
+    A group without an evidenced quiz is generated as usual, so its new AI quiz can appear
+    beside an extra with the same pages. Explicit Delete and Add Quiz → Replace remain the ways
+    to remove extras. No other deduplication, first-match, recency or latest-receipt rule applies.
 13. **Add Quiz.** Add after and Add Quiz → Replace stay explicit, cache-enabled actions and
     write no generation evidence, including when their pages equal a batch. After Add after, the
     batch's evidenced quiz, if any, is reused and the added quiz is an extra. After Replace
@@ -1506,10 +1528,13 @@ regenerates affected AI units, because Keep records an accepted baseline, not a 
   no new version; quiz translations and recordings stay attached.
 - Editing one page's text regenerates only its quiz group; the glossary, and the TOC if a
   first heading changed, regenerate as wholes. Inserting or removing an eligible page
-  regenerates that quiz group and every later one (existing batching). The former quizzes of
-  those groups no longer match a current group, so they are no group's evidenced quiz and stay
-  active beside the regenerated ones (B6.5 items 5 and 12) until the author deletes or replaces
-  them.
+  regenerates that quiz group and every later one (existing batching). The former unedited
+  quizzes of those groups are obsolete evidenced quizzes and retire to history (B6.5 item 12),
+  as they did before this amendment. Pruning a page whose group then disappears, while the
+  remaining batches are unchanged (for example one-page groups), retires its quiz in a
+  publication with no provider call; otherwise the shifted groups regenerate as above. A
+  `pages_per_quiz` or section-type change retires the old unedited ordinary quizzes the same
+  way while the changed or new groups regenerate. Edited, Add Quiz and legacy quizzes stay.
 - Changing a generator's prompt, model or settings regenerates its AI output on the next run
   when that output consumed them (B6.3: a TOC with no heading consumes none); manual and unknown
   work stays protected.
@@ -1561,7 +1586,7 @@ the PR whose evidence closes it for every generator it names.
 - [ ] <a id="ac-38"></a>**AC-38** Admission, publication and history: inputs changed between admission and publication fail without publishing for reused and generated units; failure or cancellation keeps output and evidence; Keep writes no evidence; after a restore, reuse follows only the B6.4 binding and the restore writes no evidence; C1 state after a run equals what the B6.6 per-generator rule records.
 - [ ] <a id="ac-39"></a>**AC-39** Replacement and controls: existing SPEC-0002 AC-6 and AC-16 tests pass unchanged; a unit under named replacement consent is never reused or skipped as a no-op; no new control or route is added, and no string except the B6.7 TOC copy and the "Protected only" filter label.
 - [ ] <a id="ac-40"></a>**AC-40** Runners and inspection: evidence written by either runner is accepted by the other on unchanged inputs, per generator, with no added CLI preservation or resume guarantee; the LLM log shows exactly the provider calls made and never reports a reused unit as a cache hit.
-- [ ] <a id="ac-41"></a>**AC-41** Quiz receipts and extras: for a group with zero, one and several current AI quizzes whose `pageIds` equal it, exactly one valid receipt selects only its `quizId`; no valid receipt, or valid receipts naming different quizzes, regenerates instead of selecting by position or recency; Add after with pages that form no batch, and Add after and Add Quiz → Replace with pages equal to a batch, write no evidence; extras keep ID, options, content, media and stored `source` both when every unit is reused (zero content versions) and when an unrelated group regenerates; a group whose evidenced quiz was removed by Replace or Delete is generated beside the remaining quiz; protected groups are still skipped; Replace still allocates a fresh ID; no retired ID becomes current.
+- [ ] <a id="ac-41"></a>**AC-41** Quiz receipts and extras: for a group with zero, one and several current AI quizzes whose `pageIds` equal it, exactly one valid receipt selects only its `quizId`; no valid receipt, or valid receipts naming different quizzes, regenerates instead of selecting by position or recency; an AI quiz whose single valid receipt's captured group is no current batch retires to history (a membership change such as `pages_per_quiz` 2→3→2→4 keeps only the current batches' ordinary quizzes active, with fresh IDs; pruning a page while the remaining batches are unchanged, for example one-page groups, retires its quiz with zero provider calls and one publication, then an unchanged run makes no call or version; otherwise the shifted or new groups regenerate as in item 5), while edited, manual, unknown, receipt-less, Add Quiz and ambiguously evidenced quizzes are retained and a retired ID is not made current again when its group returns; Add after with pages that form no batch, and Add after and Add Quiz → Replace with pages equal to a batch, write no evidence; extras keep ID, options, content, media and stored `source` both when every unit is reused (zero content versions) and when an unrelated group regenerates; a group whose evidenced quiz was removed by Replace or Delete is generated beside the remaining quiz; protected groups are still skipped; Replace still allocates a fresh ID; no retired ID becomes current.
 - [ ] <a id="ac-42"></a>**AC-42** Glossary provenance and filter: `ai`, `manual` and absent-`source` terms show "Generated by AI", "Added manually" and "Legacy · protected"; "Protected only" lists and counts manual and absent-`source` terms and excludes `ai` terms, with search and the active/pruned filter unchanged; removing or pruning the last protected term resets the filter; regeneration keeps unknown terms' ID, text and media; no view, save or run writes a `source` for them; the badge uses the existing shared "Legacy · protected" string and "Protected only" exists in all supported locales.
 
 ### B6.9 Test plan

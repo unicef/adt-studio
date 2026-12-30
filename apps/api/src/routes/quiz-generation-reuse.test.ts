@@ -199,12 +199,12 @@ it("AC-31: making a page eligible before group k regenerates groups k and later;
   expect(generateObject).toHaveBeenCalledTimes(4)
   expect([pagesOf(2), pagesOf(3)]).toEqual([["pg003", "pg004"], ["pg005"]])
   expect(byId("qz001")).toEqual(before[0])
-  // The old [pg004, pg005] quiz's captured group no longer exists, so it is no
-  // group's evidenced quiz and stays unchanged as an extra (B6.5 item 12).
-  expect(byId("qz002")).toEqual({ ...before[1], quizIndex: 2 })
+  // The old [pg004, pg005] quiz is unedited and evidenced, but its captured
+  // group is no current batch: it retires to history (B6.5 item 12).
   expect(current().data.quizzes.map((q) => [q.quizId, q.pageIds])).toEqual([
-    ["qz001", ["pg001", "pg002"]], ["qz003", ["pg003", "pg004"]], ["qz002", ["pg004", "pg005"]], ["qz004", ["pg005"]],
+    ["qz001", ["pg001", "pg002"]], ["qz003", ["pg003", "pg004"]], ["qz004", ["pg005"]],
   ])
+  expect(historyIds().has("qz002")).toBe(true)
 })
 
 it.each([
@@ -273,6 +273,96 @@ it("AC-41 / B6.5 items 5, 10, 12: a mixed run keeps protected, reused and extra 
   expect(evidenceWrites()).toBe(evidence + 1)
   // B6.6: with a protected group the C1 baseline is left for an explicit Keep.
   expect(sourceState()).toMatchObject({ needsUpdate: true })
+})
+
+const groups = () => current().data.quizzes.map((q) => q.pageIds)
+
+it("B6.5 item 12 (narrow retirement): membership changes retire obsolete evidenced quizzes with fresh IDs; an old receipt never resurrects a retired ID", async () => {
+  setConfig("quiz_generation:\n  pages_per_quiz: 2\n")
+  seed(6)
+  await run()
+  expect(groups()).toEqual([["pg001", "pg002"], ["pg003", "pg004"], ["pg005", "pg006"]])
+  const seen = new Set(ids())
+  const expectFresh = () => { for (const id of ids()) { expect(seen.has(id)).toBe(false); seen.add(id) } }
+
+  setConfig("quiz_generation:\n  pages_per_quiz: 3\n")
+  expect(await run()).toEqual({ status: "completed" })
+  expect(groups()).toEqual([["pg001", "pg002", "pg003"], ["pg004", "pg005", "pg006"]])
+  expectFresh()
+  // Back to 2: the former receipts name retired quizzes, which stay in history only.
+  setConfig("quiz_generation:\n  pages_per_quiz: 2\n")
+  expect(await run()).toEqual({ status: "completed" })
+  expect(groups()).toEqual([["pg001", "pg002"], ["pg003", "pg004"], ["pg005", "pg006"]])
+  expectFresh()
+  setConfig("quiz_generation:\n  pages_per_quiz: 4\n")
+  expect(await run()).toEqual({ status: "completed" })
+  expect(groups()).toEqual([["pg001", "pg002", "pg003", "pg004"], ["pg005", "pg006"]])
+  expectFresh()
+  expect(generateObject).toHaveBeenCalledTimes(3 + 2 + 3 + 2)
+  expect(versions()).toBe(4)
+  for (const id of seen) expect(historyIds().has(id)).toBe(true)
+  // The same inputs again: zero calls and no version.
+  expect(await run()).toEqual({ status: "completed" })
+  expect([generateObject.mock.calls.length, versions()]).toEqual([10, 4])
+})
+
+it("B6.5 item 12 (narrow retirement): pruning a page retires its evidenced quiz in one publication with zero provider calls", async () => {
+  seed(4)
+  await run()
+  const before = current().data.quizzes
+  const evidence = evidenceWrites()
+  writePage(2, "Lesson 2", true)
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(4)
+  expect(versions()).toBe(2)
+  expect(ids()).toEqual(["qz001", "qz003", "qz004"])
+  expect(current().data.quizzes).toEqual([before[0], before[2], before[3]].map((q, quizIndex) => ({ ...q, quizIndex })))
+  expect(historyIds().has("qz002")).toBe(true)
+  // Retirement mints no receipt for the retained quizzes; prior receipts stay.
+  expect(evidenceWrites()).toBe(evidence)
+  expect(sourceState()).toMatchObject({ needsUpdate: false })
+  expect(await run()).toEqual({ status: "completed" })
+  expect([generateObject.mock.calls.length, versions()]).toEqual([4, 2])
+})
+
+it("B6.5 item 12 (narrow retirement): manual, Add-after and receipt-less extras stay through a membership change", async () => {
+  seed(4)
+  const db = book()
+  // A legacy AI quiz with no receipt on pages 3+4.
+  db.putNodeData("quiz-generation", "book", { generatedAt: "legacy", language: "en", pagesPerQuiz: 1, quizzes: [{
+    quizId: "qz001", quizIndex: 0, afterPageId: "pg004", pageIds: ["pg003", "pg004"], question: "Legacy?", answerIndex: 0, reasoning: "legacy", source: "ai",
+    options: ["a", "b", "c"].map((text) => ({ text, explanation: `${text}-why` })) }] })
+  db.close()
+  await run()
+  const legacy = byId("qz001")!
+  const added = await addQuiz({ pageIds: ["pg001", "pg002"], afterPageId: "pg002", placement: "after" })
+  const loaded = await json("quizzes") as { version: number; quizzes: QuizGenerationOutput }
+  const manualId = loaded.quizzes.quizzes.find((q) => q.pageIds[0] === "pg001" && q.pageIds.length === 1)!.quizId!
+  loaded.quizzes.quizzes = loaded.quizzes.quizzes.map((q) => q.quizId === manualId ? { ...q, question: "My own question" } : q)
+  expect((await send("quizzes", { ...loaded.quizzes, baseVersion: loaded.version })).status).toBe(200)
+  const manual = byId(manualId)!
+  expect(manual.source).toBe("manual")
+
+  setConfig("quiz_generation:\n  pages_per_quiz: 2\n")
+  expect(await run()).toEqual({ status: "completed" })
+  const after = current().data.quizzes
+  expect(after.find((q) => q.quizId === manualId)).toEqual({ ...manual, quizIndex: expect.any(Number) })
+  expect(after.find((q) => q.quizId === added.quizId)).toEqual({ ...added, quizIndex: expect.any(Number) })
+  expect(after.find((q) => q.quizId === "qz001")).toEqual({ ...legacy, quizIndex: expect.any(Number) })
+  // The unedited evidenced single-page quizzes for pages 2-4 retired; [1,2] and [3,4] were generated.
+  const ordinary = after.filter((q) => q.source === "ai" && ![added.quizId, "qz001"].includes(q.quizId))
+  expect(ordinary.map((q) => q.pageIds)).toEqual([["pg001", "pg002"], ["pg003", "pg004"]])
+})
+
+it("AC-40: the DAG runner applies the same retirement-only publication", async () => {
+  seed(4)
+  await runDag()
+  writePage(2, "Lesson 2", true)
+  await runDag()
+  expect(generateObject).toHaveBeenCalledTimes(4)
+  expect([ids(), versions()]).toEqual([["qz001", "qz003", "qz004"], 2])
+  await run()
+  expect([generateObject.mock.calls.length, versions()]).toEqual([4, 2])
 })
 
 it("AC-41: Add Quiz → Replace writes no evidence; the group then has no receipt and is generated beside the added quiz", async () => {

@@ -91,6 +91,51 @@ describe("planQuizRun receipt authority (AC-41)", () => {
   })
 })
 
+describe("planQuizRun narrow retirement of obsolete evidenced quizzes (B6.5 item 12, AC-41)", () => {
+  const backend = "c".repeat(64)
+  const recipe = quizGroupRecipe({ config, batch: [page("pg001")], prompt, backend })!
+  const plan = () => planQuizRun(storage, prepareQuizRun(storage, [page("pg001")], config), { config, prompt, backend })
+
+  it("an unedited AI quiz whose own receipt's captured group is no current batch retires, with no work and no successor", () => {
+    const current = quiz("qz001", "pg001"), obsolete = quiz("qz002", "pg009")
+    storage.putNodeData("quiz-generation", "book", { generatedAt: "t", language: "en", pagesPerQuiz: 1, quizzes: [current, obsolete] })
+    receipt(current, recipe)
+    receipt(obsolete, "f".repeat(64))
+    const result = plan()
+    expect(result.work).toEqual([])
+    expect(result.publish).toBe(true)
+    expect(result.retention).toEqual({ retain: ["qz001"], successors: new Map() })
+  })
+
+  it("edited, unknown, manual, receipt-less and ambiguous quizzes on an obsolete group are retained", () => {
+    const current = quiz("qz001", "pg001")
+    const edited = quiz("qz002", "pg008"), unknown = { ...quiz("qz003", "pg008"), source: undefined }
+    const manual = { ...quiz("qz004", "pg008"), source: "manual" as const }, bare = quiz("qz005", "pg008")
+    const twinA = quiz("qz006", "pg009", "A"), twinB = quiz("qz007", "pg009", "B")
+    receipt(current, recipe)
+    receipt(edited, "f".repeat(64))
+    receipt(unknown, "f".repeat(64))
+    receipt(manual, "f".repeat(64))
+    receipt(twinA, "f".repeat(64))
+    receipt(twinB, "f".repeat(64))
+    storage.putNodeData("quiz-generation", "book", { generatedAt: "t", language: "en", pagesPerQuiz: 1,
+      quizzes: [current, { ...edited, question: "Edited outside a save" }, unknown, manual, bare, twinA, twinB] })
+    const result = plan()
+    expect(result.publish).toBe(false)
+    expect(result.retention.retain).toEqual(["qz001", "qz002", "qz005", "qz006", "qz007"])
+  })
+
+  it("a captured group that is still a batch, even a protected one, is not obsolete", () => {
+    const manual = { ...quiz("qz001", "pg001"), source: "manual" as const }, ai = quiz("qz002", "pg001", "AI beside")
+    receipt(ai, recipe)
+    storage.putNodeData("quiz-generation", "book", { generatedAt: "t", language: "en", pagesPerQuiz: 1, quizzes: [manual, ai] })
+    const result = plan()
+    expect(result.units).toEqual([expect.objectContaining({ outcome: "protected" })])
+    expect(result.publish).toBe(false)
+    expect(result.retention.retain).toEqual(["qz002"])
+  })
+})
+
 describe("identity refusal and the run guard (B6.5 item 12, AC-38)", () => {
   const backend = "c".repeat(64)
 

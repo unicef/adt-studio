@@ -146,6 +146,9 @@ export interface QuizRunPlan {
   work: QuizUnitDecision[]
   /** Set only for a run with no group at all. */
   empty: { recipe: string; reuse: boolean } | null
+  /** Unedited evidenced quizzes retiring because their receipt's captured group
+   * is no current batch: quizId → captured group key. */
+  obsolete: Map<string, string>
   /** Retention for `saveQuizOutput`. */
   retention: QuizReplaceRetention
   previousIds: string[]
@@ -172,7 +175,8 @@ function validReceipts(storage: Storage, quizzes: readonly Quiz[]): Map<string, 
  * exist in history with output). It is not bound to the selected version, so an
  * author Save or a restore keeps reuse; an absent or invalidated selection
  * (`previous` null) is never certified by it. Retained quizzes do not matter:
- * an empty unit set regenerates and retires nothing. */
+ * an empty unit set regenerates nothing (obsolete evidenced quizzes still
+ * retire, as in any run). */
 function validEmpty(storage: Storage, previous: PreparedQuizRun["previous"], recipe: string): boolean {
   if (!previous) return false
   const evidence = QuizEmptyEvidence.safeParse(readEvidence(storage, EMPTY_ITEM))
@@ -199,11 +203,17 @@ export function planQuizRun(storage: Storage, prepared: PreparedQuizRun, input: 
   })
   const work = units.filter((unit) => unit.outcome === "work")
   const retiring = new Map(work.flatMap((unit) => unit.evidenced ? [[unit.evidenced, groupKey(unit.group)] as const] : []))
+  // An unedited evidenced quiz (its own single, content-matching receipt) whose
+  // captured group is no current batch (batches are formed before protection,
+  // so a protected group is still current) retires without a successor.
+  // Ambiguous receipts for a group fail closed and retain.
+  const batched = new Set(units.map((unit) => groupKey(unit.group)))
+  const obsolete = new Map([...receipts].flatMap(([key, valid]) => !batched.has(key) && valid.length === 1 ? [[valid[0].quizId, key] as const] : []))
   const retention = {
-    // Every current AI quiz except a regenerating group's evidenced quiz:
-    // reused quizzes and extras (Add Quiz results, legacy duplicates, quizzes
-    // without a valid receipt) stay exactly as stored.
-    retain: current.filter((quiz) => quiz.source === "ai" && !retiring.has(quiz.quizId!)).map((quiz) => quiz.quizId!),
+    // Every current AI quiz except a regenerating group's evidenced quiz and an
+    // obsolete evidenced quiz: reused quizzes and extras (Add Quiz results,
+    // legacy duplicates, edited or receipt-less quizzes) stay exactly as stored.
+    retain: current.filter((quiz) => quiz.source === "ai" && !retiring.has(quiz.quizId!) && !obsolete.has(quiz.quizId!)).map((quiz) => quiz.quizId!),
     successors: retiring,
   }
   const empty = units.length === 0 ? (() => {
@@ -211,13 +221,14 @@ export function planQuizRun(storage: Storage, prepared: PreparedQuizRun, input: 
     return { recipe, reuse: validEmpty(storage, prepared.previous, recipe) }
   })() : null
   return {
-    units, work, empty, retention,
+    units, work, empty, obsolete, retention,
     previousIds: (prepared.previous?.quizzes ?? []).flatMap((quiz) => quiz.quizId ? [quiz.quizId] : []),
-    publish: work.length > 0 || (empty !== null && !empty.reuse),
+    publish: work.length > 0 || obsolete.size > 0 || (empty !== null && !empty.reuse),
   }
 }
 
-/** Recheck, at publication, that every reused unit's binding still holds. */
+/** Recheck, at publication, that every reused unit's binding and every
+ * obsolete retirement's single valid receipt still hold. */
 function assertReusedCurrent(storage: Storage, plan: QuizRunPlan): void {
   const row = storage.getLatestNodeData("quiz-generation", "book")
   const data = row?.data as QuizGenerationOutput | null | undefined
@@ -227,6 +238,10 @@ function assertReusedCurrent(storage: Storage, plan: QuizRunPlan): void {
     if (unit.outcome !== "reuse") continue
     const valid = receipts.get(groupKey(unit.group)) ?? []
     if (valid.length !== 1 || valid[0].quizId !== unit.evidenced || valid[0].recipe !== unit.recipe) throw new Error(SOURCE_CHANGED)
+  }
+  for (const [quizId, key] of plan.obsolete) {
+    const valid = receipts.get(key) ?? []
+    if (valid.length !== 1 || valid[0].quizId !== quizId) throw new Error(SOURCE_CHANGED)
   }
   if (plan.empty?.reuse && !validEmpty(storage, row && data ? { version: row.version, quizzes } : null, plan.empty.recipe)) {
     throw new Error(SOURCE_CHANGED)
