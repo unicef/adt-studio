@@ -183,6 +183,8 @@ async function main(): Promise<void> {
         templatesDir,
         webAssetsDir,
         configPath,
+        // Speech settings live in the config/ folder beside CONFIG_PATH, as the API reads them.
+        configDir: configPath === undefined ? undefined : path.join(path.dirname(configPath), "config"),
         logLevel: "silent",
       },
       progress,
