@@ -210,7 +210,7 @@ cd adt-studio
 pnpm install
 
 # Install Playwright Chromium (required for visual refinement)
-pnpm exec playwright install chromium
+pnpm --filter @adt/pipeline exec playwright install chromium
 
 # Start dev servers — builds automatically, opens browser
 pnpm dev
@@ -219,7 +219,7 @@ pnpm dev
 On Linux, if Chromium system libraries are missing, run:
 
 ```bash
-pnpm exec playwright install --with-deps chromium
+pnpm --filter @adt/pipeline exec playwright install --with-deps chromium
 ```
 
 The browser opens automatically at `http://localhost:5173`. The API runs at `http://localhost:3001`.
