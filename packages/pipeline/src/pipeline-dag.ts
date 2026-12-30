@@ -91,6 +91,10 @@ import { renderPage } from "./web-rendering.js"
 import { translatePageTree, buildTranslationConfig } from "./translation.js"
 import { captionPageImages, buildCaptionConfig, collectCaptionImageIds, groupGlossaryImageIdsByPage } from "./image-captioning.js"
 import { regenerateGlossaryPreservingEdits, buildGlossaryConfig } from "./glossary.js"
+import {
+  prepareGlossaryRun, captureGlossaryPromptInput, glossaryBackendFingerprint, glossaryGenerationRecipe,
+  isGlossaryReusable, prepareGlossaryWork, publishGeneratedGlossary, retainReusedGlossary,
+} from "./glossary-generation-evidence.js"
 import { generateToc, buildTocGenerationConfig, captureTocPromptInput, prepareTocGeneration } from "./toc-generation.js"
 import { tocBackendFingerprint, tocGenerationRecipe, reusableTocVersion, publishGeneratedToc, retainReusedToc } from "./toc-generation-evidence.js"
 import { generateAllQuizzes, buildQuizGenerationConfig, captureQuizPromptInput } from "./quiz-generation.js"
@@ -922,13 +926,28 @@ async function runAdmittedFullPipeline(
     executors.set("glossary", async (p) => {
       const language = getLanguage(storage, config)
       const glossaryConfig = buildGlossaryConfig(config, language)
-      const model = getModel(glossaryConfig.modelId, config.glossary?.reasoning_effort ?? config.default_reasoning_effort)
-      const pages = storage.getPages()
+      const reasoningEffort = config.glossary?.reasoning_effort ?? config.default_reasoning_effort
 
       const sourceReceipt = captureSourceGeneration(storage, "glossary")
+      // SPEC-0001 B6: the same consumed inputs, recipe and receipt as the API
+      // runner. This adds no CLI preservation or resume guarantee.
+      const prepared = prepareGlossaryRun(storage, label)
+      const pages = prepared.pages
+      const prompt = prepared.pageTexts.length > 0 ? captureGlossaryPromptInput(config, glossaryConfig, { book: path.join(bookDir, "prompts"), prompts: promptsDir }) : undefined
+      const recipe = glossaryGenerationRecipe({ config: glossaryConfig, prepared, prompt: prompt?.input,
+        backend: glossaryBackendFingerprint({ modelId: glossaryConfig.modelId, reasoningEffort }) })
+      if (recipe !== null && isGlossaryReusable(storage, prepared, recipe)) {
+        retainReusedGlossary(storage, sourceReceipt, recipe, label)
+        return
+      }
+      const model = prompt
+        ? createLLMModel({ modelId: glossaryConfig.modelId, cacheDir, promptEngine: prompt.engine, rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
+        : getModel(glossaryConfig.modelId, reasoningEffort)
+      prepareGlossaryWork(storage)
       const glossary = await regenerateGlossaryPreservingEdits({
         storage,
         pages,
+        pageTexts: prepared.pageTexts,
         config: glossaryConfig,
         llmModel: model,
         concurrency: effectiveConcurrency,
@@ -942,7 +961,7 @@ async function runAdmittedFullPipeline(
           })
         },
       })
-      publishSourceGeneration(storage, sourceReceipt, () => storage.putNodeData("glossary", "book", glossary))
+      publishGeneratedGlossary(storage, sourceReceipt, glossary, recipe)
     })
 
     // ── TOC stage ───────────────────────────────────────────────

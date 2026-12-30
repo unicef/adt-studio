@@ -74,6 +74,14 @@ import {
   groupGlossaryImageIdsByPage,
   regenerateGlossaryPreservingEdits,
   buildGlossaryConfig,
+  prepareGlossaryRun,
+  captureGlossaryPromptInput,
+  glossaryBackendFingerprint,
+  glossaryGenerationRecipe,
+  isGlossaryReusable,
+  prepareGlossaryWork,
+  publishGeneratedGlossary,
+  retainReusedGlossary,
   generateToc,
   buildTocGenerationConfig,
   captureTocPromptInput,
@@ -2657,7 +2665,6 @@ async function runGlossaryStep(
     const config = loadBookConfig(label, booksDir, configPath)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -2686,28 +2693,50 @@ async function runGlossaryStep(
     }
 
     const glossaryConfig = buildGlossaryConfig(config, language)
+    const reasoningEffort = config.glossary?.reasoning_effort ?? config.default_reasoning_effort
+    const effectiveConcurrency = config.concurrency ?? 32
+
+    progress.emit({ type: "step-start", step: "glossary" })
+
+    const sourceReceipt = captureSourceGeneration(storage, "glossary")
+    // SPEC-0001 B6: read the consumed inputs once; the recipe names them and
+    // generation consumes the same texts and renders the captured prompt bytes.
+    const prepared = prepareGlossaryRun(storage, label)
+    const pages = prepared.pages
+    console.log(`[stage-run] ${label}: generating glossary from ${pages.length} pages`)
+    const prompt = prepared.pageTexts.length > 0 ? captureGlossaryPromptInput(config, glossaryConfig, { book: bookPromptsDir, prompts: promptsDir }) : undefined
+    const recipe = glossaryGenerationRecipe({ config: glossaryConfig, prepared, prompt: prompt?.input,
+      backend: glossaryBackendFingerprint({ modelId: glossaryConfig.modelId, reasoningEffort, providerCredentials: llmCredentials }) })
+    // The guard publication and reuse share: cancellation, then the selected
+    // glossary version this run read (or materialized) is still current.
+    const assertSelected = (expected: number) => () => {
+      options.signal?.throwIfAborted()
+      assertEditVersion(storage.getLatestNodeData("glossary", "book")?.version, expected)
+    }
+    if (recipe !== null && prepared.previous && isGlossaryReusable(storage, prepared, recipe)) {
+      retainReusedGlossary(storage, sourceReceipt, recipe, label, assertSelected(prepared.previous.version))
+      const terms = prepared.previous.items.length
+      progress.emit({ type: "step-progress", step: "glossary", message: `${terms} terms reused` })
+      progress.emit({ type: "step-complete", step: "glossary" })
+      console.log(`[stage-run] ${label}: glossary unchanged, reused version ${prepared.previous.version}`)
+      return
+    }
+
     const glossaryModel = createLLMModel({
       modelId: glossaryConfig.modelId,
-      reasoningEffort: config.glossary?.reasoning_effort ?? config.default_reasoning_effort,
+      reasoningEffort,
       cacheDir,
-      promptEngine,
+      promptEngine: prompt?.engine,
       rateLimiter,
       onLog: onLlmLog,
       providerCredentials: llmCredentials,
       signal: options.signal,
     })
-
-    const pages = storage.getPages()
-    const effectiveConcurrency = config.concurrency ?? 32
-
-    progress.emit({ type: "step-start", step: "glossary" })
-
-    console.log(`[stage-run] ${label}: generating glossary from ${pages.length} pages`)
-
-    const sourceReceipt = captureSourceGeneration(storage, "glossary")
+    const baseVersion = prepareGlossaryWork(storage)
     const glossary = await regenerateGlossaryPreservingEdits({
       storage,
       pages,
+      pageTexts: prepared.pageTexts,
       config: glossaryConfig,
       llmModel: glossaryModel,
       concurrency: effectiveConcurrency,
@@ -2722,7 +2751,7 @@ async function runGlossaryStep(
       },
     })
     options.signal?.throwIfAborted()
-    publishSourceGeneration(storage, sourceReceipt, () => storage.putNodeData("glossary", "book", glossary))
+    publishGeneratedGlossary(storage, sourceReceipt, glossary, recipe, assertSelected(baseVersion))
 
     progress.emit({
       type: "step-progress",

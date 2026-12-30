@@ -8012,8 +8012,8 @@ msgstr "Ручна правка"
 msgid "Manual edits reverted for page {pageNumber}"
 msgstr "Ручні зміни на сторінці {pageNumber} скасовано"
 
-msgid "Manual only"
-msgstr "Додані вручну"
+#~ msgid "Manual only"
+#~ msgstr "Додані вручну"
 
 msgid "Manual review"
 msgstr "Ручна перевірка"
@@ -8900,8 +8900,8 @@ msgstr "Записів у журналі ще немає."
 msgid "No login found on this machine. Sign in with the provider's CLI or set an API key."
 msgstr "На цьому комп'ютері вхід не виконано. Увійдіть через CLI постачальника або задайте ключ API."
 
-msgid "No manual terms yet"
-msgstr "Термінів, доданих вручну, ще немає"
+#~ msgid "No manual terms yet"
+#~ msgstr "Термінів, доданих вручну, ще немає"
 
 msgid "No mapped variables for this prompt yet."
 msgstr "Для цього промпту ще не визначено змінних."
@@ -10802,6 +10802,9 @@ msgstr "Промпти"
 
 msgid "prompts templates instructions"
 msgstr "промпти шаблони інструкції"
+
+msgid "Protected only"
+msgstr "Лише захищені"
 
 msgid "Protected quizzes to replace:"
 msgstr "Захищені тести, які буде замінено:"
@@ -13001,8 +13004,8 @@ msgstr "Показати менше"
 msgid "Show only entries missing audio"
 msgstr "Показати лише записи без аудіо"
 
-msgid "Show only the terms you added manually"
-msgstr "Показати лише терміни, які ви додали вручну"
+#~ msgid "Show only the terms you added manually"
+#~ msgstr "Показати лише терміни, які ви додали вручну"
 
 msgid "Show page {page} larger"
 msgstr "Збільшити сторінку {page}"
@@ -13028,8 +13031,8 @@ msgstr "Показати:"
 msgid "Showing {start}–{end} of {totalItems} books"
 msgstr "Показано книги {start}–{end} із {totalItems}"
 
-msgid "Showing only terms you added — click to show all"
-msgstr "Показано лише додані вами терміни — клацніть, щоб показати всі"
+#~ msgid "Showing only terms you added — click to show all"
+#~ msgstr "Показано лише додані вами терміни — клацніть, щоб показати всі"
 
 msgid "Shown after page {afterNumber}"
 msgstr "Показується після сторінки {afterNumber}"

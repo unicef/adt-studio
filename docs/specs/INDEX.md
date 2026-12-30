@@ -10,8 +10,8 @@ already holds its number — check both before taking one
 
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
-| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment approved (pre-merge record, PR #1309); #1205 B6 generator amendment approved (#1524, @rechkunov), TOC and Quiz consumers in progress |
-| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: approved; #1205 B6 reconciliation approved (#1524, @rechkunov), TOC and Quiz consumers in progress |
+| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment approved (pre-merge record, PR #1309); #1205 B6 generator amendment approved (#1524, @rechkunov), TOC (#1529) and Glossary (#1538) consumers landed, Quiz consumer in progress (#1534) |
+| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: approved; #1205 B6 reconciliation approved (#1524, @rechkunov), TOC (#1529) and glossary (#1538) landed, quiz in progress (#1534) |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
 | SPEC-0005 | Acceptance harness over the acceptance set                      | draft  | TBD         | Block 1   |

@@ -193,7 +193,20 @@ export {
   type GenerateGlossaryOptions,
   type GenerateGlossaryItemOptions,
   type GeneratedGlossaryItemFields,
+  type PageText,
 } from "./glossary.js"
+export {
+  prepareGlossaryRun,
+  captureGlossaryPromptInput,
+  glossaryBackendFingerprint,
+  glossaryGenerationRecipe,
+  isGlossaryReusable,
+  prepareGlossaryWork,
+  publishGeneratedGlossary,
+  retainReusedGlossary,
+  GLOSSARY_BATCH_MAX_TOKENS,
+  type PreparedGlossaryRun,
+} from "./glossary-generation-evidence.js"
 export {
   generateToc,
   buildTocGenerationConfig,
