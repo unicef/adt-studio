@@ -288,6 +288,55 @@ it("AC-38: failure keeps output and evidence; a later unchanged run still reuses
   expect(read()).toEqual(before.toc)
 })
 
+/** The selected TOC row, every TOC version row and every receipt row, keyed by item. */
+function snapshot() {
+  const db = book()
+  try {
+    return {
+      selected: db.getLatestNodeData("toc-generation", "book"),
+      toc: db.getAllNodeVersions("toc-generation", "book"),
+      receipts: Object.fromEntries(db.getNodeItemIds(TOC_GENERATION_EVIDENCE_NODE).sort().map((item) => [item, db.getAllNodeVersions(TOC_GENERATION_EVIDENCE_NODE, item)])),
+    }
+  } finally { db.close() }
+}
+
+it("AC-38: cancellation during the provider call keeps the accepted TOC, its history and every receipt; the next run publishes the changed recipe", async () => {
+  seed(["Chapter one", "Chapter two"])
+  expect(await run()).toEqual({ status: "completed" })
+  const accepted = snapshot()
+  expect(accepted.toc).toHaveLength(1)
+  expect(Object.keys(accepted.receipts)).toEqual([JSON.stringify(["book", 1])])
+
+  writePage(1, "Chapter one, revised")
+  let release: (() => void) | undefined
+  generateObject.mockImplementationOnce(({ context }: Request) => new Promise((resolve) => {
+    release = () => resolve({ object: { reasoning: "", entries: context.headings.map((h) => ({ title: h.title, level: 1, sectionId: h.sectionId })) } })
+  }))
+  const cancelled = run()
+  await vi.waitFor(() => expect(release).toBeDefined())
+  expect(generateObject).toHaveBeenCalledTimes(2)
+  expect((await send("stages/cancel", {}, "POST")).status).toBe(202)
+  release!()
+  expect(await cancelled).toEqual({ status: "cancelled" })
+  // Nothing was published: the selected output, all its history and all receipts are byte-equal.
+  expect(snapshot()).toEqual(accepted)
+
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(3)
+  const after = snapshot()
+  expect(after.selected).toMatchObject({ version: 2, data: { source: "ai", entries: [{ title: "Chapter one, revised" }, { title: "Chapter two" }] } })
+  expect(after.toc).toEqual([...accepted.toc, after.selected])
+  const v1 = JSON.stringify(["book", 1]), v2 = JSON.stringify(["book", 2])
+  expect(Object.keys(after.receipts)).toEqual([v1, v2].sort())
+  expect(after.receipts[v1]).toEqual(accepted.receipts[v1])
+  expect(after.receipts[v2]).toHaveLength(1)
+  const receipt = after.receipts[v2][0].data as { tocVersion: number; recipe: string }
+  expect(receipt.tocVersion).toBe(2)
+  expect(receipt.recipe).toMatch(/^[a-f0-9]{64}$/)
+  expect(receipt.recipe).not.toBe((accepted.receipts[v1][0].data as { recipe: string }).recipe)
+  expect(stepStatus()).toBe("done")
+})
+
 it("AC-38: inputs changed between admission and publication publish nothing", async () => {
   seed(["Chapter one"])
   await run()
