@@ -18,6 +18,8 @@ import {
   classifyFontCategoryByName,
   classifyFontLicenseOpenSource,
   normalizeFontKey,
+  DEFAULT_BASE_PROMPT_MODEL_ID,
+  resolveTaskModel,
 } from "@adt/types"
 import { createBookStorage, type Storage } from "@adt/storage"
 import {
@@ -33,6 +35,8 @@ import {
   loadBookConfig,
   applyFontToHtml,
   putSourceNodeData,
+  LEGACY_PROMPT_PRECEDENCE,
+  type FontAssignmentConfig,
   type FontScope,
 } from "@adt/pipeline"
 import {
@@ -44,8 +48,8 @@ import {
   WebRenderingOutput,
 } from "@adt/types"
 import { getBookConfig, updateBookConfig } from "../services/book-service.js"
-import { createLLMModel, createPromptEngine, createRateLimiter } from "@adt/llm"
-import type { ResolvedCredentials } from "@adt/llm"
+import { captureTaskPromptInput, createLLMModel, createRateLimiter, PromptInputUnavailableError } from "@adt/llm"
+import type { PromptEngine, ResolvedCredentials } from "@adt/llm"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import type { TaskService } from "../services/task-service.js"
 
@@ -69,6 +73,13 @@ const FONT_FILE_MIME: Record<string, string> = {
 
 function bookFontsDir(booksDir: string, label: string): string {
   return path.join(path.resolve(booksDir), label, "fonts")
+}
+
+/** A font analysis's effective inputs, settled at its admission. */
+interface AdmittedFontAnalysis {
+  config: ReturnType<typeof loadBookConfig>
+  assignmentConfig: FontAssignmentConfig
+  promptEngine: PromptEngine
 }
 
 function saveRegistry(storage: Storage, registry: BookFontRegistry): number {
@@ -392,9 +403,33 @@ export function createFontRoutes(
     return c.body(fs.readFileSync(filePath))
   })
 
+  /**
+   * SPEC-0011: one font analysis's configuration, model and `font_assignment`
+   * prompt are settled once, at its admission, through the shared producer
+   * (legacy model-first precedence before D) for the model the call runs with.
+   * A missing prompt or literal include, or an unreadable one, is reported
+   * before the task is queued and before any provider call.
+   */
+  function admitAnalysis(safeLabel: string): AdmittedFontAnalysis {
+    const config = loadBookConfig(safeLabel, booksDir, configPath)
+    const assignmentConfig = buildFontAssignmentConfig(config.font_assignment, config.default_model)
+    const frozen = captureTaskPromptInput({
+      name: assignmentConfig.promptName,
+      task: "font_assignment",
+      model: { effective: assignmentConfig.modelId, source: resolveTaskModel(config, "font_assignment", assignmentConfig.modelId).source },
+      basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+      roots: { book: path.join(path.resolve(booksDir), safeLabel, "prompts"), prompts: promptsDir },
+      precedence: LEGACY_PROMPT_PRECEDENCE,
+    })
+    const unresolved = frozen.capture.requests.find((request) => !request.resolved || request.missing.length > 0)
+    if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
+    return { config, assignmentConfig, promptEngine: frozen.engine }
+  }
+
   async function analyze(
     safeLabel: string,
     credentials: ResolvedCredentials,
+    { config, assignmentConfig, promptEngine }: AdmittedFontAnalysis,
   ): Promise<{ version: number }> {
     const storage = createBookStorage(safeLabel, booksDir)
     try {
@@ -411,14 +446,7 @@ export function createFontRoutes(
       const stride = pages.length / sampleCount
       const samples = Array.from({ length: sampleCount }, (_, i) => pages[Math.floor(i * stride)])
 
-      const config = loadBookConfig(safeLabel, booksDir, configPath)
-      const assignmentConfig = buildFontAssignmentConfig(
-        config.font_assignment,
-        config.default_model,
-      )
       const llmCacheDir = path.join(path.resolve(booksDir), safeLabel, ".cache")
-      const bookPromptsDir = path.join(path.resolve(booksDir), safeLabel, "prompts")
-      const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
       const rateLimiter = config.rate_limit
         ? createRateLimiter(config.rate_limit.requests_per_minute)
         : undefined
@@ -602,17 +630,18 @@ export function createFontRoutes(
   app.post("/books/:label/fonts/analyze", async (c) => {
     const safeLabel = parseBookLabel(c.req.param("label"))
     const credentials = readProviderCredentials(c)
+    const admitted = admitAnalysis(safeLabel)
 
     if (taskService) {
       const { taskId } = taskService.submitTask(
         safeLabel,
         "font-assignment",
         "Analyzing book fonts",
-        async () => analyze(safeLabel, credentials),
+        async () => analyze(safeLabel, credentials, admitted),
       )
       return c.json({ taskId, status: "submitted" })
     }
-    return c.json(await analyze(safeLabel, credentials))
+    return c.json(await analyze(safeLabel, credentials, admitted))
   })
 
   return app
