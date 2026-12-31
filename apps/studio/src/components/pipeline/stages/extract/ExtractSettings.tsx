@@ -54,6 +54,10 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
   const metadata = useStepConfig(merged, "metadata", markDirty)
   const imageMeaningfulness = useStepConfig(merged, "image_meaningfulness", markDirty)
   const imageCropping = useStepConfig(merged, "image_cropping", markDirty)
+  // Cropping runs only when the saved config enables it (buildCroppingConfig).
+  // Then its prompt is read as the step requests it, at its effective model;
+  // otherwise nothing runs and the viewer keeps its model-field read and Save.
+  const croppingRuns = (merged?.image_filters as { cropping?: unknown } | undefined)?.cropping === true
   const imageSegmentation = useStepConfig(merged, "image_segmentation", markDirty)
 
   // Load config into form state
@@ -337,6 +341,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
           title={t`Image Cropping Prompt`}
           description={t`LLM-based cropping to remove stray text, artifacts, and excessive whitespace from extracted images.`}
           draft={croppingPromptDraft}
+          task={croppingRuns ? "image_cropping" : undefined}
           model={imageCropping.model}
           onModelChange={imageCropping.onModelChange}
           maxRetries={imageCropping.maxRetries}
