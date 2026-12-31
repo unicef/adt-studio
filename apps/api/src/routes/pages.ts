@@ -112,8 +112,8 @@ import {
   isFixedLayoutBook,
   type ScreenshotRenderer,
 } from "@adt/pipeline"
-import { AiProviderError, assertModelCredentials, createLLMModel, createPromptEngine, renderLiquidTemplate, generateImageWithCache } from "@adt/llm"
-import type { ResolvedCredentials } from "@adt/llm"
+import { AiProviderError, assertModelCredentials, capturePromptSources, createLLMModel, createPromptEngine, renderLiquidTemplate, generateImageWithCache } from "@adt/llm"
+import type { CapturedPromptSources, ResolvedCredentials } from "@adt/llm"
 import { captureTaskPromptInput, PromptInputRequestError, PromptInputUnavailableError } from "@adt/llm"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, resolveTaskModel } from "@adt/types"
 import { LEGACY_PROMPT_PRECEDENCE } from "@adt/pipeline"
@@ -294,6 +294,8 @@ interface AiImageGenParams {
   imageType?: string
   styleImageId?: string
   promptsDir: string
+  /** "Generate new": the prompt sources captured at admission; absent when no template is installed. */
+  generationPrompt?: CapturedPromptSources
   /** Section index for auto-saving updated sectioning/rendering */
   sectionIndex?: number
   /** "swap" replaces targetImageId, "add" appends to section */
@@ -329,6 +331,20 @@ function assertImageSectionTarget(params: AiImageGenParams): void {
   }
 }
 
+/**
+ * SPEC-0011: "Generate new" renders the prompt captured at admission, never the
+ * disk. As before, the selected template's source is trimmed before it is parsed
+ * (rendered variables are not trimmed). An empty file is null, as before: the
+ * caller then sends the user's prompt as written.
+ */
+async function renderAdmittedGenerationPrompt(captured: CapturedPromptSources, modelId: string, context: Record<string, unknown>): Promise<string | null> {
+  const engine = createPromptEngine(captured)
+  const source = captured.files.get(engine.resolvePrompt("ai_image_generation", { modelId }).filePath)
+  if (source === undefined) throw new PromptInputUnavailableError("ai_image_generation", "unreadable")
+  if (source === "") return null
+  return engine.renderText("ai_image_generation", context, { modelId, trimSource: true })
+}
+
 async function executeAiImageGeneration(params: AiImageGenParams): Promise<{
   imageId: string; width: number; height: number; originalWidth: number; originalHeight: number
 }> {
@@ -346,13 +362,19 @@ async function executeAiImageGeneration(params: AiImageGenParams): Promise<{
   const bookPromptPath = path.join(bookDir, "prompts", `${promptName}.liquid`)
   const globalPromptPath = path.join(path.resolve(promptsDir), `${promptName}.liquid`)
   let templateContent: string | null = null
-  if (fs.existsSync(bookPromptPath)) {
-    templateContent = fs.readFileSync(bookPromptPath, "utf-8")
-  } else if (fs.existsSync(globalPromptPath)) {
-    templateContent = fs.readFileSync(globalPromptPath, "utf-8")
+  if (isEditMode) {
+    if (fs.existsSync(bookPromptPath)) {
+      templateContent = fs.readFileSync(bookPromptPath, "utf-8")
+    } else if (fs.existsSync(globalPromptPath)) {
+      templateContent = fs.readFileSync(globalPromptPath, "utf-8")
+    }
   }
   let finalPrompt: string
-  if (templateContent) {
+  if (!isEditMode) {
+    finalPrompt = (params.generationPrompt
+      && await renderAdmittedGenerationPrompt(params.generationPrompt, modelId, { user_prompt: prompt, style: style || null, image_type: imageType || null }))
+      ?? prompt
+  } else if (templateContent) {
     finalPrompt = await renderLiquidTemplate(templateContent.trim(), {
       user_prompt: prompt,
       style: style || null,
@@ -3351,10 +3373,28 @@ export function createPageRoutes(
       const desc = referenceImageId
         ? `Editing image ${referenceImageId}`
         : `Generating image for ${pageId}`
-      const modelId = configPath
-        ? loadBookConfig(safeLabel, booksDir, configPath)
-            .default_image_generation_model ?? DEFAULT_IMAGE_GENERATION_MODEL_ID
-        : DEFAULT_IMAGE_GENERATION_MODEL_ID
+      const bookConfig = configPath ? loadBookConfig(safeLabel, booksDir, configPath) : undefined
+      const modelId = bookConfig?.default_image_generation_model ?? DEFAULT_IMAGE_GENERATION_MODEL_ID
+      // SPEC-0011: "Generate new" captures its prompt once, here at admission, with the
+      // shared resolver as image translation renders its prompt: the image model's
+      // variant across the book then prompts roots, else the base prompt across the
+      // book then prompts roots; in each, a saved version (`.current`) before the file.
+      let generationPrompt: CapturedPromptSources | undefined
+      if (!referenceImageId) {
+        const requests = [{ name: "ai_image_generation", modelId }]
+        let captured: CapturedPromptSources
+        try {
+          captured = capturePromptSources([path.join(bookDir, "prompts"), promptsDir], { requests, basePromptModelId: bookConfig?.base_prompt_model })
+        } catch (cause) {
+          throw new PromptInputUnavailableError("ai_image_generation", "unreadable", { cause })
+        }
+        const [request] = captured.requests
+        // No installed template keeps the existing behaviour: the user's prompt is sent as written.
+        if (request.resolved) {
+          if (request.missing.length > 0) throw new PromptInputUnavailableError(request.missing[0], "missing")
+          generationPrompt = captured
+        }
+      }
 
       // Submit as task if TaskService is available
       if (taskService) {
@@ -3368,7 +3408,7 @@ export function createPageRoutes(
               prompt, referenceImageId, targetImageId,
               style, imageType, styleImageId, promptsDir,
               sectionIndex, mode, sectionTarget, booksDir,
-              modelId,
+              modelId, generationPrompt,
             })
           },
           { pageId, url: `/books/${safeLabel}/storyboard/${pageId}` }
@@ -3382,14 +3422,14 @@ export function createPageRoutes(
         prompt, referenceImageId, targetImageId,
         style, imageType, styleImageId, promptsDir,
         sectionIndex, mode, sectionTarget, booksDir,
-        modelId,
+        modelId, generationPrompt,
       })
       return c.json(result)
     } catch (err) {
       if (err instanceof HTTPException) {
         return c.json({ error: err.message }, err.status)
       }
-      if (AiProviderError.is(err)) throw err
+      if (AiProviderError.is(err) || err instanceof PromptInputUnavailableError) throw err
       console.error("[ai-generate] UNHANDLED ERROR:", err)
       return c.json({ error: err instanceof Error ? err.message : "Internal server error" }, 500)
     }

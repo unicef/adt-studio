@@ -33,6 +33,12 @@ export interface PromptRenderOptions {
   modelId?: string
 }
 
+/** `renderText` only. Resolution, capture and fingerprints never read it. */
+export interface PromptTextRenderOptions extends PromptRenderOptions {
+  /** Trim the selected template's own source before parsing; included files are rendered as stored. Default false. */
+  trimSource?: boolean
+}
+
 export interface PromptResolution {
   requestedName: string
   resolvedName: string
@@ -42,7 +48,7 @@ export interface PromptResolution {
 
 export interface PromptEngine {
   fingerprint(templateName: string, options?: PromptRenderOptions): string
-  renderText(templateName: string, context: Record<string, unknown>, options?: PromptRenderOptions): Promise<string>
+  renderText(templateName: string, context: Record<string, unknown>, options?: PromptTextRenderOptions): Promise<string>
   renderPrompt(
     templateName: string,
     context: Record<string, unknown>,
@@ -838,7 +844,8 @@ export function createPromptEngine(
 
     async renderText(templateName, context, renderOptions) {
       const resolved = resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs)
-      return rendered(createLiquidEngine(renderRootsForResolution(roots, resolved), renderFs).parseAndRender(pfs.read(resolved.filePath), context))
+      const source = pfs.read(resolved.filePath)
+      return rendered(createLiquidEngine(renderRootsForResolution(roots, resolved), renderFs).parseAndRender(renderOptions?.trimSource ? source.trim() : source, context))
     },
     async renderPrompt(
       templateName: string,
