@@ -1,4 +1,6 @@
-import { WebRenderingOutput, type StoryboardConsent, type StoryboardRenderRequest, type StoryboardPublicationAcceptance, type StoryboardPageProtection, type StoryboardProtectionSnapshot } from "@adt/types"
+import path from "node:path"
+import { deriveAdmittedPromptInput, isCapturedPromptContexts, PromptInputRequestError } from "@adt/llm"
+import { PageSectioningOutput, WebRenderingOutput, type StoryboardConsent, type StoryboardRenderRequest, type StoryboardPublicationAcceptance, type StoryboardPageProtection, type StoryboardProtectionSnapshot } from "@adt/types"
 import { canonicalJson } from "@adt/types/fingerprint"
 import { admitStoryboardInputs, recheckAdmittedStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest, type StoryboardAdmission } from "./storyboard-admission.js"
 import { stampStoryboardRendering, storyboardContentEqual, planStoryboardWork } from "./storyboard-preservation.js"
@@ -14,6 +16,8 @@ import { loadBookConfig } from "./config.js"
 import { isFixedLayoutBook } from "./fixed-layout-rendering.js"
 import { FIXED_LAYOUT_SECTIONING_NODE, hasFixedLayoutSectioning, publishedPageLayouts } from "./render-sectioning.js"
 import { activeSectioningPages } from "./sectioning-window.js"
+import { buildRenderStrategyResolver, resolveRenderStrategyIdentity } from "./web-rendering.js"
+import { storyboardSectionOutputSignature } from "./storyboard-generation.js"
 import { SectioningSafetyError } from "./sectioning-errors.js"
 import type { StoryboardInputSources } from "./storyboard-captured-inputs.js"
 import { prepareStoryboardOperationEvidence, preparedStoryboardOperationRequests, validatePreparedStoryboardOperation, assertPreparedStoryboardPage, type StoryboardInternalTransitions } from "./storyboard-context-preparation.js"
@@ -236,6 +240,43 @@ function createAdmittedStoryboardPublication(
     if (value && typeof (value as { then?: unknown }).then === "function") void Promise.resolve(value).catch(() => undefined)
     throw new TypeError("Storyboard version callback must synchronously return a boolean")
   }
+  /**
+   * SPEC-0011 AC-12: the prompt input record of each section an explicit
+   * section re-render request rendered, derived from the admitted capture
+   * alone (no read), attached after the stamp has dropped every other record.
+   * Only the initial render phase renders from that static capture, so only a
+   * named LLM strategy whose admitted configuration enables no visual
+   * refinement gets one (configured, whether or not this operation holds a
+   * review descriptor). Activity answer and review phases render from
+   * evaluated contexts, and context or dynamic captures, overrides and other
+   * roots are refused by the producer: those entries keep no record and render
+   * as before. Any other derivation fault fails the publication closed. The
+   * closure digest and revision identify the whole admission, not consent.
+   */
+  function withAdmittedPromptInputs(pageId: string, sectionIds: readonly string[], rendering: WebRenderingOutput): WebRenderingOutput {
+    const promptsRoot = options.promptsDir.promptsDir
+    if (isCapturedPromptContexts(captured.prompts) || !promptsRoot) return rendering
+    const prompts = captured.prompts
+    const source = PageSectioningOutput.safeParse(storage.getLatestNodeData("page-sectioning", pageId)?.data)
+    if (!source.success) return rendering
+    const resolve = buildRenderStrategyResolver(config)
+    return { ...rendering, sections: rendering.sections.map(entry => {
+      const id = renderedSectionId(entry)
+      const sectionType = id && sectionIds.includes(id) ? source.data.sections.find(section => section.sectionId === id)?.sectionType : undefined
+      if (!sectionType) return entry
+      const identity = resolveRenderStrategyIdentity(config, sectionType)
+      const render = resolve(sectionType)
+      if (!identity || render.renderType !== "llm" || render.visualRefinement?.enabled) return entry
+      try {
+        const record = deriveAdmittedPromptInput(prompts, { name: render.promptName, task: identity.task,
+          model: { effective: render.modelId, source: identity.modelSource }, roots: { book: path.join(bookDir, "prompts"), prompts: promptsRoot } })
+        return { ...entry, promptInputs: { render: record, output: storyboardSectionOutputSignature(entry) } }
+      } catch (error) {
+        if (error instanceof PromptInputRequestError) return entry
+        throw error
+      }
+    }) }
+  }
   function commit(pageIds: readonly string[]) {
     withSourceGenerationTracking(storage, () => {
       // Every publication checks shared configuration/window plus its own page
@@ -274,6 +315,7 @@ function createAdmittedStoryboardPublication(
           const { mergeState: _completed, ...completed } = next
           next = completed
         }
+        if (request?.origin.kind === "section-rerender" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
         // Persist the tree first, then bind HTML to that exact selected partner.
         // Revert can restore this pair without inferring a historical owner.
         if (writes.has(FIXED_LAYOUT_SECTIONING_NODE)) {
