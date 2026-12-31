@@ -254,19 +254,19 @@ function createAdmittedStoryboardPublication(
   }
   /**
    * SPEC-0011 AC-12: the prompt input records of each section an explicit
-   * section or page re-render, an activity regeneration or a missing-section
-   * fill request rendered, or that an API Storyboard stage operation, a
-   * targeted default page request or a CLI Storyboard run generated in this
-   * attempt, attached after the stamp has dropped every other record. `render`
-   * is the initial phase, derived from the admitted static capture alone (no
-   * read), for a named LLM or activity strategy. `phases` holds each late phase
-   * (activity answer, visual review) the settled publishing attempt was
-   * granted: the record of the evidence it consumed exactly once, or an
-   * explicit unrecorded state. Context or dynamic captures and a single prompts
-   * root keep no record and render as before. Only the producer's refusal is a
-   * missing record; any other derivation fault fails the publication closed.
-   * The closure digest and revisions identify inputs, not consent, freshness or
-   * provider execution.
+   * section or page re-render, an activity regeneration, a missing-section
+   * fill or an automatic section request rendered, or that an API Storyboard
+   * stage operation, a targeted default page request or a CLI Storyboard run
+   * generated in this attempt, attached after the stamp has dropped every other
+   * record. `render` is the initial phase, derived from the admitted static
+   * capture alone (no read), for a named LLM or activity strategy. `phases`
+   * holds each late phase (activity answer, visual review) the settled
+   * publishing attempt was granted: the record of the evidence it consumed
+   * exactly once, or an explicit unrecorded state. Context or dynamic captures
+   * and a single prompts root keep no record and render as before. Only the
+   * producer's refusal is a missing record; any other derivation fault fails
+   * the publication closed. The closure digest and revisions identify inputs,
+   * not consent, freshness or provider execution.
    */
   function withAdmittedPromptInputs(pageId: string, sectionIds: readonly string[], rendering: WebRenderingOutput): WebRenderingOutput {
     const promptsRoot = options.promptsDir.promptsDir
@@ -358,6 +358,9 @@ function createAdmittedStoryboardPublication(
         // A missing-section fill replaces only its admitted missing owner; the
         // retained siblings it publishes are never certified by it.
         else if (request?.origin.kind === "unprune" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
+        // A requested automatic section render replaces only its admitted
+        // owner; the siblings it publishes are never certified by it.
+        else if (request?.origin.kind === "automatic" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
         // An explicit page re-render names the owners this attempt rendered
         // (never retained ones).
         else if (request?.origin.kind === "page-rerender" && request.origin.scope === "page") next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
