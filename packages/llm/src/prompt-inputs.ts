@@ -56,9 +56,12 @@ import {
   capturedRootIdentities,
   createPromptEngine,
   isCapturedLiquidSources,
+  isCapturedPromptContexts,
   promptNameForModel,
   resolvePromptDependencies,
   resolvePromptModelId,
+  staticContextCaptureEvidence,
+  type CapturedPromptContexts,
   type CapturedPromptSources,
   type PromptEngine,
 } from "./prompt.js"
@@ -127,11 +130,15 @@ function capture(name: string, roots: string[], options: Parameters<typeof captu
   catch (cause) { throw new PromptInputUnavailableError(name, "unreadable", { cause }) }
 }
 
-/** What the capture resolved for `modelId`, read back from the capture alone. */
-function resolved(captured: CapturedPromptSources, name: string, modelId: string | undefined) {
+/**
+ * What the capture resolved for `modelId`, read back from the capture alone.
+ * `resolver` is the factory-issued capture whose sources these are: the
+ * capture itself, or the context capture that owns this static view.
+ */
+function resolved(captured: CapturedPromptSources, name: string, modelId: string | undefined, resolver: CapturedPromptSources | CapturedPromptContexts = captured) {
   const request = captured.requests.find((entry) => entry.name === name && entry.modelId === resolvePromptModelId(modelId, captured.basePromptModelId))
   if (!request?.resolved) return null
-  const resolution = resolvePromptDependencies(captured, name, { modelId }).resolution
+  const resolution = resolvePromptDependencies(resolver, name, { modelId }).resolution
   if (!resolution) throw new PromptInputUnavailableError(name, "unreadable")
   const content = captured.files.get(resolution.filePath)
   if (content === undefined) throw new PromptInputUnavailableError(name, "unreadable")
@@ -207,12 +214,14 @@ function finalizeRecord(fields: {
   legacyBookObservations: LegacyBookObservations
   projection: CapturedPromptInput["projection"]
   chosen: CapturedPromptSources
+  /** The admission's root identities when `chosen` is a context capture's static view. */
+  rootIdentities?: ReadonlyArray<string | null>
 }): CapturedPromptInput {
   const { precedence, namespace, task, name, model, promptModelId, chosen } = fields
   const { content, ...selection } = fields.selected
   const revision = `pi1-${sha256(JSON.stringify([
     precedence, namespace, task, model.effective, promptModelId, name, selection,
-    capturedRootIdentities(chosen), chosen.digest,
+    fields.rootIdentities ?? capturedRootIdentities(chosen), chosen.digest,
   ]))}`
   return deepFreeze(CapturedPromptInput.parse({
     format: 1, name, task,
@@ -359,7 +368,10 @@ const sameRoots = (actual: readonly string[], expected: readonly string[]) =>
  * Supported contract: one admitted, non-dynamic (name, model) request of a
  * factory-issued versioned static capture whose roots and family roots are
  * exactly the stated roles, selected from a saved source, rendered through
- * `createPromptEngine(captured)` on that same capture.
+ * `createPromptEngine(captured)` on that same capture. A factory-issued context
+ * capture (`capturePromptContexts`) is the same admission when it evaluated no
+ * context and is complete (no render-time target): its record is derived from
+ * the capture's own static evidence, and binds its `digest` and root identities.
  *
  * Hash semantics: `content.closureDigest` and the revision bind the WHOLE
  * admitted capture (`captured.digest`, every request it admitted), a stronger
@@ -371,14 +383,27 @@ const sameRoots = (actual: readonly string[], expected: readonly string[]) =>
  * Nothing here reads or reinterprets any protection digest.
  *
  * Refused rather than fabricated: a capture that is not a factory-issued static
- * prompt capture (context captures, template captures, look-alikes), roots that
+ * prompt capture (template captures, look-alikes), a context capture that
+ * evaluated contexts or is incomplete, roots that
  * do not match the stated roles (including a book-only admission), a request the
  * capture did not admit, a request with a render-time (dynamic) include, and a
  * selection served by a prospective source override (not a saved source).
  * Precedence is always legacy: namespace evidence cannot be observed without a read.
  */
-export function deriveAdmittedPromptInput(captured: CapturedPromptSources, options: DeriveAdmittedPromptInputOptions): CapturedPromptInput {
-  if (!isCapturedLiquidSources(captured) || !captured.versioned) {
+export function deriveAdmittedPromptInput(admission: CapturedPromptSources | CapturedPromptContexts, options: DeriveAdmittedPromptInputOptions): CapturedPromptInput {
+  let captured: CapturedPromptSources
+  let rootIdentities: ReadonlyArray<string | null> | undefined
+  if (isCapturedPromptContexts(admission)) {
+    // Evaluated contexts and render-time targets are not a static admission: their records need D's dynamic provenance.
+    if (admission.evaluations.length > 0) throw new PromptInputRequestError(["capture: a context capture that evaluated contexts is not a static admission"])
+    if (!admission.complete) throw new PromptInputRequestError(["capture: a context capture with a render-time include is not a static admission"])
+    const evidence = staticContextCaptureEvidence(admission)
+    if (!evidence) throw new PromptInputRequestError(["capture: expected a factory-issued static prompt capture"])
+    captured = evidence.sources
+    rootIdentities = evidence.rootIdentities
+  } else if (isCapturedLiquidSources(admission) && admission.versioned) {
+    captured = admission
+  } else {
     throw new PromptInputRequestError(["capture: expected a factory-issued static prompt capture"])
   }
   const parsed = CaptureTaskPromptInputRequest.safeParse({ ...options, basePromptModelId: captured.basePromptModelId, precedence: { mode: "legacy" } })
@@ -394,7 +419,7 @@ export function deriveAdmittedPromptInput(captured: CapturedPromptSources, optio
   if (!admitted) throw new PromptInputRequestError([`name: ${name} was not admitted for model ${model.effective}`])
   // A render-time include is not described by the static capture; its operation renders from a context capture instead.
   if (admitted.dynamic) throw new PromptInputRequestError([`name: ${name} has a render-time include and is not derivable from a static capture`])
-  const own = resolved(captured, name, model.effective)
+  const own = resolved(captured, name, model.effective, admission)
   if (!own) throw new PromptInputUnavailableError(name, "missing")
   if (captured.overrides.includes(own.resolution.filePath)) {
     throw new PromptInputRequestError([`name: ${name} is served by a prospective source override, not a saved source`])
@@ -403,6 +428,6 @@ export function deriveAdmittedPromptInput(captured: CapturedPromptSources, optio
     precedence: "legacy", namespace: book === null ? { status: "no-book-root" } : NOT_OBSERVED, task, name, model, promptModelId,
     selected: legacySelection(book !== null, own, "legacy-file", own.sourceId),
     legacyBookObservations: book === null ? { modelEdit: NOT_OBSERVED, baseEdit: NOT_OBSERVED } : evidenceFromExecution(own, name, promptModelId),
-    projection: null, chosen: captured,
+    projection: null, chosen: captured, rootIdentities,
   })
 }

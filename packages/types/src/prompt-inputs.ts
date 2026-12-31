@@ -52,7 +52,19 @@ export type RenderStrategyPromptInputTask = z.infer<typeof RenderStrategyPromptI
 export const SetupPromptInputTask = z.enum(["setup-chat", "setup-recommender"])
 export type SetupPromptInputTask = z.infer<typeof SetupPromptInputTask>
 
-/** A step task in `STEP_TASK_MODEL_TARGETS` by its `configKey`, a render strategy, or a setup task. */
+/**
+ * A pipeline step that runs on an image model, by its PIPELINE step name:
+ * `image-translation` (also its call-log `taskType` and output identity kind).
+ * It is not a `STEP_TASK_MODEL_TARGETS` task: its config pins `image_model`,
+ * not `model`. Its model is that own pin (`own`), else the book/platform image
+ * default (`default_image_generation_model`, else the built-in image model:
+ * `default`). Nothing is inherited, so a `task` source is never true. Book-owned;
+ * legacy precedence only before D.
+ */
+export const ImageStepPromptInputTask = z.enum(["image-translation"])
+export type ImageStepPromptInputTask = z.infer<typeof ImageStepPromptInputTask>
+
+/** A step task in `STEP_TASK_MODEL_TARGETS` by its `configKey`, a render strategy, a setup task or an image step. */
 export const PromptInputTask = z.union([
   PromptLegacyConsumer.shape.task.refine(
     (task) => STEP_TASK_MODEL_TARGETS.some((target) => target.configKey === task),
@@ -60,6 +72,7 @@ export const PromptInputTask = z.union([
   ),
   RenderStrategyPromptInputTask,
   SetupPromptInputTask,
+  ImageStepPromptInputTask,
 ])
 
 /**
@@ -90,6 +103,14 @@ export const CaptureTaskPromptInputRequest = z
   // is read with legacy precedence until D extends that consumer identity.
   .refine((request) => request.precedence.mode === "legacy" || !RenderStrategyPromptInputTask.safeParse(request.task).success, {
     path: ["precedence"], message: "render-strategy tasks use legacy precedence before D",
+  })
+  // The same holds for an image step, which #1495's projection does not name either.
+  .refine((request) => request.precedence.mode === "legacy" || !ImageStepPromptInputTask.safeParse(request.task).success, {
+    path: ["precedence"], message: "image-step tasks use legacy precedence before D",
+  })
+  // An image step's model is its own pin or the image default; it inherits from no task.
+  .refine((request) => !ImageStepPromptInputTask.safeParse(request.task).success || request.model.source.kind !== "task", {
+    path: ["model", "source"], message: "an image-step task's model source is its own pin or the image default",
   })
 export type CaptureTaskPromptInputRequest = z.input<typeof CaptureTaskPromptInputRequest>
 
@@ -152,10 +173,10 @@ export const CapturedPromptInput = z
   .object({
     format: z.literal(1),
     name: PromptInputName,
-    task: z.union([PromptLegacyConsumer.shape.task, RenderStrategyPromptInputTask, SetupPromptInputTask]),
+    task: z.union([PromptLegacyConsumer.shape.task, RenderStrategyPromptInputTask, SetupPromptInputTask, ImageStepPromptInputTask]),
     model: z
       .object({
-        /** The model the task runs with, resolved upstream (step: `STEP_TASK_MODEL_TARGETS`; strategy: its own `model`, else the default). */
+        /** The model the task runs with, resolved upstream (step: `STEP_TASK_MODEL_TARGETS`; strategy: its own `model`, else the default; image step: its own image model, else the image default). */
         effective: z.string().min(1).max(256),
         source: TaskModelSource,
         /** Canonical id used for variant lookup; null when it is the base prompt model. */

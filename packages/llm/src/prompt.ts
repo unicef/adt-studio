@@ -723,8 +723,11 @@ export function capturePromptSources(
  */
 export function capturedRootIdentities(captured: CapturedLiquidSources): ReadonlyArray<string | null> {
   if (!isCapturedLiquidSources(captured)) throw new TypeError("Expected factory-issued capture")
-  const bindings = captureRootBindings.get(captured)
-  return Object.freeze(captured.roots.map((root) => {
+  return rootIdentities(captured.roots, captureRootBindings.get(captured))
+}
+
+function rootIdentities(roots: readonly string[], bindings: ReadonlyMap<string, CapturedRootBinding> | undefined): ReadonlyArray<string | null> {
+  return Object.freeze(roots.map((root) => {
     const binding = bindings?.get(root)
     return binding ? createHash("sha256").update(binding.root).digest("hex") : null
   }))
@@ -1262,6 +1265,21 @@ export function assertPromptContextCaptureCurrent(captured: CapturedPromptContex
 
 export function isCapturedPromptContexts(value: unknown): value is CapturedPromptContexts {
   return typeof value === "object" && value !== null && contextCaptures.has(value)
+}
+
+/**
+ * The static evidence of a factory-issued context capture that admitted
+ * requests only (no evaluated contexts) and is complete (no render-time target):
+ * the capture's own frozen source view, which carries the same `digest`, and
+ * its root identities, so that a producer can describe what was admitted
+ * without reading anything. Null for any other value. The view is not a
+ * factory capture: no engine, resolver or legacy API accepts it, so it grants
+ * no rendering authority. Package-internal: not exported from the index.
+ */
+export function staticContextCaptureEvidence(captured: CapturedPromptContexts): { readonly sources: CapturedLiquidSources; readonly rootIdentities: ReadonlyArray<string | null> } | null {
+  const view = isCapturedPromptContexts(captured) ? contextCaptureView(captured) : undefined
+  if (!view || captured.evaluations.length > 0 || !captured.complete || !view.complete || view.digest !== captured.digest) return null
+  return Object.freeze({ sources: view, rootIdentities: rootIdentities(view.roots, captureRootBindings.get(captured)) })
 }
 
 function contextCaptureView(value: unknown): CapturedLiquidSources | undefined {

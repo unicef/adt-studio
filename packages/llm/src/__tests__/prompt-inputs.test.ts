@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { CapturedPromptInput, type PromptPrecedence, type PromptStoreWriteContext } from "@adt/types"
+import { CapturedPromptInput, DEFAULT_BASE_PROMPT_MODEL_ID, type PromptPrecedence, type PromptStoreWriteContext } from "@adt/types"
 import { captureTaskPromptInput, deriveAdmittedPromptInput, PromptInputRequestError, PromptInputUnavailableError } from "../prompt-inputs.js"
 import { captureLiquidSources, capturePromptContexts, capturePromptSources, createPromptEngine } from "../prompt.js"
 import { publishUnresolvedSnapshot, readPromptNamespace, resetPromptSelection, savePromptVersion } from "../prompt-store.js"
@@ -463,7 +463,8 @@ describe("deriveAdmittedPromptInput (record from an already-admitted static capt
 
   it("refuses captures that are not factory-issued static prompt captures", async () => {
     const admitted = admit([{ name: "easy_read", modelId: "ollama:m1" }])
-    const contexts = await capturePromptContexts([book, prompts], { requests: [{ name: "easy_read", modelId: "ollama:m1" }], evaluations: [], basePromptModelId: BASE })
+    // A requests-only context capture is a static admission (see the image translation block); an evaluated one is not.
+    const contexts = await capturePromptContexts([book, prompts], { requests: [{ name: "easy_read", modelId: "ollama:m1" }], evaluations: [{ name: "easy_read", modelId: "ollama:m1", context: {} }], basePromptModelId: BASE })
     const template = captureLiquidSources([book, prompts], { requests: [{ name: "easy_read" }], versioned: false })
     for (const value of [contexts, template, { ...admitted }, null]) {
       expect(() => derive(value as never, "ollama:m1")).toThrow(PromptInputRequestError)
@@ -499,5 +500,127 @@ describe("deriveAdmittedPromptInput (record from an already-admitted static capt
     expect(() => derive(drafted, BASE)).toThrow(/prospective source override/)
     const missing = admit([{ name: "absent_prompt", modelId: "ollama:m1" }])
     expect(() => derive(missing, "ollama:m1", { name: "absent_prompt" })).toThrow(expect.objectContaining({ code: "PROMPT_INPUT_UNAVAILABLE", reason: "missing" }))
+  })
+})
+
+describe("image translation static context admission (image-translation)", () => {
+  const IMAGE_MODEL = "google:gemini-3.1-flash-image"
+  const VARIANT_DIR = "google_gemini_3_1_flash_image"
+  const ownSource = { kind: "own" as const }
+  // The stage's admission shape: book prompts dir then shared prompts dir, one request, no evaluated context.
+  const admitContexts = (name = "image_translation", extra: Partial<Parameters<typeof capturePromptContexts>[1]> = {}) =>
+    capturePromptContexts([book, prompts], { requests: [{ name, modelId: IMAGE_MODEL }], evaluations: [], ...extra })
+  const deriveImage = (captured: Parameters<typeof deriveAdmittedPromptInput>[0], overrides: Partial<Parameters<typeof deriveAdmittedPromptInput>[1]> = {}) =>
+    deriveAdmittedPromptInput(captured, { name: "image_translation", task: "image-translation", model: { effective: IMAGE_MODEL, source: ownSource }, roots: { book, prompts }, ...overrides })
+  const trapFs = () => {
+    const calls: string[] = []
+    for (const key of ["readFileSync", "readFile", "statSync", "stat", "lstatSync", "lstat", "existsSync", "exists", "readdirSync", "readdir", "realpathSync", "openSync", "open", "accessSync", "access", "opendirSync"] as const) {
+      vi.spyOn(fs, key).mockImplementation(((...args: unknown[]) => { calls.push(`${key}:${String(args[0])}`); throw new Error(`fs.${key} during derivation`) }) as never)
+    }
+    return calls
+  }
+  beforeEach(() => {
+    write(prompts, "image_translation.liquid", "GLOBAL-TRANSLATE\n")
+    write(book, "image_translation.liquid", "  BOOK-TRANSLATE\n")
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it("derives the admitted record from the context capture alone and reads nothing afterwards", async () => {
+    const captured = await admitContexts()
+    expect(captured).toMatchObject({ complete: true, evaluations: [] })
+    const before = deriveImage(captured)
+    expect(before).toMatchObject({
+      task: "image-translation", precedence: "legacy", namespace: { status: "not-observed" }, projection: null,
+      model: { effective: IMAGE_MODEL, source: { kind: "own" }, promptModelId: IMAGE_MODEL },
+      selection: { kind: "legacy-file", tier: "book", sourceId: "0:image_translation.liquid", resolvedName: "image_translation", version: null },
+      content: { sha256: sha("  BOOK-TRANSLATE\n"), closureDigest: captured.digest },
+      legacyBookObservations: { modelEdit: { status: "absent" }, baseEdit: { status: "present", sourceId: "0:image_translation.liquid", contentSha256: sha("  BOOK-TRANSLATE\n") } },
+    })
+    write(book, "image_translation.liquid", "EDITED")
+    write(book, `${VARIANT_DIR}/image_translation.liquid`, "VARIANT-ADDED")
+    fs.rmSync(path.join(prompts, "image_translation.liquid"))
+    const calls = trapFs()
+    const after = deriveImage(captured)
+    vi.restoreAllMocks()
+    fs.rmSync(tmp, { recursive: true, force: true })
+    expect(calls).toEqual([])
+    expect(after).toEqual(before)
+    expect(Object.isFrozen(after.content)).toBe(true)
+    // The admitted engine still renders the admitted bytes, which the record describes.
+    expect(await createPromptEngine(captured).renderText("image_translation", {}, { modelId: IMAGE_MODEL })).toBe("  BOOK-TRANSLATE\n")
+  })
+
+  it("keeps the static capture's selection and book evidence, and binds the context's own digest and root identities", async () => {
+    write(prompts, `${VARIANT_DIR}/image_translation.liquid`, "GLOBAL-VARIANT")
+    const captured = await admitContexts()
+    const fromContext = deriveImage(captured)
+    const fromStatic = deriveImage(capturePromptSources([book, prompts], { requests: [{ name: "image_translation", modelId: IMAGE_MODEL }] }))
+    const producer = captureTaskPromptInput({
+      name: "image_translation", task: "image-translation", model: { effective: IMAGE_MODEL, source: ownSource },
+      basePromptModelId: DEFAULT_BASE_PROMPT_MODEL_ID, roots: { book, prompts }, precedence: LEGACY,
+    }).input
+    expect(fromContext).toMatchObject({
+      selection: { tier: "prompts-dir", sourceId: `1:${VARIANT_DIR}/image_translation.liquid`, resolvedName: `image_translation__${VARIANT_DIR}` },
+      content: { sha256: sha("GLOBAL-VARIANT"), closureDigest: captured.digest },
+    })
+    for (const other of [fromStatic, producer]) {
+      expect({ ...fromContext, revision: null, content: { ...fromContext.content, closureDigest: null } })
+        .toEqual({ ...other, revision: null, content: { ...other.content, closureDigest: null } })
+    }
+    expect(fromContext.content.closureDigest).not.toBe(fromStatic.content.closureDigest)
+    // The same bytes under a new book directory: same digest, different root identity, so a different revision.
+    expect(deriveImage(await admitContexts())).toEqual(fromContext)
+    fs.renameSync(path.join(tmp, "book"), path.join(tmp, "book-old"))
+    write(book, "image_translation.liquid", "  BOOK-TRANSLATE\n")
+    const moved = deriveImage(await admitContexts())
+    expect(moved.content).toEqual(fromContext.content)
+    expect(moved.revision).not.toBe(fromContext.revision)
+  })
+
+  it("records a configured prompt name and the image default as model source", async () => {
+    write(book, "custom_translate.liquid", "CUSTOM")
+    const record = deriveImage(await admitContexts("custom_translate"), { name: "custom_translate", model: { effective: IMAGE_MODEL, source: { kind: "default" } } })
+    expect(record).toMatchObject({ name: "custom_translate", model: { source: { kind: "default" } }, selection: { sourceId: "0:custom_translate.liquid" }, content: { sha256: sha("CUSTOM") } })
+  })
+
+  it("refuses an inherited model source, namespace precedence, a missing book root and other task spellings", async () => {
+    const captured = await admitContexts()
+    expect(() => deriveImage(captured, { model: { effective: IMAGE_MODEL, source: { kind: "task", taskId: "translation" } } })).toThrow(PromptInputRequestError)
+    expect(() => captureTaskPromptInput({
+      name: "image_translation", task: "image-translation", model: { effective: IMAGE_MODEL, source: ownSource },
+      basePromptModelId: DEFAULT_BASE_PROMPT_MODEL_ID, roots: { book, prompts }, precedence: NAMESPACE,
+    })).toThrow(PromptInputRequestError)
+    const shared = await capturePromptContexts([prompts], { requests: [{ name: "image_translation", modelId: IMAGE_MODEL }], evaluations: [] })
+    expect(() => deriveImage(shared, { roots: { book: null, prompts } })).toThrow(PromptInputRequestError)
+    for (const task of ["image_translation", "image-generation", "image-generate"]) {
+      expect(() => deriveImage(captured, { task })).toThrow(PromptInputRequestError)
+    }
+  })
+
+  it("refuses evaluated, incomplete and look-alike context captures, without reading", async () => {
+    const evaluated = await admitContexts("image_translation", { evaluations: [{ name: "image_translation", modelId: IMAGE_MODEL, context: {} }] })
+    write(book, "dynamic_translate.liquid", "BOOK {% include chosen %}")
+    const incomplete = await admitContexts("dynamic_translate")
+    expect(incomplete).toMatchObject({ complete: false, requests: [{ name: "dynamic_translate", dynamic: true }] })
+    const genuine = await admitContexts()
+    const calls = trapFs()
+    expect(() => deriveImage(evaluated)).toThrow(/evaluated contexts is not a static admission/)
+    expect(() => deriveImage(incomplete, { name: "dynamic_translate" })).toThrow(/render-time include is not a static admission/)
+    for (const value of [{ ...genuine }, Object.freeze({ ...genuine })]) {
+      expect(() => deriveImage(value as never)).toThrow(/factory-issued static prompt capture/)
+    }
+    vi.restoreAllMocks()
+    expect(calls).toEqual([])
+  })
+
+  it("reports a missing prompt as unavailable, never as an empty record", async () => {
+    const missing = await admitContexts("absent_translate")
+    expect(missing.requests).toMatchObject([{ name: "absent_translate", resolved: null }])
+    expect(() => deriveImage(missing, { name: "absent_translate" })).toThrow(expect.objectContaining({ code: "PROMPT_INPUT_UNAVAILABLE", reason: "missing" }))
+    expect(() => deriveImage(missing, { name: "image_translation" })).toThrow(/was not admitted/)
+  })
+
+  it("persists as a validated captured-input record", async () => {
+    expect(CapturedPromptInput.parse(deriveImage(await admitContexts())).task).toBe("image-translation")
   })
 })
