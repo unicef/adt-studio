@@ -14,7 +14,7 @@ import type {
   PageSectioningSection,
 } from "@adt/types"
 import type { Storage } from "@adt/storage"
-import { createLLMModel, createPromptEngine } from "@adt/llm"
+import { capturePromptSources, createLLMModel, createPromptEngine, PromptInputUnavailableError } from "@adt/llm"
 import type { AgentCredentials } from "../credentials.js"
 
 export interface RenderSyntheticActivityInput {
@@ -136,7 +136,25 @@ export async function renderSyntheticActivity(
     input.bookLabel,
     "prompts",
   )
-  const promptEngine = createPromptEngine([bookPromptsDir, input.promptsDir], { basePromptModelId: config.base_prompt_model })
+  // SPEC-0011 C3: capture, once at admission, exactly the prompts this render
+  // sends (legacy model-first lookup, before D) for the model it sends them
+  // to: the render prompt, and the answer prompt when renderSectionLlm makes
+  // that second call. Both calls render from these bytes. A missing prompt or
+  // literal include, or an unreadable one, is reported before any provider
+  // call; an unreadable read names the requested prompts, never a host path.
+  const requests = [{ name: renderConfig.promptName, modelId: renderConfig.modelId }]
+  if (renderConfig.renderType === "activity" && renderConfig.answerPromptName && input.sectionType !== "activity_ordering") {
+    requests.push({ name: renderConfig.answerPromptName, modelId: renderConfig.modelId })
+  }
+  let captured: ReturnType<typeof capturePromptSources>
+  try {
+    captured = capturePromptSources([bookPromptsDir, input.promptsDir], { requests, basePromptModelId: config.base_prompt_model })
+  } catch (cause) {
+    throw new PromptInputUnavailableError(requests.map((request) => request.name).join(", "), "unreadable", { cause })
+  }
+  const unresolved = captured.requests.find((request) => !request.resolved || request.missing.length > 0)
+  if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
+  const promptEngine = createPromptEngine(captured)
   const llmModel = createLLMModel({
     modelId: renderConfig.modelId,
     cacheDir,
