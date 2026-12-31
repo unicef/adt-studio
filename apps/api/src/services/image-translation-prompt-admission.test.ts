@@ -1,11 +1,14 @@
+import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { Hono } from "hono"
 import { createBookStorage } from "@adt/storage"
 import { loadBookConfig, readOutputCatalog } from "@adt/pipeline"
-import type { TranslatedImageAsset } from "@adt/types"
+import { CapturedPromptInput, type TranslatedImageAsset } from "@adt/types"
 import { createStageRunner } from "./stage-runner.js"
+import { createDebugRoutes } from "../routes/debug.js"
 
 // SPEC-0011 S01/AC-12 (#1367): static image-translation prompts in a
 // Translate run use the inputs captured at run admission, and an
@@ -165,6 +168,28 @@ image_translation:
     } finally { storage.close() }
   }
 
+  /** Every stored Spanish version, newest first, through the existing server-owned debug reader. */
+  async function esVersions(): Promise<Array<{ version: number; data: TranslatedImageAsset | null }>> {
+    const response = await new Hono().route("/", createDebugRoutes(tmpDir, promptsDir, configPath()))
+      .request(`/books/${LABEL}/debug/versions/image-translation/${esId}?includeData=true`)
+    expect(response.status).toBe(200)
+    return (await response.json() as { versions: Array<{ version: number; data: TranslatedImageAsset | null }> }).versions
+  }
+
+  const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
+
+  /** The record a static admission of the book prompt `text` derives (AC-12; C4's INTERFACE semantics). */
+  function expectAdmittedRecord(record: TranslatedImageAsset["promptInput"], text: string, source: "own" | "default" = "default", effective = "google:gemini-3.1-flash-image") {
+    expect(CapturedPromptInput.parse(record)).toEqual(record)
+    expect(record).toMatchObject({
+      format: 1, name: "image_translation", task: "image-translation", precedence: "legacy",
+      model: { effective, source: { kind: source } },
+      namespace: { status: "not-observed" }, projection: null, provenance: { shippedBase: { status: "unknown" } },
+      selection: { kind: "legacy-file", tier: "book", sourceId: "0:image_translation.liquid", resolvedName: "image_translation", version: null },
+      content: { sha256: sha256(text) },
+    })
+  }
+
   it("control: an unchanged prompt is sent once for the missing language and reused on rerun", async () => {
     fs.writeFileSync(bookPrompt, ADMITTED)
     await run()
@@ -176,7 +201,23 @@ image_translation:
     expect(prompts).toHaveLength(1)
     expect(prompts[0]).toContain("Target language: es")
     expect(prompts[0]).toContain(ADMITTED)
+    // AC-12: the operation's derived record is on the published version the debug reader returns.
+    const [published, ...older] = await esVersions()
+    expect(older).toEqual([])
+    expectAdmittedRecord(published.data?.promptInput, ADMITTED)
+    expect(published.data?.input?.signature).toBe(liveEs().signature)
+    // Prior output (a version without output evidence) gains no record.
+    expect((legacyBefore as { data: TranslatedImageAsset }).data.promptInput).toBeUndefined()
     expectPriorOutputPreserved()
+  })
+
+  it("records the image model's own pin as its model source", async () => {
+    fs.writeFileSync(bookPrompt, ADMITTED)
+    fs.appendFileSync(configPath(), "  image_model: google:gemini-2.5-flash-image\n")
+    await run()
+    const body = JSON.parse(fetchMock.mock.calls[0][1]!.body as string)
+    expect(body.model).toBe("gemini-2.5-flash-image")
+    expectAdmittedRecord(storedEs()?.promptInput, ADMITTED, "own", "google:gemini-2.5-flash-image")
   })
 
   it("sends and signs the prompt bytes admitted with the run; the edit affects the next operation", async () => {
@@ -193,6 +234,9 @@ image_translation:
     expect(prompts[0]).not.toContain(EDITED)
     // Published with the signature of what was sent, so the edit shows as stale.
     expect(storedEs()?.input?.signature).toBe(admittedSignature)
+    // The record names the admitted bytes, not the edit.
+    const first = storedEs()?.promptInput
+    expectAdmittedRecord(first, ADMITTED)
     expect(liveEs().current).toBe(false)
     expectPriorOutputPreserved()
     // The next operation admits the edit.
@@ -201,9 +245,15 @@ image_translation:
     expect(next).toHaveLength(2)
     expect(next[1]).toContain(EDITED)
     expect(liveEs().current).toBe(true)
+    // The next operation's version carries its own record; the earlier version keeps its own.
+    const [edited, admitted] = await esVersions()
+    expectAdmittedRecord(edited.data?.promptInput, EDITED)
+    expect(edited.data?.promptInput?.revision).not.toBe(first?.revision)
+    expect(admitted.data?.promptInput).toEqual(first)
     // An unchanged rerun is a no-op.
     await run()
     expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(await esVersions()).toHaveLength(2)
   })
 
   it("keeps the admitted effective model for transport and signature after a mid-run config change", async () => {
@@ -238,6 +288,7 @@ image_translation:
     const storage = createBookStorage(LABEL, tmpDir)
     try { expect(storage.getLatestNodeData("image-translation", esId)).toEqual(concurrent) }
     finally { storage.close() }
+    expect(storedEs()?.promptInput).toBeUndefined()
     expect(liveEs().protected).toBe(true)
     expectPriorOutputPreserved()
   })
@@ -265,10 +316,21 @@ image_translation:
     // Existing behavior: a render-time target is resolved live at render time.
     expect(prompts[0]).toContain("PARTIAL v2")
     expect(storedEs()?.input?.signature).toBe(liveEs().signature)
+    // A render-time admission is not static: it supplies no record.
+    expect(storedEs()?.promptInput).toBeUndefined()
     // Residual (pre-existing): the catalog signature does not bind the dynamic
     // target's bytes, so a later edit to it is not reported as stale.
     fs.writeFileSync(partial, "PARTIAL v3")
     expect(liveEs().current).toBe(true)
+    expectPriorOutputPreserved()
+  })
+
+  it("an absent literal include target still fails at render: no provider call, no record", async () => {
+    // The static derivation does not prove renderability; the existing render before the provider call does.
+    fs.writeFileSync(bookPrompt, `${ADMITTED} {% include "absent_partial" %}`)
+    await expect(run()).rejects.toThrow(/Failed to lookup "absent_partial"/)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(storedEs()).toBeUndefined()
     expectPriorOutputPreserved()
   })
 
