@@ -195,13 +195,15 @@ it("the batch route's explicit page re-render request publishes the same records
   expect(listed[0].data.sections).toMatchObject([{ promptInputs: { render: expectedRecord(PROMPT) } }, { promptInputs: { render: expectedRecord(PROMPT) } }])
 })
 
-it("scope: the route's default page request (origin stage) keeps its existing contract and stores no record", async () => {
+it("scope: the route's default page request (origin stage) stores the record for each owner it generated", async () => {
   const response = await rerenderPage({})
   expect(response.status, await response.clone().text()).toBe(200)
   expect(provider.calls).toHaveLength(2)
+  expect(provider.calls.every(call => call.includes("RENDER instructions=[]"))).toBe(true)
   const listed = await versions()
   expect(listed).toHaveLength(1)
-  expect(records(listed)).toEqual([])
+  expect(listed[0].data.source).toBe("ai")
+  for (const entry of listed[0].data.sections) expect(entry.promptInputs).toMatchObject({ render: expectedRecord(PROMPT), output: storyboardSectionOutputSignature(entry) })
 })
 
 it("a manual page is not replaced without consent: no provider call, version or record", async () => {
