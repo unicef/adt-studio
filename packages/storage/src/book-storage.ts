@@ -415,7 +415,9 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
         ]
       )
       this.putNodeData("image-translation", newImageId, { imageId: newImageId, sourceImageId: input.sourceImageId, language: input.languageCode,
-        relativePath: `images/${filename}`, hash: asset.contentHash, width: input.width, height: input.height, pageId: input.pageId, source: "ai", input: input.input })
+        relativePath: `images/${filename}`, hash: asset.contentHash, width: input.width, height: input.height, pageId: input.pageId, source: "ai", input: input.input,
+        // Evidence of the admitted prompt, only with the output's input evidence.
+        ...(input.input && input.promptInput ? { promptInput: input.promptInput } : {}) })
       return newImageId
       })
     },

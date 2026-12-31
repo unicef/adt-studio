@@ -1,7 +1,7 @@
 import type { IdentityHistoryRecord } from "@adt/types"
 import type { ExtractedPage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import type { ExtractRerunDiscards, OutputInputEvidence, RenderMethodValue, StepWarning, StepWarningSource, StepWarningView } from "@adt/types"
+import type { CapturedPromptInput, ExtractRerunDiscards, OutputInputEvidence, RenderMethodValue, StepWarning, StepWarningSource, StepWarningView } from "@adt/types"
 import type { ExtractOnlyInspection } from "./extract-only.js"
 
 export interface PageData {
@@ -56,6 +56,9 @@ export interface SegmentedImageInput {
 
 export interface TranslatedImageInput {
   input?: OutputInputEvidence
+  /** Server-owned (SPEC-0011 AC-12): the prompt input the guarded generated
+   * publication admitted. Stored only together with `input`; evidence only. */
+  promptInput?: CapturedPromptInput
   sourceImageId: string
   pageId: string
   languageCode: string

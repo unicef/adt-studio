@@ -36,10 +36,12 @@ import {
   createPromptEngine,
   createRateLimiter,
   createAdaptiveRateLimiter,
+  deriveAdmittedPromptInput,
   getDefaultProviderRegistry,
   PromptInputUnavailableError,
   renderLiquidTemplate,
   resolveProviderCredentials,
+  type CapturedPromptContexts,
 } from "@adt/llm"
 import type { LlmLogEntry, AdaptiveRateLimiter } from "@adt/llm"
 import {
@@ -3128,7 +3130,7 @@ async function runTranslateStep(
     const imageTargetLanguages = getTargetLanguages(outputLanguages, language)
     const imagePromptName = config.image_translation?.prompt ?? "image_translation"
     let imageAdmission:
-      | { kind: "static"; inputs: AdmittedImageTranslationInputs }
+      | { kind: "static"; inputs: AdmittedImageTranslationInputs; captured: CapturedPromptContexts }
       | { kind: "dynamic" }
       | { kind: "unavailable"; error: PromptInputUnavailableError }
       | undefined
@@ -3142,13 +3144,28 @@ async function runTranslateStep(
         const request = captured.requests[0]
         imageAdmission = !request?.resolved ? { kind: "unavailable", error: new PromptInputUnavailableError(imagePromptName, "missing") }
           : request.dynamic ? { kind: "dynamic" }
-          : { kind: "static", inputs: { name: imagePromptName, modelId: imageTranslation.modelId, sourceLanguage: language, prompts: createPromptEngine(captured) } }
+          : { kind: "static", inputs: { name: imagePromptName, modelId: imageTranslation.modelId, sourceLanguage: language, prompts: createPromptEngine(captured) }, captured }
       } catch (cause) {
         // Only the request's static dependencies are read: a required input.
         imageAdmission = { kind: "unavailable", error: new PromptInputUnavailableError(imagePromptName, "unreadable", { cause }) }
       }
     }
     const admittedImageInputs = imageAdmission?.kind === "static" ? imageAdmission.inputs : undefined
+    // Inspectable evidence of the static admission (SPEC-0011 AC-12), derived
+    // once per operation from the same capture, with no file access. It never
+    // enters signatures, freshness or protection. Dynamic and unavailable
+    // admissions have none.
+    const imagePromptInput = imageAdmission?.kind === "static"
+      ? deriveAdmittedPromptInput(imageAdmission.captured, {
+        name: imagePromptName,
+        task: "image-translation",
+        model: {
+          effective: imageTranslation.modelId,
+          source: config.image_translation?.image_model !== undefined ? { kind: "own" } : { kind: "default" },
+        },
+        roots: { book: bookPromptsDir, prompts: promptsDir },
+      })
+      : undefined
 
     // The text-catalog is a derived artifact (a pure read of storyboard +
     // captions + glossary + quizzes, no LLM). It's normally produced by the
@@ -3454,6 +3471,7 @@ async function runTranslateStep(
             const status = imageBefore.find((entry) => outputIdentityKey(entry.identity) === outputIdentityKey(identity))!
             storage.putTranslatedImage({
               input: outputEvidence(status.signature, createHash("sha256").update(result.buffer).digest("hex"), captureOutputReferences(storage, "image-translation", item.targetLanguage)),
+              promptInput: imagePromptInput,
               sourceImageId: item.imageId,
               pageId: item.pageId,
               languageCode: item.targetLanguage,
