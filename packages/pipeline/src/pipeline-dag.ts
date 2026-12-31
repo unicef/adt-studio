@@ -358,7 +358,18 @@ async function runAdmittedFullPipeline(
         text: page.text,
         imageBase64: storage.getPageImageBase64(page.pageId),
       }))
-      const model = getModel(metadataConfig.modelId, config.metadata?.reasoning_effort ?? config.default_reasoning_effort)
+      // SPEC-0011: capture this operation's prompt bytes once, before any
+      // provider call; a missing or unreadable prompt fails it typed, first.
+      let metadataPrompt: ReturnType<typeof capturePromptSources>
+      try {
+        metadataPrompt = capturePromptSources([path.join(bookDir, "prompts"), promptsDir], { requests: [{ name: metadataConfig.promptName, modelId: metadataConfig.modelId }], basePromptModelId: config.base_prompt_model })
+      } catch (cause) {
+        throw new PromptInputUnavailableError(metadataConfig.promptName, "unreadable", { cause })
+      }
+      const [metadataRequest] = metadataPrompt.requests
+      if (!metadataRequest.resolved || metadataRequest.missing.length > 0) throw new PromptInputUnavailableError(metadataRequest.missing[0] ?? metadataConfig.promptName, "missing")
+      const model = createLLMModel({ modelId: metadataConfig.modelId, cacheDir, promptEngine: createPromptEngine(metadataPrompt), rateLimiter, logLevel, onLog: onLlmLog,
+        reasoningEffort: config.metadata?.reasoning_effort ?? config.default_reasoning_effort, signal: options.signal })
       const result = await extractMetadata(pageInputs, metadataConfig, model)
       storage.putNodeData("metadata", "book", result)
     })
