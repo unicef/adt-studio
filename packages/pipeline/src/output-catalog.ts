@@ -3,7 +3,7 @@ import { retainedCoreTts, retainedEasyRead } from "./retained-catalog.js"
 import { buildImageTranslationConfig } from "./image-translation.js"
 import path from "node:path"
 import { bookAssetExists, type Storage } from "@adt/storage"
-import { createPromptEngine } from "@adt/llm"
+import { createPromptEngine, type PromptEngine } from "@adt/llm"
 import { isTtsExcluded, voiceSlotEntryId, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, type AppConfig, type AuthoredElementAudioIds, type TextCatalogEntry, type TextCatalogOutput, type ImageCaptioningOutput, type TTSOutput, type WordTimestampOutput, type OutputStatus, type OutputMetadata, type TranslatedImageAsset } from "@adt/types"
 import { buildCaptionConfig } from "./image-captioning.js"
 import { buildCatalogTranslationConfig, getTargetLanguages, translationInputSignature } from "./catalog-translation.js"
@@ -36,12 +36,21 @@ export function captionInputSignature(options: { language: string; summary?: str
     userPrompt: options.config.userPrompt, gradeLevel: options.config.gradeLevel })
 }
 
+/** Image-translation inputs one operation admitted: the effective prompt name,
+ * model and source language, and an engine over the statically captured prompt
+ * bytes. Pins only the image-translation input signature; content, exclusion,
+ * manual protection and every other kind stay live. */
+export interface AdmittedImageTranslationInputs {
+  name: string; modelId: string; sourceLanguage: string; prompts: PromptEngine
+}
+
 /** Read-only projection. Expected work comes from sources, including inputs for
  * which no successful output exists. The caller owns storage and admission. */
 export function readOutputCatalog(options: {
   storage: Storage; config: AppConfig; bookDir: string; promptsDir: string; configDir: string
   onConflicts?: (conflicts: import("@adt/types").CatalogConflict[]) => void
   kinds?: import("@adt/types").OutputKind[]
+  admittedImageTranslation?: AdmittedImageTranslationInputs
 }): OutputStatus[] {
   // One synchronous SQLite read transaction avoids thousands of WASM file-lock
   // round trips and keeps versions consistent within the projection. No result
@@ -76,12 +85,13 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
   const languages = [...new Set([sourceLanguage, ...(config.output_languages ?? []).map(normalizeLocale)])]
   const engine = createPromptEngine([path.join(bookDir, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
   const fingerprints = new Map<string, string>()
+  const fingerprint = (source: PromptEngine, name: string, model: string) => {
+    try { return source.fingerprint(name, { modelId: model }) }
+    catch { return inputSignature({ missingPrompt: name, model }) }
+  }
   const prompt = (name: string, model: string) => {
     const key = JSON.stringify([name, model])
-    if (!fingerprints.has(key)) {
-      try { fingerprints.set(key, engine.fingerprint(name, { modelId: model })) }
-      catch { fingerprints.set(key, inputSignature({ missingPrompt: name, model })) }
-    }
+    if (!fingerprints.has(key)) fingerprints.set(key, fingerprint(engine, name, model))
     return fingerprints.get(key)!
   }
   const { inventory, catalog, entries: sources, easyBlocks, easy } = buildOutputSources(storage, config)
@@ -121,6 +131,11 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
   }
   if (options.kinds?.every((kind) => kind === "caption")) return selected(statuses)
   const imageConfig = buildImageTranslationConfig(config)
+  // An operation's admitted inputs, else the live ones (every other reader).
+  const admittedImage = options.admittedImageTranslation
+  const imageInputs = admittedImage
+    ? { sourceLanguage: admittedImage.sourceLanguage, model: admittedImage.modelId, prompt: fingerprint(admittedImage.prompts, admittedImage.name, admittedImage.modelId) }
+    : { sourceLanguage, model: imageConfig.modelId, prompt: prompt(config.image_translation?.prompt ?? "image_translation", imageConfig.modelId) }
   for (const image of inventory) for (const language of getTargetLanguages(languages, sourceLanguage)) {
     const itemId = `${image.id}_tr_${language}`
     const previous = storage.getLatestNodeData("image-translation", itemId)?.data as TranslatedImageAsset | undefined
@@ -129,7 +144,7 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
     const usable = !!relativePath && available(relativePath)
     const hash = previous?.hash ?? relativePath
     add({ ...deriveOutputStatus({ identity: { kind: "image-translation", id: image.id, language },
-      signature: inputSignature({ sourceLanguage, language, model: imageConfig.modelId, prompt: prompt(config.image_translation?.prompt ?? "image_translation", imageConfig.modelId) }),
+      signature: inputSignature({ sourceLanguage: imageInputs.sourceLanguage, language, model: imageInputs.model, prompt: imageInputs.prompt }),
       content: hash, metadata: previous, usable,
       excluded: !imageConfig.enabled || !imageConfig.selectedImageIds.includes(image.id),
     }), locations: image.locations, pageIds: image.pageIds, sectionIds: image.sectionIds, group: image.glossary ? "glossary" : undefined })

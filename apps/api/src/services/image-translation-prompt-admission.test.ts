@@ -1,0 +1,300 @@
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { createBookStorage } from "@adt/storage"
+import { loadBookConfig, readOutputCatalog } from "@adt/pipeline"
+import type { TranslatedImageAsset } from "@adt/types"
+import { createStageRunner } from "./stage-runner.js"
+
+// SPEC-0011 S01/AC-12 (#1367): static image-translation prompts in a
+// Translate run use the inputs captured at run admission, and an
+// unavailable prompt is reported precisely before its provider call
+// (SPEC-0011 "Stage and CLI runs use valid committed selections"). Offline:
+// a temporary book, a stubbed transport, no provider or network.
+
+const hooks = vi.hoisted(() => ({
+  afterAdmission: null as null | (() => void),
+  duringProvider: null as null | (() => void),
+}))
+
+// Observation point only: the text-catalog rebuild that opens `runTranslateStep`'s
+// work, which is after the run's admission (its config snapshot) and before the
+// image step's before-read, render and publication read.
+vi.mock("@adt/pipeline", async () => {
+  const actual = await vi.importActual<typeof import("@adt/pipeline")>("@adt/pipeline")
+  return {
+    ...actual,
+    buildTextCatalog: (...args: Parameters<typeof actual.buildTextCatalog>) => {
+      hooks.afterAdmission?.()
+      hooks.afterAdmission = null
+      return actual.buildTextCatalog(...args)
+    },
+  }
+})
+
+const LABEL = "image-book"
+const ADMITTED = "ADMITTED image-translation prompt: translate labels, keep the diagram."
+const EDITED = "EDITED after admission: this text must not be sent."
+
+function pngBuffer(): Buffer {
+  return Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAGCAYAAADkOT91AAAAH0lEQVR4AV3BwREAMAiAMMr+O1ufHsmbxSEhISEh8QGPSwQIxMxWxQAAAABJRU5ErkJggg==",
+    "base64",
+  )
+}
+
+function seedImageBook(booksDir: string): void {
+  const storage = createBookStorage(LABEL, booksDir)
+  try {
+    storage.putExtractedPage({
+      pageId: "pg001",
+      pageNumber: 1,
+      text: "Page text",
+      positionedText: { drawItems: [], pageWidth: 800, pageHeight: 600, renderWidth: 800, renderHeight: 600 },
+      pageImage: { imageId: "pg001_page", pageId: "pg001", buffer: Buffer.from("fake-page-image"), format: "png", hash: "hash-page", width: 800, height: 600 },
+      images: [{ imageId: "pg001_im001", pageId: "pg001", buffer: Buffer.from("fake-image"), format: "png", hash: "hash-image", width: 400, height: 300 }],
+    })
+    storage.putNodeData("page-sectioning", "pg001", { reasoning: "", sections: [{ sectionId: "pg001_sec001", sectionType: "content", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false, nodes: [] }] })
+    storage.putNodeData("web-rendering", "pg001", {
+      sections: [{ sectionIndex: 0, sectionId: "pg001_sec001", sectionType: "content", reasoning: "", html: '<section><img data-id="pg001_im001" src="x" /></section>' }],
+    })
+  } finally { storage.close() }
+}
+
+describe("image translation prompt admission (stage runner, actual caller)", () => {
+  let tmpDir: string
+  let promptsDir: string
+  let bookPrompt: string
+  let legacyId: string
+  let legacyBefore: unknown
+  let sourceBefore: string
+  const fetchMock = vi.fn<typeof fetch>()
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "image-translation-admission-"))
+    promptsDir = path.join(tmpDir, "shared-prompts")
+    fs.mkdirSync(promptsDir)
+    fs.writeFileSync(path.join(tmpDir, "config.yaml"), `
+structure_types: {}
+role_types: {}
+default_model: google:gemini-2.5-flash
+default_image_generation_model: google:gemini-3.1-flash-image
+output_languages: [fr, es]
+image_translation:
+  enabled: true
+  selected_image_ids: [pg001_im001]
+`)
+    fs.writeFileSync(path.join(promptsDir, "core_tts_preparation.liquid"), "Test prompt")
+    seedImageBook(tmpDir)
+    bookPrompt = path.join(tmpDir, LABEL, "prompts", "image_translation.liquid")
+    fs.mkdirSync(path.dirname(bookPrompt), { recursive: true })
+    const storage = createBookStorage(LABEL, tmpDir)
+    try {
+      fs.writeFileSync(path.join(tmpDir, LABEL, storage.getImageMeta("pg001_im001")!.relativePath), pngBuffer())
+      // An existing French variant: prior output that every case must preserve.
+      legacyId = storage.putTranslatedImage({ sourceImageId: "pg001_im001", pageId: "pg001", languageCode: "fr", buffer: pngBuffer(), width: 4, height: 6 })
+      legacyBefore = storage.getLatestNodeData("image-translation", legacyId)
+      sourceBefore = storage.getImageBase64("pg001_im001")!
+    } finally { storage.close() }
+    vi.stubEnv("OPENAI_API_KEY", "")
+    vi.stubEnv("GOOGLE_API_KEY", "")
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "")
+    fetchMock.mockReset().mockImplementation(async () => {
+      hooks.duringProvider?.()
+      hooks.duringProvider = null
+      return Response.json({ status: "completed", steps: [
+        { type: "model_output", content: [{ type: "image", mime_type: "image/png", data: pngBuffer().toString("base64") }] },
+      ] })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+    hooks.afterAdmission = null
+    hooks.duringProvider = null
+  })
+
+  afterEach(() => {
+    hooks.afterAdmission = null
+    hooks.duringProvider = null
+    if (fs.existsSync(bookPrompt)) fs.chmodSync(bookPrompt, 0o644)
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  function run() {
+    return createStageRunner().run(LABEL, {
+      booksDir: tmpDir, promptsDir, configPath: path.join(tmpDir, "config.yaml"),
+      fromStage: "translate", toStage: "translate", credentials: { google: { apiKey: "google-test" } },
+    }, { emit: () => undefined })
+  }
+
+  /** Text of every image request the stubbed transport received. */
+  function sentPrompts(): string[] {
+    return fetchMock.mock.calls.map(([, init]) => {
+      const body = JSON.parse(init!.body as string)
+      expect(body.model).toBe("gemini-3.1-flash-image")
+      expect(body.input[1].data).toBe(pngBuffer().toString("base64"))
+      return body.input[0].text as string
+    })
+  }
+
+  const configPath = () => path.join(tmpDir, "config.yaml")
+  const esId = "pg001_im001_tr_es"
+
+  /** The live catalog status (no admitted inputs) of the Spanish variant. */
+  function liveEs() {
+    const storage = createBookStorage(LABEL, tmpDir)
+    try {
+      const statuses = readOutputCatalog({ storage, config: loadBookConfig(LABEL, tmpDir, configPath()), bookDir: path.join(tmpDir, LABEL),
+        promptsDir, configDir: path.join(tmpDir, "config"), kinds: ["image-translation"] })
+      return statuses.find((status) => status.identity.id === "pg001_im001" && status.identity.language === "es")!
+    } finally { storage.close() }
+  }
+
+  function storedEs(): TranslatedImageAsset | undefined {
+    const storage = createBookStorage(LABEL, tmpDir)
+    try { return storage.getLatestNodeData("image-translation", esId)?.data as TranslatedImageAsset | undefined }
+    finally { storage.close() }
+  }
+
+  function expectPriorOutputPreserved(): void {
+    const storage = createBookStorage(LABEL, tmpDir)
+    try {
+      expect(storage.getLatestNodeData("image-translation", legacyId)).toEqual(legacyBefore)
+      expect(storage.getImageBase64("pg001_im001")).toBe(sourceBefore)
+    } finally { storage.close() }
+  }
+
+  it("control: an unchanged prompt is sent once for the missing language and reused on rerun", async () => {
+    fs.writeFileSync(bookPrompt, ADMITTED)
+    await run()
+    // The stored evidence equals the live catalog signature of the same inputs.
+    expect(liveEs().current).toBe(true)
+    expect(storedEs()?.input?.signature).toBe(liveEs().signature)
+    await run()
+    const prompts = sentPrompts()
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain("Target language: es")
+    expect(prompts[0]).toContain(ADMITTED)
+    expectPriorOutputPreserved()
+  })
+
+  it("sends and signs the prompt bytes admitted with the run; the edit affects the next operation", async () => {
+    fs.writeFileSync(bookPrompt, ADMITTED)
+    let admittedSignature: string | undefined
+    hooks.afterAdmission = () => {
+      admittedSignature = liveEs().signature
+      fs.writeFileSync(bookPrompt, EDITED)
+    }
+    await run()
+    const prompts = sentPrompts()
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain(ADMITTED)
+    expect(prompts[0]).not.toContain(EDITED)
+    // Published with the signature of what was sent, so the edit shows as stale.
+    expect(storedEs()?.input?.signature).toBe(admittedSignature)
+    expect(liveEs().current).toBe(false)
+    expectPriorOutputPreserved()
+    // The next operation admits the edit.
+    await run()
+    const next = sentPrompts()
+    expect(next).toHaveLength(2)
+    expect(next[1]).toContain(EDITED)
+    expect(liveEs().current).toBe(true)
+    // An unchanged rerun is a no-op.
+    await run()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the admitted effective model for transport and signature after a mid-run config change", async () => {
+    fs.writeFileSync(bookPrompt, ADMITTED)
+    let admittedSignature: string | undefined
+    hooks.afterAdmission = () => {
+      admittedSignature = liveEs().signature
+      const config = fs.readFileSync(configPath(), "utf8")
+      fs.writeFileSync(configPath(), config.replace("google:gemini-3.1-flash-image", "google:gemini-2.5-flash-image"))
+    }
+    await run()
+    // sentPrompts() asserts the admitted model on every request.
+    expect(sentPrompts()).toHaveLength(1)
+    expect(storedEs()?.input?.signature).toBe(admittedSignature)
+    // A later operation sees the global change.
+    expect(liveEs().current).toBe(false)
+    expectPriorOutputPreserved()
+  })
+
+  it("keeps the live output and manual guard: a concurrent non-generated variant is not replaced", async () => {
+    fs.writeFileSync(bookPrompt, ADMITTED)
+    let concurrent: unknown
+    hooks.duringProvider = () => {
+      const storage = createBookStorage(LABEL, tmpDir)
+      try {
+        storage.putTranslatedImage({ sourceImageId: "pg001_im001", pageId: "pg001", languageCode: "es", buffer: Buffer.from("concurrent"), width: 4, height: 6 })
+        concurrent = storage.getLatestNodeData("image-translation", esId)
+      } finally { storage.close() }
+    }
+    await run()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const storage = createBookStorage(LABEL, tmpDir)
+    try { expect(storage.getLatestNodeData("image-translation", esId)).toEqual(concurrent) }
+    finally { storage.close() }
+    expect(liveEs().protected).toBe(true)
+    expectPriorOutputPreserved()
+  })
+
+  it("keeps the live exclusion guard: an image deselected during generation is not published", async () => {
+    fs.writeFileSync(bookPrompt, ADMITTED)
+    hooks.duringProvider = () => {
+      const config = fs.readFileSync(configPath(), "utf8")
+      fs.writeFileSync(configPath(), config.replace("selected_image_ids: [pg001_im001]", "selected_image_ids: []"))
+    }
+    await run()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(storedEs()).toBeUndefined()
+    expectPriorOutputPreserved()
+  })
+
+  it("dynamic include: keeps the existing live render and catalog path (behavior control, not a freshness certification)", async () => {
+    const partial = path.join(path.dirname(bookPrompt), "image_partial.liquid")
+    fs.writeFileSync(bookPrompt, `${ADMITTED} {% assign part = "image_partial" %}{% include part %}`)
+    fs.writeFileSync(partial, "PARTIAL v1")
+    hooks.afterAdmission = () => fs.writeFileSync(partial, "PARTIAL v2")
+    await run()
+    const prompts = sentPrompts()
+    expect(prompts).toHaveLength(1)
+    // Existing behavior: a render-time target is resolved live at render time.
+    expect(prompts[0]).toContain("PARTIAL v2")
+    expect(storedEs()?.input?.signature).toBe(liveEs().signature)
+    // Residual (pre-existing): the catalog signature does not bind the dynamic
+    // target's bytes, so a later edit to it is not reported as stale.
+    fs.writeFileSync(partial, "PARTIAL v3")
+    expect(liveEs().current).toBe(true)
+    expectPriorOutputPreserved()
+  })
+
+  it("reports a missing prompt precisely before the image provider call", async () => {
+    await expect(run()).rejects.toMatchObject({ code: "PROMPT_INPUT_UNAVAILABLE", reason: "missing", prompt: "image_translation" })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expectPriorOutputPreserved()
+  })
+
+  it("keeps an unreadable admitted prompt unavailable even when it is restored and changed after admission", async () => {
+    fs.writeFileSync(bookPrompt, ADMITTED)
+    fs.chmodSync(bookPrompt, 0o000)
+    hooks.afterAdmission = () => {
+      fs.chmodSync(bookPrompt, 0o644)
+      fs.writeFileSync(bookPrompt, EDITED)
+    }
+    await expect(run()).rejects.toMatchObject({ code: "PROMPT_INPUT_UNAVAILABLE", reason: "unreadable", prompt: "image_translation" })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expectPriorOutputPreserved()
+  })
+
+  it("reports an unreadable prompt precisely before the image provider call", async () => {
+    fs.writeFileSync(bookPrompt, ADMITTED)
+    fs.chmodSync(bookPrompt, 0o000)
+    await expect(run()).rejects.toMatchObject({ code: "PROMPT_INPUT_UNAVAILABLE", reason: "unreadable", prompt: "image_translation" })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expectPriorOutputPreserved()
+  })
+})

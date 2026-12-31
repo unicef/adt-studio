@@ -30,12 +30,14 @@ import { publishSpeechOutput, createBookStorage, withBookWriter, ownsBookWriter,
 import type { Storage } from "@adt/storage"
 import {
   AiProviderError,
+  capturePromptContexts,
   capturePromptSources,
   createLLMModel,
   createPromptEngine,
   createRateLimiter,
   createAdaptiveRateLimiter,
   getDefaultProviderRegistry,
+  PromptInputUnavailableError,
   renderLiquidTemplate,
   resolveProviderCredentials,
 } from "@adt/llm"
@@ -2892,12 +2894,15 @@ async function runTocStep(
 // Easy Read stage (text catalog + Easy Read)
 // ---------------------------------------------------------------------------
 
-function readRunOutputs(label: string, options: StageRunOptions, storage: Storage) {
+type AdmittedImageTranslationInputs = NonNullable<Parameters<typeof readOutputCatalog>[0]["admittedImageTranslation"]>
+
+function readRunOutputs(label: string, options: StageRunOptions, storage: Storage, admittedImageTranslation?: AdmittedImageTranslationInputs) {
   const config = loadBookConfig(label, options.booksDir, options.configPath)
   if (options.fromStage === "easy-read" && options.toStage === "easy-read") config.easy_read = { ...config.easy_read, enabled: true }
   return readOutputCatalog({ storage, config,
     bookDir: path.join(path.resolve(options.booksDir), label), promptsDir: options.promptsDir,
-    configDir: options.configPath ? path.join(path.dirname(options.configPath), "config") : path.resolve("config") })
+    configDir: options.configPath ? path.join(path.dirname(options.configPath), "config") : path.resolve("config"),
+    admittedImageTranslation })
 }
 
 function publishReviewSource(options: StageRunOptions, identities: OutputIdentity[], publish: () => void) {
@@ -3112,6 +3117,39 @@ async function runTranslateStep(
       )
     )
 
+    // Image-translation admission: its effective name, model and source language
+    // come from this config snapshot, and its prompt's static dependencies (the
+    // selected file and its literal include targets, never the whole namespace)
+    // are read once, here. A static closure renders and signs from these bytes;
+    // a later edit affects the next operation. A render-time (dynamic) target
+    // keeps the existing live render and catalog path. An unavailable required
+    // input is reported at the step's existing error point, before any provider call.
+    const imageTranslation = buildImageTranslationConfig(config)
+    const imageTargetLanguages = getTargetLanguages(outputLanguages, language)
+    const imagePromptName = config.image_translation?.prompt ?? "image_translation"
+    let imageAdmission:
+      | { kind: "static"; inputs: AdmittedImageTranslationInputs }
+      | { kind: "dynamic" }
+      | { kind: "unavailable"; error: PromptInputUnavailableError }
+      | undefined
+    if (imageTranslation.enabled && imageTranslation.selectedImageIds.length > 0 && imageTargetLanguages.length > 0) {
+      try {
+        const captured = await capturePromptContexts([bookPromptsDir, promptsDir], {
+          requests: [{ name: imagePromptName, modelId: imageTranslation.modelId }],
+          evaluations: [],
+          basePromptModelId: config.base_prompt_model,
+        })
+        const request = captured.requests[0]
+        imageAdmission = !request?.resolved ? { kind: "unavailable", error: new PromptInputUnavailableError(imagePromptName, "missing") }
+          : request.dynamic ? { kind: "dynamic" }
+          : { kind: "static", inputs: { name: imagePromptName, modelId: imageTranslation.modelId, sourceLanguage: language, prompts: createPromptEngine(captured) } }
+      } catch (cause) {
+        // Only the request's static dependencies are read: a required input.
+        imageAdmission = { kind: "unavailable", error: new PromptInputUnavailableError(imagePromptName, "unreadable", { cause }) }
+      }
+    }
+    const admittedImageInputs = imageAdmission?.kind === "static" ? imageAdmission.inputs : undefined
+
     // The text-catalog is a derived artifact (a pure read of storyboard +
     // captions + glossary + quizzes, no LLM). It's normally produced by the
     // easy-read stage, but Translate must guarantee a *fresh* catalog rather
@@ -3307,8 +3345,6 @@ async function runTranslateStep(
     progress.emit({ type: "step-complete", step: "core-tts-catalog" })
 
     // ── Step 4: Translate burned-in text in user-selected images ────
-    const imageTranslation = buildImageTranslationConfig(config)
-    const imageTargetLanguages = getTargetLanguages(outputLanguages, language)
     if (
       !imageTranslation.enabled ||
       imageTranslation.selectedImageIds.length === 0 ||
@@ -3331,7 +3367,7 @@ async function runTranslateStep(
         diskPath: string
       }
       const bookDir = path.join(path.resolve(booksDir), label)
-      const imageBefore = readRunOutputs(label, options, storage)
+      const imageBefore = readRunOutputs(label, options, storage, admittedImageInputs)
       const items: ImageWork[] = []
       for (const imageId of imageTranslation.selectedImageIds) {
         const meta = storage.getImageMeta(imageId)
@@ -3366,9 +3402,17 @@ async function runTranslateStep(
           imageTranslation.modelId, { credentials: buildLLMCredentials(options) },
         )
         const imageApiKey = resolveCredentialField(options, imageProviderId, "apiKey")
-        const promptName = config.image_translation?.prompt ?? "image_translation"
-        const imagePromptEngine = createPromptEngine([path.join(path.resolve(booksDir), label, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
-        const promptText = await imagePromptEngine.renderText(promptName, {}, { modelId: imageTranslation.modelId })
+        const promptName = imagePromptName
+        let promptText: string
+        if (admittedImageInputs) {
+          promptText = await admittedImageInputs.prompts.renderText(promptName, {}, { modelId: imageTranslation.modelId })
+        } else if (imageAdmission?.kind === "unavailable") {
+          throw imageAdmission.error
+        } else {
+          // Existing live render for a render-time (dynamic) target.
+          const imagePromptEngine = createPromptEngine([path.join(path.resolve(booksDir), label, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
+          promptText = await imagePromptEngine.renderText(promptName, {}, { modelId: imageTranslation.modelId })
+        }
         const total = items.length
         let completed = 0
         progress.emit({
@@ -3406,7 +3450,7 @@ async function runTranslateStep(
             options.signal?.throwIfAborted()
             const identity = { kind: "image-translation" as const, id: item.imageId, language: item.targetLanguage }
             if (outputSkipped(options.outputScope, identity)) return
-            assertOutputPublication(imageBefore, readRunOutputs(label, options, storage), [identity])
+            assertOutputPublication(imageBefore, readRunOutputs(label, options, storage, admittedImageInputs), [identity])
             const status = imageBefore.find((entry) => outputIdentityKey(entry.identity) === outputIdentityKey(identity))!
             storage.putTranslatedImage({
               input: outputEvidence(status.signature, createHash("sha256").update(result.buffer).digest("hex"), captureOutputReferences(storage, "image-translation", item.targetLanguage)),
