@@ -16182,8 +16182,11 @@ msgstr "Layout visual"
 msgid "Visual Review"
 msgstr "Revisão visual"
 
-msgid "Visual Review Prompt (read-only)"
-msgstr "Prompt de revisão visual (somente leitura)"
+msgid "Visual Review Prompt"
+msgstr "Prompt de revisão visual"
+
+#~ msgid "Visual Review Prompt (read-only)"
+#~ msgstr "Prompt de revisão visual (somente leitura)"
 
 msgid "Visual style editing isn't available for fixed-layout pages yet. You can still edit text inline, swap or crop images, and prune elements."
 msgstr "A edição visual de estilos ainda não está disponível para páginas de layout fixo. Você ainda pode editar texto inline, substituir ou recortar imagens e remover elementos."

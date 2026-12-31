@@ -174,6 +174,10 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
   // config loads). A custom name is kept as configured, not coerced to a built-in.
   const [visualReviewPrompt, setVisualReviewPrompt] = useState<string | null>(null)
   const [visualReviewMaxIterations, setVisualReviewMaxIterations] = useState("")
+  // Unsaved review prompt edits, each bound to the prompt family it was made in
+  // (and, inside the draft, the reviewer-model variant), so a family change
+  // neither drops an edit nor moves it to another family.
+  const [visualReviewPromptDrafts, setVisualReviewPromptDrafts] = useState<Record<string, PromptDraft>>({})
 
   // Derive activity strategies directly from merged config (synchronous)
   const activityStrategies = useMemo(() => {
@@ -273,7 +277,7 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
 
   // Load render strategy, styleguide, and rendering config from active (merged) config
   useEffect(() => {
-    if (!activeConfigData || Object.keys(dirty).length || renderingPromptDraft || renderingTemplateDraft !== null || templateTabDraft !== null || activityPromptDraft || activityAnswerDraft || imageGenPromptDraft || imageEditPromptDraft) return
+    if (!activeConfigData || Object.keys(dirty).length || renderingPromptDraft || renderingTemplateDraft !== null || templateTabDraft !== null || activityPromptDraft || activityAnswerDraft || imageGenPromptDraft || imageEditPromptDraft || Object.keys(visualReviewPromptDrafts).length) return
     const merged = activeConfigData.merged as Record<string, unknown>
     const strategies = (
       merged.render_strategies && typeof merged.render_strategies === "object"
@@ -413,6 +417,7 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
       ...(activityAnswerDraft && selectedActivity?.answer_prompt ? [{ name: selectedActivity.answer_prompt, ...activityAnswerDraft }] : []),
       ...(imageGenPromptDraft ? [{ name: "ai_image_generation", ...imageGenPromptDraft }] : []),
       ...(imageEditPromptDraft ? [{ name: "ai_image_edit", ...imageEditPromptDraft }] : []),
+      ...Object.entries(visualReviewPromptDrafts).map(([name, promptDraft]) => ({ name, ...promptDraft })),
     ],
     templates: [
       ...(renderingTemplateDraft !== null ? [{ name: renderingTemplateName, content: renderingTemplateDraft }] : []),
@@ -442,6 +447,7 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     setActivityAnswerDraft(null)
     setImageGenPromptDraft(null)
     setImageEditPromptDraft(null)
+    setVisualReviewPromptDrafts({})
     resetMarkedTabs()
   }
   const saveCaptured = async (captured: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation): Promise<BookConfigSaveReceipt> => {
@@ -481,6 +487,7 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     ...(renderingTemplateDraft != null || templateTabDraft != null ? ["rendering-template"] : []),
     ...(activityPromptDraft != null || activityAnswerDraft != null ? ["activity-prompts"] : []),
     ...(imageGenPromptDraft != null || imageEditPromptDraft != null ? ["image-generation"] : []),
+    ...(Object.keys(visualReviewPromptDrafts).length > 0 ? ["visual-review-prompt"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
 
   const settingsBar = useStageSettingsBar({
@@ -965,7 +972,7 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
               key={visualReviewPrompt ?? ""}
               promptName={visualReviewPrompt ?? ""}
               bookLabel={bookLabel}
-              title={t`Visual Review Prompt (read-only)`}
+              title={t`Visual Review Prompt`}
               description={t`This prompt instructs the LLM how to evaluate the rendered HTML against the original page. Selection above controls which template is used.`}
               // The reviewer's own model, else the default: the variant the review
               // is sent. No model field here, so the persisted reviewer model is read.
@@ -973,7 +980,17 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
               // Only a loaded, readable prompt name is requested.
               enabled={visualReviewPrompt !== null && /^[a-zA-Z0-9_]+$/.test(visualReviewPrompt)}
               hideModel
-              readOnly
+              draft={visualReviewPrompt === null ? null : visualReviewPromptDrafts[visualReviewPrompt] ?? null}
+              onContentChange={(content, modelId) => {
+                const family = visualReviewPrompt
+                if (family === null) return
+                setVisualReviewPromptDrafts((current) => {
+                  const next = toPromptDraft(content, modelId)
+                  if (next) return { ...current, [family]: next }
+                  const { [family]: _cleared, ...rest } = current
+                  return rest
+                })
+              }}
             />
           </div>
         </div>

@@ -3,11 +3,11 @@
  * SPEC-0011 AC-4 (C map row 3, Visual Review): a supported custom top-level
  * `visual_review_prompt` (a prompt family other than the two built-in review
  * prompts). Storyboard admission reviews with that family at the reviewer
- * model, so the mounted read-only viewer (hidden model picker) shows it and its
+ * model, so the mounted editor (hidden model picker) shows it and its
  * existing Versions and Reset target it, and an unrelated Storyboard Save keeps
  * the configured name instead of replacing it with a built-in one. An explicit
- * Strict/Flexible choice still selects that built-in prompt. No edit surface,
- * picker or radio choice is added. The radio keeps its existing presentation
+ * Strict/Flexible choice still selects that built-in prompt. No picker or radio
+ * choice is added. The radio keeps its existing presentation
  * (Flexible only for that prompt, otherwise Strict), so it can show Strict while
  * a custom prompt is configured; how to represent a custom value is not decided here.
  *
@@ -206,7 +206,6 @@ describe("C row 3 Visual Review custom top-level prompt ↔ Storyboard review pa
     expect(await executed(CUSTOM)).toEqual({ model: SOL, sent: "CUSTOM-SOL" })
     render(settings())
     await editorShows(TEMPLATE("CUSTOM-SOL"))
-    expect((await editor()).readOnly).toBe(true)
     expect(reviewReads()).toEqual([`${CUSTOM}?task=${REVIEW}&draftPrompt=${CUSTOM}`])
     expect([checked("vr-strict"), checked("vr-flexible")]).toEqual(["true", "false"])
     expect(bar.dirty).toBe(false)
