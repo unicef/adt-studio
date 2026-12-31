@@ -3,7 +3,7 @@ import { retainedCoreTts, retainedEasyRead } from "./retained-catalog.js"
 import { buildImageTranslationConfig } from "./image-translation.js"
 import path from "node:path"
 import { bookAssetExists, type Storage } from "@adt/storage"
-import { createPromptEngine, type PromptEngine } from "@adt/llm"
+import { createPromptEngine, renderedPromptContentBasis, type PromptEngine } from "@adt/llm"
 import { isTtsExcluded, voiceSlotEntryId, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, type AppConfig, type AuthoredElementAudioIds, type TextCatalogEntry, type TextCatalogOutput, type ImageCaptioningOutput, type TTSOutput, type WordTimestampOutput, type OutputStatus, type OutputMetadata, type TranslatedImageAsset } from "@adt/types"
 import { buildCaptionConfig } from "./image-captioning.js"
 import { buildCatalogTranslationConfig, getTargetLanguages, translationInputSignature } from "./catalog-translation.js"
@@ -37,11 +37,13 @@ export function captionInputSignature(options: { language: string; summary?: str
 }
 
 /** Image-translation inputs one operation admitted: the effective prompt name,
- * model and source language, and an engine over the statically captured prompt
- * bytes. Pins only the image-translation input signature; content, exclusion,
- * manual protection and every other kind stay live. */
+ * model and source language, and an engine over the captured prompt bytes. For
+ * a render-time (dynamic) target, `promptBasis` is the content basis of what
+ * the admitted render read, signed in place of the engine's fingerprint. Pins
+ * only the image-translation input signature; content, exclusion, manual
+ * protection and every other kind stay live. */
 export interface AdmittedImageTranslationInputs {
-  name: string; modelId: string; sourceLanguage: string; prompts: PromptEngine
+  name: string; modelId: string; sourceLanguage: string; prompts: PromptEngine; promptBasis?: string
 }
 
 /** Core TTS preparation inputs one operation admitted: its preparation config
@@ -141,11 +143,29 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
   }
   if (options.kinds?.every((kind) => kind === "caption")) return selected(statuses)
   const imageConfig = buildImageTranslationConfig(config)
+  // Image translation only: a prompt `fingerprint` refuses for a render-time
+  // (dynamic) include is signed by the content basis of its one render with the
+  // step's only context ({}) over the current roots. Every other fingerprint
+  // failure, and a basis failure, keep the existing missing-prompt signature.
+  const imagePrompt = (name: string, model: string) => {
+    const key = JSON.stringify(["image-translation", name, model])
+    if (!fingerprints.has(key)) fingerprints.set(key, (() => {
+      try { return engine.fingerprint(name, { modelId: model }) }
+      catch (error) {
+        if (error instanceof Error && error.message.startsWith("Dynamic prompt includes")) {
+          try { return renderedPromptContentBasis([path.join(bookDir, "prompts"), promptsDir], name, {}, { modelId: model, basePromptModelId: config.base_prompt_model }) }
+          catch { /* the existing fallback below */ }
+        }
+        return inputSignature({ missingPrompt: name, model })
+      }
+    })())
+    return fingerprints.get(key)!
+  }
   // An operation's admitted inputs, else the live ones (every other reader).
   const admittedImage = options.admittedImageTranslation
   const imageInputs = admittedImage
-    ? { sourceLanguage: admittedImage.sourceLanguage, model: admittedImage.modelId, prompt: fingerprint(admittedImage.prompts, admittedImage.name, admittedImage.modelId) }
-    : { sourceLanguage, model: imageConfig.modelId, prompt: prompt(config.image_translation?.prompt ?? "image_translation", imageConfig.modelId) }
+    ? { sourceLanguage: admittedImage.sourceLanguage, model: admittedImage.modelId, prompt: admittedImage.promptBasis ?? fingerprint(admittedImage.prompts, admittedImage.name, admittedImage.modelId) }
+    : { sourceLanguage, model: imageConfig.modelId, prompt: imagePrompt(config.image_translation?.prompt ?? "image_translation", imageConfig.modelId) }
   for (const image of inventory) for (const language of getTargetLanguages(languages, sourceLanguage)) {
     const itemId = `${image.id}_tr_${language}`
     const previous = storage.getLatestNodeData("image-translation", itemId)?.data as TranslatedImageAsset | undefined

@@ -45,6 +45,7 @@ import {
   type CapturedPromptContexts,
 } from "@adt/llm"
 import type { LlmLogEntry, AdaptiveRateLimiter, PromptEngine } from "@adt/llm"
+import { createContextBoundPromptEngine, renderedPromptContentBasis } from "@adt/llm"
 import {
   extractPDF,
   reextractPDF,
@@ -3140,9 +3141,11 @@ async function runTranslateStep(
     // come from this config snapshot, and its prompt's static dependencies (the
     // selected file and its literal include targets, never the whole namespace)
     // are read once, here. A static closure renders and signs from these bytes;
-    // a later edit affects the next operation. A render-time (dynamic) target
-    // keeps the existing live render and catalog path. An unavailable required
-    // input is reported at the step's existing error point, before any provider call.
+    // a later edit affects the next operation. A render-time (dynamic) target is
+    // admitted the same way when its one render with the step's only context
+    // ({}) completes at admission; otherwise it keeps the existing live render
+    // and catalog path. An unavailable required input is reported at the step's
+    // existing error point, before any provider call.
     const imageTranslation = buildImageTranslationConfig(config)
     const imageTargetLanguages = getTargetLanguages(outputLanguages, language)
     const imagePromptName = config.image_translation?.prompt ?? "image_translation"
@@ -3151,6 +3154,7 @@ async function runTranslateStep(
       | { kind: "dynamic" }
       | { kind: "unavailable"; error: PromptInputUnavailableError }
       | undefined
+    let dynamicImageInputs: AdmittedImageTranslationInputs | undefined
     if (imageTranslation.enabled && imageTranslation.selectedImageIds.length > 0 && imageTargetLanguages.length > 0) {
       try {
         const captured = await capturePromptContexts([bookPromptsDir, promptsDir], {
@@ -3159,6 +3163,30 @@ async function runTranslateStep(
           basePromptModelId: config.base_prompt_model,
         })
         const request = captured.requests[0]
+        if (request?.resolved && request.dynamic) {
+          // Render-time target: capture again, rendering the one context the
+          // step uses. The static capture above stays unevaluated. Only a
+          // rendered evaluation admits; it sends from this capture's held bytes
+          // and signs the content its render read. Any other outcome, or a basis
+          // this capture cannot give, keeps the existing live path: no refusal.
+          const evaluated = await capturePromptContexts([bookPromptsDir, promptsDir], {
+            requests: [{ name: imagePromptName, modelId: imageTranslation.modelId }],
+            evaluations: [{ name: imagePromptName, modelId: imageTranslation.modelId, context: {} }],
+            basePromptModelId: config.base_prompt_model,
+            continueOnEvaluationError: true,
+          })
+          const evaluatedRequest = evaluated.requests[0]
+          if (evaluatedRequest?.resolved && evaluatedRequest.dynamic && evaluated.evaluations.some((evaluation) =>
+            evaluation.name === imagePromptName && evaluation.modelId === evaluatedRequest.modelId && evaluation.outcome === "rendered")) {
+            try {
+              dynamicImageInputs = { name: imagePromptName, modelId: imageTranslation.modelId, sourceLanguage: language,
+                prompts: createContextBoundPromptEngine(evaluated),
+                promptBasis: renderedPromptContentBasis(evaluated, imagePromptName, {}, { modelId: imageTranslation.modelId }) }
+            } catch {
+              // Not representable by this capture: the existing live path.
+            }
+          }
+        }
         imageAdmission = !request?.resolved ? { kind: "unavailable", error: new PromptInputUnavailableError(imagePromptName, "missing") }
           : request.dynamic ? { kind: "dynamic" }
           : { kind: "static", inputs: { name: imagePromptName, modelId: imageTranslation.modelId, sourceLanguage: language, prompts: createPromptEngine(captured) }, captured }
@@ -3442,7 +3470,15 @@ async function runTranslateStep(
         diskPath: string
       }
       const bookDir = path.join(path.resolve(booksDir), label)
-      const imageBefore = readRunOutputs(label, options, storage, admittedImageInputs)
+      // A render-time target not admitted keeps the existing live render, and its
+      // signature stays the existing missing-prompt one (the live engine's
+      // fingerprint refuses it), never a basis read before that render.
+      const liveDynamicImage: AdmittedImageTranslationInputs | undefined = imageAdmission?.kind === "dynamic" && !dynamicImageInputs
+        ? { name: imagePromptName, modelId: imageTranslation.modelId, sourceLanguage: language,
+          prompts: createPromptEngine([path.join(path.resolve(booksDir), label, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model }) }
+        : undefined
+      const imageInputs = admittedImageInputs ?? dynamicImageInputs ?? liveDynamicImage
+      const imageBefore = readRunOutputs(label, options, storage, imageInputs)
       const items: ImageWork[] = []
       for (const imageId of imageTranslation.selectedImageIds) {
         const meta = storage.getImageMeta(imageId)
@@ -3478,16 +3514,9 @@ async function runTranslateStep(
         )
         const imageApiKey = resolveCredentialField(options, imageProviderId, "apiKey")
         const promptName = imagePromptName
-        let promptText: string
-        if (admittedImageInputs) {
-          promptText = await admittedImageInputs.prompts.renderText(promptName, {}, { modelId: imageTranslation.modelId })
-        } else if (imageAdmission?.kind === "unavailable") {
-          throw imageAdmission.error
-        } else {
-          // Existing live render for a render-time (dynamic) target.
-          const imagePromptEngine = createPromptEngine([path.join(path.resolve(booksDir), label, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
-          promptText = await imagePromptEngine.renderText(promptName, {}, { modelId: imageTranslation.modelId })
-        }
+        if (imageAdmission?.kind === "unavailable") throw imageAdmission.error
+        // The admitted bytes, or the existing live render of a dynamic target not admitted.
+        const promptText = await imageInputs!.prompts.renderText(promptName, {}, { modelId: imageTranslation.modelId })
         const total = items.length
         let completed = 0
         progress.emit({
@@ -3525,7 +3554,7 @@ async function runTranslateStep(
             options.signal?.throwIfAborted()
             const identity = { kind: "image-translation" as const, id: item.imageId, language: item.targetLanguage }
             if (outputSkipped(options.outputScope, identity)) return
-            assertOutputPublication(imageBefore, readRunOutputs(label, options, storage, admittedImageInputs), [identity])
+            assertOutputPublication(imageBefore, readRunOutputs(label, options, storage, imageInputs), [identity])
             const status = imageBefore.find((entry) => outputIdentityKey(entry.identity) === outputIdentityKey(identity))!
             storage.putTranslatedImage({
               input: outputEvidence(status.signature, createHash("sha256").update(result.buffer).digest("hex"), captureOutputReferences(storage, "image-translation", item.targetLanguage)),

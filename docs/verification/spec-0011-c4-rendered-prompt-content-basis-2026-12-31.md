@@ -12,7 +12,7 @@
 - prompt-phase provenance;
 - every other render path.
 
-The function is not called by any consumer yet.
+At the producer-only pin, no consumer called the function. The combined image-translation consumer (admission and output catalog) is added in the same change; its behaviour and tests are described in that change, not here.
 
 ## Why
 A prompt whose include target is chosen at render time has no static identity: `fingerprint` refuses it. Callers that sign it fall back to a signature that ignores the target's bytes, so an edit to that target is not seen as a change (SPEC-0011 L154/L162; AC-12/13). The engine had no synchronous way to describe what one render actually reads, either from the bytes an operation admitted or from the current roots.
@@ -80,6 +80,6 @@ So the basis adds a bounded number of operations per prompt: per include actuall
 | Built-module export check | exported; a look-alike capture is refused |
 
 ## Not verified / residual
-- No consumer adopts the function yet.
+- At the producer-only pin, no consumer adopted the function; the combined image-translation consumer is added in the same change. No other consumer adopts it.
 - A prompt whose include resolves only through liquidjs's module fallback, or any case a context capture cannot represent, has no basis. Callers must keep their existing behaviour for it; nothing here changes execution.
 - The full test suite was not run.
