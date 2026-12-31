@@ -484,6 +484,36 @@ it.each([false, true])("commits both cross-page markers atomically and returns e
   } finally { if (rollback) db.exec("DROP TRIGGER refuse_second_marker"); db.close() }
 })
 
+it("SB-AC-8.5: an admitted merge-render continuation that fails at the provider keeps committed structure and eligible missing output", async () => {
+  const observed = await snapshot()
+  const consent: StoryboardConsent = { action: "merge", inputReceipt: observed.inputReceipt, pages: observed.pages, sectionIds: [sibling, "p2_sec001"] }
+  const merged = await app.request(`/books/${label}/pages/p1/sections/1/merge-cross-page?direction=next`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ baseVersion: 1, targetBaseVersion: 1, storyboardConsent: consent }) })
+  expect(merged.status, await merged.clone().text()).toBe(200)
+  const requests = (await merged.json() as { continuations: unknown[] }).continuations.map(item => StoryboardRenderRequest.parse(item))
+  expect(requests.map(request => [request.pageId, request.origin])).toEqual([["p1", { kind: "merge-render", scope: "page" }], ["p2", { kind: "merge-render", scope: "page" }]])
+  const committed = mergeHistory(["p1", "p2"]), owners = ["p1", "p2"].map(ownerShape)
+  const markers = ["p1", "p2"].map(pageId => storage.getLatestNodeData("web-rendering", pageId)!)
+  expect(markers.every(row => (row.data as { sections: unknown[] }).sections.length === 0)).toBe(true)
+  provider.onCall = async () => { throw new Error("injected provider failure") }
+  const response = await app.request(`/books/${label}/pages/re-render`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pageIds: ["p1", "p2"], requests }) })
+  // Admitted, not refused before the provider: the actual merge-render prompt reached the stub.
+  expect(response.status).toBe(500)
+  expect(provider.calls).toHaveLength(1)
+  expect(provider.calls[0]).toMatch(/^RENDER instructions=\[\] target=\[text\|p1_sec001\|/)
+  // Committed structure, the selected empty merge markers and all history are retained exactly.
+  expect(mergeHistory(["p1", "p2"])).toEqual(committed)
+  expect(["p1", "p2"].map(ownerShape)).toEqual(owners)
+  expect(["p1", "p2"].map(pageId => storage.getLatestNodeData("web-rendering", pageId))).toEqual(markers)
+  expect(markers.every(row => !JSON.stringify(row.data).includes("Original "))).toBe(true)
+  // Eligible missing output: merge-invalidated, present, counted as work, in neither protection group.
+  const after = await snapshot()
+  for (const pageId of ["p1", "p2"]) expect(after.pages.find(page => page.pageId === pageId)).toMatchObject({ exists: true, classification: "merge-invalidated" })
+  expect(after.workProjection!.work).toEqual([{ pageId: "p1" }, { pageId: "p2" }])
+  expect([...after.workProjection!.manual, ...after.workProjection!.unknown]).toEqual([])
+  expect([after.workCount, after.workProjection!.workCount]).toEqual([2, 2])
+})
+
 // Each refused consent is canonical for a real observed page/owner scope; only
 // its relation to the requested merge (or its receipt) is wrong.
 const mergeHistory = (pageIds: string[]) => pageIds.map(pageId => ["page-sectioning", "web-rendering"].map(node => storage.getAllNodeVersions(node, pageId)))
