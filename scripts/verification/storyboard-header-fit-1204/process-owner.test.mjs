@@ -1,7 +1,7 @@
-// Cleanup controls for process-owner.mjs. Run: node --test scripts/verification/storyboard-header-fit-1204/
+// Cleanup controls for process-owner.mjs. Run: pnpm exec vitest run --project main-scripts
 // Decision logic uses a mocked process table (no real signal can reach anything). Lifecycle tests use only
 // synthetic node children this test spawns, each carrying a unique marker in its command line.
-import test from "node:test"
+import { test, afterAll } from "vitest"
 import assert from "node:assert/strict"
 import fs from "node:fs"
 import os from "node:os"
@@ -69,7 +69,7 @@ test("exited leader: only recorded group members are signalled, individually; an
 
 // ---- real synthetic children --------------------------------------------------------------------------
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "adt-1204-owner-test-"))
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
+afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 const marker = `adt1204owner${process.pid}`
 // Leader that starts one grandchild in its group (ignores SIGTERM, so KILL is needed) and one in its own
 // session (detached, like Playwright's Chromium), then writes their pids.

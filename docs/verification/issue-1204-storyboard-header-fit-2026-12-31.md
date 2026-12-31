@@ -21,7 +21,7 @@ No strings changed.
 ```bash
 pnpm install && pnpm build
 node scripts/verification/storyboard-header-fit-1204/run.mjs <fresh-out-dir>
-node --test scripts/verification/storyboard-header-fit-1204/process-owner.test.mjs   # cleanup controls
+pnpm exec vitest run --project main-scripts   # cleanup controls (process-owner.test.mjs) with the other script tests
 ```
 
 **What it runs:**
@@ -44,7 +44,7 @@ node --test scripts/verification/storyboard-header-fit-1204/process-owner.test.m
 
 **Exit codes:** 0 only if every check passes and cleanup is verified; 1 if any check fails; 2 on a harness error or unverified cleanup.
 
-**Cleanup controls** (`process-owner.test.mjs`, Node's built-in test runner, 9 tests):
+**Cleanup controls** (`process-owner.test.mjs`, Vitest `main-scripts` project, 9 tests):
 - **Mocked process table:** no signal is ever sent.
   - A reused pid, or a changed command, is refused and never signalled.
   - When the leader has exited, recorded members are signalled individually and an unrecorded member is refused.
