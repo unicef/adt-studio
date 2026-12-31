@@ -60,8 +60,9 @@ export function PromptViewer({
   const effectiveBasePromptModel = useEffectiveBasePromptModel(bookLabel)
   // A task read lets the API resolve the model the task runs with (its own,
   // an inherited task's, or the default) instead of this client. Without a
-  // picker, `model` is the owning task's unsaved model field.
-  const taskRead = task && bookLabel ? { task, bookLabel, draftModel: (model ?? "").trim() } : null
+  // picker, `model` is the owning task's unsaved model field; with no `model`
+  // at all the editor has no such field and the persisted config is read.
+  const taskRead = task && bookLabel ? { task, bookLabel, draftModel: model === undefined ? undefined : model.trim() } : null
 
   const { data: promptData, isLoading, isFetching } = useQuery({
     queryKey: taskRead
