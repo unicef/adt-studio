@@ -170,7 +170,9 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
   const [imageGenPromptDraft, setImageGenPromptDraft] = useState<PromptDraft | null>(null)
   const [imageEditPromptDraft, setImageEditPromptDraft] = useState<PromptDraft | null>(null)
   const [imagePromptSubTab, setImagePromptSubTab] = useState<"generate" | "edit">("generate")
-  const [visualReviewPrompt, setVisualReviewPrompt] = useState<"visual_review" | "visual_review_flexible">("visual_review")
+  // The configured review prompt family as the review runs it (null until the
+  // config loads). A custom name is kept as configured, not coerced to a built-in.
+  const [visualReviewPrompt, setVisualReviewPrompt] = useState<string | null>(null)
   const [visualReviewMaxIterations, setVisualReviewMaxIterations] = useState("")
 
   // Derive activity strategies directly from merged config (synchronous)
@@ -312,9 +314,9 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     setRenderingTemperature(defaultStrategy?.config?.temperature != null ? String(defaultStrategy.config.temperature) : "")
     setRenderingRetries(defaultStrategy?.config?.max_retries != null ? String(defaultStrategy.config.max_retries) : "")
 
-    // Visual review prompt — top-level override; defaults to strict when unset
-    const vrPrompt = typeof merged.visual_review_prompt === "string" ? merged.visual_review_prompt : ""
-    setVisualReviewPrompt(vrPrompt === "visual_review_flexible" ? "visual_review_flexible" : "visual_review")
+    // Visual review prompt — top-level override; defaults to strict when unset.
+    // Any other configured name is kept, so the viewer reads and Save keeps it.
+    setVisualReviewPrompt(typeof merged.visual_review_prompt === "string" ? merged.visual_review_prompt : "visual_review")
     setVisualReviewMaxIterations(
       typeof merged.visual_review_max_iterations === "number" ? String(merged.visual_review_max_iterations) : ""
     )
@@ -365,7 +367,7 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
     if (shouldWrite("apply_body_background")) {
       overrides.apply_body_background = applyBodyBackground
     }
-    if (shouldWrite("visual_review_prompt")) {
+    if (shouldWrite("visual_review_prompt") && visualReviewPrompt !== null) {
       overrides.visual_review_prompt = visualReviewPrompt
     }
     if (shouldWrite("visual_review_max_iterations")) {
@@ -903,9 +905,10 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
                 {<Trans>How closely should the visual review match the original page? The reviewer rejects renderings that don't pass — stricter settings cause more rejections and rerenders.</Trans>}
               </p>
               <RadioGroup
-                value={visualReviewPrompt}
+                // Existing presentation: Flexible only for that prompt, else Strict.
+                value={visualReviewPrompt === "visual_review_flexible" ? "visual_review_flexible" : "visual_review"}
                 onValueChange={(v) => {
-                  setVisualReviewPrompt(v as "visual_review" | "visual_review_flexible")
+                  setVisualReviewPrompt(v)
                   markDirty("visual_review_prompt")
                 }}
                 className="gap-3"
@@ -959,14 +962,16 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
           </div>
           <div className="flex-1 min-h-0 mt-2">
             <PromptViewer
-              key={visualReviewPrompt}
-              promptName={visualReviewPrompt}
+              key={visualReviewPrompt ?? ""}
+              promptName={visualReviewPrompt ?? ""}
               bookLabel={bookLabel}
               title={t`Visual Review Prompt (read-only)`}
               description={t`This prompt instructs the LLM how to evaluate the rendered HTML against the original page. Selection above controls which template is used.`}
               // The reviewer's own model, else the default: the variant the review
               // is sent. No model field here, so the persisted reviewer model is read.
               task="visual_review"
+              // Only a loaded, readable prompt name is requested.
+              enabled={visualReviewPrompt !== null && /^[a-zA-Z0-9_]+$/.test(visualReviewPrompt)}
               hideModel
               readOnly
             />
