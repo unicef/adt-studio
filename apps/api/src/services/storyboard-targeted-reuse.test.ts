@@ -2,6 +2,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { createServer, type Server } from "node:http"
+import { createHash } from "node:crypto"
 import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, openBookDb, writeSectioningLifecycle, type Storage } from "@adt/storage"
@@ -73,6 +74,20 @@ const read = <T>(fn: (storage: Storage) => T) => {
   try { return fn(storage) } finally { storage.close() }
 }
 const output = () => read(storage => storage.getLatestNodeData("web-rendering", "p1"))
+/** Section content without the server-owned prompt input records (SPEC-0011 AC-12). Every use is
+ * paired, in the same case, with `recordsOf` on the old and new versions: the generated version
+ * keeps its records, a retained/manual entry carries none, a generated target carries its own. */
+const withoutRecords = (sections: WebRenderingOutput["sections"]) => sections.map(({ promptInputs: _record, ...entry }) => entry)
+const promptSha = (name: string) => createHash("sha256").update(fs.readFileSync(path.join(promptsDir, `${name}.liquid`))).digest("hex")
+/** Per section of one stored version: its initial record (name, admitted bytes) and each late
+ * phase's consumed record (name, admitted bytes) or unrecorded state; null when it has none. */
+const recordsOf = (data: unknown) => WebRenderingOutput.parse(data).sections.map(section => [section.sectionId, section.promptInputs ? {
+  render: [section.promptInputs.render.name, section.promptInputs.render.content.sha256],
+  ...Object.fromEntries(Object.entries(section.promptInputs.phases ?? {}).map(([role, value]) => [role, "kind" in value ? [value.name, value.content.sha256] : value.status])),
+} : null])
+/** A section the attempt generated under the fixture strategy: initial and consumed review records. */
+const generatedRecord = () => ({ render: ["render", promptSha("render")], review: ["review", promptSha("review")] })
+const storedVersion = (version: number, pageId = "p1") => read(storage => storage.getAllNodeVersions("web-rendering", pageId).find(row => row.version === version))
 const evidence = () => read(storage => storage.getLatestNodeData("storyboard-generation-evidence", JSON.stringify(["p1", output()!.version]))?.data)
 const run = (signal?: AbortSignal) => createStageRunner().run("book", {
   booksDir: root, promptsDir, configPath, webAssetsDir, reviewApplicationContext: context,
@@ -281,9 +296,13 @@ it("an identical instructed trial retains the generated version for guarded rest
   // provider returns identical publishable HTML. An ordinary editor no-op is
   // a different origin and is not used as a stand-in for this contract.
   await fresh(undefined, "Keep these exact words")
-  expect(WebRenderingOutput.parse(output()!.data).sections).toEqual(WebRenderingOutput.parse(generated.data).sections)
+  expect(withoutRecords(WebRenderingOutput.parse(output()!.data).sections)).toEqual(withoutRecords(WebRenderingOutput.parse(generated.data).sections))
   expect(WebRenderingOutput.parse(output()!.data).source).toBe("manual")
   expect(output()!.version).toBeGreaterThan(generated.version)
+  // The trial's target is its own generated record; the retained sibling has none; the generated version keeps both.
+  expect(recordsOf(output()!.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", null]])
+  expect(recordsOf(generated.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", generatedRecord()]])
+  expect(storedVersion(generated.version)).toEqual(generated)
   const history = savedHistory()
   calls = []; lifecycle.events = []
   expect((await restoreRendering(generated.version, generated.version)).status).toBe(409)
@@ -323,6 +342,7 @@ it("selected output invalidation requires work while an explicit restore can sel
 
 it("fresh section ignores prior exact cache, retains sibling, and commits fresh evidence/cache with its output", async () => {
   await run()
+  const generated = output()!
   const before = WebRenderingOutput.parse(output()!.data), oldRaw = raw()
   calls = []; targets = []; renderClass = "fresh"
   await fresh()
@@ -330,7 +350,10 @@ it("fresh section ignores prior exact cache, retains sibling, and commits fresh 
   expect(targets).toEqual(["p1_sec001"])
   const rendering = WebRenderingOutput.parse(output()!.data)
   expect(rendering.sections[0].html).toContain('class="fresh"')
-  expect(rendering.sections[1]).toEqual(before.sections[1])
+  expect(withoutRecords([rendering.sections[1]])).toEqual(withoutRecords([before.sections[1]]))
+  expect(recordsOf(rendering)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", null]])
+  expect(recordsOf(generated.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", generatedRecord()]])
+  expect(storedVersion(generated.version)).toEqual(generated)
   const proof = StoryboardGenerationEvidence.parse(evidence())
   expect(proof.freshSections.map(item => item.sectionId)).toEqual(["p1_sec001"])
   expect(Object.values(accepted())).toEqual(expect.arrayContaining([expect.objectContaining({ state: "accepted", operationId: proof.operationId })]))
@@ -390,6 +413,7 @@ const reviewLog = (operationId: string | undefined) => {
 it("AC-25: a structurally rejected review revision is superseded while the later valid approval is accepted with last-valid HTML", async () => {
   twoReviewIterations()
   await run()
+  const generated = output()!
   const before = WebRenderingOutput.parse(output()!.data), files = raw()
   calls = []; renderClass = "fresh"
   reviews = [rejectedRevision, approval]
@@ -399,7 +423,11 @@ it("AC-25: a structurally rejected review revision is superseded while the later
   // Last valid HTML (the fresh initial render) is published; the rejected revision is not.
   expect(rendering.sections[0].html).toContain('class="fresh"')
   expect(rendering.sections[0].html).not.toContain("p1_unknown")
-  expect(rendering.sections[1]).toEqual(before.sections[1])
+  expect(withoutRecords([rendering.sections[1]])).toEqual(withoutRecords([before.sections[1]]))
+  // Two review iterations render the review prompt once: the target keeps one consumed review record.
+  expect(recordsOf(rendering)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", null]])
+  expect(storedVersion(generated.version)).toEqual(generated)
+  expect(recordsOf(generated.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", generatedRecord()]])
   const proof = StoryboardGenerationEvidence.parse(evidence())
   const log = reviewLog(proof.operationId)
   expect(log.map(entry => entry.success)).toEqual([true, true])
@@ -593,6 +621,7 @@ it("a changed source refuses fresh publication without accepting its completed c
 
 it("ordinary unprune fills only the missing owner using its prior raw response rather than fresh policy", async () => {
   await run()
+  const generated = output()!
   const initial = WebRenderingOutput.parse(output()!.data)
   read(storage => { storage.putNodeData("web-rendering", "p1", { source: "ai", sections: [initial.sections[1]] }) })
   calls = []
@@ -600,8 +629,13 @@ it("ordinary unprune fills only the missing owner using its prior raw response r
     origin: { kind: "unprune", scope: "section" }, booksDir: root, promptsDir, configPath, webAssetsDir,
     reviewApplicationContext: context, credentials: { custom: { baseUrl } } })
   expect(calls).toEqual([])
-  expect(WebRenderingOutput.parse(output()!.data).sections[1]).toEqual(initial.sections[1])
+  expect(withoutRecords([WebRenderingOutput.parse(output()!.data).sections[1]])).toEqual(withoutRecords([initial.sections[1]]))
   expect(WebRenderingOutput.parse(output()!.data).sections.map(section => section.sectionId)).toEqual(["p1_sec001", "p1_sec002"])
+  // Unprune reuses a prior response and is not a recorded origin: neither entry carries a record;
+  // the generated version keeps both of its own.
+  expect(recordsOf(output()!.data)).toEqual([["p1_sec001", null], ["p1_sec002", null]])
+  expect(storedVersion(generated.version)).toEqual(generated)
+  expect(recordsOf(generated.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", generatedRecord()]])
   expect(StoryboardGenerationEvidence.parse(evidence()).freshSections).toEqual([])
 })
 
@@ -642,9 +676,14 @@ it("an ordinary page request regenerates only the outdated sibling and retains t
   expect(result).toEqual({ version: accepted.version, rendering: accepted.data })
   const rendering = WebRenderingOutput.parse(accepted.data)
   expect(rendering.sections.map(section => [section.sectionId, section.sectionIndex])).toEqual([["p1_sec001", 0], ["p1_sec002", 1]])
-  expect(rendering.sections[0]).toEqual(freshA)
+  expect(withoutRecords([rendering.sections[0]])).toEqual(withoutRecords([freshA]))
   expect(rendering.sections[1].html).toContain("Sibling changed")
   expect(rendering.sections[1].html).toContain('class="ordinary"')
+  // The retained owner carries no record; the regenerated sibling of this ordinary targeted page
+  // request carries none either (that origin attaches no record on this base). The fresh version keeps its own.
+  expect(recordsOf(rendering)).toEqual([["p1_sec001", null], ["p1_sec002", null]])
+  expect(storedVersion(before.version)).toEqual(before)
+  expect(recordsOf(before.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", null]])
   const proof = StoryboardGenerationEvidence.parse(evidence())
   expect(proof).toMatchObject({ pageId: "p1", renderingVersion: accepted.version })
   expect(proof.page).toEqual({ recipe: expect.stringMatching(/^[a-f0-9]{64}$/), output: expect.stringMatching(/^[a-f0-9]{64}$/) })
@@ -752,8 +791,12 @@ it("a stage-consent batch replaces only the named protected page while the AI pa
   expect(after.p1.version).toBe(before.p1.version + 1)
   const p1 = WebRenderingOutput.parse(after.p1.data)
   expect(p1.sections.map(section => [section.sectionId, section.sectionIndex])).toEqual([["p1_sec001", 0], ["p1_sec002", 1]])
-  expect(p1.sections[0]).toEqual(freshA)
+  expect(withoutRecords([p1.sections[0]])).toEqual(withoutRecords([freshA]))
   expect(p1.sections[1].html).toContain("Sibling changed")
+  // Retained owner and regenerated sibling carry no record (unrecorded origin on this base); the fresh version keeps its own.
+  expect(recordsOf(p1)).toEqual([["p1_sec001", null], ["p1_sec002", null]])
+  expect(storedVersion(before.p1.version)).toEqual(before.p1)
+  expect(recordsOf(before.p1.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", null]])
   expect(StoryboardGenerationEvidence.parse(evidence())).toMatchObject({ pageId: "p1", renderingVersion: after.p1.version,
     page: { recipe: expect.stringMatching(/^[a-f0-9]{64}$/), output: expect.stringMatching(/^[a-f0-9]{64}$/) } })
   expect(after.p2.version).toBe(before.p2.version + 1)
@@ -762,6 +805,7 @@ it("a stage-consent batch replaces only the named protected page while the AI pa
   expect(p2.sections.map(section => section.sectionId)).toEqual(["p2_sec001"])
   expect(p2.sections[0].html).toContain('class="ordinary"')
   expect(p2.sections[0].html).toContain("Second replaced")
+  expect(recordsOf(p2)).toEqual([["p2_sec001", null]])
   // Both pages are now current: an ordinary repeat makes no provider work.
   calls = []
   await ordinary(["p1", "p2"])
@@ -1120,7 +1164,11 @@ it("R2 AC-26: a generated→manual transition keeps reader identity; a real HTML
   const manual = output()!
   expect(manual.version).toBeGreaterThan(generated.version)
   expect(WebRenderingOutput.parse(manual.data).source).toBe("manual")
-  expect(WebRenderingOutput.parse(manual.data).sections).toEqual(WebRenderingOutput.parse(generated.data).sections)
+  expect(withoutRecords(WebRenderingOutput.parse(manual.data).sections)).toEqual(withoutRecords(WebRenderingOutput.parse(generated.data).sections))
+  // The trial target is its own generated record, the retained sibling has none; the generated version keeps both.
+  expect(recordsOf(manual.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", null]])
+  expect(storedVersion(generated.version)).toEqual(generated)
+  expect(recordsOf(generated.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", generatedRecord()]])
   const same = await packageBook()
   expect(same).toEqual(packaged)
   expect(artifact()).toEqual(before)

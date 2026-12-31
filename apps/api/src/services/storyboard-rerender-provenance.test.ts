@@ -173,7 +173,7 @@ it("a source change during the render refuses publication and stores no version 
   expect((await versions()).flatMap(version => version.data.sections.filter(entry => entry.promptInputs))).toEqual([])
 })
 
-it("an activity strategy, whose answer phase renders from evaluated contexts, publishes as before and stores no record", async () => {
+it("an activity strategy section re-render stores the initial record and the consumed answer record; the sibling keeps none", async () => {
   fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8") + "  act:\n    render_type: activity\n    config:\n      prompt: web_generation_html\n      answer_prompt: activity_answers\n      max_retries: 0\nsection_render_strategies:\n  text: act\n")
   fs.writeFileSync(path.join(prompts, "activity_answers.liquid"), '{% chat role: "system" %}ANSWERS held{% endchat %}')
   provider.html = html => html.replace("</section>", '<textarea data-id="activity_gen_choice" aria-label="Answer"></textarea></section>')
@@ -186,8 +186,19 @@ it("an activity strategy, whose answer phase renders from evaluated contexts, pu
   expect(after).toHaveLength(history.length + 1)
   expect(after.slice(0, history.length)).toEqual(history)
   const published = WebRenderingOutput.parse(after.at(-1)!.data)
-  expect(published.sections.find(entry => entry.sectionId === first)!.activityAnswers).toBeDefined()
-  expect(published.sections.map(entry => entry.promptInputs)).toEqual([undefined, undefined])
+  const target = published.sections.find(entry => entry.sectionId === first)!
+  expect(target.activityAnswers).toBeDefined()
+  expect(published.sections.find(entry => entry.sectionId === "p1_sec002")!.promptInputs).toBeUndefined()
+  // The answer phase rendered from the late evaluator; its record is that
+  // phase's consumed input identity, beside the static initial record.
+  expect(target.promptInputs).toMatchObject({
+    render: { name: "web_generation_html", task: "render_strategies.act", content: { sha256: sha256(PROMPT) } },
+    phases: { answer: { kind: "prompt-phase", phase: "answer", name: "activity_answers", task: "render_strategies.act",
+      model: { effective: "ollama:render", source: { kind: "default" } }, selection: { tier: "prompts-dir", sourceId: "1:activity_answers.liquid" },
+      content: { sha256: sha256('{% chat role: "system" %}ANSWERS held{% endchat %}'), dependencies: [] } } },
+    output: storyboardSectionOutputSignature(target),
+  })
+  expect(Object.keys(target.promptInputs!.phases!)).toEqual(["answer"])
 })
 
 it("a named-strategy render prompt with a missing literal include is refused at admission before any provider call and stores no version or record", async () => {
