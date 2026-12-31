@@ -6,10 +6,11 @@ import path from "node:path"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import { z } from "zod"
-import { assertModelCredentials, createLLMModel, createPromptEngine, formatProviderError, type LLMModel, type LlmLogEntry } from "@adt/llm"
+import { assertModelCredentials, captureTaskPromptInput, createLLMModel, formatProviderError, type LLMModel, type LlmLogEntry } from "@adt/llm"
 import { loadConfig } from "@adt/pipeline"
 import { SETUP_CHAT_LOG_STEP } from "@adt/storage"
 import {
+  DEFAULT_BASE_PROMPT_MODEL_ID,
   DEFAULT_LLM_MODEL_ID,
   SETUP_CHAT_CALL_LIMIT,
   SETUP_CHAT_CALLS_PER_QUESTION,
@@ -119,12 +120,28 @@ export function setupChatModelId(configPath?: string): string {
   return chatModelOf(loadConfig(configPath))
 }
 
+/**
+ * One question's model. Its prompt is captured once here (SPEC-0011's frozen
+ * per-operation input): the shared prompts root alone, since no book exists yet,
+ * with legacy precedence. The question's retries render those captured bytes; the
+ * next question captures again. A prompt that cannot be read throws here, before
+ * any provider call, inside the route's existing failure path.
+ */
 function createChatModel(opts: { config: Config; booksDir: string; promptsDir: string; providerCredentials?: Credentials; onLog: (e: LlmLogEntry) => void }) {
   const { config } = opts
+  const frozen = captureTaskPromptInput({
+    name: SETUP_CHAT_PROMPT,
+    task: SETUP_CHAT_LOG_STEP,
+    // Its own setting (Settings → Models → Add Book assistant), else the default model.
+    model: { effective: chatModelOf(config), source: config.setup_assistant_model ? { kind: "own" } : { kind: "default" } },
+    basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots: { book: null, prompts: path.resolve(opts.promptsDir) },
+    precedence: { mode: "legacy" },
+  })
   return createLLMModel({
     modelId: chatModelOf(config),
     cacheDir: setupCacheDir(opts.booksDir),
-    promptEngine: createPromptEngine([path.resolve(opts.promptsDir)], { basePromptModelId: config.base_prompt_model }),
+    promptEngine: frozen.engine,
     onLog: opts.onLog,
     providerCredentials: opts.providerCredentials,
     logLevel: "silent",

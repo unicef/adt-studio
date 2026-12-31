@@ -184,6 +184,65 @@ describe("captureTaskPromptInput request validation", () => {
   })
 })
 
+describe("captureTaskPromptInput without a book root (pre-book setup)", () => {
+  const setup = (model: string, patch: Record<string, unknown> = {}) => captureTaskPromptInput({
+    name: "easy_read", task: "setup-chat", model: { effective: model, source: { kind: "default" } },
+    basePromptModelId: "openai:gpt-6.1-sol", roots: { book: null, prompts }, precedence: LEGACY, ...patch,
+  } as never)
+
+  it("captures from the shared prompts root alone and claims no book evidence", async () => {
+    write(book, "ollama_m1/easy_read.liquid", "BOOK-M1") // a book on disk is never consulted
+    const variant = setup("ollama:m1")
+    expect(variant.input).toMatchObject({
+      task: "setup-chat", precedence: "legacy", namespace: { status: "no-book-root" },
+      model: { effective: "ollama:m1", source: { kind: "default" }, promptModelId: "ollama:m1" },
+      selection: { kind: "legacy-file", tier: "prompts-dir", sourceId: "0:ollama_m1/easy_read.liquid", resolvedName: "easy_read__ollama_m1" },
+      legacyBookObservations: { modelEdit: { status: "not-observed" }, baseEdit: { status: "not-observed" } },
+      projection: null, content: { sha256: sha("GLOBAL-M1") },
+    })
+    expect(await render(variant, "ollama:m1")).toBe("GLOBAL-M1")
+    // A global edit (`.versions` in the shared root) wins over the bundled file, as in the legacy reader.
+    const dir = path.join(prompts, ".versions", "easy_read")
+    write(dir, "20261231T000000000Z-000.liquid", "GLOBAL-EDIT")
+    write(dir, ".current", "20261231T000000000Z-000.liquid\n")
+    const base = setup("ollama:m2")
+    expect(base.input.selection).toMatchObject({ tier: "prompts-dir", resolvedName: "easy_read", version: "20261231T000000000Z-000.liquid" })
+    expect(await render(base, "ollama:m2")).toBe("GLOBAL-EDIT")
+    expect(JSON.stringify(base.input)).not.toContain(tmp)
+  })
+
+  it("renders frozen bytes after an edit while a fresh capture sees it", async () => {
+    const frozen = setup("ollama:m1")
+    write(prompts, "ollama_m1/easy_read.liquid", "EDITED")
+    expect(await render(frozen, "ollama:m1")).toBe("GLOBAL-M1")
+    const fresh = setup("ollama:m1")
+    expect(await render(fresh, "ollama:m1")).toBe("EDITED")
+    expect(fresh.input.revision).not.toBe(frozen.input.revision)
+  })
+
+  it("admits no book root only for a setup task under legacy precedence, rejecting before any filesystem access", () => {
+    const spies = (["existsSync", "readFileSync", "readdirSync", "statSync", "lstatSync", "realpathSync", "openSync"] as const)
+      .map((method) => vi.spyOn(fs, method))
+    const request = (patch: Record<string, unknown>) => ({
+      name: "easy_read", task: "setup-chat", model: { effective: "ollama:m1", source: { kind: "default" } },
+      basePromptModelId: "openai:gpt-6.1-sol", roots: { book: null, prompts }, precedence: LEGACY, ...patch,
+    })
+    try {
+      for (const patch of [
+        { task: "easy_read" }, // a step task without a book root
+        { roots: { book, prompts } }, // a setup task given a book root
+        { roots: { prompts } }, // the no-book form is explicit, never omitted
+        { precedence: NAMESPACE }, // namespace precedence needs a book root
+      ]) {
+        expect(() => captureTaskPromptInput(request(patch) as never), JSON.stringify(patch)).toThrow(PromptInputRequestError)
+      }
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled()
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+    }
+  })
+})
+
 describe("captureTaskPromptInput explicit namespace precedence (synthetic C read)", () => {
   it("legacy namespace state keeps legacy bytes and records the per-consumer projection", () => {
     const frozen = capture("ollama:m1", NAMESPACE)
