@@ -22,6 +22,8 @@ const transport = vi.hoisted(() => ({
   /** The options cli.ts actually passed to runFullPipeline. */
   options: undefined as { promptsDir: string; templatesDir: string; webAssetsDir?: string; configPath?: string; startPage?: number; endPage?: number } | undefined,
   exits: [] as unknown[],
+  /** Runs inside a provider call, after it is recorded (1-based call count). */
+  onCall: undefined as ((call: number) => void) | undefined,
 }))
 vi.mock("../extraction-admission.ts", async (original) => ({
   ...await original<typeof import("../extraction-admission.js")>(),
@@ -57,6 +59,7 @@ vi.mock("@adt/llm", async (original) => {
           const text = (content: unknown): string => typeof content === "string" ? content
             : Array.isArray(content) ? content.map(part => (part as { type: string; text?: string }).type === "text" ? (part as { text: string }).text : "").join("") : ""
           transport.calls.push({ modelId: options.modelId, sent: [request.system ?? "", ...request.messages.map(message => text(message.content))].join("\n") })
+          transport.onCall?.(transport.calls.length)
           const object = { reasoning: "valid", sections: [{ section_type: "text_only", background_color: "white", text_color: "black", page_number: 2, nodes: [{ role: "text", text: "Bounded page" }] }] }
           return { object: object as T, usage: { inputTokens: 1, outputTokens: 1 } }
         },
@@ -77,6 +80,17 @@ const VARIANT = "page_sectioning__openai_gpt_6_luna"
 const repo = process.cwd()
 let workspace: string, books: string, override: string
 
+function seedBook(root: string) {
+  const storage = createBookStorage("bounded", root)
+  for (const n of [2, 7]) {
+    storage.putExtractedPage({ pageId: `p${n}`, pageNumber: n, text: `Page ${n} words`, positionedText: { drawItems: [], pageWidth: 4, pageHeight: 6, renderWidth: 4, renderHeight: 6 }, images: [], pageImage: { imageId: `p${n}_page`, pageId: `p${n}`, buffer: Buffer.from("pixels"), hash: "test", format: "png", width: 4, height: 6 } })
+    storage.putNodeData("image-filtering", `p${n}`, { images: [] })
+  }
+  storage.putNodeData("metadata", "book", { language_code: "en" })
+  storage.putNodeData("book-outline", "book", { entries: [], styleClusters: [], reasoning: "fixture" })
+  storage.close()
+}
+
 beforeEach(() => {
   workspace = fs.mkdtempSync(path.join(os.tmpdir(), "cli-sectioning-prompts-"))
   books = path.join(workspace, "books")
@@ -93,15 +107,8 @@ beforeEach(() => {
   expect(override).not.toBe(bundled)
   fs.writeFileSync(path.join(versions, "20261230T000000000Z.liquid"), override)
   fs.writeFileSync(path.join(versions, ".current"), "20261230T000000000Z.liquid")
-  const storage = createBookStorage("bounded", books)
-  for (const n of [2, 7]) {
-    storage.putExtractedPage({ pageId: `p${n}`, pageNumber: n, text: `Page ${n} words`, positionedText: { drawItems: [], pageWidth: 4, pageHeight: 6, renderWidth: 4, renderHeight: 6 }, images: [], pageImage: { imageId: `p${n}_page`, pageId: `p${n}`, buffer: Buffer.from("pixels"), hash: "test", format: "png", width: 4, height: 6 } })
-    storage.putNodeData("image-filtering", `p${n}`, { images: [] })
-  }
-  storage.putNodeData("metadata", "book", { language_code: "en" })
-  storage.putNodeData("book-outline", "book", { entries: [], styleClusters: [], reasoning: "fixture" })
-  storage.close()
-  transport.calls = []; transport.run = undefined; transport.options = undefined; transport.exits = []
+  seedBook(books)
+  transport.calls = []; transport.run = undefined; transport.options = undefined; transport.exits = []; transport.onCall = undefined
 })
 afterEach(() => {
   vi.restoreAllMocks()
@@ -267,4 +274,46 @@ it("C4: an explicit programmatic configPath still wins over CONFIG_PATH; only th
   expect(transport.calls).toHaveLength(1)
   expect(transport.calls[0].modelId).toBe(TASK_MODEL)
   expect(transport.calls[0].sent).toContain(MARKER)
+}, 30_000)
+
+it("C4: one ordinary CLI Sectioning operation keeps the prompt bytes it started with when the prompt is saved mid-operation", async () => {
+  const versions = path.join(workspace, "prompts", ".versions", VARIANT)
+  const saved = override.replace(MARKER, "SAVED-MID-OPERATION-C4")
+  const saveNewVersion = () => {
+    // A newer global version, written as the API writes it, while page 2's provider call is in flight.
+    fs.writeFileSync(path.join(versions, "20261231T000000000Z.liquid"), saved)
+    fs.writeFileSync(path.join(versions, ".current"), "20261231T000000000Z.liquid")
+  }
+  transport.onCall = (call) => { if (call === 1) saveNewVersion() }
+  const result = await runCli({ bounded: false }) as { steps: { statuses: Map<string, string> } }
+  expect(transport.exits).toEqual([])
+  expect(result.steps.statuses.get("page-sectioning")).toBe("complete")
+  expect(transport.calls.map((c) => c.sent.includes("Page 2 words") ? 2 : c.sent.includes("Page 7 words") ? 7 : 0)).toEqual([2, 7])
+  // Both pages of the operation send the bytes captured when it started.
+  for (const call of transport.calls) {
+    expect(call.modelId).toBe(TASK_MODEL)
+    expect(call.sent).toContain(MARKER)
+    expect(call.sent).not.toContain("SAVED-MID-OPERATION-C4")
+  }
+
+  // The save was real: the next operation (a fresh book on the same roots) captures it.
+  transport.calls = []; transport.run = undefined; transport.onCall = undefined
+  books = path.join(workspace, "books-next")
+  seedBook(books)
+  await runCli({ bounded: true })
+  expect(transport.exits).toEqual([])
+  expect(transport.calls).toHaveLength(1)
+  expect(transport.calls[0].sent).toContain("SAVED-MID-OPERATION-C4")
+  expect(transport.calls[0].sent).not.toContain(MARKER)
+}, 60_000)
+
+it("C4: a missing prompt the operation needs fails the operation before any provider call", async () => {
+  // Translation is enabled (en → fr) and names a prompt no root provides.
+  fs.appendFileSync(path.join(workspace, "config.yaml"), "editing_language: fr\ntranslation:\n  prompt: translation_missing_c4\n")
+  const result = await runCli({ bounded: false }) as { steps: { statuses: Map<string, string>; errors: Map<string, Error> } }
+  expect(transport.calls).toEqual([])
+  expect(result.steps.statuses.get("page-sectioning")).not.toBe("complete")
+  const error = result.steps.errors.get("page-sectioning")
+  expect(error).toMatchObject({ name: "PromptInputUnavailableError", code: "PROMPT_INPUT_UNAVAILABLE", reason: "missing" })
+  expect(error?.message).toContain("translation_missing_c4")
 }, 30_000)
