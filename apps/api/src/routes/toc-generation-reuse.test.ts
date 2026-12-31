@@ -12,6 +12,8 @@ import { TOC_GENERATION_EVIDENCE_NODE } from "@adt/types"
 import type { LlmLogEntry } from "@adt/llm"
 import { createTocRoutes } from "./toc.js"
 import { createPageRoutes } from "./pages.js"
+import { createPromptRoutes } from "./prompts.js"
+import { createPresetRoutes } from "./presets.js"
 import { createStageRoutes } from "./stages.js"
 import { createDebugRoutes } from "./debug.js"
 import { createStageRunner } from "../services/stage-runner.js"
@@ -115,16 +117,21 @@ beforeEach(() => {
   generateObject.mockReset().mockImplementation(async ({ context }: Request) => ({
     object: { reasoning: "fixture", entries: context.headings.map((h) => ({ title: h.title, level: 1, sectionId: h.sectionId })) },
   }))
+  mount(prompts)
+})
+function mount(promptsDir: string) {
   bus = createBookEventBus()
   const decisions = createPageErrorDecisions(bus)
   const service = createStageService(createStageRunner(), bus, decisions)
   app = new Hono().use("/books/:label/*", bookWriterMiddleware(root))
     .route("/", createTocRoutes(root))
-    .route("/", createPageRoutes(root, prompts, assets, configPath))
-    .route("/", createDebugRoutes(root, prompts, configPath))
-    .route("/", createStageRoutes(service, bus, decisions, root, prompts, assets, configPath))
+    .route("/", createPageRoutes(root, promptsDir, assets, configPath))
+    .route("/", createDebugRoutes(root, promptsDir, configPath))
+    .route("/", createStageRoutes(service, bus, decisions, root, promptsDir, assets, configPath))
+    .route("/", createPromptRoutes(promptsDir, root, configPath))
+    .route("/", createPresetRoutes(configPath, root))
   app.onError(errorHandler)
-})
+}
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
 it("AC-29: an unchanged ordinary rerun of an evidenced AI TOC makes no provider request and writes no version", async () => {
@@ -350,6 +357,51 @@ it("AC-38: inputs changed between admission and publication publish nothing", as
   expect(result.error).toContain("Source inputs changed")
   expect(versions()).toBe(1)
   expect(evidenceWrites()).toBe(1)
+})
+
+it("AC-38 / B6.11: an admitted operation keeps its captured prompt, model and settings through global saves; the next requested run uses the saved inputs", async () => {
+  // Global prompt saves write the prompts directory, so it is a disposable copy outside the books root.
+  const globalPrompts = fs.mkdtempSync(path.join(os.tmpdir(), "adt-toc-global-prompts-"))
+  try {
+    fs.cpSync(prompts, globalPrompts, { recursive: true })
+    mount(globalPrompts)
+    seed(["Chapter one"])
+    const marker = "GLOBAL SAVE DURING THE RUN"
+    // The model the run created is the admitted operation: its model id and prompt engine.
+    const admitted = async (call: number) => {
+      const request = generateObject.mock.calls[call][0] as Request & { prompt: string; maxRetries?: number }
+      const model = created[call] as { modelId: string; promptEngine: { renderPrompt: (name: string, context: object, opts: { modelId: string }) => Promise<unknown> } }
+      return [model.modelId, request.maxRetries, JSON.stringify(await model.promptEngine.renderPrompt(request.prompt, request.context, { modelId: model.modelId })).includes(marker)]
+    }
+    let release: (() => void) | undefined
+    generateObject.mockImplementationOnce(({ context }: Request) => new Promise((resolve) => {
+      release = () => resolve({ object: { reasoning: "", entries: context.headings.map((h) => ({ title: h.title, level: 1, sectionId: h.sectionId })) } })
+    }))
+    const first = run()
+    await vi.waitFor(() => expect(release).toBeDefined())
+    // Global saves while the operation is in flight: the prompt and the default
+    // model through their real routes, a consumed setting in the global config.
+    const original = fs.readFileSync(path.join(prompts, "toc_generation.liquid"), "utf8")
+    const saved = await app.request("/prompts/toc_generation", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: original.replace(/\{% endchat %\}\s*$/, `${marker}\n{% endchat %}\n`) }) })
+    expect(saved.status, await saved.clone().text()).toBe(200)
+    setConfig("toc_generation:\n  max_retries: 7\n")
+    const model = await app.request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "ollama:other" }) })
+    expect(model.status, await model.clone().text()).toBe(200)
+    // The engine the operation holds still renders the captured bytes after the save.
+    expect(await admitted(0)).toEqual(["ollama:tinyllama", 5, false])
+    release!()
+    expect(await first).toEqual({ status: "completed" })
+    expect([versions(), evidenceWrites()]).toEqual([1, 1])
+    // Its receipt names the admitted inputs, so the next requested operation does not reuse it:
+    // it captures the saved prompt, model and setting and publishes a new version.
+    expect(await run()).toEqual({ status: "completed" })
+    expect(generateObject).toHaveBeenCalledTimes(2)
+    expect(await admitted(1)).toEqual(["ollama:other", 7, true])
+    expect([versions(), evidenceWrites()]).toEqual([2, 2])
+    // The new receipt names the saved inputs: an unchanged run reuses it.
+    expect(await run()).toEqual({ status: "completed" })
+    expect([generateObject.mock.calls.length, versions()]).toEqual([2, 2])
+  } finally { fs.rmSync(globalPrompts, { recursive: true, force: true }) }
 })
 
 it("AC-38: Keep writes no evidence and does not certify changed output", async () => {

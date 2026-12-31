@@ -189,7 +189,7 @@ The servers were stopped and the temporary directory was removed.
 | AC-35 | unknown and manual terms keep ID, text, image and sign-language video; same-word unknown not overwritten; unknown pruned term not stamped |
 | AC-36 | legacy empty without a receipt publishes once with no call, then reuses; reuse survives a Save and an HTTP restore; an invalidated selection republishes |
 | AC-37 | legacy `ai` glossary without a receipt regenerates once, then reuses |
-| AC-38 | restore follows only the content binding and writes no evidence; failure and cancellation keep output and evidence; a mid-call source change publishes nothing; Keep writes no evidence and does not certify |
+| AC-38 | restore follows only the content binding and writes no evidence; failure and cancellation keep output and evidence; a mid-call source change publishes nothing; Keep writes no evidence and does not certify; operation admission (B6.5 item 10): during a deferred provider call a global prompt save (`PUT /prompts/glossary`), a default-model save (`PUT /config/default-model`) and a retry-limit change in the global config leave the call's model, retry limit and rendered prompt on the admitted values, and the run publishes; the next requested run regenerates with the saved values, and a following unchanged run reuses (`AC-38 / B6.11: an admitted operation keeps its captured prompt, model and settings through global saves; the next requested run uses the saved inputs`) |
 | AC-40 (Glossary) | DAG-written receipt accepted by the API run and the reverse; one LLM log row per real call |
 | AC-42 | mounted test and browser check: provenance labels, "Protected only" list, count and combinations, reset on pruning the last protected term, no `source` written by display or Save |
 
@@ -197,7 +197,11 @@ The servers were stopped and the temporary directory was removed.
 
 - Every criterion stays unchecked. Their Quiz and TOC parts are covered by the Quiz (#1534, #1540)
   and TOC (#1529, #1539) consumers and their own verification notes.
-- AC-38 refusal of non-source input changes mid-run is not covered beyond the book writer.
+- AC-38 operation admission is shown for the prompt, the default model and the retry limit;
+  other consumed settings and provider options are captured by the same configuration read but
+  are not exercised mid-run. Book-level changes during a run are refused by the book writer.
+- The DAG glossary executor reads its configuration at its own step, as the API runner does;
+  that is shown by the Quiz DAG case only, not by a glossary case.
 - The browser check used English only. Other locales are covered by the catalogs (0 missing),
   not by a browser run.
 - No real provider, real book or packaged desktop run; no full suite.
