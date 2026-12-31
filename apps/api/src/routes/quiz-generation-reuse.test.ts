@@ -8,7 +8,7 @@ import path from "node:path"
 import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
-import { runFullPipeline, withSourceGenerationTracking } from "@adt/pipeline"
+import { buildTextCatalog, runFullPipeline, withSourceGenerationTracking } from "@adt/pipeline"
 import { QUIZ_GENERATION_EVIDENCE_NODE, type Quiz, type QuizGenerationOutput } from "@adt/types"
 import type { LlmLogEntry } from "@adt/llm"
 import { createQuizRoutes } from "./quizzes.js"
@@ -186,6 +186,76 @@ it("AC-31: a text change on one page regenerates only its group with a never-use
   expect(versions()).toBe(2)
   // The retired evidenced quiz stays in history only.
   expect(historyIds().has("qz002")).toBe(true)
+})
+
+it("AC-29/AC-31: a reused evidenced AI quiz keeps its catalog keys, stored translation and recording through unchanged and mixed runs", async () => {
+  seed(2)
+  expect(await run()).toEqual({ status: "completed" })
+  expect(current().data.quizzes.map((q) => [q.quizId, q.source, q.pageIds])).toEqual([["qz001", "ai", ["pg001"]], ["qz002", "ai", ["pg002"]]])
+  expect(evidenceWrites()).toBe(2)
+  // The real catalog builder derives the keys of group 1's quiz (question, options, explanations).
+  async function catalog() { const db = book(); try { return (await buildTextCatalog(db, [])).entries } finally { db.close() } }
+  const quizKeys = <E extends { id: string }>(entries: E[], quizId: string) => entries.filter((e) => e.id === `${quizId}_que` || e.id.startsWith(`${quizId}_o`))
+  const reusedKeys = quizKeys(await catalog(), "qz001")
+  expect(reusedKeys.map((e) => e.id)).toEqual(["qz001_que", "qz001_o0", "qz001_o0_exp", "qz001_o1", "qz001_o1_exp", "qz001_o2", "qz001_o2_exp"])
+  // Stored assets bound to those keys, written through existing storage interfaces; the quiz itself is untouched.
+  const audioDir = path.join(root, label, "audio/en")
+  fs.mkdirSync(audioDir, { recursive: true })
+  fs.writeFileSync(path.join(audioDir, "qz001_que.mp3"), "MANUAL RECORDING qz001")
+  {
+    const db = book()
+    try {
+      db.putNodeData("text-catalog-translation", "fr", { entries: [{ id: "qz001_que", text: "À propos de pg001 ?", source: "ai" }], generatedAt: "t1" })
+      db.putNodeData("text-catalog-translation", "fr", { entries: reusedKeys.map((e) => ({ id: e.id, text: `fr: ${e.text}`, source: "manual" })), generatedAt: "t2" })
+      db.putNodeData("tts", "en", { entries: [{ textId: "qz001_que", language: "en", fileName: "qz001_que.mp3", voice: "manual", model: "manual", provider: "manual", voiceSlot: "primary", cached: false }] })
+    } finally { db.close() }
+  }
+  const assets = () => {
+    const db = book()
+    try {
+      return { translation: db.getAllNodeVersions("text-catalog-translation", "fr"), translationCurrent: db.getLatestNodeData("text-catalog-translation", "fr"),
+        tts: db.getAllNodeVersions("tts", "en"), ttsCurrent: db.getLatestNodeData("tts", "en"), audio: fs.readFileSync(path.join(audioDir, "qz001_que.mp3")) }
+    } finally { db.close() }
+  }
+  const evidence = () => { const db = book(); try { return Object.fromEntries(db.getNodeItemIds(QUIZ_GENERATION_EVIDENCE_NODE).map((item) => [item, db.getAllNodeVersions(QUIZ_GENERATION_EVIDENCE_NODE, item)])) } finally { db.close() } }
+  const reused = byId("qz001")!, assetsBefore = assets(), evidenceBefore = evidence(), output = current()
+  expect(reused.source).toBe("ai")
+  expect(assetsBefore.translation).toHaveLength(2)
+
+  // Unchanged ordinary run: no provider call, no quiz version, no evidence; everything bound stays as stored.
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(2)
+  expect(current()).toEqual(output)
+  expect(versions()).toBe(1)
+  expect(evidence()).toEqual(evidenceBefore)
+  expect(quizKeys(await catalog(), "qz001")).toEqual(reusedKeys)
+  expect(assets()).toEqual(assetsBefore)
+
+  // Source change in group 2 only: exactly that group regenerates with a never-used ID; group 1 is reused.
+  writePage(2, "Lesson 2, revised")
+  expect(await run()).toEqual({ status: "completed" })
+  expect(generateObject).toHaveBeenCalledTimes(3)
+  expect(pagesOf(2)).toEqual(["pg002"])
+  expect(ids()).toEqual(["qz001", "qz003"])
+  expect(byId("qz001")).toEqual(reused)
+  expect(versions()).toBe(2)
+  // Prior receipts stay; one receipt is appended for the regenerated group. The old quiz stays in history.
+  const evidenceAfter = evidence()
+  for (const [item, rows] of Object.entries(evidenceBefore)) expect(evidenceAfter[item].slice(0, rows.length)).toEqual(rows)
+  expect(evidenceWrites()).toBe(3)
+  expect(historyIds().has("qz002")).toBe(true)
+  // Only the reused subset is compared exactly; the neighbour's keys legitimately change.
+  const entries = await catalog()
+  expect(quizKeys(entries, "qz001")).toEqual(reusedKeys)
+  expect(quizKeys(entries, "qz002")).toEqual([])
+  expect(quizKeys(entries, "qz003").map((e) => e.id)).toContain("qz003_que")
+  // Translation rows (current and history), speech manifest and recording bytes are unchanged and still bound to active keys.
+  expect(assets()).toEqual(assetsBefore)
+  const active = new Set(entries.map((e) => e.id))
+  const translated = (assetsBefore.translationCurrent!.data as { entries: Array<{ id: string }> }).entries
+  expect(translated.every((e) => active.has(e.id))).toBe(true)
+  const recorded = (assetsBefore.ttsCurrent!.data as { entries: Array<{ textId: string }> }).entries
+  expect(recorded.every((e) => active.has(e.textId))).toBe(true)
 })
 
 it("AC-31: making a page eligible before group k regenerates groups k and later; earlier groups are reused", async () => {

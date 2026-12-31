@@ -219,13 +219,60 @@ Re-scoped: the existing AC-31 insert case (the former quiz of the shifted group 
 and the `manual-edit-survival` no-eligible-page step (the evidenced `qz004` now retires; the
 protected, unknown and receipt-less quizzes stay).
 
+## Reused-quiz asset binding (AC-29, AC-31)
+
+Acceptance addition: [#1540](https://github.com/unicef/adt-studio/pull/1540).
+
+One route case in `quiz-generation-reuse.test.ts` ("a reused evidenced AI quiz keeps its catalog
+keys, stored translation and recording through unchanged and mixed runs") runs on `develop`
+`cc8debaee`. It uses the same real run route and offline adapter as the other cases.
+
+- **Setup.** Two single-page groups generate evidenced AI quizzes `qz001` and `qz002`. The real
+  `buildTextCatalog` gives the keys for `qz001`: `qz001_que`, then `qz001_o0` to `qz001_o2`, each
+  with its `_exp` explanation. Through existing storage interfaces the test adds:
+  - two `text-catalog-translation` `fr` versions, the second with a row for every key;
+  - a manual `tts` `en` entry for `qz001_que`;
+  - the recording file `audio/en/qz001_que.mp3`.
+
+  The quiz itself is not touched, so it stays `ai` and evidenced.
+- **Unchanged run.** No provider call, no quiz version, and the evidence rows are identical. The
+  catalog subset for `qz001`, the translation and speech versions (current and history) and the
+  recording bytes are all unchanged.
+- **Mixed run (page 2 text change).** Exactly one call, for `pg002`, and the active IDs become
+  `qz001`, `qz003`. `qz001` is unchanged and is in a new version. The earlier receipts stay
+  as prefixes of their item histories, one receipt is added, and `qz002` remains in history.
+  Only the reused subset of the catalog is compared exactly:
+  - the `qz001` keys are identical;
+  - `qz002` keys are absent;
+  - `qz003` keys are present.
+
+  The translation and speech rows and the recording bytes are unchanged, and every translated
+  or recorded key is still an active catalog key.
+
+This is new coverage of existing behaviour, and it passed when first run. A temporary
+mutation of the built `packages/pipeline/dist/quiz-generation-evidence.js` set `reuse` to
+false. Under it, the case failed on the call count. A temporary copy without the call,
+version and evidence assertions then failed on the reused catalog keys (expected the `qz001`
+keys, got none). The dist file was restored (same SHA-256) and the copy deleted.
+
+```
+pnpm install --offline --frozen-lockfile                                 # exit 0
+pnpm tsc --build                                                         # exit 0
+npx vitest run --no-file-parallelism \
+  apps/api/src/routes/quiz-generation-reuse.test.ts                     # before: 27 passed; after: 28 passed
+npx tsc -p <temp config listing only this test file; base copy from cc8debaee>
+                                                                         # 12 diagnostics, codes, columns and
+                                                                         # messages identical to base; none in
+                                                                         # the added lines (not a strict-clean claim)
+```
+
 ## Acceptance coverage (Quiz parts only)
 
 | Criterion | Covered by |
 |---|---|
-| AC-29 | unchanged rerun: 0 calls, 0 versions, quiz and option IDs and order identical, C1 current, LLM log rows only for real calls. Catalog keys derive from those IDs and are not separately asserted |
+| AC-29 | unchanged rerun: 0 calls, 0 versions, quiz and option IDs and order identical, C1 current, LLM log rows only for real calls. For a reused evidenced AI quiz, its catalog keys and text from the real `buildTextCatalog`, stored translation rows (current and history), speech manifest (current and history) and recording bytes are unchanged (asset-binding case below) |
 | AC-30 | prompt bytes, model, retry limit, language and section types regenerate; an equal-value config and a timeout-only change do not; recipe unit test covers page text and backend |
-| AC-31 | a text change on one page regenerates only its group, with a never-used ID; an eligible page inserted before group k regenerates k and later only, and the former quiz whose group no longer exists retires to history. Protected groups are unchanged (mixed case). Translation and recording files of reused AI quizzes are not separately asserted (their IDs are unchanged and no version is written) |
+| AC-31 | a text change on one page regenerates only its group, with a never-used ID; an eligible page inserted before group k regenerates k and later only, and the former quiz whose group no longer exists retires to history. Protected groups are unchanged (mixed case). In a mixed run (asset-binding case below), the reused group keeps its catalog keys, translation rows, speech manifest and recording bytes, all still bound to active catalog keys, while the regenerated neighbour gets new keys |
 | AC-33 | PUT edit of one quiz plus reorder → next unchanged run makes 0 calls and 0 versions and PUT writes no evidence; on an evidenced empty book, a PUT adding a manual quiz → next run 0 calls, 0 versions, 0 evidence writes |
 | AC-36 (quiz) | legacy empty published once (no call), then reused; reuse survives a PUT and an HTTP restore; an invalidated selection is published again; one eligible page regenerates |
 | AC-37 | legacy AI quizzes without receipts regenerate beside, stay as extras, then reuse; GET, PUT, Add (both placements) and version selection write no evidence |
@@ -245,4 +292,10 @@ protected, unknown and receipt-less quizzes stay).
 - A book with unresolvable current quiz identities cannot run Quizzes until its data is fixed
   outside this change; no repair is offered.
 - No real provider, real book, packaged desktop run or full suite.
-- CI and the implementation PR number are pending.
+- The Quiz consumer landed in #1534, after the TOC (#1529) and Glossary (#1538) consumers.
+  This does not close #1205 or B6 as a whole.
+- The asset-binding case covers one reused quiz, one translation language, one manual
+  recording and synthetic stored rows. Translate and Speech are not run, and no
+  provider-generated asset, other language, export or membership variant is covered.
+- The human review's optional no-group empty-receipt controls are not part of the
+  committed coverage.
