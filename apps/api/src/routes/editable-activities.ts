@@ -16,6 +16,8 @@ import {
   parseBookLabel,
   DEFAULT_LLM_MAX_RETRIES,
   DEFAULT_LLM_MODEL_ID,
+  DEFAULT_BASE_PROMPT_MODEL_ID,
+  resolveTaskModel,
 } from "@adt/types"
 import { createBookStorage } from "@adt/storage"
 import {
@@ -29,8 +31,9 @@ import {
   normalizeLocale,
   resolveQuizPalette,
   DEFAULT_QUIZ_PALETTE,
+  LEGACY_PROMPT_PRECEDENCE,
 } from "@adt/pipeline"
-import { createLLMModel, createPromptEngine } from "@adt/llm"
+import { captureTaskPromptInput, createLLMModel, PromptInputUnavailableError } from "@adt/llm"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 
 /** Section-tree nodes for a section — the outline's semantic-role source.
@@ -343,14 +346,27 @@ export function createEditableActivitiesRoutes(
 
         const cacheDir = path.join(path.resolve(booksDir), safeLabel, ".cache")
         const bookPromptsDir = path.join(path.resolve(booksDir), safeLabel, "prompts")
-        const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: appConfig.base_prompt_model })
+        const modelId =
+          appConfig.quiz_generation?.model ??
+          appConfig.default_model ??
+          DEFAULT_LLM_MODEL_ID
+        // Capture the feedback prompt (an extra prompt of quiz generation) once,
+        // when the request is admitted; a known include no root provides is
+        // refused here, before any provider call.
+        const frozen = captureTaskPromptInput({
+          name: "activity_feedback",
+          task: "quiz_generation",
+          model: { effective: modelId, source: resolveTaskModel(appConfig, "quiz_generation", modelId).source },
+          basePromptModelId: appConfig.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+          roots: { book: bookPromptsDir, prompts: promptsDir },
+          precedence: LEGACY_PROMPT_PRECEDENCE,
+        })
+        const unresolved = frozen.capture.requests.find((request) => !request.resolved || request.missing.length > 0)
+        if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
         const llmModel = createLLMModel({
-          modelId:
-            appConfig.quiz_generation?.model ??
-            appConfig.default_model ??
-            DEFAULT_LLM_MODEL_ID,
+          modelId,
           cacheDir,
-          promptEngine,
+          promptEngine: frozen.engine,
           onLog: (entry) => storage.appendLlmLog(entry),
           providerCredentials: credentials,
           reasoningEffort: appConfig.quiz_generation?.reasoning_effort ?? appConfig.default_reasoning_effort,
