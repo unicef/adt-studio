@@ -8,7 +8,7 @@ issues: ["#735", "#131", "#733", "#736", "#619", "#626", "#1205", "#1085", "#837
 prs: ["#879"]
 adr: "docs/DECISIONS.md#adr-024"
 created: 2026-09-10
-updated: 2026-12-30
+updated: 2026-12-31
 amendments:
   - issue: "#1205"
     status: approved
@@ -25,8 +25,8 @@ amendments:
     approvers: ["@rechkunov"]
     technical_reviewer: "@rechkunov"
     product_direction: "recorded 2026-12-30 by the spec owner; see #1205-b6-amendment"
-    implementation: in-progress # TOC (#1529) and Glossary (#1538) consumers landed; Quiz consumer in progress (#1534)
-    implementation_prs: ["#1529", "#1538", "#1534"]
+    implementation: in-progress # TOC (#1529), Glossary (#1538) and Quiz (#1534) consumers landed, with tests #1539 and #1540; AC-29–AC-42 not yet formally checked
+    implementation_prs: ["#1529", "#1538", "#1534", "#1539", "#1540"]
 ---
 
 ## Decision under review
@@ -39,8 +39,8 @@ The historical #879 metadata and acceptance limits below remain separate.
 
 The separate [#1205 B6 generator reuse amendment](#1205-b6-amendment) (Quizzes, Glossary,
 TOC) is approved: @rechkunov approved head `b2552a599` of #1524, which merged with green CI as
-`c8185e3ab`. Its TOC consumer landed in #1529 and its Glossary consumer in #1538; its Quiz consumer
-is in progress in #1534.
+`c8185e3ab`. Its TOC (#1529), Glossary (#1538) and Quiz (#1534) consumers have landed; its
+acceptance criteria are not yet formally checked (B6.8).
 
 Implementation of the September 27 contract is prepared on this PR's branch.
 The owner authorized implementation before approval; this specification and
@@ -1289,7 +1289,7 @@ local runtime checks, hosted CI, human technical review, product sign-off and
 release acceptance are distinct; this draft claims only documentation checks.
 
 <a id="1205-b6-amendment"></a>
-## #1205 B6 generator reuse amendment — 30 December 2026 (approved; implementation in progress)
+## #1205 B6 generator reuse amendment — 30 December 2026 (approved; consumers landed, criteria unchecked)
 
 ### B6.1 Source, lifecycle and boundary
 
@@ -1321,10 +1321,12 @@ approvals, and they are not technical/spec approval.
 **Lifecycle.** Approved: @rechkunov (non-author technical/spec reviewer) approved head
 `b2552a599` of #1524, merged with green CI as `c8185e3ab` (SDD §4, §9). The evidence format,
 storage, prompt capture and runner structure in B6.4 and B6.9 were technical choices for that
-review, not product decisions. Implementation is `in-progress`: the TOC consumer landed in #1529
-and the Glossary consumer in #1538 (B6.11); the Quiz consumer is in progress in #1534
-([quiz verification note](../verification/spec-0001-b6-quiz-reuse-2026-12-30.md)), and
-no criterion is closed by approval alone. It does not close #1205, which
+review, not product decisions. Implementation remains `in-progress` until a PR formally checks
+the criteria (SDD §5a): the TOC consumer landed in #1529 (`b7850fa7e`; cancellation test #1539,
+`30a33a259`), the Glossary consumer in #1538 (`75e5c7b65`) and the Quiz consumer in #1534
+(`cc8debaee`), with the reused-quiz catalog, translation and recording test in #1540
+(`4720a3092`) ([quiz verification note](../verification/spec-0001-b6-quiz-reuse-2026-12-30.md)).
+No criterion is closed by approval or landing alone. It does not close #1205, which
 remains tracked through the A6 ledger, and does not change A6's remaining B2/B7 rows or the
 shipped-update, receiving-baseline or fresh-attempt boundaries.
 
@@ -1569,10 +1571,15 @@ regenerates affected AI units, because Keep records an accepted baseline, not a 
 
 ### B6.8 Acceptance criteria
 
-All unchecked. Implementation is in progress (TOC consumer landed in #1529; Glossary consumer
-landed in #1538, [verification note](../verification/spec-0001-b6-glossary-reuse-2026-12-30.md);
-Quiz consumer in progress in #1534); a criterion is ticked only by
-the PR whose evidence closes it for every generator it names.
+All unchecked. Every consumer has landed, with scoped evidence for the criteria its
+verification note lists: TOC in #1529 and #1539 (AC-29, 30, 36–40, AC-38 partial;
+[verification note](../verification/spec-0001-b6-toc-reuse-2026-12-30.md)), Glossary in #1538
+(AC-29, 30, 33–38, 40, 42; [verification note](../verification/spec-0001-b6-glossary-reuse-2026-12-30.md))
+and Quiz in #1534 and #1540 (AC-29–31, 33, 36–41, AC-38 partial;
+[verification note](../verification/spec-0001-b6-quiz-reuse-2026-12-30.md)). AC-32 has no
+criterion-named row or tagged test; its behaviour is exercised only indirectly (AC-30, 34, 35 and
+existing confirmation tests). Each note states its limits; landed evidence is not a formal check.
+A criterion is ticked only by the PR whose evidence closes it for every generator it names.
 
 - [ ] <a id="ac-29"></a>**AC-29** Unchanged rerun: for each generator, after an evidenced run, a second unchanged ordinary run makes zero adapter requests and provider calls, writes no content version, and leaves quiz IDs, option IDs and order, and catalog keys byte-identical.
 - [ ] <a id="ac-30"></a>**AC-30** Input sensitivity: one fixture per B6.3 input class changes only that input and makes the affected unit work; a config save or version bump with equal values, or a timeout-only change, does not.
