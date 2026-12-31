@@ -14616,6 +14616,9 @@ msgstr "A atualização da seção não foi concluída. Recarregue a página par
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "A seção foi editada após a conversão — use “Reconstruir a partir da página” para atualizar os passos."
 
+msgid "The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history."
+msgstr "As seções foram combinadas, mas a nova renderização falhou. Use Rerrenderizar na seção combinada para tentar novamente. As versões anteriores permanecem no histórico."
+
 msgid "The sections will be combined but not re-rendered. Once an AI provider is set up, use Re-render on the combined section."
 msgstr "As seções serão combinadas, mas não serão renderizadas novamente. Depois de configurar um provedor de IA, use Rerrenderizar na seção combinada."
 

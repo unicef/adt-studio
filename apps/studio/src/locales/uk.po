@@ -14617,6 +14617,9 @@ msgstr "Оновлення розділу не завершено. Переза�
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "Секцію змінено після перетворення — натисніть «Перебудувати зі сторінки», щоб оновити кроки."
 
+msgid "The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history."
+msgstr "Розділи об’єднано, але не вдалося зверстати їх знову. Скористайтеся дією «Зверстати знову» для об’єднаного розділу, щоб спробувати ще раз. Попередні версії залишаються в історії."
+
 msgid "The sections will be combined but not re-rendered. Once an AI provider is set up, use Re-render on the combined section."
 msgstr "Розділи буде об’єднано, але не зверстано знову. Після налаштування постачальника ШІ скористайтеся дією «Зверстати знову» для об’єднаного розділу."
 
