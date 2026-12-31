@@ -73,6 +73,8 @@ const tempRoot = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "extract-resume-"))
   dirs.push(root)
   fs.writeFileSync(path.join(root, "config.yaml"), config)
+  // The metadata step captures its prompt when admitted (the model is a stub).
+  fs.writeFileSync(path.join(root, "metadata_extraction.liquid"), '{% chat role: "user" %}Metadata{% endchat %}')
   return root
 }
 const runOptions = (root: string, extraction?: ExtractRerunRequest) => ({
