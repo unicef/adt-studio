@@ -23,11 +23,21 @@ import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { z } from "zod"
-import { AiProviderError, createLLMModel, createPromptEngine, createRateLimiter, formatProviderError, type LlmLogEntry } from "@adt/llm"
+import {
+  AiProviderError,
+  captureTaskPromptInput,
+  createLLMModel,
+  createRateLimiter,
+  formatProviderError,
+  PromptInputUnavailableError,
+  type FrozenPromptInput,
+  type LlmLogEntry,
+  type PromptEngine,
+} from "@adt/llm"
 import { profileBookAsync, renderBookPagesAsync } from "@adt/pdf"
 import { createSemaphore, loadConfig, recommendSetup } from "@adt/pipeline"
-import { createBookStorage, SETUP_RECOMMENDATION_FILE } from "@adt/storage"
-import { DEFAULT_LLM_MODEL_ID, type SetupRecommendation, type SetupRecommendationErrorCode } from "@adt/types"
+import { createBookStorage, SETUP_RECOMMENDATION_FILE, SETUP_RECOMMENDER_LOG_STEP } from "@adt/storage"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, type SetupRecommendation, type SetupRecommendationErrorCode } from "@adt/types"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 
 interface Held {
@@ -211,6 +221,48 @@ export function setupCacheDir(booksDir: string): string {
   return path.join(path.resolve(booksDir), ".cache", "setup-recommender")
 }
 
+/** The two readings' prompts: the names `readQuestions` and `readPageLabels` render (setup-recommender/readings.ts). */
+const READING_PROMPTS = ["setup_recommender_questions", "setup_recommender_page_labels"] as const
+
+/**
+ * Captures both readings' prompts once for one recommendation (SPEC-0011 frozen inputs), before the
+ * PDF is read or any provider call, and returns the engine the model renders through. There is no
+ * book yet, so the capture reads the supplied shared prompts root alone, under legacy precedence.
+ * Each call goes to that prompt's own captured engine; no other prompt is served. A prompt that
+ * can't be captured fails only its own reading, when that reading starts and before its provider
+ * call, so the other reading still answers, as it did before.
+ */
+function captureReadingPrompts(opts: { modelId: string; ownModel: boolean; basePromptModelId: string; promptsDir: string }): PromptEngine {
+  const captured = new Map<string, FrozenPromptInput | PromptInputUnavailableError>()
+  for (const name of READING_PROMPTS) {
+    try {
+      captured.set(name, captureTaskPromptInput({
+        name,
+        task: SETUP_RECOMMENDER_LOG_STEP,
+        model: { effective: opts.modelId, source: opts.ownModel ? { kind: "own" } : { kind: "default" } },
+        basePromptModelId: opts.basePromptModelId,
+        roots: { book: null, prompts: path.resolve(opts.promptsDir) },
+        precedence: { mode: "legacy" },
+      }))
+    } catch (err) {
+      if (!(err instanceof PromptInputUnavailableError)) throw err
+      captured.set(name, err)
+    }
+  }
+  const engineFor = (name: string): PromptEngine => {
+    const entry = captured.get(name)
+    if (!entry) throw new Error(`Not a setup reading's prompt: ${name}`)
+    if (entry instanceof PromptInputUnavailableError) throw entry
+    return entry.engine
+  }
+  return {
+    fingerprint: (name, options) => engineFor(name).fingerprint(name, options),
+    renderText: async (name, context, options) => engineFor(name).renderText(name, context, options),
+    renderPrompt: async (name, context, options) => engineFor(name).renderPrompt(name, context, options),
+    resolvePrompt: (name, options) => engineFor(name).resolvePrompt(name, options),
+  }
+}
+
 export function createSetupRecommendationRoutes(booksDir: string, promptsDir: string, configPath?: string): Hono {
   const app = new Hono()
 
@@ -230,11 +282,18 @@ export function createSetupRecommendationRoutes(booksDir: string, promptsDir: st
     const buffer = new Uint8Array(await form.data.pdf.arrayBuffer())
 
     const config = loadConfig(configPath)
-    const modelId = process.env.ADT_SETUP_RECOMMENDER_MODEL || config.default_model || DEFAULT_LLM_MODEL_ID
+    // The recommender's own model (the environment's pin), else the default.
+    const ownModel = process.env.ADT_SETUP_RECOMMENDER_MODEL
+    const modelId = ownModel || config.default_model || DEFAULT_LLM_MODEL_ID
     const llmLog: LlmLogEntry[] = []
     const images = new Map<string, Uint8Array>()
-    // No book yet, so no book prompts: the global prompts/setup_recommender_*.liquid.
-    const promptEngine = createPromptEngine([promptsDir], { basePromptModelId: config.base_prompt_model })
+    // No book yet, so no book prompts: the global prompts/setup_recommender_*.liquid, captured now.
+    const promptEngine = captureReadingPrompts({
+      modelId,
+      ownModel: Boolean(ownModel),
+      basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+      promptsDir,
+    })
     const cacheDir = setupCacheDir(booksDir)
     if (Date.now() - cachePrunedAt > SETUP_CACHE_PRUNE_EVERY_MS) {
       cachePrunedAt = Date.now()
