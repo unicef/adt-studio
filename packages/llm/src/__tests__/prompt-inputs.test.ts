@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { CapturedPromptInput, DEFAULT_BASE_PROMPT_MODEL_ID, type PromptPrecedence, type PromptStoreWriteContext } from "@adt/types"
+import { CapturedPromptInput, DEFAULT_BASE_PROMPT_MODEL_ID, TranslatedImageAsset, type PromptPrecedence, type PromptStoreWriteContext } from "@adt/types"
 import { captureTaskPromptInput, deriveAdmittedPromptInput, PromptInputRequestError, PromptInputUnavailableError } from "../prompt-inputs.js"
 import { captureLiquidSources, capturePromptContexts, capturePromptSources, createPromptEngine } from "../prompt.js"
 import { publishUnresolvedSnapshot, readPromptNamespace, resetPromptSelection, savePromptVersion } from "../prompt-store.js"
@@ -620,7 +620,14 @@ describe("image translation static context admission (image-translation)", () =>
     expect(() => deriveImage(missing, { name: "image_translation" })).toThrow(/was not admitted/)
   })
 
-  it("persists as a validated captured-input record", async () => {
-    expect(CapturedPromptInput.parse(deriveImage(await admitContexts())).task).toBe("image-translation")
+  it("persists as a validated captured-input record, kept on the translated image manifest", async () => {
+    const record = deriveImage(await admitContexts())
+    expect(CapturedPromptInput.parse(record).task).toBe("image-translation")
+    const manifest = { source: "ai", imageId: "p1_im001_tr_es", sourceImageId: "p1_im001", language: "es", pageId: "p1", relativePath: "images/p1_im001_tr_es.png", hash: "a".repeat(64), width: 10, height: 20 }
+    // The stored JSON round trip, as the versioned node row holds it.
+    const stamped = JSON.parse(JSON.stringify({ ...manifest, promptInput: record }))
+    expect(TranslatedImageAsset.parse(stamped)).toEqual({ ...manifest, promptInput: record })
+    expect(TranslatedImageAsset.parse(manifest)).toEqual(manifest)
+    expect(TranslatedImageAsset.safeParse({ ...manifest, promptInput: { ...record, content: { ...record.content, sha256: "not-a-digest" } } }).success).toBe(false)
   })
 })

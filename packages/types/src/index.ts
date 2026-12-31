@@ -889,7 +889,7 @@ export { ExtractContentToken } from "./extraction-rerun.js"
 
 export { OutputReplacement, OutputRunScope } from "./output-freshness.js"
 
-export { TranslatedImageAsset } from "./output-freshness.js"
+export { TranslatedImageAsset } from "./translated-image-asset.js"
 
 export { OUTPUT_KIND_TO_STAGE, OUTPUT_KIND_TO_STEP } from "./pipeline.js"
 

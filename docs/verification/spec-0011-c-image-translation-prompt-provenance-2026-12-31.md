@@ -1,7 +1,7 @@
 # SPEC-0011 C: image translation's admitted prompt becomes a typed prompt-input record (2026-12-31)
 
 This note records local evidence for one bounded unit of [#1367](https://github.com/unicef/adt-studio/issues/1367).
-The base is develop `84d99f60d`.
+The base is develop `70845410b`.
 
 ## Gap
 
@@ -34,7 +34,13 @@ without reading the prompt files again. A test written before the change confirm
   - Engines and resolvers are unchanged.
   - The root-identity computation is shared with `capturedRootIdentities` and does not change its output.
 
-The manifest field for the translated image is not part of this change; see "Not done".
+- **Manifest field.** The translated-image manifest `TranslatedImageAsset` gains an optional, server-owned
+  `promptInput: CapturedPromptInput`.
+  - It is evidence only: it never affects classification or freshness.
+  - The schema moves, unchanged otherwise, from `output-freshness.ts` to a new `translated-image-asset.ts`, and the package
+    index re-exports it from there. The prompt-input schema's imports already reach `output-freshness.ts`, so the field
+    could not live there without an import cycle.
+  - The public `@adt/types` export, every existing manifest shape and its consumers are unchanged.
 
 ## Evidence
 
@@ -57,28 +63,37 @@ dir, then the shared prompts dir, one request and no evaluated context.
   - evaluated, incomplete and look-alike context captures, with no file-system call.
 - **Missing prompt:** reported as unavailable (`missing`), never as an empty record.
 
+Manifest field:
+
+- A real record survives the stored JSON round trip through the manifest schema.
+- A manifest without the record parses unchanged, with no added key.
+- An invalid record is rejected.
+- In the built package:
+  - the index, the new module, `output-freshness` and `prompt-inputs` all load;
+  - legacy-shaped and `null` (retired) manifests parse unchanged.
+- The storage and pipeline packages build against the changed types.
+
 One existing test asserted that any context capture is refused. Its fixture now uses an evaluated context capture, which
 is still refused.
 
 Results:
 
-- The test file passes 37/37.
+- The test file passes 37/37 (8 new tests, 1 fixture updated).
 - The four existing prompt context and phase test files pass 91/91.
-- Two mutations fail one new test each:
+- Three mutations fail one new test each:
   - reading root identities from the wrong capture;
-  - removing the inherited-source refinement.
+  - removing the inherited-source refinement;
+  - removing the manifest field.
 - A strict typecheck of the test file passes, and so does `tsc --build` of `packages/types` and `packages/llm`.
 
 ## Not done
 
-- **Manifest field.** The optional `promptInput` field on `TranslatedImageAsset` is not added. A direct import of
-  `CapturedPromptInput` into `output-freshness.ts` compiles, but the built `@adt/types` then fails to load: the
-  prompt-input schema's imports already reach `output-freshness.ts`, so the new import makes a module cycle. The field
-  needs a placement decision.
-- **Stage and storage.** Stage wiring, storage and readers are separate work.
+- **Stage and storage.** Writing the field (stage wiring and the storage generated branch) and its readers are separate
+  work.
 
 ## Not verified
 
 - The full test suite.
 - Any provider call.
 - A stage run.
+- A typecheck of the API app.
