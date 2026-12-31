@@ -163,8 +163,8 @@ export function StepViewRouter({
     <StepHeaderContext.Provider value={controls}>
       <div className="flex flex-col h-full">
         {/* Step header */}
-        <StepHeaderBar color={stepConfig.color}>
-          <div className="flex items-center justify-center w-6 h-6 rounded-full bg-white/20">
+        <StepHeaderBar color={stepConfig.color} className={step === "storyboard" ? "gap-2" : undefined}>
+          <div className="flex shrink-0 items-center justify-center w-6 h-6 rounded-full bg-white/20">
             <Icon className="w-3 h-3" />
           </div>
           {labelClickHandler ? (

@@ -263,7 +263,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   const navigationExtra = selectedPageSummary && sectionCount > 0 ? (
     <>
       <span className="text-white/40 text-sm">/</span>
-      <span className="text-sm font-medium">
+      <span className="shrink-0 whitespace-nowrap text-sm font-medium">
         {t`Page ${String(selectedPageSummary.pageNumber)}`}
       </span>
       <span className="text-white/40 text-sm">/</span>

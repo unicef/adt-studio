@@ -2849,16 +2849,21 @@ export function StoryboardSectionDetail({
     [sectionIndex, renderIndex]
   )
 
-  // Header controls rendered via portal into the purple step header
+  // Header controls rendered via portal into the purple step header. One flex
+  // row with its own tight gap: as direct bar items (gap-3 each) the controls
+  // need more than the 1280px desktop minimum window, so items squeezed, "Page N"
+  // wrapped and trailing controls left the window (#1204). Every control keeps
+  // its size; the Ask AI field (flex-1, min 100px) absorbs the spare width.
+  // StepViewRouter narrows the Storyboard bar's own gap for the same reason.
   const headerControls = (
-    <>
+    <div className="flex flex-1 items-center gap-0.5">
       {navigationExtra}
       <button
         type="button"
         onClick={toggleSectionPruned}
         // #1206 P2: excluding or including a positioned owner is not a Storyboard write.
         disabled={!!positionedSections}
-        className={`flex items-center justify-center w-7 h-7 rounded transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`flex shrink-0 items-center justify-center w-7 h-7 rounded transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
           section?.isPruned
             ? "bg-amber-500/30 hover:bg-amber-500/40"
             : "bg-white/10 hover:bg-white/20"
@@ -3036,7 +3041,7 @@ export function StoryboardSectionDetail({
         {dirty && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" title={t`Unsaved changes`} />}
       </button>
       {navigationArrows}
-    </>
+    </div>
   )
 
   const previewReady = useStoryboardPreviewReady(!section || !renderedSection?.html)
