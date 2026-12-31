@@ -501,24 +501,11 @@ const DEFAULT_VISUAL_REFINEMENT = {
 export function buildRenderStrategyResolver(
   appConfig: AppConfig
 ): (sectionType: string) => RenderConfig {
-  const strategies = appConfig.render_strategies ?? {}
-  const rawSectionMapping = appConfig.section_render_strategies ?? {}
-  const sectionMapping =
-    appConfig.generate_activities === false
-      ? Object.fromEntries(Object.entries(rawSectionMapping).filter(([k]) => !k.startsWith("activity_")))
-      : rawSectionMapping
-  const defaultName = appConfig.default_render_strategy
+  const select = renderStrategySelector(appConfig)
   const effort = appConfig.storyboard_effort
 
   return (sectionType: string): RenderConfig => {
-    const sectionStrategyName = sectionMapping[sectionType]
-    const sectionStrategy = sectionStrategyName
-      ? strategies[sectionStrategyName]
-      : undefined
-    const defaultStrategy = defaultName
-      ? strategies[defaultName]
-      : undefined
-    const strategy = sectionStrategy ?? defaultStrategy
+    const strategy = select(sectionType)?.strategy
     const cfg = strategy?.config
 
     const vr = cfg?.visual_refinement
@@ -550,6 +537,46 @@ export function buildRenderStrategyResolver(
     }
 
     return applyEffort(base, effort)
+  }
+}
+
+/**
+ * The configured strategy a section type renders with, by name: its
+ * `section_render_strategies` mapping, else `default_render_strategy`. A name
+ * with no `render_strategies` entry falls through; `undefined` means the
+ * resolver's hard defaults (no strategy).
+ */
+function renderStrategySelector(appConfig: AppConfig) {
+  const strategies = appConfig.render_strategies ?? {}
+  const rawSectionMapping = appConfig.section_render_strategies ?? {}
+  const sectionMapping =
+    appConfig.generate_activities === false
+      ? Object.fromEntries(Object.entries(rawSectionMapping).filter(([k]) => !k.startsWith("activity_")))
+      : rawSectionMapping
+  const defaultName = appConfig.default_render_strategy
+  const named = (name: string | undefined) => {
+    const strategy = name ? strategies[name] : undefined
+    return strategy ? { name: name!, strategy } : undefined
+  }
+  return (sectionType: string) => named(sectionMapping[sectionType]) ?? named(defaultName)
+}
+
+/**
+ * The task identity a section type's LLM render runs under, as the API lists
+ * it (`render_strategies.<name>`, LLM and activity strategies only), with the
+ * source of the model `buildRenderStrategyResolver` gives it: the strategy's
+ * own `model`, else the default. Null when the section renders with the hard
+ * defaults or a template/fixed-layout strategy: no task identity exists then.
+ */
+export function resolveRenderStrategyIdentity(
+  appConfig: AppConfig,
+  sectionType: string,
+): { task: string; modelSource: { kind: "own" } | { kind: "default" } } | null {
+  const selected = renderStrategySelector(appConfig)(sectionType)
+  if (!selected || (selected.strategy.render_type !== "llm" && selected.strategy.render_type !== "activity")) return null
+  return {
+    task: `render_strategies.${selected.name}`,
+    modelSource: selected.strategy.config?.model != null ? { kind: "own" } : { kind: "default" },
   }
 }
 
