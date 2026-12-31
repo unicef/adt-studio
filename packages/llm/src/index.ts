@@ -59,6 +59,7 @@ export {
   capturedSourceEntries,
   isCapturedLiquidSources,
   capturePromptContexts, createContextBoundPromptEngine, assertPromptContextCaptureCurrent, promptContextEvaluationError,
+  renderedPromptContentBasis,
   isCapturedPromptContexts,
   resolvePromptDependencies,
   type CapturePromptContextsOptions,

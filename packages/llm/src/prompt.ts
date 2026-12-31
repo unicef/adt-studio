@@ -746,7 +746,8 @@ function liquidFs(pfs: PromptFs) {
     resolve: (dir: string, file: string, _ext: string) => resolveLiquidPath(dir, file),
     dirname: path.dirname, sep: path.sep,
     contains: async (root: string, file: string) => (pfs.contains ?? containsPath)(root, file),
-    containsSync: containsPath,
+    // A synchronous render applies the same containment as the asynchronous one.
+    containsSync: (root: string, file: string) => (pfs.contains ?? containsPath)(root, file),
   }
 }
 
@@ -862,6 +863,69 @@ export function createPromptEngine(
       return parseMessages(raw)
     },
   }
+}
+
+/**
+ * Content basis of what ONE render of `name` with `context` reads: the SHA-256
+ * of the contents of every distinct file the render read (the selected entry,
+ * then each include/render/layout target), in first-read order, with no path,
+ * version, root, pointer, context or capture digest in it. It is the same
+ * content-only form as `fingerprint` (a file read twice under one resolved path
+ * counts once; two names with equal bytes count twice), extended to the
+ * render-time targets `fingerprint` refuses. Equal bytes reached through
+ * another version, root or variant give an equal basis; changed bytes or a
+ * different effective target give a different one.
+ *
+ * - A factory-issued context capture (admission): no filesystem access; only
+ *   the capture's held bytes, and only for a context the capture prepared
+ *   (the same check as `createContextBoundPromptEngine`), so a context it never
+ *   evaluated is refused even when its targets happen to be held.
+ * - Prompt roots (a later status read): the current logical resolution, the
+ *   same resolver and Liquid include lookup as a render, synchronously.
+ *
+ * One synchronous render; its output is discarded. Errors are the render's
+ * own. A content identity for cache and catalog reuse only: not provenance,
+ * and no consent, protection, freshness-of-execution or publication claim.
+ */
+export function renderedPromptContentBasis(
+  source: CapturedPromptContexts | string | string[],
+  name: string,
+  context: Record<string, unknown>,
+  options?: { modelId?: string; basePromptModelId?: string },
+): string {
+  let roots: string[], familyRoots: string[], pfs: PromptFs, basePromptModelId: string, copy: Record<string, unknown>
+  const captured = typeof source === "string" || Array.isArray(source) ? undefined : source
+  if (!captured) {
+    roots = typeof source === "string" ? [source] : [...source as string[]]
+    familyRoots = roots
+    pfs = diskPromptFs({})
+    basePromptModelId = options?.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
+    copy = snapshotContext(context, "basis context", new Set()).copy as Record<string, unknown>
+  } else {
+    const view = isCapturedPromptContexts(captured) ? contextCaptureView(captured) : undefined
+    if (!view) throw new TypeError("Expected a factory-issued prompt context capture or prompt roots")
+    if (options?.basePromptModelId && options.basePromptModelId !== view.basePromptModelId) throw new TypeError("Base prompt model conflicts with the capture")
+    copy = preparedPromptContext(captured, name, context, { modelId: options?.modelId })
+    roots = [...view.roots]
+    familyRoots = [...view.familyRoots]
+    pfs = capturedPromptFs(view)
+    basePromptModelId = view.basePromptModelId
+  }
+  const sources = new Map<string, string>()
+  const read = (file: string) => {
+    if (!sources.has(file)) sources.set(file, pfs.read(file))
+    return sources.get(file)!
+  }
+  try {
+    // The resolver uses the plain reader: a `.current` pointer is selection, not content.
+    const resolved = resolvePromptTemplate(familyRoots, name, { modelId: options?.modelId }, basePromptModelId, pfs)
+    const template = read(resolved.filePath)
+    createLiquidEngine(renderRootsForResolution(roots, resolved), { ...pfs, read }).parseAndRenderSync(template, copy)
+  } catch (error) {
+    if (captured) rethrowCaptureMiss(error)
+    throw error
+  }
+  return createHash("sha256").update(JSON.stringify([...sources.values()])).digest("hex")
 }
 
 /** One prompt rendered at capture time with the context an operation will use. */
