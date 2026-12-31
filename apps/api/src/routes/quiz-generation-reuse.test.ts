@@ -15,6 +15,8 @@ import { createQuizRoutes } from "./quizzes.js"
 import { createStageRoutes } from "./stages.js"
 import { createDebugRoutes } from "./debug.js"
 import { createPageRoutes } from "./pages.js"
+import { createPromptRoutes } from "./prompts.js"
+import { createPresetRoutes } from "./presets.js"
 import { createStageRunner } from "../services/stage-runner.js"
 import { createStageService } from "../services/stage-service.js"
 import { createBookEventBus } from "../services/book-event-bus.js"
@@ -23,12 +25,14 @@ import { bookWriterMiddleware } from "../middleware/book-writer.js"
 import { errorHandler } from "../middleware/error-handler.js"
 
 type Request = { context: { page_texts: Array<{ pageId: string; text: string }> } }
-const { generateObject } = vi.hoisted(() => ({ generateObject: vi.fn() }))
+const { generateObject, dag } = vi.hoisted(() => ({ generateObject: vi.fn(), dag: { beforeQuiz: undefined as undefined | (() => Promise<void>) } }))
 vi.mock("@adt/llm", async (original) => ({
   ...await original<typeof import("@adt/llm")>(),
-  createLLMModel: (options: { modelId: string; onLog?: (entry: LlmLogEntry) => void }) => ({
+  createLLMModel: (options: { modelId: string; promptEngine?: { renderPrompt: (name: string, context: object, opts: { modelId: string }) => Promise<unknown> }; onLog?: (entry: LlmLogEntry) => void }) => ({
     generateObject: async (request: Request & { prompt: string }) => {
-      const result = await generateObject(request)
+      // The second argument exposes the admitted operation: its model and a
+      // render through the engine the run was given (rendered only on demand).
+      const result = await generateObject(request, { modelId: options.modelId, render: () => options.promptEngine!.renderPrompt(request.prompt, request.context, { modelId: options.modelId }) })
       options.onLog?.({ requestId: `r${generateObject.mock.calls.length}`, timestamp: new Date().toISOString(), taskType: "quiz-generation",
         promptName: request.prompt, modelId: options.modelId, cacheHit: false, success: true, errorCount: 0, attempt: 0, durationMs: 1, messages: [] })
       return result
@@ -39,7 +43,8 @@ vi.mock("@adt/llm", async (original) => ({
 // The supported DAG executor, run directly: scheduling and extraction admission
 // are stubbed (as in the TOC reuse test). No CLI resume is claimed.
 vi.mock("../../../../packages/pipeline/dist/dag.js", async (actual) => ({ ...await actual<object>(),
-  runPipelineDAG: async (executors: Map<string, (p: unknown) => Promise<void>>, progress: unknown) => { await executors.get("quiz-generation")!(progress); return { status: "completed" } } }))
+  // `dag.beforeQuiz` runs after pipeline admission and before the quiz operation, where an earlier operation would run.
+  runPipelineDAG: async (executors: Map<string, (p: unknown) => Promise<void>>, progress: unknown) => { await dag.beforeQuiz?.(); await executors.get("quiz-generation")!(progress); return { status: "completed" } } }))
 vi.mock("../../../../packages/pipeline/dist/extraction-admission.js", async (actual) => ({ ...await actual<object>(), prepareExtractionAdmission: () => ({ outcome: "fresh" }) }))
 
 let root: string, app: Hono, configPath: string
@@ -129,17 +134,22 @@ beforeEach(() => {
     object: { reasoning: "fixture", question: `About ${context.page_texts.map((p) => p.pageId).join("+")}?`, answer_index: 0,
       options: ["a", "b", "c"].map((text) => ({ text, explanation: `${text}-why` })) },
   }))
+  mount(prompts)
+})
+function mount(promptsDir: string) {
   bus = createBookEventBus()
   const decisions = createPageErrorDecisions(bus)
   const service = createStageService(createStageRunner(), bus, decisions)
   app = new Hono().use("/books/:label/*", bookWriterMiddleware(root))
-    .route("/", createQuizRoutes(root, prompts, configPath))
-    .route("/", createDebugRoutes(root, prompts, configPath))
-    .route("/", createPageRoutes(root, prompts, assets, configPath))
-    .route("/", createStageRoutes(service, bus, decisions, root, prompts, assets, configPath))
+    .route("/", createQuizRoutes(root, promptsDir, configPath))
+    .route("/", createDebugRoutes(root, promptsDir, configPath))
+    .route("/", createPageRoutes(root, promptsDir, assets, configPath))
+    .route("/", createStageRoutes(service, bus, decisions, root, promptsDir, assets, configPath))
+    .route("/", createPromptRoutes(promptsDir, root, configPath))
+    .route("/", createPresetRoutes(configPath, root))
   app.onError(errorHandler)
-})
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+}
+afterEach(() => { dag.beforeQuiz = undefined; fs.rmSync(root, { recursive: true, force: true }) })
 
 it("AC-29: an unchanged ordinary rerun reuses every evidenced quiz group with no provider request and no version", async () => {
   seed(2)
@@ -577,6 +587,55 @@ it("AC-38: inputs changed during the call fail without publishing reused or gene
   expect(evidenceWrites()).toBe(2)
 })
 
+it("AC-38 / B6.11: an admitted operation keeps its captured prompt, model and settings through global saves; the next requested run uses the saved inputs", async () => {
+  // Global prompt saves write the prompts directory, so it is a disposable copy outside the books root.
+  const globalPrompts = fs.mkdtempSync(path.join(os.tmpdir(), "adt-quiz-global-prompts-"))
+  try {
+    fs.cpSync(prompts, globalPrompts, { recursive: true })
+    mount(globalPrompts)
+    seed(1)
+    const original = fs.readFileSync(path.join(prompts, "quiz_generation.liquid"), "utf8")
+    const marker = "GLOBAL SAVE DURING THE RUN"
+    type Admitted = { modelId: string; render: () => Promise<unknown> }
+    let finish: (() => void) | undefined, admitted: { modelId: string; rendered: string } | undefined
+    generateObject.mockImplementationOnce((request: Request, operation: Admitted) => new Promise((resolve) => {
+      finish = async () => {
+        admitted = { modelId: operation.modelId, rendered: JSON.stringify(await operation.render()) }
+        resolve({ object: { reasoning: "", question: "About pg001?", answer_index: 0, options: ["a", "b", "c"].map((text) => ({ text, explanation: text })) } })
+      }
+    }))
+    const first = run()
+    await vi.waitFor(() => expect(finish).toBeDefined())
+    // Global saves while the operation is in flight: the prompt and the default
+    // model through their real routes, a consumed setting in the global config.
+    const saved = await app.request("/prompts/quiz_generation", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: original.replace(/\{% endchat %\}\s*$/, `${marker}\n{% endchat %}\n`) }) })
+    expect(saved.status, await saved.clone().text()).toBe(200)
+    setConfig("quiz_generation:\n  pages_per_quiz: 1\n  max_retries: 7\n")
+    const model = await app.request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "ollama:other" }) })
+    expect(model.status, await model.clone().text()).toBe(200)
+    finish!()
+    // The admitted operation generated and published with the values captured at admission.
+    expect(await first).toEqual({ status: "completed" })
+    const request = generateObject.mock.calls[0][0] as { maxRetries?: number }
+    expect([admitted!.modelId, request.maxRetries, admitted!.rendered.includes(marker)]).toEqual(["ollama:tinyllama", 5, false])
+    expect([versions(), evidenceWrites()]).toEqual([1, 1])
+    // Its receipt names the admitted inputs, so the next requested operation does not reuse it:
+    // it captures the saved prompt, model and setting and publishes a new version.
+    let next: { modelId: string; rendered: string } | undefined
+    generateObject.mockImplementationOnce(async (_request: Request, operation: Admitted) => {
+      next = { modelId: operation.modelId, rendered: JSON.stringify(await operation.render()) }
+      return { object: { reasoning: "", question: "About pg001 again?", answer_index: 0, options: ["a", "b", "c"].map((text) => ({ text, explanation: text })) } }
+    })
+    expect(await run()).toEqual({ status: "completed" })
+    expect(generateObject).toHaveBeenCalledTimes(2)
+    expect([next!.modelId, (generateObject.mock.calls[1][0] as { maxRetries?: number }).maxRetries, next!.rendered.includes(marker)]).toEqual(["ollama:other", 7, true])
+    expect([versions(), evidenceWrites()]).toEqual([2, 2])
+    // The new receipt names the saved inputs: an unchanged run reuses it.
+    expect(await run()).toEqual({ status: "completed" })
+    expect([generateObject.mock.calls.length, versions()]).toEqual([2, 2])
+  } finally { fs.rmSync(globalPrompts, { recursive: true, force: true }) }
+})
+
 it("AC-38: Keep writes no evidence and does not certify the changed group", async () => {
   seed(2)
   await run()
@@ -588,6 +647,24 @@ it("AC-38: Keep writes no evidence and does not certify the changed group", asyn
   await run()
   expect(generateObject).toHaveBeenCalledTimes(3)
   expect(pagesOf(2)).toEqual(["pg002"])
+})
+
+it("AC-38 / B6.5 item 10 (DAG): a global save after pipeline admission and before the quiz operation is captured at that operation's admission and used for its request and receipt", async () => {
+  seed(1)
+  dag.beforeQuiz = async () => {
+    // The pipeline has already read its configuration; this operation has not been admitted yet.
+    setConfig("quiz_generation:\n  pages_per_quiz: 1\n  max_retries: 7\n")
+    const model = await app.request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "ollama:other" }) })
+    expect(model.status, await model.clone().text()).toBe(200)
+  }
+  await runDag()
+  expect(generateObject).toHaveBeenCalledTimes(1)
+  const [request, operation] = generateObject.mock.calls[0] as [{ maxRetries?: number }, { modelId: string }]
+  expect([operation.modelId, request.maxRetries]).toEqual(["ollama:other", 7])
+  expect([versions(), evidenceWrites()]).toEqual([1, 1])
+  // The receipt names the same captured values: an API run on the same global inputs reuses it.
+  expect(await run()).toEqual({ status: "completed" })
+  expect([generateObject.mock.calls.length, versions()]).toEqual([1, 1])
 })
 
 it("AC-40: receipts written by either runner are accepted by the other on unchanged inputs", async () => {

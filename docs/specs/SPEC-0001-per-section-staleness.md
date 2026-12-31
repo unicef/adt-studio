@@ -1430,9 +1430,9 @@ when its pages equal a batch) writes evidence or authorship. A generator
 input that cannot be enumerated produces no certifying evidence. C1 Keep baselines and
 request-cache hits cannot certify generated output.
 
-**Technical choices for maintainer review.** Exact storage keys and schema; whether prompt
-bytes come from SPEC-0011 captured input or a per-run frozen read (as A3 requires for
-Storyboard); and the shared planner used by both runners (B6.9).
+**Technical choices for maintainer review.** Exact storage keys and schema, and the shared
+planner used by both runners (B6.9). Prompt bytes come from SPEC-0011 captured input taken at
+operation admission (B6.5 item 10).
 
 ### B6.5 Ordinary run behaviour
 
@@ -1483,8 +1483,19 @@ run could otherwise replace.
     12) publishes one content version without them, with no provider call and no group
     evidence; when no current group remains, that publication appends the existing empty
     receipt (AC-36), even if an earlier valid empty receipt exists.
-    Reused units' evidence, obsolete retirements and inputs are rechecked at publication; inputs
-    changed during the run fail with the existing source-input error and publish nothing.
+    **Operation admission.** A generation operation is one generator's step in an explicitly
+    requested run. When it is admitted, it captures the resolved prompt bytes, model and
+    provider options and the settings it consumes (B6.3), and uses those same captured values
+    for its generation and for the evidence it records. A global prompt, model or settings save
+    made while it runs does not change its requests or evidence and does not fail it; the save
+    applies to operations admitted afterwards, whose differing recipe makes the unit work. The
+    snapshot is per operation, not per run: no promise spans the stages of a multi-stage run,
+    and in either runner a later operation of the same run captures the values current at its
+    own admission. Book-level changes stay refused by the book writer the run holds.
+    Reused units' evidence, obsolete retirements and the book's source inputs are rechecked at
+    publication under the existing guards (manual protection, and the API runner's
+    selected-version check); source inputs changed during the run fail with the existing
+    source-input error and publish nothing.
     Failure or cancellation keeps prior output and evidence.
 11. **No new action.** Ordinary Run is reuse-aware. No button, route, option or string is added
     to regenerate unchanged AI output; changing an input or setting, or Quiz Replace for one
@@ -1572,11 +1583,13 @@ regenerates affected AI units, because Keep records an accepted baseline, not a 
 ### B6.8 Acceptance criteria
 
 All unchecked. Every consumer has landed, with scoped evidence for the criteria its
-verification note lists: TOC in #1529 and #1539 (AC-29, 30, 36–40, AC-38 partial;
+verification note lists: TOC in #1529 and #1539 (AC-29, 30, 36–40;
 [verification note](../verification/spec-0001-b6-toc-reuse-2026-12-30.md)), Glossary in #1538
 (AC-29, 30, 33–38, 40, 42; [verification note](../verification/spec-0001-b6-glossary-reuse-2026-12-30.md))
-and Quiz in #1534 and #1540 (AC-29–31, 33, 36–41, AC-38 partial;
-[verification note](../verification/spec-0001-b6-quiz-reuse-2026-12-30.md)). AC-32 has no
+and Quiz in #1534 and #1540 (AC-29–31, 33, 36–41;
+[verification note](../verification/spec-0001-b6-quiz-reuse-2026-12-30.md)); AC-38's
+operation-admission clause (B6.5 item 10) is evidenced for the API runner by one route case per
+consumer and for the CLI runner by one Quiz case, added with that clause and listed in the notes. AC-32 has no
 criterion-named row or tagged test; its behaviour is exercised only indirectly (AC-30, 34, 35 and
 existing confirmation tests). Each note states its limits; landed evidence is not a formal check.
 A criterion is ticked only by the PR whose evidence closes it for every generator it names.
@@ -1590,7 +1603,7 @@ A criterion is ticked only by the PR whose evidence closes it for every generato
 - [ ] <a id="ac-35"></a>**AC-35** Unknown authorship: quizzes and TOC without `source` are never replaced by ordinary runs; a fixture with `ai`, `manual`, absent-`source` and pruned glossary items keeps every manual and absent-`source` item's word, definition, ID, image and video, unrelabelled, across a regenerating run, and changes only `ai` items.
 - [ ] <a id="ac-36"></a>**AC-36** Empty output: evidenced empty AI quiz, glossary and TOC output with an unchanged recipe makes no call and writes no version; one changed input regenerates; stored-empty TOC Preview/export stays empty; the TOC card shows the B6.7 copy in all supported locales.
 - [ ] <a id="ac-37"></a>**AC-37** No evidence: legacy known-AI output without evidence is regenerated on the next requested ordinary run and then evidenced; the following run reuses; earlier AI quizzes without receipts remain as extras; nothing writes evidence or authorship on open, Save, restore, upgrade or Add Quiz; protected units keep bytes and IDs.
-- [ ] <a id="ac-38"></a>**AC-38** Admission, publication and history: inputs changed between admission and publication fail without publishing for reused and generated units; failure or cancellation keeps output and evidence; Keep writes no evidence; after a restore, reuse follows only the B6.4 binding and the restore writes no evidence; C1 state after a run equals what the B6.6 per-generator rule records.
+- [ ] <a id="ac-38"></a>**AC-38** Admission, publication and history: source inputs changed between operation admission and publication fail without publishing for reused and generated units; a global prompt, model or settings save during an admitted operation leaves its requests and evidence on the admitted values and does not fail it, and the next requested operation uses the saved values (B6.5 item 10); failure or cancellation keeps output and evidence; Keep writes no evidence; after a restore, reuse follows only the B6.4 binding and the restore writes no evidence; C1 state after a run equals what the B6.6 per-generator rule records.
 - [ ] <a id="ac-39"></a>**AC-39** Replacement and controls: existing SPEC-0002 AC-6 and AC-16 tests pass unchanged; a unit under named replacement consent is never reused or skipped as a no-op; no new control or route is added, and no string except the B6.7 TOC copy and the "Protected only" filter label.
 - [ ] <a id="ac-40"></a>**AC-40** Runners and inspection: evidence written by either runner is accepted by the other on unchanged inputs, per generator, with no added CLI preservation or resume guarantee; the LLM log shows exactly the provider calls made and never reports a reused unit as a cache hit.
 - [ ] <a id="ac-41"></a>**AC-41** Quiz receipts and extras: for a group with zero, one and several current AI quizzes whose `pageIds` equal it, exactly one valid receipt selects only its `quizId`; no valid receipt, or valid receipts naming different quizzes, regenerates instead of selecting by position or recency; an AI quiz whose single valid receipt's captured group is no current batch retires to history (a membership change such as `pages_per_quiz` 2→3→2→4 keeps only the current batches' ordinary quizzes active, with fresh IDs; pruning a page while the remaining batches are unchanged, for example one-page groups, retires its quiz with zero provider calls and one publication, then an unchanged run makes no call or version; otherwise the shifted or new groups regenerate as in item 5), while edited, manual, unknown, receipt-less, Add Quiz and ambiguously evidenced quizzes are retained and a retired ID is not made current again when its group returns; Add after with pages that form no batch, and Add after and Add Quiz → Replace with pages equal to a batch, write no evidence; extras keep ID, options, content, media and stored `source` both when every unit is reused (zero content versions) and when an unrelated group regenerates; a group whose evidenced quiz was removed by Replace or Delete is generated beside the remaining quiz; protected groups are still skipped; Replace still allocates a fresh ID; no retired ID becomes current.
@@ -1637,9 +1650,9 @@ subject to technical review.
 
 - Lands after the remaining #1204 work (#736/#747/#649), per A1/A6, consuming its authorship
   interface without a second classifier.
-- SPEC-0011 owns captured prompt bytes. On `develop` the generators resolve prompts through a
-  live engine; until capture covers them, a run must read the resolved bytes once and use those
-  bytes for generation and evidence.
+- SPEC-0011 owns captured prompt bytes. Each generator captures its resolved prompt bytes once
+  at operation admission and uses those bytes for generation and evidence (B6.5 item 10); no
+  snapshot spans a multi-stage run.
 - Before implementation, refresh interactions with open #777 (quiz page order), #806 (glossary and
   quiz input filtering, glossary validation), #1260 (generator model options) and #886 (draft
   generation-evidence model, not adopted). If they land first, their consumed inputs enter the

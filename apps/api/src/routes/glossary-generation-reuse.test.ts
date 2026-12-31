@@ -15,6 +15,8 @@ import { createGlossaryRoutes } from "./glossary.js"
 import { createStageRoutes } from "./stages.js"
 import { createDebugRoutes } from "./debug.js"
 import { createPageRoutes } from "./pages.js"
+import { createPromptRoutes } from "./prompts.js"
+import { createPresetRoutes } from "./presets.js"
 import { createStageRunner } from "../services/stage-runner.js"
 import { createStageService } from "../services/stage-service.js"
 import { createBookEventBus } from "../services/book-event-bus.js"
@@ -26,9 +28,11 @@ type Request = { maxTokens?: number; context: { pages: Array<{ pageNumber: numbe
 const { generateObject } = vi.hoisted(() => ({ generateObject: vi.fn() }))
 vi.mock("@adt/llm", async (original) => ({
   ...await original<typeof import("@adt/llm")>(),
-  createLLMModel: (options: { modelId: string; onLog?: (entry: LlmLogEntry) => void }) => ({
+  createLLMModel: (options: { modelId: string; promptEngine?: { renderPrompt: (name: string, context: object, opts: { modelId: string }) => Promise<unknown> }; onLog?: (entry: LlmLogEntry) => void }) => ({
     generateObject: async (request: Request & { prompt: string }) => {
-      const result = await generateObject(request)
+      // The second argument exposes the admitted operation: its model and a
+      // render through the engine the run was given (rendered only on demand).
+      const result = await generateObject(request, { modelId: options.modelId, render: () => options.promptEngine!.renderPrompt(request.prompt, request.context, { modelId: options.modelId }) })
       options.onLog?.({ requestId: `r${generateObject.mock.calls.length}`, timestamp: new Date().toISOString(), taskType: "glossary",
         promptName: request.prompt, modelId: options.modelId, cacheHit: false, success: true, errorCount: 0, attempt: 0, durationMs: 1, messages: [] })
       return result
@@ -120,16 +124,21 @@ beforeEach(() => {
   generateObject.mockReset().mockImplementation(async () => ({
     object: { reasoning: "fixture", items: [term("Cell", { definition: "Generated cell" }), term("Photosynthesis", { definition: "Generated photosynthesis" })] },
   }))
+  mount(prompts)
+})
+function mount(promptsDir: string) {
   bus = createBookEventBus()
   const decisions = createPageErrorDecisions(bus)
   const service = createStageService(createStageRunner(), bus, decisions)
   app = new Hono().use("/books/:label/*", bookWriterMiddleware(root))
-    .route("/", createGlossaryRoutes(root, prompts, configPath))
-    .route("/", createDebugRoutes(root, prompts, configPath))
-    .route("/", createPageRoutes(root, prompts, assets, configPath))
-    .route("/", createStageRoutes(service, bus, decisions, root, prompts, assets, configPath))
+    .route("/", createGlossaryRoutes(root, promptsDir, configPath))
+    .route("/", createDebugRoutes(root, promptsDir, configPath))
+    .route("/", createPageRoutes(root, promptsDir, assets, configPath))
+    .route("/", createStageRoutes(service, bus, decisions, root, promptsDir, assets, configPath))
+    .route("/", createPromptRoutes(promptsDir, root, configPath))
+    .route("/", createPresetRoutes(configPath, root))
   app.onError(errorHandler)
-})
+}
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
 it("AC-29: an unchanged ordinary rerun of an evidenced AI glossary makes no provider request and writes no version", async () => {
@@ -365,6 +374,53 @@ it("AC-38: a source change during the call fails without publishing", async () =
   expect(result.status).toBe("failed")
   expect(result.error).toContain("Source inputs changed")
   expect([versions(), evidenceWrites()]).toEqual([1, 1])
+})
+
+it("AC-38 / B6.11: an admitted operation keeps its captured prompt, model and settings through global saves; the next requested run uses the saved inputs", async () => {
+  // Global prompt saves write the prompts directory, so it is a disposable copy outside the books root.
+  const globalPrompts = fs.mkdtempSync(path.join(os.tmpdir(), "adt-glossary-global-prompts-"))
+  try {
+    fs.cpSync(prompts, globalPrompts, { recursive: true })
+    mount(globalPrompts)
+    seed(2)
+    const marker = "GLOBAL SAVE DURING THE RUN"
+    type Admitted = { modelId: string; render: () => Promise<unknown> }
+    const observed: unknown[][] = []
+    const observe = async (request: Request & { maxRetries?: number }, operation: Admitted) =>
+      observed.push([operation.modelId, request.maxRetries, JSON.stringify(await operation.render()).includes(marker)])
+    let finish: (() => void) | undefined
+    generateObject.mockImplementationOnce((request: Request, operation: Admitted) => new Promise((resolve) => {
+      finish = async () => { await observe(request, operation); resolve({ object: { reasoning: "", items: [term("Cell")] } }) }
+    }))
+    const first = run()
+    await vi.waitFor(() => expect(finish).toBeDefined())
+    // Global saves while the operation is in flight: the prompt and the default
+    // model through their real routes, a consumed setting in the global config.
+    const original = fs.readFileSync(path.join(prompts, "glossary.liquid"), "utf8")
+    const saved = await app.request("/prompts/glossary", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: original.replace(/\{% endchat %\}\s*$/, `${marker}\n{% endchat %}\n`) }) })
+    expect(saved.status, await saved.clone().text()).toBe(200)
+    setConfig("glossary:\n  max_retries: 7\n")
+    const model = await app.request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "ollama:other" }) })
+    expect(model.status, await model.clone().text()).toBe(200)
+    finish!()
+    // The admitted operation generated and published with the values captured at admission.
+    expect(await first).toEqual({ status: "completed" })
+    expect(observed).toEqual([["ollama:tinyllama", 5, false]])
+    expect([versions(), evidenceWrites()]).toEqual([1, 1])
+    // Its receipt names the admitted inputs, so the next requested operation does not reuse it:
+    // it captures the saved prompt, model and setting and publishes a new version.
+    generateObject.mockImplementationOnce(async (request: Request, operation: Admitted) => {
+      await observe(request, operation)
+      return { object: { reasoning: "", items: [term("Cell"), term("Root")] } }
+    })
+    expect(await run()).toEqual({ status: "completed" })
+    expect(generateObject).toHaveBeenCalledTimes(2)
+    expect(observed[1]).toEqual(["ollama:other", 7, true])
+    expect([versions(), evidenceWrites()]).toEqual([2, 2])
+    // The new receipt names the saved inputs: an unchanged run reuses it.
+    expect(await run()).toEqual({ status: "completed" })
+    expect([generateObject.mock.calls.length, versions()]).toEqual([2, 2])
+  } finally { fs.rmSync(globalPrompts, { recursive: true, force: true }) }
 })
 
 it("refuses stored glossary data that does not parse before any provider call or write", async () => {

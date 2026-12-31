@@ -832,6 +832,9 @@ async function runAdmittedFullPipeline(
     // ── Quizzes stage ───────────────────────────────────────────
 
     executors.set("quiz-generation", async (p) => {
+      // SPEC-0001 B6.5 item 10: this generation operation reads its configuration at its own
+      // admission, not the pipeline's, and uses it for its requests and its receipt.
+      const config = loadBookConfig(label, booksRoot, configPath)
       const language = getLanguage(storage, config)
       const quizConfig = buildQuizGenerationConfig(config, language)
       if (!quizConfig) return
@@ -924,6 +927,9 @@ async function runAdmittedFullPipeline(
     // ── Glossary stage ──────────────────────────────────────────
 
     executors.set("glossary", async (p) => {
+      // SPEC-0001 B6.5 item 10: this generation operation reads its configuration at its own
+      // admission, not the pipeline's, and uses it for its requests and its receipt.
+      const config = loadBookConfig(label, booksRoot, configPath)
       const language = getLanguage(storage, config)
       const glossaryConfig = buildGlossaryConfig(config, language)
       const reasoningEffort = config.glossary?.reasoning_effort ?? config.default_reasoning_effort
@@ -967,6 +973,9 @@ async function runAdmittedFullPipeline(
     // ── TOC stage ───────────────────────────────────────────────
 
     executors.set("toc-generation", async (p) => {
+      // SPEC-0001 B6.5 item 10: this generation operation reads its configuration at its own
+      // admission, not the pipeline's, and uses it for its requests and its receipt.
+      const config = loadBookConfig(label, booksRoot, configPath)
       const language = getLanguage(storage, config)
       const tocConfig = buildTocGenerationConfig(config, language)
       const reasoningEffort = config.toc_generation?.reasoning_effort ?? config.default_reasoning_effort
