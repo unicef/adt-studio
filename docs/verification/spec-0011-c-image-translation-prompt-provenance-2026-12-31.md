@@ -78,8 +78,9 @@ is still refused.
 
 Results:
 
-- The test file passes 37/37 (8 new tests, 1 fixture updated).
-- The four existing prompt context and phase test files pass 91/91.
+- The test file passes 37/37: 30 before the change, 7 new, and 1 existing fixture updated.
+- The four existing prompt context and phase test files pass 91/91. This was measured on the first commit, before it was
+  reconciled with develop; `prompt.ts` is unchanged since, and develop's delta touches no package file.
 - Three mutations fail one new test each:
   - reading root identities from the wrong capture;
   - removing the inherited-source refinement;
