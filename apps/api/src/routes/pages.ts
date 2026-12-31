@@ -3854,12 +3854,26 @@ export function createPageRoutes(
 
     const bookPromptsDir = path.join(bookDir, "prompts")
     const appConfig = loadBookConfig(safeLabel, booksDir, configPath)
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: appConfig.base_prompt_model })
     const cacheDir = path.join(bookDir, ".cache")
     const config = buildStyleguideGenerationConfig(
       appConfig.styleguide_generation,
       appConfig.default_model,
     )
+    // SPEC-0011: the prompt is captured once, at admission, through the shared
+    // producer (legacy model-first precedence before D) for the model this call
+    // runs with. A missing prompt or literal include, or an unreadable one, is
+    // reported before any provider call or style guide write.
+    const frozen = captureTaskPromptInput({
+      name: config.promptName,
+      task: "styleguide_generation",
+      model: { effective: config.modelId, source: resolveTaskModel(appConfig, "styleguide_generation", config.modelId).source },
+      basePromptModelId: appConfig.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+      roots: { book: bookPromptsDir, prompts: promptsDir },
+      precedence: LEGACY_PROMPT_PRECEDENCE,
+    })
+    const unresolved = frozen.capture.requests.find((request) => !request.resolved || request.missing.length > 0)
+    if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
+    const promptEngine = frozen.engine
     const llmModel = createLLMModel({
       modelId: config.modelId,
       cacheDir,
