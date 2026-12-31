@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
   protection: vi.fn(),
   merge: vi.fn(), mergeCross: vi.fn(), generateBatch: vi.fn(), page: vi.fn(),
   realQuery: false,
+  tasks: [] as Array<{ taskId: string; kind: string; status: string; pageId?: string; error?: string }>,
   activitySave: vi.fn().mockResolvedValue({ version: 3 }),
   presentation: vi.fn(),
   convert: vi.fn(),
@@ -93,7 +94,7 @@ vi.mock("@/hooks/use-api-key", () => ({
 vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => state.activeConfig }))
 vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({}) }))
 vi.mock("@/hooks/use-book-tasks", () => ({
-  useBookTasks: () => ({ tasks: [] }),
+  useBookTasks: () => ({ tasks: state.tasks }),
 }))
 vi.mock("@/hooks/use-book-run", () => ({
   useBookRun: () => ({ stageState: () => "done", skippedPageIds: new Set(), skipPages: vi.fn(), resumePages: vi.fn() }),
@@ -286,7 +287,7 @@ function fixture(): PageDetail {
   } as PageDetail
 }
 beforeEach(() => {
-  state.editableQuery = {}; state.activeConfig = {}; state.realSectionPanel = false; state.protection.mockReset(); state.merge.mockReset(); state.mergeCross.mockReset(); state.generateBatch.mockReset(); state.page.mockReset(); state.realActivityPanel = false; state.realQuery = false; state.realVersionPicker = false
+  state.tasks = []; state.editableQuery = {}; state.activeConfig = {}; state.realSectionPanel = false; state.protection.mockReset(); state.merge.mockReset(); state.mergeCross.mockReset(); state.generateBatch.mockReset(); state.page.mockReset(); state.realActivityPanel = false; state.realQuery = false; state.realVersionPicker = false
   state.activitySave.mockReset().mockResolvedValue({ version: 3 })
   HTMLElement.prototype.scrollTo = vi.fn()
   i18n.load("en", {})
@@ -1201,6 +1202,45 @@ it("keeps typed instructions and history guidance when loaded configuration make
     expect(state.protection).toHaveBeenCalledTimes(1)
     expect(state.generate).not.toHaveBeenCalled()
   } finally { cleanup(); client.clear(); state.headerSlot?.remove() }
+})
+
+it("SB-AC-8.7: a late failure of the accepted same-page merge continuation shows the supported Re-render recovery on the existing error surface", async () => {
+  state.realQuery = true
+  const page = fixture()
+  page.sectioningTree!.sections.push({ ...page.sectioningTree!.sections[0], sectionId: "pg001_sec002" })
+  page.rendering!.sections[1].sectionType = "text"
+  const protection = { pageId: "pg001", pageNumber: 1, exists: true, classification: "manual" as const, sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001", "pg001_sec002"], receipt: "a".repeat(64), contentReceipt: "b".repeat(64) }
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "c".repeat(64), configurationReceipt: "d".repeat(64), pages: [protection], workCount: 0 } })
+  const continuation = { pageId: "pg001", origin: { kind: "merge-render", scope: "section" }, sectionIds: ["pg001_sec001"], consent: { action: "merge-render", inputReceipt: "e".repeat(64), operationId: "00000000-0000-4000-8000-000000000001", pages: [{ ...protection, sourceVersion: 2, renderingVersion: 2, sectionIds: ["pg001_sec001"] }], sectionIds: ["pg001_sec001"] } }
+  state.merge.mockResolvedValue({ mergedSectionIndex: 0, sectioningVersion: 2, renderingVersion: 2, continuations: [continuation] })
+  state.generate.mockResolvedValue({ taskId: "merge-continuation", status: "submitted" })
+  const guidance = "The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history."
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = () => <QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>
+  try {
+    const mounted = render(view())
+    await act(async () => { await state.panel.onMergeSection("next") })
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(state.generate).toHaveBeenCalledTimes(1))
+    // The actual merge-render continuation was accepted as a task; nothing has failed yet.
+    expect(state.generate.mock.calls[0][5]).toEqual({ origin: continuation.origin, consent: continuation.consent, targetSectionId: "pg001_sec001" })
+    expect(screen.queryByText(guidance)).toBeNull()
+    expect(screen.queryByText(/rendering could not start/)).toBeNull()
+    // An unrelated failed re-render on this page is not this merge's failure.
+    state.tasks = [{ taskId: "other-rerender", kind: "re-render", status: "failed", pageId: "pg001", error: "Unrelated failure" }]
+    mounted.rerender(view())
+    expect(screen.queryByText(guidance)).toBeNull()
+    state.tasks = [...state.tasks, { taskId: "merge-continuation", kind: "re-render", status: "failed", pageId: "pg001", error: "Provider failed" }]
+    mounted.rerender(view())
+    await screen.findByText(guidance)
+    expect(screen.queryByText(/rendering could not start/)).toBeNull()
+    // The committed structural merge is kept: no rollback, no second merge, no stage run offered.
+    expect(state.merge).toHaveBeenCalledTimes(1)
+    expect(state.generate).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/Run Storyboard/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
+    expect(screen.queryByText(guidance)).toBeNull()
+  } finally { cleanup(); client.clear() }
 })
 
 it.each([false, true])("retains the saved-merge acknowledgement after its own previous-section navigation, with dismiss still working (global=%s)", async global => {

@@ -14618,6 +14618,9 @@ msgstr "Përditësimi i seksionit nuk përfundoi. Ringarkoni faqen për të shqy
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "Seksioni u ndryshua pas konvertimit — përdor «Rindërto nga faqja» për të rifreskuar hapat."
 
+msgid "The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history."
+msgstr "Seksionet u bashkuan, por ri-renderimi dështoi. Përdorni Ri-renderizo në seksionin e bashkuar për të provuar përsëri. Versionet e mëparshme mbeten në historik."
+
 msgid "The sections will be combined but not re-rendered. Once an AI provider is set up, use Re-render on the combined section."
 msgstr "Seksionet do të bashkohen, por nuk do të renderizohen përsëri. Pasi të konfigurohet një ofrues i IA-së, përdorni Ri-renderizo në seksionin e bashkuar."
 

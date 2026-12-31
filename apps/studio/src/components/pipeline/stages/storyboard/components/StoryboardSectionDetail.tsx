@@ -667,6 +667,8 @@ export function StoryboardSectionDetail({
   const latestMergePageScope = useRef(mergePageScope)
   latestMergePageScope.current = mergePageScope
   const [savedMergeNotice, setSavedMergeNotice] = useState<{ scope: typeof mergePageScope; message: string } | null>(null)
+  // The accepted same-page merge continuation runs as a task; it can fail after submission.
+  const [mergeContinuationTask, setMergeContinuationTask] = useState<{ taskId: string; scope: typeof mergePageScope; execution: number } | null>(null)
   const prepareMerge = useStoryboardMergeConsent(bookLabel, JSON.stringify([bookLabel, pageId, sectionIndex]))
   useEffect(() => { setConfirmMerge(null) }, [bookLabel, pageId, sectionIndex])
   const rerenderBoxEpoch = useRef(0)
@@ -871,6 +873,14 @@ export function StoryboardSectionDetail({
       }
     }
   }, [bookTasks, pageId, t])
+
+  // A late failure of the accepted merge continuation keeps the committed merge
+  // and shows the supported recovery on the existing error surface.
+  useEffect(() => {
+    if (!mergeContinuationTask || !bookTasks.some(task => task.taskId === mergeContinuationTask.taskId && task.status === "failed")) return
+    setMergeContinuationTask(null)
+    if (mergeExecution.current === mergeContinuationTask.execution) setSavedMergeNotice({ scope: mergeContinuationTask.scope, message: t`The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history.` })
+  }, [bookTasks, mergeContinuationTask, t])
 
   // Surface successful agent completions as a transient banner with a "View"
   // button that scrolls to the newly-created section. Each task is shown at
@@ -1317,7 +1327,7 @@ export function StoryboardSectionDetail({
   // Merge current section with next or previous (actual execution)
   const executeMergeSection = async (direction: "next" | "prev", consent: StoryboardConsent, supported: boolean) => {
     const execution = ++mergeExecution.current
-    setAiError(null); setSavedMergeNotice(null)
+    setAiError(null); setSavedMergeNotice(null); setMergeContinuationTask(null)
     setMerging(true)
     try {
       // The merge concatenates both sections' HTML into the kept entry, so no
@@ -1343,7 +1353,8 @@ export function StoryboardSectionDetail({
         try {
           const continuation = result.continuations?.[0]
           if (result.continuations?.length !== 1 || !continuation || continuation.pageId !== pageId || continuation.origin.kind !== "merge-render" || continuation.origin.scope !== "section" || continuation.sectionIds.length !== 1 || continuation.consent?.action !== "merge-render" || !continuation.consent.operationId || !continuation.consent.sectionIds.includes(continuation.sectionIds[0])) throw new Error("Invalid merge continuation")
-          await api.reRenderPage(bookLabel, continuation.pageId, apiKey, result.mergedSectionIndex, undefined, { origin: continuation.origin, consent: continuation.consent, targetSectionId: continuation.sectionIds[0] })
+          const submitted = await api.reRenderPage(bookLabel, continuation.pageId, apiKey, result.mergedSectionIndex, undefined, { origin: continuation.origin, consent: continuation.consent, targetSectionId: continuation.sectionIds[0] })
+          if (submitted.taskId && latestMergePageScope.current === mergePageScope && mergeExecution.current === execution) setMergeContinuationTask({ taskId: submitted.taskId, scope: mergePageScope, execution })
         } catch (error) {
           const guidance = error instanceof Error && "code" in error && error.code === "STORYBOARD_INPUT_CHANGED" ? error.message : ""
           if (latestMergePageScope.current === mergePageScope && mergeExecution.current === execution) setSavedMergeNotice({ scope: mergePageScope, message: [t`The merge was saved, but rendering could not start. Previous versions stay in history.`, guidance].filter(Boolean).join(" ") })
