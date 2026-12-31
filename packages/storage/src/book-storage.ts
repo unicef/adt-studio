@@ -17,7 +17,7 @@ import { invalidateSectioningLifecycle } from "./sectioning-transition.js"
 import { inspectExtractOnly, readExtractContentToken } from "./extract-only.js"
 import { setupNoteImageHashes } from "./setup-notes.js"
 import { readStepWarnings, stepWarningsEnvelope } from "./step-warnings.js"
-import { GENERATED_IMAGE_PROVENANCE_NODE, GeneratedImageProvenance } from "@adt/types"
+import { EDITED_IMAGE_PROVENANCE_NODE, EditedImageProvenance, GENERATED_IMAGE_PROVENANCE_NODE, GeneratedImageProvenance } from "@adt/types"
 
 const storageDirectories = new WeakMap<Storage, string>()
 const EXTRACT_STEPS: string[] = PIPELINE.find((stage) => stage.name === "extract")!.steps.map((step) => step.name)
@@ -85,6 +85,27 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     // make a nominal telemetry statement untrustworthy for proof reuse.
     if (transactionDepth || db.all("SELECT 1 FROM sqlite_master WHERE type='trigger' AND tbl_name=? LIMIT 1", [table]).length) write()
     else preserveContentIdentityAcrossTelemetry(paths.dbPath, write)
+  }
+
+  /** SPEC-0011 AC-12: one new image row and its generation or edit record, in one transaction. */
+  const putImageWithRecord = (node: string, kind: string, record: GeneratedImageProvenance | EditedImageProvenance): void => {
+    transaction(() => {
+      const filePath = path.resolve(paths.bookDir, record.asset.relativePath)
+      ensureWithinRoot(filePath, paths.bookDir)
+      if (createHash("sha256").update(fs.readFileSync(filePath)).digest("hex") !== record.asset.sha256) {
+        throw new Error(`${kind} image bytes do not match their record`)
+      }
+      // A certified id is never reused: no row and no generation or edit record history for it.
+      if (db.get("SELECT 1 FROM images WHERE image_id = ?", [record.imageId])
+        || db.get("SELECT 1 FROM node_data WHERE node IN (?, ?) AND item_id = ?", [GENERATED_IMAGE_PROVENANCE_NODE, EDITED_IMAGE_PROVENANCE_NODE, record.imageId])) {
+        throw new Error(`${kind} image id already used: ${record.imageId}`)
+      }
+      db.run(
+        `INSERT INTO images (image_id, page_id, path, hash, width, height, source) VALUES (?, ?, ?, ?, ?, ?, 'crop')`,
+        [record.imageId, record.pageId, record.asset.relativePath, record.asset.sha256.slice(0, 16), record.asset.width, record.asset.height],
+      )
+      storage.putNodeData(node, record.imageId, record)
+    })
   }
 
   const storage: Storage = {
@@ -525,24 +546,11 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     },
 
     putGeneratedImage(input: GeneratedImageProvenance): void {
-      const record = GeneratedImageProvenance.parse(input)
-      transaction(() => {
-        const filePath = path.resolve(paths.bookDir, record.asset.relativePath)
-        ensureWithinRoot(filePath, paths.bookDir)
-        if (createHash("sha256").update(fs.readFileSync(filePath)).digest("hex") !== record.asset.sha256) {
-          throw new Error("Generated image bytes do not match their record")
-        }
-        // A certified id is never reused: no row and no record history for it.
-        if (db.get("SELECT 1 FROM images WHERE image_id = ?", [record.imageId])
-          || db.get("SELECT 1 FROM node_data WHERE node = ? AND item_id = ?", [GENERATED_IMAGE_PROVENANCE_NODE, record.imageId])) {
-          throw new Error(`Generated image id already used: ${record.imageId}`)
-        }
-        db.run(
-          `INSERT INTO images (image_id, page_id, path, hash, width, height, source) VALUES (?, ?, ?, ?, ?, ?, 'crop')`,
-          [record.imageId, record.pageId, record.asset.relativePath, record.asset.sha256.slice(0, 16), record.asset.width, record.asset.height],
-        )
-        this.putNodeData(GENERATED_IMAGE_PROVENANCE_NODE, record.imageId, record)
-      })
+      putImageWithRecord(GENERATED_IMAGE_PROVENANCE_NODE, "Generated", GeneratedImageProvenance.parse(input))
+    },
+
+    putEditedImage(input: EditedImageProvenance): void {
+      putImageWithRecord(EDITED_IMAGE_PROVENANCE_NODE, "Edited", EditedImageProvenance.parse(input))
     },
 
     markStepStarted(step: string): void {
