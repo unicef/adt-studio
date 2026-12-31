@@ -2187,10 +2187,17 @@ export const api = {
    * The prompt a book task executes, resolved by the API from the book's
    * config with this editor's unsaved model field (empty: inherit) and prompt
    * name applied as Save would persist them. Without `draftModel` (an editor
-   * with no model field) the persisted model is read.
+   * with no model field) the persisted model is read. A `reviewContext`
+   * (Visual Review only: a mapped section type, or empty for the default
+   * strategy) reads the review that strategy runs instead of a prompt name,
+   * with `draftDefaultStrategy` as the unsaved default render strategy.
    */
-  getTaskPrompt: (name: string, bookLabel: string, task: PromptTask, draftModel: string | undefined) => {
-    const query = new URLSearchParams({ task, ...(draftModel === undefined ? {} : { draftModel }), draftPrompt: name })
+  getTaskPrompt: (name: string, bookLabel: string, task: PromptTask, draftModel: string | undefined, reviewContext?: string, draftDefaultStrategy?: string) => {
+    const query = new URLSearchParams({
+      task,
+      ...(draftModel === undefined ? {} : { draftModel }),
+      ...(reviewContext === undefined ? { draftPrompt: name } : { reviewContext, ...(draftDefaultStrategy === undefined ? {} : { draftDefaultStrategy }) }),
+    })
     return request<PromptResponse>(`/books/${bookLabel}/prompts/${name}?${query.toString()}`)
   },
 

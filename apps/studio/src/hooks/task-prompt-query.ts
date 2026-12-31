@@ -6,10 +6,16 @@ import type { PromptTask } from "@/api/client"
  * it previews (`undefined` when its editor has no model field: the persisted
  * config is read); the executed prompt also depends on book config the key does
  * not name (an inherited Translation model, the default), so every book config
- * save and prompt mutation invalidates these reads.
+ * save and prompt mutation invalidates these reads. A Visual Review strategy
+ * context (`reviewContext`, empty for the default strategy) and its unsaved
+ * default render strategy (`draftDefaultStrategy`) are further key parts.
  */
-export const taskPromptQueryKey = (promptName: string, bookLabel: string, task: PromptTask, draftModel: string | undefined) =>
-  ["prompts", promptName, bookLabel, "task", task, draftModel] as const
+export const taskPromptQueryKey = (promptName: string, bookLabel: string, task: PromptTask, draftModel: string | undefined, reviewContext?: string, draftDefaultStrategy?: string) =>
+  reviewContext === undefined
+    ? ["prompts", promptName, bookLabel, "task", task, draftModel] as const
+    : draftDefaultStrategy === undefined
+      ? ["prompts", promptName, bookLabel, "task", task, draftModel, reviewContext] as const
+      : ["prompts", promptName, bookLabel, "task", task, draftModel, reviewContext, draftDefaultStrategy] as const
 
 export const isTaskPromptQuery = (bookLabel: string) => ({ queryKey }: { queryKey: readonly unknown[] }) =>
   queryKey[0] === "prompts" && queryKey[2] === bookLabel && queryKey[3] === "task"

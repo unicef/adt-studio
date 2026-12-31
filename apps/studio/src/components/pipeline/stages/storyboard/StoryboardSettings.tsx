@@ -178,6 +178,8 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
   // (and, inside the draft, the reviewer-model variant), so a family change
   // neither drops an edit nor moves it to another family.
   const [visualReviewPromptDrafts, setVisualReviewPromptDrafts] = useState<Record<string, PromptDraft>>({})
+  // The review prompt family picked in the viewer (UI only: never saved).
+  const [visualReviewStrategyFamily, setVisualReviewStrategyFamily] = useState<string | null>(null)
 
   // Derive activity strategies directly from merged config (synchronous)
   const activityStrategies = useMemo(() => {
@@ -274,6 +276,52 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
   }
 
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
+
+  // With no top-level review prompt, each render strategy reviews with its own
+  // `visual_refinement.prompt` (else the built-in). One entry per prompt family
+  // a section type runs, as admission resolves it (its mapped strategy, else
+  // the default; the API validates each read): the default context is `""`.
+  // An unsaved default render strategy counts as Save writes it (normalized;
+  // empty removes the book's own default) and is sent with each context read.
+  const visualReviewDraftDefault = merged && dirty.default_render_strategy
+    ? normalizeDefaultRenderStrategy(defaultRenderStrategy, (merged.render_strategies ?? {}) as Parameters<typeof normalizeDefaultRenderStrategy>[1])
+    : undefined
+  const visualReviewStrategies = useMemo(() => {
+    const prospective = visualReviewDraftDefault ? { default_render_strategy: visualReviewDraftDefault } : undefined
+    // Relaxed effort runs no visual review (the resolver's `applyEffort`).
+    if (!merged || isFixedLayoutConfig(merged, prospective) || merged.storyboard_effort === "relaxed") return []
+    const strategies = (merged.render_strategies && typeof merged.render_strategies === "object" ? merged.render_strategies : {}) as
+      Record<string, { render_type?: string; config?: { visual_refinement?: { enabled?: boolean; prompt?: string } } } | undefined>
+    const rawMapping = (merged.section_render_strategies && typeof merged.section_render_strategies === "object" ? merged.section_render_strategies : {}) as Record<string, string>
+    const mapping = Object.fromEntries(Object.entries(rawMapping).filter(([type]) => merged.generate_activities !== false || !type.startsWith("activity_")))
+    const defaultName = visualReviewDraftDefault ?? (typeof merged.default_render_strategy === "string" ? merged.default_render_strategy : "")
+    const families: Array<{ family: string; context: string; strategies: string[] }> = []
+    for (const context of ["", ...Object.keys(rawMapping)]) {
+      const mapped = context !== "" ? mapping[context] : undefined
+      const name = mapped && strategies[mapped] ? mapped : defaultName
+      const strategy = strategies[name]
+      const review = strategy?.config?.visual_refinement
+      if (!strategy || !["llm", "activity"].includes(strategy.render_type ?? "llm") || !review?.enabled) continue
+      const family = review.prompt ?? "visual_review"
+      const entry = families.find((candidate) => candidate.family === family)
+      if (!entry) families.push({ family, context, strategies: [name] })
+      else if (!entry.strategies.includes(name)) entry.strategies.push(name)
+    }
+    return families
+  }, [merged, visualReviewDraftDefault])
+  // A stored or chosen top-level prompt overrides every strategy, as at runtime
+  // (nothing is read before the config loads).
+  // Strategy contexts are read only when some strategy reviews with another
+  // family than the top-level read; otherwise that read is what every strategy runs.
+  const visualReviewContexts = visualReviewPrompt === null || typeof merged?.visual_review_prompt === "string" || dirty.visual_review_prompt
+    || visualReviewStrategies.every((entry) => entry.family === visualReviewPrompt)
+    ? []
+    : visualReviewStrategies
+  const visualReviewContext = visualReviewContexts.length === 0 ? null
+    : visualReviewContexts.find((entry) => entry.family === visualReviewStrategyFamily)
+      ?? (visualReviewContexts.length === 1 ? visualReviewContexts[0] : visualReviewContexts.find((entry) => entry.context === ""))
+  // The review family the viewer shows (undefined: a strategy must be picked).
+  const visualReviewFamily = visualReviewContext === null ? visualReviewPrompt : visualReviewContext?.family
 
   // Load render strategy, styleguide, and rendering config from active (merged) config
   useEffect(() => {
@@ -967,22 +1015,43 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
               </p>
             </div>
           </div>
-          <div className="flex-1 min-h-0 mt-2">
+          {visualReviewContexts.length > 1 && (
+            <div className="shrink-0 px-4 pt-4">
+              <Label htmlFor="vr-strategy" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                {<Trans>Render Strategy</Trans>}
+              </Label>
+              <Select value={visualReviewContext?.family ?? ""} onValueChange={setVisualReviewStrategyFamily}>
+                <SelectTrigger id="vr-strategy" aria-label={t`Render Strategy`} className="w-72 mt-2">
+                  <SelectValue placeholder={t`Select strategy...`} />
+                </SelectTrigger>
+                <SelectContent align="start">
+                  {visualReviewContexts.map((entry) => (
+                    <SelectItem key={entry.family} value={entry.family}>
+                      {entry.strategies.map(strategyDisplayName).join(", ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {visualReviewFamily !== undefined && <div className="flex-1 min-h-0 mt-2">
             <PromptViewer
-              key={visualReviewPrompt ?? ""}
-              promptName={visualReviewPrompt ?? ""}
+              key={`${visualReviewFamily ?? ""}:${visualReviewContext?.context ?? ""}`}
+              promptName={visualReviewFamily ?? ""}
               bookLabel={bookLabel}
               title={t`Visual Review Prompt`}
               description={t`This prompt instructs the LLM how to evaluate the rendered HTML against the original page. Selection above controls which template is used.`}
               // The reviewer's own model, else the default: the variant the review
               // is sent. No model field here, so the persisted reviewer model is read.
               task="visual_review"
+              reviewContext={visualReviewContext?.context}
+              draftDefaultStrategy={visualReviewContext ? visualReviewDraftDefault : undefined}
               // Only a loaded, readable prompt name is requested.
-              enabled={visualReviewPrompt !== null && /^[a-zA-Z0-9_]+$/.test(visualReviewPrompt)}
+              enabled={visualReviewFamily !== null && /^[a-zA-Z0-9_]+$/.test(visualReviewFamily)}
               hideModel
-              draft={visualReviewPrompt === null ? null : visualReviewPromptDrafts[visualReviewPrompt] ?? null}
+              draft={visualReviewFamily === null ? null : visualReviewPromptDrafts[visualReviewFamily] ?? null}
               onContentChange={(content, modelId) => {
-                const family = visualReviewPrompt
+                const family = visualReviewFamily
                 if (family === null) return
                 setVisualReviewPromptDrafts((current) => {
                   const next = toPromptDraft(content, modelId)
@@ -992,7 +1061,7 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
                 })
               }}
             />
-          </div>
+          </div>}
         </div>
       )}
 
