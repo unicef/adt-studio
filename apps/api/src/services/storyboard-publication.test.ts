@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
 import { PositionedTextOutput } from "@adt/types"
 import { createBookStorage, openBookDb, writeSectioningLifecycle } from "@adt/storage"
-import { createStoryboardPublication, getRenderSectioning, readStoryboardProtection } from "@adt/pipeline"
+import { createStoryboardPublication, getRenderSectioning, readStoryboardProtection, storyboardSourceDifferences, captureStoryboardSource } from "@adt/pipeline"
 import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { createStageRunner } from "./stage-runner.js"
 import { reRenderPages } from "./page-edit-service.js"
@@ -14,6 +14,7 @@ import { createBookEventBus } from "./book-event-bus.js"
 import { createPageErrorDecisions } from "./page-error-decisions.js"
 import { createStageService } from "./stage-service.js"
 import { createStageRoutes } from "../routes/stages.js"
+import { createPageRoutes } from "../routes/pages.js"
 import { errorHandler } from "../middleware/error-handler.js"
 
 const render = vi.hoisted(() => vi.fn<typeof import("@adt/pipeline").renderPage>(async () => ({ sections: [] })))
@@ -97,6 +98,88 @@ it("checks only the publishing page's inputs in a 150-page incremental run", () 
     expect(s.getLatestNodeData("web-rendering", "p2")).toBeTruthy()
     expect(s.getLatestNodeData("web-rendering", "p7")).toBeNull()
   } finally { s.close() }
+})
+
+it("SB-AC-10.1: a same-layout rerun page is committed and publicly readable when progress announces it", async () => {
+  fs.writeFileSync(configPath, config)
+  await run()
+  const read = () => { const s = store(); try { return ["p2", "p7"].map(id => s.getLatestNodeData("web-rendering", id)!) } finally { s.close() } }
+  const generated = read()
+  expect(generated.map(row => JSON.stringify(row.data).includes("Generated output"))).toEqual([true, true])
+  // A genuine same-layout input change, so the ordinary rerun has real work on both pages.
+  const edit = store()
+  try { for (const n of [2, 7]) { const source = semantic(n); source.sections[0].nodes[0].text = "Edited source"; edit.putNodeData("page-sectioning", `p${n}`, source) } }
+  finally { edit.close() }
+  // Published pair evidence for a reflowable page: the HTML row (with its classification) and the
+  // source state publishStoryboardSource records for that rendering version in the same transaction.
+  // Reflowable output writes no tree; its owners come from the existing semantic Sectioning input.
+  // `recorded` reads the state stored for the selected version: absent (never recorded), stale or current.
+  const recorded = (s: ReturnType<typeof store>, pageId: string) => {
+    const captured = captureStoryboardSource(s, pageId)!
+    const state = !captured.baseline ? "absent" : JSON.stringify([...captured.baseline.values()]) === JSON.stringify([...captured.sections.values()]) ? "current" : "stale"
+    return { pageId, version: captured.version, state }
+  }
+  const evidence = (s: ReturnType<typeof store>) => ({
+    recorded: ["p2", "p7"].map(pageId => recorded(s, pageId)),
+    differences: storyboardSourceDifferences(s, ["p2", "p7"]),
+    protection: readStoryboardProtection(s, label, root, configPath, storyboardInputSources(root, configPath, root, label)).pages
+      .map(page => ({ pageId: page.pageId, exists: page.exists, classification: page.classification, renderingVersion: page.renderingVersion, sectionIds: page.sectionIds })),
+  })
+  const stale = (pageIds: string[]) => pageIds.map(pageId => ({ pageId, sectionId: `${pageId}_sec009`, layout: "reflowable" }))
+  const baseline = store()
+  try {
+    // Before the rerun both pages' recorded source differs from the edited Sectioning.
+    expect(evidence(baseline)).toEqual({ recorded: generated.map((row, index) => ({ pageId: ["p2", "p7"][index], version: row.version, state: "stale" })), differences: stale(["p2", "p7"]), protection: generated.map((row, index) => ({
+      pageId: ["p2", "p7"][index], exists: true, classification: "ai", renderingVersion: row.version, sectionIds: [`${["p2", "p7"][index]}_sec009`] })) })
+  } finally { baseline.close() }
+  render.mockImplementation(async input => rendered(input, "Rerun output"))
+  // Both public read handlers are synchronous (pages.ts:1226, stages.ts:544): Hono runs their reads
+  // during the request call inside the announcement. That timing is source-verified, not asserted.
+  const bus = createBookEventBus(), decisions = createPageErrorDecisions(bus)
+  const reads = new Hono().onError(errorHandler).route("/", createPageRoutes(root, root, "", configPath))
+    .route("/", createStageRoutes(createStageService(createStageRunner(), bus, decisions), bus, decisions, root, root, "", configPath))
+  type Announced = { pageId: string; version: number; html: string; other: string; evidence: ReturnType<typeof evidence>; page: Response | Promise<Response>; status: Response | Promise<Response> }
+  const announced: Announced[] = []
+  await run({}, { emit(event) {
+    if (event.type !== "step-progress" || !event.publishedPageId) return
+    const pageId = event.publishedPageId, other = pageId === "p2" ? "p7" : "p2"
+    // A separate connection, read synchronously inside the announcement: only committed data is visible.
+    const s = store()
+    try {
+      const row = s.getLatestNodeData("web-rendering", pageId)!
+      announced.push({ pageId, version: row.version, html: JSON.stringify(row.data), other: JSON.stringify(s.getLatestNodeData("web-rendering", other)!.data), evidence: evidence(s),
+        page: reads.request(`/books/${label}/pages/${pageId}`), status: reads.request(`/books/${label}/step-status?storyboardProtection=true`) })
+    } finally { s.close() }
+  } })
+  expect(announced.map(entry => entry.pageId)).toEqual(["p2", "p7"])
+  expect(render).toHaveBeenCalledTimes(4)
+  for (const [index, entry] of announced.entries()) {
+    const version = generated[index].version + 1
+    expect(entry.version).toBe(version)
+    expect(entry.html).toContain("Rerun output")
+    expect(entry.html).toContain(`data-section-id=\\"${entry.pageId}_sec009\\"`)
+    expect(entry.html).toContain('"source":"ai"')
+    // The announced page's source state is current for its new version; an unpublished page still differs.
+    const unpublished = index === 0 ? ["p7"] : []
+    const protection = ["p2", "p7"].map((pageId, i) => ({ pageId, exists: true, classification: "ai", sectionIds: [`${pageId}_sec009`],
+      renderingVersion: i <= index ? generated[i].version + 1 : generated[i].version }))
+    const recordedNow = ["p2", "p7"].map((pageId, i) => i <= index ? { pageId, version: generated[i].version + 1, state: "current" } : { pageId, version: generated[i].version, state: "stale" })
+    expect(entry.evidence).toEqual({ recorded: recordedNow, differences: stale(unpublished), protection })
+    const page = await entry.page
+    expect(page.status).toBe(200)
+    const body = await page.json() as { versions: { rendering: number }; rendering: { sections: Array<{ sectionId: string; html: string }> } }
+    expect(body.versions.rendering).toBe(version)
+    expect(body.rendering.sections).toMatchObject([{ sectionId: `${entry.pageId}_sec009`, html: expect.stringContaining("Rerun output") }])
+    const status = await entry.status
+    expect(status.status).toBe(200)
+    const projected = await status.json() as { storyboardSourceDifferences: unknown; storyboardProtection: { pages: Array<{ pageId: string; classification: string; renderingVersion: number; sectionIds: string[] }> } }
+    expect(projected.storyboardSourceDifferences).toEqual(stale(unpublished))
+    expect(projected.storyboardProtection.pages.map(p => ({ pageId: p.pageId, classification: p.classification, renderingVersion: p.renderingVersion, sectionIds: p.sectionIds })))
+      .toEqual(protection.map(({ exists: _exists, ...p }) => p))
+  }
+  // Incremental: when p2 was announced, p7 still held its earlier generated output.
+  expect(announced[0].other).toContain("Generated output")
+  expect(announced[1].other).toContain("Rerun output")
 })
 
 it("allows a completed independent page but refuses the page changed during rendering", () => {
