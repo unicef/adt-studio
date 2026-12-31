@@ -13,7 +13,7 @@ import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createBookStorage, type Storage } from "@adt/storage"
 import { captureTaskPromptInput } from "@adt/llm"
-import { DEFAULT_BASE_PROMPT_MODEL_ID } from "@adt/types"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID } from "@adt/types"
 import { renderSyntheticActivity } from "../tools/render-section.js"
 
 const label = "strategy-provenance"
@@ -135,14 +135,26 @@ describe("renderSyntheticActivity — render-strategy prompt provenance (SPEC-00
     })
   })
 
-  it("a section no strategy is selected for has no task identity: it renders as before and records none", async () => {
+  it("a section no strategy is selected for renders with the hard defaults and records them under the web-rendering task and the configured default model", async () => {
     writeConfig("ollama:activity-model", false)
     writePrompt(promptsDir, "web_generation_html.liquid", "HARD-DEFAULT-RENDER")
 
     const result = await render() as Result
-    expect(sent).toHaveLength(1)
+    // One hard-default call, under the book's default model: the unmapped strategy's model is not used.
+    expect(DEFAULT_LLM_MODEL_ID).not.toBe("ollama:default-model")
+    expect(sent.map((call) => call.model)).toEqual(["default-model"])
     expect(sent[0].text).toContain("HARD-DEFAULT-RENDER")
-    expect(result.promptInputs).toBeNull()
+    // The record is the shared producer's capture of the same bytes, computed independently.
+    const expected = captureTaskPromptInput({
+      name: "web_generation_html", task: "web-rendering", model: { effective: "ollama:default-model", source: { kind: "default" } },
+      basePromptModelId: DEFAULT_BASE_PROMPT_MODEL_ID, roots: { book: bookPrompts(), prompts: promptsDir }, precedence: { mode: "legacy" },
+    }).input
+    expect(result.promptInputs).toEqual({ render: expected })
+    expect(expected).toMatchObject({
+      task: "web-rendering", model: { effective: "ollama:default-model", source: { kind: "default" }, promptModelId: "ollama:default-model" },
+      selection: { kind: "legacy-file", tier: "prompts-dir", sourceId: "1:web_generation_html.liquid" },
+      content: { sha256: sha(TEMPLATE("HARD-DEFAULT-RENDER")) },
+    })
   })
 
   it("the shared producer accepts the strategy identity under legacy precedence only", () => {

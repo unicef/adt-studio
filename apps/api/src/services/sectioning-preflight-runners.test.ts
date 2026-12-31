@@ -5,7 +5,9 @@ import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage, writeSectioningLifecycle } from "@adt/storage"
-import { readStoryboardProtection, runFullPipeline } from "@adt/pipeline"
+import { LEGACY_PROMPT_PRECEDENCE, readStoryboardProtection, runFullPipeline, storyboardSectionOutputSignature } from "@adt/pipeline"
+import { captureTaskPromptInput } from "@adt/llm"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID } from "@adt/types"
 import { createStageRunner } from "./stage-runner.js"
 import { reRenderPages } from "./page-edit-service.js"
 import { createBookEventBus } from "./book-event-bus.js"
@@ -65,6 +67,16 @@ function app() { return new Hono().onError(errorHandler).route("/", createPageRo
 describe("revised saved-content and per-page publication boundaries", () => {
   it.each(["first generation", "same-layout rerun"])("RAC-9: an early page is available through the real page API during a slow second page: %s", async (kind) => {
     if (kind === "first generation") { const s = store(); for (const id of ["p2", "p7"]) s.putNodeData("web-rendering", id, null); s.close() }
+    const before = history()
+    // No render strategy is selected, so each fresh section carries the hard-default record captured at
+    // admission: `web_generation_html` under the configured default model, computed independently here.
+    expect(DEFAULT_LLM_MODEL_ID).not.toBe("ollama:llama3")
+    const record = captureTaskPromptInput({
+      name: "web_generation_html", task: "web-rendering", model: { effective: "ollama:llama3", source: { kind: "default" } },
+      basePromptModelId: DEFAULT_BASE_PROMPT_MODEL_ID, roots: { book: path.join(dir, "prompts"), prompts: root }, precedence: LEGACY_PROMPT_PRECEDENCE,
+    }).input
+    const expected = rendered({ sectioning: output(1) })
+    const published = { ...expected, sections: expected.sections.map((entry) => ({ ...entry, promptInputs: { render: record, output: storyboardSectionOutputSignature(entry) } })) }
     let finish!: () => void
     render.mockImplementation(async (input) => {
       if (input.pageId === "p7") await new Promise<void>((resolve) => { finish = resolve })
@@ -77,7 +89,12 @@ describe("revised saved-content and per-page publication boundaries", () => {
       expect(response.status).toBe(200)
       const pages = await response.json()
       expect(pages.find((p: { pageId: string }) => p.pageId === "p2")).toMatchObject({ hasRendering: true })
-      const row = store(); try { expect(row.getLatestNodeData("web-rendering", "p2")?.data).toEqual(rendered({ sectioning: output(1) })) } finally { row.close() }
+      const row = store(); try { expect(row.getLatestNodeData("web-rendering", "p2")?.data).toEqual(published) } finally { row.close() }
+      // p2 is published as one new version; the held p7 has published nothing yet.
+      const during = history()
+      expect(during[0]).toHaveLength(before[0].length + 1)
+      expect(during[0].slice(0, before[0].length)).toEqual(before[0])
+      expect(during[1]).toEqual(before[1])
     } finally { finish?.(); await running }
     expect(render).toHaveBeenCalledTimes(2)
   })
