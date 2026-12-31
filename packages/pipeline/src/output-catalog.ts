@@ -6,7 +6,7 @@ import { bookAssetExists, type Storage } from "@adt/storage"
 import { createPromptEngine, type PromptEngine } from "@adt/llm"
 import { isTtsExcluded, voiceSlotEntryId, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, type AppConfig, type AuthoredElementAudioIds, type TextCatalogEntry, type TextCatalogOutput, type ImageCaptioningOutput, type TTSOutput, type WordTimestampOutput, type OutputStatus, type OutputMetadata, type TranslatedImageAsset } from "@adt/types"
 import { buildCaptionConfig } from "./image-captioning.js"
-import { buildCatalogTranslationConfig, getTargetLanguages, translationInputSignature } from "./catalog-translation.js"
+import { buildCatalogTranslationConfig, getTargetLanguages, translationInputSignature, type CatalogTranslationConfig } from "./catalog-translation.js"
 import { conflictingEasyReadHashes, buildEasyReadConfig, easyReadInputSignature, flattenEasyReadEntries, indexEasyReadEntries } from "./easy-read.js"
 import { buildCoreTtsPreparationConfig, buildCoreTtsSourceContext, resolveCoreTtsSpeechCatalog, coreTtsInputBasis, preparationNeighbors, loadCoreTtsProfiles, resolveCoreTtsProfile, type CoreTtsPreparationConfig, type CoreTtsProfiles } from "./core-tts.js"
 import { normalizeLocale, getBaseLanguage } from "./language-context.js"
@@ -53,6 +53,15 @@ export interface AdmittedCoreTtsPreparationInputs {
   config: CoreTtsPreparationConfig; profiles: CoreTtsProfiles; prompts: PromptEngine
 }
 
+/** Catalog-translation inputs one operation admitted: its translation config
+ * (prompt name, model and source language) and an engine over the statically
+ * captured prompt bytes, which yields the prompt signature. Pins only the
+ * translation input signature; sources, upstream, outputs, conflicts, manual
+ * protection and every other kind stay live. */
+export interface AdmittedCatalogTranslationInputs {
+  config: CatalogTranslationConfig; prompts: PromptEngine
+}
+
 /** Read-only projection. Expected work comes from sources, including inputs for
  * which no successful output exists. The caller owns storage and admission. */
 export function readOutputCatalog(options: {
@@ -61,6 +70,7 @@ export function readOutputCatalog(options: {
   kinds?: import("@adt/types").OutputKind[]
   admittedImageTranslation?: AdmittedImageTranslationInputs
   admittedPreparation?: AdmittedCoreTtsPreparationInputs
+  admittedCatalogTranslation?: AdmittedCatalogTranslationInputs
 }): OutputStatus[] {
   // One synchronous SQLite read transaction avoids thousands of WASM file-lock
   // round trips and keeps versions consistent within the projection. No result
@@ -178,8 +188,12 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
       status.warnings.push({ reason: "output-conflict", conflictId: entry.id })
     }
   }
-  const translationConfig = buildCatalogTranslationConfig(config, sourceLanguage)
-  translationConfig.promptSignature = prompt(translationConfig.promptName, translationConfig.modelId)
+  // An operation's admitted translation inputs, else the live ones (every other reader).
+  const admittedTranslation = options.admittedCatalogTranslation
+  const translationConfig = admittedTranslation ? { ...admittedTranslation.config } : buildCatalogTranslationConfig(config, sourceLanguage)
+  translationConfig.promptSignature = admittedTranslation
+    ? fingerprint(admittedTranslation.prompts, translationConfig.promptName, translationConfig.modelId)
+    : prompt(translationConfig.promptName, translationConfig.modelId)
   const displays = new Map<string, TextCatalogEntry[]>([[sourceLanguage, sources]])
   const sourceStatus = (entry: TextCatalogEntry) => find("caption", entry.id) ?? find("easy-read", entry.id, sourceLanguage)
   for (const language of getTargetLanguages(languages, sourceLanguage)) {

@@ -2897,14 +2897,15 @@ async function runTocStep(
 
 type AdmittedImageTranslationInputs = NonNullable<Parameters<typeof readOutputCatalog>[0]["admittedImageTranslation"]>
 type AdmittedPreparationInputs = NonNullable<Parameters<typeof readOutputCatalog>[0]["admittedPreparation"]>
+type AdmittedCatalogTranslationInputs = NonNullable<Parameters<typeof readOutputCatalog>[0]["admittedCatalogTranslation"]>
 
-function readRunOutputs(label: string, options: StageRunOptions, storage: Storage, admittedImageTranslation?: AdmittedImageTranslationInputs, admittedPreparation?: AdmittedPreparationInputs) {
+function readRunOutputs(label: string, options: StageRunOptions, storage: Storage, admittedImageTranslation?: AdmittedImageTranslationInputs, admittedPreparation?: AdmittedPreparationInputs, admittedCatalogTranslation?: AdmittedCatalogTranslationInputs) {
   const config = loadBookConfig(label, options.booksDir, options.configPath)
   if (options.fromStage === "easy-read" && options.toStage === "easy-read") config.easy_read = { ...config.easy_read, enabled: true }
   return readOutputCatalog({ storage, config,
     bookDir: path.join(path.resolve(options.booksDir), label), promptsDir: options.promptsDir,
     configDir: options.configPath ? path.join(path.dirname(options.configPath), "config") : path.resolve("config"),
-    admittedImageTranslation, admittedPreparation })
+    admittedImageTranslation, admittedPreparation, admittedCatalogTranslation })
 }
 
 function publishReviewSource(options: StageRunOptions, identities: OutputIdentity[], publish: () => void) {
@@ -3185,6 +3186,37 @@ async function runTranslateStep(
       preparationAdmission = { kind: "unavailable", error: new PromptInputUnavailableError(coreTtsConfig.promptName, "unreadable", { cause }) }
     }
 
+    // Catalog-translation admission: its config (prompt name, model and source
+    // language) comes from this snapshot, and its prompt's static dependencies
+    // are read once, here, for every language and batch of this operation. A
+    // static closure renders, signs and compares from these; a later edit
+    // affects the next operation. A render-time (dynamic) target keeps the
+    // existing live path. An unavailable required input is reported at the
+    // step's existing error point, before its provider call, and only when that
+    // step has work: without target languages or source text no prompt is needed.
+    const catalogTranslationConfig = buildCatalogTranslationConfig(config, language)
+    let catalogTranslationAdmission:
+      | { kind: "static"; prompts: PromptEngine }
+      | { kind: "dynamic" }
+      | { kind: "unavailable"; error: PromptInputUnavailableError }
+      | undefined
+    if (getTargetLanguages(outputLanguages, language).length > 0) {
+      try {
+        const captured = await capturePromptContexts([bookPromptsDir, promptsDir], {
+          requests: [{ name: catalogTranslationConfig.promptName, modelId: catalogTranslationConfig.modelId }],
+          evaluations: [],
+          basePromptModelId: config.base_prompt_model,
+        })
+        const request = captured.requests[0]
+        catalogTranslationAdmission = !request?.resolved ? { kind: "unavailable", error: new PromptInputUnavailableError(catalogTranslationConfig.promptName, "missing") }
+          : request.dynamic ? { kind: "dynamic" }
+          : { kind: "static", prompts: createPromptEngine(captured) }
+      } catch (cause) {
+        // Only the request's static dependencies are read: a required input.
+        catalogTranslationAdmission = { kind: "unavailable", error: new PromptInputUnavailableError(catalogTranslationConfig.promptName, "unreadable", { cause }) }
+      }
+    }
+
     // The text-catalog is a derived artifact (a pure read of storyboard +
     // captions + glossary + quizzes, no LLM). It's normally produced by the
     // easy-read stage, but Translate must guarantee a *fresh* catalog rather
@@ -3233,12 +3265,15 @@ async function runTranslateStep(
     } else {
       progress.emit({ type: "step-start", step: "catalog-translation" })
 
-      const translationConfig = buildCatalogTranslationConfig(config, language)
+      if (catalogTranslationAdmission?.kind === "unavailable") throw catalogTranslationAdmission.error
+      const translationConfig = catalogTranslationConfig
+      // The admitted engine for a static closure; the existing live one otherwise.
+      const translationPromptEngine = catalogTranslationAdmission?.kind === "static" ? catalogTranslationAdmission.prompts : promptEngine
       const model = createLLMModel({
         modelId: translationConfig.modelId,
         reasoningEffort: config.translation?.reasoning_effort ?? config.default_reasoning_effort,
         cacheDir,
-        promptEngine,
+        promptEngine: translationPromptEngine,
         rateLimiter,
         onLog: onLlmLog,
         providerCredentials: llmCredentials,
@@ -3252,14 +3287,17 @@ async function runTranslateStep(
       }
       const batchProgress = new Map<string, { completed: number; total: number }>()
 
-      translationConfig.promptSignature = promptEngine.fingerprint(translationConfig.promptName, { modelId: translationConfig.modelId })
+      translationConfig.promptSignature = translationPromptEngine.fingerprint(translationConfig.promptName, { modelId: translationConfig.modelId })
+      const admittedTranslation: AdmittedCatalogTranslationInputs | undefined = catalogTranslationAdmission?.kind === "static"
+        ? { config: { ...translationConfig, promptSignature: undefined }, prompts: catalogTranslationAdmission.prompts }
+        : undefined
       await processWithConcurrency(targetLanguages, targetLanguages.length, async (lang) => {
         const legacyLang = lang.replace("-", "_")
         const itemId = !storage.getLatestNodeData("text-catalog-translation", lang) && storage.getLatestNodeData("text-catalog-translation", legacyLang) ? legacyLang : lang
         const readTranslation = () => storage.getLatestNodeData("text-catalog-translation", itemId)
         const previousRow = readTranslation()
         const previous = previousRow?.data as TextCatalogOutput | undefined
-        const captured = readRunOutputs(label, options, storage)
+        const captured = readRunOutputs(label, options, storage, undefined, undefined, admittedTranslation)
         const output = await translateCatalog({ entries: translationEntries, language: lang, config: translationConfig,
           llmModel: translationModel, previous: retainedTranslation(storage, lang, translationEntries.map((entry) => entry.id)), references: captureOutputReferences(storage, "translation", lang), scope: options.outputScope, signal: options.signal,
           concurrency: effectiveConcurrency,
@@ -3279,7 +3317,7 @@ async function runTranslateStep(
           const identities: OutputIdentity[] = changed.map(entry => ({ kind: "translation", id: entry.id, language: lang }))
           publishReviewSource(options, identities, () => storage.transaction(() => {
             if (readTranslation()?.version !== previousRow?.version) throw new Error("Translation changed during generation")
-            assertOutputPublication(captured, readRunOutputs(label, options, storage), identities)
+            assertOutputPublication(captured, readRunOutputs(label, options, storage, undefined, undefined, admittedTranslation), identities)
             storage.putNodeData("text-catalog-translation", itemId, output)
           }))
         }
