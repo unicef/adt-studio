@@ -53,6 +53,10 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
   const metadata = useStepConfig(merged, "metadata", markDirty)
   const imageMeaningfulness = useStepConfig(merged, "image_meaningfulness", markDirty)
+  // Meaningfulness runs unless the saved config turns it off
+  // (buildMeaningfulnessConfig). Until that config has loaded, and when it is
+  // off, the viewer keeps its model-field read and Save.
+  const meaningfulnessRuns = merged !== undefined && (merged.image_filters as { meaningfulness?: unknown } | undefined)?.meaningfulness !== false
   const imageCropping = useStepConfig(merged, "image_cropping", markDirty)
   // Cropping runs only when the saved config enables it (buildCroppingConfig).
   // Then its prompt is read as the step requests it, at its effective model;
@@ -325,6 +329,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
           title={t`Image Meaningfulness Prompt`}
           description={t`LLM-based filter to determine if extracted images are meaningful.`}
           draft={meaningfulnessPromptDraft}
+          task={meaningfulnessRuns ? "image_meaningfulness" : undefined}
           model={imageMeaningfulness.model}
           onModelChange={imageMeaningfulness.onModelChange}
           maxRetries={imageMeaningfulness.maxRetries}

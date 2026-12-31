@@ -1091,11 +1091,11 @@ export interface PromptResponse {
 
 /**
  * Prompt tasks whose editor reads what the task executes (SPEC-0011 C2): Easy
- * Read, Sectioning, Storyboard's visual reviewer, Extract's image cropping (when
- * the config runs it), and a render strategy by its
+ * Read, Sectioning, Storyboard's visual reviewer, Extract's image cropping and
+ * Image Meaningfulness (when the config runs them), and a render strategy by its
  * task identity (`render_strategies.<name>`), read as the book's default strategy.
  */
-export type PromptTask = "easy_read" | "page_sectioning" | "visual_review" | "image_cropping" | `render_strategies.${string}`
+export type PromptTask = "easy_read" | "page_sectioning" | "visual_review" | "image_cropping" | "image_meaningfulness" | `render_strategies.${string}`
 
 export interface PromptSummary {
   name: string
