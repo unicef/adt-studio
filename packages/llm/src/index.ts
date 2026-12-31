@@ -87,8 +87,10 @@ export {
   PromptInputRequestError,
   PromptInputUnavailableError,
   deriveAdmittedPromptInput,
+  derivePromptPhaseInput,
   type CaptureTaskPromptInputOptions,
   type DeriveAdmittedPromptInputOptions,
+  type DerivePromptPhaseInputOptions,
   type FrozenPromptInput,
   type PromptInputUnavailableReason,
 } from "./prompt-inputs.js"

@@ -251,3 +251,87 @@ export const CapturedPromptInput = z
   })
   .strict()
 export type CapturedPromptInput = z.infer<typeof CapturedPromptInput>
+
+/**
+ * Revision of a consumed late-phase record. A namespace distinct from `pi1-`:
+ * it binds the phase, task, effective model, selection, dependency hashes,
+ * context digest, capture-root identities, capture digest and the evaluator's
+ * phase digest. An input identity, never a freshness, consent or staleness key.
+ */
+export const PromptPhaseInputRevision = z.string().regex(/^pp1-[a-f0-9]{64}$/)
+export type PromptPhaseInputRevision = z.infer<typeof PromptPhaseInputRevision>
+
+/** The late Storyboard prompt phases the evaluator prepares and consumes. The initial render is a static admission (`CapturedPromptInput`). */
+export const PromptPhaseRole = z.enum(["answer", "review"])
+export type PromptPhaseRole = z.infer<typeof PromptPhaseRole>
+
+/** answer: the activity strategy's own task; review: the `visual_review` step. */
+export const PromptPhaseInputTask = z.union([RenderStrategyPromptInputTask, z.literal("visual_review")])
+export type PromptPhaseInputTask = z.infer<typeof PromptPhaseInputTask>
+
+const NotObserved = z.object({ status: z.literal("not-observed") }).strict()
+
+/**
+ * SPEC-0011 C (#1367): what one consumed late prompt phase (activity answer or
+ * visual review) actually rendered, derived without reading from the evidence
+ * the late phase evaluator issued and the session consumed. Distinct from
+ * `CapturedPromptInput`, whose `closureDigest` describes a static closure: a
+ * late phase may resolve render-time includes through the late readers, so its
+ * record lists the exact dependency files it read instead.
+ *
+ * Hash semantics: `content.sha256` and each dependency `sha256` are of the raw
+ * UTF-8 source bytes the phase read; `contextDigest` is the identity of the
+ * render context copy; `capture` is the identity of the admitted capture the
+ * evaluator was built from; `phaseDigest` is the evaluator's identity of all
+ * phase evidence. None of them, nor the revision, is semantic freshness, and
+ * none is a consent, staleness or protection key.
+ *
+ * It is not execution evidence: consumption means the rendered messages were
+ * handed to the caller, not that a provider ran or that an output was
+ * published. Only the consumer that publishes the output may attach it.
+ */
+export const CapturedPromptPhaseInput = z
+  .object({
+    format: z.literal(1),
+    kind: z.literal("prompt-phase"),
+    phase: PromptPhaseRole,
+    name: PromptInputName,
+    task: PromptPhaseInputTask,
+    model: z
+      .object({
+        /** The model the phase ran with: the strategy's (answer) or the visual review model (review). */
+        effective: z.string().min(1).max(256),
+        source: TaskModelSource,
+        /** Canonical id used for variant lookup; null when it is the base prompt model. */
+        promptModelId: z.string().min(1).max(256).nullable(),
+      })
+      .strict(),
+    precedence: z.literal("legacy"),
+    namespace: NotObserved,
+    selection: PromptInputSelection.extend({ kind: z.literal("legacy-file") }).strict(),
+    revision: PromptPhaseInputRevision,
+    content: z
+      .object({
+        /** Raw bytes of the selected entry template. */
+        sha256: PromptSha256,
+        /** Files the Liquid body read (includes, renders, layouts), as first observed; absences are bound by `phaseDigest` only. */
+        dependencies: z
+          .array(z.object({ sourceId: z.string().regex(/^\d+:/).max(1024), sha256: PromptSha256, bytes: z.number().int().nonnegative() }).strict())
+          .max(4096),
+        contextDigest: PromptSha256,
+        phaseDigest: PromptSha256,
+        capture: z
+          .object({ digest: PromptSha256, kind: z.enum(["captured-liquid-sources", "captured-prompt-contexts"]), complete: z.boolean() })
+          .strict(),
+      })
+      .strict(),
+    /** Not read for a late phase; evidence for D only through a static record. */
+    legacyBookObservations: z.object({ modelEdit: NotObserved, baseEdit: NotObserved }).strict(),
+    provenance: z.object({ shippedBase: PromptShippedBase }).strict(),
+    projection: z.null(),
+  })
+  .strict()
+  .refine((record) => (record.phase === "review") === (record.task === "visual_review"), {
+    path: ["task"], message: "an answer phase runs under its render strategy; a review phase under visual_review",
+  })
+export type CapturedPromptPhaseInput = z.infer<typeof CapturedPromptPhaseInput>
