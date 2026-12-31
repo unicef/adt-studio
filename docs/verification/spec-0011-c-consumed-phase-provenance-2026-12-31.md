@@ -60,7 +60,7 @@ The late evaluator's `prepare` returned frozen `prompt-phase-v1` evidence: scope
 | Check | Result |
 |---|---|
 | First probe of the actual late evaluator (synthetic answer with a model variant and a render-time include; review from a selected book version) | Confirmed the fields above and the missing registry, consumption marker and issuer facts. |
-| New test before the change | 6 of 7 failed: the API was missing. One expectation, on the message part shape, was a test fixture error and was corrected. |
+| New test before the change | 6 of 7 failed and 1 passed. 4 failed on the missing API (`derivePromptPhaseInput is not a function`). 2 failed earlier, on a message part shape assertion that is a test fixture error and precedes the API call, so they did not reach the missing API. The 1 that passed checks evaluator semantics only. The fixture assertion was then corrected; the corrected test was not re-run before the change. |
 | `tsc --build packages/types packages/llm` | exit 0 |
 | `tsc --build packages/pipeline` (the consumer compiles unchanged) | exit 0 |
 | New test | 7/7 passed |
