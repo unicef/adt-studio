@@ -386,6 +386,45 @@ describe("capture filesystem boundaries", () => {
     }) as typeof read)
     expect(() => capturePromptSources(shared, { requests: [{ name: "main" }] })).toThrow("denied")
   })
+
+  it("records an unrelated dangling or not-a-directory entry as absent and reads nothing outside the roots", async () => {
+    write(path.join(shared, "main.liquid"), "{% include target %}")
+    write(path.join(shared, "part.liquid"), "part")
+    write(path.join(shared, "plain.txt"), "plain")
+    const outside = path.join(root, "nowhere.liquid")
+    const dangling = path.join(shared, "junk.liquid"), notDirectory = path.join(shared, "nested.liquid")
+    fs.symlinkSync(outside, dangling)
+    fs.symlinkSync(path.join(shared, "plain.txt", "x"), notDirectory)
+    const read = fs.readFileSync
+    const reads: string[] = []
+    vi.spyOn(fs, "readFileSync").mockImplementation(((...args: Parameters<typeof read>) => { reads.push(String(args[0])); return read(...args) }) as typeof read)
+    const captured = capturePromptSources(shared, { requests: [{ name: "main" }] })
+    expect(captured).toMatchObject({ scope: "namespace", complete: false })
+    expect(captured.absentFiles).toEqual(expect.arrayContaining([dangling, notDirectory]))
+    expect(captured.files.has(dangling)).toBe(false)
+    expect(reads.filter((file) => !file.startsWith(shared))).toEqual([])
+    // The capture serves the absence it recorded, even once the link resolves.
+    write(outside, "appeared later")
+    const engine = createPromptEngine(captured)
+    expect(await engine.renderText("main", { target: "part" })).toBe("part")
+    await expect(engine.renderText("main", { target: "junk" })).rejects.toThrow()
+  })
+
+  it("keeps a selected prompt that is only a dangling entry missing, and propagates other errors on that entry", async () => {
+    write(path.join(shared, "dyn.liquid"), "{% include target %}")
+    fs.symlinkSync(path.join(root, "nowhere.liquid"), path.join(shared, "main.liquid"))
+    const captured = capturePromptSources(shared, { requests: [{ name: "dyn" }, { name: "main" }] })
+    expect(captured.scope).toBe("namespace")
+    expect(captured.requests.find((request) => request.name === "main")?.resolved).toBeNull()
+    await expect(createPromptEngine(captured).renderText("main", {})).rejects.toThrow()
+
+    const dangling = path.join(shared, "main.liquid"), stat = fs.statSync
+    vi.spyOn(fs, "statSync").mockImplementation(((...args: Parameters<typeof stat>) => {
+      if (String(args[0]) === dangling) throw Object.assign(new Error("denied entry"), { code: "EACCES" })
+      return stat(...args)
+    }) as typeof stat)
+    expect(() => capturePromptSources(shared, { requests: [{ name: "dyn" }] })).toThrow("denied entry")
+  })
 })
 
 it("retains the legacy fingerprint treatment of layout and extension-bearing includes", () => {
