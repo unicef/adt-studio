@@ -195,9 +195,10 @@ The servers were stopped and the temporary directory was removed.
 
 ## Not covered
 
-- Every criterion stays unchecked; their Quiz parts are open.
+- Every criterion stays unchecked. Their Quiz and TOC parts are covered by the Quiz (#1534, #1540)
+  and TOC (#1529, #1539) consumers and their own verification notes.
 - AC-38 refusal of non-source input changes mid-run is not covered beyond the book writer.
 - The browser check used English only. Other locales are covered by the catalogs (0 missing),
   not by a browser run.
 - No real provider, real book or packaged desktop run; no full suite.
-- Implementation PR: #1538. Hosted CI and human review are pending.
+- Implementation PR: #1538, approved by @rechkunov and merged as `75e5c7b65`.
