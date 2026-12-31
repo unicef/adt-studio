@@ -342,10 +342,10 @@ describe("C2/C3 Sectioning editor and shared reviewer ↔ execution parity (moun
     const status = async (query: string) => (await app.request(`/books/${label}/prompts/${query}`)).status
     expect(await status("html_edit_verify?task=page_sectioning")).toBe(200)
     expect(await status("easy_read?task=page_sectioning")).toBe(400)
-    expect(await status(`${MAIN}?task=image_segmentation`)).toBe(400)
+    expect(await status(`${MAIN}?task=book_summary`)).toBe(400)
     // A prompt the other task does render: rejected by the task guard itself, not by the name check.
-    writePrompt("image_segmentation.liquid", "SEGMENTATION")
-    expect(await status("image_segmentation?task=image_segmentation")).toBe(400)
+    writePrompt("book_summary.liquid", "SUMMARY")
+    expect(await status("book_summary?task=book_summary")).toBe(400)
     // Sectioning has no prompt name field: a draft prompt name never renames what runs.
     expect(await status(`${REVIEWER}?task=page_sectioning&draftModel=&draftPrompt=${REVIEWER}`)).toBe(200)
     expect(await status(`${REVIEWER}?task=page_sectioning&draftPrompt=${MAIN}`)).toBe(400)

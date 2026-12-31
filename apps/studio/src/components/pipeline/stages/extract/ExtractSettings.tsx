@@ -54,11 +54,12 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
   const metadata = useStepConfig(merged, "metadata", markDirty)
   // Metadata always runs (buildMetadataConfig), so its prompt is read as the
   // step requests it once the model field holds the book's saved model. The
-  // field adopts the loaded config in useStepConfig's effect, one render after
-  // the config arrives; this effect runs after it, so both land in the same
-  // render. Until then the viewer keeps its model-field read.
-  const [metadataFieldLoaded, setMetadataFieldLoaded] = useState(false)
-  useEffect(() => { if (merged !== undefined) setMetadataFieldLoaded(true) }, [merged])
+  // fields adopt the loaded config in useStepConfig's effects, one render after
+  // the config arrives; this effect runs in the same commit, so both land in
+  // the same render. Until then the viewer keeps its model-field read.
+  // Segmentation's read waits for the same render.
+  const [stepFieldsLoaded, setStepFieldsLoaded] = useState(false)
+  useEffect(() => { if (merged !== undefined) setStepFieldsLoaded(true) }, [merged])
   const imageMeaningfulness = useStepConfig(merged, "image_meaningfulness", markDirty)
   // Meaningfulness runs unless the saved config turns it off
   // (buildMeaningfulnessConfig). Until that config has loaded, and when it is
@@ -70,6 +71,11 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
   // otherwise nothing runs and the viewer keeps its model-field read and Save.
   const croppingRuns = (merged?.image_filters as { cropping?: unknown } | undefined)?.cropping === true
   const imageSegmentation = useStepConfig(merged, "image_segmentation", markDirty)
+  // Segmentation runs only when the saved config enables it
+  // (buildSegmentationConfig). Then, once its model field holds the saved
+  // model, its prompt is read as the step requests it; otherwise nothing runs
+  // and the viewer keeps its model-field read and Save.
+  const segmentationRuns = stepFieldsLoaded && (merged?.image_filters as { segmentation?: unknown } | undefined)?.segmentation === true
 
   // Load config into form state
   useEffect(() => {
@@ -320,7 +326,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
           title={t`Metadata Extraction Prompt`}
           description={t`The prompt template used to extract book metadata (title, author, etc.) from the first few pages. This is a Liquid template processed with page context.`}
           draft={metadataPromptDraft}
-          task={metadataFieldLoaded ? "metadata" : undefined}
+          task={stepFieldsLoaded ? "metadata" : undefined}
           model={metadata.model}
           onModelChange={metadata.onModelChange}
           maxRetries={metadata.maxRetries}
@@ -387,6 +393,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
               title={t`Image Segmentation Prompt`}
               description={t`LLM-based segmentation to detect and split composited images into individual segments. Requires GPT-5.2+ for accurate bounding box coordinates.`}
               draft={segmentationPromptDraft}
+              task={segmentationRuns ? "image_segmentation" : undefined}
               model={imageSegmentation.model}
               onModelChange={imageSegmentation.onModelChange}
               maxRetries={imageSegmentation.maxRetries}

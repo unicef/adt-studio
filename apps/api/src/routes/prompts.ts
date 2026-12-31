@@ -3,7 +3,7 @@ import path from "node:path"
 import fs from "node:fs"
 import { Hono, type Context } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { buildCroppingConfig, buildMeaningfulnessConfig, buildMetadataConfig, buildRenderStrategyResolver, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity, resolveVisualReviewModelId } from "@adt/pipeline"
+import { buildCroppingConfig, buildMeaningfulnessConfig, buildMetadataConfig, buildRenderStrategyResolver, buildSegmentationConfig, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity, resolveVisualReviewModelId } from "@adt/pipeline"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, RenderStrategyPromptInputTask, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig } from "@adt/types"
 import { captureTaskPromptInput, PromptInputUnavailableError, resolvePromptModelId, type FrozenPromptInput } from "@adt/llm"
 
@@ -375,7 +375,10 @@ export function createPromptRoutes(
    *
    * Extract's Image Meaningfulness (`image_meaningfulness`) is read the same
    * way with `buildMeaningfulnessConfig` (its own model, else the default; it
-   * runs unless `image_filters.meaningfulness` is false).
+   * runs unless `image_filters.meaningfulness` is false), and Image
+   * Segmentation (`image_segmentation`) with `buildSegmentationConfig` (its own
+   * model, else the default, else the built-in default; it runs only when
+   * `image_filters.segmentation` is true, otherwise the read is model-less).
    *
    * Extract's Metadata step (`metadata`) is read with `buildMetadataConfig`'s
    * model and prompt (its own model, else the default, else the built-in
@@ -385,7 +388,7 @@ export function createPromptRoutes(
    */
   function readTaskPrompt(c: Context, label: string, name: string, task: string) {
     const strategy = RenderStrategyPromptInputTask.safeParse(task).success ? task.slice(RENDER_STRATEGY_TASK_PREFIX.length) : null
-    if (task !== "easy_read" && task !== "page_sectioning" && task !== "visual_review" && task !== "image_cropping" && task !== "image_meaningfulness" && task !== "metadata" && strategy === null) return c.json({ error: "Task prompt reads support only easy_read, page_sectioning, visual_review, image_cropping, image_meaningfulness, metadata and render strategies" }, 400)
+    if (task !== "easy_read" && task !== "page_sectioning" && task !== "visual_review" && task !== "image_cropping" && task !== "image_meaningfulness" && task !== "image_segmentation" && task !== "metadata" && strategy === null) return c.json({ error: "Task prompt reads support only easy_read, page_sectioning, visual_review, image_cropping, image_meaningfulness, image_segmentation, metadata and render strategies" }, 400)
     const draftModel = c.req.query("draftModel")
     const draftPrompt = c.req.query("draftPrompt")
     if (draftPrompt !== undefined && draftPrompt !== name) return c.json({ error: "draftPrompt must be the prompt being read" }, 400)
@@ -394,12 +397,13 @@ export function createPromptRoutes(
     if (!fs.existsSync(path.join(bookDir, `${label}.db`))) return c.json({ error: "Book not found" }, 404)
     if (strategy !== null) return readRenderStrategyPrompt(c, bookDir, label, name, strategy, draftModel)
     const stepTask = task as StepPromptTask
-    const imageStep = stepTask === "image_cropping" || stepTask === "image_meaningfulness" ? stepTask : null
+    const imageStep = stepTask === "image_cropping" || stepTask === "image_meaningfulness" || stepTask === "image_segmentation" ? stepTask : null
     const config = draftModel === undefined && draftPrompt === undefined
       ? loadBookConfig(label, booksDir, configPath)
       : mergeBookConfig(label, withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "page_sectioning" || task === "metadata" || imageStep ? undefined : draftPrompt), configPath)
     const imageStepConfig = imageStep === "image_cropping" ? buildCroppingConfig(config)
-      : imageStep === "image_meaningfulness" ? buildMeaningfulnessConfig(config) : null
+      : imageStep === "image_meaningfulness" ? buildMeaningfulnessConfig(config)
+        : imageStep === "image_segmentation" ? buildSegmentationConfig(config) : null
     if (imageStep && imageStepConfig === null) {
       const prompt = readPrompt({ promptsDir, booksDir, label, name, modelId: null })
       return prompt ? c.json(prompt) : c.json({ error: "Prompt not found" }, 404)
@@ -741,7 +745,7 @@ function isWellFormedPromptModelId(modelId: string): boolean {
   return parsed.ok && !parsed.value.usedLegacyDefault
 }
 
-type StepPromptTask = "easy_read" | "page_sectioning" | "visual_review" | "image_cropping" | "image_meaningfulness" | "metadata"
+type StepPromptTask = "easy_read" | "page_sectioning" | "visual_review" | "image_cropping" | "image_meaningfulness" | "image_segmentation" | "metadata"
 
 /**
  * The book overrides the task's settings Save would write for these unsaved
@@ -817,18 +821,21 @@ function captureVisualReviewPromptInput(config: AppConfig, name: string, roots: 
 }
 
 /**
- * An Extract step's prompt (cropping, meaningfulness or metadata) as the Extract
- * stage requests it: at its config builder's model (`buildCroppingConfig` /
- * `buildMeaningfulnessConfig` / `buildMetadataConfig`, passed in, the only resolver) through the
- * legacy model-first lookup its prompt engine uses over the book and prompts
- * roots. Only the source is looked up from the shared metadata: for a
- * non-empty model the builder returns, every earlier link of its `??` chain is
- * nullish, so `resolveTaskModel`'s first set link is the same one. An empty
+ * An Extract step's prompt (cropping, meaningfulness, segmentation or metadata)
+ * as the Extract stage requests it: at its config builder's model
+ * (`buildCroppingConfig` / `buildMeaningfulnessConfig` /
+ * `buildSegmentationConfig` / `buildMetadataConfig`, passed in, the only
+ * resolver) through the legacy model-first lookup its prompt engine uses over
+ * the book and prompts roots. Only the source is looked up from the shared
+ * metadata: for a non-empty model the builder returns, every earlier link of
+ * its chain is unset (`??`) or empty (segmentation's `||`, the same truthiness
+ * `resolveTaskModel` checks), so `resolveTaskModel`'s first set link is the
+ * same one. An empty
  * model (only `buildMetadataConfig` can return one, from a configured empty
  * `metadata.model`) is rejected by the capture's model validation before any
  * read, so no source is reported for it.
  */
-function captureExtractStepPromptInput(config: AppConfig, task: "image_cropping" | "image_meaningfulness" | "metadata", modelId: string, name: string, roots: { book: string; prompts: string }): FrozenPromptInput {
+function captureExtractStepPromptInput(config: AppConfig, task: "image_cropping" | "image_meaningfulness" | "image_segmentation" | "metadata", modelId: string, name: string, roots: { book: string; prompts: string }): FrozenPromptInput {
   return captureTaskPromptInput({
     name,
     task,
