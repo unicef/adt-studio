@@ -3,8 +3,8 @@ import path from "node:path"
 import fs from "node:fs"
 import { Hono, type Context } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig } from "@adt/pipeline"
-import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig } from "@adt/types"
+import { buildRenderStrategyResolver, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity } from "@adt/pipeline"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, RenderStrategyPromptInputTask, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig } from "@adt/types"
 import { captureTaskPromptInput, PromptInputUnavailableError, resolvePromptModelId, type FrozenPromptInput } from "@adt/llm"
 
 const VALID_NAME = /^[a-zA-Z0-9_]+$/
@@ -350,19 +350,29 @@ export function createPromptRoutes(
    * book's persisted overrides exactly as the task's settings Save writes them
    * (Sectioning has no prompt name field, so only its model applies), then resolved through the same merge, inheritance and capture as a
    * run. Nothing is written; without them the read is the persisted config's.
+   *
+   * A render strategy (`render_strategies.<name>`, its `TaskModelEntry.id`) is
+   * read as the Storyboard editor edits it: the book's default strategy. Its
+   * model is `buildRenderStrategyResolver`'s (the strategy's own, else the
+   * default), with `draftModel` applied to the strategy's `config.model` as
+   * Settings Save writes it, and its prompts are captured under that identity
+   * exactly as an agent render captures them (render-section.ts).
    */
   function readTaskPrompt(c: Context, label: string, name: string, task: string) {
-    if (task !== "easy_read" && task !== "page_sectioning") return c.json({ error: "Task prompt reads support only easy_read and page_sectioning" }, 400)
+    const strategy = RenderStrategyPromptInputTask.safeParse(task).success ? task.slice(RENDER_STRATEGY_TASK_PREFIX.length) : null
+    if (task !== "easy_read" && task !== "page_sectioning" && strategy === null) return c.json({ error: "Task prompt reads support only easy_read, page_sectioning and render strategies" }, 400)
     const draftModel = c.req.query("draftModel")
     const draftPrompt = c.req.query("draftPrompt")
     if (draftPrompt !== undefined && draftPrompt !== name) return c.json({ error: "draftPrompt must be the prompt being read" }, 400)
     if (draftModel !== undefined && draftModel.length > 256) return c.json({ error: "Invalid draftModel" }, 400)
     const bookDir = path.join(path.resolve(booksDir), label)
     if (!fs.existsSync(path.join(bookDir, `${label}.db`))) return c.json({ error: "Book not found" }, 404)
+    if (strategy !== null) return readRenderStrategyPrompt(c, bookDir, label, name, strategy, draftModel)
+    const stepTask = task as "easy_read" | "page_sectioning"
     const config = draftModel === undefined && draftPrompt === undefined
       ? loadBookConfig(label, booksDir, configPath)
-      : mergeBookConfig(label, withTaskDraft(loadBookConfigOverrides(label, booksDir), task, draftModel, task === "easy_read" ? draftPrompt : undefined), configPath)
-    const promptNames = taskPromptNames(config, task)
+      : mergeBookConfig(label, withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "easy_read" ? draftPrompt : undefined), configPath)
+    const promptNames = taskPromptNames(config, stepTask)
     if (!promptNames.includes(name)) return c.json({ error: `Task ${task} renders ${promptNames.join(", ")}` }, 400)
     const roots = { book: path.join(bookDir, "prompts"), prompts: promptsDir }
     let frozen: FrozenPromptInput
@@ -372,6 +382,38 @@ export function createPromptRoutes(
       if (error instanceof PromptInputUnavailableError && error.reason === "missing") return c.json({ error: "Prompt not found" }, 404)
       throw error
     }
+    return taskPromptResponse(c, name, frozen)
+  }
+
+  function readRenderStrategyPrompt(c: Context, bookDir: string, label: string, name: string, strategy: string, draftModel: string | undefined) {
+    const config = draftModel === undefined
+      ? loadBookConfig(label, booksDir, configPath)
+      : mergeBookConfig(label, withRenderStrategyModelDraft(loadBookConfigOverrides(label, booksDir), strategy, draftModel), configPath)
+    // The strategy as the book's default, the one the Storyboard editor edits.
+    const asDefault: AppConfig = { ...config, default_render_strategy: strategy, section_render_strategies: {} }
+    const identity = resolveRenderStrategyIdentity(asDefault, "content")
+    if (identity === null) return c.json({ error: `Render strategy ${strategy} has no LLM prompt` }, 400)
+    const render = buildRenderStrategyResolver(asDefault)("content")
+    const promptNames = [render.promptName, ...(render.renderType === "activity" && render.answerPromptName ? [render.answerPromptName] : [])]
+    if (!promptNames.includes(name)) return c.json({ error: `Task ${identity.task} renders ${promptNames.join(", ")}` }, 400)
+    let frozen: FrozenPromptInput
+    try {
+      frozen = captureTaskPromptInput({
+        name,
+        task: identity.task,
+        model: { effective: render.modelId, source: identity.modelSource },
+        basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+        roots: { book: path.join(bookDir, "prompts"), prompts: promptsDir },
+        precedence: LEGACY_PROMPT_PRECEDENCE,
+      })
+    } catch (error) {
+      if (error instanceof PromptInputUnavailableError && error.reason === "missing") return c.json({ error: "Prompt not found" }, 404)
+      throw error
+    }
+    return taskPromptResponse(c, name, frozen)
+  }
+
+  function taskPromptResponse(c: Context, name: string, frozen: FrozenPromptInput) {
     const { input } = frozen
     const resolvedName = input.selection.resolvedName
     return c.json({
@@ -681,6 +723,20 @@ function withTaskDraft(
   }
   if (draftPrompt !== undefined) step.prompt = draftPrompt
   return { ...overrides, [task]: step }
+}
+
+const RENDER_STRATEGY_TASK_PREFIX = "render_strategies."
+
+/** A render strategy's unsaved model field, applied as Storyboard Settings Save writes it. */
+function withRenderStrategyModelDraft(overrides: Record<string, unknown> | null, strategy: string, draftModel: string): Record<string, unknown> {
+  const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? { ...value as Record<string, unknown> } : {}
+  const strategies = record(overrides?.render_strategies)
+  const entry = record(strategies[strategy])
+  const config = record(entry.config)
+  const model = draftModel.trim()
+  if (model) config.model = model
+  else delete config.model
+  return { ...overrides, render_strategies: { ...strategies, [strategy]: { ...entry, config } } }
 }
 
 /** The prompts a task renders: its configured prompt, plus (Sectioning) the owned prompts without a picker. */

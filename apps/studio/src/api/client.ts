@@ -1089,8 +1089,12 @@ export interface PromptResponse {
   input?: import("@adt/types").CapturedPromptInput
 }
 
-/** Prompt tasks whose editor reads what the task executes (SPEC-0011 C2). */
-export type PromptTask = "easy_read" | "page_sectioning"
+/**
+ * Prompt tasks whose editor reads what the task executes (SPEC-0011 C2): Easy
+ * Read, Sectioning, and a render strategy by its task identity
+ * (`render_strategies.<name>`), read as the book's default strategy.
+ */
+export type PromptTask = "easy_read" | "page_sectioning" | `render_strategies.${string}`
 
 export interface PromptSummary {
   name: string
