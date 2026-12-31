@@ -373,12 +373,13 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
         ? Number(visualReviewMaxIterations)
         : undefined
     }
-    // Write rendering temperature / retries into the default render strategy config
-    if ((shouldWrite("rendering_temperature") || shouldWrite("rendering_retries")) && defaultRenderStrategy) {
+    // Write rendering model / temperature / retries into the default render strategy config
+    if ((shouldWrite("rendering_model") || shouldWrite("rendering_temperature") || shouldWrite("rendering_retries")) && defaultRenderStrategy) {
       const existingStrategies = (overrides.render_strategies ?? merged?.render_strategies ?? {}) as Record<string, Record<string, unknown>>
       const stratCopy = JSON.parse(JSON.stringify(existingStrategies)) as Record<string, Record<string, unknown>>
       if (stratCopy[defaultRenderStrategy]) {
         const cfg = (stratCopy[defaultRenderStrategy].config ?? {}) as Record<string, unknown>
+        if (shouldWrite("rendering_model")) cfg.model = renderingModel.trim() || undefined
         if (shouldWrite("rendering_temperature")) cfg.temperature = renderingTemperature.trim() ? Number(renderingTemperature) : undefined
         if (shouldWrite("rendering_retries")) cfg.max_retries = renderingRetries.trim() ? Number(renderingRetries) : undefined
         stratCopy[defaultRenderStrategy].config = cfg
@@ -697,6 +698,10 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
               description={t`The prompt template used to generate HTML for each section. This is a Liquid template processed with section context.`}
               draft={renderingPromptDraft}
               model={renderingModel}
+              // The API resolves the model the default strategy runs with (its
+              // own, else the default), so the preview and the Save target are
+              // what the stage executes.
+              task={defaultRenderStrategy && (renderingRenderType === "llm" || renderingRenderType === "activity") ? `render_strategies.${defaultRenderStrategy}` : undefined}
               onModelChange={(v) => { setRenderingModel(v); markDirty("rendering_model") }}
               maxRetries={renderingRetries}
               onMaxRetriesChange={(v) => { setRenderingRetries(v); markDirty("rendering_retries") }}

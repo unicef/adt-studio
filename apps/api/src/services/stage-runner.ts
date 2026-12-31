@@ -21,7 +21,7 @@ import { retainedCoreTts, retainedEasyRead } from "@adt/pipeline"
 import { outputIdentityKey } from "@adt/pipeline"
 import { createHash } from "node:crypto"
 import { speechPageId, collectElementAudioTextIds, reconcileSpeechInputs, translateCatalog, inputSignature, reconcileTextCatalog, readOutputCatalog, buildImageInventory, selectedForGeneration, outputEvidence, assertOutputPublication, timestampInputSignature, deriveOutputStatus } from "@adt/pipeline"
-import { prepareSectioningRun, completeSectioning, storyboardCoverage, missingStoryboardInputMessage, activeSectioningPages, sectioningReplacementSignature } from "@adt/pipeline"
+import { prepareSectioningRun, completeSectioning, storyboardCoverage, missingStoryboardInputMessage, activeSectioningPages, sectioningPromptRequests, sectioningReplacementSignature } from "@adt/pipeline"
 import { admitSectioningRun, resetSectioningStoryboard, SectioningSafetyError } from "@adt/pipeline"
 import crypto from "node:crypto"
 import fs from "node:fs"
@@ -31,6 +31,7 @@ import type { Storage } from "@adt/storage"
 import {
   AiProviderError,
   capturePromptContexts,
+  capturePromptSources,
   createLLMModel,
   createPromptEngine,
   createRateLimiter,
@@ -1619,6 +1620,19 @@ async function runSectioningStep(
         )
       }
     }
+    const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
+    const metadataRow = storage.getLatestNodeData("metadata", "book")
+    const metadata = metadataRow?.data as { language_code?: string | null } | null
+    const sourceLanguage = metadata?.language_code ?? null
+    // Admission capture: this run renders the prompt bytes it was admitted with,
+    // for the same prompt/model list its receipt binds. The live receipt is still
+    // rechecked here (an edit between admission and capture refuses the run) and
+    // before every publication, so a concurrent edit refuses publication but can
+    // no longer change what is sent.
+    const admittedPrompts = capturePromptSources([bookPromptsDir, promptsDir], {
+      requests: sectioningPromptRequests(config, sourceLanguage, !!bookOutline), basePromptModelId: config.base_prompt_model,
+    })
+    assertRunInputs()
     const previousVersions = new Map(pages.map((page) => [page.pageId, storage.getSelectedNodeVersion("page-sectioning", page.pageId)]))
     options.signal?.throwIfAborted()
     resetSectioningStoryboard(storage, options, sectioningReplacementSignature(storage, label, booksDir, configPath, promptsDir))
@@ -1627,8 +1641,7 @@ async function runSectioningStep(
       storage.getSelectedNodeVersion("fixed-layout-sectioning", pageId),
     ]]))
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
-    const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
+    const promptEngine = createPromptEngine(admittedPrompts)
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -1650,10 +1663,6 @@ async function runSectioningStep(
         validationErrors: entry.validationErrors,
       })
     }
-
-    const metadataRow = storage.getLatestNodeData("metadata", "book")
-    const metadata = metadataRow?.data as { language_code?: string | null } | null
-    const sourceLanguage = metadata?.language_code ?? null
 
     const pageSectioningConfig = buildPageSectioningConfig(config)
     const pageDirection = resolvePageDirection(resolveBookLanguage(storage, config), config.output_languages)

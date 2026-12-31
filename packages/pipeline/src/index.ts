@@ -677,7 +677,7 @@ export {
 export { SectioningSafetyError } from "./sectioning-errors.js"
 export { requiredPartRange, activeSectioningPages, partScopedPages } from "./sectioning-window.js"
 export { admitSectioningRun } from "./sectioning-admission.js"
-export { sectioningReplacementSignature } from "./sectioning-replacement-signature.js"
+export { sectioningPromptRequests, sectioningReplacementSignature } from "./sectioning-replacement-signature.js"
 export { createStoryboardPublication } from "./storyboard-publication.js"
 
 export { extractionOptionsFromConfig, assessmentSettingsFromConfig, prepareExtractionAdmission, currentExtractionInputs } from "./extraction-admission.js"

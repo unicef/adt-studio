@@ -143,7 +143,9 @@ it("after an assistant-created activity stores its record, a section re-render o
   expect(after).toHaveLength(history.length + 1)
   expect(after.slice(0, history.length)).toEqual(history)
   const published = WebRenderingOutput.parse(after.at(-1)!.data)
-  expect(published.sections.map(entry => entry.promptInputs)).toEqual(published.sections.map(() => undefined))
+  // The activity's record is dropped; the re-rendered entry holds only its own
+  // admitted record (storyboard-rerender-provenance.test.ts).
+  expect(published.sections.filter(entry => entry.promptInputs).map(entry => [entry.sectionId, entry.promptInputs!.render.task])).toEqual([[first, "render_strategies.page"]])
   const { promptInputs: _record, ...activityContent } = activity
   expect(published.sections.find(entry => entry.sectionId === created.sectionId)).toEqual(activityContent)
   expect(published.sections.find(entry => entry.sectionId === first)!.html).toContain("Words 1.1")
