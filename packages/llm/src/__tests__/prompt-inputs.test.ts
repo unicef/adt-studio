@@ -503,6 +503,90 @@ describe("deriveAdmittedPromptInput (record from an already-admitted static capt
   })
 })
 
+describe("image generation book operation (ai_image_generation)", () => {
+  const IMAGE_MODEL = "openai:gpt-image-2.6-flare"
+  const defaultSource = { kind: "default" as const }
+  // The caller's shape: book prompts dir then shared prompts dir, one request, the book's base prompt model if any.
+  const admitImage = (basePromptModelId?: string) =>
+    capturePromptSources([book, prompts], { requests: [{ name: "ai_image_generation", modelId: IMAGE_MODEL }], basePromptModelId })
+  const deriveImage = (captured: ReturnType<typeof admitImage>, overrides: Partial<Parameters<typeof deriveAdmittedPromptInput>[1]> = {}) =>
+    deriveAdmittedPromptInput(captured, { name: "ai_image_generation", task: "image-generation", model: { effective: IMAGE_MODEL, source: defaultSource }, roots: { book, prompts }, ...overrides })
+  const trapFs = () => {
+    const calls: string[] = []
+    for (const key of ["readFileSync", "readFile", "statSync", "stat", "lstatSync", "lstat", "existsSync", "exists", "readdirSync", "readdir", "realpathSync", "openSync", "open", "accessSync", "access", "opendirSync"] as const) {
+      vi.spyOn(fs, key).mockImplementation(((...args: unknown[]) => { calls.push(`${key}:${String(args[0])}`); throw new Error(`fs.${key} during derivation`) }) as never)
+    }
+    return calls
+  }
+  beforeEach(() => {
+    write(prompts, "ai_image_generation.liquid", "GLOBAL-IMAGE\n")
+    write(book, "ai_image_generation.liquid", "  BOOK-IMAGE {{ prompt }}\n")
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it("derives the book-tier record from the admitted capture and reads nothing afterwards", async () => {
+    const admitted = admitImage()
+    const before = deriveImage(admitted)
+    expect(before).toMatchObject({
+      task: "image-generation", precedence: "legacy", namespace: { status: "not-observed" }, projection: null,
+      model: { effective: IMAGE_MODEL, source: { kind: "default" } },
+      selection: { kind: "legacy-file", tier: "book", sourceId: "0:ai_image_generation.liquid", version: null },
+      // The original, untrimmed bytes: trimming is the renderer's concern, not the record's.
+      content: { sha256: sha("  BOOK-IMAGE {{ prompt }}\n"), closureDigest: admitted.digest },
+    })
+    write(book, "ai_image_generation.liquid", "EDITED")
+    fs.rmSync(path.join(prompts, "ai_image_generation.liquid"))
+    const calls = trapFs()
+    const after = deriveImage(admitted)
+    vi.restoreAllMocks()
+    fs.rmSync(tmp, { recursive: true, force: true })
+    expect(calls).toEqual([])
+    expect(after).toEqual(before)
+    expect((await createPromptEngine(admitted).renderText("ai_image_generation", { prompt: "a cat" }, { modelId: IMAGE_MODEL })).trim()).toBe("BOOK-IMAGE a cat")
+  })
+
+  it("matches the producer's own record, with or without the book's base prompt model", () => {
+    for (const base of [undefined, "openai:gpt-6.1-sol"]) {
+      // An unset book base prompt model is the capture's built-in default; the producer takes it explicitly.
+      const expected = captureTaskPromptInput({
+        name: "ai_image_generation", task: "image-generation", model: { effective: IMAGE_MODEL, source: defaultSource },
+        basePromptModelId: base ?? DEFAULT_BASE_PROMPT_MODEL_ID, roots: { book, prompts }, precedence: LEGACY,
+      }).input
+      expect(deriveImage(admitImage(base))).toEqual(expected)
+    }
+  })
+
+  it("falls back to the shared prompts dir when the book has no file", () => {
+    fs.rmSync(path.join(book, "ai_image_generation.liquid"))
+    expect(deriveImage(admitImage())).toMatchObject({
+      selection: { kind: "legacy-file", tier: "prompts-dir", sourceId: "1:ai_image_generation.liquid" },
+      content: { sha256: sha("GLOBAL-IMAGE\n") },
+      legacyBookObservations: { modelEdit: { status: "absent" }, baseEdit: { status: "absent" } },
+    })
+  })
+
+  it("refuses a pinned or inherited model source, namespace precedence and a missing book root", () => {
+    const admitted = admitImage()
+    for (const source of [{ kind: "own" as const }, { kind: "task" as const, taskId: "storyboard" }]) {
+      expect(() => deriveImage(admitted, { model: { effective: IMAGE_MODEL, source } })).toThrow(PromptInputRequestError)
+    }
+    expect(() => captureTaskPromptInput({
+      name: "ai_image_generation", task: "image-generation", model: { effective: IMAGE_MODEL, source: defaultSource },
+      basePromptModelId: DEFAULT_BASE_PROMPT_MODEL_ID, roots: { book, prompts }, precedence: NAMESPACE,
+    })).toThrow(PromptInputRequestError)
+    const shared = capturePromptSources([prompts], { requests: [{ name: "ai_image_generation", modelId: IMAGE_MODEL }] })
+    expect(() => deriveImage(shared as never, { roots: { book: null, prompts } })).toThrow(PromptInputRequestError)
+    // No alias: the call-log task type is the identity, not the prompt or task-kind name.
+    for (const task of ["ai_image_generation", "image-generate", "ai-image-edit"]) {
+      expect(() => deriveImage(admitted, { task })).toThrow(PromptInputRequestError)
+    }
+  })
+
+  it("persists as a validated captured-input record", () => {
+    expect(CapturedPromptInput.parse(deriveImage(admitImage())).task).toBe("image-generation")
+  })
+})
+
 describe("image translation static context admission (image-translation)", () => {
   const IMAGE_MODEL = "google:gemini-3.1-flash-image"
   const VARIANT_DIR = "google_gemini_3_1_flash_image"
