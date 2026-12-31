@@ -2,7 +2,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { capturePromptSources, isCapturedLiquidSources, capturedSourceEntries, createPromptEngine, resolvePromptDependencies } from "../prompt.js"
+import { capturePromptSources, isCapturedLiquidSources, capturedSourceEntries, createPromptEngine, renderLiquidTemplate, resolvePromptDependencies } from "../prompt.js"
 
 let root: string, book: string, shared: string
 const write = (file: string, content: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content) }
@@ -682,4 +682,39 @@ it("reports an existing outside-root literal include as missing without reading 
   expect(capture.absentFiles).not.toContain(outside)
   expect(read.mock.calls.some(([file]) => String(file) === path.join(prompts, "main.liquid"))).toBe(true)
   expect(read.mock.calls.some(([file]) => String(file) === outside)).toBe(false)
+})
+
+describe("renderText trimSource", () => {
+  const roots = () => [book, shared]
+  it("trims only the selected source before parsing; the default render, included files and the capture are unchanged", async () => {
+    write(path.join(shared, "part.liquid"), "  P  \n")
+    saveVersion("lead", "v1", '\n  A {% include "part" %} {{ v }}  \n')
+    const captured = capturePromptSources(roots(), { requests: [{ name: "lead" }] })
+    const before = { digest: captured.digest, entries: capturedSourceEntries(captured) }
+    const engine = createPromptEngine(captured)
+    const disk = createPromptEngine(roots())
+    // Default: unchanged, and identical to the disk engine.
+    expect(await engine.renderText("lead", { v: "x" })).toBe("\n  A   P  \n x  \n")
+    expect(await engine.renderText("lead", { v: "x" })).toBe(await disk.renderText("lead", { v: "x" }))
+    expect(await engine.renderText("lead", { v: "x" }, { trimSource: false })).toBe("\n  A   P  \n x  \n")
+    // trimSource: only the selected file's own edges; the include and variables keep their whitespace.
+    expect(await engine.renderText("lead", { v: "  x  " }, { trimSource: true })).toBe("A   P  \n   x  ")
+    expect({ digest: captured.digest, entries: capturedSourceEntries(captured) }).toEqual(before)
+    // An edit after capture does not reach the admitted engine, trimmed or not.
+    saveVersion("lead", "v2", "EDITED {{ v }}")
+    write(path.join(shared, "part.liquid"), "EDITED PART")
+    expect(await engine.renderText("lead", { v: "x" }, { trimSource: true })).toBe("A   P  \n x")
+    expect(await disk.renderText("lead", { v: "x" }, { trimSource: true })).toBe("EDITED x")
+  })
+
+  it.each([
+    ["a BOM before a leading whitespace-control tag", "﻿  {%- if s %}S={{ s }}{% endif %} {{ v }}\n"],
+    ["literal -%} text at the end", "Draw {{ v }} -%}\n"],
+    ["literal -}} text at the end", "Draw {{ v }} -}}\n"],
+  ])("renders trim-then-parse exactly: %s", async (_case, source) => {
+    write(path.join(shared, "edge.liquid"), source)
+    const engine = createPromptEngine(capturePromptSources(roots(), { requests: [{ name: "edge", modelId: MODEL }] }))
+    const context = { v: " a kite ", s: "ink" }
+    expect(await engine.renderText("edge", context, { modelId: MODEL, trimSource: true })).toBe(await renderLiquidTemplate(source.trim(), context))
+  })
 })
