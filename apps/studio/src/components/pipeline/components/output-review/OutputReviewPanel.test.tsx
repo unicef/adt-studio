@@ -6,6 +6,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { OutputStatus } from "@adt/types"
 import { buildReviewPlan, reviewGuard } from "./review-plan"
 
+Element.prototype.scrollIntoView ??= vi.fn()
+Element.prototype.hasPointerCapture ??= () => false
+
+function choose(filter: HTMLElement, name: string) {
+  fireEvent.keyDown(filter, { key: "Enter" })
+  fireEvent.click(screen.getByRole("option", { name }))
+}
+
+function optionLabels(filter: HTMLElement) {
+  fireEvent.keyDown(filter, { key: "Enter" })
+  const labels = screen.getAllByRole("option").map((option) => option.textContent)
+  fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" })
+  return labels
+}
+
 const calls = vi.hoisted(() => ({ run: vi.fn(), review: vi.fn(), dirty: false, running: false, status: vi.fn() }))
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({
   i18n: { locale: "en" },
@@ -71,9 +86,9 @@ it("keeps count, list and bulk targets aligned with content, language and status
   setup([selected, output("gl002_def", { group: "glossary", missing: true }),
     output("gl001_en", { group: "glossary", identity: { kind: "translation", id: "gl001_en", language: "en" } }), output("pg001_tx001")])
   fireEvent.click(screen.getByRole("button", { name: "Review items" }))
-  fireEvent.change(screen.getByRole("combobox", { name: "Content type" }), { target: { value: "glossary" } })
-  fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "fr" } })
-  fireEvent.change(screen.getByRole("combobox", { name: "Status" }), { target: { value: "update" } })
+  choose(screen.getByRole("combobox", { name: "Content type" }), "Glossary")
+  choose(screen.getByRole("combobox", { name: "Language" }), "French")
+  choose(screen.getByRole("combobox", { name: "Status" }), "Out of sync")
   expect(screen.getByText("Items needing attention: 1")).toBeTruthy()
   expect(screen.getByText("French definition")).toBeTruthy()
   expect(screen.queryByText("pg001_tx001")).toBeNull()
@@ -97,7 +112,7 @@ it("shows distinct issue totals and lets the summary chips filter without double
   }
   fireEvent.click(chips.getByRole("button", { name: /Warnings/ }))
   expect(screen.getByText("Items needing attention: 1")).toBeTruthy()
-  expect((screen.getByRole("combobox", { name: "Status" }) as HTMLSelectElement).value).toBe("warning")
+  expect(screen.getByRole("combobox", { name: "Status" }).textContent).toBe("Warnings")
   expect(screen.getByRole("button", { name: /fallback.*Speech text.*Warning/ })).toBeTruthy()
   // Facet counts stay available when switching issue types within this scope.
   fireEvent.click(chips.getByRole("button", { name: /Needs review/ }))
@@ -113,23 +128,26 @@ it("narrows sections by page and sends only matching identities to a bulk update
   const otherPage = output("other-page", { pageIds: ["pg010"], sectionIds: ["section-ten"] })
   setup([shared, otherSection, otherPage, output("glossary", { group: "glossary" })])
   fireEvent.click(screen.getByRole("button", { name: "Review items" }))
-  const page = screen.getByRole("combobox", { name: "Page" }) as HTMLSelectElement
-  const section = screen.getByRole("combobox", { name: "Section" }) as HTMLSelectElement
-  expect(Array.from(page.options).map((option) => option.value)).toEqual(["", "pg002", "pg003", "pg010"])
-  fireEvent.change(page, { target: { value: "pg002" } })
+  const page = screen.getByRole("combobox", { name: "Page" })
+  const section = screen.getByRole("combobox", { name: "Section" })
+  expect(optionLabels(page)).toEqual(["All pages", "pg002", "pg003", "pg010"])
+  choose(page, "pg002")
   expect(screen.getByText("Items needing attention: 2")).toBeTruthy()
-  expect(Array.from(section.options).map((option) => option.value)).toEqual(["", "section-shared", "section-two"])
-  fireEvent.change(section, { target: { value: "section-shared" } })
+  expect(optionLabels(section)).toEqual(["All sections", "section-shared", "section-two"])
+  choose(section, "section-shared")
   expect(screen.getByText("Items needing attention: 1")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "Update filtered items" }))
   await waitFor(() => expect(calls.run).toHaveBeenCalledTimes(1))
   expect(calls.run.mock.calls[0][2].outputScope.selection.identities).toEqual([shared.identity])
-  fireEvent.change(page, { target: { value: "pg010" } })
-  expect(section.value).toBe("")
+  choose(page, "pg010")
+  expect(section.textContent).toBe("All sections")
   expect(screen.getByText("Items needing attention: 1")).toBeTruthy()
-  expect(Array.from(section.options).map((option) => option.value)).toEqual(["", "section-ten"])
+  expect(optionLabels(section)).toEqual(["All sections", "section-ten"])
+  choose(page, "All pages")
+  expect(screen.getByText("Items needing attention: 4")).toBeTruthy()
+  choose(page, "pg002")
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }))
-  expect(page.value).toBe("")
+  expect(page.textContent).toBe("All pages")
   expect(screen.getByText("Items needing attention: 4")).toBeTruthy()
 })
 
@@ -263,19 +281,19 @@ it("preserves actual page/section pairs for shared text, images and conflict war
   const local = output("local", { pageIds: ["pg001"], sectionIds: ["A"], locations: [locations[0]] })
   setup([shared, image, local], undefined, false, [{ id: "conflict", texts: ["first", "second"], pageIds: shared.pageIds, sectionIds: shared.sectionIds, locations }])
   fireEvent.click(screen.getByRole("button", { name: "Review items" }))
-  const page = screen.getByRole("combobox", { name: "Page" }) as HTMLSelectElement
-  const section = screen.getByRole("combobox", { name: "Section" }) as HTMLSelectElement
-  fireEvent.change(page, { target: { value: "pg001" } })
-  expect(Array.from(section.options).map((option) => option.value)).toEqual(["", "A"])
-  fireEvent.change(section, { target: { value: "A" } })
+  const page = screen.getByRole("combobox", { name: "Page" })
+  const section = screen.getByRole("combobox", { name: "Section" })
+  choose(page, "pg001")
+  expect(optionLabels(section)).toEqual(["All sections", "A"])
+  choose(section, "A")
   expect(screen.getByText("Items needing attention: 4")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "Update filtered items" }))
   await waitFor(() => expect(calls.run).toHaveBeenCalledTimes(1))
   expect(calls.run.mock.calls.flatMap((args) => args[2].outputScope.selection.identities)).toEqual(expect.arrayContaining([shared.identity, image.identity, local.identity]))
   expect(calls.run.mock.calls.flatMap((args) => args[2].outputScope.selection.identities)).toHaveLength(3)
-  fireEvent.change(page, { target: { value: "pg002" } })
-  expect(Array.from(section.options).map((option) => option.value)).toEqual(["", "B"])
-  fireEvent.change(section, { target: { value: "B" } })
+  choose(page, "pg002")
+  expect(optionLabels(section)).toEqual(["All sections", "B"])
+  choose(section, "B")
   expect(screen.getByText("Items needing attention: 3")).toBeTruthy()
   expect(screen.queryByText("local")).toBeNull()
 })
@@ -283,8 +301,8 @@ it("preserves actual page/section pairs for shared text, images and conflict war
 it("does not invent page/section pairs for older multi-page projections", () => {
   setup([output("old", { pageIds: ["pg001", "pg002"], sectionIds: ["A", "B"] })])
   fireEvent.click(screen.getByRole("button", { name: "Review items" }))
-  fireEvent.change(screen.getByRole("combobox", { name: "Page" }), { target: { value: "pg001" } })
-  expect(Array.from((screen.getByRole("combobox", { name: "Section" }) as HTMLSelectElement).options).map((option) => option.value)).toEqual([""])
+  choose(screen.getByRole("combobox", { name: "Page" }), "pg001")
+  expect(optionLabels(screen.getByRole("combobox", { name: "Section" }))).toEqual(["All sections"])
   expect(screen.getByText("Items needing attention: 1")).toBeTruthy()
 })
 
@@ -330,8 +348,8 @@ it("discloses shared Easy Read scope before a filtered bulk update with details 
     locations: [{ pageId: "pg001", sectionId: "shared-section" }, { pageId: "pg002", sectionId: "shared-section" }] })
   setup([shared])
   fireEvent.click(screen.getByRole("button", { name: "Review items" }))
-  fireEvent.change(screen.getByRole("combobox", { name: "Page" }), { target: { value: "pg001" } })
-  fireEvent.change(screen.getByRole("combobox", { name: "Section" }), { target: { value: "shared-section" } })
+  choose(screen.getByRole("combobox", { name: "Page" }), "pg001")
+  choose(screen.getByRole("combobox", { name: "Section" }), "shared-section")
   fireEvent.click(screen.getByRole("button", { name: "Hide details" }))
   expect(screen.getByText("Selected Easy Read text is shared across sections. Updating it changes every referring section, including sections outside the current filter.")).toBeTruthy()
   expect(calls.run).not.toHaveBeenCalled()

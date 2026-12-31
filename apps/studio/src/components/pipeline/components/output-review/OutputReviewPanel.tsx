@@ -3,12 +3,39 @@ import { useLingui } from "@lingui/react/macro"
 import { AlertCircle, ChevronDown, ChevronRight, ChevronUp } from "lucide-react"
 import type { CatalogConflict, OutputStatus } from "@adt/types"
 import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { getEntryCategory } from "../../stages/languages/lib/catalog-entries"
 import { ReviewActions } from "./ReviewActions"
 import { ReviewRow } from "./ReviewRow"
 import { identityKey, needsAttention } from "./review-plan"
 import { reviewStatus } from "./review-status"
+
+function ReviewFilter({ label, all, value, options, onChange, format }: {
+  label: string
+  all: string
+  value: string
+  options: (string | { value: string; label: string })[]
+  onChange: (value: string) => void
+  format?: (value: string) => string
+}) {
+  // Radix reserves the empty string. Prefix real values so even an ID of "all" stays distinct.
+  return (
+    <Select value={value ? `id:${value}` : "all"} onValueChange={(key) => onChange(key === "all" ? "" : key.slice(3))}>
+      <SelectTrigger aria-label={label} className="h-8 w-auto gap-2 px-2 text-xs">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">{all}</SelectItem>
+        {options.map((option) => {
+          const key = typeof option === "string" ? option : option.value
+          const text = typeof option === "string" ? format?.(option) ?? option : option.label
+          return <SelectItem key={key} value={`id:${key}`}>{text}</SelectItem>
+        })}
+      </SelectContent>
+    </Select>
+  )
+}
 
 // Older projections expose only flat memberships. A single page is unambiguous;
 // for multiple pages, keep page-only/section-only filtering but never invent pairs.
@@ -141,21 +168,11 @@ export function OutputReviewPanel({ bookLabel, outputs, catalog, conflicts = [],
       : <ReviewActions scopeKey={`${category}|${language}|${status}|${page}|${section}`} bookLabel={bookLabel} outputs={visible} catalog={catalog} filtered={filtered} heading={heading} detailsButton={detailsButton} />}
     {open && <div id={id} className="border-t">
       <div className="flex flex-wrap items-center gap-2 border-b bg-muted/20 px-3 py-2 text-xs">
-        <select aria-label={t`Content type`} className="h-8 rounded border bg-background px-2" value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value="">{t`All content`}</option>{categories.map((value) => <option key={value} value={value}>{categoryLabel(value)}</option>)}
-        </select>
-        <select aria-label={t`Language`} className="h-8 rounded border bg-background px-2" value={language} onChange={(event) => setLanguage(event.target.value)}>
-          <option value="">{t`All languages`}</option>{languages.map((value) => <option key={value} value={value}>{languageLabel(value)}</option>)}
-        </select>
-        <select aria-label={t`Page`} className="h-8 rounded border bg-background px-2" value={page} onChange={(event) => { setPage(event.target.value); setSection("") }}>
-          <option value="">{t`All pages`}</option>{pages.map((value) => <option key={value} value={value}>{value}</option>)}
-        </select>
-        <select aria-label={t`Section`} className="h-8 rounded border bg-background px-2" value={section} onChange={(event) => setSection(event.target.value)}>
-          <option value="">{t`All sections`}</option>{sections.map((value) => <option key={value} value={value}>{value}</option>)}
-        </select>
-        <select aria-label={t`Status`} className="h-8 rounded border bg-background px-2" value={status} onChange={(event) => setStatus(event.target.value)}>
-          <option value="">{t`All issues`}</option>{issues.map((issue) => <option key={issue.value} value={issue.value}>{issue.label}</option>)}
-        </select>
+        <ReviewFilter label={t`Content type`} all={t`All content`} value={category} options={categories} format={categoryLabel} onChange={setCategory} />
+        <ReviewFilter label={t`Language`} all={t`All languages`} value={language} options={languages} format={languageLabel} onChange={setLanguage} />
+        <ReviewFilter label={t`Page`} all={t`All pages`} value={page} options={pages} onChange={(next) => { setPage(next); setSection("") }} />
+        <ReviewFilter label={t`Section`} all={t`All sections`} value={section} options={sections} onChange={setSection} />
+        <ReviewFilter label={t`Status`} all={t`All issues`} value={status} options={issues} onChange={setStatus} />
         {filtered && <Button size="sm" variant="ghost" onClick={clearFilters}>{t`Clear filters`}</Button>}
       </div>
       <div className="max-h-72 divide-y overflow-auto">
