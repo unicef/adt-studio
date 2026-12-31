@@ -155,3 +155,20 @@ it.each([
   expect(metadataRows()).toEqual(before)
   expect(before.latest?.data).toEqual(PRIOR)
 }, 30_000)
+
+it("Metadata: a render-time include keeps the existing live render, so an unrelated broken entry in a prompt root does not refuse the operation", async () => {
+  // A book edit whose include target is known only at render time, and a dangling entry the prompt never uses.
+  fs.writeFileSync(path.join(workspace, "prompts", "meta_partial_c4.liquid"), "DYNAMIC-PARTIAL-TEXT")
+  fs.symlinkSync(path.join(workspace, "nowhere.liquid"), path.join(workspace, "prompts", "junk.liquid"))
+  fs.writeFileSync(path.join(bookPrompts, "metadata_extraction.liquid"),
+    bundled.replace('{% chat role: "system" %}\n', `{% chat role: "system" %}\n${MARKER} {% assign part = "meta_partial_c4" %}{% include part %} `))
+  const result = await runCli()
+  expect(result.steps.errors.get("metadata")).toBeUndefined()
+  expect(result.steps.statuses.get("metadata")).toBe("complete")
+  expect(transport.calls.length).toBeGreaterThan(0)
+  for (const call of transport.calls) {
+    expect(call.sent).toContain(MARKER)
+    expect(call.sent).toContain("DYNAMIC-PARTIAL-TEXT")
+  }
+  expect(metadataRows().latest?.data).toMatchObject({ title: "NEW" })
+}, 30_000)

@@ -32,6 +32,7 @@ import {
   createLLMModel,
   createPromptEngine,
   capturePromptSources,
+  capturePromptContexts,
   PromptInputUnavailableError,
   createRateLimiter,
   createTTSSynthesizer,
@@ -358,18 +359,23 @@ async function runAdmittedFullPipeline(
         text: page.text,
         imageBase64: storage.getPageImageBase64(page.pageId),
       }))
-      // SPEC-0011: capture this operation's prompt bytes once, before any
-      // provider call; a missing or unreadable prompt fails it typed, first.
-      let metadataPrompt: ReturnType<typeof capturePromptSources>
+      // SPEC-0011: before any provider call, read this operation's prompt's static
+      // dependencies once (the selected file and its literal include targets, never
+      // the whole namespace). A static closure renders from these bytes; a missing
+      // or unreadable one fails typed. A render-time (dynamic) target keeps the
+      // existing live render.
+      const reasoningEffort = config.metadata?.reasoning_effort ?? config.default_reasoning_effort
+      let metadataPrompt: Awaited<ReturnType<typeof capturePromptContexts>>
       try {
-        metadataPrompt = capturePromptSources([path.join(bookDir, "prompts"), promptsDir], { requests: [{ name: metadataConfig.promptName, modelId: metadataConfig.modelId }], basePromptModelId: config.base_prompt_model })
+        metadataPrompt = await capturePromptContexts([path.join(bookDir, "prompts"), promptsDir], {
+          requests: [{ name: metadataConfig.promptName, modelId: metadataConfig.modelId }], evaluations: [], basePromptModelId: config.base_prompt_model })
       } catch (cause) {
         throw new PromptInputUnavailableError(metadataConfig.promptName, "unreadable", { cause })
       }
       const [metadataRequest] = metadataPrompt.requests
-      if (!metadataRequest.resolved || metadataRequest.missing.length > 0) throw new PromptInputUnavailableError(metadataRequest.missing[0] ?? metadataConfig.promptName, "missing")
-      const model = createLLMModel({ modelId: metadataConfig.modelId, cacheDir, promptEngine: createPromptEngine(metadataPrompt), rateLimiter, logLevel, onLog: onLlmLog,
-        reasoningEffort: config.metadata?.reasoning_effort ?? config.default_reasoning_effort, signal: options.signal })
+      if (!metadataRequest?.resolved || metadataRequest.missing.length > 0) throw new PromptInputUnavailableError(metadataRequest?.missing[0] ?? metadataConfig.promptName, "missing")
+      const model = metadataRequest.dynamic ? getModel(metadataConfig.modelId, reasoningEffort)
+        : createLLMModel({ modelId: metadataConfig.modelId, cacheDir, promptEngine: createPromptEngine(metadataPrompt), rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
       const result = await extractMetadata(pageInputs, metadataConfig, model)
       storage.putNodeData("metadata", "book", result)
     })
