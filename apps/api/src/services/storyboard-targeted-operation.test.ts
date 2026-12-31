@@ -909,15 +909,23 @@ it("initializes a genuinely missing page as AI and admits only its remaining mis
   storage.putNodeData("web-rendering", "p1", null)
   const response = await rerender({ origin: { kind: "section-rerender", scope: "section" }, targetSectionId: first, consent: await sectionConsent() })
   expect(response.status, await response.clone().text()).toBe(200)
-  const partial = storage.getLatestNodeData("web-rendering", "p1")!.data as { source: string; sections: Array<{ sectionId: string }> }
+  const partialRow = storage.getLatestNodeData("web-rendering", "p1")!
+  const partial = partialRow.data as { source: string; sections: Array<{ sectionId: string; promptInputs?: unknown }> }
   expect(partial.source).toBe("ai")
   expect(partial.sections.map(section => section.sectionId)).toEqual([first])
   const next = await rerender({ origin: { kind: "unprune", scope: "section" }, targetSectionId: sibling }, 1)
   expect(next.status, await next.clone().text()).toBe(200)
-  const completed = storage.getLatestNodeData("web-rendering", "p1")!.data as { source: string; sections: Array<{ sectionId: string }> }
+  const completed = storage.getLatestNodeData("web-rendering", "p1")!.data as { source: string; sections: Array<{ sectionId: string; promptInputs?: unknown }> }
   expect(completed.source).toBe("ai")
   expect(completed.sections.map(section => section.sectionId)).toEqual([first, sibling])
-  expect(completed.sections[0]).toEqual(partial.sections[0])
+  // The retained entry is unchanged except for its server-owned prompt-input
+  // record (SPEC-0011 AC-12): the version that generated it keeps the record
+  // byte-exact, and the sibling fill's new version holds none.
+  const { promptInputs: retainedRecord, ...retained } = partial.sections[0]
+  expect(retainedRecord).toBeDefined()
+  expect(completed.sections[0]).toEqual(retained)
+  expect(JSON.stringify(storage.getAllNodeVersions("web-rendering", "p1").find(row => row.version === partialRow.version)!.data)).toBe(JSON.stringify(partial))
+  expect(completed.sections.map(section => section.promptInputs)).toEqual([undefined, undefined])
   expect(provider.calls).toHaveLength(2)
 })
 

@@ -1015,9 +1015,14 @@ it("CLI reuse: a partially outdated page keeps its accepted fresh owner and reco
   await acceptFreshSection("p2", "p2_sec002")
   const trial = accepted("p2")
   expect(trial.evidence?.freshSections.map(owner => owner.sectionId)).toEqual(["p2_sec002"])
-  const freshA = WebRenderingOutput.parse(output("p2")).sections.find(entry => entry.sectionId === "p2_sec002")!
+  const generating = store()
+  let generatingRow: { version: number; data: unknown }
+  try { generatingRow = generating.getLatestNodeData("web-rendering", "p2")! } finally { generating.close() }
+  const freshA = WebRenderingOutput.parse(generatingRow.data).sections.find(entry => entry.sectionId === "p2_sec002")!
   expect(freshA.html).toContain("fresh-trial")
   expect(freshA.sectionIndex).toBe(1)
+  // The explicit section re-render stores its admitted prompt-input record (SPEC-0011 AC-12).
+  expect(freshA.promptInputs?.render.task).toBe("render_strategies.page")
 
   // A genuinely new owner X is inserted before both existing owners and B's
   // consumed text changes, so accepted A moves from index 1 to index 2. The
@@ -1042,9 +1047,15 @@ it("CLI reuse: a partially outdated page keeps its accepted fresh owner and reco
   ])
   const after = WebRenderingOutput.parse(output("p2"))
   expect(after.sections.map(entry => [entry.sectionId, entry.sectionIndex])).toEqual([["p2_sec003", 0], ["p2_sec001", 1], ["p2_sec002", 2]])
-  // A is the accepted fresh owner, byte for byte; only its position moved.
-  const { sectionIndex: _old, ...retainedA } = freshA
+  // A is the accepted fresh owner, byte for byte; only its position moved. Its
+  // server-owned prompt-input record belongs to the version that generated it:
+  // that version is kept byte for byte, and this run's new version holds none.
+  const { sectionIndex: _old, promptInputs: _record, ...retainedA } = freshA
   expect(after.sections[2]).toEqual({ ...retainedA, sectionIndex: 2 })
+  expect(after.sections.map(entry => entry.promptInputs)).toEqual([undefined, undefined, undefined])
+  const history = store()
+  try { expect(JSON.stringify(history.getAllNodeVersions("web-rendering", "p2").find(row => row.version === generatingRow.version)!.data)).toBe(JSON.stringify(generatingRow.data)) }
+  finally { history.close() }
   for (const [index, text] of [[0, "Inserted owner"], [1, "Changed first owner"]] as const) {
     expect(after.sections[index].html).toContain("cli-run")
     expect(after.sections[index].html).toContain(text)
