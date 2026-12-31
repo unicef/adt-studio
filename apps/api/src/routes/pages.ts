@@ -58,6 +58,7 @@ import type { ContentNodeData, ExtractionWarning } from "@adt/types"
 import { classifyExtractionWarning, flattenVisibleSectioningText } from "../services/extraction-warning.js"
 import { openBookDb } from "@adt/storage"
 import { createBookStorage } from "@adt/storage"
+import { storeImmutableAsset } from "@adt/storage"
 import { readCurrentNodeRow, readCurrentNodeRows } from "@adt/storage"
 import { projectPageRenderOwners, projectPageRenderTree } from "./page-render-owners.js"
 import type { Storage } from "@adt/storage"
@@ -115,6 +116,8 @@ import {
 import { AiProviderError, assertModelCredentials, capturePromptSources, createLLMModel, createPromptEngine, generateImageWithCache } from "@adt/llm"
 import type { CapturedPromptSources, ResolvedCredentials } from "@adt/llm"
 import { captureTaskPromptInput, PromptInputRequestError, PromptInputUnavailableError } from "@adt/llm"
+import { deriveAdmittedPromptInput } from "@adt/llm"
+import { GENERATED_IMAGE_PROVENANCE_NODE, type CapturedPromptInput } from "@adt/types"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, resolveTaskModel } from "@adt/types"
 import { LEGACY_PROMPT_PRECEDENCE } from "@adt/pipeline"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
@@ -296,6 +299,10 @@ interface AiImageGenParams {
   promptsDir: string
   /** The selected image prompt's sources captured at admission; absent when no template is installed. */
   admittedPrompt?: CapturedPromptSources
+  /** SPEC-0011 AC-12: the record of the "Generate new" prompt input, derived from
+   *  that admission capture; absent for an edit, without a template, or when the
+   *  producer does not certify the capture (e.g. dynamic). */
+  admittedRecord?: CapturedPromptInput
   /** Section index for auto-saving updated sectioning/rendering */
   sectionIndex?: number
   /** "swap" replaces targetImageId, "add" appends to section */
@@ -466,9 +473,11 @@ async function executeAiImageGeneration(params: AiImageGenParams): Promise<{
   const db = openBookDb(dbPath)
   try {
     const prefix = referenceImageId ?? pageId
+    // Ids with generation-record history are never minted again, even after
+    // their image row was removed (page deletion), so a record keeps its bytes.
     const existing = db.all(
-      "SELECT image_id FROM images WHERE image_id LIKE ?",
-      [`${prefix}_ai%`]
+      "SELECT image_id FROM images WHERE image_id LIKE ? UNION SELECT item_id FROM node_data WHERE node = ? AND item_id LIKE ?",
+      [`${prefix}_ai%`, GENERATED_IMAGE_PROVENANCE_NODE, `${prefix}_ai%`]
     ) as Array<{ image_id: string }>
     let maxN = 0
     for (const row of existing) {
@@ -478,12 +487,27 @@ async function executeAiImageGeneration(params: AiImageGenParams): Promise<{
     const newImageId = `${prefix}_ai${maxN + 1}`
 
     const extension = imageFileExtension(generated.mimeType)
-    const filename = `${newImageId}.${extension}`
+    // A certified image is published under its content name
+    // (`<id>--<sha256>.<ext>`), never replacing an existing file; identical
+    // bytes left by a failed publication are reused by a retry. Other images
+    // keep their existing `<id>.<ext>` name.
+    const stored = params.admittedRecord && !isEditMode ? storeImmutableAsset(bookDir, ["images"], newImageId, extension, buffer) : undefined
+    const filename = stored?.fileName ?? `${newImageId}.${extension}`
     const imagesDir = path.join(bookDir, "images")
     fs.mkdirSync(imagesDir, { recursive: true })
-    fs.writeFileSync(path.join(imagesDir, filename), buffer)
+    if (!stored) fs.writeFileSync(path.join(imagesDir, filename), buffer)
 
-    db.run(
+    if (stored && params.admittedRecord) {
+      // The image row, which reserves the id, and its generation record
+      // publish in one transaction; a failure leaves neither (the content-named
+      // file remains, unreferenced).
+      const recordStorage = createBookStorage(params.safeLabel, params.booksDir)
+      try {
+        recordStorage.putGeneratedImage({ format: 1, imageId: newImageId, pageId,
+          asset: { relativePath: `images/${filename}`, sha256: stored.contentHash, width, height, mimeType: generated.mimeType },
+          promptInput: params.admittedRecord })
+      } finally { recordStorage.close() }
+    } else db.run(
       `INSERT INTO images (image_id, page_id, path, hash, width, height, source)
        VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (image_id) DO UPDATE SET
@@ -3377,6 +3401,19 @@ export function createPageRoutes(
         if (request.missing.length > 0) throw new PromptInputUnavailableError(request.missing[0], "missing")
         admittedPrompt = captured
       }
+      // SPEC-0011 AC-12: the "Generate new" record, from this admission capture
+      // alone (no read). A capture the producer does not certify keeps the
+      // existing execution without a record; any other fault fails here,
+      // before the provider and before any write. Edits get no record.
+      let admittedRecord: CapturedPromptInput | undefined
+      if (admittedPrompt && promptName === "ai_image_generation") {
+        try {
+          admittedRecord = deriveAdmittedPromptInput(admittedPrompt, { name: promptName, task: "image-generation",
+            model: { effective: modelId, source: { kind: "default" } }, roots: { book: path.join(bookDir, "prompts"), prompts: promptsDir } })
+        } catch (error) {
+          if (!(error instanceof PromptInputRequestError)) throw error
+        }
+      }
 
       // Submit as task if TaskService is available
       if (taskService) {
@@ -3390,7 +3427,7 @@ export function createPageRoutes(
               prompt, referenceImageId, targetImageId,
               style, imageType, styleImageId, promptsDir,
               sectionIndex, mode, sectionTarget, booksDir,
-              modelId, admittedPrompt,
+              modelId, admittedPrompt, admittedRecord,
             })
           },
           { pageId, url: `/books/${safeLabel}/storyboard/${pageId}` }
@@ -3404,7 +3441,7 @@ export function createPageRoutes(
         prompt, referenceImageId, targetImageId,
         style, imageType, styleImageId, promptsDir,
         sectionIndex, mode, sectionTarget, booksDir,
-        modelId, admittedPrompt,
+        modelId, admittedPrompt, admittedRecord,
       })
       return c.json(result)
     } catch (err) {
