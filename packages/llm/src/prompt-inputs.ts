@@ -14,6 +14,13 @@
  * Reads take no gate and write nothing; an unreadable or corrupt required input
  * throws before any provider call and is never treated as absent.
  *
+ * No book root (`roots.book: null`, setup tasks only, legacy only): the capture
+ * runs over the shared prompts root alone, as pre-book setup does. The record
+ * says `no-book-root`, claims no book evidence (`not-observed`, never `absent`
+ * under a root that does not exist), tier `prompts-dir` and no projection.
+ * `sourceId` keeps the resolver's root-index form (`<index>:<path>`): with no
+ * book the prompts root is index 0, so a sourceId alone never implies a tier.
+ *
  * Compatibility boundary:
  * - legacy: only the lookup that execution needs is captured. Evidence about the
  *   book's model edit and base is read back from that capture, so a base that a
@@ -77,12 +84,13 @@ export class PromptInputRequestError extends Error {
 export interface CaptureTaskPromptInputOptions {
   /** Prompt (family) name the task renders. */
   name: string
-  /** The consuming task's `configKey` in `STEP_TASK_MODEL_TARGETS`. */
+  /** The consuming task's `configKey` in `STEP_TASK_MODEL_TARGETS`, a render strategy, or a setup task. */
   task: string
   /** Effective model and its source, resolved upstream (`resolveTaskModel`). */
   model: { effective: string; source: TaskModelSource }
   basePromptModelId: string
-  roots: { book: string; prompts: string }
+  /** `book: null` only for a setup task: the operation has no book. */
+  roots: { book: string | null; prompts: string }
   precedence: CaptureTaskPromptInputRequest["precedence"]
 }
 
@@ -177,15 +185,21 @@ export function captureTaskPromptInput(options: CaptureTaskPromptInputOptions): 
   const parsed = CaptureTaskPromptInputRequest.safeParse(options)
   if (!parsed.success) throw new PromptInputRequestError(parsed.error.issues.map((issue) => `${issue.path.join(".") || "request"}: ${issue.message}`))
   const { name, task, model, basePromptModelId, precedence } = parsed.data
-  const book = path.resolve(parsed.data.roots.book)
+  const book = parsed.data.roots.book === null ? null : path.resolve(parsed.data.roots.book)
   const prompts = path.resolve(parsed.data.roots.prompts)
   const promptModelId = resolvePromptModelId(model.effective, basePromptModelId)
   const execution = [{ name, modelId: model.effective }]
+  // Namespace reads run only with a book root; the request schema guarantees it.
+  const ownedBook = (): string => {
+    if (book === null) throw new PromptInputRequestError(["roots.book: namespace precedence requires a book root"])
+    return book
+  }
 
   // 1. Namespace identity first, from committed state only.
-  let namespace: PromptInputNamespace = { status: "not-observed" }
+  let namespace: PromptInputNamespace = book === null ? { status: "no-book-root" } : { status: "not-observed" }
   let state: PromptNamespaceState | null = null
-  if (precedence.mode === "namespace") {
+  // The request schema admits namespace precedence only with a book root.
+  if (precedence.mode === "namespace" && book !== null) {
     if (!fs.existsSync(book)) namespace = { status: "no-book-root" }
     else state = readNamespace(name, book, precedence.bookRootId, NO_BOUND_INPUTS)
   }
@@ -197,13 +211,13 @@ export function captureTaskPromptInput(options: CaptureTaskPromptInputOptions): 
   let projection: CapturedPromptInput["projection"] = null
 
   const legacyFile = (entry: Resolved, kind: PromptInputSelection["kind"], sourceId: string) => ({
-    kind, tier: entry.sourceId.startsWith(BOOK_ROOT) ? "book" as const : "prompts-dir" as const, sourceId,
+    kind, tier: book !== null && entry.sourceId.startsWith(BOOK_ROOT) ? "book" as const : "prompts-dir" as const, sourceId,
     resolvedName: entry.resolution.resolvedName, version: entry.version, content: entry.content,
   })
   const inherit = () => {
     // The book root stays a render root (its partials remain reachable); only
     // the requested family is suppressed there.
-    chosen = capture(name, [book, prompts], { requests: execution, basePromptModelId, familyRoots: [prompts] })
+    chosen = capture(name, [ownedBook(), prompts], { requests: execution, basePromptModelId, familyRoots: [prompts] })
     const entry = resolved(chosen, name, model.effective)
     if (!entry) throw new PromptInputUnavailableError(name, "missing")
     selected = { ...legacyFile(entry, "namespace-inherit", `inherit:${entry.sourceId}`), tier: "prompts-dir" }
@@ -212,14 +226,21 @@ export function captureTaskPromptInput(options: CaptureTaskPromptInputOptions): 
     // Served at the book root's own lookup path for this model, so the family
     // edit wins for every model while includes still resolve through the roots.
     const resolvedName = promptNameForModel(name, model.effective, basePromptModelId)
-    const draft = path.join(book, ".versions", resolvedName, "__draft__.liquid")
-    chosen = capture(name, [book, prompts], { requests: execution, basePromptModelId, sourceOverrides: { [draft]: content } })
+    const draft = path.join(ownedBook(), ".versions", resolvedName, "__draft__.liquid")
+    chosen = capture(name, [ownedBook(), prompts], { requests: execution, basePromptModelId, sourceOverrides: { [draft]: content } })
     const entry = resolved(chosen, name, model.effective)
     if (entry?.resolution.filePath !== draft) throw new PromptInputUnavailableError(name, "namespace-unavailable")
     selected = { kind, tier: "book", sourceId: `book-namespace:${name}@${versionId}`, resolvedName, version: versionId, content }
   }
 
-  if (state === null || state.state === "legacy") {
+  if (book === null) {
+    // No book: the shared prompts root alone, and no book evidence to claim.
+    chosen = capture(name, [prompts], { requests: execution, basePromptModelId })
+    const own = resolved(chosen, name, model.effective)
+    if (!own) throw new PromptInputUnavailableError(name, "missing")
+    selected = legacyFile(own, "legacy-file", own.sourceId)
+    legacyBookObservations = { modelEdit: NOT_OBSERVED, baseEdit: NOT_OBSERVED }
+  } else if (state === null || state.state === "legacy") {
     chosen = capture(name, [book, prompts], { requests: execution, basePromptModelId })
     const own = resolved(chosen, name, model.effective)
     if (!own) throw new PromptInputUnavailableError(name, "missing")
@@ -259,7 +280,7 @@ export function captureTaskPromptInput(options: CaptureTaskPromptInputOptions): 
       // A render-time include target would need a whole-root re-read: refused.
       throw new PromptInputUnavailableError(name, "namespace-unavailable")
     }
-    const bound = readNamespace(name, book, precedence.mode === "namespace" ? precedence.bookRootId : "", chosen.digest)
+    const bound = readNamespace(name, ownedBook(), precedence.mode === "namespace" ? precedence.bookRootId : "", chosen.digest)
     if (bound.state !== state.state || generationOf(bound) !== generationOf(state) || selectionIdOf(bound) !== selectionIdOf(state)) {
       throw new PromptInputUnavailableError(name, "namespace-unavailable")
     }

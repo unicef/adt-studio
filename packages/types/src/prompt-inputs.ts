@@ -41,13 +41,23 @@ export type PromptInputName = z.infer<typeof PromptInputName>
 export const RenderStrategyPromptInputTask = z.string().regex(/^render_strategies\.[^\u0000-\u001f\u007f]{1,200}$/)
 export type RenderStrategyPromptInputTask = z.infer<typeof RenderStrategyPromptInputTask>
 
-/** A step task in `STEP_TASK_MODEL_TARGETS` by its `configKey`, or a render strategy. */
+/**
+ * A pre-book setup operation (SPEC-0011: "Pre-book setup uses global + bundled
+ * roots; only an owned book contributes a book root"). The value is the
+ * operation's existing identity, its call-log step (`SETUP_CHAT_LOG_STEP` in
+ * `@adt/storage`). A setup task has no book root and is never a step.
+ */
+export const SetupPromptInputTask = z.literal("setup-chat")
+export type SetupPromptInputTask = z.infer<typeof SetupPromptInputTask>
+
+/** A step task in `STEP_TASK_MODEL_TARGETS` by its `configKey`, a render strategy, or a setup task. */
 export const PromptInputTask = z.union([
   PromptLegacyConsumer.shape.task.refine(
     (task) => STEP_TASK_MODEL_TARGETS.some((target) => target.configKey === task),
     "unknown step task",
   ),
   RenderStrategyPromptInputTask,
+  SetupPromptInputTask,
 ])
 
 /**
@@ -61,10 +71,19 @@ export const CaptureTaskPromptInputRequest = z
     task: PromptInputTask,
     model: z.object({ effective: QualifiedModelId, source: TaskModelSource }).strict(),
     basePromptModelId: QualifiedModelId,
-    roots: z.object({ book: z.string().min(1).max(4096), prompts: z.string().min(1).max(4096) }).strict(),
+    /** `book: null` (explicit, never omitted) is the no-book form: setup tasks only, legacy precedence only. */
+    roots: z.object({ book: z.string().min(1).max(4096).nullable(), prompts: z.string().min(1).max(4096) }).strict(),
     precedence: PromptPrecedence,
   })
   .strict()
+  // Only an owned book contributes a book root: a setup task has none, every other task has one.
+  .refine((request) => (request.roots.book === null) === SetupPromptInputTask.safeParse(request.task).success, {
+    path: ["roots", "book"], message: "a setup task has no book root (null); every other task requires one",
+  })
+  // Namespace precedence reads a book family, so it needs a book root.
+  .refine((request) => request.roots.book !== null || request.precedence.mode === "legacy", {
+    path: ["precedence"], message: "a request without a book root uses legacy precedence",
+  })
   // #1495's legacy projection names step consumers only, so a render strategy
   // is read with legacy precedence until D extends that consumer identity.
   .refine((request) => request.precedence.mode === "legacy" || !RenderStrategyPromptInputTask.safeParse(request.task).success, {
@@ -74,7 +93,9 @@ export type CaptureTaskPromptInputRequest = z.input<typeof CaptureTaskPromptInpu
 
 /**
  * What the reader knows about the book family's namespace. `not-observed`:
- * legacy precedence never reads it, so no absence is claimed.
+ * legacy precedence never reads it, so no absence is claimed. `no-book-root`:
+ * there is no book root, either because the request has none (setup) or because the
+ * namespace read found no book directory.
  */
 export const PromptInputNamespace = z.discriminatedUnion("status", [
   z.object({ status: z.literal("not-observed") }).strict(),
@@ -129,7 +150,7 @@ export const CapturedPromptInput = z
   .object({
     format: z.literal(1),
     name: PromptInputName,
-    task: z.union([PromptLegacyConsumer.shape.task, RenderStrategyPromptInputTask]),
+    task: z.union([PromptLegacyConsumer.shape.task, RenderStrategyPromptInputTask, SetupPromptInputTask]),
     model: z
       .object({
         /** The model the task runs with, resolved upstream (step: `STEP_TASK_MODEL_TARGETS`; strategy: its own `model`, else the default). */
