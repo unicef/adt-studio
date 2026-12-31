@@ -21,6 +21,11 @@
  * `sourceId` keeps the resolver's root-index form (`<index>:<path>`): with no
  * book the prompts root is index 0, so a sourceId alone never implies a tier.
  *
+ * An operation that admitted one static capture for several prompts (e.g. one
+ * per render strategy) derives each executed prompt's legacy record from that
+ * capture with `deriveAdmittedPromptInput`, without re-reading: its closure is
+ * the whole admission, not one request. Only non-dynamic requests are derivable.
+ *
  * Compatibility boundary:
  * - legacy: only the lookup that execution needs is captured. Evidence about the
  *   book's model edit and base is read back from that capture, so a base that a
@@ -50,6 +55,7 @@ import {
   capturePromptSources,
   capturedRootIdentities,
   createPromptEngine,
+  isCapturedLiquidSources,
   promptNameForModel,
   resolvePromptDependencies,
   resolvePromptModelId,
@@ -180,10 +186,52 @@ function readNamespace(name: string, book: string, rootId: string, digest: strin
 const selectionIdOf = (state: PromptNamespaceState) => (state.state === "legacy" ? null : state.selection.selectionId)
 const generationOf = (state: PromptNamespaceState) => (state.state === "legacy" ? null : state.generation)
 
+type LegacyBookObservations = { modelEdit: PromptInputLegacyObservation; baseEdit: PromptInputLegacyObservation }
+type SelectedSource = PromptInputSelection & { content: string }
+
+/** A legacy-file selection: tier `book` only when there is a book root and it supplied the file. */
+const legacySelection = (hasBook: boolean, entry: Resolved, kind: PromptInputSelection["kind"], sourceId: string): SelectedSource => ({
+  kind, tier: hasBook && entry.sourceId.startsWith(BOOK_ROOT) ? "book" as const : "prompts-dir" as const, sourceId,
+  resolvedName: entry.resolution.resolvedName, version: entry.version, content: entry.content,
+})
+
+/** The record over `chosen`: content binds the selected bytes and the whole capture's digest. */
+function finalizeRecord(fields: {
+  precedence: CaptureTaskPromptInputRequest["precedence"]["mode"]
+  namespace: PromptInputNamespace
+  task: string
+  name: string
+  model: { effective: string; source: TaskModelSource }
+  promptModelId: string | null
+  selected: SelectedSource
+  legacyBookObservations: LegacyBookObservations
+  projection: CapturedPromptInput["projection"]
+  chosen: CapturedPromptSources
+}): CapturedPromptInput {
+  const { precedence, namespace, task, name, model, promptModelId, chosen } = fields
+  const { content, ...selection } = fields.selected
+  const revision = `pi1-${sha256(JSON.stringify([
+    precedence, namespace, task, model.effective, promptModelId, name, selection,
+    capturedRootIdentities(chosen), chosen.digest,
+  ]))}`
+  return deepFreeze(CapturedPromptInput.parse({
+    format: 1, name, task,
+    model: { effective: model.effective, source: model.source, promptModelId },
+    precedence, namespace, selection, revision,
+    content: { sha256: sha256(content), closureDigest: chosen.digest },
+    legacyBookObservations: fields.legacyBookObservations,
+    provenance: { shippedBase: { status: "unknown" } },
+    projection: fields.projection,
+  }))
+}
+
+const requestError = (issues: readonly { path: PropertyKey[]; message: string }[]) =>
+  new PromptInputRequestError(issues.map((issue) => `${issue.path.join(".") || "request"}: ${issue.message}`))
+
 export function captureTaskPromptInput(options: CaptureTaskPromptInputOptions): FrozenPromptInput {
   // Validate and normalize before any filesystem access.
   const parsed = CaptureTaskPromptInputRequest.safeParse(options)
-  if (!parsed.success) throw new PromptInputRequestError(parsed.error.issues.map((issue) => `${issue.path.join(".") || "request"}: ${issue.message}`))
+  if (!parsed.success) throw requestError(parsed.error.issues)
   const { name, task, model, basePromptModelId, precedence } = parsed.data
   const book = parsed.data.roots.book === null ? null : path.resolve(parsed.data.roots.book)
   const prompts = path.resolve(parsed.data.roots.prompts)
@@ -206,14 +254,11 @@ export function captureTaskPromptInput(options: CaptureTaskPromptInputOptions): 
 
   // 2. Choose and capture the bytes.
   let chosen!: CapturedPromptSources
-  let selected!: PromptInputSelection & { content: string }
-  let legacyBookObservations: { modelEdit: PromptInputLegacyObservation; baseEdit: PromptInputLegacyObservation }
+  let selected!: SelectedSource
+  let legacyBookObservations: LegacyBookObservations
   let projection: CapturedPromptInput["projection"] = null
 
-  const legacyFile = (entry: Resolved, kind: PromptInputSelection["kind"], sourceId: string) => ({
-    kind, tier: book !== null && entry.sourceId.startsWith(BOOK_ROOT) ? "book" as const : "prompts-dir" as const, sourceId,
-    resolvedName: entry.resolution.resolvedName, version: entry.version, content: entry.content,
-  })
+  const legacyFile = (entry: Resolved, kind: PromptInputSelection["kind"], sourceId: string) => legacySelection(book !== null, entry, kind, sourceId)
   const inherit = () => {
     // The book root stays a render root (its partials remain reachable); only
     // the requested family is suppressed there.
@@ -287,19 +332,77 @@ export function captureTaskPromptInput(options: CaptureTaskPromptInputOptions): 
     namespace = { status: "observed", state: bound.state, revision: bound.revision, generation: generationOf(bound), selectionId: selectionIdOf(bound) }
   }
 
-  const { content, ...selection } = selected
-  const revision = `pi1-${sha256(JSON.stringify([
-    precedence.mode, namespace, task, model.effective, promptModelId, name, selection,
-    capturedRootIdentities(chosen), chosen.digest,
-  ]))}`
-  const input = deepFreeze(CapturedPromptInput.parse({
-    format: 1, name, task,
-    model: { effective: model.effective, source: model.source, promptModelId },
-    precedence: precedence.mode, namespace, selection, revision,
-    content: { sha256: sha256(content), closureDigest: chosen.digest },
-    legacyBookObservations,
-    provenance: { shippedBase: { status: "unknown" } },
-    projection,
-  }))
-  return Object.freeze({ input, capture: chosen, content, engine: createPromptEngine(chosen) })
+  const input = finalizeRecord({ precedence: precedence.mode, namespace, task, name, model, promptModelId, selected, legacyBookObservations, projection, chosen })
+  return Object.freeze({ input, capture: chosen, content: selected.content, engine: createPromptEngine(chosen) })
+}
+
+export interface DeriveAdmittedPromptInputOptions {
+  /** Prompt (family) name the operation actually executed. */
+  name: string
+  /** The consuming task (e.g. a render strategy); same request schema as `captureTaskPromptInput`. */
+  task: string
+  /** The model the operation actually executed, and its source. */
+  model: { effective: string; source: TaskModelSource }
+  /** Explicit root roles of the admission: `[book, prompts]`, or `[prompts]` when `book` is null. */
+  roots: { book: string | null; prompts: string }
+}
+
+const sameRoots = (actual: readonly string[], expected: readonly string[]) =>
+  actual.length === expected.length && actual.every((root, index) => root === expected[index])
+
+/**
+ * The legacy record for one executed request of a capture the operation already
+ * admitted, derived from that capture alone: no filesystem access, no second
+ * resolver, no re-read. Edits or deletions after admission cannot change it, so
+ * it describes exactly the bytes the admitted engine renders.
+ *
+ * Supported contract: one admitted, non-dynamic (name, model) request of a
+ * factory-issued versioned static capture whose roots and family roots are
+ * exactly the stated roles, selected from a saved source, rendered through
+ * `createPromptEngine(captured)` on that same capture.
+ *
+ * Hash semantics: `content.closureDigest` and the revision bind the WHOLE
+ * admitted capture (`captured.digest`, every request it admitted), a stronger
+ * operation closure than the per-request closure `captureTaskPromptInput`
+ * records; two records derived from one admission share it, and a record's
+ * revision changes when any other prompt of the admission changes. It is an
+ * operation identity, not a per-prompt consent or replacement identity. For a
+ * capture that admitted only this request the record equals `captureTaskPromptInput`'s.
+ * Nothing here reads or reinterprets any protection digest.
+ *
+ * Refused rather than fabricated: a capture that is not a factory-issued static
+ * prompt capture (context captures, template captures, look-alikes), roots that
+ * do not match the stated roles (including a book-only admission), a request the
+ * capture did not admit, a request with a render-time (dynamic) include, and a
+ * selection served by a prospective source override (not a saved source).
+ * Precedence is always legacy: namespace evidence cannot be observed without a read.
+ */
+export function deriveAdmittedPromptInput(captured: CapturedPromptSources, options: DeriveAdmittedPromptInputOptions): CapturedPromptInput {
+  if (!isCapturedLiquidSources(captured) || !captured.versioned) {
+    throw new PromptInputRequestError(["capture: expected a factory-issued static prompt capture"])
+  }
+  const parsed = CaptureTaskPromptInputRequest.safeParse({ ...options, basePromptModelId: captured.basePromptModelId, precedence: { mode: "legacy" } })
+  if (!parsed.success) throw requestError(parsed.error.issues)
+  const { name, task, model, basePromptModelId } = parsed.data
+  const book = parsed.data.roots.book === null ? null : path.resolve(parsed.data.roots.book)
+  const roots = book === null ? [path.resolve(parsed.data.roots.prompts)] : [book, path.resolve(parsed.data.roots.prompts)]
+  if (!sameRoots(captured.roots, roots) || !sameRoots(captured.familyRoots, roots)) {
+    throw new PromptInputRequestError(["roots: do not match the admitted capture's roots"])
+  }
+  const promptModelId = resolvePromptModelId(model.effective, basePromptModelId)
+  const admitted = captured.requests.find((entry) => entry.name === name && entry.modelId === promptModelId)
+  if (!admitted) throw new PromptInputRequestError([`name: ${name} was not admitted for model ${model.effective}`])
+  // A render-time include is not described by the static capture; its operation renders from a context capture instead.
+  if (admitted.dynamic) throw new PromptInputRequestError([`name: ${name} has a render-time include and is not derivable from a static capture`])
+  const own = resolved(captured, name, model.effective)
+  if (!own) throw new PromptInputUnavailableError(name, "missing")
+  if (captured.overrides.includes(own.resolution.filePath)) {
+    throw new PromptInputRequestError([`name: ${name} is served by a prospective source override, not a saved source`])
+  }
+  return finalizeRecord({
+    precedence: "legacy", namespace: book === null ? { status: "no-book-root" } : NOT_OBSERVED, task, name, model, promptModelId,
+    selected: legacySelection(book !== null, own, "legacy-file", own.sourceId),
+    legacyBookObservations: book === null ? { modelEdit: NOT_OBSERVED, baseEdit: NOT_OBSERVED } : evidenceFromExecution(own, name, promptModelId),
+    projection: null, chosen: captured,
+  })
 }

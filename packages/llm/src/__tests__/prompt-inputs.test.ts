@@ -4,7 +4,8 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { CapturedPromptInput, type PromptPrecedence, type PromptStoreWriteContext } from "@adt/types"
-import { captureTaskPromptInput, PromptInputRequestError, PromptInputUnavailableError } from "../prompt-inputs.js"
+import { captureTaskPromptInput, deriveAdmittedPromptInput, PromptInputRequestError, PromptInputUnavailableError } from "../prompt-inputs.js"
+import { captureLiquidSources, capturePromptContexts, capturePromptSources, createPromptEngine } from "../prompt.js"
 import { publishUnresolvedSnapshot, readPromptNamespace, resetPromptSelection, savePromptVersion } from "../prompt-store.js"
 
 const BOUND = "0".repeat(64)
@@ -377,5 +378,126 @@ describe("captureTaskPromptInput explicit namespace precedence (synthetic C read
     fs.mkdirSync(path.join(book, ".prompt-store", "easy_read"), { recursive: true })
     expect(() => capture("ollama:m1", NAMESPACE)).toThrow(expect.objectContaining({ code: "PROMPT_INPUT_UNAVAILABLE", reason: "namespace-unavailable" }))
     expect(capture("ollama:m1", LEGACY).input.selection.kind).toBe("legacy-file")
+  })
+})
+
+describe("deriveAdmittedPromptInput (record from an already-admitted static capture)", () => {
+  const BASE = "openai:gpt-6.1-sol"
+  const STRATEGY = "render_strategies.two_column"
+  const own = { kind: "own" as const }
+  const admit = (requests: Array<{ name: string; modelId: string }>, extra: Omit<Parameters<typeof capturePromptSources>[1] & object, "requests" | "basePromptModelId"> = {}) =>
+    capturePromptSources([book, prompts], { requests, basePromptModelId: BASE, ...extra })
+  const derive = (captured: Parameters<typeof deriveAdmittedPromptInput>[0], model: string, overrides: Partial<Parameters<typeof deriveAdmittedPromptInput>[1]> = {}) =>
+    deriveAdmittedPromptInput(captured, { name: "easy_read", task: STRATEGY, model: { effective: model, source: own }, roots: { book, prompts }, ...overrides })
+  /** Every fs entry point the capture readers use: any call during derivation fails the test. */
+  const trapFs = () => {
+    const calls: string[] = []
+    for (const key of ["readFileSync", "readFile", "statSync", "stat", "lstatSync", "lstat", "existsSync", "exists", "readdirSync", "readdir", "realpathSync", "openSync", "open", "accessSync", "access", "opendirSync"] as const) {
+      vi.spyOn(fs, key).mockImplementation(((...args: unknown[]) => { calls.push(`${key}:${String(args[0])}`); throw new Error(`fs.${key} during derivation`) }) as never)
+    }
+    return calls
+  }
+  afterEach(() => vi.restoreAllMocks())
+
+  it("a single-request admission yields exactly the producer's record", () => {
+    for (const model of ["ollama:m1", BASE]) {
+      const expected = capture(model, LEGACY).input
+      expect(derive(admit([{ name: "easy_read", modelId: model }]), model, { task: "easy_read" })).toEqual(expected)
+    }
+  })
+
+  it("reads nothing after admission: edits and deletions cannot change the record, which binds the whole admission", async () => {
+    const admitted = admit([{ name: "easy_read", modelId: "ollama:m1" }, { name: "easy_read", modelId: BASE }])
+    const before = derive(admitted, "ollama:m1")
+    write(prompts, "ollama_m1/easy_read.liquid", "EDITED")
+    write(book, "ollama_m1/easy_read.liquid", "BOOK-M1-ADDED")
+    fs.rmSync(path.join(book, "easy_read.liquid"))
+    const calls = trapFs()
+    const after = derive(admitted, "ollama:m1")
+    const base = derive(admitted, BASE)
+    vi.restoreAllMocks()
+    fs.rmSync(tmp, { recursive: true, force: true })
+    const third = (() => { const c = trapFs(); const r = derive(admitted, "ollama:m1"); expect(c).toEqual([]); return r })()
+    vi.restoreAllMocks()
+    expect(calls).toEqual([])
+    expect(after).toEqual(before)
+    expect(third).toEqual(before)
+    expect(Object.isFrozen(after.content)).toBe(true)
+    expect(after.content).toEqual({ sha256: sha("GLOBAL-M1"), closureDigest: admitted.digest })
+    // Both records bind the same whole-admission closure, not a per-request one.
+    expect(base.content).toEqual({ sha256: sha("BOOK-LEGACY-BASE"), closureDigest: admitted.digest })
+    expect(base.revision).not.toBe(after.revision)
+    expect(await createPromptEngine(admitted).renderText("easy_read", {}, { modelId: "ollama:m1" })).toBe("GLOBAL-M1")
+  })
+
+  it("binds the exact executed source, model, model source and book evidence", () => {
+    write(book, "ollama_m1/easy_read.liquid", "BOOK-M1")
+    const admitted = admit([{ name: "easy_read", modelId: "ollama:m1" }, { name: "easy_read", modelId: BASE }])
+    expect(derive(admitted, "ollama:m1", { model: { effective: "ollama:m1", source: { kind: "task", taskId: "storyboard" } } })).toMatchObject({
+      task: STRATEGY, precedence: "legacy", namespace: { status: "not-observed" }, projection: null,
+      model: { effective: "ollama:m1", source: { kind: "task", taskId: "storyboard" }, promptModelId: "ollama:m1" },
+      selection: { kind: "legacy-file", tier: "book", sourceId: "0:ollama_m1/easy_read.liquid", resolvedName: "easy_read__ollama_m1", version: null },
+      content: { sha256: sha("BOOK-M1") },
+      legacyBookObservations: { modelEdit: { status: "present", sourceId: "0:ollama_m1/easy_read.liquid", contentSha256: sha("BOOK-M1") }, baseEdit: { status: "not-observed" } },
+      provenance: { shippedBase: { status: "unknown" } },
+    })
+    expect(derive(admitted, BASE)).toMatchObject({
+      model: { effective: BASE, promptModelId: null },
+      selection: { tier: "book", sourceId: "0:easy_read.liquid", resolvedName: "easy_read" },
+      content: { sha256: sha("BOOK-LEGACY-BASE") },
+      legacyBookObservations: { modelEdit: { status: "not-observed" }, baseEdit: { status: "present", sourceId: "0:easy_read.liquid" } },
+    })
+    // Only what was admitted: another model, or another name, is refused, never resolved anew.
+    expect(() => derive(admitted, "ollama:m2")).toThrow(PromptInputRequestError)
+    expect(() => derive(admitted, "ollama:m1", { name: "other" })).toThrow(PromptInputRequestError)
+  })
+
+  it("keeps no-book semantics: shared prompts root only, no book evidence, setup tasks only", () => {
+    const admitted = capturePromptSources([prompts], { requests: [{ name: "easy_read", modelId: "ollama:m1" }], basePromptModelId: BASE })
+    const expected = captureTaskPromptInput({ name: "easy_read", task: "setup-chat", model: { effective: "ollama:m1", source: own }, basePromptModelId: BASE, roots: { book: null, prompts }, precedence: LEGACY }).input
+    const derived = derive(admitted, "ollama:m1", { task: "setup-chat", roots: { book: null, prompts } })
+    expect(derived).toEqual(expected)
+    expect(derived).toMatchObject({ namespace: { status: "no-book-root" }, selection: { tier: "prompts-dir", sourceId: "0:ollama_m1/easy_read.liquid" }, legacyBookObservations: { modelEdit: { status: "not-observed" }, baseEdit: { status: "not-observed" } } })
+    expect(() => derive(admitted, "ollama:m1", { roots: { book: null, prompts } })).toThrow(PromptInputRequestError)
+  })
+
+  it("refuses captures that are not factory-issued static prompt captures", async () => {
+    const admitted = admit([{ name: "easy_read", modelId: "ollama:m1" }])
+    const contexts = await capturePromptContexts([book, prompts], { requests: [{ name: "easy_read", modelId: "ollama:m1" }], evaluations: [], basePromptModelId: BASE })
+    const template = captureLiquidSources([book, prompts], { requests: [{ name: "easy_read" }], versioned: false })
+    for (const value of [contexts, template, { ...admitted }, null]) {
+      expect(() => derive(value as never, "ollama:m1")).toThrow(PromptInputRequestError)
+    }
+  })
+
+  it("refuses root roles the admission did not have, rather than assigning them", () => {
+    const admitted = admit([{ name: "easy_read", modelId: "ollama:m1" }])
+    expect(() => derive(admitted, "ollama:m1", { roots: { book: prompts, prompts: book } })).toThrow(/roots/)
+    expect(() => derive(admitted, "ollama:m1", { roots: { book: null, prompts }, task: "setup-chat" })).toThrow(/roots/)
+    const bookOnly = capturePromptSources([book], { requests: [{ name: "easy_read", modelId: "ollama:m1" }], basePromptModelId: BASE })
+    expect(() => derive(bookOnly, "ollama:m1")).toThrow(/roots/)
+    const familyNarrowed = admit([{ name: "easy_read", modelId: "ollama:m1" }], { familyRoots: [prompts] })
+    expect(() => derive(familyNarrowed, "ollama:m1")).toThrow(/roots/)
+  })
+
+  it("refuses an admitted request with a render-time include, before deriving and without reading", () => {
+    write(book, "easy_read.liquid", "BOOK {% include chosen %}")
+    write(prompts, "part.liquid", "PART")
+    const admitted = admit([{ name: "easy_read", modelId: BASE }])
+    expect(admitted.requests).toMatchObject([{ name: "easy_read", dynamic: true }])
+    const calls = trapFs()
+    expect(() => derive(admitted, BASE)).toThrow(PromptInputRequestError)
+    expect(() => derive(admitted, BASE)).toThrow(/render-time include.*not derivable from a static capture/)
+    vi.restoreAllMocks()
+    expect(calls).toEqual([])
+  })
+
+  it("refuses a selection served by a prospective override and reports an admitted but unresolved prompt as missing", async () => {
+    const draft = path.join(book, ".versions", "easy_read", "__draft__.liquid")
+    const drafted = admit([{ name: "easy_read", modelId: BASE }], { sourceOverrides: { [draft]: "DRAFT" } })
+    expect(await createPromptEngine(drafted).renderText("easy_read", {}, { modelId: BASE })).toBe("DRAFT")
+    expect(() => derive(drafted, BASE)).toThrow(/prospective source override/)
+    const missing = admit([{ name: "absent_prompt", modelId: "ollama:m1" }])
+    expect(() => derive(missing, "ollama:m1", { name: "absent_prompt" })).toThrow(expect.objectContaining({ code: "PROMPT_INPUT_UNAVAILABLE", reason: "missing" }))
   })
 })
