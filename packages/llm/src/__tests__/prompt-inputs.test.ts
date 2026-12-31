@@ -209,6 +209,8 @@ describe("captureTaskPromptInput without a book root (pre-book setup)", () => {
     expect(base.input.selection).toMatchObject({ tier: "prompts-dir", resolvedName: "easy_read", version: "20261231T000000000Z-000.liquid" })
     expect(await render(base, "ollama:m2")).toBe("GLOBAL-EDIT")
     expect(JSON.stringify(base.input)).not.toContain(tmp)
+    // The other setup identity, auto mode's PDF readings, takes the same no-book form.
+    expect(setup("ollama:m1", { task: "setup-recommender" }).input).toMatchObject({ task: "setup-recommender", namespace: { status: "no-book-root" }, selection: { tier: "prompts-dir" } })
   })
 
   it("renders frozen bytes after an edit while a fresh capture sees it", async () => {
@@ -231,6 +233,7 @@ describe("captureTaskPromptInput without a book root (pre-book setup)", () => {
       for (const patch of [
         { task: "easy_read" }, // a step task without a book root
         { roots: { book, prompts } }, // a setup task given a book root
+        { task: "setup-recommender", roots: { book, prompts } }, // either setup task
         { roots: { prompts } }, // the no-book form is explicit, never omitted
         { precedence: NAMESPACE }, // namespace precedence needs a book root
       ]) {

@@ -44,10 +44,12 @@ export type RenderStrategyPromptInputTask = z.infer<typeof RenderStrategyPromptI
 /**
  * A pre-book setup operation (SPEC-0011: "Pre-book setup uses global + bundled
  * roots; only an owned book contributes a book root"). The value is the
- * operation's existing identity, its call-log step (`SETUP_CHAT_LOG_STEP` in
- * `@adt/storage`). A setup task has no book root and is never a step.
+ * operation's existing identity, its call-log step in `@adt/storage`:
+ * `SETUP_CHAT_LOG_STEP` (the Add Book assistant's chat) or
+ * `SETUP_RECOMMENDER_LOG_STEP` (auto mode's two PDF readings). A setup task has
+ * no book root and is never a step.
  */
-export const SetupPromptInputTask = z.literal("setup-chat")
+export const SetupPromptInputTask = z.enum(["setup-chat", "setup-recommender"])
 export type SetupPromptInputTask = z.infer<typeof SetupPromptInputTask>
 
 /** A step task in `STEP_TASK_MODEL_TARGETS` by its `configKey`, a render strategy, or a setup task. */
