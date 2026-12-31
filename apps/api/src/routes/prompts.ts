@@ -3,7 +3,7 @@ import path from "node:path"
 import fs from "node:fs"
 import { Hono, type Context } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { buildRenderStrategyResolver, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity, resolveVisualReviewModelId } from "@adt/pipeline"
+import { buildCroppingConfig, buildRenderStrategyResolver, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity, resolveVisualReviewModelId } from "@adt/pipeline"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, RenderStrategyPromptInputTask, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig } from "@adt/types"
 import { captureTaskPromptInput, PromptInputUnavailableError, resolvePromptModelId, type FrozenPromptInput } from "@adt/llm"
 
@@ -363,10 +363,19 @@ export function createPromptRoutes(
    * over the same legacy model-first lookup Storyboard admission captures it
    * with. Its prompt field is the top-level `visual_review_prompt` (the task's
    * `promptKey`), which `draftPrompt` sets as Settings Save writes it.
+   *
+   * Extract's image cropping (`image_cropping`) is read with the model and
+   * prompt the cropping step runs with (`buildCroppingConfig`: its own model,
+   * else Image Meaningfulness's, else the default) over the same legacy
+   * model-first lookup as the Extract stage's prompt engine. Like Sectioning it
+   * has no prompt name field, so only `draftModel` applies. When the config does
+   * not run cropping (`buildCroppingConfig` returns null: not enabled, or no
+   * model), there is no execution to match and the read is the historical
+   * model-less one (the `?model=` read without a model).
    */
   function readTaskPrompt(c: Context, label: string, name: string, task: string) {
     const strategy = RenderStrategyPromptInputTask.safeParse(task).success ? task.slice(RENDER_STRATEGY_TASK_PREFIX.length) : null
-    if (task !== "easy_read" && task !== "page_sectioning" && task !== "visual_review" && strategy === null) return c.json({ error: "Task prompt reads support only easy_read, page_sectioning, visual_review and render strategies" }, 400)
+    if (task !== "easy_read" && task !== "page_sectioning" && task !== "visual_review" && task !== "image_cropping" && strategy === null) return c.json({ error: "Task prompt reads support only easy_read, page_sectioning, visual_review, image_cropping and render strategies" }, 400)
     const draftModel = c.req.query("draftModel")
     const draftPrompt = c.req.query("draftPrompt")
     if (draftPrompt !== undefined && draftPrompt !== name) return c.json({ error: "draftPrompt must be the prompt being read" }, 400)
@@ -377,15 +386,21 @@ export function createPromptRoutes(
     const stepTask = task as StepPromptTask
     const config = draftModel === undefined && draftPrompt === undefined
       ? loadBookConfig(label, booksDir, configPath)
-      : mergeBookConfig(label, withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "page_sectioning" ? undefined : draftPrompt), configPath)
-    const promptNames = taskPromptNames(config, stepTask)
+      : mergeBookConfig(label, withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "page_sectioning" || task === "image_cropping" ? undefined : draftPrompt), configPath)
+    const cropping = task === "image_cropping" ? buildCroppingConfig(config) : null
+    if (task === "image_cropping" && cropping === null) {
+      const prompt = readPrompt({ promptsDir, booksDir, label, name, modelId: null })
+      return prompt ? c.json(prompt) : c.json({ error: "Prompt not found" }, 404)
+    }
+    const promptNames = cropping ? [cropping.promptName] : taskPromptNames(config, stepTask)
     if (!promptNames.includes(name)) return c.json({ error: `Task ${task} renders ${promptNames.join(", ")}` }, 400)
     const roots = { book: path.join(bookDir, "prompts"), prompts: promptsDir }
     let frozen: FrozenPromptInput
     try {
       frozen = task === "easy_read" ? captureEasyReadPromptInput(config, roots)
         : task === "visual_review" ? captureVisualReviewPromptInput(config, name, roots)
-          : captureSectioningPromptInput(config, name, roots)
+          : cropping ? captureCroppingPromptInput(config, cropping.modelId, name, roots)
+            : captureSectioningPromptInput(config, name, roots)
     } catch (error) {
       if (error instanceof PromptInputUnavailableError && error.reason === "missing") return c.json({ error: "Prompt not found" }, 404)
       throw error
@@ -710,7 +725,7 @@ function isWellFormedPromptModelId(modelId: string): boolean {
   return parsed.ok && !parsed.value.usedLegacyDefault
 }
 
-type StepPromptTask = "easy_read" | "page_sectioning" | "visual_review"
+type StepPromptTask = "easy_read" | "page_sectioning" | "visual_review" | "image_cropping"
 
 /**
  * The book overrides the task's settings Save would write for these unsaved
@@ -779,6 +794,26 @@ function captureVisualReviewPromptInput(config: AppConfig, name: string, roots: 
     name,
     task: "visual_review",
     model: { effective: resolveVisualReviewModelId(config), source },
+    basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots,
+    precedence: LEGACY_PROMPT_PRECEDENCE,
+  })
+}
+
+/**
+ * The image cropping prompt as the Extract stage requests it: at
+ * `buildCroppingConfig`'s model (passed in, the only resolver) through the
+ * legacy model-first lookup its prompt engine uses over the book and prompts
+ * roots. Only the source is looked up from the shared metadata: for a model
+ * `buildCroppingConfig` returns, every earlier link of its `??` chain is
+ * nullish and the returned one non-empty, so `resolveTaskModel`'s first set
+ * link is the same one.
+ */
+function captureCroppingPromptInput(config: AppConfig, modelId: string, name: string, roots: { book: string; prompts: string }): FrozenPromptInput {
+  return captureTaskPromptInput({
+    name,
+    task: "image_cropping",
+    model: { effective: modelId, source: resolveTaskModel(config, "image_cropping", modelId).source },
     basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
     roots,
     precedence: LEGACY_PROMPT_PRECEDENCE,
