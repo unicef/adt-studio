@@ -108,6 +108,7 @@ export {
 export {
   renderPage,
   buildRenderStrategyResolver,
+  resolveRenderStrategyIdentity,
   buildRenderContext,
   collectReferencedImageIds,
   collectSourcePageImages,

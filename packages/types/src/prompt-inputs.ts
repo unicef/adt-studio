@@ -32,11 +32,23 @@ export type PromptPrecedence = z.infer<typeof PromptPrecedence>
 export const PromptInputName = z.string().regex(/^[A-Za-z0-9_]{1,160}$/)
 export type PromptInputName = z.infer<typeof PromptInputName>
 
-/** A step task in `STEP_TASK_MODEL_TARGETS`, by its `configKey`. */
-export const PromptInputTask = PromptLegacyConsumer.shape.task.refine(
-  (task) => STEP_TASK_MODEL_TARGETS.some((target) => target.configKey === task),
-  "unknown step task",
-)
+/**
+ * A render strategy as the API identifies its task (`render_strategies.<name>`,
+ * `TaskModelEntry.id`). Strategy names are free-form config keys; the prefix
+ * keeps them apart from step `configKey`s, including a strategy that shares a
+ * step's name.
+ */
+export const RenderStrategyPromptInputTask = z.string().regex(/^render_strategies\.[^\u0000-\u001f\u007f]{1,200}$/)
+export type RenderStrategyPromptInputTask = z.infer<typeof RenderStrategyPromptInputTask>
+
+/** A step task in `STEP_TASK_MODEL_TARGETS` by its `configKey`, or a render strategy. */
+export const PromptInputTask = z.union([
+  PromptLegacyConsumer.shape.task.refine(
+    (task) => STEP_TASK_MODEL_TARGETS.some((target) => target.configKey === task),
+    "unknown step task",
+  ),
+  RenderStrategyPromptInputTask,
+])
 
 /**
  * What a caller asks the producer for. Parsed before any filesystem access;
@@ -53,6 +65,11 @@ export const CaptureTaskPromptInputRequest = z
     precedence: PromptPrecedence,
   })
   .strict()
+  // #1495's legacy projection names step consumers only, so a render strategy
+  // is read with legacy precedence until D extends that consumer identity.
+  .refine((request) => request.precedence.mode === "legacy" || !RenderStrategyPromptInputTask.safeParse(request.task).success, {
+    path: ["precedence"], message: "render-strategy tasks use legacy precedence before D",
+  })
 export type CaptureTaskPromptInputRequest = z.input<typeof CaptureTaskPromptInputRequest>
 
 /**
@@ -112,10 +129,10 @@ export const CapturedPromptInput = z
   .object({
     format: z.literal(1),
     name: PromptInputName,
-    task: PromptLegacyConsumer.shape.task,
+    task: z.union([PromptLegacyConsumer.shape.task, RenderStrategyPromptInputTask]),
     model: z
       .object({
-        /** The model the task runs with, resolved upstream from `STEP_TASK_MODEL_TARGETS`. */
+        /** The model the task runs with, resolved upstream (step: `STEP_TASK_MODEL_TARGETS`; strategy: its own `model`, else the default). */
         effective: z.string().min(1).max(256),
         source: TaskModelSource,
         /** Canonical id used for variant lookup; null when it is the base prompt model. */

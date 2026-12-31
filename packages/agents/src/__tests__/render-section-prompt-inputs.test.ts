@@ -144,12 +144,12 @@ describe("renderSyntheticActivity — captured render and answer prompts (SPEC-0
       .toEqual({ calls: 0, code: "PROMPT_INPUT_UNAVAILABLE", prompt: "agent_activity_answers", reason: "missing" })
   })
 
-  it("an unreadable answer prompt is reported as unreadable, naming the requested prompts and no host path, before any provider call", async () => {
+  it("an unreadable answer prompt is reported as unreadable, naming the unreadable prompt and no host path, before any provider call", async () => {
     writePrompt(promptsDir, "agent_activity.liquid", "RENDER")
     fs.mkdirSync(path.join(promptsDir, "agent_activity_answers.liquid"))
     const failure = await render().then(() => null, (error: unknown) => error as { code?: string; prompt?: string; reason?: string; message?: string; cause?: unknown })
     expect({ calls: transport.mock.calls.length, code: failure?.code, prompt: failure?.prompt, reason: failure?.reason, hasCause: failure?.cause instanceof Error })
-      .toEqual({ calls: 0, code: "PROMPT_INPUT_UNAVAILABLE", prompt: "agent_activity, agent_activity_answers", reason: "unreadable", hasCause: true })
+      .toEqual({ calls: 0, code: "PROMPT_INPUT_UNAVAILABLE", prompt: "agent_activity_answers", reason: "unreadable", hasCause: true })
     expect(failure?.message).not.toContain(root)
     expect(failure?.message).not.toContain(path.sep + "prompts")
   })
