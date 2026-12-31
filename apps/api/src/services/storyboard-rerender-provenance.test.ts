@@ -189,3 +189,15 @@ it("an activity strategy, whose answer phase renders from evaluated contexts, pu
   expect(published.sections.find(entry => entry.sectionId === first)!.activityAnswers).toBeDefined()
   expect(published.sections.map(entry => entry.promptInputs)).toEqual([undefined, undefined])
 })
+
+it("a named-strategy render prompt with a missing literal include is refused at admission before any provider call and stores no version or record", async () => {
+  // Existing admission behaviour: page preparation finds the uncaptured
+  // dependency and throws; the route reports it as an internal error.
+  fs.writeFileSync(path.join(prompts, "web_generation_html.liquid"), `{% include "_absent_partial" %}${PROMPT}`)
+  const history = storage.getAllNodeVersions("web-rendering", "p1")
+  const response = await rerender()
+  expect(response.status).toBe(500)
+  expect(provider.calls).toHaveLength(0)
+  expect(storage.getAllNodeVersions("web-rendering", "p1")).toEqual(history)
+  expect((await versions()).flatMap(version => version.data.sections.filter(entry => entry.promptInputs))).toEqual([])
+})
