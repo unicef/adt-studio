@@ -1091,10 +1091,10 @@ export interface PromptResponse {
 
 /**
  * Prompt tasks whose editor reads what the task executes (SPEC-0011 C2): Easy
- * Read, Sectioning, and a render strategy by its task identity
- * (`render_strategies.<name>`), read as the book's default strategy.
+ * Read, Sectioning, Storyboard's visual reviewer, and a render strategy by its
+ * task identity (`render_strategies.<name>`), read as the book's default strategy.
  */
-export type PromptTask = "easy_read" | "page_sectioning" | `render_strategies.${string}`
+export type PromptTask = "easy_read" | "page_sectioning" | "visual_review" | `render_strategies.${string}`
 
 export interface PromptSummary {
   name: string
@@ -2184,10 +2184,11 @@ export const api = {
   /**
    * The prompt a book task executes, resolved by the API from the book's
    * config with this editor's unsaved model field (empty: inherit) and prompt
-   * name applied as Save would persist them.
+   * name applied as Save would persist them. Without `draftModel` (an editor
+   * with no model field) the persisted model is read.
    */
-  getTaskPrompt: (name: string, bookLabel: string, task: PromptTask, draftModel: string) => {
-    const query = new URLSearchParams({ task, draftModel, draftPrompt: name })
+  getTaskPrompt: (name: string, bookLabel: string, task: PromptTask, draftModel: string | undefined) => {
+    const query = new URLSearchParams({ task, ...(draftModel === undefined ? {} : { draftModel }), draftPrompt: name })
     return request<PromptResponse>(`/books/${bookLabel}/prompts/${name}?${query.toString()}`)
   },
 

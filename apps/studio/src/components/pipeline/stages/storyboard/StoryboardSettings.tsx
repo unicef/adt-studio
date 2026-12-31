@@ -964,6 +964,9 @@ function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: 
               bookLabel={bookLabel}
               title={t`Visual Review Prompt (read-only)`}
               description={t`This prompt instructs the LLM how to evaluate the rendered HTML against the original page. Selection above controls which template is used.`}
+              // The reviewer's own model, else the default: the variant the review
+              // is sent. No model field here, so the persisted reviewer model is read.
+              task="visual_review"
               hideModel
               readOnly
             />

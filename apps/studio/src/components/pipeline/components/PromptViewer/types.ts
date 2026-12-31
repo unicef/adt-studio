@@ -30,7 +30,8 @@ export interface PromptViewerBaseProps {
    * Opt-in (book editors only): read the prompt this task executes from the
    * API, with `model` as the unsaved model field (empty: inherit), and target
    * drafts, Save, Versions and Reset at the model the task requests. With
-   * `hideModel`, `model` is the owning task's unsaved model field (read only).
+   * `hideModel`, `model` is the owning task's unsaved model field (read only);
+   * without `model` no draft model is sent and the persisted config is read.
    */
   task?: PromptTask
 }

@@ -3,7 +3,7 @@ import path from "node:path"
 import fs from "node:fs"
 import { Hono, type Context } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { buildRenderStrategyResolver, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity } from "@adt/pipeline"
+import { buildRenderStrategyResolver, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity, resolveVisualReviewModelId } from "@adt/pipeline"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, RenderStrategyPromptInputTask, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig } from "@adt/types"
 import { captureTaskPromptInput, PromptInputUnavailableError, resolvePromptModelId, type FrozenPromptInput } from "@adt/llm"
 
@@ -357,10 +357,16 @@ export function createPromptRoutes(
    * default), with `draftModel` applied to the strategy's `config.model` as
    * Settings Save writes it, and its prompts are captured under that identity
    * exactly as an agent render captures them (render-section.ts).
+   *
+   * Storyboard's visual reviewer (`visual_review`) is read with the model the
+   * review runs with (`resolveVisualReviewModelId`: its own, else the default)
+   * over the same legacy model-first lookup Storyboard admission captures it
+   * with. Its prompt field is the top-level `visual_review_prompt` (the task's
+   * `promptKey`), which `draftPrompt` sets as Settings Save writes it.
    */
   function readTaskPrompt(c: Context, label: string, name: string, task: string) {
     const strategy = RenderStrategyPromptInputTask.safeParse(task).success ? task.slice(RENDER_STRATEGY_TASK_PREFIX.length) : null
-    if (task !== "easy_read" && task !== "page_sectioning" && strategy === null) return c.json({ error: "Task prompt reads support only easy_read, page_sectioning and render strategies" }, 400)
+    if (task !== "easy_read" && task !== "page_sectioning" && task !== "visual_review" && strategy === null) return c.json({ error: "Task prompt reads support only easy_read, page_sectioning, visual_review and render strategies" }, 400)
     const draftModel = c.req.query("draftModel")
     const draftPrompt = c.req.query("draftPrompt")
     if (draftPrompt !== undefined && draftPrompt !== name) return c.json({ error: "draftPrompt must be the prompt being read" }, 400)
@@ -368,16 +374,18 @@ export function createPromptRoutes(
     const bookDir = path.join(path.resolve(booksDir), label)
     if (!fs.existsSync(path.join(bookDir, `${label}.db`))) return c.json({ error: "Book not found" }, 404)
     if (strategy !== null) return readRenderStrategyPrompt(c, bookDir, label, name, strategy, draftModel)
-    const stepTask = task as "easy_read" | "page_sectioning"
+    const stepTask = task as StepPromptTask
     const config = draftModel === undefined && draftPrompt === undefined
       ? loadBookConfig(label, booksDir, configPath)
-      : mergeBookConfig(label, withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "easy_read" ? draftPrompt : undefined), configPath)
+      : mergeBookConfig(label, withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "page_sectioning" ? undefined : draftPrompt), configPath)
     const promptNames = taskPromptNames(config, stepTask)
     if (!promptNames.includes(name)) return c.json({ error: `Task ${task} renders ${promptNames.join(", ")}` }, 400)
     const roots = { book: path.join(bookDir, "prompts"), prompts: promptsDir }
     let frozen: FrozenPromptInput
     try {
-      frozen = task === "easy_read" ? captureEasyReadPromptInput(config, roots) : captureSectioningPromptInput(config, name, roots)
+      frozen = task === "easy_read" ? captureEasyReadPromptInput(config, roots)
+        : task === "visual_review" ? captureVisualReviewPromptInput(config, name, roots)
+          : captureSectioningPromptInput(config, name, roots)
     } catch (error) {
       if (error instanceof PromptInputUnavailableError && error.reason === "missing") return c.json({ error: "Prompt not found" }, 404)
       throw error
@@ -702,15 +710,18 @@ function isWellFormedPromptModelId(modelId: string): boolean {
   return parsed.ok && !parsed.value.usedLegacyDefault
 }
 
+type StepPromptTask = "easy_read" | "page_sectioning" | "visual_review"
+
 /**
  * The book overrides the task's settings Save would write for these unsaved
  * fields: `<task>.model` is the trimmed field or absent (inherit), and
- * `<task>.prompt` the prompt name when the task has that field. Every other
+ * `<task>.prompt` the prompt name when the task has that field (a task with a
+ * top-level prompt setting, its `promptKey`, has it there instead). Every other
  * override is kept as is.
  */
 function withTaskDraft(
   overrides: Record<string, unknown> | null,
-  task: "easy_read" | "page_sectioning",
+  task: StepPromptTask,
   draftModel: string | undefined,
   draftPrompt: string | undefined,
 ): Record<string, unknown> {
@@ -721,8 +732,10 @@ function withTaskDraft(
     if (model) step.model = model
     else delete step.model
   }
-  if (draftPrompt !== undefined) step.prompt = draftPrompt
-  return { ...overrides, [task]: step }
+  // A task whose prompt field is a top-level setting (`promptKey`) keeps it there.
+  const promptKey = STEP_TASK_MODEL_TARGETS.find((entry) => entry.configKey === task)?.promptKey
+  if (draftPrompt !== undefined && !promptKey) step.prompt = draftPrompt
+  return { ...overrides, [task]: step, ...(draftPrompt !== undefined && promptKey ? { [promptKey]: draftPrompt } : {}) }
 }
 
 const RENDER_STRATEGY_TASK_PREFIX = "render_strategies."
@@ -740,10 +753,36 @@ function withRenderStrategyModelDraft(overrides: Record<string, unknown> | null,
 }
 
 /** The prompts a task renders: its configured prompt, plus (Sectioning) the owned prompts without a picker. */
-function taskPromptNames(config: AppConfig, task: "easy_read" | "page_sectioning"): string[] {
+function taskPromptNames(config: AppConfig, task: StepPromptTask): string[] {
   if (task === "easy_read") return [config.easy_read?.prompt ?? "easy_read"]
+  if (task === "visual_review") {
+    // Storyboard admission's review prompts (storyboard-captured-inputs.ts): the
+    // selected one, plus the user-directed prompt a strict review swaps to.
+    const selected = config.visual_review_prompt ?? VISUAL_REVIEW_STRICT_PROMPT
+    return selected === VISUAL_REVIEW_STRICT_PROMPT ? [selected, VISUAL_REVIEW_USER_DIRECTED_PROMPT] : [selected]
+  }
   const owner = STEP_TASK_MODEL_TARGETS.find((entry) => entry.configKey === task)!
   return [config.page_sectioning?.prompt ?? owner.defaultPrompt, ...owner.extraPrompts]
+}
+
+const VISUAL_REVIEW_STRICT_PROMPT = "visual_review"
+const VISUAL_REVIEW_USER_DIRECTED_PROMPT = "visual_review_flexible"
+
+/**
+ * A Storyboard review prompt as Storyboard admission requests it: at the
+ * reviewer model (`resolveVisualReviewModelId`: `visual_review.model`, else the
+ * default) through the legacy model-first lookup over the book and prompts roots.
+ */
+function captureVisualReviewPromptInput(config: AppConfig, name: string, roots: { book: string; prompts: string }): FrozenPromptInput {
+  const { source } = resolveTaskModel(config, "visual_review", config.default_model ?? DEFAULT_LLM_MODEL_ID)
+  return captureTaskPromptInput({
+    name,
+    task: "visual_review",
+    model: { effective: resolveVisualReviewModelId(config), source },
+    basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots,
+    precedence: LEGACY_PROMPT_PRECEDENCE,
+  })
 }
 
 /**

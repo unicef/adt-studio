@@ -3,11 +3,12 @@ import type { PromptTask } from "@/api/client"
 
 /**
  * A book task's prompt read (SPEC-0011 C2). Keyed by the unsaved model field
- * it previews; the executed prompt also depends on book config the key does
+ * it previews (`undefined` when its editor has no model field: the persisted
+ * config is read); the executed prompt also depends on book config the key does
  * not name (an inherited Translation model, the default), so every book config
  * save and prompt mutation invalidates these reads.
  */
-export const taskPromptQueryKey = (promptName: string, bookLabel: string, task: PromptTask, draftModel: string) =>
+export const taskPromptQueryKey = (promptName: string, bookLabel: string, task: PromptTask, draftModel: string | undefined) =>
   ["prompts", promptName, bookLabel, "task", task, draftModel] as const
 
 export const isTaskPromptQuery = (bookLabel: string) => ({ queryKey }: { queryKey: readonly unknown[] }) =>
