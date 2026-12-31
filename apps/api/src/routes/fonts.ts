@@ -544,8 +544,11 @@ export function createFontRoutes(
         let changed = false
         const sections = parsed.data.sections.map((s) => {
           const html = applyFontToHtml(s.html, { family: scope === "whole" ? null : inlineFamily, scope })
-          if (html !== s.html) changed = true
-          return { ...s, html }
+          if (html === s.html) return s
+          changed = true
+          // Rewritten HTML is not the output its captured prompt inputs produced (SPEC-0011 AC-12).
+          const { promptInputs: _record, ...entry } = s
+          return { ...entry, html }
         })
         if (changed) {
           putSourceNodeData(storage, "web-rendering", page.pageId, { ...parsed.data, sections })

@@ -2,6 +2,7 @@ import { z } from "zod"
 import { PageSectioningOutput } from "./page-sectioning.js"
 import { AuthoredContent, AuthoredSaveGuard } from "./content-authorship.js"
 import { StoryboardMergeState } from "./storyboard-preservation.js"
+import { CapturedPromptInput } from "./prompt-inputs.js"
 
 /**
  * Max upscale for a fixed-layout page filling its viewport. Shared by the
@@ -22,6 +23,17 @@ export const SectionRendering = z.object({
     sectioningNode: z.enum(["page-sectioning", "fixed-layout-sectioning"]),
     sectioningVersion: z.number().int().positive(),
   }).optional(),
+  /** Server-owned (SPEC-0011 AC-12): the prompt inputs the guarded generated
+   * publication that wrote this entry captured at admission, and `output`, the
+   * Storyboard section output signature (`storyboardSectionOutputSignature`)
+   * of the entry it produced. Clients cannot supply it, and writes that change
+   * an entry's content drop it. It is inspectable evidence only: it never
+   * affects classification or freshness. */
+  promptInputs: z.object({
+    render: CapturedPromptInput,
+    answer: CapturedPromptInput.optional(),
+    output: z.string().regex(/^[a-f0-9]{64}$/),
+  }).strict().optional(),
   sectionIndex: z.number().int(),
   sectionType: z.string(),
   reasoning: z.string(),

@@ -37,7 +37,7 @@ export function storyboardContentEqual(before: unknown, after: unknown): boolean
   const a = WebRenderingOutput.safeParse(before)
   const b = WebRenderingOutput.safeParse(after)
   if (!a.success || !b.success) return false
-  const content = (value: WebRenderingOutput) => value.sections.map(({ reasoning: _reason, activityReasoning: _activity, ownerReview: _review, ...section }) => section)
+  const content = (value: WebRenderingOutput) => value.sections.map(({ reasoning: _reason, activityReasoning: _activity, ownerReview: _review, promptInputs: _record, ...section }) => section)
   return canonicalJson(content(a.data)) === canonicalJson(content(b.data))
 }
 
@@ -46,7 +46,11 @@ export function storyboardContentEqual(before: unknown, after: unknown): boolean
  * Spread next so future generation/acceptance evidence is not erased here. */
 export function stampStoryboardRendering(previous: unknown, next: WebRenderingOutput, origin: StoryboardRenderOrigin, admittedMissing = false): WebRenderingOutput {
   const before = WebRenderingOutput.safeParse(previous)
-  const { source: _source, imported: _imported, mergeState: _merge, renderTreeVersion: _tree, ...content } = next
+  const { source: _source, imported: _imported, mergeState: _merge, renderTreeVersion: _tree, ...stamped } = next
+  // SPEC-0011 AC-12: an entry's captured prompt inputs are server-owned. No
+  // stamped write carries or accepts one; only the guarded generated
+  // publication that produced the entry attaches it, after stamping.
+  const content = { ...stamped, sections: stamped.sections.map(({ promptInputs: _record, ...entry }) => entry) }
   const retained: WebRenderingOutput = {
     ...content,
     ...(before.success && before.data.renderTreeVersion ? { renderTreeVersion: before.data.renderTreeVersion } : {}),
@@ -94,7 +98,9 @@ export function markStoryboardMerge(previous: WebRenderingOutput, mergeState: St
   // A further structural merge cannot turn an already cleared page into a
   // protected partial page. Its entire missing rendering still needs filling.
   if (classifyStoryboardRendering(previous) === "merge-invalidated") return previous
-  return { ...previous, mergeState }
+  // Not generated output, and the merge rewrites entries: it keeps no
+  // captured prompt-input record (SPEC-0011 AC-12).
+  return { ...previous, sections: previous.sections.map(({ promptInputs: _record, ...entry }) => entry), mergeState }
 }
 
 const refuseConsent = () => new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Saved content or replacement scope changed. Review the current pages and try again.")

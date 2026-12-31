@@ -260,8 +260,9 @@ function createAdmittedStoryboardPublication(
         const origin = request?.origin ?? (scopedOwners ? { kind: "automatic" as const, scope: "section" as const } : { kind: "stage" as const, scope: "page" as const })
         let next = stampStoryboardRendering(normalized, generated, origin, snapshot.pages.find(page => page.pageId === pageId)?.legacyBlank === "fillable")
         if (origin.scope === "section") {
+          // Sibling content, not the server-owned captured-input record a stamped write drops (SPEC-0011 AC-12).
           const targets = new Set(scopedOwners)
-          const siblings = (data: WebRenderingOutput) => data.sections.filter(s => !targets.has(renderedSectionId(s) ?? "")).map(({ sectionIndex: _index, ...section }) => section).sort((a, b) => (renderedSectionId(a as WebRenderingOutput["sections"][number]) ?? "").localeCompare(renderedSectionId(b as WebRenderingOutput["sections"][number]) ?? ""))
+          const siblings = (data: WebRenderingOutput) => data.sections.filter(s => !targets.has(renderedSectionId(s) ?? "")).map(({ sectionIndex: _index, promptInputs: _record, ...section }) => section).sort((a, b) => (renderedSectionId(a as WebRenderingOutput["sections"][number]) ?? "").localeCompare(renderedSectionId(b as WebRenderingOutput["sections"][number]) ?? ""))
           if (canonicalJson(siblings(previous.success ? normalized as WebRenderingOutput : { sections: [] })) !== canonicalJson(siblings(next))) {
             throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "A section render cannot replace sibling content.")
           }
