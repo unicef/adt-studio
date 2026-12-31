@@ -920,12 +920,14 @@ it("initializes a genuinely missing page as AI and admits only its remaining mis
   expect(completed.sections.map(section => section.sectionId)).toEqual([first, sibling])
   // The retained entry is unchanged except for its server-owned prompt-input
   // record (SPEC-0011 AC-12): the version that generated it keeps the record
-  // byte-exact, and the sibling fill's new version holds none.
+  // byte-exact, and the sibling fill's new version holds none for it; only the
+  // owner the fill rendered gets its own record.
   const { promptInputs: retainedRecord, ...retained } = partial.sections[0]
   expect(retainedRecord).toBeDefined()
   expect(completed.sections[0]).toEqual(retained)
   expect(JSON.stringify(storage.getAllNodeVersions("web-rendering", "p1").find(row => row.version === partialRow.version)!.data)).toBe(JSON.stringify(partial))
-  expect(completed.sections.map(section => section.promptInputs)).toEqual([undefined, undefined])
+  expect(completed.sections[0].promptInputs).toBeUndefined()
+  expect(completed.sections[1].promptInputs).toMatchObject({ render: { name: (retainedRecord as { render: { name: string } }).render.name } })
   expect(provider.calls).toHaveLength(2)
 })
 
