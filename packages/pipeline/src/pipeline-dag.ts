@@ -31,6 +31,8 @@ import type { Storage, PageData } from "@adt/storage"
 import {
   createLLMModel,
   createPromptEngine,
+  capturePromptSources,
+  PromptInputUnavailableError,
   createRateLimiter,
   createTTSSynthesizer,
   createAzureTTSSynthesizer,
@@ -650,10 +652,30 @@ async function runAdmittedFullPipeline(
       if (!selected.length) return
       assertSectioningIdentityHistory(storage, { fromStage: "sectioning", toStage: "sectioning" }, selected)
       const previousSectioning = new Map(selected.map((page) => [page.pageId, storage.getLatestNodeData("page-sectioning", page.pageId)]))
-      const model = getModel(pageSectioningConfig.modelId, config.page_sectioning?.reasoning_effort ?? config.default_reasoning_effort)
       const bookOutline = readBookOutline(storage)
       const metadata = storage.getLatestNodeData("metadata", "book")?.data as BookMetadata | null
       const translationConfig = buildTranslationConfig(config, metadata?.language_code ?? null)
+      // SPEC-0011: capture this operation's prompt bytes once, before any
+      // provider call, so a prompt saved mid-operation reaches the next run.
+      const requests = [
+        { name: pageSectioningConfig.promptName, modelId: pageSectioningConfig.modelId },
+        ...(pageSectioningConfig.maxRefinements > 0 ? [{ name: pageSectioningConfig.refinementPromptName, modelId: pageSectioningConfig.modelId }] : []),
+        ...(translationConfig ? [{ name: translationConfig.promptName, modelId: translationConfig.modelId }] : []),
+      ]
+      let captured: ReturnType<typeof capturePromptSources>
+      try {
+        captured = capturePromptSources([path.join(bookDir, "prompts"), promptsDir], { requests, basePromptModelId: config.base_prompt_model })
+      } catch (cause) {
+        throw new PromptInputUnavailableError(requests.map((request) => request.name).join(", "), "unreadable", { cause })
+      }
+      const unresolved = captured.requests.find((request) => !request.resolved || request.missing.length > 0)
+      if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
+      const operationEngine = createPromptEngine(captured)
+      const operationModel = (modelId: string, reasoningEffort?: ReasoningEffort): LLMModel =>
+        createLLMModel({ modelId, cacheDir, promptEngine: operationEngine, rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
+      const model = operationModel(pageSectioningConfig.modelId, config.page_sectioning?.reasoning_effort ?? config.default_reasoning_effort)
+      const translationModel = translationConfig
+        ? operationModel(translationConfig.modelId, config.translation?.reasoning_effort ?? config.default_reasoning_effort) : undefined
       await processItems(selected, effectiveConcurrency, async (page) => {
         options.signal?.throwIfAborted()
         const row = storage.getLatestNodeData("image-filtering", page.pageId)
@@ -671,8 +693,8 @@ async function runAdmittedFullPipeline(
         // Deferring publication to the dependent DAG step loses completed pages
         // whenever a later generation fails and that step is skipped.
         const pageId = page.pageId
-        const result = translationConfig
-          ? await translatePageTree(pageId, draft, translationConfig, getModel(translationConfig.modelId, config.translation?.reasoning_effort ?? config.default_reasoning_effort)) : draft
+        const result = translationConfig && translationModel
+          ? await translatePageTree(pageId, draft, translationConfig, translationModel) : draft
         options.signal?.throwIfAborted()
         withSourceGenerationTracking(storage, () => {
           const previous = previousSectioning.get(pageId)
