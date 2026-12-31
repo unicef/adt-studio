@@ -104,7 +104,7 @@ export async function prepareStoryboardPublication(
   }
   operationAdmissions.set(admission, { storage, label, bookDir, configPath, sources: options.promptsDir })
   return createAdmittedStoryboardPublication(storage, label, booksRoot, configPath, { ...options, requests }, admission,
-    pageId => assertPreparedStoryboardPage(admission, pageId))
+    pageId => assertPreparedStoryboardPage(admission, pageId), options.mode ?? "stage")
 }
 
 export function createProtectedStoryboardPublication(storage: Storage, label: string, booksRoot: string, configPath: string | undefined, options: StoryboardPublicationOptions) {
@@ -125,6 +125,10 @@ function createAdmittedStoryboardPublication(
   storage: Storage, label: string, booksRoot: string, configPath: string | undefined,
   options: StoryboardPublicationOptions, admission: StoryboardAdmission,
   assertPrepared?: (pageId: string) => void,
+  /** The prepared operation's admitted mode. Only an operation prepared for
+   * the API Storyboard stage ("stage") records the sections that stage
+   * generated; CLI ("cli") and the unprepared factory record none. */
+  mode?: PreparedStoryboardPublicationOptions["mode"],
 ) {
   const owner = operationAdmissions.get(admission)
   operationAdmissions.delete(admission)
@@ -242,7 +246,8 @@ function createAdmittedStoryboardPublication(
   }
   /**
    * SPEC-0011 AC-12: the prompt input record of each section an explicit
-   * section re-render request rendered, derived from the admitted capture
+   * section re-render request rendered, or that an API Storyboard stage
+   * operation generated in this attempt, derived from the admitted capture
    * alone (no read), attached after the stamp has dropped every other record.
    * Only the initial render phase renders from that static capture, so only a
    * named LLM strategy whose admitted configuration enables no visual
@@ -316,6 +321,10 @@ function createAdmittedStoryboardPublication(
           next = completed
         }
         if (request?.origin.kind === "section-rerender" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
+        // The API stage names the owners it generated in this attempt; retained
+        // owners are excluded. A page reused whole carries no new content and
+        // gets no record: retained content is never certified as regenerated.
+        else if (mode === "stage" && !storyboardContentEqual(normalized, generated)) next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
         // Persist the tree first, then bind HTML to that exact selected partner.
         // Revert can restore this pair without inferring a historical owner.
         if (writes.has(FIXED_LAYOUT_SECTIONING_NODE)) {
