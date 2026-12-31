@@ -8,7 +8,7 @@ import { isTtsExcluded, voiceSlotEntryId, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAu
 import { buildCaptionConfig } from "./image-captioning.js"
 import { buildCatalogTranslationConfig, getTargetLanguages, translationInputSignature } from "./catalog-translation.js"
 import { conflictingEasyReadHashes, buildEasyReadConfig, easyReadInputSignature, flattenEasyReadEntries, indexEasyReadEntries } from "./easy-read.js"
-import { buildCoreTtsPreparationConfig, buildCoreTtsSourceContext, resolveCoreTtsSpeechCatalog, coreTtsInputBasis, preparationNeighbors, loadCoreTtsProfiles, resolveCoreTtsProfile } from "./core-tts.js"
+import { buildCoreTtsPreparationConfig, buildCoreTtsSourceContext, resolveCoreTtsSpeechCatalog, coreTtsInputBasis, preparationNeighbors, loadCoreTtsProfiles, resolveCoreTtsProfile, type CoreTtsPreparationConfig, type CoreTtsProfiles } from "./core-tts.js"
 import { normalizeLocale, getBaseLanguage } from "./language-context.js"
 import { deriveOutputStatus, inputSignature, outputIdentityKey, withOutputLocations } from "./output-freshness.js"
 import { speechPageId, isBatchableSpeechEntry, isSpeakableText, computePageSpeechInputSignature, computeSpeechCacheKey, loadVoicesConfig, loadSpeechInstructions, resolveSpeechVoice, resolveSpeechFormat, resolveInstructions, stripEmojis, elevenLabsVoiceSettingsFromConfig, findAdjacentSpeechText } from "./speech.js"
@@ -44,6 +44,15 @@ export interface AdmittedImageTranslationInputs {
   name: string; modelId: string; sourceLanguage: string; prompts: PromptEngine
 }
 
+/** Core TTS preparation inputs one operation admitted: its preparation config
+ * (prompt name, model and flags), its speech profiles, and an engine over the
+ * statically captured prompt bytes, which yields the prompt signature. Pins only
+ * the preparation inputs; sources, context, outputs, manual protection and
+ * exclusion stay live. */
+export interface AdmittedCoreTtsPreparationInputs {
+  config: CoreTtsPreparationConfig; profiles: CoreTtsProfiles; prompts: PromptEngine
+}
+
 /** Read-only projection. Expected work comes from sources, including inputs for
  * which no successful output exists. The caller owns storage and admission. */
 export function readOutputCatalog(options: {
@@ -51,6 +60,7 @@ export function readOutputCatalog(options: {
   onConflicts?: (conflicts: import("@adt/types").CatalogConflict[]) => void
   kinds?: import("@adt/types").OutputKind[]
   admittedImageTranslation?: AdmittedImageTranslationInputs
+  admittedPreparation?: AdmittedCoreTtsPreparationInputs
 }): OutputStatus[] {
   // One synchronous SQLite read transaction avoids thousands of WASM file-lock
   // round trips and keeps versions consistent within the projection. No result
@@ -194,9 +204,13 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
     displays.set(language, display)
   }
   if (options.kinds?.every((kind) => !["preparation", "audio", "timestamps"].includes(kind))) return selected(statuses)
-  const preparation = buildCoreTtsPreparationConfig(config)
-  preparation.promptSignature = prompt(preparation.promptName, preparation.modelId)
-  const profiles = loadCoreTtsProfiles(configDir)
+  // An operation's admitted preparation inputs, else the live ones (every other reader).
+  const admittedPreparation = options.admittedPreparation
+  const preparation = admittedPreparation ? { ...admittedPreparation.config } : buildCoreTtsPreparationConfig(config)
+  preparation.promptSignature = admittedPreparation
+    ? fingerprint(admittedPreparation.prompts, preparation.promptName, preparation.modelId)
+    : prompt(preparation.promptName, preparation.modelId)
+  const profiles = admittedPreparation?.profiles ?? loadCoreTtsProfiles(configDir)
   const sourceCore = retainedCoreTts(storage, sourceLanguage, sources.map((entry) => entry.id))
   const effectiveSourceCore = resolveCoreTtsSpeechCatalog({ entries: sources, language: sourceLanguage, config: preparation, profile: resolveCoreTtsProfile(sourceLanguage, profiles), previous: sourceCore, authoredElementAudioIds })
   const sourceContext = buildCoreTtsSourceContext(sources, effectiveSourceCore)

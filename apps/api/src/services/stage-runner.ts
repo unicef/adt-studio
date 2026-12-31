@@ -41,7 +41,7 @@ import {
   renderLiquidTemplate,
   resolveProviderCredentials,
 } from "@adt/llm"
-import type { LlmLogEntry, AdaptiveRateLimiter } from "@adt/llm"
+import type { LlmLogEntry, AdaptiveRateLimiter, PromptEngine } from "@adt/llm"
 import {
   extractPDF,
   reextractPDF,
@@ -118,6 +118,7 @@ import {
   getTargetLanguages,
   buildCoreTtsPreparationConfig,
   loadCoreTtsProfiles,
+  type CoreTtsProfiles,
   resolveCoreTtsProfile,
   getCoreTtsPreparationLocales,
   prepareCoreTtsCatalog,
@@ -2895,14 +2896,15 @@ async function runTocStep(
 // ---------------------------------------------------------------------------
 
 type AdmittedImageTranslationInputs = NonNullable<Parameters<typeof readOutputCatalog>[0]["admittedImageTranslation"]>
+type AdmittedPreparationInputs = NonNullable<Parameters<typeof readOutputCatalog>[0]["admittedPreparation"]>
 
-function readRunOutputs(label: string, options: StageRunOptions, storage: Storage, admittedImageTranslation?: AdmittedImageTranslationInputs) {
+function readRunOutputs(label: string, options: StageRunOptions, storage: Storage, admittedImageTranslation?: AdmittedImageTranslationInputs, admittedPreparation?: AdmittedPreparationInputs) {
   const config = loadBookConfig(label, options.booksDir, options.configPath)
   if (options.fromStage === "easy-read" && options.toStage === "easy-read") config.easy_read = { ...config.easy_read, enabled: true }
   return readOutputCatalog({ storage, config,
     bookDir: path.join(path.resolve(options.booksDir), label), promptsDir: options.promptsDir,
     configDir: options.configPath ? path.join(path.dirname(options.configPath), "config") : path.resolve("config"),
-    admittedImageTranslation })
+    admittedImageTranslation, admittedPreparation })
 }
 
 function publishReviewSource(options: StageRunOptions, identities: OutputIdentity[], publish: () => void) {
@@ -3150,6 +3152,39 @@ async function runTranslateStep(
     }
     const admittedImageInputs = imageAdmission?.kind === "static" ? imageAdmission.inputs : undefined
 
+    // Core TTS preparation admission: its config (prompt name, model, flags) and
+    // speech profiles come from this snapshot, and its prompt's static
+    // dependencies are read once, here, for every language, batch and retry of
+    // this operation. A static closure renders, signs and compares from these;
+    // a later edit affects the next operation. A render-time (dynamic) target
+    // keeps the existing live path. An unavailable required input is reported at
+    // the step's existing error point, before its provider call.
+    const coreTtsConfig = buildCoreTtsPreparationConfig(config)
+    const coreTtsConfigDir = configPath
+      ? path.join(path.dirname(configPath), "config")
+      : path.resolve(process.cwd(), "config")
+    let admittedProfiles: { profiles: CoreTtsProfiles } | { error: unknown }
+    try { admittedProfiles = { profiles: loadCoreTtsProfiles(coreTtsConfigDir) } }
+    catch (error) { admittedProfiles = { error } }
+    let preparationAdmission:
+      | { kind: "static"; prompts: PromptEngine }
+      | { kind: "dynamic" }
+      | { kind: "unavailable"; error: PromptInputUnavailableError }
+    try {
+      const captured = await capturePromptContexts([bookPromptsDir, promptsDir], {
+        requests: [{ name: coreTtsConfig.promptName, modelId: coreTtsConfig.modelId }],
+        evaluations: [],
+        basePromptModelId: config.base_prompt_model,
+      })
+      const request = captured.requests[0]
+      preparationAdmission = !request?.resolved ? { kind: "unavailable", error: new PromptInputUnavailableError(coreTtsConfig.promptName, "missing") }
+        : request.dynamic ? { kind: "dynamic" }
+        : { kind: "static", prompts: createPromptEngine(captured) }
+    } catch (cause) {
+      // Only the request's static dependencies are read: a required input.
+      preparationAdmission = { kind: "unavailable", error: new PromptInputUnavailableError(coreTtsConfig.promptName, "unreadable", { cause }) }
+    }
+
     // The text-catalog is a derived artifact (a pure read of storyboard +
     // captions + glossary + quizzes, no LLM). It's normally produced by the
     // easy-read stage, but Translate must guarantee a *fresh* catalog rather
@@ -3256,25 +3291,33 @@ async function runTranslateStep(
 
     // ── Step 3: Prepare the independent per-language Core TTS catalogs ──
     progress.emit({ type: "step-start", step: "core-tts-catalog" })
-    const coreTtsConfig = buildCoreTtsPreparationConfig(config)
-    coreTtsConfig.promptSignature = promptEngine.fingerprint(coreTtsConfig.promptName, { modelId: coreTtsConfig.modelId })
+    if (preparationAdmission.kind === "unavailable") throw preparationAdmission.error
+    // Static: the admitted capture, profiles and config. Dynamic: the existing live path.
+    const coreTtsPromptEngine = preparationAdmission.kind === "static" ? preparationAdmission.prompts : promptEngine
+    coreTtsConfig.promptSignature = coreTtsPromptEngine.fingerprint(coreTtsConfig.promptName, { modelId: coreTtsConfig.modelId })
     const coreTtsModel = createLLMModel({
       modelId: coreTtsConfig.modelId,
       reasoningEffort: config.core_tts?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
-      promptEngine,
+      promptEngine: coreTtsPromptEngine,
       rateLimiter,
       onLog: onLlmLog,
       providerCredentials: llmCredentials,
       signal: options.signal,
     })
-    const coreTtsConfigDir = configPath
-      ? path.join(path.dirname(configPath), "config")
-      : path.resolve(process.cwd(), "config")
-    const profiles = loadCoreTtsProfiles(coreTtsConfigDir)
+    let profiles: CoreTtsProfiles
+    if (preparationAdmission.kind === "static") {
+      if ("error" in admittedProfiles) throw admittedProfiles.error
+      profiles = admittedProfiles.profiles
+    } else {
+      profiles = loadCoreTtsProfiles(coreTtsConfigDir)
+    }
+    const admittedPreparation: AdmittedPreparationInputs | undefined = preparationAdmission.kind === "static"
+      ? { config: { ...coreTtsConfig, promptSignature: undefined }, profiles, prompts: preparationAdmission.prompts }
+      : undefined
     const sourceDisplayEntries = translationEntries
     const authoredElementAudioIds = collectElementAudioTextIds(storage)
-    const sourcePrepBefore = readRunOutputs(label, options, storage)
+    const sourcePrepBefore = readRunOutputs(label, options, storage, undefined, admittedPreparation)
     const sourcePrepVersion = storage.getLatestNodeData("core-tts-catalog", language)?.version
     const sourceCoreTts = await prepareCoreTtsCatalog({
       entries: sourceDisplayEntries,
@@ -3292,7 +3335,7 @@ async function runTranslateStep(
     const sourcePrepIdentities = sourcePrepBefore.filter(status => status.identity.kind === "preparation" && status.identity.language === language).map(status => status.identity)
     publishReviewSource(options, sourcePrepIdentities, () => storage.transaction(() => {
       if (storage.getLatestNodeData("core-tts-catalog", language)?.version !== sourcePrepVersion) throw new Error("Speech text changed during preparation")
-      assertOutputPublication(sourcePrepBefore, readRunOutputs(label, options, storage), sourcePrepIdentities)
+      assertOutputPublication(sourcePrepBefore, readRunOutputs(label, options, storage, undefined, admittedPreparation), sourcePrepIdentities)
       if (inputSignature(getCoreTtsCatalog(storage, language)?.entries) !== inputSignature(sourceCoreTts.entries)) storage.putNodeData("core-tts-catalog", language, sourceCoreTts)
     }))
     const sourceContext = buildCoreTtsSourceContext(
@@ -3311,7 +3354,7 @@ async function runTranslateStep(
       if (!locale.usesSourceDisplayText) {
         targetDisplayEntries = translatedDisplayEntries(storage, lang, sourceDisplayEntries)
       }
-      const targetPrepBefore = readRunOutputs(label, options, storage)
+      const targetPrepBefore = readRunOutputs(label, options, storage, undefined, admittedPreparation)
       const targetPrepVersion = storage.getLatestNodeData("core-tts-catalog", lang)?.version
       const targetCoreTts = await prepareCoreTtsCatalog({
         entries: targetDisplayEntries,
@@ -3330,7 +3373,7 @@ async function runTranslateStep(
       const targetPrepIdentities = targetPrepBefore.filter(status => status.identity.kind === "preparation" && status.identity.language === lang).map(status => status.identity)
       publishReviewSource(options, targetPrepIdentities, () => storage.transaction(() => {
         if (storage.getLatestNodeData("core-tts-catalog", lang)?.version !== targetPrepVersion) throw new Error("Speech text changed during preparation")
-        assertOutputPublication(targetPrepBefore, readRunOutputs(label, options, storage), targetPrepIdentities)
+        assertOutputPublication(targetPrepBefore, readRunOutputs(label, options, storage, undefined, admittedPreparation), targetPrepIdentities)
         if (inputSignature(getCoreTtsCatalog(storage, lang)?.entries) !== inputSignature(targetCoreTts.entries)) storage.putNodeData("core-tts-catalog", lang, targetCoreTts)
       }))
       preparedLanguages++
