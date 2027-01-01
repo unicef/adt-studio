@@ -52,6 +52,13 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
 
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
   const metadata = useStepConfig(merged, "metadata", markDirty)
+  // Metadata always runs (buildMetadataConfig), so its prompt is read as the
+  // step requests it once the model field holds the book's saved model. The
+  // field adopts the loaded config in useStepConfig's effect, one render after
+  // the config arrives; this effect runs after it, so both land in the same
+  // render. Until then the viewer keeps its model-field read.
+  const [metadataFieldLoaded, setMetadataFieldLoaded] = useState(false)
+  useEffect(() => { if (merged !== undefined) setMetadataFieldLoaded(true) }, [merged])
   const imageMeaningfulness = useStepConfig(merged, "image_meaningfulness", markDirty)
   // Meaningfulness runs unless the saved config turns it off
   // (buildMeaningfulnessConfig). Until that config has loaded, and when it is
@@ -313,6 +320,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
           title={t`Metadata Extraction Prompt`}
           description={t`The prompt template used to extract book metadata (title, author, etc.) from the first few pages. This is a Liquid template processed with page context.`}
           draft={metadataPromptDraft}
+          task={metadataFieldLoaded ? "metadata" : undefined}
           model={metadata.model}
           onModelChange={metadata.onModelChange}
           maxRetries={metadata.maxRetries}
