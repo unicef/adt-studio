@@ -1049,10 +1049,14 @@ it("CLI reuse: a partially outdated page keeps its accepted fresh owner and reco
   expect(after.sections.map(entry => [entry.sectionId, entry.sectionIndex])).toEqual([["p2_sec003", 0], ["p2_sec001", 1], ["p2_sec002", 2]])
   // A is the accepted fresh owner, byte for byte; only its position moved. Its
   // server-owned prompt-input record belongs to the version that generated it:
-  // that version is kept byte for byte, and this run's new version holds none.
+  // that version is kept byte for byte, and this run's new version holds none
+  // for A. Only the owners this CLI run rendered carry this run's record (SPEC-0011 AC-12).
   const { sectionIndex: _old, promptInputs: _record, ...retainedA } = freshA
   expect(after.sections[2]).toEqual({ ...retainedA, sectionIndex: 2 })
-  expect(after.sections.map(entry => entry.promptInputs)).toEqual([undefined, undefined, undefined])
+  expect(published).toEqual([["p2", ["p2_sec003", "p2_sec001"]]])
+  expect(after.sections.map(entry => entry.promptInputs?.render.task)).toEqual(["render_strategies.page", "render_strategies.page", undefined])
+  // Input identity, not run identity: the same admitted bytes give the same record.
+  expect(after.sections[0].promptInputs!.render).toEqual(freshA.promptInputs!.render)
   const history = store()
   try { expect(JSON.stringify(history.getAllNodeVersions("web-rendering", "p2").find(row => row.version === generatingRow.version)!.data)).toBe(JSON.stringify(generatingRow.data)) }
   finally { history.close() }
