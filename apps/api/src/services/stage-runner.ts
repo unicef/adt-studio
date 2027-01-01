@@ -32,6 +32,7 @@ import {
   AiProviderError,
   capturePromptContexts,
   capturePromptSources,
+  captureTaskPromptInput,
   createLLMModel,
   createPromptEngine,
   createRateLimiter,
@@ -100,6 +101,7 @@ import {
   assertQuizGenerationCapacity,
   buildQuizGenerationConfig,
   captureQuizPromptInput,
+  LEGACY_PROMPT_PRECEDENCE,
   prepareQuizRun,
   planQuizRun,
   quizBackendFingerprint,
@@ -197,7 +199,7 @@ import type { ElevenLabsVoiceSettingsOverrides } from "@adt/llm"
 import { loadStyleguideContent } from "./styleguide.js"
 import { createTTSSynthesizer, createAzureTTSSynthesizer, createGeminiTTSSynthesizer, createElevenLabsTTSSynthesizer } from "@adt/llm"
 import type { TTSSynthesizer } from "@adt/llm"
-import { PIPELINE, STAGE_ORDER, PositionedTextOutput, ImageClassificationOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
+import { PIPELINE, STAGE_ORDER, DEFAULT_BASE_PROMPT_MODEL_ID, resolveTaskModel, PositionedTextOutput, ImageClassificationOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
 import type { PageErrorPolicy, PageErrorAction } from "@adt/types"
 import { beginSpeechRun, endSpeechRun } from "./speech-progress.js"
 import type {
@@ -1343,17 +1345,6 @@ async function runExtractStep(
       })
     }
 
-    const metadataModel = createLLMModel({
-      modelId: metadataConfig.modelId,
-      reasoningEffort: config.metadata?.reasoning_effort ?? config.default_reasoning_effort,
-      cacheDir,
-      promptEngine,
-      rateLimiter,
-      onLog: onLlmLog,
-      providerCredentials: llmCredentials,
-      signal: options.signal,
-    })
-
     const pages = storage.getPages()
     let metadataResult: BookMetadata | null | undefined
     if (pending("metadata")) {
@@ -1366,6 +1357,30 @@ async function runExtractStep(
 
       console.log(`[stage-run] ${label}: extracting metadata from ${metadataPages.length} pages`)
       progress.emit({ type: "step-start", step: "metadata" })
+      // SPEC-0011 C: capture the metadata prompt once, when the step is
+      // admitted, for the model it runs with; a known include no root provides
+      // is refused here, before any provider call. A resumed run whose
+      // metadata step is already settled never reaches this capture.
+      const frozen = captureTaskPromptInput({
+        name: metadataConfig.promptName,
+        task: "metadata",
+        model: { effective: metadataConfig.modelId, source: resolveTaskModel(config, "metadata", metadataConfig.modelId).source },
+        basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+        roots: { book: bookPromptsDir, prompts: promptsDir },
+        precedence: LEGACY_PROMPT_PRECEDENCE,
+      })
+      const unresolved = frozen.capture.requests.find((request) => !request.resolved || request.missing.length > 0)
+      if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
+      const metadataModel = createLLMModel({
+        modelId: metadataConfig.modelId,
+        reasoningEffort: config.metadata?.reasoning_effort ?? config.default_reasoning_effort,
+        cacheDir,
+        promptEngine: frozen.engine,
+        rateLimiter,
+        onLog: onLlmLog,
+        providerCredentials: llmCredentials,
+        signal: options.signal,
+      })
       metadataResult = await extractMetadata(
         pageInputs,
         metadataConfig,
