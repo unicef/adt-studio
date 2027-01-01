@@ -6,7 +6,7 @@
 - `packages/pipeline/src/storyboard-protected-publication.ts`: attaches the initial record and the phase records to the generated entries it publishes.
 - `packages/types/src/web-rendering.ts`: `promptInputs.phases`.
 
-**Dependency:** stacked on #1564 (head `d5c689a53`, itself on develop `9a924164c`), with the producer commits included as part of this consumer change. The checks below ran on that base; integration with the later develop `01a344659` is reported in the pull request description. The later static-origin consumers (#1576, #1578, #1583, #1585, #1586) and the hard-default consumer (#1587) are not in this base. This change adds nothing to their origins.
+**Current base:** develop `84a7a4538`, including the landed page re-render (#1576), missing-section fill (#1578), and hard-default identity (#1587). The default-page, automatic-section and merge-origin consumers (#1583, #1585, #1586) remain separate changes. The original qualification below ran on #1564 (`d5c689a53`, on develop `9a924164c`); the current integration checks and exact heads are reported in the pull request description. The producer is included as part of this consumer change.
 
 ## Before
 An API Storyboard stage run of an activity strategy with an answer prompt and visual review rendered all three phases from the admitted capture. Prompts saved mid-run did not reach the provider. But the publisher skipped every activity entry and every entry with visual refinement, so the stored version had no `promptInputs` at all.
@@ -41,7 +41,7 @@ An API Storyboard stage run of an activity strategy with an answer prompt and vi
   - The existing `answer` field (the agent's static answer capture) is unchanged.
 - **Unchanged:** execution, rendering, refinement, selection, guards and publication authority.
   - Unsupported records never block execution or publication.
-  - The stamp drops every record. The publisher then re-attaches records only to the generated targets of the two recorded origins (explicit section re-render, API stage), so a manual-origin instructed section re-render target can carry records while retained siblings and manual or editor writes carry none.
+  - The stamp drops every record. The publisher then re-attaches records only to the generated targets of the recorded origins on this base (explicit section or page re-render, missing-section fill, API stage), so a manual-origin instructed section re-render target can carry records while retained siblings and manual or editor writes carry none.
   - Editor saves cannot supply records.
   - Content equality ignores records.
   - History is unchanged.
@@ -56,7 +56,8 @@ An API Storyboard stage run of an activity strategy with an answer prompt and vi
 | Control: production files reverted, tests kept | API 4/4 failed; lifecycle 3/3 failed. |
 | Control: operation passes no phases | API 3 failed, 1 passed (editor save). Phases are marked `not-consumed`, never inferred. |
 | Control: every revoke clears observations | Section re-render answer test and sealed-attempt case fail; the stage run (publishes before revoke) passes. |
-| Updated existing tests | Section re-render of an activity strategy now asserts initial + answer records, where it previously asserted no record. Seven content-retention comparisons in `storyboard-targeted-reuse` (instructed trial, fresh section, AC-25 two-iteration review, unprune, ordinary page request, stage-consent batch, generated→manual) compare content without the server-owned records. Each case also asserts, per section, the record of the new version and of the earlier version: <ul><li>the earlier generated version is stored unchanged at its own version number and keeps its initial and consumed review records, with exact prompt hashes;</li><li>a retained sibling, an unprune result, and the outputs of an ordinary or stage-consent targeted page request carry no record (those origins attach none on this base);</li><li>a generated section re-render target carries its own initial and review records, one review record even after two review iterations.</li></ul> All other assertions are unchanged. Both files passed in their original form on the base. |
+| Updated existing tests | Section re-render of an activity strategy now asserts initial + answer records, where it previously asserted no record. Seven content-retention comparisons in `storyboard-targeted-reuse` (instructed trial, fresh section, AC-25 two-iteration review, unprune, ordinary page request, stage-consent batch, generated→manual) compare content without the server-owned records. Each case also asserts, per section, the record of the new version and of the earlier version: <ul><li>the earlier generated version is stored unchanged at its own version number and keeps its initial and consumed review records, with exact prompt hashes;</li><li>the missing-section fill owner carries its generated render and consumed review records; retained siblings carry no record in the new version, while the earlier version remains unchanged; outputs of an ordinary or stage-consent targeted page request carry no record because the default-page origin is not on this base;</li><li>a generated section re-render target carries its own initial and review records, one review record even after two review iterations.</li></ul> All other assertions are unchanged. Both files passed in their original form on the base. |
+| Missing-section fill integration | The activity fill stores the target's initial record and consumed `answer` phase record, retains no record on the unchanged sibling in the new version, and preserves the earlier version exactly. The hard-default combined case performs a page re-render followed by a missing-section fill; each records the admitted bytes for its generated owners, with no phase key. The original two obsolete no-record expectations failed before their correction; the affected eight files then passed 154/154. |
 | Focused neighbours, one file per run (19 files, including producer tests) | 555 passed. |
 | `tsc --build` of types, llm, storage, pipeline, agents, api; `pnpm typecheck` | exit 0 |
 | Strict no-emit compile of the new and changed tests | exit 0 |
@@ -64,5 +65,5 @@ An API Storyboard stage run of an activity strategy with an answer prompt and vi
 ## Not verified
 - The full test suite. CLI Storyboard (no records, by design). A dynamic (context-captured) initial prompt: no record, as before, so its phases are not recorded either.
 - A section whose initial record is refused keeps no `promptInputs`, so its phase records are not stored either. `render` stays required.
-- Origins outside the API stage and explicit section re-render: those consumers are separate changes not in this base.
+- Default-page, automatic-section and merge origins: those consumers are separate changes not in this base.
 - Freshness, consent, staleness and provider execution: not claimed.
