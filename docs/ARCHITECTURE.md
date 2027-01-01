@@ -43,16 +43,19 @@ its separate identity and credential settings.
 adt-studio/
 ├── packages/                    # Shared libraries (@adt/* workspace packages)
 │   ├── types/                   # Zod schemas — ALL types defined here. No business logic.
-│   ├── pipeline/                # Extraction & generation — pure functions, one file per step
-│   ├── llm/                     # LLM client, Liquid prompt engine, SHA-256 caching
 │   ├── pdf/                     # PDF extraction (mupdf + resvg-wasm + pngjs)
+│   ├── llm/                     # LLM client, Liquid prompt engine, SHA-256 caching
 │   ├── storage/                 # SQLite WASM book storage, entity versioning
-│   └── output/                  # Bundle packaging & export
+│   ├── pipeline/                # Extraction & generation — pure functions, one file per step;
+│   │                            #   bundle packaging & export in src/packaging/
+│   └── agents/                  # Agent runner and book tools (layout mirror, activity generation)
 │
 ├── apps/                        # Application tier
 │   ├── api/                     # Hono HTTP server (Node.js backend)
 │   ├── studio/                  # React SPA (Vite + TanStack)
-│   └── desktop/                 # Electron desktop wrapper (optional)
+│   ├── desktop/                 # Electron desktop wrapper (optional)
+│   ├── adt-runtime/             # Reader runtime (@adt/runtime)
+│   └── publish-service/         # Publishing service (@adt/publish-service, Hono)
 │
 ├── prompts/                     # Liquid (.liquid) templates for all LLM calls
 ├── templates/                   # HTML layout templates for rendering steps
@@ -80,9 +83,9 @@ Data and dependencies flow in one direction only:
 └───────────────────┬─────────────────────────────────┘
                     │  Direct imports
                     ▼
-┌────────────────────────────────────────────────────────────┐
-│  packages/pipeline  │  packages/llm  │  packages/output    │
-└───────────────────┬────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────┐
+│        packages/pipeline  │  packages/llm            │
+└───────────────────┬─────────────────────────────────┘
                     │  Direct imports
                     ▼
 ┌─────────────────────────────────────────────────────┐
@@ -99,19 +102,22 @@ Data and dependencies flow in one direction only:
 
 ## Package Dependency Graph
 
-```
-@adt/types          ← Zod schemas, PIPELINE constant (leaf — no internal deps)
-       ↑
-@adt/pdf            ← PDF extraction using mupdf / resvg-wasm (leaf)
-       ↑
-@adt/storage        ← SQLite WASM book storage (depends on @adt/types)
-       ↑
-@adt/llm            ← LLM client, prompt engine, caching (no internal deps)
-       ↑
-@adt/pipeline       ← Pipeline orchestrator (depends on types, pdf, storage, llm)
-       ↑
-@adt/output         ← Bundle packaging & export
-```
+Direct internal `@adt/*` runtime dependencies (`dependencies`) declared in each
+`packages/*/package.json`. These are manifest facts, not layer policy: they record
+what each manifest declares today and do not grant or change any import or layer
+rule above.
+
+| Package | Direct internal runtime dependencies |
+|---------|--------------------------------------|
+| `@adt/types` | none |
+| `@adt/pdf` | `@adt/types` |
+| `@adt/llm` | `@adt/types` |
+| `@adt/storage` | `@adt/llm`, `@adt/pdf`, `@adt/types` |
+| `@adt/pipeline` | `@adt/llm`, `@adt/pdf`, `@adt/storage`, `@adt/types` |
+| `@adt/agents` | `@adt/llm`, `@adt/pipeline`, `@adt/storage`, `@adt/types` |
+
+Bundle packaging and export code lives in `@adt/pipeline`, under
+`packages/pipeline/src/packaging/`.
 
 ---
 

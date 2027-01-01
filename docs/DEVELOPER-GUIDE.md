@@ -508,7 +508,7 @@ The UI sidebar, run cards, and step indicators all derive from the `PIPELINE` co
 
 **New export format** (e.g., EPUB, custom ZIP):
 
-1. Add export logic in `packages/output/src/`
+1. Add export logic in `packages/pipeline/src/packaging/`
 2. Add a new API route in `apps/api/src/routes/` (e.g., `export-epub.ts`)
 3. Register the route in `apps/api/src/app.ts`
 4. Add a client method in `apps/studio/src/api/client.ts`

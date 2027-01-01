@@ -49,15 +49,18 @@ These principles are non-negotiable and must guide every decision:
 adt/
 ├── packages/           # Shared libraries (MUST be reused)
 │   ├── types/         # Zod schemas - ALL types defined here
-│   ├── pipeline/      # Extraction & generation - pure functions
-│   ├── llm/           # LLM client, prompts, caching, cost tracking
 │   ├── pdf/           # PDF extraction only
-│   └── output/        # Bundle packaging only
+│   ├── llm/           # LLM client, prompts, caching, cost tracking
+│   ├── storage/       # SQLite WASM book storage, entity versioning
+│   ├── pipeline/      # Extraction & generation - pure functions; bundle packaging in src/packaging/
+│   └── agents/        # Agent runner and book tools (layout mirror, activity generation)
 │
 ├── apps/              # Application tier
 │   ├── api/           # Hono HTTP server
 │   ├── studio/        # React SPA (Vite)
-│   └── desktop/       # Electron desktop wrapper (electron-vite + electron-builder)
+│   ├── desktop/       # Electron desktop wrapper (electron-vite + electron-builder)
+│   ├── adt-runtime/   # Reader runtime (@adt/runtime)
+│   └── publish-service/ # Publishing service (@adt/publish-service, Hono)
 │
 ├── templates/         # Layout templates
 ├── config/            # Global configuration
@@ -79,7 +82,7 @@ adt/
                           │ Direct imports
                           ▼
 ┌─────────────────────────────────────────────────────────┐
-│  packages/pipeline  │  packages/llm  │  packages/output  │
+│           packages/pipeline  │  packages/llm             │
 └─────────────────────────┬───────────────────────────────┘
                           │
                           ▼
@@ -105,7 +108,7 @@ adt/
 | PDF extraction logic | `packages/pdf/src/` | Pure functions |
 | Pipeline step implementations | `packages/pipeline/src/` | Pure functions, one file per step |
 | Pipeline definition (stages/steps/DAG) | `packages/types/src/pipeline.ts` | Single source of truth |
-| Bundle/export logic | `packages/output/src/` | Archive creation |
+| Bundle/export logic | `packages/pipeline/src/packaging/` | Archive creation |
 | API endpoints | `apps/api/src/index.ts` | Hono routes |
 | React components | `apps/studio/src/components/` | Reuse existing |
 | React pages | `apps/studio/src/pages/` | One per route |
