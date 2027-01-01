@@ -351,11 +351,14 @@ describe("C2/C3 Sectioning editor and shared reviewer ↔ execution parity (moun
     expect(await status(`${REVIEWER}?task=page_sectioning&draftPrompt=${MAIN}`)).toBe(400)
   })
 
-  it("a configured custom Sectioning prompt keeps the legacy editor read; the reviewer still follows the task model", async () => {
+  it("a configured custom Sectioning prompt is the main prompt the editor reads for the task model; the reviewer still follows it", async () => {
+    writePrompt("openai_gpt_6_luna/page_sectioning_custom.liquid", "page_sectioning_custom:LUNA")
     seedBook(`page_sectioning:\n  prompt: page_sectioning_custom\n  model: ${LUNA}\n`)
     const view = render(tree("sectioning-prompt"))
-    await editorShows(TEMPLATE(`${MAIN}:LUNA`))
-    expect(promptReads(MAIN).every((call) => call.search.get("task") === null)).toBe(true)
+    await editorShows(executed("page_sectioning_custom").content)
+    expect(executed("page_sectioning_custom").content).toBe(TEMPLATE("page_sectioning_custom:LUNA"))
+    expect(promptReads("page_sectioning_custom").every((call) => call.search.get("task") === "page_sectioning")).toBe(true)
+    expect(promptReads(MAIN)).toEqual([])
     view.rerender(tree("refinement-prompt"))
     await editorShows(executed(REVIEWER).content)
     expect(executed(REVIEWER).content).toBe(TEMPLATE(`${REVIEWER}:LUNA`))

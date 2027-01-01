@@ -124,7 +124,9 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   // Sectioning state
   const [sectioningMode, setSectioningMode] = useState("dynamic")
   const [maxRefinements, setMaxRefinements] = useState("")
-  const [sectioningPromptDraft, setSectioningPromptDraft] = useState<PromptDraft | null>(null)
+  // Unsaved main prompt drafts by the prompt they were typed for, so a draft
+  // stays with its prompt when the configured main prompt changes.
+  const [sectioningPromptDrafts, setSectioningPromptDrafts] = useState<Record<string, PromptDraft>>({})
   const [refinementPromptDraft, setRefinementPromptDraft] = useState<PromptDraft | null>(null)
 
   // Track dirty state
@@ -139,10 +141,14 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   const previousConfig = useRef<Record<string, unknown>>({})
   const sectioning = useStepConfig(merged, "page_sectioning", markDirty, !!dirty.page_sectioning)
   // SPEC-0011 C2/C3: both prompts read what the Sectioning stage executes with
-  // its model, once the model field has loaded. A configured custom prompt has
-  // no field here, so that main editor keeps its historical read.
+  // its model, once the model field has loaded. The main prompt is the one the
+  // stage runs (`page_sectioning.prompt`, else the built-in; see
+  // buildPageSectioningConfig). A configured name the prompt routes reject
+  // (their `[a-zA-Z0-9_]+` name rule) is not requested: the editor shows that
+  // no such prompt exists, as for any prompt that cannot be read.
   const configuredPrompt = (merged?.page_sectioning as { prompt?: unknown } | undefined)?.prompt
-  const sectioningPromptTask = configuredPrompt == null || configuredPrompt === "page_sectioning" ? "page_sectioning" : undefined
+  const mainPromptName = configuredPrompt == null ? "page_sectioning" : String(configuredPrompt)
+  const mainPromptReadable = /^[a-zA-Z0-9_]+$/.test(mainPromptName)
 
   // Load from merged config
   useEffect(() => {
@@ -376,8 +382,15 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   const save = async () => {
     setSaving(true)
     try {
-      if (sectioningPromptDraft != null) {
-        await savePromptDraft(queryClient, "page_sectioning", bookLabel, sectioningPromptDraft)
+      // Each main draft saves to the prompt it was typed for. Only a draft still
+      // unchanged since this Save started is cleared, so later typing survives.
+      for (const [promptName, draft] of Object.entries(sectioningPromptDrafts)) {
+        await savePromptDraft(queryClient, promptName, bookLabel, draft)
+        setSectioningPromptDrafts((current) => {
+          if (current[promptName] !== draft) return current
+          const { [promptName]: _saved, ...rest } = current
+          return rest
+        })
       }
       if (refinementPromptDraft != null) {
         // The reviewer runs with the Sectioning model: a draft typed before a
@@ -393,7 +406,6 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
 
       await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
       setDirty({})
-      setSectioningPromptDraft(null)
       setRefinementPromptDraft(null)
       resetMarkedTabs()
     } catch (error) {
@@ -405,7 +417,7 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
 
   const dirtyTabs = [
     ...markedTabs,
-    ...(sectioningPromptDraft != null ? ["sectioning-prompt"] : []),
+    ...(Object.keys(sectioningPromptDrafts).length > 0 ? ["sectioning-prompt"] : []),
     ...(refinementPromptDraft != null ? ["refinement-prompt"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
 
@@ -641,19 +653,27 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
         <div className="flex flex-col h-full">
           <div className="flex-1 min-h-0">
             <PromptViewer
+              // A fresh viewer per configured prompt: its local draft never
+              // carries over to another prompt, even one whose cached text and
+              // model are identical. Drafts persist in the map above.
+              key={mainPromptName}
               readOnly={runConfirmation.busy}
-              promptName="page_sectioning"
+              promptName={mainPromptName}
               bookLabel={bookLabel}
-              task={sectioningPromptTask}
-              enabled={merged != null}
+              task="page_sectioning"
+              enabled={merged != null && mainPromptReadable}
               title={t`Page Sectioning Prompt`}
               description={t`The prompt template used to split each page into logical sections. This is a Liquid template processed with page context.`}
-              draft={sectioningPromptDraft}
+              draft={sectioningPromptDrafts[mainPromptName] ?? null}
               model={sectioning.model}
               onModelChange={sectioning.onModelChange}
               maxRetries={sectioning.maxRetries}
               onMaxRetriesChange={sectioning.onMaxRetriesChange}
-              onContentChange={(content, modelId) => setSectioningPromptDraft(toPromptDraft(content, modelId))}
+              onContentChange={(content, modelId) => setSectioningPromptDrafts((current) => {
+                const { [mainPromptName]: _previous, ...rest } = current
+                const draft = toPromptDraft(content, modelId)
+                return draft ? { ...rest, [mainPromptName]: draft } : rest
+              })}
             />
           </div>
         </div>
