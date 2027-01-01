@@ -1096,7 +1096,7 @@ export interface PromptResponse {
  * and a render strategy by its
  * task identity (`render_strategies.<name>`), read as the book's default strategy.
  */
-export type PromptTask = "easy_read" | "page_sectioning" | "visual_review" | "image_cropping" | "image_meaningfulness" | "metadata" | `render_strategies.${string}`
+export type PromptTask = "easy_read" | "page_sectioning" | "visual_review" | "image_cropping" | "image_meaningfulness" | "image_segmentation" | "metadata" | `render_strategies.${string}`
 
 export interface PromptSummary {
   name: string
