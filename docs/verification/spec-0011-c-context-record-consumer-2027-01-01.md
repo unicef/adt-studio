@@ -22,7 +22,7 @@ It contains two parts:
 
 It lands after #1595. The base above is the one the verification below was run on.
 
-**Current base.** #1589 and the CLI record arm (#1594) have since landed; this change now sits on #1595 on `develop` `a26e58f52`. The CLI arm calls the same helper, so a CLI run whose capture is a context capture takes the same evaluated or static path; that combination is source-uniform and not executed here (see Not covered). The CLI provenance cases (static named strategy, 3) and this fixture (4) pass on the current base. The later-origin arms (targeted default page, automatic section, merge continuation) are not part of this base.
+**Current base.** #1589, the CLI record arm (#1594) and the targeted default page arm (#1583) have since landed; this change now sits on #1595 on `develop` `6af1abdcf`. The CLI arm and the stage/targeted default page arm call the same helper, so a CLI run or a targeted default page request whose capture is a context capture takes the same evaluated or static path; those combinations are source-uniform and not executed here (see Not covered). The CLI provenance cases (static named strategy, 3), the default page provenance cases and this fixture (4) pass on the current base. The automatic section and merge continuation arms are not part of this base.
 
 ## Verification
 The caller is the actual API Storyboard stage (route, service, runner, writer, admission, context preparation, renderer, guarded publication, debug versions reader). Only the provider transport and the screenshot are replaced. Fixture: `apps/api/src/services/storyboard-evaluated-initial-provenance.test.ts`.
