@@ -54,15 +54,18 @@ for every PR. Resolve an uncertain lane at triage before implementation.
 ```
 packages/          # Shared libraries (@adt/* workspace packages)
   types/           # Zod schemas — ALL types defined here
-  pipeline/        # Extraction & generation — pure functions only
-  llm/             # LLM client, prompts, caching, cost tracking
   pdf/             # PDF extraction
-  output/          # Bundle packaging
+  llm/             # LLM client, prompts, caching, cost tracking
+  storage/         # SQLite WASM book storage, entity versioning
+  pipeline/        # Extraction & generation — pure functions only; bundle packaging & export in src/packaging/
+  agents/          # Agent runner and book tools (layout mirror, activity generation)
 
 apps/              # Application tier
   api/             # Hono HTTP server
   studio/          # React SPA (Vite)
   desktop/         # Electron desktop wrapper
+  adt-runtime/     # Reader runtime (@adt/runtime)
+  publish-service/ # Publishing service (@adt/publish-service, Hono)
 
 templates/         # Layout templates
 config/            # Global configuration
