@@ -7202,6 +7202,9 @@ msgstr "C'est surtout du texte, comme un article ou un rapport."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "C'est surtout du texte. Les images sont rares ou petites."
 
+msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
+msgstr "Il n’est pas certain que les paramètres aient été enregistrés. Vos modifications sont conservées ; vérifiez les valeurs actuelles avant d’enregistrer à nouveau."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Il est peut-être endommagé, sans pages ou trop volumineux. Essayez un autre fichier ou configurez ce livre vous-même."
 
@@ -12226,6 +12229,9 @@ msgstr "Le contenu enregistré est conservé. Vérifiez les résultats qui dépe
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Le contenu enregistré est indisponible ; votre brouillon est conservé"
 
+msgid "Saved model settings can't be read, so nothing was changed."
+msgstr "Les paramètres de modèles enregistrés ne peuvent pas être lus, donc rien n’a été modifié."
+
 msgid "Saved pages:"
 msgstr "Pages enregistrées :"
 
@@ -12821,6 +12827,9 @@ msgstr "Réglages — une mise à jour du partage est prête"
 msgid "Settings — the default AI provider isn't set up ({missingName})"
 msgstr "Paramètres — le fournisseur IA par défaut n'est pas configuré ({missingName})"
 
+msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
+msgstr "Les paramètres sont en cours d’enregistrement dans une autre fenêtre ou application. Vos modifications sont conservées ; réessayez dans un instant."
+
 msgid "Settings for this step are not yet available."
 msgstr "Les paramètres pour cette étape ne sont pas encore disponibles."
 
@@ -12954,6 +12963,12 @@ msgstr "Partage en cours..."
 
 msgid "Ship"
 msgstr "Livrer"
+
+msgid "Shipped default restored."
+msgstr "Valeur par défaut fournie rétablie."
+
+msgid "Shipped default."
+msgstr "Valeur par défaut fournie."
 
 msgid "Short answer"
 msgstr "Réponse courte"
@@ -14627,6 +14642,9 @@ msgstr "Les sections seront combinées, mais leur rendu ne sera pas régénéré
 #~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
 #~ msgstr "Les sections seront fusionnées localement. Sans clé API, le storyboard devra être réexécuté pour régénérer la section fusionnée."
 
+msgid "The settings couldn't be saved. Your changes are kept."
+msgstr "Les paramètres n’ont pas pu être enregistrés. Vos modifications sont conservées."
+
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "La configuration s'est arrêtée avant d'être terminée. Rien n'a été perdu — réessayer continue là où cela s'est arrêté."
 
@@ -14800,6 +14818,9 @@ msgstr "Ces pages ont été extraites une à une. Si une illustration s'étend s
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "Ces pages du PDF montrent déjà deux pages en vis-à-vis côte à côte, donc chacune reste un écran telle quelle. Rien n'est réuni."
+
+msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
+msgstr "Ces paramètres ont été modifiés dans une autre fenêtre ou application. Vos modifications sont conservées ; vérifiez les valeurs actuelles et enregistrez à nouveau."
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Ces étapes sont facultatives. Elles ne dépendent pas les unes des autres — exécutez-les dans n'importe quel ordre une fois le pipeline principal terminé."
@@ -15668,6 +15689,9 @@ msgstr "Impossible d’afficher l’aperçu du PDF."
 msgid "Unable to reset global prompt."
 msgstr "Impossible de réinitialiser le prompt global."
 
+msgid "Unable to restore the shipped default."
+msgstr "Impossible de rétablir la valeur par défaut fournie."
+
 msgid "Unable to save global prompt."
 msgstr "Impossible d'enregistrer le prompt global."
 
@@ -15981,6 +16005,9 @@ msgstr "Utiliser la page {0} pour le quiz"
 msgid "Use section headings verbatim. Fast, deterministic, and preserves the original wording from the book."
 msgstr "Utilisez les titres de section textuellement. Rapide, déterministe et préserve le libellé original du livre."
 
+msgid "Use shipped default"
+msgstr "Utiliser la valeur par défaut fournie"
+
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Utilisez l'étalement pour les livres imprimés avec des mises en page en vis-à-vis (les couvertures restent seules, puis 2+3, 4+5, …). Utilisez Simple lorsque chaque page PDF doit être traitée individuellement."
 
@@ -15998,6 +16025,9 @@ msgstr "Utilisez la dernière activité enregistrée complète à la place de ce
 
 msgid "Use the exported pages"
 msgstr "Utiliser les pages exportées"
+
+msgid "Use the shipped default for {label}"
+msgstr "Utiliser la valeur par défaut fournie pour {label}"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Utilisez la barre latérale à gauche pour ouvrir n'importe quelle étape du pipeline. Chaque étape a sa propre page où vous pouvez examiner son contenu, configurer ses paramètres et lancer une exécution. Les cartes ci-dessous reflètent cette navigation — cliquez sur une carte pour accéder directement à la page de cette étape."
@@ -16791,6 +16821,9 @@ msgstr "Votre navigateur ouvre la page de connexion propre à Cloudflare."
 
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Vos modifications sont toujours là. Vérifiez-les avant d’enregistrer à nouveau."
+
+msgid "Your choice. It stays when ADT Studio updates."
+msgstr "Votre choix. Il est conservé lors des mises à jour d’ADT Studio."
 
 msgid "Your choices are kept while you wait."
 msgstr "Vos choix sont conservés pendant l’attente."

@@ -116,8 +116,8 @@ type Credentials = ReturnType<typeof readProviderCredentials>
 
 const chatModelOf = (config: Config) => config.setup_assistant_model || config.default_model || DEFAULT_LLM_MODEL_ID
 
-export function setupChatModelId(configPath?: string): string {
-  return chatModelOf(loadConfig(configPath))
+export function setupChatModelId(configPath: string | undefined, booksRoot: string | null): string {
+  return chatModelOf(loadConfig(configPath, booksRoot))
 }
 
 /**
@@ -155,7 +155,7 @@ export function createSetupChatRoutes(
   deps: { createModel?: typeof createChatModel; assertModel?: (credentials: Credentials) => void } = {},
 ) {
   const makeModel = deps.createModel ?? createChatModel
-  const assertModel = deps.assertModel ?? ((credentials: Credentials) => assertModelCredentials("structured-text", setupChatModelId(configPath), credentials))
+  const assertModel = deps.assertModel ?? ((credentials: Credentials) => assertModelCredentials("structured-text", setupChatModelId(configPath, booksDir), credentials))
   const app = new Hono()
   app.get("/setup-recommendation/:id/chat", (c) => {
     if (!heldRecommendation(c.req.param("id"))) return c.json({ available: false })
@@ -183,7 +183,7 @@ export function createSetupChatRoutes(
       const question = held.startQuestion({ questions: SETUP_CHAT_QUESTION_LIMIT, calls: SETUP_CHAT_CALL_LIMIT, callsPerQuestion: SETUP_CHAT_CALLS_PER_QUESTION })
       if (!question) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
       try {
-        const model = makeModel({ config: loadConfig(configPath), booksDir, promptsDir, providerCredentials: readProviderCredentials(c), onLog: question.log })
+        const model = makeModel({ config: loadConfig(configPath, booksDir), booksDir, promptsDir, providerCredentials: readProviderCredentials(c), onLog: question.log })
         const answer = await askSetupChat(model, held.recommendation, parsed.data, c.req.raw.signal)
         question.end("answered")
         return c.json(answer)

@@ -281,7 +281,7 @@ export function createSetupRecommendationRoutes(booksDir: string, promptsDir: st
     if (!form.success) return failed(400, "pdf-invalid", form.error.issues[0]?.message ?? "pdf file is required")
     const buffer = new Uint8Array(await form.data.pdf.arrayBuffer())
 
-    const config = loadConfig(configPath)
+    const config = loadConfig(configPath, booksDir)
     // The recommender's own model (the environment's pin), else the default.
     const ownModel = process.env.ADT_SETUP_RECOMMENDER_MODEL
     const modelId = ownModel || config.default_model || DEFAULT_LLM_MODEL_ID

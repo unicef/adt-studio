@@ -1,0 +1,219 @@
+/**
+ * SPEC-0011 slice S (#1367), cut G1: the sparse model-choice overlay.
+ *
+ * Layout, under `<booksRoot>/.adt-studio/settings/`:
+ * - `models.json` is the committed pointer and the ONLY authority for choices.
+ *   It is replaced by rename, so a reader sees one whole revision or the last.
+ * - `history/<N>.json` is a byte copy of committed revision N, written under
+ *   admission before N+1 replaces it. It is never read to select choices.
+ *
+ * Readers take no admission. A missing directory or pointer means "nothing was
+ * ever chosen" (revision 0). A pointer that exists but cannot be read or
+ * validated is `SettingsUnreadableError`: there is no fallback to shipped
+ * values or to history.
+ *
+ * Writers run inside `withSettingsWriter`, which serializes them across
+ * processes. Each change names its field; a change of a field that changed
+ * after the client's `expectedRevision` is refused with per-path evidence,
+ * while changes of other fields proceed.
+ */
+import { randomUUID } from "node:crypto"
+import fs from "node:fs"
+import path from "node:path"
+import {
+  G1_FIELDS,
+  ModelChoicesDocument,
+  type ModelChoiceChangedAt,
+  type ModelChoiceField,
+  type ModelChoiceFieldState,
+  type ModelChoiceValues,
+  type ModelChoicesSnapshot,
+} from "@adt/types"
+import { withSettingsWriter } from "./settings-writer.js"
+
+export { SettingsBusyError, SettingsReleaseError } from "./settings-writer.js"
+
+const POINTER = "models.json"
+const HISTORY = "history"
+
+/** The Settings directory for one books root. Every caller passes its own root. */
+export function settingsDirFor(booksRoot: string): string {
+  return path.join(path.resolve(booksRoot), ".adt-studio", "settings")
+}
+
+export class SettingsUnreadableError extends Error {
+  readonly code = "SETTINGS_UNREADABLE"
+  constructor(readonly file: string, cause: unknown) {
+    super(`SETTINGS_UNREADABLE: Saved model choices in ${file} cannot be read. Nothing was changed; restore or remove that file to continue.`, { cause })
+    this.name = "SettingsUnreadableError"
+  }
+}
+
+export class SettingsConflictError extends Error {
+  readonly code = "SETTINGS_CONFLICT"
+  constructor(readonly fields: ModelChoiceField[], readonly expectedRevision: number, readonly choices: ModelChoicesSnapshot) {
+    super("SETTINGS_CONFLICT: These settings were changed elsewhere since you loaded them. Your changes are kept; review the current values and save again.")
+    this.name = "SettingsConflictError"
+  }
+}
+
+/** Publication failed before the commit. The committed choices are unchanged. */
+export class SettingsNotSavedError extends Error {
+  readonly code = "SETTINGS_NOT_SAVED"
+  constructor(cause: unknown) {
+    super("SETTINGS_NOT_SAVED: The settings could not be saved. Your changes are kept; nothing was changed.", { cause })
+    this.name = "SettingsNotSavedError"
+  }
+}
+
+/** The new pointer was renamed into place but its directory could not be made
+ * durable. It may or may not survive a crash: the outcome is unknown. */
+export class SettingsOutcomeUnknownError extends Error {
+  readonly code = "SETTINGS_OUTCOME_UNKNOWN"
+  constructor(cause: unknown) {
+    super("SETTINGS_OUTCOME_UNKNOWN: It is not certain the settings were saved. Reload Settings before retrying.", { cause })
+    this.name = "SettingsOutcomeUnknownError"
+  }
+}
+
+function retainsHistory(dir: string): boolean {
+  try { return fs.readdirSync(path.join(dir, HISTORY)).some(name => /^\d+\.json$/.test(name)) }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false
+    throw new SettingsUnreadableError(path.join(dir, HISTORY), error)
+  }
+}
+
+type Committed ={ revision: number; fields: ModelChoiceValues; changedAt: ModelChoiceChangedAt; bytes: Buffer | null }
+
+function readCommitted(dir: string): Committed {
+  const file = path.join(dir, POINTER)
+  let bytes: Buffer
+  try {
+    const stat = fs.lstatSync(file)
+    if (!stat.isFile()) throw new Error("not a regular file")
+    bytes = fs.readFileSync(file)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new SettingsUnreadableError(file, error)
+    // Retained history proves a pointer was committed: its loss is not "nothing chosen".
+    if (retainsHistory(dir)) throw new SettingsUnreadableError(file, new Error("the committed pointer is missing"))
+    return { revision: 0, fields: {}, changedAt: {}, bytes: null }
+  }
+  try {
+    const doc = ModelChoicesDocument.parse(JSON.parse(bytes.toString("utf8")))
+    return { revision: doc.revision, fields: doc.fields, changedAt: doc.changedAt, bytes }
+  } catch (error) { throw new SettingsUnreadableError(file, error) }
+}
+
+function snapshotOf(committed: Committed): ModelChoicesSnapshot {
+  const fields = {} as Record<ModelChoiceField, ModelChoiceFieldState>
+  for (const field of G1_FIELDS) {
+    const entry = committed.fields[field]
+    const changedAt = committed.changedAt[field] ?? 0
+    fields[field] = entry ? { state: entry.state, value: entry.value, changedAt } : { state: "absent", changedAt }
+  }
+  return { revision: committed.revision, fields }
+}
+
+/** The committed choices for one books root; takes no admission. */
+export function readModelChoices(booksRoot: string): ModelChoicesSnapshot {
+  return snapshotOf(readCommitted(settingsDirFor(booksRoot)))
+}
+
+/** The committed values to lay over the shipped config, by config key. A
+ * `null` value is a choice of "not set": the key is removed. */
+export function modelChoiceOverrides(booksRoot: string): Partial<Record<ModelChoiceField, unknown>> {
+  const { fields } = readCommitted(settingsDirFor(booksRoot))
+  return Object.fromEntries(G1_FIELDS.flatMap(field => fields[field] ? [[field, fields[field]!.value]] : []))
+}
+
+export type ModelChoiceChange =
+  | { field: ModelChoiceField; action: "set"; value: unknown }
+  | { field: ModelChoiceField; action: "reset" }
+
+function syncDirectory(dir: string): void {
+  if (process.platform === "win32") return
+  const fd = fs.openSync(dir, "r")
+  try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) }
+}
+
+function writeExclusive(file: string, bytes: Buffer): void {
+  const fd = fs.openSync(file, "wx", 0o600)
+  try {
+    let offset = 0
+    while (offset < bytes.length) offset += fs.writeSync(fd, bytes, offset, bytes.length - offset, offset)
+    fs.fsyncSync(fd)
+  } finally { fs.closeSync(fd) }
+}
+
+/** History holds only copies of committed revisions. A copy left by an earlier
+ * attempt is accepted only if it is byte-identical to the committed revision. */
+function retainCommitted(dir: string, committed: Committed): void {
+  if (!committed.bytes) return
+  const historyDir = path.join(dir, HISTORY)
+  fs.mkdirSync(historyDir, { recursive: true, mode: 0o700 })
+  const file = path.join(historyDir, `${committed.revision}.json`)
+  try { writeExclusive(file, committed.bytes) }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+    if (!fs.readFileSync(file).equals(committed.bytes)) throw new SettingsUnreadableError(file, new Error("a retained revision differs from the committed one"))
+    return
+  }
+  syncDirectory(historyDir)
+}
+
+/**
+ * Apply `changes` over the committed choices as revision N+1. Returns the new
+ * committed snapshot, or the current one when nothing changes. The caller
+ * validates each value against its field before calling.
+ */
+export function commitModelChoices(booksRoot: string, expectedRevision: number, changes: ModelChoiceChange[]): ModelChoicesSnapshot {
+  const dir = settingsDirFor(booksRoot)
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  return withSettingsWriter(dir, () => {
+    const committed = readCommitted(dir)
+    const stale = [...new Set(changes.map(change => change.field))]
+      .filter(field => expectedRevision > committed.revision || (committed.changedAt[field] ?? 0) > expectedRevision)
+    if (stale.length) throw new SettingsConflictError(stale, expectedRevision, snapshotOf(committed))
+
+    const fields: Record<string, unknown> = { ...committed.fields }
+    const changedAt: Record<string, number> = { ...committed.changedAt }
+    const next = committed.revision + 1
+    let changed = false
+    for (const change of changes) {
+      const current = committed.fields[change.field]
+      if (change.action === "reset") {
+        if (!current) continue
+        delete fields[change.field]
+      } else {
+        if (current?.state === "user" && JSON.stringify(current.value) === JSON.stringify(change.value)) continue
+        fields[change.field] = { state: "user", value: change.value }
+      }
+      changedAt[change.field] = next
+      changed = true
+    }
+    if (!changed) return snapshotOf(committed)
+
+    // Validation failure here is a caller bug; it happens before any write.
+    const doc = ModelChoicesDocument.parse({ format: "adt-settings-model-choices-v1", revision: next, fields, changedAt })
+    const bytes = Buffer.from(`${JSON.stringify(doc, null, 2)}\n`)
+    const pointer = path.join(dir, POINTER)
+    const prepared = path.join(dir, `${POINTER}.tmp-${randomUUID()}`)
+    try {
+      for (const name of fs.readdirSync(dir)) {
+        // Only an admitted writer creates these, so any present were left by a
+        // writer that died or failed before its rename.
+        if (/^models\.json\.tmp-[0-9a-f-]{36}$/.test(name)) fs.rmSync(path.join(dir, name), { force: true })
+      }
+      retainCommitted(dir, committed)
+      writeExclusive(prepared, bytes)
+      fs.renameSync(prepared, pointer)
+    } catch (error) {
+      fs.rmSync(prepared, { force: true })
+      if (error instanceof SettingsUnreadableError) throw error
+      throw new SettingsNotSavedError(error)
+    }
+    try { syncDirectory(dir) } catch (error) { throw new SettingsOutcomeUnknownError(error) }
+    return snapshotOf({ revision: next, fields: doc.fields, changedAt: doc.changedAt, bytes })
+  })
+}

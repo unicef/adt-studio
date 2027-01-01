@@ -11,6 +11,8 @@ import {
   DEFAULT_LLM_MODEL_ID,
 } from "@adt/types"
 import { createProviderRegistry, type AnyProviderModule, type CliLoginSession } from "@adt/llm"
+import { Hono } from "hono"
+import { errorHandler } from "../middleware/error-handler.js"
 import {
   CLI_ACTION_HEADER,
   CLI_ACTION_HEADER_VALUE,
@@ -30,7 +32,7 @@ afterEach(() => {
 })
 
 async function getProviders(): Promise<ProvidersResponse> {
-  const app = createProviderRoutes(configPath)
+  const app = createProviderRoutes(configPath, null)
   const response = await app.request("/providers")
   expect(response.status).toBe(200)
   return ProvidersResponse.parse(await response.json())
@@ -56,7 +58,7 @@ describe("GET /providers", () => {
   it("reports per-field server configuration without any credential value", async () => {
     process.env.OPENAI_API_KEY = "sk-do-not-leak"
     try {
-      const app = createProviderRoutes(configPath)
+      const app = createProviderRoutes(configPath, null)
       const response = await app.request("/providers")
       const text = await response.text()
 
@@ -89,7 +91,7 @@ describe("GET /providers", () => {
   })
 
   it("never serializes a runtime factory", async () => {
-    const app = createProviderRoutes(configPath)
+    const app = createProviderRoutes(configPath, null)
     const text = await (await app.request("/providers")).text()
     expect(text).not.toContain("createStructuredTextBackend")
     expect(text).not.toContain("cacheFingerprint")
@@ -230,6 +232,17 @@ describe("GET /providers", () => {
     expect(body.defaults["structured-text"]).toBe(DEFAULT_LLM_MODEL_ID)
   })
 
+  it("refuses to advertise defaults over unreadable saved model choices, as the other readers do", async () => {
+    fs.writeFileSync(configPath, "structure_types: {}\nrole_types: {}\ndefault_model: anthropic:claude-opus-4\n", "utf-8")
+    const booksDir = path.join(tmpDir, "books")
+    fs.mkdirSync(path.join(booksDir, ".adt-studio", "settings"), { recursive: true })
+    fs.writeFileSync(path.join(booksDir, ".adt-studio", "settings", "models.json"), "{ not json")
+    const app = new Hono().onError(errorHandler).route("/", createProviderRoutes(configPath, booksDir))
+    const response = await app.request("/providers")
+    expect(response.status).toBe(500)
+    expect(((await response.json()) as { code?: string }).code).toBe("SETTINGS_UNREADABLE")
+  })
+
   it("exposes localized labels for every supported locale", async () => {
     const body = await getProviders()
     for (const provider of body.providers) {
@@ -244,19 +257,19 @@ describe("GET /providers", () => {
 
 describe("GET /providers/:id/models", () => {
   it("returns 404 for an unknown provider", async () => {
-    const app = createProviderRoutes(configPath)
+    const app = createProviderRoutes(configPath, null)
     const response = await app.request("/providers/nope/models")
     expect(response.status).toBe(404)
   })
 
   it("returns 400 for an invalid modality", async () => {
-    const app = createProviderRoutes(configPath)
+    const app = createProviderRoutes(configPath, null)
     const response = await app.request("/providers/openai/models?modality=bogus")
     expect(response.status).toBe(400)
   })
 
   it("degrades to missing-credential when no key is provided", async () => {
-    const app = createProviderRoutes(configPath)
+    const app = createProviderRoutes(configPath, null)
     const response = await app.request("/providers/openai/models")
     expect(response.status).toBe(200)
     const body = ModelDiscoveryResponse.parse(await response.json())
@@ -267,7 +280,7 @@ describe("GET /providers/:id/models", () => {
   })
 
   it("reports unsupported for a provider without a model catalogue", async () => {
-    const app = createProviderRoutes(configPath)
+    const app = createProviderRoutes(configPath, null)
     const response = await app.request("/providers/azure/models")
     expect(response.status).toBe(200)
     const body = ModelDiscoveryResponse.parse(await response.json())
@@ -281,14 +294,14 @@ describe("GET /providers/:id/health", () => {
     providerId: string,
     headers?: Record<string, string>,
   ): Promise<ProviderHealthResponse> {
-    const app = createProviderRoutes(configPath)
+    const app = createProviderRoutes(configPath, null)
     const response = await app.request(`/providers/${providerId}/health`, { headers })
     expect(response.status).toBe(200)
     return ProviderHealthResponse.parse(await response.json())
   }
 
   it("returns 404 for an unknown provider", async () => {
-    const app = createProviderRoutes(configPath)
+    const app = createProviderRoutes(configPath, null)
     const response = await app.request("/providers/nope/health")
     expect(response.status).toBe(404)
   })
@@ -309,7 +322,7 @@ describe("GET /providers/:id/health", () => {
   })
 
   it("never echoes a submitted credential", async () => {
-    const app = createProviderRoutes(configPath)
+    const app = createProviderRoutes(configPath, null)
     const response = await app.request("/providers/openai/health", {
       headers: { "X-OpenAI-Key": "sk-do-not-leak" },
     })
@@ -392,7 +405,7 @@ describe("CLI sign-in routes", () => {
   }
 
   function appWith(module: AnyProviderModule) {
-    return createProviderRoutes(configPath, createProviderRegistry().register(module).freeze())
+    return createProviderRoutes(configPath, null, createProviderRegistry().register(module).freeze())
   }
 
   async function status(app: ReturnType<typeof createProviderRoutes>, init?: RequestInit) {
@@ -409,7 +422,7 @@ describe("CLI sign-in routes", () => {
   }
 
   it("returns 404 for an unknown provider and 400 for one without a CLI sign-in", async () => {
-    const app = createProviderRoutes(configPath)
+    const app = createProviderRoutes(configPath, null)
     const headers = { [CLI_ACTION_HEADER]: CLI_ACTION_HEADER_VALUE }
     expect((await app.request("/providers/nope/cli-login", { method: "POST", headers })).status).toBe(404)
     expect((await app.request("/providers/openai/cli-login", { method: "POST", headers })).status).toBe(400)
@@ -421,7 +434,7 @@ describe("CLI sign-in routes", () => {
     const body = ProvidersResponse.parse(await (await app.request("/providers")).json())
     expect(body.providers[0]?.supportsCliLogin).toBe(true)
 
-    const plain = createProviderRoutes(configPath)
+    const plain = createProviderRoutes(configPath, null)
     const openai = ProvidersResponse.parse(await (await plain.request("/providers")).json())
     expect(openai.providers.find((p) => p.manifest.id === "openai")?.supportsCliLogin).toBe(false)
   })

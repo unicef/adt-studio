@@ -7202,6 +7202,9 @@ msgstr "Është kryesisht tekst, si një artikull ose raport."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "Është kryesisht tekst. Figurat janë të pakta ose të vogla."
 
+msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
+msgstr "Nuk është e sigurt që cilësimet u ruajtën. Ndryshimet tuaja mbahen; kontrolloni vlerat aktuale para se t’i ruani përsëri."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Mund të jetë i dëmtuar, pa faqe ose shumë i madh. Provoni një skedar tjetër ose konfigurojeni vetë këtë libër."
 
@@ -12226,6 +12229,9 @@ msgstr "Përmbajtja e ruajtur ruhet. Rishikoni rezultatet që varen nga gjuha pa
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Përmbajtja e ruajtur nuk është e disponueshme; drafti yt ruhet"
 
+msgid "Saved model settings can't be read, so nothing was changed."
+msgstr "Cilësimet e ruajtura të modeleve nuk mund të lexohen, prandaj nuk u ndryshua asgjë."
+
 msgid "Saved pages:"
 msgstr "Faqet e ruajtura:"
 
@@ -12821,6 +12827,9 @@ msgstr "Cilësimet — një përditësim i ndarjes është gati"
 msgid "Settings — the default AI provider isn't set up ({missingName})"
 msgstr "Cilësime — ofruesi i paracaktuar i AI nuk është konfiguruar ({missingName})"
 
+msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
+msgstr "Cilësimet po ruhen në një dritare ose aplikacion tjetër. Ndryshimet tuaja mbahen; provoni përsëri pas pak."
+
 msgid "Settings for this step are not yet available."
 msgstr "Cilësimet për këtë hap nuk janë ende të disponueshme."
 
@@ -12954,6 +12963,12 @@ msgstr "Po ndahet..."
 
 msgid "Ship"
 msgstr "Dërgo"
+
+msgid "Shipped default restored."
+msgstr "U rikthye vlera e parazgjedhur e ofruar."
+
+msgid "Shipped default."
+msgstr "Vlera e parazgjedhur e ofruar."
 
 msgid "Short answer"
 msgstr "Përgjigje e shkurtër"
@@ -14627,6 +14642,9 @@ msgstr "Seksionet do të bashkohen, por nuk do të renderizohen përsëri. Pasi 
 #~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
 #~ msgstr "Seksionet do të kombinohen lokalisht. Pa një çelës API-je, Storyboard-i do të duhet të ekzekutohet përsëri për të rigjeneruar seksionin e kombinuar."
 
+msgid "The settings couldn't be saved. Your changes are kept."
+msgstr "Cilësimet nuk mund të ruheshin. Ndryshimet tuaja mbahen."
+
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "Vendosja ndaloi para se të përfundonte. Asgjë nuk u humb — provimi përsëri vazhdon nga ku u ndal."
 
@@ -14800,6 +14818,9 @@ msgstr "Këto faqe u ekstraktuan një nga një. Nëse një ilustrim shtrihet në
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "Këto faqe të PDF-së tregojnë tashmë dy faqe përballë krah për krah, prandaj secila mbetet një ekran siç është. Nuk bashkohet asgjë."
+
+msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
+msgstr "Këto cilësime u ndryshuan në një dritare ose aplikacion tjetër. Ndryshimet tuaja mbahen; rishikoni vlerat aktuale dhe ruajini përsëri."
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Këto faza janë opsionale. Ato nuk varen nga njëra-tjetra — ekzekuto cilëndo prej tyre në çfarëdo rendi pasi të jetë plotësuar tubi kryesor."
@@ -15668,6 +15689,9 @@ msgstr "Pamja paraprake e PDF-së nuk mund të gjenerohej."
 msgid "Unable to reset global prompt."
 msgstr "Nuk mund të resetohet prompti global."
 
+msgid "Unable to restore the shipped default."
+msgstr "Vlera e parazgjedhur e ofruar nuk mund të rikthehej."
+
 msgid "Unable to save global prompt."
 msgstr "Nuk mund të ruhet prompti global."
 
@@ -15981,6 +16005,9 @@ msgstr "Përdor faqen {0} për kuizin"
 msgid "Use section headings verbatim. Fast, deterministic, and preserves the original wording from the book."
 msgstr "Përdor titujt e seksioneve fjalë për fjalë. I shpejtë, deterministik dhe ruan formulimin origjinal të librit."
 
+msgid "Use shipped default"
+msgstr "Përdor vlerën e parazgjedhur të ofruar"
+
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Përdor Spread për libra të shtypur me paraqitje faqesh ballë për ballë (kopertina mbetet vetëm, pastaj 2+3, 4+5, …). Përdor Single kur çdo faqe PDF duhet të përpunohet veçmas."
 
@@ -15998,6 +16025,9 @@ msgstr "Përdorni të gjithë aktivitetin e fundit të ruajtur në vend të kët
 
 msgid "Use the exported pages"
 msgstr "Përdorni faqet e eksportuara"
+
+msgid "Use the shipped default for {label}"
+msgstr "Përdor vlerën e parazgjedhur të ofruar për {label}"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Përdor shiritin anësor majtas për të hapur çdo fazë të linjës. Çdo fazë ka faqen e saj ku mund të shqyrtosh përmbajtjen, të konfigurosh cilësimet dhe të nisësh një ekzekutim. Kartat më poshtë pasqyrojnë atë navigim — kliko një kartë për të kaluar direkt te faqja e asaj faze."
@@ -16791,6 +16821,9 @@ msgstr "Shfletuesi juaj hap faqen e hyrjes së vetë Cloudflare."
 
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Ndryshimet tuaja janë ende këtu. Rishikojini para se të ruani përsëri."
+
+msgid "Your choice. It stays when ADT Studio updates."
+msgstr "Zgjedhja juaj. Mbetet kur ADT Studio përditësohet."
 
 msgid "Your choices are kept while you wait."
 msgstr "Zgjedhjet tuaja ruhen ndërsa prisni."

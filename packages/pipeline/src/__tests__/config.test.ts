@@ -73,7 +73,7 @@ describe("loadBookConfig", () => {
     const override = source === "book" ? "page_sectioning:\n  mode: section\n" : source === "override" ? "page_sectioning:\n  mode: page\n" : "concurrency: 2\n"
     fs.writeFileSync(global, base); fs.writeFileSync(local, override)
     expect(loadBookConfig(label, booksRoot, global).page_sectioning).toMatchObject({ mode: source === "override" ? "page" : "dynamic", max_retries: 3 })
-    if (source !== "book") expect(loadConfig(global).page_sectioning?.mode).toBe("dynamic")
+    if (source !== "book") expect(loadConfig(global, null).page_sectioning?.mode).toBe("dynamic")
     if (source === "book") expect(loadBookConfigOverrides(label, booksRoot)).toMatchObject({ page_sectioning: { mode: "dynamic" } })
     expect(fs.readFileSync(global, "utf8")).toBe(base)
     expect(fs.readFileSync(local, "utf8")).toBe(override)
@@ -237,11 +237,11 @@ visual_review:
 
   it("drops OpenAI pins from the global config under a non-OpenAI default, without rewriting the file", () => {
     const { global } = setup("anthropic:claude-sonnet-4-5")
-    const config = loadConfig(global)
+    const config = loadConfig(global, null)
     expect(config.page_sectioning?.model).toBeUndefined()
     expect(config.page_sectioning?.reasoning_effort).toBeUndefined()
     expect(config.visual_review?.model).toBeUndefined()
-    expect(loadConfigAsWritten(global).page_sectioning?.model).toBe("openai:gpt-6.1-sol")
+    expect(loadConfigAsWritten(global, null).page_sectioning?.model).toBe("openai:gpt-6.1-sol")
     expect(fs.readFileSync(global, "utf8")).toBe(globalYaml("anthropic:claude-sonnet-4-5"))
   })
 
@@ -255,7 +255,7 @@ visual_review:
 
   it("lets a book's own default LLM decide which global pins apply", () => {
     const claudeBook = setup("openai:gpt-6-luna", `default_model: "anthropic:claude-sonnet-4-5"\n`)
-    expect(loadConfig(claudeBook.global).page_sectioning?.model).toBe("openai:gpt-6.1-sol")
+    expect(loadConfig(claudeBook.global, null).page_sectioning?.model).toBe("openai:gpt-6.1-sol")
     expect(loadBookConfig(claudeBook.label, claudeBook.booksRoot, claudeBook.global).page_sectioning?.model).toBeUndefined()
 
     const openAiBook = setup("anthropic:claude-sonnet-4-5", `default_model: "openai:gpt-6-luna"\n`)

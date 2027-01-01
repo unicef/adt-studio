@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { normalizeQualifiedModelInput } from "@/lib/model-id"
 import { SETTINGS_ANCHORS } from "./nav"
+import { isChosen, refreshModelChoiceReads, useModelChoiceErrorMessage, useModelChoices, useServerSyncedDraft } from "./modelChoices"
 
 export function AssistantModelCard({ groups }: { groups: ModelGroup[] }) {
   const { t } = useLingui()
@@ -15,17 +16,27 @@ export function AssistantModelCard({ groups }: { groups: ModelGroup[] }) {
   const query = useQuery({ queryKey: ["setup-assistant-model"], queryFn: api.getSetupAssistantModel })
   const saved = query.data?.model ?? ""
   const [draft, setDraft] = useState("")
-  useEffect(() => setDraft(saved), [saved])
+  const syncDraft = useServerSyncedDraft(draft, setDraft)
+  // A refetch after a conflict, reset or save elsewhere never replaces an edit.
+  useEffect(() => { if (query.data) syncDraft(saved) }, [query.data, saved, syncDraft])
+  const errorMessage = useModelChoiceErrorMessage()
+  const choices = useModelChoices()
   const mutation = useMutation({
-    mutationFn: () => api.updateSetupAssistantModel(draft.trim() ? normalizeQualifiedModelInput(draft) : null),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["setup-assistant-model"] })
+    // Empty is an explicit choice of the default LLM; Reset removes the choice.
+    mutationFn: () => api.updateSetupAssistantModel(draft.trim() ? normalizeQualifiedModelInput(draft) : null, query.data?.choices.revision ?? 0),
+    onSuccess: async (result) => {
+      queryClient.setQueryData(["setup-assistant-model"], result)
+      await refreshModelChoiceReads(queryClient)
       toast.success(t`Assistant model saved`)
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : t`Couldn't save the assistant model`),
+    onError: async (error) => {
+      await refreshModelChoiceReads(queryClient)
+      toast.error(errorMessage(error, t`Couldn't save the assistant model`))
+    },
   })
+  const chosen = isChosen(query.data?.choices, "setup_assistant_model")
   const dirty = draft.trim() !== saved
-  const busy = query.isLoading || mutation.isPending
+  const busy = query.isLoading || mutation.isPending || choices.isResetting
 
   return (
     <section id={SETTINGS_ANCHORS.assistantModel} aria-label={t`Add Book assistant`} className="mt-3 scroll-mt-24 rounded-2xl border bg-card p-[18px] shadow-sm">
@@ -61,7 +72,15 @@ export function AssistantModelCard({ groups }: { groups: ModelGroup[] }) {
         <Button type="button" onClick={() => mutation.mutate()} disabled={busy || !dirty}>
           {mutation.isPending ? <Trans>Saving...</Trans> : <Trans>Save changes</Trans>}
         </Button>
+        {chosen && (
+          <Button type="button" variant="outline" onClick={() => choices.reset(["setup_assistant_model"])} disabled={busy}>
+            <Trans>Use shipped default</Trans>
+          </Button>
+        )}
       </div>
+      <p className="mt-2 text-[12px] text-muted-foreground">
+        {chosen ? <Trans>Your choice. It stays when ADT Studio updates.</Trans> : <Trans>Shipped default.</Trans>}
+      </p>
       {query.isError && (
         <p role="alert" className="mt-3 text-[12.5px] text-destructive">
           <Trans>Unable to load the assistant model.</Trans>

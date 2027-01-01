@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import yaml from "js-yaml"
-import { recoverSectioningTransition } from "@adt/storage"
+import { modelChoiceOverrides, recoverSectioningTransition } from "@adt/storage"
 import { AppConfig, parseBookLabel, withApplicableTaskModels } from "@adt/types"
 
 /**
@@ -37,21 +37,38 @@ export function deepMerge<T extends Record<string, unknown>>(
   return result as T
 }
 
-/** The global config as written, with every task pin. Merge a book's overrides
- * onto this, then apply `withApplicableTaskModels` to the result. */
-export function loadConfigAsWritten(configPath?: string): AppConfig {
+/** The global config as written, with every task pin: the shipped
+ * `config.yaml` with the Settings model choices of `booksRoot` laid over it.
+ * Merge a book's overrides onto this, then apply `withApplicableTaskModels`.
+ *
+ * `booksRoot` is required so no reader silently skips the choices. `null`
+ * means no books root, so no choices apply: use it only where there is no
+ * books root, or where the caller reads a key the choices never hold. */
+export function loadConfigAsWritten(configPath: string | undefined, booksRoot: string | null): AppConfig {
   const resolved = configPath ?? path.resolve(process.cwd(), "config.yaml")
   if (!fs.existsSync(resolved)) {
     throw new Error(`Config file not found: ${resolved}`)
   }
-  const raw = yaml.load(fs.readFileSync(resolved, "utf-8"))
-  return AppConfig.parse(normalizePersistedSectioningMode(raw))
+  const raw = normalizePersistedSectioningMode(yaml.load(fs.readFileSync(resolved, "utf-8")))
+  return AppConfig.parse(booksRoot === null ? raw : withModelChoices(raw, modelChoiceOverrides(booksRoot)))
+}
+
+/** Lay the committed choices over the shipped mapping. A `null` choice removes
+ * the key: the field is then not set, whatever the shipped file says. */
+export function withModelChoices(raw: unknown, choices: Record<string, unknown>): unknown {
+  if (!Object.keys(choices).length) return raw
+  const base = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : {}
+  for (const [key, value] of Object.entries(choices)) {
+    if (value === null) delete base[key]
+    else base[key] = value
+  }
+  return base
 }
 
 /** The global config the pipeline runs: OpenAI task pins apply only while the
  * default LLM is an OpenAI model (`withApplicableTaskModels`). */
-export function loadConfig(configPath?: string): AppConfig {
-  return withApplicableTaskModels(loadConfigAsWritten(configPath))
+export function loadConfig(configPath: string | undefined, booksRoot: string | null): AppConfig {
+  return withApplicableTaskModels(loadConfigAsWritten(configPath, booksRoot))
 }
 
 /** The old settings UI wrote "section" for dynamic sectioning. Normalize that
@@ -109,7 +126,7 @@ export function loadBookConfig(
   booksRoot: string,
   configPath?: string
 ): AppConfig {
-  return mergeBookConfig(label, loadBookConfigOverrides(label, booksRoot), configPath)
+  return mergeBookConfig(label, loadBookConfigOverrides(label, booksRoot), configPath, booksRoot)
 }
 
 /**
@@ -124,7 +141,7 @@ export function loadBookConfigReadOnly(
   booksRoot: string,
   configPath?: string
 ): AppConfig {
-  return mergeBookConfig(label, readBookConfigOverrides(label, booksRoot), configPath)
+  return mergeBookConfig(label, readBookConfigOverrides(label, booksRoot), configPath, booksRoot)
 }
 
 /**
@@ -133,10 +150,10 @@ export function loadBookConfigReadOnly(
  * Reads only. SPEC-0011 C2 (#1367): the prompt task read evaluates an editor's
  * unsaved model/prompt fields through this, exactly as Save would persist them.
  */
-export function mergeBookConfig(label: string, overrides: Record<string, unknown> | null, configPath?: string): AppConfig {
+export function mergeBookConfig(label: string, overrides: Record<string, unknown> | null, configPath: string | undefined, booksRoot: string): AppConfig {
   // Merge onto the global config as written: a book that sets its own default
   // LLM decides which of the global task pins apply.
-  const base = loadConfigAsWritten(configPath)
+  const base = loadConfigAsWritten(configPath, booksRoot)
   if (!overrides) return withApplicableTaskModels(base)
   const parsed = AppConfig.safeParse(deepMerge(base, overrides))
   if (!parsed.success) throw new BookConfigError(label, parsed.error)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { useServerSyncedDraft } from "../modelChoices"
 import { useLingui } from "@lingui/react/macro"
 import {
   fitReasoningEffort,
@@ -86,9 +87,12 @@ export function useTaskModelDrafts(defaultModelDraft: string, taskModels: TaskMo
     setEffortDrafts(savedEfforts(tasks))
   }, [tasks])
 
+  // The default effort is a Settings model choice: a refetch after a conflict,
+  // reset or save elsewhere never replaces an edit.
+  const syncDefaultEffort = useServerSyncedDraft(defaultEffort, setDefaultEffort)
   useEffect(() => {
-    setDefaultEffort(savedDefaultEffort)
-  }, [savedDefaultEffort])
+    syncDefaultEffort(savedDefaultEffort)
+  }, [savedDefaultEffort, syncDefaultEffort])
 
   const groups = useMemo(() => groupTaskModels(tasks), [tasks])
   const defaultModel = normalizeQualifiedModelInput(defaultModelDraft) || taskModels.data?.defaultModel || ""

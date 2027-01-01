@@ -19,6 +19,7 @@ import { toast } from "@/components/ui/sonner"
 import { useDiscoveredModelIds } from "@/hooks/use-discovered-models"
 import { useProviderCredentials } from "@/hooks/use-provider-credentials"
 import { normalizeQualifiedModelInput } from "@/lib/model-id"
+import { isChosen, refreshModelChoiceReads, useModelChoiceErrorMessage, useServerSyncedDraft } from "./modelChoices"
 
 export { DEFAULT_MODEL }
 
@@ -39,6 +40,9 @@ export interface DefaultLlmSetting {
   showPromptWarning: boolean
   /** Advisory manifest check for the drafted model; null until `/providers` resolves. */
   support: ModelModalitySupport | null
+  /** The saved value is the user's choice, not the shipped default. Set only
+   * on the global Settings screen, where it can be reset. */
+  chosen?: boolean
   save: () => void
   discard: () => void
 }
@@ -64,10 +68,13 @@ export function useDefaultLlmSetting(): DefaultLlmSetting {
   })
 
   const savedModel = defaultModelQuery.data?.model ?? DEFAULT_MODEL
+  const errorMessage = useModelChoiceErrorMessage()
+  const syncDraft = useServerSyncedDraft(draft, setDraft)
 
+  // A refetch after a conflict, reset or save elsewhere never replaces an edit.
   useEffect(() => {
-    if (defaultModelQuery.data?.model) setDraft(defaultModelQuery.data.model)
-  }, [defaultModelQuery.data?.model])
+    if (defaultModelQuery.data?.model) syncDraft(defaultModelQuery.data.model)
+  }, [defaultModelQuery.data?.model, syncDraft])
 
   const modelGroups = useMemo(
     () =>
@@ -83,24 +90,21 @@ export function useDefaultLlmSetting(): DefaultLlmSetting {
     mutationFn: () => {
       const model = normalizeQualifiedModelInput(draft)
       if (!model) throw new Error(t`Enter a model id.`)
-      return api.updateDefaultModel(model)
+      return api.updateDefaultModel(model, defaultModelQuery.data?.choices.revision ?? 0)
     },
     onSuccess: async (saved) => {
       setDraft(saved.model)
       queryClient.setQueryData(["default-model"], saved)
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["global-config"] }),
+        refreshModelChoiceReads(queryClient),
         queryClient.invalidateQueries({ queryKey: ["prompts"] }),
-        queryClient.invalidateQueries({ queryKey: ["task-models"] }),
-        queryClient.invalidateQueries({ queryKey: ["debug", "config"] }),
-        queryClient.invalidateQueries({ queryKey: ["providers"] }),
       ])
       toast.success(t`Default LLM updated.`)
     },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error ? error.message : t`Unable to update the default LLM.`,
-      )
+    onError: async (error) => {
+      // The draft stays; the committed value is re-read beside it.
+      await refreshModelChoiceReads(queryClient)
+      toast.error(errorMessage(error, t`Unable to update the default LLM.`))
     },
   })
 
@@ -137,6 +141,7 @@ export function useDefaultLlmSetting(): DefaultLlmSetting {
       savedModelRequiresPrompts &&
       !hasPromptsForSavedModel,
     support,
+    chosen: isChosen(defaultModelQuery.data?.choices, "default_model"),
     save: () => mutation.mutate(),
     discard: () => setDraft(savedModel),
   }
@@ -156,6 +161,10 @@ export interface SpecializedDefaults {
   isSaving: boolean
   /** Advisory manifest check for the drafted image model; null until `/providers` resolves. */
   imageSupport: ModelModalitySupport | null
+  /** Each saved value is the user's choice, not the shipped default. Set only
+   * on the global Settings screen, where it can be reset. */
+  imageChosen?: boolean
+  speechChosen?: boolean
   save: () => void
   discard: () => void
 }
@@ -171,12 +180,17 @@ export function useSpecializedDefaults(): SpecializedDefaults {
     queryKey: ["specialized-model-defaults"],
     queryFn: api.getSpecializedModelDefaults,
   })
+  const errorMessage = useModelChoiceErrorMessage()
+  const syncImageDraft = useServerSyncedDraft(imageDraft, setImageDraft)
+  const syncSpeechDraft = useServerSyncedDraft(speechDraft, setSpeechDraft)
 
+  // A refetch after a conflict, reset or save elsewhere never replaces an edit.
   useEffect(() => {
-    if (!query.data) return
-    setImageDraft(query.data.imageGeneration)
-    setSpeechDraft(query.data.speechGeneration)
-  }, [query.data])
+    if (query.data) syncImageDraft(query.data.imageGeneration)
+  }, [query.data, syncImageDraft])
+  useEffect(() => {
+    if (query.data) syncSpeechDraft(query.data.speechGeneration)
+  }, [query.data, syncSpeechDraft])
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -185,25 +199,25 @@ export function useSpecializedDefaults(): SpecializedDefaults {
       if (!imageGeneration || !speechGeneration) {
         throw new Error(t`Enter a model id for each task.`)
       }
-      return api.updateSpecializedModelDefaults({ imageGeneration, speechGeneration })
+      // Only an edited model becomes a choice; the other keeps its state.
+      return api.updateSpecializedModelDefaults(
+        {
+          ...(imageGeneration !== saved.imageGeneration ? { imageGeneration } : {}),
+          ...(speechGeneration !== saved.speechGeneration ? { speechGeneration } : {}),
+        },
+        query.data?.choices.revision ?? 0,
+      )
     },
-    onSuccess: async (saved) => {
-      setImageDraft(saved.imageGeneration)
-      setSpeechDraft(saved.speechGeneration)
-      queryClient.setQueryData(["specialized-model-defaults"], saved)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["global-config"] }),
-        queryClient.invalidateQueries({ queryKey: ["debug", "config"] }),
-        queryClient.invalidateQueries({ queryKey: ["providers"] }),
-      ])
+    onSuccess: async (result) => {
+      setImageDraft(result.imageGeneration)
+      setSpeechDraft(result.speechGeneration)
+      queryClient.setQueryData(["specialized-model-defaults"], result)
+      await refreshModelChoiceReads(queryClient)
       toast.success(t`Task-specific model defaults updated.`)
     },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : t`Unable to update the task-specific model defaults.`,
-      )
+    onError: async (error) => {
+      await refreshModelChoiceReads(queryClient)
+      toast.error(errorMessage(error, t`Unable to update the task-specific model defaults.`))
     },
   })
 
@@ -235,6 +249,8 @@ export function useSpecializedDefaults(): SpecializedDefaults {
     isError: query.isError,
     isSaving: mutation.isPending,
     imageSupport,
+    imageChosen: isChosen(query.data?.choices, "default_image_generation_model"),
+    speechChosen: isChosen(query.data?.choices, "default_speech_generation_model"),
     save: () => mutation.mutate(),
     discard: () => {
       setImageDraft(saved.imageGeneration)

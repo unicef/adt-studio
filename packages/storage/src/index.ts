@@ -29,3 +29,9 @@ export { HistoryRecoveryError, inspectHistoryRecovery, inspectHistoryRecoveryAsy
 
 export { readBookContentIdentity } from "./book-content-identity.js"
 export { inspectExtractOnly, type ExtractOnlyInspection } from "./extract-only.js"
+
+export {
+  settingsDirFor, readModelChoices, modelChoiceOverrides, commitModelChoices,
+  SettingsBusyError, SettingsReleaseError, SettingsConflictError, SettingsNotSavedError, SettingsOutcomeUnknownError, SettingsUnreadableError,
+  type ModelChoiceChange,
+} from "./settings-overlay.js"

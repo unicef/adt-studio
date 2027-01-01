@@ -665,31 +665,36 @@ describe("module boundary", () => {
     return found.sort()
   }
 
-  it("exposes only what book-writer.ts calls, plus the fixed global instance and its error", () => {
+  it("exposes only what book-writer.ts calls, plus the fixed global and Settings instances and their errors", () => {
     expect(Object.keys(protocol).sort()).toEqual([
-      "BookBusyError", "GlobalPromptBusyError", "artifactOwner", "changeLease", "emptyPreparation", "entryExists",
-      "globalPromptAdmission", "lockName", "publishOwner", "readOwner", "readReservation", "reserveAdmission",
+      "BookBusyError", "GlobalPromptBusyError", "SettingsBusyError", "artifactOwner", "changeLease", "emptyPreparation", "entryExists",
+      "globalPromptAdmission", "lockName", "publishOwner", "readOwner", "readReservation", "reserveAdmission", "settingsAdmission",
     ])
     expect(protocol.lockName).toBe(".book-writer.json")
     expect(Object.keys(globalPromptAdmission).sort())
       .toEqual(["artifactOwner", "changeLease", "emptyPreparation", "lockName", "publishOwner", "readOwner", "readReservation", "reserveAdmission"])
     expect(globalPromptAdmission.lockName).toBe(".global-prompt-writer.json")
     expect(Object.isFrozen(globalPromptAdmission)).toBe(true)
+    expect(Object.keys(protocol.settingsAdmission).sort()).toEqual(Object.keys(globalPromptAdmission).sort())
+    expect(protocol.settingsAdmission.lockName).toBe(".settings-writer.json")
+    expect(Object.isFrozen(protocol.settingsAdmission)).toBe(true)
   })
 
-  it("is closed over two literal domains: the factory is private and called exactly twice", () => {
+  it("is closed over three literal domains: the factory is private and called exactly three times", () => {
     const text = source("book-admission-protocol.ts")
-    expect(text.match(/\badmissionProtocol\b/g)).toHaveLength(3)
+    expect(text.match(/\badmissionProtocol\b/g)).toHaveLength(4)
     expect(text).toMatch(/^function admissionProtocol</m)
     expect(text).toMatch(/^export const \{ lockName, changeLease, readOwner, readReservation, reserveAdmission, publishOwner, artifactOwner, emptyPreparation \} = admissionProtocol\(\{$/m)
     expect(text).toMatch(/^export const globalPromptAdmission = Object\.freeze\(admissionProtocol\(\{$/m)
-    expect([...text.matchAll(/^  lockName: (.*),$/gm)].map(match => match[1])).toEqual(['".book-writer.json"', '".global-prompt-writer.json"'])
-    expect([...text.matchAll(/^  format: (.*),$/gm)].map(match => match[1])).toEqual(['"adt-book-admission-v1"', '"adt-global-prompt-admission-v1"'])
+    expect(text).toMatch(/^export const settingsAdmission = Object\.freeze\(admissionProtocol\(\{$/m)
+    expect([...text.matchAll(/^  lockName: (.*),$/gm)].map(match => match[1])).toEqual(['".book-writer.json"', '".global-prompt-writer.json"', '".settings-writer.json"'])
+    expect([...text.matchAll(/^  format: (.*),$/gm)].map(match => match[1])).toEqual(['"adt-book-admission-v1"', '"adt-global-prompt-admission-v1"', '"adt-settings-admission-v1"'])
   })
 
   it("is not exported from the package barrel or the exports map", () => {
     for (const name of Object.keys(protocol)) {
-      if (name !== "BookBusyError") expect(barrel).not.toHaveProperty(name)
+      // The gates' errors are re-exported so the package has exactly one constructor of each.
+      if (name !== "BookBusyError" && name !== "SettingsBusyError") expect(barrel).not.toHaveProperty(name)
     }
     const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8"))
     // Reject only what would expose this module: a subpath or target naming
@@ -706,8 +711,8 @@ describe("module boundary", () => {
     }
   })
 
-  it("has the two gates as its only production importers, and the dormant global gate as the only user of the global instance", () => {
-    const gates = ["packages/storage/src/book-writer.ts", "packages/storage/src/global-prompt-writer.ts"]
+  it("has the three gates as its only production importers, and the dormant global gate as the only user of the global instance", () => {
+    const gates = ["packages/storage/src/book-writer.ts", "packages/storage/src/global-prompt-writer.ts", "packages/storage/src/settings-writer.ts"]
     expect(productionFiles(/book-admission-protocol/)).toEqual(gates)
     expect(productionFiles(/globalPromptAdmission|GlobalPromptBusyError|\.global-prompt-writer/)).toEqual([gates[1]])
     expect(productionFiles(/GlobalPromptWriter(Owner|Reservation)|GlobalPromptBusyCode|adt-global-prompt-/))

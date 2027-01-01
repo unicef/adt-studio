@@ -117,7 +117,7 @@ app.use("/api/books/:label", bookWriterMiddleware(booksDir))
 app.use("/api/books/:label/*", bookWriterMiddleware(booksDir))
 
 app.route("/api", healthRoutes)
-app.route("/api", createProviderRoutes(configPath))
+app.route("/api", createProviderRoutes(configPath, booksDir))
 // Mounted before /books/:label so GET /books/events is not captured as a label.
 app.route("/api", createBookEventsRoutes(eventBus))
 app.route("/api", createBookRoutes(booksDir, webAssetsDir, configPath, taskService, undefined, promptsDir, reviewApplicationContext))

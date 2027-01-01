@@ -19,7 +19,8 @@ export function pickedLanguage(bookYaml: string | null | undefined, configPath?:
   }
   if (own && "editing_language" in own) return normalized(own.editing_language)
   try {
-    return normalized(loadConfig(configPath).editing_language)
+    // `editing_language` is never a Settings model choice, so no books root is needed.
+    return normalized(loadConfig(configPath, null).editing_language)
   } catch {
     return null
   }
