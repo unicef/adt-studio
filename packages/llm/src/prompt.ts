@@ -1262,10 +1262,7 @@ function createPromptPhaseEvaluatorInternal(
     const contextDigest = sha256(JSON.stringify(shape))
     return { key: JSON.stringify([scopeKey(scoped), selected, contextDigest]), copy: copy as Record<string, unknown>, contextDigest, scope: scoped, name, modelId }
   }
-  type Prepared = Readonly<{ evidence: PromptContextEvidence & {
-    readonly kind: "prompt-phase-v1"; readonly scope: Readonly<Scope>; readonly sourceDigest: string
-    readonly sourceKind: typeof sourceKind; readonly sourceComplete: boolean
-  } }>
+  type Prepared = Readonly<{ evidence: PromptPhaseEvidence }>
   let results = new WeakMap<Prepared, { key: string; messages: Message[] }>()
   const dispose = () => {
     signal?.removeEventListener("abort", dispose)
@@ -1295,6 +1292,11 @@ function createPromptPhaseEvaluatorInternal(
           lookups: Object.freeze([...entryLookups, ...dependencyLookups]) }
         const result = Object.freeze({ evidence: Object.freeze({ ...fields, digest: sha256(JSON.stringify(fields)) }) })
         results.set(result, { key: identity.key, messages: parseMessages(raw) })
+        issuedPhaseEvidence.set(result.evidence, { consumed: false, facts: Object.freeze({
+          roots: Object.freeze([...roots]), familyRoots: Object.freeze([...view.familyRoots]),
+          rootIdentities: rootIdentities(roots, captureRootBindings.get(captured)), basePromptModelId: baseModel,
+          resolvedName: resolved.resolvedName,
+        }) })
         return result
       }
       return run().catch(error => { active(); return rethrowCaptureMiss(error) })
@@ -1303,13 +1305,57 @@ function createPromptPhaseEvaluatorInternal(
       const identity = identify(candidate, scope, request, context)
       const result = results.get(prepared)
       if (!result || result.key !== identity.key) throw Object.assign(new Error("Prompt phase was not prepared for this request"), { code: "PHASE_NOT_PREPARED" })
-      return structuredClone(result.messages)
+      const messages = structuredClone(result.messages)
+      const issued = issuedPhaseEvidence.get(prepared.evidence)
+      if (issued) issued.consumed = true
+      return messages
     },
     dispose,
   })
 }
 
 const contextCaptures = new WeakMap<object, CapturedLiquidSources>()
+
+/** Evidence of one prepared prompt phase, as `prepare` issues it. */
+export type PromptPhaseEvidence = PromptContextEvidence & {
+  readonly kind: "prompt-phase-v1"
+  readonly scope: Readonly<{ pageId: string; sectionId: string; role: "initial" | "answer" | "review" }>
+  readonly sourceDigest: string
+  readonly sourceKind: CapturedLiquidSources["kind"] | CapturedPromptContexts["kind"]
+  readonly sourceComplete: boolean
+}
+
+/** Facts of the evaluator that issued a phase's evidence, which the frozen evidence itself does not carry. */
+export interface PromptPhaseIssuer {
+  /** The capture's roots and family roots, in order: the roots its `<index>:` targets refer to. */
+  readonly roots: readonly string[]
+  readonly familyRoots: readonly string[]
+  readonly rootIdentities: ReadonlyArray<string | null>
+  readonly basePromptModelId: string
+  /** The resolver's logical name of the selected entry (e.g. `name__<model folder>` for a variant). */
+  readonly resolvedName: string
+}
+
+/**
+ * Evidence this module's evaluators issued, keyed by the frozen evidence
+ * object itself. `consumed` turns true only when `consume` returned messages
+ * for that exact prepared identity. Module-private: no caller can register,
+ * mark or read an entry except through `consumedPromptPhaseEvidence`.
+ */
+const issuedPhaseEvidence = new WeakMap<object, { consumed: boolean; readonly facts: PromptPhaseIssuer }>()
+
+/**
+ * Package-internal (not exported from the index): the evidence and issuer
+ * facts of a phase this module issued AND consumed, or null for anything else
+ * (a structural copy, prepared but never consumed, any other value). Read-only:
+ * it grants no rendering authority and attests consumption only, never that a
+ * provider ran or that an output was published. Disposal does not revoke it:
+ * the facts hold hashes only, never sources.
+ */
+export function consumedPromptPhaseEvidence(evidence: unknown): Readonly<{ evidence: PromptPhaseEvidence; issuer: PromptPhaseIssuer }> | null {
+  const issued = typeof evidence === "object" && evidence !== null ? issuedPhaseEvidence.get(evidence) : undefined
+  return issued?.consumed ? Object.freeze({ evidence: evidence as PromptPhaseEvidence, issuer: issued.facts }) : null
+}
 const captureVersionAncestorIdentities = new WeakMap<object, ReadonlyMap<string, string>>()
 const captureRootBindings = new WeakMap<object, ReadonlyMap<string, CapturedRootBinding>>()
 const contextCurrentness = new WeakMap<object, () => void>()

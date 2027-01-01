@@ -43,7 +43,10 @@ import fs from "node:fs"
 import path from "node:path"
 import {
   CapturedPromptInput,
+  CapturedPromptPhaseInput,
   CaptureTaskPromptInputRequest,
+  PromptPhaseRole,
+  RenderStrategyPromptInputTask,
   type PromptInputLegacyObservation,
   type PromptInputNamespace,
   type PromptInputSelection,
@@ -54,6 +57,7 @@ import {
 import {
   capturePromptSources,
   capturedRootIdentities,
+  consumedPromptPhaseEvidence,
   createPromptEngine,
   isCapturedLiquidSources,
   isCapturedPromptContexts,
@@ -430,4 +434,103 @@ export function deriveAdmittedPromptInput(admission: CapturedPromptSources | Cap
     legacyBookObservations: book === null ? { modelEdit: NOT_OBSERVED, baseEdit: NOT_OBSERVED } : evidenceFromExecution(own, name, promptModelId),
     projection: null, chosen: captured, rootIdentities,
   })
+}
+
+export interface DerivePromptPhaseInputOptions {
+  /** The phase the caller published for; must equal the evidence's scope exactly. */
+  scope: { pageId: string; sectionId: string; role: "answer" | "review" }
+  /** answer: the activity strategy's `render_strategies.<name>`; review: `visual_review`. */
+  task: string
+  /** The model the phase ran with, and its source, from the caller's existing identity. */
+  model: { effective: string; source: TaskModelSource }
+  /** The admission's root roles `[book, prompts]`; must equal the issuing capture's roots. */
+  roots: { book: string; prompts: string }
+}
+
+const TARGET = /^\d+:/
+const OVERRIDE_ORIGINS = new Set(["override", "uninstalled-override"])
+
+/**
+ * The record of one consumed late prompt phase (activity answer or visual
+ * review), derived from the late evaluator's own evidence alone: no filesystem
+ * access, no second resolver, no re-read. Edits after the phase cannot change it.
+ *
+ * Accepted only for evidence this package's evaluator issued and whose
+ * `consume` returned messages for that exact prepared identity; a structural
+ * copy, a prepared but unconsumed phase, or any other value is refused. The
+ * caller's scope, roots and model must match what the evaluator recorded:
+ * roots against the issuing capture, the effective model against the variant
+ * the phase looked up. The task and model source come from the caller's
+ * existing identity (strategy task for answer, the `visual_review` step for
+ * review) and are validated with the same request schema as every other record.
+ *
+ * Refused rather than invented: an outcome other than `rendered`, a selected
+ * entry without its raw read facts, any source served by a prospective
+ * override (present or not), and any target outside the capture's roots.
+ * Refusing a record never refuses execution: the phase already rendered.
+ */
+export function derivePromptPhaseInput(evidence: unknown, options: DerivePromptPhaseInputOptions): CapturedPromptPhaseInput {
+  const consumed = consumedPromptPhaseEvidence(evidence)
+  if (!consumed) throw new PromptInputRequestError(["evidence: expected prompt phase evidence the evaluator issued and consumed"])
+  const { evidence: phase, issuer } = consumed
+  const role = PromptPhaseRole.safeParse(options.scope?.role)
+  if (!role.success) throw new PromptInputRequestError(["scope.role: only answer and review phases have a phase record"])
+  const scope = phase.scope
+  if (scope.pageId !== options.scope.pageId || scope.sectionId !== options.scope.sectionId || scope.role !== options.scope.role) {
+    throw new PromptInputRequestError(["scope: does not match the consumed phase"])
+  }
+  if (role.data === "review" ? options.task !== "visual_review" : !RenderStrategyPromptInputTask.safeParse(options.task).success) {
+    throw new PromptInputRequestError(["task: an answer phase runs under its render strategy; a review phase under visual_review"])
+  }
+  const parsed = CaptureTaskPromptInputRequest.safeParse({
+    name: phase.name, task: options.task, model: options.model, basePromptModelId: issuer.basePromptModelId,
+    roots: options.roots, precedence: { mode: "legacy" },
+  })
+  if (!parsed.success) throw requestError(parsed.error.issues)
+  const { name, task, model } = parsed.data
+  if (parsed.data.roots.book === null) throw new PromptInputRequestError(["roots.book: a phase record requires the book root"])
+  const roots = [path.resolve(parsed.data.roots.book), path.resolve(parsed.data.roots.prompts)]
+  if (!sameRoots(issuer.roots, roots) || !sameRoots(issuer.familyRoots, roots)) {
+    throw new PromptInputRequestError(["roots: do not match the issuing capture's roots"])
+  }
+  const promptModelId = resolvePromptModelId(model.effective, issuer.basePromptModelId)
+  if (promptModelId !== phase.modelId) throw new PromptInputRequestError([`model: ${model.effective} is not the model the phase looked up`])
+  if (phase.outcome !== "rendered" || phase.resolved === null) throw new PromptInputRequestError([`evidence: phase outcome ${phase.outcome} has no record`])
+  const lookups = [...phase.entryLookups, ...phase.dependencyLookups]
+  if (lookups.some((lookup) => lookup.origin !== null && OVERRIDE_ORIGINS.has(lookup.origin))) {
+    throw new PromptInputRequestError([`name: ${name} read a prospective source override, not a saved source`])
+  }
+  if (!TARGET.test(phase.resolved) || lookups.some((lookup) => !TARGET.test(lookup.target))) {
+    throw new PromptInputRequestError(["evidence: a lookup target is outside the capture's roots"])
+  }
+  const entry = phase.entryLookups.find((lookup) => lookup.kind === "file" && lookup.target === phase.resolved)
+  if (!entry || !entry.present || entry.origin !== "disk" || entry.sha256 === null) {
+    throw new PromptInputRequestError(["evidence: the selected entry has no raw read facts"])
+  }
+  const dependencies = phase.dependencyLookups.filter((lookup) => lookup.kind === "file" && lookup.present).map((lookup) => {
+    if (lookup.origin !== "disk" || lookup.sha256 === null || lookup.bytes === null) {
+      throw new PromptInputRequestError([`evidence: dependency ${lookup.target} has no raw read facts`])
+    }
+    return { sourceId: lookup.target, sha256: lookup.sha256, bytes: lookup.bytes }
+  })
+  const segments = phase.resolved.slice(phase.resolved.indexOf(":") + 1).split("/")
+  const selection = {
+    kind: "legacy-file" as const, tier: phase.resolved.startsWith(BOOK_ROOT) ? "book" as const : "prompts-dir" as const,
+    sourceId: phase.resolved, resolvedName: issuer.resolvedName,
+    version: segments.includes(".versions") ? segments[segments.length - 1] : null,
+  }
+  const capture = { digest: phase.sourceDigest, kind: phase.sourceKind, complete: phase.sourceComplete }
+  const revision = `pp1-${sha256(JSON.stringify([
+    role.data, task, model.effective, promptModelId, name, selection, dependencies, phase.contextDigest,
+    issuer.rootIdentities, capture, phase.digest,
+  ]))}`
+  return deepFreeze(CapturedPromptPhaseInput.parse({
+    format: 1, kind: "prompt-phase", phase: role.data, name, task,
+    model: { effective: model.effective, source: model.source, promptModelId },
+    precedence: "legacy", namespace: NOT_OBSERVED, selection, revision,
+    content: { sha256: entry.sha256, dependencies, contextDigest: phase.contextDigest, phaseDigest: phase.digest, capture },
+    legacyBookObservations: { modelEdit: NOT_OBSERVED, baseEdit: NOT_OBSERVED },
+    provenance: { shippedBase: { status: "unknown" } },
+    projection: null,
+  }))
 }

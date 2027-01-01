@@ -256,6 +256,9 @@ export async function prepareAndAdmitStoryboardOperation(options: StoryboardOper
           return undefined
         },
         requiresOutputVersion: options.requiresOutputVersion,
+        // Internal only: the settled attempt's own late phases, under the same
+        // condition `accept` asserts that attempt. Never from a request.
+        settledPhases: pageId => enablePromptPhases && phases && pair && !isFixedLayoutBook(pair.captured.config) ? phases.settledPhases(pageId) : undefined,
       })
       writer?.assertActive()
       if (enablePromptPhases && publication.work.length && !writer) throw new StoryboardPreparationStaleError("Storyboard phase work now requires original writer preparation")

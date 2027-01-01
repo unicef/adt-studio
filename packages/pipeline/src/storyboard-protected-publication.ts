@@ -1,5 +1,5 @@
 import path from "node:path"
-import { deriveAdmittedPromptInput, isCapturedPromptContexts, PromptInputRequestError } from "@adt/llm"
+import { deriveAdmittedPromptInput, derivePromptPhaseInput, isCapturedPromptContexts, PromptInputRequestError } from "@adt/llm"
 import { PageSectioningOutput, WebRenderingOutput, type StoryboardConsent, type StoryboardRenderRequest, type StoryboardPublicationAcceptance, type StoryboardPageProtection, type StoryboardProtectionSnapshot } from "@adt/types"
 import { canonicalJson } from "@adt/types/fingerprint"
 import { admitStoryboardInputs, recheckAdmittedStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest, type StoryboardAdmission } from "./storyboard-admission.js"
@@ -17,11 +17,14 @@ import { isFixedLayoutBook } from "./fixed-layout-rendering.js"
 import { FIXED_LAYOUT_SECTIONING_NODE, hasFixedLayoutSectioning, publishedPageLayouts } from "./render-sectioning.js"
 import { activeSectioningPages } from "./sectioning-window.js"
 import { buildRenderStrategyResolver, resolveRenderStrategyIdentity } from "./web-rendering.js"
+import { resolveVisualReviewModelId } from "./visual-review.js"
+import type { StoryboardSettledPhase } from "./storyboard-prompt-phases.js"
 import { storyboardSectionOutputSignature } from "./storyboard-generation.js"
 import { SectioningSafetyError } from "./sectioning-errors.js"
 import type { StoryboardInputSources } from "./storyboard-captured-inputs.js"
 import { prepareStoryboardOperationEvidence, preparedStoryboardOperationRequests, validatePreparedStoryboardOperation, assertPreparedStoryboardPage, type StoryboardInternalTransitions } from "./storyboard-context-preparation.js"
 
+type StoryboardPromptPhases = NonNullable<NonNullable<WebRenderingOutput["sections"][number]["promptInputs"]>["phases"]>
 const pageDiagnostic = (pageIds: readonly string[]) => `${pageIds.slice(0, 20).join(", ")}; total=${pageIds.length}`
 const incompletePublication = (pageIds: readonly string[]) => new SectioningSafetyError(
   "STORYBOARD_PUBLICATION_INCOMPLETE", `${pageDiagnostic(pageIds)}; A layout switch requires every active page to finish. Previous output is retained.`,
@@ -75,6 +78,9 @@ type PreparedStoryboardPublicationOptions = Omit<StoryboardPublicationOptions, "
    * eligibility. Consumers validate review resources and bind this exact pair.
    * Undefined-return typing rejects async functions; runtime also checks. */
   onPrepared?: (admission: StoryboardAdmission, requests: readonly StoryboardRenderRequest[] | undefined) => undefined
+  /** Operation-internal: the late phases of the page's settled publishing
+   * attempt (throws when it is not settled), or undefined without phases. */
+  settledPhases?: (pageId: string) => readonly StoryboardSettledPhase[] | undefined
 }
 
 export async function prepareStoryboardPublication(
@@ -104,7 +110,7 @@ export async function prepareStoryboardPublication(
   }
   operationAdmissions.set(admission, { storage, label, bookDir, configPath, sources: options.promptsDir })
   return createAdmittedStoryboardPublication(storage, label, booksRoot, configPath, { ...options, requests }, admission,
-    pageId => assertPreparedStoryboardPage(admission, pageId), options.mode ?? "stage")
+    pageId => assertPreparedStoryboardPage(admission, pageId), options.mode ?? "stage", options.settledPhases)
 }
 
 export function createProtectedStoryboardPublication(storage: Storage, label: string, booksRoot: string, configPath: string | undefined, options: StoryboardPublicationOptions) {
@@ -129,6 +135,7 @@ function createAdmittedStoryboardPublication(
    * the API Storyboard stage ("stage") records the sections that stage
    * generated; CLI ("cli") and the unprepared factory record none. */
   mode?: PreparedStoryboardPublicationOptions["mode"],
+  settledPhases?: PreparedStoryboardPublicationOptions["settledPhases"],
 ) {
   const owner = operationAdmissions.get(admission)
   operationAdmissions.delete(admission)
@@ -245,19 +252,18 @@ function createAdmittedStoryboardPublication(
     throw new TypeError("Storyboard version callback must synchronously return a boolean")
   }
   /**
-   * SPEC-0011 AC-12: the prompt input record of each section an explicit
+   * SPEC-0011 AC-12: the prompt input records of each section an explicit
    * section or page re-render or a missing-section fill request rendered, or
-   * that an API Storyboard stage operation generated in this attempt, derived
-   * from the admitted capture alone (no read), attached after the stamp has
-   * dropped every other record.
-   * Only the initial render phase renders from that static capture, so only a
-   * named LLM strategy whose admitted configuration enables no visual
-   * refinement gets one (configured, whether or not this operation holds a
-   * review descriptor). Activity answer and review phases render from
-   * evaluated contexts, and context or dynamic captures, overrides and other
-   * roots are refused by the producer: those entries keep no record and render
-   * as before. Any other derivation fault fails the publication closed. The
-   * closure digest and revision identify the whole admission, not consent.
+   * that an API Storyboard stage operation generated in this attempt, attached
+   * after the stamp has dropped every other record. `render` is the initial
+   * phase, derived from the admitted static capture alone (no read), for a
+   * named LLM or activity strategy. `phases` holds each late phase (activity
+   * answer, visual review) the settled publishing attempt was granted: the
+   * record of the evidence it consumed exactly once, or an explicit unrecorded
+   * state. Context or dynamic captures and a single prompts root keep no record
+   * and render as before. Only the producer's refusal is a missing record; any
+   * other derivation fault fails the publication closed. The closure digest and
+   * revisions identify inputs, not consent, freshness or provider execution.
    */
   function withAdmittedPromptInputs(pageId: string, sectionIds: readonly string[], rendering: WebRenderingOutput): WebRenderingOutput {
     const promptsRoot = options.promptsDir.promptsDir
@@ -266,21 +272,43 @@ function createAdmittedStoryboardPublication(
     const source = PageSectioningOutput.safeParse(storage.getLatestNodeData("page-sectioning", pageId)?.data)
     if (!source.success) return rendering
     const resolve = buildRenderStrategyResolver(config)
+    const roots = { book: path.join(bookDir, "prompts"), prompts: promptsRoot }
+    const settled = settledPhases?.(pageId)
+    const refused = <T>(derive: () => T): T | null => {
+      try { return derive() } catch (error) { if (error instanceof PromptInputRequestError) return null; throw error }
+    }
     return { ...rendering, sections: rendering.sections.map(entry => {
       const id = renderedSectionId(entry)
       const sectionType = id && sectionIds.includes(id) ? source.data.sections.find(section => section.sectionId === id)?.sectionType : undefined
-      if (!sectionType) return entry
+      if (!id || !sectionType) return entry
       const identity = resolveRenderStrategyIdentity(config, sectionType)
       const render = resolve(sectionType)
-      if (!identity || render.renderType !== "llm" || render.visualRefinement?.enabled) return entry
-      try {
-        const record = deriveAdmittedPromptInput(prompts, { name: render.promptName, task: identity.task,
-          model: { effective: render.modelId, source: identity.modelSource }, roots: { book: path.join(bookDir, "prompts"), prompts: promptsRoot } })
-        return { ...entry, promptInputs: { render: record, output: storyboardSectionOutputSignature(entry) } }
-      } catch (error) {
-        if (error instanceof PromptInputRequestError) return entry
-        throw error
+      if (!identity || render.renderType !== "llm" && render.renderType !== "activity") return entry
+      const record = refused(() => deriveAdmittedPromptInput(prompts, { name: render.promptName, task: identity.task,
+        model: { effective: render.modelId, source: identity.modelSource }, roots }))
+      if (!record) return entry
+      // Without an attempt's own observations, every phase the configuration
+      // can run is unrecorded: nothing is inferred from configuration alone.
+      const granted: readonly StoryboardSettledPhase[] = settled?.filter(phase => phase.sectionId === id) ?? [
+        ...render.renderType === "activity" && render.answerPromptName && sectionType !== "activity_ordering"
+          ? [{ sectionId: id, role: "answer" as const, modelId: render.modelId, renders: 0, evidence: undefined }] : [],
+        ...render.visualRefinement?.enabled && mode !== "cli"
+          ? [{ sectionId: id, role: "review" as const, modelId: resolveVisualReviewModelId(config), renders: 0, evidence: undefined }] : [],
+      ]
+      const phases: StoryboardPromptPhases = {}
+      for (const phase of granted) {
+        if (phase.renders !== 1 || phase.evidence === undefined) {
+          phases[phase.role] = { status: "unrecorded", reason: phase.renders > 1 ? "multiple-renders" : "not-consumed" }
+          continue
+        }
+        // Answer: the strategy's identity and its grant model. Review: the
+        // visual_review step, its model source by truthiness (no normalization).
+        const model = phase.role === "answer" ? { effective: phase.modelId, source: identity.modelSource }
+          : { effective: resolveVisualReviewModelId(config), source: config.visual_review?.model ? { kind: "own" as const } : { kind: "default" as const } }
+        phases[phase.role] = refused(() => derivePromptPhaseInput(phase.evidence, { scope: { pageId, sectionId: id, role: phase.role },
+          task: phase.role === "answer" ? identity.task : "visual_review", model, roots })) ?? { status: "unrecorded", reason: "unsupported" }
       }
+      return { ...entry, promptInputs: { render: record, ...(granted.length ? { phases } : {}), output: storyboardSectionOutputSignature(entry) } }
     }) }
   }
   function commit(pageIds: readonly string[]) {
