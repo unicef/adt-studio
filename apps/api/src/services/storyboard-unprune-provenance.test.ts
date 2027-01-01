@@ -144,6 +144,16 @@ const expectedRecord = (prompt: string) => ({
   content: { sha256: sha256(prompt) }, projection: null,
 })
 
+/** The consumed answer phase record of an activity strategy `act` (admitted `activity_answers` bytes). */
+const ANSWERS = '{% chat role: "system" %}ANSWERS held{% endchat %}'
+const expectedAnswer = () => ({
+  format: 1, kind: "prompt-phase", phase: "answer", name: "activity_answers", task: "render_strategies.act", precedence: "legacy",
+  namespace: { status: "not-observed" }, model: { effective: "ollama:render", promptModelId: "ollama:render", source: { kind: "default" } },
+  selection: { kind: "legacy-file", tier: "prompts-dir", resolvedName: "activity_answers", sourceId: "1:activity_answers.liquid", version: null },
+  content: { sha256: sha256(ANSWERS), capture: { kind: "captured-liquid-sources", complete: true }, dependencies: [] }, projection: null,
+  revision: expect.stringMatching(/^pp1-[a-f0-9]{64}$/),
+})
+
 it("the missing-section fill stores the record of the admitted bytes for its owner only, in its one guarded version", async () => {
   const before = await renderedWhilePruned()
   const calls = provider.calls.length
@@ -186,17 +196,65 @@ it("a source change during the fill refuses publication and stores no version an
   expect(await versions()).toEqual(before)
 })
 
-it("an activity strategy, whose answer phase renders from evaluated contexts, fills as before and stores no record", async () => {
+it("an activity strategy: the fill stores, for its owner only, the initial record and the consumed answer phase record", async () => {
   fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8") + "  act:\n    render_type: activity\n    config:\n      prompt: web_generation_html\n      answer_prompt: activity_answers\n      max_retries: 0\nsection_render_strategies:\n  text: act\n")
-  fs.writeFileSync(path.join(prompts, "activity_answers.liquid"), '{% chat role: "system" %}ANSWERS held{% endchat %}')
+  fs.writeFileSync(path.join(prompts, "activity_answers.liquid"), ANSWERS)
   provider.html = html => html.replace("</section>", '<textarea data-id="activity_gen_choice" aria-label="Answer"></textarea></section>')
-  await renderedWhilePruned()
+  const before = await renderedWhilePruned()
+  const calls = provider.calls.length
   const response = await unprune()
   expect(response.status, await response.clone().text()).toBe(200)
+  expect(provider.calls.slice(calls).filter(call => call.startsWith("RENDER instructions=[] target=[text|p1_sec002|"))).toHaveLength(1)
+  // The answer prompt has no variables: the fill's answer request equals the earlier page
+  // re-render's and is served by the LLM-level cache (no provider call). Its prompt was still
+  // rendered once from the admitted capture, so its record is consumed (input identity only).
+  expect(provider.calls.slice(calls).filter(call => call.includes("ANSWERS held"))).toHaveLength(0)
   const listed = await versions()
   expect(listed).toHaveLength(2)
   expect(listed[0].data.sections.map(entry => entry.sectionId)).toEqual(["p1_sec001", target])
-  expect(records(listed)).toEqual([])
+  // The earlier version (an explicit page re-render) is unchanged, with its own records.
+  expect(listed[1]).toEqual(before[0])
+  expect(before[0].data.sections[0].promptInputs).toMatchObject({ render: { ...expectedRecord(PROMPT), task: "render_strategies.act" }, phases: { answer: expectedAnswer() } })
+  const [sibling, filled] = listed[0].data.sections
+  // The retained sibling is unchanged except for its dropped records: never certified by the fill.
+  const { promptInputs: _record, ...retained } = before[0].data.sections[0]
+  expect(sibling).toEqual(retained)
+  expect(filled.activityAnswers).toEqual({ activity_gen_choice: "correct" })
+  expect(filled.promptInputs).toMatchObject({ render: { ...expectedRecord(PROMPT), task: "render_strategies.act" }, phases: { answer: expectedAnswer() },
+    output: storyboardSectionOutputSignature(filled) })
+  expect(Object.keys(filled.promptInputs!).sort()).toEqual(["output", "phases", "render"])
+  expect(Object.keys(filled.promptInputs!.phases!)).toEqual(["answer"])
+  expect(records(listed)).toEqual([filled, before[0].data.sections[0]])
+  expect(WebRenderingOutput.parse(listed[0].data)).toEqual(listed[0].data)
+})
+
+it("combined: with no render strategy selected, the page re-render and then the fill each store the hard-default record for the owners they rendered only", async () => {
+  // No render strategy: the hard-default LLM render under the book's default model.
+  fs.writeFileSync(configPath, "structure_types: {}\nrole_types: {}\ndefault_model: ollama:render\n")
+  expect(resolveRenderStrategyIdentity(loadBookConfig(label, root, configPath), "text")).toEqual({ task: "web-rendering", modelSource: { kind: "default" } })
+  const hardDefault = { ...expectedRecord(PROMPT), task: "web-rendering" }
+  const before = await renderedWhilePruned()
+  expect(before[0].data.sections[0].promptInputs).toMatchObject({ render: hardDefault, output: storyboardSectionOutputSignature(before[0].data.sections[0]) })
+  expect(Object.keys(before[0].data.sections[0].promptInputs!).sort()).toEqual(["output", "render"])
+  const calls = provider.calls.length
+  // Saved while the provider call is in flight: the fill records its admitted bytes.
+  provider.onCall = async () => { fs.writeFileSync(path.join(prompts, "web_generation_html.liquid"), "EDITED AFTER ADMISSION") }
+  const response = await unprune()
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(provider.calls.slice(calls)).toEqual(["RENDER instructions=[] target=[text|p1_sec002|p1_text2~Words 1.2;]"])
+  const listed = await versions()
+  expect(listed).toHaveLength(2)
+  // The earlier version and its hard-default record are unchanged; the retained sibling is never certified.
+  expect(listed[1]).toEqual(before[0])
+  const [sibling, filled] = listed[0].data.sections
+  const { promptInputs: _record, ...retained } = before[0].data.sections[0]
+  expect(sibling).toEqual(retained)
+  expect(filled.sectionId).toBe(target)
+  expect(filled.promptInputs).toMatchObject({ render: hardDefault, output: storyboardSectionOutputSignature(filled) })
+  expect(Object.keys(filled.promptInputs!).sort()).toEqual(["output", "render"])
+  expect(filled.promptInputs!.render.revision).toMatch(/^pi1-[a-f0-9]{64}$/)
+  expect(records(listed)).toEqual([filled, before[0].data.sections[0]])
+  expect(WebRenderingOutput.parse(listed[0].data)).toEqual(listed[0].data)
 })
 
 it("a render prompt with a missing literal include is refused at admission before any provider call and stores no version or record", async () => {

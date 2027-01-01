@@ -631,9 +631,10 @@ it("ordinary unprune fills only the missing owner using its prior raw response r
   expect(calls).toEqual([])
   expect(withoutRecords([WebRenderingOutput.parse(output()!.data).sections[1]])).toEqual(withoutRecords([initial.sections[1]]))
   expect(WebRenderingOutput.parse(output()!.data).sections.map(section => section.sectionId)).toEqual(["p1_sec001", "p1_sec002"])
-  // Unprune reuses a prior response and is not a recorded origin: neither entry carries a record;
-  // the generated version keeps both of its own.
-  expect(recordsOf(output()!.data)).toEqual([["p1_sec001", null], ["p1_sec002", null]])
+  // The fill reuses the prior raw response for its admitted owner only (no provider call): the
+  // filled owner carries the record of the inputs it rendered from (input identity, not provider
+  // execution); the retained sibling carries none; the generated version keeps both of its own.
+  expect(recordsOf(output()!.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", null]])
   expect(storedVersion(generated.version)).toEqual(generated)
   expect(recordsOf(generated.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", generatedRecord()]])
   expect(StoryboardGenerationEvidence.parse(evidence()).freshSections).toEqual([])
