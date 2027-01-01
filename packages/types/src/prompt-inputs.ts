@@ -349,8 +349,8 @@ export type PromptEvaluatedInputRevision = z.infer<typeof PromptEvaluatedInputRe
 const EvaluatedNotObserved = z.object({ status: z.literal("not-observed") }).strict()
 
 /**
- * SPEC-0011 C (#1367): the initial render of a named LLM render strategy whose
- * prompt reaches a render-time (dynamic) include, as the operation's context
+ * SPEC-0011 C (#1367): the initial render of a named LLM render strategy, or of
+ * the hard-default web render, whose prompt reaches a render-time (dynamic) include, as the operation's context
  * capture (`capturePromptContexts`) evaluated it at admission with the exact
  * context that section renders with. Derived without reading, from that
  * factory-issued capture's own evaluation evidence. Distinct from
@@ -377,10 +377,11 @@ export const CapturedEvaluatedPromptInput = z
     /** The initial render phase; late answer and review phases are consumed-phase records. */
     phase: z.literal("render"),
     name: PromptInputName,
-    task: RenderStrategyPromptInputTask,
+    /** The render's existing identity: a named strategy, or the hard-default `web-rendering`. */
+    task: z.union([RenderStrategyPromptInputTask, HardDefaultRenderPromptInputTask]),
     model: z
       .object({
-        /** The model the strategy renders with: its own `model`, else the default. */
+        /** The model the render runs with: the strategy's own `model`, else the default (always the default for the hard-default render). */
         effective: z.string().min(1).max(256),
         source: TaskModelSource,
         /** Canonical id used for variant lookup; null when it is the base prompt model. */

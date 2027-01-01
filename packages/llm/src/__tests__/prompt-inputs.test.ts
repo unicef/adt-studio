@@ -463,10 +463,10 @@ describe("deriveAdmittedPromptInput (record from an already-admitted static capt
 
   it("refuses captures that are not factory-issued static prompt captures", async () => {
     const admitted = admit([{ name: "easy_read", modelId: "ollama:m1" }])
-    // A requests-only context capture is a static admission (see the image translation block); an evaluated one is not.
+    // A factory-issued context capture, evaluated or not, is a static admission for its non-dynamic requests (see context-capture-records.test.ts); a copy of one is not.
     const contexts = await capturePromptContexts([book, prompts], { requests: [{ name: "easy_read", modelId: "ollama:m1" }], evaluations: [{ name: "easy_read", modelId: "ollama:m1", context: {} }], basePromptModelId: BASE })
     const template = captureLiquidSources([book, prompts], { requests: [{ name: "easy_read" }], versioned: false })
-    for (const value of [contexts, template, { ...admitted }, null]) {
+    for (const value of [{ ...contexts }, template, { ...admitted }, null]) {
       expect(() => derive(value as never, "ollama:m1")).toThrow(PromptInputRequestError)
     }
   })
@@ -681,15 +681,16 @@ describe("image translation static context admission (image-translation)", () =>
     }
   })
 
-  it("refuses evaluated, incomplete and look-alike context captures, without reading", async () => {
+  it("describes the static request of an evaluated capture, and refuses a dynamic request and look-alike context captures, without reading", async () => {
     const evaluated = await admitContexts("image_translation", { evaluations: [{ name: "image_translation", modelId: IMAGE_MODEL, context: {} }] })
     write(book, "dynamic_translate.liquid", "BOOK {% include chosen %}")
     const incomplete = await admitContexts("dynamic_translate")
     expect(incomplete).toMatchObject({ complete: false, requests: [{ name: "dynamic_translate", dynamic: true }] })
     const genuine = await admitContexts()
     const calls = trapFs()
-    expect(() => deriveImage(evaluated)).toThrow(/evaluated contexts is not a static admission/)
-    expect(() => deriveImage(incomplete, { name: "dynamic_translate" })).toThrow(/render-time include is not a static admission/)
+    // The evaluated request has no render-time include: its held static closure is what the engine renders for any context.
+    expect(deriveImage(evaluated)).toMatchObject({ content: { sha256: sha("  BOOK-TRANSLATE\n"), closureDigest: evaluated.digest } })
+    expect(() => deriveImage(incomplete, { name: "dynamic_translate" })).toThrow(/dynamic_translate has a render-time include/)
     for (const value of [{ ...genuine }, Object.freeze({ ...genuine })]) {
       expect(() => deriveImage(value as never)).toThrow(/factory-issued static prompt capture/)
     }

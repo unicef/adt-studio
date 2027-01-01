@@ -65,8 +65,9 @@ describe("deriveEvaluatedPromptInput", () => {
   it("derives each section's evaluated initial record from the capture alone, unchanged by later edits", async () => {
     const captured = await admit()
     const raw = { entry: fs.readFileSync(path.join(prompts, `${NAME}.liquid`), "utf8"), a: fs.readFileSync(path.join(prompts, "part_a.liquid"), "utf8") }
-    // Today's static producer refuses the same admission: this is the gap.
-    expect(refusal(() => deriveAdmittedPromptInput(captured, { ...options(captured), roots: { book, prompts } }))).toMatch(/evaluated contexts is not a static admission/)
+    // The static producer refuses this dynamic request: only an evaluated record can describe it.
+    const { contextDigest: _evaluatedOnly, ...staticOptions } = options(captured)
+    expect(refusal(() => deriveAdmittedPromptInput(captured, staticOptions))).toMatch(/has a render-time include/)
 
     const a = deriveEvaluatedPromptInput(captured, options(captured, 0))
     const b = deriveEvaluatedPromptInput(captured, options(captured, 1))
@@ -124,7 +125,7 @@ describe("deriveEvaluatedPromptInput", () => {
       refusal(() => deriveEvaluatedPromptInput(captured, options(captured, 0, { roots: { book: null, prompts } }))),
       refusal(() => deriveEvaluatedPromptInput(single, options(single))),
       refusal(() => deriveEvaluatedPromptInput(captured, options(captured, 0, { task: "visual_review" }))),
-      refusal(() => deriveEvaluatedPromptInput(captured, options(captured, 0, { task: "web-rendering" }))),
+      refusal(() => deriveEvaluatedPromptInput(captured, options(captured, 0, { task: "web_rendering" }))),
       refusal(() => deriveEvaluatedPromptInput(captured, options(captured, 0, { name: "static_one" }))),
     ])
     expect(messages.calls).toBe(0)

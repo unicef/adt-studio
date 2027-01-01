@@ -142,6 +142,16 @@ const evaluated = (name: keyof typeof v1, task: string, include: keyof typeof v1
     evaluationDigest: expect.stringMatching(/^[a-f0-9]{64}$/), capture: { digest: expect.stringMatching(/^[a-f0-9]{64}$/), complete: false } },
   legacyBookObservations: { modelEdit: { status: "not-observed" }, baseEdit: { status: "not-observed" } }, provenance: { shippedBase: { status: "unknown" } }, projection: null,
 })
+/** The static record of a request the same capture admitted without a render-time include: no context, no evaluation. */
+const admitted = (name: keyof typeof v1, task: string) => ({
+  format: 1, name: name.replace(".liquid", ""), task, precedence: "legacy", namespace: { status: "not-observed" },
+  model: { effective: MODEL, source: { kind: "default" }, promptModelId: MODEL },
+  selection: { kind: "legacy-file", tier: "prompts-dir", sourceId: `1:${name}`, resolvedName: name.replace(".liquid", ""), version: null },
+  revision: expect.stringMatching(/^pi1-[a-f0-9]{64}$/),
+  content: { sha256: sha256(v1[name]), closureDigest: expect.stringMatching(/^[a-f0-9]{64}$/) },
+  // The static view reads the book root from the execution capture: this book has no prompt edits.
+  legacyBookObservations: { modelEdit: { status: "absent" }, baseEdit: { status: "absent" } }, provenance: { shippedBase: { status: "unknown" } }, projection: null,
+})
 
 it("a stage run stores, for each generated section, the evaluated initial record of the entry and the include its own context read", async () => {
   book(named, ["text", "heading"])
@@ -169,7 +179,7 @@ it("a stage run stores, for each generated section, the evaluated initial record
   expect(WebRenderingOutput.parse(listed[0].data)).toEqual(listed[0].data)
 })
 
-it("a static strategy's section inside the same evaluated capture renders as before and stays unrecorded", async () => {
+it("a static strategy's section inside the same evaluated capture renders as before and records the capture's static record", async () => {
   book(named.replace("render_strategies:", "section_render_strategies:\n  heading: plain\nrender_strategies:\n  plain:\n    render_type: llm\n    config:\n      prompt: static_render\n      max_retries: 0"), ["text", "heading"])
   await runStage()
   expect(errors).toEqual([])
@@ -182,18 +192,26 @@ it("a static strategy's section inside the same evaluated capture renders as bef
   const [text, heading] = listed[0].data.sections
   expect(text.promptInputs).toEqual({ render: evaluated("web_generation_html.liquid", "render_strategies.page", "part_text.liquid"), output: storyboardSectionOutputSignature(text) })
   expect(heading.html).toContain("Words 2")
-  expect(heading.promptInputs).toBeUndefined()
+  expect(heading.promptInputs).toEqual({ render: admitted("static_render.liquid", "render_strategies.plain"), output: storyboardSectionOutputSignature(heading) })
+  // Bound to the same whole admission as the evaluated record beside it, with no context of its own.
+  const dynamic = text.promptInputs!.render as unknown as { content: { capture: { digest: string } } }
+  expect((heading.promptInputs!.render.content as { closureDigest: string }).closureDigest).toBe(dynamic.content.capture.digest)
+  expect(heading.promptInputs!.render).not.toHaveProperty("kind")
+  expect(WebRenderingOutput.parse(listed[0].data)).toEqual(listed[0].data)
 })
 
-it("the hard-default render (no strategy selected) with a dynamic include renders as before and stays unrecorded", async () => {
+it("the hard-default render (no strategy selected) with a dynamic include renders as before and records its evaluated initial record", async () => {
   book([...base, ""].join("\n"), ["text"])
   await runStage()
   expect(errors).toEqual([])
   expect(provider.calls.map(call => call.sent)).toEqual(["RENDER v1 TEXT-RULES v1 target=[text|p1_sec001|p1_t001~Words 1;]"])
   const listed = await versions()
   expect(listed).toHaveLength(1)
-  expect(listed[0].data.sections[0].html).toContain("Words 1")
-  expect(listed[0].data.sections[0].promptInputs).toBeUndefined()
+  const [entry] = listed[0].data.sections
+  expect(entry.html).toContain("Words 1")
+  // The existing hard-default identity (no named strategy): task web-rendering, default model source.
+  expect(entry.promptInputs).toEqual({ render: evaluated("web_generation_html.liquid", "web-rendering", "part_text.liquid"), output: storyboardSectionOutputSignature(entry) })
+  expect(WebRenderingOutput.parse(listed[0].data)).toEqual(listed[0].data)
 })
 
 it("an activity strategy's dynamic initial render gets its evaluated record beside the consumed answer phase record", async () => {

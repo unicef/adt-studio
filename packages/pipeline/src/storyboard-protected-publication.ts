@@ -265,7 +265,8 @@ function createAdmittedStoryboardPublication(
    * the evaluation the operation prepared for this section (its page's prepared
    * scope, this section's own context digest; nothing is rebuilt here). A
    * section without such an evaluation (a static strategy inside that capture)
-   * keeps no record.
+   * gets the capture's static record when the producer verifies its request
+   * was admitted without a render-time include; otherwise it keeps no record.
    * `phases` holds each late phase (activity answer, visual review) the settled
    * publishing attempt was granted: the record of the evidence it consumed
    * exactly once, or an explicit unrecorded state. A single prompts root keeps
@@ -301,8 +302,14 @@ function createAdmittedStoryboardPublication(
       let record: NonNullable<WebRenderingOutput["sections"][number]["promptInputs"]>["render"] | null
       if (isCapturedPromptContexts(prompts)) {
         const evaluation = evaluations?.get(id)
+        // A section with a prepared evaluation records that evaluation only;
+        // its refusal is final (no static fallback, no digest invented). A
+        // section without one is a static request of the same capture only if
+        // the producer positively verifies it was admitted without a
+        // render-time include; a dynamic request is refused and stays unrecorded.
         record = evaluation ? refused(() => deriveEvaluatedPromptInput(prompts, { name: render.promptName, task: identity.task, model, roots,
-          contextDigest: evaluation.contextDigest })) : null
+          contextDigest: evaluation.contextDigest }))
+          : refused(() => deriveAdmittedPromptInput(prompts, { name: render.promptName, task: identity.task, model, roots }))
       } else {
         record = refused(() => deriveAdmittedPromptInput(prompts, { name: render.promptName, task: identity.task, model, roots }))
       }
