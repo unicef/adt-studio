@@ -246,8 +246,8 @@ function createAdmittedStoryboardPublication(
   }
   /**
    * SPEC-0011 AC-12: the prompt input record of each section an explicit
-   * section re-render request rendered, or that an API Storyboard stage
-   * operation generated in this attempt, derived from the admitted capture
+   * section or page re-render request rendered, or that an API Storyboard
+   * stage operation generated in this attempt, derived from the admitted capture
    * alone (no read), attached after the stamp has dropped every other record.
    * Only the initial render phase renders from that static capture, so only a
    * named LLM strategy whose admitted configuration enables no visual
@@ -321,6 +321,9 @@ function createAdmittedStoryboardPublication(
           next = completed
         }
         if (request?.origin.kind === "section-rerender" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
+        // An explicit page re-render names the owners this attempt rendered
+        // (never retained ones); the route's default page request does not.
+        else if (request?.origin.kind === "page-rerender" && request.origin.scope === "page") next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
         // The API stage names the owners it generated in this attempt; retained
         // owners are excluded. A page reused whole carries no new content and
         // gets no record: retained content is never certified as regenerated.
