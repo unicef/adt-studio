@@ -519,8 +519,13 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
       guard(file)
       if (isDirectory(file, entry)) walk(file)
       // Any file can be a render-time target: a name with its own extension
-      // is looked up as written.
-      else if (path.extname(file) && !files.has(file)) files.set(file, read(file))
+      // is looked up as written. An entry whose path is missing (a dangling
+      // link: ENOENT/ENOTDIR only) is the same absence the disk resolver
+      // sees; record it rather than fail the whole capture. Other errors throw.
+      else if (path.extname(file) && !files.has(file)) {
+        if (capturePathExists(file)) files.set(file, read(file))
+        else absentFiles.add(file)
+      }
     }
     active.delete(canonical)
   }

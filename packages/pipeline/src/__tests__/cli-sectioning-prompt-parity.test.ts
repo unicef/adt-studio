@@ -317,3 +317,37 @@ it("C4: a missing prompt the operation needs fails the operation before any prov
   expect(error).toMatchObject({ name: "PromptInputUnavailableError", code: "PROMPT_INPUT_UNAVAILABLE", reason: "missing" })
   expect(error?.message).toContain("translation_missing_c4")
 }, 30_000)
+
+it("S-1: CLI Sectioning with a render-time include succeeds beside an unrelated dangling prompts entry and keeps its captured bytes and absence across pages", async () => {
+  const versions = path.join(workspace, "prompts", ".versions", VARIANT)
+  const partial = path.join(workspace, "prompts", "sect_partial_s1.liquid")
+  fs.writeFileSync(partial, "DYNAMIC-PARTIAL-S1")
+  fs.writeFileSync(path.join(versions, "20261230T000000000Z.liquid"), override.replace(MARKER, `${MARKER} {% assign part = "sect_partial_s1" %}{% include part %}`))
+  // Unrelated: a dangling entry no Sectioning render looks up; its target is outside the roots.
+  const outside = path.join(workspace, "nowhere.liquid")
+  fs.symlinkSync(outside, path.join(workspace, "prompts", "junk.liquid"))
+  // While page 2's provider call is in flight: the partial changes and the dangling entry starts to resolve.
+  transport.onCall = (call) => {
+    if (call !== 1) return
+    fs.writeFileSync(partial, "CHANGED-MID-OPERATION-S1")
+    fs.writeFileSync(outside, "APPEARED-MID-OPERATION-S1")
+  }
+  const read = fs.readFileSync
+  const outsideReads: string[] = []
+  vi.spyOn(fs, "readFileSync").mockImplementation(((...args: Parameters<typeof read>) => {
+    if (String(args[0]) === outside) outsideReads.push(String(args[0]))
+    return read(...args)
+  }) as typeof read)
+  const result = await runCli({ bounded: false }) as { steps: { statuses: Map<string, string>; errors: Map<string, Error> } }
+  expect(result.steps.errors.get("page-sectioning")).toBeUndefined()
+  expect(result.steps.statuses.get("page-sectioning")).toBe("complete")
+  expect(transport.calls.map((c) => c.sent.includes("Page 2 words") ? 2 : c.sent.includes("Page 7 words") ? 7 : 0)).toEqual([2, 7])
+  for (const call of transport.calls) {
+    expect(call.modelId).toBe(TASK_MODEL)
+    expect(call.sent).toContain(MARKER)
+    expect(call.sent).toContain("DYNAMIC-PARTIAL-S1")
+    expect(call.sent).not.toContain("CHANGED-MID-OPERATION-S1")
+    expect(call.sent).not.toContain("APPEARED-MID-OPERATION-S1")
+  }
+  expect(outsideReads).toEqual([])
+}, 30_000)
