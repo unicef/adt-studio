@@ -14,11 +14,13 @@
 No schema change: `WebRenderingOutput.sections[].promptInputs.render` already accepts `CapturedPromptInput | CapturedEvaluatedPromptInput`. Generated-target scoping, retained-owner absence, content equality, manual edits, source checks, consent and history are unchanged.
 
 ## Base
-This change sits on an unmerged convergence tree, not on `develop`:
-- the published Storyboard prompt-record changes (later origins, consumed phases, activity regeneration, evaluated initial records, the CLI arm, and the hard-default identity from #1587) on top of `develop`;
-- the producer change that lets a context capture derive a static request's record and an evaluated hard-default record.
+This change targets the evaluated-initial consumer #1595 (`05a8c0a33`), which sits on the consumed-phase records #1589 (`0ff7a9f14`) on `develop` (`9b93cfc72`). That `develop` already contains the #1587 hard-default identity.
 
-Publishing it requires a target tree that contains both the evaluated-initial consumer and the #1587 hard-default identity.
+It contains two parts:
+- the producer change that lets a context capture derive a static request's record and an evaluated hard-default record;
+- the publisher consumer change.
+
+It lands after #1589 and #1595. The later-origin and CLI record arms are not part of this base.
 
 ## Verification
 The caller is the actual API Storyboard stage (route, service, runner, writer, admission, context preparation, renderer, guarded publication, debug versions reader). Only the provider transport and the screenshot are replaced. Fixture: `apps/api/src/services/storyboard-evaluated-initial-provenance.test.ts`.
@@ -34,7 +36,7 @@ The caller is the actual API Storyboard stage (route, service, runner, writer, a
 - **Hard-default render with a dynamic include.** It now stores a `prompt-evaluated` record: task `web-rendering`, default model source, the include the section's own context read.
 - **Activity strategy.** The evaluated initial record plus the consumed answer phase, unchanged.
 
-Every stored version parses under `WebRenderingOutput`. The static record's `legacyBookObservations` are `absent`: this book has no prompt edits, and the static view reads the book root from the execution capture.
+Every stored version parses under `WebRenderingOutput`. The static record's `legacyBookObservations` are `absent`: this book has no prompt edits, and the static view reads the book root from the execution capture. The first run after the expectation update failed once: the expectation had guessed `not-observed` for these observations. Only the expectation changed.
 
 **Neighbouring suites, unchanged, pass:**
 - publication 56, settled phases 3, evaluated input 4, context-capture records 4, prompt-input suites 47;
@@ -44,6 +46,7 @@ The build, the strict compile of the publisher and the fixture, and `pnpm typech
 
 ## Not covered
 - Later origins and the CLI with a context capture: the same helper and preparation, not executed here.
+- A page without a dynamic section in an operation whose capture is a context capture (because of another page): every section of that page takes the static path, the same as the static heading case, but it is not executed here.
 - A dynamic request whose evaluation is missing: refused by the producer (producer tests), not reachable through this fixture.
 - A single prompts root and source overrides: no publishing caller supplies them; existing guards apply.
 - Semantic freshness: records are input identity only.
