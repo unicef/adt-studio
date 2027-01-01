@@ -1,10 +1,11 @@
 // @vitest-environment node
 /**
- * SPEC-0011 AC-4 / :227 (C map row 3, Visual Review): the mounted, read-only
- * Storyboard Visual Review prompt viewer (hidden model picker) shows the review
+ * SPEC-0011 AC-4 / :227 (C map row 3, Visual Review): the mounted
+ * Storyboard Visual Review prompt editor (hidden model picker) shows the review
  * prompt variant Storyboard sends the reviewer: the selected review prompt at
  * the reviewer model (`visual_review.model`, else the default). Its existing
- * Versions and Reset target that variant. No edit or Save surface is added.
+ * Versions and Reset target that variant. Editing and Save are covered by
+ * StoryboardSettings.visual-review-editable-parity.test.tsx.
  *
  * Test-only cross-tier bridge, as in StoryboardSettings.rendering-parity.test.tsx:
  * the real StoryboardSettings, PromptViewer, Studio API client and query hooks
@@ -180,14 +181,14 @@ const reviewReads = () => sent.filter((call) => call.method === "GET" && call.se
   .map((call) => `${path.basename(call.path)}?${call.search.toString()}`)
 
 describe("C row 3 Visual Review viewer ↔ Storyboard review parity (mounted, real API)", () => {
-  it("V1: with no reviewer model, the read-only viewer shows the default model's variant the review is sent", async () => {
+  it("V1: with no reviewer model, the viewer shows the default model's variant the review is sent", async () => {
     seedBook()
     expect(await executed(REVIEW)).toEqual({ model: SOL, sent: "STRICT-SOL" })
     render(settings())
     await editorShows(TEMPLATE("STRICT-SOL"))
-    // Read-only with a hidden picker: no model field, a read-only editor, and
-    // no model draft sent, so the persisted reviewer model is read.
-    expect((await editor()).readOnly).toBe(true)
+    // A hidden picker: no model field and no model draft sent, so the persisted
+    // reviewer model is read. The editor is editable (SPEC-0011 :227 edit/Save).
+    expect((await editor()).readOnly).toBe(false)
     expect(screen.queryAllByRole("textbox").filter((element) => element.tagName === "INPUT")).toEqual([])
     expect(reviewReads()).toEqual([`${REVIEW}?task=${REVIEW}&draftPrompt=${REVIEW}`])
     expect(bar.dirty).toBe(false)

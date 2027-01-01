@@ -16183,8 +16183,11 @@ msgstr "Візуальний макет"
 msgid "Visual Review"
 msgstr "Візуальна перевірка"
 
-msgid "Visual Review Prompt (read-only)"
-msgstr "Промпт візуальної перевірки (лише для читання)"
+msgid "Visual Review Prompt"
+msgstr "Промпт візуальної перевірки"
+
+#~ msgid "Visual Review Prompt (read-only)"
+#~ msgstr "Промпт візуальної перевірки (лише для читання)"
 
 msgid "Visual style editing isn't available for fixed-layout pages yet. You can still edit text inline, swap or crop images, and prune elements."
 msgstr "Візуальне редагування стилів поки що недоступне для сторінок із фіксованим макетом. Але ви можете редагувати текст просто на сторінці, замінювати чи обрізати зображення та вилучати елементи."
