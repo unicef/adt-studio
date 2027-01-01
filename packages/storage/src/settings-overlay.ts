@@ -41,10 +41,26 @@ export function settingsDirFor(booksRoot: string): string {
   return path.join(path.resolve(booksRoot), ".adt-studio", "settings")
 }
 
+/** The `.adt-studio/settings` folder holding `file` (the pointer, `history/` or a copy in it). */
+function settingsFolderOf(file: string): string {
+  for (let dir = path.dirname(file); dir !== path.dirname(dir); dir = path.dirname(dir)) {
+    if (path.basename(dir) === "settings" && path.basename(path.dirname(dir)) === ".adt-studio") return dir
+  }
+  return path.dirname(file)
+}
+
 export class SettingsUnreadableError extends Error {
   readonly code = "SETTINGS_UNREADABLE"
   constructor(readonly file: string, cause: unknown) {
-    super(`SETTINGS_UNREADABLE: Saved model choices in ${file} cannot be read. Nothing was changed; restore or remove that file to continue.`, { cause })
+    // Removing the pointer does not recover once history holds a copy: a lost
+    // pointer with history is itself unreadable. Nothing here is repaired automatically.
+    const folder = settingsFolderOf(file)
+    super(`SETTINGS_UNREADABLE: Saved model choices in ${file} cannot be read. Nothing was changed. `
+      + `To recover, stop every ADT Studio app or server using this books folder and back up the whole folder ${folder}. `
+      + `Then either choose a file in its history folder that you have checked is a valid saved revision and copy it to models.json `
+      + `(a higher number alone does not prove a file is valid; choices saved after the one you restore are lost), `
+      + `or, to start again from the shipped defaults, move the whole folder aside. `
+      + `Keep the backup, then reload Settings.`, { cause })
     this.name = "SettingsUnreadableError"
   }
 }

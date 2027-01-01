@@ -13,6 +13,7 @@ import { errorHandler } from "../middleware/error-handler.js"
 import { createPresetRoutes } from "./presets.js"
 import { createProviderRoutes } from "./providers.js"
 import { setupChatModelId } from "./setup-chat.js"
+import { listBooks } from "../services/book-service.js"
 
 // SPEC-0011 S (transition contract, S-1/S-2) for the global model defaults
 // (G1): a Settings choice is the user's, stored apart from the shipped
@@ -142,6 +143,45 @@ describe("durable global model defaults (SPEC-0011 S, G1)", () => {
     expect(body.details.choices.fields.default_model.value).toBe(OTHER_MODEL)
     expect(await defaultModel()).toBe(OTHER_MODEL)
     expect((await send("/config/setup-assistant-model", { model: "openai:gpt-5.4" })).status).toBe(200)
+  })
+
+  it("an unreadable pointer blocks Settings, the runtime and the book list until its message's recovery steps are followed", async () => {
+    const handled = () => new Hono().onError(errorHandler).route("/", app())
+    expect((await put(app(), "/config/default-model", { model: OTHER_MODEL })).status).toBe(200)
+    expect((await put(app(), "/config/default-model", { model: "openai:gpt-5.4" })).status).toBe(200)
+    const settingsDir = path.join(booksDir, ".adt-studio", "settings")
+    fs.writeFileSync(path.join(settingsDir, "models.json"), "{")
+
+    const blocked = await handled().request("/config/default-model")
+    expect(blocked.status).toBe(500)
+    const body = await blocked.json() as { code: string; error: string }
+    expect(body.code).toBe("SETTINGS_UNREADABLE")
+    expect(body.error).toContain(path.resolve(settingsDir))
+    expect(body.error).toMatch(/back up/i)
+    expect(body.error).not.toMatch(/remove that file/i)
+    expect(body.error).toMatch(/checked is a valid saved revision/)
+    expect(() => runtime()).toThrow(/SETTINGS_UNREADABLE/)
+    expect(() => listBooks(booksDir, configPath)).toThrow(/SETTINGS_UNREADABLE/)
+
+    // Back up the folder, then copy a history copy checked to be a valid saved revision to models.json.
+    fs.cpSync(settingsDir, path.join(tmpDir, "settings-backup"), { recursive: true })
+    const history = fs.readdirSync(path.join(settingsDir, "history"))
+    const valid = history.filter((name) => {
+      const doc = JSON.parse(fs.readFileSync(path.join(settingsDir, "history", name), "utf8")) as { format?: unknown; revision?: unknown }
+      return doc.format === "adt-settings-model-choices-v1" && doc.revision === Number.parseInt(name, 10)
+    })
+    expect(valid).toEqual(["1.json"])
+    fs.copyFileSync(path.join(settingsDir, "history", valid[0]), path.join(settingsDir, "models.json"))
+
+    expect(await defaultModel(handled())).toBe(OTHER_MODEL)
+    expect(runtime().default_model).toBe(OTHER_MODEL)
+    expect(() => listBooks(booksDir, configPath)).not.toThrow()
+    // A client that loaded the lost revision conflicts; a fresh read saves the next revision.
+    const stale = await handled().request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "openai:gpt-5.4", expectedRevision: 2 }) })
+    expect(stale.status).toBe(409)
+    expect((await put(handled(), "/config/default-model", { model: "openai:gpt-5.4" })).status).toBe(200)
+    expect(runtime().default_model).toBe("openai:gpt-5.4")
+    expect(fs.readdirSync(path.join(settingsDir, "history")).sort()).toEqual(history.sort())
   })
 
   it("every reader resolves the same choices: Settings, runtime, provider defaults and the Add Book assistant", async () => {

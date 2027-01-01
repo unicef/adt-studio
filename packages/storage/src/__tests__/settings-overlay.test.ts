@@ -158,6 +158,66 @@ describe("history and committed authority", () => {
     fs.writeFileSync(pointer(), doc({ default_model: { state: "legacy-unknown", value: "openai:gpt-5.4" } }))
     expect(readModelChoices(books).fields.default_model).toEqual({ state: "legacy-unknown", value: "openai:gpt-5.4", changedAt: 1 })
   })
+
+  it("the unreadable message's recovery steps lead back to a readable state and keep every history copy", () => {
+    commitModelChoices(books, 0, [set("default_model", "openai:gpt-5.4")])
+    commitModelChoices(books, 1, [set("default_model", "anthropic:claude-sonnet-4-6")])
+    fs.writeFileSync(pointer(), "{")
+    const error = caught(() => readModelChoices(books))
+    expect(error).toBeInstanceOf(SettingsUnreadableError)
+    // The message names the folder, a backup first, and the two ways back; not removing the file.
+    expect(error.message).toContain(dir)
+    expect(error.message).toMatch(/back up/i)
+    expect(error.message).toContain("history")
+    expect(error.message).toMatch(/move the whole folder aside/i)
+    expect(error.message).not.toMatch(/remove that file/i)
+    // The operator picks a copy they have checked; the highest number is not proof of validity.
+    expect(error.message).toMatch(/checked is a valid saved revision/)
+    expect(error.message).toMatch(/higher number alone does not prove/)
+    expect(error.message).not.toMatch(/newest|highest-numbered/i)
+    // Removing the pointer alone does not recover once history holds a copy.
+    const corrupt = fs.readFileSync(pointer())
+    fs.rmSync(pointer())
+    expect(caught(() => readModelChoices(books))).toBeInstanceOf(SettingsUnreadableError)
+    fs.writeFileSync(pointer(), corrupt)
+
+    // A damaged copy with the highest number: it must not be chosen just for its number.
+    fs.writeFileSync(path.join(dir, "history", "9.json"), "{")
+    // Follow the message: back up the folder, then copy a checked, valid history copy to models.json.
+    const backup = path.join(base, "settings-backup")
+    fs.cpSync(dir, backup, { recursive: true })
+    const historyDir = path.join(dir, "history")
+    const copies = () => Object.fromEntries(fs.readdirSync(historyDir).sort().map(name => [name, fs.readFileSync(path.join(historyDir, name)).toString("utf8")]))
+    const retained = copies()
+    // The operator's check: a committed-format document whose revision matches its file name.
+    const valid = (name: string) => {
+      try {
+        const doc = JSON.parse(retained[name]) as { format?: unknown; revision?: unknown }
+        return doc.format === "adt-settings-model-choices-v1" && doc.revision === Number.parseInt(name, 10)
+      } catch { return false }
+    }
+    expect(valid("9.json")).toBe(false)
+    const chosen = Object.keys(retained).filter(valid).sort((a, b) => Number.parseInt(b, 10) - Number.parseInt(a, 10))[0]
+    expect(chosen).toBe("1.json")
+    fs.copyFileSync(path.join(historyDir, chosen), pointer())
+    const restored = readModelChoices(books)
+    expect(restored.revision).toBe(1)
+    expect(restored.fields.default_model).toMatchObject({ state: "user", value: "openai:gpt-5.4" })
+    expect(copies()).toEqual(retained)
+    expect(fs.readFileSync(path.join(backup, "models.json"))).toEqual(corrupt)
+    // A client that had loaded the lost revision conflicts; the next save continues the history.
+    expect(caught(() => commitModelChoices(books, 2, [set("default_model", "openai:gpt-5.4-mini")]))).toBeInstanceOf(SettingsConflictError)
+    expect(commitModelChoices(books, 1, [set("default_model", "openai:gpt-5.4-mini")]).revision).toBe(2)
+    expect(copies()).toEqual(retained)
+
+    // The deliberate fresh start: the whole folder moved aside, its history kept there.
+    fs.writeFileSync(pointer(), "{")
+    const aside = path.join(base, "settings-aside")
+    fs.renameSync(dir, aside)
+    expect(readModelChoices(books)).toMatchObject({ revision: 0, fields: { default_model: { state: "absent" } } })
+    // History copies revisions only at the next save, so revision 1 (and the damaged copy) are what it holds.
+    expect(fs.readdirSync(path.join(aside, "history")).sort()).toEqual(["1.json", "9.json"])
+  })
 })
 
 describe("failed publication", () => {
