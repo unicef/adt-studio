@@ -42,6 +42,7 @@ import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import {
+  CapturedEvaluatedPromptInput,
   CapturedPromptInput,
   CapturedPromptPhaseInput,
   CaptureTaskPromptInputRequest,
@@ -59,6 +60,7 @@ import {
   capturedRootIdentities,
   consumedPromptPhaseEvidence,
   createPromptEngine,
+  evaluatedContextCaptureEvidence,
   isCapturedLiquidSources,
   isCapturedPromptContexts,
   promptNameForModel,
@@ -529,6 +531,118 @@ export function derivePromptPhaseInput(evidence: unknown, options: DerivePromptP
     model: { effective: model.effective, source: model.source, promptModelId },
     precedence: "legacy", namespace: NOT_OBSERVED, selection, revision,
     content: { sha256: entry.sha256, dependencies, contextDigest: phase.contextDigest, phaseDigest: phase.digest, capture },
+    legacyBookObservations: { modelEdit: NOT_OBSERVED, baseEdit: NOT_OBSERVED },
+    provenance: { shippedBase: { status: "unknown" } },
+    projection: null,
+  }))
+}
+
+export interface DeriveEvaluatedPromptInputOptions {
+  /** Prompt (family) name the strategy's initial render executed. */
+  name: string
+  /** The named render strategy: `render_strategies.<name>`. */
+  task: string
+  /** The model the initial render ran with, and its source, from the caller's existing identity. */
+  model: { effective: string; source: TaskModelSource }
+  /** The admission's root roles `[book, prompts]`; must equal the capture's roots, in order. */
+  roots: { book: string; prompts: string }
+  /**
+   * Which of the capture's evaluations this render used: the `contextDigest`
+   * the capture recorded for the section when the operation prepared it. It
+   * selects evidence only; it is never a freshness or consent key.
+   */
+  contextDigest: string
+}
+
+const EVALUATED_TARGET = /^\d+:/
+const OVERRIDE_ORIGIN = new Set(["override", "uninstalled-override"])
+
+/**
+ * The record of one evaluated initial render: a named LLM render strategy
+ * whose prompt reaches a render-time include, rendered by the operation from
+ * its context capture (`capturePromptContexts`, rendered through
+ * `createContextBoundPromptEngine`) with a context the capture evaluated at
+ * admission. Derived from that factory-issued capture's own evaluation
+ * evidence alone: no filesystem access, no second resolver, no re-read, so
+ * edits after admission cannot change it. It describes the admitted bytes that
+ * evaluation read; it is not a consumption and attests no provider call.
+ *
+ * Accepted only for a dynamic request the capture admitted, and only for an
+ * evaluation of that (name, model) with exactly the stated `contextDigest` and
+ * outcome `rendered`. The caller's roots must equal the capture's roots and
+ * family roots; the task must be a named render strategy; the effective model
+ * must select the variant the evaluation looked up.
+ *
+ * Refused rather than invented: a value that is not a factory-issued context
+ * capture (structural copies included), a context the capture did not evaluate
+ * or whose evaluation did not render, a static request (its record is
+ * `deriveAdmittedPromptInput`'s), a selection or dependency served by a
+ * prospective source override, a lookup outside the roots, and a selected
+ * entry or dependency without raw read facts. Refusing a record never refuses
+ * execution: the render is unaffected.
+ */
+export function deriveEvaluatedPromptInput(admission: CapturedPromptContexts, options: DeriveEvaluatedPromptInputOptions): CapturedEvaluatedPromptInput {
+  const held = isCapturedPromptContexts(admission) ? evaluatedContextCaptureEvidence(admission) : null
+  if (!held) throw new PromptInputRequestError(["capture: expected a factory-issued prompt context capture"])
+  if (!RenderStrategyPromptInputTask.safeParse(options.task).success) {
+    throw new PromptInputRequestError(["task: an evaluated initial render runs under a named render strategy"])
+  }
+  const captured = held.sources
+  const parsed = CaptureTaskPromptInputRequest.safeParse({
+    name: options.name, task: options.task, model: options.model, basePromptModelId: captured.basePromptModelId,
+    roots: options.roots, precedence: { mode: "legacy" },
+  })
+  if (!parsed.success) throw requestError(parsed.error.issues)
+  const { name, task, model } = parsed.data
+  if (parsed.data.roots.book === null) throw new PromptInputRequestError(["roots.book: an evaluated record requires the book root"])
+  const roots = [path.resolve(parsed.data.roots.book), path.resolve(parsed.data.roots.prompts)]
+  if (!sameRoots(captured.roots, roots) || !sameRoots(captured.familyRoots, roots)) {
+    throw new PromptInputRequestError(["roots: do not match the admitted capture's roots"])
+  }
+  const promptModelId = resolvePromptModelId(model.effective, captured.basePromptModelId)
+  const admitted = admission.requests.find((entry) => entry.name === name && entry.modelId === promptModelId)
+  if (!admitted) throw new PromptInputRequestError([`name: ${name} was not admitted for model ${model.effective}`])
+  if (!admitted.dynamic) throw new PromptInputRequestError([`name: ${name} has no render-time include; its record is the static admission's`])
+  const matches = admission.evaluations.filter((evaluation) => evaluation.name === name && evaluation.modelId === promptModelId &&
+    evaluation.contextDigest === options.contextDigest && evaluation.outcome === "rendered")
+  if (matches.length === 0) throw new PromptInputRequestError([`contextDigest: the capture did not render ${name} with this context`])
+  const evaluation = matches[0]
+  if (matches.some((other) => other.digest !== evaluation.digest)) {
+    throw new PromptInputRequestError([`contextDigest: the capture's evaluations of ${name} with this context disagree`])
+  }
+  const lookups = [...evaluation.entryLookups, ...evaluation.dependencyLookups]
+  if (lookups.some((lookup) => lookup.origin !== null && OVERRIDE_ORIGIN.has(lookup.origin))) {
+    throw new PromptInputRequestError([`name: ${name} read a prospective source override, not a saved source`])
+  }
+  if (evaluation.resolved === null || !EVALUATED_TARGET.test(evaluation.resolved) || lookups.some((lookup) => !EVALUATED_TARGET.test(lookup.target))) {
+    throw new PromptInputRequestError(["evidence: a lookup target is outside the capture's roots"])
+  }
+  const entry = evaluation.entryLookups.find((lookup) => lookup.kind === "file" && lookup.target === evaluation.resolved)
+  if (!entry || !entry.present || entry.origin !== "disk" || entry.sha256 === null) {
+    throw new PromptInputRequestError(["evidence: the selected entry has no raw read facts"])
+  }
+  // The selection read back from the same held view (no disk): it must be the evaluated one.
+  const own = resolved(captured, name, model.effective, admission)
+  if (!own || own.sourceId !== evaluation.resolved || sha256(own.content) !== entry.sha256) {
+    throw new PromptInputRequestError([`evidence: the held selection of ${name} is not the evaluated one`])
+  }
+  const dependencies = evaluation.dependencyLookups.filter((lookup) => lookup.kind === "file" && lookup.present).map((lookup) => {
+    if (lookup.origin !== "disk" || lookup.sha256 === null || lookup.bytes === null) {
+      throw new PromptInputRequestError([`evidence: dependency ${lookup.target} has no raw read facts`])
+    }
+    return { sourceId: lookup.target, sha256: lookup.sha256, bytes: lookup.bytes }
+  })
+  const { content: _content, ...selection } = legacySelection(true, own, "legacy-file", own.sourceId)
+  const capture = { digest: admission.digest, complete: admission.complete }
+  const revision = `pe1-${sha256(JSON.stringify([
+    "render", task, model.effective, promptModelId, name, selection, dependencies, evaluation.contextDigest,
+    held.rootIdentities, capture, evaluation.digest,
+  ]))}`
+  return deepFreeze(CapturedEvaluatedPromptInput.parse({
+    format: 1, kind: "prompt-evaluated", phase: "render", name, task,
+    model: { effective: model.effective, source: model.source, promptModelId },
+    precedence: "legacy", namespace: NOT_OBSERVED, selection, revision,
+    content: { sha256: entry.sha256, dependencies, contextDigest: evaluation.contextDigest, evaluationDigest: evaluation.digest, capture },
     legacyBookObservations: { modelEdit: NOT_OBSERVED, baseEdit: NOT_OBSERVED },
     provenance: { shippedBase: { status: "unknown" } },
     projection: null,

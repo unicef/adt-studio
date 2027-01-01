@@ -90,6 +90,8 @@ export {
   derivePromptPhaseInput,
   type CaptureTaskPromptInputOptions,
   type DeriveAdmittedPromptInputOptions,
+  deriveEvaluatedPromptInput,
+  type DeriveEvaluatedPromptInputOptions,
   type DerivePromptPhaseInputOptions,
   type FrozenPromptInput,
   type PromptInputUnavailableReason,
