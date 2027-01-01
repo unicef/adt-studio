@@ -10,13 +10,19 @@ import { SourceGeneratorStep, type PageSectioningOutput, type WebRenderingOutput
 import { createPageRoutes } from "./pages.js"
 import { backPropagateTextChanges } from "../../../studio/src/components/pipeline/stages/storyboard/lib/back-propagate-text.js"
 const observedReads = vi.hoisted(() => [] as string[])
+/** The caller of each rendering read, by stack frame: the book-wide catalog scan or Storyboard source capture. */
+const readOrigins = vi.hoisted(() => [] as Array<{ itemId: string; origin: "catalog" | "capture" | "other" }>)
 vi.mock("@adt/storage", async importOriginal => {
   const original = await importOriginal<typeof import("@adt/storage")>()
   return { ...original, createBookStorage: (...args: Parameters<typeof original.createBookStorage>) => {
     const db = original.createBookStorage(...args)
     const read = db.getLatestNodeData
     db.getLatestNodeData = (node, itemId) => {
-      if (node === "web-rendering") observedReads.push(itemId)
+      if (node === "web-rendering") {
+        observedReads.push(itemId)
+        const stack = new Error().stack ?? ""
+        readOrigins.push({ itemId, origin: stack.includes("buildTextCatalogSnapshot") ? "catalog" : stack.includes("captureStoryboardSource") ? "capture" : "other" })
+      }
       return read(node, itemId)
     }
     return db
@@ -134,7 +140,9 @@ it.each(["storyboard", "sectioning"])("limits page-local %s Save source capture 
   for (const step of SourceGeneratorStep.options) db.clearNodesByType([step])
   db.clearStepRuns(SourceGeneratorStep.options)
   db.close()
-  const next = structuredClone(sections); next.sections[0].nodes[0].text = "New weather"
+  const next = structuredClone(sections)
+  // A source-only save stays a single write; a mirrored text save also writes the rendering (two catalog passes).
+  if (endpoint === "sectioning") next.sections[0].nodes[0].role = "body_text"; else next.sections[0].nodes[0].text = "New weather"
   const app = createPageRoutes(root, path.resolve("prompts"), path.resolve("assets"), path.resolve("config.yaml"))
   observedReads.length = 0
   const response = await app.request(`/books/${label}/pages/pg001/${endpoint}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(endpoint === "storyboard" ? { baseVersion: 1, sectioning: next } : { ...next, baseVersion: 1 }) })
@@ -167,4 +175,39 @@ it("rolls back source, HTML and source evidence if synchronized proof publicatio
     expect(reopened.getLatestNodeData("web-rendering", "pg001")?.data).toEqual(rendering)
     expect(storyboardSourceWarnings(reopened)).toEqual([])
   } finally { reopened.close() }
+})
+
+// #1206: a mirrored Sectioning text Save writes the rendering and the source,
+// exactly like the Storyboard source-text mirror. Each guarded entity write
+// keeps its own book-wide catalog pass, so both read the other page six times.
+it.each(["storyboard", "sectioning"])("a mirrored %s text Save reads the unrelated page only in two catalog passes and captures no unrelated source", async endpoint => {
+  const db = storage()
+  db.putExtractedPage({ pageId: "pg002", pageNumber: 2, text: "Other", positionedText: { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 }, pageImage: { pageId: "pg002", imageId: "pg002_page", buffer: Buffer.from("page2"), format: "png", hash: "fixture2", width: 100, height: 100 }, images: [] })
+  db.putNodeData("page-sectioning", "pg002", { ...sections, sections: [{ ...sections.sections[0], sectionId: "pg002_sec001" }] })
+  db.putNodeData("web-rendering", "pg002", { sections: [{ ...rendering.sections[0], sectionId: "pg002_sec001", html: '<section data-section-id="pg002_sec001">Other</section>' }] })
+  for (const step of SourceGeneratorStep.options) db.clearNodesByType([step])
+  db.clearStepRuns(SourceGeneratorStep.options)
+  db.close()
+  const history = () => { const read = storage(); try { return { sectioning: read.getAllNodeVersions("page-sectioning", "pg001"), rendering: read.getAllNodeVersions("web-rendering", "pg001"), other: [read.getAllNodeVersions("page-sectioning", "pg002"), read.getAllNodeVersions("web-rendering", "pg002")] } } finally { read.close() } }
+  const before = history()
+  const next = structuredClone(sections); next.sections[0].nodes[0].text = "New weather"
+  const app = createPageRoutes(root, path.resolve("prompts"), path.resolve("assets"), path.resolve("config.yaml"))
+  observedReads.length = 0; readOrigins.length = 0
+  const response = await app.request(`/books/${label}/pages/pg001/${endpoint}`, { method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(endpoint === "storyboard" ? { baseVersion: 1, renderingBaseVersion: 1, sectioning: next, sourceTextMirror: true } : { ...next, baseVersion: 1 }) })
+  expect(response.status).toBe(200)
+  // One new version of each entity; earlier history and the other page are untouched.
+  const after = history()
+  expect([after.sectioning.length - before.sectioning.length, after.rendering.length - before.rendering.length]).toEqual([1, 1])
+  // Versions are listed oldest first.
+  expect(after.sectioning.slice(0, -1)).toEqual(before.sectioning)
+  expect(after.rendering.slice(0, -1)).toEqual(before.rendering)
+  expect(after.other).toEqual(before.other)
+  expect((after.rendering.at(-1)!.data as WebRenderingOutput).sections[0].html).toContain(">New weather</h1>")
+  // The other page is read only by the catalog scan (three reads per guarded
+  // write, two writes), never by Storyboard source capture.
+  const unrelated = readOrigins.filter(read => read.itemId === "pg002")
+  expect(unrelated.filter(read => read.origin !== "catalog")).toEqual([])
+  expect(unrelated).toHaveLength(6)
+  expect(readOrigins.some(read => read.itemId === "pg001" && read.origin === "capture")).toBe(true)
 })
