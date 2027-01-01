@@ -34,6 +34,14 @@ export interface PromptViewerBaseProps {
    * without `model` no draft model is sent and the persisted config is read.
    */
   task?: PromptTask
+  /**
+   * With `task="visual_review"`: the render strategy context whose review is
+   * read (a mapped section type, or empty for the default strategy), instead
+   * of reading `promptName` as the top-level review prompt.
+   */
+  reviewContext?: string
+  /** With `reviewContext`: the Settings' unsaved default render strategy, as Save writes it. */
+  draftDefaultStrategy?: string
 }
 
 export type PromptViewerProps =

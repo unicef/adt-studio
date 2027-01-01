@@ -52,6 +52,8 @@ export function PromptViewer({
   hideModel = false,
   readOnly = false,
   task,
+  reviewContext,
+  draftDefaultStrategy,
 }: PromptViewerProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
@@ -66,10 +68,10 @@ export function PromptViewer({
 
   const { data: promptData, isLoading, isFetching } = useQuery({
     queryKey: taskRead
-      ? taskPromptQueryKey(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel)
+      ? taskPromptQueryKey(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel, reviewContext, draftDefaultStrategy)
       : ["prompts", promptName, bookLabel, hideModel ? null : promptModelForSelectedModel(model, effectiveBasePromptModel)],
     queryFn: () => taskRead
-      ? api.getTaskPrompt(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel)
+      ? api.getTaskPrompt(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel, reviewContext, draftDefaultStrategy)
       : api.getPrompt(promptName, bookLabel, hideModel ? null : promptModelForSelectedModel(model, effectiveBasePromptModel)),
     enabled,
   })

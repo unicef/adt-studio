@@ -4,6 +4,7 @@ import fs from "node:fs"
 import { Hono, type Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { buildCroppingConfig, buildMeaningfulnessConfig, buildMetadataConfig, buildRenderStrategyResolver, buildSegmentationConfig, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity, resolveVisualReviewModelId } from "@adt/pipeline"
+import { isFixedLayoutBook } from "@adt/pipeline"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, RenderStrategyPromptInputTask, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig } from "@adt/types"
 import { captureTaskPromptInput, PromptInputUnavailableError, resolvePromptModelId, type FrozenPromptInput } from "@adt/llm"
 
@@ -385,12 +386,27 @@ export function createPromptRoutes(
    * default). It always runs, so there is no model-less branch; an effective
    * model the capture rejects (a configured empty `metadata.model`) fails
    * through the capture's request validation, as for every task.
+   *
+   * With `reviewContext` (a `section_render_strategies` section type, or empty
+   * for the default strategy) it reads the review that context runs, as
+   * Storyboard admission resolves it (`buildRenderStrategyResolver`: the
+   * top-level `visual_review_prompt`, else the strategy's
+   * `visual_refinement.prompt`, else the built-in); `draftPrompt` is ignored
+   * there, so a prompt name cannot stand in for the context. With it,
+   * `draftDefaultStrategy` is the Settings' unsaved default render strategy,
+   * applied as Storyboard Settings Save writes it (empty: the book's own
+   * default is removed, so the global default applies).
    */
   function readTaskPrompt(c: Context, label: string, name: string, task: string) {
     const strategy = RenderStrategyPromptInputTask.safeParse(task).success ? task.slice(RENDER_STRATEGY_TASK_PREFIX.length) : null
     if (task !== "easy_read" && task !== "page_sectioning" && task !== "visual_review" && task !== "image_cropping" && task !== "image_meaningfulness" && task !== "image_segmentation" && task !== "metadata" && strategy === null) return c.json({ error: "Task prompt reads support only easy_read, page_sectioning, visual_review, image_cropping, image_meaningfulness, image_segmentation, metadata and render strategies" }, 400)
     const draftModel = c.req.query("draftModel")
-    const draftPrompt = c.req.query("draftPrompt")
+    // A strategy context reads what that context runs: no prompt-name preview.
+    const reviewContext = c.req.query("reviewContext")
+    if (reviewContext !== undefined && task !== "visual_review") return c.json({ error: "reviewContext applies only to visual_review" }, 400)
+    const draftPrompt = reviewContext === undefined ? c.req.query("draftPrompt") : undefined
+    const draftDefaultStrategy = c.req.query("draftDefaultStrategy")
+    if (draftDefaultStrategy !== undefined && reviewContext === undefined) return c.json({ error: "draftDefaultStrategy applies only with reviewContext" }, 400)
     if (draftPrompt !== undefined && draftPrompt !== name) return c.json({ error: "draftPrompt must be the prompt being read" }, 400)
     if (draftModel !== undefined && draftModel.length > 256) return c.json({ error: "Invalid draftModel" }, 400)
     const bookDir = path.join(path.resolve(booksDir), label)
@@ -398,9 +414,10 @@ export function createPromptRoutes(
     if (strategy !== null) return readRenderStrategyPrompt(c, bookDir, label, name, strategy, draftModel)
     const stepTask = task as StepPromptTask
     const imageStep = stepTask === "image_cropping" || stepTask === "image_meaningfulness" || stepTask === "image_segmentation" ? stepTask : null
-    const config = draftModel === undefined && draftPrompt === undefined
+    const config = draftModel === undefined && draftPrompt === undefined && draftDefaultStrategy === undefined
       ? loadBookConfig(label, booksDir, configPath)
-      : mergeBookConfig(label, withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "page_sectioning" || task === "metadata" || imageStep ? undefined : draftPrompt), configPath)
+      : mergeBookConfig(label, withDefaultRenderStrategyDraft(withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "page_sectioning" || task === "metadata" || imageStep ? undefined : draftPrompt), draftDefaultStrategy), configPath)
+    if (draftDefaultStrategy && !Object.hasOwn(config.render_strategies ?? {}, draftDefaultStrategy)) return c.json({ error: `Unknown render strategy ${JSON.stringify(draftDefaultStrategy)}` }, 400)
     const imageStepConfig = imageStep === "image_cropping" ? buildCroppingConfig(config)
       : imageStep === "image_meaningfulness" ? buildMeaningfulnessConfig(config)
         : imageStep === "image_segmentation" ? buildSegmentationConfig(config) : null
@@ -410,7 +427,9 @@ export function createPromptRoutes(
     }
     const metadataConfig = stepTask === "metadata" ? buildMetadataConfig(config) : null
     const promptNames = imageStepConfig ? [imageStepConfig.promptName]
-      : metadataConfig ? [metadataConfig.promptName] : taskPromptNames(config, stepTask)
+      : metadataConfig ? [metadataConfig.promptName]
+      : reviewContext === undefined ? taskPromptNames(config, stepTask) : reviewContextPromptNames(config, reviewContext)
+    if (typeof promptNames === "string") return c.json({ error: promptNames }, 400)
     if (!promptNames.includes(name)) return c.json({ error: `Task ${task} renders ${promptNames.join(", ")}` }, 400)
     const roots = { book: path.join(bookDir, "prompts"), prompts: promptsDir }
     let frozen: FrozenPromptInput
@@ -773,6 +792,13 @@ function withTaskDraft(
   return { ...overrides, [task]: step, ...(draftPrompt !== undefined && promptKey ? { [promptKey]: draftPrompt } : {}) }
 }
 
+/** The unsaved default render strategy, applied as Storyboard Settings Save writes it (empty: removed). */
+function withDefaultRenderStrategyDraft(overrides: Record<string, unknown>, draftDefaultStrategy: string | undefined): Record<string, unknown> {
+  if (draftDefaultStrategy === undefined) return overrides
+  const { default_render_strategy: _replaced, ...rest } = overrides
+  return draftDefaultStrategy ? { ...rest, default_render_strategy: draftDefaultStrategy } : rest
+}
+
 const RENDER_STRATEGY_TASK_PREFIX = "render_strategies."
 
 /** A render strategy's unsaved model field, applied as Storyboard Settings Save writes it. */
@@ -802,6 +828,23 @@ function taskPromptNames(config: AppConfig, task: StepPromptTask): string[] {
 
 const VISUAL_REVIEW_STRICT_PROMPT = "visual_review"
 const VISUAL_REVIEW_USER_DIRECTED_PROMPT = "visual_review_flexible"
+
+/**
+ * The review prompts Storyboard admission requests for one strategy context
+ * (storyboard-captured-inputs.ts): a `section_render_strategies` section type,
+ * or `""` for the default strategy, resolved by the render strategy resolver.
+ * A string is the reason the context runs no review.
+ */
+function reviewContextPromptNames(config: AppConfig, reviewContext: string): string[] | string {
+  const mapping = config.section_render_strategies ?? {}
+  if (reviewContext === "" ? "" in mapping : !Object.hasOwn(mapping, reviewContext)) return `Unknown review context ${JSON.stringify(reviewContext)}`
+  const render = buildRenderStrategyResolver(config)(reviewContext)
+  const review = render.visualRefinement
+  if (isFixedLayoutBook(config) || (render.renderType !== "llm" && render.renderType !== "activity") || !review?.enabled) {
+    return `Review context ${JSON.stringify(reviewContext)} runs no visual review`
+  }
+  return review.promptName === VISUAL_REVIEW_STRICT_PROMPT ? [review.promptName, VISUAL_REVIEW_USER_DIRECTED_PROMPT] : [review.promptName]
+}
 
 /**
  * A Storyboard review prompt as Storyboard admission requests it: at the
