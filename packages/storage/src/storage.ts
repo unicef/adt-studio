@@ -190,9 +190,12 @@ export interface Storage {
   /** SPEC-0011 AC-12: register an image the Storyboard image generator wrote to
    *  `record.asset.relativePath` (row `source="crop"`, as before) together with
    *  its generation record, in one transaction. The id must be new: neither an
-   *  image row nor any record version may exist for it. The file's bytes must
-   *  match the record's sha256. The file itself is not part of the transaction. */
+   *  image row nor any generation or edit record version may exist for it. The
+   *  file's bytes must match the record's sha256. The file itself is not part of
+   *  the transaction. */
   putGeneratedImage(record: import("@adt/types").GeneratedImageProvenance): void
+  /** The same for an image the Storyboard image editor wrote, with its edit record. */
+  putEditedImage(record: import("@adt/types").EditedImageProvenance): void
 
   /** Mark a pipeline step as started (running). */
   markStepStarted(step: string): void

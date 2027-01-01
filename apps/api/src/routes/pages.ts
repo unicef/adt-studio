@@ -117,7 +117,7 @@ import { AiProviderError, assertModelCredentials, capturePromptSources, createLL
 import type { CapturedPromptSources, ResolvedCredentials } from "@adt/llm"
 import { captureTaskPromptInput, PromptInputRequestError, PromptInputUnavailableError } from "@adt/llm"
 import { deriveAdmittedPromptInput } from "@adt/llm"
-import { GENERATED_IMAGE_PROVENANCE_NODE, type CapturedPromptInput } from "@adt/types"
+import { EDITED_IMAGE_PROVENANCE_NODE, GENERATED_IMAGE_PROVENANCE_NODE, type CapturedPromptInput, type EditedImageProvenance } from "@adt/types"
 import { DEFAULT_BASE_PROMPT_MODEL_ID, resolveTaskModel } from "@adt/types"
 import { LEGACY_PROMPT_PRECEDENCE } from "@adt/pipeline"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
@@ -299,8 +299,8 @@ interface AiImageGenParams {
   promptsDir: string
   /** The selected image prompt's sources captured at admission; absent when no template is installed. */
   admittedPrompt?: CapturedPromptSources
-  /** SPEC-0011 AC-12: the record of the "Generate new" prompt input, derived from
-   *  that admission capture; absent for an edit, without a template, or when the
+  /** SPEC-0011 AC-12: the record of the edit or "Generate new" prompt input,
+   *  derived from that admission capture; absent without a template, or when the
    *  producer does not certify the capture (e.g. dynamic). */
   admittedRecord?: CapturedPromptInput
   /** Section index for auto-saving updated sectioning/rendering */
@@ -420,18 +420,26 @@ async function executeAiImageGeneration(params: AiImageGenParams): Promise<{
   }
 
   const referenceImages: Array<{ data: Buffer; name: string }> = []
+  let referenceData: Buffer | undefined
+  let styleData: Buffer | undefined
   if (referenceImagePath && fs.existsSync(referenceImagePath)) {
-    referenceImages.push({
-      data: fs.readFileSync(referenceImagePath),
-      name: path.basename(referenceImagePath),
-    })
+    referenceData = fs.readFileSync(referenceImagePath)
+    referenceImages.push({ data: referenceData, name: path.basename(referenceImagePath) })
   }
   if (styleImagePath && fs.existsSync(styleImagePath)) {
-    referenceImages.push({
-      data: fs.readFileSync(styleImagePath),
-      name: path.basename(styleImagePath),
-    })
+    styleData = fs.readFileSync(styleImagePath)
+    referenceImages.push({ data: styleData, name: path.basename(styleImagePath) })
   }
+  // SPEC-0011 AC-12: an edit's record names the input images by the bytes this
+  // call sends, hashed from the buffers just read. An edit that could not read
+  // a requested reference or style image is sent without it, as before, and
+  // gets no record.
+  const sentDigest = (data: Buffer) => crypto.createHash("sha256").update(data).digest("hex")
+  const editInputs: EditedImageProvenance["inputs"] | undefined =
+    isEditMode && referenceData && (!styleImageId || styleData)
+      ? { reference: { imageId: referenceImageId!, sha256: sentDigest(referenceData) },
+          ...(styleImageId && styleData ? { style: { imageId: styleImageId, sha256: sentDigest(styleData) } } : {}) }
+      : undefined
 
   const logStorage = createBookStorage(params.safeLabel, params.booksDir)
   let generated: Awaited<ReturnType<typeof generateImageWithCache>>
@@ -473,11 +481,11 @@ async function executeAiImageGeneration(params: AiImageGenParams): Promise<{
   const db = openBookDb(dbPath)
   try {
     const prefix = referenceImageId ?? pageId
-    // Ids with generation-record history are never minted again, even after
-    // their image row was removed (page deletion), so a record keeps its bytes.
+    // Ids with generation- or edit-record history are never minted again, even
+    // after their image row was removed (page deletion), so a record keeps its bytes.
     const existing = db.all(
-      "SELECT image_id FROM images WHERE image_id LIKE ? UNION SELECT item_id FROM node_data WHERE node = ? AND item_id LIKE ?",
-      [`${prefix}_ai%`, GENERATED_IMAGE_PROVENANCE_NODE, `${prefix}_ai%`]
+      "SELECT image_id FROM images WHERE image_id LIKE ? UNION SELECT item_id FROM node_data WHERE node IN (?, ?) AND item_id LIKE ?",
+      [`${prefix}_ai%`, GENERATED_IMAGE_PROVENANCE_NODE, EDITED_IMAGE_PROVENANCE_NODE, `${prefix}_ai%`]
     ) as Array<{ image_id: string }>
     let maxN = 0
     for (const row of existing) {
@@ -491,21 +499,22 @@ async function executeAiImageGeneration(params: AiImageGenParams): Promise<{
     // (`<id>--<sha256>.<ext>`), never replacing an existing file; identical
     // bytes left by a failed publication are reused by a retry. Other images
     // keep their existing `<id>.<ext>` name.
-    const stored = params.admittedRecord && !isEditMode ? storeImmutableAsset(bookDir, ["images"], newImageId, extension, buffer) : undefined
+    const certified = params.admittedRecord && (!isEditMode || editInputs) ? params.admittedRecord : undefined
+    const stored = certified ? storeImmutableAsset(bookDir, ["images"], newImageId, extension, buffer) : undefined
     const filename = stored?.fileName ?? `${newImageId}.${extension}`
     const imagesDir = path.join(bookDir, "images")
     fs.mkdirSync(imagesDir, { recursive: true })
     if (!stored) fs.writeFileSync(path.join(imagesDir, filename), buffer)
 
-    if (stored && params.admittedRecord) {
-      // The image row, which reserves the id, and its generation record
+    if (stored && certified) {
+      // The image row, which reserves the id, and its generation or edit record
       // publish in one transaction; a failure leaves neither (the content-named
       // file remains, unreferenced).
       const recordStorage = createBookStorage(params.safeLabel, params.booksDir)
       try {
-        recordStorage.putGeneratedImage({ format: 1, imageId: newImageId, pageId,
-          asset: { relativePath: `images/${filename}`, sha256: stored.contentHash, width, height, mimeType: generated.mimeType },
-          promptInput: params.admittedRecord })
+        const asset = { relativePath: `images/${filename}`, sha256: stored.contentHash, width, height, mimeType: generated.mimeType }
+        if (editInputs) recordStorage.putEditedImage({ format: 1, imageId: newImageId, pageId, asset, inputs: editInputs, promptInput: certified })
+        else recordStorage.putGeneratedImage({ format: 1, imageId: newImageId, pageId, asset, promptInput: certified })
       } finally { recordStorage.close() }
     } else db.run(
       `INSERT INTO images (image_id, page_id, path, hash, width, height, source)
@@ -3401,12 +3410,13 @@ export function createPageRoutes(
         if (request.missing.length > 0) throw new PromptInputUnavailableError(request.missing[0], "missing")
         admittedPrompt = captured
       }
-      // SPEC-0011 AC-12: the "Generate new" record, from this admission capture
-      // alone (no read). A capture the producer does not certify keeps the
-      // existing execution without a record; any other fault fails here,
-      // before the provider and before any write. Edits get no record.
+      // SPEC-0011 AC-12: the edit or "Generate new" record, from this admission
+      // capture alone (no read). Both are the "image-generation" task with the
+      // image model as default; the name tells them apart. A capture the
+      // producer does not certify keeps the existing execution without a
+      // record; any other fault fails here, before the provider and before any write.
       let admittedRecord: CapturedPromptInput | undefined
-      if (admittedPrompt && promptName === "ai_image_generation") {
+      if (admittedPrompt) {
         try {
           admittedRecord = deriveAdmittedPromptInput(admittedPrompt, { name: promptName, task: "image-generation",
             model: { effective: modelId, source: { kind: "default" } }, roots: { book: path.join(bookDir, "prompts"), prompts: promptsDir } })
