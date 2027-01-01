@@ -1813,12 +1813,27 @@ export function createPageRoutes(
       }
 
       assertEditVersion(storage.getLatestNodeData("page-sectioning", pageId)?.version, parsed.data.baseVersion)
-      // Sectioning change cascades to everything downstream.
       const previous = PageSectioningOutput.safeParse(storage.getLatestNodeData("page-sectioning", pageId)?.data)
       const version = withSourceGenerationTracking(storage, () => {
-        const saved = saveStoryboardNode(storage, "page-sectioning", pageId, parsed.data)
-        const remap = sectionReorderMap(previous.success ? previous.data : undefined, parsed.data)
+        assertNoActivePipelineRun(storage)
+        const before = previous.success ? previous.data : undefined
+        // An ordinary text edit is mirrored into the selected Storyboard by the
+        // same exact server construction as the Storyboard source-tree command,
+        // retaining its classification. Anything the mirror refuses (structure,
+        // role, prune, fixed layout, missing or ambiguous targets, text the
+        // rendering no longer shows) saves the source only and stays visibly
+        // out of sync. No generation starts here.
+        const selected = storage.getLatestNodeData("web-rendering", pageId)
+        const oldRendering = selected ? WebRenderingOutput.safeParse(selected.data) : undefined
+        const priorRendering = oldRendering?.success ? withLegacyRenderingOwnership(storage, pageId, oldRendering.data) : undefined
+        const mirror = before && priorRendering ? constructStoryboardSourceTextMirror(before, parsed.data, priorRendering) : undefined
+        const mirrored = mirror?.ok && mirror.changed ? mirror.rendering : undefined
+        const priorSource = mirrored ? captureStoryboardSource(storage, pageId) : undefined
+        if (mirrored) saveStoryboardNode(storage, "web-rendering", pageId, mirrored, { renderingOrigin: "source-carryover" })
+        const saved = saveStoryboardNode(storage, "page-sectioning", pageId, parsed.data, { renderingInSync: !!mirrored })
+        const remap = sectionReorderMap(before, parsed.data)
         if (remap) migrateEditableActivities(storage, pageId, { mapIndex: remap })
+        if (mirrored) publishSynchronizedStoryboardText(storage, pageId, priorSource, before, priorRendering)
         return saved
       }, [pageId])
       return c.json({ version })

@@ -175,9 +175,10 @@ async function rerenderSection(pageId: string, sectionIndex: number) {
     origin: { kind: "section-rerender", scope: "section" }, targetSectionId, consent: await consent("section", pageId, [targetSectionId]) })
 }
 
-/** One save changes both p1 sections; another changes only a p2 role. */
+/** One save changes both p1 sections; another changes only a p2 role. Role
+ * edits are not text mirrors, so the saved source stays visibly unrendered. */
 async function editBothPages() {
-  await editSectioning("p1", tree => { tree.sections[0].nodes[0].text = "Edited 1.1"; tree.sections[1].nodes[0].text = "Edited 1.2" })
+  await editSectioning("p1", tree => { tree.sections[0].nodes[0].role = "heading"; tree.sections[1].nodes[0].role = "heading" })
   await editSectioning("p2", tree => { tree.sections[1].nodes[0].role = "heading" })
 }
 /** Attempt records neither create nor clear the source difference. */
@@ -234,7 +235,7 @@ it("updating stable owners clears only their own difference, and the last one cl
   // exactly the remaining owner.
   const p2 = untouched("p2")
   expect((await rerenderSection("p1", 0)).status).toBe(200)
-  expect(provider.calls[1]).toContain("p1_text1~text~Edited 1.1")
+  expect(provider.calls[1]).toContain("p1_text1~heading~Words 1.1")
   expect(await stageFlagged()).toBe(true)
   expect(await owners()).toEqual(["p1:p1_sec002:reflowable"])
   expect(untouched("p2")).toEqual(p2)
@@ -250,7 +251,7 @@ it("selecting the old rendering reintroduces the difference, and a reopened book
   app = await createApp()
   seed()
   const legacyRendering = versions("p1")
-  await editSectioning("p1", tree => { tree.sections[0].nodes[0].text = "Edited 1.1" })
+  await editSectioning("p1", tree => { tree.sections[0].nodes[0].role = "heading" })
   expect(await stageFlagged()).toBe(true)
   expect((await rerenderSection("p1", 0)).status).toBe(200)
   expect(await stageFlagged()).toBe(false)
@@ -410,5 +411,121 @@ it("#1206: step-status names only owners in the active part window, and reading 
   fs.rmSync(path.join(root, label, "part.json"))
   expect(await owners()).toEqual(["p1:p1_sec001:reflowable", "p1:p1_sec002:reflowable", "p2:p2_sec002:reflowable"])
   expect({ p1: untouched("p1"), p2: untouched("p2") }).toEqual(before)
+  expect(provider.calls).toEqual([])
+})
+
+/** The selected stored rendering of one page, exactly as persisted. */
+const storedRendering = (pageId: string) => read(storage => storage.getLatestNodeData("web-rendering", pageId)?.data as { source?: string; sections: RenderedSection[] })
+
+it("#1206: a Sectioning text save mirrors into the selected Storyboard, an exact repeat writes nothing, and the old rendering stays restorable", async () => {
+  app = await createApp()
+  seed()
+  const before = versions("p1"), p2 = untouched("p2"), legacy = storedRendering("p1")
+  await editSectioning("p1", tree => { tree.sections[0].nodes[0].text = "Edited 1.1" })
+
+  // One new version of each entity; the visible HTML carries the saved text,
+  // the untouched sibling and the retained classification stay verbatim.
+  expectVersionDelta(before, versions("p1"), 1, 1)
+  const saved = await page("p1"), mirrored = storedRendering("p1")
+  expect(saved.sectioningTree.sections[0].nodes[0].text).toBe("Edited 1.1")
+  expect(saved.rendering.sections[0].html).toContain(">Edited 1.1</p>")
+  expect(saved.rendering.sections[0].html).not.toContain("Words 1.1")
+  expect(mirrored.sections[1]).toEqual(legacy.sections[1])
+  expect({ ...mirrored.sections[0], html: null }).toEqual({ ...legacy.sections[0], html: null })
+  expect(mirrored.source).toBe(legacy.source)
+  await expectFlagged([])
+  expect(await owners()).toEqual([])
+  expect(untouched("p2")).toEqual(p2)
+
+  // Saving the same tree again is an exact no-op for both entities.
+  const mirroredVersions = versions("p1"), settled = untouched("p1")
+  await editSectioning("p1", () => {})
+  expectVersionDelta(mirroredVersions, versions("p1"), 0, 0)
+  expect(untouched("p1")).toEqual(settled)
+
+  // The previous rendering is retained history: selecting it moves only the
+  // pointer, shows the old text again and truthfully reports the difference.
+  const restore = await call("POST", `/books/${label}/versions/web-rendering/p1/restore`, {
+    version: before.selectedRendering, baseVersion: mirroredVersions.selectedRendering, storyboardConsent: await consent("restore", "p1", []) })
+  expect(restore.status, JSON.stringify(restore.body)).toBe(200)
+  expect(versions("p1").rendering).toBe(mirroredVersions.rendering)
+  expect(storedRendering("p1")).toEqual(legacy)
+  await expectFlagged(["p1"])
+  expect(await owners()).toEqual(["p1:p1_sec001:reflowable"])
+  expect(provider.calls).toEqual([])
+})
+
+it("#1206: a manual rendering stays manual, and leaf text the rendering no longer shows is never overwritten", async () => {
+  app = await createApp()
+  seed()
+  // An authored page whose second section's visible text was changed
+  // independently of its source.
+  read(storage => storage.putNodeData("web-rendering", "p1", { ...storedRendering("p1"), source: "manual", sections: storedRendering("p1").sections.map((entry, index) =>
+    index === 1 ? { ...entry, html: entry.html.replace("Words 1.2", "Authored 1.2") } : entry) }))
+  const manual = storedRendering("p1"), before = versions("p1")
+
+  await editSectioning("p1", tree => { tree.sections[0].nodes[0].text = "Edited 1.1" })
+  expectVersionDelta(before, versions("p1"), 1, 1)
+  const mirrored = storedRendering("p1")
+  expect(mirrored.source).toBe("manual")
+  expect(mirrored.sections[0].html).toContain(">Edited 1.1</p>")
+  expect(mirrored.sections[1]).toEqual(manual.sections[1])
+
+  // The source's old text no longer matches what the rendering shows, so the
+  // mirror cannot prove equivalence: the source alone is saved and reported.
+  const afterMirror = versions("p1")
+  await editSectioning("p1", tree => { tree.sections[1].nodes[0].text = "Edited 1.2" })
+  expectVersionDelta(afterMirror, versions("p1"), 1, 0)
+  expect(storedRendering("p1")).toEqual(mirrored)
+  expect((await page("p1")).sectioningTree.sections[1].nodes[0].text).toBe("Edited 1.2")
+  expect(await owners()).toEqual(["p1:p1_sec002:reflowable"])
+  expect(provider.calls).toEqual([])
+})
+
+it("#1206: text saved with an unsupported change falls back to the source alone, and a stale or running save writes nothing", async () => {
+  app = await createApp()
+  seed()
+  const legacy = storedRendering("p1"), before = versions("p1")
+  // A role change cannot be mirrored, so none of the same save's text is.
+  await editSectioning("p1", tree => { tree.sections[0].nodes[0].text = "Edited 1.1"; tree.sections[1].nodes[0].role = "heading" })
+  expectVersionDelta(before, versions("p1"), 1, 0)
+  expect(storedRendering("p1")).toEqual(legacy)
+  await expectFlagged(["p1"])
+  expect(await owners()).toEqual(["p1:p1_sec001:reflowable", "p1:p1_sec002:reflowable"])
+
+  // A stale base version and an active pipeline run refuse with nothing written.
+  const current = await page("p1"), settled = untouched("p1")
+  const edited = structuredClone(current.sectioningTree)
+  edited.sections[0].nodes[0].text = "Edited again"
+  const stale = await call("PUT", `/books/${label}/pages/p1/sectioning`, { ...edited, baseVersion: current.versions.sectioning - 1 })
+  expect(stale.status).toBe(409)
+  expect(untouched("p1")).toEqual(settled)
+  read(storage => storage.markStepStarted("web-rendering"))
+  const running = await call("PUT", `/books/${label}/pages/p1/sectioning`, { ...edited, baseVersion: current.versions.sectioning })
+  expect(running.status).toBe(409)
+  expect(untouched("p1")).toEqual(settled)
+  expect(provider.calls).toEqual([])
+})
+
+it("#1206: a failure after the mirrored rendering is written rolls back both entities, their history and evidence", async () => {
+  app = await createApp()
+  seed()
+  read(storage => storage.putNodeData("web-rendering", "p1", { ...storedRendering("p1"), source: "manual" }))
+  const before = { p1: untouched("p1"), p2: untouched("p2") }, selected = versions("p1"), attempts = read(storage => storage.getStepRuns())
+  // Fault the Sectioning write only once this save's mirrored rendering row
+  // exists, so the 500 itself shows the failure came after the rendering write.
+  const sql = storageModule.openBookDb(path.join(root, label, `${label}.db`))
+  sql.exec(`CREATE TRIGGER reject_mirrored_source BEFORE INSERT ON node_data WHEN NEW.node = 'page-sectioning' AND NEW.item_id = 'p1'
+    AND EXISTS (SELECT 1 FROM node_data WHERE node = 'web-rendering' AND item_id = 'p1' AND version > ${selected.selectedRendering}) BEGIN SELECT RAISE(ABORT, 'forced source failure'); END`)
+  sql.close()
+  const current = await page("p1"), tree = structuredClone(current.sectioningTree)
+  tree.sections[0].nodes[0].text = "Edited 1.1"
+  const response = await call("PUT", `/books/${label}/pages/p1/sectioning`, { ...tree, baseVersion: current.versions.sectioning })
+  expect(response.status).toBe(500)
+  expect({ p1: untouched("p1"), p2: untouched("p2") }).toEqual(before)
+  expect(versions("p1")).toEqual(selected)
+  expect(storedRendering("p1").source).toBe("manual")
+  expect(storedRendering("p1").sections[0].html).toBe(legacyHtml(1, 1))
+  expect(read(storage => storage.getStepRuns())).toEqual(attempts)
   expect(provider.calls).toEqual([])
 })

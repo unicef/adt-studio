@@ -93,7 +93,7 @@ it.each(["quiz-generation", "web-rendering", "toc-generation"])("isolates unread
 it("exposes a source-change warning across Library, stage status and a usable export without making coverage missing", async () => {
   const page = await json("/books/book/pages/pg001")
   const tree = structuredClone(page.sectioningTree)
-  tree.sections[0].nodes[0].text = "Updated heading"
+  tree.sections[0].nodes[0].role = "text"
   const response = await app.request("/books/book/pages/pg001/sectioning", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...tree, baseVersion: page.versions.sectioning }) })
   expect(response.status, await response.clone().text()).toBe(200)
   const status = await json("/books/book/step-status")
