@@ -246,9 +246,10 @@ function createAdmittedStoryboardPublication(
   }
   /**
    * SPEC-0011 AC-12: the prompt input record of each section an explicit
-   * section or page re-render request rendered, or that an API Storyboard
-   * stage operation generated in this attempt, derived from the admitted capture
-   * alone (no read), attached after the stamp has dropped every other record.
+   * section or page re-render or a missing-section fill request rendered, or
+   * that an API Storyboard stage operation generated in this attempt, derived
+   * from the admitted capture alone (no read), attached after the stamp has
+   * dropped every other record.
    * Only the initial render phase renders from that static capture, so only a
    * named LLM strategy whose admitted configuration enables no visual
    * refinement gets one (configured, whether or not this operation holds a
@@ -321,6 +322,9 @@ function createAdmittedStoryboardPublication(
           next = completed
         }
         if (request?.origin.kind === "section-rerender" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
+        // A missing-section fill replaces only its admitted missing owner; the
+        // retained siblings it publishes are never certified by it.
+        else if (request?.origin.kind === "unprune" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
         // An explicit page re-render names the owners this attempt rendered
         // (never retained ones); the route's default page request does not.
         else if (request?.origin.kind === "page-rerender" && request.origin.scope === "page") next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
