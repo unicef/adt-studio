@@ -4,9 +4,12 @@ Issue: #1367. Scope: the shared prompt-input producer (`packages/llm/src/prompt-
 and its record schema (`packages/types/src/prompt-inputs.ts`). No caller, publisher or output
 schema is changed here.
 
-Base: `f91d078ee`, a convergence tree that contains develop `436b9b34a` plus published, unmerged changes. It
-is not develop. It includes the hard-default `web-rendering` identity from #1587, which this change
-depends on. Qualifying the change on the tree a consumer PR targets is the consumer's step.
+Publication base: #1595 (`05a8c0a33`), on #1589 (`0ff7a9f14`) and develop
+`9b93cfc72`, which contains the landed #1587 hard-default `web-rendering` identity.
+The producer was originally qualified on the unpublished convergence tree `f91d078ee`;
+the producer-step evidence below describes that qualification. The companion
+[consumer verification](spec-0011-c-context-record-consumer-2027-01-01.md) records the
+completed publisher integration and qualification on the publication base.
 
 ## Gaps closed
 
@@ -78,7 +81,7 @@ Four existing test cases, in two files, pinned the removed refusals and were upd
   capture now derives a static record with `closureDigest` equal to its digest. The incomplete
   dynamic request is refused per request.
 
-## Consumer effect
+## Producer-step consumer observations (before companion integration)
 
 - Storyboard publication already derives an evaluated record whenever a section has a prepared
   evaluation. The hard-default dynamic section is therefore now recorded. The API test that pins
