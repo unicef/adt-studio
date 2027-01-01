@@ -187,6 +187,13 @@ export interface Storage {
 
   getCurrentNodeVersion(node: string, itemId: string): number | null
 
+  /** SPEC-0011 AC-12: register an image the Storyboard image generator wrote to
+   *  `record.asset.relativePath` (row `source="crop"`, as before) together with
+   *  its generation record, in one transaction. The id must be new: neither an
+   *  image row nor any record version may exist for it. The file's bytes must
+   *  match the record's sha256. The file itself is not part of the transaction. */
+  putGeneratedImage(record: import("@adt/types").GeneratedImageProvenance): void
+
   /** Mark a pipeline step as started (running). */
   markStepStarted(step: string): void
   /** Mark a pipeline step as completed. `message` is its English note (NULL

@@ -153,6 +153,7 @@ export {
 
 export * from "./prompt-storage.js"
 export * from "./prompt-inputs.js"
+export * from "./generated-image-provenance.js"
 
 export { ProgressEvent } from "./progress.js"
 

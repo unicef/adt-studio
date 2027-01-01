@@ -17,6 +17,7 @@ import { invalidateSectioningLifecycle } from "./sectioning-transition.js"
 import { inspectExtractOnly, readExtractContentToken } from "./extract-only.js"
 import { setupNoteImageHashes } from "./setup-notes.js"
 import { readStepWarnings, stepWarningsEnvelope } from "./step-warnings.js"
+import { GENERATED_IMAGE_PROVENANCE_NODE, GeneratedImageProvenance } from "@adt/types"
 
 const storageDirectories = new WeakMap<Storage, string>()
 const EXTRACT_STEPS: string[] = PIPELINE.find((stage) => stage.name === "extract")!.steps.map((step) => step.name)
@@ -521,6 +522,27 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
         [node, itemId]
       ) as Array<{ version: number }>
       return rows[0]?.version ?? null
+    },
+
+    putGeneratedImage(input: GeneratedImageProvenance): void {
+      const record = GeneratedImageProvenance.parse(input)
+      transaction(() => {
+        const filePath = path.resolve(paths.bookDir, record.asset.relativePath)
+        ensureWithinRoot(filePath, paths.bookDir)
+        if (createHash("sha256").update(fs.readFileSync(filePath)).digest("hex") !== record.asset.sha256) {
+          throw new Error("Generated image bytes do not match their record")
+        }
+        // A certified id is never reused: no row and no record history for it.
+        if (db.get("SELECT 1 FROM images WHERE image_id = ?", [record.imageId])
+          || db.get("SELECT 1 FROM node_data WHERE node = ? AND item_id = ?", [GENERATED_IMAGE_PROVENANCE_NODE, record.imageId])) {
+          throw new Error(`Generated image id already used: ${record.imageId}`)
+        }
+        db.run(
+          `INSERT INTO images (image_id, page_id, path, hash, width, height, source) VALUES (?, ?, ?, ?, ?, ?, 'crop')`,
+          [record.imageId, record.pageId, record.asset.relativePath, record.asset.sha256.slice(0, 16), record.asset.width, record.asset.height],
+        )
+        this.putNodeData(GENERATED_IMAGE_PROVENANCE_NODE, record.imageId, record)
+      })
     },
 
     markStepStarted(step: string): void {
