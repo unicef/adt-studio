@@ -129,6 +129,16 @@ const putManual = () => storage.putNodeData("web-rendering", "p1", { source: "ma
   sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "retained", html: `<section data-section-id="${section.sectionId}">Original ${section.sectionId}</section>`,
 })) })
 
+/** The consumed answer phase record of an activity strategy `act` (admitted `activity_answers` bytes). */
+const ANSWERS = '{% chat role: "system" %}ANSWERS held{% endchat %}'
+const expectedAnswer = () => ({
+  format: 1, kind: "prompt-phase", phase: "answer", name: "activity_answers", task: "render_strategies.act", precedence: "legacy",
+  namespace: { status: "not-observed" }, model: { effective: "ollama:render", promptModelId: "ollama:render", source: { kind: "default" } },
+  selection: { kind: "legacy-file", tier: "prompts-dir", resolvedName: "activity_answers", sourceId: "1:activity_answers.liquid", version: null },
+  content: { sha256: sha256(ANSWERS), capture: { kind: "captured-liquid-sources", complete: true }, dependencies: [] }, projection: null,
+  revision: expect.stringMatching(/^pp1-[a-f0-9]{64}$/),
+})
+
 it("an explicit page re-render stores, in its one guarded version, the record of the admitted bytes for every owner it rendered", async () => {
   expect(resolveRenderStrategyIdentity(loadBookConfig(label, root, configPath), "text")).toEqual({ task: "render_strategies.page", modelSource: { kind: "default" } })
   // Saved while the provider call is in flight: the operation keeps rendering, and recording, its admitted bytes.
@@ -216,18 +226,31 @@ it("a source change during the render refuses publication and stores no version 
   expect(records(await versions())).toEqual([])
 })
 
-it("an activity strategy, whose answer phase renders from evaluated contexts, publishes as before and stores no record", async () => {
+it("an activity strategy: the page re-render stores, for every owner it rendered, the initial record and the consumed answer phase record", async () => {
   fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8") + "  act:\n    render_type: activity\n    config:\n      prompt: web_generation_html\n      answer_prompt: activity_answers\n      max_retries: 0\nsection_render_strategies:\n  text: act\n")
-  fs.writeFileSync(path.join(prompts, "activity_answers.liquid"), '{% chat role: "system" %}ANSWERS held{% endchat %}')
+  fs.writeFileSync(path.join(prompts, "activity_answers.liquid"), ANSWERS)
   provider.html = html => html.replace("</section>", '<textarea data-id="activity_gen_choice" aria-label="Answer"></textarea></section>')
   const response = await rerenderPage()
   expect(response.status, await response.clone().text()).toBe(200)
   expect(provider.calls.filter(call => call.includes("RENDER instructions="))).toHaveLength(2)
-  expect(provider.calls.filter(call => call.includes("ANSWERS held")).length).toBeGreaterThan(0)
+  // The answer prompt has no variables: the second owner's identical answer request is served by
+  // the LLM-level cache (one provider call). Each owner still rendered its own answer prompt once.
+  expect(provider.calls.filter(call => call.includes("ANSWERS held"))).toHaveLength(1)
   const listed = await versions()
   expect(listed).toHaveLength(1)
-  expect(listed[0].data.sections.some(entry => entry.activityAnswers)).toBe(true)
-  expect(records(listed)).toEqual([])
+  expect(listed[0].data.sections.map(entry => entry.sectionId)).toEqual(["p1_sec001", "p1_sec002"])
+  for (const entry of listed[0].data.sections) {
+    expect(entry.activityAnswers).toEqual({ activity_gen_choice: "correct" })
+    expect(entry.promptInputs).toMatchObject({ render: { ...expectedRecord(PROMPT), task: "render_strategies.act" }, phases: { answer: expectedAnswer() },
+      output: storyboardSectionOutputSignature(entry) })
+    expect(Object.keys(entry.promptInputs!).sort()).toEqual(["output", "phases", "render"])
+    expect(Object.keys(entry.promptInputs!.phases!)).toEqual(["answer"])
+  }
+  // Each owner's answer phase is its own consumed evidence.
+  const [first, second] = listed[0].data.sections.map(entry => (entry.promptInputs!.phases!.answer as { revision: string }).revision)
+  expect(first).not.toBe(second)
+  expect(storage.getAllNodeVersions("web-rendering", "p1").map(row => row.version)).toEqual([listed[0].version])
+  expect(WebRenderingOutput.parse(listed[0].data)).toEqual(listed[0].data)
 })
 
 it("a render prompt with a missing literal include is refused at admission before any provider call and stores no version or record", async () => {
