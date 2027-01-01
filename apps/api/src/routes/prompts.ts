@@ -420,7 +420,8 @@ export function createPromptRoutes(
       : mergeBookConfig(label, withRenderStrategyModelDraft(loadBookConfigOverrides(label, booksDir), strategy, draftModel), configPath)
     // The strategy as the book's default, the one the Storyboard editor edits.
     const asDefault: AppConfig = { ...config, default_render_strategy: strategy, section_render_strategies: {} }
-    const identity = resolveRenderStrategyIdentity(asDefault, "content")
+    // A strategy that is not configured is refused, never read as the hard-default render.
+    const identity = config.render_strategies?.[strategy] ? resolveRenderStrategyIdentity(asDefault, "content") : null
     if (identity === null) return c.json({ error: `Render strategy ${strategy} has no LLM prompt` }, 400)
     const render = buildRenderStrategyResolver(asDefault)("content")
     const promptNames = [render.promptName, ...(render.renderType === "activity" && render.answerPromptName ? [render.answerPromptName] : [])]

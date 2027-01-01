@@ -75,7 +75,19 @@ export type ImageStepPromptInputTask = z.infer<typeof ImageStepPromptInputTask>
 export const BookOperationPromptInputTask = z.enum(["image-generation"])
 export type BookOperationPromptInputTask = z.infer<typeof BookOperationPromptInputTask>
 
-/** A step task in `STEP_TASK_MODEL_TARGETS` by its `configKey`, a render strategy, a setup task, an image step or a book operation. */
+/**
+ * The hard-default web render, by its existing call-log task type: when no
+ * render strategy is selected, web rendering falls back to the LLM render
+ * (prompt `web_generation_html`, call-log `taskType` `web-rendering`). It is
+ * not a strategy and never names one. Its model is `default_model`, else the
+ * built-in default model, with no own pin and no inheritance, so its model
+ * source is always `default`. Legacy precedence only before D. Callers take
+ * this identity from the web-rendering resolver, never construct it.
+ */
+export const HardDefaultRenderPromptInputTask = z.enum(["web-rendering"])
+export type HardDefaultRenderPromptInputTask = z.infer<typeof HardDefaultRenderPromptInputTask>
+
+/** A step task in `STEP_TASK_MODEL_TARGETS` by its `configKey`, a render strategy, a setup task, an image step, a book operation or the hard-default render. */
 export const PromptInputTask = z.union([
   PromptLegacyConsumer.shape.task.refine(
     (task) => STEP_TASK_MODEL_TARGETS.some((target) => target.configKey === task),
@@ -85,6 +97,7 @@ export const PromptInputTask = z.union([
   SetupPromptInputTask,
   ImageStepPromptInputTask,
   BookOperationPromptInputTask,
+  HardDefaultRenderPromptInputTask,
 ])
 
 /**
@@ -131,6 +144,14 @@ export const CaptureTaskPromptInputRequest = z
   // A book operation runs on its task-specific default model: no own pin, no inheritance.
   .refine((request) => !BookOperationPromptInputTask.safeParse(request.task).success || request.model.source.kind === "default", {
     path: ["model", "source"], message: "a book-operation task's model source is its task-specific default",
+  })
+  // The hard-default render is not in #1495's projection either.
+  .refine((request) => request.precedence.mode === "legacy" || !HardDefaultRenderPromptInputTask.safeParse(request.task).success, {
+    path: ["precedence"], message: "the hard-default render task uses legacy precedence before D",
+  })
+  // It runs on the default model: no own pin, no inheritance.
+  .refine((request) => !HardDefaultRenderPromptInputTask.safeParse(request.task).success || request.model.source.kind === "default", {
+    path: ["model", "source"], message: "the hard-default render task's model source is the default model",
   })
 export type CaptureTaskPromptInputRequest = z.input<typeof CaptureTaskPromptInputRequest>
 
@@ -193,10 +214,10 @@ export const CapturedPromptInput = z
   .object({
     format: z.literal(1),
     name: PromptInputName,
-    task: z.union([PromptLegacyConsumer.shape.task, RenderStrategyPromptInputTask, SetupPromptInputTask, ImageStepPromptInputTask, BookOperationPromptInputTask]),
+    task: z.union([PromptLegacyConsumer.shape.task, RenderStrategyPromptInputTask, SetupPromptInputTask, ImageStepPromptInputTask, BookOperationPromptInputTask, HardDefaultRenderPromptInputTask]),
     model: z
       .object({
-        /** The model the task runs with, resolved upstream (step: `STEP_TASK_MODEL_TARGETS`; strategy: its own `model`, else the default; image step: its own image model, else the image default; book operation: its task-specific default). */
+        /** The model the task runs with, resolved upstream (step: `STEP_TASK_MODEL_TARGETS`; strategy: its own `model`, else the default; image step: its own image model, else the image default; book operation: its task-specific default; hard-default render: the default model). */
         effective: z.string().min(1).max(256),
         source: TaskModelSource,
         /** Canonical id used for variant lookup; null when it is the base prompt model. */

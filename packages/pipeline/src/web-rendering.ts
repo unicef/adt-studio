@@ -565,15 +565,17 @@ function renderStrategySelector(appConfig: AppConfig) {
  * The task identity a section type's LLM render runs under, as the API lists
  * it (`render_strategies.<name>`, LLM and activity strategies only), with the
  * source of the model `buildRenderStrategyResolver` gives it: the strategy's
- * own `model`, else the default. Null when the section renders with the hard
- * defaults or a template/fixed-layout strategy: no task identity exists then.
+ * own `model`, else the default. With no strategy selected (the hard-default
+ * LLM render) the identity is its call-log task `web-rendering`, default
+ * model. Null for a template/fixed-layout strategy: no LLM prompt is rendered.
  */
 export function resolveRenderStrategyIdentity(
   appConfig: AppConfig,
   sectionType: string,
 ): { task: string; modelSource: { kind: "own" } | { kind: "default" } } | null {
   const selected = renderStrategySelector(appConfig)(sectionType)
-  if (!selected || (selected.strategy.render_type !== "llm" && selected.strategy.render_type !== "activity")) return null
+  if (!selected) return { task: "web-rendering", modelSource: { kind: "default" } }
+  if (selected.strategy.render_type !== "llm" && selected.strategy.render_type !== "activity") return null
   return {
     task: `render_strategies.${selected.name}`,
     modelSource: selected.strategy.config?.model != null ? { kind: "own" } : { kind: "default" },
