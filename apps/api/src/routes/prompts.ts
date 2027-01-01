@@ -5,8 +5,9 @@ import { Hono, type Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { buildCroppingConfig, buildMeaningfulnessConfig, buildMetadataConfig, buildRenderStrategyResolver, buildSegmentationConfig, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity, resolveVisualReviewModelId } from "@adt/pipeline"
 import { isFixedLayoutBook } from "@adt/pipeline"
-import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, RenderStrategyPromptInputTask, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig } from "@adt/types"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, PromptFamilyResetRequest, PromptFamilyRestoreRequest, PromptFamilyRestoreTarget, PromptFamilySaveRequest, PromptRevision, RenderStrategyPromptInputTask, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig, type PromptFamilyOperation, type PromptFamilyRequestContext } from "@adt/types"
 import { captureTaskPromptInput, PromptInputUnavailableError, resolvePromptModelId, type FrozenPromptInput } from "@adt/llm"
+import { familyContext, familyErrorBody, familyReadMetadata, familyRefusal, familyRestoreInventory, familyRestorePreview, familyRoot, familySuccessBody, familyVersionContent, familyVersions, isActivatedPromptFamily, readFamily, readFamilyCoherently, writeFamily, type FamilyWrite, type FamilyWriteFailure } from "../services/page-sectioning-prompt-family.js"
 
 const VALID_NAME = /^[a-zA-Z0-9_]+$/
 const PROMPT_VERSIONS_DIR = ".versions"
@@ -49,6 +50,140 @@ export function createPromptRoutes(
       return DEFAULT_BASE_PROMPT_MODEL_ID
     }
   }
+
+  // ── SPEC-0011 slice D (#1368): the activated book family (`page_sectioning`) ──
+  // Every other name keeps its legacy handler below unchanged.
+
+  /**
+   * The family's base prompt model: the book-merged config's, exactly as the Sectioning stage admits and
+   * captures it (`loadBookConfig`). Read once per operation and passed on; an invalid book config throws
+   * (`BOOK_CONFIG_INVALID`), it never falls back to the global base.
+   */
+  const dBase = (label: string): string => loadBookConfig(label, booksDir, configPath).base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID
+
+  /** The book exists (its database does). Read-only: no read path creates anything in the book. */
+  function dBookPrompts(label: string): boolean {
+    const bookDir = path.join(path.resolve(booksDir), label)
+    return fs.existsSync(path.join(bookDir, `${label}.db`))
+  }
+
+  /** The admitted request context: `requestedModelId` is the request's model as the route resolved it (null: none, or the base). */
+  const dContext = (label: string, name: string, modelId: string | null, effectiveModelId: string): PromptFamilyRequestContext =>
+    ({ book: label, family: name, requestedModelId: modelId, effectiveModelId })
+
+  /**
+   * One coherent read of the family for one effective model: the legacy prompt response content with
+   * `revision` and `family` (`PromptFamilyReadMetadata`) of the same observation beside it. `extend`
+   * derives further content from that same read (the task read's capture); a second read must report the
+   * same revision, else the read fails and issues no revision.
+   */
+  function dView(
+    label: string,
+    name: string,
+    modelId: string | null,
+    base: string,
+    effectiveModelId?: string,
+    extend?: (prompt: NonNullable<ReturnType<typeof readPrompt>>, read: ReturnType<typeof readFamily>) => Record<string, unknown>,
+  ) {
+    const effective = effectiveModelId ?? modelId ?? base
+    const { read, value } = readFamilyCoherently(familyRoot(booksDir, label), familyContext(promptsDir, effective, base), (read) => {
+      const state = read.state
+      let prompt: ReturnType<typeof readPrompt>
+      if (state.state === "legacy") {
+        prompt = readPrompt({ promptsDir, booksDir, label, name, modelId })
+      } else if (state.state === "materialized") {
+        // Inherit: this model's Use default from the prompts root alone.
+        prompt = state.selected
+          ? { name, resolvedName: promptNameForResolvedModel(name, modelId), content: state.selected.content, source: "book", modelId, version: state.selected.metadata.versionId }
+          : readPrompt({ promptsDir, name, modelId })
+      } else {
+        // Unresolved (§111): a scoped migration conflict, not a chosen version. `content` is what runs send
+        // under the book-family capture's compatibility rule (the model's candidate, else the generic one, else inherited), with no
+        // version claim; `family.candidates` is the record's snapshot verbatim. Only an explicit action resolves it.
+        // Display only, compared canonically on both sides (the capture in `@adt/llm` owns the rule).
+        const canonical = (id: string) => resolvePromptModelId(id, base) ?? base
+        const served = state.snapshot.find((entry) => entry.candidate.kind === "model" && canonical(entry.candidate.modelId) === canonical(effective))
+          ?? state.snapshot.find((entry) => entry.candidate.kind === "generic") ?? null
+        prompt = served
+          ? { name, resolvedName: promptNameForResolvedModel(name, modelId), content: served.content, source: "book", modelId }
+          : readPrompt({ promptsDir, name, modelId })
+      }
+      if (!prompt) return null
+      return extend ? extend(prompt, read) : prompt
+    })
+    if (!value) return null
+    return { ...value, ...familyReadMetadata(dContext(label, name, modelId, effective), read) }
+  }
+  /** A separate read for an error's `details.current` or a write's later read: absent (never null) when it fails. */
+  const dSafeView = (label: string, name: string, modelId: string | null, base: string) => {
+    try { return dView(label, name, modelId, base) ?? undefined } catch { return undefined }
+  }
+  function dUnavailable(c: Context, error: unknown) {
+    const code = (error as { code?: unknown }).code
+    if (code === "BOOK_PROMPT_FAMILY_UNAVAILABLE" || error instanceof PromptInputUnavailableError) {
+      return c.json({ error: "The book's prompt files cannot be read safely.", code: "BOOK_PROMPT_FAMILY_UNAVAILABLE" }, 409)
+    }
+    throw error
+  }
+
+  async function dBody(c: Context): Promise<unknown> {
+    try {
+      return await c.req.json()
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
+   * Save, Use default and Restore of the activated family, on the typed `@adt/types` prompt-family wire. Every body is validated
+   * with the shared schemas before it is sent.
+   * - 200 (`PromptFamilyWriteSuccessMetadata`): the later read's content, `revision` and `family` (all
+   *   absent when that read failed) beside `publication`, the write's own outcome: `published` with the
+   *   receipt from the store's committed state and the admitted request, or `noop`; both with the same
+   *   call's `postCommit`.
+   * - 428 / 409 / 400 / 404 / 500 (`PromptFamilyWriteErrorBody`): `details.publication` (`refused` or
+   *   `unknown`) and, when a separate read succeeded, `details.current`. Nothing else is in `details`.
+   */
+  function dWrite(
+    c: Context,
+    label: string,
+    name: string,
+    modelId: string | null,
+    base: string,
+    operation: PromptFamilyOperation,
+    raw: unknown,
+    toWrite: (body: Record<string, unknown>) => { write: FamilyWrite; acceptLegacyChanges: boolean } | { invalid: string },
+  ) {
+    const effective = modelId ?? base
+    const context = dContext(label, name, modelId, effective)
+    const fail = (outcome: FamilyWriteFailure, withCurrent = true) =>
+      c.json(familyErrorBody(outcome.publication, withCurrent ? dSafeView(label, name, modelId, base) : undefined), outcome.httpStatus)
+    if (!dBookPrompts(label)) {
+      return fail(familyRefusal({ context, operation }, 404, "BOOK_NOT_FOUND", "Book not found"), false)
+    }
+    const body = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw as Record<string, unknown> : null
+    if (body === null || body.expectedRevision === undefined) {
+      // No token presented: none is fabricated.
+      return fail(familyRefusal({ context, operation }, 428, "PROMPT_REVISION_REQUIRED", "Reload the prompt before saving: a loaded revision is required."))
+    }
+    const presented = PromptRevision.safeParse(body.expectedRevision)
+    const request = { context, operation, ...(presented.success ? { expectedRevision: presented.data } : {}) }
+    const mapped = toWrite(body)
+    if ("invalid" in mapped || !presented.success) {
+      return fail(familyRefusal(request, 400, "PROMPT_INVALID_INPUT", "invalid" in mapped ? mapped.invalid : "Invalid expectedRevision"))
+    }
+    const outcome = writeFamily(familyRoot(booksDir, label), familyContext(promptsDir, effective, base), { ...request, expectedRevision: presented.data }, mapped.write, mapped.acceptLegacyChanges)
+    if (outcome.status === "failed") return fail(outcome)
+    return c.json(familySuccessBody(outcome.publication, dSafeView(label, name, modelId, base)), 200)
+  }
+
+  /** A strict shared request schema's first issue, as a refusal message. */
+  const invalidBody = (error: { issues: ReadonlyArray<{ path: PropertyKey[]; message: string }> }): { invalid: string } => {
+    const issue = error.issues[0]
+    return { invalid: issue ? `Invalid ${issue.path.map(String).join(".") || "body"}: ${issue.message}`.slice(0, 4096) : "Invalid body" }
+  }
+
+  const VERSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
   // GET /prompt-models - list additional globally configured prompt model IDs
   app.get("/prompt-models", (c) => {
@@ -251,6 +386,35 @@ export function createPromptRoutes(
       return c.json({ error: "Prompt not found" }, 404)
     }
 
+    if (isActivatedPromptFamily(name) && dBookPrompts(label)) {
+      const base = dBase(label)
+      const familyModelId = resolvePromptModelId(c.req.query("model"), base)
+      if (!isValidPromptModelId(promptsDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
+      try {
+        // The legacy Versions list shape, with `revision` / `family` of the same coherent read. Restore
+        // targets and previews are the typed `restore-inventory` / `restore-preview` routes.
+        const body = dView(label, name, familyModelId, base, undefined, (prompt, read) => {
+          if (read.state.state === "legacy") {
+            return listPromptVersions({ root: path.join(booksDir, label, "prompts"), promptsDir, booksDir, label, name, modelId: familyModelId }) as unknown as Record<string, unknown>
+          }
+          const selectedId = (prompt as { version?: string }).version ?? null
+          const versions = familyVersions(familyRoot(booksDir, label)).map((metadata) => ({
+            version: metadata.versionId,
+            createdAt: metadata.createdAt,
+            content: familyVersionContent(familyRoot(booksDir, label), metadata.versionId),
+            isCurrent: metadata.versionId === selectedId,
+            origin: metadata.origin,
+            savedModel: metadata.savedModel,
+            ...(metadata.legacySource ? { legacySource: metadata.legacySource } : {}),
+          })).reverse()
+          return { name, resolvedName: prompt.resolvedName, modelId: familyModelId, fallbackContent: null, fallbackResolvedName: null, currentVersion: selectedId, versions }
+        })
+        return body ? c.json(body) : c.json({ error: "Prompt not found" }, 404)
+      } catch (error) {
+        return dUnavailable(c, error)
+      }
+    }
+
     const bookPromptsDir = path.join(booksDir, label, "prompts")
     return c.json(listPromptVersions({
       root: bookPromptsDir,
@@ -263,7 +427,7 @@ export function createPromptRoutes(
   })
 
   // PUT /books/:label/prompts/:name/versions/:version/current - select active book prompt version
-  app.put("/books/:label/prompts/:name/versions/:version/current", (c) => {
+  app.put("/books/:label/prompts/:name/versions/:version/current", async (c) => {
     let label: string
     try {
       label = parseBookLabel(c.req.param("label"))
@@ -274,6 +438,23 @@ export function createPromptRoutes(
     const version = c.req.param("version")
     if (!VALID_NAME.test(name)) {
       return c.json({ error: "Invalid prompt name" }, 400)
+    }
+    if (isActivatedPromptFamily(name)) {
+      const base = dBase(label)
+      const modelId = resolvePromptModelId(c.req.query("model"), base)
+      if (!isValidPromptModelId(promptsDir, modelId)) return c.json({ error: "Invalid model id" }, 400)
+      if (!basePromptExists(promptsDir, name)) return c.json({ error: "Prompt not found" }, 404)
+      // `PromptFamilyRestoreRequest`: `:version` is the target version's id (`target.kind: "version"` with
+      // that id) or `legacy` (`target.kind: "legacy"`, any location, with the literal acceptance). The target
+      // is mapped again inside the writer gate; a gone one is refused, with no same-name fallback.
+      return dWrite(c, label, name, modelId, base, "restore", await dBody(c), (body) => {
+        const parsed = PromptFamilyRestoreRequest.safeParse(body)
+        if (!parsed.success) return invalidBody(parsed.error)
+        const target = parsed.data.target
+        const matches = target.kind === "version" ? VERSION_ID.test(version) && target.versionId === version : version === "legacy"
+        if (!matches) return { invalid: "The restore target must match the URL: a version id, or legacy for a legacy file" }
+        return { write: { kind: "restore", target }, acceptLegacyChanges: parsed.data.acceptLegacyChanges === true }
+      })
     }
     if (!VALID_VERSION_FILE.test(version)) {
       return c.json({ error: "Invalid prompt version" }, 400)
@@ -303,6 +484,49 @@ export function createPromptRoutes(
     return c.json(prompt)
   })
 
+  /** The activated family's request preamble for the typed Restore routes; a Response on refusal. */
+  function dRestoreRequest(c: Context): { label: string; name: string; modelId: string | null; base: string } | Response {
+    let label: string
+    try {
+      label = parseBookLabel(c.req.param("label") ?? "")
+    } catch {
+      return c.json({ error: "Invalid book label" }, 400)
+    }
+    const name = c.req.param("name") ?? ""
+    if (!VALID_NAME.test(name) || !isActivatedPromptFamily(name)) return c.json({ error: "Restore inventory is only available for the managed Sectioning prompt" }, 404)
+    const base = dBase(label)
+    const modelId = resolvePromptModelId(c.req.query("model"), base)
+    if (!isValidPromptModelId(promptsDir, modelId)) return c.json({ error: "Invalid model id" }, 400)
+    if (!basePromptExists(promptsDir, name)) return c.json({ error: "Prompt not found" }, 404)
+    if (!dBookPrompts(label)) return c.json({ error: "Book not found" }, 404)
+    return { label, name, modelId, base }
+  }
+
+  // GET /books/:label/prompts/page_sectioning/restore-inventory - `PromptFamilyRestoreInventory` of one coherent read
+  app.get("/books/:label/prompts/:name/restore-inventory", (c) => {
+    const admitted = dRestoreRequest(c)
+    if (admitted instanceof Response) return admitted
+    const { label, name, modelId, base } = admitted
+    const effective = modelId ?? base
+    try {
+      return c.json(familyRestoreInventory(familyRoot(booksDir, label), familyContext(promptsDir, effective, base), dContext(label, name, modelId, effective)))
+    } catch (error) {
+      return dUnavailable(c, error)
+    }
+  })
+
+  // POST /books/:label/prompts/page_sectioning/restore-preview - body: `PromptFamilyRestoreTarget`; answers `PromptFamilyRestorePreview`
+  app.post("/books/:label/prompts/:name/restore-preview", async (c) => {
+    const admitted = dRestoreRequest(c)
+    if (admitted instanceof Response) return admitted
+    const { label, name, modelId, base } = admitted
+    const target = PromptFamilyRestoreTarget.safeParse(await dBody(c))
+    if (!target.success) return c.json({ error: "Invalid restore target", code: "PROMPT_INVALID_INPUT" }, 400)
+    const effective = modelId ?? base
+    const { httpStatus, preview } = familyRestorePreview(familyRoot(booksDir, label), familyContext(promptsDir, effective, base), dContext(label, name, modelId, effective), target.data)
+    return c.json(preview, httpStatus)
+  })
+
   // GET /books/:label/prompts/:name - read book override, fall back to global
   app.get("/books/:label/prompts/:name", (c) => {
     let label: string
@@ -323,6 +547,18 @@ export function createPromptRoutes(
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
     if (!isValidPromptModelId(promptsDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
+    }
+
+    if (isActivatedPromptFamily(name) && dBookPrompts(label)) {
+      const base = dBase(label)
+      const familyModelId = resolvePromptModelId(c.req.query("model"), base)
+      if (!isValidPromptModelId(promptsDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
+      try {
+        const view = dView(label, name, familyModelId, base)
+        return view ? c.json(view) : c.json({ error: "Prompt not found" }, 404)
+      } catch (error) {
+        return dUnavailable(c, error)
+      }
     }
 
     const prompt = readPrompt({ promptsDir, booksDir, label, name, modelId })
@@ -432,6 +668,7 @@ export function createPromptRoutes(
     if (typeof promptNames === "string") return c.json({ error: promptNames }, 400)
     if (!promptNames.includes(name)) return c.json({ error: `Task ${task} renders ${promptNames.join(", ")}` }, 400)
     const roots = { book: path.join(bookDir, "prompts"), prompts: promptsDir }
+    if (task === "page_sectioning" && isActivatedPromptFamily(name) && dBookPrompts(label)) return readSectioningFamilyTaskPrompt(c, config, label, name, roots)
     let frozen: FrozenPromptInput
     try {
       frozen = task === "easy_read" ? captureEasyReadPromptInput(config, roots)
@@ -444,6 +681,39 @@ export function createPromptRoutes(
       throw error
     }
     return taskPromptResponse(c, name, frozen)
+  }
+
+  /**
+   * D: the Sectioning task read of the activated family, as its runs capture
+   * it: the task model, namespace precedence over the committed family (legacy
+   * while it has none), plus the family revision for that same model.
+   */
+  function readSectioningFamilyTaskPrompt(c: Context, config: AppConfig, label: string, name: string, roots: { book: string; prompts: string }) {
+    const model = resolveTaskModel(config, "page_sectioning", config.default_model ?? DEFAULT_LLM_MODEL_ID)
+    try {
+      // The capture runs inside the same coherent read as `revision` / `family`.
+      // The family context is canonical, exactly as a `?model=` read or write resolves it; the capture keeps the configured id.
+      // One base for both: this read's book-merged config, as the stage's.
+      const base = config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID
+      const requested = resolvePromptModelId(model.model, base)
+      const view = dView(label, name, requested, base, requested ?? base, (prompt, read) => {
+        const frozen = captureTaskPromptInput({
+          name,
+          task: "page_sectioning",
+          model: { effective: model.model, source: model.source },
+          basePromptModelId: base,
+          roots,
+          precedence: read.state.state === "legacy" ? LEGACY_PROMPT_PRECEDENCE : { mode: "namespace", bookRootId: label },
+        })
+        const { input } = frozen
+        return { ...prompt, content: frozen.content, input, resolvedName: input.selection.resolvedName, modelId: input.selection.resolvedName === name ? null : input.model.promptModelId }
+      })
+      if (!view) return c.json({ error: "Prompt not found" }, 404)
+      return c.json(view)
+    } catch (error) {
+      if (error instanceof PromptInputUnavailableError && error.reason === "missing") return c.json({ error: "Prompt not found" }, 404)
+      return dUnavailable(c, error)
+    }
   }
 
   function readRenderStrategyPrompt(c: Context, bookDir: string, label: string, name: string, strategy: string, draftModel: string | undefined) {
@@ -490,7 +760,7 @@ export function createPromptRoutes(
   }
 
   // DELETE /books/:label/prompts/:name - reset book prompt override to global fallback
-  app.delete("/books/:label/prompts/:name", (c) => {
+  app.delete("/books/:label/prompts/:name", async (c) => {
     let label: string
     try {
       label = parseBookLabel(c.req.param("label"))
@@ -508,6 +778,17 @@ export function createPromptRoutes(
 
     if (!basePromptExists(promptsDir, name)) {
       return c.json({ error: "Prompt not found" }, 404)
+    }
+
+    // Non-destructive Use default: a new selection; every saved version and legacy file stays.
+    if (isActivatedPromptFamily(name)) {
+      const base = dBase(label)
+      const familyModelId = resolvePromptModelId(c.req.query("model"), base)
+      if (!isValidPromptModelId(promptsDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
+      return dWrite(c, label, name, familyModelId, base, "reset", await dBody(c), (body) => {
+        const parsed = PromptFamilyResetRequest.safeParse(body)
+        return parsed.success ? { write: { kind: "reset" }, acceptLegacyChanges: parsed.data.acceptLegacyChanges === true } : invalidBody(parsed.error)
+      })
     }
 
     const resolvedName = promptNameForResolvedModel(name, modelId)
@@ -552,6 +833,20 @@ export function createPromptRoutes(
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
     if (!isValidPromptModelId(promptsDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
+    }
+
+    if (isActivatedPromptFamily(name)) {
+      if (!fs.existsSync(path.join(promptsDir, `${name}.liquid`))) return c.json({ error: "Prompt not found" }, 404)
+      const base = dBase(label)
+      const familyModelId = resolvePromptModelId(c.req.query("model"), base)
+      if (!isValidPromptModelId(promptsDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
+      // `PromptFamilySaveRequest`; `savedModel` stays server-derived from the model query.
+      return dWrite(c, label, name, familyModelId, base, "save", await dBody(c), (body) => {
+        const parsed = PromptFamilySaveRequest.safeParse(body)
+        return parsed.success
+          ? { write: { kind: "save", content: parsed.data.content, savedModel: familyModelId }, acceptLegacyChanges: parsed.data.acceptLegacyChanges === true }
+          : invalidBody(parsed.error)
+      })
     }
 
     const body = await c.req.json<{ content: string }>()
@@ -1017,6 +1312,7 @@ function listPromptVersions(options: {
   }
 }
 
+/** A committed family version's bytes, as listed (the store's history lists only verified versions). */
 function basePromptExists(promptsDir: string, name: string): boolean {
   return fs.existsSync(path.join(promptsDir, `${name}.liquid`))
     || latestVersionFile(promptsDir, name) != null

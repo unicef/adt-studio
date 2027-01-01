@@ -16,13 +16,15 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
+import { toast } from "@/components/ui/sonner"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import { PromptWriteNotSettledError } from "@/components/pipeline/components/PromptViewer/promptDraftSave"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
 import { useStepConfig } from "@/hooks/use-step-config"
 import { taskPromptQueryKey } from "@/hooks/task-prompt-query"
-import { api } from "@/api/client"
+import { api, apiErrorStatus } from "@/api/client"
 import { Trans } from "@lingui/react/macro"
 import { msg } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
@@ -128,6 +130,9 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   // stays with its prompt when the configured main prompt changes.
   const [sectioningPromptDrafts, setSectioningPromptDrafts] = useState<Record<string, PromptDraft>>({})
   const [refinementPromptDraft, setRefinementPromptDraft] = useState<PromptDraft | null>(null)
+  // SPEC-0011 D: main drafts whose Save or Reset was refused (409/428), by prompt,
+  // with the server's message, until the user keeps the draft after review.
+  const [mainPromptConflicts, setMainPromptConflicts] = useState<Record<string, { draft: PromptDraft; message: string }>>({})
 
   // Track dirty state
   const { markedTabs, markTab, resetMarkedTabs } = useDirtyTabTracker()
@@ -382,14 +387,43 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   const save = async () => {
     setSaving(true)
     try {
-      // Each main draft saves to the prompt it was typed for. Only a draft still
-      // unchanged since this Save started is cleared, so later typing survives.
+      // Each main draft saves to the prompt it was typed for, with the revision
+      // it was loaded with (SPEC-0011 D). Only a draft still unchanged since this
+      // Save started is cleared, so later typing survives; typing that continued
+      // the saved text now builds on the revision this Save was answered with.
+      // A draft whose Save is not settled (refused, unknown, or saved while the
+      // book's prompt files changed) stays with its own revision, loses any
+      // acceptance it carried, and stops the Save: drafts not yet sent stay unsent.
       for (const [promptName, draft] of Object.entries(sectioningPromptDrafts)) {
-        await savePromptDraft(queryClient, promptName, bookLabel, draft)
-        setSectioningPromptDrafts((current) => {
-          if (current[promptName] !== draft) return current
-          const { [promptName]: _saved, ...rest } = current
+        let saved: Awaited<ReturnType<typeof savePromptDraft>>
+        try {
+          saved = await savePromptDraft(queryClient, promptName, bookLabel, draft)
+        } catch (error) {
+          const status = apiErrorStatus(error)
+          if (error instanceof PromptWriteNotSettledError || status === 409 || status === 428) {
+            const message = error instanceof Error ? error.message : String(error)
+            const kept: PromptDraft = { content: draft.content, modelId: draft.modelId, ...(draft.revision === undefined ? {} : { revision: draft.revision }) }
+            setSectioningPromptDrafts((current) => current[promptName] === draft && draft.acceptLegacyChanges ? { ...current, [promptName]: kept } : current)
+            setMainPromptConflicts((current) => ({ ...current, [promptName]: { draft: draft.acceptLegacyChanges ? kept : draft, message } }))
+          }
+          throw error
+        }
+        setMainPromptConflicts((current) => {
+          if (!(promptName in current)) return current
+          const { [promptName]: _resolved, ...rest } = current
           return rest
+        })
+        setSectioningPromptDrafts((current) => {
+          const successor = current[promptName]
+          if (successor === draft) {
+            const { [promptName]: _saved, ...rest } = current
+            return rest
+          }
+          if (successor && draft.revision !== undefined && successor.revision === draft.revision && successor.modelId === draft.modelId && saved.nextRevision !== undefined) {
+            // Typing that continued the saved text builds on what this Save committed (never on a later read).
+            return { ...current, [promptName]: { content: successor.content, modelId: successor.modelId, revision: saved.nextRevision } }
+          }
+          return current
         })
       }
       if (refinementPromptDraft != null) {
@@ -409,6 +443,10 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
       setRefinementPromptDraft(null)
       resetMarkedTabs()
     } catch (error) {
+      // The floating Save bar does not show a rejected Save: report it here with
+      // the server's message (for example a prompt refused with 409/428), and
+      // keep every unsaved draft (SPEC-0011 D).
+      toast.error(error instanceof Error ? error.message : String(error))
       const persisted = queryClient.getQueryData<SectioningModeState>(["books", bookLabel, "sectioning-mode-state"])
       setSectioningMode(persisted?.effectiveMode ?? modeConfirmation.state?.effectiveMode ?? "dynamic")
       throw error
@@ -669,11 +707,28 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
               onModelChange={sectioning.onModelChange}
               maxRetries={sectioning.maxRetries}
               onMaxRetriesChange={sectioning.onMaxRetriesChange}
-              onContentChange={(content, modelId) => setSectioningPromptDrafts((current) => {
+              onContentChange={(content, modelId, revision) => setSectioningPromptDrafts((current) => {
                 const { [mainPromptName]: _previous, ...rest } = current
-                const draft = toPromptDraft(content, modelId)
+                const draft = toPromptDraft(content, modelId, revision)
                 return draft ? { ...rest, [mainPromptName]: draft } : rest
               })}
+              // Shown while the draft still carries the refused revision (newer typing keeps it).
+              conflict={(() => {
+                const refused = mainPromptConflicts[mainPromptName]
+                const shown = sectioningPromptDrafts[mainPromptName]
+                return refused && shown && shown.modelId === refused.draft.modelId && shown.revision === refused.draft.revision ? { message: refused.message } : null
+              })()}
+              onRevisionConflict={(draft, message) => setMainPromptConflicts((current) => ({ ...current, [mainPromptName]: { draft, message } }))}
+              onConflictReviewed={(reviewed, revision, acceptLegacyChanges) => {
+                // Only the exact draft reviewed takes the displayed latest revision (and
+                // acceptance of the outside changes that review showed); nothing is written.
+                const kept: PromptDraft = { content: reviewed.content, modelId: reviewed.modelId, revision, ...(acceptLegacyChanges ? { acceptLegacyChanges: true as const } : {}) }
+                setSectioningPromptDrafts((current) => current[mainPromptName] === reviewed ? { ...current, [mainPromptName]: kept } : current)
+                setMainPromptConflicts((current) => {
+                  const { [mainPromptName]: _reviewed, ...rest } = current
+                  return rest
+                })
+              }}
             />
           </div>
         </div>

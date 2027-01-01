@@ -2769,6 +2769,9 @@ msgstr "Bazë"
 msgid "Base Language"
 msgstr "Gjuha bazë"
 
+msgid "base prompt"
+msgstr "prompt-i bazë"
+
 msgid "Base ready"
 msgstr "Bazë gati"
 
@@ -3185,6 +3188,9 @@ msgstr "Duke anuluar..."
 
 msgid "Cancelling…"
 msgstr "Duke anuluar…"
+
+msgid "Candidate"
+msgstr "Kandidat"
 
 #. placeholder {0}: String(MAX_ENTRIES)
 msgid "capped at {0}"
@@ -3734,6 +3740,9 @@ msgstr "Krahaso"
 msgid "Compare the current version with a chosen version at the same screen size."
 msgstr "Krahasoni versionin aktual me një version të zgjedhur në të njëjtën madhësi ekrani."
 
+msgid "Compare the latest saved prompt with your draft. Keep my draft to save it over the latest version with your next Save. Nothing is saved until then."
+msgstr "Krahaso prompt-in e fundit të ruajtur me draftin tënd. Zgjidh Mbaj draftin tim për ta ruajtur mbi versionin e fundit me Ruajtjen e radhës. Asgjë nuk ruhet deri atëherë."
+
 msgid "Compare versions"
 msgstr "Krahaso versionet"
 
@@ -3823,6 +3832,9 @@ msgstr "Konfirmoni bashkimin"
 
 msgid "Confirm pages"
 msgstr "Konfirmoni faqet"
+
+msgid "Conflict: no saved version of this prompt is selected. Saved candidates:"
+msgstr "Konflikt: asnjë version i ruajtur i këtij prompt-i nuk është zgjedhur. Kandidatët e ruajtur:"
 
 msgid "Conflicting changes detected"
 msgstr "U zbuluan ndryshime që bien ndesh"
@@ -4052,6 +4064,9 @@ msgstr "Duke konvertuar…"
 
 msgid "Copied"
 msgstr "Kopjuar"
+
+msgid "Copied from"
+msgstr "Kopjuar nga"
 
 msgid "Copy"
 msgstr "Kopjo"
@@ -4767,6 +4782,9 @@ msgstr "Diff"
 msgid "Diff against fallback"
 msgstr "Diff ndaj fallback"
 
+msgid "Diff against the shown prompt"
+msgstr "Dallimet me prompt-in e shfaqur"
+
 msgid "Different texts share this ID. The first text in reading order is used. Give different content distinct IDs in the source."
 msgstr "Tekste të ndryshme ndajnë këtë ID. Përdoret teksti i parë sipas rendit të leximit. Caktoni ID të veçanta për përmbajtje të ndryshme në burim."
 
@@ -5244,6 +5262,9 @@ msgstr "emoji"
 
 msgid "Emoji"
 msgstr "Emoji"
+
+msgid "empty"
+msgstr "bosh"
 
 msgid "Empty"
 msgstr "Bosh"
@@ -6294,6 +6315,9 @@ msgstr "Prompt Gjenerimi"
 msgid "Generation uses required section or page context and publishes only selected outputs. Current and protected outputs are kept."
 msgstr "Gjenerimi përdor kontekstin e nevojshëm të seksionit ose faqes dhe publikon vetëm rezultatet e përzgjedhura. Rezultatet aktuale dhe të mbrojtura ruhen."
 
+msgid "Generic prompt"
+msgstr "Prompt i përgjithshëm"
+
 msgid "Get a key"
 msgstr "Merrni një çelës"
 
@@ -7202,6 +7226,9 @@ msgstr "Është kryesisht tekst, si një artikull ose raport."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "Është kryesisht tekst. Figurat janë të pakta ose të vogla."
 
+msgid "It is not known whether this change was saved. Review the latest before trying again."
+msgstr "Nuk dihet nëse ky ndryshim u ruajt. Shqyrtoni versionin më të fundit para se të provoni përsëri."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Mund të jetë i dëmtuar, pa faqe ose shumë i madh. Provoni një skedar tjetër ose konfigurojeni vetë këtë libër."
 
@@ -7375,6 +7402,9 @@ msgstr "Mbaj ndryshimet e mia"
 msgid "Keep my connection"
 msgstr "Mbaj lidhjen time"
 
+msgid "Keep my draft"
+msgstr "Mbaj draftin tim"
+
 msgid "Keep my edit"
 msgstr "Mbaj ndryshimin tim"
 
@@ -7527,6 +7557,12 @@ msgstr "Faqja e fundit"
 
 msgid "last shared <0/>"
 msgstr "ndarë së fundi <0/>"
+
+msgid "Latest saved"
+msgstr "I fundit i ruajtur"
+
+msgid "Latest saved prompt"
+msgstr "Prompt-i i fundit i ruajtur"
 
 msgid "LaTeX converted"
 msgstr "LaTeX i konvertuar"
@@ -8350,8 +8386,15 @@ msgstr "Celular"
 msgid "Model"
 msgstr "Model"
 
+#. placeholder {0}: entry.candidate.modelId
+msgid "Model {0}"
+msgstr "Modeli {0}"
+
 msgid "Model default"
 msgstr "E parazgjedhura e modelit"
+
+msgid "Model folder {variant}"
+msgstr "Dosja e modelit {variant}"
 
 msgid "Model overrides"
 msgstr "Mbivendosjet e modeleve"
@@ -8786,6 +8829,9 @@ msgstr "Nuk ka dallime nga versioni aktual."
 
 msgid "No differences from the fallback prompt."
 msgstr "Nuk ka dallime nga prompt-i fallback."
+
+msgid "No differences from the shown prompt."
+msgstr "Nuk ka dallime nga prompt-i i shfaqur."
 
 msgid "No disabled rules"
 msgstr "Nuk ka rregulla të çaktiviziuara"
@@ -9310,6 +9356,12 @@ msgstr "Asgjë nuk përputhet me “{0}”"
 
 msgid "Nothing needed from you"
 msgstr "Nuk nevojitet asgjë nga ju"
+
+msgid "Nothing needed saving, but the book's prompt files could not be checked. Review the latest before changing this prompt again."
+msgstr "Nuk kishte asgjë për të ruajtur, por skedarët e prompt-eve të librit nuk mund të kontrolloheshin. Shqyrtoni versionin më të fundit para se ta ndryshoni përsëri këtë prompt."
+
+msgid "Nothing needed saving, but the book's prompt files were changed outside the editor. Review the latest before changing this prompt again."
+msgstr "Nuk kishte asgjë për të ruajtur, por skedarët e prompt-eve të librit u ndryshuan jashtë redaktorit. Shqyrtoni versionin më të fundit para se ta ndryshoni përsëri këtë prompt."
 
 msgid "Nothing open"
 msgstr "Asgjë e hapur"
@@ -9890,6 +9942,9 @@ msgstr "Tokena dalje"
 
 msgid "Outputs will appear here as you generate them."
 msgstr "Rezultatet do të shfaqen këtu ndërsa i gjeneroni ato."
+
+msgid "Outside the editor"
+msgstr "Jashtë redaktorit"
 
 msgid "Overall page note"
 msgstr "Shënim i përgjithshëm i faqes"
@@ -10779,6 +10834,9 @@ msgstr "Prompt"
 
 msgid "Prompt (optional)"
 msgstr "Udhëzim (opsional)"
+
+msgid "Prompt file ({variant})"
+msgstr "Skedari i prompt-it ({variant})"
 
 msgid "Prompt file created from template."
 msgstr "Skedari i promptit u krijua nga shablloni."
@@ -11867,6 +11925,9 @@ msgstr "Rishikoni çdo faqe"
 msgid "Review items"
 msgstr "Shqyrto elementet"
 
+msgid "Review latest"
+msgstr "Shqyrto të fundit"
+
 msgid "Review one session at a time to inspect page coverage and flagged findings."
 msgstr "Rishikoni një sesion në të njëjtën kohë për të inspektuar mbulimin e faqeve dhe gjetjet e shënuara."
 
@@ -12204,6 +12265,9 @@ msgstr "Ruani llojin e ri, pastaj zgjidhni Rigenero për të përditësuar aktiv
 
 msgid "Save your work first if you want to keep these changes."
 msgstr "Ruaje punën tënde më parë nëse dëshiron t'i mbash këto ndryshime."
+
+msgid "Save, Reset or restore a version to resolve it."
+msgstr "Ruani, resetoni ose riktheni një version për ta zgjidhur."
 
 msgid "Saved"
 msgstr "U ruajt"
@@ -14175,6 +14239,9 @@ msgstr "E librit"
 msgid "The book's own language"
 msgstr "Gjuha e vetë librit"
 
+msgid "The book's prompt files were changed outside the editor."
+msgstr "Skedarët e prompt-eve të librit u ndryshuan jashtë redaktorit."
+
 msgid "The book's title and metadata arrive with the part that contains page 1 — merge that part to fill them in."
 msgstr "Titulli dhe të dhënat e librit vijnë me pjesën që përmban faqen 1 — bashkoni atë pjesë për t'i plotësuar."
 
@@ -14309,6 +14376,9 @@ msgstr "Tabela e fundit e përmbajtjes e gjeneruar nuk ka hyrje. Pamja paraprake
 
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "Rishikimi i fundit i përkthimit dështoi para se të prodhonte rezultate të besueshme në nivel artikulli. Ekzekutoni Rishikimin përsëri për përkthimet e dukshme."
+
+msgid "The latest prompt could not be verified. Try again."
+msgstr "Prompt-i i fundit nuk mund të verifikohej. Provo përsëri."
 
 msgid "The layout switch has {total} unfinished page(s) (showing up to 20): {pages}. Inspect their inputs and page errors, then retry the whole Storyboard stage. Previous output is retained."
 msgstr "Ndryshimi i paraqitjes ka {total} faqe të papërfunduara (shfaqen deri në 20): {pages}. Kontrolloni të dhënat hyrëse dhe gabimet e këtyre faqeve, pastaj përsëritni të gjithë fazën Storyboard. Rezultati i mëparshëm ruhet."
@@ -14611,6 +14681,12 @@ msgstr "Përmbajtja e ruajtur ka ndryshuar. Drafti juaj ruhet. Rifreskoni dhe sh
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "Rishikimi i ruajtur i përkthimit është i vjetëruar. Ekzekutoni Rishikimin përsëri për përkthimet e dukshme."
+
+msgid "The saved versions changed since this prompt was loaded. Reload the prompt to restore a version."
+msgstr "Versionet e ruajtura ndryshuan që kur u ngarkua ky prompt. Ringarkoni prompt-in për të rikthyer një version."
+
+msgid "The saved versions could not be verified. Try again."
+msgstr "Versionet e ruajtura nuk mund të verifikoheshin. Provoni përsëri."
 
 msgid "The section update did not finish. Reload the page to review its saved content and version history."
 msgstr "Përditësimi i seksionit nuk përfundoi. Ringarkoni faqen për të shqyrtuar përmbajtjen e ruajtur dhe historikun e versioneve."
@@ -14941,6 +15017,12 @@ msgstr "Kjo nuk mund të zhbëhet: faqet, imazhet dhe ndryshimet e hedhura posht
 msgid "This cannot be undone. Every link you have shared will stop working."
 msgstr "Kjo nuk mund të zhbëhet. Çdo lidhje që keni ndarë do të ndalojë së funksionuari."
 
+msgid "This change was saved, but the book's prompt files could not be checked afterwards. Review the latest before changing this prompt again."
+msgstr "Ky ndryshim u ruajt, por më pas skedarët e prompt-eve të librit nuk mund të kontrolloheshin. Shqyrtoni versionin më të fundit para se ta ndryshoni përsëri këtë prompt."
+
+msgid "This change was saved, but the book's prompt files were changed outside the editor at the same time. Review the latest before changing this prompt again."
+msgstr "Ky ndryshim u ruajt, por në të njëjtën kohë skedarët e prompt-eve të librit u ndryshuan jashtë redaktorit. Shqyrtoni versionin më të fundit para se ta ndryshoni përsëri këtë prompt."
+
 msgid "This changes how new Sectioning is generated. Saved content and Storyboard stay available. Replacing existing pages requires a separate confirmation."
 msgstr "Kjo ndryshon mënyrën e gjenerimit të Seksionimit të ri. Përmbajtja e ruajtur dhe Storyboard-i mbeten të disponueshme. Zëvendësimi i faqeve ekzistuese kërkon konfirmim të veçantë."
 
@@ -15036,6 +15118,12 @@ msgstr "Po zgjat më shumë se zakonisht. Po vazhdoj."
 
 msgid "This is the active version — pick another above to compare and restore it. Everything it contains:"
 msgstr "Ky është versioni aktiv — zgjidhni një tjetër më lart për ta krahasuar dhe rikthyer. Gjithçka që përmban:"
+
+msgid "This is the latest saved prompt. Reset replaces it with the default prompt. Nothing changes until you choose Reset."
+msgstr "Ky është prompt-i i fundit i ruajtur. Reseto e zëvendëson me prompt-in e parazgjedhur. Asgjë nuk ndryshon derisa të zgjidhni Reseto."
+
+msgid "This is the latest saved prompt. Use as current restores the version you chose. Nothing changes until you choose Use as current."
+msgstr "Ky është prompt-i i fundit i ruajtur. Përdor si aktual rikthen versionin që zgjodhët. Asgjë nuk ndryshon derisa të zgjidhni Përdor si aktual."
 
 msgid "This is the longest step on a big book — it's safe to wait here."
 msgstr "Ky është hapi më i gjatë në një libër të madh — është i sigurt për të pritur këtu."
@@ -15303,6 +15391,12 @@ msgstr "Ky tekst perceptohet vetëm nga teknologjitë ndihmëse."
 #. placeholder {0}: outputLocationCount(output)
 msgid "This text is shared by {0} sections. Updating it changes the shared text in every referring section."
 msgstr "Ky tekst ndahet nga {0} seksione. Përditësimi i tij ndryshon tekstin e përbashkët në çdo seksion që e përdor."
+
+msgid "This version cannot be read right now, so it cannot be restored."
+msgstr "Ky version nuk mund të lexohet tani, prandaj nuk mund të rikthehet."
+
+msgid "This version changed after it was shown. Choose it again in Versions."
+msgstr "Ky version ndryshoi pasi u shfaq. Zgjidheni përsëri te Versione."
 
 msgid "This version is empty."
 msgstr "Ky version është bosh."
@@ -16124,6 +16218,13 @@ msgstr "Versioni {selected}"
 msgid "Version history"
 msgstr "Historiku i versioneve"
 
+#. placeholder {0}: source.name
+msgid "Version history file {0} ({variant})"
+msgstr "Skedari i historikut të versioneve {0} ({variant})"
+
+msgid "Version to restore"
+msgstr "Versioni për t'u rikthyer"
+
 msgid "Version unknown"
 msgstr "Versioni i panjohur"
 
@@ -16812,6 +16913,12 @@ msgstr "Lidhja juaj është ende këtu, kështu që asgjë nuk është gjysmë e
 
 msgid "Your content is retained. Re-run this stage to update it from the edited book."
 msgstr "Përmbajtja juaj ruhet. Ekzekutojeni sërish këtë fazë për ta përditësuar nga libri i redaktuar."
+
+msgid "Your draft"
+msgstr "Drafti yt"
+
+msgid "Your draft or this prompt changed while you were reviewing. Review the latest again."
+msgstr "Drafti yt ose ky prompt ndryshoi ndërsa po e shqyrtoje. Shqyrto sërish të fundit."
 
 msgid "Your font has been applied to captions."
 msgstr "Fonti juaj u zbatua te përshkrimet."

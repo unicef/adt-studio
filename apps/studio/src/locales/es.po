@@ -2767,6 +2767,9 @@ msgstr "Base"
 msgid "Base Language"
 msgstr "Idioma base"
 
+msgid "base prompt"
+msgstr "prompt base"
+
 msgid "Base ready"
 msgstr "Base lista"
 
@@ -3183,6 +3186,9 @@ msgstr "Cancelando..."
 
 msgid "Cancelling…"
 msgstr "Cancelando…"
+
+msgid "Candidate"
+msgstr "Candidato"
 
 #. placeholder {0}: String(MAX_ENTRIES)
 msgid "capped at {0}"
@@ -3732,6 +3738,9 @@ msgstr "Comparar"
 msgid "Compare the current version with a chosen version at the same screen size."
 msgstr "Compara la versión actual con una versión elegida en el mismo tamaño de pantalla."
 
+msgid "Compare the latest saved prompt with your draft. Keep my draft to save it over the latest version with your next Save. Nothing is saved until then."
+msgstr "Compara el último prompt guardado con tu borrador. Elige Conservar mi borrador para guardarlo sobre la última versión con tu próximo Guardar. No se guarda nada hasta entonces."
+
 msgid "Compare versions"
 msgstr "Comparar versiones"
 
@@ -3821,6 +3830,9 @@ msgstr "Confirmar fusión"
 
 msgid "Confirm pages"
 msgstr "Confirmar páginas"
+
+msgid "Conflict: no saved version of this prompt is selected. Saved candidates:"
+msgstr "Conflicto: no hay ninguna versión guardada de este prompt seleccionada. Candidatos guardados:"
 
 msgid "Conflicting changes detected"
 msgstr "Se detectaron cambios en conflicto"
@@ -4050,6 +4062,9 @@ msgstr "Convirtiendo…"
 
 msgid "Copied"
 msgstr "Copiado"
+
+msgid "Copied from"
+msgstr "Copiado de"
 
 msgid "Copy"
 msgstr "Copiar"
@@ -4765,6 +4780,9 @@ msgstr "Diff"
 msgid "Diff against fallback"
 msgstr "Diff contra fallback"
 
+msgid "Diff against the shown prompt"
+msgstr "Diferencias con el prompt mostrado"
+
 msgid "Different texts share this ID. The first text in reading order is used. Give different content distinct IDs in the source."
 msgstr "Varios textos comparten este ID. Se utiliza el primero en el orden de lectura. Asigna IDs distintos al contenido diferente en el origen."
 
@@ -5242,6 +5260,9 @@ msgstr "emoji"
 
 msgid "Emoji"
 msgstr "Emoji"
+
+msgid "empty"
+msgstr "vacío"
 
 msgid "Empty"
 msgstr "Vacío"
@@ -6292,6 +6313,9 @@ msgstr "Prompt de generación"
 msgid "Generation uses required section or page context and publishes only selected outputs. Current and protected outputs are kept."
 msgstr "La generación usa el contexto necesario de la sección o página y publica solo los resultados seleccionados. Se conservan los resultados actuales y protegidos."
 
+msgid "Generic prompt"
+msgstr "Prompt genérico"
+
 msgid "Get a key"
 msgstr "Obtener una clave"
 
@@ -7200,6 +7224,9 @@ msgstr "Es casi todo texto, como un artículo o un informe."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "Es casi todo texto. Las ilustraciones son pocas o pequeñas."
 
+msgid "It is not known whether this change was saved. Review the latest before trying again."
+msgstr "No se sabe si este cambio se guardó. Revisa la versión más reciente antes de volver a intentarlo."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Puede estar dañado, no tener páginas o ser demasiado grande. Prueba con otro archivo o configura este libro tú mismo."
 
@@ -7373,6 +7400,9 @@ msgstr "Conservar mis cambios"
 msgid "Keep my connection"
 msgstr "Mantener mi conexión"
 
+msgid "Keep my draft"
+msgstr "Conservar mi borrador"
+
 msgid "Keep my edit"
 msgstr "Conservar mi edición"
 
@@ -7525,6 +7555,12 @@ msgstr "Última página"
 
 msgid "last shared <0/>"
 msgstr "compartido por última vez <0/>"
+
+msgid "Latest saved"
+msgstr "Último guardado"
+
+msgid "Latest saved prompt"
+msgstr "Último prompt guardado"
 
 msgid "LaTeX converted"
 msgstr "LaTeX convertido"
@@ -8348,8 +8384,15 @@ msgstr "Móvil"
 msgid "Model"
 msgstr "Modelo"
 
+#. placeholder {0}: entry.candidate.modelId
+msgid "Model {0}"
+msgstr "Modelo {0}"
+
 msgid "Model default"
 msgstr "Predeterminado del modelo"
+
+msgid "Model folder {variant}"
+msgstr "Carpeta del modelo {variant}"
 
 msgid "Model overrides"
 msgstr "Sustituciones de modelos"
@@ -8784,6 +8827,9 @@ msgstr "No hay diferencias respecto a la versión actual."
 
 msgid "No differences from the fallback prompt."
 msgstr "No hay diferencias con respecto al prompt fallback."
+
+msgid "No differences from the shown prompt."
+msgstr "No hay diferencias con el prompt mostrado."
 
 msgid "No disabled rules"
 msgstr "No hay reglas desactivadas"
@@ -9308,6 +9354,12 @@ msgstr "Nada coincide con «{0}»"
 
 msgid "Nothing needed from you"
 msgstr "No necesitas hacer nada"
+
+msgid "Nothing needed saving, but the book's prompt files could not be checked. Review the latest before changing this prompt again."
+msgstr "No había nada que guardar, pero no se pudieron comprobar los archivos de prompts del libro. Revisa la versión más reciente antes de volver a cambiar este prompt."
+
+msgid "Nothing needed saving, but the book's prompt files were changed outside the editor. Review the latest before changing this prompt again."
+msgstr "No había nada que guardar, pero los archivos de prompts del libro se cambiaron fuera del editor. Revisa la versión más reciente antes de volver a cambiar este prompt."
 
 msgid "Nothing open"
 msgstr "Nada abierto"
@@ -9888,6 +9940,9 @@ msgstr "Tokens de salida"
 
 msgid "Outputs will appear here as you generate them."
 msgstr "Las salidas aparecerán aquí a medida que las generes."
+
+msgid "Outside the editor"
+msgstr "Fuera del editor"
 
 msgid "Overall page note"
 msgstr "Nota general de la página"
@@ -10777,6 +10832,9 @@ msgstr "Prompt"
 
 msgid "Prompt (optional)"
 msgstr "Enunciado (opcional)"
+
+msgid "Prompt file ({variant})"
+msgstr "Archivo de prompt ({variant})"
 
 msgid "Prompt file created from template."
 msgstr "Archivo de prompt creado desde la plantilla."
@@ -11865,6 +11923,9 @@ msgstr "Revisa cada página"
 msgid "Review items"
 msgstr "Revisar elementos"
 
+msgid "Review latest"
+msgstr "Revisar lo último"
+
 msgid "Review one session at a time to inspect page coverage and flagged findings."
 msgstr "Revise una sesión a la vez para inspeccionar la cobertura de páginas y los hallazgos señalados."
 
@@ -12202,6 +12263,9 @@ msgstr "Guarda el nuevo tipo y luego elige Regenerar para actualizar la activida
 
 msgid "Save your work first if you want to keep these changes."
 msgstr "Guarda tu trabajo primero si quieres conservar estos cambios."
+
+msgid "Save, Reset or restore a version to resolve it."
+msgstr "Guarda, restablece o restaura una versión para resolverlo."
 
 msgid "Saved"
 msgstr "Guardado"
@@ -14173,6 +14237,9 @@ msgstr "El original del libro"
 msgid "The book's own language"
 msgstr "El idioma original del libro"
 
+msgid "The book's prompt files were changed outside the editor."
+msgstr "Los archivos de prompts del libro se cambiaron fuera del editor."
+
 msgid "The book's title and metadata arrive with the part that contains page 1 — merge that part to fill them in."
 msgstr "El título y los metadatos del libro llegan con la parte que contiene la página 1 — combina esa parte para completarlos."
 
@@ -14307,6 +14374,9 @@ msgstr "El último índice generado no tiene entradas. La previsualización y la
 
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "La última revisión de traducción falló antes de producir resultados fiables por elemento. Vuelve a ejecutar Revisar para las traducciones visibles."
+
+msgid "The latest prompt could not be verified. Try again."
+msgstr "No se pudo verificar el último prompt. Inténtalo de nuevo."
 
 msgid "The layout switch has {total} unfinished page(s) (showing up to 20): {pages}. Inspect their inputs and page errors, then retry the whole Storyboard stage. Previous output is retained."
 msgstr "El cambio de diseño tiene {total} página(s) sin terminar (se muestran hasta 20): {pages}. Revisa sus entradas y errores de página y vuelve a ejecutar toda la etapa de Storyboard. Se conserva la salida anterior."
@@ -14609,6 +14679,12 @@ msgstr "El contenido guardado cambió. Tu borrador se conserva. Actualiza y revi
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "La revisión de traducción guardada está obsoleta. Vuelve a ejecutar Revisar para las traducciones visibles."
+
+msgid "The saved versions changed since this prompt was loaded. Reload the prompt to restore a version."
+msgstr "Las versiones guardadas cambiaron desde que se cargó este prompt. Vuelve a cargar el prompt para restaurar una versión."
+
+msgid "The saved versions could not be verified. Try again."
+msgstr "No se pudieron verificar las versiones guardadas. Inténtalo de nuevo."
 
 msgid "The section update did not finish. Reload the page to review its saved content and version history."
 msgstr "La actualización de la sección no terminó. Recarga la página para revisar el contenido guardado y el historial de versiones."
@@ -14939,6 +15015,12 @@ msgstr "Esto no se puede deshacer: las páginas, imágenes y ediciones descartad
 msgid "This cannot be undone. Every link you have shared will stop working."
 msgstr "Esto no se puede deshacer. Todos los enlaces que has compartido dejarán de funcionar."
 
+msgid "This change was saved, but the book's prompt files could not be checked afterwards. Review the latest before changing this prompt again."
+msgstr "Este cambio se guardó, pero después no se pudieron comprobar los archivos de prompts del libro. Revisa la versión más reciente antes de volver a cambiar este prompt."
+
+msgid "This change was saved, but the book's prompt files were changed outside the editor at the same time. Review the latest before changing this prompt again."
+msgstr "Este cambio se guardó, pero al mismo tiempo los archivos de prompts del libro se cambiaron fuera del editor. Revisa la versión más reciente antes de volver a cambiar este prompt."
+
 msgid "This changes how new Sectioning is generated. Saved content and Storyboard stay available. Replacing existing pages requires a separate confirmation."
 msgstr "Esto cambia cómo se genera el nuevo Seccionamiento. El contenido guardado y Storyboard siguen disponibles. Reemplazar las páginas existentes requiere una confirmación aparte."
 
@@ -15034,6 +15116,12 @@ msgstr "Está tardando más de lo normal. Sigo en ello."
 
 msgid "This is the active version — pick another above to compare and restore it. Everything it contains:"
 msgstr "Esta es la versión activa: elige otra arriba para compararla y restaurarla. Todo lo que contiene:"
+
+msgid "This is the latest saved prompt. Reset replaces it with the default prompt. Nothing changes until you choose Reset."
+msgstr "Este es el último prompt guardado. Restablecer lo sustituye por el prompt predeterminado. No cambia nada hasta que elijas Restablecer."
+
+msgid "This is the latest saved prompt. Use as current restores the version you chose. Nothing changes until you choose Use as current."
+msgstr "Este es el último prompt guardado. Usar como actual restaura la versión que elegiste. No cambia nada hasta que elijas Usar como actual."
 
 msgid "This is the longest step on a big book — it's safe to wait here."
 msgstr "Este es el paso más largo en un libro grande — es seguro esperar aquí."
@@ -15301,6 +15389,12 @@ msgstr "Este texto solo es perceptible para tecnologías de asistencia."
 #. placeholder {0}: outputLocationCount(output)
 msgid "This text is shared by {0} sections. Updating it changes the shared text in every referring section."
 msgstr "Este texto se comparte entre {0} secciones. Al actualizarlo, cambia el texto compartido en todas las secciones que lo utilizan."
+
+msgid "This version cannot be read right now, so it cannot be restored."
+msgstr "Esta versión no se puede leer ahora, así que no se puede restaurar."
+
+msgid "This version changed after it was shown. Choose it again in Versions."
+msgstr "Esta versión cambió después de mostrarse. Vuelve a elegirla en Versiones."
 
 msgid "This version is empty."
 msgstr "Esta versión está vacía."
@@ -16122,6 +16216,13 @@ msgstr "Versión {selected}"
 msgid "Version history"
 msgstr "Historial de versiones"
 
+#. placeholder {0}: source.name
+msgid "Version history file {0} ({variant})"
+msgstr "Archivo del historial de versiones {0} ({variant})"
+
+msgid "Version to restore"
+msgstr "Versión que se restaurará"
+
 msgid "Version unknown"
 msgstr "Versión desconocida"
 
@@ -16810,6 +16911,12 @@ msgstr "Tu conexión aún está aquí, por lo que nada está medio olvidado. Pue
 
 msgid "Your content is retained. Re-run this stage to update it from the edited book."
 msgstr "Tu contenido se conserva. Vuelve a ejecutar esta etapa para actualizarlo a partir del libro editado."
+
+msgid "Your draft"
+msgstr "Tu borrador"
+
+msgid "Your draft or this prompt changed while you were reviewing. Review the latest again."
+msgstr "Tu borrador o este prompt cambió mientras lo revisabas. Vuelve a revisar lo último."
 
 msgid "Your font has been applied to captions."
 msgstr "Tu fuente se ha aplicado a los subtítulos."

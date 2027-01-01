@@ -305,6 +305,26 @@ describe("inside one process", () => {
     expect(list(f.bookDir)).toHaveLength(2)
   })
 
+  it("admits a commit guard only for materialize or a managed change of a D-materialized family, refusing before any write", () => {
+    const f = fixture()
+    let ran = 0
+    const guard = () => { ran++ }
+    const loaded = () => ({ expectedRevision: read(f.bookDir).revision, boundInputsDigest: BOUND })
+    // Legacy (no namespace), then a book namespace published without marker evidence (not D-materialized).
+    expect(codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, () => saveInput(read(f.bookDir).revision, "A"), guard))).toBe("PROMPT_INVALID_INPUT")
+    expect(fs.existsSync(f.store)).toBe(false)
+    save(f.bookDir, "A")
+    const before = tree(f.store)
+    for (const mutation of [saveInput(read(f.bookDir).revision, "B"), { kind: "reset", input: loaded() }, { kind: "restore", input: { ...loaded(), versionId: list(f.bookDir)[0]!.versionId } }] as BookPromptMutation[]) {
+      expect(codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, () => mutation, guard))).toBe("PROMPT_INVALID_INPUT")
+    }
+    expect(codeOf(() => mutateBookPrompt(rootOf(f.bookDir), FAMILY, true, () => ({ kind: "unresolved-snapshot", input: { ...loaded(), entries: [] } }) as never, guard))).toBe("PROMPT_INVALID_INPUT")
+    expect(ran).toBe(0)
+    expect(tree(f.store)).toEqual(before)
+    // Without a guard the same namespace keeps its unguarded behaviour.
+    expect(save(f.bookDir, "B").outcome).toBe("published")
+  })
+
   it("refuses an asynchronous prepare before any write and leaves no unhandled rejection", async () => {
     const f = fixture()
     const unhandled: unknown[] = []
@@ -511,9 +531,13 @@ describe("PROMPT_PATH_UNSAFE is an unknown outcome", () => {
 describe("containment", () => {
   const refusals = (bookDir: string) => [codeOf(() => save(bookDir, "X", `pr1-${"0".repeat(64)}`)), codeOf(() => read(bookDir)), codeOf(() => list(bookDir))]
 
-  it("refuses a missing prompts directory and never creates it", () => {
+  it("reads a missing prompts directory as legacy, refuses a managed change there, and never creates it", () => {
     const f = fixture(false)
-    expect(refusals(f.bookDir)).toEqual(["PROMPT_INVALID_INPUT", "PROMPT_INVALID_INPUT", "PROMPT_INVALID_INPUT"])
+    // SPEC-0011 slice D: absence is legacy with no namespace for gate-free reads; only a first
+    // materialization creates the directory, under the lease (book-prompt-family suite).
+    expect(refusals(f.bookDir)).toEqual(["PROMPT_INVALID_INPUT", "no error", "no error"])
+    expect(read(f.bookDir).state).toBe("legacy")
+    expect(list(f.bookDir)).toEqual([])
     expect(fs.readdirSync(f.bookDir)).toEqual([])
     expect(codeOf(() => read(path.join(f.root, "no-such-book")))).toBe("PROMPT_INVALID_INPUT")
     expect(codeOf(() => save(path.join(f.root, "no-such-book"), "X", `pr1-${"0".repeat(64)}`))).toBe("PROMPT_INVALID_INPUT")
@@ -636,6 +660,16 @@ const REPO = path.resolve(import.meta.dirname, "../../../..")
 // The dormant adapters are the store's only mutation importers; the global one's own suite pins that it has none.
 const STORE_ADAPTERS = ["packages/storage/src/book-prompt-writer.ts", "packages/storage/src/global-prompt-mutations.ts"]
 const STORE_MODULES = ["packages/llm/src/prompt-store.ts", "packages/llm/src/prompt-store-internal.ts", "packages/llm/src/prompt-store-read.ts"]
+/** SPEC-0011 slice D's book-family service: the one source besides its tests that may use the book writer. */
+const FAMILY_SERVICE = "packages/storage/src/book-prompt-family.ts"
+/**
+ * The consumers of the service, for `page_sectioning` only: the API seam (reads, managed writes, the one
+ * admission migration) and the pipeline's read-only capture, each through the internal subpath only.
+ */
+const FAMILY_CONSUMERS: Record<string, RegExp> = {
+  "apps/api/src/services/page-sectioning-prompt-family.ts": /^import \{[^}]*\} from "@adt\/storage\/internal\/book-prompt-family"$/m,
+  "packages/pipeline/src/page-sectioning-prompts.ts": /^import \{ captureBookPrompts, type BookPromptCapture \} from "@adt\/storage\/internal\/book-prompt-family"$/m,
+}
 /**
  * SPEC-0011 C's one read capability: the committed-namespace read, through the
  * read-only facade, by the one consumer that may hold it. Exactly this static
@@ -654,7 +688,12 @@ function storeBoundaryViolation(relative: string, source: string): string | null
     rest = source.replace(READ_CAPABILITY.statement, "")
   }
   if (!STORE_ADAPTERS.includes(relative) && STORE_REFERENCE.test(rest)) return "prompt store"
-  if (relative !== STORE_ADAPTERS[0] && /book-prompt-writer/.test(rest)) return "book prompt writer"
+  if (relative !== STORE_ADAPTERS[0] && relative !== FAMILY_SERVICE && /book-prompt-writer/.test(rest)) return "book prompt writer"
+  if (relative !== FAMILY_SERVICE && /book-prompt-family/.test(rest)) {
+    const allowed = FAMILY_CONSUMERS[relative]
+    const statement = allowed?.exec(rest)?.[0]
+    if (!statement || rest.split("book-prompt-family").length !== 2) return "book prompt family service"
+  }
   return null
 }
 
@@ -721,6 +760,16 @@ it("the boundary rule refuses mutations, wider or dynamic store access and barre
     ["packages/llm/src/index.ts", 'export { readPromptNamespace } from "./prompt-store.js"'],
     ["packages/storage/src/index.ts", 'export { mutateBookPrompt } from "./book-prompt-writer.js"'],
     ["packages/storage/src/global-prompt-mutations.ts", 'import { mutateBookPrompt } from "./book-prompt-writer.js"'],
+    // The family service may use the writer; only its two named consumers may import the service.
+    ["apps/api/src/routes/prompts.ts", 'import { materializeBookPromptFamily } from "@adt/storage/src/book-prompt-family.js"'],
+    ["apps/api/src/routes/prompts.ts", 'import { readBookPromptFamily } from "@adt/storage/internal/book-prompt-family"'],
+    ["packages/storage/src/index.ts", 'export * from "./book-prompt-family.js"'],
+    // The pipeline consumer is read-only: a write import, or a second import, is refused.
+    ["packages/pipeline/src/page-sectioning-prompts.ts", 'import { captureBookPrompts, materializeBookPromptFamily } from "@adt/storage/internal/book-prompt-family"'],
+    ["packages/pipeline/src/page-sectioning-prompts.ts", 'import { captureBookPrompts, type BookPromptCapture } from "@adt/storage/internal/book-prompt-family"\nimport * as family from "@adt/storage/internal/book-prompt-family"'],
+    ["apps/api/src/services/page-sectioning-prompt-family.ts", 'const family = await import("@adt/storage/internal/book-prompt-family")'],
   ]
+  expect(storeBoundaryViolation(FAMILY_SERVICE, 'import { mutateBookPrompt } from "./book-prompt-writer.js"')).toBeNull()
+  expect(storeBoundaryViolation("packages/pipeline/src/page-sectioning-prompts.ts", 'import { captureBookPrompts, type BookPromptCapture } from "@adt/storage/internal/book-prompt-family"')).toBeNull()
   for (const [file, source] of refused) expect(storeBoundaryViolation(file, source), `${file}: ${source}`).not.toBeNull()
 })

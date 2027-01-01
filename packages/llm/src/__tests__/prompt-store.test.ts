@@ -18,6 +18,7 @@ import {
   PROMPT_STORE_DIR,
   PromptStoreError,
   listPromptVersions,
+  mutateMaterializedBookFamily,
   promptNamespaceKey,
   publishUnresolvedSnapshot,
   readPromptNamespace,
@@ -613,11 +614,19 @@ describe("prompt store: containment", () => {
     ).toBe("PROMPT_INVALID_INPUT")
     expect(fs.readdirSync(c.rootDir)).toEqual([])
 
-    // A root that is a file, or does not exist, is refused.
+    // A root that is a file is refused. A root where nothing exists holds no namespace: a read is
+    // legacy (the same revision an empty root gives) and writes nothing; a dangling link is refused.
     const file = path.join(c.rootDir, "not-a-directory")
     fs.writeFileSync(file, "x")
     expect(code(() => read(ctx(file)))).toBe("PROMPT_INVALID_INPUT")
-    expect(code(() => read(ctx(path.join(c.rootDir, "missing"))))).toBe("PROMPT_INVALID_INPUT")
+    const missing = path.join(c.rootDir, "missing")
+    const absent = read(ctx(missing))
+    expect(absent.state).toBe("legacy")
+    expect(absent.revision).toBe(read(ctx(fs.mkdtempSync(path.join(c.rootDir, "empty-")), "book-1")).revision)
+    expect(fs.existsSync(missing)).toBe(false)
+    const dangling = path.join(c.rootDir, "dangling")
+    fs.symlinkSync(path.join(c.rootDir, "nowhere"), dangling)
+    expect(code(() => read(ctx(dangling)))).toBe("PROMPT_INVALID_INPUT")
   })
 
   it("AC-10: model ids keep their exact identity; ids differing by case or punctuation never share a namespace", () => {
@@ -702,5 +711,43 @@ describe("prompt store: containment", () => {
       fs.rmSync(copy)
     }
     expectNoOutsideWrite()
+  })
+})
+
+describe("the guarded managed change (SPEC-0011 D)", () => {
+  it("refuses a global target and a namespace without marker evidence before any write, never running the guard", () => {
+    const c = ctx()
+    let ran = 0
+    const guard = () => { ran++ }
+    const input = (target: PromptNamespaceTarget) => ({ ...loaded(c, target), content: "G", intent: "save", savedModel: null, shippedBase: UNKNOWN, currentEffectiveContentSha256: null })
+    save(c, "A", {}, GLOBAL_SOL)
+    save(c, "A")
+    const before = fs.readdirSync(path.join(c.rootDir, PROMPT_STORE_DIR), { recursive: true }).sort()
+    for (const target of [GLOBAL_SOL, BOOK]) {
+      for (const [kind, raw] of [["save", input(target)], ["reset", loaded(c, target)], ["restore", { ...loaded(c, target), versionId: list(c, target)[0]!.versionId }]] as const) {
+        expect(() => mutateMaterializedBookFamily(c, target, kind, raw, guard)).toThrow(expect.objectContaining({ code: "PROMPT_INVALID_INPUT" }))
+      }
+    }
+    expect(() => mutateMaterializedBookFamily(c, BOOK, "save", input(BOOK), undefined as never)).toThrow(expect.objectContaining({ code: "PROMPT_INVALID_INPUT" }))
+    expect(ran).toBe(0)
+    expect(fs.readdirSync(path.join(c.rootDir, PROMPT_STORE_DIR), { recursive: true }).sort()).toEqual(before)
+  })
+})
+
+describe("a legacy resolution outside a materialized book family (SPEC-0011 D F2)", () => {
+  it("is refused for a global target, a book namespace without marker evidence and create-variant, before any write", () => {
+    const c = ctx()
+    const evidence = { format: "legacy-evidence-v1", family: "page_sectioning", entries: [], digest: sha(JSON.stringify(["legacy-evidence-v1", "page_sectioning", []])) }
+    const legacyResolution = { legacyEvidence: evidence, copies: [] }
+    save(c, "A", {}, GLOBAL_SOL)
+    save(c, "A")
+    const before = fs.readdirSync(path.join(c.rootDir, PROMPT_STORE_DIR), { recursive: true }).sort()
+    for (const target of [GLOBAL_SOL, BOOK]) {
+      expect(caught(() => save(c, "B", { legacyResolution }, target))?.code).toBe("PROMPT_INVALID_INPUT")
+      expect(caught(() => resetPromptSelection(c, target, asReset({ ...loaded(c, target), legacyResolution })))?.code).toBe("PROMPT_INVALID_INPUT")
+      expect(caught(() => restorePromptVersion(c, target, asRestore({ ...loaded(c, target), copy: 0, legacyResolution: { ...legacyResolution, copies: [] } })))?.code).toBe("PROMPT_INVALID_INPUT")
+    }
+    expect(caught(() => save(c, "B", { intent: "create-variant", legacyResolution }, GLOBAL_SOL))?.code).toBe("PROMPT_INVALID_INPUT")
+    expect(fs.readdirSync(path.join(c.rootDir, PROMPT_STORE_DIR), { recursive: true }).sort()).toEqual(before)
   })
 })

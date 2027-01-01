@@ -1,6 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
-import { createPromptEngine } from "@adt/llm"
+import { createPromptEngine, PromptInputUnavailableError } from "@adt/llm"
 import { configHash, resolveBookPaths, type Storage } from "@adt/storage"
 import type { AppConfig } from "@adt/types"
 import { sectioningConfigInputs } from "./generation-config.js"
@@ -11,6 +11,7 @@ import { buildPageSectioningConfig } from "./page-sectioning.js"
 import { buildTranslationConfig } from "./translation.js"
 import { activeSectioningPages, requiredPartRange } from "./sectioning-window.js"
 import { AuthoredReplacementError } from "./authored-output.js"
+import { captureSectioningPrompts, type BookPromptCapture } from "./page-sectioning-prompts.js"
 
 /** Dynamic Liquid includes cannot use the prompt engine's static fingerprint.
  * For that uncommon case bind the complete prompt roots conservatively, so a
@@ -57,7 +58,9 @@ function replacementSignature(storage: Storage, label: string, booksRoot: string
   const selected = sectioningPromptRequests(config, metadata?.language_code ?? null, outlineReady)
   const promptRoots = [path.join(bookDir, "prompts"), ...(promptsDir ? [promptsDir] : [])]
   const engine = createPromptEngine(promptRoots, { basePromptModelId: config.base_prompt_model })
+  const family = activatedFamilyElement(bookDir, label, promptsDir, selected, config.base_prompt_model)
   const prompts = selected.map(({ name, modelId: model }) => {
+    if (family && name === family.name) return family.element
     try {
       const resolved = engine.resolvePrompt(name, { modelId: model })
       // Unlike cache identity, consent binds the selected version file as well as
@@ -87,6 +90,48 @@ function replacementSignature(storage: Storage, label: string, booksRoot: string
       images: storage.getPageImages(page.pageId, true),
     })),
   }))
+}
+
+/**
+ * SPEC-0011 slice D: the activated family's consent element is the book-family
+ * capture's consent tuple
+ * (the same legacy choice and bytes before and after its migration; a managed
+ * selection's own id after any managed change) plus the captured content
+ * fingerprint, so a migration keeps consent and a managed A→B→A does not. An
+ * unreadable, unavailable or diverged family issues no receipt at all.
+ */
+function activatedFamilyElement(bookDir: string, label: string, promptsDir: string | undefined, selected: Array<{ name: string; modelId: string }>, basePromptModelId: string | undefined) {
+  const request = selected.find((entry) => entry.name === "page_sectioning")
+  if (!request || !promptsDir) return null
+  try {
+    const captured = captureSectioningPrompts(bookDir, label, promptsDir, selected, basePromptModelId)
+    const fact = captured.fact!
+    return { name: request.name, element: [request.name, "book-family", ...fact.consent, selectedVersionFile(captured, fact, request), captured.engine.fingerprint(request.name, { modelId: request.modelId })] }
+  } catch (error) {
+    // As the legacy element: a template that is not installed gives its own element (adding it changes the
+    // receipt); anything unreadable, unavailable or diverged propagates, so no consent is issued for it
+    // (`sectioningReplacementSignature` refuses with AuthoredReplacementError).
+    if (error instanceof PromptInputUnavailableError && error.reason === "missing") return { name: request.name, element: [request.name, error.message, null] }
+    if (error instanceof PromptInputUnavailableError && error.reason === "legacy-diverged") {
+      throw new AuthoredReplacementError(409, "The Sectioning prompt was changed outside this version of ADT Studio. Resolve it in the Sectioning prompt settings before replacing pages.")
+    }
+    throw new AuthoredReplacementError(409, "Saved replacement inputs are unreadable. Restore valid inputs before replacing pages.")
+  }
+}
+
+/**
+ * The selected legacy version file, as the legacy element bound it: a
+ * byte-identical copy selected instead (`.current` moved) is a new selection.
+ * The capture's consent identity names only the versions directory, so it is added
+ * here: the served file's name when it lies in a `.versions` directory, the
+ * migrated copy's source name when the same legacy choice was migrated, and
+ * null for a managed selection (its selection id already binds it).
+ */
+function selectedVersionFile(captured: BookPromptCapture, fact: NonNullable<BookPromptCapture["fact"]>, request: { name: string; modelId: string }): string | null {
+  if (fact.consent[0] !== "legacy") return null
+  if (fact.served.kind === "version") return fact.served.legacySource?.location === "versions" ? fact.served.legacySource.name : null
+  const filePath = captured.engine.resolvePrompt(request.name, { modelId: request.modelId }).filePath
+  return path.dirname(filePath).split(path.sep).includes(".versions") ? path.basename(filePath) : null
 }
 
 /** Unreadable saved inputs cannot issue replacement consent. Ordinary no-op

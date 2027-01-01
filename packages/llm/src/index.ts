@@ -83,6 +83,18 @@ export {
 } from "./prompt.js"
 
 export {
+  bookFamilyBoundInputsDigest,
+  bookFamilyRevisionInputs,
+  captureBookFamilyRequests,
+  SUPPORTED_BOOK_FAMILY_ACTIVATIONS,
+  type BookFamilyCapture,
+  type BookFamilyCaptureRequest,
+  type BookFamilyRevisionInputs,
+  type BookFamilyRevisionInputsOptions,
+  type BookFamilySelectionFact,
+  type BookFamilyServed,
+  type CaptureBookFamilyRequestsOptions,
+  type ObservedLegacyEvidence,
   captureTaskPromptInput,
   PromptInputRequestError,
   PromptInputUnavailableError,

@@ -2,7 +2,7 @@ import { AsyncResource } from "node:async_hooks"
 import { storyboardReviewSeam } from "./storyboard-review.js"
 import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { prepareAndAdmitStoryboardGeneration, renderOrdinaryStoryboardPage, preparedStoryboardPageFailure } from "@adt/pipeline"
-import { collectQuizPages } from "@adt/pipeline"
+import { collectQuizPages, AuthoredReplacementError } from "@adt/pipeline"
 import { OUTPUT_KIND_TO_STAGE, type OutputIdentity } from "@adt/types"
 import { outputRunReview } from "./output-run-review.js"
 import { readSkippedPageIds, writeSkippedPageIds, onlySkippedPagesMissing } from "./page-skips.js"
@@ -198,6 +198,7 @@ import {
 import type { BookOutlineConfig, PageSectioningConfig, TranslationConfig, ProviderRouting, MeaningfulnessConfig, CroppingConfig, SegmentationConfig, VisualRefinementDeps } from "@adt/pipeline"
 import type { ElevenLabsVoiceSettingsOverrides } from "@adt/llm"
 import { loadStyleguideContent } from "./styleguide.js"
+import { admitSectioningPrompts, familyRoot, PromptFamilyDivergedError } from "./page-sectioning-prompt-family.js"
 import { createTTSSynthesizer, createAzureTTSSynthesizer, createGeminiTTSSynthesizer, createElevenLabsTTSSynthesizer } from "@adt/llm"
 import type { TTSSynthesizer } from "@adt/llm"
 import { PIPELINE, STAGE_ORDER, DEFAULT_BASE_PROMPT_MODEL_ID, resolveTaskModel, PositionedTextOutput, ImageClassificationOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
@@ -1592,7 +1593,16 @@ async function runSectioningStep(
     const inputSignature = () => sectioningReplacementSignature(storage, label, booksDir, configPath, promptsDir)
     let runInputSignature = admittedSignature
     const assertRunInputs = () => {
-      if (inputSignature() !== runInputSignature) {
+      let current: string
+      try {
+        current = inputSignature()
+      } catch (error) {
+        // SPEC-0011 slice D: inputs that can no longer issue a receipt (for example a prompt changed outside this
+        // build during generation) are changed inputs: nothing is saved, and the scoped reason is kept.
+        if (!(error instanceof AuthoredReplacementError)) throw error
+        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", `Sectioning inputs changed. The generated result was not saved; retry against current inputs. ${error.message}`)
+      }
+      if (current !== runInputSignature) {
         throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Sectioning inputs changed. The generated result was not saved; retry against current inputs.")
       }
     }
@@ -1639,7 +1649,6 @@ async function runSectioningStep(
         )
       }
     }
-    const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
     const metadataRow = storage.getLatestNodeData("metadata", "book")
     const metadata = metadataRow?.data as { language_code?: string | null } | null
     const sourceLanguage = metadata?.language_code ?? null
@@ -1648,9 +1657,15 @@ async function runSectioningStep(
     // rechecked here (an edit between admission and capture refuses the run) and
     // before every publication, so a concurrent edit refuses publication but can
     // no longer change what is sent.
-    const admittedPrompts = capturePromptSources([bookPromptsDir, promptsDir], {
-      requests: sectioningPromptRequests(config, sourceLanguage, !!bookOutline), basePromptModelId: config.base_prompt_model,
-    })
+    // SPEC-0011 slice D: the activated family (`page_sectioning`) through the book-family capture; a legacy
+    // family's first admission attempts its migration ONCE, else keeps the read-only legacy capture.
+    let admittedPrompts: ReturnType<typeof capturePromptSources>
+    try {
+      admittedPrompts = admitSectioningPrompts(familyRoot(booksDir, label), promptsDir, sectioningPromptRequests(config, sourceLanguage, !!bookOutline), config.base_prompt_model).captured.capture
+    } catch (error) {
+      if (error instanceof PromptInputUnavailableError && error.reason === "legacy-diverged") throw new PromptFamilyDivergedError("page_sectioning")
+      throw error
+    }
     assertRunInputs()
     const previousVersions = new Map(pages.map((page) => [page.pageId, storage.getSelectedNodeVersion("page-sectioning", page.pageId)]))
     options.signal?.throwIfAborted()

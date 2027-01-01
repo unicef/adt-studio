@@ -1,9 +1,10 @@
 /**
  * SPEC-0011 slice B1 (#1366): durable prompt-override storage primitives.
  *
- * INACTIVE. Nothing in production imports this module and it is deliberately not
- * exported from the package index. C (#1367) adds readers, D (#1368) activates
- * mutations. It lives in `@adt/llm` so pipeline, API and CLI can all reach it
+ * It is deliberately not exported from the package index: production reaches it
+ * only through `prompt-store-read.ts` (readers, C #1367) and the
+ * `@adt/llm/internal/prompt-store` subpath, whose book writer adapter slice D
+ * (#1368) uses for the activated `page_sectioning` family. It lives in `@adt/llm` so pipeline, API and CLI can all reach it
  * without importing an API service; roots arrive as parameters. Every exported
  * input, root and result shape is a Zod schema in `@adt/types`; each call parses
  * its whole input against it before touching the filesystem.
@@ -79,7 +80,12 @@ import fs from "node:fs"
 import path from "node:path"
 import type { z } from "zod"
 import {
+  MaterializePromptInput,
   PROMPT_STORE_FORMAT_VERSION,
+  PromptLegacyCopySource,
+  PromptLegacyEvidence,
+  PromptLegacyEvidenceRef,
+  PromptLegacyResolution,
   PromptMutationResult,
   PromptNamespaceMarker,
   PromptNamespaceState,
@@ -101,6 +107,8 @@ import {
   SavePromptInput,
   UnresolvedSnapshotInput,
   promptCandidateId,
+  promptLegacyEvidenceCanonical,
+  promptLegacyEvidenceKey,
 } from "@adt/types"
 
 export const PROMPT_STORE_DIR = ".prompt-store"
@@ -123,12 +131,26 @@ export class PromptStoreError extends Error {
 }
 
 type Version = { metadata: PromptVersionMetadata; content: string }
-type Committed = { pointer: PromptSelectionPointer; record: PromptSelectionRecord }
-type NewVersion = { content: string; origin: PromptVersionOrigin; savedModel: PromptSavedModel; shippedBase: PromptShippedBase }
+type Committed = { marker: PromptNamespaceMarker; pointer: PromptSelectionPointer; record: PromptSelectionRecord }
+type NewVersion = {
+  content: string
+  origin: PromptVersionOrigin
+  savedModel: PromptSavedModel
+  shippedBase: PromptShippedBase
+  /** Only for a `legacy-snapshot` copy: the legacy file it was read from. */
+  legacySource?: PromptLegacyCopySource
+}
+/**
+ * Exactly the causes `PromptSelectionRecord` admits per kind. `retainedVersionIds`
+ * is set only by the first publication of a materialization, never by B1's
+ * save/restore/reset/unresolved drafts.
+ */
+type Retained = { retainedVersionIds?: string[]; legacyEvidence?: PromptLegacyEvidence; legacyEvidenceRef?: PromptLegacyEvidenceRef }
 type SelectionDraft =
-  | { kind: "version"; cause: "save" | "create-variant" | "restore"; versionId: string }
-  | { kind: "inherit" | "shipped-default"; cause: "reset" }
-  | { kind: "unresolved"; cause: "migration-unresolved"; snapshot: PromptUnresolvedSnapshotEntry[] }
+  | ({ kind: "version"; cause: "save" | "create-variant" | "restore" | "migration"; versionId: string } & Retained)
+  | ({ kind: "inherit"; cause: "reset" | "migration" } & Retained)
+  | { kind: "shipped-default"; cause: "reset" }
+  | ({ kind: "unresolved"; cause: "migration-unresolved"; snapshot: PromptUnresolvedSnapshotEntry[] } & Retained)
 
 interface Resolved {
   rootReal: string
@@ -162,6 +184,29 @@ export function promptNamespaceKey(target: PromptNamespaceTarget): string {
 /** Exact identity of a target; model ids are compared byte for byte. */
 const targetId = (target: PromptNamespaceTarget): string =>
   target.scope === "book" ? `book/${target.family}` : `global/${target.family}/${promptCandidateId(target.candidate)}`
+
+/**
+ * Reads only: nothing at all exists at the root path (`lstat` ENOENT, so not a
+ * dangling link or anything else), so no namespace can exist there. Every other
+ * condition, including an unreadable path, is left to `resolve`'s refusal.
+ */
+function rootAbsent(root: unknown): boolean {
+  const { rootDir } = parse(PromptStoreRoot, root, "prompt store root")
+  try {
+    fs.lstatSync(rootDir)
+    return false
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT"
+  }
+}
+
+/** The legacy state of a namespace whose root does not exist: the same revision an empty root gives. Touches nothing. */
+function absentState(root: unknown, target: unknown, boundInputsDigest: unknown): PromptNamespaceState {
+  const { rootDir, rootId } = parse(PromptStoreRoot, root, "prompt store root")
+  const parsedTarget = parse(PromptNamespaceTarget, target, "prompt target")
+  const digest = parse(PromptSha256, boundInputsDigest, "bound inputs digest")
+  return stateOf({ rootReal: path.resolve(rootDir), rootId, target: parsedTarget, key: promptNamespaceKey(parsedTarget), boundInputsDigest: digest }, null)
+}
 
 function resolve(root: unknown, target: unknown, boundInputsDigest: unknown): Resolved {
   const { rootDir, rootId } = parse(PromptStoreRoot, root, "prompt store root")
@@ -261,7 +306,7 @@ function loadCommitted(r: Resolved): Committed | null {
   ) {
     fail("PROMPT_STORE_CORRUPT", `Prompt selection does not match its pointer or target: ${r.key}`)
   }
-  return { pointer, record }
+  return { marker, pointer, record }
 }
 
 function revisionOf(r: Resolved, committed: Committed | null): PromptRevision {
@@ -271,7 +316,80 @@ function revisionOf(r: Resolved, committed: Committed | null): PromptRevision {
   return `pr1-${sha256(JSON.stringify([PROMPT_STORE_FORMAT_VERSION, r.rootId, targetId(r.target), ...parts, r.boundInputsDigest]))}`
 }
 
+/**
+ * Both directions, on the generation-1 record: retained membership exists
+ * exactly when the marker records legacy evidence (a D materialization).
+ * Either without the other is corrupt, never reinterpreted.
+ */
+function requireMembershipMatchesMarker(r: Resolved, marker: PromptNamespaceMarker, first: PromptSelectionRecord): void {
+  const hasMembership = "retainedVersionIds" in first && first.retainedVersionIds !== undefined
+  if (hasMembership !== (marker.legacyEvidence !== undefined)) {
+    fail("PROMPT_STORE_CORRUPT", `Prompt history membership does not match its namespace marker: ${r.key}`)
+  }
+}
+
+/**
+ * Authenticates evidence by recomputing its canonical digest: a self-declared
+ * digest is never trusted, whichever file carries it.
+ */
+function requireAuthentic(r: Resolved, evidence: PromptLegacyEvidence): void {
+  if (evidence.family !== r.target.family || sha256(Buffer.from(promptLegacyEvidenceCanonical(evidence.family, evidence.entries), "utf8")) !== evidence.digest) {
+    fail("PROMPT_STORE_CORRUPT", `Recorded legacy evidence is not authentic: ${r.key}`)
+  }
+}
+
+/** Evidence or a reference on a record requires a book family whose marker records evidence. */
+function requireEvidenceScope(r: Resolved, marker: PromptNamespaceMarker, record: PromptSelectionRecord): void {
+  if ((record.legacyEvidence || record.legacyEvidenceRef) && (r.target.scope !== "book" || !marker.legacyEvidence)) {
+    fail("PROMPT_STORE_CORRUPT", `Legacy evidence outside a materialized book family: ${r.key}`)
+  }
+}
+
+type Effective = { evidence?: PromptLegacyEvidence; selectionId?: string }
+
+/**
+ * SPEC-0011 slice D, divergence resolution: the evidence in effect for the current record, at a bounded
+ * cost. The record's own (a resolution), else exactly one read of the carrier
+ * its reference names, else the marker's. The carrier must be an older record
+ * with that id carrying evidence whose recomputed digest equals both its own
+ * field and the reference's; a reference is only ever copied from the current
+ * committed record, so a stray or interrupted resolution file is never named.
+ */
+function effectiveEvidence(r: Resolved, committed: Committed): Effective {
+  const { record, marker } = committed
+  requireEvidenceScope(r, marker, record)
+  if (record.legacyEvidence) {
+    requireAuthentic(r, record.legacyEvidence)
+    return { evidence: record.legacyEvidence, selectionId: record.selectionId }
+  }
+  const ref = record.legacyEvidenceRef
+  if (ref) {
+    const carrier = readSelection(r, ref.selectionId)
+    if (carrier.selectionId !== ref.selectionId || !carrier.legacyEvidence || carrier.generation >= record.generation) {
+      fail("PROMPT_STORE_CORRUPT", `Referenced legacy evidence is not a committed resolution: ${r.key}`)
+    }
+    requireAuthentic(r, carrier.legacyEvidence)
+    if (carrier.legacyEvidence.digest !== ref.digest) fail("PROMPT_STORE_CORRUPT", `Referenced legacy evidence does not match its reference: ${r.key}`)
+    return { evidence: carrier.legacyEvidence, selectionId: ref.selectionId }
+  }
+  if (marker.legacyEvidence) {
+    requireAuthentic(r, marker.legacyEvidence)
+    return { evidence: marker.legacyEvidence }
+  }
+  return {}
+}
+
+/** The reference every non-resolution publication after a resolution carries: copied from the current record only. */
+function carriedRef(committed: Committed | null): PromptLegacyEvidenceRef | undefined {
+  const record = committed?.record
+  if (!record) return undefined
+  if (record.legacyEvidence) return { selectionId: record.selectionId, digest: record.legacyEvidence.digest }
+  return record.legacyEvidenceRef
+}
+
 function stateOf(r: Resolved, committed: Committed | null): PromptNamespaceState {
+  if (committed && committed.record.generation === 1) requireMembershipMatchesMarker(r, committed.marker, committed.record)
+  const effective = committed ? effectiveEvidence(r, committed) : {}
   const revision = revisionOf(r, committed)
   let state: PromptNamespaceState
   if (!committed) {
@@ -284,6 +402,10 @@ function stateOf(r: Resolved, committed: Committed | null): PromptNamespaceState
     const record = committed.record
     const selected = record.kind === "version" ? readVersion(r, record.versionId) : null
     state = { state: "materialized", revision, generation: committed.pointer.generation, selection: record, selected }
+  }
+  if (state.state !== "legacy") {
+    if (effective.evidence) state.legacyEvidence = effective.evidence
+    if (effective.selectionId) state.legacyEvidenceSelectionId = effective.selectionId
   }
   // The exported state schema is the contract C and D read: never hand out a state it rejects.
   const checked = PromptNamespaceState.safeParse(state)
@@ -313,8 +435,24 @@ function committedVersionIds(r: Resolved, committed: Committed): string[] {
     }
     record = previous
   }
+  // The walk ended at generation 1, whose membership must match the marker. A later
+  // record retains versions only as a resolution (schema).
+  requireMembershipMatchesMarker(r, committed.marker, chain[chain.length - 1]!)
+  // Ancestor defence: every reference names a resolution on this chain, with its digest.
+  const onChain = new Map(chain.map((entry) => [entry.selectionId, entry]))
+  for (const entry of chain) {
+    requireEvidenceScope(r, committed.marker, entry)
+    const ref = entry.legacyEvidenceRef
+    if (!ref) continue
+    const carrier = onChain.get(ref.selectionId)
+    if (!carrier?.legacyEvidence || carrier.generation >= entry.generation || carrier.legacyEvidence.digest !== ref.digest) {
+      fail("PROMPT_STORE_CORRUPT", `A legacy evidence reference names no resolution of this history: ${r.key}`)
+    }
+  }
   const ids = new Set<string>()
   for (const entry of chain.reverse()) {
+    // Oldest first: a record's retained copies enter before its own selection, deduplicated.
+    if ("retainedVersionIds" in entry) for (const id of entry.retainedVersionIds ?? []) ids.add(id)
     if (entry.kind === "version") ids.add(entry.versionId)
     else if (entry.kind === "unresolved") for (const item of entry.snapshot) ids.add(item.versionId)
   }
@@ -327,6 +465,8 @@ function committedVersionIds(r: Resolved, committed: Committed): string[] {
  * it is never reinterpreted as legacy or replaced by another version.
  */
 export function readPromptNamespace(root: PromptStoreRoot, target: unknown, boundInputsDigest: string): PromptNamespaceState {
+  // A root that does not exist holds no namespace: legacy, read without any write.
+  if (rootAbsent(root)) return absentState(root, target, boundInputsDigest)
   const r = resolve(root, target, boundInputsDigest)
   return stateOf(r, loadCommitted(r))
 }
@@ -337,10 +477,24 @@ export function readPromptNamespace(root: PromptStoreRoot, target: unknown, boun
  * reads the whole selection chain and verifies each listed version's bytes.
  */
 export function listPromptVersions(root: PromptStoreRoot, target: unknown): PromptVersionMetadata[] {
+  if (rootAbsent(root)) return []
   const r = resolve(root, target, "0".repeat(64))
   const committed = loadCommitted(r)
   if (!committed) return []
   return committedVersionIds(r, committed).map((versionId) => readVersion(r, versionId).metadata)
+}
+
+/**
+ * One committed version of this namespace with its verified bytes, or null when
+ * the namespace has none by that id (never a version outside its history).
+ * Gate-free and read-only, like `listPromptVersions`.
+ */
+export function readPromptVersion(root: PromptStoreRoot, target: unknown, versionId: string): { metadata: PromptVersionMetadata; content: string } | null {
+  if (rootAbsent(root)) return null
+  const r = resolve(root, target, "0".repeat(64))
+  const committed = loadCommitted(r)
+  if (!committed || !committedVersionIds(r, committed).includes(versionId)) return null
+  return readVersion(r, versionId)
 }
 
 function writeExclusive(file: string, data: string | Buffer): void {
@@ -377,11 +531,25 @@ function writeVersion(versionsDir: string, version: NewVersion, createdAt: strin
     origin: version.origin,
     savedModel: version.savedModel,
     shippedBase: version.shippedBase,
+    ...(version.legacySource ? { legacySource: version.legacySource } : {}),
   }
   writeExclusive(path.join(versionsDir, `${metadata.versionId}.liquid`), bytes)
   writeExclusive(path.join(versionsDir, `${metadata.versionId}.json`), json(metadata))
   return metadata
 }
+
+/**
+ * A publication's extras: the legacy evidence a first publication's marker
+ * records, and a synchronous guard run immediately before the commit rename
+ * (the namespace rename of a first publication, the pointer rename of a later
+ * one). A guard that throws leaves nothing committed and its error is rethrown:
+ * a first publication's staging directory is removed; a later publication's
+ * pending pointer is removed and the committed pointer is untouched, so the
+ * version and selection files it wrote stay unreferenced, which no reader and
+ * no history walk ever opens. The guard cannot exclude a writer that ignores
+ * the caller's serialization between its own last read and the rename.
+ */
+type PublicationExtras = { legacyEvidence?: PromptLegacyEvidence; beforeCommit?: () => void }
 
 /**
  * Writes immutable versions and one selection record, then commits: a directory
@@ -394,7 +562,9 @@ function publish(
   committed: Committed | null,
   versions: NewVersion[],
   draft: (versionIds: string[]) => SelectionDraft,
+  first: PublicationExtras = {},
 ): PromptMutationResult {
+  if (committed && first.legacyEvidence) fail("PROMPT_INVALID_INPUT", "Legacy evidence is recorded only by a first publication")
   const createdAt = new Date().toISOString()
   const ns = [PROMPT_STORE_DIR, r.key]
   let workDir: string
@@ -412,7 +582,12 @@ function publish(
     fs.mkdirSync(workDir)
     fs.mkdirSync(path.join(workDir, VERSIONS_DIR))
     fs.mkdirSync(path.join(workDir, SELECTIONS_DIR))
-    const marker: PromptNamespaceMarker = { format: PROMPT_STORE_FORMAT_VERSION, target: r.target, createdAt }
+    const marker: PromptNamespaceMarker = {
+      format: PROMPT_STORE_FORMAT_VERSION,
+      target: r.target,
+      createdAt,
+      ...(first.legacyEvidence ? { legacyEvidence: first.legacyEvidence } : {}),
+    }
     writeExclusive(path.join(workDir, MARKER_FILE), json(marker))
   }
 
@@ -423,7 +598,7 @@ function publish(
     generation: (committed?.pointer.generation ?? 0) + 1,
     previousSelectionId: committed?.pointer.selectionId ?? null,
     createdAt,
-    ...draft(versionIds),
+    ...withCarriedRef(committed, draft(versionIds)),
   })
   writeExclusive(path.join(workDir, SELECTIONS_DIR, `${record.selectionId}.json`), json(record))
   const pointer: PromptSelectionPointer = {
@@ -437,6 +612,15 @@ function publish(
   if (committed) {
     const pending = path.join(workDir, `${POINTER_FILE}.${record.selectionId}.tmp`)
     writeExclusive(pending, json(pointer))
+    if (first.beforeCommit) {
+      try {
+        first.beforeCommit()
+      } catch (error) {
+        // Never committed: the pointer still names the previous selection; this call's files are unreferenced.
+        try { fs.rmSync(pending, { force: true }) } catch { /* unreferenced either way */ }
+        throw error
+      }
+    }
     fs.renameSync(pending, path.join(workDir, POINTER_FILE))
     syncDir(workDir)
   } else {
@@ -445,6 +629,16 @@ function publish(
     // Re-checked immediately before the rename; only the caller's serialization
     // keeps another writer from committing this namespace in between.
     if (inspect(r.rootReal, ns) !== "missing") fail("PROMPT_STORE_CORRUPT", `Prompt namespace appeared during publication: ${r.key}`)
+    if (first.beforeCommit) {
+      try {
+        first.beforeCommit()
+      } catch (error) {
+        // Never committed: the staging directory is this call's own and referenced by nothing.
+        // A failed removal leaves an unreferenced staging directory and must not replace the guard's refusal.
+        try { fs.rmSync(workDir, { recursive: true, force: true }) } catch { /* unreferenced either way */ }
+        throw error
+      }
+    }
     fs.renameSync(workDir, path.join(r.rootReal, ...ns))
     syncDir(path.join(r.rootReal, PROMPT_STORE_DIR))
   }
@@ -454,6 +648,13 @@ function publish(
     fail("PROMPT_STORE_CORRUPT", `Published prompt selection is not readable: ${r.key}`)
   }
   return { outcome: "published", state }
+}
+
+/** A non-resolution record after a resolution references the evidence in effect; a resolution carries its own. */
+function withCarriedRef(committed: Committed | null, draft: SelectionDraft): SelectionDraft {
+  if (draft.kind === "shipped-default" || draft.legacyEvidence) return draft
+  const ref = carriedRef(committed)
+  return ref ? { ...draft, legacyEvidenceRef: ref } : draft
 }
 
 /**
@@ -483,6 +684,8 @@ function begin<S extends z.ZodType<{ expectedRevision: string; boundInputsDigest
   return { r, committed, state, input }
 }
 
+type Begun<I> = { r: Resolved; committed: Committed | null; state: PromptNamespaceState; input: I }
+
 /**
  * Save or explicit create-variant.
  *
@@ -498,7 +701,13 @@ function begin<S extends z.ZodType<{ expectedRevision: string; boundInputsDigest
  * carrying the current state, so a retry cannot replace an edit.
  */
 export function savePromptVersion(ctx: PromptStoreWriteContext, target: unknown, rawInput: SavePromptInput): PromptMutationResult {
-  const { r, committed, state, input } = begin(ctx, target, rawInput, SavePromptInput)
+  return saveFrom(begin(ctx, target, rawInput, SavePromptInput), {})
+}
+
+function saveFrom(begun: Begun<SavePromptInput>, extras: PublicationExtras): PromptMutationResult {
+  // A resolution is never a no-op: dispatched before every no-op branch.
+  if (begun.input.legacyResolution !== undefined) return publishResolution(begun, begun.input.legacyResolution, { kind: "save", input: begun.input }, extras)
+  const { r, committed, state, input } = begun
   const digest = sha256(Buffer.from(input.content, "utf8"))
   const selected = state.state === "materialized" ? state.selected : null
 
@@ -517,7 +726,7 @@ export function savePromptVersion(ctx: PromptStoreWriteContext, target: unknown,
   }
 
   const version: NewVersion = { content: input.content, origin: input.intent, savedModel: input.savedModel, shippedBase: input.shippedBase }
-  return publish(r, committed, [version], ([versionId]) => ({ kind: "version", cause: input.intent, versionId: versionId! }))
+  return publish(r, committed, [version], ([versionId]) => ({ kind: "version", cause: input.intent, versionId: versionId! }), extras)
 }
 
 /**
@@ -526,21 +735,67 @@ export function savePromptVersion(ctx: PromptStoreWriteContext, target: unknown,
  * publishes a new generation. An unreferenced version file is not restorable.
  */
 export function restorePromptVersion(ctx: PromptStoreWriteContext, target: unknown, rawInput: RestorePromptInput): PromptMutationResult {
-  const { r, committed, input } = begin(ctx, target, rawInput, RestorePromptInput)
+  return restoreFrom(begin(ctx, target, rawInput, RestorePromptInput), {})
+}
+
+function restoreFrom(begun: Begun<RestorePromptInput>, extras: PublicationExtras): PromptMutationResult {
+  // Dispatched before the `versionId` narrowing: a resolution may restore one of its own copies.
+  if (begun.input.legacyResolution !== undefined) return publishResolution(begun, begun.input.legacyResolution, { kind: "restore", input: begun.input }, extras)
+  const { r, committed, input } = begun
   const { versionId } = input
+  // The schema admits exactly one of `versionId` / `copy`, and `copy` only with a resolution.
+  if (versionId === undefined) return fail("PROMPT_INVALID_INPUT", "A retained copy is restored only by the resolution that retains it")
   if (!committed || !committedVersionIds(r, committed).includes(versionId)) {
     fail("PROMPT_VERSION_NOT_FOUND", `Prompt version not found: ${versionId}`)
   }
   readVersion(r, versionId)
-  return publish(r, committed, [], () => ({ kind: "version", cause: "restore", versionId }))
+  return publish(r, committed, [], () => ({ kind: "version", cause: "restore", versionId }), extras)
 }
 
 /** Use default: book → inherit, global → shipped default. Every saved version is retained. */
 export function resetPromptSelection(ctx: PromptStoreWriteContext, target: unknown, rawInput: ResetPromptInput): PromptMutationResult {
-  const { r, committed, state } = begin(ctx, target, rawInput, ResetPromptInput)
+  return resetFrom(begin(ctx, target, rawInput, ResetPromptInput), {})
+}
+
+function resetFrom(begun: Begun<ResetPromptInput>, extras: PublicationExtras): PromptMutationResult {
+  // A resolution is never a no-op: dispatched before the inherit / shipped-default no-op.
+  if (begun.input.legacyResolution !== undefined) return publishResolution(begun, begun.input.legacyResolution, { kind: "reset" }, extras)
+  const { r, committed, state } = begun
   const kind = r.target.scope === "book" ? "inherit" : "shipped-default"
   if (state.state === "materialized" && state.selection.kind === kind) return { outcome: "noop", state }
-  return publish(r, committed, [], () => ({ kind, cause: "reset" }))
+  return publish(r, committed, [], () => ({ kind, cause: "reset" }), extras)
+}
+
+/**
+ * SPEC-0011 slice D (#1368): a managed Save, Restore or Use default of a book family
+ * that slice D materialized (its marker records legacy evidence), with the adapter's
+ * synchronous guard run immediately before the pointer rename. Any other target
+ * or namespace (global, legacy, or a book namespace without marker evidence) is
+ * refused with `PROMPT_INVALID_INPUT` before any write; the unguarded exports
+ * keep their behaviour for every other consumer. A no-op never runs the guard,
+ * since nothing is committed. Outcomes follow contract 4.
+ */
+export function mutateMaterializedBookFamily(
+  ctx: PromptStoreWriteContext,
+  target: unknown,
+  kind: "save" | "restore" | "reset",
+  rawInput: unknown,
+  beforeCommit: () => void,
+): PromptMutationResult {
+  if (typeof beforeCommit !== "function") fail("PROMPT_INVALID_INPUT", "A commit guard must be a function")
+  const guarded = <I>(begun: Begun<I>): Begun<I> => {
+    if (begun.r.target.scope !== "book" || !begun.committed?.marker.legacyEvidence) {
+      fail("PROMPT_INVALID_INPUT", "A commit guard applies only to a book family materialized from legacy evidence")
+    }
+    return begun
+  }
+  const extras: PublicationExtras = { beforeCommit }
+  switch (kind) {
+    case "save": return saveFrom(guarded(begin(ctx, target, rawInput, SavePromptInput)), extras)
+    case "restore": return restoreFrom(guarded(begin(ctx, target, rawInput, RestorePromptInput)), extras)
+    case "reset": return resetFrom(guarded(begin(ctx, target, rawInput, ResetPromptInput)), extras)
+    default: return fail("PROMPT_INVALID_INPUT", "Only Save, Restore or Use default is a guarded managed change")
+  }
 }
 
 /**
@@ -572,4 +827,159 @@ export function publishUnresolvedSnapshot(
     cause: "migration-unresolved",
     snapshot: entries.map((entry, index) => ({ candidate: entry.candidate, versionId: versionIds[index]! })),
   }))
+}
+
+type ResolutionAction =
+  | { kind: "save"; input: SavePromptInput }
+  | { kind: "restore"; input: RestorePromptInput }
+  | { kind: "reset" }
+
+/** Canonical form of one entry, for comparing a location's recorded fact between two evidences. */
+const entryCanonical = (family: string, entry: PromptLegacyEvidence["entries"][number]): string => promptLegacyEvidenceCanonical(family, [entry])
+
+/**
+ * SPEC-0011 slice D, divergence resolution: an explicit managed Save, Restore or Use default that accepts
+ * a detected legacy divergence. Never a no-op. Valid only for a committed book
+ * family whose marker records evidence; the fresh evidence must be authentic,
+ * of the target's family, and differ from the evidence in effect.
+ *
+ * Copies: exactly the new or changed locations' files. Every recorded file of
+ * each such location must be copied (zero-byte included) with the bytes the
+ * evidence records; a `versions` directory's other history files may be copied
+ * too (the adapter lists them; completeness of that listing is the adapter's,
+ * as for a first materialization). No copy is skipped as a duplicate of an
+ * existing member. The record carries the evidence and one member per copy.
+ */
+function publishResolution(begun: Begun<unknown>, rawResolution: PromptLegacyResolution, action: ResolutionAction, extras: PublicationExtras): PromptMutationResult {
+  const { r, committed } = begun
+  if (r.target.scope !== "book" || !committed?.marker.legacyEvidence) {
+    fail("PROMPT_INVALID_INPUT", "Only a materialized book family resolves legacy evidence")
+  }
+  const resolution = parse(PromptLegacyResolution, rawResolution, "legacy resolution")
+  const evidence = resolution.legacyEvidence
+  if (evidence.family !== r.target.family) fail("PROMPT_INVALID_INPUT", "The legacy evidence belongs to another family")
+  if (sha256(Buffer.from(promptLegacyEvidenceCanonical(evidence.family, evidence.entries), "utf8")) !== evidence.digest) {
+    fail("PROMPT_INVALID_INPUT", "The legacy evidence digest does not match its entries")
+  }
+  const effective = effectiveEvidence(r, committed).evidence!
+  if (evidence.digest === effective.digest) fail("PROMPT_INVALID_INPUT", "The legacy evidence has not diverged from the evidence in effect")
+  const before = new Map(effective.entries.map((entry) => [promptLegacyEvidenceKey(entry), entryCanonical(effective.family, entry)]))
+  const changed = new Set(evidence.entries.filter((entry) => before.get(promptLegacyEvidenceKey(entry)) !== entryCanonical(evidence.family, entry)).map(promptLegacyEvidenceKey))
+  const copied = new Set(resolution.copies.map((copy) => `${promptLegacyEvidenceKey(copy.source)}${copy.source.location === "versions" ? `/${copy.source.name}` : ""}`))
+  for (const copy of resolution.copies) {
+    if (!changed.has(promptLegacyEvidenceKey(copy.source))) fail("PROMPT_INVALID_INPUT", "A resolution copies only new or changed legacy locations")
+    const fact = recordedFact(evidence, copy.source)
+    const bytes = Buffer.from(copy.content, "utf8")
+    if (fact && (bytes.length !== fact.byteLength || sha256(bytes) !== fact.sha256)) {
+      fail("PROMPT_INVALID_INPUT", "A legacy copy does not match the bytes its evidence records")
+    }
+  }
+  for (const entry of evidence.entries) {
+    const key = promptLegacyEvidenceKey(entry)
+    if (!changed.has(key)) continue
+    const file = entry.location === "versions" ? entry.selection.file : entry
+    if (file && !copied.has(entry.location === "versions" ? `${key}/${entry.selection.file!.name}` : key)) {
+      fail("PROMPT_INVALID_INPUT", "A resolution must retain every recorded file of each changed legacy location")
+    }
+  }
+
+  const versions: NewVersion[] = resolution.copies.map((copy) => ({
+    content: copy.content,
+    origin: "legacy-snapshot",
+    savedModel: copy.savedModel,
+    shippedBase: { status: "unknown" },
+    legacySource: copy.source,
+  }))
+  let restoredVersionId: string | undefined
+  if (action.kind === "save") {
+    versions.push({ content: action.input.content, origin: "save", savedModel: action.input.savedModel, shippedBase: action.input.shippedBase })
+  } else if (action.kind === "restore" && action.input.versionId !== undefined) {
+    restoredVersionId = action.input.versionId
+    if (!committedVersionIds(r, committed).includes(restoredVersionId)) fail("PROMPT_VERSION_NOT_FOUND", `Prompt version not found: ${restoredVersionId}`)
+    readVersion(r, restoredVersionId)
+  }
+  const count = resolution.copies.length
+  return publish(r, committed, versions, (ids): SelectionDraft => {
+    const retained = { retainedVersionIds: ids.slice(0, count), legacyEvidence: evidence }
+    switch (action.kind) {
+      case "save": return { kind: "version", cause: "save", versionId: ids[ids.length - 1]!, ...retained }
+      case "restore": return { kind: "version", cause: "restore", versionId: restoredVersionId ?? ids[action.input.copy!]!, ...retained }
+      case "reset": return { kind: "inherit", cause: "reset", ...retained }
+    }
+  }, extras)
+}
+
+/** Bytes a copy's evidence records for it, or null for an unrecorded history file of a `versions` directory. */
+function recordedFact(evidence: PromptLegacyEvidence, source: PromptLegacyCopySource): { sha256: string; byteLength: number } | null {
+  const entry = evidence.entries.find((item) => promptLegacyEvidenceKey(item) === promptLegacyEvidenceKey(source))
+  if (!entry) return fail("PROMPT_INVALID_INPUT", "A legacy copy names a location the evidence does not record")
+  if (entry.location !== "versions") return entry
+  const file = entry.selection.file
+  return source.location === "versions" && file?.name === source.name ? file : null
+}
+
+/**
+ * SPEC-0011 slice D (#1368): the first publication of one book family. Retains every
+ * legacy copy as an immutable `legacy-snapshot` version (unknown shipped
+ * provenance, its `legacySource`, empty files included), records the legacy
+ * evidence in the marker, and commits exactly one generation-1 selection: the
+ * migration result, or the user's first managed action with its own cause, so a
+ * Save whose bytes equal the legacy winner still publishes as `save`.
+ *
+ * Valid only while the namespace is absent; it never replaces a selection and
+ * never touches a legacy file. The evidence digest, its family, and each copy's
+ * bytes where the evidence records them are verified here; the adapter owns the
+ * observation itself, the completeness of the history it lists, and the guard.
+ * Outcomes follow contract 4.
+ */
+export function materializePromptNamespace(
+  ctx: PromptStoreWriteContext,
+  target: unknown,
+  rawInput: MaterializePromptInput,
+  beforeCommit?: () => void,
+): PromptMutationResult {
+  const { r, committed, input } = begin(ctx, target, rawInput, MaterializePromptInput)
+  if (committed) fail("PROMPT_INVALID_INPUT", "A namespace can be materialized only by its first publication")
+  if (r.target.scope !== "book") fail("PROMPT_INVALID_INPUT", "Only a book family is materialized from legacy files")
+  const evidence = input.legacyEvidence
+  if (evidence.family !== r.target.family) fail("PROMPT_INVALID_INPUT", "The legacy evidence belongs to another family")
+  if (sha256(Buffer.from(promptLegacyEvidenceCanonical(evidence.family, evidence.entries), "utf8")) !== evidence.digest) {
+    fail("PROMPT_INVALID_INPUT", "The legacy evidence digest does not match its entries")
+  }
+  for (const copy of input.copies) {
+    const fact = recordedFact(evidence, copy.source)
+    const bytes = Buffer.from(copy.content, "utf8")
+    if (fact && (bytes.length !== fact.byteLength || sha256(bytes) !== fact.sha256)) {
+      fail("PROMPT_INVALID_INPUT", "A legacy copy does not match the bytes its evidence records")
+    }
+  }
+
+  const versions: NewVersion[] = input.copies.map((copy) => ({
+    content: copy.content,
+    origin: "legacy-snapshot",
+    savedModel: copy.savedModel,
+    shippedBase: { status: "unknown" },
+    legacySource: copy.source,
+  }))
+  const selection = input.selection
+  if (selection.kind === "save") {
+    versions.push({ content: selection.content, origin: "save", savedModel: selection.savedModel, shippedBase: selection.shippedBase })
+  }
+  const draft = (ids: string[]): SelectionDraft => {
+    // Exactly one member per copy, in `copies` order; an appended `save` version is not a member.
+    const retainedVersionIds = ids.slice(0, input.copies.length)
+    return { ...selected(ids), retainedVersionIds }
+  }
+  const selected = (ids: string[]): Exclude<SelectionDraft, { kind: "shipped-default" }> => {
+    switch (selection.kind) {
+      case "migration-version": return { kind: "version", cause: "migration", versionId: ids[selection.copy]! }
+      case "migration-inherit": return { kind: "inherit", cause: "migration" }
+      case "migration-unresolved":
+        return { kind: "unresolved", cause: "migration-unresolved", snapshot: selection.snapshot.map((entry) => ({ candidate: entry.candidate, versionId: ids[entry.copy]! })) }
+      case "save": return { kind: "version", cause: "save", versionId: ids[ids.length - 1]! }
+      case "restore": return { kind: "version", cause: "restore", versionId: ids[selection.copy]! }
+      case "reset": return { kind: "inherit", cause: "reset" }
+    }
+  }
+  return publish(r, null, versions, draft, { legacyEvidence: evidence, ...(beforeCommit ? { beforeCommit } : {}) })
 }

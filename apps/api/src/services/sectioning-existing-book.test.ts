@@ -188,6 +188,11 @@ beforeEach(() => {
   // The selected Storyboard prompt is captured at admission; it must exist in
   // this prompts directory before any receipt is taken.
   fs.writeFileSync(path.join(root, "web_generation_html.liquid"), '{% chat role: "user" %}fixture render{% endchat %}')
+  // SPEC-0011 slice D: the activated Sectioning family is captured through the
+  // book-family capture, which
+  // refuses a missing prompt at admission (the legacy capture left it
+  // unresolved for the mocked executor), so the fixture provides the global one.
+  fs.writeFileSync(path.join(root, "page_sectioning.liquid"), '{% chat role: "user" %}fixture sectioning{% endchat %}')
   const s = store()
   for (const n of [2, 7]) {
     const id = `p${n}`

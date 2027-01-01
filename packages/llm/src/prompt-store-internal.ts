@@ -2,8 +2,11 @@
 export {
   PromptStoreError,
   listPromptVersions,
+  materializePromptNamespace,
+  mutateMaterializedBookFamily,
   publishUnresolvedSnapshot,
   readPromptNamespace,
+  readPromptVersion,
   resetPromptSelection,
   restorePromptVersion,
   savePromptVersion,

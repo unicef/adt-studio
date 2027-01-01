@@ -65,7 +65,8 @@ const { createDebugRoutes } = await import("../../../../../../api/src/routes/deb
 const { createPresetRoutes } = await import("../../../../../../api/src/routes/presets")
 const { errorHandler } = await import("../../../../../../api/src/middleware/error-handler")
 const { createBookStorage } = await import("../../../../../../api/node_modules/@adt/storage/dist/index.js")
-const { loadBookConfig, buildPageSectioningConfig } = await import("../../../../../../api/node_modules/@adt/pipeline/dist/index.js")
+const { loadBookConfig, buildPageSectioningConfig, sectioningPromptRequests } = await import("../../../../../../api/node_modules/@adt/pipeline/dist/index.js")
+const { admitSectioningPrompts, familyRoot } = await import("../../../../../../api/src/services/page-sectioning-prompt-family")
 const { createPromptEngine } = await import("../../../../../../api/node_modules/@adt/llm/dist/index.js")
 const { act, cleanup, fireEvent, render, screen, waitFor } = await import("@testing-library/react")
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query")
@@ -114,6 +115,23 @@ function executed(name: string) {
   const engine = createPromptEngine([path.join(booksDir, label, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
   const resolution = engine.resolvePrompt(name, { modelId })
   return { model: modelId, resolvedName: resolution.resolvedName, content: fs.readFileSync(resolution.filePath, "utf8") }
+}
+
+/**
+ * SPEC-0011 D: what the Sectioning stage executes for a committed `page_sectioning` family: the
+ * stage's own admission capture (apps/api/src/services/stage-runner.ts, runSectioningStep:
+ * `admitSectioningPrompts(familyRoot(...), promptsDir, sectioningPromptRequests(...), base)` then
+ * `createPromptEngine(capture)`), and the exact bytes that engine reads. Managed saves live in the
+ * family store, so the book's legacy prompt files are not what runs.
+ */
+function stageExecuted(name: string) {
+  const config = loadBookConfig(label, booksDir, configPath)
+  const { modelId } = buildPageSectioningConfig(config)
+  const { captured, admission } = admitSectioningPrompts(familyRoot(booksDir, label), promptsDir, sectioningPromptRequests(config, "en", false), config.base_prompt_model)
+  // A committed family: this check admits without migrating (nothing is written).
+  expect(admission.kind).toBe("committed")
+  const resolution = createPromptEngine(captured.capture).resolvePrompt(name, { modelId })
+  return { model: modelId, resolvedName: resolution.resolvedName, content: captured.capture.files.get(resolution.filePath) }
 }
 
 beforeEach(() => {
@@ -206,7 +224,7 @@ describe("C2/C3 Sectioning editor and shared reviewer ↔ execution parity (moun
     await save()
 
     expect(promptWrites()).toEqual([[MAIN, LUNA], [REVIEWER, LUNA]])
-    expect(executed(MAIN)).toMatchObject({ model: LUNA, content: TEMPLATE("MAIN-EDITED") })
+    expect(stageExecuted(MAIN)).toMatchObject({ model: LUNA, content: TEMPLATE("MAIN-EDITED") })
     expect(executed(REVIEWER)).toMatchObject({ model: LUNA, content: TEMPLATE("REVIEWER-EDITED") })
     expect(bookConfigFile()).not.toContain("model:")
   })
