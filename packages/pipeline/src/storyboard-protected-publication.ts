@@ -1,5 +1,5 @@
 import path from "node:path"
-import { deriveAdmittedPromptInput, derivePromptPhaseInput, isCapturedPromptContexts, PromptInputRequestError } from "@adt/llm"
+import { deriveAdmittedPromptInput, deriveEvaluatedPromptInput, derivePromptPhaseInput, isCapturedPromptContexts, PromptInputRequestError } from "@adt/llm"
 import { PageSectioningOutput, WebRenderingOutput, type StoryboardConsent, type StoryboardRenderRequest, type StoryboardPublicationAcceptance, type StoryboardPageProtection, type StoryboardProtectionSnapshot } from "@adt/types"
 import { canonicalJson } from "@adt/types/fingerprint"
 import { admitStoryboardInputs, recheckAdmittedStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest, type StoryboardAdmission } from "./storyboard-admission.js"
@@ -22,7 +22,7 @@ import type { StoryboardSettledPhase } from "./storyboard-prompt-phases.js"
 import { storyboardSectionOutputSignature } from "./storyboard-generation.js"
 import { SectioningSafetyError } from "./sectioning-errors.js"
 import type { StoryboardInputSources } from "./storyboard-captured-inputs.js"
-import { prepareStoryboardOperationEvidence, preparedStoryboardOperationRequests, validatePreparedStoryboardOperation, assertPreparedStoryboardPage, type StoryboardInternalTransitions } from "./storyboard-context-preparation.js"
+import { prepareStoryboardOperationEvidence, preparedStoryboardContextSections, preparedStoryboardOperationRequests, validatePreparedStoryboardOperation, assertPreparedStoryboardPage, type StoryboardInternalTransitions } from "./storyboard-context-preparation.js"
 
 type StoryboardPromptPhases = NonNullable<NonNullable<WebRenderingOutput["sections"][number]["promptInputs"]>["phases"]>
 const pageDiagnostic = (pageIds: readonly string[]) => `${pageIds.slice(0, 20).join(", ")}; total=${pageIds.length}`
@@ -260,18 +260,28 @@ function createAdmittedStoryboardPublication(
    * a CLI Storyboard run generated in this attempt, attached after the stamp
    * has dropped every other record. `render` is the initial phase, derived
    * from the admitted static capture alone (no read), for a named LLM or
-   * activity strategy. `phases` holds each late phase (activity answer, visual
-   * review) the settled publishing attempt was granted: the record of the
-   * evidence it consumed exactly once, or an explicit unrecorded state.
-   * Context or dynamic captures and a single prompts root keep no record and
-   * render as before. Only the producer's refusal is a missing record; any
-   * other derivation fault fails the publication closed. The closure digest and
-   * revisions identify inputs, not consent, freshness or provider execution.
+   * activity strategy. When the admission holds a context capture (a prompt
+   * reaches a render-time include), `render` is instead the evaluated record of
+   * the evaluation the operation prepared for this section (its page's prepared
+   * scope, this section's own context digest; nothing is rebuilt here). A
+   * section without such an evaluation (a static strategy inside that capture)
+   * keeps no record.
+   * `phases` holds each late phase (activity answer, visual review) the settled
+   * publishing attempt was granted: the record of the evidence it consumed
+   * exactly once, or an explicit unrecorded state. A single prompts root keeps
+   * no record and renders as before. Only the producer's refusal is a missing
+   * record; any other derivation fault fails the publication closed. The
+   * closure digest and revisions identify inputs, not consent, freshness or
+   * provider execution.
    */
   function withAdmittedPromptInputs(pageId: string, sectionIds: readonly string[], rendering: WebRenderingOutput): WebRenderingOutput {
     const promptsRoot = options.promptsDir.promptsDir
-    if (isCapturedPromptContexts(captured.prompts) || !promptsRoot) return rendering
+    if (!promptsRoot) return rendering
     const prompts = captured.prompts
+    // The evaluations this operation prepared for the page, keyed by section.
+    const evaluations = isCapturedPromptContexts(prompts)
+      ? new Map(preparedStoryboardContextSections(admission).find(scope => scope.request.pageId === pageId)?.evaluations.map(evaluation => [evaluation.sectionId, evaluation]) ?? [])
+      : undefined
     const source = PageSectioningOutput.safeParse(storage.getLatestNodeData("page-sectioning", pageId)?.data)
     if (!source.success) return rendering
     const resolve = buildRenderStrategyResolver(config)
@@ -287,8 +297,15 @@ function createAdmittedStoryboardPublication(
       const identity = resolveRenderStrategyIdentity(config, sectionType)
       const render = resolve(sectionType)
       if (!identity || render.renderType !== "llm" && render.renderType !== "activity") return entry
-      const record = refused(() => deriveAdmittedPromptInput(prompts, { name: render.promptName, task: identity.task,
-        model: { effective: render.modelId, source: identity.modelSource }, roots }))
+      const model = { effective: render.modelId, source: identity.modelSource }
+      let record: NonNullable<WebRenderingOutput["sections"][number]["promptInputs"]>["render"] | null
+      if (isCapturedPromptContexts(prompts)) {
+        const evaluation = evaluations?.get(id)
+        record = evaluation ? refused(() => deriveEvaluatedPromptInput(prompts, { name: render.promptName, task: identity.task, model, roots,
+          contextDigest: evaluation.contextDigest })) : null
+      } else {
+        record = refused(() => deriveAdmittedPromptInput(prompts, { name: render.promptName, task: identity.task, model, roots }))
+      }
       if (!record) return entry
       // Without an attempt's own observations, every phase the configuration
       // can run is unrecorded: nothing is inferred from configuration alone.

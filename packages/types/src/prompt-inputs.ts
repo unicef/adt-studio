@@ -335,3 +335,79 @@ export const CapturedPromptPhaseInput = z
     path: ["task"], message: "an answer phase runs under its render strategy; a review phase under visual_review",
   })
 export type CapturedPromptPhaseInput = z.infer<typeof CapturedPromptPhaseInput>
+
+/**
+ * Revision of an evaluated initial render record. A namespace distinct from
+ * `pi1-` (static admission) and from a consumed late phase: it binds the task,
+ * effective model, selection, dependency hashes, context digest, capture-root
+ * identities, capture digest and the capture's own evaluation digest. An input
+ * identity, never a freshness, consent or staleness key.
+ */
+export const PromptEvaluatedInputRevision = z.string().regex(/^pe1-[a-f0-9]{64}$/)
+export type PromptEvaluatedInputRevision = z.infer<typeof PromptEvaluatedInputRevision>
+
+const EvaluatedNotObserved = z.object({ status: z.literal("not-observed") }).strict()
+
+/**
+ * SPEC-0011 C (#1367): the initial render of a named LLM render strategy whose
+ * prompt reaches a render-time (dynamic) include, as the operation's context
+ * capture (`capturePromptContexts`) evaluated it at admission with the exact
+ * context that section renders with. Derived without reading, from that
+ * factory-issued capture's own evaluation evidence. Distinct from
+ * `CapturedPromptInput`, whose `closureDigest` describes a static closure that
+ * a render-time target cannot have, and from a consumed late-phase record: an
+ * evaluation at admission is not a consumption.
+ *
+ * Hash semantics: `content.sha256` and each dependency `sha256` are of the raw
+ * UTF-8 source bytes the evaluation read; `contextDigest` is the identity of
+ * the evaluated context copy; `capture` is the identity of the whole admitted
+ * context capture; `evaluationDigest` is the capture's identity of this
+ * evaluation's evidence, absences and selection lookups included. None of
+ * them, nor the revision, is semantic freshness, and none is a consent,
+ * staleness or protection key.
+ *
+ * It is not execution evidence: the capture's context-bound engine renders
+ * only prepared contexts, but only the consumer that publishes the output may
+ * attach the record, and it attests nothing about a provider call.
+ */
+export const CapturedEvaluatedPromptInput = z
+  .object({
+    format: z.literal(1),
+    kind: z.literal("prompt-evaluated"),
+    /** The initial render phase; late answer and review phases are consumed-phase records. */
+    phase: z.literal("render"),
+    name: PromptInputName,
+    task: RenderStrategyPromptInputTask,
+    model: z
+      .object({
+        /** The model the strategy renders with: its own `model`, else the default. */
+        effective: z.string().min(1).max(256),
+        source: TaskModelSource,
+        /** Canonical id used for variant lookup; null when it is the base prompt model. */
+        promptModelId: z.string().min(1).max(256).nullable(),
+      })
+      .strict(),
+    precedence: z.literal("legacy"),
+    namespace: EvaluatedNotObserved,
+    selection: PromptInputSelection.extend({ kind: z.literal("legacy-file") }).strict(),
+    revision: PromptEvaluatedInputRevision,
+    content: z
+      .object({
+        /** Raw bytes of the selected entry template. */
+        sha256: PromptSha256,
+        /** Files the Liquid body read (includes, renders, layouts), as first observed; absences are bound by `evaluationDigest` only. */
+        dependencies: z
+          .array(z.object({ sourceId: z.string().regex(/^\d+:/).max(1024), sha256: PromptSha256, bytes: z.number().int().nonnegative() }).strict())
+          .max(4096),
+        contextDigest: PromptSha256,
+        evaluationDigest: PromptSha256,
+        capture: z.object({ digest: PromptSha256, complete: z.boolean() }).strict(),
+      })
+      .strict(),
+    /** Not read for an evaluated render; evidence for D only through a static record. */
+    legacyBookObservations: z.object({ modelEdit: EvaluatedNotObserved, baseEdit: EvaluatedNotObserved }).strict(),
+    provenance: z.object({ shippedBase: PromptShippedBase }).strict(),
+    projection: z.null(),
+  })
+  .strict()
+export type CapturedEvaluatedPromptInput = z.infer<typeof CapturedEvaluatedPromptInput>

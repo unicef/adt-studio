@@ -2,7 +2,7 @@ import { z } from "zod"
 import { PageSectioningOutput } from "./page-sectioning.js"
 import { AuthoredContent, AuthoredSaveGuard } from "./content-authorship.js"
 import { StoryboardMergeState } from "./storyboard-preservation.js"
-import { CapturedPromptInput, CapturedPromptPhaseInput } from "./prompt-inputs.js"
+import { CapturedEvaluatedPromptInput, CapturedPromptInput, CapturedPromptPhaseInput } from "./prompt-inputs.js"
 
 /**
  * Max upscale for a fixed-layout page filling its viewport. Shared by the
@@ -58,9 +58,13 @@ export const SectionRendering = z.object({
    * an entry's content drop it. It is inspectable evidence only: it never
    * affects classification or freshness. `answer` is a static answer capture
    * (agent activity tool); `phases` are the late Storyboard phases the
-   * publishing attempt consumed, beside the initial `render` record. */
+   * publishing attempt consumed, beside the initial `render` record. `render`
+   * is the static admission record (no `kind`) or, for an initial prompt
+   * reaching a render-time include, the evaluated record (`kind:
+   * "prompt-evaluated"`); readers discriminate on `kind`. Every record is input
+   * identity only: not freshness, consent, staleness or execution evidence. */
   promptInputs: z.object({
-    render: CapturedPromptInput,
+    render: z.union([CapturedPromptInput, CapturedEvaluatedPromptInput]),
     answer: CapturedPromptInput.optional(),
     phases: StoryboardPromptPhases.optional(),
     output: z.string().regex(/^[a-f0-9]{64}$/),

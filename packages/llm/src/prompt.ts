@@ -1397,6 +1397,19 @@ export function staticContextCaptureEvidence(captured: CapturedPromptContexts): 
   return Object.freeze({ sources: view, rootIdentities: rootIdentities(view.roots, captureRootBindings.get(captured)) })
 }
 
+/**
+ * The held evidence of any factory-issued context capture, evaluated or not:
+ * its own frozen source view (same `digest`) and its root identities, so that
+ * a producer can describe one of the capture's own evaluations without reading
+ * anything. Null for any other value. Like the static evidence above, the view
+ * grants no rendering authority. Package-internal: not exported from the index.
+ */
+export function evaluatedContextCaptureEvidence(captured: CapturedPromptContexts): { readonly sources: CapturedLiquidSources; readonly rootIdentities: ReadonlyArray<string | null> } | null {
+  const view = isCapturedPromptContexts(captured) ? contextCaptureView(captured) : undefined
+  if (!view || view.digest !== captured.digest) return null
+  return Object.freeze({ sources: view, rootIdentities: rootIdentities(view.roots, captureRootBindings.get(captured)) })
+}
+
 function contextCaptureView(value: unknown): CapturedLiquidSources | undefined {
   return typeof value === "object" && value !== null ? contextCaptures.get(value) : undefined
 }
