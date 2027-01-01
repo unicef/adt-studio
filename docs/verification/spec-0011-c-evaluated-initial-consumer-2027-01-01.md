@@ -17,10 +17,10 @@ This consumer attaches `deriveEvaluatedPromptInput` (see `spec-0011-c-evaluated-
 
 ## Still unrecorded (today's output)
 - a static strategy's section inside an evaluated capture (it has no evaluation);
-- the hard-default render: no identity on this base; `web-rendering` is refused by the producer once combined with #1587;
+- the hard-default render: no identity on this base; once combined with #1587 its identity is `web-rendering`, which the producer refuses for an evaluated record. #1587 records the static hard-default render, so a static hard-default section is recorded while a dynamic one is not;
 - a missing scope or evaluation;
 - a single prompts root: unchanged early return;
-- any override lookup: the producer refuses it. Overrides come only from Settings preview sources, not from a publishing operation.
+- any override lookup: the producer refuses it.
 
 ## Evidence
 `apps/api/src/services/storyboard-evaluated-initial-provenance.test.ts` runs the actual API stage route, operation, context preparation, LLM client, renderer, publication and debug reader. Only the provider transport and screenshot are replaced.
@@ -33,5 +33,7 @@ This consumer attaches `deriveEvaluatedPromptInput` (see `spec-0011-c-evaluated-
 | activity with a dynamic initial render | evaluated `render` plus the consumed `answer` phase | failed: no `promptInputs` at all |
 
 Limits:
-- The single-root and override cases are not reachable through a publishing operation. They are covered by the unchanged early return and the producer's refusal tests.
+- **Single root and overrides.** Every current publishing caller (the API stage, targeted page edits, the CLI) passes a prompts directory and no source overrides. The source type admits both, so the unchanged early return and the producer's refusal guard those paths; they are not executed here. Only the Settings preview passes overrides, and it does not publish.
+- **Executed versus reviewed.** Only the API stage route is executed. The section re-render arm with an evaluated capture (targeted page edits) is source-reviewed: same helper, same owner argument, same preparation.
+- **Fixture expectation.** The first run after the change expected `capture.complete: true`. A capture with any render-time include is incomplete by definition, so only that expectation changed.
 - The CLI, semantic freshness and S1 are not addressed.
