@@ -5,7 +5,7 @@ import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage } from "@adt/storage"
-import { loadBookConfig, readOutputCatalog } from "@adt/pipeline"
+import { inputSignature, loadBookConfig, readOutputCatalog } from "@adt/pipeline"
 import { CapturedPromptInput, type TranslatedImageAsset } from "@adt/types"
 import { createStageRunner } from "./stage-runner.js"
 import { createDebugRoutes } from "../routes/debug.js"
@@ -305,22 +305,101 @@ image_translation:
     expectPriorOutputPreserved()
   })
 
-  it("dynamic include: keeps the existing live render and catalog path (behavior control, not a freshness certification)", async () => {
+  it("dynamic include: sends and signs the render admitted with the run; the edit affects the next operation", async () => {
     const partial = path.join(path.dirname(bookPrompt), "image_partial.liquid")
     fs.writeFileSync(bookPrompt, `${ADMITTED} {% assign part = "image_partial" %}{% include part %}`)
     fs.writeFileSync(partial, "PARTIAL v1")
-    hooks.afterAdmission = () => fs.writeFileSync(partial, "PARTIAL v2")
+    let admittedSignature: string | undefined
+    hooks.afterAdmission = () => {
+      admittedSignature = liveEs().signature
+      fs.writeFileSync(partial, "PARTIAL v2")
+    }
     await run()
     const prompts = sentPrompts()
     expect(prompts).toHaveLength(1)
-    // Existing behavior: a render-time target is resolved live at render time.
-    expect(prompts[0]).toContain("PARTIAL v2")
-    expect(storedEs()?.input?.signature).toBe(liveEs().signature)
+    // The admitted render's bytes are sent, not the edit made after admission.
+    expect(prompts[0]).toContain("PARTIAL v1")
+    expect(prompts[0]).not.toContain("PARTIAL v2")
     // A render-time admission is not static: it supplies no record.
     expect(storedEs()?.promptInput).toBeUndefined()
-    // Residual (pre-existing): the catalog signature does not bind the dynamic
-    // target's bytes, so a later edit to it is not reported as stale.
+    // Published with the content basis of what was sent: the dynamic target's
+    // bytes are bound, so a later edit to it is reported as stale.
+    expect(storedEs()?.input?.signature).toBe(admittedSignature)
+    expect(liveEs().current).toBe(false)
     fs.writeFileSync(partial, "PARTIAL v3")
+    expect(liveEs().current).toBe(false)
+    // Restoring the admitted bytes restores currentness (content, not path or time).
+    fs.writeFileSync(partial, "PARTIAL v1")
+    expect(liveEs().current).toBe(true)
+    // The same bytes reached through the shared root keep it current; other bytes do not.
+    fs.rmSync(partial)
+    fs.writeFileSync(path.join(promptsDir, "image_partial.liquid"), "PARTIAL v1")
+    expect(liveEs().current).toBe(true)
+    fs.writeFileSync(path.join(promptsDir, "image_partial.liquid"), "PARTIAL v2")
+    expect(liveEs().current).toBe(false)
+    expectPriorOutputPreserved()
+    // The next operation admits the edit; an unchanged rerun is a no-op.
+    await run()
+    expect(sentPrompts()[1]).toContain("PARTIAL v2")
+    expect(liveEs().current).toBe(true)
+    await run()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("dynamic include: the catalog signs the actual image model's variant", async () => {
+    const variant = path.join(path.dirname(bookPrompt), "image_translation__google_gemini_3_1_flash_image.liquid")
+    fs.writeFileSync(bookPrompt, `BASE {% assign part = "base_partial" %}{% include part %}`)
+    fs.writeFileSync(variant, `${ADMITTED} {% assign part = "variant_partial" %}{% include part %}`)
+    fs.writeFileSync(path.join(path.dirname(bookPrompt), "base_partial.liquid"), "BASE PARTIAL")
+    const variantPartial = path.join(path.dirname(bookPrompt), "variant_partial.liquid")
+    fs.writeFileSync(variantPartial, "VARIANT PARTIAL v1")
+    await run()
+    expect(sentPrompts()[0]).toContain("VARIANT PARTIAL v1")
+    expect(storedEs()?.input?.signature).toBe(liveEs().signature)
+    // The base prompt's target is not what this model renders.
+    fs.writeFileSync(path.join(path.dirname(bookPrompt), "base_partial.liquid"), "BASE PARTIAL edited")
+    expect(liveEs().current).toBe(true)
+    fs.writeFileSync(variantPartial, "VARIANT PARTIAL v2")
+    expect(liveEs().current).toBe(false)
+  })
+
+  it("dynamic include: the catalog honours the configured base prompt model", async () => {
+    fs.appendFileSync(configPath(), "base_prompt_model: google:gemini-3.1-flash-image\n")
+    const variant = path.join(path.dirname(bookPrompt), "image_translation__google_gemini_3_1_flash_image.liquid")
+    fs.writeFileSync(bookPrompt, `${ADMITTED} {% assign part = "base_partial" %}{% include part %}`)
+    fs.writeFileSync(variant, `VARIANT {% assign part = "variant_partial" %}{% include part %}`)
+    const basePartial = path.join(path.dirname(bookPrompt), "base_partial.liquid")
+    fs.writeFileSync(basePartial, "BASE PARTIAL v1")
+    fs.writeFileSync(path.join(path.dirname(bookPrompt), "variant_partial.liquid"), "VARIANT PARTIAL")
+    await run()
+    // The image model is the configured base: its base prompt is rendered and signed.
+    expect(sentPrompts()[0]).toContain("BASE PARTIAL v1")
+    expect(storedEs()?.input?.signature).toBe(liveEs().signature)
+    fs.writeFileSync(path.join(path.dirname(bookPrompt), "variant_partial.liquid"), "VARIANT PARTIAL edited")
+    expect(liveEs().current).toBe(true)
+    fs.writeFileSync(basePartial, "BASE PARTIAL v2")
+    expect(liveEs().current).toBe(false)
+  })
+
+  it("dynamic include whose admission render does not complete keeps the existing live render and missing-prompt signature", async () => {
+    // Residual (pre-existing, retained): a target absent at admission is a
+    // `missing-target` evaluation, never admitted; the existing live render
+    // resolves it at render time and the catalog does not bind its bytes.
+    const partial = path.join(path.dirname(bookPrompt), "image_partial.liquid")
+    fs.writeFileSync(bookPrompt, `${ADMITTED} {% assign part = "image_partial" %}{% include part %}`)
+    hooks.afterAdmission = () => fs.writeFileSync(partial, "PARTIAL v2")
+    await run()
+    expect(sentPrompts()[0]).toContain("PARTIAL v2")
+    const missingPrompt = inputSignature({ sourceLanguage: "en", language: "es", model: "google:gemini-3.1-flash-image",
+      prompt: inputSignature({ missingPrompt: "image_translation", model: "google:gemini-3.1-flash-image" }) })
+    expect(storedEs()?.input?.signature).toBe(missingPrompt)
+    // A later status read binds the bytes it can render, so it does not claim
+    // that output current; the next operation admits and signs it.
+    expect(liveEs().current).toBe(false)
+    // (The identical request is served by the existing LLM-level cache.)
+    await run()
+    expect(storedEs()?.input?.signature).toBe(liveEs().signature)
+    expect(storedEs()?.input?.signature).not.toBe(missingPrompt)
     expect(liveEs().current).toBe(true)
     expectPriorOutputPreserved()
   })
@@ -332,6 +411,26 @@ image_translation:
     expect(fetchMock).not.toHaveBeenCalled()
     expect(storedEs()).toBeUndefined()
     expectPriorOutputPreserved()
+  })
+
+  it("dynamic include whose admission render fails keeps the existing live render error before the provider call", async () => {
+    fs.writeFileSync(bookPrompt, `${ADMITTED} {% assign part = "image_partial" %}{% include part %}`)
+    fs.writeFileSync(path.join(path.dirname(bookPrompt), "image_partial.liquid"), "{% if %}")
+    await expect(run()).rejects.toThrow()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(storedEs()).toBeUndefined()
+    // The catalog's basis fails the same render: the existing missing-prompt signature.
+    expect(liveEs().signature).toBe(inputSignature({ sourceLanguage: "en", language: "es", model: "google:gemini-3.1-flash-image",
+      prompt: inputSignature({ missingPrompt: "image_translation", model: "google:gemini-3.1-flash-image" }) }))
+    expectPriorOutputPreserved()
+  })
+
+  it("routes only the dynamic-include refusal to the basis: another fingerprint failure keeps the missing-prompt signature", () => {
+    // A literal include target no root provides: `fingerprint` fails with its
+    // own error ("Prompt partial not found"), not the dynamic-include refusal.
+    fs.writeFileSync(bookPrompt, `${ADMITTED} {% include "absent_partial" %}`)
+    expect(liveEs().signature).toBe(inputSignature({ sourceLanguage: "en", language: "es", model: "google:gemini-3.1-flash-image",
+      prompt: inputSignature({ missingPrompt: "image_translation", model: "google:gemini-3.1-flash-image" }) }))
   })
 
   it("reports a missing prompt precisely before the image provider call", async () => {
