@@ -131,9 +131,10 @@ function createAdmittedStoryboardPublication(
   storage: Storage, label: string, booksRoot: string, configPath: string | undefined,
   options: StoryboardPublicationOptions, admission: StoryboardAdmission,
   assertPrepared?: (pageId: string) => void,
-  /** The prepared operation's admitted mode. An operation prepared for the
-   * API Storyboard stage ("stage") or the CLI ("cli") records the sections it
-   * generated; the unprepared factory records none. */
+  /** The prepared operation's admitted mode. Without an explicit request
+   * origin, only an operation prepared for the API Storyboard stage ("stage"),
+   * a targeted ("targeted") default page request or the CLI ("cli") records
+   * the sections it generated; the unprepared factory records none. */
   mode?: PreparedStoryboardPublicationOptions["mode"],
   settledPhases?: PreparedStoryboardPublicationOptions["settledPhases"],
 ) {
@@ -254,14 +255,15 @@ function createAdmittedStoryboardPublication(
   /**
    * SPEC-0011 AC-12: the prompt input records of each section an explicit
    * section or page re-render or a missing-section fill request rendered, or
-   * that an API Storyboard stage operation generated in this attempt, attached
-   * after the stamp has dropped every other record. `render` is the initial
-   * phase, derived from the admitted static capture alone (no read), for a
-   * named LLM or activity strategy. `phases` holds each late phase (activity
-   * answer, visual review) the settled publishing attempt was granted: the
-   * record of the evidence it consumed exactly once, or an explicit unrecorded
-   * state. Context or dynamic captures and a single prompts root keep no record
-   * and render as before. Only the producer's refusal is a missing record; any
+   * that an API Storyboard stage operation, a targeted default page request or
+   * a CLI Storyboard run generated in this attempt, attached after the stamp
+   * has dropped every other record. `render` is the initial phase, derived
+   * from the admitted static capture alone (no read), for a named LLM or
+   * activity strategy. `phases` holds each late phase (activity answer, visual
+   * review) the settled publishing attempt was granted: the record of the
+   * evidence it consumed exactly once, or an explicit unrecorded state.
+   * Context or dynamic captures and a single prompts root keep no record and
+   * render as before. Only the producer's refusal is a missing record; any
    * other derivation fault fails the publication closed. The closure digest and
    * revisions identify inputs, not consent, freshness or provider execution.
    */
@@ -354,12 +356,14 @@ function createAdmittedStoryboardPublication(
         // retained siblings it publishes are never certified by it.
         else if (request?.origin.kind === "unprune" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
         // An explicit page re-render names the owners this attempt rendered
-        // (never retained ones); the route's default page request does not.
+        // (never retained ones).
         else if (request?.origin.kind === "page-rerender" && request.origin.scope === "page") next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
-        // The API stage names the owners it generated in this attempt; retained
-        // owners are excluded. A page reused whole carries no new content and
-        // gets no record: retained content is never certified as regenerated.
-        else if (mode === "stage" && !storyboardContentEqual(normalized, generated)) next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
+        // The API stage, and a targeted page request's default (ordinary) page
+        // origin, name the owners generated in this attempt; retained owners are
+        // excluded. A page reused whole carries no new content and gets no
+        // record: retained content is never certified as regenerated.
+        else if ((mode === "stage" || mode === "targeted" && request?.origin.kind === "stage" && request.origin.scope === "page")
+          && !storyboardContentEqual(normalized, generated)) next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
         // The CLI executor likewise names only the owners this attempt rendered;
         // a page it reuses whole gets no record.
         else if (mode === "cli" && !storyboardContentEqual(normalized, generated)) next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
