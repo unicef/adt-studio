@@ -681,8 +681,8 @@ it("an ordinary page request regenerates only the outdated sibling and retains t
   expect(rendering.sections[1].html).toContain("Sibling changed")
   expect(rendering.sections[1].html).toContain('class="ordinary"')
   // The retained owner carries no record; the regenerated sibling of this ordinary targeted page
-  // request carries none either (that origin attaches no record on this base). The fresh version keeps its own.
-  expect(recordsOf(rendering)).toEqual([["p1_sec001", null], ["p1_sec002", null]])
+  // request (default page origin) carries its own generated record. The fresh version keeps its own.
+  expect(recordsOf(rendering)).toEqual([["p1_sec001", null], ["p1_sec002", generatedRecord()]])
   expect(storedVersion(before.version)).toEqual(before)
   expect(recordsOf(before.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", null]])
   const proof = StoryboardGenerationEvidence.parse(evidence())
@@ -794,8 +794,8 @@ it("a stage-consent batch replaces only the named protected page while the AI pa
   expect(p1.sections.map(section => [section.sectionId, section.sectionIndex])).toEqual([["p1_sec001", 0], ["p1_sec002", 1]])
   expect(withoutRecords([p1.sections[0]])).toEqual(withoutRecords([freshA]))
   expect(p1.sections[1].html).toContain("Sibling changed")
-  // Retained owner and regenerated sibling carry no record (unrecorded origin on this base); the fresh version keeps its own.
-  expect(recordsOf(p1)).toEqual([["p1_sec001", null], ["p1_sec002", null]])
+  // The retained owner carries no record; the regenerated sibling carries its own generated record; the fresh version keeps its own.
+  expect(recordsOf(p1)).toEqual([["p1_sec001", null], ["p1_sec002", generatedRecord()]])
   expect(storedVersion(before.p1.version)).toEqual(before.p1)
   expect(recordsOf(before.p1.data)).toEqual([["p1_sec001", generatedRecord()], ["p1_sec002", null]])
   expect(StoryboardGenerationEvidence.parse(evidence())).toMatchObject({ pageId: "p1", renderingVersion: after.p1.version,
@@ -806,7 +806,9 @@ it("a stage-consent batch replaces only the named protected page while the AI pa
   expect(p2.sections.map(section => section.sectionId)).toEqual(["p2_sec001"])
   expect(p2.sections[0].html).toContain('class="ordinary"')
   expect(p2.sections[0].html).toContain("Second replaced")
-  expect(recordsOf(p2)).toEqual([["p2_sec001", null]])
+  // The explicitly replaced page's generated owner carries its own record; its earlier manual row is unchanged.
+  expect(recordsOf(p2)).toEqual([["p2_sec001", generatedRecord()]])
+  expect(storedVersion(before.p2.version, "p2")).toEqual(before.p2)
   // Both pages are now current: an ordinary repeat makes no provider work.
   calls = []
   await ordinary(["p1", "p2"])
