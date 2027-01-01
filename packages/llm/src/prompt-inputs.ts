@@ -47,6 +47,7 @@ import {
   CapturedPromptPhaseInput,
   CaptureTaskPromptInputRequest,
   PromptPhaseRole,
+  HardDefaultRenderPromptInputTask,
   RenderStrategyPromptInputTask,
   type PromptInputLegacyObservation,
   type PromptInputNamespace,
@@ -66,7 +67,6 @@ import {
   promptNameForModel,
   resolvePromptDependencies,
   resolvePromptModelId,
-  staticContextCaptureEvidence,
   type CapturedPromptContexts,
   type CapturedPromptSources,
   type PromptEngine,
@@ -375,9 +375,12 @@ const sameRoots = (actual: readonly string[], expected: readonly string[]) =>
  * factory-issued versioned static capture whose roots and family roots are
  * exactly the stated roles, selected from a saved source, rendered through
  * `createPromptEngine(captured)` on that same capture. A factory-issued context
- * capture (`capturePromptContexts`) is the same admission when it evaluated no
- * context and is complete (no render-time target): its record is derived from
- * the capture's own static evidence, and binds its `digest` and root identities.
+ * capture (`capturePromptContexts`) is the same admission for each of its
+ * non-dynamic requests, whether or not it also evaluated contexts for other,
+ * dynamic requests: such a request renders only its held static closure, for
+ * any context (`createContextBoundPromptEngine`). Its record is derived from
+ * the capture's own held view, and binds the capture's `digest` and root
+ * identities.
  *
  * Hash semantics: `content.closureDigest` and the revision bind the WHOLE
  * admitted capture (`captured.digest`, every request it admitted), a stronger
@@ -389,8 +392,7 @@ const sameRoots = (actual: readonly string[], expected: readonly string[]) =>
  * Nothing here reads or reinterprets any protection digest.
  *
  * Refused rather than fabricated: a capture that is not a factory-issued static
- * prompt capture (template captures, look-alikes), a context capture that
- * evaluated contexts or is incomplete, roots that
+ * prompt capture (template captures, look-alikes), roots that
  * do not match the stated roles (including a book-only admission), a request the
  * capture did not admit, a request with a render-time (dynamic) include, and a
  * selection served by a prospective source override (not a saved source).
@@ -400,10 +402,8 @@ export function deriveAdmittedPromptInput(admission: CapturedPromptSources | Cap
   let captured: CapturedPromptSources
   let rootIdentities: ReadonlyArray<string | null> | undefined
   if (isCapturedPromptContexts(admission)) {
-    // Evaluated contexts and render-time targets are not a static admission: their records need D's dynamic provenance.
-    if (admission.evaluations.length > 0) throw new PromptInputRequestError(["capture: a context capture that evaluated contexts is not a static admission"])
-    if (!admission.complete) throw new PromptInputRequestError(["capture: a context capture with a render-time include is not a static admission"])
-    const evidence = staticContextCaptureEvidence(admission)
+    // Only this request's own static closure is described; a dynamic request is refused below.
+    const evidence = evaluatedContextCaptureEvidence(admission)
     if (!evidence) throw new PromptInputRequestError(["capture: expected a factory-issued static prompt capture"])
     captured = evidence.sources
     rootIdentities = evidence.rootIdentities
@@ -540,7 +540,7 @@ export function derivePromptPhaseInput(evidence: unknown, options: DerivePromptP
 export interface DeriveEvaluatedPromptInputOptions {
   /** Prompt (family) name the strategy's initial render executed. */
   name: string
-  /** The named render strategy: `render_strategies.<name>`. */
+  /** The render's existing identity: a named strategy `render_strategies.<name>`, or the hard-default `web-rendering`. */
   task: string
   /** The model the initial render ran with, and its source, from the caller's existing identity. */
   model: { effective: string; source: TaskModelSource }
@@ -558,8 +558,8 @@ const EVALUATED_TARGET = /^\d+:/
 const OVERRIDE_ORIGIN = new Set(["override", "uninstalled-override"])
 
 /**
- * The record of one evaluated initial render: a named LLM render strategy
- * whose prompt reaches a render-time include, rendered by the operation from
+ * The record of one evaluated initial render: a named LLM render strategy, or
+ * the hard-default web render, whose prompt reaches a render-time include, rendered by the operation from
  * its context capture (`capturePromptContexts`, rendered through
  * `createContextBoundPromptEngine`) with a context the capture evaluated at
  * admission. Derived from that factory-issued capture's own evaluation
@@ -570,8 +570,10 @@ const OVERRIDE_ORIGIN = new Set(["override", "uninstalled-override"])
  * Accepted only for a dynamic request the capture admitted, and only for an
  * evaluation of that (name, model) with exactly the stated `contextDigest` and
  * outcome `rendered`. The caller's roots must equal the capture's roots and
- * family roots; the task must be a named render strategy; the effective model
- * must select the variant the evaluation looked up.
+ * family roots; the task must be a named render strategy or the existing
+ * hard-default identity (`web-rendering`, default model source only, as the
+ * request schema requires); the effective model must select the variant the
+ * evaluation looked up.
  *
  * Refused rather than invented: a value that is not a factory-issued context
  * capture (structural copies included), a context the capture did not evaluate
@@ -584,8 +586,8 @@ const OVERRIDE_ORIGIN = new Set(["override", "uninstalled-override"])
 export function deriveEvaluatedPromptInput(admission: CapturedPromptContexts, options: DeriveEvaluatedPromptInputOptions): CapturedEvaluatedPromptInput {
   const held = isCapturedPromptContexts(admission) ? evaluatedContextCaptureEvidence(admission) : null
   if (!held) throw new PromptInputRequestError(["capture: expected a factory-issued prompt context capture"])
-  if (!RenderStrategyPromptInputTask.safeParse(options.task).success) {
-    throw new PromptInputRequestError(["task: an evaluated initial render runs under a named render strategy"])
+  if (!RenderStrategyPromptInputTask.safeParse(options.task).success && !HardDefaultRenderPromptInputTask.safeParse(options.task).success) {
+    throw new PromptInputRequestError(["task: an evaluated initial render runs under a named render strategy or the hard-default web render"])
   }
   const captured = held.sources
   const parsed = CaptureTaskPromptInputRequest.safeParse({
