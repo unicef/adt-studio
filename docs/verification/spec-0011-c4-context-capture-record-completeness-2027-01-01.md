@@ -4,6 +4,10 @@ Issue: #1367. Scope: the shared prompt-input producer (`packages/llm/src/prompt-
 and its record schema (`packages/types/src/prompt-inputs.ts`). No caller, publisher or output
 schema is changed here.
 
+Base: `f91d078ee`, a convergence tree that contains develop `436b9b34a` plus published, unmerged changes. It
+is not develop. It includes the hard-default `web-rendering` identity from #1587, which this change
+depends on. Qualifying the change on the tree a consumer PR targets is the consumer's step.
+
 ## Gaps closed
 
 Storyboard captures a whole page's prompts as one factory-issued context capture. The capture
@@ -61,11 +65,18 @@ The new test covers:
   named-task record;
 - each refusal listed above, with zero filesystem calls.
 
-Three existing tests pinned the removed refusals and were updated:
+Four existing test cases, in two files, pinned the removed refusals and were updated:
 
-- an evaluated static request now derives a record;
-- a dynamic request is refused per request ("has a render-time include");
-- the invalid-task case now uses `web_rendering`.
+- `evaluated-prompt-input.test.ts`, "derives each section's evaluated initial record…": the static
+  producer now refuses the dynamic request with "has a render-time include", not the whole capture.
+  The evaluated-only `contextDigest` option is removed because the static request is strict.
+- `evaluated-prompt-input.test.ts`, the refusal list: `web-rendering` is now a valid evaluated
+  task, so the invalid-task case uses `web_rendering`.
+- `prompt-inputs.test.ts`, "refuses captures that are not factory-issued static prompt captures":
+  an evaluated factory capture is no longer refused, so the case now refuses a copy of it.
+- `prompt-inputs.test.ts`, the image-translation look-alike case: the evaluated single-request
+  capture now derives a static record with `closureDigest` equal to its digest. The incomplete
+  dynamic request is refused per request.
 
 ## Consumer effect
 
@@ -74,6 +85,10 @@ Three existing tests pinned the removed refusals and were updated:
   it as unrecorded must be updated by its owner.
 - A static section in a context capture still needs the publisher to call
   `deriveAdmittedPromptInput` for a section that has no prepared evaluation.
+  - This applies only in that case. After an evaluated refusal there is no fallback to the static
+    path, and no context digest is computed.
+- The producer claims no consumer acceptance. The observed API test result is a predicted effect,
+  not a qualification on a target tree.
 
 ## Limits
 
