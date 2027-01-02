@@ -73,6 +73,10 @@ function settingsFolderOf(file: string): string {
 
 export class SettingsUnreadableError extends Error {
   readonly code = "SETTINGS_UNREADABLE"
+  /** What is wrong and how to recover, without the claim that nothing was
+   * changed: an earlier commit of the same request may have succeeded. */
+  readonly recovery: string
+  readonly folder: string
   /** `conflictingRevision` marks a readable history copy that differs from the
    * committed revision of that number, rather than an unreadable pointer. */
   constructor(readonly file: string, cause: unknown, readonly conflictingRevision?: number) {
@@ -82,22 +86,26 @@ export class SettingsUnreadableError extends Error {
     // restore. Nothing here is repaired, moved or deleted automatically.
     const folder = settingsFolderOf(file)
     const backUp = `stop every ADT Studio app or server using this books folder and back up the whole folder ${folder}. `
-    super(conflictingRevision === undefined
-      ? `SETTINGS_UNREADABLE: Saved Settings choices in ${file} cannot be read. Nothing was changed. `
-        + `To recover, ${backUp}`
+    const [problem, unchanged, steps] = conflictingRevision === undefined
+      ? [`Saved Settings choices in ${file} cannot be read. `,
+        `Nothing was changed. `,
+        `To recover, ${backUp}`
         + `Then either choose a file in its history folder that you have checked is a valid saved revision, `
         + `move every history file numbered higher than it out of the history folder and keep those files with the backup, `
         + `and only then copy the chosen file to models.json `
         + `(a higher number alone does not prove a file is valid; choices saved after the one you restore are lost; `
         + `a higher-numbered copy left in history stops later saves), `
         + `or, to start again from the shipped defaults, move the whole folder aside. `
-        + `Keep the backup, then reload Settings.`
-      : `SETTINGS_UNREADABLE: Settings choices cannot be saved. The history copy ${file} is readable but holds a different revision ${conflictingRevision} `
-        + `than the one being kept, usually because an older revision was restored while higher-numbered copies stayed in history. `
-        + `Nothing was changed, and the current choices are still used. `
-        + `To save again, ${backUp}`
+        + `Keep the backup, then reload Settings.`]
+      : [`Settings choices cannot be saved. The history copy ${file} is readable but holds a different revision ${conflictingRevision} `
+        + `than the one being kept, usually because an older revision was restored while higher-numbered copies stayed in history. `,
+        `Nothing was changed, and the current choices are still used. `,
+        `To save again, ${backUp}`
         + `Then move every history file numbered ${conflictingRevision} or higher out of the history folder and keep those files with the backup. `
-        + `Keep the backup, then reload Settings.`, { cause })
+        + `Keep the backup, then reload Settings.`]
+    super(`SETTINGS_UNREADABLE: ${problem}${unchanged}${steps}`, { cause })
+    this.recovery = problem + steps
+    this.folder = folder
     this.name = "SettingsUnreadableError"
   }
 }

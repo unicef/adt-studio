@@ -459,6 +459,11 @@ export const PromptModelsResponse = z.object({
 }).strict()
 export type PromptModelsResponse = z.infer<typeof PromptModelsResponse>
 
+/** Sent with a save that stopped at a history copy differing from the committed
+ * revision: what the user has to move before anything can be saved again. */
+export const SettingsHistoryCopy = z.object({ file: z.string(), folder: z.string(), revision: z.number().int() })
+export type SettingsHistoryCopy = z.infer<typeof SettingsHistoryCopy>
+
 /** The part of `PUT /prompt-models` beside `models`. `settleLegacy` names the
  * exact changed file the user was shown, and `legacyAction` what they chose. */
 export const PromptModelsWriteOptions = z.object({

@@ -111,6 +111,20 @@ describe("custom prompt models", () => {
     expect(response.status).toBe(500)
     expect(body).toMatchObject({ code: "SETTINGS_NOT_SAVED", details: { registrations: { models: [A], registrationState: "legacy-unknown" } } })
     expect(body.error).toMatch(/existing list .* recorded/)
+
+    // The same stop at a differing history copy also names what to move.
+    vi.restoreAllMocks()
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    fs.rmSync(pointer())
+    const history = path.join(path.dirname(pointer()), "history", "1.json")
+    fs.rmSync(path.dirname(history), { recursive: true, force: true })
+    const expected = (await read()).registrationRevision
+    vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      rename.call(fs, from, to)
+      if (path.basename(String(to)) === "models.json") { fs.mkdirSync(path.dirname(history), { recursive: true }); fs.writeFileSync(history, "something else") }
+    })
+    const stopped = await (await save([A, B], expected)).json()
+    expect(stopped).toMatchObject({ code: "SETTINGS_NOT_SAVED", details: { registrations: { models: [A] }, historyCopy: { revision: 1, file: expect.stringMatching(/1\.json$/) } } })
   })
 
   it("the collision check uses the same list, and refuses only what an unknown list could decide", async () => {

@@ -12905,6 +12905,12 @@ msgstr "Налаштування — типового постачальника
 msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
 msgstr "Налаштування зберігаються в іншому вікні чи застосунку. Ваші зміни залишаються; спробуйте ще раз за мить."
 
+#. placeholder {0}: historyCopy.file
+#. placeholder {1}: historyCopy.folder
+#. placeholder {2}: historyCopy.revision
+msgid "Settings can't be saved because the history copy <0>{0}</0> holds a different revision than the one in use. To save again, stop every ADT Studio app or server that uses this books folder and back up the whole folder <1>{1}</1>. Then move every history file numbered {2} or higher out of its history folder, keep those files with the backup, and reload Settings."
+msgstr "Налаштування не можна зберегти, бо копія історії <0>{0}</0> містить іншу ревізію, ніж та, що використовується. Щоб знову зберігати, зупиніть усі застосунки й сервери ADT Studio, які використовують цю папку книг, і створіть резервну копію всієї папки <1>{1}</1>. Потім перемістіть з її папки history усі файли з номером {2} або вищим, зберігайте їх разом із резервною копією та перезавантажте Налаштування."
+
 msgid "Settings for this step are not yet available."
 msgstr "Налаштування для цього етапу ще недоступні."
 

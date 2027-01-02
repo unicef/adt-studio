@@ -127,6 +127,21 @@ describe("Create files", () => {
     expect(api.updatePromptModels).toHaveBeenCalledTimes(1)
   })
 
+  it("a save stopped by a history copy after the older list was recorded keeps the recovery steps on screen", async () => {
+    await openDialog()
+    api.updatePromptModels.mockRejectedValueOnce(new ApiError("not saved", 500, "SETTINGS_NOT_SAVED",
+      { registrations: server, historyCopy: { file: "/books/history/1.json", folder: "/books/settings", revision: 1 } }))
+    createFiles()
+    await waitFor(() => expect(lastError()[0]).toMatch(/existing list is still used and was recorded/))
+    const steps = screen.getByRole("alert").textContent
+    expect(steps).toMatch(/back up the whole folder \/books\/settings\..*move every history file numbered 1 or higher/)
+    expect(steps).not.toMatch(/nothing was changed/i)
+    expect(calls).toEqual([])
+    createFiles()
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole("alert", { hidden: true })).toBeNull())
+  })
+
   it("without a usable set-up, offers it in the dialog and does not continue by itself", async () => {
     server = { ...healthy([OLD]), registrationRevision: null, initialization: { reason: "root-missing" } }
     await openDialog(); createFiles()

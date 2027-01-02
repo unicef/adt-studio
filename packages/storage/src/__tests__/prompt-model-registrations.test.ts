@@ -343,6 +343,8 @@ describe("a save that stops part way", () => {
     const failure = caught<SettingsNotSavedError>(() => save([A, B]))
     expect(failure).toBeInstanceOf(SettingsNotSavedError)
     expect(failure.cause).toBeInstanceOf(SettingsUnreadableError)
+    expect(failure.message).not.toMatch(/nothing was changed/i)
+    expect(failure.message).toMatch(/back up the whole folder .* move every history file numbered 1 or higher out of the history folder/)
     expect(failure.registrations).toMatchObject({ models: [A] })
   })
 

@@ -1,5 +1,7 @@
+import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
+import { SettingsHistoryCopy } from "@adt/types"
 import { api, ApiError, apiErrorCode, type PromptModelsResponse } from "@/api/client"
 import { useModelChoiceErrorMessage } from "@/components/app/screens/settings/modelChoices"
 
@@ -15,6 +17,8 @@ export interface PromptModelRegistrations {
   data: PromptModelsResponse | undefined
   models: string[]
   isLoading: boolean
+  /** The history copy that stops every save until the user moves it. */
+  historyCopy: SettingsHistoryCopy | null
   loadError: Error | null
   reload: () => Promise<unknown>
   /** Add a model to the list; a model already listed needs no save. Throws a
@@ -40,6 +44,7 @@ export function usePromptModelRegistrations(): PromptModelRegistrations {
   const settingsErrorMessage = useModelChoiceErrorMessage()
   const query = useQuery({ queryKey: QUERY_KEY, queryFn: api.listPromptModels })
   const data = query.data
+  const [historyCopy, setHistoryCopy] = useState<SettingsHistoryCopy | null>(null)
   const reload = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY })
 
   const messageFor = (error: unknown, fallback: string): string => {
@@ -58,10 +63,18 @@ export function usePromptModelRegistrations(): PromptModelRegistrations {
     }
   }
 
+  /** Keep the recovery steps on screen until a save works. */
+  const noteHistoryCopy = (error: unknown) => {
+    const found = SettingsHistoryCopy.safeParse(error instanceof ApiError ? (error.details as { historyCopy?: unknown } | undefined)?.historyCopy : undefined)
+    if (found.success) setHistoryCopy(found.data)
+  }
+
   const apply = async (request: () => Promise<PromptModelsResponse>, fallback: string) => {
     try {
       queryClient.setQueryData(QUERY_KEY, await request())
+      setHistoryCopy(null)
     } catch (error) {
+      noteHistoryCopy(error)
       await reload()
       throw new Error(messageFor(error, fallback), { cause: error })
     }
@@ -79,6 +92,7 @@ export function usePromptModelRegistrations(): PromptModelRegistrations {
     data: query.isError ? undefined : data,
     models: data?.models ?? NO_MODELS,
     isLoading: query.isLoading,
+    historyCopy,
     loadError: query.error,
     reload,
     register: async (modelId) => {
@@ -110,7 +124,9 @@ export function usePromptModelRegistrations(): PromptModelRegistrations {
         try {
           const saved = await api.updatePromptModels(current.models.filter((model) => model !== modelId), revision)
           queryClient.setQueryData(QUERY_KEY, saved)
+          setHistoryCopy(null)
         } catch (error) {
+          noteHistoryCopy(error)
           // The prompts were reset even though the list was not saved.
           await Promise.all([
             reload(),

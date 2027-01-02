@@ -6,7 +6,8 @@ import type { PromptModelRegistrations } from "./usePromptModelRegistrations"
 
 /**
  * What the user has to know or decide about the custom models: the list cannot
- * be read, its setup failed, or an older `.models.json` changed since. Nothing
+ * be read, its setup failed, a history copy stops every save, or an older
+ * `.models.json` changed since. Nothing
  * is shown while all is well. With `setupOnly`, only what blocks a save.
  */
 export function PromptModelsNotice({
@@ -18,7 +19,7 @@ export function PromptModelsNotice({
 }) {
   const { t } = useLingui()
   const [isBusy, setIsBusy] = useState(false)
-  const { data, loadError } = registrations
+  const { data, historyCopy, loadError } = registrations
 
   const run = async (action: () => Promise<unknown>, done?: string) => {
     setIsBusy(true)
@@ -49,14 +50,23 @@ export function PromptModelsNotice({
 
   const { initialization, legacyChange, registrationRevision, registrationState } = data
   const canSave = registrationRevision !== null
-  if (setupOnly && canSave) return null
+  if (setupOnly && canSave && !historyCopy) return null
 
   // Before any list is saved, an unusable file is a failed setup, not a change.
   const change = !setupOnly && registrationState !== "absent" ? legacyChange : null
   const otherModels = change?.status === "changed" ? change.models.join(", ") : ""
   return (
     <>
-      {initialization && (
+      {historyCopy && (
+        <Notice role="alert" actions={null}>
+          <Trans>
+            Settings can't be saved because the history copy <code className="break-all">{historyCopy.file}</code> holds a different revision than the one in use.
+            To save again, stop every ADT Studio app or server that uses this books folder and back up the whole folder <code className="break-all">{historyCopy.folder}</code>.
+            Then move every history file numbered {historyCopy.revision} or higher out of its history folder, keep those files with the backup, and reload Settings.
+          </Trans>
+        </Notice>
+      )}
+      {initialization && !(setupOnly && canSave) && (
         <Notice role="alert" actions={retry(registrations.initialize)}>
           {initialization.reason === "root-damaged" ? (
             <Trans>

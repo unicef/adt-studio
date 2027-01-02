@@ -12906,6 +12906,12 @@ msgstr "Paramètres — le fournisseur IA par défaut n'est pas configuré ({mis
 msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
 msgstr "Les paramètres sont en cours d’enregistrement dans une autre fenêtre ou application. Vos modifications sont conservées ; réessayez dans un instant."
 
+#. placeholder {0}: historyCopy.file
+#. placeholder {1}: historyCopy.folder
+#. placeholder {2}: historyCopy.revision
+msgid "Settings can't be saved because the history copy <0>{0}</0> holds a different revision than the one in use. To save again, stop every ADT Studio app or server that uses this books folder and back up the whole folder <1>{1}</1>. Then move every history file numbered {2} or higher out of its history folder, keep those files with the backup, and reload Settings."
+msgstr "Les paramètres ne peuvent pas être enregistrés, car la copie d’historique <0>{0}</0> contient une révision différente de celle utilisée. Pour pouvoir enregistrer à nouveau, arrêtez toutes les applications et tous les serveurs ADT Studio qui utilisent ce dossier de livres et sauvegardez tout le dossier <1>{1}</1>. Sortez ensuite de son dossier history tous les fichiers portant le numéro {2} ou un numéro supérieur, conservez-les avec la sauvegarde, puis rechargez Paramètres."
+
 msgid "Settings for this step are not yet available."
 msgstr "Les paramètres pour cette étape ne sont pas encore disponibles."
 

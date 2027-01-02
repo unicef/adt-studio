@@ -12906,6 +12906,12 @@ msgstr "Cilësime — ofruesi i paracaktuar i AI nuk është konfiguruar ({missi
 msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
 msgstr "Cilësimet po ruhen në një dritare ose aplikacion tjetër. Ndryshimet tuaja mbahen; provoni përsëri pas pak."
 
+#. placeholder {0}: historyCopy.file
+#. placeholder {1}: historyCopy.folder
+#. placeholder {2}: historyCopy.revision
+msgid "Settings can't be saved because the history copy <0>{0}</0> holds a different revision than the one in use. To save again, stop every ADT Studio app or server that uses this books folder and back up the whole folder <1>{1}</1>. Then move every history file numbered {2} or higher out of its history folder, keep those files with the backup, and reload Settings."
+msgstr "Cilësimet nuk mund të ruhen, sepse kopja e historikut <0>{0}</0> përmban një rishikim të ndryshëm nga ai në përdorim. Për të ruajtur përsëri, mbyllni çdo aplikacion ose server ADT Studio që përdor këtë dosje librash dhe bëni kopje rezervë të gjithë dosjes <1>{1}</1>. Pastaj nxirrni nga dosja e saj history çdo skedar me numrin {2} ose më të lartë, mbajini ata skedarë bashkë me kopjen rezervë dhe ringarkoni Cilësimet."
+
 msgid "Settings for this step are not yet available."
 msgstr "Cilësimet për këtë hap nuk janë ende të disponueshme."
 

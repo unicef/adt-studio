@@ -12904,6 +12904,12 @@ msgstr "Configurações — o provedor de IA padrão não está configurado ({mi
 msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
 msgstr "As configurações estão sendo salvas em outra janela ou aplicativo. Suas alterações foram mantidas; tente novamente em instantes."
 
+#. placeholder {0}: historyCopy.file
+#. placeholder {1}: historyCopy.folder
+#. placeholder {2}: historyCopy.revision
+msgid "Settings can't be saved because the history copy <0>{0}</0> holds a different revision than the one in use. To save again, stop every ADT Studio app or server that uses this books folder and back up the whole folder <1>{1}</1>. Then move every history file numbered {2} or higher out of its history folder, keep those files with the backup, and reload Settings."
+msgstr "Não é possível salvar as configurações porque a cópia do histórico <0>{0}</0> contém uma revisão diferente da que está em uso. Para voltar a salvar, feche todos os aplicativos e servidores do ADT Studio que usam esta pasta de livros e faça backup de toda a pasta <1>{1}</1>. Depois, mova para fora da pasta history dela todos os arquivos com número {2} ou superior, guarde-os com o backup e recarregue Configurações."
+
 msgid "Settings for this step are not yet available."
 msgstr "As configurações para esta etapa ainda não estão disponíveis."
 

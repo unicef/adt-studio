@@ -8,7 +8,7 @@ import { PromptModelsConflictError, SettingsBusyError, SettingsConflictError, Se
 import { SectioningSafetyError, AuthoredReplacementError } from "@adt/pipeline"
 import { HTTPException } from "hono/http-exception"
 import { AiProviderError, PromptInputRequestError, PromptInputUnavailableError } from "@adt/llm"
-import type { AiProviderErrorCode } from "@adt/types"
+import type { AiProviderErrorCode, SettingsHistoryCopy } from "@adt/types"
 
 /** A missing or unusable provider selection is a request problem, not a bug. */
 const PROVIDER_ERROR_STATUS: Record<AiProviderErrorCode, 400 | 422> = {
@@ -36,7 +36,10 @@ export const errorHandler: ErrorHandler = (err, c) => {
     console.error("[settings]", err)
     // Set when an earlier commit of the same request did succeed.
     const registrations = err instanceof SettingsUnreadableError ? undefined : err.registrations
-    return c.json({ error: err.message, code: err.code, ...(registrations ? { details: { registrations } } : {}) }, 500)
+    const cause = err.cause
+    const historyCopy: SettingsHistoryCopy | undefined = cause instanceof SettingsUnreadableError && cause.conflictingRevision !== undefined
+      ? { file: cause.file, folder: cause.folder, revision: cause.conflictingRevision } : undefined
+    return c.json({ error: err.message, code: err.code, ...(registrations ? { details: { registrations, ...(historyCopy ? { historyCopy } : {}) } } : {}) }, 500)
   }
   if (err instanceof OutputPublicationConflict) return c.json({ error: err.message, code: err.code }, 409)
   if (err instanceof AuthoredReplacementError) return c.json({ error: err.message,

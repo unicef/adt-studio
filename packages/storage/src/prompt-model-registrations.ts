@@ -313,7 +313,7 @@ export function savePromptModelRegistrations(source: PromptModelsSource, { model
       const { response } = describe(source, { ...state, root: readRoot(source) })
       if (error instanceof SettingsRootUnavailableError) throw new SettingsRootUnavailableError("The record of this books folder changed during the save. Your new list was not saved; the existing list was recorded.", error, response)
       throw new SettingsNotSavedError(error, "Your new list was not saved. The existing list is still used and was recorded."
-        + (error instanceof SettingsUnreadableError ? ` ${error.message}` : ""), response)
+        + (error instanceof SettingsUnreadableError ? ` ${error.recovery}` : ""), response)
     }
   })
 }
