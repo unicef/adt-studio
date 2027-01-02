@@ -7201,6 +7201,9 @@ msgstr "Це переважно текст, як у статті чи звіті
 msgid "It is mostly words. Pictures are few or small."
 msgstr "Тут переважно текст. Зображень мало, або вони невеликі."
 
+msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
+msgstr "Немає певності, що налаштування збережено. Ваші зміни залишаються; перевірте поточні значення, перш ніж зберігати знову."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Можливо, файл пошкоджено, у ньому немає сторінок або він завеликий. Спробуйте інший файл або налаштуйте цю книгу самостійно."
 
@@ -12225,6 +12228,9 @@ msgstr "Збережений вміст залишиться. Після збе�
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Збережений вміст недоступний; вашу чернетку залишено"
 
+msgid "Saved model settings can't be read, so nothing was changed."
+msgstr "Не вдається прочитати збережені налаштування моделей, тому нічого не змінено."
+
 msgid "Saved pages:"
 msgstr "Збережені сторінки:"
 
@@ -12820,6 +12826,9 @@ msgstr "Налаштування — готове оновлення спіль�
 msgid "Settings — the default AI provider isn't set up ({missingName})"
 msgstr "Налаштування — типового постачальника ШІ не налаштовано ({missingName})"
 
+msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
+msgstr "Налаштування зберігаються в іншому вікні чи застосунку. Ваші зміни залишаються; спробуйте ще раз за мить."
+
 msgid "Settings for this step are not yet available."
 msgstr "Налаштування для цього етапу ще недоступні."
 
@@ -12953,6 +12962,12 @@ msgstr "Надання доступу..."
 
 msgid "Ship"
 msgstr "Випуск"
+
+msgid "Shipped default restored."
+msgstr "Вбудоване типове значення відновлено."
+
+msgid "Shipped default."
+msgstr "Вбудоване типове значення."
 
 msgid "Short answer"
 msgstr "Коротка відповідь"
@@ -14626,6 +14641,9 @@ msgstr "Розділи буде об’єднано, але не зверста�
 #~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
 #~ msgstr "Секції буде об'єднано локально. Без ключа API доведеться знову запустити етап «Розкадрування», щоб згенерувати об'єднану секцію знову."
 
+msgid "The settings couldn't be saved. Your changes are kept."
+msgstr "Не вдалося зберегти налаштування. Ваші зміни залишаються."
+
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "Налаштування зупинилося до завершення. Нічого не втрачено — повторна спроба продовжить із того місця, де воно зупинилося."
 
@@ -14799,6 +14817,9 @@ msgstr "Ці сторінки видобуто по одній. Якщо ілю�
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "На цих сторінках PDF уже видно дві сторінки розвороту поруч, тож кожна з них залишається одним екраном як є. Нічого не об'єднується."
+
+msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
+msgstr "Ці налаштування змінено в іншому вікні чи застосунку. Ваші зміни залишаються; перегляньте поточні значення та збережіть знову."
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Ці етапи необов'язкові. Вони не залежать один від одного — запускайте будь-які з них у довільному порядку, щойно завершиться основний конвеєр."
@@ -15667,6 +15688,9 @@ msgstr "Не вдалося показати перегляд PDF."
 msgid "Unable to reset global prompt."
 msgstr "Не вдалося скинути глобальний промпт."
 
+msgid "Unable to restore the shipped default."
+msgstr "Не вдалося відновити вбудоване типове значення."
+
 msgid "Unable to save global prompt."
 msgstr "Не вдалося зберегти глобальний промпт."
 
@@ -15980,6 +16004,9 @@ msgstr "Використати сторінку {0} для тесту"
 msgid "Use section headings verbatim. Fast, deterministic, and preserves the original wording from the book."
 msgstr "Використовуйте заголовки секцій дослівно. Це швидко, результат завжди однаковий, а формулювання з книги зберігаються."
 
+msgid "Use shipped default"
+msgstr "Використати вбудоване типове значення"
+
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Вибирайте «Розворот» для друкованих книг, зверстаних розворотами (обкладинки залишаються окремими сторінками, далі 2+3, 4+5, …). Вибирайте «Окремі сторінки», якщо кожну сторінку PDF слід обробляти окремо."
 
@@ -15997,6 +16024,9 @@ msgstr "Використати останнє збережене завданн�
 
 msgid "Use the exported pages"
 msgstr "Використати експортовані сторінки"
+
+msgid "Use the shipped default for {label}"
+msgstr "Використати вбудоване типове значення для {label}"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Будь-який етап конвеєра можна відкрити з бічної панелі ліворуч. Кожен етап має власну сторінку, де можна переглянути його вміст, змінити налаштування й почати запуск. Картки нижче повторюють цю навігацію — клацніть картку, щоб одразу перейти на сторінку відповідного етапу."
@@ -16790,6 +16820,9 @@ msgstr "У браузері відкриється сторінка входу �
 
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Ваші зміни нікуди не зникли. Перевірте їх, перш ніж зберігати знову."
+
+msgid "Your choice. It stays when ADT Studio updates."
+msgstr "Ваш вибір. Він зберігається під час оновлень ADT Studio."
 
 msgid "Your choices are kept while you wait."
 msgstr "Поки ви чекаєте, ваш вибір зберігається."

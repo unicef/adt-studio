@@ -1,7 +1,7 @@
 // Private to @adt/storage: keep this module out of the package barrel and the
-// package.json exports map. Its only importers are the two gates:
+// package.json exports map. Its only importers are the three gates:
 // book-writer.ts, which re-exports BookBusyError so the package still has
-// exactly one such constructor, and global-prompt-writer.ts.
+// exactly one such constructor, global-prompt-writer.ts and settings-writer.ts.
 //
 // It holds the on-disk mechanics of admission only: the owner record, the
 // reservation chain and their publication. It decides nothing about who may
@@ -9,20 +9,21 @@
 // and every local registry, lease lifetime, database mutex and artifact rule
 // stays in book-writer.ts.
 //
-// The mechanics are closed over exactly two fixed domains: the book, exported
-// under its original names, and global prompts (`globalPromptAdmission`),
-// whose only caller is the dormant gate in global-prompt-writer.ts. Their lock
-// names, formats, schemas and errors are literals below; nothing is
-// caller-configurable. Both instances are mechanics only, including the
+// The mechanics are closed over exactly three fixed domains: the book, exported
+// under its original names, global prompts (`globalPromptAdmission`), whose
+// only caller is the dormant gate in global-prompt-writer.ts, and Settings
+// model choices (`settingsAdmission`), whose only caller is settings-writer.ts.
+// Their lock names, formats, schemas and errors are literals below; nothing is
+// caller-configurable. All instances are mechanics only, including the
 // recognition of their own inert artifacts: recovery authority, registries,
-// lease lifetimes and the decision to clean anything stay with the two gates.
+// lease lifetimes and the decision to clean anything stay with the gates.
 //
 // The default `fs` object is imported deliberately: tests intercept this same
 // object, exactly as they did while this code lived in book-writer.ts.
 import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
-import { BookWriterOwner, BookWriterReservation, GlobalPromptWriterOwner, GlobalPromptWriterReservation } from "@adt/types"
+import { BookWriterOwner, BookWriterReservation, GlobalPromptWriterOwner, GlobalPromptWriterReservation, SettingsWriterOwner, SettingsWriterReservation } from "@adt/types"
 
 export class BookBusyError extends Error {
   readonly code = "BOOK_BUSY"
@@ -40,6 +41,14 @@ export class GlobalPromptBusyError extends Error {
   }
 }
 
+export class SettingsBusyError extends Error {
+  readonly code = "SETTINGS_BUSY"
+  constructor(message = "Settings are being saved by another ADT Studio app or window. Your changes are kept; retry in a moment.") {
+    super(`SETTINGS_BUSY: ${message}`)
+    this.name = "SettingsBusyError"
+  }
+}
+
 function syncLeaseDirectory(dir: string): void {
   if (process.platform === "win32") return
   const fd = fs.openSync(dir, "r")
@@ -53,7 +62,7 @@ export function entryExists(file: string): boolean {
 
 type AdmissionRecord<Owner, Format> = { format: Format; rootToken: string; owner: Owner; previous?: Owner; predecessorToken?: string }
 
-/** Not exported, and instantiated exactly twice at the bottom of this module. */
+/** Not exported, and instantiated exactly three times at the bottom of this module. */
 function admissionProtocol<Owner extends { token: string }, Format extends string>(domain: {
   lockName: string
   format: Format
@@ -203,7 +212,7 @@ function admissionProtocol<Owner extends { token: string }, Format extends strin
   }
 
   const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
-  // The lock name is one of the two literals below, quoted for use in a pattern.
+  // The lock name is one of the three literals below, quoted for use in a pattern.
   const quoted = lockName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
   /** Recognize only complete, inert protocol artifacts, never arbitrary files
@@ -272,4 +281,17 @@ export const globalPromptAdmission = Object.freeze(admissionProtocol({
   unavailable: "Global prompt ownership files are temporarily unavailable. Retry after the filesystem operation finishes.",
   notPrivate: "Global prompt ownership evidence is not a regular private file.",
   notSaved: "Global prompt ownership evidence could not be saved.",
+}))
+
+/** Mechanics only. Its artifacts and records are never valid in the book or
+ * global prompt domains, nor theirs here: names, formats and strict schemas differ. */
+export const settingsAdmission = Object.freeze(admissionProtocol({
+  lockName: ".settings-writer.json",
+  format: "adt-settings-admission-v1",
+  parseOwner: value => SettingsWriterOwner.parse(value),
+  parseReservation: value => SettingsWriterReservation.parse(value),
+  busy: message => new SettingsBusyError(message),
+  unavailable: "Settings ownership files are temporarily unavailable. Retry after the filesystem operation finishes.",
+  notPrivate: "Settings ownership evidence is not a regular private file.",
+  notSaved: "Settings ownership evidence could not be saved.",
 }))

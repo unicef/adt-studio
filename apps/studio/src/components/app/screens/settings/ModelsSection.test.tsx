@@ -55,8 +55,29 @@ PROVIDERS[0].manifest.capabilities["structured-text"]!.reasoningEfforts = [
   { models: "gpt-5.*", efforts: ["low", "medium", "high"], default: "medium" },
 ]
 
-const updateDefaultModel = vi.fn(async (model: string) => ({ model }))
+const G1 = ["default_model", "setup_assistant_model", "default_reasoning_effort", "default_image_generation_model", "default_speech_generation_model"] as const
+/** The committed Settings choices every G1 read carries. */
+const choices = () => ({
+  revision: apiState.revision,
+  fields: Object.fromEntries(G1.map((field) => [field, apiState.chosen.includes(field)
+    ? { state: "user", value: null, changedAt: apiState.revision }
+    : { state: "absent", changedAt: 0 }])),
+})
+class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code: string | null) { super(message) }
+}
+const updateDefaultModel = vi.fn(async (model: string, _expectedRevision: number) => {
+  if (apiState.conflict) {
+    // Another window committed a different default model first.
+    apiState.defaultModel = "openai:gpt-5.4"
+    apiState.revision = 4
+    throw new ApiError("SETTINGS_CONFLICT", 409, "SETTINGS_CONFLICT")
+  }
+  return { model, choices: choices() }
+})
+const resetModelChoices = vi.fn(async (_fields: string[], _expectedRevision: number) => choices())
 const taskModelsResponse = () => ({
+  choices: choices(),
   defaultModel: apiState.defaultModel,
   defaultReasoningEffort: null,
   tasks: [
@@ -74,7 +95,10 @@ const apiState: {
   prompts: Array<{ name: string; variants: string[] }>
   renderingEffort: string | null
   metadataEffort: string | null
-} = { defaultModel: SAVED_LLM, promptModels: [SAVED_LLM], prompts: [], renderingEffort: null, metadataEffort: null }
+  revision: number
+  chosen: string[]
+  conflict: boolean
+} = { defaultModel: SAVED_LLM, promptModels: [SAVED_LLM], prompts: [], renderingEffort: null, metadataEffort: null, revision: 3, chosen: [], conflict: false }
 
 vi.mock("@lingui/core/macro", () => ({
   msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({
@@ -105,13 +129,18 @@ vi.mock("@/hooks/use-provider-credentials", () => ({
   useProviderCredentials: () => ({ providers: PROVIDERS, credentials: {}, defaults: {} }),
 }))
 vi.mock("@/api/client", () => ({
+  apiErrorCode: (error: unknown) => (error instanceof ApiError ? error.code : null),
   api: {
-    getDefaultModel: async () => ({ model: apiState.defaultModel }),
+    getDefaultModel: async () => ({ model: apiState.defaultModel, choices: choices() }),
+    getSetupAssistantModel: async () => ({ model: null, defaultModel: apiState.defaultModel, choices: choices() }),
+    getModelChoices: async () => choices(),
+    resetModelChoices,
     listPromptModels: async () => ({ models: apiState.promptModels }),
     listPrompts: async () => ({ prompts: apiState.prompts }),
     getSpecializedModelDefaults: async () => ({
       imageGeneration: SAVED_IMAGE,
       speechGeneration: "gpt-4o-mini-tts",
+      choices: choices(),
     }),
     updateDefaultModel,
     updateSpecializedModelDefaults: async (value: unknown) => value,
@@ -152,6 +181,10 @@ async function renderLoaded() {
 beforeEach(() => {
   updateDefaultModel.mockClear()
   updateTaskModel.mockClear()
+  resetModelChoices.mockClear()
+  apiState.revision = 3
+  apiState.chosen = []
+  apiState.conflict = false
   apiState.defaultModel = SAVED_LLM
   apiState.promptModels = [SAVED_LLM]
   apiState.prompts = []
@@ -169,9 +202,46 @@ describe("ModelsSection — provider-aware model defaults", () => {
     await waitFor(() => expect(saveButton().hasAttribute("disabled")).toBe(false))
     fireEvent.click(saveButton())
 
+    // The Save carries the revision the screen loaded.
     await waitFor(() =>
-      expect(updateDefaultModel).toHaveBeenCalledWith("anthropic:claude-opus-4"),
+      expect(updateDefaultModel).toHaveBeenCalledWith("anthropic:claude-opus-4", 3),
     )
+  })
+
+  it("keeps the draft when the save conflicts with a change made elsewhere", async () => {
+    apiState.conflict = true
+    await renderLoaded()
+
+    fireEvent.change(defaultLlmInput(), { target: { value: "anthropic:claude-opus-4" } })
+    await waitFor(() => expect(saveButton().hasAttribute("disabled")).toBe(false))
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(updateDefaultModel).toHaveBeenCalled())
+    const { toast } = await import("@/components/ui/sonner")
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      "These settings were changed in another window or app. Your changes are kept; review the current values and save again.",
+    ))
+    expect(defaultLlmInput().value).toBe("anthropic:claude-opus-4")
+    // The committed value and revision are re-read beside the kept edit; saving
+    // again sends the new revision and the same draft.
+    apiState.conflict = false
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(updateDefaultModel).toHaveBeenLastCalledWith("anthropic:claude-opus-4", 4))
+  })
+
+  it("offers the shipped default only for a field holding the user's choice", async () => {
+    await renderLoaded()
+    expect(screen.queryByRole("button", { name: "Use the shipped default for Default LLM" })).toBeNull()
+    cleanup()
+
+    apiState.chosen = ["default_model", "default_image_generation_model"]
+    await renderLoaded()
+    const reset = await screen.findByRole("button", { name: "Use the shipped default for Default LLM" })
+    expect(screen.getByRole("button", { name: "Use the shipped default for Image generation and editing" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Use the shipped default for Speech generation" })).toBeNull()
+    fireEvent.click(reset)
+    // Only the chosen fields of the row are reset, with the loaded revision.
+    await waitFor(() => expect(resetModelChoices).toHaveBeenCalledWith(["default_model"], 3))
   })
 
   it("blocks the save and explains when the provider is not registered", async () => {
@@ -267,7 +337,7 @@ describe("ModelsSection — reasoning effort", () => {
     expect(saveButton().hasAttribute("disabled")).toBe(false)
 
     fireEvent.click(saveButton())
-    await waitFor(() => expect(updateDefaultModel).toHaveBeenCalledWith("anthropic:claude-opus-4"))
+    await waitFor(() => expect(updateDefaultModel).toHaveBeenCalledWith("anthropic:claude-opus-4", 3))
     // The saved effort stays in the config: nothing is written for the task.
     expect(updateTaskModel).not.toHaveBeenCalled()
   })

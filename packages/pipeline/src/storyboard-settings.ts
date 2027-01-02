@@ -36,7 +36,7 @@ export function readStoryboardSettingsInputs(storage: Storage, bookDir: string, 
   const sources = storyboardInputSources(inputSources)
   if (!sources.promptsDir) throw fail()
   const draft = StoryboardSettingsDraft.parse(input)
-  const saveBaseModel = configPath && fs.existsSync(configPath) ? loadConfig(configPath).base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID : DEFAULT_BASE_PROMPT_MODEL_ID
+  const saveBaseModel = configPath && fs.existsSync(configPath) ? loadConfig(configPath, null).base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID : DEFAULT_BASE_PROMPT_MODEL_ID
   const bookPrompts = path.join(bookDir, "prompts")
   const bookTemplates = path.join(bookDir, "templates")
   const promptSourceOverrides: Record<string, string> = {}

@@ -7200,6 +7200,9 @@ msgstr "It is mostly text, like an article or a report."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "It is mostly words. Pictures are few or small."
 
+msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
+msgstr "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 
@@ -12224,6 +12227,9 @@ msgstr "Saved content is kept. Review language-dependent outputs after saving. N
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Saved content is unavailable; your draft is retained"
 
+msgid "Saved model settings can't be read, so nothing was changed."
+msgstr "Saved model settings can't be read, so nothing was changed."
+
 msgid "Saved pages:"
 msgstr "Saved pages:"
 
@@ -12819,6 +12825,9 @@ msgstr "Settings — a sharing update is ready"
 msgid "Settings — the default AI provider isn't set up ({missingName})"
 msgstr "Settings — the default AI provider isn't set up ({missingName})"
 
+msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
+msgstr "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
+
 msgid "Settings for this step are not yet available."
 msgstr "Settings for this step are not yet available."
 
@@ -12952,6 +12961,12 @@ msgstr "Sharing..."
 
 msgid "Ship"
 msgstr "Ship"
+
+msgid "Shipped default restored."
+msgstr "Shipped default restored."
+
+msgid "Shipped default."
+msgstr "Shipped default."
 
 msgid "Short answer"
 msgstr "Short answer"
@@ -14625,6 +14640,9 @@ msgstr "The sections will be combined but not re-rendered. Once an AI provider i
 #~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
 #~ msgstr "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
 
+msgid "The settings couldn't be saved. Your changes are kept."
+msgstr "The settings couldn't be saved. Your changes are kept."
+
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 
@@ -14798,6 +14816,9 @@ msgstr "These pages were extracted one at a time. If an illustration runs across
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
+
+msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
+msgstr "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
@@ -15666,6 +15687,9 @@ msgstr "Unable to render the PDF preview."
 msgid "Unable to reset global prompt."
 msgstr "Unable to reset global prompt."
 
+msgid "Unable to restore the shipped default."
+msgstr "Unable to restore the shipped default."
+
 msgid "Unable to save global prompt."
 msgstr "Unable to save global prompt."
 
@@ -15979,6 +16003,9 @@ msgstr "Use page {0} for the quiz"
 msgid "Use section headings verbatim. Fast, deterministic, and preserves the original wording from the book."
 msgstr "Use section headings verbatim. Fast, deterministic, and preserves the original wording from the book."
 
+msgid "Use shipped default"
+msgstr "Use shipped default"
+
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 
@@ -15996,6 +16023,9 @@ msgstr "Use the entire latest saved activity instead of this draft."
 
 msgid "Use the exported pages"
 msgstr "Use the exported pages"
+
+msgid "Use the shipped default for {label}"
+msgstr "Use the shipped default for {label}"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
@@ -16789,6 +16819,9 @@ msgstr "Your browser opens Cloudflare's own sign-in page."
 
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Your changes are still here. Review them before saving again."
+
+msgid "Your choice. It stays when ADT Studio updates."
+msgstr "Your choice. It stays when ADT Studio updates."
 
 msgid "Your choices are kept while you wait."
 msgstr "Your choices are kept while you wait."

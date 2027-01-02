@@ -400,7 +400,9 @@ it("AC-38 / B6.11: an admitted operation keeps its captured prompt, model and se
     const saved = await app.request("/prompts/glossary", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: original.replace(/\{% endchat %\}\s*$/, `${marker}\n{% endchat %}\n`) }) })
     expect(saved.status, await saved.clone().text()).toBe(200)
     setConfig("glossary:\n  max_retries: 7\n")
-    const model = await app.request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "ollama:other" }) })
+    // Saves carry the revision they were read at, as the Studio sends it.
+    const { choices } = await (await app.request("/config/default-model")).json() as { choices: { revision: number } }
+    const model = await app.request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "ollama:other", expectedRevision: choices.revision }) })
     expect(model.status, await model.clone().text()).toBe(200)
     finish!()
     // The admitted operation generated and published with the values captured at admission.

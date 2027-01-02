@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro"
 import type { ReasoningEffort, TaskModelsResponse } from "@adt/types"
 import { api } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
+import { refreshModelChoiceReads, useModelChoiceErrorMessage } from "../modelChoices"
 
 export const TASK_MODELS_QUERY_KEY = ["task-models"] as const
 
@@ -34,11 +35,13 @@ export function useTaskModels(): TaskModelsState {
     queryFn: api.getTaskModels,
   })
 
+  const errorMessage = useModelChoiceErrorMessage()
   const mutation = useMutation({
     mutationFn: async ({ changes, defaultReasoningEffort }: TaskModelsSave) => {
       let latest: TaskModelsResponse | undefined
       if (defaultReasoningEffort !== undefined) {
-        latest = await api.updateDefaultReasoningEffort(defaultReasoningEffort)
+        // A Settings model choice: sent with the revision this screen loaded.
+        latest = await api.updateDefaultReasoningEffort(defaultReasoningEffort, query.data?.choices.revision ?? 0)
       }
       for (const { id, ...change } of changes) {
         latest = await api.updateTaskModel(id, change)
@@ -46,8 +49,9 @@ export function useTaskModels(): TaskModelsState {
       return latest
     },
     onSuccess: async (saved) => {
-      if (saved) queryClient.setQueryData(TASK_MODELS_QUERY_KEY, saved)
+      if (saved && "choices" in saved) queryClient.setQueryData(TASK_MODELS_QUERY_KEY, saved)
       await Promise.all([
+        refreshModelChoiceReads(queryClient),
         queryClient.invalidateQueries({ queryKey: ["global-config"] }),
         // Prompt reads resolve their model from these pins (a book editor's
         // task read inherits them), as the default-model writer also refreshes.
@@ -57,8 +61,8 @@ export function useTaskModels(): TaskModelsState {
       toast.success(t`Task models updated.`)
     },
     onError: async (error) => {
-      await queryClient.invalidateQueries({ queryKey: TASK_MODELS_QUERY_KEY })
-      toast.error(error instanceof Error ? error.message : t`Unable to update the task models.`)
+      await refreshModelChoiceReads(queryClient)
+      toast.error(errorMessage(error, t`Unable to update the task models.`))
     },
   })
 

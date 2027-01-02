@@ -649,7 +649,7 @@ it("WIRE-13: the prerequisite Sectioning-only run is the existing book-level mis
 type BridgeRequest = { path: string; method: string; body: unknown; headers: Record<string, string>; status: number; response: string }
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 async function bridgeClient() {
-  const bridge = new Hono().onError(errorHandler).route("/api", app).route("/api", createProviderRoutes(configPath))
+  const bridge = new Hono().onError(errorHandler).route("/api", app).route("/api", createProviderRoutes(configPath, null))
   // Manifest storage keys and header names come from the mounted /providers route, read directly
   // so the client's manifest cache stays cold.
   const manifests = (await (await bridge.request("/api/providers")).json() as { providers: Array<{ manifest: { id: string; credentialFields: Array<{ key: string; header: string; storageKey: string }> } }> }).providers
