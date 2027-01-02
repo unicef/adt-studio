@@ -25,7 +25,7 @@ before you delete, prune or clean up any branch, local or remote.
    |---|---|
    | `main`, `develop` | Release branches; protected by the "Protect main and develop" ruleset |
    | `landing-page` | `site.yml` deploys the live site (`unicef.github.io/adt-studio`) from it; protected |
-   | `staging/pr-<n>` | Created by `staging.yml` and deleted by `staging-cleanup.yml` when PR `<n>` closes. Delete one by hand only when its PR is closed and the workflow missed it |
+   | `staging/pr-<n>` | Created by `staging.yml` and deleted by `staging-cleanup.yml`'s hourly sweep once PR `<n>` has closed. Delete one by hand only when its PR is closed and the sweep missed it |
 
    Other `staging/*` branches are ordinary branches and follow rule 4.
 
