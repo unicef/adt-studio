@@ -4,7 +4,7 @@ Bounded evidence for [#1368](https://github.com/unicef/adt-studio/issues/1368).
 
 This change is live code, not a dormant one. Once merged and run, the book `page_sectioning` family moves from legacy precedence to a managed family: its reads carry a revision, its writes require one, and the first managed write or Sectioning admission on a book publishes an immutable family state under `<book>/prompts/.prompt-store/`. Publishing the change as a draft for review does not authorize that activation, does not certify a release, and does not close #1368. The gates that must pass before activation or merge are listed at the end.
 
-- **Base:** `develop` at `2a2f55f81`, merged into this branch. The change was first prepared on `develop` `a2fd1c1f7`; evidence recorded there keeps that label below.
+- **Base:** `develop` at `604102314`, merged into this branch. The change was first prepared on `develop` `a2fd1c1f7` and then merged with `2a2f55f81`; evidence recorded on those sources keeps its label below.
 - **Scope:** the book `page_sectioning` prompt family only. Every other prompt name, a custom Sectioning prompt name included, keeps its existing legacy handler.
 
 ## Why one change
@@ -21,15 +21,15 @@ If any one of them moved on its own, a real reader or writer would still use the
 
 ## Size and review plan
 
-Size against `develop` `2a2f55f81`:
+Size against `develop` `604102314`:
 
 | Category | Files | Added | Removed |
 |---|---:|---:|---:|
 | Runtime, schema and package manifest | 24 | 4,501 | 113 |
 | Tests | 17 | 4,069 | 46 |
 | Translation catalogs (6 locales) | 6 | 642 | 0 |
-| Documentation (this note) | 1 | 217 | 0 |
-| Total | 48 | 9,429 | 159 |
+| Documentation (this note) | 1 | 235 | 0 |
+| Total | 48 | 9,447 | 159 |
 
 This exceeds the approximate PR-size guideline. The change can be reviewed in three coherent cuts, each with its owning tests:
 
@@ -154,7 +154,25 @@ The first draft's CI run failed for three causes, all in tests or comments. No p
 
 ## Verification
 
-On the current sources (`develop` `2a2f55f81` merged; the CI corrections included):
+On the current sources (`develop` `604102314` merged):
+
+| Check | Scope | Result |
+|---|---|---|
+| Strict typecheck and packages build | `tsc --build` (the `pnpm typecheck` command) | exit 0 |
+| Family API and Sectioning admission | the family API file, the prompt route suite and the stage runner | 144/144 |
+| Settings choices in the API | `durable-task-choices`, `render-strategy-choices`, `speech-config-durable` | 25/25 |
+| Speech callers | `scoped-speech.integration`, `core-tts-preparation-admission` | 9/9 |
+| CLI | `cli-sectioning-prompt-parity`, `cli-stranded-prompt-lock` | 11/11 |
+| Studio | `SectioningSettings` parity and prompt-revision, `promptDraftSave`, `SpeechChoiceEditors.parity`, `ModelsSection` | 71/71 |
+| Settings model choice with the managed family | one temporary API test, not committed | 1/1 |
+| Studio lint | `pnpm lint` | exit 0, 2 warnings in files this change does not touch |
+| Catalogs | `extract --clean`, then `compile --strict` | exit 0, no new messages |
+
+- **Merge.** This `develop` merge brought in the Settings model, task, strategy and Speech choices that persist across updates. Nine files were changed on both sides: the stage runner, the pipeline wiring, the Studio API client and the six catalogs. The only conflict was two neighboring groups of type imports in the Studio API client; both are kept. The catalogs keep both sides' messages, with no empty translation.
+- **Settings model choice.** The temporary test chose a `page_sectioning` model in Settings. The family read, Save, the replacement signature, Sectioning admission and a run with the offline provider fixture all used it, and `config.yaml` was unchanged. Resetting the choice returned to the shipped model and kept the saved prompt edit.
+- **Not run on the current sources:** the full suite, `sectioning-existing-book`, the package suites for the prompt store, book writer and schemas, the two hook fixtures, Docker, Electron, Windows and a released build.
+
+On the previous sources (`develop` `2a2f55f81` merged; the CI corrections included), not re-run unless listed above:
 
 | Check | Scope | Result |
 |---|---|---|
@@ -168,7 +186,7 @@ On the current sources (`develop` `2a2f55f81` merged; the CI corrections include
 | Studio Sectioning client | the prompt-revision suite (22), the write-outcome classifier (5), and the two hook fixtures `use-book-config.receipt` (13) and `use-stage-settings-bar.confirmation` (29) | 69/69, the two hook fixtures 42/42 |
 | Studio settings | `ModelsSection.test.tsx` | 24/24 |
 
-The `develop` merge overlapped this change in the prompt routes, the Studio API client and the `@adt/types` index, which merged without conflict. The prompt routes take the merged base's required books-root argument to the configuration loaders; the family's book-level base resolution is unchanged. The six catalogs each kept both sides' new messages.
+That earlier `develop` merge overlapped this change in the prompt routes, the Studio API client and the `@adt/types` index, which merged without conflict. The prompt routes take the merged base's required books-root argument to the configuration loaders; the family's book-level base resolution is unchanged. The six catalogs each kept both sides' new messages.
 
 The evidence below was recorded on the first draft's sources and keeps its original labels.
 
@@ -207,7 +225,7 @@ Before the base prompt model correction (not re-run on the final sources):
 - **Comment-only edits.** Part of the earlier evidence was run before a comment-only edit of changed API, package and test sources and before the family API test file took its current name. For every edited file the TypeScript 5.9 transpile with comments removed is byte-identical before and after, and so is its parsed token sequence.
 - **Browser run.** A browser run of 17 assertions was made against an earlier server revision. The client's production code is unchanged since then; the server has since changed by the conflict-code and task-read corrections and by the base prompt model correction. The API and Studio tests above cover those changes, but the browser run was not repeated on the final sources.
 - **One unexplained timeout.** An earlier 371-case package run had one failure: a 5-second timeout in a CLI test that runs the full pipeline with Sectioning configured (`pipeline-dag-rendered-prompts.test.ts`). That file passed alone (48 cases). The same command on the earlier base also timed out, but only 9 of its 14 files exist there, so the load did not match. **The cause is unknown.** It is not claimed fixed, and no timeout was raised.
-- **Not run on the final sources:** the 153-case package set, the full suite, lint, i18n, Docker, Electron and a released build.
+- **Not run on the first draft's final sources:** the 153-case package set, the full suite, lint, i18n, Docker, Electron and a released build.
 
 ## Before activation or merge
 
