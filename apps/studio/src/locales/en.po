@@ -16239,6 +16239,9 @@ msgstr "Use as template"
 msgid "Use at most 255 characters."
 msgstr "Use at most 255 characters."
 
+msgid "Use default"
+msgstr "Use default"
+
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 
@@ -16345,6 +16348,9 @@ msgstr "Using fallback"
 
 msgid "Using the {sourceName} API key. Enter a key here only to use a different one."
 msgstr "Using the {sourceName} API key. Enter a key here only to use a different one."
+
+msgid "Using your edit."
+msgstr "Using your edit."
 
 msgid "usually 1 to 5 minutes"
 msgstr "usually 1 to 5 minutes"

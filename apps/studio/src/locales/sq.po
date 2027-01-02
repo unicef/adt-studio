@@ -16241,6 +16241,9 @@ msgstr "Përdor si shabllon"
 msgid "Use at most 255 characters."
 msgstr "Përdorni jo më shumë se 255 karaktere."
 
+msgid "Use default"
+msgstr "Përdor parazgjedhjen"
+
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Përdor sintaksën Liquid për të interpoluar variabla, për të iteruar mbi array dhe për të përfshirë udhëzime me kusht në këtë prompt."
 
@@ -16347,6 +16350,9 @@ msgstr "Po përdoret fallback"
 
 msgid "Using the {sourceName} API key. Enter a key here only to use a different one."
 msgstr "Po përdoret çelësi API i {sourceName}. Futni një çelës këtu vetëm për të përdorur një tjetër."
+
+msgid "Using your edit."
+msgstr "Po përdoret redaktimi juaj."
 
 msgid "usually 1 to 5 minutes"
 msgstr "zakonisht 1 deri në 5 minuta"

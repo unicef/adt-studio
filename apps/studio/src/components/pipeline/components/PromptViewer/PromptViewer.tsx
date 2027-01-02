@@ -110,6 +110,11 @@ export function PromptViewer({
   const displayContent = displayDraft ?? currentContent
   const hasUnsavedPromptDraft = displayDraft != null && displayDraft !== currentContent
   const hasBookPromptOverride = bookLabel != null && promptData?.source === "book"
+  // SPEC-0011 §150 (E, bounded): a managed book family says itself whether a book edit is active:
+  // a materialized family whose selection is a version (saved, migrated or restored). Inherit is
+  // the default, and an unresolved family selects nothing (its conflict block stays).
+  const managedFamily = bookLabel != null ? promptData?.family : undefined
+  const hasActiveBookEdit = managedFamily?.state === "materialized" && managedFamily.selection?.kind === "version"
   // SPEC-0011 D: the revision this editor loaded, and the one an unsaved draft
   // was typed on. A draft keeps its revision through later reads (another
   // client's text arriving does not make the draft writable over it).
@@ -427,7 +432,7 @@ export function PromptViewer({
                 </div>
               )}
 
-              {isUsingModelFallback && expectedModelPromptName && (
+              {isUsingModelFallback && expectedModelPromptName && !managedFamily && (
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Badge
@@ -459,7 +464,7 @@ export function PromptViewer({
           )}
 
           <div className="ml-auto">
-            {hasBookPromptOverride && (
+            {hasBookPromptOverride && !managedFamily && (
               <Button
                 type="button"
                 variant="outline"
@@ -488,6 +493,14 @@ export function PromptViewer({
           </div>
         </div>
 
+        {hasActiveBookEdit && (
+          <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5 text-xs text-muted-foreground">
+            <span><Trans>Using your edit.</Trans></span>
+            <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={resetBookPrompt}>
+              <Trans>Use default</Trans>
+            </Button>
+          </div>
+        )}
         {promptData?.family?.state === "unresolved" && (
           <div className="shrink-0 border-b px-3 py-2">
             <PromptFamilyFacts family={promptData.family} />

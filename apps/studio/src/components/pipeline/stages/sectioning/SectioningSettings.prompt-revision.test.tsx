@@ -371,7 +371,7 @@ describe("SPEC-0011 D Sectioning main prompt revision (mounted, the actual route
     render(tree())
     await editorShows(TEMPLATE("OVERRIDE"))
     await otherClientSaves(TEMPLATE("THEIRS"))
-    fireEvent.click(await screen.findByRole("button", { name: /Reset/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use default" }))
     await waitFor(() => expect(mainWrites().map(({ method, status }) => [method, status])).toEqual([["DELETE", 409]]))
     expect(mainWrites()[0].body).toEqual({ expectedRevision: revisionOf(LUNA, TEMPLATE("OVERRIDE")) })
     await waitFor(() => expect(toasts.error).toEqual([CONFLICT]))
@@ -379,7 +379,7 @@ describe("SPEC-0011 D Sectioning main prompt revision (mounted, the actual route
 
     await act(async () => { await client.invalidateQueries() })
     await editorShows(TEMPLATE("THEIRS"))
-    fireEvent.click(await screen.findByRole("button", { name: /Reset/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use default" }))
     await waitFor(() => expect(mainWrites().map(({ method, status }) => [method, status])).toEqual([["DELETE", 409], ["DELETE", 200]]))
     expect(mainWrites()[1].body).toEqual({ expectedRevision: revisionOf(LUNA, TEMPLATE("THEIRS")) })
     await editorShows(TEMPLATE(`${MAIN}:LUNA`))
@@ -440,7 +440,7 @@ describe("SPEC-0011 D Sectioning main prompt revision (mounted, the actual route
 
     // Newer typing on the same prompt while Reset is in flight.
     let held = holdNext((url, init) => init?.method === "DELETE")
-    fireEvent.click(await screen.findByRole("button", { name: /Reset/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use default" }))
     await waitFor(() => expect(held.holding).toBe(false))
     await type(TEMPLATE("NEWER"))
     await act(async () => { held.release() })
@@ -456,7 +456,7 @@ describe("SPEC-0011 D Sectioning main prompt revision (mounted, the actual route
     await act(async () => { await client.invalidateQueries() })
     await editorShows(TEMPLATE("OVERRIDE-2"))
     held = holdNext((url, init) => init?.method === "DELETE")
-    fireEvent.click(await screen.findByRole("button", { name: /Reset/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use default" }))
     await waitFor(() => expect(held.holding).toBe(false))
     await chooseModel(OTHER)
     // SPEC-0011 D: the family has one active selection, so Luna's saved edit is shown for Other too.
@@ -608,14 +608,14 @@ describe("SPEC-0011 D Sectioning conflict recovery: review the latest, then keep
     // Reset over a draft, refused: the draft and Review latest stay; keeping it lets the next Reset through.
     await type(TEMPLATE("MINE"))
     await otherClientSaves(TEMPLATE("THEIRS"))
-    fireEvent.click(await screen.findByRole("button", { name: /Reset/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use default" }))
     await waitFor(() => expect(mainWrites().map(({ method, status }) => [method, status])).toEqual([["DELETE", 409]]))
     await editorShows(TEMPLATE("MINE"))
     await reviewLatest()
     await reviewShows(TEMPLATE("THEIRS"), TEMPLATE("MINE"))
     await closeReview("Keep my draft")
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    fireEvent.click(await screen.findByRole("button", { name: /Reset/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use default" }))
     await waitFor(() => expect(mainWrites().map(({ method, status }) => [method, status])).toEqual([["DELETE", 409], ["DELETE", 200]]))
     expect(mainWrites()[1].body).toEqual({ expectedRevision: revisionOf(LUNA, TEMPLATE("THEIRS")) })
     await editorShows(TEMPLATE(`${MAIN}:LUNA`))
@@ -626,7 +626,7 @@ describe("SPEC-0011 D Sectioning conflict recovery: review the latest, then keep
     await act(async () => { await client.invalidateQueries() })
     await editorShows(TEMPLATE("X1"))
     await otherClientSaves(TEMPLATE("X2"))
-    fireEvent.click(await screen.findByRole("button", { name: /Reset/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use default" }))
     await waitFor(() => expect(mainWrites().map(({ status }) => status)).toEqual([409, 200, 409]))
     await editorShows(TEMPLATE("X2"))
     expect(writes).toHaveLength(3)
@@ -982,7 +982,7 @@ describe("SPEC-0011 D explicit acceptance is bound to one operation, revision an
     render(tree())
     await editorShows(TEMPLATE("MANAGED"))
     oldBuildSave(TEMPLATE("OUTSIDE"))
-    fireEvent.click(await screen.findByRole("button", { name: /Reset/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use default" }))
     await waitFor(() => expect(mainWrites().map(({ method, status }) => [method, status])).toEqual([["DELETE", 409]]))
     expect(mainWrites()[0].body).not.toHaveProperty("acceptLegacyChanges")
     expect(conflictNotice()).not.toBeNull()
@@ -1144,5 +1144,68 @@ describe("SPEC-0011 D a book-level base prompt model binds read, write and captu
     expect(toasts.error).toEqual([])
     expect(bar.dirty).toBe(false)
     expect((await stored(GLOBAL_BASE)).content).toBe(TEMPLATE("BOOK-BASE-DRAFT"))
+  })
+})
+
+describe("SPEC-0011 §150 (E, bounded) the managed Sectioning family's edit status under the toolbar (mounted, actual routes)", () => {
+  const familyState = async (model = LUNA) => PromptFamilyReadMetadata.parse(await (await app.request(`${MAIN_PATH}?model=${encodeURIComponent(model)}`)).json()).family
+  const editLine = () => screen.queryByText("Using your edit.")
+  const useDefault = () => screen.queryByRole("button", { name: "Use default" })
+  const toolbarReset = () => screen.queryByRole("button", { name: /^Reset$/ })
+
+  it("over a global override: no edit line before a Save; after a Save the active version shows Using your edit. with Use default (no toolbar Reset, no fallback badge); Use default returns to inherit, hides the line and keeps the history", async () => {
+    // A global override of the Luna prompt (the prompts directory is the global root here).
+    writePrompt(`openai_gpt_6_luna/${MAIN}.liquid`, "GLOBAL-OVERRIDE")
+    render(tree())
+    await editorShows(TEMPLATE("GLOBAL-OVERRIDE"))
+    expect((await familyState()).selection?.kind ?? null, "no book edit before a Save").not.toBe("version")
+    expect(editLine()).toBeNull()
+    expect(useDefault()).toBeNull()
+    expect(toolbarReset()).toBeNull()
+    // A model with no variant of its own reads the base prompt: the managed family shows no fallback badge or variant tooltip.
+    await chooseModel("openai:gpt-6-nova")
+    await editorShows(TEMPLATE(`${MAIN}:BASE`))
+    expect.soft(screen.queryByText("Using fallback"), "the fallback badge before a Save").toBeNull()
+    expect(editLine()).toBeNull()
+    await chooseModel(LUNA)
+    await editorShows(TEMPLATE("GLOBAL-OVERRIDE"))
+
+    // An unsaved draft is not an active edit.
+    await type(TEMPLATE("BOOK-EDIT"))
+    expect(editLine()).toBeNull()
+    await save()
+    expect(mainWrites().at(-1)).toMatchObject({ method: "PUT", status: 200 })
+    const edited = await familyState()
+    expect(edited).toMatchObject({ state: "materialized", selection: { kind: "version" } })
+
+    // The active book edit: the line and Use default, and Reset is no longer in the toolbar.
+    await waitFor(() => expect(screen.getByRole("button", { name: /Versions/ })).toBeDefined())
+    await waitFor(() => expect.soft(editLine(), "the Using your edit. line").not.toBeNull())
+    expect.soft(useDefault(), "Use default under the toolbar").not.toBeNull()
+    expect.soft(toolbarReset(), "Reset in the toolbar").toBeNull()
+    expect.soft(screen.queryByText("Using fallback"), "the book fallback badge").toBeNull()
+    // The family has one active selection: a model with no variant of its own shows the same edit, with no fallback badge.
+    await chooseModel("openai:gpt-6-nova")
+    await editorShows(TEMPLATE("BOOK-EDIT"))
+    expect.soft(editLine(), "the line for another model").not.toBeNull()
+    expect.soft(screen.queryByText("Using fallback"), "the fallback badge for another model").toBeNull()
+    await chooseModel(LUNA)
+    await editorShows(TEMPLATE("BOOK-EDIT"))
+    // The model picker's own change marks the settings dirty; Use default leaves that as it is.
+    const settingsDirty = bar.dirty
+    expect(settingsDirty, "the model picker's change").toBe(true)
+
+    // Use default is the existing managed Reset (same request and classification), from the line.
+    fireEvent.click((await screen.findByRole("button", { name: "Use default" })))
+    await waitFor(() => expect(mainWrites().at(-1)).toMatchObject({ method: "DELETE", status: 200, body: { expectedRevision: edited.revision } }))
+    await editorShows(TEMPLATE("GLOBAL-OVERRIDE"))
+    expect(await familyState()).toMatchObject({ state: "materialized", selection: { kind: "inherit" } })
+    await waitFor(() => expect(editLine()).toBeNull())
+    expect(useDefault()).toBeNull()
+    expect(toolbarReset()).toBeNull()
+    expect(toasts.error).toEqual([])
+    expect(bar.dirty).toBe(settingsDirty)
+    // The edit stays in the history.
+    expect((await familyVersions()).versions.filter((version) => version.content === TEMPLATE("BOOK-EDIT"))).toHaveLength(1)
   })
 })
