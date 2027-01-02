@@ -16241,6 +16241,9 @@ msgstr "Utiliser comme modèle"
 msgid "Use at most 255 characters."
 msgstr "Utilisez 255 caractères au maximum."
 
+msgid "Use default"
+msgstr "Utiliser la version par défaut"
+
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Utilisez la syntaxe Liquid pour interpoler des variables, parcourir des tableaux et inclure des instructions conditionnelles dans ce prompt."
 
@@ -16347,6 +16350,9 @@ msgstr "Fallback utilisé"
 
 msgid "Using the {sourceName} API key. Enter a key here only to use a different one."
 msgstr "Utilise la clé API de {sourceName}. Saisissez une clé ici uniquement pour en utiliser une autre."
+
+msgid "Using your edit."
+msgstr "Votre modification est utilisée."
 
 msgid "usually 1 to 5 minutes"
 msgstr "généralement 1 à 5 minutes"

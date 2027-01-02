@@ -16240,6 +16240,9 @@ msgstr "Використати як шаблон"
 msgid "Use at most 255 characters."
 msgstr "Використайте не більше 255 символів."
 
+msgid "Use default"
+msgstr "Використати типовий"
+
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Використовуйте синтаксис Liquid, щоб підставляти змінні, перебирати масиви й додавати інструкції за умови в цьому промпті."
 
@@ -16346,6 +16349,9 @@ msgstr "Типовий промпт"
 
 msgid "Using the {sourceName} API key. Enter a key here only to use a different one."
 msgstr "Використовується ключ API постачальника {sourceName}. Введіть ключ тут, лише якщо хочете використовувати інший."
+
+msgid "Using your edit."
+msgstr "Використовується ваша зміна."
 
 msgid "usually 1 to 5 minutes"
 msgstr "зазвичай від 1 до 5 хвилин"
