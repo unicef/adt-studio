@@ -277,8 +277,8 @@ function appendContinuationLine(
  *     `assets/adt/modules/tts_highlighter.js`
  *
  * Keeping the renderer language-agnostic means a single XHTML page can be
- * re-skinned across translations (the in-studio swap rebuilds segments
- * via `rebuildSegmentedInnerHtml`) without invalidating word ids; the
+ * re-skinned across translations (the runtime swap rebuilds segments
+ * via `applyPlainTextWithLineBreaks`) without invalidating word ids; the
  * consumers regenerate them in the target language.
  */
 function renderSegmentsToHtml(
