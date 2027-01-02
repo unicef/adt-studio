@@ -25,6 +25,20 @@ function occurrences(page: Page): Occurrences {
   return result
 }
 
+// Every parent of a node ID. Historical pages can repeat an ID in another
+// section, so a single parent per ID would hide a move of one copy.
+function parents(page: Page) {
+  const result = new Map<string, Set<string>>()
+  const add = (nodes: ContentNodeData[], parent: string) => {
+    for (const { nodeId } of nodes) result.set(nodeId, (result.get(nodeId) ?? new Set()).add(parent))
+  }
+  for (const section of page.sections) {
+    add(section.nodes, section.sectionId)
+    for (const { nodeId, children } of walk(section.nodes)) if (children) add(children, nodeId)
+  }
+  return result
+}
+
 // Location is one field per identity. Sibling order is merged separately,
 // once each node has a parent. A three-way merge of nested arrays alone
 // interprets A→B and A→C as two independent insertions.
@@ -176,12 +190,19 @@ function resolveDependencies(
 export function rebaseSectioningDraft(base: Page, draft: Page, latest: Page, prefer: Choice = "draft") {
   if (draft === base || latest === base || draft === latest) return rebaseDraft(base, draft, latest, prefer)
   const [oldOwners, localOwners, savedOwners] = [base, draft, latest].map(occurrences)
+  const [baseParents, draftParents, latestParents] = [base, draft, latest].map(parents)
   let hasMove = false
+  let movedInSection = false
+  let repeatedInSection = false
   const ambiguousMoves = new Set<string>()
   const scoped = new Map<string, Set<string>>()
   for (const id of new Set([...oldOwners.keys(), ...localOwners.keys(), ...savedOwners.keys()])) {
     const [old, local, saved] = [oldOwners, localOwners, savedOwners].map(index => index.get(id) ?? [])
     if (old.length && [...local, ...saved].some(section => !old.includes(section))) hasMove = true
+    const oldParents = baseParents.get(id)
+    if (oldParents && [draftParents, latestParents].some(index =>
+      [...index.get(id) ?? []].some(parent => !oldParents.has(parent)))) movedInSection = true
+    if ([old, local, saved].some(owners => new Set(owners).size < owners.length)) repeatedInSection = true
     if ([old, local, saved].some(owners => owners.length > 1)) {
       // Historical pages can reuse an image ID. Keep unchanged occurrences
       // section-local and match the remaining unique moving occurrence by ID.
@@ -195,7 +216,9 @@ export function rebaseSectioningDraft(base: Page, draft: Page, latest: Page, pre
       scoped.set(id, ambiguous ? new Set([...old, ...local, ...saved]) : stable)
     }
   }
-  if (!hasMove) return rebaseDraft(base, draft, latest, prefer)
+  // Copies of an ID inside one section are only told apart by their order, which
+  // a move changes. rebaseDraft tells them apart by parent.
+  if (!hasMove && (!movedInSection || repeatedInSection)) return rebaseDraft(base, draft, latest, prefer)
 
   const originalSections = new Map(base.sections.map(section => [section.sectionId, section]))
   const [baseIndex, draftIndex, latestIndex] = [base, draft, latest].map(page => indexPage(page, scoped, originalSections, oldOwners))
