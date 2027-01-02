@@ -20,6 +20,7 @@ import { renderPage, buildRenderStrategyResolver, buildBookFontsPromptContext, r
 import type { VisualRefinementDeps } from "@adt/pipeline"
 import { PageSectioningOutput, WebRenderingOutput, htmlEditLLMSchema, editVerifyLLMSchema, DEFAULT_LLM_MODEL_ID } from "@adt/types"
 import { loadStyleguideContent } from "./styleguide.js"
+import { readSkippedPageIds, writeSkippedPageIds } from "./page-skips.js"
 
 export interface ReRenderOptions {
   /** Process-owned review binding; consumed by the preservation caller migration. */
@@ -272,6 +273,15 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
       verifyCurrent()
       const work = options.filter(item => pages.has(item.pageId))
       publication.assertScope([...new Set(work.map((item) => item.pageId))])
+      // A page that renders again as a whole is no longer skipped (#1336):
+      // drop it from the saved skips so the banner, the page-list mark and
+      // step-status `skippedPages` clear together. A section-only re-render
+      // renders part of a page, so it keeps the page-level skip.
+      const clearSavedSkips = (renderedPageIds: Iterable<string>) => {
+        const rendered = new Set(renderedPageIds)
+        if (!rendered.size) return
+        writeSkippedPageIds(storage, readSkippedPageIds(storage).filter((pageId) => !rendered.has(pageId)))
+      }
       const results = () => storage.transaction(() => {
         // A no-op result is checked again after any neighboring page awaited work.
         verifyCurrent()
@@ -304,14 +314,17 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
           onUnavailable: (id) => unavailable.push(id),
         })
         publication.publish()
+        clearSavedSkips(pageIds.filter((pageId) => !unavailable.includes(pageId)))
         if (unavailable.length) throw new SectioningSafetyError("STORYBOARD_PAGE_INPUT_MISSING", missingStoryboardInputMessage(unavailable))
         return results()
       }
       const unavailable: string[] = []
+      const renderedWholePages: string[] = []
       for (const item of work) {
         try {
           const renderedIds = await reRenderAdmittedPage(item, operation)
           publication.publishPage(item.pageId, renderedIds)
+          if (item.sectionIndex === undefined) renderedWholePages.push(item.pageId)
         } catch (error) {
           const preparedFailure = preparedStoryboardPageFailure(publication.admission, item.pageId)
           const missing = error !== preparedFailure || isStoryboardMissingPromptPreparation(error) ||
@@ -322,6 +335,7 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
         }
       }
       publication.publish()
+      clearSavedSkips(renderedWholePages)
       if (unavailable.length) throw new SectioningSafetyError("STORYBOARD_PAGE_INPUT_MISSING", missingStoryboardInputMessage(unavailable))
       return results()
     } finally {
