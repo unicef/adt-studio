@@ -284,6 +284,7 @@ export function ModelsTable(props: ModelsTableProps) {
                 const inputId = taskModelInputId(task.id)
                 const effort = tasks.effortOf(task.id)
                 const hint = inheritanceHint(task.id)
+                const choicePaths = tasks.choicePathsOf(task)
                 return (
                   <tr
                     key={task.id}
@@ -339,13 +340,31 @@ export function ModelsTable(props: ModelsTableProps) {
                       />
                     </td>
                     <td className={cn(CELL, "text-right max-md:text-left")}>
-                      <ResetToDefaultButton
-                        visible={custom}
-                        label={label}
-                        disabled={tasks.busy}
-                        onClick={() => tasks.setDraft(task.id, "")}
-                        className="size-9"
-                      />
+                      <div className="flex items-center justify-end gap-1 max-md:justify-start">
+                        <ResetToDefaultButton
+                          visible={custom}
+                          label={label}
+                          disabled={tasks.busy}
+                          onClick={() => tasks.setDraft(task.id, "")}
+                          className="size-9"
+                        />
+                        {choicePaths && (
+                          <>
+                            <ModelChoiceReset
+                              fields={[choicePaths.model]}
+                              label={label}
+                              description={t`Use the shipped model for ${label}`}
+                              disabled={tasks.busy}
+                            />
+                            <ModelChoiceReset
+                              fields={[choicePaths.effort]}
+                              label={label}
+                              description={t`Use the shipped reasoning effort for ${label}`}
+                              disabled={tasks.busy}
+                            />
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )

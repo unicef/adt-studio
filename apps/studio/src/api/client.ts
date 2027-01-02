@@ -54,7 +54,7 @@ import type {
   SpecializedModelDefaultsResponse,
   TaskModelsWithChoicesResponse,
   ModelChoicesSnapshot,
-  ModelChoiceField,
+  ModelChoicePath,
   CloudflareAuthMethod,
   CloudflareConnectionDeleteResponse,
   CloudflareConnectionResources,
@@ -2640,7 +2640,7 @@ export const api = {
   getModelChoices: () => request<ModelChoicesSnapshot>(`/config/model-choices`),
 
   /** Remove the choices of `fields`: their shipped defaults apply again. */
-  resetModelChoices: (fields: ModelChoiceField[], expectedRevision: number) =>
+  resetModelChoices: (fields: ModelChoicePath[], expectedRevision: number) =>
     request<ModelChoicesSnapshot>(`/config/model-choices/reset`, {
       method: "POST",
       body: JSON.stringify({ fields, expectedRevision }),
@@ -2649,10 +2649,16 @@ export const api = {
   getTaskModels: () =>
     request<TaskModelsWithChoicesResponse>(`/config/task-models`),
 
-  updateTaskModel: (id: string, change: { model?: string | null; reasoningEffort?: ReasoningEffort | null }) =>
-    request<TaskModelsResponse>(`/config/task-models`, {
+  /** A built-in step task's own model or effort is a Settings model choice:
+   * sent with the revision the screen loaded, checked per path. */
+  updateTaskModel: (
+    id: string,
+    change: { model?: string | null; reasoningEffort?: ReasoningEffort | null },
+    expectedRevision: number,
+  ) =>
+    request<TaskModelsWithChoicesResponse>(`/config/task-models`, {
       method: "PUT",
-      body: JSON.stringify({ id, ...change }),
+      body: JSON.stringify({ id, ...change, expectedRevision }),
     }),
 
   updateDefaultReasoningEffort: (reasoningEffort: ReasoningEffort | null, expectedRevision: number) =>

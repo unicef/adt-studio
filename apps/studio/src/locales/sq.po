@@ -16029,6 +16029,12 @@ msgstr "Përdorni faqet e eksportuara"
 msgid "Use the shipped default for {label}"
 msgstr "Përdor vlerën e parazgjedhur të ofruar për {label}"
 
+msgid "Use the shipped model for {label}"
+msgstr "Përdor modelin e parazgjedhur të ofruar për {label}"
+
+msgid "Use the shipped reasoning effort for {label}"
+msgstr "Përdor përpjekjen e arsyetimit të parazgjedhur të ofruar për {label}"
+
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Përdor shiritin anësor majtas për të hapur çdo fazë të linjës. Çdo fazë ka faqen e saj ku mund të shqyrtosh përmbajtjen, të konfigurosh cilësimet dhe të nisësh një ekzekutim. Kartat më poshtë pasqyrojnë atë navigim — kliko një kartë për të kaluar direkt te faqja e asaj faze."
 

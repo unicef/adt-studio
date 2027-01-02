@@ -16028,6 +16028,12 @@ msgstr "Використати експортовані сторінки"
 msgid "Use the shipped default for {label}"
 msgstr "Використати вбудоване типове значення для {label}"
 
+msgid "Use the shipped model for {label}"
+msgstr "Використати вбудовану типову модель для {label}"
+
+msgid "Use the shipped reasoning effort for {label}"
+msgstr "Використати вбудований типовий рівень міркувань для {label}"
+
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Будь-який етап конвеєра можна відкрити з бічної панелі ліворуч. Кожен етап має власну сторінку, де можна переглянути його вміст, змінити налаштування й почати запуск. Картки нижче повторюють цю навігацію — клацніть картку, щоб одразу перейти на сторінку відповідного етапу."
 

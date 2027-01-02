@@ -2,7 +2,7 @@ import fs from "node:fs"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import yaml from "js-yaml"
-import { normalizePersistedSectioningMode, withModelChoices } from "@adt/pipeline"
+import { normalizePersistedSectioningMode, withApplicableChoices, withChoicesSnapshot } from "@adt/pipeline"
 import { commitModelChoices, readModelChoices, type ModelChoiceChange } from "@adt/storage"
 import {
   AppConfig,
@@ -12,16 +12,15 @@ import {
   DEFAULT_OPENAI_TTS_MODEL_ID,
   DefaultModelWrite,
   DefaultReasoningEffortWrite,
-  G1_FIELDS,
   ResetModelChoicesRequest,
   SetupAssistantModelWrite,
   SpecializedModelDefaultsWrite,
   StyleguideName,
-  UpdateTaskModelRequest,
+  TaskModelWrite,
   findReasoningEffortSupport,
   resolveInheritedTaskModel,
+  taskChoicePath,
   taskConfigPath,
-  withApplicableTaskModels,
   type AiModality,
   type ReasoningEffort,
   type ReasoningEffortSupport,
@@ -200,26 +199,30 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
 
   /** Values and revision from ONE read of the committed choices, so a response
    * never pairs a value with a revision it was not resolved from. */
-  const withChoices = (raw: unknown, choices: ModelChoicesSnapshot): unknown =>
-    withModelChoices(raw, Object.fromEntries(
-      G1_FIELDS.flatMap((field) => {
-        const entry = choices.fields[field]
-        return entry.state === "absent" ? [] : [[field, entry.value]]
-      }),
-    ))
-  const resolved = (choices: ModelChoicesSnapshot): AppConfig => loadConfigFrom(withChoices(shippedRaw(), choices))
-  const loadConfigFrom = (raw: unknown): AppConfig => withApplicableTaskModels(AppConfig.parse(raw))
+  const withChoices = (raw: unknown, choices: ModelChoicesSnapshot): unknown => withChoicesSnapshot(raw, choices)
+  const resolved = (choices: ModelChoicesSnapshot): AppConfig =>
+    withApplicableChoices(AppConfig.parse(withChoices(shippedRaw(), choices)), choices, null)
 
   /** Validate the whole resolved config with the changes applied, then commit
    * them as one revision. Nothing is written when validation fails. */
   function commitChoices(expectedRevision: number, changes: ModelChoiceChange[]): ModelChoicesSnapshot {
     const raw = shippedRaw()
     const current = readModelChoices(booksDir)
-    const proposed: ModelChoicesSnapshot = { ...current, fields: { ...current.fields } }
+    const proposed: ModelChoicesSnapshot = {
+      ...current,
+      fields: { ...current.fields },
+      tasks: Object.fromEntries(Object.entries(current.tasks ?? {}).map(([id, paths]) => [id, { ...paths }])),
+    }
     for (const change of changes) {
-      proposed.fields[change.field] = change.action === "reset"
-        ? { state: "absent", changedAt: current.fields[change.field].changedAt }
-        : { state: "user", value: change.value, changedAt: current.revision + 1 }
+      const task = /^tasks\.([^.]+)\.(model|reasoning_effort)$/.exec(change.field)
+      const paths = task ? proposed.tasks?.[task[1]] : undefined
+      const previous = task ? paths?.[task[2] as "model" | "reasoning_effort"] : current.fields[change.field as keyof ModelChoicesSnapshot["fields"]]
+      if (!previous) throw new HTTPException(400, { message: `Unknown setting: ${change.field}` })
+      const next = change.action === "reset"
+        ? { state: "absent" as const, changedAt: previous.changedAt }
+        : { state: "user" as const, value: change.value, changedAt: current.revision + 1 }
+      if (task) paths![task[2] as "model" | "reasoning_effort"] = next
+      else proposed.fields[change.field as keyof ModelChoicesSnapshot["fields"]] = next
     }
     AppConfig.parse(withChoices(raw, proposed))
     return commitModelChoices(booksDir, expectedRevision, changes)
@@ -321,7 +324,7 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
   const readTaskModels = (content: string, choices: ModelChoicesSnapshot): TaskModelsWithChoicesResponse => {
     // Show what runs: OpenAI task pins don't apply under another provider's default.
     const configured = AppConfig.parse(withChoices(normalizePersistedSectioningMode(yaml.load(content)), choices))
-    const parsed = withApplicableTaskModels(configured)
+    const parsed = withApplicableChoices(configured, choices, null)
     return {
       defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID,
       defaultReasoningEffort: parsed.default_reasoning_effort ?? null,
@@ -344,7 +347,7 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       throw new HTTPException(404, { message: "Global config not found" })
     }
 
-    const result = UpdateTaskModelRequest.safeParse(await c.req.json())
+    const result = TaskModelWrite.safeParse(await c.req.json())
     if (!result.success) {
       throw new HTTPException(400, { message: "Invalid task model" })
     }
@@ -356,7 +359,7 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     if (!task) {
       throw new HTTPException(404, { message: `Unknown task: ${result.data.id}` })
     }
-    const { model, reasoningEffort } = result.data
+    const { model, reasoningEffort, expectedRevision } = result.data
     if (model) {
       assertModelSupported(registry, model, "structured-text")
     }
@@ -377,6 +380,18 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       if (!keepsSavedEffort) assertReasoningEffortSupported(effectiveModel, support, effectiveEffort)
     }
 
+    if (task.kind === "step") {
+      // A built-in step task's choices are kept in the Settings overlay with
+      // the revision the client loaded; the shipped file is never written.
+      const changes: ModelChoiceChange[] = []
+      if (model !== undefined) changes.push({ field: taskChoicePath(task.configKey, "model"), action: "set", value: model })
+      if (reasoningEffort !== undefined) changes.push({ field: taskChoicePath(task.configKey, "reasoning_effort"), action: "set", value: reasoningEffort })
+      const committed = commitChoices(expectedRevision, changes)
+      return c.json(readTaskModels(fs.readFileSync(configPath, "utf-8"), committed))
+    }
+
+    // Render strategies are not yet Settings choices (a later S cut): their
+    // pins are still edited in the shipped file, as before.
     let updated = content
     try {
       if (model !== undefined) {

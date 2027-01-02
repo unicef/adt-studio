@@ -30,8 +30,6 @@ import {
   BookRecoveryCopyRequest,
   SourceGeneratorStep,
   AdtActivityImportDecision,
-  AppConfig,
-  withApplicableTaskModels,
   type BookConfigSaveReceipt,
   type AiModality,
 } from "@adt/types"
@@ -43,7 +41,7 @@ import {
 } from "@adt/llm"
 import { CURRENT_VERSION_ORDER, openBookDb, createBookStorage } from "@adt/storage"
 import { countPdfPages, renderPdfCover } from "@adt/pdf"
-import { normalizeLocale, getBaseLanguage, loadBookConfig, loadConfigAsWritten, deepMerge, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
+import { normalizeLocale, getBaseLanguage, loadBookConfig, withBookOverrides, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
 import {
   listBooksAsync,
   getBook,
@@ -548,7 +546,7 @@ export function createBookRoutes(
       ? { ...config, start_page: partInfo.range.startPage, end_page: partInfo.range.endPage } : config
     const config = pin(body.config), draftConfig = pin(body.storyboardSettingsDraft.config)
     if (canonicalJson(config) !== canonicalJson(draftConfig)) throw new HTTPException(400, { message: "Settings configuration copies do not match" })
-    const target = withApplicableTaskModels(AppConfig.parse(deepMerge(loadConfigAsWritten(configPath, booksDir), config)))
+    const target = withBookOverrides(configPath, booksDir, config)
     return { target, draft: { ...body.storyboardSettingsDraft, config } }
   }
 
@@ -580,7 +578,7 @@ export function createBookRoutes(
       // turn a successful disk write into an error response. Use the same
       // preset merge/validation as the run and debug readers, not a UI merge.
       const merged = body.includeEffectiveConfig
-        ? withApplicableTaskModels(AppConfig.parse(deepMerge(loadConfigAsWritten(configPath, booksDir), config)))
+        ? withBookOverrides(configPath, booksDir, config)
         : undefined
       updateBookConfig(label, booksDir, config, configPath)
       const updated = getBookConfig(label, booksDir)

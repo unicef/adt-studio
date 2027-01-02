@@ -252,12 +252,8 @@ describe("global task models", () => {
     fs.writeFileSync(configPath, content, "utf-8")
   }
 
-  const put = (body: unknown) =>
-    app().request("/config/task-models", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    })
+  // A Settings Save sends the revision it loaded (SPEC-0011 S, G2).
+  const put = (body: object) => putChoice(app(), "/config/task-models", body)
 
   it("drops shipped pins under a non-OpenAI default but returns them as written for a book's table", async () => {
     writeConfig([
@@ -324,16 +320,21 @@ describe("global task models", () => {
     })
   })
 
-  it("sets and clears a task model without discarding comments", async () => {
+  it("sets and clears a task model as a Settings choice and never writes the shipped file", async () => {
     const saved = await put({ id: "metadata", model: " OpenAI:GPT-5.4 " })
     expect(saved.status).toBe(200)
     const savedBody = await saved.json() as { tasks: Array<{ id: string; model: string | null }> }
     expect(savedBody.tasks.find((task) => task.id === "metadata")?.model).toBe("openai:GPT-5.4")
-    expect(fs.readFileSync(configPath, "utf-8")).toContain("# keep this comment")
+    expect(savedBody).toMatchObject({ choices: { tasks: { metadata: { model: { state: "user", value: "openai:GPT-5.4" } } } } })
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(SHIPPED_FILE)
 
+    // Clearing is an explicit choice of "no own model", not a deletion.
     const cleared = await put({ id: "metadata", model: null })
     expect(cleared.status).toBe(200)
-    expect(fs.readFileSync(configPath, "utf-8")).toBe("# keep this comment\nstructure_types: {}\nrole_types: {}\n")
+    const clearedBody = await cleared.json() as { tasks: Array<{ id: string; model: string | null }> }
+    expect(clearedBody.tasks.find((task) => task.id === "metadata")?.model).toBeNull()
+    expect(clearedBody).toMatchObject({ choices: { tasks: { metadata: { model: { state: "user", value: null } } } } })
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(SHIPPED_FILE)
   })
 
   it("sets and clears a task reasoning effort supported by its model", async () => {
@@ -341,10 +342,12 @@ describe("global task models", () => {
     expect(saved.status).toBe(200)
     const body = await saved.json() as { tasks: Array<{ id: string; reasoningEffort: string | null }> }
     expect(body.tasks.find((task) => task.id === "metadata")?.reasoningEffort).toBe("xhigh")
-    expect(fs.readFileSync(configPath, "utf-8")).toContain("metadata:\n  reasoning_effort: \"xhigh\"")
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(SHIPPED_FILE)
 
-    expect((await put({ id: "metadata", reasoningEffort: null })).status).toBe(200)
-    expect(fs.readFileSync(configPath, "utf-8")).toBe("# keep this comment\nstructure_types: {}\nrole_types: {}\n")
+    const cleared = await put({ id: "metadata", reasoningEffort: null })
+    expect(cleared.status).toBe(200)
+    expect(await cleared.json()).toMatchObject({ choices: { tasks: { metadata: { reasoning_effort: { state: "user", value: null } } } } })
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(SHIPPED_FILE)
   })
 
   it("rejects an effort the effective model does not support", async () => {
@@ -403,8 +406,13 @@ describe("global task models", () => {
     expect((await request("extreme")).status).toBe(400)
   })
 
-  it("rejects unknown tasks and invalid models", async () => {
+  it("rejects unknown tasks, invalid models and a write without the loaded revision", async () => {
     expect((await put({ id: "nope", model: "openai:gpt-5.4" })).status).toBe(404)
     expect((await put({ id: "metadata", model: "../invalid" })).status).toBe(400)
+    const unrevised = await app().request("/config/task-models", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "metadata", model: "openai:gpt-5.4" }),
+    })
+    expect(unrevised.status).toBe(400)
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(SHIPPED_FILE)
   })
 })
