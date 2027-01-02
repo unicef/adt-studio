@@ -4,7 +4,7 @@ Bounded evidence for [#1368](https://github.com/unicef/adt-studio/issues/1368).
 
 This change is live code, not a dormant one. Once merged and run, the book `page_sectioning` family moves from legacy precedence to a managed family: its reads carry a revision, its writes require one, and the first managed write or Sectioning admission on a book publishes an immutable family state under `<book>/prompts/.prompt-store/`. Publishing the change as a draft for review does not authorize that activation, does not certify a release, and does not close #1368. The gates that must pass before activation or merge are listed at the end.
 
-- **Base:** `develop` at `604102314`, merged into this branch. The change was first prepared on `develop` `a2fd1c1f7` and then merged with `2a2f55f81`; evidence recorded on those sources keeps its label below.
+- **Base:** `develop` at `e5c64eca4`, merged into this branch. The change was first prepared on `develop` `a2fd1c1f7` and then merged with `2a2f55f81` and `604102314`; evidence recorded on those sources keeps its label below.
 - **Scope:** the book `page_sectioning` prompt family only. Every other prompt name, a custom Sectioning prompt name included, keeps its existing legacy handler.
 
 ## Why one change
@@ -21,15 +21,15 @@ If any one of them moved on its own, a real reader or writer would still use the
 
 ## Size and review plan
 
-Size against `develop` `604102314`:
+Size against `develop` `e5c64eca4`:
 
 | Category | Files | Added | Removed |
 |---|---:|---:|---:|
 | Runtime, schema and package manifest | 24 | 4,501 | 113 |
 | Tests | 17 | 4,069 | 46 |
 | Translation catalogs (6 locales) | 6 | 642 | 0 |
-| Documentation (this note) | 1 | 235 | 0 |
-| Total | 48 | 9,447 | 159 |
+| Documentation (this note) | 1 | 253 | 0 |
+| Total | 48 | 9,465 | 159 |
 
 This exceeds the approximate PR-size guideline. The change can be reviewed in three coherent cuts, each with its owning tests:
 
@@ -154,7 +154,25 @@ The first draft's CI run failed for three causes, all in tests or comments. No p
 
 ## Verification
 
-On the current sources (`develop` `604102314` merged):
+On the current sources (`develop` `e5c64eca4` merged):
+
+| Check | Scope | Result |
+|---|---|---|
+| Strict typecheck and packages build | `tsc --build` (the `pnpm typecheck` command) | exit 0 |
+| Family API | the family API file | 28/28 |
+| Prompt routes and custom model registrations | `prompts`, `prompt-model-registrations`, `prompt-writer-mount`, `server` | 83/83 |
+| Settings storage and API, registrations included | `prompt-model-registrations` (storage) and the settings suites of `packages/storage` and `apps/api` | 161/161 |
+| Packages | `book-family-capture`, `prompt-family-wire`, `book-prompt-family` | 70/70 |
+| Studio | `SectioningSettings` suites, prompt viewer, `PromptModelActionsDialog`, `ModelsSection` and the two hook fixtures | 137/137 |
+| Custom model registrations with the managed family | one temporary API test, not committed | 2/2 |
+| Studio lint | `pnpm lint` | exit 0, 2 warnings in files this change does not touch |
+| Catalogs | `extract`, then `compile --strict` | exit 0, no new messages, none missing |
+
+- **Merge.** This `develop` merge brought in custom prompt model registrations saved in the Settings storage of the books folder. Eight files conflicted: the import lines of the prompt routes and of the Studio API client, and one pair of neighboring messages in each of the six catalogs. Both sides are kept. The model check in the prompt routes now takes the books folder, so the family's six calls pass it; no other line of this change differs.
+- **Custom model registrations.** In the temporary test, a model registered through the saved list could save and read its managed Sectioning prompt. An ID that maps to the same prompt folder was refused with 400. When the older list in the prompts folder could not be read and nothing was saved yet, the family's read, Save and Use default answered 409. The refused requests added no file to the book.
+- **Not run on the current sources:** the full suite, the stage runner, `sectioning-existing-book`, the CLI suites, the prompt store, book writer and remaining schema suites, Docker, Electron, Windows and a released build.
+
+On the sources before it (`develop` `604102314` merged), not re-run unless listed above:
 
 | Check | Scope | Result |
 |---|---|---|
@@ -168,11 +186,11 @@ On the current sources (`develop` `604102314` merged):
 | Studio lint | `pnpm lint` | exit 0, 2 warnings in files this change does not touch |
 | Catalogs | `extract --clean`, then `compile --strict` | exit 0, no new messages |
 
-- **Merge.** This `develop` merge brought in the Settings model, task, strategy and Speech choices that persist across updates. Nine files were changed on both sides: the stage runner, the pipeline wiring, the Studio API client and the six catalogs. The only conflict was two neighboring groups of type imports in the Studio API client; both are kept. The catalogs keep both sides' messages, with no empty translation.
+- **Merge.** That `develop` merge brought in the Settings model, task, strategy and Speech choices that persist across updates. Nine files were changed on both sides: the stage runner, the pipeline wiring, the Studio API client and the six catalogs. The only conflict was two neighboring groups of type imports in the Studio API client; both are kept. The catalogs keep both sides' messages, with no empty translation.
 - **Settings model choice.** The temporary test chose a `page_sectioning` model in Settings. The family read, Save, the replacement signature, Sectioning admission and a run with the offline provider fixture all used it, and `config.yaml` was unchanged. Resetting the choice returned to the shipped model and kept the saved prompt edit.
-- **Not run on the current sources:** the full suite, `sectioning-existing-book`, the package suites for the prompt store, book writer and schemas, the two hook fixtures, Docker, Electron, Windows and a released build.
+- **Not run on those sources:** the full suite, `sectioning-existing-book`, the package suites for the prompt store, book writer and schemas, the two hook fixtures, Docker, Electron, Windows and a released build.
 
-On the previous sources (`develop` `2a2f55f81` merged; the CI corrections included), not re-run unless listed above:
+On the earlier sources (`develop` `2a2f55f81` merged; the CI corrections included), not re-run unless listed above:
 
 | Check | Scope | Result |
 |---|---|---|
@@ -230,6 +248,6 @@ Before the base prompt model correction (not re-run on the final sources):
 ## Before activation or merge
 
 These are separate from code review and from the size decision above, and all are outstanding:
-- human approval of the mixed-version compatibility mechanism;
+- actual mixed-version proof for the conditionally approved preserved-legacy evidence/scoped-conflict compatibility mechanism;
 - acceptance against a released older binary;
 - the packaged Windows check.
