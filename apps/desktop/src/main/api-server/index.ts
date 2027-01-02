@@ -47,7 +47,6 @@ async function startApiServer(): Promise<{
       PROMPTS_DIR: paths.promptsDir,
       CONFIG_PATH: paths.configPath,
       PROJECT_ROOT: paths.root,
-      ADT_RESOURCES_ZIP: paths.adtResourcesZip,
       WEB_ASSETS_DIR: paths.webAssetsDir,
       ADT_ENVIRONMENT: "electron",
     },
