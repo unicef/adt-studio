@@ -12246,9 +12246,6 @@ msgstr "Përmbajtja e ruajtur ruhet. Rishikoni rezultatet që varen nga gjuha pa
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Përmbajtja e ruajtur nuk është e disponueshme; drafti yt ruhet"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "Cilësimet e ruajtura të modeleve nuk mund të lexohen, prandaj nuk u ndryshua asgjë."
-
 msgid "Saved pages:"
 msgstr "Faqet e ruajtura:"
 
@@ -12257,6 +12254,9 @@ msgstr "Seksionimi i ruajtur nuk mund të lexohet në {total} faqe (shfaqen deri
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Seksionet e ruajtura kanë ndryshuar. Redaktori me ndryshimet tuaja të paruajtura mban versionin fillestar si referencë. Hidhni poshtë ndryshimet për të ngarkuar seksionin aktual."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "Cilësimet e ruajtura nuk mund të lexohen, prandaj nuk u ndryshua asgjë."
 
 msgid "Saved. Almost done."
 msgstr "U ruajt. Gati mbaroi."

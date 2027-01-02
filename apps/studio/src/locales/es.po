@@ -12244,9 +12244,6 @@ msgstr "Se conserva el contenido guardado. Revise los resultados que dependen de
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "El contenido guardado no está disponible; tu borrador se conserva"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "No se puede leer la configuración de modelos guardada, así que no se cambió nada."
-
 msgid "Saved pages:"
 msgstr "Páginas guardadas:"
 
@@ -12255,6 +12252,9 @@ msgstr "El Seccionamiento guardado es ilegible en {total} página(s) (se muestra
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Las secciones guardadas cambiaron. El editor con sus cambios sin guardar conserva la versión original como referencia. Descarte sus cambios para cargar la sección actual."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "No se puede leer la configuración guardada, así que no se cambió nada."
 
 msgid "Saved. Almost done."
 msgstr "Guardado. Casi listo."

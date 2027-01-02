@@ -181,7 +181,7 @@ describe("durable per-task model choices (SPEC-0011 S, G2)", () => {
     expect((await tasks(app())).get("page_sectioning")).toMatchObject({ model: null })
   })
 
-  it("reads a pointer an earlier release wrote (v1), keeps its choices and its bytes in history, and writes v2", async () => {
+  it("reads a pointer an earlier release wrote (v1), keeps its choices and its bytes in history, and writes v3", async () => {
     const dir = settingsDirFor(booksDir)
     fs.mkdirSync(dir, { recursive: true })
     const v1 = `${JSON.stringify({ format: "adt-settings-model-choices-v1", revision: 1, fields: { default_model: { state: "user", value: LUNA } }, changedAt: { default_model: 1 } }, null, 2)}\n`
@@ -191,7 +191,7 @@ describe("durable per-task model choices (SPEC-0011 S, G2)", () => {
     expect((await saveTask(routes, { id: "translation", model: null })).status).toBe(200)
 
     const written = JSON.parse(fs.readFileSync(path.join(dir, "models.json"), "utf8"))
-    expect(written).toMatchObject({ format: "adt-settings-model-choices-v2", revision: 2, tasks: { translation: { model: { state: "user", value: null } } } })
+    expect(written).toMatchObject({ format: "adt-settings-model-choices-v3", revision: 2, tasks: { translation: { model: { state: "user", value: null } } } })
     expect(fs.readFileSync(path.join(dir, "history", "1.json"), "utf8")).toBe(v1)
     expect(runtime().default_model).toBe(LUNA)
     // An earlier release that reads only v1 refuses this file as unreadable: it does not drop choices.

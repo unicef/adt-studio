@@ -12245,9 +12245,6 @@ msgstr "Збережений вміст залишиться. Після збе�
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Збережений вміст недоступний; вашу чернетку залишено"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "Не вдається прочитати збережені налаштування моделей, тому нічого не змінено."
-
 msgid "Saved pages:"
 msgstr "Збережені сторінки:"
 
@@ -12256,6 +12253,9 @@ msgstr "Сторінок, на яких не вдається прочитати
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Збережені секції змінилися. Редактор із вашими незбереженими змінами й далі спирається на свою початкову версію. Відхиліть зміни, щоб завантажити поточну секцію."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "Не вдається прочитати збережені налаштування, тому нічого не змінено."
 
 msgid "Saved. Almost done."
 msgstr "Збережено. Майже готово."

@@ -22,7 +22,8 @@ export function layVoiceChoices(
 ): Record<string, Record<string, VoiceMapEntry>> {
   const merged: Record<string, Record<string, VoiceMapEntry>> = { ...shipped }
   for (const [provider, languages] of Object.entries(choices)) {
-    const entries: Record<string, VoiceMapEntry> = { ...(merged[provider] ?? {}) }
+    const shippedEntries = Object.prototype.hasOwnProperty.call(merged, provider) ? merged[provider] : undefined
+    const entries: Record<string, VoiceMapEntry> = { ...(shippedEntries ?? {}) }
     for (const [language, value] of Object.entries(languages)) {
       if (value === null) delete entries[language]
       else entries[language] = value as VoiceMapEntry

@@ -12244,9 +12244,6 @@ msgstr "O conteúdo salvo é mantido. Revise os resultados que dependem do idiom
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "O conteúdo salvo está indisponível; seu rascunho foi mantido"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "Não é possível ler as configurações de modelos salvas, então nada foi alterado."
-
 msgid "Saved pages:"
 msgstr "Páginas salvas:"
 
@@ -12255,6 +12252,9 @@ msgstr "O Seccionamento salvo está ilegível em {total} página(s) (exibindo at
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "As seções salvas mudaram. O editor com suas alterações não salvas mantém a versão original como referência. Descarte suas alterações para carregar a seção atual."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "Não é possível ler as configurações salvas, então nada foi alterado."
 
 msgid "Saved. Almost done."
 msgstr "Salvo. Quase pronto."

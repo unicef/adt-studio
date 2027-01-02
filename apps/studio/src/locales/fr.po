@@ -12246,9 +12246,6 @@ msgstr "Le contenu enregistré est conservé. Vérifiez les résultats qui dépe
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Le contenu enregistré est indisponible ; votre brouillon est conservé"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "Les paramètres de modèles enregistrés ne peuvent pas être lus, donc rien n’a été modifié."
-
 msgid "Saved pages:"
 msgstr "Pages enregistrées :"
 
@@ -12257,6 +12254,9 @@ msgstr "Le Sectionnement enregistré est illisible pour {total} page(s) (20 au m
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Les sections enregistrées ont changé. L’éditeur contenant vos modifications non enregistrées conserve sa version d’origine comme référence. Abandonnez vos modifications pour charger la section actuelle."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "Les paramètres enregistrés ne peuvent pas être lus, donc rien n’a été modifié."
 
 msgid "Saved. Almost done."
 msgstr "Enregistré. Presque terminé."

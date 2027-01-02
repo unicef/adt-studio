@@ -76,7 +76,7 @@ export class SettingsUnreadableError extends Error {
     const folder = settingsFolderOf(file)
     const backUp = `stop every ADT Studio app or server using this books folder and back up the whole folder ${folder}. `
     super(conflictingRevision === undefined
-      ? `SETTINGS_UNREADABLE: Saved model choices in ${file} cannot be read. Nothing was changed. `
+      ? `SETTINGS_UNREADABLE: Saved Settings choices in ${file} cannot be read. Nothing was changed. `
         + `To recover, ${backUp}`
         + `Then either choose a file in its history folder that you have checked is a valid saved revision, `
         + `move every history file numbered higher than it out of the history folder and keep those files with the backup, `
@@ -85,7 +85,7 @@ export class SettingsUnreadableError extends Error {
         + `a higher-numbered copy left in history stops later saves), `
         + `or, to start again from the shipped defaults, move the whole folder aside. `
         + `Keep the backup, then reload Settings.`
-      : `SETTINGS_UNREADABLE: Model choices cannot be saved. The history copy ${file} is readable but holds a different revision ${conflictingRevision} `
+      : `SETTINGS_UNREADABLE: Settings choices cannot be saved. The history copy ${file} is readable but holds a different revision ${conflictingRevision} `
         + `than the one being kept, usually because an older revision was restored while higher-numbered copies stayed in history. `
         + `Nothing was changed, and the current choices are still used. `
         + `To save again, ${backUp}`
@@ -167,6 +167,18 @@ function readCommitted(dir: string): Committed {
   } catch (error) { throw new SettingsUnreadableError(file, error) }
 }
 
+/** A dictionary's own entry for `key`, never an inherited member: provider,
+ * language and task keys are user data, so a key such as `constructor` must
+ * read as absent until the document holds it. */
+const own = <T>(entries: Record<string, T>, key: string): T | undefined =>
+  Object.prototype.hasOwnProperty.call(entries, key) ? entries[key] : undefined
+/** The own entry for `key`, created as an own property when missing. */
+const ownOrCreate = <T>(entries: Record<string, T>, key: string, make: () => T): T => {
+  const found = own(entries, key)
+  if (found !== undefined) return found
+  return (entries[key] = make())
+}
+
 type Entry = { state: ModelChoiceFieldState["state"]; value: unknown } | undefined
 const stateOf = (entry: Entry, changedAt: number | undefined): ModelChoiceFieldState =>
   entry && entry.state !== "absent" ? { state: entry.state, value: entry.value, changedAt: changedAt ?? 0 } : { state: "absent", changedAt: changedAt ?? 0 }
@@ -177,15 +189,15 @@ function snapshotOf(committed: Committed): ModelChoicesSnapshot {
   const tasks: Record<string, TaskChoiceFieldStates> = {}
   for (const id of TASK_CHOICE_IDS) {
     tasks[id] = {
-      model: stateOf(committed.tasks[id]?.model, committed.taskChangedAt[id]?.model),
-      reasoning_effort: stateOf(committed.tasks[id]?.reasoning_effort, committed.taskChangedAt[id]?.reasoning_effort),
+      model: stateOf(own(committed.tasks, id)?.model, own(committed.taskChangedAt, id)?.model),
+      reasoning_effort: stateOf(own(committed.tasks, id)?.reasoning_effort, own(committed.taskChangedAt, id)?.reasoning_effort),
     }
   }
   const { speech, speechChangedAt } = committed
   const listed = (entries: Record<string, Entry>, changed: Record<string, number>): Record<string, ModelChoiceFieldState> =>
-    Object.fromEntries([...new Set([...Object.keys(entries), ...Object.keys(changed)])].map(key => [key, stateOf(entries[key], changed[key])]))
+    Object.fromEntries([...new Set([...Object.keys(entries), ...Object.keys(changed)])].map(key => [key, stateOf(own(entries, key), own(changed, key))]))
   const voices = Object.fromEntries([...new Set([...Object.keys(speech.voices), ...Object.keys(speechChangedAt.voices)])]
-    .map(provider => [provider, listed(speech.voices[provider] ?? {}, speechChangedAt.voices[provider] ?? {})]))
+    .map(provider => [provider, listed(own(speech.voices, provider) ?? {}, own(speechChangedAt.voices, provider) ?? {})]))
   return {
     revision: committed.revision, fields, tasks,
     speech: { voices, instructions: listed(speech.instructions, speechChangedAt.instructions), core_tts_profiles: listed(speech.core_tts_profiles, speechChangedAt.core_tts_profiles) },
@@ -305,21 +317,21 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
       if ("speech" in change) {
         const at = change.speech
         if (at.map === "voices") {
-          const values = create ? (speech.voices[at.provider] ??= {}) : speech.voices[at.provider]
-          const revisions = create ? (speechChangedAt.voices[at.provider] ??= {}) : speechChangedAt.voices[at.provider]
+          const values = create ? ownOrCreate(speech.voices, at.provider, () => ({})) : own(speech.voices, at.provider)
+          const revisions = create ? ownOrCreate(speechChangedAt.voices, at.provider, () => ({})) : own(speechChangedAt.voices, at.provider)
           return values || revisions ? { values: values ?? {}, revisions: revisions ?? {}, key: at.language } : undefined
         }
         return { values: speech[at.map], revisions: speechChangedAt[at.map], key: at.language }
       }
       const at = parsePath(change.field)
       if ("field" in at) return { values: fields, revisions: changedAt, key: at.field }
-      const values = create ? (tasks[at.task] ??= {}) : tasks[at.task]
-      const revisions = create ? (taskChangedAt[at.task] ??= {}) : taskChangedAt[at.task]
+      const values = create ? ownOrCreate(tasks, at.task, () => ({})) : own(tasks, at.task)
+      const revisions = create ? ownOrCreate(taskChangedAt, at.task, () => ({})) : own(taskChangedAt, at.task)
       return values || revisions ? { values: values ?? {}, revisions: revisions ?? {}, key: at.key } : undefined
     }
     const stale = changes.filter(change => {
       const slot = slotOf(change, false)
-      const at = slot && Object.prototype.hasOwnProperty.call(slot.revisions, slot.key) ? slot.revisions[slot.key] : 0
+      const at = (slot && own(slot.revisions, slot.key)) ?? 0
       return expectedRevision > committed.revision || at > expectedRevision
     })
     if (stale.length) {
@@ -330,7 +342,7 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
     let changed = false
     for (const change of changes) {
       const { values, revisions, key } = slotOf(change, true)!
-      const current = Object.prototype.hasOwnProperty.call(values, key) ? values[key] as { state: string; value: unknown } : undefined
+      const current = own(values, key) as { state: string; value: unknown } | undefined
       if (change.action === "reset") {
         if (!current) continue
         delete values[key]

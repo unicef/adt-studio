@@ -12244,9 +12244,6 @@ msgstr "Saved content is kept. Review language-dependent outputs after saving. N
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Saved content is unavailable; your draft is retained"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "Saved model settings can't be read, so nothing was changed."
-
 msgid "Saved pages:"
 msgstr "Saved pages:"
 
@@ -12255,6 +12252,9 @@ msgstr "Saved Sectioning is unreadable on {total} page(s) (showing up to 20): {p
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "Saved settings can't be read, so nothing was changed."
 
 msgid "Saved. Almost done."
 msgstr "Saved. Almost done."

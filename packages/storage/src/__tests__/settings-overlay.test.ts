@@ -13,7 +13,7 @@ import { withBookWriter } from "../book-writer.js"
 import { GlobalPromptBusyError, withGlobalPromptWriter } from "../global-prompt-writer.js"
 import {
   SettingsBusyError, SettingsConflictError, SettingsNotSavedError, SettingsOutcomeUnknownError, SettingsUnreadableError,
-  commitModelChoices, modelChoiceOverrides, readModelChoices, settingsDirFor,
+  commitModelChoices, modelChoiceOverrides, readModelChoices, settingsDirFor, speechChoiceOverrides,
 } from "../settings-overlay.js"
 import { SettingsReleaseError, withSettingsWriter } from "../settings-writer.js"
 import * as barrel from "../index.js"
@@ -341,6 +341,41 @@ describe("task choices (cut G2)", () => {
     expect(() => commitModelChoices(books, 0, [set("tasks.render_strategies.model", "openai:gpt-5.4")])).toThrow(/Unknown model choice path/)
     expect(() => commitModelChoices(books, 0, [set("tasks.page_sectioning.prompt", "x")])).toThrow(/Unknown model choice path/)
     expect(listing()).not.toContain("models.json")
+  })
+})
+
+describe("speech choices (cut G3)", () => {
+  const voice = (provider: string, language: string) => ({ speech: { map: "voices" as const, provider, language } })
+  it("round-trips a provider outside the shipped map as its own entry, then resets it away", () => {
+    const first = commitModelChoices(books, 0, [
+      { ...voice("custom-tts", "fr"), action: "set", value: "nova" },
+      { ...voice("custom-tts", "pt-BR"), action: "set", value: null },
+      { ...voice("openai", "fr"), action: "set", value: "onyx" },
+    ])
+    expect(first.revision).toBe(1)
+    expect(first.speech?.voices["custom-tts"]).toEqual({
+      fr: { state: "user", value: "nova", changedAt: 1 },
+      "pt-BR": { state: "user", value: null, changedAt: 1 },
+    })
+    const overrides = speechChoiceOverrides(books)
+    expect(Object.keys(overrides.voices).sort()).toEqual(["custom-tts", "openai"])
+    expect(overrides.voices["custom-tts"]).toEqual({ fr: "nova", "pt-BR": null })
+    const onDisk = JSON.parse(fs.readFileSync(path.join(dir, "models.json"), "utf8"))
+    expect(ModelChoicesDocumentV3.parse(onDisk).speech.voices["custom-tts"]).toEqual({ fr: { state: "user", value: "nova" }, "pt-BR": { state: "user", value: null } })
+
+    // A client that loaded revision 0 is stale for that provider's entry only.
+    expect(() => commitModelChoices(books, 0, [{ ...voice("custom-tts", "fr"), action: "set", value: "echo" }])).toThrow(SettingsConflictError)
+    expect(commitModelChoices(books, 0, [{ ...voice("custom-tts", "es"), action: "set", value: "echo" }]).revision).toBe(2)
+
+    const reset = commitModelChoices(books, 2, [
+      { ...voice("custom-tts", "fr"), action: "reset" },
+      { ...voice("custom-tts", "pt-BR"), action: "reset" },
+      { ...voice("custom-tts", "es"), action: "reset" },
+    ])
+    expect(reset.speech?.voices["custom-tts"]).toEqual({
+      fr: { state: "absent", changedAt: 3 }, "pt-BR": { state: "absent", changedAt: 3 }, es: { state: "absent", changedAt: 3 },
+    })
+    expect(Object.keys(speechChoiceOverrides(books).voices)).toEqual(["openai"])
   })
 })
 
