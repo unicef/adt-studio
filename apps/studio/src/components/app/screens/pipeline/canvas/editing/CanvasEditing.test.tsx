@@ -160,6 +160,47 @@ describe("saving text typed on the page", () => {
 })
 
 
+describe("a page drawn from the PDF (fixed layout)", () => {
+  const segments = (text: string) => JSON.stringify([{ text }]).replace(/"/g, "&quot;")
+  const fixedHtml = (text: string, inner = text) => `<div id="content"><p data-id="pg1_t0a" data-segments="${segments(text)}">${inner}</p></div>`
+  beforeEach(() => {
+    const page = pageOf("pg1", 1)
+    page.rendering.sections = [{ sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "", html: fixedHtml("First 0") }]
+    pages.pg1 = { ...page, renderTree: { status: "positioned", version: 1, sections: [] } } as never
+  })
+
+  it("saves the typed text on the page only: Sectioning's text with the same id stays", async () => {
+    mount()
+    act(() => editing.recordEdit(0, fixedHtml("Typed")))
+    await act(() => editing.save())
+    expect(saveStoryboard).toHaveBeenCalledTimes(1)
+    const body = saveStoryboard.mock.calls[0][2]
+    expect(body).not.toHaveProperty("sectioning")
+    expect(body.rendering.sections[0].html).toContain("Typed")
+  })
+
+  it("has no sections to hide or change", () => {
+    mount()
+    expect(editing.sectionTree).toBeNull()
+    act(() => {
+      editing.togglePruned(0)
+      editing.hideLeaves(0, new Set(["pg1_t0a"]), true)
+      editing.setSectionType(0, "boxed_text")
+      editing.updateSectioning((tree) => ({ ...tree }))
+    })
+    expect(editing.dirty).toBe(false)
+  })
+
+  it("keeps formatting it can't store out of the book, and says so", async () => {
+    mount()
+    act(() => editing.recordEdit(0, fixedHtml("First 0", "First <b>0</b>")))
+    await act(() => editing.save())
+    expect(saveStoryboard).not.toHaveBeenCalled()
+    expect(toastError.mock.calls[0][0]).toContain("can only save text and line-break edits")
+    expect(editing.dirty).toBe(true)
+  })
+})
+
 describe("deleting an element from the page", () => {
   /** The frame's answer to a delete: the HTML without the element, and every id that went with it. */
   function pick(dataId: string, removed: { html: string; removedDataIds: string[] }) {
@@ -444,4 +485,15 @@ it("a refused save says nothing twice: no message when the newer version already
   client.setQueryData(["books", "raven", "pages", "pg1"], { ...pages.pg1, versions: { sectioning: 3, rendering: 4 } })
   await act(() => editing.save())
   expect(toastError).toHaveBeenCalledTimes(1)
+})
+
+it("builds only the section put back in the book, without replacing anything made by hand", async () => {
+  pages.pg1.sectioningTree.sections[1].isPruned = true
+  pages.pg1.rendering.sections.pop()
+  mount()
+  act(() => editing.updateSectioning((tree) => ({ ...tree, sections: tree.sections.map((section) => ({ ...section, isPruned: false })) })))
+  await act(async () => void editing.save())
+  await waitFor(() => expect(reRenderPage).toHaveBeenCalledTimes(1))
+  expect(reRenderPage.mock.calls[0].slice(0, 2)).toEqual(["raven", "pg1"])
+  expect(reRenderPage.mock.calls[0].slice(3)).toEqual([1, undefined, { origin: { kind: "unprune", scope: "section" }, targetSectionId: "pg1_sec002" }])
 })

@@ -64,12 +64,17 @@ export interface FloatingSaveEntry {
    * The leave dialog then words its action as a plain save. Defaults to true.
    */
   rerunOnLeave?: boolean
+  /** Prepared Settings action identity; changes refresh the existing leave surface before Save. */
+  leaveActionKey?: string
   /** The save-and-run button's name when the surface names what its run does
    * (Extract re-runs). Defaults to "Save & Re-run". */
   rerunLabel?: string
   onReset?: () => void
-  onDiscard?: () => void
+  /** Returns false when the surface refuses to discard now (e.g. during a restore). */
+  onDiscard?: () => void | boolean
   saveDisabledReason?: string
+  /** Saving alone is not possible, only saving and running again (a new layout needs every page built again). */
+  saveNeedsRunReason?: string
   rerunDisabledReason?: string
   resetDisabledReason?: string
   /**
@@ -108,8 +113,10 @@ function signature(e: FloatingSaveEntry): string {
     e.onSaveStay ? "1" : "0",
     e.rerunOnLeave === false ? "0" : "1",
     e.rerunLabel ?? "",
+    e.leaveActionKey ?? "",
     e.onReset ? "1" : "0",
     e.saveDisabledReason ?? "",
+    e.saveNeedsRunReason ?? "",
     e.rerunDisabledReason ?? "",
     e.resetDisabledReason ?? "",
     e.labelKey ?? "",
@@ -349,13 +356,18 @@ export function useFloatingSaveDirtyEntries(): FloatingSaveDirtyEntry[] {
 }
 
 export interface FloatingSaveLeaveAction {
+  actionKey: string
+  disabledReason?: string
   canSave: boolean
   willRerun: boolean
   /** The lone surface's name for its save-and-run, when it has one. */
   rerunLabel?: string
   resetStages: StageName[]
   saveAndStay: () => Promise<void>
-  discardAll: () => void
+  /** Every dirty surface can discard in place (a same-page leave keeps it mounted). */
+  canDiscard: boolean
+  /** False when any surface refused; its draft is still dirty. */
+  discardAll: () => boolean
 }
 
 export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
@@ -368,7 +380,7 @@ export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
   const entries = store ? store.active() : []
   const canSave =
     entries.length > 0 &&
-    entries.every((e) => !e.saveDisabledReason && (e.onSaveStay || e.onSave))
+    entries.every((e) => !e.saveDisabledReason && !e.saveNeedsRunReason && (e.onSaveStay || e.onSave))
   const willRerun = entries.some((e) => e.onSaveAndRerun && e.rerunOnLeave !== false)
   const rerunLabel = willRerun && entries.length === 1 ? entries[0].rerunLabel : undefined
   const resetStageSet = new Set(entries.flatMap((e) => e.resetStages ?? []))
@@ -377,11 +389,12 @@ export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
     if (!store) return
     await saveAll(store.active(), (e) => (e.onSaveStay ?? e.onSave)?.())
   }
-  const discardAll = () => {
-    if (!store) return
-    store.active().forEach((e) => e.onDiscard?.())
-  }
-  return { canSave, willRerun, rerunLabel, resetStages, saveAndStay, discardAll }
+  const canDiscard = entries.length > 0 && entries.every((e) => !!e.onDiscard)
+  // Not transactional: every surface is asked in turn, so with several dirty
+  // surfaces one refusing does not restore the others. Storyboard activity
+  // sections can register an activity draft alongside the section editor.
+  const discardAll = () => (store?.active() ?? []).map((e) => e.onDiscard?.()).every((result) => result !== false)
+  return { canSave, willRerun, rerunLabel, resetStages, saveAndStay, canDiscard, discardAll, actionKey: entries.flatMap(e => e.leaveActionKey ? [e.leaveActionKey] : []).join("|"), disabledReason: entries.find(e => e.saveDisabledReason)?.saveDisabledReason ?? entries.find(e => e.saveNeedsRunReason)?.saveNeedsRunReason }
 }
 
 export interface FloatingSaveFooter {
@@ -389,6 +402,8 @@ export interface FloatingSaveFooter {
   saving: boolean
   /** Why Save can't run now (the first dirty entry's reason). */
   saveDisabledReason?: string
+  /** Why Save alone can't run, though saving and running again can. */
+  saveNeedsRunReason?: string
   /** Saves every dirty entry in place. Rejects when a save fails. */
   save: () => Promise<void>
   discard: () => void
@@ -410,6 +425,7 @@ export function useFloatingSaveFooter(): FloatingSaveFooter {
     dirty: entries.length > 0,
     saving: entries.some((e) => e.saving),
     saveDisabledReason: entries.find((e) => e.saveDisabledReason)?.saveDisabledReason,
+    saveNeedsRunReason: entries.find((e) => e.saveNeedsRunReason)?.saveNeedsRunReason,
     save: async () => {
       if (!store) return
       await saveAll(store.active(), (e) => (e.onSave ?? e.onSaveStay)?.())

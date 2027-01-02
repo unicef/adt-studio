@@ -226,6 +226,34 @@ describe("wrapWordSpans", () => {
     expect(out).not.toContain(`</span> <span id="pg001_p000_w002"`)
   })
 
+  it("keeps an author's line break (a \"\\n\" in segment text) as <br> instead of collapsing it to a space (#1206)", () => {
+    // Storyboard stores a Shift+Enter in a fixed paragraph as "\n" in its
+    // segment text. As a bare text node it would render as a space under
+    // normal white-space, pulling the next line up.
+    const segments = [
+      { text: "the sea NOW\nnext line.", style: { "font-size": "18px" } },
+      { text: "\nplain" },
+    ]
+    const dataSegments = JSON.stringify(segments).replace(/"/g, "&quot;")
+    const html =
+      `<html><body><p data-id="pg001_p002" data-segments="${dataSegments}" style="position:absolute;top:140px;left:40px">` +
+      `<span style="font-size:18px">the sea NOW<br>next line.</span><br>plain` +
+      `</p></body></html>`
+    const out = wrapWordSpans(html)
+    const p = out.match(/<p[\s\S]*?<\/p>/)![0]
+    // The break sits in the separator, carrying the segment style, between two word wrappers.
+    expect(p).toContain(`<span id="pg001_p002_w003" style="font-size:18px"><span style="font-size:18px">NOW</span></span><span style="font-size:18px"><br></span><span id="pg001_p002_w004"`)
+    // The unstyled segment's break is kept too; word numbering is unchanged by the breaks.
+    expect(p).toContain(`<span><br></span><span id="pg001_p002_w006">`)
+    expect(p.match(/_w\d{3}"/g)).toHaveLength(6)
+    // Text with each <br> read as "\n" is the segment text exactly; no newline text remains.
+    const text = p.replace(/<br>/g, "\n").replace(/<[^>]+>/g, "")
+    expect(text).toBe(segments.map((s) => s.text).join(""))
+    expect(p.replace(/<[^>]+>/g, "")).not.toContain("\n")
+    // The XHTML conversion keeps the breaks as void elements.
+    expect(convertPageToXhtml(out).match(/<br\s*\/>/g)).toHaveLength(2)
+  })
+
   it("applies the bundled font-family fallback to data-segments styles", () => {
     // wrapBySegments must use the same styleMapToInline as the renderer so
     // the exported EPUB renders fonts the same way the in-studio viewer

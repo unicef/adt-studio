@@ -16,6 +16,8 @@ vi.mock("@/components/app/screens/pipeline/canvas/activity/ActivitySession", () 
 vi.mock("./activity/ActivityPanel", () => ({ EDIT_ACTIVITY_ID: "edit-activity" }))
 vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({ data: undefined }) }))
 vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({ data: state.page }) }))
+const openStep = vi.hoisted(() => vi.fn())
+vi.mock("@/components/app/screens/pipeline/shared/usePipelineNavigation", () => ({ usePipelineNavigation: () => ({ openStep }) }))
 const { SectionPanel, typeGroups } = await import("./SectionPanel")
 
 i18n.loadAndActivate({ locale: "en", messages: {} })
@@ -46,6 +48,14 @@ it("says the page shows the old type until the section is rebuilt", () => {
   setup("text_only", "text_only", "fixed-layout-page")
   show()
   expect(screen.queryByText(/still shows the old type/)).toBeNull()
+})
+
+it("sends a page drawn from the PDF to Sectioning for its sections", () => {
+  state.editing = { ...state.editing, sectionTree: null, drawnFromPdf: true }
+  show()
+  expect(screen.queryByText("Type")).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: /in Sectioning/ }))
+  expect(openStep).toHaveBeenCalledWith("sectioning")
 })
 
 it("rebuilds the section with what was typed", () => {

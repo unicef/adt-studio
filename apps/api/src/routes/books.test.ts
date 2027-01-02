@@ -1131,7 +1131,10 @@ describe("POST /books/:label/stages/run", () => {
     })
   })
 
-  it("blocks imported source regeneration but allows downstream feature runs", async () => {
+  // SPEC-0002: importing creates no Storyboard lock. This stub transport only
+  // proves the route no longer refuses Storyboard; real admission, per-page
+  // protection and consent are proven by imported-storyboard-preservation.test.ts.
+  it("blocks imported Extract and Sectioning but admits Storyboard and downstream feature runs", async () => {
     const label = "imported-html-stage-run"
     createTestBook(label)
     fs.writeFileSync(
@@ -1162,6 +1165,18 @@ describe("POST /books/:label/stages/run", () => {
     expect(await res.text()).toContain("imported HTML")
     expect(started).toBe(false)
 
+    const extractRes = await app.request(`/books/${label}/stages/run`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-OpenAI-Key": "sk-test",
+      },
+      body: JSON.stringify({ fromStage: "extract", toStage: "extract" }),
+    })
+    expect(extractRes.status).toBe(409)
+    expect(await extractRes.text()).toContain("imported HTML")
+    expect(started).toBe(false)
+
     const storyboardRes = await app.request(`/books/${label}/stages/run`, {
       method: "POST",
       headers: {
@@ -1170,8 +1185,9 @@ describe("POST /books/:label/stages/run", () => {
       },
       body: JSON.stringify({ fromStage: "storyboard", toStage: "storyboard" }),
     })
-    expect(storyboardRes.status).toBe(409)
-    expect(started).toBe(false)
+    expect(storyboardRes.status, await storyboardRes.clone().text()).toBe(200)
+    expect(started).toBe(true)
+    started = false
 
     const packageRes = await app.request(`/books/${label}/stages/run`, {
       method: "POST",

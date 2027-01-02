@@ -35,3 +35,35 @@ it("shows zero work without a checkbox hint when no protected groups exist", () 
   expect(screen.getByText("No pages will be regenerated with these choices.")).toBeTruthy()
   expect(screen.queryByText("Tick a box above to regenerate those pages.")).toBeNull()
 })
+
+// Distinct page ranges and group lengths keep the approved disclosure independently observable.
+const distinct = (): StoryboardProtectionSnapshot => ({ ...snapshot(), pages: [page("p3", 3, "manual"), page("p4", 4, "manual"), page("p5", 5, "manual"), page("p7", 7, "unknown")] })
+it("distinguishes manual page ranges from the older-page count during layout replacement", () => {
+  const { container } = render(<StoryboardRunChoices snapshot={{ ...distinct(), layoutSwitch: true }} manual={false} legacy={false} onManual={vi.fn()} onLegacy={vi.fn()} />)
+  expect(container.textContent).toContain("Pages edited manually: 3–5")
+  expect(container.textContent).toContain("Pages made before edits were tracked: 1")
+  expect(screen.queryByRole("checkbox")).toBeNull()
+})
+it("keeps an explicit zero older-page count visible in the layout disclosure", () => {
+  const state = distinct(); state.pages = state.pages.filter(p => p.classification === "manual"); state.layoutSwitch = true
+  const { container } = render(<StoryboardRunChoices snapshot={state} manual={false} legacy={false} onManual={vi.fn()} onLegacy={vi.fn()} />)
+  expect(container.textContent).toContain("Pages made before edits were tracked: 0")
+  expect(screen.queryByRole("checkbox")).toBeNull()
+})
+it.each([[true, false], [false, true]])("honors independent manual=%s and legacy=%s controlled choices", (manual, legacy) => {
+  render(<StoryboardRunChoices snapshot={distinct()} manual={manual} legacy={legacy} onManual={vi.fn()} onLegacy={vi.fn()} />)
+  expect((screen.getByLabelText("Also regenerate pages edited manually") as HTMLInputElement).checked).toBe(manual)
+  expect((screen.getByLabelText("Also regenerate pages made before edits were tracked") as HTMLInputElement).checked).toBe(legacy)
+})
+it("omits zero-work wording and hint when ordinary work is positive", () => {
+  render(<StoryboardRunChoices snapshot={{ ...distinct(), workCount: 1 }} manual={false} legacy={false} onManual={vi.fn()} onLegacy={vi.fn()} />)
+  expect(screen.queryByText("No pages will be regenerated with these choices.")).toBeNull()
+  expect(screen.queryByText("Tick a box above to regenerate those pages.")).toBeNull()
+})
+it("does not invent an empty manual group beside older pages", () => {
+  const state = distinct(); state.pages = state.pages.filter(p => p.classification === "unknown")
+  render(<StoryboardRunChoices snapshot={state} manual={false} legacy={false} onManual={vi.fn()} onLegacy={vi.fn()} />)
+  expect(screen.queryByText("Pages edited manually")).toBeNull()
+  expect(screen.queryByLabelText("Also regenerate pages edited manually")).toBeNull()
+  expect(screen.getAllByRole("checkbox")).toHaveLength(1)
+})

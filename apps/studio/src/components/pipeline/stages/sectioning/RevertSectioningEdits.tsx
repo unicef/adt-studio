@@ -21,6 +21,7 @@ export function RevertSectioningEdits({
   disabledReason,
   onBusyChange,
   reasonInTooltip = false,
+  onRestored,
 }: {
   bookLabel: string
   pageId: string
@@ -30,6 +31,8 @@ export function RevertSectioningEdits({
   onBusyChange: (busy: boolean) => void
   /** One line: why there is nothing to go back to is said in the greyed button's tooltip, which the keyboard reaches too. */
   reasonInTooltip?: boolean
+  /** Runs after a successful restore, once the restored page has been refetched. */
+  onRestored?: () => void
 }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
@@ -69,6 +72,7 @@ export function RevertSectioningEdits({
       invalidateStoryboardDependents(queryClient, bookLabel)
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel] })
       await queryClient.invalidateQueries({ queryKey: ["editable-activities", bookLabel, pageId] })
+      onRestored?.()
       toast.success(t`Manual edits reverted for page ${pageNumber}`)
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {

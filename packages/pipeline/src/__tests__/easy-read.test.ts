@@ -205,6 +205,8 @@ describe("buildPageEasyReadBlocks", () => {
         <h2 data-id="pg001_h001">Heading</h2>
         <img data-id="pg001_im001" src="x.png" />
         <figcaption data-id="pg001_im002">Generated image caption.</figcaption>
+        <figcaption data-id="pg001_upload1">Uploaded image caption.</figcaption>
+        <figcaption data-id="pg001_ai1">AI-generated image caption.</figcaption>
         <div data-id="activity_gen_opt1">Generated option.</div>
         <p class="activity-text" data-id="pg001_tx002">Activity instruction.</p>
         <button data-activity-item="item-1"><span data-id="pg001_tx003">Option</span></button>
@@ -227,6 +229,9 @@ describe("buildPageEasyReadBlocks", () => {
     expect(reasons.get("pg001_h001")).toBe("heading")
     expect(reasons.get("pg001_im001")).toBe("image")
     expect(reasons.get("pg001_im002")).toBe("image-caption")
+    // #970: the shared image-id rule, so these are captions here too.
+    expect(reasons.get("pg001_upload1")).toBe("image-caption")
+    expect(reasons.get("pg001_ai1")).toBe("image-caption")
     expect(reasons.get("activity_gen_opt1")).toBe("activity-generated")
     expect(reasons.get("pg001_tx002")).toBe("eligible")
     expect(reasons.get("pg001_tx003")).toBe("excluded-context")

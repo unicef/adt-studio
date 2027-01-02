@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest"
-import { PageSectioningOutput, type WebRenderingOutput } from "@adt/types"
+import * as signatureModule from "../output-freshness.js"
+import { buildLlmRenderPromptContext } from "../llm-render-context.js"
+import { describe, expect, it, vi } from "vitest"
+import { PageSectioningOutput, DEFAULT_TYPOGRAPHY, BookTypography, StoryboardRenderResources, type WebRenderingOutput } from "@adt/types"
 import { acceptStoryboardGeneration, buildFixedStoryboardGenerationRecipe, buildStoryboardGenerationRecipe, inspectStoryboardGeneration } from "../storyboard-generation.js"
 import { sectionFixedLayoutPage } from "../fixed-layout-rendering.js"
 import { inputSignature } from "../output-freshness.js"
-import { buildRenderStrategyResolver, type RenderPageInput } from "../web-rendering.js"
+import { buildRenderStrategyResolver, buildRenderSectionInputs, type RenderPageInput } from "../web-rendering.js"
 
 const input = (): RenderPageInput => ({ label: "book", pageId: "p1", pageImageBase64: "page-image",
   images: new Map(), sectioning: PageSectioningOutput.parse({ reasoning: "extraction diagnostics", sections: [1, 2].map(n => ({
@@ -52,7 +54,8 @@ describe("Storyboard consumed-input receipts", () => {
       availableImageIds: new Set(["i1"]) }).sections[0]
     const options = { pageId: "p1", section, referenceWidth: 100, imageUrlPrefix: "/images", imageDigests: new Map([["i1", inputSignature("pixels")]]) }
     const first = buildFixedStoryboardGenerationRecipe(options)
-    expect(buildFixedStoryboardGenerationRecipe({ ...options, section: { ...section, reasoning: "ignored diagnostics" } })).toEqual(first)
+    const withDiagnostics = { ...section, reasoning: "ignored diagnostics" }
+    expect(buildFixedStoryboardGenerationRecipe({ ...options, section: withDiagnostics })).toEqual(first)
     expect(buildFixedStoryboardGenerationRecipe({ ...options, referenceWidth: 200 }).signature).not.toBe(first.signature)
     expect(buildFixedStoryboardGenerationRecipe({ ...options, imageDigests: new Map([["i1", inputSignature("changed pixels")]]) }).signature).not.toBe(first.signature)
     expect(() => buildFixedStoryboardGenerationRecipe({ ...options, imageDigests: new Map() })).toThrow("image recipe")
@@ -193,4 +196,82 @@ it("AC-17: fresh owner after a pruned predecessor proves current without a free 
   expect(currentRecipe.owners[0].index).toBe(1)
   const evidence = acceptStoryboardGeneration({ recipe: currentRecipe, rendering, renderingVersion: 1, freshSectionId: "s2" })
   expect(inspectStoryboardGeneration({ recipe: currentRecipe, rendering, renderingVersion: 1, evidence }).current).toBe(true)
+})
+
+
+describe("AC-18 isolated consumed field propagation", () => {
+  const cases = ["sourcePages", "bookFonts", "typography", "answerPrompt", "answerModel", "reviewPrompt", "reviewModel", "screenshotRuntime", "iterations", "backgroundColor", "textColor"] as const
+  it.each(cases)("changes exactly the owners consuming %s", field => {
+    const value = input()
+    value.sectioning.sections.forEach((section, index) => { section.sourcePageIds = [`source${index}`] })
+    value.sourcePageImages = new Map([["source0", "pixels0"], ["source1", "pixels1"]])
+    value.bookFonts = [{ family: "Noto Sans", role: "body", category: "sans-serif", usage_notes: "Body" }]
+    value.typography = BookTypography.parse(structuredClone(DEFAULT_TYPOGRAPHY))
+    const template = field === "backgroundColor" || field === "textColor"
+    const config = { ...resolve("text"), renderType: template ? "template" as const : "activity" as const,
+      templateName: "plain", answerPromptName: "answers", visualRefinement: {
+        enabled: true, maxIterations: 2, promptName: "review", timeoutMs: 1000, temperature: 0,
+      } }
+    const perOwner = new Map(["s1", "s2"].map(id => [id, StoryboardRenderResources.parse({ ...resources(),
+      template: inputSignature("template"), answerPrompt: inputSignature("answers"), answerModel: inputSignature("answer model"),
+      reviewPrompt: inputSignature("review"), reviewModel: inputSignature("review model"), screenshotRuntime: inputSignature("runtime"),
+    })]))
+    const build = () => buildStoryboardGenerationRecipe(value, () => config, (_config, _type, id) => perOwner.get(id)!)
+    const before = build()
+    expect(before.owners.map(owner => owner.sectionId)).toEqual(["s1", "s2"])
+    expect(build()).toEqual(before)
+    switch (field) {
+      case "sourcePages": value.sourcePageImages.set("source0", "changed pixels"); break
+      case "bookFonts": value.bookFonts[0].family = "Other Font"; break
+      case "typography": value.typography.styles[0].desktopPx += 1; BookTypography.parse(value.typography); break
+      case "iterations": config.visualRefinement.maxIterations += 1; break
+      case "backgroundColor": value.sectioning.sections[0].backgroundColor = "red"; break
+      case "textColor": value.sectioning.sections[0].textColor = "blue"; break
+      default: perOwner.get("s1")![field] = inputSignature(`changed ${field}`)
+    }
+    PageSectioningOutput.parse(value.sectioning)
+    const after = build(), shared = ["bookFonts", "typography", "iterations"].includes(field)
+    expect(after.owners[0].signature).not.toBe(before.owners[0].signature)
+    expect(after.owners[1].signature === before.owners[1].signature).toBe(!shared)
+    expect(after.signature).not.toBe(before.signature)
+  })
+
+  it("does not retain a fresh owner when only its selected fresh-review digest changes", () => {
+    const value = input(), rendering = output()
+    let digest = inputSignature("fresh original")
+    const build = () => buildStoryboardGenerationRecipe(value, resolve, () => ({ ...resources(),
+      freshReviewPrompt: { name: "visual_review_flexible" as const, digest } }))
+    const original = build()
+    const evidence = acceptStoryboardGeneration({ recipe: original, rendering, renderingVersion: 1, freshSectionId: "s1" })
+    expect(inspectStoryboardGeneration({ recipe: original, rendering, renderingVersion: 1, evidence }).retainedSectionIds).toEqual(["s1"])
+    digest = inputSignature("fresh changed")
+    const changed = build()
+    expect(changed.signature).toBe(original.signature)
+    expect(inspectStoryboardGeneration({ recipe: changed, rendering, renderingVersion: 1, evidence }).retainedSectionIds).toEqual([])
+  })
+})
+
+
+it("recipe consumed context stays aligned with the actual initial-prompt builder", () => {
+  const value = input(), config = resolve("text")
+  const invocation = [...buildRenderSectionInputs(value, () => config)][0]
+  const { promptContext } = buildLlmRenderPromptContext(invocation.sectionInput, config)
+  const spy = vi.spyOn(signatureModule, "inputSignature")
+  try {
+    recipe(value)
+    const consumed = spy.mock.calls.map(([argument]) => argument).find(argument =>
+      typeof argument === "object" && argument !== null && "renderType" in argument && "sectionId" in argument) as Record<string, any>
+    expect(consumed).toBeDefined()
+    const context = consumed.context
+    const projected = { label: consumed.label, page_image_base64: consumed.pageImageBase64,
+      source_pages: consumed.sourcePages.map((page: { pageId: string; image: string }) => ({ page_id: page.pageId, image_base64: page.image })),
+      section_id: consumed.sectionId, section_type: consumed.sectionType, nodes: context.nodes,
+      leaf_texts: context.leaf_texts, images: context.image_refs, group_ids: context.group_ids,
+      styleguide: consumed.styleguide, book_fonts: consumed.bookFonts, typography: consumed.typography,
+      viewports: consumed.viewports, _isActivity: consumed.renderType === "activity",
+      _allowNonHeadingFontSizes: consumed.allowNonHeadingFontSizes, page_direction: consumed.pageDirection }
+    const { user_instructions: _oneShot, ...actual } = promptContext
+    expect(Object.keys(projected).sort()).toEqual(Object.keys(actual).sort())
+    expect(projected).toEqual(actual)
+  } finally { spy.mockRestore() }
 })

@@ -186,8 +186,6 @@ function SectioningEditor({
                 containerStructures={containerStructures}
                 pageDrag={pageDrag}
                 onChange={edits.changeSection}
-                onMerge={edits.mergeSection}
-                onMergeCrossPage={edits.mergeSectionCrossPage}
                 onRequestMerge={edits.requestSectionMerge}
                 onRequestSplit={edits.requestSplitSection}
                 onRequestClone={edits.requestCloneSection}

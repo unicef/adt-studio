@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import type { NodeDataRow, Storage } from "@adt/storage"
-import { QuizIdentityError, type StoryboardCoverage } from "@adt/types"
-import { ambiguousPublicOutputIdsFromOwners, publicOutputOwners, requiredPartRange, resolveReadingOrder, SectioningSafetyError, storyboardCoverage, storyboardCoverageByPage, storyboardSourceWarnings } from "@adt/pipeline"
+import { QuizIdentityError, type StoryboardCoverage, type StoryboardSourceDifference } from "@adt/types"
+import { ambiguousPublicOutputIdsFromOwners, publicOutputOwners, requiredPartRange, resolveReadingOrder, SectioningSafetyError, storyboardCoverage, storyboardCoverageByPage, storyboardSourceDifferences, storyboardSourceWarningsFrom } from "@adt/pipeline"
 import { HistoryIntegrityError } from "@adt/storage"
 import { bookStateKey } from "./book-state-memo.js"
 
@@ -11,14 +11,16 @@ type PageFacts = {
   projectionKey?: string
   coverage?: StoryboardCoverage
   renderable?: string[]
-  warnings?: ReturnType<typeof storyboardSourceWarnings>
+  differences?: StoryboardSourceDifference[]
   readingOwners?: Map<string, string | null>
 }
 type ReadModel = {
   coverage: StoryboardCoverage
   coverageByPage: ReadonlyMap<string, StoryboardCoverage>
   renderable: string[]
-  warnings: ReturnType<typeof storyboardSourceWarnings>
+  warnings: ReturnType<typeof storyboardSourceWarningsFrom>
+  /** Exact stable owners behind `warnings`, derived from the same page facts. */
+  differences: StoryboardSourceDifference[]
   readingOwners: Map<string, string | null>
   ownershipError?: HistoryIntegrityError
 }
@@ -94,7 +96,7 @@ export function readStoryboardModel(storage: Storage, bookDir: string, pageIds: 
   const ambiguous = ambiguousPublicOutputIdsFromOwners(owners)
   const namespace = JSON.stringify([[...ambiguous].sort(), part])
   const coverageByPage = new Map<string, StoryboardCoverage>()
-  const result: ReadModel = { coverage: { complete: pageIds.length > 0, included: 0, rendered: 0, missingPages: [], missingSections: [] }, coverageByPage, renderable: [], warnings: [], readingOwners: new Map() }
+  const result: ReadModel = { coverage: { complete: pageIds.length > 0, included: 0, rendered: 0, missingPages: [], missingSections: [] }, coverageByPage, renderable: [], warnings: [], differences: [], readingOwners: new Map() }
   // Keep unreadable quizzes out of independent coverage, but never turn them
   // into an empty set authorizing a retained package.
   const quizzesByPage = new Map<string, string[]>()
@@ -112,7 +114,7 @@ export function readStoryboardModel(storage: Storage, bookDir: string, pageIds: 
       const renderable: string[] = []
       facts.coverage = storyboardCoverage(snapshot.view, [pageId], id => { renderable.push(id); return true }, ambiguous)
       facts.renderable = renderable
-      facts.warnings = storyboardSourceWarnings(snapshot.view, [pageId])
+      facts.differences = storyboardSourceDifferences(snapshot.view, [pageId])
       facts.readingOwners = new Map(resolveReadingOrder(snapshot.view, { pageIds: [pageId], includeQuizzes: false }, ambiguous).items.map(item => [item.id, item.kind === "section" ? item.pageId : null]))
       facts.projectionKey = namespace
     }
@@ -130,8 +132,9 @@ export function readStoryboardModel(storage: Storage, bookDir: string, pageIds: 
     result.coverage.missingPages.push(...coverage.missingPages)
     result.coverage.missingSections.push(...coverage.missingSections)
     result.renderable.push(...facts.renderable!)
-    result.warnings.push(...facts.warnings!)
+    result.differences.push(...facts.differences!)
   }
+  result.warnings = storyboardSourceWarningsFrom(result.differences)
   if (book.variants.size >= 4) book.variants.delete(book.variants.keys().next().value!)
   book.variants.set(variant, result)
   books.delete(bookDir)

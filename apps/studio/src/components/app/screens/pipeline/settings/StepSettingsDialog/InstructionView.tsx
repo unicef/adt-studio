@@ -22,7 +22,7 @@ export function InstructionView({ name, help, ...prompt }: InstructionViewProps)
   const { t } = useLingui()
   const dialog = useSettingsDialog()
   const model = "model" in prompt ? prompt.model : undefined
-  const { edited } = usePromptOverride(prompt.promptName, prompt.bookLabel, model)
+  const { edited } = usePromptOverride(prompt.promptName, prompt.bookLabel, model, prompt)
   const sub = dialog ? isSubLevel(dialog) : false
   const status = prompt.readOnly ? t`Read only` : edited ? t`Edited` : t`Default`
 
@@ -45,7 +45,8 @@ export function InstructionView({ name, help, ...prompt }: InstructionViewProps)
         </div>
       )}
       <div className="min-h-0 flex-1">
-        <PromptViewer {...prompt} variant="dialog" />
+        {/* Outside the settings window there is no footer with "Restore defaults": the page look keeps its own Reset. */}
+        <PromptViewer {...prompt} variant={dialog ? "dialog" : "page"} />
       </div>
     </div>
   )
@@ -58,6 +59,7 @@ export function InstructionPill({
   model,
   draft,
   readOnly,
+  ...read
 }: {
   promptName: string
   bookLabel: string
@@ -65,8 +67,8 @@ export function InstructionPill({
   /** An unsaved edit counts as Edited too. */
   draft?: unknown
   readOnly?: boolean
-}) {
-  const { edited } = usePromptOverride(promptName, bookLabel, model)
+} & Pick<PromptViewerProps, "task" | "reviewContext" | "draftDefaultStrategy" | "enabled">) {
+  const { edited } = usePromptOverride(promptName, bookLabel, model, read)
   if (readOnly) return <StatusPill kind="read-only" />
   return <StatusPill kind={edited || draft != null ? "edited" : "default"} />
 }

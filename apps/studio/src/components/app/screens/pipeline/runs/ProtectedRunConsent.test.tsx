@@ -134,6 +134,27 @@ describe("ProtectedRunConsentProvider", () => {
     expect(state.queue).toHaveBeenCalledExactlyOnceWith({ fromStage: "captions", toStage: "captions", apiKey: "test-only" })
   })
 
+  it("keeps the storyboard pages edited by hand unless they are ticked, and sends which ones were", async () => {
+    const receipt = "a".repeat(64)
+    const pageOf = (pageNumber: number, classification: string) => ({ pageId: `pg00${pageNumber}`, pageNumber, exists: true, classification, sectionIds: [], renderingVersion: 2 })
+    const snapshot = { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: receipt, configurationReceipt: receipt, pages: [pageOf(1, "ai"), pageOf(2, "manual")], workCount: 1 }
+    vi.mocked(api.getStepStatus).mockResolvedValue({ protectedWork: [], storyboardProtection: snapshot } as never)
+    api.prepareStoryboardContext = vi.fn(async () => ({ ...snapshot, contextClosures: [] })) as never
+    inProvider(<RerunButton slug="storyboard" />)
+    fireEvent.click(screen.getByRole("button", { name: "rerun storyboard" }))
+    expect((await screen.findByRole("dialog")).textContent).toContain("Pages edited manually")
+    expect(screen.getAllByRole("dialog")).toHaveLength(1)
+    fireEvent.click(screen.getByRole("button", { name: "Re-run" }))
+    await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+    expect(state.queue.mock.calls[0][0]).not.toHaveProperty("storyboardConsent")
+
+    fireEvent.click(screen.getByRole("button", { name: "rerun storyboard" }))
+    fireEvent.click(await screen.findByRole("checkbox"))
+    fireEvent.click(screen.getByRole("button", { name: "Re-run" }))
+    await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(2))
+    expect(state.queue.mock.calls[1][0]).toMatchObject({ fromStage: "storyboard", storyboardConsent: { action: "stage", pages: [{ pageId: "pg002" }] } })
+  })
+
   it("starts nothing when the saved work can't be read", async () => {
     vi.mocked(api.getStepStatus).mockRejectedValue(new Error("HISTORY_REPAIR_REQUIRED"))
     inProvider(<RunButton fromStage="toc" toStage="toc" />)

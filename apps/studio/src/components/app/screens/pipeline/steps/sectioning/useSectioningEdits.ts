@@ -3,10 +3,11 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { Copy, Merge, Save, Scissors, Trash2 } from "lucide-react"
 import { pageQueryOptions } from "@/hooks/use-pages"
-import type { PageSectioningOutput, PageSectioningSection, StageName } from "@adt/types"
+import type { PageSectioningOutput, PageSectioningSection, StageName, StoryboardPageProtection } from "@adt/types"
 import { rebaseSectioningDraft } from "@/components/pipeline/stages/sectioning/rebase-sectioning-draft"
 import { api, ApiError, type PageDetail } from "@/api/client"
 import { sectioningErrorMessage } from "@/lib/sectioning-error"
+import { useStoryboardMergeConsent } from "@/hooks/use-storyboard-merge-consent"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import { usePendingChanges } from "@/components/pipeline/components/change-summary"
@@ -29,6 +30,15 @@ export interface SectioningPendingOp {
   costly?: boolean
   /** No Undo for this change (two pages, edited activities, duplicate, delete): the question must not promise one. */
   noUndo?: boolean
+  /** The question joins sections: it also says what would be lost on a page edited by hand in Storyboard. */
+  join?: JoinAt
+}
+
+/** Which two sections are joined: the one at `sectionIndex` and the one before or after it, here or on the next page. */
+export interface JoinAt {
+  sectionIndex: number
+  direction: "prev" | "next"
+  crossPage?: boolean
 }
 
 /** Page view, mode "apply": changes waiting on the page for one Apply (free Undo while they wait). */
@@ -56,7 +66,7 @@ export interface SectioningEdits {
   changeSection: (next: PageSectioningSection | PageSectioningSection[], options?: { now?: boolean; question?: string }) => void
   mergeSection: (sectionIndex: number, direction: "prev" | "next") => void
   mergeSectionCrossPage: (sectionIndex: number, direction: "prev" | "next") => void
-  requestSectionMerge: (label: string, action: () => void) => void
+  requestSectionMerge: (label: string, at: JoinAt) => void
   requestSplitSection: (
     sectionIndex: number,
     at: { beforeNodeIndex: number } | { beforeNodeId: string },
@@ -111,6 +121,9 @@ const NO_SECTIONS: PageSectioningSection[] = []
 
 /** A split or join that never went out: the changes waiting on the page could not be saved before it. */
 class WaitingChangesNotSaved extends Error {}
+
+const editedByHand = (page: StoryboardPageProtection) => page.exists && (page.classification === "manual" || page.classification === "unknown")
+const joinKey = ({ sectionIndex, direction, crossPage }: JoinAt) => `${sectionIndex}:${direction}:${!!crossPage}`
 
 export function useSectioningEdits(
   label: string,
@@ -403,11 +416,66 @@ export function useSectioningEdits(
     void performSave().catch(() => {})
   }, [dirty, saving, hasDownstream, performSave, t])
 
+  // Develop's Storyboard protection: a join replaces part of a built page, and the server takes it only with the
+  // person's agreement about the pages as they are. The question reads them first and names the ones edited by hand;
+  // the join reads them again after the waiting changes are saved, and goes on only if those pages are still the same.
+  const prepareMerge = useStoryboardMergeConsent(label, pageId)
+  const prepareRef = useRef(prepareMerge)
+  prepareRef.current = prepareMerge
+  const pageRef = useRef(page)
+  pageRef.current = page
+  const agreed = useRef<{ key: string; pages: StoryboardPageProtection[] } | null>(null)
+  const beforeJoin = useCallback(
+    async (at: JoinAt, ask: (warnings: string | undefined) => void) => {
+      agreed.current = null
+      try {
+        const { consent, warnings } = await prepareRef.current(pageId, at.sectionIndex, at.direction, !!at.crossPage, pageRef.current)
+        agreed.current = { key: joinKey(at), pages: consent.pages.filter(editedByHand) }
+        ask(warnings.join(" ") || undefined)
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return
+        setSaveError(t`Saved content could not be verified. Try again.`)
+        if (autoSave) setStructuralFailed("failed")
+        void queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
+      }
+    },
+    [label, pageId, autoSave, queryClient, t],
+  )
+  const joinConsent = useCallback(
+    async (at: JoinAt, detail: PageDetail) => {
+      const prepared = await prepareRef.current(pageId, at.sectionIndex, at.direction, !!at.crossPage, detail)
+      const known = agreed.current?.key === joinKey(at) ? agreed.current.pages : []
+      const unseen = prepared.consent.pages.filter(editedByHand).some((now) => !known.some((then) => then.pageId === now.pageId && then.renderingVersion === now.renderingVersion))
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- shown in the UI's own words (`failureWords`)
+      if (unseen) throw new ApiError("The page was edited since the question", 409)
+      return prepared
+    },
+    [pageId],
+  )
+  const freshPage = useCallback(() => queryClient.fetchQuery({ ...pageQueryOptions(label, pageId), staleTime: 0 }), [queryClient, label, pageId])
+  /** Takes the page's Storyboard back to `version`, if it is still the one this screen's change wrote. */
+  const restoreRendering = useCallback(
+    async (version: number, written: number) => {
+      const { protection } = await api.getStoryboardRevertStatus(label, pageId, true)
+      const own = protection?.pages.find((each) => each.pageId === pageId)
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- shown in the UI's own words (`failureWords`)
+      if (!protection || own?.renderingVersion !== written) throw new ApiError("The page was edited since the change", 409)
+      await api.restoreVersion(label, "web-rendering", pageId, version, written, { action: "restore", inputReceipt: protection.inputReceipt, pages: [own], sectionIds: [] })
+    },
+    [label, pageId],
+  )
+
   // Server-side structural ops rewrite sectionIds, so they apply immediately
   // and are blocked while there are unsaved local edits.
   const requestStructuralOp = useCallback(
-    (op: SectioningPendingOp) => {
+    (asked: SectioningPendingOp) => {
       if (saving || structuralBusy) return
+      if (asked.join) {
+        const { join, ...op } = asked
+        void beforeJoin(join, (warnings) => askRef.current({ ...op, description: [op.description, warnings].filter(Boolean).join(" ") || undefined }))
+        return
+      }
+      const op = asked
       // Page view: waiting changes are saved with the operation, under the same question.
       if (dirty && autoSave) {
         setPendingOp({
@@ -426,8 +494,10 @@ export function useSectioningEdits(
       }
       setPendingOp(op)
     },
-    [saving, structuralBusy, dirty, autoSave, performSave, costly, t],
+    [saving, structuralBusy, dirty, autoSave, performSave, costly, beforeJoin, t],
   )
+  const askRef = useRef(requestStructuralOp)
+  askRef.current = requestStructuralOp
 
   const runStructural = useCallback(
     async (op: () => Promise<string | null>) => {
@@ -464,33 +534,37 @@ export function useSectioningEdits(
   const mergeSection = useCallback(
     (sectionIndex: number, direction: "prev" | "next") =>
       void runStructural(async () => {
-        await api.mergeSection(label, pageId, sectionIndex, direction, false, displayedVersionRef.current)
+        const baseVersion = displayedVersionRef.current
+        const { consent } = await joinConsent({ sectionIndex, direction }, await freshPage())
+        await api.mergeSection(label, pageId, sectionIndex, direction, false, baseVersion, consent)
         return null
       }),
-    [runStructural, label, pageId],
+    [runStructural, joinConsent, freshPage, label, pageId],
   )
 
   const mergeSectionCrossPage = useCallback(
     (sectionIndex: number, direction: "prev" | "next") =>
       void runStructural(async () => {
-        // The adjacent page's guard is read by the client right before the move (`mergeSectionCrossPage`).
-        const result = await api.mergeSectionCrossPage(label, pageId, sectionIndex, direction, displayedVersionRef.current)
+        const baseVersion = displayedVersionRef.current
+        const { consent, targetBaseVersion } = await joinConsent({ sectionIndex, direction, crossPage: true }, await freshPage())
+        const result = await api.mergeSectionCrossPage(label, pageId, sectionIndex, direction, baseVersion, targetBaseVersion, consent)
         return result.targetPageId
       }),
-    [runStructural, label, pageId],
+    [runStructural, joinConsent, freshPage, label, pageId],
   )
 
   const requestSectionMerge = useCallback(
-    (opLabel: string, action: () => void) =>
+    (opLabel: string, at: JoinAt) =>
       requestStructuralOp({
         title: t`Confirm merge`,
         description: t`Are you sure you want to ${{ label: opLabel }}? This action cannot be undone.`,
+        join: at,
         confirmLabel: t`Continue`,
         icon: Merge,
         colorClass: "bg-sky-600 hover:bg-sky-700",
-        run: action,
+        run: () => (at.crossPage ? mergeSectionCrossPage : mergeSection)(at.sectionIndex, at.direction),
       }),
-    [requestStructuralOp, t],
+    [requestStructuralOp, mergeSection, mergeSectionCrossPage, t],
   )
 
   const splitSection = useCallback(
@@ -579,6 +653,8 @@ export function useSectioningEdits(
       kind: "split" | "join",
       op: (before: PageDetail, baseVersion: number) => Promise<{ sectioningVersion: number; renderingVersion: number | null }>,
       words?: { title: string; confirmLabel: string },
+      /** What would be lost on a page edited by hand: always asked first. */
+      warnings?: string,
     ) => {
       if (saving || structuralBusy) return
       const go = () =>
@@ -589,7 +665,7 @@ export function useSectioningEdits(
             })
           // The parts on screen (after the save above) are what the split / join points at: guard on their version.
           const baseVersion = displayedVersionRef.current
-          const before = await queryClient.fetchQuery({ ...pageQueryOptions(label, pageId), staleTime: 0 })
+          const before = await freshPage()
           const result = await op(before, baseVersion)
           setLastSnapshot(null)
           if (before.versions.sectioning != null)
@@ -597,29 +673,32 @@ export function useSectioningEdits(
               at: Date.now(),
               kind,
               sectioning: before.versions.sectioning,
-              rendering: result.renderingVersion != null ? before.versions.rendering : null,
+              // A page with nothing built has nothing to bring back, and the server refuses such a version.
+              rendering: result.renderingVersion != null && before.rendering?.sections.length ? before.versions.rendering : null,
               afterSectioning: result.sectioningVersion,
               afterRendering: result.renderingVersion,
             })
           return null
         })
       // Each split or join that costs later stages' output says so first, every time (SF01).
-      if (costly) {
+      if (costly || warnings) {
         setPendingOp({
           title: words?.title ?? (kind === "split" ? t`Split this part?` : t`Join these parts?`),
-          description: dirty ? t`Your changes waiting on this page are saved with it.` : undefined,
+          description: [dirty ? t`Your changes waiting on this page are saved with it.` : undefined, warnings].filter(Boolean).join(" ") || undefined,
           confirmLabel: words?.confirmLabel ?? (kind === "split" ? t`Split` : t`Join`),
           icon: kind === "split" ? Scissors : Merge,
           colorClass: "bg-sky-600 hover:bg-sky-700",
           run: go,
-          costly: true,
+          costly,
         })
         return
       }
       go()
     },
-    [saving, structuralBusy, runStructural, dirty, performSave, queryClient, label, pageId, costly, t],
+    [saving, structuralBusy, runStructural, dirty, performSave, freshPage, costly, t],
   )
+  const runUndoableRef = useRef(runUndoable)
+  runUndoableRef.current = runUndoable
 
   const splitNow = useCallback(
     (
@@ -651,19 +730,26 @@ export function useSectioningEdits(
           } catch (err) {
             // Each take-back is guarded on the version the split wrote, so it never rolls back someone else's newer write.
             if (before.versions.sectioning != null) await api.restoreVersion(label, "page-sectioning", pageId, before.versions.sectioning, result.sectioningVersion).catch(() => {})
-            if (result.renderingVersion != null && before.versions.rendering != null) await api.restoreVersion(label, "web-rendering", pageId, before.versions.rendering, result.renderingVersion).catch(() => {})
+            if (result.renderingVersion != null && before.versions.rendering != null) await restoreRendering(before.versions.rendering, result.renderingVersion).catch(() => {})
             throw err
           }
         },
         words,
       ),
-    [runUndoable, label, pageId],
+    [runUndoable, restoreRendering, label, pageId],
   )
 
   const joinNow = useCallback(
     (sectionIndex: number, direction: "prev" | "next", words?: { title: string; confirmLabel: string }) =>
-      runUndoable("join", (_before, baseVersion) => api.mergeSection(label, pageId, sectionIndex, direction, false, baseVersion), words),
-    [runUndoable, label, pageId],
+      void beforeJoin({ sectionIndex, direction }, (warnings) =>
+        runUndoableRef.current(
+          "join",
+          async (before, baseVersion) => api.mergeSection(label, pageId, sectionIndex, direction, false, baseVersion, (await joinConsent({ sectionIndex, direction }, before)).consent),
+          words,
+          warnings,
+        ),
+      ),
+    [beforeJoin, joinConsent, label, pageId],
   )
 
   // The check bar keeps this Undo from the moment the split or join finished (still busy then); it must run with the
@@ -684,13 +770,13 @@ export function useSectioningEdits(
               void runStructuralRef.current(async () => {
                 await api.restoreVersion(label, "page-sectioning", pageId, before.sectioning, before.afterSectioning)
                 if (before.rendering != null && before.afterRendering != null)
-                  await api.restoreVersion(label, "web-rendering", pageId, before.rendering, before.afterRendering)
+                  await restoreRendering(before.rendering, before.afterRendering)
                 return null
               })
             },
           }
         : null,
-    [lastStructuralState, label, pageId],
+    [lastStructuralState, restoreRendering, label, pageId],
   )
 
   const cancelPendingOp = useCallback(() => {

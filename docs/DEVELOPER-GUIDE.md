@@ -119,6 +119,8 @@ For Kubernetes, a single `Deployment` using the combined Docker image is the sim
 
 These variables configure the API server process. Set them in your process manager, container environment, or shell.
 
+A `pnpm pipeline` run reads `PROMPTS_DIR` (taking templates from its sibling `templates/`) and `CONFIG_PATH` in the same way; when either is unset, it uses `prompts/` and `templates/`, or `config.yaml`, in its working directory.
+
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `PORT` | `3001` | Port the API server listens on. |
@@ -322,7 +324,7 @@ cd adt-studio
 pnpm install
 
 # Install Playwright Chromium (required for visual refinement)
-pnpm exec playwright install chromium
+pnpm --filter @adt/pipeline exec playwright install chromium
 
 # Start API + Studio dev servers in parallel
 pnpm dev
@@ -333,7 +335,7 @@ pnpm dev
 On Linux, install Chromium OS packages if needed:
 
 ```bash
-pnpm exec playwright install --with-deps chromium
+pnpm --filter @adt/pipeline exec playwright install --with-deps chromium
 ```
 
 On first run, `pnpm dev` compiles all packages (~1 min). Subsequent runs use incremental TypeScript builds and are fast.
@@ -506,7 +508,7 @@ The UI sidebar, run cards, and step indicators all derive from the `PIPELINE` co
 
 **New export format** (e.g., EPUB, custom ZIP):
 
-1. Add export logic in `packages/output/src/`
+1. Add export logic in `packages/pipeline/src/packaging/`
 2. Add a new API route in `apps/api/src/routes/` (e.g., `export-epub.ts`)
 3. Register the route in `apps/api/src/app.ts`
 4. Add a client method in `apps/studio/src/api/client.ts`

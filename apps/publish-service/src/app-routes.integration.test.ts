@@ -54,19 +54,50 @@ describe("publication management routes", () => {
 
   it("updates expiry and access settings without changing the current snapshot", async () => {
     await publish()
+    const bindings = { ...env, MGMT_SECRET: SECRET }
+    // A day after the runtime clock, so the publication is still active when read below.
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
     const patch = await createApp().request(
       `${BASE}/api/publications/${TOKEN}`,
-      management("PATCH", { expires_at: "2027-01-01T00:00:00.000Z", access_code: "S3cure" }),
-      { ...env, MGMT_SECRET: SECRET },
+      management("PATCH", { expires_at: expiresAt, access_code: "S3cure" }),
+      bindings,
     )
     expect(patch.status).toBe(200)
     await expect(patch.json()).resolves.toMatchObject({
-      publication: { expires_at: "2027-01-01T00:00:00.000Z" },
+      publication: { expires_at: expiresAt },
       has_access_code: true,
     })
-    const guarded = await createApp().request(`${BASE}/p/${TOKEN}/`, {}, { ...env, MGMT_SECRET: SECRET })
+    const guarded = await createApp().request(`${BASE}/p/${TOKEN}/`, {}, bindings)
     expect(guarded.status).toBe(401)
     await expect(guarded.json()).resolves.toMatchObject({ error: "unauthorized" })
+    const current = await createApp().request(`${BASE}/api/publications/${TOKEN}`, management("GET"), bindings)
+    expect(current.status).toBe(200)
+    const body = await current.json<{ publication: unknown; versions: unknown[] }>()
+    expect(body).toMatchObject({
+      publication: { current_version: 1, expires_at: expiresAt },
+      versions: [{ version: 1, page_manifest: MANIFEST }],
+    })
+    expect(body.versions).toHaveLength(1)
+  })
+
+  it("answers 410 expired before the access gate once the expiry has passed", async () => {
+    await publish()
+    const bindings = { ...env, MGMT_SECRET: SECRET }
+    // An hour before the runtime clock: expired when read below.
+    const expiresAt = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const patch = await createApp().request(
+      `${BASE}/api/publications/${TOKEN}`,
+      management("PATCH", { expires_at: expiresAt, access_code: "S3cure" }),
+      bindings,
+    )
+    expect(patch.status).toBe(200)
+    await expect(patch.json()).resolves.toMatchObject({
+      publication: { expires_at: expiresAt },
+      has_access_code: true,
+    })
+    const expired = await createApp().request(`${BASE}/p/${TOKEN}/`, {}, bindings)
+    expect(expired.status).toBe(410)
+    await expect(expired.json()).resolves.toMatchObject({ error: "expired" })
   })
 
   it("revokes and reinstates a publication idempotently", async () => {

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select"
 import { getSectionTypeLabel, getSectionTypeDescription } from "@/lib/section-constants"
 import { StepCard } from "../shared/ui"
+import type { JoinAt } from "./useSectioningEdits"
 
 export const SectioningSectionCard = memo(function SectioningSectionCard({
   label,
@@ -31,8 +32,6 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
   containerStructures,
   pageDrag,
   onChange,
-  onMerge,
-  onMergeCrossPage,
   onRequestMerge,
   onRequestSplit,
   onRequestClone,
@@ -55,9 +54,7 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
   /** Shared by every section on the page, so an element can be dragged into another section (develop #1376). */
   pageDrag?: SectionTreeEditorProps["pageDrag"]
   onChange: (next: PageSectioningSection) => void
-  onMerge: (sectionIndex: number, direction: "prev" | "next") => void
-  onMergeCrossPage: (sectionIndex: number, direction: "prev" | "next") => void
-  onRequestMerge: (label: string, action: () => void) => void
+  onRequestMerge: (label: string, at: JoinAt) => void
   onRequestSplit: (
     sectionIndex: number,
     at: { beforeNodeIndex: number } | { beforeNodeId: string },
@@ -77,7 +74,7 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
           {
             label: t`Merge with previous`,
             onClick: () =>
-              onRequestMerge(t`merge with previous section`, () => onMerge(index, "prev")),
+              onRequestMerge(t`merge with previous section`, { sectionIndex: index, direction: "prev" }),
           },
         ]
       : hasPrevPage
@@ -85,9 +82,7 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
             {
               label: t`Merge with last section of previous page`,
               onClick: () =>
-                onRequestMerge(t`merge this section into the last section of the previous page`, () =>
-                  onMergeCrossPage(index, "prev"),
-                ),
+                onRequestMerge(t`merge this section into the last section of the previous page`, { sectionIndex: index, direction: "prev", crossPage: true }),
             },
           ]
         : []),
@@ -95,7 +90,7 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
       ? [
           {
             label: t`Merge with next`,
-            onClick: () => onRequestMerge(t`merge with next section`, () => onMerge(index, "next")),
+            onClick: () => onRequestMerge(t`merge with next section`, { sectionIndex: index, direction: "next" }),
           },
         ]
       : hasNextPage
@@ -103,9 +98,7 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
             {
               label: t`Merge with first section of next page`,
               onClick: () =>
-                onRequestMerge(t`merge this section into the first section of the next page`, () =>
-                  onMergeCrossPage(index, "next"),
-                ),
+                onRequestMerge(t`merge this section into the first section of the next page`, { sectionIndex: index, direction: "next", crossPage: true }),
             },
           ]
         : []),
@@ -178,11 +171,16 @@ export const SectioningSectionCard = memo(function SectioningSectionCard({
             hasPrevPage={hasPrevPage}
             hasNextPage={hasNextPage}
             onTogglePrune={() => onChange({ ...section, isPruned: !section.isPruned })}
-            onMerge={(direction) => onMerge(index, direction)}
-            onMergeCrossPage={(direction) => onMergeCrossPage(index, direction)}
+            onMerge={(direction) => onRequestMerge(direction === "prev" ? t`merge with previous section` : t`merge with next section`, { sectionIndex: index, direction })}
+            onMergeCrossPage={(direction) =>
+              onRequestMerge(
+                direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page`,
+                { sectionIndex: index, direction, crossPage: true },
+              )
+            }
             onClone={() => onRequestClone(index)}
             onDelete={() => onRequestDelete(index)}
-            onConfirmMerge={onRequestMerge}
+            onConfirmMerge={(_label, action) => action()}
             disabled={structuralDisabled}
             disabledReason={structuralDisabledReason}
             pruneDisabled={busy}

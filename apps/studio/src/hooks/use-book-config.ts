@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient, useIsMutating } from "@tanstack/react-query"
 import { api, type BookConfigResponse } from "@/api/client"
 import { isRunConfirmationQuery } from "./run-confirmation-query"
+import { invalidateTaskPromptReads } from "./task-prompt-query"
 import { useLingui } from "@lingui/react/macro"
 import { useCallback } from "react"
 import { applyConfigPatch, useConfigDraft } from "./config-draft"
@@ -33,10 +34,14 @@ export function useUpdateBookConfig({ withReceipt = false } = {}) {
     mutationFn: async ({
       label,
       config,
+      storyboardSettingsDraft,
+      storyboardSettingsConfirmation,
     }: {
       label: string
       config: Record<string, unknown>
-    }) => withReceipt ? api.updateBookConfigWithReceipt(label, config) : api.updateBookConfig(label, config),
+      storyboardSettingsDraft?: import("@adt/types").StoryboardSettingsDraft
+      storyboardSettingsConfirmation?: import("@adt/types").StoryboardSettingsConfirmation
+    }) => withReceipt ? api.updateBookConfigWithReceipt(label, config, storyboardSettingsDraft, storyboardSettingsConfirmation) : api.updateBookConfig(label, config),
     onMutate: async ({ label, config }) => {
       // Paint the saved settings straight away (the new pipeline screens read them back on the
       // next frame); a failed save rolls back to what was there.
@@ -90,6 +95,8 @@ export function useUpdateBookConfig({ withReceipt = false } = {}) {
         queryClient.invalidateQueries({ queryKey: ["package-adt-status", label] }),
         queryClient.invalidateQueries({ queryKey: ["validation", "catalog", label] }),
         queryClient.invalidateQueries({ queryKey: ["debug"], predicate: query => query.queryKey[2] === label && query.queryKey[1] !== "config" }),
+        // A task prompt read resolves its model from this config (SPEC-0011 C2).
+        invalidateTaskPromptReads(queryClient, label),
       ])
       // The validated receipt already supplies both authoritative projections.
       return data && "activeConfig" in data && data.activeConfig ? undefined : authoritative

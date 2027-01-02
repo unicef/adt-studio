@@ -1,7 +1,7 @@
 import type { IdentityHistoryRecord } from "@adt/types"
 import type { ExtractedPage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import type { ExtractRerunDiscards, OutputInputEvidence, RenderMethodValue, StepWarning, StepWarningSource, StepWarningView } from "@adt/types"
+import type { CapturedPromptInput, ExtractRerunDiscards, OutputInputEvidence, RenderMethodValue, StepWarning, StepWarningSource, StepWarningView } from "@adt/types"
 import type { ExtractOnlyInspection } from "./extract-only.js"
 
 export interface PageData {
@@ -56,6 +56,9 @@ export interface SegmentedImageInput {
 
 export interface TranslatedImageInput {
   input?: OutputInputEvidence
+  /** Server-owned (SPEC-0011 AC-12): the prompt input the guarded generated
+   * publication admitted. Stored only together with `input`; evidence only. */
+  promptInput?: CapturedPromptInput
   sourceImageId: string
   pageId: string
   languageCode: string
@@ -156,6 +159,9 @@ export interface Storage {
    * retired one.
    */
   getAllNodeVersions(node: string, itemId: string): NodeDataRow[]
+  /** Exact history bytes on this connection; restore isolates malformed rows
+   * without weakening strict identity-history reads. */
+  getAllNodeVersionsRaw(node: string, itemId: string): Array<{ version: number; data: string | null }>
   /** Extant history plus verified retired evidence, for existing ID allocators. */
   readIdentityHistory?(nodes: readonly string[], itemId?: string): IdentityHistoryRecord[]
   /** Validate the tracking schema before work that must append witnessed output.
@@ -180,6 +186,16 @@ export interface Storage {
   getSelectedNodeVersion(node: string, itemId: string): number | null
 
   getCurrentNodeVersion(node: string, itemId: string): number | null
+
+  /** SPEC-0011 AC-12: register an image the Storyboard image generator wrote to
+   *  `record.asset.relativePath` (row `source="crop"`, as before) together with
+   *  its generation record, in one transaction. The id must be new: neither an
+   *  image row nor any generation or edit record version may exist for it. The
+   *  file's bytes must match the record's sha256. The file itself is not part of
+   *  the transaction. */
+  putGeneratedImage(record: import("@adt/types").GeneratedImageProvenance): void
+  /** The same for an image the Storyboard image editor wrote, with its edit record. */
+  putEditedImage(record: import("@adt/types").EditedImageProvenance): void
 
   /** Mark a pipeline step as started (running). */
   markStepStarted(step: string): void

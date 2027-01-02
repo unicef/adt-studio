@@ -1,3 +1,4 @@
+import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ChevronDown, File, Image, ImagePlus, Images, ListChecks, Pencil, Play, RefreshCw, Square, TriangleAlert, Type, type LucideIcon } from "lucide-react"
@@ -208,6 +209,29 @@ function WhyBuilt({ reasoning }: { reasoning: string }) {
   )
 }
 
+/** A page drawn from the PDF isn't made from its sections: they are edited in Sectioning (develop's #1206). */
+function FixedPagePanel({ label }: { label: string }) {
+  const { t } = useLingui()
+  const nav = usePipelineNavigation(label)
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-start gap-2.5 overflow-y-auto px-4 pt-3 pb-6 text-[12.5px] leading-relaxed text-muted-foreground">
+      <h3 className="text-[14px] font-semibold text-foreground">{t`Fixed layout page`}</h3>
+      <p>
+        <Trans>
+          This page uses a fixed layout drawn from the PDF. Storyboard shows the whole page as it is
+          published, so its sections, text roles and exclusions aren’t edited here.
+        </Trans>
+      </p>
+      <p>
+        <Trans>Click any text on the page to change its words.</Trans>
+      </p>
+      <Button variant="outline" size="sm" onClick={() => nav.openStep("sectioning")}>
+        <Trans>Edit this page’s sections in Sectioning</Trans>
+      </Button>
+    </div>
+  )
+}
+
 /** The Human tab with no element picked: the settings of the current section. `fallback` when the page has none. */
 export function SectionPanel({ label, fallback }: { label: string; fallback: ReactNode }) {
   const { t } = useLingui()
@@ -220,6 +244,7 @@ export function SectionPanel({ label, fallback }: { label: string; fallback: Rea
   const heading = useRef<HTMLHeadingElement>(null)
   const current = tools?.current ?? null
   const section = current ? editing.sectionTree?.sections[current.sectionIndex] : undefined
+  if (tools?.page && editing.enabled && editing.drawnFromPdf) return <FixedPagePanel label={label} />
   if (!tools || !editing.enabled || !current || !section) return fallback
 
   const sectionNumber = current.sectionIndex + 1

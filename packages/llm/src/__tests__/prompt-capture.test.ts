@@ -2,7 +2,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { capturePromptSources, isCapturedLiquidSources, capturedSourceEntries, createPromptEngine, resolvePromptDependencies } from "../prompt.js"
+import { capturePromptSources, isCapturedLiquidSources, capturedSourceEntries, createPromptEngine, renderLiquidTemplate, resolvePromptDependencies } from "../prompt.js"
 
 let root: string, book: string, shared: string
 const write = (file: string, content: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content) }
@@ -386,6 +386,45 @@ describe("capture filesystem boundaries", () => {
     }) as typeof read)
     expect(() => capturePromptSources(shared, { requests: [{ name: "main" }] })).toThrow("denied")
   })
+
+  it("records an unrelated dangling or not-a-directory entry as absent and reads nothing outside the roots", async () => {
+    write(path.join(shared, "main.liquid"), "{% include target %}")
+    write(path.join(shared, "part.liquid"), "part")
+    write(path.join(shared, "plain.txt"), "plain")
+    const outside = path.join(root, "nowhere.liquid")
+    const dangling = path.join(shared, "junk.liquid"), notDirectory = path.join(shared, "nested.liquid")
+    fs.symlinkSync(outside, dangling)
+    fs.symlinkSync(path.join(shared, "plain.txt", "x"), notDirectory)
+    const read = fs.readFileSync
+    const reads: string[] = []
+    vi.spyOn(fs, "readFileSync").mockImplementation(((...args: Parameters<typeof read>) => { reads.push(String(args[0])); return read(...args) }) as typeof read)
+    const captured = capturePromptSources(shared, { requests: [{ name: "main" }] })
+    expect(captured).toMatchObject({ scope: "namespace", complete: false })
+    expect(captured.absentFiles).toEqual(expect.arrayContaining([dangling, notDirectory]))
+    expect(captured.files.has(dangling)).toBe(false)
+    expect(reads.filter((file) => !file.startsWith(shared))).toEqual([])
+    // The capture serves the absence it recorded, even once the link resolves.
+    write(outside, "appeared later")
+    const engine = createPromptEngine(captured)
+    expect(await engine.renderText("main", { target: "part" })).toBe("part")
+    await expect(engine.renderText("main", { target: "junk" })).rejects.toThrow()
+  })
+
+  it("keeps a selected prompt that is only a dangling entry missing, and propagates other errors on that entry", async () => {
+    write(path.join(shared, "dyn.liquid"), "{% include target %}")
+    fs.symlinkSync(path.join(root, "nowhere.liquid"), path.join(shared, "main.liquid"))
+    const captured = capturePromptSources(shared, { requests: [{ name: "dyn" }, { name: "main" }] })
+    expect(captured.scope).toBe("namespace")
+    expect(captured.requests.find((request) => request.name === "main")?.resolved).toBeNull()
+    await expect(createPromptEngine(captured).renderText("main", {})).rejects.toThrow()
+
+    const dangling = path.join(shared, "main.liquid"), stat = fs.statSync
+    vi.spyOn(fs, "statSync").mockImplementation(((...args: Parameters<typeof stat>) => {
+      if (String(args[0]) === dangling) throw Object.assign(new Error("denied entry"), { code: "EACCES" })
+      return stat(...args)
+    }) as typeof stat)
+    expect(() => capturePromptSources(shared, { requests: [{ name: "dyn" }] })).toThrow("denied entry")
+  })
 })
 
 it("retains the legacy fingerprint treatment of layout and extension-bearing includes", () => {
@@ -682,4 +721,39 @@ it("reports an existing outside-root literal include as missing without reading 
   expect(capture.absentFiles).not.toContain(outside)
   expect(read.mock.calls.some(([file]) => String(file) === path.join(prompts, "main.liquid"))).toBe(true)
   expect(read.mock.calls.some(([file]) => String(file) === outside)).toBe(false)
+})
+
+describe("renderText trimSource", () => {
+  const roots = () => [book, shared]
+  it("trims only the selected source before parsing; the default render, included files and the capture are unchanged", async () => {
+    write(path.join(shared, "part.liquid"), "  P  \n")
+    saveVersion("lead", "v1", '\n  A {% include "part" %} {{ v }}  \n')
+    const captured = capturePromptSources(roots(), { requests: [{ name: "lead" }] })
+    const before = { digest: captured.digest, entries: capturedSourceEntries(captured) }
+    const engine = createPromptEngine(captured)
+    const disk = createPromptEngine(roots())
+    // Default: unchanged, and identical to the disk engine.
+    expect(await engine.renderText("lead", { v: "x" })).toBe("\n  A   P  \n x  \n")
+    expect(await engine.renderText("lead", { v: "x" })).toBe(await disk.renderText("lead", { v: "x" }))
+    expect(await engine.renderText("lead", { v: "x" }, { trimSource: false })).toBe("\n  A   P  \n x  \n")
+    // trimSource: only the selected file's own edges; the include and variables keep their whitespace.
+    expect(await engine.renderText("lead", { v: "  x  " }, { trimSource: true })).toBe("A   P  \n   x  ")
+    expect({ digest: captured.digest, entries: capturedSourceEntries(captured) }).toEqual(before)
+    // An edit after capture does not reach the admitted engine, trimmed or not.
+    saveVersion("lead", "v2", "EDITED {{ v }}")
+    write(path.join(shared, "part.liquid"), "EDITED PART")
+    expect(await engine.renderText("lead", { v: "x" }, { trimSource: true })).toBe("A   P  \n x")
+    expect(await disk.renderText("lead", { v: "x" }, { trimSource: true })).toBe("EDITED x")
+  })
+
+  it.each([
+    ["a BOM before a leading whitespace-control tag", "﻿  {%- if s %}S={{ s }}{% endif %} {{ v }}\n"],
+    ["literal -%} text at the end", "Draw {{ v }} -%}\n"],
+    ["literal -}} text at the end", "Draw {{ v }} -}}\n"],
+  ])("renders trim-then-parse exactly: %s", async (_case, source) => {
+    write(path.join(shared, "edge.liquid"), source)
+    const engine = createPromptEngine(capturePromptSources(roots(), { requests: [{ name: "edge", modelId: MODEL }] }))
+    const context = { v: " a kite ", s: "ink" }
+    expect(await engine.renderText("edge", context, { modelId: MODEL, trimSource: true })).toBe(await renderLiquidTemplate(source.trim(), context))
+  })
 })

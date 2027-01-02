@@ -6,7 +6,7 @@ export {
   createConsoleProgress,
 } from "./progress.js"
 export { processWithConcurrency, createSemaphore, type Semaphore } from "./concurrency.js"
-export { collectSpentQuizIds, assertQuizGenerationCapacity, saveQuizOutput } from "./quiz-ids.js"
+export { collectSpentQuizIds, assertQuizGenerationCapacity, saveQuizOutput, type QuizReplaceRetention } from "./quiz-ids.js"
 export {
   extractPDF,
   reextractPDF,
@@ -120,6 +120,7 @@ export {
 export {
   renderPage,
   buildRenderStrategyResolver,
+  resolveRenderStrategyIdentity,
   buildRenderContext,
   collectReferencedImageIds,
   collectSourcePageImages,
@@ -205,13 +206,36 @@ export {
   type GenerateGlossaryOptions,
   type GenerateGlossaryItemOptions,
   type GeneratedGlossaryItemFields,
+  type PageText,
 } from "./glossary.js"
+export {
+  prepareGlossaryRun,
+  captureGlossaryPromptInput,
+  glossaryBackendFingerprint,
+  glossaryGenerationRecipe,
+  isGlossaryReusable,
+  prepareGlossaryWork,
+  publishGeneratedGlossary,
+  retainReusedGlossary,
+  GLOSSARY_BATCH_MAX_TOKENS,
+  type PreparedGlossaryRun,
+} from "./glossary-generation-evidence.js"
 export {
   generateToc,
   buildTocGenerationConfig,
+  captureTocPromptInput,
+  prepareTocGeneration,
   type TocGenerationConfig,
   type GenerateTocOptions,
+  type PreparedTocGeneration,
 } from "./toc-generation.js"
+export {
+  tocBackendFingerprint,
+  tocGenerationRecipe,
+  reusableTocVersion,
+  publishGeneratedToc,
+  retainReusedToc,
+} from "./toc-generation-evidence.js"
 export { validateSectionHtml } from "./validate-html.js"
 export { validateRetainedHeadingHierarchy } from "./validate-typography-hierarchy.js"
 export {
@@ -221,9 +245,23 @@ export {
   extractTextFromHtml,
   isContentPage,
   batchPages,
+  captureQuizPromptInput,
   type QuizConfig,
   type QuizPageInput,
 } from "./quiz-generation.js"
+export {
+  quizBackendFingerprint,
+  quizGroupRecipe,
+  quizContentDigest,
+  prepareQuizRun,
+  planQuizRun,
+  publishQuizRun,
+  retainQuizRun,
+  type PreparedQuizRun,
+  type QuizRunPlan,
+  type QuizUnit,
+  type QuizUnitDecision,
+} from "./quiz-generation-evidence.js"
 export {
   buildTextCatalog,
   extractTextCatalogEntriesFromHtml,
@@ -284,6 +322,9 @@ export {
 } from "./core-tts.js"
 export {
   buildEasyReadConfig,
+  captureEasyReadPromptInput,
+  easyReadTaskModel,
+  LEGACY_PROMPT_PRECEDENCE,
   buildEasyReadSourceBlocks,
   buildPageEasyReadBlocks,
   createEmptyEasyReadOutput,
@@ -400,7 +441,7 @@ export {
   type FontAssignmentInput,
 } from "./font-assignment.js"
 export { applyFontToHtml, type FontScope } from "./font-apply.js"
-export { loadConfig, loadConfigAsWritten, loadBookConfig, loadBookConfigOverrides, normalizePersistedSectioningMode, BookConfigError, deepMerge } from "./config.js"
+export { loadConfig, loadConfigAsWritten, loadBookConfig, loadBookConfigOverrides, mergeBookConfig, normalizePersistedSectioningMode, withModelChoices, withChoicesSnapshot, withApplicableChoices, withBookOverrides, BookConfigError, deepMerge } from "./config.js"
 export { runFullPipeline, type FullPipelineOptions } from "./pipeline-dag.js"
 export {
   runDAG,
@@ -422,6 +463,7 @@ export { buildPreviewTailwindCss } from "./tailwind.js"
 export { htmlToXhtml } from "./html-semantics.js"
 export {
   packageAdtWeb,
+  prepareRuntimeBundles,
   computePackagingInputHash,
   getWordTimestamps,
   buildRuntimeTimecodeMap,
@@ -622,14 +664,21 @@ export {
   SOURCE_THRESHOLDS,
   assessSource,
   pageEvidenceHashes,
+  pageInputFromExtractedPage,
+  pageInputFromStorage,
+  reusableSignals,
   scriptHistogram,
   sourceAssessmentFreshness,
+  sourceAssessmentWarning,
+  withEvidenceHashes,
   type AssessmentBounds,
   type AssessmentFigure,
   type AssessmentImage,
   type AssessmentTextBlock,
   type PageAssessmentInput,
   type PageEvidenceHash,
+  type PageExtractionSettings,
+  type PageInputWithoutFingerprint,
   type SourceAssessmentFreshness,
   type SourceAssessmentInput,
   type SourcePageFacts,
@@ -640,10 +689,10 @@ export {
 export { SectioningSafetyError } from "./sectioning-errors.js"
 export { requiredPartRange, activeSectioningPages, partScopedPages } from "./sectioning-window.js"
 export { admitSectioningRun } from "./sectioning-admission.js"
-export { sectioningReplacementSignature } from "./sectioning-replacement-signature.js"
+export { sectioningPromptRequests, sectioningReplacementSignature } from "./sectioning-replacement-signature.js"
 export { createStoryboardPublication } from "./storyboard-publication.js"
 
-export { extractionOptionsFromConfig, prepareExtractionAdmission, currentExtractionInputs } from "./extraction-admission.js"
+export { extractionOptionsFromConfig, assessmentSettingsFromConfig, prepareExtractionAdmission, currentExtractionInputs } from "./extraction-admission.js"
 
 export { protectedAuthoredRecords, assertAuthoredReplacement, replacementConfirmed, selectSectioningPages, assertSectioningIdentityHistory, resetSectioningStoryboard, AuthoredReplacementError } from "./authored-output.js"
 
@@ -653,7 +702,8 @@ export { publishedAdtDirectory } from "./packaging/publication-directory.js"
 export { packageFilesAvailable, assertPackageFilesAvailable, type MissingPackageAsset, type PackageFilesOptions } from "./packaging/bundle-files.js"
 export { isPublicOutputId, publicOutputOwners, ambiguousPublicOutputIds, ambiguousPublicOutputIdsFromOwners, invalidPublicOutputIdentity } from "./public-output-identity.js"
 
-export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedStoryboardText } from "./storyboard-source-state.js"
+export { storyboardSourceWarnings, storyboardSourceDifferences, storyboardSourceWarningsFrom, captureStoryboardSource, publishSynchronizedStoryboardText, constructStoryboardSourceTextMirror } from "./storyboard-source-state.js"
+export { isStoryboardSourceReceipt, storyboardOutputSignature, storyboardSectionOutputSignature } from "./storyboard-generation.js"
 
 export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
 // Auto mode (issue #333): the setup recommender.
@@ -676,3 +726,26 @@ export {
 export { isScreenshotReviewResources, ScreenshotResourcesNotFrozenError, type ScreenshotReviewResources } from "./screenshot-resources.js"
 
 export { ReviewApplicationContextError, type ReviewApplicationContext, type ReviewApplicationContextErrorReason } from "./review-application-context.js"
+
+// API-owned Storyboard input and held-review bindings.
+export type { StoryboardInputSources } from "./storyboard-captured-inputs.js"
+export type { StoryboardReviewSeam } from "./storyboard-review-seam.js"
+export { storyboardScreenshotStagingDir } from "./storyboard-render-dependencies.js"
+export { prepareAndAdmitStoryboardOperation } from "./storyboard-operation.js"
+
+export { preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation, prepareStoryboardContextEvidence } from "./storyboard-context-preparation.js"
+export { readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest, assertStoryboardConsent } from "./storyboard-admission.js"
+
+export { markStoryboardMerge, storyboardContentEqual, stampStoryboardRendering } from "./storyboard-preservation.js"
+
+export { readStoryboardSettingsInputs, readStoryboardSettingsPreview, assertStoryboardSettingsConfirmation } from "./storyboard-settings.js"
+export { prepareStoryboardSettingsContextPreview, prepareStoryboardSettingsContextTransition, validateStoryboardSettingsContextTransition, finishStoryboardSettingsContextTransition } from "./storyboard-settings-context.js"
+export { prepareAndAdmitStoryboardGeneration } from "./storyboard-generation-policy.js"
+export { renderOrdinaryStoryboardPage } from "./storyboard-reuse.js"
+
+export { observeStoryboardProtection } from "./storyboard-admission.js"
+export { readStoryboardGenerationPlan } from "./storyboard-generation-run.js"
+export { storyboardReviewsScreenshots } from "./storyboard-render-dependencies.js"
+
+export { assertStoryboardRestorable, storyboardGeneratedRevert } from "./storyboard-restore.js"
+export { classifyStoryboardRendering, protectImportedStoryboard } from "./storyboard-preservation.js"

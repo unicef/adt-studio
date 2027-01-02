@@ -1,3 +1,6 @@
+import { readStoryboardProtection } from "@adt/pipeline"
+import { PageSectioningOutput } from "@adt/types"
+import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
@@ -30,12 +33,24 @@ vi.mock("@adt/pipeline", async (importOriginal) => ({
 
 import { reRenderPage, aiEditSection, findInventedImages } from "./page-edit-service.js"
 
+function reviewedRequest(label: string, booksDir: string, promptsDir: string, configPath: string | undefined, pageId: string, sectionIndex?: number) {
+  const storage = createBookStorage(label, booksDir)
+  try {
+    const snapshot = readStoryboardProtection(storage, label, booksDir, configPath, storyboardInputSources(promptsDir, configPath, booksDir, label))
+    const owner = sectionIndex === undefined ? undefined : PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", pageId)!.data).sections[sectionIndex].sectionId
+    return { origin: { kind: sectionIndex === undefined ? "stage" as const : "section-rerender" as const, scope: sectionIndex === undefined ? "page" as const : "section" as const }, targetSectionId: owner,
+      consent: { action: snapshot.layoutSwitch ? "layout-switch" as const : sectionIndex === undefined ? "stage" as const : "section" as const, inputReceipt: snapshot.inputReceipt,
+        pages: snapshot.layoutSwitch ? snapshot.pages : snapshot.pages.filter(page => page.pageId === pageId), sectionIds: owner ? [owner] : [] } }
+  } finally { storage.close() }
+}
+
 describe("page-edit-service", () => {
   let tmpDir: string
   const label = "test-book"
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "page-edit-svc-"))
+    fs.writeFileSync(path.join(tmpDir, "web_generation_html.liquid"), "Static initial {{ section_id }}")
     llmMocks.generateObject.mockReset()
     llmMocks.createLLMModel.mockReset()
     llmMocks.createPromptEngine.mockReset()
@@ -237,6 +252,7 @@ describe("page-edit-service", () => {
       })
 
       const result = await reRenderPage({
+        ...reviewedRequest(label, tmpDir, tmpDir, path.resolve(process.cwd(), "config.yaml"), pageId, 1),
         label,
         pageId,
         sectionIndex: 1,
@@ -244,6 +260,7 @@ describe("page-edit-service", () => {
         promptsDir: tmpDir,
         configPath: path.resolve(process.cwd(), "config.yaml"),
         apiKey: "test-key",
+        credentials: { openai: { apiKey: "test-fixture" } },
       })
 
       expect(llmMocks.generateObject).toHaveBeenCalledTimes(1)
@@ -285,6 +302,88 @@ describe("page-edit-service", () => {
       } finally {
         verifyStorage.close()
       }
+    })
+  })
+
+  // #1230: the editor saved and showed a book's template, and re-rendering ignored it.
+  describe("reRenderPage with a template strategy", () => {
+    const pageId = `${label}_p1`
+    const repoTemplatesDir = path.resolve(import.meta.dirname, "../../../../templates")
+    let promptsDir: string
+
+    beforeEach(() => {
+      writeSectioningLifecycle(path.join(tmpDir, label), "dynamic", true)
+      // The global templates folder is the sibling of the prompts folder.
+      promptsDir = path.join(tmpDir, "prompts")
+      fs.mkdirSync(promptsDir)
+      fs.cpSync(repoTemplatesDir, path.join(tmpDir, "templates"), { recursive: true })
+      fs.writeFileSync(
+        path.join(tmpDir, label, "config.yaml"),
+        "default_render_strategy: two_column_story\n",
+      )
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        storage.putNodeData("page-sectioning", pageId, {
+          reasoning: "ok",
+          sections: [
+            {
+              sectionId: `${pageId}_sec001`,
+              sectionType: "content",
+              backgroundColor: "#fff",
+              textColor: "#000",
+              pageNumber: 1,
+              isPruned: false,
+              nodes: [
+                {
+                  nodeId: `${pageId}_gp001`,
+                  isPruned: false,
+                  structure: "paragraph",
+                  children: [
+                    { nodeId: `${pageId}_gp001_tx001`, isPruned: false, role: "text", text: "Hello world" },
+                  ],
+                },
+              ],
+            },
+          ],
+        })
+      } finally {
+        storage.close()
+      }
+    })
+
+    const reRender = async () => {
+      const result = await reRenderPage({
+        label,
+        pageId,
+        booksDir: tmpDir,
+        promptsDir,
+        configPath: path.resolve(repoTemplatesDir, "../config.yaml"),
+        apiKey: "test-key",
+      })
+      return (result.rendering as { sections: Array<{ html: string }> }).sections[0].html
+    }
+
+    it("renders with the global template when the book has no override", async () => {
+      const html = await reRender()
+
+      expect(html).toContain(`data-id="${pageId}_gp001_tx001"`)
+      expect(html).not.toContain("book-override-marker")
+    })
+
+    it("renders with the template saved for the book", async () => {
+      const bookTemplatesDir = path.join(tmpDir, label, "templates")
+      fs.mkdirSync(bookTemplatesDir)
+      const globalSource = fs.readFileSync(path.join(repoTemplatesDir, "two_column_story.liquid"), "utf-8")
+      fs.writeFileSync(
+        path.join(bookTemplatesDir, "two_column_story.liquid"),
+        globalSource.replace('class="w-full"', 'class="w-full book-override-marker"'),
+      )
+
+      const html = await reRender()
+
+      expect(html).toContain("book-override-marker")
+      expect(html).toContain(`data-id="${pageId}_gp001_tx001"`)
+      expect(llmMocks.generateObject).not.toHaveBeenCalled()
     })
   })
 
@@ -758,7 +857,7 @@ it.each([false, true])("section re-render after source reorder retains the other
     object: { reasoning: "new B", content: `<section data-section-id="${options.context.section_id}"><p data-id="B">B</p></section>` },
   }))
   try {
-    const result = await reRenderPage({ label, pageId, sectionIndex: 0, booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: {} })
+    const result = await reRenderPage({ ...reviewedRequest(label, booksDir, path.resolve("prompts"), path.resolve("config.yaml"), pageId, 0), label, pageId, sectionIndex: 0, booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: { openai: { apiKey: "test-fixture" } } })
     const rows = (result.rendering as import("@adt/types").WebRenderingOutput).sections
     expect(rows.map((row) => row.sectionId).sort()).toEqual(["pg001_sec001", "pg001_sec002"])
     expect(rows.find((row) => row.sectionId === "pg001_sec001")?.html).toBe(legacy ? '<section><p data-id="A">A</p></section>' : '<section data-section-id="pg001_sec001"><p data-id="A">A</p></section>')

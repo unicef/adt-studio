@@ -125,11 +125,12 @@ export function SettingsFooter({
         : failed
           ? t`Couldn't save`
           : kind === "unsaved"
-            ? t`Unsaved changes`
+            ? (footer.saveNeedsRunReason ?? t`Unsaved changes`)
             : kind === "saved"
               ? t`Saved`
               : ""
-  const saveDisabled = !footer.dirty || busy || !!footer.saveDisabledReason
+  const blockedSave = footer.saveDisabledReason ?? footer.saveNeedsRunReason
+  const saveDisabled = !footer.dirty || busy || !!blockedSave
   const running = !!rerun?.isRunning
   const reason = rerun && !running && !quietReason && !statusText ? rerun.disabledReason : null
   // Only a button that would do something says why it can't.
@@ -166,7 +167,7 @@ export function SettingsFooter({
       <p
         role="status"
         aria-live="polite"
-        title={footer.saveDisabledReason}
+        title={blockedSave}
         className={cn(
           "text-[13px] text-muted-foreground",
           rerun ? "line-clamp-2 min-w-0 flex-1 leading-[18px]" : "w-[150px] shrink-0 truncate text-right",
@@ -195,7 +196,7 @@ export function SettingsFooter({
             type="button"
             onClick={() => void save()}
             disabled={saveDisabled}
-            title={footer.saveDisabledReason}
+            title={blockedSave}
             variant={rerun ? "outline" : "default"}
             className={cn("h-9 rounded-lg px-3.5 text-[14px] font-medium disabled:opacity-45", !rerun && cn("min-w-[68px]", FILLED))}
           >

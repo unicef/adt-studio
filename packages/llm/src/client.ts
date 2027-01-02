@@ -135,10 +135,14 @@ function resolveStructuredTextInference(
 }
 
 /** Same backend, schema, effective inference options and initial timeout as a
- * real call, without transport/cache access or secret-bearing evidence. */
+ * real call, without transport/cache access or secret-bearing evidence.
+ * `timeout: false` leaves the effective timeout out, for evidence whose
+ * contract does not compare timeouts; the default and every cache key are
+ * unchanged. */
 export function fingerprintStructuredTextRequest(
   options: Pick<CreateLLMModelOptions, "modelId" | "registry" | "credentials" | "providerCredentials" | "reasoningEffort">,
   request: Pick<GenerateObjectOptions, "schema" | "recursiveSchema" | "looseSchema" | "mode" | "temperature" | "maxTokens" | "timeoutMs" | "reasoningEffort" | "providerOptions">,
+  projection: { timeout?: boolean } = {},
 ): string {
   const registry = options.registry ?? getDefaultProviderRegistry()
   const resolved = registry.resolveStructuredText(options.modelId, { credentials:
@@ -149,7 +153,7 @@ export function fingerprintStructuredTextRequest(
     fingerprint: resolved.fingerprint, operation: "structured-text", messages: [], schema: request.schema,
     structuredOutputStrategy: strategy, temperature: effectiveTemperature, maxTokens: request.maxTokens,
     providerOptions: effective.providerOptions })
-  return computeCacheHash({ identity, timeoutMs: effectiveTimeoutMs })
+  return computeCacheHash(projection.timeout === false ? { identity } : { identity, timeoutMs: effectiveTimeoutMs })
 }
 
 /**
@@ -167,7 +171,8 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
     catch (reason) { authorityRefusal = { reason }; throw reason }
   }
   const log = createLogger(logLevel)
-  const cache = options.cacheAccess ?? (cacheDir ? {
+  const cacheAccess = options.cacheAccess
+  const cache = cacheAccess ?? (cacheDir ? {
     read: <T>(key: string) => readCache<T>(cacheDir, key),
     write: (key: string, value: unknown) => writeCache(cacheDir, key, value),
     invalidate: (key: string) => bustCache(cacheDir, key),
@@ -572,9 +577,11 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             object: result,
             usage: totalUsage,
             cached: lastCacheHit,
-            ...(options.cacheAccess ? { discardCache: () => {
-              cache!.invalidate(hash)
-              for (const legacyHash of legacyHashes) cache!.invalidate(legacyHash)
+            ...(cacheAccess ? { discardCache: (scope?: "governed") => {
+              for (const key of [hash, ...legacyHashes]) {
+                if (scope === "governed" && !cacheAccess.requiresAcceptance(key)) continue
+                cache!.invalidate(key)
+              }
             } } : {}),
           }
         } catch (err) {

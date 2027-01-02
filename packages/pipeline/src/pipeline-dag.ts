@@ -10,12 +10,15 @@ import { readOutputCatalog } from "./output-catalog.js"
 import { outputEvidence, inputSignature } from "./output-freshness.js"
 import { reconcileTextCatalog, buildImageInventory } from "./catalog-reconciliation.js"
 import { withBookWriter, withNewBookWriter, resolveBookPaths, recoverSectioningTransition, ExtractionAdmissionError, atomicBookFile } from "@adt/storage"
-import { prepareExtractionAdmission, extractionOptionsFromConfig } from "./extraction-admission.js"
+import { prepareExtractionAdmission, extractionOptionsFromConfig, assessmentSettingsFromConfig } from "./extraction-admission.js"
 import { selectSectioningPages, assertSectioningIdentityHistory } from "./authored-output.js"
 import { createSectionIdFactory, retireSectionIds } from "./section-ids.js"
 import { reconcileSpeechInputs } from "./speech-inputs.js"
 import { completeSectioning } from "./sectioning-lifecycle.js"
-import { createStoryboardPublication } from "./storyboard-publication.js"
+import { prepareAndAdmitStoryboardGeneration } from "./storyboard-generation-policy.js"
+import { renderOrdinaryStoryboardPage } from "./storyboard-reuse.js"
+import type { StoryboardInputSources } from "./storyboard-captured-inputs.js"
+import { preparedStoryboardPageFailure, isStoryboardMissingPromptPreparation } from "./storyboard-context-preparation.js"
 import { activeSectioningPages } from "./sectioning-window.js"
 import { SectioningSafetyError } from "./sectioning-errors.js"
 import { countPdfPages } from "@adt/pdf"
@@ -28,6 +31,9 @@ import type { Storage, PageData } from "@adt/storage"
 import {
   createLLMModel,
   createPromptEngine,
+  capturePromptSources,
+  capturePromptContexts,
+  PromptInputUnavailableError,
   createRateLimiter,
   createTTSSynthesizer,
   createAzureTTSSynthesizer,
@@ -37,7 +43,6 @@ import {
 import type { LLMModel, LlmLogEntry, LogLevel, TTSSynthesizer } from "@adt/llm"
 import type {
   StepName,
-  QuizGenerationOutput,
   BookMetadata,
   BookSummaryOutput,
   GlossaryOutput,
@@ -54,10 +59,8 @@ import { ImageClassificationOutput, PageSectioningOutput, isTtsExcluded, voiceSl
 import { extractPDF, figureExtractionFlags, resolveFigureExtractionMode } from "./pdf-extraction.js"
 import {
   resolveFontsCacheDir,
-  buildBookFontsPromptContext,
   ensureBookGoogleFontsCached,
 } from "./fonts-bundle.js"
-import { readTypography } from "./typography.js"
 import { extractMetadata, buildMetadataConfig } from "./metadata-extraction.js"
 import { generateBookSummary, buildBookSummaryConfig } from "./book-summary.js"
 import {
@@ -87,15 +90,19 @@ import {
 } from "./image-meaningfulness.js"
 import { cropPageImages, applyCrops, buildCroppingConfig, getCroppedImageId } from "./image-cropping.js"
 import { segmentPageImages, applySegmentation, segmentBoundsOnPage, buildSegmentationConfig, getSegmentedImageId } from "./image-segmentation.js"
-import { renderPage, buildRenderStrategyResolver, collectReferencedImageIds, collectSourcePageImages } from "./web-rendering.js"
+import { renderPage } from "./web-rendering.js"
 import { translatePageTree, buildTranslationConfig } from "./translation.js"
-import { createTemplateEngine } from "./render-template.js"
 import { captionPageImages, buildCaptionConfig, collectCaptionImageIds, groupGlossaryImageIdsByPage } from "./image-captioning.js"
 import { regenerateGlossaryPreservingEdits, buildGlossaryConfig } from "./glossary.js"
-import { generateToc, buildTocGenerationConfig } from "./toc-generation.js"
-import { generateAllQuizzes, buildQuizGenerationConfig, batchPages } from "./quiz-generation.js"
-import { saveQuizOutput, assertQuizGenerationCapacity } from "./quiz-ids.js"
-import { isProtectedContent } from "./manual-edits.js"
+import {
+  prepareGlossaryRun, captureGlossaryPromptInput, glossaryBackendFingerprint, glossaryGenerationRecipe,
+  isGlossaryReusable, prepareGlossaryWork, publishGeneratedGlossary, retainReusedGlossary,
+} from "./glossary-generation-evidence.js"
+import { generateToc, buildTocGenerationConfig, captureTocPromptInput, prepareTocGeneration } from "./toc-generation.js"
+import { tocBackendFingerprint, tocGenerationRecipe, reusableTocVersion, publishGeneratedToc, retainReusedToc } from "./toc-generation-evidence.js"
+import { generateAllQuizzes, buildQuizGenerationConfig, captureQuizPromptInput } from "./quiz-generation.js"
+import { assertQuizGenerationCapacity } from "./quiz-ids.js"
+import { prepareQuizRun, planQuizRun, quizBackendFingerprint, publishQuizRun, retainQuizRun } from "./quiz-generation-evidence.js"
 import { buildTextCatalog } from "./text-catalog.js"
 import { buildEasyReadConfig, buildEasyReadSourceBlocks, createEmptyEasyReadOutput, generateEasyRead, flattenEasyReadEntries, isDeterministicEmptyEasyReadOutput } from "./easy-read.js"
 import { retainedEasyRead } from "./retained-catalog.js"
@@ -133,7 +140,7 @@ import {
 import { collectElementAudioTextIds } from "./element-audio-ids.js"
 import { packageAdtWeb } from "./packaging/web.js"
 import { processFixedLayoutPages, isFixedLayoutBook } from "./fixed-layout-rendering.js"
-import { getRenderSectioning, assertReflowableSectioning } from "./render-sectioning.js"
+import { getRenderSectioning } from "./render-sectioning.js"
 import { runAccessibilityAssessment } from "./accessibility-assessment.js"
 import { sectioningConfigInputs } from "./generation-config.js"
 import { loadBookConfig, loadBookConfigOverrides } from "./config.js"
@@ -179,6 +186,13 @@ export interface FullPipelineOptions {
   azureSpeechRegion?: string
   geminiApiKey?: string
   elevenLabsApiKey?: string
+}
+
+/** CLI intentionally consumes no style-guide content, including when a guide
+ * is configured. This preserves its existing render context; it does not mean
+ * filesystem absence and is not the API's book/uploaded/bundled resolver. */
+function cliStoryboardInputSources(promptsDir: string, templatesDir: string): StoryboardInputSources {
+  return { promptsDir, templatesDir, resolveStyleguide: () => undefined }
 }
 
 /**
@@ -263,7 +277,6 @@ async function runAdmittedFullPipeline(
     const config = loadBookConfig(label, booksRoot, configPath)
     const cacheDir = options.cacheDir ?? path.join(path.resolve(booksRoot), label, ".cache")
     const promptEngine = createPromptEngine([path.join(bookDir, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
-    const templateEngine = createTemplateEngine(templatesDir)
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -309,7 +322,6 @@ async function runAdmittedFullPipeline(
     const meaningfulnessConfig = buildMeaningfulnessConfig(config)
     const segmentationConfig = buildSegmentationConfig(config)
     const croppingConfig = buildCroppingConfig(config)
-    const resolveRenderConfig = buildRenderStrategyResolver(config)
     const captionConfig = buildCaptionConfig(config)
 
     // Build executors
@@ -331,6 +343,7 @@ async function runAdmittedFullPipeline(
           // only consumer). Must match stage-runner so re-runs are consistent.
           fixedLayout: isFixedLayoutBook(config),
           fontsCacheDir: resolveFontsCacheDir(booksRoot),
+          assessmentSettings: assessmentSettingsFromConfig(config),
           signal: options.signal,
         },
         storage,
@@ -346,7 +359,23 @@ async function runAdmittedFullPipeline(
         text: page.text,
         imageBase64: storage.getPageImageBase64(page.pageId),
       }))
-      const model = getModel(metadataConfig.modelId, config.metadata?.reasoning_effort ?? config.default_reasoning_effort)
+      // SPEC-0011: before any provider call, read this operation's prompt's static
+      // dependencies once (the selected file and its literal include targets, never
+      // the whole namespace). A static closure renders from these bytes; a missing
+      // or unreadable one fails typed. A render-time (dynamic) target keeps the
+      // existing live render.
+      const reasoningEffort = config.metadata?.reasoning_effort ?? config.default_reasoning_effort
+      let metadataPrompt: Awaited<ReturnType<typeof capturePromptContexts>>
+      try {
+        metadataPrompt = await capturePromptContexts([path.join(bookDir, "prompts"), promptsDir], {
+          requests: [{ name: metadataConfig.promptName, modelId: metadataConfig.modelId }], evaluations: [], basePromptModelId: config.base_prompt_model })
+      } catch (cause) {
+        throw new PromptInputUnavailableError(metadataConfig.promptName, "unreadable", { cause })
+      }
+      const [metadataRequest] = metadataPrompt.requests
+      if (!metadataRequest?.resolved || metadataRequest.missing.length > 0) throw new PromptInputUnavailableError(metadataRequest?.missing[0] ?? metadataConfig.promptName, "missing")
+      const model = metadataRequest.dynamic ? getModel(metadataConfig.modelId, reasoningEffort)
+        : createLLMModel({ modelId: metadataConfig.modelId, cacheDir, promptEngine: createPromptEngine(metadataPrompt), rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
       const result = await extractMetadata(pageInputs, metadataConfig, model)
       storage.putNodeData("metadata", "book", result)
     })
@@ -640,10 +669,30 @@ async function runAdmittedFullPipeline(
       if (!selected.length) return
       assertSectioningIdentityHistory(storage, { fromStage: "sectioning", toStage: "sectioning" }, selected)
       const previousSectioning = new Map(selected.map((page) => [page.pageId, storage.getLatestNodeData("page-sectioning", page.pageId)]))
-      const model = getModel(pageSectioningConfig.modelId, config.page_sectioning?.reasoning_effort ?? config.default_reasoning_effort)
       const bookOutline = readBookOutline(storage)
       const metadata = storage.getLatestNodeData("metadata", "book")?.data as BookMetadata | null
       const translationConfig = buildTranslationConfig(config, metadata?.language_code ?? null)
+      // SPEC-0011: capture this operation's prompt bytes once, before any
+      // provider call, so a prompt saved mid-operation reaches the next run.
+      const requests = [
+        { name: pageSectioningConfig.promptName, modelId: pageSectioningConfig.modelId },
+        ...(pageSectioningConfig.maxRefinements > 0 ? [{ name: pageSectioningConfig.refinementPromptName, modelId: pageSectioningConfig.modelId }] : []),
+        ...(translationConfig ? [{ name: translationConfig.promptName, modelId: translationConfig.modelId }] : []),
+      ]
+      let captured: ReturnType<typeof capturePromptSources>
+      try {
+        captured = capturePromptSources([path.join(bookDir, "prompts"), promptsDir], { requests, basePromptModelId: config.base_prompt_model })
+      } catch (cause) {
+        throw new PromptInputUnavailableError(requests.map((request) => request.name).join(", "), "unreadable", { cause })
+      }
+      const unresolved = captured.requests.find((request) => !request.resolved || request.missing.length > 0)
+      if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
+      const operationEngine = createPromptEngine(captured)
+      const operationModel = (modelId: string, reasoningEffort?: ReasoningEffort): LLMModel =>
+        createLLMModel({ modelId, cacheDir, promptEngine: operationEngine, rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
+      const model = operationModel(pageSectioningConfig.modelId, config.page_sectioning?.reasoning_effort ?? config.default_reasoning_effort)
+      const translationModel = translationConfig
+        ? operationModel(translationConfig.modelId, config.translation?.reasoning_effort ?? config.default_reasoning_effort) : undefined
       await processItems(selected, effectiveConcurrency, async (page) => {
         options.signal?.throwIfAborted()
         const row = storage.getLatestNodeData("image-filtering", page.pageId)
@@ -661,8 +710,8 @@ async function runAdmittedFullPipeline(
         // Deferring publication to the dependent DAG step loses completed pages
         // whenever a later generation fails and that step is skipped.
         const pageId = page.pageId
-        const result = translationConfig
-          ? await translatePageTree(pageId, draft, translationConfig, getModel(translationConfig.modelId, config.translation?.reasoning_effort ?? config.default_reasoning_effort)) : draft
+        const result = translationConfig && translationModel
+          ? await translatePageTree(pageId, draft, translationConfig, translationModel) : draft
         options.signal?.throwIfAborted()
         withSourceGenerationTracking(storage, () => {
           const previous = previousSectioning.get(pageId)
@@ -696,161 +745,179 @@ async function runAdmittedFullPipeline(
 
     executors.set("web-rendering", async (p) => {
       options.signal?.throwIfAborted()
-      const publication = createStoryboardPublication(storage, label, booksRoot, configPath)
-      const renderingStorage = publication.storage
-      if (isFixedLayout) {
-        // Fixed-layout: build the positioned tree (into `fixed-layout-sectioning`)
-        // and render from it. Driven off positioned-text + image-filtering; no
-        // LLM call. `page-sectioning` (semantic) is left intact.
-        const imageUrlPrefix = `/api/books/${label}/images`
+      // The reuse policy composes each recipe with the CLI's own model policy:
+      // the default provider registry, environment credentials (none passed)
+      // and this run's cache directory. It grants no consent or authority.
+      const operation = await prepareAndAdmitStoryboardGeneration({
+        storage, label, booksDir: booksRoot, configPath, inputSources: cliStoryboardInputSources(promptsDir, templatesDir),
+        mode: "cli", signal: options.signal, enablePromptPhases: true, cacheDir,
+        prepareFonts: signal => ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksRoot), { signal }),
+      })
+      let executionFailed = false
+      try {
+        const { publication } = operation
+        const renderingStorage = publication.storage
+        const admittedConfig = publication.captured.config
+        if (!publication.work.length) {
+          publication.publish()
+          return
+        }
         const unavailable: string[] = []
-        await processFixedLayoutPages(renderingStorage, imageUrlPrefix, undefined, {
-          signal: options.signal,
-          onPage: (id) => { options.signal?.throwIfAborted(); publication.publishPage(id) },
-          onUnavailable: (id) => { unavailable.push(id); p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([id]) }) },
+        const markUnavailable = (pageId: string) => {
+          if (!unavailable.includes(pageId)) unavailable.push(pageId)
+          p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([pageId]) })
+        }
+        if (isFixedLayoutBook(admittedConfig)) {
+          const targets = publication.work.map(page => page.pageId)
+          await processFixedLayoutPages(operation.generation.fixedStorage(renderingStorage), `/api/books/${label}/images`, targets, {
+            signal: options.signal,
+            beforePage: (id) => {
+              // Captures the page's fixed recipe for acceptance at publication.
+              try { operation.generation.prepare(id); return true }
+              catch (error) {
+                if (!(error instanceof SectioningSafetyError) || error.code !== "STORYBOARD_PAGE_INPUT_MISSING") throw error
+                markUnavailable(id)
+                return false
+              }
+            },
+            onPage: (id) => { options.signal?.throwIfAborted(); publication.publishPage(id) },
+            onUnavailable: markUnavailable,
+          })
+          options.signal?.throwIfAborted()
+          publication.publish()
+          if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
+          p.emit({ type: "step-progress", step: "web-rendering", message: "fixed-layout pages" })
+          return
+        }
+
+        const { promptEngine, templateEngine } = operation.generation.dependencies
+        const pages = renderingStorage.getPages()
+        await processItems(pages, options.concurrency ?? admittedConfig.concurrency ?? 32, async (page) => {
+          options.signal?.throwIfAborted()
+          type Prepared = ReturnType<typeof operation.generation.prepare>
+          let generated: Prepared & { captured: Extract<Prepared["captured"], { kind: "reflowable" }> }
+          let phaseAttempt: ReturnType<typeof operation.beginPageAttempt>
+          let pageModel: (modelId: string, engine?: typeof promptEngine, assertActive?: () => void) => LLMModel
+          try {
+            // The facade prepares the common held input and this page's recipe
+            // capture together; publication accepts only a prepared page.
+            const candidate = operation.generation.prepare(page.pageId)
+            if (candidate.captured.kind !== "reflowable") throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Rendering layout changed.")
+            generated = { ...candidate, captured: candidate.captured }
+            const session = candidate.session
+            const fallbackModels = new Map<string, LLMModel>()
+            // The CLI's ordinary cache directory, rate limiter, credentials and
+            // log forwarding, read and written through this page's accepted-cache
+            // session. Phase models keep their own authority; only fallback
+            // models are memoized, and only within this page's session.
+            pageModel = (modelId, engine = promptEngine, assertActive) => {
+              if (!assertActive && fallbackModels.has(modelId)) return fallbackModels.get(modelId)!
+              const model = createLLMModel({ modelId, cacheDir, promptEngine: engine, assertActive, cacheAccess: session.cache,
+                rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal })
+              if (!assertActive) fallbackModels.set(modelId, model)
+              return model
+            }
+            phaseAttempt = operation.beginPageAttempt(page.pageId, pageModel, options.signal)
+          } catch (error) {
+            options.signal?.throwIfAborted()
+            if (!(error instanceof SectioningSafetyError) || error.code !== "STORYBOARD_PAGE_INPUT_MISSING") throw error
+            const prepared = preparedStoryboardPageFailure(publication.admission, page.pageId)
+            if (prepared === error && !isStoryboardMissingPromptPreparation(error)
+              && !(error.cause instanceof SectioningSafetyError && error.cause.code === "STORYBOARD_PAGE_INPUT_MISSING")) throw error
+            markUnavailable(page.pageId)
+            return
+          }
+          try {
+            const { captured } = generated
+            const renderOptions = { signal: options.signal, phaseModel: phaseAttempt.phaseModel }
+            // Only an admitted effectively generated page may reuse accepted
+            // owners. The CLI carries no consent or instructions; the CLI's
+            // existing absent visual review and empty guide remain unchanged.
+            const mayReuse = !publication.layoutSwitch && publication.admission.snapshot.pages
+              .find(item => item.pageId === page.pageId)?.classification === "ai"
+            const result: Awaited<ReturnType<typeof renderOrdinaryStoryboardPage>> = mayReuse
+              ? await renderOrdinaryStoryboardPage({ recipe: captured.recipe, rendering: generated.rendering,
+                renderingVersion: generated.renderingVersion, evidence: generated.evidence,
+                uncertifiedSectionIds: generated.uncertifiedSectionIds }, phaseAttempt.input, captured.resolveConfig,
+                pageModel, templateEngine, undefined, renderOptions)
+              : { rendering: await renderPage(phaseAttempt.input, captured.resolveConfig, pageModel, templateEngine, undefined, renderOptions),
+                reused: false, retainedSectionIds: [] }
+            phaseAttempt.complete()
+            options.signal?.throwIfAborted()
+            renderingStorage.putNodeData("web-rendering", page.pageId, result.rendering)
+            // Only owners rendered by this attempt are refreshed; a retained
+            // accepted owner is never relabeled as newly generated.
+            publication.publishPage(page.pageId, result.rendering.sections.flatMap(section =>
+              section.sectionId && !result.retainedSectionIds.includes(section.sectionId) ? [section.sectionId] : []))
+            p.emit({ type: "step-progress", step: "web-rendering", message: page.pageId,
+              page: pages.indexOf(page) + 1, totalPages: pages.length })
+          } finally { phaseAttempt.revoke() }
         })
         options.signal?.throwIfAborted()
         publication.publish()
         if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
-        p.emit({ type: "step-progress", step: "web-rendering", message: "fixed-layout pages" })
-        return
+      } catch (error) {
+        executionFailed = true
+        throw error
+      } finally {
+        if (executionFailed) {
+          // Cleanup must run, but cannot replace the original refusal or
+          // cancellation with a secondary resource-release error.
+          try { operation.dispose() } catch { /* preserve primary failure */ }
+        } else operation.dispose()
       }
-
-      await ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksRoot))
-
-      const renderModels = new Map<string, LLMModel>()
-      const resolveRenderModel = (modelId: string): LLMModel => {
-        let model = renderModels.get(modelId)
-        if (!model) {
-          model = getModel(modelId)
-          renderModels.set(modelId, model)
-        }
-        return model
-      }
-      const pages = renderingStorage.getPages()
-      const totalPages = pages.length
-      // Resolve once per book — every page shares the same typography.
-      const typography = readTypography(renderingStorage)
-      const unavailable: string[] = []
-      await processItems(pages, effectiveConcurrency, async (page) => {
-        options.signal?.throwIfAborted()
-        let sectioning: PageSectioningOutput
-        let imageClassification: ImageClassificationOutput
-        try {
-          const tree = PageSectioningOutput.safeParse(renderingStorage.getLatestNodeData("page-sectioning", page.pageId)?.data)
-          const images = ImageClassificationOutput.safeParse(renderingStorage.getLatestNodeData("image-filtering", page.pageId)?.data)
-          if (!tree.success || !images.success) {
-            unavailable.push(page.pageId)
-            p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
-            return
-          }
-          sectioning = tree.data
-          imageClassification = images.data
-        } catch (error) {
-          if (!(error instanceof SyntaxError)) throw error
-          unavailable.push(page.pageId)
-          p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
-          return
-        }
-        assertReflowableSectioning(sectioning)
-        const unprunedImageIds = imageClassification.images
-          .filter((img) => !img.isPruned)
-          .map((img) => img.imageId)
-        const pageDims = new Map(renderingStorage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }]))
-        const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
-        for (const imageId of unprunedImageIds) {
-          // Images added to this page in Extract from another page keep
-          // their own page_id, so they are not in pageDims.
-          const dims = pageDims.get(imageId) ?? renderingStorage.getImageDimensions(imageId)
-          renderImages.set(imageId, { base64: renderingStorage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
-        }
-        // Sections can reference images extracted on other pages (cross-page
-        // merges, images added from another page) — those are not in this
-        // page's image-filtering output, so pull them in by walking the tree.
-        for (const imageId of collectReferencedImageIds(sectioning.sections)) {
-          if (renderImages.has(imageId)) continue
-          try {
-            const dims = renderingStorage.getImageDimensions(imageId)
-            renderImages.set(imageId, { base64: renderingStorage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
-          } catch {
-            // Image file no longer exists — leave it out; the renderer emits
-            // the URL reference without pixels.
-          }
-        }
-        const pageImageBase64 = renderingStorage.getPageImageBase64(page.pageId)
-        // Page images for content merged in from other pages (cross-page
-        // merges) — per-section provenance recorded in sourcePageIds.
-        const sourcePageImages = collectSourcePageImages(
-          sectioning.sections,
-          (id) => renderingStorage.getPageImageBase64(id)
-        )
-        const result = await renderPage(
-          {
-            label,
-            pageId: page.pageId,
-            pageImageBase64,
-            sectioning: sectioning,
-            images: renderImages,
-            sourcePageImages,
-            bookFonts: buildBookFontsPromptContext(renderingStorage),
-            typography,
-            pageDirection: resolvePageDirection(getLanguage(storage, config), config.output_languages),
-          },
-          resolveRenderConfig,
-          resolveRenderModel,
-          templateEngine,
-          undefined,
-          { signal: options.signal },
-        )
-        options.signal?.throwIfAborted()
-        renderingStorage.putNodeData("web-rendering", page.pageId, result)
-        publication.publishPage(page.pageId)
-        p.emit({
-          type: "step-progress",
-          step: "web-rendering",
-          message: page.pageId,
-          page: pages.indexOf(page) + 1,
-          totalPages,
-        })
-      })
-      options.signal?.throwIfAborted()
-      publication.publish()
-      if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
     })
 
     // ── Quizzes stage ───────────────────────────────────────────
 
     executors.set("quiz-generation", async (p) => {
+      // SPEC-0001 B6.5 item 10: this generation operation reads its configuration at its own
+      // admission, not the pipeline's, and uses it for its requests and its receipt.
+      const config = loadBookConfig(label, booksRoot, configPath)
       const language = getLanguage(storage, config)
       const quizConfig = buildQuizGenerationConfig(config, language)
       if (!quizConfig) return
-      const model = getModel(quizConfig.modelId, config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort)
+      const reasoningEffort = config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort
       const quizPages = collectQuizPages(storage)
       const sourceReceipt = captureSourceGeneration(storage, "quiz-generation", { quiz: quizConfig })
-      const previous = storage.getLatestNodeData("quiz-generation", "book")?.data as QuizGenerationOutput | undefined
-      const protectedPageGroups = (previous?.quizzes ?? []).filter(isProtectedContent).map((quiz) => quiz.pageIds)
-      if (quizPages.length > 0) {
-        assertQuizGenerationCapacity(storage, batchPages(quizPages, quizConfig.pagesPerQuiz, quizConfig.quizSectionTypes, protectedPageGroups).length)
-        const result = await generateAllQuizzes(quizPages, quizConfig, model, {
-          concurrency: effectiveConcurrency,
-          protectedPageGroups,
-          onQuizComplete: (completed, total) => {
-            p.emit({
-              type: "step-progress",
-              step: "quiz-generation",
-              message: `${completed}/${total}`,
-              page: completed,
-              totalPages: total,
-            })
-          },
-        })
-        publishSourceGeneration(storage, sourceReceipt, () => saveQuizOutput(storage, result, "replace"), protectedPageGroups.length === 0)
-      } else {
-        publishSourceGeneration(storage, sourceReceipt, () => saveQuizOutput(storage, {
+      // SPEC-0001 B6: the same units, recipe and receipts as the API runner.
+      // This adds no CLI preservation or resume guarantee.
+      const prepared = prepareQuizRun(storage, quizPages, quizConfig)
+      const needsPrompt = prepared.units.some((unit) => !unit.protected)
+      const prompt = needsPrompt ? captureQuizPromptInput(config, quizConfig, { book: path.join(bookDir, "prompts"), prompts: promptsDir }) : undefined
+      const plan = planQuizRun(storage, prepared, { config: quizConfig, prompt: prompt?.input,
+        backend: needsPrompt ? quizBackendFingerprint({ modelId: quizConfig.modelId, reasoningEffort }) : undefined })
+      const completeOutput = prepared.protectedPageGroups.length === 0
+      if (!plan.publish) {
+        retainQuizRun(storage, sourceReceipt, plan, completeOutput)
+        return
+      }
+      if (plan.work.length === 0) {
+        publishQuizRun(storage, sourceReceipt, plan, {
           generatedAt: new Date().toISOString(), language: quizConfig.language,
           pagesPerQuiz: quizConfig.pagesPerQuiz, quizzes: [],
-        }, "replace"), protectedPageGroups.length === 0)
+        }, completeOutput)
+        return
       }
+      assertQuizGenerationCapacity(storage, plan.work.length)
+      const model = prompt
+        ? createLLMModel({ modelId: quizConfig.modelId, cacheDir, promptEngine: prompt.engine, rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
+        : getModel(quizConfig.modelId, reasoningEffort)
+      const result = await generateAllQuizzes(quizPages, quizConfig, model, {
+        concurrency: effectiveConcurrency,
+        protectedPageGroups: prepared.protectedPageGroups,
+        batches: plan.work.map((unit) => unit.batch),
+        onQuizComplete: (completed, total) => {
+          p.emit({
+            type: "step-progress",
+            step: "quiz-generation",
+            message: `${completed}/${total}`,
+            page: completed,
+            totalPages: total,
+          })
+        },
+      })
+      publishQuizRun(storage, sourceReceipt, plan, result, completeOutput)
     })
 
     // ── Captions stage ──────────────────────────────────────────
@@ -899,15 +966,33 @@ async function runAdmittedFullPipeline(
     // ── Glossary stage ──────────────────────────────────────────
 
     executors.set("glossary", async (p) => {
+      // SPEC-0001 B6.5 item 10: this generation operation reads its configuration at its own
+      // admission, not the pipeline's, and uses it for its requests and its receipt.
+      const config = loadBookConfig(label, booksRoot, configPath)
       const language = getLanguage(storage, config)
       const glossaryConfig = buildGlossaryConfig(config, language)
-      const model = getModel(glossaryConfig.modelId, config.glossary?.reasoning_effort ?? config.default_reasoning_effort)
-      const pages = storage.getPages()
+      const reasoningEffort = config.glossary?.reasoning_effort ?? config.default_reasoning_effort
 
       const sourceReceipt = captureSourceGeneration(storage, "glossary")
+      // SPEC-0001 B6: the same consumed inputs, recipe and receipt as the API
+      // runner. This adds no CLI preservation or resume guarantee.
+      const prepared = prepareGlossaryRun(storage, label)
+      const pages = prepared.pages
+      const prompt = prepared.pageTexts.length > 0 ? captureGlossaryPromptInput(config, glossaryConfig, { book: path.join(bookDir, "prompts"), prompts: promptsDir }) : undefined
+      const recipe = glossaryGenerationRecipe({ config: glossaryConfig, prepared, prompt: prompt?.input,
+        backend: glossaryBackendFingerprint({ modelId: glossaryConfig.modelId, reasoningEffort }) })
+      if (recipe !== null && isGlossaryReusable(storage, prepared, recipe)) {
+        retainReusedGlossary(storage, sourceReceipt, recipe, label)
+        return
+      }
+      const model = prompt
+        ? createLLMModel({ modelId: glossaryConfig.modelId, cacheDir, promptEngine: prompt.engine, rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
+        : getModel(glossaryConfig.modelId, reasoningEffort)
+      prepareGlossaryWork(storage)
       const glossary = await regenerateGlossaryPreservingEdits({
         storage,
         pages,
+        pageTexts: prepared.pageTexts,
         config: glossaryConfig,
         llmModel: model,
         concurrency: effectiveConcurrency,
@@ -921,27 +1006,47 @@ async function runAdmittedFullPipeline(
           })
         },
       })
-      publishSourceGeneration(storage, sourceReceipt, () => storage.putNodeData("glossary", "book", glossary))
+      publishGeneratedGlossary(storage, sourceReceipt, glossary, recipe)
     })
 
     // ── TOC stage ───────────────────────────────────────────────
 
     executors.set("toc-generation", async (p) => {
+      // SPEC-0001 B6.5 item 10: this generation operation reads its configuration at its own
+      // admission, not the pipeline's, and uses it for its requests and its receipt.
+      const config = loadBookConfig(label, booksRoot, configPath)
       const language = getLanguage(storage, config)
       const tocConfig = buildTocGenerationConfig(config, language)
-      const model = getModel(tocConfig.modelId, config.toc_generation?.reasoning_effort ?? config.default_reasoning_effort)
+      const reasoningEffort = config.toc_generation?.reasoning_effort ?? config.default_reasoning_effort
       const pages = storage.getPages()
 
       p.emit({ type: "step-progress", step: "toc-generation", message: "Analyzing book structure..." })
 
       const sourceReceipt = captureSourceGeneration(storage, "toc-generation", { tocMode: tocConfig.mode })
+      // SPEC-0001 B6: the same consumed inputs, recipe and receipt as the API
+      // runner. This adds no CLI preservation or resume guarantee.
+      const prepared = prepareTocGeneration(storage, pages, tocConfig)
+      const prompt = prepared.request ? captureTocPromptInput(config, tocConfig, { book: path.join(bookDir, "prompts"), prompts: promptsDir }) : undefined
+      const recipe = tocGenerationRecipe({ config: tocConfig, prepared, prompt: prompt?.input,
+        backend: tocBackendFingerprint({ modelId: tocConfig.modelId, reasoningEffort }, prepared) })
+      const reused = reusableTocVersion(storage, recipe)
+      if (recipe !== null && reused !== null) {
+        retainReusedToc(storage, sourceReceipt, recipe, reused)
+        const entries = (storage.getLatestNodeData("toc-generation", "book")!.data as { entries: unknown[] }).entries.length
+        p.emit({ type: "step-progress", step: "toc-generation", message: `${entries} entries` })
+        return
+      }
+      const model = prompt
+        ? createLLMModel({ modelId: tocConfig.modelId, cacheDir, promptEngine: prompt.engine, rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
+        : getModel(tocConfig.modelId, reasoningEffort)
       const toc = await generateToc({
         storage,
         pages,
         config: tocConfig,
         llmModel: model,
+        prepared,
       })
-      publishSourceGeneration(storage, sourceReceipt, () => storage.putNodeData("toc-generation", "book", { ...toc, source: "ai" }))
+      publishGeneratedToc(storage, sourceReceipt, toc, recipe)
 
       p.emit({
         type: "step-progress",

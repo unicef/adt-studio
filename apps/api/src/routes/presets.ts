@@ -2,27 +2,30 @@ import fs from "node:fs"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import yaml from "js-yaml"
-import { loadConfig, normalizePersistedSectioningMode } from "@adt/pipeline"
+import { normalizePersistedSectioningMode, withApplicableChoices, withChoicesSnapshot } from "@adt/pipeline"
+import { commitModelChoices, readModelChoices, type ModelChoiceChange } from "@adt/storage"
 import {
   AppConfig,
   BookLabel,
   DEFAULT_IMAGE_GENERATION_MODEL_ID,
   DEFAULT_LLM_MODEL_ID,
   DEFAULT_OPENAI_TTS_MODEL_ID,
-  DefaultModelConfig,
-  SetupAssistantModelConfig,
-  SpecializedModelDefaultsConfig,
+  DefaultModelWrite,
+  DefaultReasoningEffortWrite,
+  ResetModelChoicesRequest,
+  SetupAssistantModelWrite,
+  SpecializedModelDefaultsWrite,
   StyleguideName,
-  UpdateDefaultReasoningEffortRequest,
-  UpdateTaskModelRequest,
+  TaskModelWrite,
   findReasoningEffortSupport,
   resolveInheritedTaskModel,
+  taskChoicePath,
   taskConfigPath,
-  withApplicableTaskModels,
   type AiModality,
   type ReasoningEffort,
   type ReasoningEffortSupport,
-  type TaskModelsResponse,
+  type ModelChoicesSnapshot,
+  type TaskModelsWithChoicesResponse,
 } from "@adt/types"
 import {
   AiProviderError,
@@ -74,22 +77,6 @@ function assertReasoningEffortSupported(
       message: `${modelId} does not support reasoning effort "${effort}" (supported: ${support.efforts.join(", ")})`,
     })
   }
-}
-
-function setTopLevelYamlValue(
-  content: string,
-  key: string,
-  value: string,
-): string {
-  const line = `${key}: ${JSON.stringify(value)}`
-  const matcher = new RegExp(`^${key}:[ \\t]*.*$`, "m")
-  return matcher.test(content)
-    ? content.replace(matcher, line)
-    : `${line}\n${content}`
-}
-
-function removeTopLevelYamlValue(content: string, key: string): string {
-  return content.replace(new RegExp(`^${key}:[ \\t]*.*(?:\\r?\\n|$)`, "m"), "")
 }
 
 function optionalBookLabel(value: string | undefined): string | undefined {
@@ -202,138 +189,149 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     return c.json({ name: parsed.data })
   })
 
-  app.get("/config", (c) => {
+  /** The shipped file as written, normalized in memory only. Never written here. */
+  const shippedRaw = (): unknown => {
     if (!fs.existsSync(configPath)) {
       throw new HTTPException(404, { message: "Global config not found" })
     }
+    return normalizePersistedSectioningMode(yaml.load(fs.readFileSync(configPath, "utf-8")))
+  }
 
-    const content = fs.readFileSync(configPath, "utf-8")
-    const parsed = yaml.load(content) as Record<string, unknown>
-    return c.json({ config: normalizePersistedSectioningMode(parsed) })
+  /** Values and revision from ONE read of the committed choices, so a response
+   * never pairs a value with a revision it was not resolved from. */
+  const withChoices = (raw: unknown, choices: ModelChoicesSnapshot): unknown => withChoicesSnapshot(raw, choices)
+  const resolved = (choices: ModelChoicesSnapshot): AppConfig =>
+    withApplicableChoices(AppConfig.parse(withChoices(shippedRaw(), choices)), choices, null)
+
+  /** Validate the whole resolved config with the changes applied, then commit
+   * them as one revision. Nothing is written when validation fails. */
+  function commitChoices(expectedRevision: number, changes: ModelChoiceChange[]): ModelChoicesSnapshot {
+    const raw = shippedRaw()
+    const current = readModelChoices(booksDir)
+    const proposed: ModelChoicesSnapshot = {
+      ...current,
+      fields: { ...current.fields },
+      tasks: Object.fromEntries(Object.entries(current.tasks ?? {}).map(([id, paths]) => [id, { ...paths }])),
+    }
+    for (const change of changes) {
+      const task = /^tasks\.([^.]+)\.(model|reasoning_effort)$/.exec(change.field)
+      const paths = task ? proposed.tasks?.[task[1]] : undefined
+      const previous = task ? paths?.[task[2] as "model" | "reasoning_effort"] : current.fields[change.field as keyof ModelChoicesSnapshot["fields"]]
+      if (!previous) throw new HTTPException(400, { message: `Unknown setting: ${change.field}` })
+      const next = change.action === "reset"
+        ? { state: "absent" as const, changedAt: previous.changedAt }
+        : { state: "user" as const, value: change.value, changedAt: current.revision + 1 }
+      if (task) paths![task[2] as "model" | "reasoning_effort"] = next
+      else proposed.fields[change.field as keyof ModelChoicesSnapshot["fields"]] = next
+    }
+    AppConfig.parse(withChoices(raw, proposed))
+    return commitModelChoices(booksDir, expectedRevision, changes)
+  }
+
+  app.get("/config", (c) => {
+    const choices = readModelChoices(booksDir)
+    return c.json({ config: withChoices(shippedRaw(), choices) })
   })
 
-  /** Validates before writing and edits config.yaml in place to keep its formatting; null removes the key. */
-  function writeModelKey(key: "default_model" | "setup_assistant_model", model: string | null) {
-    if (model) assertModelSupported(registry, model, "structured-text")
-    const content = fs.readFileSync(configPath, "utf-8")
-    if (model) {
-      const parsed = yaml.load(content) as Record<string, unknown>
-      AppConfig.parse(normalizePersistedSectioningMode({ ...parsed, [key]: model }))
+  app.get("/config/model-choices", (c) => c.json(readModelChoices(booksDir)))
+
+  // Reset removes the user's choices and records a new revision; the shipped
+  // value applies again. It never writes a merged defaults file.
+  app.post("/config/model-choices/reset", async (c) => {
+    const result = ResetModelChoicesRequest.safeParse(await c.req.json())
+    if (!result.success) {
+      throw new HTTPException(400, { message: "Invalid reset request" })
     }
-    fs.writeFileSync(configPath, model ? setTopLevelYamlValue(content, key, model) : removeTopLevelYamlValue(content, key), "utf-8")
-  }
+    shippedRaw()
+    const choices = commitChoices(
+      result.data.expectedRevision,
+      result.data.fields.map((field) => ({ field, action: "reset" as const })),
+    )
+    return c.json(choices)
+  })
 
   // Return the global fallback text-generation model.
   app.get("/config/default-model", (c) => {
-    if (!fs.existsSync(configPath)) {
-      throw new HTTPException(404, { message: "Global config not found" })
-    }
-
-    const parsed = loadConfig(configPath)
-    return c.json({ model: parsed.default_model ?? DEFAULT_LLM_MODEL_ID })
+    const choices = readModelChoices(booksDir)
+    const parsed = resolved(choices)
+    return c.json({ model: parsed.default_model ?? DEFAULT_LLM_MODEL_ID, choices })
   })
 
-  // Update only the fallback model while preserving config.yaml formatting.
+  // Record the choice in the Settings overlay; the shipped file is never written.
   app.put("/config/default-model", async (c) => {
-    if (!fs.existsSync(configPath)) {
-      throw new HTTPException(404, { message: "Global config not found" })
-    }
-
-    const result = DefaultModelConfig.safeParse(await c.req.json())
+    shippedRaw()
+    const result = DefaultModelWrite.safeParse(await c.req.json())
     if (!result.success) {
       throw new HTTPException(400, { message: "Invalid default model id" })
     }
-
-    writeModelKey("default_model", result.data.model)
-    return c.json(result.data)
+    assertModelSupported(registry, result.data.model, "structured-text")
+    const choices = commitChoices(result.data.expectedRevision, [
+      { field: "default_model", action: "set", value: result.data.model },
+    ])
+    return c.json({ model: resolved(choices).default_model ?? DEFAULT_LLM_MODEL_ID, choices })
   })
 
   app.get("/config/setup-assistant-model", (c) => {
-    if (!fs.existsSync(configPath)) {
-      throw new HTTPException(404, { message: "Global config not found" })
-    }
-    const parsed = loadConfig(configPath)
-    return c.json({ model: parsed.setup_assistant_model ?? null, defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID })
+    const choices = readModelChoices(booksDir)
+    const parsed = resolved(choices)
+    return c.json({ model: parsed.setup_assistant_model ?? null, defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID, choices })
   })
 
+  // `model: null` is an explicit choice to use the default LLM.
   app.put("/config/setup-assistant-model", async (c) => {
-    if (!fs.existsSync(configPath)) {
-      throw new HTTPException(404, { message: "Global config not found" })
-    }
-    const result = SetupAssistantModelConfig.safeParse(await c.req.json())
+    shippedRaw()
+    const result = SetupAssistantModelWrite.safeParse(await c.req.json())
     if (!result.success) {
       throw new HTTPException(400, { message: "Invalid model id" })
     }
-    const model = result.data.model
-    writeModelKey("setup_assistant_model", model)
-    return c.json({ model })
+    if (result.data.model) assertModelSupported(registry, result.data.model, "structured-text")
+    const choices = commitChoices(result.data.expectedRevision, [
+      { field: "setup_assistant_model", action: "set", value: result.data.model },
+    ])
+    const parsed = resolved(choices)
+    return c.json({ model: parsed.setup_assistant_model ?? null, defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID, choices })
   })
+
+  const specializedDefaults = (choices: ModelChoicesSnapshot) => {
+    const parsed = resolved(choices)
+    return {
+      imageGeneration: parsed.default_image_generation_model ?? DEFAULT_IMAGE_GENERATION_MODEL_ID,
+      speechGeneration: parsed.default_speech_generation_model ?? DEFAULT_OPENAI_TTS_MODEL_ID,
+      choices,
+    }
+  }
 
   // Return the global defaults used by image and OpenAI speech generation.
-  app.get("/config/specialized-model-defaults", (c) => {
-    if (!fs.existsSync(configPath)) {
-      throw new HTTPException(404, { message: "Global config not found" })
-    }
+  app.get("/config/specialized-model-defaults", (c) => c.json(specializedDefaults(readModelChoices(booksDir))))
 
-    const parsed = loadConfig(configPath)
-    return c.json({
-      imageGeneration:
-        parsed.default_image_generation_model ??
-        DEFAULT_IMAGE_GENERATION_MODEL_ID,
-      speechGeneration:
-        parsed.default_speech_generation_model ??
-        DEFAULT_OPENAI_TTS_MODEL_ID,
-    })
-  })
-
-  // Update only specialized defaults while preserving the rest of config.yaml.
+  // Only the fields sent become choices; an untouched field keeps its state.
   app.put("/config/specialized-model-defaults", async (c) => {
-    if (!fs.existsSync(configPath)) {
-      throw new HTTPException(404, { message: "Global config not found" })
-    }
-
-    const result = SpecializedModelDefaultsConfig.safeParse(await c.req.json())
+    shippedRaw()
+    const result = SpecializedModelDefaultsWrite.safeParse(await c.req.json())
     if (!result.success) {
       throw new HTTPException(400, {
         message: "Invalid specialized model defaults",
       })
     }
-
-    assertModelSupported(registry, result.data.imageGeneration, "image")
-
-    const content = fs.readFileSync(configPath, "utf-8")
-    const parsed = yaml.load(content) as Record<string, unknown>
-    AppConfig.parse(normalizePersistedSectioningMode({
-      ...parsed,
-      default_image_generation_model: result.data.imageGeneration,
-      default_speech_generation_model: result.data.speechGeneration,
-    }))
-
-    const withImageModel = setTopLevelYamlValue(
-      content,
-      "default_image_generation_model",
-      result.data.imageGeneration,
-    )
-    const updated = setTopLevelYamlValue(
-      withImageModel,
-      "default_speech_generation_model",
-      result.data.speechGeneration,
-    )
-    fs.writeFileSync(configPath, updated, "utf-8")
-
-    return c.json(result.data)
+    const { imageGeneration, speechGeneration, expectedRevision } = result.data
+    if (imageGeneration !== undefined) assertModelSupported(registry, imageGeneration, "image")
+    const changes: ModelChoiceChange[] = []
+    if (imageGeneration !== undefined) changes.push({ field: "default_image_generation_model", action: "set", value: imageGeneration })
+    if (speechGeneration !== undefined) changes.push({ field: "default_speech_generation_model", action: "set", value: speechGeneration })
+    return c.json(specializedDefaults(commitChoices(expectedRevision, changes)))
   })
 
-  const readTaskModels = (content: string): TaskModelsResponse => {
+  const readTaskModels = (content: string, choices: ModelChoicesSnapshot): TaskModelsWithChoicesResponse => {
     // Show what runs: OpenAI task pins don't apply under another provider's default.
-    const configured = AppConfig.parse(normalizePersistedSectioningMode(yaml.load(content)))
-    const parsed = withApplicableTaskModels(configured)
+    const configured = AppConfig.parse(withChoices(normalizePersistedSectioningMode(yaml.load(content)), choices))
+    const parsed = withApplicableChoices(configured, choices, null)
     return {
       defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID,
       defaultReasoningEffort: parsed.default_reasoning_effort ?? null,
       tasks: listTaskModels(parsed),
       // A book may set its own default LLM, so its screen needs the pins as written.
       configuredTasks: listTaskModels(configured),
+      choices,
     }
   }
 
@@ -341,7 +339,7 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     if (!fs.existsSync(configPath)) {
       throw new HTTPException(404, { message: "Global config not found" })
     }
-    return c.json(readTaskModels(fs.readFileSync(configPath, "utf-8")))
+    return c.json(readTaskModels(fs.readFileSync(configPath, "utf-8"), readModelChoices(booksDir)))
   })
 
   app.put("/config/task-models", async (c) => {
@@ -349,18 +347,19 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       throw new HTTPException(404, { message: "Global config not found" })
     }
 
-    const result = UpdateTaskModelRequest.safeParse(await c.req.json())
+    const result = TaskModelWrite.safeParse(await c.req.json())
     if (!result.success) {
       throw new HTTPException(400, { message: "Invalid task model" })
     }
 
     const content = fs.readFileSync(configPath, "utf-8")
-    const current = readTaskModels(content)
+    const choices = readModelChoices(booksDir)
+    const current = readTaskModels(content, choices)
     const task = current.tasks.find((entry) => entry.id === result.data.id)
     if (!task) {
       throw new HTTPException(404, { message: `Unknown task: ${result.data.id}` })
     }
-    const { model, reasoningEffort } = result.data
+    const { model, reasoningEffort, expectedRevision } = result.data
     if (model) {
       assertModelSupported(registry, model, "structured-text")
     }
@@ -381,6 +380,18 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       if (!keepsSavedEffort) assertReasoningEffortSupported(effectiveModel, support, effectiveEffort)
     }
 
+    if (task.kind === "step") {
+      // A built-in step task's choices are kept in the Settings overlay with
+      // the revision the client loaded; the shipped file is never written.
+      const changes: ModelChoiceChange[] = []
+      if (model !== undefined) changes.push({ field: taskChoicePath(task.configKey, "model"), action: "set", value: model })
+      if (reasoningEffort !== undefined) changes.push({ field: taskChoicePath(task.configKey, "reasoning_effort"), action: "set", value: reasoningEffort })
+      const committed = commitChoices(expectedRevision, changes)
+      return c.json(readTaskModels(fs.readFileSync(configPath, "utf-8"), committed))
+    }
+
+    // Render strategies are not yet Settings choices (a later S cut): their
+    // pins are still edited in the shipped file, as before.
     let updated = content
     try {
       if (model !== undefined) {
@@ -395,39 +406,23 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       }
       throw error
     }
-    const response = readTaskModels(updated)
+    const response = readTaskModels(updated, choices)
     fs.writeFileSync(configPath, updated, "utf-8")
 
     return c.json(response)
   })
 
+  // `null` is an explicit "no default effort"; `"none"` is its own value.
   app.put("/config/default-reasoning-effort", async (c) => {
-    if (!fs.existsSync(configPath)) {
-      throw new HTTPException(404, { message: "Global config not found" })
-    }
-
-    const result = UpdateDefaultReasoningEffortRequest.safeParse(await c.req.json())
+    shippedRaw()
+    const result = DefaultReasoningEffortWrite.safeParse(await c.req.json())
     if (!result.success) {
       throw new HTTPException(400, { message: "Invalid reasoning effort" })
     }
-
-    let updated: string
-    try {
-      updated = setYamlPathValue(
-        fs.readFileSync(configPath, "utf-8"),
-        ["default_reasoning_effort"],
-        result.data.reasoningEffort,
-      )
-    } catch (error) {
-      if (error instanceof ConfigYamlEditError) {
-        throw new HTTPException(409, { message: error.message })
-      }
-      throw error
-    }
-    const response = readTaskModels(updated)
-    fs.writeFileSync(configPath, updated, "utf-8")
-
-    return c.json(response)
+    const choices = commitChoices(result.data.expectedRevision, [
+      { field: "default_reasoning_effort", action: "set", value: result.data.reasoningEffort },
+    ])
+    return c.json(readTaskModels(fs.readFileSync(configPath, "utf-8"), choices))
   })
 
   return app

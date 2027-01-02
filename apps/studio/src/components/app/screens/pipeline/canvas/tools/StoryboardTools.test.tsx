@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import type { AddImageWindowProps } from "./AddImageWindow"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 
-const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, renderType: "llm", canRender: true, answer: undefined as string | null | undefined, api: {} as Record<string, ReturnType<typeof vi.fn>> }))
+const state = vi.hoisted(() => ({ editing: {} as Record<string, unknown>, prepareMerge: null as unknown as ReturnType<typeof vi.fn>, renderType: "llm", canRender: true, answer: undefined as string | null | undefined, api: {} as Record<string, ReturnType<typeof vi.fn>> }))
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: () => "" }))
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -29,13 +29,17 @@ vi.mock("./AddImageWindow", () => ({
 }))
 vi.mock("./showInFrame", () => ({ showInFrame: () => () => {} }))
 vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({ data: { versions: { sectioning: 7 } } }) }))
+vi.mock("@/hooks/use-storyboard-merge-consent", () => ({ useStoryboardMergeConsent: () => state.prepareMerge }))
 vi.mock("@/hooks/use-page-mutations", () => ({ invalidateStoryboardDependents: () => {} }))
 vi.mock("@/api/client", () => ({ api: state.api }))
-const { StoryboardToolsProvider } = await import("./StoryboardToolsContext")
+const { StoryboardToolsProvider, useStoryboardTools } = await import("./StoryboardToolsContext")
 const { StoryboardTools } = await import("./StoryboardTools")
+
+const agreedTo = (more = {}) => ({ consent: { action: "merge", pages: [{ pageId: "pg002", sourceVersion: 7, classification: "ai" }] }, targetLayout: "reflowable", targetBaseVersion: 4, warnings: [] as string[], ...more })
 
 beforeEach(() => {
   state.editing = { keptPages: [], dirty: false, saving: false, sectionHtml: () => "<p/>", focusSection: vi.fn(), holdForRestore: vi.fn(() => true) }
+  state.prepareMerge = vi.fn(async () => agreedTo())
   state.renderType = "llm"
   state.canRender = true
   for (const key of Object.keys(state.api)) delete state.api[key]
@@ -43,14 +47,17 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+const Said = () => <p data-testid="said">{useStoryboardTools().error}</p>
+
 const open = (page: Partial<PipelinePage> = {}, disabledReason: string | null = null, others: PipelinePage[] = []) => {
-  const rebuild = vi.fn()
+  const rebuild = Object.assign(vi.fn(), { send: vi.fn(async (): Promise<void> => {}) })
   const section = { sectionId: "s", sectionIndex: 0, sectionType: "text", isActivity: false, isPruned: false, textPreview: "" }
   const all = { pageId: "pg002", pageNumber: 2, hasRendering: true, isDiscarded: false, sections: [section], ...page } as PipelinePage
   render(
     <TooltipProvider>
-      <StoryboardToolsProvider label="book" page={all} pages={[all, ...others]} storyboardRunning={false} rebuild={{ rebuild, rebuilding: new Set(), canRebuild: !disabledReason, disabledReason }}>
+      <StoryboardToolsProvider label="book" page={all} pages={[all, ...others]} storyboardRunning={false} rebuild={{ rebuild, send: rebuild.send, rebuilding: new Set(), canRebuild: !disabledReason, disabledReason }}>
         <StoryboardTools />
+        <Said />
       </StoryboardToolsProvider>
     </TooltipProvider>,
   )
@@ -99,30 +106,80 @@ const part = (sectionIndex: number, sectionType = "text_only") => ({ sectionId: 
 const pick = (name: string | RegExp) => fireEvent.click(screen.getByRole("menuitem", { name }))
 const names = () => screen.getAllByRole("menuitem").map((entry) => entry.textContent)
 
-it("merges with the section beside it, then rebuilds only what they became", async () => {
+it("merges with the section beside it, then rebuilds only what they became, as the server handed it back", async () => {
   state.editing.focusedSection = 1
-  state.api.mergeSection = vi.fn(async () => ({ mergedSectionIndex: 1 }))
+  const continuations = [{ pageId: "pg002", origin: { kind: "merge-render", scope: "section" }, sectionIds: ["s1"] }]
+  state.api.mergeSection = vi.fn(async () => ({ mergedSectionIndex: 1, continuations }))
+  const agreed = agreedTo({ warnings: ["Page 2 has manual edits. Edits in the sections being merged will be lost."] })
+  state.prepareMerge.mockResolvedValue(agreed)
   const rebuild = open({ sections: [part(0), part(1, "activity_matching"), part(2)] })
   pick("Merge with next")
-  expect(screen.getByRole("dialog").textContent).toContain("Merge section 2 with section 3?")
-  expect(screen.getByRole("dialog").textContent).toContain("Section 2 is an activity. Its layout and answers may change.")
+  const said = (await screen.findByRole("dialog")).textContent
+  expect(said).toContain("Merge section 2 with section 3?")
+  expect(said).toContain("Page 2 has manual edits. Edits in the sections being merged will be lost.")
+  expect(said).not.toContain("cannot be undone")
   expect(state.api.mergeSection).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole("button", { name: "Merge sections" }))
-  await waitFor(() => expect(rebuild).toHaveBeenCalledWith(["pg002"], undefined, 1))
-  expect(state.api.mergeSection).toHaveBeenCalledWith("book", "pg002", 1, "next", true, 7)
+  await waitFor(() => expect(rebuild.send).toHaveBeenCalledWith(continuations, 1))
+  expect(state.api.mergeSection).toHaveBeenCalledWith("book", "pg002", 1, "next", true, 7, agreed.consent)
   expect(state.editing.holdForRestore).toHaveBeenLastCalledWith(false)
 })
 
 it("at the edge of the page, joins the page beside it and rebuilds both", async () => {
-  state.api.mergeSectionCrossPage = vi.fn(async () => ({}))
+  const continuations = ["pg002", "pg003"].map((pageId) => ({ pageId, origin: { kind: "merge-render", scope: "page" }, sectionIds: [] }))
+  state.api.mergeSectionCrossPage = vi.fn(async () => ({ continuations }))
   const next = { pageId: "pg003", pageNumber: 3, hasRendering: true, sections: [part(0, "activity_custom_1")] } as unknown as PipelinePage
   const rebuild = open({ sections: [part(0)] }, null, [next])
   expect(names().some((name) => name?.includes("Merge with previous"))).toBe(false)
   pick(/Merge with first section of page 3/)
-  expect(screen.getByRole("dialog").textContent).toContain("A custom activity would lose its script")
+  fireEvent.click(await screen.findByRole("button", { name: "Merge sections" }))
+  await waitFor(() => expect(rebuild.send).toHaveBeenCalledWith(continuations, undefined))
+  expect(state.api.mergeSectionCrossPage).toHaveBeenCalledWith("book", "pg002", 0, "next", 7, 4, expect.objectContaining({ action: "merge" }))
+})
+
+it("offers nothing that changes the sections of a page drawn from the PDF, only its rebuild", () => {
+  state.editing.drawnFromPdf = true
+  open({ sections: [part(0)] })
+  expect(item().getAttribute("aria-disabled")).toBeNull()
+  for (const name of [/Rebuild this section/, /^Duplicate/, /Delete section/, /An image/]) expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBe("true")
+  expect(screen.getByText(/uses a fixed layout drawn from the PDF/)).toBeTruthy()
+})
+
+it("doesn't join a section to a page drawn from the PDF", () => {
+  const next = { pageId: "pg003", pageNumber: 3, hasRendering: true, sections: [part(0)], renderOwners: { status: "positioned", version: 1, sections: [part(0)] } } as unknown as PipelinePage
+  open({ sections: [part(0)] }, null, [next])
+  const join = screen.getByRole("menuitem", { name: /Merge with first section of page 3/ })
+  expect(join.getAttribute("aria-disabled")).toBe("true")
+  expect(join.textContent).toContain("Page 3 is drawn from the PDF")
+})
+
+it("says the merge was saved when only its rebuild couldn't start", async () => {
+  state.api.mergeSection = vi.fn(async () => ({ mergedSectionIndex: 0, continuations: [{ pageId: "pg002" }] }))
+  const rebuild = open({ sections: [part(0), part(1)] })
+  rebuild.send.mockRejectedValueOnce(new Error("no"))
+  pick("Merge with next")
+  fireEvent.click(await screen.findByRole("button", { name: "Merge sections" }))
+  await waitFor(() => expect(screen.getByTestId("said").textContent).toMatch(/^The merge was saved, but rendering could not start/))
+})
+
+it.each([["a fixed layout", "text_only", "fixed"], ["a custom activity", "activity_custom_1", "reflowable"]])("joins %s without rebuilding it", async (_what, type, targetLayout) => {
+  state.prepareMerge.mockResolvedValue(agreedTo({ targetLayout }))
+  state.api.mergeSection = vi.fn(async () => ({ mergedSectionIndex: 0, continuations: [{ pageId: "pg002" }] }))
+  const rebuild = open({ sections: [part(0), part(1, type)] })
+  pick("Merge with next")
+  expect((await screen.findByRole("dialog")).textContent).toContain("with both contents as they are")
   fireEvent.click(screen.getByRole("button", { name: "Merge sections" }))
-  await waitFor(() => expect(rebuild).toHaveBeenCalledWith(["pg002", "pg003"]))
-  expect(state.api.mergeSectionCrossPage).toHaveBeenCalledWith("book", "pg002", 0, "next", 7)
+  await waitFor(() => expect(state.editing.focusSection).toHaveBeenCalledWith(0))
+  expect(state.api.mergeSection).toHaveBeenCalledWith("book", "pg002", 0, "next", false, 7, expect.anything())
+  expect(rebuild.send).not.toHaveBeenCalled()
+})
+
+it("asks nothing when what is saved can't be read, and says so", async () => {
+  state.prepareMerge.mockRejectedValueOnce(new Error("x"))
+  open({ sections: [part(0), part(1)] })
+  pick("Merge with next")
+  await waitFor(() => expect(screen.getByTestId("said").textContent).toBe("Saved content could not be verified. Try again."))
+  expect(screen.queryByRole("dialog")).toBeNull()
 })
 
 it("doesn't join a page that keeps changes that couldn't be saved, and says why", () => {
@@ -141,34 +198,34 @@ it("doesn't join a page that keeps changes that couldn't be saved, and says why"
   expect(screen.getByRole("menuitem", { name: "Duplicate" }).getAttribute("aria-disabled")).toBeNull()
 })
 
-it("says when joined content leaves the book, comes back, or leaves its page empty", () => {
+it("says when joined content leaves the book, comes back, or leaves its page empty", async () => {
   const out = (index: number) => ({ ...part(index), isPruned: true })
-  const asked = (sections: ReturnType<typeof part>[], choice: string | RegExp, next?: Partial<PipelinePage>) => {
+  const asked = async (sections: ReturnType<typeof part>[], choice: string | RegExp, next?: Partial<PipelinePage>) => {
     open({ sections }, null, next ? [{ pageId: "pg003", pageNumber: 3, hasRendering: true, ...next } as PipelinePage] : [])
     pick(choice)
-    const said = screen.getByRole("dialog").textContent ?? ""
+    const said = (await screen.findByRole("dialog")).textContent ?? ""
     cleanup()
     return said
   }
-  expect(asked([part(0), out(1)], "Merge with next")).toContain("Section 2 is left out of the book. In section 1, its content goes back in.")
+  expect(await asked([part(0), out(1)], "Merge with next")).toContain("Section 2 is left out of the book. In section 1, its content goes back in.")
   state.editing.focusedSection = 1
-  expect(asked([out(0), part(1)], "Merge with previous")).toContain("Section 1 is left out of the book, so the content of section 2 leaves the book too.")
-  expect(asked([part(0), part(1)], "Merge with previous")).not.toContain("left out")
+  expect(await asked([out(0), part(1)], "Merge with previous")).toContain("Section 1 is left out of the book, so the content of section 2 leaves the book too.")
+  expect(await asked([part(0), part(1)], "Merge with previous")).not.toContain("left out")
   state.editing.focusedSection = 0
-  const onto = asked([part(0)], /first section of page 3/, { isDiscarded: true, sections: [out(0)] })
+  const onto = await asked([part(0)], /first section of page 3/, { isDiscarded: true, sections: [out(0)] })
   expect(onto).toContain("That section of page 3 is left out of the book, so this section's content leaves the book too.")
   expect(onto).toContain("Page 2 has nothing else in the book")
 })
 
 it("without an AI provider a merge writes and starts nothing", async () => {
   state.canRender = false
-  state.api.mergeSection = vi.fn(async () => ({ mergedSectionIndex: 0 }))
+  state.api.mergeSection = vi.fn(async () => ({ mergedSectionIndex: 0, continuations: [{ pageId: "pg002" }] }))
   const rebuild = open({ sections: [part(0), part(1)] })
   pick("Merge with next")
-  fireEvent.click(screen.getByRole("button", { name: "Merge sections" }))
+  fireEvent.click(await screen.findByRole("button", { name: "Merge sections" }))
   await waitFor(() => expect(state.editing.focusSection).toHaveBeenCalledWith(0))
-  expect(state.api.mergeSection).toHaveBeenCalledWith("book", "pg002", 0, "next", false, 7)
-  expect(rebuild).not.toHaveBeenCalled()
+  expect(state.api.mergeSection).toHaveBeenCalledWith("book", "pg002", 0, "next", false, 7, expect.anything())
+  expect(rebuild.send).not.toHaveBeenCalled()
 })
 
 it("deletes only after the question, and duplicates at once", async () => {

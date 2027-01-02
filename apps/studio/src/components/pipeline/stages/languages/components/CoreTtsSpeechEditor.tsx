@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Loader2, Pencil, Save } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import { api, type CoreTtsCatalogEntry } from "@/api/client"
+import { api, apiErrorStatus, type CoreTtsCatalogEntry } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useFloatingSave } from "../../../components/floating-save"
@@ -117,8 +117,22 @@ export function CoreTtsSpeechEditor({
     return () => onEditingChange(entry.id, language, false)
   }, [entry?.id, language, editing, saving, onEditingChange])
 
+  // Set only by this draft's own rejected Save (409) and cleared by the next
+  // explicit Save. Until then a refreshed read may update the source receipt.
+  const conflictedRef = useRef(false)
+
   useEffect(() => {
-    if (editingRef.current || savingRef.current) return
+    if (savingRef.current) return
+    if (editingRef.current) {
+      // #747: a display translation saved first changes this language's speech
+      // source, so the retained draft was refused forever. After its own 409,
+      // adopt only the refreshed source receipt. The draft keeps its own base
+      // version: the server still merges solely when this entry is unchanged in
+      // saved history, so another writer's change to it remains a conflict.
+      if (conflictedRef.current) baseline.current = { ...baseline.current, sourceSignature }
+      return
+    }
+    conflictedRef.current = false
     baseline.current = { baseVersion: version, sourceSignature, speechText: entry?.speechText }
     setValue(initialText)
     setError(null)
@@ -138,6 +152,7 @@ export function CoreTtsSpeechEditor({
     }
     const submittedScope = scope
     const submittedBaseline = baseline.current
+    conflictedRef.current = false
     savingRef.current = true
     setSaving(true)
     setError(null)
@@ -157,7 +172,14 @@ export function CoreTtsSpeechEditor({
         queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "outputs"] }),
       ])
     } catch (err) {
-      if (scopeRef.current === submittedScope) setError(err instanceof Error ? err.message : String(err))
+      if (scopeRef.current === submittedScope) {
+        setError(err instanceof Error ? err.message : String(err))
+        if (apiErrorStatus(err) === 409) {
+          conflictedRef.current = true
+          // Refresh the source receipt for the retained draft; editing keeps its text.
+          void queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "text-catalog"] })
+        }
+      }
       throw err
     } finally {
       if (scopeRef.current === submittedScope) {

@@ -62,10 +62,19 @@ export interface GenerateObjectResult<T> {
   object: T
   usage?: TokenUsage
   cached?: boolean
-  /** Reject a candidate that fails downstream validation before its page is
-   * accepted. Present only for operation-scoped acceptance; never mutates the
-   * prior shared accepted cache. */
-  discardCache?: () => void
+  /** Present only when the call ran through a cache port (`cacheAccess`).
+   * Never mutates the prior shared accepted cache before publication.
+   *
+   * - Default (no scope): invalidate this request's key and every legacy key it
+   *   consulted, exactly as a failed in-call validation would. In an ordinary
+   *   session that deletes ungoverned raw file-cache entries (including a
+   *   promoted legacy hit); governed keys are staged as superseded.
+   * - `"governed"`: downstream exclusion of a governed candidate only (SPEC-0001
+   *   AC-25). Only keys the port reports as `requiresAcceptance` (every key
+   *   in a fresh session; overlay-governed or already-staged keys in an
+   *   ordinary one) are staged as superseded. Ungoverned ordinary raw entries,
+   *   including unrelated legacy variants, are kept for reuse (AC-24a). */
+  discardCache?: (scope?: "governed") => void
 }
 
 export interface Message {

@@ -1,3 +1,4 @@
+import { createReviewApplicationContext } from "@adt/pipeline"
 import { createOutputRoutes } from "./routes/outputs.js"
 import path from "node:path"
 import { bookWriterMiddleware } from "./middleware/book-writer.js"
@@ -86,6 +87,8 @@ if (adtResourcesZip && fs.existsSync(adtResourcesZip)) {
   )
 }
 
+const reviewApplicationContext = await createReviewApplicationContext({ webAssetsDir })
+
 // An ADT import interrupted by a crash or shutdown leaves a hidden, half-made
 // book folder; no import of this process can be running yet, so clear them.
 removeAbandonedAdtImports(booksDir)
@@ -115,15 +118,15 @@ app.use("/api/books/:label", bookWriterMiddleware(booksDir))
 app.use("/api/books/:label/*", bookWriterMiddleware(booksDir))
 
 app.route("/api", healthRoutes)
-app.route("/api", createProviderRoutes(configPath))
+app.route("/api", createProviderRoutes(configPath, booksDir))
 // Mounted before /books/:label so GET /books/events is not captured as a label.
 app.route("/api", createBookEventsRoutes(eventBus))
-app.route("/api", createBookRoutes(booksDir, webAssetsDir, configPath, taskService, undefined, promptsDir))
-app.route("/api", createPageRoutes(booksDir, promptsDir, webAssetsDir, configPath, taskService))
+app.route("/api", createBookRoutes(booksDir, webAssetsDir, configPath, taskService, undefined, promptsDir, reviewApplicationContext))
+app.route("/api", createPageRoutes(booksDir, promptsDir, webAssetsDir, configPath, taskService, reviewApplicationContext))
 app.route("/api", createLeftOutReviewRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createGlossaryRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createTocRoutes(booksDir))
-app.route("/api", createDebugRoutes(booksDir, promptsDir, configPath))
+app.route("/api", createDebugRoutes(booksDir, promptsDir, configPath, { scope: "current-process", capability: reviewApplicationContext.reuse }))
 app.route("/api", createQuizRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createPackageRoutes(booksDir, webAssetsDir, configPath, taskService, promptsDir))
 app.route("/api", createPromptRoutes(promptsDir, booksDir, configPath))
@@ -139,7 +142,7 @@ app.route("/api", createEditableActivitiesRoutes(booksDir, promptsDir, configPat
 app.route("/api", createTTSRoutes(booksDir, configPath, taskService, promptsDir))
 app.route(
   "/api",
-  createStageRoutes(stageService, eventBus, pageErrorDecisions, booksDir, promptsDir, webAssetsDir, configPath)
+  createStageRoutes(stageService, eventBus, pageErrorDecisions, booksDir, promptsDir, webAssetsDir, configPath, reviewApplicationContext)
 )
 app.route("/api", createTaskRoutes(taskService))
 app.route("/api", createSetupRecommendationRoutes(booksDir, promptsDir, configPath))

@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { BookWriterOwner } from "./output-freshness.js"
 
 /**
  * SPEC-0011 slice B1 (#1366): durable prompt-override storage schemas.
@@ -343,3 +344,239 @@ export const PromptStoreErrorCode = z.enum([
   "PROMPT_VARIANT_EXISTS",
 ])
 export type PromptStoreErrorCode = z.infer<typeof PromptStoreErrorCode>
+
+/**
+ * SPEC-0011 slice B2 (#1366): the book-only prompt writer adapter. Inactive.
+ *
+ * A book's override root is always `<bookDir>/prompts`; the caller names the
+ * book and the adapter-supplied root identity, never a root directory, a scope
+ * or a global target.
+ */
+export const BookPromptRoot = z.object({ bookDir: z.string().min(1).max(4096), rootId: PromptRootId }).strict()
+export type BookPromptRoot = z.infer<typeof BookPromptRoot>
+
+export const BookPromptMutationKind = z.enum(["save", "restore", "reset", "unresolved-snapshot"])
+export type BookPromptMutationKind = z.infer<typeof BookPromptMutationKind>
+
+/** The single mutation a book prompt writer call publishes, prepared inside the book writer gate. */
+export const BookPromptMutation = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("save"), input: SavePromptInput }).strict(),
+  z.object({ kind: z.literal("restore"), input: RestorePromptInput }).strict(),
+  z.object({ kind: z.literal("reset"), input: ResetPromptInput }).strict(),
+  z.object({ kind: z.literal("unresolved-snapshot"), input: UnresolvedSnapshotInput }).strict(),
+])
+export type BookPromptMutation = z.infer<typeof BookPromptMutation>
+
+/**
+ * The top level of a prepared mutation as the adapter enforces it: exactly a
+ * known `kind` and an `input`, nothing else. `input` is deliberately left to the
+ * storage primitive, whose own parse keeps a missing revision
+ * (`PROMPT_REVISION_REQUIRED`) distinct from invalid input.
+ */
+export const BookPromptMutationEnvelope = z.object({ kind: BookPromptMutationKind, input: z.unknown() }).strict()
+export type BookPromptMutationEnvelope = z.infer<typeof BookPromptMutationEnvelope>
+
+/**
+ * The book writer lease could not be released after the storage primitive was
+ * invoked. Whether the mutation committed is unknown to the caller, who must
+ * re-read the namespace before reporting or retrying.
+ */
+export const BookPromptOutcomeUnknownCode = z.literal("BOOK_PROMPT_OUTCOME_UNKNOWN")
+export type BookPromptOutcomeUnknownCode = z.infer<typeof BookPromptOutcomeUnknownCode>
+
+/**
+ * Owner evidence of the global prompt writer admission protocol. The required
+ * `format` is what separates the two domains: a book owner has no such key and
+ * the strict book schema rejects it, so neither schema accepts the other's
+ * record. The remaining fields are the book owner's, so the existing process
+ * proof predicates read this record unchanged. There is deliberately no
+ * `coordinatedDatabases`: the global root has no database mutex.
+ */
+export const GlobalPromptWriterOwner = z.object({
+  format: z.literal("adt-global-prompt-owner-v1"),
+  token: BookWriterOwner.shape.token,
+  pid: BookWriterOwner.shape.pid,
+  host: BookWriterOwner.shape.host,
+  linuxProcess: BookWriterOwner.shape.linuxProcess,
+}).strict()
+export type GlobalPromptWriterOwner = z.infer<typeof GlobalPromptWriterOwner>
+
+/** Immutable global admission reservation: the book's chain shape, its own format. */
+export const GlobalPromptWriterReservation = z.object({
+  format: z.literal("adt-global-prompt-admission-v1"),
+  rootToken: z.string().uuid(),
+  owner: GlobalPromptWriterOwner,
+  previous: GlobalPromptWriterOwner.optional(),
+  predecessorToken: z.string().uuid().optional(),
+}).strict()
+export type GlobalPromptWriterReservation = z.infer<typeof GlobalPromptWriterReservation>
+
+export const GlobalPromptBusyCode = z.literal("GLOBAL_PROMPTS_BUSY")
+export type GlobalPromptBusyCode = z.infer<typeof GlobalPromptBusyCode>
+
+/**
+ * SPEC-0011 slice B2 (#1366): the global prompt mutation adapter. Inactive.
+ *
+ * Two identities, never interchangeable. `rootDir` names the physical directory
+ * whose writer gate authorizes a mutation: the gate keys its lock on that
+ * directory's canonical path, device and inode. `rootId` is the logical identity
+ * B1 mixes into revisions; it selects, joins and grants no lock. The caller
+ * names a directory that already exists; the adapter creates none.
+ */
+export const GlobalPromptRoot = z.object({ rootDir: z.string().min(1).max(4096), rootId: PromptRootId }).strict()
+export type GlobalPromptRoot = z.infer<typeof GlobalPromptRoot>
+
+/** One global candidate of one family; the scope is fixed by the adapter. */
+export const GlobalPromptTarget = z.object({ family: PromptFamilyName, candidate: PromptCandidate }).strict()
+export type GlobalPromptTarget = z.infer<typeof GlobalPromptTarget>
+
+/**
+ * The same four kinds and input shapes as a book mutation. B1 decides what each
+ * means for a global target: reset publishes a shipped-default selection,
+ * create-variant applies only to a model candidate, and an unresolved snapshot
+ * holds exactly the target's own candidate.
+ */
+export const GlobalPromptMutationKind = BookPromptMutationKind
+export type GlobalPromptMutationKind = BookPromptMutationKind
+export const GlobalPromptMutation = BookPromptMutation
+export type GlobalPromptMutation = BookPromptMutation
+/** Exactly a known `kind` and an `input`; `input` is left to the primitive, as for books. */
+export const GlobalPromptMutationEnvelope = BookPromptMutationEnvelope
+export type GlobalPromptMutationEnvelope = BookPromptMutationEnvelope
+
+/**
+ * The global writer lease could not be released after the storage primitive was
+ * invoked. Whether the mutation committed is unknown to the caller, who must
+ * re-read the namespace before reporting or retrying. It is never a busy refusal.
+ */
+export const GlobalPromptOutcomeUnknownCode = z.literal("GLOBAL_PROMPT_OUTCOME_UNKNOWN")
+export type GlobalPromptOutcomeUnknownCode = z.infer<typeof GlobalPromptOutcomeUnknownCode>
+
+/**
+ * SPEC-0011 slice C (#1367): the pure legacy book-family selection projection. Inactive.
+ *
+ * Input is what an adapter observed, frozen, for one book family that has no
+ * committed namespace: the effective model of every consuming task (resolved
+ * upstream from `STEP_TASK_MODEL_TARGETS` and the operation's config snapshot),
+ * and the supported legacy reader's result over the book root alone for each
+ * of those models and for the base family. A source id is the identity of the
+ * file the reader selected (for example the capture's logical name); two
+ * sources with equal bytes are still two sources.
+ */
+export const PromptLegacySourceId = z.string().min(1).max(1024)
+export type PromptLegacySourceId = z.infer<typeof PromptLegacySourceId>
+
+/** `unavailable`: the reader could not decide. It is never treated as absence. */
+export const PromptLegacyObservation = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("present"), sourceId: PromptLegacySourceId, contentSha256: PromptSha256 }).strict(),
+  z.object({ status: z.literal("absent") }).strict(),
+  z.object({ status: z.literal("unavailable") }).strict(),
+])
+export type PromptLegacyObservation = z.infer<typeof PromptLegacyObservation>
+
+/** A task (its `configKey`) that renders the family, with its frozen effective model. */
+export const PromptLegacyConsumer = z.object({ task: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), modelId: PromptModelId }).strict()
+export type PromptLegacyConsumer = z.infer<typeof PromptLegacyConsumer>
+
+/** What `readPromptNamespace` returned for the family, or the store error code it threw. */
+export const PromptLegacyNamespaceObservation = z.union([
+  PromptNamespaceState,
+  z.object({ state: z.literal("unreadable"), code: PromptStoreErrorCode }).strict(),
+])
+export type PromptLegacyNamespaceObservation = z.infer<typeof PromptLegacyNamespaceObservation>
+
+export const LegacyFamilyProjectionInput = z
+  .object({
+    family: PromptFamilyName,
+    namespace: PromptLegacyNamespaceObservation,
+    consumers: z.array(PromptLegacyConsumer).min(1).max(PROMPT_SNAPSHOT_MAX_ENTRIES),
+    /** Exactly one per distinct consumer model, none for a model no consumer uses. */
+    modelEdits: z
+      .array(z.object({ modelId: PromptModelId, observation: PromptLegacyObservation }).strict())
+      .max(PROMPT_SNAPSHOT_MAX_ENTRIES),
+    baseEdit: PromptLegacyObservation,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const issue = (message: string, key: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [key] })
+    if (new Set(value.consumers.map((c) => c.task)).size !== value.consumers.length) issue("consumer tasks must be distinct", "consumers")
+    const observed = new Set(value.modelEdits.map((m) => m.modelId))
+    if (observed.size !== value.modelEdits.length) issue("model observations must be distinct", "modelEdits")
+    const used = new Set(value.consumers.map((c) => c.modelId))
+    if (used.size !== observed.size || [...used].some((model) => !observed.has(model))) {
+      issue("every consumer model needs exactly one observation, and only those", "modelEdits")
+    }
+    const sources = new Map<string, { sha: string; base: boolean }>()
+    const present = [
+      ...value.modelEdits.map((m) => ({ observation: m.observation, base: false })),
+      { observation: value.baseEdit, base: true },
+    ]
+    for (const { observation, base } of present) {
+      if (observation.status !== "present") continue
+      const seen = sources.get(observation.sourceId)
+      if (seen && (seen.sha !== observation.contentSha256 || seen.base !== base)) {
+        issue("one source cannot have two contents or be both a base and a model edit", "modelEdits")
+      }
+      sources.set(observation.sourceId, { sha: observation.contentSha256, base })
+    }
+  })
+export type LegacyFamilyProjectionInput = z.infer<typeof LegacyFamilyProjectionInput>
+
+export const PromptLegacyEditSelection = z
+  .object({ kind: z.literal("edit"), candidate: PromptCandidate, sourceId: PromptLegacySourceId, contentSha256: PromptSha256 })
+  .strict()
+export const PromptLegacyConsumerSelection = z
+  .object({
+    task: PromptLegacyConsumer.shape.task,
+    modelId: PromptModelId,
+    selected: z.discriminatedUnion("kind", [PromptLegacyEditSelection, z.object({ kind: z.literal("inherit") }).strict()]),
+  })
+  .strict()
+export type PromptLegacyConsumerSelection = z.infer<typeof PromptLegacyConsumerSelection>
+
+/**
+ * `initialized`: a committed namespace exists, so it, not this projection, is
+ * authoritative. `unavailable`: a consulted observation could not be decided.
+ * `selected`: the family selection D would materialize; for an edit chosen as a
+ * common winner, `candidates` lists every candidate through which the reader
+ * reached that one source. `unresolved`: the per-model edits D would retain as
+ * a compatibility snapshot; inheriting consumers have no entry. `perConsumer`
+ * covers exactly the supplied consumers and nothing else: it is evidence for a
+ * later consent comparison, not a claim of consent equivalence.
+ */
+export const LegacyFamilyProjection = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("initialized"), state: z.enum(["materialized", "unresolved"]) }).strict(),
+  z
+    .object({
+      outcome: z.literal("unavailable"),
+      cause: z.enum(["namespace-unreadable", "model-edit-unavailable", "base-edit-unavailable"]),
+      code: PromptStoreErrorCode.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      outcome: z.literal("selected"),
+      rule: z.enum(["common", "base-edit"]),
+      selection: z.discriminatedUnion("kind", [
+        z
+          .object({
+            kind: z.literal("edit"),
+            sourceId: PromptLegacySourceId,
+            contentSha256: PromptSha256,
+            candidates: z.array(PromptCandidate).min(1),
+          })
+          .strict(),
+        z.object({ kind: z.literal("inherit") }).strict(),
+      ]),
+      perConsumer: z.array(PromptLegacyConsumerSelection).min(1),
+    })
+    .strict(),
+  z
+    .object({
+      outcome: z.literal("unresolved"),
+      snapshot: z.array(PromptLegacyEditSelection).min(1).max(PROMPT_SNAPSHOT_MAX_ENTRIES),
+      perConsumer: z.array(PromptLegacyConsumerSelection).min(2),
+    })
+    .strict(),
+])
+export type LegacyFamilyProjection = z.infer<typeof LegacyFamilyProjection>

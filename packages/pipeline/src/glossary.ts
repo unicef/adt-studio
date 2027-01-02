@@ -186,7 +186,9 @@ export function mergeGeneratedGlossaryWithManualItems(
   generated: GlossaryOutput,
   existingItems: GlossaryItem[],
 ): GlossaryOutput {
-  const manualItems = existingItems.filter(isManualGlossaryItem)
+  // Manual and unknown-authorship (absent `source`) terms are protected
+  // (SPEC-0002 #1205 B6 reconciliation); pruned terms keep their own `source`.
+  const protectedItems = existingItems.filter((item) => isManualGlossaryItem(item) || (item.source === undefined && !isPrunedGlossaryItem(item)))
   const prunedItems = existingItems.filter(
     (item) => isPrunedGlossaryItem(item) && !isManualGlossaryItem(item),
   )
@@ -203,9 +205,20 @@ export function mergeGeneratedGlossaryWithManualItems(
     mergedItems.map((item, index) => [normalizeGlossaryWord(item.word), index]),
   )
 
-  for (const manualItem of manualItems) {
+  for (const manualItem of protectedItems) {
     const normalizedWord = normalizeGlossaryWord(manualItem.word)
     const existingIndex = existingIndexByWord.get(normalizedWord)
+    if (!isManualGlossaryItem(manualItem)) {
+      // An unknown-authorship term is kept exactly as stored, never relabelled;
+      // a generated term with the same word does not replace or duplicate it.
+      if (existingIndex !== undefined) {
+        mergedItems[existingIndex] = { ...manualItem }
+        existingIndexByWord.delete(normalizedWord)
+      } else {
+        mergedItems.push({ ...manualItem })
+      }
+      continue
+    }
     if (existingIndex !== undefined) {
       const generatedItem = mergedItems[existingIndex]
       mergedItems[existingIndex] = {
@@ -226,7 +239,7 @@ export function mergeGeneratedGlossaryWithManualItems(
 
   // Re-add pruned AI items so the user can still see / unprune them.
   for (const prunedItem of prunedItems) {
-    mergedItems.push({ ...prunedItem, source: prunedItem.source ?? "ai", pruned: true })
+    mergedItems.push({ ...prunedItem, pruned: true })
   }
 
   return {
@@ -308,7 +321,7 @@ function preserveGlossaryMedia(
   return { ...regenerated, items }
 }
 
-interface PageText {
+export interface PageText {
   pageNumber: number
   text: string
 }
@@ -355,6 +368,10 @@ export interface GenerateGlossaryOptions {
   /** Words the LLM should not re-suggest. Items returned matching one of these
    * are also dropped server-side as a backstop. */
   excludedWords?: string[]
+  /** The `collectPageTexts` result already read for this run (SPEC-0001 B6:
+   * one prepared read feeds the recipe and generation). Omitted: collected
+   * here, as before. */
+  pageTexts?: readonly PageText[]
 }
 
 export async function generateGlossary(
@@ -364,7 +381,7 @@ export async function generateGlossary(
   const languageContext = buildLanguageContext(config.language)
   const excludedWordsNormalized = new Set(excludedWords.map(normalizeGlossaryWord))
 
-  const pageTexts = collectPageTexts(storage, pages)
+  const pageTexts = options.pageTexts ? [...options.pageTexts] : collectPageTexts(storage, pages)
   if (pageTexts.length === 0) {
     return {
       items: [],

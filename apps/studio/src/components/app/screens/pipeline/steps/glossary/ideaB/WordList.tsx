@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react"
-import { Check, ChevronDown, EyeOff, PenLine, Plus } from "lucide-react"
+import { Check, ChevronDown, EyeOff, History, PenLine, Plus } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ActionMenu } from "@/components/ui/action-menu"
@@ -40,6 +40,7 @@ function WordRow({
         <span className="flex w-full min-w-0 items-center gap-2">
           <span className={cn("min-w-0 truncate text-[15px] font-semibold", hidden ? "text-muted-foreground" : "text-foreground")}>{row.word}</span>
           {origin === "edited" && !hidden && <PenLine role="img" aria-label={t`Edited by you`} className="size-3.5 shrink-0 text-muted-foreground" />}
+          {origin === "older" && !hidden && <History role="img" aria-label={t`From an older version`} className="size-3.5 shrink-0 text-muted-foreground" />}
           {origin === "added" && !hidden && <Plus role="img" aria-label={t`Added by you`} className="size-3.5 shrink-0 text-muted-foreground" />}
           <span className="flex-1" />
           {hidden ? (

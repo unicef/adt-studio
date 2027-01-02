@@ -135,13 +135,13 @@ Este comando instala todas las dependencias del monorepo (paquetes compartidos y
 El pipeline de ADT Studio puede usar capturas de pantalla para refinar visualmente el HTML generado. Esto requiere el navegador Chromium de Playwright:
 
 ```bash
-pnpm exec playwright install chromium
+pnpm --filter @adt/pipeline exec playwright install chromium
 ```
 
 En Linux, si faltan dependencias del sistema operativo:
 
 ```bash
-pnpm exec playwright install --with-deps chromium
+pnpm --filter @adt/pipeline exec playwright install --with-deps chromium
 ```
 
 > **Nota:** Este paso es opcional si solo se desea usar el pipeline sin refinamiento visual, pero se recomienda instalarlo para tener la funcionalidad completa.

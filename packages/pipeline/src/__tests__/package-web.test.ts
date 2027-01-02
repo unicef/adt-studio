@@ -4,8 +4,12 @@ import os from "node:os"
 import path from "node:path"
 import { runInNewContext } from "node:vm"
 import { JSDOM } from "jsdom"
-import type { Storage, PageData } from "@adt/storage"
-import { AdtRoundTripManifest } from "@adt/types"
+import { randomUUID } from "node:crypto"
+import { createBookStorage, type Storage, type PageData } from "@adt/storage"
+import { AcceptedLLMCacheEntry, AdtRoundTripManifest, StoryboardGenerationEvidence, StoryboardSourceState, WebRenderingOutput } from "@adt/types"
+import { ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE } from "../storyboard-generation-state.js"
+import { storyboardOutputSignature } from "../storyboard-generation.js"
+import { captureStoryboardSource, publishStoryboardSource } from "../storyboard-source-state.js"
 import {
   computePackagingInputHash,
   buildImageMap,
@@ -4327,6 +4331,49 @@ describe("rewriteImageUrls", () => {
     expect(out).not.toContain("A caption that should be ignored")
   })
 
+  describe("an image whose figcaption already states its description (#495)", () => {
+    const imageMap = new Map([["im1", "photo.jpg"]])
+    const figure = (caption: string) =>
+      `<figure><img data-id="im1" src="/api/books/mybook/images/im1"><figcaption data-id="tx1">${caption}</figcaption></figure>`
+
+    it.each([
+      ["the same text", "Figure 2: The water cycle.", "Figure 2: The water cycle."],
+      ["case, punctuation and spacing only", "Figure 2 — the  WATER cycle", "figure 2: The water cycle."],
+      ["a longer caption that contains it", "Figure 2: The water cycle. Source: UNESCO.", "The water cycle"],
+    ])("leaves the alt empty and marks the image: %s", (_case, caption, description) => {
+      const { html: out } = rewriteImageUrls(figure(caption), "mybook", imageMap, new Map([["im1", description]]))
+      expect(out).toContain('<img data-id="im1" src="images/photo.jpg" alt="" data-alt-in-figcaption="true">')
+      // Not decorative: the image stays exposed and is named by its caption.
+      expect(out).not.toContain("aria-hidden")
+      expect(out).not.toContain('role="presentation"')
+    })
+
+    it("keeps a description that says more than the caption", () => {
+      const description = "Arrows show water rising from the sea, forming clouds and falling as rain."
+      const { html: out } = rewriteImageUrls(figure("Figure 2: The water cycle."), "mybook", imageMap, new Map([["im1", description]]))
+      expect(out).toContain(`alt="${description}"`)
+      expect(out).not.toContain("data-alt-in-figcaption")
+    })
+
+    it("does not match a description that is only part of a caption word", () => {
+      const { html: out } = rewriteImageUrls(figure("Waterfalls"), "mybook", imageMap, new Map([["im1", "Water"]]))
+      expect(out).toContain('alt="Water"')
+    })
+
+    it("ignores caption-like text that is not the image's own figcaption", () => {
+      const html = `<img data-id="im1" src="/api/books/mybook/images/im1"><p data-id="tx1">The water cycle</p><figure><figcaption>The water cycle</figcaption></figure>`
+      const { html: out } = rewriteImageUrls(html, "mybook", imageMap, new Map([["im1", "The water cycle"]]))
+      expect(out).toContain('alt="The water cycle"')
+    })
+
+    it("clears a stale marker once the description no longer repeats the caption", () => {
+      const html = `<figure><img data-id="im1" src="/api/books/mybook/images/im1" alt="" data-alt-in-figcaption="true"><figcaption>The water cycle</figcaption></figure>`
+      const { html: out } = rewriteImageUrls(html, "mybook", imageMap, new Map([["im1", "Rain falling on a hill"]]))
+      expect(out).toContain('alt="Rain falling on a hill"')
+      expect(out).not.toContain("data-alt-in-figcaption")
+    })
+  })
+
   it("leaves the word alt inside other attribute values and scripts untouched (#1109)", () => {
     const html = [
       '<img src="/api/books/mybook/images/abc123" title="press the alt key" aria-label="the alt text">',
@@ -5161,6 +5208,66 @@ describe("packageWebpub", () => {
 
     expect('console.log("alpha")\n'.length).toBe('console.log("omega")\n'.length)
     expect(firstHash).not.toBe(secondHash)
+  })
+
+  // R2 / SPEC-0001 B3 + AC-26, over real SQLite records: package identity is
+  // reader content. Only accepted cache, recipe evidence and the exact
+  // Storyboard source receipt tuple are bookkeeping.
+  it("R2: ignores Storyboard reuse bookkeeping while every reader-consumed or malformed change invalidates", () => {
+    const bookDir = path.join(tmpDir, "r2-book")
+    const webAssetsDir = path.join(tmpDir, "r2-assets")
+    createWebAssets(webAssetsDir)
+    const storage = createBookStorage("r2-book", tmpDir)
+    try {
+      storage.putExtractedPage({ pageId: "p1", pageNumber: 1, text: "Text", images: [],
+        pageImage: { imageId: "p1_page", pageId: "p1", buffer: Buffer.from("pixels"), hash: "pixels", width: 100, height: 100, format: "png" } })
+      storage.putNodeData("page-sectioning", "p1", { reasoning: "", sections: [{ sectionId: "p1_sec001", sectionType: "activity_multiple_choice",
+        backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false, nodes: [{ nodeId: "p1_t1", role: "text", text: "Text", isPruned: false }] }] })
+      const generated = WebRenderingOutput.parse({ source: "ai", sections: [{ sectionId: "p1_sec001", sectionIndex: 0, sectionType: "activity_multiple_choice",
+        reasoning: "model reasoning", activityReasoning: "answer reasoning", activityAnswers: { choice: "a" },
+        html: '<section data-section-id="p1_sec001"><p data-id="p1_t1">Text</p><script>window.score = 1</script></section>' }] })
+      storage.putNodeData("web-rendering", "p1", generated)
+      const hash = () => computePackagingInputHash({ storage, bookDir, label: "r2-book", language: "en", outputLanguages: ["en"], title: "R2", webAssetsDir, config: {} })
+      const receiptKey = (version: number) => JSON.stringify(["web-rendering", "p1", version])
+      const base = hash()
+
+      // First and changed accepted evidence/cache rows plus equal-content receipts.
+      const cacheKey = "e".repeat(64)
+      storage.putNodeData(ACCEPTED_LLM_CACHE_NODE, cacheKey, AcceptedLLMCacheEntry.parse({ version: 1, operationId: randomUUID(), state: "accepted", value: { reasoning: "r", content: "<p>x</p>" } }))
+      storage.putNodeData(ACCEPTED_LLM_CACHE_NODE, cacheKey, AcceptedLLMCacheEntry.parse({ version: 1, operationId: randomUUID(), state: "superseded" }))
+      for (const recipe of ["b", "f"]) storage.putNodeData(STORYBOARD_GENERATION_EVIDENCE_NODE, JSON.stringify(["p1", 1]), StoryboardGenerationEvidence.parse({
+        version: 1, pageId: "p1", renderingVersion: 1, freshSections: [], page: { recipe: recipe.repeat(64), output: storyboardOutputSignature(generated) } }))
+      publishStoryboardSource(storage, "p1", captureStoryboardSource(storage, "p1"))
+      storage.putNodeData("source-generation-state", receiptKey(1), StoryboardSourceState.parse({ version: 1, sections: [{ sectionId: "p1_sec001", layout: "reflowable", signature: "d".repeat(64) }] }))
+      expect(hash()).toBe(base)
+      // Honest generated→manual version with identical reader content; diagnostics only.
+      storage.putNodeData("web-rendering", "p1", { ...generated, source: "manual" })
+      storage.putNodeData("web-rendering", "p1", { ...generated, sections: [{ ...generated.sections[0], reasoning: "edited", activityReasoning: "edited" }] })
+      expect(hash()).toBe(base)
+
+      const invalidates = (label: string, mutate: () => void) => {
+        const before = hash()
+        mutate()
+        expect(hash(), label).not.toBe(before)
+      }
+      const withSection = (patch: Partial<WebRenderingOutput["sections"][number]>) => () =>
+        storage.putNodeData("web-rendering", "p1", { ...generated, sections: [{ ...generated.sections[0], ...patch }] })
+      invalidates("answers", withSection({ activityAnswers: { choice: "b" } }))
+      invalidates("script", withSection({ html: generated.sections[0].html.replace("score = 1", "score = 2") }))
+      invalidates("section type", withSection({ sectionType: "text" }))
+      invalidates("section identity", withSection({ sectionId: "p1_sec002" }))
+      invalidates("order", withSection({ sectionIndex: 1 }))
+      storage.putNodeData("web-rendering", "p1", generated)
+      invalidates("schema-malformed selected rendering", () => storage.putNodeData("web-rendering", "p1", { sections: "damaged" }))
+      invalidates("another malformed version", () => storage.putNodeData("web-rendering", "p1", { sections: "damaged" }))
+      storage.putNodeData("web-rendering", "p1", generated)
+      invalidates("source tree", () => storage.putNodeData("page-sectioning", "p1", { reasoning: "", sections: [] }))
+      invalidates("other source generator state", () => storage.putNodeData("source-generation-state", "quiz-generation", { version: 1, needsUpdate: true, policy: {} }))
+      for (const itemId of [JSON.stringify(["web-rendering", "p1", 0]), JSON.stringify(["web-rendering", "p1", 1, 1]), JSON.stringify(["toc-generation", "p1", 1]), "[\"web-rendering\",\"p1\",1"]) {
+        invalidates(itemId, () => storage.putNodeData("source-generation-state", itemId, { version: 1, sections: [] }))
+      }
+      invalidates("unrelated node", () => storage.putNodeData("glossary", "book", { items: [] }))
+    } finally { storage.close() }
   })
 
   it("changes the packaging hash when node data changes without changing versions", () => {

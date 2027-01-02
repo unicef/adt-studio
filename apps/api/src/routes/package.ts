@@ -1,6 +1,6 @@
 import { storyboardPackageComplete, currentStoryboardCoverage } from "../services/storyboard-package-coverage.js"
 import { readRetainedPackageOwnership } from "../services/retained-package-reader.js"
-import { publishedAdtDirectory, activeSectioningPages, SectioningSafetyError, readerSettingsFromConfig } from "@adt/pipeline"
+import { publishedAdtDirectory, activeSectioningPages, SectioningSafetyError, readerSettingsFromConfig, storyboardSourceWarnings } from "@adt/pipeline"
 import fs from "node:fs"
 import path from "node:path"
 import { Hono } from "hono"
@@ -9,6 +9,7 @@ import { parseBookLabel, PackagingWarning, type PackagingStatus } from "@adt/typ
 import { createBookStorage, HistoryRecoveryError } from "@adt/storage"
 import {
   packageAdtWeb,
+  prepareRuntimeBundles,
   packageFilesAvailable,
   computePackagingInputHash,
   loadBookConfig,
@@ -32,6 +33,7 @@ const PACKAGE_VERSION_LENGTH = 16
 interface PackagingCacheState {
   cached: boolean
   version: string
+  config: ReturnType<typeof loadBookConfig>
 }
 
 interface PackagingResult {
@@ -77,6 +79,19 @@ function readBuildWarnings(bookDir: string): PackagingWarning[] {
     // the warning is diagnostic, and the next real build rewrites it.
     return []
   }
+}
+
+/**
+ * A cache hit replays what its build left out, but Storyboard source evidence is
+ * bookkeeping outside the package hash (SPEC-0001 B3): recompute that one
+ * disclosure live, in the position the build emits it, and keep the rest.
+ */
+function cachedBuildWarnings(storage: Storage, bookDir: string, config: ReturnType<typeof loadBookConfig>): PackagingWarning[] {
+  const cached = readBuildWarnings(bookDir).filter(warning => warning.kind !== "storyboard-source-changed")
+  const live = storyboardSourceWarnings(storage, activeSectioningPages(storage, config, bookDir).map(page => page.pageId))
+  const at = cached.findIndex(warning => warning.kind !== "orphaned-rendering")
+  const index = at < 0 ? cached.length : at
+  return [...cached.slice(0, index), ...live, ...cached.slice(index)]
 }
 
 /**
@@ -140,6 +155,7 @@ function getPackagingCacheState(
   return {
     cached,
     version: cached ? readBuildVersion(bookDir, hash) : packageVersionFromHash(hash),
+    config,
   }
 }
 
@@ -215,16 +231,32 @@ export function createPackageRoutes(
       })
     }
 
-    let cacheState: PackagingCacheState
-    const storage = createBookStorage(safeLabel, booksDir)
+    const renderingStorage = createBookStorage(safeLabel, booksDir)
     try {
-      const hasRendering = currentStoryboardCoverage(storage, bookDir, storage.getPages().map(page => page.pageId)).rendered > 0
+      const hasRendering = currentStoryboardCoverage(renderingStorage, bookDir, renderingStorage.getPages().map(page => page.pageId)).rendered > 0
       if (!hasRendering) {
         throw new HTTPException(409, {
           message: "At least one page must have a web rendering before packaging",
         })
       }
+    } finally {
+      renderingStorage.close()
+    }
 
+    // A source checkout generates missing reader runtime bundles on demand.
+    // That changes the asset fingerprint, so it must finish before the
+    // admission version and the build's own hash are taken (#1484). Prebuilt
+    // assets and installs without the build script are untouched.
+    try {
+      await prepareRuntimeBundles(webAssetsDir)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      throw new HTTPException(500, { message: `Packaging failed: reader runtime build failed: ${message}` })
+    }
+
+    let cacheState: PackagingCacheState
+    const storage = createBookStorage(safeLabel, booksDir)
+    try {
       // Fast path: skip task submission entirely when build cache is valid.
       // The bundle on disk is whatever the cached build produced, omissions
       // included, so replay that build's warnings rather than reporting none.
@@ -234,7 +266,7 @@ export function createPackageRoutes(
           status: "completed",
           label: safeLabel,
           version: cacheState.version,
-          warnings: readBuildWarnings(bookDir),
+          warnings: cachedBuildWarnings(storage, bookDir, cacheState.config),
         })
       }
     } finally {
@@ -352,7 +384,7 @@ async function runPackaging(
     if (isBuildCacheValid(storage, bookDir, preHash, outputLanguages)) {
       return {
         version: readBuildVersion(bookDir, preHash),
-        warnings: readBuildWarnings(bookDir),
+        warnings: cachedBuildWarnings(storage, bookDir, config),
       }
     }
 

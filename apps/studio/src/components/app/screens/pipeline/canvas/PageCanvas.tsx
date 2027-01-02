@@ -259,7 +259,7 @@ export function PageCanvas({
         <div
           className={cn(
             "flex min-w-max flex-col items-center gap-4 px-6 transition-[padding] duration-300 ease-out motion-reduce:transition-none",
-            compare ? "pt-2" : "pt-(--canvas-top,4rem)",
+            compare ? "pt-2" : "pt-16",
             dockMinimized ? "pb-10" : "pb-24",
           )}
         >
@@ -279,7 +279,7 @@ export function PageCanvas({
 
   return (
     <ScrollArea ref={scrollRef} horizontal viewportLabel={t`Page ${page.pageNumber}`} className="min-h-0 w-full flex-1">
-      <div className={cn("flex min-w-max justify-center pb-[190px]", compare ? "px-3" : "px-6 pt-(--canvas-top,4rem)")}>
+      <div className={cn("flex min-w-max justify-center pb-[190px]", compare ? "px-3" : "px-6 pt-16")}>
         <div
           className={cn(
             "flex flex-col gap-4",

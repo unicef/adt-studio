@@ -14,6 +14,7 @@ import { useBookRun } from "@/hooks/use-book-run"
 import { unbuiltPages } from "@/components/app/screens/pipeline/runs/usePageRetry"
 import { useStageOutcome } from "./useStageOutcome"
 import type { StageOutcome } from "./outcome"
+import { sourceOwnerGroups } from "@/components/pipeline/stages/storyboard/components/source-owner-links"
 import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
 /**
@@ -37,10 +38,10 @@ export function StoryboardOutcomeFloat({
   stale: StaleNotice
   retry: PageRetry
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const pageWords = usePageWords()
   const { outrun, discard } = useCanvasEditing()
-  const { sourceUpdateStages = [], skippedPageIds, stageState } = useBookRun()
+  const { sourceUpdateStages = [], storyboardSourceDifferences = [], skippedPageIds, stageState } = useBookRun()
   const running = ["running", "queued"].includes(stageState("storyboard"))
   const missing = running ? [] : unbuiltPages(pages, skippedPageIds).filter((each) => !stale.rebuild.rebuilding.has(each.pageId))
   const { outcome: found, others } = useStageOutcome({
@@ -168,8 +169,30 @@ export function StoryboardOutcomeFloat({
     }
   }
 
-  if (!outcome && !running && sourceUpdateStages.includes("storyboard"))
-    outcome = { ...plain, extras: [], pages: [], icon: RefreshCw, title: t`The source changed after some pages were built`, body: t`The pages you have are kept and still work.` }
+  if (!outcome && !running && sourceUpdateStages.includes("storyboard")) {
+    // Develop's notice names each section whose source changed: here the ones on the open page, and the next page with any.
+    const groups = sourceOwnerGroups(storyboardSourceDifferences, [...pages])
+    const here = groups.find((group) => group.pageId === page?.pageId)
+    const sections = here?.owners.flatMap(({ location }) => (location?.pageId === page?.pageId && location ? [location.sectionIndex + 1] : [])) ?? []
+    const at = pages.findIndex((each) => each.pageId === page?.pageId)
+    const changed = pages.filter((each) => each.pageId !== page?.pageId && groups.some((group) => group.pageId === each.pageId))
+    const next = changed.find((each) => pages.indexOf(each) > at) ?? changed[0]
+    const where = next ? pageWords.pageInText(next) : ""
+    const count = groups.length
+    const list = new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(sections.map(String))
+    outcome = {
+      ...plain,
+      extras: next ? [{ key: "next", label: t`Open ${where}`, icon: ArrowRight, onClick: () => stale.onSelectPage(next.pageId) }] : [],
+      pages: [],
+      icon: RefreshCw,
+      title: count > 0 ? t`${plural(count, { one: "The source of # page changed after it was built", other: "The source of # pages changed after they were built" })}` : t`The source changed after some pages were built`,
+      body: sections.length > 0
+        ? t`${plural(sections.length, { one: `On this page: section ${list}. The pages you have are kept and still work.`, other: `On this page: sections ${list}. The pages you have are kept and still work.` })}`
+        : here
+          ? t`This page is one of them. The pages you have are kept and still work.`
+          : t`The pages you have are kept and still work.`,
+    }
+  }
   outcome ??= warning
 
   const [folded, setFolded] = useState(false)
@@ -203,7 +226,7 @@ export function StoryboardOutcomeFloat({
             ? outcome.title
             : t`Not built`
   return (
-    <div ref={floatRef} data-canvas-notice="" className="pointer-events-none absolute inset-x-0 top-(--canvas-float-top,3.5rem) z-20 flex justify-center px-[22px] *:pointer-events-auto">
+    <div ref={floatRef} data-canvas-notice="" className="pointer-events-none absolute inset-x-0 top-14 z-20 flex justify-center px-[22px] *:pointer-events-auto">
       {folded ? (
         <OutcomeNotice outcome={outcome} shape="chip" hex={STORYBOARD_HEX} chipLabel={chipLabel} className="shadow-[0_10px_24px_-14px_rgba(0,0,0,0.45)]" />
       ) : (

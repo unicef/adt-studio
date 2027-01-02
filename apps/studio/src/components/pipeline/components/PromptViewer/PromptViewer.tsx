@@ -35,6 +35,7 @@ import { useIsDarkMode } from "@/hooks/use-dark-mode"
 import { useEffectiveBasePromptModel } from "@/hooks/use-effective-base-prompt-model"
 import { useRestoreDefaults } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 import { cn } from "@/lib/utils"
+import { invalidateTaskPromptReads, taskPromptQueryKey } from "@/hooks/task-prompt-query"
 
 export function PromptViewer({
   promptName,
@@ -54,22 +55,41 @@ export function PromptViewer({
   readOnly = false,
   variant = "page",
   modelReadOnly = false,
+  task,
+  reviewContext,
+  draftDefaultStrategy,
 }: PromptViewerProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const isDark = useIsDarkMode()
   const effectiveDefaultModel = useEffectiveDefaultModel(bookLabel)
   const effectiveBasePromptModel = useEffectiveBasePromptModel(bookLabel)
-  const resolvedModelPlaceholder = modelPlaceholder ?? effectiveDefaultModel
-  const promptModelId = hideModel
-    ? null
-    : promptModelForSelectedModel(model, effectiveBasePromptModel)
+  // A task read lets the API resolve the model the task runs with (its own,
+  // an inherited task's, or the default) instead of this client. Without a
+  // picker, `model` is the owning task's unsaved model field; with no `model`
+  // at all the editor has no such field and the persisted config is read.
+  const taskRead = task && bookLabel ? { task, bookLabel, draftModel: model === undefined ? undefined : model.trim() } : null
 
-  const { data: promptData, isLoading } = useQuery({
-    queryKey: ["prompts", promptName, bookLabel, promptModelId],
-    queryFn: () => api.getPrompt(promptName, bookLabel, promptModelId),
+  const { data: promptData, isLoading, isFetching } = useQuery({
+    queryKey: taskRead
+      ? taskPromptQueryKey(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel, reviewContext, draftDefaultStrategy)
+      : ["prompts", promptName, bookLabel, hideModel ? null : promptModelForSelectedModel(model, effectiveBasePromptModel)],
+    queryFn: () => taskRead
+      ? api.getTaskPrompt(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel, reviewContext, draftDefaultStrategy)
+      : api.getPrompt(promptName, bookLabel, hideModel ? null : promptModelForSelectedModel(model, effectiveBasePromptModel)),
     enabled,
   })
+  // The variant drafts, Save, Versions and Reset target: for a task read the
+  // model the task requests, even when its text resolved from the base prompt
+  // (also for a prompt without its own picker, which runs with its task's model).
+  const promptModelId = taskRead
+    ? promptData?.input?.model.promptModelId ?? null
+    : hideModel
+      ? null
+      : promptModelForSelectedModel(model, effectiveBasePromptModel)
+  const resolvedModelPlaceholder = modelPlaceholder
+    ?? (taskRead ? promptData?.input?.model.effective : undefined)
+    ?? effectiveDefaultModel
 
   const [draft, setDraft] = useState<string | null>(null)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
@@ -87,6 +107,16 @@ export function PromptViewer({
   const expectedModelPromptName = promptModelId
     ? promptNameForSelectedModel(promptName, promptModelId, effectiveBasePromptModel)
     : null
+
+  // A prompt without its own picker (or whose picker only shows another step's model) runs with its task's model, which changes
+  // elsewhere (the owning step's model field). Once the task read for the
+  // current field has settled, an unsaved draft keyed to the previous model is
+  // carried to the model now requested: it stays visible and Save writes what runs.
+  const settledHiddenTarget = taskRead && (hideModel || modelReadOnly) && promptData?.input && !isFetching ? promptModelId : undefined
+  useEffect(() => {
+    if (settledHiddenTarget === undefined || externalDraft == null || externalDraft.modelId === settledHiddenTarget) return
+    onContentChange?.(externalDraft.content === currentContent ? null : externalDraft.content, settledHiddenTarget)
+  }, [settledHiddenTarget, externalDraft, currentContent, onContentChange])
 
   const isUsingModelFallback = Boolean(
     promptModelId
@@ -127,6 +157,7 @@ export function PromptViewer({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["prompts", changedPromptName, bookLabel, changedModelId] }),
       queryClient.invalidateQueries({ queryKey: ["prompt-versions", changedPromptName, changedModelId, bookLabel] }),
+      ...(taskRead ? [invalidateTaskPromptReads(queryClient, bookLabel)] : []),
     ])
   }
 
@@ -146,6 +177,7 @@ export function PromptViewer({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["prompts", promptName, bookLabel, promptModelId] }),
       queryClient.invalidateQueries({ queryKey: ["prompt-versions", promptName, promptModelId, bookLabel] }),
+      ...(taskRead ? [invalidateTaskPromptReads(queryClient, bookLabel)] : []),
     ])
   }
 

@@ -21,15 +21,23 @@ vi.mock("../shared/usePageAspect", () => ({ usePageAspect: () => ({ ratio: 1 }) 
 const { StoryboardRail } = await import("./StoryboardRail")
 
 function cardWith(hasPdf: boolean) {
-  const pages: PipelinePage[] = []
+  railOf([], hasPdf)
+  return (rail.props as RailProps).card
+}
+
+function railOf(pages: PipelinePage[], hasPdf = true) {
   render(
     <StoryboardRail label="book" pages={pages} quizzes={[]} activePageId={null} activeQuizIndex={null} onSelect={vi.fn()} onSelectQuiz={vi.fn()} storyboardRunning={false} outdatedPageIds={new Set()} rebuild={{ rebuilding: new Set() } as never} tab="pages" onTabChange={vi.fn()} layers={null} layersDisabled={false} comparing={false} hasPdf={hasPdf} />,
   )
-  return (rail.props as RailProps).card
+  return (rail.props as RailProps).entries
 }
 
 describe("StoryboardRail", () => {
   afterEach(cleanup)
+  it("marks the pages edited by hand", () => {
+    const page = (pageId: string, storyboardClassification: string) => ({ pageId, pageNumber: 1, sections: [], textPreview: "", hasRendering: true, storyboardClassification }) as unknown as PipelinePage
+    expect(railOf([page("p1", "ai"), page("p2", "manual"), page("p3", "unknown")]).map((entry) => entry.edited)).toEqual([false, true, false])
+  })
   it("shows the PDF page beside a row only when the book has its PDF", () => {
     expect(cardWith(true)).toBeTruthy()
     expect(cardWith(false)).toBeUndefined()

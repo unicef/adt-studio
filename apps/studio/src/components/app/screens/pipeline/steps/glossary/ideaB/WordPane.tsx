@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Ellipsis, EyeOff, ImagePlus, Plus, RotateCcw, SmilePlus, Trash2, Undo2 } from "lucide-react"
+import { Ellipsis, EyeOff, History, ImagePlus, Plus, RotateCcw, SmilePlus, Trash2, Undo2 } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { BASE_URL, type SignLanguageVideo } from "@/api/client"
 import { ActionMenu } from "@/components/ui/action-menu"
@@ -160,6 +160,13 @@ export function WordPane(props: WordPaneProps) {
         ) : origin === "edited" ? (
           <StateLine>
             <EditedWords />
+          </StateLine>
+        ) : origin === "older" ? (
+          <StateLine>
+            <span className="inline-flex items-center gap-1.5">
+              <History aria-hidden className="size-3.5" />
+              <Trans>From an older version. Find words again keeps it.</Trans>
+            </span>
           </StateLine>
         ) : origin === "added" ? (
           <StateLine>

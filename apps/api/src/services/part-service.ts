@@ -1,4 +1,5 @@
-import { insertNodeVersion, readIdentityHistory, importHistoryReservations, historyBookId } from "@adt/storage"
+import { insertNodeVersion, readIdentityHistory, importHistoryReservations, historyBookId, readCurrentNodeRow, readCurrentNodeRows } from "@adt/storage"
+import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -12,6 +13,9 @@ import {
   PartsLedger,
   PIPELINE,
   IDENTITY_HISTORY_NODES,
+  ACCEPTED_LLM_CACHE_NODE,
+  AcceptedLLMCacheEntry,
+  WebRenderingOutput,
   type AppConfig,
   type PartRange,
 } from "@adt/types"
@@ -23,7 +27,8 @@ import {
 } from "@adt/types/fingerprint"
 import { renderPdfCover, countPdfPages } from "@adt/pdf"
 import { CURRENT_VERSION_ORDER, mergeStepCompletion, openBookDb, resolveBookPaths, withBookWriter, invalidateSectioningLifecycle, type StoredCompletion } from "@adt/storage"
-import { formatStepWarnings, loadBookConfig } from "@adt/pipeline"
+import { formatStepWarnings, loadBookConfig, protectImportedStoryboard } from "@adt/pipeline"
+import { acceptedCacheSignature, reconcileImportedAcceptedCache } from "@adt/llm"
 import { createZipStreamFromEntries } from "./zip-util.js"
 import { getBookConfig, readPartInfo, type BookSummary } from "./book-service.js"
 import type { ExportResult } from "./export-service.js"
@@ -848,7 +853,17 @@ function mergeAdmittedPart(
         const key = `${row.node} ${row.item_id}`
         const nextVersion = (maxVersions.get(key) ?? 0) + 1
         maxVersions.set(key, nextVersion)
-        insertNodeVersion(targetDb, row.node, row.item_id, nextVersion, row.data, "part-import")
+        // SPEC-0002: an intentional part projection is an import boundary. A valid
+        // selected rendering is newly stamped protected; SQL/JSON null and other
+        // bytes are carried verbatim. The contributor's history is not rewritten.
+        let data = row.data
+        if (row.node === "web-rendering" && data !== null) {
+          let value: unknown
+          try { value = JSON.parse(data) } catch (error) { if (!(error instanceof SyntaxError)) throw error }
+          const parsed = WebRenderingOutput.safeParse(value)
+          if (parsed.success) data = JSON.stringify(protectImportedStoryboard(parsed.data))
+        }
+        insertNodeVersion(targetDb, row.node, row.item_id, nextVersion, data, "part-import")
         targetDb.run(
           `INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?)
            ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version`,
@@ -856,6 +871,37 @@ function mergeAdmittedPart(
         )
       }
       importHistoryReservations(targetDb, incomingHistory, incomingHistoryBookId)
+
+      // ADR-024 copy/import: carry existing governed exact-key records in this
+      // transaction, before raw request files. Both sides are read at their
+      // selected row (never MAX(version)); a missing row is undefined, while
+      // SQL null, JSON null and unreadable bytes are null, as readAcceptedLLMCache.
+      // Ungoverned raw keys gain no overlay. Imported cache never certifies output.
+      const reconcileOperationId = randomUUID()
+      const selectedCache = (raw: string | null | undefined): unknown => {
+        if (raw === undefined) return undefined
+        if (raw === null) return null
+        try { return JSON.parse(raw) } catch (error) { if (error instanceof SyntaxError) return null; throw error }
+      }
+      for (const incomingRow of readCurrentNodeRows(part.db, ACCEPTED_LLM_CACHE_NODE)) {
+        const cacheKey = incomingRow.item_id
+        if (!/^[a-f0-9]{64}$/.test(cacheKey)) continue
+        const existing = selectedCache(readCurrentNodeRow(targetDb, ACCEPTED_LLM_CACHE_NODE, cacheKey, { includeInvalidated: true })?.data)
+        const before = AcceptedLLMCacheEntry.safeParse(existing)
+        // A selected null/unreadable record already masks raw fallback; keep its bytes.
+        if (existing !== undefined && !before.success) continue
+        const next = reconcileImportedAcceptedCache(existing, selectedCache(incomingRow.data), reconcileOperationId)
+        if (before.success && acceptedCacheSignature(before.data) === acceptedCacheSignature(next)) continue
+        const versionKey = `${ACCEPTED_LLM_CACHE_NODE}\u0000${cacheKey}`
+        const nextVersion = (maxVersions.get(versionKey) ?? 0) + 1
+        maxVersions.set(versionKey, nextVersion)
+        insertNodeVersion(targetDb, ACCEPTED_LLM_CACHE_NODE, cacheKey, nextVersion, JSON.stringify(next), "part-import")
+        targetDb.run(
+          `INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?)
+           ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version`,
+          [ACCEPTED_LLM_CACHE_NODE, cacheKey, nextVersion],
+        )
+      }
 
       // Book-level metadata (title/authors/publisher/language/cover) is the one
       // book-level node a part can carry authoritatively: it's extracted from the
@@ -941,7 +987,6 @@ function mergeAdmittedPart(
       // the transaction is still open: a failed copy must roll back the DB, or
       // the committed image/node rows would reference files missing on disk.
       copyMissingFiles(path.join(part.dir, "images"), targetPaths.imagesDir)
-      copyMissingFiles(path.join(part.dir, ".cache"), path.join(targetPaths.bookDir, ".cache"))
       copyMissingFiles(path.join(part.dir, "audio"), path.join(targetPaths.bookDir, "audio"))
       copyMissingFiles(path.join(part.dir, "videos"), targetPaths.videosDir)
 
@@ -951,6 +996,17 @@ function mergeAdmittedPart(
       throw err
     } finally {
       targetDb.close()
+    }
+
+    // ADR-024: raw request files are non-authoritative. Copy them only after the
+    // governed overlay is durably committed (still under the book writer), so an
+    // interrupted or failed merge never leaves an unaccepted raw response unmasked.
+    // A missing or partially copied file is an ordinary cache miss; the merge
+    // itself has succeeded, so this copy cannot fail it.
+    try {
+      copyMissingFiles(path.join(part.dir, ".cache"), path.join(targetPaths.bookDir, ".cache"))
+    } catch {
+      console.warn("[merge] Some cached LLM responses from the part could not be copied; those requests will run again when needed.")
     }
 
     // Mark the coordinator as genuinely assembled from parts, so the split/merge

@@ -30,6 +30,7 @@ export function readAcceptedLLMCache(storage: Storage, key: string): unknown {
 export function writeStoryboardGenerationAcceptance(storage: Storage, rawEvidence: StoryboardGenerationEvidence, rawCache: AcceptedLLMCacheWrite[], expectedEvidence: string | null): void {
   const evidence = StoryboardGenerationEvidence.parse(rawEvidence)
   const cache = rawCache.map(entry => AcceptedLLMCacheWrite.parse(entry))
+  if (new Set(cache.map(write => write.key)).size !== cache.length) throw new Error("Duplicate accepted cache key")
   storage.transaction(() => {
     const row = storage.getLatestNodeData("web-rendering", evidence.pageId)
     if (row?.version !== evidence.renderingVersion) throw new Error("Storyboard acceptance output version changed")

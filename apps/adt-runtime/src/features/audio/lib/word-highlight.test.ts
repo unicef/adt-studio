@@ -105,3 +105,38 @@ describe("normalized speech word highlighting", () => {
     expect(mathWrapper?.querySelector("math")).toBe(originalMath)
   })
 })
+
+describe("fixed-layout line breaks (#1206)", () => {
+  it("keeps an author's line break as <br> while words are wrapped, and teardown restores the saved bytes", () => {
+    // Storyboard stores a Shift+Enter as "\n" in segment text and <br> in the
+    // HTML. Wrapping rebuilds the paragraph from the segments, so a newline
+    // text node would collapse to a space and move the next line up on play.
+    const element = document.createElement("p")
+    element.setAttribute(
+      "data-segments",
+      JSON.stringify([
+        { text: "the sea NOW\nnext line.", style: { "font-size": "18px" } },
+        { text: "\nplain" },
+      ]),
+    )
+    const saved = '<span style="font-size:18px">the sea NOW<br>next line.</span><br>plain'
+    element.innerHTML = saved
+
+    wrapWordsForElement(element, element.textContent ?? "")
+
+    expect(element.querySelectorAll("br")).toHaveLength(2)
+    const words = Array.from(element.querySelectorAll("[data-word-index]"), (w) => w.textContent)
+    expect(words).toEqual(["the", "sea", "NOW", "next", "line", "plain"])
+    // The first break is a separator between "NOW" and "next", in the segment's style.
+    const now = element.querySelector('[data-word-index="2"]')!
+    const separator = now.nextElementSibling!
+    expect(separator.outerHTML).toBe('<span style="font-size:18px"><br></span>')
+    expect(separator.nextElementSibling!.getAttribute("data-word-index")).toBe("3")
+    // No newline is left as text to collapse.
+    const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    for (let n = textNodes.nextNode(); n; n = textNodes.nextNode()) expect(n.textContent).not.toContain("\n")
+
+    unwrapWordsForElement(element)
+    expect(element.innerHTML).toBe(saved)
+  })
+})

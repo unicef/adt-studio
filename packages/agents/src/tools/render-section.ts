@@ -6,15 +6,17 @@ import {
   renderSectionLlm,
   resolveBookLanguage,
   resolvePageDirection,
+  resolveRenderStrategyIdentity,
+  LEGACY_PROMPT_PRECEDENCE,
   type RenderConfig,
 } from "@adt/pipeline"
-import type { SectionRendering } from "@adt/types"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, type CapturedPromptInput, type SectionRendering } from "@adt/types"
 import type {
   ContentNodeData,
   PageSectioningSection,
 } from "@adt/types"
 import type { Storage } from "@adt/storage"
-import { createLLMModel, createPromptEngine } from "@adt/llm"
+import { capturePromptSources, captureTaskPromptInput, createLLMModel, createPromptEngine, PromptInputUnavailableError, type CapturedPromptSources, type LLMModel, type PromptEngine } from "@adt/llm"
 import type { AgentCredentials } from "../credentials.js"
 
 export interface RenderSyntheticActivityInput {
@@ -49,6 +51,13 @@ export interface RenderSyntheticActivityResult {
   section: PageSectioningSection
   /** The SectionRendering that should be persisted under web-rendering. */
   rendering: SectionRendering
+  /**
+   * The frozen prompt input each phase rendered, with its provenance, under
+   * the render strategy's task identity (SPEC-0011 AC-12). Null when the
+   * section renders without a task identity (hard defaults, or a template or
+   * fixed-layout strategy).
+   */
+  promptInputs: { render: CapturedPromptInput; answer?: CapturedPromptInput } | null
 }
 
 /**
@@ -136,14 +145,62 @@ export async function renderSyntheticActivity(
     input.bookLabel,
     "prompts",
   )
-  const promptEngine = createPromptEngine([bookPromptsDir, input.promptsDir], { basePromptModelId: config.base_prompt_model })
-  const llmModel = createLLMModel({
+  // SPEC-0011 C3: capture, once at admission, exactly the prompts this render
+  // sends (legacy model-first lookup, before D) for the model it sends them
+  // to: the render prompt, and the answer prompt when renderSectionLlm makes
+  // that second call. Both calls render from these bytes. A missing prompt or
+  // literal include, or an unreadable one, is reported before any provider
+  // call; an unreadable read names the requested prompts, never a host path.
+  const requests = [{ name: renderConfig.promptName, modelId: renderConfig.modelId }]
+  if (renderConfig.renderType === "activity" && renderConfig.answerPromptName && input.sectionType !== "activity_ordering") {
+    requests.push({ name: renderConfig.answerPromptName, modelId: renderConfig.modelId })
+  }
+  const refuseMissing = (captured: CapturedPromptSources) => {
+    const unresolved = captured.requests.find((request) => !request.resolved || request.missing.length > 0)
+    if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
+  }
+  const createModel = (promptEngine: PromptEngine) => createLLMModel({
     modelId: renderConfig.modelId,
     cacheDir,
     promptEngine,
     onLog: (entry) => input.storage.appendLlmLog(entry),
     providerCredentials: input.credentials,
   })
+
+  // AC-12: under the strategy's task identity, each phase renders the prompt
+  // the shared producer captured for it, and its record describes exactly
+  // those bytes. The answer call gets its own model over its own capture.
+  const identity = resolveRenderStrategyIdentity(config, input.sectionType)
+  let llmModel: LLMModel
+  let answerModel: LLMModel | undefined
+  let promptInputs: RenderSyntheticActivityResult["promptInputs"] = null
+  if (identity) {
+    const [render, answer] = requests.map((request) => {
+      const frozen = captureTaskPromptInput({
+        name: request.name,
+        task: identity.task,
+        model: { effective: renderConfig.modelId, source: identity.modelSource },
+        basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+        roots: { book: bookPromptsDir, prompts: input.promptsDir },
+        precedence: LEGACY_PROMPT_PRECEDENCE,
+      })
+      refuseMissing(frozen.capture)
+      return frozen
+    })
+    llmModel = createModel(render.engine)
+    answerModel = answer && createModel(answer.engine)
+    promptInputs = { render: render.input, ...(answer ? { answer: answer.input } : {}) }
+  } else {
+    // No task identity: one capture of the same prompts, without a record.
+    let captured: CapturedPromptSources
+    try {
+      captured = capturePromptSources([bookPromptsDir, input.promptsDir], { requests, basePromptModelId: config.base_prompt_model })
+    } catch (cause) {
+      throw new PromptInputUnavailableError(requests.map((request) => request.name).join(", "), "unreadable", { cause })
+    }
+    refuseMissing(captured)
+    llmModel = createModel(createPromptEngine(captured))
+  }
 
   const renderContext = buildRenderContext(section, images, input.bookLabel)
 
@@ -170,7 +227,8 @@ export async function renderSyntheticActivity(
     // is already a one-shot creation. Users can re-render the section later
     // through the normal re-render flow if they want visual refinement.
     undefined,
+    answerModel ? { phaseModel: ({ role }, fallback) => (role === "answer" ? answerModel! : fallback) } : undefined,
   )
 
-  return { section, rendering }
+  return { section, rendering, promptInputs }
 }

@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useRef, type ReactNode } from "react"
 import { useSectioningModeConfirmation } from "@/hooks/use-sectioning-mode-confirmation"
 import type { SectioningModeState } from "@adt/types"
 import { useQueryClient } from "@tanstack/react-query"
+import { taskPromptQueryKey } from "@/hooks/task-prompt-query"
+import { api } from "@/api/client"
 import { msg } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import { i18n } from "@lingui/core"
@@ -83,7 +85,9 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   // Sectioning state
   const [sectioningMode, setSectioningMode] = useState("dynamic")
   const [maxRefinements, setMaxRefinements] = useState("")
-  const [sectioningPromptDraft, setSectioningPromptDraft] = useState<PromptDraft | null>(null)
+  // Unsaved main prompt drafts by the prompt they were typed for, so a draft
+  // stays with its prompt when the configured main prompt changes.
+  const [sectioningPromptDrafts, setSectioningPromptDrafts] = useState<Record<string, PromptDraft>>({})
   const [refinementPromptDraft, setRefinementPromptDraft] = useState<PromptDraft | null>(null)
 
   // Track dirty state
@@ -97,6 +101,15 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
   const previousConfig = useRef<Record<string, unknown>>({})
   const sectioning = useStepConfig(merged, "page_sectioning", markDirty, !!dirty.page_sectioning)
+  // SPEC-0011 C2/C3: both prompts read what the Sectioning stage executes with
+  // its model, once the model field has loaded. The main prompt is the one the
+  // stage runs (`page_sectioning.prompt`, else the built-in; see
+  // buildPageSectioningConfig). A configured name the prompt routes reject
+  // (their `[a-zA-Z0-9_]+` name rule) is not requested: the editor shows that
+  // no such prompt exists, as for any prompt that cannot be read.
+  const configuredPrompt = (merged?.page_sectioning as { prompt?: unknown } | undefined)?.prompt
+  const mainPromptName = configuredPrompt == null ? "page_sectioning" : String(configuredPrompt)
+  const mainPromptReadable = /^[a-zA-Z0-9_]+$/.test(mainPromptName)
 
   // Load from merged config
   useEffect(() => {
@@ -312,16 +325,30 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   const save = async () => {
     setSaving(true)
     try {
-      if (sectioningPromptDraft != null) {
-        await savePromptDraft(queryClient, "page_sectioning", bookLabel, sectioningPromptDraft)
+      // Each main draft saves to the prompt it was typed for. Only a draft still
+      // unchanged since this Save started is cleared, so later typing survives.
+      for (const [promptName, draft] of Object.entries(sectioningPromptDrafts)) {
+        await savePromptDraft(queryClient, promptName, bookLabel, draft)
+        setSectioningPromptDrafts((current) => {
+          if (current[promptName] !== draft) return current
+          const { [promptName]: _saved, ...rest } = current
+          return rest
+        })
       }
       if (refinementPromptDraft != null) {
-        await savePromptDraft(queryClient, "page_sectioning_refinement", bookLabel, refinementPromptDraft)
+        // The reviewer runs with the Sectioning model: a draft typed before a
+        // model change (its viewer may be unmounted) saves to the variant the
+        // model being saved requests, as resolved by the reviewer's task read.
+        const draftModel = sectioning.model.trim()
+        const target = await queryClient.fetchQuery({
+          queryKey: taskPromptQueryKey("page_sectioning_refinement", bookLabel, "page_sectioning", draftModel),
+          queryFn: () => api.getTaskPrompt("page_sectioning_refinement", bookLabel, "page_sectioning", draftModel),
+        })
+        await savePromptDraft(queryClient, "page_sectioning_refinement", bookLabel, { ...refinementPromptDraft, modelId: target.input ? target.input.model.promptModelId : refinementPromptDraft.modelId })
       }
 
       await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
       setDirty({})
-      setSectioningPromptDraft(null)
       setRefinementPromptDraft(null)
       resetMarkedTabs()
     } catch (error) {
@@ -333,7 +360,7 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
 
   const dirtyTabs = [
     ...markedTabs,
-    ...(sectioningPromptDraft != null ? ["sectioning-prompt"] : []),
+    ...(Object.keys(sectioningPromptDrafts).length > 0 ? ["sectioning-prompt"] : []),
     ...(refinementPromptDraft != null ? ["refinement-prompt"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
 
@@ -381,18 +408,28 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
   if (tab === "sectioning-prompt") {
     return shell(
       <InstructionView
+        // A fresh viewer per configured prompt: its local draft never
+        // carries over to another prompt, even one whose cached text and
+        // model are identical. Drafts persist in the map above.
+        key={mainPromptName}
         name={t`Page sectioning`}
-        promptName="page_sectioning"
+        promptName={mainPromptName}
         bookLabel={bookLabel}
+        task="page_sectioning"
+        enabled={merged != null && mainPromptReadable}
         title={t`Page sectioning`}
         description={t`Splits each page into sections and labels each piece of text.`}
-        draft={sectioningPromptDraft}
+        draft={sectioningPromptDrafts[mainPromptName] ?? null}
         model={sectioning.model}
         onModelChange={sectioning.onModelChange}
         maxRetries={sectioning.maxRetries}
         onMaxRetriesChange={sectioning.onMaxRetriesChange}
         readOnly={runConfirmation.busy}
-        onContentChange={(content, modelId) => setSectioningPromptDraft(toPromptDraft(content, modelId))}
+        onContentChange={(content, modelId) => setSectioningPromptDrafts((current) => {
+          const { [mainPromptName]: _previous, ...rest } = current
+          const draft = toPromptDraft(content, modelId)
+          return draft ? { ...rest, [mainPromptName]: draft } : rest
+        })}
       />
     )
   }
@@ -404,6 +441,8 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
         name={t`Sectioning review`}
         promptName="page_sectioning_refinement"
         bookLabel={bookLabel}
+        task="page_sectioning"
+        enabled={merged != null}
         title={t`Sectioning review`}
         description={t`Checks the sectioning again when review rounds are above 0.`}
         draft={refinementPromptDraft}
@@ -486,7 +525,8 @@ function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab:
       textTypeCount={Object.keys(roleTypes).length}
       textTypesLeftOut={Object.keys(roleTypes).filter((key) => prunedRoleTypes.has(key)).length}
       model={sectioning.model}
-      sectioningDraft={sectioningPromptDraft}
+      mainPrompt={{ name: mainPromptName, enabled: merged != null && mainPromptReadable }}
+      sectioningDraft={Object.values(sectioningPromptDrafts)[0]}
       refinementDraft={refinementPromptDraft}
     />
   )

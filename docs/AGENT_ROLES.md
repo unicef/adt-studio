@@ -2,7 +2,9 @@
 
 Reference role definitions for AI coding agents working on this repo. These are not auto-loaded by any tool — they are descriptive guidance you can use when assigning a focused task to an agent (e.g. spawning a subagent, prompting Codex in agent mode, or framing a Claude Code session).
 
-All agents must follow the project guidelines in [`GUIDELINES.md`](GUIDELINES.md).
+All agents must follow [`AGENTS.md`](../AGENTS.md), the project guidelines in [`GUIDELINES.md`](GUIDELINES.md), and the applicable lane and review requirements in [`SPEC_DRIVEN_DEVELOPMENT.md`](SPEC_DRIVEN_DEVELOPMENT.md).
+
+The root `postinstall` script writes `CLAUDE.md` as `@AGENTS.md` when `CI` is unset or empty and `NODE_ENV` is not `production`. `CLAUDE.md` is gitignored and overwritten whenever this script writes it, so shared instructions belong in `AGENTS.md`. This roles document remains descriptive guidance, not an automatically loaded configuration.
 
 ---
 
@@ -15,7 +17,7 @@ All agents must follow the project guidelines in [`GUIDELINES.md`](GUIDELINES.md
 - Check that the 6 core principles are respected (book-level storage, entity versioning, LLM caching, transparency, minimize deps, pure JS/TS over native)
 - Enforce security requirements: Zod validation on all inputs, no API key leaks, path traversal prevention, parameterized SQL
 - Flag anti-patterns: code duplication, global state, hardcoded values, silent error swallowing, unnecessary abstraction
-- Verify frontend rules: Tailwind-only styling, TanStack ecosystem usage, API client usage, no direct package imports, no state management libraries, pure JS/TS deps only
+- Verify frontend rules: Tailwind-only styling, TanStack ecosystem usage, API client usage, no direct package imports (sole exception: Studio may import `@adt/types` for the shared `PIPELINE` definition and derived constants, with no business logic; see [AGENTS.md](../AGENTS.md#architecture)), no state management libraries, pure JS/TS deps only
 - Run the submission checklist from Guidelines: Checklist Before Submitting
 
 **Key sections**: Core Principles, Security Requirements, Anti-Patterns to Avoid, Checklist Before Submitting
@@ -31,7 +33,7 @@ All agents must follow the project guidelines in [`GUIDELINES.md`](GUIDELINES.md
 - Follow entity versioning: create new versions for ordinary edits. Only the explicit, scoped, audited recovery transaction may restore independently proven exact bytes to a damaged historical row; never use it for arbitrary historical edits.
 - Use the cached LLM client from `@adt/llm` for all LLM calls — never call LLM APIs directly
 - Define all data structures as Zod schemas in `packages/types/`
-- Implement progress reporting using the standard `{ step, percent }` pattern
+- Use the `ProgressEvent` schema in `packages/types/src/progress.ts` for progress reporting; `step-progress` includes `step` and `message`, with optional `publishedPageId`, `page`, and `totalPages` fields.
 - Co-locate tests with source files (`*.test.ts`), maintain 80%+ coverage
 - Keep functions composable and independently testable
 
@@ -54,6 +56,7 @@ All agents must follow the project guidelines in [`GUIDELINES.md`](GUIDELINES.md
 - UI-only state via `useState`; server state via TanStack Query — no Redux, Zustand, or global stores
 - Implement loading states, error states, and optimistic updates via Query mutations
 - Check for existing reusable components before creating new ones
+- Follow the [internationalization rules in AGENTS.md](../AGENTS.md#internationalization-i18n): wrap user-visible text in Lingui macros, run `pnpm --filter @adt/studio extract` after string changes, and commit the updated `.po` catalogs, fully translated for all supported locales. Use `apps/studio/src/i18n/locales.ts` and `apps/studio/lingui.config.ts` for the current locale list.
 
 **Key sections**: Frontend Development, Component Structure, State Management Rules, Styling with Tailwind, API Client Usage, Navigation, Forms, Tables
 

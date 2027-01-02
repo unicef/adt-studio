@@ -5,10 +5,12 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import {
+  DEFAULT_BASE_PROMPT_MODEL_ID,
   GlossaryOutput,
   GlossaryEditRequest,
   IMAGE_SET_CHANGE_CLEAR_NODE_TYPES,
   parseBookLabel,
+  resolveTaskModel,
 } from "@adt/types"
 import type { ImageCaptioningOutput } from "@adt/types"
 import { createBookStorage, withBookWriter } from "@adt/storage"
@@ -17,10 +19,11 @@ import {
   buildTextCatalogSnapshot,
   buildGlossaryConfig,
   generateGlossaryItem,
+  LEGACY_PROMPT_PRECEDENCE,
   loadBookConfig,
   normalizeLocale,
 } from "@adt/pipeline"
-import { createLLMModel, createPromptEngine } from "@adt/llm"
+import { captureTaskPromptInput, createLLMModel } from "@adt/llm"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { getLiveResult } from "../services/live-results.js"
 
@@ -220,7 +223,18 @@ export function createGlossaryRoutes(
 
       const cacheDir = path.join(path.resolve(booksDir), safeLabel, ".cache")
       const bookPromptsDir = path.join(path.resolve(booksDir), safeLabel, "prompts")
-      const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: appConfig.base_prompt_model })
+      // SPEC-0011 C3: the term prompt is captured once at admission through the
+      // shared producer (legacy model-first precedence before D) for the model
+      // this call runs with; an unreadable or missing prompt is reported
+      // precisely before any provider call.
+      const promptEngine = captureTaskPromptInput({
+        name: "glossary_one",
+        task: "glossary",
+        model: { effective: glossaryConfig.modelId, source: resolveTaskModel(appConfig, "glossary", glossaryConfig.modelId).source },
+        basePromptModelId: appConfig.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+        roots: { book: bookPromptsDir, prompts: promptsDir },
+        precedence: LEGACY_PROMPT_PRECEDENCE,
+      }).engine
       const llmModel = createLLMModel({
         modelId: glossaryConfig.modelId,
         reasoningEffort: appConfig.glossary?.reasoning_effort ?? appConfig.default_reasoning_effort,

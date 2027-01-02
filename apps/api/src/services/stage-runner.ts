@@ -1,3 +1,7 @@
+import { AsyncResource } from "node:async_hooks"
+import { storyboardReviewSeam } from "./storyboard-review.js"
+import { storyboardInputSources } from "./storyboard-input-sources.js"
+import { prepareAndAdmitStoryboardGeneration, renderOrdinaryStoryboardPage, preparedStoryboardPageFailure } from "@adt/pipeline"
 import { collectQuizPages } from "@adt/pipeline"
 import { OUTPUT_KIND_TO_STAGE, type OutputIdentity } from "@adt/types"
 import { outputRunReview } from "./output-run-review.js"
@@ -17,7 +21,7 @@ import { retainedCoreTts, retainedEasyRead } from "@adt/pipeline"
 import { outputIdentityKey } from "@adt/pipeline"
 import { createHash } from "node:crypto"
 import { speechPageId, collectElementAudioTextIds, reconcileSpeechInputs, translateCatalog, inputSignature, reconcileTextCatalog, readOutputCatalog, buildImageInventory, selectedForGeneration, outputEvidence, assertOutputPublication, timestampInputSignature, deriveOutputStatus } from "@adt/pipeline"
-import { prepareSectioningRun, completeSectioning, storyboardCoverage, missingStoryboardInputMessage, createStoryboardPublication, activeSectioningPages, sectioningReplacementSignature } from "@adt/pipeline"
+import { prepareSectioningRun, completeSectioning, storyboardCoverage, missingStoryboardInputMessage, activeSectioningPages, sectioningPromptRequests, sectioningReplacementSignature } from "@adt/pipeline"
 import { admitSectioningRun, resetSectioningStoryboard, SectioningSafetyError } from "@adt/pipeline"
 import crypto from "node:crypto"
 import fs from "node:fs"
@@ -26,18 +30,26 @@ import { publishSpeechOutput, createBookStorage, withBookWriter, ownsBookWriter,
 import type { Storage } from "@adt/storage"
 import {
   AiProviderError,
+  capturePromptContexts,
+  capturePromptSources,
+  captureTaskPromptInput,
   createLLMModel,
   createPromptEngine,
   createRateLimiter,
   createAdaptiveRateLimiter,
+  deriveAdmittedPromptInput,
   getDefaultProviderRegistry,
+  PromptInputUnavailableError,
   renderLiquidTemplate,
   resolveProviderCredentials,
+  type CapturedPromptContexts,
 } from "@adt/llm"
-import type { LlmLogEntry, AdaptiveRateLimiter } from "@adt/llm"
+import type { LlmLogEntry, AdaptiveRateLimiter, PromptEngine } from "@adt/llm"
+import { createContextBoundPromptEngine, renderedPromptContentBasis } from "@adt/llm"
 import {
   extractPDF,
   reextractPDF,
+  assessmentSettingsFromConfig,
   figureExtractionFlags,
   resolveFigureExtractionMode,
   resolveFontsCacheDir,
@@ -69,17 +81,38 @@ import {
   groupGlossaryImageIdsByPage,
   regenerateGlossaryPreservingEdits,
   buildGlossaryConfig,
+  prepareGlossaryRun,
+  captureGlossaryPromptInput,
+  glossaryBackendFingerprint,
+  glossaryGenerationRecipe,
+  isGlossaryReusable,
+  prepareGlossaryWork,
+  publishGeneratedGlossary,
+  retainReusedGlossary,
   generateToc,
   buildTocGenerationConfig,
+  captureTocPromptInput,
+  prepareTocGeneration,
+  tocBackendFingerprint,
+  tocGenerationRecipe,
+  reusableTocVersion,
+  publishGeneratedToc,
+  retainReusedToc,
   generateAllQuizzes,
-  saveQuizOutput,
   assertQuizGenerationCapacity,
-  batchPages,
   buildQuizGenerationConfig,
+  captureQuizPromptInput,
+  LEGACY_PROMPT_PRECEDENCE,
+  prepareQuizRun,
+  planQuizRun,
+  quizBackendFingerprint,
+  publishQuizRun,
+  retainQuizRun,
   // Master step imports
   getRenderSectioning,
   buildTextCatalog,
   buildEasyReadConfig,
+  captureEasyReadPromptInput,
   buildEasyReadSourceBlocks,
   createEmptyEasyReadOutput,
   generateEasyRead,
@@ -90,6 +123,7 @@ import {
   getTargetLanguages,
   buildCoreTtsPreparationConfig,
   loadCoreTtsProfiles,
+  type CoreTtsProfiles,
   resolveCoreTtsProfile,
   getCoreTtsPreparationLocales,
   prepareCoreTtsCatalog,
@@ -166,14 +200,13 @@ import type { ElevenLabsVoiceSettingsOverrides } from "@adt/llm"
 import { loadStyleguideContent } from "./styleguide.js"
 import { createTTSSynthesizer, createAzureTTSSynthesizer, createGeminiTTSSynthesizer, createElevenLabsTTSSynthesizer } from "@adt/llm"
 import type { TTSSynthesizer } from "@adt/llm"
-import { PIPELINE, STAGE_ORDER, PositionedTextOutput, ImageClassificationOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
+import { PIPELINE, STAGE_ORDER, DEFAULT_BASE_PROMPT_MODEL_ID, resolveTaskModel, PositionedTextOutput, ImageClassificationOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
 import type { PageErrorPolicy, PageErrorAction } from "@adt/types"
 import { beginSpeechRun, endSpeechRun } from "./speech-progress.js"
 import { clearLiveResult, setLiveResult } from "./live-results.js"
 import type {
   AppConfig,
   BookMetadata,
-  QuizGenerationOutput,
   WebRenderingOutput,
   ImageCaptioningOutput,
   TextCatalogOutput,
@@ -1206,6 +1239,7 @@ async function runPdfExtraction(
       removeWatermarks: config.remove_watermarks === true,
       fixedLayout: isFixedLayoutBook(config),
       fontsCacheDir: resolveFontsCacheDir(booksDir),
+      assessmentSettings: assessmentSettingsFromConfig(config),
     },
     storage,
     progress
@@ -1313,17 +1347,6 @@ async function runExtractStep(
       })
     }
 
-    const metadataModel = createLLMModel({
-      modelId: metadataConfig.modelId,
-      reasoningEffort: config.metadata?.reasoning_effort ?? config.default_reasoning_effort,
-      cacheDir,
-      promptEngine,
-      rateLimiter,
-      onLog: onLlmLog,
-      providerCredentials: llmCredentials,
-      signal: options.signal,
-    })
-
     const pages = storage.getPages()
     let metadataResult: BookMetadata | null | undefined
     if (pending("metadata")) {
@@ -1336,6 +1359,30 @@ async function runExtractStep(
 
       console.log(`[stage-run] ${label}: extracting metadata from ${metadataPages.length} pages`)
       progress.emit({ type: "step-start", step: "metadata" })
+      // SPEC-0011 C: capture the metadata prompt once, when the step is
+      // admitted, for the model it runs with; a known include no root provides
+      // is refused here, before any provider call. A resumed run whose
+      // metadata step is already settled never reaches this capture.
+      const frozen = captureTaskPromptInput({
+        name: metadataConfig.promptName,
+        task: "metadata",
+        model: { effective: metadataConfig.modelId, source: resolveTaskModel(config, "metadata", metadataConfig.modelId).source },
+        basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+        roots: { book: bookPromptsDir, prompts: promptsDir },
+        precedence: LEGACY_PROMPT_PRECEDENCE,
+      })
+      const unresolved = frozen.capture.requests.find((request) => !request.resolved || request.missing.length > 0)
+      if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
+      const metadataModel = createLLMModel({
+        modelId: metadataConfig.modelId,
+        reasoningEffort: config.metadata?.reasoning_effort ?? config.default_reasoning_effort,
+        cacheDir,
+        promptEngine: frozen.engine,
+        rateLimiter,
+        onLog: onLlmLog,
+        providerCredentials: llmCredentials,
+        signal: options.signal,
+      })
       metadataResult = await extractMetadata(
         pageInputs,
         metadataConfig,
@@ -1593,6 +1640,19 @@ async function runSectioningStep(
         )
       }
     }
+    const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
+    const metadataRow = storage.getLatestNodeData("metadata", "book")
+    const metadata = metadataRow?.data as { language_code?: string | null } | null
+    const sourceLanguage = metadata?.language_code ?? null
+    // Admission capture: this run renders the prompt bytes it was admitted with,
+    // for the same prompt/model list its receipt binds. The live receipt is still
+    // rechecked here (an edit between admission and capture refuses the run) and
+    // before every publication, so a concurrent edit refuses publication but can
+    // no longer change what is sent.
+    const admittedPrompts = capturePromptSources([bookPromptsDir, promptsDir], {
+      requests: sectioningPromptRequests(config, sourceLanguage, !!bookOutline), basePromptModelId: config.base_prompt_model,
+    })
+    assertRunInputs()
     const previousVersions = new Map(pages.map((page) => [page.pageId, storage.getSelectedNodeVersion("page-sectioning", page.pageId)]))
     options.signal?.throwIfAborted()
     resetSectioningStoryboard(storage, options, sectioningReplacementSignature(storage, label, booksDir, configPath, promptsDir))
@@ -1601,8 +1661,7 @@ async function runSectioningStep(
       storage.getSelectedNodeVersion("fixed-layout-sectioning", pageId),
     ]]))
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
-    const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
+    const promptEngine = createPromptEngine(admittedPrompts)
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -1624,10 +1683,6 @@ async function runSectioningStep(
         validationErrors: entry.validationErrors,
       })
     }
-
-    const metadataRow = storage.getLatestNodeData("metadata", "book")
-    const metadata = metadataRow?.data as { language_code?: string | null } | null
-    const sourceLanguage = metadata?.language_code ?? null
 
     const pageSectioningConfig = buildPageSectioningConfig(config)
     const pageDirection = resolvePageDirection(resolveBookLanguage(storage, config), config.output_languages)
@@ -1826,10 +1881,39 @@ async function runStoryboardStep(
   progress: StageRunProgress
 ): Promise<void> {
   const { booksDir, promptsDir, webAssetsDir, configPath } = options
+  const storyboardConsent = options.storyboardConsent && structuredClone(options.storyboardConsent)
+  const llmCredentials = buildLLMCredentials(options)
 
   const baseStorage = createBookStorage(label, booksDir)
-  let publication: ReturnType<typeof createStoryboardPublication>
-  try { publication = createStoryboardPublication(baseStorage, label, booksDir, configPath) } catch (err) { baseStorage.close(); throw err }
+  let resumeStopSignal: AbortSignal | undefined
+  let operation: Awaited<ReturnType<typeof prepareAndAdmitStoryboardGeneration>> | undefined
+  let publication: Awaited<ReturnType<typeof prepareAndAdmitStoryboardGeneration>>["publication"]
+  const releaseOperation = () => {
+    try { operation?.dispose() }
+    catch (error) { console.warn(`[stage-run] ${label}: Storyboard resource cleanup failed: ${toErrorMessage(error)}`) }
+  }
+  try {
+    // A retry is page-scoped stage work, with the same protection gate. Only
+    // a confirmed layout switch may widen it to the complete active window.
+    const requests = options.restorePageIds && storyboardConsent?.action !== "layout-switch"
+      ? options.restorePageIds.map(pageId => ({ pageId, origin: { kind: "stage" as const, scope: "page" as const }, sectionIds: [], consent: storyboardConsent })) : undefined
+    operation = await prepareAndAdmitStoryboardGeneration({ storage: baseStorage, label, booksDir, configPath, enablePromptPhases: true,
+      credentials: llmCredentials,
+      inputSources: storyboardInputSources(promptsDir, configPath, booksDir, label), consent: storyboardConsent, requests,
+      review: storyboardReviewSeam(label, booksDir, webAssetsDir, options.reviewApplicationContext), signal: options.signal,
+      prepareFonts: async signal => {
+        baseStorage.assertHistoryEvidence?.()
+        await ensureBookGoogleFontsCached(baseStorage, resolveFontsCacheDir(booksDir), { signal })
+        signal?.throwIfAborted()
+      },
+      accept: (storage, { pageId }) => { writeSkippedPageIds(storage, readSkippedPageIds(storage).filter(id => id !== pageId)); return undefined },
+    })
+    publication = operation.publication
+    options.pageSkips?.admit?.(publication.work.map(page => page.pageId), pageIds => {
+      if (options.signal?.aborted || resumeStopSignal?.aborted) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Review the current pages before retrying.")
+      publication.assertPageAdmission(pageIds)
+    })
+  } catch (err) { try { releaseOperation() } finally { baseStorage.close() }; throw err }
   const finishPublication = () => {
     try { publication.publish() }
     catch (error) {
@@ -1844,10 +1928,80 @@ async function runStoryboardStep(
   let visualRefinement: VisualRefinementDeps | undefined
   let unsubscribeSkips: (() => void) | undefined
   let unsubscribeResumes: (() => void) | undefined
+  let skipsClosed = false
+  const closeSkips = () => { if (!skipsClosed) { skipsClosed = true; options.pageSkips?.close?.() } }
+  const admittedIds = new Set(publication.work.map(page => page.pageId))
+  const skippedByStep = new Map<string, Set<string>>()
+  const acceptedPages = new Set<string>()
+  const pageControllers = new Map<string, AbortController>()
+  let resumePage: ((pageId: string) => void) | undefined
+  const includeRetainedSkips = () => {
+    if (!options.restorePageIds || publication.layoutSwitch) return
+    const active = new Set(publication.activePages.map(page => page.pageId))
+    // Publication clears only accepted skips. A partial retry still reports
+    // the durable skips of active siblings it did not replace (AC-30).
+    for (const pageId of readSkippedPageIds(baseStorage)) {
+      if (active.has(pageId)) recordSkippedPage(skippedByStep, "web-rendering", pageId)
+    }
+  }
+  // SPEC-0001 diagnostic-only acknowledgement: a fresh Retry of a page this
+  // operation admitted but does not rewrite clears only that page's saved skip.
+  // It writes no rendering, evidence or cache. The original operation's
+  // canonical current-output proof is rechecked under this writer, after any
+  // neighboring awaited work. Every page is verified before any skip changes.
+  const currentRetryIds = options.restorePageIds && !publication.layoutSwitch
+    ? options.restorePageIds.filter(pageId => !admittedIds.has(pageId)) : []
+  const acknowledgeCurrentRetries = () => {
+    if (!currentRetryIds.length) return
+    baseStorage.transaction(() => {
+      options.signal?.throwIfAborted()
+      for (const pageId of currentRetryIds) if (!operation!.generation.verifyCurrent(pageId, publication.recheck)) {
+        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Current rendering could not be verified. Existing output is kept.")
+      }
+      const acknowledged = new Set(currentRetryIds)
+      const saved = readSkippedPageIds(baseStorage)
+      if (saved.some(pageId => acknowledged.has(pageId))) writeSkippedPageIds(baseStorage, saved.filter(pageId => !acknowledged.has(pageId)))
+    })
+  }
+  const settleSkip = (pageId: string): void => {
+    // A stale Skip click cannot turn an already accepted page back into
+    // unfinished work. Layout-switch staging is not accepted publication.
+    if (acceptedPages.has(pageId)) {
+      options.pageSkips?.clearSkipped?.(pageId)
+      return
+    }
+    // Any unaccepted staged result must be discarded. In a layout switch,
+    // that keeps the whole old window until every page can commit together.
+    publication.discardPage(pageId)
+    recordSkippedPage(skippedByStep, "web-rendering", pageId)
+    writeSkippedPageIds(baseStorage, [...readSkippedPageIds(baseStorage), pageId])
+  }
 
   try {
-    const config = loadBookConfig(label, booksDir, configPath)
+    // Both renderers yield to HTTP. Register skip bookkeeping before either
+    // starts preparing pages; a queued resume may undo only transient state.
+    unsubscribeSkips = options.pageSkips?.onSkip((pageId) => {
+      if (admittedIds.has(pageId)) settleSkip(pageId)
+      pageControllers.get(pageId)?.abort()
+    })
+    unsubscribeResumes = options.pageSkips?.onResume?.((pageId) => {
+      if (skipsClosed || options.signal?.aborted || resumeStopSignal?.aborted) return
+      const wasSkipped = skippedByStep.get("web-rendering")?.delete(pageId) ?? false
+      if (wasSkipped) resumePage?.(pageId)
+    })
+    // The configuration this run was admitted with. A change saved meanwhile
+    // is refused at the next admission or publication boundary; it is never
+    // mixed into this run's renders.
+    const config = publication.captured.config
 
+    if (!publication.work.length) {
+      progress.emit({ type: "step-start", step: "web-rendering" })
+      finishPublication()
+      acknowledgeCurrentRetries()
+      includeRetainedSkips()
+      completeStep(progress, "web-rendering", [skipWarning(skippedByStep, "web-rendering")])
+      return
+    }
     if (isFixedLayoutBook(config)) {
       const pages = storage.getPages()
       const totalPages = pages.length
@@ -1862,46 +2016,69 @@ async function runStoryboardStep(
       const { processFixedLayoutPages } = await import("@adt/pipeline")
       if (options.signal?.aborted) throw new RunCancelledError()
       const imageUrlPrefix = `/api/books/${label}/images`
-      const unavailable: string[] = []
-      await processFixedLayoutPages(storage, imageUrlPrefix, undefined, {
+      const unavailable = new Set<string>()
+      const processed = new Set<string>()
+      const resumed = new Set<string>()
+      resumePage = (id) => { if (processed.has(id)) resumed.add(id) }
+      for (const id of admittedIds) if (options.pageSkips?.isSkipped(id)) settleSkip(id)
+      const renderFixed = async (ids: string[]) => {
+        await processFixedLayoutPages(operation!.generation.fixedStorage(storage), imageUrlPrefix, ids, {
         signal: options.signal,
+        beforePage: (id) => {
+          if (options.pageSkips?.isSkipped(id)) { processed.add(id); settleSkip(id); return false }
+          try { operation!.generation.prepare(id); return true }
+          catch (error) {
+            if (options.signal?.aborted || !(error instanceof SectioningSafetyError) || error.code !== "STORYBOARD_PAGE_INPUT_MISSING") throw error
+            processed.add(id)
+            unavailable.add(id)
+            progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${id}` })
+            return false
+          }
+        },
         onPage: (id) => {
           if (options.signal?.aborted) throw new RunCancelledError()
+          processed.add(id)
+          if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
           publication.publishPage(id)
+          if (!publication.layoutSwitch) acceptedPages.add(id)
           progress.emit({ type: "step-progress", step: "web-rendering", message: id, publishedPageId: publication.layoutSwitch ? undefined : id })
         },
         onUnavailable: (id) => {
-          unavailable.push(id)
+          processed.add(id)
+          if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
+          unavailable.add(id)
           progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${id}` })
         },
       })
+      }
+      await renderFixed([...admittedIds])
+      while (resumed.size) {
+        if (options.signal?.aborted) throw new RunCancelledError()
+        const ids = [...resumed]; resumed.clear()
+        publication.assertPageAdmission(ids)
+        await renderFixed(ids)
+      }
+      unsubscribeResumes?.(); unsubscribeResumes = undefined
+      closeSkips()
       if (options.signal?.aborted) throw new RunCancelledError()
       finishPublication()
-      if (unavailable.length) throw new StepError("web-rendering", missingStoryboardInputMessage(unavailable))
-      progress.emit({ type: "step-complete", step: "web-rendering" })
+      if (unavailable.size) throw new StepError("web-rendering", missingStoryboardInputMessage([...unavailable]))
+      acknowledgeCurrentRetries()
+      includeRetainedSkips()
+      completeStep(progress, "web-rendering", [skipWarning(skippedByStep, "web-rendering")])
       console.log(`[stage-run] ${label}: fixed-layout rendering complete`)
       return
     }
 
-    const styleguideContent = loadStyleguideContent(
-      config.styleguide,
-      configPath,
-      booksDir,
-      label,
-    )
-
-    // Render config is always needed
-    const resolveRenderConfig = buildRenderStrategyResolver(config)
-    const pageDirection = resolvePageDirection(resolveBookLanguage(storage, config), config.output_languages)
-
+    // Prompts, templates and the style guide were read once at admission.
+    // Every page, retry and review iteration of this run renders from that
+    // capture, so an edit saved meanwhile reaches only the next run.
     // Shared infrastructure for LLM calls
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
-    const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
+    const promptEngine = operation!.generation.dependencies.promptEngine
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
-    const llmCredentials = buildLLMCredentials(options)
 
     const onLlmLog = (entry: LlmLogEntry) => {
       storage.appendLlmLog(entry)
@@ -1921,29 +2098,32 @@ async function runStoryboardStep(
     }
 
     // Create template engine
-    const templatesDir = path.join(path.dirname(promptsDir), "templates")
-    const templateEngine = createTemplateEngine(templatesDir)
+    // Book templates before the shared ones (#1230): `captureStoryboardInputs`
+    // captured `[<book>/templates, <shared templates>]` at admission.
+    const templateEngine = operation!.generation.dependencies.templateEngine
 
     // Create render model resolver (cached factory)
-    const renderModels = new Map<string, LLMModel>()
-    const resolveRenderModel = (modelId: string): LLMModel => {
-      const existing = renderModels.get(modelId)
-      if (existing) return existing
-      const model = createLLMModel({
+    const makeRenderModel = (modelId: string, engine = promptEngine, assertActive?: () => void): LLMModel => createLLMModel({
         modelId,
         cacheDir,
-        promptEngine,
+        promptEngine: engine,
+        assertActive,
         rateLimiter,
         onLog: onLlmLog,
         providerCredentials: llmCredentials,
         signal: options.signal,
       })
+    const renderModels = new Map<string, LLMModel>()
+    const resolveRenderModel = (modelId: string): LLMModel => {
+      const existing = renderModels.get(modelId)
+      if (existing) return existing
+      const model = makeRenderModel(modelId)
       renderModels.set(modelId, model)
       return model
     }
 
     // Set up visual refinement if any render strategy enables it
-    if (webAssetsDir) {
+    if (webAssetsDir && operation!.generation.dependencies.reviewResources) {
       const hasVisualRefinement = Object.values(config.render_strategies ?? {}).some(
         (s) => s.config?.visual_refinement?.enabled
       )
@@ -1951,13 +2131,13 @@ async function runStoryboardStep(
         const screenshotRenderer = await createScreenshotRenderer()
         visualRefinement = {
           screenshotRenderer,
-          webAssetsDir,
+          ...operation!.generation.dependencies.reviewResources!,
           llmModel: resolveRenderModel(resolveVisualReviewModelId(config)),
           storeScreenshot: (base64: string) => {
             const hash = crypto.createHash("sha256").update(base64).digest("hex").slice(0, 16)
             storage.putDebugImage(hash, Buffer.from(base64, "base64"))
           },
-          language: resolveBookLanguage(storage, config),
+          language: operation!.language,
         }
       }
     }
@@ -1966,10 +2146,8 @@ async function runStoryboardStep(
     const bookPages = storage.getPages()
     const pages = bookPages.filter((page) => !restoring || restoring.has(page.pageId))
     const totalPages = pages.length
-    const savedSkips = readSkippedPageIds(baseStorage)
     const effectiveConcurrency = config.concurrency ?? 32
     // Book typography (editable size-per-role map) — resolve once, share with all pages.
-    const typography = readTypography(storage)
 
     console.log(
       `[stage-run] ${label}: rendering storyboard for ${totalPages} pages (concurrency=${effectiveConcurrency})`
@@ -1984,38 +2162,53 @@ async function runStoryboardStep(
 
     // Font registry maintenance is an admitted book write, not staged page
     // output. Keep the publication wrapper restricted to HTML/tree pairs.
-    await ensureBookGoogleFontsCached(baseStorage, resolveFontsCacheDir(booksDir))
+
 
     let completedRendering = 0
     const failedPages: FailedPage[] = []
-    const skippedByStep = new Map<string, Set<string>>()
     const gate = new AdmissionGate()
     const stepController = new AbortController()
+    resumeStopSignal = stepController.signal
     const pageFailureDeps = buildPageFailureDeps(options, {
       failedPages,
       skippedByStep,
       gate,
       stepController,
     })
-    const pageControllers = new Map<string, AbortController>()
     const pagesById = new Map(pages.map((page) => [page.pageId, page]))
     const resumedRenders: Promise<void>[] = []
-    const renderedPages = new Set<string>()
+    let renderingFailure: { error: unknown } | undefined
+    const closeResumeAdmission = () => {
+      unsubscribeResumes?.()
+      unsubscribeResumes = undefined
+      closeSkips()
+    }
+    const trackResumed = (render: Promise<void>) => {
+      // Observe immediately: a resumed provider can reject before the original
+      // queue reaches its drain. Keep its failure, but settle every owned task.
+      resumedRenders.push(render.catch(error => {
+        renderingFailure ??= { error }
+        closeResumeAdmission()
+      }))
+    }
     const missingInputPages = new Set<string>()
-    const settleSkip = (pageId: string): void => recordSkippedPage(skippedByStep, "web-rendering", pageId)
-    unsubscribeSkips = options.pageSkips?.onSkip((pageId) => {
-      pageControllers.get(pageId)?.abort()
-    })
-    unsubscribeResumes = options.pageSkips?.onResume?.((pageId) => {
-      const wasSkipped = skippedByStep.get("web-rendering")?.delete(pageId) ?? false
-      if (!wasSkipped || pageControllers.has(pageId) || stepController.signal.aborted) return
+    const startedPages = new Set<string>()
+    // External Resume events must re-enter the originating writer scope;
+    // binding does not extend that scope's lifetime or acquire a new lease.
+    resumePage = AsyncResource.bind((pageId: string) => {
+      // A queued page is still owned by the original concurrency queue. Resume
+      // only undoes its skip; starting it here would render it twice.
+      if (skipsClosed || !startedPages.has(pageId) || pageControllers.has(pageId) || stepController.signal.aborted) return
       const page = pagesById.get(pageId)
       if (!page) return
       console.log(`[stage-run] ${label}: ${pageId} resumed by user at web-rendering`)
-      resumedRenders.push(renderOne(page))
+      trackResumed(renderOne(page, true))
     })
 
-    const renderOne = async (page: PageData): Promise<void> => {
+    const renderOne = async (page: PageData, resumed = false): Promise<void> => {
+      // Resume may precede a slow skip-abort settlement. A subsequent Stop
+      // still wins before that settlement can restart provider work.
+      if (resumed && stepController.signal.aborted) return
       if (options.pageSkips?.isSkipped(page.pageId)) {
         settleSkip(page.pageId)
         return
@@ -2025,90 +2218,48 @@ async function runStoryboardStep(
       const pageSignal = options.signal
         ? AbortSignal.any([options.signal, pageController.signal])
         : pageController.signal
+      let phaseAttempt: ReturnType<NonNullable<typeof operation>["beginPageAttempt"]> | undefined
       try {
         if (options.signal?.aborted) throw new RunCancelledError()
 
-        let structuringRow: ReturnType<Storage["getLatestNodeData"]> = null
-        try { structuringRow = storage.getLatestNodeData("page-sectioning", page.pageId) } catch (error) { if (!(error instanceof SyntaxError)) throw error }
-        const parsedSectioning = PageSectioningOutput.safeParse(structuringRow?.data)
-        if (!parsedSectioning.success) {
-          missingInputPages.add(page.pageId)
-          recordSkippedPage(skippedByStep, "web-rendering", page.pageId)
-          progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${page.pageId}`, page: ++completedRendering, totalPages })
-          return
+        const prepared = operation!.generation.prepare(page.pageId)
+        if (prepared.captured.kind !== "reflowable") throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Rendering layout changed.")
+        const captured = prepared.captured
+        const pageModels = new Map<string, LLMModel>()
+        const scopedModel = (modelId: string, engine = promptEngine, assertActive?: () => void): LLMModel => {
+          // Phase models have distinct engines/authority; only fallback models
+          // may be memoized, and only within this page's accepted-cache session.
+          if (!assertActive && pageModels.has(modelId)) return pageModels.get(modelId)!
+          const model = createLLMModel({ modelId, cacheDir, promptEngine: engine, assertActive,
+            cacheAccess: prepared.session.cache, rateLimiter, onLog: onLlmLog,
+            providerCredentials: llmCredentials, signal: pageSignal })
+          if (!assertActive) pageModels.set(modelId, model)
+          return model
         }
-        const sectioning = parsedSectioning.data
-        assertReflowableSectioning(sectioning)
-
-        const imageClassificationRow = storage.getLatestNodeData(
-          "image-filtering",
-          page.pageId
-        )
-        const imageClassification = (imageClassificationRow?.data as ImageClassificationOutput) ?? { images: [] }
-        const unprunedImageIds = imageClassificationRow
-          ? imageClassification.images.filter((img) => !img.isPruned).map((img) => img.imageId)
-          : storage.getPageImages(page.pageId).map((img) => img.imageId)
-
-        const pageDims = new Map(
-          storage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }])
-        )
-        const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
-        for (const imageId of unprunedImageIds) {
-          if (options.signal?.aborted) throw new RunCancelledError()
-          // Images added to this page in Extract from another page keep
-          // their own page_id, so they are not in pageDims.
-          const dims = pageDims.get(imageId) ?? storage.getImageDimensions(imageId)
-          renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
-        }
-        // Sections can reference images extracted on other pages (cross-page
-        // merges, images added from another page) — those are not in this
-        // page's image-filtering output, so pull them in by walking the tree.
-        for (const imageId of collectReferencedImageIds(sectioning.sections)) {
-          if (renderImages.has(imageId)) continue
-          try {
-            const dims = storage.getImageDimensions(imageId)
-            renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
-          } catch {
-            // Image file no longer exists — leave it out; the renderer emits
-            // the URL reference without pixels.
-          }
-        }
-
-        if (options.signal?.aborted) throw new RunCancelledError()
-        const pageImageBase64 = storage.getPageImageBase64(page.pageId)
-        // Page images for content merged in from other pages (cross-page
-        // merges) — per-section provenance recorded in sourcePageIds.
-        const sourcePageImages = collectSourcePageImages(
-          sectioning.sections,
-          (id) => storage.getPageImageBase64(id)
-        )
-
+        phaseAttempt = operation!.beginPageAttempt(page.pageId, scopedModel, pageSignal)
+        const input = phaseAttempt.input
         console.log(`[stage-run] ${label}: rendering ${page.pageId}`)
-        const renderResult = await renderPage(
-          {
-            label,
-            pageId: page.pageId,
-            pageImageBase64,
-            sectioning: sectioning,
-            images: renderImages,
-            sourcePageImages,
-            styleguide: styleguideContent,
-            bookFonts: buildBookFontsPromptContext(storage),
-            typography,
-            pageDirection,
-          },
-          resolveRenderConfig,
-          resolveRenderModel,
-          templateEngine,
-          visualRefinement,
-          { signal: pageSignal },
-        )
+        const refinement = visualRefinement ? { ...visualRefinement,
+          llmModel: scopedModel(resolveVisualReviewModelId(config)) } : undefined
+        const mayReuse = !publication.layoutSwitch && publication.admission.snapshot.pages
+          .find(item => item.pageId === page.pageId)?.classification === "ai" &&
+          !storyboardConsent?.pages.some(item => item.pageId === page.pageId)
+        const result: Awaited<ReturnType<typeof renderOrdinaryStoryboardPage>> = mayReuse
+          ? await renderOrdinaryStoryboardPage({ recipe: captured.recipe, rendering: prepared.rendering,
+            renderingVersion: prepared.renderingVersion, evidence: prepared.evidence,
+            uncertifiedSectionIds: prepared.uncertifiedSectionIds }, input, captured.resolveConfig,
+            scopedModel, templateEngine, refinement, { signal: pageSignal, phaseModel: phaseAttempt.phaseModel })
+          : { rendering: await renderPage(input, captured.resolveConfig, scopedModel, templateEngine, refinement,
+            { signal: pageSignal, phaseModel: phaseAttempt.phaseModel }), reused: false, retainedSectionIds: [] }
+        const renderResult = result.rendering
+        phaseAttempt.complete()
         if (options.signal?.aborted) throw new RunCancelledError()
         pageController.signal.throwIfAborted()
         // Publication retires the positioned tree atomically with this HTML.
         storage.putNodeData("web-rendering", page.pageId, renderResult)
-        publication.publishPage(page.pageId)
-        renderedPages.add(page.pageId)
+        publication.publishPage(page.pageId, renderResult.sections.flatMap(section =>
+          section.sectionId && !result.retainedSectionIds.includes(section.sectionId) ? [section.sectionId] : []))
+        if (!publication.layoutSwitch) acceptedPages.add(page.pageId)
         completedRendering++
         progress.emit({
           type: "step-progress",
@@ -2119,14 +2270,29 @@ async function runStoryboardStep(
           totalPages,
         })
       } catch (err) {
+        // The awaited renderer has settled. Seal its authority before dropping
+        // candidates, so a later Resume receives a fresh session.
+        phaseAttempt?.revoke()
+        phaseAttempt = undefined
         publication.discardPage(page.pageId)
+        operation!.generation.discard(page.pageId)
         if (pageController.signal.aborted && !options.signal?.aborted) {
           if (options.pageSkips?.isSkipped(page.pageId)) {
             console.log(`[stage-run] ${label}: ${page.pageId} skipped by user at web-rendering`)
             settleSkip(page.pageId)
           } else {
-            resumedRenders.push(renderOne(page))
+            trackResumed(renderOne(page, true))
           }
+          return
+        }
+        const preparationFailure = preparedStoryboardPageFailure(publication.admission, page.pageId)
+        const preparationCause = preparationFailure?.cause
+        const missingPageInput = !preparationFailure ||
+          preparationCause instanceof SectioningSafetyError && preparationCause.code === "STORYBOARD_PAGE_INPUT_MISSING"
+        if (err instanceof SectioningSafetyError && err.code === "STORYBOARD_PAGE_INPUT_MISSING" && missingPageInput) {
+          missingInputPages.add(page.pageId)
+          recordSkippedPage(skippedByStep, "web-rendering", page.pageId)
+          progress.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]), page: ++completedRendering, totalPages })
           return
         }
         if (!isCancellation(err, [options.signal])) {
@@ -2135,24 +2301,33 @@ async function runStoryboardStep(
           )
         }
         await reportPageFailure(pageFailureDeps, progress, "web-rendering", page.pageId, err)
+        if (skippedByStep.get("web-rendering")?.has(page.pageId)) settleSkip(page.pageId)
       } finally {
+        phaseAttempt?.revoke()
         if (pageControllers.get(page.pageId) === pageController) pageControllers.delete(page.pageId)
       }
     }
 
-    await processWithConcurrency(pages, effectiveConcurrency, renderOne, {
-      runSignal: options.signal,
-      stopSignal: stepController.signal,
-      gate,
-    })
+    try {
+      await processWithConcurrency(pages, effectiveConcurrency, page => {
+        startedPages.add(page.pageId)
+        return renderOne(page)
+      }, {
+        runSignal: options.signal,
+        stopSignal: stepController.signal,
+        gate,
+      })
+    } catch (error) {
+      renderingFailure ??= { error }
+      closeResumeAdmission()
+    }
     while (resumedRenders.length > 0) {
       await Promise.all(resumedRenders.splice(0))
     }
-    unsubscribeResumes?.()
-    unsubscribeResumes = undefined
-    options.pageSkips?.close?.()
+    closeResumeAdmission()
+    if (renderingFailure) throw renderingFailure.error
     writeSkippedPageIds(baseStorage, [
-      ...savedSkips.filter((pageId) => !renderedPages.has(pageId)),
+      ...readSkippedPageIds(baseStorage),
       ...[...(skippedByStep.get("web-rendering") ?? [])].filter((pageId) => !missingInputPages.has(pageId)),
     ])
 
@@ -2164,25 +2339,20 @@ async function runStoryboardStep(
     // The publisher names the actual unfinished pages and keeps a layout
     // switch atomic, including failed, skipped and missing-input pages.
     finishPublication()
-    // A retry renders only its own pages, but it completes the step for the
-    // whole book. The skips saved for the pages it left alone still hold, so
-    // the warning names them too: a partial retry must not hide a page that
-    // is still skipped (SPEC-0021, AC-30).
-    if (restoring) {
-      const leftAlone = new Set(bookPages.filter((page) => !restoring.has(page.pageId)).map((page) => page.pageId))
-      for (const pageId of savedSkips) {
-        if (leftAlone.has(pageId)) recordSkippedPage(skippedByStep, "web-rendering", pageId)
-      }
-    }
+    acknowledgeCurrentRetries()
+    includeRetainedSkips()
     finishPageStep(progress, "web-rendering", pageFailureDeps)
     console.log(`[stage-run] ${label}: storyboard complete`)
   } finally {
     unsubscribeSkips?.()
     unsubscribeResumes?.()
-    if (visualRefinement) {
-      await visualRefinement.screenshotRenderer.close()
-    }
-    storage.close()
+    closeSkips()
+    try {
+      if (visualRefinement) {
+        try { await visualRefinement.screenshotRenderer.close() }
+        catch (error) { console.warn(`[stage-run] ${label}: Screenshot cleanup failed: ${toErrorMessage(error)}`) }
+      }
+    } finally { try { releaseOperation() } finally { storage.close() } }
   }
 }
 
@@ -2200,19 +2370,9 @@ async function runQuizzesStep(
   const storage = createBookStorage(label, booksDir)
 
   try {
-    const previous = storage.getLatestNodeData("quiz-generation", "book")
-    const previousVersion = previous?.version ?? 0
-    const protectedPageGroups = ((previous?.data as QuizGenerationOutput | undefined)?.quizzes ?? [])
-      .filter(isProtectedContent).map((quiz) => quiz.pageIds)
-    const publish = (output: Parameters<typeof saveQuizOutput>[1]) => storage.transaction(() => {
-      options.signal?.throwIfAborted()
-      assertEditVersion(storage.getLatestNodeData("quiz-generation", "book")?.version, previousVersion)
-      return saveQuizOutput(storage, output, "replace")
-    })
     const config = loadBookConfig(label, booksDir, configPath)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -2246,17 +2406,7 @@ async function runQuizzesStep(
       console.log(`[stage-run] ${label}: quizzes skipped (disabled in config)`)
       return
     }
-
-    const quizModel = createLLMModel({
-      modelId: quizConfig.modelId,
-      reasoningEffort: config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort,
-      cacheDir,
-      promptEngine,
-      rateLimiter,
-      onLog: onLlmLog,
-      providerCredentials: llmCredentials,
-      signal: options.signal,
-    })
+    const reasoningEffort = config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort
 
     const effectiveConcurrency = config.concurrency ?? 32
 
@@ -2265,12 +2415,42 @@ async function runQuizzesStep(
     const pages = storage.getPages()
     const quizPages = collectQuizPages(storage)
     const sourceReceipt = captureSourceGeneration(storage, "quiz-generation", { quiz: quizConfig })
+    // SPEC-0001 B6: one read of the current quizzes and the batches (formed
+    // before protected filtering). The prompt is captured once, only when an
+    // unprotected group exists; generation renders exactly those bytes.
+    const prepared = prepareQuizRun(storage, quizPages, quizConfig)
+    const previousVersion = prepared.previous?.version ?? storage.getLatestNodeData("quiz-generation", "book")?.version ?? 0
+    const assertCurrent = () => {
+      options.signal?.throwIfAborted()
+      assertEditVersion(storage.getLatestNodeData("quiz-generation", "book")?.version, previousVersion)
+    }
+    const needsPrompt = prepared.units.some((unit) => !unit.protected)
+    const prompt = needsPrompt ? captureQuizPromptInput(config, quizConfig, { book: bookPromptsDir, prompts: promptsDir }) : undefined
+    const plan = planQuizRun(storage, prepared, { config: quizConfig, prompt: prompt?.input,
+      backend: needsPrompt ? quizBackendFingerprint({ modelId: quizConfig.modelId, reasoningEffort, providerCredentials: llmCredentials }) : undefined })
+    const completeOutput = prepared.protectedPageGroups.length === 0
+    const reused = plan.units.filter((unit) => unit.outcome === "reuse").length
 
-    if (quizPages.length > 0) {
-      assertQuizGenerationCapacity(storage, batchPages(quizPages, quizConfig.pagesPerQuiz, quizConfig.quizSectionTypes, protectedPageGroups).length)
+    if (!plan.publish) {
+      retainQuizRun(storage, sourceReceipt, plan, completeOutput, assertCurrent)
+      console.log(`[stage-run] ${label}: quizzes unchanged (${reused} reused, ${plan.units.length - reused} protected group(s)); no new version`)
+      progress.emit({ type: "step-progress", step: "quiz-generation", message: `${reused} quizzes reused` })
+    } else if (plan.work.length > 0) {
+      assertQuizGenerationCapacity(storage, plan.work.length)
+      const quizModel = createLLMModel({
+        modelId: quizConfig.modelId,
+        reasoningEffort,
+        cacheDir,
+        promptEngine: prompt?.engine,
+        rateLimiter,
+        onLog: onLlmLog,
+        providerCredentials: llmCredentials,
+        signal: options.signal,
+      })
       const quizResult = await generateAllQuizzes(quizPages, quizConfig, quizModel, {
         concurrency: effectiveConcurrency,
-        protectedPageGroups,
+        protectedPageGroups: prepared.protectedPageGroups,
+        batches: plan.work.map((unit) => unit.batch),
         onQuizComplete: (completed, total) => {
           progress.emit({
             type: "step-progress",
@@ -2283,9 +2463,9 @@ async function runQuizzesStep(
         onPartial: (partial) => setLiveResult(label, "quiz-generation", partial),
       })
       options.signal?.throwIfAborted()
-      publishSourceGeneration(storage, sourceReceipt, () => publish(quizResult), protectedPageGroups.length === 0)
+      publishQuizRun(storage, sourceReceipt, plan, quizResult, completeOutput, assertCurrent)
       console.log(
-        `[stage-run] ${label}: generated ${quizResult.quizzes.length} quiz(zes) from ${quizPages.length} page(s)`
+        `[stage-run] ${label}: generated ${quizResult.quizzes.length} quiz(zes), reused ${reused}, from ${quizPages.length} page(s)`
       )
       progress.emit({
         type: "step-progress",
@@ -2293,13 +2473,17 @@ async function runQuizzesStep(
         message: `${quizResult.quizzes.length} quizzes from ${quizPages.length} pages`,
       })
     } else {
-      // With no eligible pages, retire previous AI quizzes while the shared
-      // publisher retains protected quizzes and all prior versions.
+      // No generation work (no group, or only obsolete evidenced quizzes
+      // retiring): publish the retained quizzes with no provider call (the
+      // empty receipt only for no group); protected quizzes, extras and all
+      // prior versions remain.
       options.signal?.throwIfAborted()
-      publishSourceGeneration(storage, sourceReceipt, () => publish({
+      publishQuizRun(storage, sourceReceipt, plan, {
         generatedAt: new Date().toISOString(), language: quizConfig.language,
         pagesPerQuiz: quizConfig.pagesPerQuiz, quizzes: [],
-      }), protectedPageGroups.length === 0)
+      }, completeOutput, assertCurrent)
+    }
+    if (quizPages.length === 0) {
       // Nothing to generate. This is the silent "finished instantly, no quizzes"
       // case — surface it loudly instead of completing green with no output.
       console.warn(
@@ -2516,7 +2700,6 @@ async function runGlossaryStep(
     const config = loadBookConfig(label, booksDir, configPath)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -2545,28 +2728,50 @@ async function runGlossaryStep(
     }
 
     const glossaryConfig = buildGlossaryConfig(config, language)
+    const reasoningEffort = config.glossary?.reasoning_effort ?? config.default_reasoning_effort
+    const effectiveConcurrency = config.concurrency ?? 32
+
+    progress.emit({ type: "step-start", step: "glossary" })
+
+    const sourceReceipt = captureSourceGeneration(storage, "glossary")
+    // SPEC-0001 B6: read the consumed inputs once; the recipe names them and
+    // generation consumes the same texts and renders the captured prompt bytes.
+    const prepared = prepareGlossaryRun(storage, label)
+    const pages = prepared.pages
+    console.log(`[stage-run] ${label}: generating glossary from ${pages.length} pages`)
+    const prompt = prepared.pageTexts.length > 0 ? captureGlossaryPromptInput(config, glossaryConfig, { book: bookPromptsDir, prompts: promptsDir }) : undefined
+    const recipe = glossaryGenerationRecipe({ config: glossaryConfig, prepared, prompt: prompt?.input,
+      backend: glossaryBackendFingerprint({ modelId: glossaryConfig.modelId, reasoningEffort, providerCredentials: llmCredentials }) })
+    // The guard publication and reuse share: cancellation, then the selected
+    // glossary version this run read (or materialized) is still current.
+    const assertSelected = (expected: number) => () => {
+      options.signal?.throwIfAborted()
+      assertEditVersion(storage.getLatestNodeData("glossary", "book")?.version, expected)
+    }
+    if (recipe !== null && prepared.previous && isGlossaryReusable(storage, prepared, recipe)) {
+      retainReusedGlossary(storage, sourceReceipt, recipe, label, assertSelected(prepared.previous.version))
+      const terms = prepared.previous.items.length
+      progress.emit({ type: "step-progress", step: "glossary", message: `${terms} terms reused` })
+      progress.emit({ type: "step-complete", step: "glossary" })
+      console.log(`[stage-run] ${label}: glossary unchanged, reused version ${prepared.previous.version}`)
+      return
+    }
+
     const glossaryModel = createLLMModel({
       modelId: glossaryConfig.modelId,
-      reasoningEffort: config.glossary?.reasoning_effort ?? config.default_reasoning_effort,
+      reasoningEffort,
       cacheDir,
-      promptEngine,
+      promptEngine: prompt?.engine,
       rateLimiter,
       onLog: onLlmLog,
       providerCredentials: llmCredentials,
       signal: options.signal,
     })
-
-    const pages = storage.getPages()
-    const effectiveConcurrency = config.concurrency ?? 32
-
-    progress.emit({ type: "step-start", step: "glossary" })
-
-    console.log(`[stage-run] ${label}: generating glossary from ${pages.length} pages`)
-
-    const sourceReceipt = captureSourceGeneration(storage, "glossary")
+    const baseVersion = prepareGlossaryWork(storage)
     const glossary = await regenerateGlossaryPreservingEdits({
       storage,
       pages,
+      pageTexts: prepared.pageTexts,
       config: glossaryConfig,
       llmModel: glossaryModel,
       concurrency: effectiveConcurrency,
@@ -2582,7 +2787,7 @@ async function runGlossaryStep(
       onPartial: (partial) => setLiveResult(label, "glossary", partial),
     })
     options.signal?.throwIfAborted()
-    publishSourceGeneration(storage, sourceReceipt, () => storage.putNodeData("glossary", "book", glossary))
+    publishGeneratedGlossary(storage, sourceReceipt, glossary, recipe, assertSelected(baseVersion))
 
     progress.emit({
       type: "step-progress",
@@ -2623,7 +2828,6 @@ async function runTocStep(
     const config = loadBookConfig(label, booksDir, configPath)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -2651,17 +2855,7 @@ async function runTocStep(
     }
 
     const tocConfig = buildTocGenerationConfig(config, language)
-    const tocModel = createLLMModel({
-      modelId: tocConfig.modelId,
-      reasoningEffort: config.toc_generation?.reasoning_effort ?? config.default_reasoning_effort,
-      cacheDir,
-      promptEngine,
-      rateLimiter,
-      onLog: onLlmLog,
-      providerCredentials: llmCredentials,
-      signal: options.signal,
-    })
-
+    const reasoningEffort = config.toc_generation?.reasoning_effort ?? config.default_reasoning_effort
     const pages = storage.getPages()
 
     progress.emit({ type: "step-start", step: "toc-generation" })
@@ -2669,17 +2863,44 @@ async function runTocStep(
     console.log(`[stage-run] ${label}: generating TOC from ${pages.length} pages`)
 
     const sourceReceipt = captureSourceGeneration(storage, "toc-generation", { tocMode: tocConfig.mode })
+    // SPEC-0001 B6: read the consumed inputs once. Generation renders exactly
+    // these prompt bytes and the recipe names them.
+    const prepared = prepareTocGeneration(storage, pages, tocConfig)
+    const prompt = prepared.request ? captureTocPromptInput(config, tocConfig, { book: bookPromptsDir, prompts: promptsDir }) : undefined
+    const recipe = tocGenerationRecipe({ config: tocConfig, prepared, prompt: prompt?.input,
+      backend: tocBackendFingerprint({ modelId: tocConfig.modelId, reasoningEffort, providerCredentials: llmCredentials }, prepared) })
+    // Named replacement consent is never reused or treated as a no-op.
+    const reused = confirmed ? null : reusableTocVersion(storage, recipe)
+    if (recipe !== null && reused !== null && reused === previous?.version) {
+      retainReusedToc(storage, sourceReceipt, recipe, reused,
+        () => assertEditVersion(storage.getLatestNodeData("toc-generation", "book")?.version, previous.version))
+      const entries = (previous.data as { entries: unknown[] }).entries.length
+      progress.emit({ type: "step-progress", step: "toc-generation", message: `${entries} entries` })
+      progress.emit({ type: "step-complete", step: "toc-generation" })
+      console.log(`[stage-run] ${label}: TOC unchanged, reused version ${reused} (${entries} entries)`)
+      return
+    }
+
+    const tocModel = createLLMModel({
+      modelId: tocConfig.modelId,
+      reasoningEffort,
+      cacheDir,
+      promptEngine: prompt?.engine,
+      rateLimiter,
+      onLog: onLlmLog,
+      providerCredentials: llmCredentials,
+      signal: options.signal,
+    })
     const toc = await generateToc({
       storage,
       pages,
       config: tocConfig,
       llmModel: tocModel,
+      prepared,
     })
     options.signal?.throwIfAborted()
-    publishSourceGeneration(storage, sourceReceipt, () => {
-      assertEditVersion(storage.getLatestNodeData("toc-generation", "book")?.version, previous?.version ?? 0)
-      storage.putNodeData("toc-generation", "book", { ...toc, source: "ai" })
-    })
+    publishGeneratedToc(storage, sourceReceipt, toc, recipe,
+      () => assertEditVersion(storage.getLatestNodeData("toc-generation", "book")?.version, previous?.version ?? 0))
 
     progress.emit({
       type: "step-progress",
@@ -2697,12 +2918,17 @@ async function runTocStep(
 // Easy Read stage (text catalog + Easy Read)
 // ---------------------------------------------------------------------------
 
-function readRunOutputs(label: string, options: StageRunOptions, storage: Storage) {
+type AdmittedImageTranslationInputs = NonNullable<Parameters<typeof readOutputCatalog>[0]["admittedImageTranslation"]>
+type AdmittedPreparationInputs = NonNullable<Parameters<typeof readOutputCatalog>[0]["admittedPreparation"]>
+type AdmittedCatalogTranslationInputs = NonNullable<Parameters<typeof readOutputCatalog>[0]["admittedCatalogTranslation"]>
+
+function readRunOutputs(label: string, options: StageRunOptions, storage: Storage, admittedImageTranslation?: AdmittedImageTranslationInputs, admittedPreparation?: AdmittedPreparationInputs, admittedCatalogTranslation?: AdmittedCatalogTranslationInputs) {
   const config = loadBookConfig(label, options.booksDir, options.configPath)
   if (options.fromStage === "easy-read" && options.toStage === "easy-read") config.easy_read = { ...config.easy_read, enabled: true }
   return readOutputCatalog({ storage, config,
     bookDir: path.join(path.resolve(options.booksDir), label), promptsDir: options.promptsDir,
-    configDir: options.configPath ? path.join(path.dirname(options.configPath), "config") : path.resolve("config") })
+    configDir: options.configPath ? path.join(path.dirname(options.configPath), "config") : path.resolve("config"),
+    admittedImageTranslation, admittedPreparation, admittedCatalogTranslation })
 }
 
 function publishReviewSource(options: StageRunOptions, identities: OutputIdentity[], publish: () => void) {
@@ -2723,7 +2949,6 @@ async function runEasyReadStep(
     const config = loadBookConfig(label, booksDir, configPath)
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
-    const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
@@ -2782,13 +3007,19 @@ async function runEasyReadStep(
       ...baseEasyReadConfig,
       enabled: explicitEasyReadRun || baseEasyReadConfig.enabled,
     }
-    easyReadConfig.promptSignature = promptEngine.fingerprint(easyReadConfig.promptName, { modelId: easyReadConfig.modelId })
     let easyReadEntries: TextCatalogEntry[] = []
 
     if (!easyReadConfig.enabled) {
+      // A disabled step reads no prompt and validates no prompt input.
       progress.emit({ type: "step-skip", step: "easy-read" })
       console.log(`[stage-run] ${label}: easy read skipped (disabled)`)
     } else {
+      // SPEC-0011 C: captured once at admission, before the step starts (where
+      // the signature was always taken for an enabled run). Every Easy Read call
+      // of this run renders these bytes, and its input signature fingerprints
+      // the same capture.
+      const promptEngine = captureEasyReadPromptInput(config, { book: bookPromptsDir, prompts: promptsDir }).engine
+      easyReadConfig.promptSignature = promptEngine.fingerprint(easyReadConfig.promptName, { modelId: easyReadConfig.modelId })
       progress.emit({ type: "step-start", step: "easy-read" })
       const blocks = buildEasyReadSourceBlocks(storage, pages)
       if (blocks.length === 0) {
@@ -2914,6 +3145,145 @@ async function runTranslateStep(
       )
     )
 
+    // Image-translation admission: its effective name, model and source language
+    // come from this config snapshot, and its prompt's static dependencies (the
+    // selected file and its literal include targets, never the whole namespace)
+    // are read once, here. A static closure renders and signs from these bytes;
+    // a later edit affects the next operation. A render-time (dynamic) target is
+    // admitted the same way when its one render with the step's only context
+    // ({}) completes at admission; otherwise it keeps the existing live render
+    // and catalog path. An unavailable required input is reported at the step's
+    // existing error point, before any provider call.
+    const imageTranslation = buildImageTranslationConfig(config)
+    const imageTargetLanguages = getTargetLanguages(outputLanguages, language)
+    const imagePromptName = config.image_translation?.prompt ?? "image_translation"
+    let imageAdmission:
+      | { kind: "static"; inputs: AdmittedImageTranslationInputs; captured: CapturedPromptContexts }
+      | { kind: "dynamic" }
+      | { kind: "unavailable"; error: PromptInputUnavailableError }
+      | undefined
+    let dynamicImageInputs: AdmittedImageTranslationInputs | undefined
+    if (imageTranslation.enabled && imageTranslation.selectedImageIds.length > 0 && imageTargetLanguages.length > 0) {
+      try {
+        const captured = await capturePromptContexts([bookPromptsDir, promptsDir], {
+          requests: [{ name: imagePromptName, modelId: imageTranslation.modelId }],
+          evaluations: [],
+          basePromptModelId: config.base_prompt_model,
+        })
+        const request = captured.requests[0]
+        if (request?.resolved && request.dynamic) {
+          // Render-time target: capture again, rendering the one context the
+          // step uses. The static capture above stays unevaluated. Only a
+          // rendered evaluation admits; it sends from this capture's held bytes
+          // and signs the content its render read. Any other outcome, or a basis
+          // this capture cannot give, keeps the existing live path: no refusal.
+          const evaluated = await capturePromptContexts([bookPromptsDir, promptsDir], {
+            requests: [{ name: imagePromptName, modelId: imageTranslation.modelId }],
+            evaluations: [{ name: imagePromptName, modelId: imageTranslation.modelId, context: {} }],
+            basePromptModelId: config.base_prompt_model,
+            continueOnEvaluationError: true,
+          })
+          const evaluatedRequest = evaluated.requests[0]
+          if (evaluatedRequest?.resolved && evaluatedRequest.dynamic && evaluated.evaluations.some((evaluation) =>
+            evaluation.name === imagePromptName && evaluation.modelId === evaluatedRequest.modelId && evaluation.outcome === "rendered")) {
+            try {
+              dynamicImageInputs = { name: imagePromptName, modelId: imageTranslation.modelId, sourceLanguage: language,
+                prompts: createContextBoundPromptEngine(evaluated),
+                promptBasis: renderedPromptContentBasis(evaluated, imagePromptName, {}, { modelId: imageTranslation.modelId }) }
+            } catch {
+              // Not representable by this capture: the existing live path.
+            }
+          }
+        }
+        imageAdmission = !request?.resolved ? { kind: "unavailable", error: new PromptInputUnavailableError(imagePromptName, "missing") }
+          : request.dynamic ? { kind: "dynamic" }
+          : { kind: "static", inputs: { name: imagePromptName, modelId: imageTranslation.modelId, sourceLanguage: language, prompts: createPromptEngine(captured) }, captured }
+      } catch (cause) {
+        // Only the request's static dependencies are read: a required input.
+        imageAdmission = { kind: "unavailable", error: new PromptInputUnavailableError(imagePromptName, "unreadable", { cause }) }
+      }
+    }
+    const admittedImageInputs = imageAdmission?.kind === "static" ? imageAdmission.inputs : undefined
+    // Inspectable evidence of the static admission (SPEC-0011 AC-12), derived
+    // once per operation from the same capture, with no file access. It never
+    // enters signatures, freshness or protection. Dynamic and unavailable
+    // admissions have none.
+    const imagePromptInput = imageAdmission?.kind === "static"
+      ? deriveAdmittedPromptInput(imageAdmission.captured, {
+        name: imagePromptName,
+        task: "image-translation",
+        model: {
+          effective: imageTranslation.modelId,
+          source: config.image_translation?.image_model !== undefined ? { kind: "own" } : { kind: "default" },
+        },
+        roots: { book: bookPromptsDir, prompts: promptsDir },
+      })
+      : undefined
+
+    // Core TTS preparation admission: its config (prompt name, model, flags) and
+    // speech profiles come from this snapshot, and its prompt's static
+    // dependencies are read once, here, for every language, batch and retry of
+    // this operation. A static closure renders, signs and compares from these;
+    // a later edit affects the next operation. A render-time (dynamic) target
+    // keeps the existing live path. An unavailable required input is reported at
+    // the step's existing error point, before its provider call.
+    const coreTtsConfig = buildCoreTtsPreparationConfig(config)
+    const coreTtsConfigDir = configPath
+      ? path.join(path.dirname(configPath), "config")
+      : path.resolve(process.cwd(), "config")
+    let admittedProfiles: { profiles: CoreTtsProfiles } | { error: unknown }
+    try { admittedProfiles = { profiles: loadCoreTtsProfiles(coreTtsConfigDir) } }
+    catch (error) { admittedProfiles = { error } }
+    let preparationAdmission:
+      | { kind: "static"; prompts: PromptEngine }
+      | { kind: "dynamic" }
+      | { kind: "unavailable"; error: PromptInputUnavailableError }
+    try {
+      const captured = await capturePromptContexts([bookPromptsDir, promptsDir], {
+        requests: [{ name: coreTtsConfig.promptName, modelId: coreTtsConfig.modelId }],
+        evaluations: [],
+        basePromptModelId: config.base_prompt_model,
+      })
+      const request = captured.requests[0]
+      preparationAdmission = !request?.resolved ? { kind: "unavailable", error: new PromptInputUnavailableError(coreTtsConfig.promptName, "missing") }
+        : request.dynamic ? { kind: "dynamic" }
+        : { kind: "static", prompts: createPromptEngine(captured) }
+    } catch (cause) {
+      // Only the request's static dependencies are read: a required input.
+      preparationAdmission = { kind: "unavailable", error: new PromptInputUnavailableError(coreTtsConfig.promptName, "unreadable", { cause }) }
+    }
+
+    // Catalog-translation admission: its config (prompt name, model and source
+    // language) comes from this snapshot, and its prompt's static dependencies
+    // are read once, here, for every language and batch of this operation. A
+    // static closure renders, signs and compares from these; a later edit
+    // affects the next operation. A render-time (dynamic) target keeps the
+    // existing live path. An unavailable required input is reported at the
+    // step's existing error point, before its provider call, and only when that
+    // step has work: without target languages or source text no prompt is needed.
+    const catalogTranslationConfig = buildCatalogTranslationConfig(config, language)
+    let catalogTranslationAdmission:
+      | { kind: "static"; prompts: PromptEngine }
+      | { kind: "dynamic" }
+      | { kind: "unavailable"; error: PromptInputUnavailableError }
+      | undefined
+    if (getTargetLanguages(outputLanguages, language).length > 0) {
+      try {
+        const captured = await capturePromptContexts([bookPromptsDir, promptsDir], {
+          requests: [{ name: catalogTranslationConfig.promptName, modelId: catalogTranslationConfig.modelId }],
+          evaluations: [],
+          basePromptModelId: config.base_prompt_model,
+        })
+        const request = captured.requests[0]
+        catalogTranslationAdmission = !request?.resolved ? { kind: "unavailable", error: new PromptInputUnavailableError(catalogTranslationConfig.promptName, "missing") }
+          : request.dynamic ? { kind: "dynamic" }
+          : { kind: "static", prompts: createPromptEngine(captured) }
+      } catch (cause) {
+        // Only the request's static dependencies are read: a required input.
+        catalogTranslationAdmission = { kind: "unavailable", error: new PromptInputUnavailableError(catalogTranslationConfig.promptName, "unreadable", { cause }) }
+      }
+    }
+
     // The text-catalog is a derived artifact (a pure read of storyboard +
     // captions + glossary + quizzes, no LLM). It's normally produced by the
     // easy-read stage, but Translate must guarantee a *fresh* catalog rather
@@ -2962,12 +3332,15 @@ async function runTranslateStep(
     } else {
       progress.emit({ type: "step-start", step: "catalog-translation" })
 
-      const translationConfig = buildCatalogTranslationConfig(config, language)
+      if (catalogTranslationAdmission?.kind === "unavailable") throw catalogTranslationAdmission.error
+      const translationConfig = catalogTranslationConfig
+      // The admitted engine for a static closure; the existing live one otherwise.
+      const translationPromptEngine = catalogTranslationAdmission?.kind === "static" ? catalogTranslationAdmission.prompts : promptEngine
       const model = createLLMModel({
         modelId: translationConfig.modelId,
         reasoningEffort: config.translation?.reasoning_effort ?? config.default_reasoning_effort,
         cacheDir,
-        promptEngine,
+        promptEngine: translationPromptEngine,
         rateLimiter,
         onLog: onLlmLog,
         providerCredentials: llmCredentials,
@@ -2981,14 +3354,17 @@ async function runTranslateStep(
       }
       const batchProgress = new Map<string, { completed: number; total: number }>()
 
-      translationConfig.promptSignature = promptEngine.fingerprint(translationConfig.promptName, { modelId: translationConfig.modelId })
+      translationConfig.promptSignature = translationPromptEngine.fingerprint(translationConfig.promptName, { modelId: translationConfig.modelId })
+      const admittedTranslation: AdmittedCatalogTranslationInputs | undefined = catalogTranslationAdmission?.kind === "static"
+        ? { config: { ...translationConfig, promptSignature: undefined }, prompts: catalogTranslationAdmission.prompts }
+        : undefined
       await processWithConcurrency(targetLanguages, targetLanguages.length, async (lang) => {
         const legacyLang = lang.replace("-", "_")
         const itemId = !storage.getLatestNodeData("text-catalog-translation", lang) && storage.getLatestNodeData("text-catalog-translation", legacyLang) ? legacyLang : lang
         const readTranslation = () => storage.getLatestNodeData("text-catalog-translation", itemId)
         const previousRow = readTranslation()
         const previous = previousRow?.data as TextCatalogOutput | undefined
-        const captured = readRunOutputs(label, options, storage)
+        const captured = readRunOutputs(label, options, storage, undefined, undefined, admittedTranslation)
         const output = await translateCatalog({ entries: translationEntries, language: lang, config: translationConfig,
           llmModel: translationModel, previous: retainedTranslation(storage, lang, translationEntries.map((entry) => entry.id)), references: captureOutputReferences(storage, "translation", lang), scope: options.outputScope, signal: options.signal,
           concurrency: effectiveConcurrency,
@@ -3008,7 +3384,7 @@ async function runTranslateStep(
           const identities: OutputIdentity[] = changed.map(entry => ({ kind: "translation", id: entry.id, language: lang }))
           publishReviewSource(options, identities, () => storage.transaction(() => {
             if (readTranslation()?.version !== previousRow?.version) throw new Error("Translation changed during generation")
-            assertOutputPublication(captured, readRunOutputs(label, options, storage), identities)
+            assertOutputPublication(captured, readRunOutputs(label, options, storage, undefined, undefined, admittedTranslation), identities)
             storage.putNodeData("text-catalog-translation", itemId, output)
           }))
         }
@@ -3020,25 +3396,33 @@ async function runTranslateStep(
 
     // ── Step 3: Prepare the independent per-language Core TTS catalogs ──
     progress.emit({ type: "step-start", step: "core-tts-catalog" })
-    const coreTtsConfig = buildCoreTtsPreparationConfig(config)
-    coreTtsConfig.promptSignature = promptEngine.fingerprint(coreTtsConfig.promptName, { modelId: coreTtsConfig.modelId })
+    if (preparationAdmission.kind === "unavailable") throw preparationAdmission.error
+    // Static: the admitted capture, profiles and config. Dynamic: the existing live path.
+    const coreTtsPromptEngine = preparationAdmission.kind === "static" ? preparationAdmission.prompts : promptEngine
+    coreTtsConfig.promptSignature = coreTtsPromptEngine.fingerprint(coreTtsConfig.promptName, { modelId: coreTtsConfig.modelId })
     const coreTtsModel = createLLMModel({
       modelId: coreTtsConfig.modelId,
       reasoningEffort: config.core_tts?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
-      promptEngine,
+      promptEngine: coreTtsPromptEngine,
       rateLimiter,
       onLog: onLlmLog,
       providerCredentials: llmCredentials,
       signal: options.signal,
     })
-    const coreTtsConfigDir = configPath
-      ? path.join(path.dirname(configPath), "config")
-      : path.resolve(process.cwd(), "config")
-    const profiles = loadCoreTtsProfiles(coreTtsConfigDir)
+    let profiles: CoreTtsProfiles
+    if (preparationAdmission.kind === "static") {
+      if ("error" in admittedProfiles) throw admittedProfiles.error
+      profiles = admittedProfiles.profiles
+    } else {
+      profiles = loadCoreTtsProfiles(coreTtsConfigDir)
+    }
+    const admittedPreparation: AdmittedPreparationInputs | undefined = preparationAdmission.kind === "static"
+      ? { config: { ...coreTtsConfig, promptSignature: undefined }, profiles, prompts: preparationAdmission.prompts }
+      : undefined
     const sourceDisplayEntries = translationEntries
     const authoredElementAudioIds = collectElementAudioTextIds(storage)
-    const sourcePrepBefore = readRunOutputs(label, options, storage)
+    const sourcePrepBefore = readRunOutputs(label, options, storage, undefined, admittedPreparation)
     const sourcePrepVersion = storage.getLatestNodeData("core-tts-catalog", language)?.version
     const sourceCoreTts = await prepareCoreTtsCatalog({
       entries: sourceDisplayEntries,
@@ -3056,7 +3440,7 @@ async function runTranslateStep(
     const sourcePrepIdentities = sourcePrepBefore.filter(status => status.identity.kind === "preparation" && status.identity.language === language).map(status => status.identity)
     publishReviewSource(options, sourcePrepIdentities, () => storage.transaction(() => {
       if (storage.getLatestNodeData("core-tts-catalog", language)?.version !== sourcePrepVersion) throw new Error("Speech text changed during preparation")
-      assertOutputPublication(sourcePrepBefore, readRunOutputs(label, options, storage), sourcePrepIdentities)
+      assertOutputPublication(sourcePrepBefore, readRunOutputs(label, options, storage, undefined, admittedPreparation), sourcePrepIdentities)
       if (inputSignature(getCoreTtsCatalog(storage, language)?.entries) !== inputSignature(sourceCoreTts.entries)) storage.putNodeData("core-tts-catalog", language, sourceCoreTts)
     }))
     const sourceContext = buildCoreTtsSourceContext(
@@ -3075,7 +3459,7 @@ async function runTranslateStep(
       if (!locale.usesSourceDisplayText) {
         targetDisplayEntries = translatedDisplayEntries(storage, lang, sourceDisplayEntries)
       }
-      const targetPrepBefore = readRunOutputs(label, options, storage)
+      const targetPrepBefore = readRunOutputs(label, options, storage, undefined, admittedPreparation)
       const targetPrepVersion = storage.getLatestNodeData("core-tts-catalog", lang)?.version
       const targetCoreTts = await prepareCoreTtsCatalog({
         entries: targetDisplayEntries,
@@ -3094,7 +3478,7 @@ async function runTranslateStep(
       const targetPrepIdentities = targetPrepBefore.filter(status => status.identity.kind === "preparation" && status.identity.language === lang).map(status => status.identity)
       publishReviewSource(options, targetPrepIdentities, () => storage.transaction(() => {
         if (storage.getLatestNodeData("core-tts-catalog", lang)?.version !== targetPrepVersion) throw new Error("Speech text changed during preparation")
-        assertOutputPublication(targetPrepBefore, readRunOutputs(label, options, storage), targetPrepIdentities)
+        assertOutputPublication(targetPrepBefore, readRunOutputs(label, options, storage, undefined, admittedPreparation), targetPrepIdentities)
         if (inputSignature(getCoreTtsCatalog(storage, lang)?.entries) !== inputSignature(targetCoreTts.entries)) storage.putNodeData("core-tts-catalog", lang, targetCoreTts)
       }))
       preparedLanguages++
@@ -3109,8 +3493,6 @@ async function runTranslateStep(
     progress.emit({ type: "step-complete", step: "core-tts-catalog" })
 
     // ── Step 4: Translate burned-in text in user-selected images ────
-    const imageTranslation = buildImageTranslationConfig(config)
-    const imageTargetLanguages = getTargetLanguages(outputLanguages, language)
     if (
       !imageTranslation.enabled ||
       imageTranslation.selectedImageIds.length === 0 ||
@@ -3133,7 +3515,15 @@ async function runTranslateStep(
         diskPath: string
       }
       const bookDir = path.join(path.resolve(booksDir), label)
-      const imageBefore = readRunOutputs(label, options, storage)
+      // A render-time target not admitted keeps the existing live render, and its
+      // signature stays the existing missing-prompt one (the live engine's
+      // fingerprint refuses it), never a basis read before that render.
+      const liveDynamicImage: AdmittedImageTranslationInputs | undefined = imageAdmission?.kind === "dynamic" && !dynamicImageInputs
+        ? { name: imagePromptName, modelId: imageTranslation.modelId, sourceLanguage: language,
+          prompts: createPromptEngine([path.join(path.resolve(booksDir), label, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model }) }
+        : undefined
+      const imageInputs = admittedImageInputs ?? dynamicImageInputs ?? liveDynamicImage
+      const imageBefore = readRunOutputs(label, options, storage, imageInputs)
       const items: ImageWork[] = []
       for (const imageId of imageTranslation.selectedImageIds) {
         const meta = storage.getImageMeta(imageId)
@@ -3168,9 +3558,10 @@ async function runTranslateStep(
           imageTranslation.modelId, { credentials: buildLLMCredentials(options) },
         )
         const imageApiKey = resolveCredentialField(options, imageProviderId, "apiKey")
-        const promptName = config.image_translation?.prompt ?? "image_translation"
-        const imagePromptEngine = createPromptEngine([path.join(path.resolve(booksDir), label, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
-        const promptText = await imagePromptEngine.renderText(promptName, {}, { modelId: imageTranslation.modelId })
+        const promptName = imagePromptName
+        if (imageAdmission?.kind === "unavailable") throw imageAdmission.error
+        // The admitted bytes, or the existing live render of a dynamic target not admitted.
+        const promptText = await imageInputs!.prompts.renderText(promptName, {}, { modelId: imageTranslation.modelId })
         const total = items.length
         let completed = 0
         progress.emit({
@@ -3208,10 +3599,11 @@ async function runTranslateStep(
             options.signal?.throwIfAborted()
             const identity = { kind: "image-translation" as const, id: item.imageId, language: item.targetLanguage }
             if (outputSkipped(options.outputScope, identity)) return
-            assertOutputPublication(imageBefore, readRunOutputs(label, options, storage), [identity])
+            assertOutputPublication(imageBefore, readRunOutputs(label, options, storage, imageInputs), [identity])
             const status = imageBefore.find((entry) => outputIdentityKey(entry.identity) === outputIdentityKey(identity))!
             storage.putTranslatedImage({
               input: outputEvidence(status.signature, createHash("sha256").update(result.buffer).digest("hex"), captureOutputReferences(storage, "image-translation", item.targetLanguage)),
+              promptInput: imagePromptInput,
               sourceImageId: item.imageId,
               pageId: item.pageId,
               languageCode: item.targetLanguage,

@@ -6,10 +6,11 @@ import path from "node:path"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import { z } from "zod"
-import { assertModelCredentials, createLLMModel, createPromptEngine, formatProviderError, type LLMModel, type LlmLogEntry } from "@adt/llm"
+import { assertModelCredentials, captureTaskPromptInput, createLLMModel, formatProviderError, type LLMModel, type LlmLogEntry } from "@adt/llm"
 import { loadConfig } from "@adt/pipeline"
 import { SETUP_CHAT_LOG_STEP } from "@adt/storage"
 import {
+  DEFAULT_BASE_PROMPT_MODEL_ID,
   DEFAULT_LLM_MODEL_ID,
   SETUP_CHAT_CALL_LIMIT,
   SETUP_CHAT_CALLS_PER_QUESTION,
@@ -115,16 +116,32 @@ type Credentials = ReturnType<typeof readProviderCredentials>
 
 const chatModelOf = (config: Config) => config.setup_assistant_model || config.default_model || DEFAULT_LLM_MODEL_ID
 
-export function setupChatModelId(configPath?: string): string {
-  return chatModelOf(loadConfig(configPath))
+export function setupChatModelId(configPath: string | undefined, booksRoot: string | null): string {
+  return chatModelOf(loadConfig(configPath, booksRoot))
 }
 
+/**
+ * One question's model. Its prompt is captured once here (SPEC-0011's frozen
+ * per-operation input): the shared prompts root alone, since no book exists yet,
+ * with legacy precedence. The question's retries render those captured bytes; the
+ * next question captures again. A prompt that cannot be read throws here, before
+ * any provider call, inside the route's existing failure path.
+ */
 function createChatModel(opts: { config: Config; booksDir: string; promptsDir: string; providerCredentials?: Credentials; onLog: (e: LlmLogEntry) => void }) {
   const { config } = opts
+  const frozen = captureTaskPromptInput({
+    name: SETUP_CHAT_PROMPT,
+    task: SETUP_CHAT_LOG_STEP,
+    // Its own setting (Settings → Models → Add Book assistant), else the default model.
+    model: { effective: chatModelOf(config), source: config.setup_assistant_model ? { kind: "own" } : { kind: "default" } },
+    basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots: { book: null, prompts: path.resolve(opts.promptsDir) },
+    precedence: { mode: "legacy" },
+  })
   return createLLMModel({
     modelId: chatModelOf(config),
     cacheDir: setupCacheDir(opts.booksDir),
-    promptEngine: createPromptEngine([path.resolve(opts.promptsDir)], { basePromptModelId: config.base_prompt_model }),
+    promptEngine: frozen.engine,
     onLog: opts.onLog,
     providerCredentials: opts.providerCredentials,
     logLevel: "silent",
@@ -138,7 +155,7 @@ export function createSetupChatRoutes(
   deps: { createModel?: typeof createChatModel; assertModel?: (credentials: Credentials) => void } = {},
 ) {
   const makeModel = deps.createModel ?? createChatModel
-  const assertModel = deps.assertModel ?? ((credentials: Credentials) => assertModelCredentials("structured-text", setupChatModelId(configPath), credentials))
+  const assertModel = deps.assertModel ?? ((credentials: Credentials) => assertModelCredentials("structured-text", setupChatModelId(configPath, booksDir), credentials))
   const app = new Hono()
   app.get("/setup-recommendation/:id/chat", (c) => {
     if (!heldRecommendation(c.req.param("id"))) return c.json({ available: false })
@@ -166,7 +183,7 @@ export function createSetupChatRoutes(
       const question = held.startQuestion({ questions: SETUP_CHAT_QUESTION_LIMIT, calls: SETUP_CHAT_CALL_LIMIT, callsPerQuestion: SETUP_CHAT_CALLS_PER_QUESTION })
       if (!question) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
       try {
-        const model = makeModel({ config: loadConfig(configPath), booksDir, promptsDir, providerCredentials: readProviderCredentials(c), onLog: question.log })
+        const model = makeModel({ config: loadConfig(configPath, booksDir), booksDir, promptsDir, providerCredentials: readProviderCredentials(c), onLog: question.log })
         const answer = await askSetupChat(model, held.recommendation, parsed.data, c.req.raw.signal)
         question.end("answered")
         return c.json(answer)

@@ -22,7 +22,7 @@ issues: ["#629"]
 prs: ["#887"]
 adr: "docs/DECISIONS.md#027-prompt-overrides-use-writable-roots-and-versioned-selections"
 created: 2026-09-22
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 
 ## Approved decision
@@ -246,6 +246,100 @@ No AC is complete: cross-process fencing/recovery, consent-equivalence proof,
 legacy migration and production activation remain outstanding. The governing
 specification merged in #887 at `9a39d989`; its final technical review approved
 `f6ac8f60`. This evidence note does not alter those decisions or certify runtime delivery.
+
+### B2 book prompt writer evidence
+
+A dormant book-only adapter serializes the B1 primitives for `<book>/prompts`
+through the existing book writer admission, unchanged. Its
+[evidence and residuals](../verification/spec-0011-b2-book-prompt-writer-2026-12-26.md)
+record the contract, local checks and what remains. It is not the whole of B2: the
+global root, migration, readers and activation are outstanding, and no AC is complete.
+
+### B2 process-ownership seam evidence
+
+A behaviour-preserving B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366)
+moves the existing `book-writer.ts` proof predicates into a module private to
+`@adt/storage`, so a later global slice reuses them instead of a weaker copy. Its
+[evidence and residuals](../verification/spec-0011-b2-process-ownership-seam-2026-12-26.md)
+record the checks, the Linux cases not run locally and the remaining obligations.
+The predicates are evidence, never authority: "neither proven dead nor known live"
+does not by itself permit a copy. Callers still enforce local leases/admissions and
+inspect every reservation owner, as the ownership table above requires. No AC is
+complete and no global gate, lock artifact or recovery flow exists yet.
+
+### B2 book admission protocol evidence
+
+A second behaviour-preserving B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366)
+moves the existing reservation chain and owner publication out of `book-writer.ts`
+into a module private to `@adt/storage`, bodies unchanged. Its
+[evidence and residuals](../verification/spec-0011-b2-admission-protocol-2026-12-26.md)
+record the checks and what was not run. The recovery decision is passed in as a
+callback and stays in `book-writer.ts` with every registry, lease and database rule;
+`BookBusyError` remains one constructor. It is fixed to the book lock: no factory,
+configuration or lock-name parameter exists, so this is not a generic lock framework.
+No AC is complete and no global gate, lock artifact or recovery flow exists yet.
+
+### B2 closed two-domain admission protocol evidence
+
+A third B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366) closes
+those mechanics over exactly two fixed domains, the book and global prompts, through a
+private factory called twice with literals; `book-writer.ts` is unchanged. No caller
+can add a domain or supply its name, format, schema or error; the existing
+`recoverable` and `markIssued` callbacks remain per-call parameters. Its
+[evidence and residuals](../verification/spec-0011-b2-closed-admission-protocol-2026-12-26.md)
+record the checks and limits. The global owner record carries a required format
+literal, so neither domain's strict schema accepts the other's owner or reservation,
+and the artifacts use separate names. This supplies mechanics only: no global gate,
+recovery authority, lease lifetime, root, cleanup, adapter or production caller
+exists, and no AC is complete.
+
+### B2 global prompt writer gate evidence
+
+A fourth B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366) adds
+the dormant, private gate over the global instance: `withGlobalPromptWriter`, its
+ownership check and a read-only scope witness. The lock partition is the physical
+directory (canonical path, device and inode), never a logical root id; a missing root
+is refused and never created. Before owner publication, reservation release and residue
+removal, the gate confirms that the path still names the admitted directory. These
+path-based checks do not exclude replacement between a check and its following call.
+Recovery uses the existing process-ownership predicate
+and this process's own unwound tokens for that same directory, as the book does. A
+failed release is reported in place of the operation's outcome, which it carries;
+nothing is rolled back. Recognition of inert protocol artifacts moved from
+`book-writer.ts` into the closed two-domain protocol without changing book behaviour.
+Its [evidence and residuals](../verification/spec-0011-b2-global-writer-gate-2026-12-27.md)
+record the checks and limits. No mutation adapter, root location or provisioning, copy
+recovery, reader or production caller exists, and no AC is complete.
+
+### B2 global prompt mutation adapter evidence
+
+A fifth B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366) adds the
+dormant, private global counterpart of the book adapter. It serializes the B1 primitives for
+one global candidate through the global gate, unchanged, and adds two gate-free reads. The
+physical root (canonical path, device and inode) decides admission; the logical `rootId`
+enters revisions only and grants no lock. A missing root is refused before admission and never
+created. `prepare` is trusted, synchronous plain data. After it returns, the root's identity and
+then the gate's witness are re-checked before the single primitive call. These checks act by
+path, and no atomicity against concurrent replacement is claimed. A release failure after the
+primitive was invoked is an unknown outcome, never a busy refusal. Its
+[evidence and residuals](../verification/spec-0011-b2-global-mutation-adapter-2026-12-27.md)
+record the checks, mutants and limits. No production caller, root location or provisioning,
+migration, resolver, copy recovery or Settings flow exists, and no AC is complete.
+
+### B2 global known-live owner inspection evidence
+
+A sixth B2 unit for [#1366](https://github.com/unicef/adt-studio/issues/1366) adds the dormant,
+private global counterpart of the book's known-live owner inspection to the global gate. It refuses
+while this process holds or is admitting the physical root (canonical path, device and inode) in any
+async context, and when any parseable current or previous owner in the gate's fixed artifacts is
+known-live or unverifiable-live under the shared predicate. Links, hard links, non-regular entries
+and records the strict schema rejects are unknown: not followed, retained, no authority. A record it
+cannot read, or a root that moves or changes during the inspection, is refused rather than read as a
+negative result. It writes, removes, cleans and admits nothing. Returning normally is negative
+evidence at that instant only: not copy authorization, source coherence or writer authority. Its
+[evidence and residuals](../verification/spec-0011-b2-global-copy-inspection-2026-12-27.md) record
+the checks, mutants and limits. No copy, activation, root selection or provisioning, resolver,
+Settings flow or production caller exists, and no AC is complete.
 
 Historical green CI and the API-target Docker build do not certify these current integrated/platform behaviors. Run focused tests and the current repository checks on each completed slice, and obtain non-author re-review of the fixed findings. Release verification remains separate.
 

@@ -14,7 +14,7 @@ import { useStoryboardTools } from "../../tools/StoryboardToolsContext"
 import type { SectioningTree } from "../sectioningDraft"
 
 export function useCanvasElementActions(label: string, remove: (dataId: string) => void) {
-  const { selection, pageId, locked, sectionHtml, recordEdit, pendingSectioning, updateSectioning, select, hideLeaves } = useCanvasEditing()
+  const { selection, pageId, locked, sectionHtml, recordEdit, pendingSectioning, updateSectioning, select, hideLeaves, drawnFromPdf } = useCanvasEditing()
   const page = usePage(label, pageId ?? "")
   const { apiKey, hasImageProvider } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(label)
@@ -29,7 +29,9 @@ export function useCanvasElementActions(label: string, remove: (dataId: string) 
   const queryClient = useQueryClient()
   const tools = useStoryboardTools()
   const sectionIndex = selection?.sectionIndex ?? 0
-  const tree = (pendingSectioning ?? page.data?.sectioningTree ?? null) as SectioningData | null
+  // A page drawn from the PDF: its own pieces, to read only.
+  const drawn = page.data?.renderTree?.status === "positioned" ? page.data.renderTree : null
+  const tree = (drawnFromPdf ? drawn : (pendingSectioning ?? page.data?.sectioningTree ?? null)) as Pick<SectioningData, "sections"> | null
   const nodes = selection ? (tree?.sections[selection.sectionIndex]?.nodes ?? null) : null
 
   const hiddenIds = new Set(nodes ? collectPrunedLeafIds(nodes) : [])
@@ -78,7 +80,7 @@ export function useCanvasElementActions(label: string, remove: (dataId: string) 
   })
 
   const info = selection && tree ? selectedElementInfo(selection, nodes, (id) => `${BASE_URL}/books/${label}/images/${id}`) : null
-  const elementProps: StyleEditorElementProps | null = info ? { ...actions.elementProps({ ...info, isPruned: sectionHidden || isHidden(selection!.dataId) }), ancestorPruned: sectionHidden, textTypes } : null
+  const elementProps: StyleEditorElementProps | null = info ? { ...actions.elementProps({ ...info, isPruned: sectionHidden || isHidden(selection!.dataId) }), ancestorPruned: sectionHidden, textTypes, ...(drawnFromPdf ? { onTogglePrune: undefined, onChangeTextType: undefined } : {}) } : null
   const panelProps: { elementProps?: StyleEditorElementProps | null } = elementProps ? { elementProps } : {}
   return { elementProps, panelProps, actions }
 }

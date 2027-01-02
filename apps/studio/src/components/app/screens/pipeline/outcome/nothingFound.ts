@@ -18,6 +18,8 @@ export interface NothingFacts {
   pagesPerQuiz?: number
   /** Table of contents: "extract" (the book's headings) or "dynamic" (AI titles). */
   tocMode?: "extract" | "dynamic"
+  /** Table of contents: no run made it empty. Someone saved it with no entries, or nobody knows who did. */
+  savedEmpty?: boolean
   /** Extract: the page range read. */
   range?: readonly [number, number]
   /** Image descriptions: pictures Extract kept. */
@@ -175,6 +177,20 @@ export function useNothingFound() {
         }
       }
       case "toc":
+        if (facts.savedEmpty)
+          return {
+            title: t`The table of contents is empty`,
+            body: t`It was saved with no entries. Readers see it empty.`,
+            countLine: t`0 entries saved`,
+            headline: t`The table of contents was saved empty.`,
+            sub: t`It stays this way until you create it again.`,
+            zeroTag: t`Saved · 0 entries`,
+            zeroTitle: t`No contents entries`,
+            zeroBody: t`Creating contents again replaces it only after you confirm. The saved one stays in its versions.`,
+            changes: [],
+            action: { kind: "run", label: t`Create contents` },
+            itemTag: t`read · 0 headings`,
+          }
         return {
           title: t`No headings found`,
           body: facts.tocMode === "dynamic" ? t`The AI wrote no titles for the ${partsText}.` : t`"Book's headings" found none in ${partsText}.`,

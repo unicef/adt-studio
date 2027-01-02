@@ -8,7 +8,7 @@ import type { PipelinePage } from "@/components/app/screens/pipeline/shared/useP
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }), plural: (count: number, forms: { one: string; other: string }) => (count === 1 ? forms.one : forms.other).replace("#", String(count)) }))
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
-  useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "") }),
+  useLingui: () => ({ i18n: { locale: "en" }, t: (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "") }),
 }))
 const run = vi.hoisted(() => ({ outcome: null as unknown, status: {} as Record<string, unknown>, editing: {} as Record<string, unknown> }))
 vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ skippedPageIds: new Set(["skipped"]), stageState: () => "done", ...run.status }) }))
@@ -99,6 +99,20 @@ it("says the source changed only when there is nothing to rebuild for it", () =>
   cleanup()
   book("p1", [["p1", true]], { outdatedIds: ["p1"], rebuildIds: ["p1"] })
   expect(screen.queryByText(/The source changed/)).toBeNull()
+})
+
+it("names the sections whose source changed on the open page, and goes to the next page with any", () => {
+  const own = (pageId: string, pageNumber: number, count: number) => ({ pageId, pageNumber, hasRendering: true, sections: Array.from({ length: count }, (_, index) => ({ sectionId: `${pageId}_s${index}`, sectionIndex: index, isPruned: false })) }) as unknown as PipelinePage
+  const pages = [own("p1", 1, 3), own("p2", 2, 1), own("p3", 3, 1)]
+  const changed = (pageId: string, index: number) => ({ pageId, sectionId: `${pageId}_s${index}`, layout: "reflowable" })
+  run.status = { sourceUpdateStages: ["storyboard"], storyboardSourceDifferences: [changed("p1", 0), changed("p1", 2), changed("p3", 0)] }
+  const onSelectPage = vi.fn()
+  const notice = { rebuild: { rebuild: vi.fn(), rebuilding: new Set(), disabledReason: null }, page: null, pageOutdated: false, outdatedIds: [], rebuildIds: [], nextId: null, onSelectPage }
+  render(<TooltipProvider><StoryboardOutcomeFloat label="book" pages={pages} page={pages[0]} rerun={{} as never} stale={notice as never} retry={{ skipped: false } as never} /></TooltipProvider>)
+  expect(screen.getByText("The source of 2 pages changed after they were built")).toBeTruthy()
+  expect(screen.getByText(/On this page: sections 1 and 3\./)).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /^Open / }))
+  expect(onSelectPage).toHaveBeenCalledWith("p3")
 })
 
 it("puts a page saved by someone else first, and discards the changes on it", () => {

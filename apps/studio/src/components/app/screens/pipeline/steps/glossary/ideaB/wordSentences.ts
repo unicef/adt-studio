@@ -40,8 +40,8 @@ export interface WordFound {
   pages: number
 }
 
-/** "Added by you" (Add word), "Edited by you" (an AI word someone changed) or the AI's own word. */
-export type WordOrigin = "added" | "edited" | "ai"
+/** "Added by you" (Add word), "Edited by you" (an AI word someone changed), the AI's own word, or one from before the book noted who wrote it: kept as an edited one is (develop's "Legacy · protected"). */
+export type WordOrigin = "added" | "edited" | "older" | "ai"
 
 // Add word gives every word it makes this id. A saved edit also marks an AI word `source: "manual"`, and AI
 // words may have no id at all, so the id is the only sign of an added word.
@@ -49,7 +49,7 @@ const MANUAL_ID = /^gl_manual_/
 
 export function wordOrigin(row: Pick<GlossaryRow, "id" | "source">): WordOrigin {
   if (row.id && MANUAL_ID.test(row.id)) return "added"
-  return row.source === "manual" ? "edited" : "ai"
+  return row.source === "manual" ? "edited" : row.source === undefined ? "older" : "ai"
 }
 
 function escapeRegExp(value: string): string {

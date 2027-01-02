@@ -2,6 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { createPromptEngine } from "@adt/llm"
 import { configHash, resolveBookPaths, type Storage } from "@adt/storage"
+import type { AppConfig } from "@adt/types"
 import { sectioningConfigInputs } from "./generation-config.js"
 import { loadBookConfig } from "./config.js"
 import { BOOK_OUTLINE_NODE, BOOK_OUTLINE_ITEM, buildBookOutlineConfig, readBookOutline } from "./book-outline.js"
@@ -28,6 +29,22 @@ function promptRootBasis(roots: readonly string[]): unknown[] {
   return roots.map(visit)
 }
 
+/** The prompts a Sectioning operation renders, each with its task model. The
+ * same list binds replacement consent and the run's admission capture, so the
+ * receipt and the provider see one prompt/model selection. */
+export function sectioningPromptRequests(config: AppConfig, sourceLanguage: string | null, outlineReady: boolean): Array<{ name: string; modelId: string }> {
+  const sectioning = buildPageSectioningConfig(config)
+  const translation = buildTranslationConfig(config, sourceLanguage)
+  const selected = [{ name: sectioning.promptName, modelId: sectioning.modelId }]
+  if (sectioning.maxRefinements > 0) selected.push({ name: sectioning.refinementPromptName, modelId: sectioning.modelId })
+  if (translation) selected.push({ name: translation.promptName, modelId: translation.modelId })
+  if (!outlineReady) {
+    const outline = buildBookOutlineConfig(config)
+    selected.push(...[outline.promptName, ...(outline.promptName === "book_outline" ? ["book_outline_chunk"] : []), "book_outline_synthesis"].map(name => ({ name, modelId: outline.modelId })))
+  }
+  return selected
+}
+
 /** A replacement receipt is scoped to this book, effective configuration and
  * persisted page window. It is admission evidence, not output freshness. */
 function replacementSignature(storage: Storage, label: string, booksRoot: string, configPath?: string, promptsDir?: string): string {
@@ -36,23 +53,16 @@ function replacementSignature(storage: Storage, label: string, booksRoot: string
   const range = requiredPartRange(bookDir)
   const outlineStatus = storage.getStepRuns().find(step => step.step === BOOK_OUTLINE_NODE)?.status
   const outlineReady = (outlineStatus === "done" || outlineStatus === "skipped") && !!readBookOutline(storage)
-  const sectioning = buildPageSectioningConfig(config)
   const metadata = storage.getLatestNodeData("metadata", "book")?.data as { language_code?: string | null } | undefined
-  const translation = buildTranslationConfig(config, metadata?.language_code ?? null)
-  const selected = [{ name: sectioning.promptName, model: sectioning.modelId }]
-  if (sectioning.maxRefinements > 0) selected.push({ name: sectioning.refinementPromptName, model: sectioning.modelId })
-  if (translation) selected.push({ name: translation.promptName, model: translation.modelId })
-  if (!outlineReady) {
-    const outline = buildBookOutlineConfig(config)
-    selected.push(...[outline.promptName, ...(outline.promptName === "book_outline" ? ["book_outline_chunk"] : []), "book_outline_synthesis"].map(name => ({ name, model: outline.modelId })))
-  }
+  const selected = sectioningPromptRequests(config, metadata?.language_code ?? null, outlineReady)
   const promptRoots = [path.join(bookDir, "prompts"), ...(promptsDir ? [promptsDir] : [])]
   const engine = createPromptEngine(promptRoots, { basePromptModelId: config.base_prompt_model })
-  const prompts = selected.map(({ name, model }) => {
+  const prompts = selected.map(({ name, modelId: model }) => {
     try {
       const resolved = engine.resolvePrompt(name, { modelId: model })
-      // Unlike cache identity, consent binds the selected version as well as
-      // resolved content/includes: a byte-identical restore is a new selection.
+      // Unlike cache identity, consent binds the selected version file as well as
+      // resolved content/includes: a byte-identical copy selected instead is a new
+      // selection. Re-selecting the originally consented file is not distinguished.
       return [name, resolved.filePath, engine.fingerprint(name, { modelId: model })]
     } catch (error) {
       // Older usable books may have no installed template. This read must not

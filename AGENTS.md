@@ -54,15 +54,18 @@ for every PR. Resolve an uncertain lane at triage before implementation.
 ```
 packages/          # Shared libraries (@adt/* workspace packages)
   types/           # Zod schemas — ALL types defined here
-  pipeline/        # Extraction & generation — pure functions only
-  llm/             # LLM client, prompts, caching, cost tracking
   pdf/             # PDF extraction
-  output/          # Bundle packaging
+  llm/             # LLM client, prompts, caching, cost tracking
+  storage/         # SQLite WASM book storage, entity versioning
+  pipeline/        # Extraction & generation — pure functions only; bundle packaging & export in src/packaging/
+  agents/          # Agent runner and book tools (layout mirror, activity generation)
 
 apps/              # Application tier
   api/             # Hono HTTP server
   studio/          # React SPA (Vite)
   desktop/         # Electron desktop wrapper
+  adt-runtime/     # Reader runtime (@adt/runtime)
+  publish-service/ # Publishing service (@adt/publish-service, Hono)
 
 templates/         # Layout templates
 config/            # Global configuration
@@ -126,6 +129,8 @@ docker run -p 8080:80 -v ./books:/app/books adt-studio
 | `ADT_SCREENSHOT_CONCURRENCY` | `min(8, max(2, cores - 1))` | Max simultaneous screenshot captures per API process (see [docs/ARCHITECTURE.md#screenshot-capture](docs/ARCHITECTURE.md#screenshot-capture)) |
 | `ADT_SCREENSHOT_DEBUG` | unset | Set to any value to log per-capture queue wait, capture duration, and semaphore occupancy |
 | `ADT_SETUP_RECOMMENDER_MODEL` | unset (the config's `default_model`, else the built-in default) | Model for Add Book's auto mode reading the PDF (`POST /api/setup-recommendation`, issue #333). Its AI answers, and those of the Look step's free questions (`POST /api/setup-recommendation/:id/chat`), are cached in `<BOOKS_DIR>/.cache/setup-recommender`, shared by every PDF; entries older than 30 days are removed. The free questions don't read this variable: their model is the config's `setup_assistant_model` (Settings → Models → Add Book assistant), else `default_model` |
+
+**Settings model choices live in the books volume:** The five global model defaults chosen in Settings → Models (default LLM, Add Book assistant, default reasoning effort, image and speech generation models) are saved as a sparse overlay in `<BOOKS_DIR>/.adt-studio/settings/` (`models.json`, with earlier committed revisions under `history/`). `CONFIG_PATH` is only the shipped defaults and is never written by these saves, so replacing the image or app keeps the choices. There is no separate env var for this location: to keep the choices across container recreation, mount `BOOKS_DIR` (the only supported alternative location is a different mounted `BOOKS_DIR`). Model choices saved by older releases inside `config.yaml` are not imported; the overlay format accepts a `legacy-unknown` state for future import, but nothing produces it yet. Each built-in step task's own model and reasoning effort chosen in Settings → Models are kept there too (each path saved and reset on its own; a task model chosen there applies even when it equals the shipped Sol pin under another provider's default). These saves write the overlay's `adt-settings-model-choices-v2` format; a build that reads only v1 reports that file as unreadable rather than dropping choices. Render-strategy model pins are still edited in `config.yaml`, and Speech settings in their own shipped files, so those are not yet kept across updates.
 
 **`TEMPLATES_DIR` trap:** The Dockerfile and `docker-compose.yml` set `TEMPLATES_DIR=/app/templates` but the application **never reads this env var**. Templates dir is always derived from `path.join(path.dirname(PROMPTS_DIR), "templates")`. To use a custom templates directory, mount it as a sibling of `prompts/` — i.e. override `PROMPTS_DIR` and keep `templates/` next to it.
 

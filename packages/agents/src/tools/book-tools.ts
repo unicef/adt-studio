@@ -1,5 +1,5 @@
 import { withSourceGenerationTracking, putSourceNodeData, buildTextCatalogSnapshot, findIntroducedCatalogConflict } from "@adt/pipeline"
-import { stampRenderedOwner } from "@adt/pipeline"
+import { stampRenderedOwner, stampStoryboardRendering, storyboardContentEqual, stampManualEdits, inputSignature, storyboardSectionOutputSignature } from "@adt/pipeline"
 import { z } from "zod"
 import { parseDocument, DomUtils } from "htmlparser2"
 import type { AgentToolSet } from "@adt/llm"
@@ -10,6 +10,7 @@ import {
   type ContentNodeData,
   type PageSectioningSection,
   type SectionRendering,
+  type CapturedPromptInput,
 } from "@adt/types"
 import { collectSpentContentIds, renderedTextIds, findIntroducedBlankContentId, findIntroducedDerivedIdCollision, createSectionIdFactory, renderedSectionId, resolveRenderedSection, withLegacyRenderingOwnership } from "@adt/pipeline"
 import { buildSectioningSectionFromHtml } from "./build-sectioning.js"
@@ -111,6 +112,75 @@ function assertUnusedTextIds(storage: Storage, proposed: string[], previous: str
     counts.set(id, count)
     if (count > Math.max(1, priorCounts.get(id) ?? 0)) throw new Error(`New content repeats data-id "${id}". Retry with a distinct unused ID for each text element.`)
   }
+}
+
+/** The captured inputs of the one entry a guarded generated publication produced. */
+interface GeneratedEntryInputs {
+  sectionId: string
+  promptInputs: { render: CapturedPromptInput; answer?: CapturedPromptInput }
+}
+
+/** Server-owned provenance is never assistant content: it is neither compared,
+ * carried into a later version, nor accepted from a proposal. */
+function withoutPromptInputs(rendering: WebRenderingOutput): WebRenderingOutput {
+  return { ...rendering, sections: rendering.sections.map(({ promptInputs: _record, ...entry }) => entry) }
+}
+
+/** SPEC-0011 AC-12: bind the record to the stored entry it describes, by the
+ * Storyboard section output signature. Throwing here aborts the caller's
+ * guarded transaction, so the page-sectioning write before it rolls back too. */
+function attachPromptInputs(rendering: WebRenderingOutput, generated: GeneratedEntryInputs): WebRenderingOutput {
+  let attached = false
+  const sections = rendering.sections.map((entry) => {
+    if ((renderedSectionId(entry) ?? entry.sectionId) !== generated.sectionId) return entry
+    if (attached) throw new Error(`Generated section ${generated.sectionId} is not unique`)
+    attached = true
+    return { ...entry, promptInputs: { ...generated.promptInputs, output: storyboardSectionOutputSignature(entry) } }
+  })
+  if (!attached) throw new Error(`Generated section ${generated.sectionId} is missing from its publication`)
+  return { ...rendering, sections }
+}
+
+/**
+ * Publish one accepted assistant edit of a page (SPEC-0002 SB-AC-1/2). Call
+ * inside the caller's guarded transaction, after its original-version checks.
+ *
+ * The comparison applies identical server ownership normalization to the
+ * selected rendering and the proposal, so ownership materialization alone is
+ * never persisted as a user edit. An unchanged result (reasoning-only included)
+ * writes nothing: the selected pair, classification and freshness are kept and
+ * the selected rendering version is reported. A meaningful change is an
+ * authored assistant edit: the rendering is stamped through the existing
+ * assistant origin (page manual; tree receipt retained), and the page source
+ * follows the existing page-sectioning manual stamping, written only when its
+ * sections actually changed.
+ */
+export function publishAssistantPage(
+  storage: Storage,
+  pageId: string,
+  next: { sectioning: PageSectioningOutput; rendering: WebRenderingOutput },
+  touched?: { sectionIndex: number; sectionId: string },
+  generated?: GeneratedEntryInputs,
+): number {
+  const renderingRow = storage.getLatestNodeData("web-rendering", pageId)
+  const previousRendering = WebRenderingOutput.parse(renderingRow?.data)
+  const previousSectioning = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", pageId)?.data)
+  const normalize = (rendering: WebRenderingOutput): WebRenderingOutput => {
+    const owned = withLegacyRenderingOwnership(storage, pageId, withoutPromptInputs(rendering), true)
+    return touched ? { ...owned, sections: owned.sections.map(entry => entry.sectionIndex === touched.sectionIndex
+      ? { ...entry, sectionId: touched.sectionId, html: stampRenderedOwner(entry.html, touched.sectionId) } : entry) } : owned
+  }
+  let unchanged = false
+  try { unchanged = storyboardContentEqual(normalize(previousRendering), normalize(next.rendering)) }
+  catch { unchanged = false } // e.g. a previous entry with several owners cannot equal the stamped proposal
+  if (unchanged) return renderingRow!.version
+  const sameSections = (before: PageSectioningOutput, after: PageSectioningOutput) => inputSignature(before.sections) === inputSignature(after.sections)
+  if (!sameSections(previousSectioning, next.sectioning)) {
+    const [sectioning] = stampManualEdits([previousSectioning], [next.sectioning], () => pageId, (before, after) => inputSignature(before.sections) === inputSignature(after.sections))
+    putSourceNodeData(storage, "page-sectioning", pageId, sectioning)
+  }
+  const stamped = stampStoryboardRendering(previousRendering, withoutPromptInputs(next.rendering), { kind: "assistant", scope: "page" })
+  return putSourceNodeData(storage, "web-rendering", pageId, generated ? attachPromptInputs(stamped, generated) : stamped)
 }
 
 function publishSourceEdit<T>(storage: Storage, mutate: () => T): T {
@@ -416,10 +486,9 @@ export function createBookTools(ctx: BookToolsContext): BookToolsResult {
               s.sectionId === sectionId ? newSectioningSection : s,
             ),
           }
-          const version = publishSourceEdit(ctx.storage, () => {
-            putSourceNodeData(ctx.storage, "page-sectioning", pageId, updatedSectioning)
-            return putSourceNodeData(ctx.storage, "web-rendering", pageId, updatedRendering)
-          })
+          // No await since the reads above, so the selected originals are current.
+          const version = publishSourceEdit(ctx.storage, () =>
+            publishAssistantPage(ctx.storage, pageId, { sectioning: updatedSectioning, rendering: updatedRendering }, { sectionIndex, sectionId }))
           touchedPageIds.add(pageId)
           return { ok: true, version, sectionIndex }
         },
@@ -491,6 +560,9 @@ export function createBookTools(ctx: BookToolsContext): BookToolsResult {
 
           const rendering = loadRendering(ctx.storage, pageId)
           const existingSectioning = loadSectioning(ctx.storage, pageId)
+          // The renderer is awaited below; recheck these originals before publishing.
+          const renderingVersion = ctx.storage.getLatestNodeData("web-rendering", pageId)?.version
+          const sectioningVersion = ctx.storage.getLatestNodeData("page-sectioning", pageId)?.version
           // sectionIndex is the index into page-sectioning.sections (that is
           // how renderPage assigns it and how getPage/getSection/updateSection
           // map back). renderPage SKIPS pruned/empty sections, so
@@ -523,7 +595,7 @@ export function createBookTools(ctx: BookToolsContext): BookToolsResult {
           nodes.forEach(collect)
           assertUnusedTextIds(ctx.storage, proposedIds)
 
-          const { section, rendering: newRendering } =
+          const { section, rendering: newRendering, promptInputs } =
             await renderSyntheticActivity({
               storage: ctx.storage,
               bookLabel: ctx.bookLabel,
@@ -555,8 +627,12 @@ export function createBookTools(ctx: BookToolsContext): BookToolsResult {
             sections: [...existingSectioning.sections, section],
           }
           const version = publishSourceEdit(ctx.storage, () => {
-            putSourceNodeData(ctx.storage, "page-sectioning", pageId, updatedSectioning)
-            return putSourceNodeData(ctx.storage, "web-rendering", pageId, updatedRendering)
+            if (ctx.storage.getLatestNodeData("web-rendering", pageId)?.version !== renderingVersion || ctx.storage.getLatestNodeData("page-sectioning", pageId)?.version !== sectioningVersion) {
+              throw new Error("Page changed while the activity was being rendered. Refresh before trying again.")
+            }
+            // AC-12: the captured inputs are stored with, and only with, this guarded publication.
+            return publishAssistantPage(ctx.storage, pageId, { sectioning: updatedSectioning, rendering: updatedRendering }, undefined,
+              promptInputs ? { sectionId, promptInputs } : undefined)
           })
           touchedPageIds.add(pageId)
           return {
@@ -680,10 +756,9 @@ export function createBookTools(ctx: BookToolsContext): BookToolsResult {
             ...sectioning,
             sections: [...sectioning.sections, newSectioningSection],
           }
-          const version = publishSourceEdit(ctx.storage, () => {
-            putSourceNodeData(ctx.storage, "page-sectioning", pageId, updatedSectioning)
-            return putSourceNodeData(ctx.storage, "web-rendering", pageId, updatedRendering)
-          })
+          // No await since the reads above, so the selected originals are current.
+          const version = publishSourceEdit(ctx.storage, () =>
+            publishAssistantPage(ctx.storage, pageId, { sectioning: updatedSectioning, rendering: updatedRendering }))
           touchedPageIds.add(pageId)
           return {
             ok: true,

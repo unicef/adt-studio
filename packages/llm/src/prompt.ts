@@ -12,6 +12,8 @@ import fs from "node:fs"
 import path from "node:path"
 import { DEFAULT_BASE_PROMPT_MODEL_ID } from "@adt/types"
 import type { Message, ContentPart } from "./types.js"
+import { createBookPromptReader } from "./book-prompt-reader.js"
+import { ambiguousGlobalPrompt, createGlobalPromptReader, type GlobalPromptReadPolicy } from "./global-prompt-reader.js"
 
 const IMAGE_MARKER_START = "\x00IMG:"
 const IMAGE_MARKER_END = "\x00"
@@ -31,6 +33,12 @@ export interface PromptRenderOptions {
   modelId?: string
 }
 
+/** `renderText` only. Resolution, capture and fingerprints never read it. */
+export interface PromptTextRenderOptions extends PromptRenderOptions {
+  /** Trim the selected template's own source before parsing; included files are rendered as stored. Default false. */
+  trimSource?: boolean
+}
+
 export interface PromptResolution {
   requestedName: string
   resolvedName: string
@@ -40,7 +48,7 @@ export interface PromptResolution {
 
 export interface PromptEngine {
   fingerprint(templateName: string, options?: PromptRenderOptions): string
-  renderText(templateName: string, context: Record<string, unknown>, options?: PromptRenderOptions): Promise<string>
+  renderText(templateName: string, context: Record<string, unknown>, options?: PromptTextRenderOptions): Promise<string>
   renderPrompt(
     templateName: string,
     context: Record<string, unknown>,
@@ -83,6 +91,8 @@ export interface CapturedLiquidSources {
   readonly uninstalledFiles: readonly string[]
   readonly absentDirectories: readonly string[]
   readonly roots: readonly string[]
+  /** Roots a requested template itself may come from; see `CaptureOptions.familyRoots`. */
+  readonly familyRoots: readonly string[]
   /**
    * `closure`: exactly the files the requested templates resolve to, with
    * their literal include/render/layout targets. `namespace`: every selected
@@ -246,9 +256,19 @@ function diskPromptFs(overrides: Readonly<Record<string, string>>): PromptFs {
  * Filesystem-wide atomicity is not claimed.
  */
 /** Capture boundaries follow canonical paths; disk engines retain their legacy reader. */
+interface CapturedRootBinding { readonly canonical: string; readonly identity: string; readonly root: string }
 function capturePathGuard(roots: readonly string[]) {
-  const canonicalRoots = roots.filter((root) => capturePathExists(root)).map((root) => fs.realpathSync(root))
-  return (file: string): void => {
+  const rootBindings = new Map<string, CapturedRootBinding>()
+  const canonicalRoots: string[] = []
+  for (const root of roots) {
+    let stat: fs.BigIntStats
+    try { stat = fs.statSync(root, { bigint: true }) }
+    catch (error) { if (isMissing(error)) continue; throw error }
+    const canonical = fs.realpathSync(root)
+    canonicalRoots.push(canonical)
+    if (stat.isDirectory()) rootBindings.set(root, Object.freeze({ canonical, identity: versionAncestorIdentity(stat, canonical), root: JSON.stringify([canonical, String(stat.dev), String(stat.ino)]) }))
+  }
+  const guard = (file: string): string | undefined => {
     if (!roots.some((root) => containsPath(root, file))) throw new Error(`Capture path outside roots: ${file}`)
     let existing = file
     while (!capturePathExists(existing)) {
@@ -269,7 +289,17 @@ function capturePathGuard(roots: readonly string[]) {
       if (!capturePathExists(file) && roots.some((root) => !capturePathExists(root) && containsPath(root, file))) return
       throw new Error(`Capture symlink outside roots: ${file}`)
     }
+    return canonical
   }
+  return Object.assign(guard, { rootBindings })
+}
+
+/** Replacement detection only; not a timestamp/membership/platform proof. */
+function versionAncestorIdentity(stat: fs.BigIntStats, canonical: string): string {
+  // Keep ordinary capture usable on filesystems without creation identity.
+  // Such an observation cannot grant late-read replacement authority.
+  if (typeof stat.birthtimeNs !== "bigint" || stat.birthtimeNs <= 0n) return "unavailable-creation-identity"
+  return JSON.stringify([canonical, ...[stat.dev, stat.ino, stat.mode & 0o170000n, stat.birthtimeNs].map(String)])
 }
 
 function recordingPromptFs(overrides: Readonly<Record<string, string>>, roots: readonly string[], installedOverrides: readonly string[], strictDirectories = false) {
@@ -278,6 +308,7 @@ function recordingPromptFs(overrides: Readonly<Record<string, string>>, roots: r
   const absent = new Set<string>()
   const installed = new Map(Object.keys(overrides).map((file) => [file, installedOverrides.includes(file)]))
   const dirs = new Map<string, boolean>()
+  const versionAncestorIdentities = new Map<string, string>()
   const listings = new Map<string, readonly string[]>()
   const exists = (file: string): boolean => {
     if (files.has(file)) return true
@@ -307,16 +338,17 @@ function recordingPromptFs(overrides: Readonly<Record<string, string>>, roots: r
     isOverride: (file) => Object.hasOwn(overrides, file),
     dirExists(dir) {
       if (!dirs.has(dir)) {
-        guard(dir)
-        if (!strictDirectories) dirs.set(dir, capturePathExists(dir))
-        else {
-          try {
-            if (!fs.statSync(dir).isDirectory()) throw new Error(`Capture source is not a directory: ${dir}`)
-            dirs.set(dir, true)
-          } catch (error) {
-            if (!isMissing(error)) throw error
-            dirs.set(dir, false)
-          }
+        const canonical = guard(dir)
+        try {
+          // Reuse the stat formerly discarded by capturePathExists in legacy
+          // closure mode; retain its original exists-vs-directory semantics.
+          const stat = fs.statSync(dir, { bigint: true })
+          if (strictDirectories && !stat.isDirectory()) throw new Error(`Capture source is not a directory: ${dir}`)
+          if (stat.isDirectory() && canonical && dir.split(path.sep).includes(PROMPT_VERSIONS_DIR)) versionAncestorIdentities.set(dir, versionAncestorIdentity(stat, canonical))
+          dirs.set(dir, true)
+        } catch (error) {
+          if (!isMissing(error)) throw error
+          dirs.set(dir, false)
         }
       }
       return dirs.get(dir)!
@@ -330,7 +362,7 @@ function recordingPromptFs(overrides: Readonly<Record<string, string>>, roots: r
       return [...listings.get(dir)!]
     },
   }
-  return { pfs, files, dirs, listings, absent, installed }
+  return { pfs, files, dirs, listings, absent, installed, versionAncestorIdentities, rootBindings: guard.rootBindings }
 }
 
 function capturedPromptFs(captured: Pick<CapturedLiquidSources, "files" | "selectedVersions" | "versionListings" | "overrides" | "installedOverrides" | "absentFiles" | "absentDirectories" | "scope" | "versioned" | "uninstalledFiles">): PromptFs {
@@ -435,6 +467,13 @@ interface CaptureOptions {
   /** The templates the operation renders. Without it the whole namespace is captured. */
   requests?: readonly LiquidSourceRequest[]
   basePromptModelId?: string
+  /**
+   * Roots that may supply a requested template itself (a subset of the roots,
+   * in order). Defaults to every root. Includes, renders and layouts still
+   * search every root, so a family suppressed in a root keeps that root's
+   * partials.
+   */
+  familyRoots?: readonly string[]
 }
 
 interface RawCapture {
@@ -445,6 +484,8 @@ interface RawCapture {
   absentFiles: string[]
   absentDirectories: string[]
   uninstalledFiles: string[]
+  versionAncestorIdentities?: ReadonlyMap<string, string>
+  rootBindings?: ReadonlyMap<string, CapturedRootBinding>
 }
 
 /**
@@ -459,6 +500,7 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
   const absentFiles = new Set<string>()
   const selectedVersions = new Map<string, string>()
   const versionListings = new Map<string, readonly string[]>()
+  const versionAncestorIdentities = new Map<string, string>()
   const guard = capturePathGuard(roots)
   const active = new Set<string>()
   const read = (file: string) => {
@@ -477,8 +519,13 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
       guard(file)
       if (isDirectory(file, entry)) walk(file)
       // Any file can be a render-time target: a name with its own extension
-      // is looked up as written.
-      else if (path.extname(file) && !files.has(file)) files.set(file, read(file))
+      // is looked up as written. An entry whose path is missing (a dangling
+      // link: ENOENT/ENOTDIR only) is the same absence the disk resolver
+      // sees; record it rather than fail the whole capture. Other errors throw.
+      else if (path.extname(file) && !files.has(file)) {
+        if (capturePathExists(file)) files.set(file, read(file))
+        else absentFiles.add(file)
+      }
     }
     active.delete(canonical)
   }
@@ -490,8 +537,13 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
     guard(versions)
     for (const entry of fs.readdirSync(versions, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const versionDir = path.join(versions, entry.name)
-      guard(versionDir)
+      const canonical = guard(versionDir)
       if (!isDirectory(versionDir, entry)) continue
+      // Namespace mode has already visited this present version ancestor.
+      // One bounded extra stat per visited directory; never enumerate history.
+      const stat = fs.statSync(versionDir, { bigint: true })
+      if (!stat.isDirectory()) throw new Error(`Capture source is not a directory: ${versionDir}`)
+      if (canonical) versionAncestorIdentities.set(versionDir, versionAncestorIdentity(stat, canonical))
       const currentPath = path.join(versionDir, PROMPT_CURRENT_VERSION_FILE)
       let selected: string | undefined
       if (capturePathExists(currentPath)) {
@@ -554,13 +606,14 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
       if (reference.name !== undefined) probe(resolveLiquidPath(dir, reference.name))
     }
   }
-  return { files, selectedVersions, versionListings, overrides: Object.keys(overrides), absentFiles: [...absentFiles], absentDirectories: [], uninstalledFiles: [] }
+  return { files, selectedVersions, versionListings, overrides: Object.keys(overrides), absentFiles: [...absentFiles], absentDirectories: [], uninstalledFiles: [], versionAncestorIdentities, rootBindings: guard.rootBindings }
 }
 
 interface RequestDependencies { request: LiquidSourceRequest; modelId: string | null; dependencies: PromptDependencies }
 
 function requestDependencies(
   roots: string[], pfs: PromptFs, requests: readonly LiquidSourceRequest[], versioned: boolean, basePromptModelId: string,
+  familyRoots: string[] = roots,
 ): RequestDependencies[] {
   const seen = new Set<string>()
   const result: RequestDependencies[] = []
@@ -570,7 +623,7 @@ function requestDependencies(
     if (seen.has(key)) continue
     seen.add(key)
     const dependencies = versioned
-      ? promptDependencies(roots, pfs, request.name, { modelId: request.modelId }, basePromptModelId)
+      ? promptDependencies(roots, pfs, request.name, { modelId: request.modelId }, basePromptModelId, familyRoots)
       : templateDependencies(roots, pfs, request.name)
     result.push({ request, modelId, dependencies })
   }
@@ -590,7 +643,7 @@ function recordedClosure(recording: ReturnType<typeof recordingPromptFs>, overri
   for (const file of used) {
     if (path.basename(file) === PROMPT_DRAFT_FILE && isVersionDir(path.dirname(file))) selectedVersions.set(path.dirname(file), file)
   }
-  return { files: recording.files, selectedVersions, versionListings: recording.listings, overrides: used, absentFiles: [...recording.absent], absentDirectories: [...recording.dirs].filter(([, present]) => !present).map(([dir]) => dir), uninstalledFiles: [...recording.installed].filter(([, present]) => !present).map(([file]) => file) }
+  return { files: recording.files, selectedVersions, versionListings: recording.listings, overrides: used, absentFiles: [...recording.absent], absentDirectories: [...recording.dirs].filter(([, present]) => !present).map(([dir]) => dir), uninstalledFiles: [...recording.installed].filter(([, present]) => !present).map(([file]) => file), versionAncestorIdentities: recording.versionAncestorIdentities, rootBindings: recording.rootBindings }
 }
 
 /**
@@ -615,12 +668,14 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   const installedOverrides = Object.freeze(Object.keys(overrides).filter((file) => capturePathExists(file)))
   const versioned = options.versioned !== false
   const basePromptModelId = options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
+  const familyRoots = (options.familyRoots ?? roots).map((root) => path.resolve(root))
+  if (familyRoots.some((root) => !roots.includes(root))) throw new TypeError("Family roots must be capture roots")
 
   let raw: RawCapture | undefined
   let resolved: RequestDependencies[] = []
   if (options.requests) {
     const recording = recordingPromptFs(overrides, roots, installedOverrides)
-    resolved = requestDependencies(roots, recording.pfs, options.requests, versioned, basePromptModelId)
+    resolved = requestDependencies(roots, recording.pfs, options.requests, versioned, basePromptModelId, familyRoots)
     if (!resolved.some(({ dependencies }) => dependencies.dynamic)) {
       raw = recordedClosure(recording, overrides)
     }
@@ -631,10 +686,10 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   const files = sealedMap(raw.files)
   const selectedVersions = sealedMap(raw.selectedVersions)
   const versionListings = sealedMap([...raw.versionListings].map(([dir, listing]): [string, readonly string[]] => [dir, Object.freeze([...listing])]))
-  const base = { scope, versioned, basePromptModelId, uninstalledFiles: Object.freeze(raw.uninstalledFiles), absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories), installedOverrides, kind: "captured-liquid-sources" as const, roots: Object.freeze(roots), files, selectedVersions, versionListings, overrides: Object.freeze([...raw.overrides]) }
+  const base = { scope, versioned, basePromptModelId, uninstalledFiles: Object.freeze(raw.uninstalledFiles), absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories), installedOverrides, kind: "captured-liquid-sources" as const, roots: Object.freeze(roots), familyRoots: Object.freeze(familyRoots), files, selectedVersions, versionListings, overrides: Object.freeze([...raw.overrides]) }
   // A namespace capture re-read the roots: describe the requests as it sees them.
   if (scope === "namespace" && options.requests) {
-    resolved = requestDependencies(roots, capturedPromptFs(base), options.requests, versioned, basePromptModelId)
+    resolved = requestDependencies(roots, capturedPromptFs(base), options.requests, versioned, basePromptModelId, familyRoots)
   }
   const selectedFiles = new Set(raw.selectedVersions.values())
   const requests = Object.freeze(resolved.map(({ request, modelId, dependencies }): CapturedLiquidRequest => Object.freeze({
@@ -645,12 +700,16 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   })))
   const digest = createHash("sha256").update(JSON.stringify({
     scope, versioned, basePromptModelId,
+    // Absent unless narrowed, so existing digests are unchanged.
+    ...(familyRoots.length !== roots.length ? { familyRoots: familyRoots.map((root) => roots.indexOf(root)) } : {}),
     overrides: raw.overrides.filter((file) => !selectedFiles.has(file)).map((file) => [logicalName(roots, selectedFiles, file), installedOverrides.includes(file)]).sort(),
     sources: logicalSourceEntries(roots, raw.files, raw.selectedVersions),
     requests: requests.map((request) => [request.name, request.modelId, request.resolved, request.missing]),
   })).digest("hex")
   const captured = Object.freeze({ ...base, scope, complete: scope === "closure", requests, digest })
   captures.add(captured)
+  if (versioned && raw.versionAncestorIdentities) captureVersionAncestorIdentities.set(captured, new Map(raw.versionAncestorIdentities))
+  if (versioned && raw.rootBindings) captureRootBindings.set(captured, new Map(raw.rootBindings))
   return captured
 }
 
@@ -660,6 +719,23 @@ export function capturePromptSources(
   options: Omit<CaptureOptions, "versioned"> = {},
 ): CapturedPromptSources {
   return captureLiquidSources(promptsDir, options)
+}
+
+/**
+ * Opaque identity of each capture root as observed at capture time (canonical
+ * location, device and inode, hashed), in root order; null for a root that
+ * did not exist. Never a host path.
+ */
+export function capturedRootIdentities(captured: CapturedLiquidSources): ReadonlyArray<string | null> {
+  if (!isCapturedLiquidSources(captured)) throw new TypeError("Expected factory-issued capture")
+  return rootIdentities(captured.roots, captureRootBindings.get(captured))
+}
+
+function rootIdentities(roots: readonly string[], bindings: ReadonlyMap<string, CapturedRootBinding> | undefined): ReadonlyArray<string | null> {
+  return Object.freeze(roots.map((root) => {
+    const binding = bindings?.get(root)
+    return binding ? createHash("sha256").update(binding.root).digest("hex") : null
+  }))
 }
 
 /** Captured sources as `[logical name, source]`, independent of version file names. */
@@ -675,7 +751,8 @@ function liquidFs(pfs: PromptFs) {
     resolve: (dir: string, file: string, _ext: string) => resolveLiquidPath(dir, file),
     dirname: path.dirname, sep: path.sep,
     contains: async (root: string, file: string) => (pfs.contains ?? containsPath)(root, file),
-    containsSync: containsPath,
+    // A synchronous render applies the same containment as the asynchronous one.
+    containsSync: (root: string, file: string) => (pfs.contains ?? containsPath)(root, file),
   }
 }
 
@@ -687,9 +764,10 @@ export function capturedLiquidFs(captured: CapturedLiquidSources) {
 
 function promptDependencies(
   roots: string[], pfs: PromptFs, templateName: string, renderOptions: PromptRenderOptions | undefined, basePromptModelId: string,
+  familyRoots: string[] = roots,
 ): PromptDependencies {
   let resolved: PromptResolution
-  try { resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs) }
+  try { resolved = resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs) }
   catch (error) {
     if (!(error instanceof Error) || !error.message.startsWith("Prompt template not found:")) throw error
     return { resolution: null, sources: [], files: [], dynamic: false, missing: [templateName] }
@@ -718,7 +796,7 @@ export function resolvePromptDependencies(
   if (captured && (!captured.versioned || options.sourceOverrides || (options.basePromptModelId && options.basePromptModelId !== captured.basePromptModelId))) {
     throw new TypeError("Captured prompt resolver options conflict with capture parameters")
   }
-  return promptDependencies(roots, pfs, templateName, options, captured?.basePromptModelId ?? options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID)
+  return promptDependencies(roots, pfs, templateName, options, captured?.basePromptModelId ?? options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID, captured ? [...captured.familyRoots] : roots)
 }
 
 /**
@@ -745,10 +823,12 @@ export function createPromptEngine(
     throw new TypeError("Captured prompt engine options conflict with capture parameters")
   }
   const basePromptModelId = captured?.basePromptModelId ?? options?.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
+  // A requested template comes only from these; render roots stay complete.
+  const familyRoots = captured ? [...captured.familyRoots] : roots
 
   return {
     fingerprint(templateName: string, renderOptions?: PromptRenderOptions): string {
-      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
+      const resolved = resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs)
       const searchRoots = renderRootsForResolution(roots, resolved)
       const sources = new Map<string, string>()
       const visit = (filePath: string) => {
@@ -768,25 +848,89 @@ export function createPromptEngine(
       return createHash("sha256").update(JSON.stringify([...sources.values()])).digest("hex")
     },
     resolvePrompt(templateName: string, renderOptions?: PromptRenderOptions): PromptResolution {
-      return resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
+      return resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs)
     },
 
     async renderText(templateName, context, renderOptions) {
-      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
-      return rendered(createLiquidEngine(renderRootsForResolution(roots, resolved), renderFs).parseAndRender(pfs.read(resolved.filePath), context))
+      const resolved = resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs)
+      const source = pfs.read(resolved.filePath)
+      return rendered(createLiquidEngine(renderRootsForResolution(roots, resolved), renderFs).parseAndRender(renderOptions?.trimSource ? source.trim() : source, context))
     },
     async renderPrompt(
       templateName: string,
       context: Record<string, unknown>,
       renderOptions?: PromptRenderOptions,
     ): Promise<Message[]> {
-      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
+      const resolved = resolvePromptTemplate(familyRoots, templateName, renderOptions, basePromptModelId, pfs)
       const template = pfs.read(resolved.filePath)
       const engine = createLiquidEngine(renderRootsForResolution(roots, resolved), renderFs)
       const raw = await rendered(engine.parseAndRender(template, context))
       return parseMessages(raw)
     },
   }
+}
+
+/**
+ * Content basis of what ONE render of `name` with `context` reads: the SHA-256
+ * of the contents of every distinct file the render read (the selected entry,
+ * then each include/render/layout target), in first-read order, with no path,
+ * version, root, pointer, context or capture digest in it. It is the same
+ * content-only form as `fingerprint` (a file read twice under one resolved path
+ * counts once; two names with equal bytes count twice), extended to the
+ * render-time targets `fingerprint` refuses. Equal bytes reached through
+ * another version, root or variant give an equal basis; changed bytes or a
+ * different effective target give a different one.
+ *
+ * - A factory-issued context capture (admission): no filesystem access; only
+ *   the capture's held bytes, and only for a context the capture prepared
+ *   (the same check as `createContextBoundPromptEngine`), so a context it never
+ *   evaluated is refused even when its targets happen to be held.
+ * - Prompt roots (a later status read): the current logical resolution, the
+ *   same resolver and Liquid include lookup as a render, synchronously.
+ *
+ * One synchronous render; its output is discarded. Errors are the render's
+ * own. A content identity for cache and catalog reuse only: not provenance,
+ * and no consent, protection, freshness-of-execution or publication claim.
+ */
+export function renderedPromptContentBasis(
+  source: CapturedPromptContexts | string | string[],
+  name: string,
+  context: Record<string, unknown>,
+  options?: { modelId?: string; basePromptModelId?: string },
+): string {
+  let roots: string[], familyRoots: string[], pfs: PromptFs, basePromptModelId: string, copy: Record<string, unknown>
+  const captured = typeof source === "string" || Array.isArray(source) ? undefined : source
+  if (!captured) {
+    roots = typeof source === "string" ? [source] : [...source as string[]]
+    familyRoots = roots
+    pfs = diskPromptFs({})
+    basePromptModelId = options?.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
+    copy = snapshotContext(context, "basis context", new Set()).copy as Record<string, unknown>
+  } else {
+    const view = isCapturedPromptContexts(captured) ? contextCaptureView(captured) : undefined
+    if (!view) throw new TypeError("Expected a factory-issued prompt context capture or prompt roots")
+    if (options?.basePromptModelId && options.basePromptModelId !== view.basePromptModelId) throw new TypeError("Base prompt model conflicts with the capture")
+    copy = preparedPromptContext(captured, name, context, { modelId: options?.modelId })
+    roots = [...view.roots]
+    familyRoots = [...view.familyRoots]
+    pfs = capturedPromptFs(view)
+    basePromptModelId = view.basePromptModelId
+  }
+  const sources = new Map<string, string>()
+  const read = (file: string) => {
+    if (!sources.has(file)) sources.set(file, pfs.read(file))
+    return sources.get(file)!
+  }
+  try {
+    // The resolver uses the plain reader: a `.current` pointer is selection, not content.
+    const resolved = resolvePromptTemplate(familyRoots, name, { modelId: options?.modelId }, basePromptModelId, pfs)
+    const template = read(resolved.filePath)
+    createLiquidEngine(renderRootsForResolution(roots, resolved), { ...pfs, read }).parseAndRenderSync(template, copy)
+  } catch (error) {
+    if (captured) rethrowCaptureMiss(error)
+    throw error
+  }
+  return createHash("sha256").update(JSON.stringify([...sources.values()])).digest("hex")
 }
 
 /** One prompt rendered at capture time with the context an operation will use. */
@@ -895,27 +1039,325 @@ export interface CapturedPromptContexts {
 export function createContextBoundPromptEngine(captured: CapturedPromptContexts): PromptEngine {
   if (!isCapturedPromptContexts(captured)) throw new TypeError("Expected factory-issued prompt context capture")
   const engine = createPromptEngine(captured)
-  const contextFor = (name: string, context: Record<string, unknown>, options?: PromptRenderOptions) => {
-    const modelId = resolvePromptModelId(options?.modelId, captured.basePromptModelId)
-    const request = captured.requests.find(request => request.name === name && request.modelId === modelId)
-    const { copy, shape } = snapshotContext(context, "execution context", new Set())
-    const digest = sha256(JSON.stringify(shape))
-    if (!request || (request.dynamic && !captured.evaluations.some(evaluation =>
-      evaluation.name === name && evaluation.modelId === modelId &&
-      evaluation.contextDigest === digest && evaluation.outcome === "rendered"))) {
-      throw Object.assign(new Error(`Prompt context was not prepared: ${name}`), { code: "CONTEXT_NOT_PREPARED" })
-    }
-    return copy as Record<string, unknown>
-  }
   return {
     fingerprint: engine.fingerprint,
     resolvePrompt: engine.resolvePrompt,
-    renderText: async (name, context, options) => engine.renderText(name, contextFor(name, context, options), options),
-    renderPrompt: async (name, context, options) => engine.renderPrompt(name, contextFor(name, context, options), options),
+    renderText: async (name, context, options) => engine.renderText(name, preparedPromptContext(captured, name, context, options), options),
+    renderPrompt: async (name, context, options) => engine.renderPrompt(name, preparedPromptContext(captured, name, context, options), options),
   }
 }
 
+function preparedPromptContext(captured: CapturedPromptContexts, name: string, context: Record<string, unknown>, options?: PromptRenderOptions) {
+  const modelId = resolvePromptModelId(options?.modelId, captured.basePromptModelId)
+  const request = captured.requests.find(request => request.name === name && request.modelId === modelId)
+  const { copy, shape } = snapshotContext(context, "execution context", new Set())
+  const digest = sha256(JSON.stringify(shape))
+  if (!request || (request.dynamic && !captured.evaluations.some(evaluation =>
+    evaluation.name === name && evaluation.modelId === modelId &&
+    evaluation.contextDigest === digest && evaluation.outcome === "rendered"))) {
+    throw Object.assign(new Error(`Prompt context was not prepared: ${name}`), { code: "CONTEXT_NOT_PREPARED" })
+  }
+  return copy as Record<string, unknown>
+}
+
+/** Internal dormant seam, intentionally absent from the package barrel.
+ * Binding an opaque owner is evidence isolation, NOT application admission.
+ * A future common session must supply its exact checked pair and scope.
+ * Only held sources are readable: no descriptor reader or live fallback.
+ * The owning operation must dispose this evaluator, including on success;
+ * an abort listener otherwise retains held source observations until abort. */
+export function createPromptPhaseEvaluator(
+  ...args: [captured: CapturedLiquidSources | CapturedPromptContexts, owner: object, allowedScopes: Parameters<typeof createPromptPhaseEvaluatorInternal>[2], signal?: AbortSignal]
+) { return createPromptPhaseEvaluatorInternal(...args) }
+
+/** Private experimental composition only. Structural scope is not admission.
+ * Common must issue it from the exact checked pair/lease and revoke attempts.
+ * Initial phases never use supplemental readers. No package barrel export. */
+export function createLatePromptPhaseEvaluator(
+  captured: CapturedLiquidSources | CapturedPromptContexts,
+  owner: object,
+  allowedScopes: Parameters<typeof createPromptPhaseEvaluatorInternal>[2],
+  scope: { readonly canonicalBookDir: string; assertActive(): void },
+  policy: GlobalPromptReadPolicy,
+  signal?: AbortSignal,
+) {
+  return createPromptPhaseEvaluatorInternal(captured, owner, allowedScopes, signal, scope, policy)
+}
+
+function createPromptPhaseEvaluatorInternal(
+  captured: CapturedLiquidSources | CapturedPromptContexts,
+  owner: object,
+  allowedScopes: readonly { pageId: string; sectionId: string; role: "initial" | "answer" | "review"; requests: readonly LiquidSourceRequest[] }[],
+  signal?: AbortSignal,
+  lateScope?: { readonly canonicalBookDir: string; assertActive(): void },
+  globalPolicy?: GlobalPromptReadPolicy,
+) {
+  const view = isCapturedLiquidSources(captured) ? captured : contextCaptureView(captured)
+  if (!view || !view.versioned || !owner || typeof owner !== "object") throw new TypeError("Expected a captured prompt source and owner")
+  let activeCapture: typeof captured | undefined = captured
+  let activeOwner: object | undefined = owner
+  let source: PromptFs | undefined = capturedPromptFs(view)
+  const roots = [...view.roots], baseModel = view.basePromptModelId, sourceDigest = captured.digest
+  const sourceKind = captured.kind, sourceComplete = view.complete
+  const sourceOverrides = new Set(view.overrides), installedOverrides = new Set(view.installedOverrides)
+  type Scope = Pick<(typeof allowedScopes)[number], "pageId" | "sectionId" | "role">
+  const snapshotScope = (scope: Scope): Scope => {
+    const { pageId, sectionId, role } = scope
+    if (typeof pageId !== "string" || !pageId || typeof sectionId !== "string" || !sectionId || !["initial", "answer", "review"].includes(role)) throw new TypeError("Invalid phase scope")
+    return { pageId, sectionId, role }
+  }
+  const scopeKey = (scope: Scope) => JSON.stringify([scope.pageId, scope.sectionId, scope.role])
+  const requestKey = (request: LiquidSourceRequest) => JSON.stringify([request.name, resolvePromptModelId(request.modelId, baseModel)])
+  const scopes = new Map<string, Set<string>>()
+  for (const scope of allowedScopes) {
+    const key = scopeKey(snapshotScope(scope))
+    if (scopes.has(key)) throw new TypeError("Duplicate phase scope")
+    const requests = new Set(scope.requests.map(requestKey))
+    if ([...requests].some(key => !view.requests.some(request => requestKey({ name: request.name, modelId: request.modelId ?? undefined }) === key))) throw new TypeError("Phase request was not captured")
+    scopes.set(key, requests)
+  }
+  const bookReader = lateScope ? createBookPromptReader(lateScope) : undefined
+  const globalReaders = roots.map(root => ({ root, reader: undefined as ReturnType<typeof createGlobalPromptReader> | undefined }))
+  let supplemental = source && bookReader ? (() => {
+    const held = source!
+    const readerFor = (target: string) => {
+      const match = globalReaders.find(({ root }) => containsPath(root, target))
+      const binding = match && captureRootBindings.get(captured)?.get(match.root)
+      if (!match || !binding) throw Object.assign(new Error("Original prompt root was not captured"), { code: "CAPTURE_MISS" })
+      const canonicalTarget = path.join(binding.canonical, path.relative(match.root, target))
+      const book = containsPath(lateScope!.canonicalBookDir, canonicalTarget)
+      const validateBinding = (candidate = target) => {
+        lateScope!.assertActive()
+        try {
+          const current = fs.statSync(match.root, { bigint: true })
+          if (binding.identity === "unavailable-creation-identity" || versionAncestorIdentity(current, fs.realpathSync(match.root)) !== binding.identity) throw book
+            ? Object.assign(new Error("Book prompt root changed"), { code: "CONTEXT_INPUT_CHANGED" }) : ambiguousGlobalPrompt(match.root, candidate)
+        } catch (error) {
+          if (isMissing(error)) throw book ? Object.assign(new Error("Book prompt root changed"), { code: "CONTEXT_INPUT_CHANGED" }) : ambiguousGlobalPrompt(match.root, candidate)
+          throw error
+        }
+        lateScope!.assertActive()
+      }
+      validateBinding()
+      if (book) {
+        const read = <T>(lookup: () => T): T => { validateBinding(); try { return lookup() } finally { validateBinding() } }
+        return { file: (_target: string) => read(() => bookReader.file(canonicalTarget)), directory: (_target: string) => read(() => bookReader.directory(canonicalTarget)) }
+      }
+      if (!globalPolicy) throw Object.assign(new Error("Global input policy unavailable"), { code: "CAPTURE_MISS" })
+      return match.reader ??= createGlobalPromptReader(match.root, globalPolicy, lateScope!.assertActive.bind(lateScope), candidate => {
+        validateBinding(candidate)
+        const original = captureVersionAncestorIdentities.get(captured)
+        // Generic/legacy captures have no original private proof: never mint it now.
+        if (!original) throw Object.assign(new Error("Original version ancestor evidence was not captured"), { code: "CAPTURE_MISS" })
+        // Only applicable ORIGINAL facts are checked. Ordinary root-level partials
+        // do not acquire a fabricated version-parent prerequisite.
+        const applicable: string[] = []
+        for (const [dir, identity] of original) {
+          if (!containsPath(dir, candidate)) continue
+          applicable.push(dir)
+          try {
+            const current = fs.statSync(dir, { bigint: true })
+            if (identity === "unavailable-creation-identity" || !current.isDirectory() || versionAncestorIdentity(current, fs.realpathSync(dir)) !== identity) throw ambiguousGlobalPrompt(match.root, candidate)
+          } catch (error) {
+            if (isMissing(error)) throw ambiguousGlobalPrompt(match.root, candidate)
+            throw error
+          }
+        }
+        return applicable
+      }, binding.canonical)
+    }
+    const fallback = <T>(target: string, original: () => T, late: () => T): T => {
+      try { return original() } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code !== "CAPTURE_MISS") throw error
+        return late()
+      }
+    }
+    return {
+      exists: target => fallback(target, () => held.exists(target), () => readerFor(target).file(target) !== null),
+      installed: target => fallback(target, () => held.installed?.(target) ?? held.exists(target), () => readerFor(target).file(target) !== null),
+      read: target => { // read() alone uses ENOENT for both known absence and unknown.
+        const present = fallback(target, () => held.exists(target), () => readerFor(target).file(target) !== null)
+        if (!present) throw enoent(target)
+        return fallback(target, () => { if (!held.exists(target)) throw enoent(target); return held.read(target) }, () => {
+          const value = readerFor(target).file(target); if (value === null) throw enoent(target); return value
+        })
+      },
+      dirExists: target => fallback(target, () => held.dirExists(target), () => readerFor(target).directory(target)),
+      listVersions: target => held.listVersions(target),
+      isOverride: target => held.isOverride?.(target) ?? false,
+    } satisfies PromptFs
+  })() : undefined
+  const active = () => {
+    signal?.throwIfAborted()
+    lateScope?.assertActive()
+    if (!activeOwner || !activeCapture || !source) throw Object.assign(new Error("Prompt phases were disposed"), { code: "PHASE_DISPOSED" })
+  }
+  type Observation = { value: unknown } | { error: unknown }
+  const observations = new Map<string, Observation>()
+  const first = <T>(key: string, read: () => T): T => {
+    active()
+    let result = observations.get(key)
+    if (!result) {
+      try { result = { value: read() } } catch (error) { result = { error } }
+      observations.set(key, result)
+    }
+    if ("error" in result) {
+      // A caller may annotate its rejection. Keep that annotation from changing
+      // another page's first-observed failure or the retained lookup facts.
+      // This held-only reader can throw CAPTURE_MISS, not live I/O errors.
+      if (result.error instanceof Error) {
+        const failure = new Error(result.error.message, { cause: result.error })
+        failure.name = result.error.name; failure.stack = result.error.stack
+        const code = (result.error as NodeJS.ErrnoException).code
+        if (code !== undefined) Object.assign(failure, { code })
+        throw failure
+      }
+      throw result.error
+    }
+    return result.value as T
+  }
+  const observing = (log: PromptContextLookup[], phaseSource: PromptFs): PromptFs => {
+    // An answer lookup never grants an initial phase new source authority.
+    const phaseFirst = <T>(key: string, read: () => T): T => first(`${phaseSource === source ? "held" : "late"}:${key}`, read)
+    const file = (target: string) => phaseFirst<string | null>(`file:${target}`, () => phaseSource.exists(target) ? phaseSource.read(target) : null)
+    const seen = new Set<string>()
+    const note = (key: string, fact: () => PromptContextLookup) => {
+      if (!seen.has(key)) { const value = Object.freeze(fact()); seen.add(key); log.push(value) }
+    }
+    const recordFile = (target: string, value: string | null) => note(`file:${target}`, () => ({
+      kind: "file", target: exactName(roots, target), present: value !== null,
+      origin: value === null ? null : !sourceOverrides.has(target) ? "disk" : installedOverrides.has(target) ? "override" : "uninstalled-override",
+      sha256: value === null ? null : sha256(value), bytes: value === null ? null : Buffer.byteLength(value, "utf8"), entries: null,
+    }))
+    return {
+      exists: target => { const value = file(target); recordFile(target, value); return value !== null },
+      read: target => { const value = file(target); recordFile(target, value); if (value === null) throw enoent(target); return value },
+      installed: target => {
+        const present = phaseFirst(`installed:${target}`, () => phaseSource.installed?.(target) ?? phaseSource.exists(target))
+        if (present) recordFile(target, file(target))
+        else note(`uninstalled:${target}`, () => ({ kind: "file", target: exactName(roots, target), present: false,
+          origin: sourceOverrides.has(target) ? "uninstalled-override" : null, sha256: null, bytes: null, entries: null }))
+        return present
+      },
+      isOverride: target => { active(); return sourceOverrides.has(target) },
+      dirExists: dir => {
+        const present = phaseFirst(`directory:${dir}`, () => phaseSource.dirExists(dir))
+        note(`directory:${dir}`, () => ({ kind: "directory", target: exactName(roots, dir), present, origin: null, sha256: null, bytes: null, entries: null }))
+        return present
+      },
+      listVersions: dir => {
+        const entries = phaseFirst(`listing:${dir}`, () => Object.freeze([...phaseSource.listVersions(dir)]))
+        note(`listing:${dir}`, () => ({ kind: "listing", target: exactName(roots, dir), present: true, origin: null, sha256: null, bytes: null, entries }))
+        return [...entries]
+      },
+    }
+  }
+  const identify = (candidate: object, scope: Scope, request: LiquidSourceRequest, context: Record<string, unknown>) => {
+    active()
+    const scoped = snapshotScope(scope), name = request.name, modelId = resolvePromptModelId(request.modelId, baseModel)
+    const selected = JSON.stringify([name, modelId])
+    if (candidate !== activeOwner || !scopes.get(scopeKey(scoped))?.has(selected)) throw Object.assign(new Error("Prompt phase scope mismatch"), { code: "PHASE_SCOPE_MISMATCH" })
+    const { copy, shape } = snapshotContext(context, "phase context", new Set())
+    if (shape === undefined || (shape as unknown[])[0] !== "object") throw contextError("Prompt phase requires an object context")
+    const contextDigest = sha256(JSON.stringify(shape))
+    return { key: JSON.stringify([scopeKey(scoped), selected, contextDigest]), copy: copy as Record<string, unknown>, contextDigest, scope: scoped, name, modelId }
+  }
+  type Prepared = Readonly<{ evidence: PromptPhaseEvidence }>
+  let results = new WeakMap<Prepared, { key: string; messages: Message[] }>()
+  const dispose = () => {
+    signal?.removeEventListener("abort", dispose)
+    activeCapture = undefined; activeOwner = undefined; source = undefined; supplemental = undefined
+    observations.clear(); results = new WeakMap(); scopes.clear(); sourceOverrides.clear(); installedOverrides.clear()
+    bookReader?.dispose(); for (const { reader } of globalReaders) reader?.dispose()
+  }
+  signal?.addEventListener("abort", dispose, { once: true })
+  if (signal?.aborted) dispose()
+  return Object.freeze({
+    async prepare(candidate: object, scope: Scope, request: LiquidSourceRequest, context: Record<string, unknown>): Promise<Prepared> {
+      const identity = identify(candidate, scope, request, context)
+      // Copy every caller-owned selector before the evaluator's first await.
+      const role = identity.scope.role, { name, modelId } = identity
+      const run = async (): Promise<Prepared> => {
+        if (role === "initial" && isCapturedPromptContexts(activeCapture)) preparedPromptContext(activeCapture, name, identity.copy, { modelId: modelId ?? undefined })
+        const entryLookups: PromptContextLookup[] = [], dependencyLookups: PromptContextLookup[] = []
+        const phaseSource = role === "initial" ? source! : supplemental ?? source!
+        const entryFs = observing(entryLookups, phaseSource)
+        const resolved = resolvePromptTemplate(roots, name, { modelId: modelId ?? undefined }, baseModel, entryFs)
+        const text = entryFs.read(resolved.filePath)
+        const raw = await createLiquidEngine(renderRootsForResolution(roots, resolved), observing(dependencyLookups, phaseSource)).parseAndRender(text, identity.copy)
+        active()
+        const fields = { kind: "prompt-phase-v1" as const, scope: Object.freeze(identity.scope), sourceDigest, sourceKind, sourceComplete,
+          name, modelId, resolved: exactName(roots, resolved.filePath), contextDigest: identity.contextDigest,
+          outcome: "rendered" as const, missing: null, entryLookups: Object.freeze(entryLookups), dependencyLookups: Object.freeze(dependencyLookups),
+          lookups: Object.freeze([...entryLookups, ...dependencyLookups]) }
+        const result = Object.freeze({ evidence: Object.freeze({ ...fields, digest: sha256(JSON.stringify(fields)) }) })
+        results.set(result, { key: identity.key, messages: parseMessages(raw) })
+        issuedPhaseEvidence.set(result.evidence, { consumed: false, facts: Object.freeze({
+          roots: Object.freeze([...roots]), familyRoots: Object.freeze([...view.familyRoots]),
+          rootIdentities: rootIdentities(roots, captureRootBindings.get(captured)), basePromptModelId: baseModel,
+          resolvedName: resolved.resolvedName,
+        }) })
+        return result
+      }
+      return run().catch(error => { active(); return rethrowCaptureMiss(error) })
+    },
+    consume(candidate: object, scope: Scope, request: LiquidSourceRequest, context: Record<string, unknown>, prepared: Prepared): Message[] {
+      const identity = identify(candidate, scope, request, context)
+      const result = results.get(prepared)
+      if (!result || result.key !== identity.key) throw Object.assign(new Error("Prompt phase was not prepared for this request"), { code: "PHASE_NOT_PREPARED" })
+      const messages = structuredClone(result.messages)
+      const issued = issuedPhaseEvidence.get(prepared.evidence)
+      if (issued) issued.consumed = true
+      return messages
+    },
+    dispose,
+  })
+}
+
 const contextCaptures = new WeakMap<object, CapturedLiquidSources>()
+
+/** Evidence of one prepared prompt phase, as `prepare` issues it. */
+export type PromptPhaseEvidence = PromptContextEvidence & {
+  readonly kind: "prompt-phase-v1"
+  readonly scope: Readonly<{ pageId: string; sectionId: string; role: "initial" | "answer" | "review" }>
+  readonly sourceDigest: string
+  readonly sourceKind: CapturedLiquidSources["kind"] | CapturedPromptContexts["kind"]
+  readonly sourceComplete: boolean
+}
+
+/** Facts of the evaluator that issued a phase's evidence, which the frozen evidence itself does not carry. */
+export interface PromptPhaseIssuer {
+  /** The capture's roots and family roots, in order: the roots its `<index>:` targets refer to. */
+  readonly roots: readonly string[]
+  readonly familyRoots: readonly string[]
+  readonly rootIdentities: ReadonlyArray<string | null>
+  readonly basePromptModelId: string
+  /** The resolver's logical name of the selected entry (e.g. `name__<model folder>` for a variant). */
+  readonly resolvedName: string
+}
+
+/**
+ * Evidence this module's evaluators issued, keyed by the frozen evidence
+ * object itself. `consumed` turns true only when `consume` returned messages
+ * for that exact prepared identity. Module-private: no caller can register,
+ * mark or read an entry except through `consumedPromptPhaseEvidence`.
+ */
+const issuedPhaseEvidence = new WeakMap<object, { consumed: boolean; readonly facts: PromptPhaseIssuer }>()
+
+/**
+ * Package-internal (not exported from the index): the evidence and issuer
+ * facts of a phase this module issued AND consumed, or null for anything else
+ * (a structural copy, prepared but never consumed, any other value). Read-only:
+ * it grants no rendering authority and attests consumption only, never that a
+ * provider ran or that an output was published. Disposal does not revoke it:
+ * the facts hold hashes only, never sources.
+ */
+export function consumedPromptPhaseEvidence(evidence: unknown): Readonly<{ evidence: PromptPhaseEvidence; issuer: PromptPhaseIssuer }> | null {
+  const issued = typeof evidence === "object" && evidence !== null ? issuedPhaseEvidence.get(evidence) : undefined
+  return issued?.consumed ? Object.freeze({ evidence: evidence as PromptPhaseEvidence, issuer: issued.facts }) : null
+}
+const captureVersionAncestorIdentities = new WeakMap<object, ReadonlyMap<string, string>>()
+const captureRootBindings = new WeakMap<object, ReadonlyMap<string, CapturedRootBinding>>()
 const contextCurrentness = new WeakMap<object, () => void>()
 const contextEvaluationErrors = new WeakMap<object, ReadonlyMap<number, unknown>>()
 
@@ -938,6 +1380,34 @@ export function assertPromptContextCaptureCurrent(captured: CapturedPromptContex
 
 export function isCapturedPromptContexts(value: unknown): value is CapturedPromptContexts {
   return typeof value === "object" && value !== null && contextCaptures.has(value)
+}
+
+/**
+ * The static evidence of a factory-issued context capture that admitted
+ * requests only (no evaluated contexts) and is complete (no render-time target):
+ * the capture's own frozen source view, which carries the same `digest`, and
+ * its root identities, so that a producer can describe what was admitted
+ * without reading anything. Null for any other value. The view is not a
+ * factory capture: no engine, resolver or legacy API accepts it, so it grants
+ * no rendering authority. Package-internal: not exported from the index.
+ */
+export function staticContextCaptureEvidence(captured: CapturedPromptContexts): { readonly sources: CapturedLiquidSources; readonly rootIdentities: ReadonlyArray<string | null> } | null {
+  const view = isCapturedPromptContexts(captured) ? contextCaptureView(captured) : undefined
+  if (!view || captured.evaluations.length > 0 || !captured.complete || !view.complete || view.digest !== captured.digest) return null
+  return Object.freeze({ sources: view, rootIdentities: rootIdentities(view.roots, captureRootBindings.get(captured)) })
+}
+
+/**
+ * The held evidence of any factory-issued context capture, evaluated or not:
+ * its own frozen source view (same `digest`) and its root identities, so that
+ * a producer can describe one of the capture's own evaluations without reading
+ * anything. Null for any other value. Like the static evidence above, the view
+ * grants no rendering authority. Package-internal: not exported from the index.
+ */
+export function evaluatedContextCaptureEvidence(captured: CapturedPromptContexts): { readonly sources: CapturedLiquidSources; readonly rootIdentities: ReadonlyArray<string | null> } | null {
+  const view = isCapturedPromptContexts(captured) ? contextCaptureView(captured) : undefined
+  if (!view || view.digest !== captured.digest) return null
+  return Object.freeze({ sources: view, rootIdentities: rootIdentities(view.roots, captureRootBindings.get(captured)) })
 }
 
 function contextCaptureView(value: unknown): CapturedLiquidSources | undefined {
@@ -1186,7 +1656,7 @@ export async function capturePromptContexts(
   const complete = !requests.some((request) => request.dynamic)
   const view: CapturedLiquidSources = Object.freeze({
     kind: "captured-liquid-sources" as const, scope: "closure" as const, versioned: true, complete, basePromptModelId, digest, requests,
-    roots: Object.freeze(roots), installedOverrides, overrides: Object.freeze([...raw.overrides]),
+    roots: Object.freeze(roots), familyRoots: Object.freeze(roots), installedOverrides, overrides: Object.freeze([...raw.overrides]),
     uninstalledFiles: Object.freeze(raw.uninstalledFiles), absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories),
     files: sealedMap(raw.files), selectedVersions: sealedMap(raw.selectedVersions),
     versionListings: sealedMap([...raw.versionListings].map(([dir, listing]): [string, readonly string[]] => [dir, Object.freeze([...listing])])),
@@ -1197,6 +1667,8 @@ export async function capturePromptContexts(
   })
   // The view never enters `captures`: no legacy API takes it for a source capture.
   contextCaptures.set(captured, view)
+  captureVersionAncestorIdentities.set(captured, new Map(recording.versionAncestorIdentities))
+  captureRootBindings.set(captured, new Map(recording.rootBindings))
   contextEvaluationErrors.set(captured, evaluationErrors)
   contextCurrentness.set(captured, () => {
     const changed = () => Object.assign(new Error("Prompt inputs changed during preparation"), { code: "CONTEXT_INPUT_CHANGED" })

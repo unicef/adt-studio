@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react"
+import { useLingui } from "@lingui/react/macro"
 import { api } from "@/api/client"
 import { useFloatingSave } from "@/components/pipeline/components/floating-save"
 import { applyConfigPatch, ConfigDraftContext, readConfigPath, stageConfigPatch, type ConfigDraft } from "@/hooks/config-draft"
@@ -8,7 +9,7 @@ import { useActiveConfig } from "@/hooks/use-debug"
 import { useRegisterDirtyTabs } from "@/hooks/use-settings-dirty-tabs"
 import { useSettingsRemount } from "@/hooks/use-settings-remount"
 import { useSourcePdfInfo } from "@/hooks/use-source-pdf-info"
-import { normalizeDefaultRenderStrategy } from "@/lib/render-strategy"
+import { isFixedLayoutConfig, normalizeDefaultRenderStrategy } from "@/lib/render-strategy"
 import { readFigureExtractionMode } from "@/components/app/screens/pipeline/steps/extract/figureMode"
 import { CaptionsLanding } from "@/components/app/screens/pipeline/steps/landing/CaptionsLanding"
 import { ExtractLanding } from "@/components/app/screens/pipeline/steps/landing/ExtractLanding"
@@ -20,8 +21,10 @@ import { SpeechLanding } from "@/components/app/screens/pipeline/steps/landing/S
 import { StoryboardLanding } from "@/components/app/screens/pipeline/steps/landing/StoryboardLanding"
 import { TocLanding } from "@/components/app/screens/pipeline/steps/landing/TocLanding"
 import type { StepSettingsSlug } from "../slugs"
+import { usePages } from "@/hooks/use-pages"
 import { useSettingsDialog } from "../StepSettingsDialog/dialogContext"
 import { CHOICE_DEFAULTS, CHOICES_TAB } from "./choiceKeys"
+import { useStoryboardDraft } from "./storyboardDrafts"
 
 /** Each step's start page; inside a settings draft it shows only its choices (`StepLandingShell`). */
 const START_PAGES: Partial<Record<StepSettingsSlug, ComponentType<{ bookLabel: string }>>> = {
@@ -58,6 +61,7 @@ function savedChoice(path: string, book: Config, merged: Config, slug: StepSetti
  * tab, and on top of the settings as they are then: that tab writes the whole config from the copy it opened with.
  */
 export function MainChoices({ label, slug }: { label: string; slug: StepSettingsSlug }) {
+  const { t } = useLingui()
   const { data: bookConfig } = useBookConfig(label)
   const { data: activeConfig } = useActiveConfig(label)
   const { data: pdf } = useSourcePdfInfo(slug === "extract" ? label : "")
@@ -92,14 +96,20 @@ export function MainChoices({ label, slug }: { label: string; slug: StepSettings
     try {
       const { config } = await api.getBookConfig(label)
       await updateConfig.mutateAsync({ label, config: applyConfigPatch(config, sent) })
-      setPatch((current) => (current === sent ? NO_CHANGES : stageConfigPatch(NO_CHANGES, current, savedRef.current, bookRef.current)))
+      acknowledge(sent)
     } finally {
       setSaving(false)
     }
   }
 
+  const acknowledge = (sent: Config) => setPatch((current) => (current === sent ? NO_CHANGES : stageConfigPatch(NO_CHANGES, current, savedRef.current, bookRef.current)))
+  useStoryboardDraft("choices", slug === "storyboard" ? { patch, acknowledge } : undefined)
+  // Develop's rule: pages built for one layout can't stay under the other, so the two are saved and built together.
+  const { data: pages } = usePages(slug === "storyboard" ? label : "")
+  const switchesLayout = slug === "storyboard" && dirty && !!pages?.some((page) => page.hasRendering) && isFixedLayoutConfig(merged, patch) !== isFixedLayoutConfig(merged)
+
   useRegisterDirtyTabs(`choices:${slug}`, slug, dirty ? [CHOICES_TAB] : [])
-  useFloatingSave({ id: `choices:${slug}`, dirty, saving, onSave: save, onSaveStay: save, onDiscard: remount, bar: false, last: true })
+  useFloatingSave({ id: `choices:${slug}`, dirty, saving, onSave: save, onSaveStay: save, onDiscard: remount, bar: false, last: true, saveNeedsRunReason: switchesLayout ? t`To change this book’s layout, use Save & Re-run.` : undefined })
 
   const StartPage = START_PAGES[slug]
   if (!StartPage || !bookConfig || !activeConfig) return null

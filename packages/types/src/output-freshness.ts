@@ -184,13 +184,6 @@ export type OutputRunScope = z.infer<typeof OutputRunScope>
 export const OutputSkipRequest = z.object({ identities: z.array(OutputIdentity).min(1).max(1000) }).strict()
 export type OutputSkipRequest = z.infer<typeof OutputSkipRequest>
 
-export const TranslatedImageAsset = z.object({
-  ...OutputMetadata.shape,
-  imageId: z.string(), sourceImageId: z.string(), language: z.string(), pageId: z.string(),
-  relativePath: z.string().min(1), hash: z.string().regex(/^(?:[a-f0-9]{16}|[a-f0-9]{64})$/), width: z.number().positive(), height: z.number().positive(),
-})
-export type TranslatedImageAsset = z.infer<typeof TranslatedImageAsset>
-
 /** Captured when opening an editor, never refreshed silently over a draft. */
 export const OutputEditGuard = z.object({
   baseVersion: z.number().int().nonnegative(),

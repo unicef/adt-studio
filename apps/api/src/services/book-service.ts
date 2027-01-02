@@ -188,7 +188,7 @@ function* scanBookSummaries(booksDir: string, configPath?: string): Generator<Bo
 
   // A shared configuration error must not label every book as damaged.
   // Validate outside the per-book failure isolation below.
-  loadConfig(configPath)
+  loadConfig(configPath, booksDir)
 
   const entries = fs.readdirSync(resolvedDir, { withFileTypes: true })
 
@@ -518,7 +518,7 @@ export function updateBookConfig(
   if (!fs.existsSync(bookDir)) throw new Error(`Book not found: ${safeLabel}`)
   withBookWriter(bookDir, () => {
     recoverSectioningTransition(bookDir)
-    const proposed = AppConfig.parse(deepMerge(loadConfig(configPath), overrides))
+    const proposed = AppConfig.parse(deepMerge(loadConfig(configPath, booksDir), overrides))
     let oldMode: ReturnType<typeof effectiveSectioningMode> | undefined
     try { oldMode = effectiveSectioningMode(loadBookConfig(label, booksDir, configPath)) }
     catch (error) {

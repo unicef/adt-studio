@@ -1,4 +1,4 @@
-import { PenLine, Sparkles } from "lucide-react"
+import { History, PenLine, Sparkles } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
@@ -9,13 +9,16 @@ import type { GlossaryRow } from "./glossaryRows"
 export function SourceMark({ row, hex }: { row: GlossaryRow; hex: string }) {
   const { t } = useLingui()
   const manual = row.source === "manual"
-  const label = manual ? t`Added by you` : t`Written by AI`
+  const older = row.source === undefined
+  const label = manual ? t`Added by you` : older ? t`From an older version` : t`Written by AI`
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span role="img" aria-label={label} className="grid size-4 place-items-center">
           {manual ? (
             <PenLine aria-hidden className="size-3.5 text-muted-foreground" />
+          ) : older ? (
+            <History aria-hidden className="size-3.5 text-muted-foreground" />
           ) : (
             <Sparkles aria-hidden className="size-3.5" style={{ color: hex }} />
           )}

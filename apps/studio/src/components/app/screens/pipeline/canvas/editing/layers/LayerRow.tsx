@@ -74,7 +74,7 @@ export function LayerRow({
   hideable: ReadonlyMap<string, boolean>
 }) {
   const { t, i18n } = useLingui()
-  const { selection, select, locked, saving, hideLeaves, togglePruned, sectionTree } = useCanvasEditing()
+  const { selection, select, locked, saving, hideLeaves, togglePruned, sectionTree, drawnFromPdf } = useCanvasEditing()
   const { picked, pick } = useContext(PickedLayer)
   const isSelected = picked ? picked === node.key : !!node.dataId && selection?.sectionIndex === sectionIndex && selection.dataId === node.dataId
   const holdsSelection = !!selection && selection.sectionIndex === sectionIndex && containsId(node, selection.dataId)
@@ -83,7 +83,7 @@ export function LayerRow({
   const isSection = node.tag === "section-root"
   const leaves = idsUnder(node).filter((id) => hideable.has(id))
   const hidden = isSection ? !!sectionTree?.sections[sectionIndex]?.isPruned : leaves.length > 0 && leaves.every((id) => hideable.get(id))
-  const canHide = isSection || leaves.length > 0
+  const canHide = !drawnFromPdf && (isSection || leaves.length > 0)
   // The row the arrow keys are on brings its eye into the tab order.
   const [visited, setVisited] = useState(false)
   const tabIndex = visited || node.key === focusKey ? 0 : -1

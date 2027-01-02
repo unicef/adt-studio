@@ -47,6 +47,7 @@ vi.mock("@/hooks/use-source-pdf-info", () => ({ useSourcePdfInfo: () => ({ data:
 vi.mock("@/hooks/use-parts", () => ({ usePartInfo: () => ({ data: facts.part }), useSplitStatus: () => ({}) }))
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ data: [] }) }))
 vi.mock("@/hooks/use-quizzes", () => ({ useQuizzes: () => ({}) }))
+vi.mock("@/hooks/use-toc", () => ({ useToc: () => ({}) }))
 vi.mock("@/hooks/use-book-tasks", () => ({ useBookTasks: () => ({ isTaskRunning: () => false }) }))
 vi.mock("@/hooks/use-fixed-layout", () => ({ useIsFixedLayout: () => false }))
 vi.mock("@/hooks/use-connect-provider", () => ({ useConnectProvider: () => nothing }))

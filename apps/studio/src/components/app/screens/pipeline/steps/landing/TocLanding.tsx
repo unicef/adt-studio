@@ -14,6 +14,7 @@ import { SettingGuide } from "./guides/SettingGuide"
 import { titlesGuide } from "./guides/content/toc"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useActiveConfig } from "@/hooks/use-debug"
+import { useToc } from "@/hooks/use-toc"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
@@ -31,6 +32,8 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
   const { apiKey } = useApiKey()
   const queueRun = useConsentedQueueRun()
   const status = useStageStatus("toc")
+  const { data: toc } = useToc(bookLabel)
+  const savedEmpty = !!toc && toc.entries.length === 0 && toc.source !== "ai"
   const storyboardStatus = useStageStatus("storyboard")
   const storyboardReady = storyboardStatus.isCompleted
   const gate = useLandingRunGate(bookLabel, "toc", [
@@ -87,7 +90,7 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="toc"
-      nothingFacts={{ tocMode }}
+      nothingFacts={{ tocMode, savedEmpty }}
       isRunning={status.isRunning}
       isCompleted={status.isCompleted}
       hasError={status.hasError}

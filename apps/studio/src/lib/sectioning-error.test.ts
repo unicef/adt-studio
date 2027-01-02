@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest"
 vi.mock("@lingui/core/macro", () => ({ msg: (parts: TemplateStringsArray, ...values: unknown[]) => ({ id: parts.reduce((text, part, i) => text + part + (values[i] ?? ""), "") }) }))
 vi.mock("@lingui/core", () => ({ i18n: { _: (descriptor: { id: string }) => descriptor.id } }))
-const { sectioningErrorMessage, needsHistoryRecovery } = await import("./sectioning-error")
+const { sectioningErrorCode, sectioningErrorMessage, needsHistoryRecovery } = await import("./sectioning-error")
 
 it.each(["HISTORY_RECOVERY_BOOK_MISSING", "HISTORY_RECOVERY_AUDIT_MISSING", "HISTORY_RECOVERY_STALE", "HISTORY_RECOVERY_UNVERIFIED", "HISTORY_RECOVERY_REQUEST_CONFLICT", "HISTORY_RECOVERY_NOT_NEEDED", "HISTORY_RECOVERY_REQUEST_INVALID", "HISTORY_REPAIR_REQUIRED", "PACKAGE_RECOVERY_UNSAFE", "BOOK_CONFIG_INVALID", "STORYBOARD_REQUEST_INVALID", "SECTIONING_WINDOW_INVALID", "EXTRACTION_LEGACY", "EXTRACTION_INCOMPLETE", "EXTRACTION_SOURCE_CHANGED", "EXTRACTION_INPUTS_CHANGED", "EXTRACTION_ASSETS_INVALID", "EXTRACTION_INPUT_INVALID", "EXTRACTION_RERUN_STALE", "EXTRACTION_PART_SETTINGS_CHANGED", "SECTIONING_REGENERATION_BLOCKED", "UNSAFE_RESUME_UNAVAILABLE"])("RAC-16: maps %s consistently for HTTP codes and persisted/SSE diagnostics", code => {
   const diagnostic = `${code}: internal diagnostic; pnpm pipeline private-label private.pdf`
@@ -54,6 +54,18 @@ it.each([
   expect(message).toBe(sectioningErrorMessage(error))
 })
 
+it("maps a refused Storyboard restore from its typed code or HTTPException prefix, never the server text", () => {
+  const SAFE_COPY = "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+  const raw = "STORYBOARD_RESTORE_UNSAFE: internal layout diagnostic"
+  expect(sectioningErrorCode("Request failed", "STORYBOARD_RESTORE_UNSAFE")).toBe("STORYBOARD_RESTORE_UNSAFE")
+  expect(sectioningErrorCode(raw, null)).toBe("STORYBOARD_RESTORE_UNSAFE")
+  expect(sectioningErrorMessage("Request failed", "STORYBOARD_RESTORE_UNSAFE")).toBe(SAFE_COPY)
+  expect(sectioningErrorMessage(raw)).toBe(SAFE_COPY)
+  // Unknown server text has no code and keeps the raw fallback.
+  expect(sectioningErrorCode("Restore refused by layout", null)).toBeUndefined()
+  expect(sectioningErrorMessage("Restore refused by layout")).toBe("Restore refused by layout")
+})
+
 it("retains unrecognized provider diagnostics", () => {
   expect(sectioningErrorMessage("Provider returned diagnostic ABC")).toBe("Provider returned diagnostic ABC")
 })
@@ -102,4 +114,46 @@ it("links only recoverable history damage to History recovery", () => {
   expect(needsHistoryRecovery(sectioningErrorMessage(lost), "HISTORY_REPAIR_REQUIRED")).toBe(false)
   expect(needsHistoryRecovery(sectioningErrorMessage("VERSION_CONFLICT: x"), "VERSION_CONFLICT")).toBe(false)
   expect(needsHistoryRecovery(null)).toBe(false)
+})
+
+const globalDetail = { kind: "global-prompt-ambiguous", promptName: "nested/Global prompt.液体" }
+const detailMarker = "; storyboard-input-detail="
+const globalError = (detail: unknown = globalDetail) => "STORYBOARD_INPUT_CHANGED: internal diagnostic" + detailMarker + JSON.stringify(detail)
+it("maps HTTP and page-prefixed persisted diagnostics to the same safe logical-name guidance", () => {
+  const http = sectioningErrorMessage("private diagnostic", "STORYBOARD_INPUT_CHANGED", globalDetail)
+  expect(http).toBe(sectioningErrorMessage("page p1: " + globalError()))
+  expect(http).toContain("GLOBAL prompt nested/Global prompt.液体")
+  expect(http).toContain("Run again to use its current version")
+  expect(http).not.toContain(detailMarker)
+  expect(http).not.toContain("internal diagnostic")
+})
+it.each([
+  { kind: "future", promptName: "render_page" },
+  { ...globalDetail, promptName: "/private/secret" },
+  { ...globalDetail, captured: {} },
+])("rejects unsafe or unrecognized detail %j without exposing the suffix", detail => {
+  const result = sectioningErrorMessage(globalError(detail))
+  expect(result).toBe(sectioningErrorMessage(undefined, "STORYBOARD_INPUT_CHANGED"))
+  expect(result).not.toContain(detailMarker)
+  expect(result).not.toContain("secret")
+})
+it.each([globalError() + " trailing", globalError() + detailMarker + JSON.stringify(globalDetail), "STORYBOARD_INPUT_CHANGED: x" + detailMarker + "{"])("malformed or repeated suffix uses generic guidance: %s", diagnostic => {
+  expect(sectioningErrorMessage(diagnostic)).toBe(sectioningErrorMessage(undefined, "STORYBOARD_INPUT_CHANGED"))
+})
+it("refuses conflicts and never treats arbitrary JSON as a code-qualified diagnostic", () => {
+  expect(sectioningErrorMessage(globalError(), "STORYBOARD_INPUT_CHANGED", { ...globalDetail, promptName: "other" })).toBe(sectioningErrorMessage(undefined, "STORYBOARD_INPUT_CHANGED"))
+  expect(sectioningErrorMessage(globalError(), "STORYBOARD_INPUT_CHANGED", {})).toBe(sectioningErrorMessage(undefined, "STORYBOARD_INPUT_CHANGED"))
+  const wrong = sectioningErrorMessage("provider failed" + detailMarker + JSON.stringify({ ...globalDetail, promptName: "STORYBOARD_INPUT_CHANGED" }))
+  expect(wrong).not.toContain(detailMarker)
+  expect(wrong).not.toContain("GLOBAL prompt")
+})
+
+it("maps only the explicit text-mirror refusal code to the manual-save notice, distinct from stale copy", () => {
+  const notice = "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
+  expect(sectioningErrorMessage("STORYBOARD_TEXT_MIRROR_UNSUPPORTED: leaf p1_text owner diagnostic", "STORYBOARD_TEXT_MIRROR_UNSUPPORTED")).toBe(notice)
+  expect(sectioningErrorMessage(undefined, "STORYBOARD_TEXT_MIRROR_UNSUPPORTED")).toBe(notice)
+  // Code-less text is never recognized as the refusal; the raw diagnostic stays on its existing path.
+  expect(sectioningErrorCode("STORYBOARD_TEXT_MIRROR_UNSUPPORTED: leaf")).toBeUndefined()
+  expect(sectioningErrorMessage("STORYBOARD_TEXT_MIRROR_UNSUPPORTED: leaf")).not.toBe(notice)
+  for (const code of ["VERSION_CONFLICT", "STORYBOARD_INPUT_CHANGED"]) expect(sectioningErrorMessage(undefined, code)).not.toBe(notice)
 })

@@ -1,6 +1,7 @@
 import { serializeHtml } from "../html-serialize.js"
 import { setImmediate as yieldToEventLoop } from "node:timers/promises"
 import { storyboardSourceWarnings } from "../storyboard-source-state.js"
+import { isStoryboardSourceReceipt, storyboardOutputSignature } from "../storyboard-generation.js"
 import { recordPackagedOwners } from "./bundle-ownership.js"
 import { createPackageStaging, openPackageWork, publishedAdtDirectory, removePackageStaging } from "./publication-directory.js"
 import { isBundleLocale, assertPackageFilesAvailable, type MissingPackageAsset } from "./bundle-files.js"
@@ -43,7 +44,7 @@ import type {
   AdtExportLineage,
   PackagingWarning, AppConfig, OutputStatus,
 } from "@adt/types"
-import { WebRenderingOutput as WebRenderingOutputSchema, isHeadingRole, isTtsExcluded, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, elementAudioTextId, type AuthoredElementAudioIds, parseElementAudioTextId, resolveEntryVoiceSlot, FIXED_LAYOUT_MAX_SCALE, resolveQuizId, withResolvedQuizIds } from "@adt/types"
+import { WebRenderingOutput as WebRenderingOutputSchema, ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE, isHeadingRole, isTtsExcluded, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, elementAudioTextId, type AuthoredElementAudioIds, parseElementAudioTextId, resolveEntryVoiceSlot, FIXED_LAYOUT_MAX_SCALE, resolveQuizId, withResolvedQuizIds } from "@adt/types"
 import { resolveNarratorLabel } from "../speech.js"
 import {
   ADT_EDITING_CONTRACT_VERSION,
@@ -260,12 +261,19 @@ export interface ComputePackagingInputHashOptions {
 export function computePackagingInputHash(options: ComputePackagingInputHashOptions): string {
   const hash = createHash("sha256")
 
-  // 1. Storage entity versions and content (exclude outputs like accessibility-assessment)
-  const fingerprint = options.storage.getNodeVersionFingerprint(["accessibility-assessment"])
+  // 1. Storage entity versions and content (exclude outputs like accessibility-assessment).
+  // SPEC-0001 B3/AC-26: accepted cache rows, recipe evidence and the exact
+  // Storyboard source receipt are bookkeeping, not publishable content; callers
+  // recompute source warnings live. A schema-valid selected rendering is
+  // identified by its reader-consumed output, not its version or provenance.
+  const fingerprint = options.storage.getNodeVersionFingerprint(["accessibility-assessment", ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE])
+    .filter((entry) => !isStoryboardSourceReceipt(entry.node, entry.itemId))
     .map((entry) => {
       let dataHash: string
       try {
         const row = options.storage.getLatestNodeData(entry.node, entry.itemId)
+        const rendering = entry.node === "web-rendering" ? WebRenderingOutputSchema.safeParse(row?.data) : undefined
+        if (rendering?.success) return { node: entry.node, itemId: entry.itemId, output: storyboardOutputSignature(rendering.data) }
         dataHash = hashValue(row?.data ?? null)
       } catch (error) {
         if (!(error instanceof SyntaxError)) throw error
@@ -2268,6 +2276,32 @@ export function buildPreferredImageAltMap(
   return section ? applyDuplicateImageAltPolicy(section, captions) : captions
 }
 
+/** Set on an `<img>` whose description is left out because its `<figcaption>` states it. */
+export const ALT_IN_FIGCAPTION_ATTRIBUTE = "data-alt-in-figcaption"
+
+function comparableDescription(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()
+}
+
+/**
+ * True when the image sits in a `<figure>` whose `<figcaption>` already carries
+ * every word of the description (the same text, or a longer caption containing
+ * it), ignoring case, punctuation and spacing. A description that adds anything
+ * to the caption is kept: it is the only place that information exists.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function figcaptionStatesDescription(img: any, description: string): boolean {
+  const wanted = comparableDescription(description)
+  if (!wanted) return false
+  let figure = img.parent
+  while (figure && !(figure.type === "tag" && figure.name === "figure")) figure = figure.parent
+  if (!figure) return false
+  return DomUtils.findAll((el) => el.type === "tag" && el.name === "figcaption", figure.children ?? []).some((caption) => {
+    const said = comparableDescription(DomUtils.textContent(caption))
+    return said === wanted || ` ${said} `.includes(` ${wanted} `)
+  })
+}
+
 /** Rewrite image URLs from /api/books/{label}/images/{id} to images/{filename} */
 export function rewriteImageUrls(
   html: string,
@@ -2320,7 +2354,17 @@ export function rewriteImageUrls(
       const altText = imageIdForAlt ? altTextByImageId?.get(imageIdForAlt)?.trim() ?? "" : ""
       // The caption store is the only source of an image description; the
       // renderer's own alt attribute is never authoritative (decision 2026-10-16).
-      img.attribs.alt = altText
+      if (altText && figcaptionStatesDescription(img, altText)) {
+        // The visible figcaption already says it: a screen reader would read
+        // the same words twice (#495). The image stays in the figure, named by
+        // its caption; the marker stops the reader runtime restoring the alt
+        // from the text catalog, which still holds the description.
+        img.attribs.alt = ""
+        img.attribs[ALT_IN_FIGCAPTION_ATTRIBUTE] = "true"
+      } else {
+        img.attribs.alt = altText
+        delete img.attribs[ALT_IN_FIGCAPTION_ATTRIBUTE]
+      }
     }
   }
 
@@ -2679,34 +2723,51 @@ function convertLatexInFragment(html: string): string {
 // JS bundle build (base.js → base.bundle.min.js via esbuild)
 // ---------------------------------------------------------------------------
 
+const runtimeBundlePreparations = new Map<string, Promise<void>>()
+
+/**
+ * Generate the reader runtime bundles in a source checkout when they are
+ * missing. The bundles are produced by apps/adt-runtime/build.config.mjs and
+ * emitted into webAssetsDir as base.bundle.min.js (ESM) + base.bundle.local.js
+ * (IIFE). `pnpm build` pre-builds these and the desktop app ships them, so
+ * prebuilt assets and installs without the build script are left untouched.
+ *
+ * The package route calls this before it hashes the asset directory (#1484):
+ * generating the bundles changes that fingerprint, so a build started after the
+ * hash would refuse its own publication. Concurrent callers for one assets root
+ * share a single in-flight build and never observe partially emitted bundles.
+ */
+export function prepareRuntimeBundles(webAssetsDir: string): Promise<void> {
+  const root = path.resolve(webAssetsDir)
+  const inFlight = runtimeBundlePreparations.get(root)
+  if (inFlight) return inFlight
+  const preBuiltEsm = path.join(root, "base.bundle.min.js")
+  const preBuiltIife = path.join(root, "base.bundle.local.js")
+  if (fs.existsSync(preBuiltEsm) && fs.existsSync(preBuiltIife)) return Promise.resolve()
+  // Resolve apps/adt-runtime/build.config.mjs relative to webAssetsDir (which
+  // is typically <monorepo>/assets/adt). The script writes the bundles back
+  // into webAssetsDir.
+  const buildScript = path.resolve(root, "../../apps/adt-runtime/build.config.mjs")
+  if (!fs.existsSync(buildScript)) return Promise.resolve()
+  // Convert to a file:// URL so Node's ESM loader doesn't read the Windows
+  // drive letter as a URL scheme.
+  const buildScriptUrl = pathToFileURL(buildScript)
+  buildScriptUrl.searchParams.set("t", String(Date.now()))
+  const preparation = import(buildScriptUrl.href)
+    .then(() => undefined)
+    .finally(() => { runtimeBundlePreparations.delete(root) })
+  runtimeBundlePreparations.set(root, preparation)
+  return preparation
+}
+
 async function buildJsBundle(
   webAssetsDir: string,
   outputAssetsDir: string,
 ): Promise<void> {
-  // The runtime bundle is produced by apps/adt-runtime/build.config.mjs and
-  // emitted into webAssetsDir as base.bundle.min.js (ESM) +
-  // base.bundle.local.js (IIFE). `pnpm build` pre-builds these, and the
-  // desktop app ships them. In a source checkout we trigger the build script
-  // on-demand if the pre-built files are missing.
+  // Direct callers that did not prepare the runtime keep the on-demand build.
+  await prepareRuntimeBundles(webAssetsDir)
   const preBuiltEsm = path.join(webAssetsDir, "base.bundle.min.js")
   const preBuiltIife = path.join(webAssetsDir, "base.bundle.local.js")
-
-  if (!fs.existsSync(preBuiltEsm) || !fs.existsSync(preBuiltIife)) {
-    // Resolve apps/adt-runtime/build.config.mjs relative to webAssetsDir
-    // (which is typically <monorepo>/assets/adt). The script writes the
-    // bundles back into webAssetsDir.
-    const buildScript = path.resolve(
-      webAssetsDir,
-      "../../apps/adt-runtime/build.config.mjs",
-    )
-    if (fs.existsSync(buildScript)) {
-      // Convert to a file:// URL so Node's ESM loader doesn't read the
-      // Windows drive letter as a URL scheme.
-      const buildScriptUrl = pathToFileURL(buildScript)
-      buildScriptUrl.searchParams.set("t", String(Date.now()))
-      await import(buildScriptUrl.href)
-    }
-  }
 
   if (fs.existsSync(preBuiltEsm)) {
     fs.copyFileSync(preBuiltEsm, path.join(outputAssetsDir, "base.bundle.min.js"))

@@ -1,4 +1,6 @@
-import { WebRenderingOutput, type StoryboardConsent, type StoryboardRenderRequest, type StoryboardPublicationAcceptance, type StoryboardPageProtection, type StoryboardProtectionSnapshot } from "@adt/types"
+import path from "node:path"
+import { deriveAdmittedPromptInput, deriveEvaluatedPromptInput, derivePromptPhaseInput, isCapturedPromptContexts, PromptInputRequestError } from "@adt/llm"
+import { PageSectioningOutput, WebRenderingOutput, type StoryboardConsent, type StoryboardRenderRequest, type StoryboardPublicationAcceptance, type StoryboardPageProtection, type StoryboardProtectionSnapshot } from "@adt/types"
 import { canonicalJson } from "@adt/types/fingerprint"
 import { admitStoryboardInputs, recheckAdmittedStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest, type StoryboardAdmission } from "./storyboard-admission.js"
 import { stampStoryboardRendering, storyboardContentEqual, planStoryboardWork } from "./storyboard-preservation.js"
@@ -14,10 +16,15 @@ import { loadBookConfig } from "./config.js"
 import { isFixedLayoutBook } from "./fixed-layout-rendering.js"
 import { FIXED_LAYOUT_SECTIONING_NODE, hasFixedLayoutSectioning, publishedPageLayouts } from "./render-sectioning.js"
 import { activeSectioningPages } from "./sectioning-window.js"
+import { buildRenderStrategyResolver, resolveRenderStrategyIdentity } from "./web-rendering.js"
+import { resolveVisualReviewModelId } from "./visual-review.js"
+import type { StoryboardSettledPhase } from "./storyboard-prompt-phases.js"
+import { storyboardSectionOutputSignature } from "./storyboard-generation.js"
 import { SectioningSafetyError } from "./sectioning-errors.js"
 import type { StoryboardInputSources } from "./storyboard-captured-inputs.js"
-import { prepareStoryboardOperationEvidence, preparedStoryboardOperationRequests, validatePreparedStoryboardOperation, assertPreparedStoryboardPage, type StoryboardInternalTransitions } from "./storyboard-context-preparation.js"
+import { prepareStoryboardOperationEvidence, preparedStoryboardContextSections, preparedStoryboardOperationRequests, validatePreparedStoryboardOperation, assertPreparedStoryboardPage, type StoryboardInternalTransitions } from "./storyboard-context-preparation.js"
 
+type StoryboardPromptPhases = NonNullable<NonNullable<WebRenderingOutput["sections"][number]["promptInputs"]>["phases"]>
 const pageDiagnostic = (pageIds: readonly string[]) => `${pageIds.slice(0, 20).join(", ")}; total=${pageIds.length}`
 const incompletePublication = (pageIds: readonly string[]) => new SectioningSafetyError(
   "STORYBOARD_PUBLICATION_INCOMPLETE", `${pageDiagnostic(pageIds)}; A layout switch requires every active page to finish. Previous output is retained.`,
@@ -71,6 +78,9 @@ type PreparedStoryboardPublicationOptions = Omit<StoryboardPublicationOptions, "
    * eligibility. Consumers validate review resources and bind this exact pair.
    * Undefined-return typing rejects async functions; runtime also checks. */
   onPrepared?: (admission: StoryboardAdmission, requests: readonly StoryboardRenderRequest[] | undefined) => undefined
+  /** Operation-internal: the late phases of the page's settled publishing
+   * attempt (throws when it is not settled), or undefined without phases. */
+  settledPhases?: (pageId: string) => readonly StoryboardSettledPhase[] | undefined
 }
 
 export async function prepareStoryboardPublication(
@@ -100,7 +110,7 @@ export async function prepareStoryboardPublication(
   }
   operationAdmissions.set(admission, { storage, label, bookDir, configPath, sources: options.promptsDir })
   return createAdmittedStoryboardPublication(storage, label, booksRoot, configPath, { ...options, requests }, admission,
-    pageId => assertPreparedStoryboardPage(admission, pageId))
+    pageId => assertPreparedStoryboardPage(admission, pageId), options.mode ?? "stage", options.settledPhases)
 }
 
 export function createProtectedStoryboardPublication(storage: Storage, label: string, booksRoot: string, configPath: string | undefined, options: StoryboardPublicationOptions) {
@@ -121,6 +131,12 @@ function createAdmittedStoryboardPublication(
   storage: Storage, label: string, booksRoot: string, configPath: string | undefined,
   options: StoryboardPublicationOptions, admission: StoryboardAdmission,
   assertPrepared?: (pageId: string) => void,
+  /** The prepared operation's admitted mode. Without an explicit request
+   * origin, only an operation prepared for the API Storyboard stage ("stage"),
+   * a targeted ("targeted") default page request or the CLI ("cli") records
+   * the sections it generated; the unprepared factory records none. */
+  mode?: PreparedStoryboardPublicationOptions["mode"],
+  settledPhases?: PreparedStoryboardPublicationOptions["settledPhases"],
 ) {
   const owner = operationAdmissions.get(admission)
   operationAdmissions.delete(admission)
@@ -236,6 +252,92 @@ function createAdmittedStoryboardPublication(
     if (value && typeof (value as { then?: unknown }).then === "function") void Promise.resolve(value).catch(() => undefined)
     throw new TypeError("Storyboard version callback must synchronously return a boolean")
   }
+  /**
+   * SPEC-0011 AC-12: the prompt input records of each section an explicit
+   * section or page re-render, an activity regeneration, a missing-section
+   * fill, an automatic section request or a merge continuation rendered, or
+   * that an API Storyboard stage operation, a targeted default page request or
+   * a CLI Storyboard run generated in this attempt, attached after the stamp
+   * has dropped every other record. `render` is the initial phase, derived
+   * from the admitted static capture alone (no read), for a named LLM or
+   * activity strategy. When the admission holds a context capture (a prompt
+   * reaches a render-time include), `render` is instead the evaluated record of
+   * the evaluation the operation prepared for this section (its page's prepared
+   * scope, this section's own context digest; nothing is rebuilt here). A
+   * section without such an evaluation (a static strategy inside that capture)
+   * gets the capture's static record when the producer verifies its request
+   * was admitted without a render-time include; otherwise it keeps no record.
+   * `phases` holds each late phase (activity answer, visual review) the settled
+   * publishing attempt was granted: the record of the evidence it consumed
+   * exactly once, or an explicit unrecorded state. A single prompts root keeps
+   * no record and renders as before. Only the producer's refusal is a missing
+   * record; any other derivation fault fails the publication closed. The
+   * closure digest and revisions identify inputs, not consent, freshness or
+   * provider execution.
+   */
+  function withAdmittedPromptInputs(pageId: string, sectionIds: readonly string[], rendering: WebRenderingOutput): WebRenderingOutput {
+    const promptsRoot = options.promptsDir.promptsDir
+    if (!promptsRoot) return rendering
+    const prompts = captured.prompts
+    // The evaluations this operation prepared for the page, keyed by section.
+    const evaluations = isCapturedPromptContexts(prompts)
+      ? new Map(preparedStoryboardContextSections(admission).find(scope => scope.request.pageId === pageId)?.evaluations.map(evaluation => [evaluation.sectionId, evaluation]) ?? [])
+      : undefined
+    const source = PageSectioningOutput.safeParse(storage.getLatestNodeData("page-sectioning", pageId)?.data)
+    if (!source.success) return rendering
+    const resolve = buildRenderStrategyResolver(config)
+    const roots = { book: path.join(bookDir, "prompts"), prompts: promptsRoot }
+    const settled = settledPhases?.(pageId)
+    const refused = <T>(derive: () => T): T | null => {
+      try { return derive() } catch (error) { if (error instanceof PromptInputRequestError) return null; throw error }
+    }
+    return { ...rendering, sections: rendering.sections.map(entry => {
+      const id = renderedSectionId(entry)
+      const sectionType = id && sectionIds.includes(id) ? source.data.sections.find(section => section.sectionId === id)?.sectionType : undefined
+      if (!id || !sectionType) return entry
+      const identity = resolveRenderStrategyIdentity(config, sectionType)
+      const render = resolve(sectionType)
+      if (!identity || render.renderType !== "llm" && render.renderType !== "activity") return entry
+      const model = { effective: render.modelId, source: identity.modelSource }
+      let record: NonNullable<WebRenderingOutput["sections"][number]["promptInputs"]>["render"] | null
+      if (isCapturedPromptContexts(prompts)) {
+        const evaluation = evaluations?.get(id)
+        // A section with a prepared evaluation records that evaluation only;
+        // its refusal is final (no static fallback, no digest invented). A
+        // section without one is a static request of the same capture only if
+        // the producer positively verifies it was admitted without a
+        // render-time include; a dynamic request is refused and stays unrecorded.
+        record = evaluation ? refused(() => deriveEvaluatedPromptInput(prompts, { name: render.promptName, task: identity.task, model, roots,
+          contextDigest: evaluation.contextDigest }))
+          : refused(() => deriveAdmittedPromptInput(prompts, { name: render.promptName, task: identity.task, model, roots }))
+      } else {
+        record = refused(() => deriveAdmittedPromptInput(prompts, { name: render.promptName, task: identity.task, model, roots }))
+      }
+      if (!record) return entry
+      // Without an attempt's own observations, every phase the configuration
+      // can run is unrecorded: nothing is inferred from configuration alone.
+      const granted: readonly StoryboardSettledPhase[] = settled?.filter(phase => phase.sectionId === id) ?? [
+        ...render.renderType === "activity" && render.answerPromptName && sectionType !== "activity_ordering"
+          ? [{ sectionId: id, role: "answer" as const, modelId: render.modelId, renders: 0, evidence: undefined }] : [],
+        ...render.visualRefinement?.enabled && mode !== "cli"
+          ? [{ sectionId: id, role: "review" as const, modelId: resolveVisualReviewModelId(config), renders: 0, evidence: undefined }] : [],
+      ]
+      const phases: StoryboardPromptPhases = {}
+      for (const phase of granted) {
+        if (phase.renders !== 1 || phase.evidence === undefined) {
+          phases[phase.role] = { status: "unrecorded", reason: phase.renders > 1 ? "multiple-renders" : "not-consumed" }
+          continue
+        }
+        // Answer: the strategy's identity and its grant model. Review: the
+        // visual_review step, its model source by truthiness (no normalization).
+        const model = phase.role === "answer" ? { effective: phase.modelId, source: identity.modelSource }
+          : { effective: resolveVisualReviewModelId(config), source: config.visual_review?.model ? { kind: "own" as const } : { kind: "default" as const } }
+        phases[phase.role] = refused(() => derivePromptPhaseInput(phase.evidence, { scope: { pageId, sectionId: id, role: phase.role },
+          task: phase.role === "answer" ? identity.task : "visual_review", model, roots })) ?? { status: "unrecorded", reason: "unsupported" }
+      }
+      return { ...entry, promptInputs: { render: record, ...(granted.length ? { phases } : {}), output: storyboardSectionOutputSignature(entry) } }
+    }) }
+  }
   function commit(pageIds: readonly string[]) {
     withSourceGenerationTracking(storage, () => {
       // Every publication checks shared configuration/window plus its own page
@@ -260,8 +362,9 @@ function createAdmittedStoryboardPublication(
         const origin = request?.origin ?? (scopedOwners ? { kind: "automatic" as const, scope: "section" as const } : { kind: "stage" as const, scope: "page" as const })
         let next = stampStoryboardRendering(normalized, generated, origin, snapshot.pages.find(page => page.pageId === pageId)?.legacyBlank === "fillable")
         if (origin.scope === "section") {
+          // Sibling content, not the server-owned captured-input record a stamped write drops (SPEC-0011 AC-12).
           const targets = new Set(scopedOwners)
-          const siblings = (data: WebRenderingOutput) => data.sections.filter(s => !targets.has(renderedSectionId(s) ?? "")).map(({ sectionIndex: _index, ...section }) => section).sort((a, b) => (renderedSectionId(a as WebRenderingOutput["sections"][number]) ?? "").localeCompare(renderedSectionId(b as WebRenderingOutput["sections"][number]) ?? ""))
+          const siblings = (data: WebRenderingOutput) => data.sections.filter(s => !targets.has(renderedSectionId(s) ?? "")).map(({ sectionIndex: _index, promptInputs: _record, ...section }) => section).sort((a, b) => (renderedSectionId(a as WebRenderingOutput["sections"][number]) ?? "").localeCompare(renderedSectionId(b as WebRenderingOutput["sections"][number]) ?? ""))
           if (canonicalJson(siblings(previous.success ? normalized as WebRenderingOutput : { sections: [] })) !== canonicalJson(siblings(next))) {
             throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "A section render cannot replace sibling content.")
           }
@@ -273,6 +376,32 @@ function createAdmittedStoryboardPublication(
           const { mergeState: _completed, ...completed } = next
           next = completed
         }
+        if (request?.origin.kind === "section-rerender" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
+        // An explicit activity regeneration renders exactly the requested owners.
+        else if (request?.origin.kind === "activity-regenerate" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
+        // A missing-section fill replaces only its admitted missing owner; the
+        // retained siblings it publishes are never certified by it.
+        else if (request?.origin.kind === "unprune" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
+        // A requested automatic section render replaces only its admitted
+        // owner; the siblings it publishes are never certified by it.
+        else if (request?.origin.kind === "automatic" && request.origin.scope === "section") next = withAdmittedPromptInputs(pageId, request.sectionIds, next)
+        // A merge continuation: a same-page merge renders only its admitted
+        // merged owner (siblings are never certified); a merge-invalidated page
+        // has no prior content and no reuse, so its rendered owners are all
+        // generated in this attempt.
+        else if (request?.origin.kind === "merge-render") next = withAdmittedPromptInputs(pageId, request.origin.scope === "section" ? request.sectionIds : refreshedOwners.get(pageId) ?? [], next)
+        // An explicit page re-render names the owners this attempt rendered
+        // (never retained ones).
+        else if (request?.origin.kind === "page-rerender" && request.origin.scope === "page") next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
+        // The API stage, and a targeted page request's default (ordinary) page
+        // origin, name the owners generated in this attempt; retained owners are
+        // excluded. A page reused whole carries no new content and gets no
+        // record: retained content is never certified as regenerated.
+        else if ((mode === "stage" || mode === "targeted" && request?.origin.kind === "stage" && request.origin.scope === "page")
+          && !storyboardContentEqual(normalized, generated)) next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
+        // The CLI executor likewise names only the owners this attempt rendered;
+        // a page it reuses whole gets no record.
+        else if (mode === "cli" && !storyboardContentEqual(normalized, generated)) next = withAdmittedPromptInputs(pageId, refreshedOwners.get(pageId) ?? [], next)
         // Persist the tree first, then bind HTML to that exact selected partner.
         // Revert can restore this pair without inferring a historical owner.
         if (writes.has(FIXED_LAYOUT_SECTIONING_NODE)) {

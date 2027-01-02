@@ -1,9 +1,9 @@
 import { useCallback } from "react"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
-import { useBook } from "@/hooks/use-books"
+import { useActiveConfig } from "@/hooks/use-debug"
 import { usePages } from "@/hooks/use-pages"
-import { isImportedAdtStageRerunnable } from "@/components/pipeline/stage-config"
+import { isFixedLayoutConfig } from "@/lib/render-strategy"
 import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export type StoryboardStartStage = "extract" | "sectioning" | "storyboard"
@@ -11,12 +11,10 @@ export type StoryboardStartStage = "extract" | "sectioning" | "storyboard"
 export interface StoryboardRun {
   run: () => void
   canRun: boolean
-  /** The book has an AI provider for structured text (any provider, as develop; not only an OpenAI key). */
+  /** The book has an AI provider for structured text (any provider, as develop; not only an OpenAI key), or needs none. */
   hasProvider: boolean
   hasSections: boolean
   isRunning: boolean
-  /** The pages came from an imported ADT: a run would write over them (develop's rule; the server refuses it too). */
-  imported: boolean
 }
 
 export function resolveStoryboardStartStage(
@@ -28,15 +26,15 @@ export function resolveStoryboardStartStage(
   return "storyboard"
 }
 
-export function useStoryboardRun(label: string): StoryboardRun {
+export function useStoryboardRun(label: string, layout?: Record<string, unknown>): StoryboardRun {
   const { apiKey } = useApiKey()
-  const hasProvider = useBookStructuredTextAvailability(label)
+  // A fixed layout is drawn from the PDF, without AI (develop's rule).
+  const { data: config } = useActiveConfig(label)
+  const connected = useBookStructuredTextAvailability(label)
+  const hasProvider = connected || isFixedLayoutConfig(config?.merged, layout)
   const { stageState } = useBookRun()
   const queueRun = useConsentedQueueRun()
   const { data: pages, isLoading: pagesLoading } = usePages(label)
-
-  const { data: book } = useBook(label)
-  const imported = book?.workingSource === "imported-adt" && !isImportedAdtStageRerunnable("storyboard")
 
   const storyboardState = stageState("storyboard")
   const isRunning = storyboardState === "running" || storyboardState === "queued"
@@ -50,7 +48,7 @@ export function useStoryboardRun(label: string): StoryboardRun {
   const hasSections = (pages ?? []).some((page) => page.sectionCount > 0)
   const extractCovered = covered("extract") || hasExtractedPages
   const sectioningCovered = covered("sectioning") || hasSections
-  const canRun = !imported && hasProvider && hasSections && !isRunning && !pagesLoading
+  const canRun = hasProvider && hasSections && !isRunning && !pagesLoading
 
   const run = useCallback(() => {
     if (!canRun) return
@@ -61,5 +59,5 @@ export function useStoryboardRun(label: string): StoryboardRun {
     })
   }, [canRun, queueRun, extractCovered, sectioningCovered, apiKey])
 
-  return { run, canRun, hasProvider, hasSections, isRunning, imported }
+  return { run, canRun, hasProvider, hasSections, isRunning }
 }

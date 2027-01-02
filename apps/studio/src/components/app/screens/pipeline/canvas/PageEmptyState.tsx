@@ -119,6 +119,21 @@ export function PageEmptyState({
     )
   }
 
+  if (page.renderOwners?.status === "unreadable") {
+    return (
+      <EmptyState
+        className="w-[520px]"
+        illustration={
+          <GhostPage>
+            <FileQuestion className="size-5" />
+          </GhostPage>
+        }
+        title={t`This page can't be shown`}
+        description={<Trans>This page’s fixed layout could not be read, so Storyboard has nothing to show for it. Its saved content and history are preserved.</Trans>}
+      />
+    )
+  }
+
   if (blank) {
     return (
       <EmptyState

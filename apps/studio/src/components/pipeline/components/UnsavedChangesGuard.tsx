@@ -26,7 +26,7 @@ import { getSettingsTabLabel } from "../settings-tabs"
 import { STAGES } from "../stage-config"
 import { getStageLabelI18n } from "../pipeline-i18n"
 import { useCloseIntent } from "@/components/close-guard/CloseGuard"
-import { shouldBlockNavigation, type NavigationLocation } from "./unsavedNavigation"
+import { isStoryboardOwnerChange, shouldBlockNavigation, type NavigationLocation } from "./unsavedNavigation"
 
 const STAGE_BY_SLUG = new Map<string, (typeof STAGES)[number]>(STAGES.map((s) => [s.slug, s]))
 
@@ -54,7 +54,7 @@ export function UnsavedChangesGuard({ overlayKey }: { overlayKey?: string } = {}
   const dirtyEntries = useDirtyTabEntries()
   const floatingDirtyEntries = useFloatingSaveDirtyEntries()
   const ephemeralDirtyTabs = useEphemeralDirtyTabs()
-  const { canSave, willRerun, rerunLabel, resetStages, saveAndStay, discardAll } = useFloatingSaveLeaveAction()
+  const { canSave, willRerun, rerunLabel, resetStages, saveAndStay, actionKey, disabledReason, canDiscard, discardAll } = useFloatingSaveLeaveAction()
   const [saving, setSaving] = useState(false)
 
   const hasUnsavedRef = useRef(hasUnsaved)
@@ -64,16 +64,25 @@ export function UnsavedChangesGuard({ overlayKey }: { overlayKey?: string } = {}
   const dirtyScopesRef = useRef(floatingDirtyEntries.map((entry) => entry.scope))
   dirtyScopesRef.current = floatingDirtyEntries.map((entry) => entry.scope)
 
+  // #1206: a Storyboard owner link on the same page changes only its stable
+  // sectionId; the editor stays mounted, so Discard must clear it in place.
+  const ownerChangeRef = useRef(false)
   const shouldBlockFn = useCallback<ShouldBlockFn>(
-    ({ current, next }) =>
-      shouldBlockNavigation({
-        current: toNavigationLocation(current),
-        next: toNavigationLocation(next),
-        hasUnsaved: hasUnsavedRef.current,
+    ({ current, next }) => {
+      if (!hasUnsavedRef.current) return false
+      const from = toNavigationLocation(current)
+      const to = toNavigationLocation(next)
+      ownerChangeRef.current = !overlayKey && isStoryboardOwnerChange(from, to)
+      if (ownerChangeRef.current) return true
+      return shouldBlockNavigation({
+        current: from,
+        next: to,
+        hasUnsaved: true,
         ephemeralDirtyTabs: ephemeralDirtyRef.current,
         dirtyScopes: dirtyScopesRef.current,
         overlayKey,
-      }),
+      })
+    },
     [overlayKey],
   )
   const enableBeforeUnload = useCallback(() => hasUnsavedRef.current, [])
@@ -107,6 +116,8 @@ export function UnsavedChangesGuard({ overlayKey }: { overlayKey?: string } = {}
   // otherwise it visibly degrades mid-save into a generic, button-less
   // "Heads up" with no pending-edit chips.
   const liveSnapshot = {
+    actionKey,
+    disabledReason,
     isSettings,
     primaryStage,
     changeChips: liveChangeChips,
@@ -121,7 +132,7 @@ export function UnsavedChangesGuard({ overlayKey }: { overlayKey?: string } = {}
   if (status !== "blocked") {
     snapshot.current = liveSnapshot
     snapshotLocked.current = false
-  } else if (!snapshotLocked.current && hasUnsaved) {
+  } else if ((!snapshotLocked.current || (!saving && snapshot.current.actionKey !== actionKey)) && hasUnsaved) {
     // Capture once when navigation first blocks. Multi-entry saves settle at
     // different times, so continuing to refresh while blocked would change the
     // stage attribution, pending chips, and Save & Re-run wording mid-save.
@@ -214,6 +225,7 @@ export function UnsavedChangesGuard({ overlayKey }: { overlayKey?: string } = {}
             </div>
           )}
 
+          {shown.disabledReason && <p role="status" className="text-sm text-muted-foreground">{shown.disabledReason}</p>}
           {resetStageDefs.length > 0 && (
             <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-3">
               <p className="text-xs leading-relaxed text-amber-900">
@@ -250,17 +262,19 @@ export function UnsavedChangesGuard({ overlayKey }: { overlayKey?: string } = {}
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t bg-muted/20 px-6 py-4">
-          <Button
+          {(!ownerChangeRef.current || (canDiscard && !hasDirtyTab)) ? <Button
             variant="ghost"
             disabled={saving}
             onClick={() => {
-              discardAll()
+              const discarded = discardAll()
+              // A refused in-place discard keeps the draft: stay, never switch owner later.
+              if (ownerChangeRef.current && !discarded) { reset?.(); return }
               proceed?.()
             }}
             className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
             <Trans>Discard &amp; leave</Trans>
-          </Button>
+          </Button> : <span />}
           <div className="flex items-center gap-2">
             <AlertDialogCancel disabled={saving} className="mt-0">
               <Trans>Stay</Trans>

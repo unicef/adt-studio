@@ -140,6 +140,9 @@ msgstr "({0} pronto para instalar)"
 msgid "(+{0} skipped)"
 msgstr "(+{0} ignoradas)"
 
+#~ msgid "(active)"
+#~ msgstr "(ativo)"
+
 msgid "(base)"
 msgstr "(base)"
 
@@ -164,6 +167,9 @@ msgstr "(sem destino)"
 #. placeholder {0}: sections[0].pageNumber
 msgid "(p.{0})"
 msgstr "(p.{0})"
+
+#~ msgid "(template)"
+#~ msgstr "(template)"
 
 msgid "(this section)"
 msgstr "(esta seção)"
@@ -737,6 +743,10 @@ msgstr "{0, plural, one {A # parte está de fora.} other {Todas as # partes est�
 msgid "{0, plural, one {Not fully assessed on # page.} other {Not fully assessed on # pages.}}"
 msgstr "{0, plural, one {Avaliação incompleta em # página.} other {Avaliação incompleta em # páginas.}}"
 
+#. placeholder {0}: sections.length
+msgid "{0, plural, one {On this page: section {list}. The pages you have are kept and still work.} other {On this page: sections {list}. The pages you have are kept and still work.}}"
+msgstr "{0, plural, one {Nesta página: seção {list}. As páginas que você tem são mantidas e continuam funcionando.} other {Nesta página: seções {list}. As páginas que você tem são mantidas e continuam funcionando.}}"
+
 #. placeholder {0}: contents.rows.length
 #. placeholder {0}: toc.entries.length
 #. placeholder {1}: kept.sectionCount
@@ -793,6 +803,10 @@ msgstr "{0, plural, one {Você trouxe de volta # imagem} other {Você trouxe de 
 msgid "{0} — show progress"
 msgstr "{0} — mostrar progresso"
 
+#. placeholder {0}: lockedLang.name
+#~ msgid "{0} — type country or Enter for base"
+#~ msgstr "{0} — digite o país ou pressione Enter para o padrão"
+
 #. placeholder {0}: model.stage
 #. placeholder {1}: index + 1
 #. placeholder {2}: states.length
@@ -841,6 +855,14 @@ msgstr "{0} ({count}) · avaliadas {judged}"
 msgid "{0} ({count}) · judged {judged} · should be kept {wrong}"
 msgstr "{0} ({count}) · avaliadas {judged} · deveriam ser mantidas {wrong}"
 
+#. placeholder {0}: entry.sectionId
+msgid "{0} (appears more than once, not linked)"
+msgstr "{0} (aparece mais de uma vez, sem link)"
+
+#. placeholder {0}: String(defaultValue ?? min)
+#~ msgid "{0} (default)"
+#~ msgstr "{0} (padrão)"
+
 #. placeholder {0}: adt.bookFont.family
 msgctxt "book font"
 msgid "{0} (default)"
@@ -849,6 +871,14 @@ msgstr "{0} (padrão)"
 #. placeholder {0}: pageWords.page(page)
 msgid "{0} (discarded)"
 msgstr "{0} (descartada)"
+
+#. placeholder {0}: entry.sectionId
+msgid "{0} (fixed layout, not linked)"
+msgstr "{0} (layout fixo, sem link)"
+
+#. placeholder {0}: entry.sectionId
+msgid "{0} (not available in the current pages)"
+msgstr "{0} (indisponível nas páginas atuais)"
 
 #. placeholder {0}: tab.label
 msgid "{0} (unsaved changes)"
@@ -891,7 +921,6 @@ msgstr "{0} atribuídos"
 msgid "{0} audio"
 msgstr "{0} áudios"
 
-#. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(locked[0])
 msgid "{0} cannot be regenerated while imported HTML is this project's source."
 msgstr "Não é possível regenerar {0} enquanto o HTML importado for a origem deste projeto."
@@ -917,6 +946,10 @@ msgstr "{0} comentários · último {1}"
 #. placeholder {0}: cluster.pins.length
 msgid "{0} comments here"
 msgstr "{0} comentários aqui"
+
+#. placeholder {0}: getStageLabelI18n(uiStage)
+#~ msgid "{0} complete"
+#~ msgstr "Etapa {0} concluída"
 
 #. placeholder {0}: String(p.stats.decorative)
 msgid "{0} decorative"
@@ -1182,6 +1215,10 @@ msgstr "{0} respostas"
 #. placeholder {0}: String(group.blocks.length)
 msgid "{0} sections"
 msgstr "{0} seções"
+
+#. placeholder {0}: String(stale.length)
+#~ msgid "{0} selected images are no longer in the storyboard."
+#~ msgstr "{0} imagens selecionadas não estão mais no storyboard."
 
 #. placeholder {0}: PROVISION_STEP_COPY.length
 msgid "{0} small things get created in your account. Nothing is charged."
@@ -1583,6 +1620,9 @@ msgstr "{count, plural, one {A descrição foi feita a partir da imagem como ela
 
 msgid "{count, plural, one {the first version you've shared} other {# versions shared}}"
 msgstr "{count, plural, one {a primeira versão que você compartilhou} other {# versões compartilhadas}}"
+
+msgid "{count, plural, one {The source of # page changed after it was built} other {The source of # pages changed after they were built}}"
+msgstr "{count, plural, one {A origem de # página mudou depois que ela foi criada} other {A origem de # páginas mudou depois que elas foram criadas}}"
 
 msgid "{count, plural, one {The text was written from the book as it is now.} other {All # texts were written from the book as it is now.}} Running again would give the same result."
 msgstr "{count, plural, one {O texto foi escrito a partir do livro como ele está agora.} other {Todos os # textos foram escritos a partir do livro como ele está agora.}} Executar de novo daria o mesmo resultado."
@@ -2253,6 +2293,9 @@ msgstr "{pictures, plural, one {# imagem} other {# imagens}}"
 msgid "{position} of {total}"
 msgstr "{position} de {total}"
 
+#~ msgid "{prerequisitePages, plural, one {Sectioning must run before this page can be retried. This step will not replace saved Storyboard content or clear the page’s skipped status. After Sectioning finishes, choose Retry again to review the updated page and confirm any replacement.} other {Sectioning must run before these # pages can be retried. This step will not replace saved Storyboard content or clear the pages’ skipped status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement.}}"
+#~ msgstr "{prerequisitePages, plural, one {O Seccionamento precisa ser executado antes que esta página possa ser tentada novamente. Esta etapa não substituirá o conteúdo salvo do Storyboard nem removerá o status de pulada da página. Quando o Seccionamento terminar, escolha Tentar novamente outra vez para revisar a página atualizada e confirmar qualquer substituição.} other {O Seccionamento precisa ser executado antes que estas # páginas possam ser tentadas novamente. Esta etapa não substituirá o conteúdo salvo do Storyboard nem removerá o status de puladas das páginas. Quando o Seccionamento terminar, escolha Tentar novamente outra vez para revisar as páginas atualizadas e confirmar qualquer substituição.}}"
+
 msgid "{profileCount, plural, one {# language} other {# languages}}"
 msgstr "{profileCount, plural, one {# idioma} other {# idiomas}}"
 
@@ -2543,6 +2586,9 @@ msgstr "{termsLabel} · {prunedCount, plural, one {# removido} other {# removido
 msgid "{text} — show what needs attention"
 msgstr "{text}: ver o que precisa de atenção"
 
+msgid "{text} (open)"
+msgstr "{text} (aberta)"
+
 msgid "{textCount} text leaves"
 msgstr "{textCount} nós de texto"
 
@@ -2621,6 +2667,9 @@ msgstr "{total} textos de origem no catálogo."
 
 msgid "{totalPages, plural, one {# page} other {# pages}}"
 msgstr "{totalPages, plural, one {# página} other {# páginas}}"
+
+#~ msgid "{totalPages} pages"
+#~ msgstr "{totalPages} páginas"
 
 msgid "{totalPages} pages · {totalSections} sections"
 msgstr "{totalPages} páginas · {totalSections} seções"
@@ -3042,6 +3091,18 @@ msgstr "⌥↑↓ escolhe uma linha, ⌥←→ altera. Funciona com diálogos ab
 msgid "✂ on the label splits a part; \"Join\" joins it with the part before or after."
 msgstr "✂ no rótulo divide uma parte; \"Juntar\" une com a parte anterior ou a seguinte."
 
+#~ msgid "🌿"
+#~ msgstr "🌿"
+
+#~ msgid "0 = deterministic, 2 = max creativity"
+#~ msgstr "0 = determinístico, 2 = criatividade máxima"
+
+#~ msgid "0 = single pass, higher values allow iterative LLM refinement"
+#~ msgstr "0 = passagem única, valores mais altos permitem refinamento iterativo do LLM"
+
+msgid "0 entries saved"
+msgstr "0 entradas salvas"
+
 msgid "0 gives the same answer every time. Up to 2."
 msgstr "0 dá a mesma resposta sempre. Até 2."
 
@@ -3083,6 +3144,9 @@ msgstr "1 resposta"
 
 msgid "1 section"
 msgstr "1 seção"
+
+#~ msgid "1 selected image is no longer in the storyboard."
+#~ msgstr "1 imagem selecionada não está mais no storyboard."
 
 msgid "1:1"
 msgstr "1:1"
@@ -3294,8 +3358,8 @@ msgstr "Uma versão recortada é mantida"
 msgid "A cropped version of this image is used instead."
 msgstr "Uma versão recortada desta imagem é usada no lugar."
 
-msgid "A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead."
-msgstr "Uma atividade personalizada perderia o script e deixaria de corrigir as respostas. Para mantê-la, altere em HTML de origem."
+#~ msgid "A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead."
+#~ msgstr "Uma atividade personalizada perderia o script e deixaria de corrigir as respostas. Para mantê-la, altere em HTML de origem."
 
 msgid "a diagram, chart or map"
 msgstr "um diagrama, gráfico ou mapa"
@@ -3341,6 +3405,9 @@ msgstr "Um número fixo faz cada execução soar igual. Vazio desativa."
 
 msgid "A generated comprehension quiz page."
 msgstr "Uma página de questionário de compreensão gerada."
+
+#~ msgid "A glossary term with this word already exists."
+#~ msgstr "Já existe um termo de glossário com esta palavra."
 
 msgid "A guide with a map, a report with a few charts."
 msgstr "Um guia com um mapa, um relatório com alguns gráficos."
@@ -3491,6 +3558,9 @@ msgstr "Um leitor de tela diz só \"imagem\"."
 
 msgid "A second AI reads each translation and flags problems."
 msgstr "Uma segunda IA lê cada tradução e sinaliza problemas."
+
+#~ msgid "A second voice narrates every line again, so it doubles the speech generation and word-timing cost for this language."
+#~ msgstr "Uma segunda voz narra cada linha novamente, portanto dobra o custo de geração de áudio e de sincronização de palavras para este idioma."
 
 msgid "A second voice reads every line again, so it doubles the cost for this language."
 msgstr "Uma segunda voz lê cada linha de novo, então dobra o custo para este idioma."
@@ -3669,6 +3739,9 @@ msgstr "Instrução de sotaque"
 msgid "Accept anyway"
 msgstr "Aceitar mesmo assim"
 
+#~ msgid "Accept reasonable web redesigns. Reject only for functional defects (visible placeholder tokens, missing content, overlap, overflow). Fewest rejections."
+#~ msgstr "Aceite reformulações web razoáveis. Rejeite apenas por defeitos funcionais (tokens de espaço reservado visíveis, conteúdo ausente, sobreposição, transbordamento). Menos rejeições."
+
 msgid "Acceptable"
 msgstr "Aceitável"
 
@@ -3699,6 +3772,9 @@ msgstr "Acessibilidade"
 
 msgid "Accessibility Assessment"
 msgstr "Avaliação de acessibilidade"
+
+#~ msgid "Accessibility assessment configuration"
+#~ msgstr "Configuração da avaliação de acessibilidade"
 
 msgid "Accessibility check"
 msgstr "Verificação de acessibilidade"
@@ -3751,11 +3827,29 @@ msgstr "Ações desabilitadas enquanto o storyboard está em execução"
 msgid "Active"
 msgstr "Ativo"
 
+#~ msgid "active checklist items"
+#~ msgstr "itens ativos da lista de verificação"
+
+#~ msgid "active item"
+#~ msgstr "item ativo"
+
+#~ msgid "active items"
+#~ msgstr "itens ativos"
+
 msgid "Active reviewer session"
 msgstr "Sessão de revisor ativa"
 
+#~ msgid "active sections"
+#~ msgstr "seções ativas"
+
 msgid "Activities"
 msgstr "Atividades"
+
+#~ msgid "Activities disabled"
+#~ msgstr "Atividades desativadas"
+
+#~ msgid "Activities enabled"
+#~ msgstr "Atividades ativadas"
 
 msgid "Activity"
 msgstr "Atividade"
@@ -3834,6 +3928,12 @@ msgstr "Renderização de atividades"
 
 msgid "Activity saved"
 msgstr "Atividade salva"
+
+#~ msgid "Activity section types are available for classification and rendering."
+#~ msgstr "Os tipos de seção de atividade estão disponíveis para classificação e renderização."
+
+#~ msgid "Activity section types are hidden from the classifier and skipped during rendering."
+#~ msgstr "Os tipos de seção de atividade estão ocultos do classificador e ignorados durante a renderização."
 
 msgid "Activity style"
 msgstr "Estilo da atividade"
@@ -4026,6 +4126,9 @@ msgstr "Botão Adicionar + dois blocos"
 msgid "Add caption…"
 msgstr "Adicionar texto alternativo…"
 
+#~ msgid "Add checklist item to this section"
+#~ msgstr "Adicionar item de verificação a esta seção"
+
 msgid "Add custom instructions"
 msgstr "Adicionar instruções personalizadas"
 
@@ -4051,6 +4154,9 @@ msgstr "Adicionar forma"
 msgid "Add glossary term"
 msgstr "Adicionar termo ao glossário"
 
+#~ msgid "Add Glossary Term"
+#~ msgstr "Adicionar termo do glossário"
+
 msgid "Add group"
 msgstr "Adicionar grupo"
 
@@ -4062,6 +4168,12 @@ msgstr "Adicionar imagem"
 
 msgid "Add language"
 msgstr "Adicionar idioma"
+
+#~ msgid "Add Language"
+#~ msgstr "Adicionar idioma"
+
+#~ msgid "Add languages to translate the book content into."
+#~ msgstr "Adicione idiomas para traduzir o conteúdo do livro."
 
 msgid "Add many at once. Each video plays on the part of the book you match it to."
 msgstr "Adicione vários de uma vez. Cada vídeo toca na parte do livro que você ligar a ele."
@@ -4104,6 +4216,12 @@ msgstr "Adicionar região"
 
 msgid "Add reviewer guidance."
 msgstr "Adicione orientações para o revisor."
+
+#~ msgid "Add second voice"
+#~ msgstr "Adicionar segunda voz"
+
+#~ msgid "Add section"
+#~ msgstr "Adicionar seção"
 
 msgid "Add sign language video"
 msgstr "Adicionar vídeo em língua de sinais"
@@ -4231,6 +4349,9 @@ msgstr "Adicionando…"
 msgid "Additional instruction (optional)"
 msgstr "Instrução adicional (opcional)"
 
+#~ msgid "Additional Languages"
+#~ msgstr "Idiomas adicionais"
+
 msgid "Additional terminology may be introduced in later sections. All terms are listed in the glossary appendix at the end of this document for quick reference."
 msgstr "Terminologia adicional pode ser introduzida em seções posteriores. Todos os termos estão listados no apêndice do glossário no final deste documento para referência rápida."
 
@@ -4263,6 +4384,9 @@ msgstr "Adiciona as tabelas necessárias. Qualquer coisa já existente é deixad
 
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Adiciona orientações do Desenho Universal para a Aprendizagem (linguagem clara, alternativa por teclado e clique para arrastar, correção com aria-live, sem retorno apenas por cor). Desative para comparar a saída sem essa orientação."
+
+msgid "Adjacent page no longer exists"
+msgstr "A página adjacente não existe mais"
 
 msgid "Adjusted for speech"
 msgstr "Ajustado para a fala"
@@ -4345,15 +4469,25 @@ msgstr "Avançado"
 msgid "Advanced settings"
 msgstr "Configurações avançadas"
 
+#~ msgid "Advanced Settings"
+#~ msgstr "Configurações avançadas"
+
 msgctxt "stage footer link"
 msgid "Advanced Settings"
 msgstr "Configurações avançadas"
+
+#~ msgid "Advanced settings currently use a custom review style."
+#~ msgstr "As configurações avançadas usam atualmente um estilo de revisão personalizado."
 
 msgid "Adventure Tales - Vol. 1"
 msgstr "Contos de aventura - Vol. 1"
 
 msgid "Affected pages"
 msgstr "Páginas afetadas"
+
+#. placeholder {0}: String(count)
+msgid "Affected sections: {0}"
+msgstr "Seções afetadas: {0}"
 
 msgid "After"
 msgstr "Depois"
@@ -4907,6 +5041,9 @@ msgstr "Entre as estrelas"
 msgid "Amount"
 msgstr "Quantidade"
 
+#~ msgid "Amplifies the speaker's style. ElevenLabs recommends leaving this at 0 — raising it can cause inconsistent speed, mispronunciation, and extra sounds."
+#~ msgstr "Amplifica o estilo do locutor. O ElevenLabs recomenda deixar em 0: aumentar pode causar velocidade inconsistente, pronúncia incorreta e sons extras."
+
 msgid "An accessibility check of the book. Readers never see it."
 msgstr "Uma verificação de acessibilidade do livro. Os leitores nunca a veem."
 
@@ -5070,6 +5207,9 @@ msgstr "Respondendo, mas sem confirmar"
 msgid "Answers"
 msgstr "Respostas"
 
+#~ msgid "Answers revealed in activities."
+#~ msgstr "Respostas reveladas nas atividades."
+
 msgid "Answers to write or mark in the book."
 msgstr "Respostas para escrever ou marcar no livro."
 
@@ -5108,6 +5248,9 @@ msgstr "Algo ainda parece uma espera diante de uma tela vazia?"
 
 msgid "Anything the check should keep in mind for this book."
 msgstr "Tudo o que a verificação deve levar em conta neste livro."
+
+#~ msgid "Anything the judge should keep in mind for this book."
+#~ msgstr "Qualquer coisa que o avaliador deva considerar para este livro."
 
 msgid "API"
 msgstr "API"
@@ -5167,8 +5310,17 @@ msgstr "Interface de programação de aplicativos (API) — conjunto de regras q
 msgid "applied"
 msgstr "aplicado"
 
+#~ msgid "Applies only to text normalization. Math read aloud runs either way. Preparation resolves an exact locale first, then its base language, then this default. Guidance is included in the cached, inspectable LLM call."
+#~ msgstr "Aplica-se apenas à normalização de texto. A leitura de matemática em voz alta é executada de qualquer forma. A preparação resolve primeiro a variante regional exata, depois o idioma base e, por fim, este padrão. A orientação é incluída na chamada ao LLM armazenada em cache e inspecionável."
+
 msgid "Applies to books whose speech provider matches this model's provider. Other providers run on their own default, or on the model set in Speech settings."
 msgstr "Aplica-se aos livros cujo provedor de fala corresponde ao deste modelo. Os demais provedores usam o próprio padrão ou o modelo definido nas configurações de Áudio."
+
+#~ msgid "Applies to every language routed to ElevenLabs."
+#~ msgstr "Aplica-se a todos os idiomas direcionados ao ElevenLabs."
+
+#~ msgid "Applies to every language routed to Gemini."
+#~ msgstr "Aplica-se a todos os idiomas direcionados ao Gemini."
 
 msgid "Apply"
 msgstr "Aplicar"
@@ -5178,6 +5330,9 @@ msgstr "Aplicar filtros"
 
 msgid "Apply layout"
 msgstr "Aplicar layout"
+
+#~ msgid "Apply page background colors"
+#~ msgstr "Aplicar cores de fundo da página"
 
 msgid "Apply Segmentation"
 msgstr "Aplicar segmentação"
@@ -5212,6 +5367,9 @@ msgstr "Tem certeza de que deseja {0}? Esta ação não pode ser desfeita."
 
 msgid "Are you sure you want to {label}? This action cannot be undone."
 msgstr "Tem certeza de que deseja {label}? Esta ação não pode ser desfeita."
+
+msgid "Are you sure you want to {mergeAction}?"
+msgstr "Tem certeza de que deseja {mergeAction}?"
 
 msgid "Are you sure you want to delete"
 msgstr "Tem certeza de que deseja excluir"
@@ -5488,6 +5646,9 @@ msgstr "Azure"
 msgid "Azure TTS voices · subscription key + region."
 msgstr "Vozes Azure TTS · chave de assinatura + região."
 
+#~ msgid "Azure Voice"
+#~ msgstr "Voz Azure"
+
 msgid "B · Book island"
 msgstr "B · Ilha do livro"
 
@@ -5566,6 +5727,9 @@ msgstr "Voltar à prévia"
 msgid "Back to real data"
 msgstr "Voltar aos dados reais"
 
+#~ msgid "Back to Speech overview"
+#~ msgstr "Voltar à visão geral de Áudio"
+
 #~ msgid "Back to storyboard"
 #~ msgstr "Voltar ao storyboard"
 
@@ -5621,6 +5785,9 @@ msgstr "Selo"
 msgid "Balanced"
 msgstr "Equilibrado"
 
+#~ msgid "Balances accuracy, fluency, terminology, and page context."
+#~ msgstr "Equilibra precisão, fluência, terminologia e contexto da página."
+
 msgid "Banner before the AI"
 msgstr "Banner antes da IA"
 
@@ -5630,8 +5797,14 @@ msgstr "As ações principais do banner parecem botões comuns (Retomar, Tentar 
 msgid "Banner redesign: Compact chosen, pick a compact layout and a tone"
 msgstr "Redesenho do banner: Compacto escolhido, escolha um layout compacto e um tom"
 
+#~ msgid "base"
+#~ msgstr "base"
+
 msgid "Base"
 msgstr "Base"
+
+#~ msgid "Base Language"
+#~ msgstr "Idioma base"
 
 msgid "Base ready"
 msgstr "Base pronta"
@@ -5644,6 +5817,12 @@ msgstr "Referência para comparação."
 
 msgid "Basic Information"
 msgstr "Informações básicas"
+
+#~ msgid "Batch a whole page per request (experimental)"
+#~ msgstr "Agrupar uma página inteira por requisição (experimental)"
+
+#~ msgid "Batch size"
+#~ msgstr "Tamanho do lote"
 
 msgid "Be descriptive — include style, colors, mood, and composition."
 msgstr "Seja descritivo — inclua estilo, cores, clima e composição."
@@ -5765,6 +5944,9 @@ msgstr "Arquivo maior"
 msgid "Bit rate"
 msgstr "Taxa de bits"
 
+#~ msgid "Bit Rate"
+#~ msgstr "Taxa de bits"
+
 msgid "Bit rate and sample rate."
 msgstr "Taxa de bits e taxa de amostragem."
 
@@ -5853,6 +6035,9 @@ msgstr "Arquivo do livro"
 msgid "Book font"
 msgstr "Fonte do livro"
 
+#~ msgid "Book Fonts"
+#~ msgstr "Fontes do livro"
+
 msgid "Book has images to describe — none found"
 msgstr "O livro tem imagens para descrever — nenhuma encontrada"
 
@@ -5883,6 +6068,9 @@ msgstr "Idioma do livro: {0}"
 
 msgid "Book menu: {title}"
 msgstr "Menu do livro: {title}"
+
+#~ msgid "Book metadata"
+#~ msgstr "Metadados do livro"
 
 msgid "Book metadata (title, authors, publisher) was taken from this part and now appears in the Extract step, where you can edit it."
 msgstr "Os metadados do livro (título, autores, editora) foram extraídos desta parte e agora aparecem na etapa de Extração, onde você pode editá-los."
@@ -5991,6 +6179,9 @@ msgstr "Livros que são quase só texto e livros didáticos com muitas seções.
 msgid "Books you've split"
 msgstr "Livros que você dividiu"
 
+#~ msgid "Boosts similarity to the original speaker, at some cost in latency."
+#~ msgstr "Aumenta a semelhança com o locutor original, com algum custo em latência."
+
 msgid "Borders"
 msgstr "Bordas"
 
@@ -6003,8 +6194,11 @@ msgstr "As duas páginas são refeitas"
 msgid "Both pages lose their rendering and will be re-rendered automatically."
 msgstr "Ambas as páginas perdem sua renderização e serão rerrenderizadas automaticamente."
 
-msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
-msgstr "Ambas as páginas perdem sua renderização. Sem uma chave de API elas não podem ser rerrenderizadas, então será necessário reexecutar o Storyboard."
+#~ msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
+#~ msgstr "Ambas as páginas perdem sua renderização. Sem uma chave de API elas não podem ser rerrenderizadas, então será necessário reexecutar o Storyboard."
+
+msgid "Both pages will be emptied. Run Storyboard to render them again. Previous versions stay in history."
+msgstr "As duas páginas ficarão vazias. Execute o Storyboard para renderizá-las novamente. As versões anteriores ficam no histórico."
 
 msgid "Both times I read the book, I came to this answer."
 msgstr "Nas duas vezes em que li o livro, cheguei a esta resposta."
@@ -6065,6 +6259,9 @@ msgstr "Trazida de volta para o livro"
 
 msgid "Browse all Google Fonts…"
 msgstr "Explorar todas as Google Fonts…"
+
+#~ msgid "Browse and edit Liquid templates used for template-based rendering strategies."
+#~ msgstr "Veja e edite os templates Liquid usados nas estratégias de renderização baseadas em template."
 
 msgid "Browse documentation"
 msgstr "Navegar na documentação"
@@ -6364,6 +6561,9 @@ msgstr "Prompt de texto alternativo"
 msgid "Captioned"
 msgstr "Descrita"
 
+#~ msgid "Captioning Images..."
+#~ msgstr "Gerando texto alternativo..."
+
 msgid "Captions"
 msgstr "Texto alternativo"
 
@@ -6374,11 +6574,17 @@ msgstr "Legendas"
 msgid "Captions describe the images that Storyboard places into pages. Finish Storyboard before running this stage."
 msgstr "Os textos alternativos descrevem as imagens que o Storyboard coloca nas páginas. Termine o Storyboard antes de executar esta etapa."
 
+#~ msgid "Captions make visual and audio content accessible to people who are blind or have low vision by providing information that screen readers can read aloud. Adding captions helps ensure everyone can access and understand your content."
+#~ msgstr "O texto alternativo torna o conteúdo visual e de áudio acessível para pessoas cegas ou com baixa visão, fornecendo informações que os leitores de tela podem ler em voz alta. Adicionar texto alternativo ajuda a garantir que todos possam acessar e entender seu conteúdo."
+
 msgid "Captions Preview"
 msgstr "Prévia do texto alternativo"
 
 msgid "Captions running · halfway"
 msgstr "Texto alternativo em execução · na metade"
+
+#~ msgid "Captions support accessibility."
+#~ msgstr "O texto alternativo favorece a acessibilidade."
 
 msgid "Captions were generated by AI. Click any caption to edit it, or mark an image as decorative when no caption is needed. Click any image to zoom. Changes are saved as a new version, so you can always roll back."
 msgstr "O texto alternativo foi gerado por IA. Clique em qualquer texto para editá-lo ou marque uma imagem como decorativa quando ela não precisar de texto alternativo. Clique em qualquer imagem para ampliá-la. As alterações são salvas como uma nova versão, para que você sempre possa reverter."
@@ -6671,6 +6877,9 @@ msgstr "Verificado antes de cada exportação."
 msgid "Checked on this page"
 msgstr "Conferidas nesta página"
 
+msgid "Checked with"
+msgstr "Verificado com"
+
 msgid "Checking"
 msgstr "Verificando"
 
@@ -6737,6 +6946,9 @@ msgstr "Verificando sua configuração de compartilhamento…"
 
 msgid "Checklist"
 msgstr "Lista de verificação"
+
+#~ msgid "Checklist item"
+#~ msgstr "Item da lista de verificação"
 
 msgid "Checks"
 msgstr "Verificações"
@@ -6834,6 +7046,9 @@ msgstr "Escolha os recursos a incluir nesta exportação"
 msgid "Choose how ADT Studio should treat them after import, or let your AI assistant classify them."
 msgstr "Escolha como o ADT Studio deve tratá-las depois de importar, ou deixe seu assistente de IA classificá-las."
 
+#~ msgid "Choose how Studio reviews the visible translations when you click Review."
+#~ msgstr "Escolha como o Studio revisa as traduções visíveis quando você clica em Revisar."
+
 msgid "Choose how the content should be formatted."
 msgstr "Escolha como o conteúdo deve ser formatado."
 
@@ -6888,8 +7103,14 @@ msgstr "Escolha o que os leitores recebem com o texto simplificado."
 msgid "Choose where quizzes go and how many questions."
 msgstr "Escolha onde ficam os questionários e quantas perguntas."
 
+#~ msgid "Choose which kinds of on-screen text are read aloud. Disabled types get no audio in the reader. You can also mute individual entries from the Speech and Language views."
+#~ msgstr "Escolha quais tipos de texto na tela são lidos em voz alta. Tipos desativados não recebem áudio no leitor. Você também pode silenciar entradas individuais nas visualizações de Áudio e Idioma."
+
 msgid "Choose which pages to read and how they are grouped."
 msgstr "Escolha quais páginas ler e como elas são agrupadas."
+
+#~ msgid "Choose which per-page validation items reviewers must check, customize the wording and guidance, and add your own checklist items for this document."
+#~ msgstr "Escolha quais itens de validação por página os revisores devem verificar, personalize o texto e as orientações e adicione seus próprios itens de verificação para este documento."
 
 msgid "Choose which pictures get a translated copy."
 msgstr "Escolha quais imagens recebem uma cópia traduzida."
@@ -6983,6 +7204,9 @@ msgstr "Clique em Permitir"
 
 msgid "Click an image to select"
 msgstr "Clique em uma imagem para selecionar"
+
+msgid "Click any text on the page to change its words."
+msgstr "Clique em qualquer texto da página para mudar as palavras."
 
 msgid "Click any text or image on the page to change how it looks."
 msgstr "Clique em qualquer texto ou imagem da página para mudar o seu visual."
@@ -7253,8 +7477,11 @@ msgstr "Comparar com o teste anterior."
 msgid "Compared with fallback prompt."
 msgstr "Comparado com o prompt padrão."
 
-msgid "Compares each page with the original. Read only."
-msgstr "Compara cada página com o original. Somente leitura."
+msgid "Compares each page with the original."
+msgstr "Compara cada página com o original."
+
+#~ msgid "Compares each page with the original. Read only."
+#~ msgstr "Compara cada página com o original. Somente leitura."
 
 msgid "Complete missing cells in a table."
 msgstr "Completar as células que faltam em uma tabela."
@@ -7370,6 +7597,9 @@ msgstr "Conecte nas Configurações um provedor de IA que possa executar agentes
 msgid "Connect an AI provider to add a quiz."
 msgstr "Conecte um provedor de IA para adicionar um quiz."
 
+#~ msgid "Connect an AI provider to generate a quiz."
+#~ msgstr "Conecte um provedor de IA para gerar um quiz."
+
 msgid "Connect an AI provider to generate Easy Read content."
 msgstr "Conecte um provedor de IA para gerar conteúdo de leitura fácil."
 
@@ -7455,6 +7685,9 @@ msgstr "Consultando o conselho de estilo..."
 msgid "Container"
 msgstr "Contêiner"
 
+#~ msgid "Container node types the LLM may produce in the content tree during sectioning."
+#~ msgstr "Tipos de nós contêineres que o LLM pode produzir na árvore de conteúdo durante o seccionamento."
+
 msgid "Container style"
 msgstr "Estilo do contêiner"
 
@@ -7506,6 +7739,9 @@ msgstr "Contexto anterior"
 msgid "Context before (chars)"
 msgstr "Contexto anterior (caracteres)"
 
+#~ msgid "Context included"
+#~ msgstr "Contexto incluído"
+
 msgid "Continue"
 msgstr "Continuar"
 
@@ -7538,6 +7774,15 @@ msgstr "Continuar sem provedor"
 
 msgid "Continuing will reset your current configuration."
 msgstr "Continuar irá redefinir sua configuração atual."
+
+#~ msgid "Control which axe checks run during packaging for this document. Changes apply on the next package run."
+#~ msgstr "Controle quais verificações do axe são executadas durante o empacotamento deste documento. As alterações valem a partir do próximo empacotamento."
+
+#~ msgid "Controls how page content is grouped during the sectioning step."
+#~ msgstr "Controla como o conteúdo da página é agrupado durante o passo de seccionamento."
+
+#~ msgid "Controls whether ElevenLabs expands abbreviations, numbers, and symbols into spoken words (e.g. \"N.º\" → \"Número\"). \"Auto\" lets ElevenLabs decide per request; \"On\" always normalizes; \"Off\" reads the text as written, which is safer for codes, IDs, or text that shouldn't be expanded."
+#~ msgstr "Controla se o ElevenLabs expande abreviações, números e símbolos em palavras faladas (ex.: “N.º” → “Número”). “Automático” deixa o ElevenLabs decidir a cada solicitação; “Ligado” sempre normaliza; “Desligado” lê o texto como está escrito, o que é mais seguro para códigos, IDs ou textos que não devem ser expandidos."
 
 msgid "Conversion failed"
 msgstr "Falha na conversão"
@@ -7915,6 +8160,9 @@ msgstr "Com vídeo"
 msgid "Create a free account first"
 msgstr "Crie uma conta gratuita primeiro"
 
+#~ msgid "Create a manual glossary entry that stays in the book even if AI glossary generation is rerun."
+#~ msgstr "Crie uma entrada manual de glossário que permaneça no livro mesmo se a geração de glossário por IA for executada novamente."
+
 msgid "Create a new book"
 msgstr "Criar um novo livro"
 
@@ -7941,6 +8189,9 @@ msgstr "Criar o áudio de novo"
 
 msgid "Create contents"
 msgstr "Criar sumário"
+
+#~ msgid "Create descriptive captions for images to improve accessibility."
+#~ msgstr "Cria texto alternativo descritivo para as imagens, melhorando a acessibilidade."
 
 msgid "Create file"
 msgstr "Criar arquivo"
@@ -8001,6 +8252,9 @@ msgstr "Criando {title}…"
 
 msgid "Creating a new glossary image changes the book's image set. Review the affected stages after this change."
 msgstr "Criar uma nova imagem para o glossário altera o conjunto de imagens do livro. Revise as etapas afetadas após essa alteração."
+
+msgid "Creating contents again replaces it only after you confirm. The saved one stays in its versions."
+msgstr "Criar o sumário de novo só o substitui depois que você confirmar. O que está salvo fica nas versões."
 
 msgid "Creating each piece in your Cloudflare account, in order."
 msgstr "Criando cada parte na sua conta Cloudflare, em ordem."
@@ -8088,6 +8342,9 @@ msgstr "Atual (v{currentVersion})"
 
 msgid "Current book font"
 msgstr "Fonte atual do livro"
+
+#~ msgid "Current effective values"
+#~ msgstr "Valores efetivos atuais"
 
 msgid "Current page"
 msgstr "Página atual"
@@ -8238,6 +8495,9 @@ msgstr "Padrão (herdar)"
 msgid "Default (no text detected yet)"
 msgstr "Padrão (nenhum texto detectado ainda)"
 
+#~ msgid "Default guidance"
+#~ msgstr "Orientação padrão"
+
 msgid "Default layout"
 msgstr "Layout padrão"
 
@@ -8260,17 +8520,26 @@ msgstr "O modelo padrão não pode ser usado como destino de template."
 msgid "Default N/A"
 msgstr "N/A por padrão"
 
+#~ msgid "Default Prompt"
+#~ msgstr "Prompt padrão"
+
 msgid "Default prompt files cannot be deleted."
 msgstr "Os arquivos de prompt padrão não podem ser excluídos."
 
 msgid "Default prompt folders cannot be deleted."
 msgstr "As pastas de prompt padrão não podem ser excluídas."
 
+#~ msgid "Default Provider"
+#~ msgstr "Provedor padrão"
+
 msgid "Default reasoning effort"
 msgstr "Esforço de raciocínio padrão"
 
 msgid "Default render strategy"
 msgstr "Estratégia de renderização padrão"
+
+#~ msgid "Default Render Strategy"
+#~ msgstr "Estratégia de renderização padrão"
 
 msgid "Default voice"
 msgstr "Voz padrão"
@@ -8324,6 +8593,12 @@ msgstr "Definido como N/A porque a Tradução ainda não foi gerada."
 
 msgid "Defaulted to N/A until this reviewer session has a language selected."
 msgstr "Definido como N/A até que esta sessão de revisor tenha um idioma selecionado."
+
+#~ msgid "Defaults"
+#~ msgstr "Padrões"
+
+#~ msgid "Defaults follow ElevenLabs' own narration recommendation. Lowering stability or raising style makes delivery more expressive, but also makes ElevenLabs more likely to add sounds that aren't in the text — such as filled pauses like \"ehm\". Changing any of these regenerates ElevenLabs audio on the next run."
+#~ msgstr "Os padrões seguem a recomendação de narração do próprio ElevenLabs. Reduzir a estabilidade ou aumentar o estilo torna a locução mais expressiva, mas também aumenta a chance de o ElevenLabs adicionar sons que não estão no texto, como pausas preenchidas do tipo \"ehm\". Alterar qualquer um desses valores regenera o áudio do ElevenLabs na próxima execução."
 
 msgid "Define chat messages"
 msgstr "Definir mensagens de chat"
@@ -8532,11 +8807,17 @@ msgstr "Versão da descrição {0}. Mudar de versão"
 msgid "Description version {version}. Change version"
 msgstr "Versão da descrição {version}. Mudar de versão"
 
+#~ msgid "Description..."
+#~ msgstr "Descrição..."
+
 msgid "descriptions"
 msgstr "descrições"
 
 msgid "Descriptions show up here as each page is described."
 msgstr "As descrições aparecem aqui conforme cada página é descrita."
+
+#~ msgid "Descriptions spoken for images."
+#~ msgstr "Descrições faladas para as imagens."
 
 msgid "Descriptions you wrote or edited stay as you left them."
 msgstr "As descrições que você escreveu ou editou ficam como você deixou."
@@ -8643,8 +8924,20 @@ msgstr "Textos diferentes compartilham este ID. O primeiro na ordem de leitura �
 msgid "Direction"
 msgstr "Direção"
 
+#~ msgid "Disable reviewer validation"
+#~ msgstr "Desativar validação do revisor"
+
+#~ msgid "Disable type"
+#~ msgstr "Desativar tipo"
+
 msgid "Disabled"
 msgstr "Desativado"
+
+#~ msgid "Disabled axe rules"
+#~ msgstr "Regras do axe desativadas"
+
+#~ msgid "Disabled rules"
+#~ msgstr "Regras desativadas"
 
 msgid "Discard"
 msgstr "Descartar"
@@ -8996,6 +9289,9 @@ msgstr "Cada item concluído se acende no seu quadro com uma etiqueta Novo."
 msgid "Each glossary page collects the terms used since the previous one."
 msgstr "Cada página de glossário reúne os termos usados desde a anterior."
 
+#~ msgid "Each iteration is one LLM call. Lower values are faster and cheaper; higher values give the reviewer more chances to fix problems."
+#~ msgstr "Cada iteração é uma chamada LLM. Valores menores são mais rápidos e baratos; valores maiores dão ao revisor mais chances de corrigir problemas."
+
 msgid "Each kind of pipeline task uses a compatible model. Image generation and speech use their own task-specific defaults."
 msgstr "Cada tipo de tarefa do pipeline usa um modelo compatível. A geração de imagens e de áudio usa seus próprios padrões específicos por tarefa."
 
@@ -9013,6 +9309,9 @@ msgstr "Cada idioma aparece aqui quando é salvo."
 
 msgid "Each language with a voice"
 msgstr "Cada idioma com uma voz"
+
+msgid "Each layout has its own instruction for this check."
+msgstr "Cada layout tem a própria instrução para esta verificação."
 
 msgid "Each of the {partsText} becomes a web page that fits any screen. Layout: {strategyName}."
 msgstr "Cada uma das {partsText} vira uma página web que se ajusta a qualquer tela. Layout: {strategyName}."
@@ -9116,6 +9415,9 @@ msgstr "Cada imagem é enviada com a sua página, para que a IA veja onde ela es
 msgid "Each polyp secretes a hard calcium carbonate skeleton. Over hundreds of years, millions of these skeletons build up into the massive reef structures we see today."
 msgstr "Cada pólipo secreta um esqueleto duro de carbonato de cálcio. Ao longo de centenas de anos, milhões desses esqueletos formam as enormes estruturas de recifes que vemos hoje."
 
+#~ msgid "Each prompt is applied to whichever provider its language is routed to — for example, Albanian (sq) routed to Gemini receives this as its accent steering."
+#~ msgstr "Cada prompt é aplicado ao provedor para o qual seu idioma é encaminhado — por exemplo, o albanês (sq) encaminhado para o Gemini recebe isto como orientação de sotaque."
+
 msgid "Each section introduces a new theme with worked examples, followed by short practice activities at the end of the page."
 msgstr "Cada seção introduz um novo tema com exemplos resolvidos, seguidos por atividades práticas curtas no final da página."
 
@@ -9161,6 +9463,9 @@ msgstr "Anterior"
 #. placeholder {0}: facts.earlier
 msgid "Earlier check: {0}"
 msgstr "Verificação anterior: {0}"
+
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Existem versões geradas anteriores, mas nenhuma pode ser restaurada com segurança com as seções e o layout atuais desta página."
 
 msgid "Earlier stages haven't run yet"
 msgstr "As etapas anteriores ainda não foram executadas"
@@ -9286,6 +9591,12 @@ msgstr "Editar página"
 msgid "Edit parts"
 msgstr "Editar partes"
 
+#~ msgid "Edit Prompt"
+#~ msgstr "Prompt de edição"
+
+#~ msgid "Edit Prompts"
+#~ msgstr "Editar prompts"
+
 msgid "Edit question"
 msgstr "Editar pergunta"
 
@@ -9301,11 +9612,17 @@ msgstr "Editar páginas duplas"
 msgid "Edit text and roles"
 msgstr "Editar texto e funções"
 
+#~ msgid "Edit the Liquid/HTML template below. Changes are saved when you click Save."
+#~ msgstr "Edite o template Liquid/HTML abaixo. As alterações são salvas ao clicar em Salvar."
+
 msgid "Edit the selected item"
 msgstr "Editar o item escolhido"
 
 msgid "Edit this image"
 msgstr "Editar esta imagem"
+
+msgid "Edit this page’s sections in Sectioning"
+msgstr "Editar as seções desta página em Seccionamento"
 
 msgid "Edit this section"
 msgstr "Editar esta seção"
@@ -9438,6 +9755,15 @@ msgstr "ElevenLabs"
 msgid "ElevenLabs cannot make \"{0}\" files, so every ElevenLabs entry will fail. Set the format to mp3, opus, wav or pcm."
 msgstr "O ElevenLabs não consegue gerar arquivos \"{0}\", então todas as entradas do ElevenLabs vão falhar. Defina o formato como mp3, opus, wav ou pcm."
 
+#~ msgid "ElevenLabs cannot produce the \"{normalizedFormat}\" format, so every ElevenLabs entry will fail. Use mp3, opus, wav, or pcm — the Format field above applies to all providers."
+#~ msgstr "O ElevenLabs não pode gerar o formato \"{normalizedFormat}\", portanto todas as entradas do ElevenLabs falharão. Use mp3, opus, wav ou pcm: o campo Formato acima se aplica a todos os provedores."
+
+#~ msgid "ElevenLabs settings"
+#~ msgstr "Configurações do ElevenLabs"
+
+#~ msgid "ElevenLabs Voice"
+#~ msgstr "Voz do ElevenLabs"
+
 msgid "ElevenLabs voice tuning"
 msgstr "Ajuste de voz do ElevenLabs"
 
@@ -9483,8 +9809,28 @@ msgstr "en"
 msgid "EN"
 msgstr "EN"
 
+#. placeholder {0}: criterion.label
+#. placeholder {0}: section.label
+#~ msgid "Enable {0}"
+#~ msgstr "Ativar {0}"
+
+#~ msgid "Enable or disable reviewer-authored checklist reviews for this book. Automated accessibility assessment remains available either way."
+#~ msgstr "Ative ou desative as revisões com lista de verificação criadas por revisores para este livro. A avaliação automática de acessibilidade continua disponível de qualquer forma."
+
+#~ msgid "Enable reviewer validation"
+#~ msgstr "Ativar validação do revisor"
+
 msgid "Enable text normalization"
 msgstr "Ativar a normalização de texto"
+
+#~ msgid "Enable translation review"
+#~ msgstr "Ativar revisão de tradução"
+
+#~ msgid "Enabled"
+#~ msgstr "Ativado"
+
+#~ msgid "Enabled axe tags"
+#~ msgstr "Tags do axe ativadas"
 
 msgid "End"
 msgstr "Fim"
@@ -9697,6 +10043,9 @@ msgstr "Toda imagem deixada de fora que pode ser importante tem uma decisão."
 
 msgid "Every link is live"
 msgstr "Todo link está ativo"
+
+#~ msgid "Every notable concept and named entity."
+#~ msgstr "Todos os conceitos relevantes e entidades nomeadas."
 
 msgid "Every optional output sits in the dock from the start, whether the book uses it or not."
 msgstr "Todos os resultados opcionais ficam no dock desde o início, o livro usando ou não."
@@ -9951,6 +10300,9 @@ msgstr "O resultado existente está incluído."
 msgid "Existing pages stay unchanged. This run fills missing Sectioning only unless you explicitly choose replacement."
 msgstr "As páginas existentes permanecem inalteradas. Esta execução gera apenas a divisão em seções que falta, a menos que você escolha explicitamente substituí-la."
 
+#~ msgid "Existing reviewer sessions keep their own checklist snapshot. New checklist changes apply to newly created sessions."
+#~ msgstr "As sessões de revisor existentes mantêm seu próprio snapshot da lista de verificação. Novas alterações na lista valem apenas para sessões criadas depois."
+
 msgid "Existing-book extraction and CLI resume are unavailable here. Use Sectioning in Studio to review and confirm any replacement."
 msgstr "A extração de livros existentes e a retomada pela CLI não estão disponíveis aqui. Use a divisão em seções no Studio para revisar e confirmar qualquer substituição."
 
@@ -9980,6 +10332,9 @@ msgstr "Expiração"
 
 msgid "Explain the options"
 msgstr "Explicar as opções"
+
+#~ msgid "Explain the term in simple language."
+#~ msgstr "Explique o termo em linguagem simples."
 
 msgid "Export"
 msgstr "Exportar"
@@ -10258,6 +10613,9 @@ msgstr "Falha ao criar livro."
 
 msgid "Failed to create reviewer session"
 msgstr "Falha ao criar a sessão de revisor"
+
+#~ msgid "Failed to generate glossary entry."
+#~ msgstr "Falha ao gerar a entrada do glossário."
 
 msgid "Failed to generate the quiz."
 msgstr "Falha ao gerar o questionário."
@@ -10558,17 +10916,26 @@ msgstr "Corrigido · conferir de novo"
 msgid "Fixed by you"
 msgstr "Corrigido por você"
 
+msgid "fixed layout"
+msgstr "layout fixo"
+
 msgid "Fixed layout"
 msgstr "Layout fixo"
 
 msgid "Fixed Layout"
 msgstr "Layout fixo"
 
+msgid "Fixed layout page"
+msgstr "Página de layout fixo"
+
 msgid "Fixed once the book is set up: the pages are cut into screens when the book is made."
 msgstr "Fica fixo depois que o livro é configurado: as páginas são divididas em telas quando o livro é criado."
 
 msgid "Fixed once the book is set up."
 msgstr "Fica fixo depois que o livro é configurado."
+
+#~ msgid "Fixed two-column template layout"
+#~ msgstr "Layout fixo de duas colunas (template)"
 
 msgid "Fixed-layout books use the original page images as backgrounds with positioned text extracted from the PDF. Activities detection, figure extraction, and image cropping or segmentation don't apply to this layout."
 msgstr "Livros de layout fixo usam as imagens originais das páginas como fundo com texto posicionado extraído do PDF. Detecção de atividades, extração de figuras, recorte ou segmentação de imagens não se aplicam a este layout."
@@ -10582,6 +10949,9 @@ msgstr "Correções depois de mesclar o develop"
 msgid "Flag problems from"
 msgstr "Sinalizar problemas a partir de"
 
+#~ msgid "Flag severity threshold"
+#~ msgstr "Limite de gravidade para sinalizar"
+
 msgid "flagged"
 msgstr "sinalizados"
 
@@ -10590,6 +10960,12 @@ msgstr "Sinalizados por área de revisão"
 
 msgid "Flagged findings"
 msgstr "Apontamentos sinalizados"
+
+#~ msgid "Flags clear meaning, missing-content, and formatting problems."
+#~ msgstr "Sinaliza problemas evidentes de sentido, conteúdo ausente e formatação."
+
+#~ msgid "Flags smaller wording, tone, and consistency concerns."
+#~ msgstr "Sinaliza questões menores de redação, tom e consistência."
 
 msgid "Flat Vector"
 msgstr "Vetorial flat"
@@ -10714,6 +11090,12 @@ msgstr "Formato"
 msgid "Formatting"
 msgstr "Formatação"
 
+#~ msgid "Formatting and placeholders"
+#~ msgstr "Formatação e espaços reservados"
+
+#~ msgid "Formatting and placeholders are preserved"
+#~ msgstr "A formatação e os espaços reservados são preservados"
+
 msgid "Formatting is kept"
 msgstr "A formatação é mantida"
 
@@ -10771,6 +11153,9 @@ msgstr "De uma versão antiga"
 
 msgid "From an older version, kept"
 msgstr "De uma versão antiga, mantido"
+
+msgid "From an older version. Find words again keeps it."
+msgstr "De uma versão antiga. Buscar palavras de novo a mantém."
 
 msgid "From attached fonts · Body text"
 msgstr "Das fontes anexadas · Corpo do texto"
@@ -10859,14 +11244,29 @@ msgstr "Opções do Gemini e do ElevenLabs, como o ajuste de voz."
 msgid "Gemini API key is required to generate audio."
 msgstr "É necessária uma chave de API do Gemini para gerar áudio."
 
+#~ msgid "Gemini generates each sentence in its own request, so its tone can drift between sentences. Set a lower temperature (e.g. 0.4) to reduce that variation and a fixed seed to make delivery reproducible; leave both empty to disable them and use Gemini's own defaults. Only affects languages routed to Gemini — OpenAI and Azure ignore these. Changing either value regenerates Gemini audio on the next run."
+#~ msgstr "O Gemini gera cada frase em sua própria requisição, então o tom pode variar entre as frases. Defina uma temperatura mais baixa (ex.: 0,4) para reduzir essa variação e uma semente fixa para tornar a leitura reproduzível; deixe ambos vazios para desativá-los e usar os valores padrão do Gemini. Afeta apenas os idiomas roteados para o Gemini — o OpenAI e o Azure ignoram esses valores. Alterar qualquer um deles regenera o áudio do Gemini na próxima execução."
+
 msgid "Gemini models + TTS voices."
 msgstr "Modelos Gemini + vozes TTS."
 
 msgid "Gemini models for text and image generation."
 msgstr "Modelos Gemini para geração de texto e imagens."
 
+#~ msgid "Gemini settings"
+#~ msgstr "Configurações do Gemini"
+
+#~ msgid "Gemini Voice"
+#~ msgstr "Voz do Gemini"
+
+#~ msgid "Gemini voice consistency"
+#~ msgstr "Consistência de voz do Gemini"
+
 msgid "General"
 msgstr "Geral"
+
+#~ msgid "General Settings"
+#~ msgstr "Configurações gerais"
 
 msgid "Generate"
 msgstr "Gerar"
@@ -10888,6 +11288,9 @@ msgstr "Gerar uma nova atividade a partir de uma descrição"
 
 msgid "Generate a simplified, easier-to-read version of every text block in the book. Readers turn it on with the Easy Read toggle in the ADT; you can review and edit each simplified block before packaging."
 msgstr "Gere uma versão simplificada e mais fácil de ler de cada bloco de texto do livro. Os leitores a ativam com o botão de Leitura Fácil no ADT; você pode revisar e editar cada bloco simplificado antes de empacotar."
+
+#~ msgid "Generate a single quiz from specific pages and place it at a chosen location."
+#~ msgstr "Gere um único questionário a partir de páginas específicas e posicione-o em um local escolhido."
 
 msgid "Generate activity"
 msgstr "Gerar atividade"
@@ -10925,6 +11328,9 @@ msgstr "Gere texto alternativo descritivo para cada imagem do livro. Escolha um 
 msgid "Generate feedback"
 msgstr "Gerar feedback"
 
+#~ msgid "Generate from pages"
+#~ msgstr "Gerar a partir das páginas"
+
 msgid "Generate global prompts"
 msgstr "Gerar prompts globais"
 
@@ -10940,6 +11346,9 @@ msgstr "Gerar nova"
 msgid "Generate new code"
 msgstr "Gerar novo código"
 
+#~ msgid "Generate Prompt"
+#~ msgstr "Prompt de geração"
+
 msgid "Generate quiz"
 msgstr "Gerar questionário"
 
@@ -10952,6 +11361,9 @@ msgstr "Gerar o resultado selecionado"
 msgid "Generate Styleguide from Pages"
 msgstr "Gerar guia de estilo a partir das páginas"
 
+#~ msgid "Generate suggested replacement translations for flagged entries"
+#~ msgstr "Gerar traduções de substituição sugeridas para entradas sinalizadas"
+
 msgid "Generate the narration"
 msgstr "Gerar a narração"
 
@@ -10960,6 +11372,9 @@ msgstr "Gerar com IA"
 
 msgid "Generate word timestamps"
 msgstr "Gerar marcações de tempo por palavra"
+
+msgid "generated"
+msgstr "gerado"
 
 msgid "Generated"
 msgstr "Gerado"
@@ -11005,8 +11420,23 @@ msgstr "Gerando atividade..."
 msgid "Generating activity…"
 msgstr "Gerando a atividade…"
 
+#~ msgid "Generating Easy Read..."
+#~ msgstr "Gerando Leitura Fácil..."
+
+#~ msgid "Generating Glossary..."
+#~ msgstr "Gerando glossário..."
+
 msgid "Generating image..."
 msgstr "Gerando imagem..."
+
+#~ msgid "Generating Quizzes..."
+#~ msgstr "Gerando questionários..."
+
+#~ msgid "Generating Speech..."
+#~ msgstr "Gerando áudio..."
+
+#~ msgid "Generating TOC..."
+#~ msgstr "Gerando sumário..."
 
 msgid "Generating..."
 msgstr "Gerando..."
@@ -11103,6 +11533,9 @@ msgstr "O Glossário leu todas as {partsText} e não encontrou palavras difícei
 
 msgid "Glossary scans the text Storyboard placed. Finish Storyboard before running this stage."
 msgstr "O glossário varre o texto que o Storyboard posicionou. Conclua o Storyboard antes de rodar esta etapa."
+
+#~ msgid "Glossary words and their definitions."
+#~ msgstr "Palavras do glossário e suas definições."
 
 msgid "Go"
 msgstr "Ir"
@@ -11325,6 +11758,9 @@ msgstr "GPT-5, GPT-4o e a Responses API."
 
 msgid "Grade Level"
 msgstr "Ano escolar"
+
+#~ msgid "Grammar and fluency"
+#~ msgstr "Gramática e fluência"
 
 msgid "Green"
 msgstr "Verde"
@@ -11583,8 +12019,14 @@ msgstr "Vozes expressivas de alta fidelidade com suporte a clonagem de voz detal
 msgid "Higher keeps the tone the same across sentences."
 msgstr "Mais alto mantém o mesmo tom entre as frases."
 
+#~ msgid "Higher keeps tone consistent across sentences. Lower widens emotional range at the cost of hallucinated sounds."
+#~ msgstr "Um valor alto mantém o tom consistente entre frases. Um valor baixo amplia a faixa emocional ao custo de sons alucinados."
+
 msgid "Higher leaves out more plain or blank pictures."
 msgstr "Mais alto deixa de fora mais imagens simples ou em branco."
+
+#~ msgid "Higher values filter out simple or blank images."
+#~ msgstr "Valores mais altos filtram imagens simples ou em branco."
 
 msgid "Highlight each word"
 msgstr "Destacar cada palavra"
@@ -11627,6 +12069,9 @@ msgstr "Dica quando errar (não revele a resposta)"
 
 msgid "História e Sociedade - Vol. 1"
 msgstr "História e Sociedade - Vol. 1"
+
+msgid "Historical operation output"
+msgstr "Resultado histórico da operação"
 
 msgid "history · {pageLabel}"
 msgstr "histórico · {pageLabel}"
@@ -11676,8 +12121,14 @@ msgstr "Como o ADT Studio aparece nesta máquina."
 msgid "How captions work"
 msgstr "Como funciona o texto alternativo"
 
+#~ msgid "How closely should the visual review match the original page? The reviewer rejects renderings that don't pass — stricter settings cause more rejections and rerenders."
+#~ msgstr "Quão fiel à página original a revisão visual deve ser? O revisor rejeita renderizações que não passam — configurações mais rigorosas causam mais rejeições e rerrenderizações."
+
 msgid "How closely to match the original recording. Lower it if you hear noise."
 msgstr "O quanto se aproximar da gravação original. Diminua se ouvir ruído."
+
+#~ msgid "How closely to match the original voice recording. Lower it if you hear audio artifacts."
+#~ msgstr "O quanto deve corresponder à gravação de voz original. Reduza se você ouvir artefatos de áudio."
 
 msgid "How do you want to set up this book?"
 msgstr "Como você quer configurar este livro?"
@@ -11959,6 +12410,15 @@ msgstr "Ações da imagem"
 msgid "Image alignment"
 msgstr "Alinhamento da imagem"
 
+#~ msgid "Image Alt-Text"
+#~ msgstr "Texto alternativo da imagem"
+
+#~ msgid "Image Captioning"
+#~ msgstr "Geração de texto alternativo"
+
+#~ msgid "Image captions"
+#~ msgstr "Texto alternativo das imagens"
+
 msgid "Image Captions"
 msgstr "Texto alternativo"
 
@@ -11970,6 +12430,9 @@ msgstr "As descrições de imagens descrevem as imagens que o Storyboard posicio
 
 msgid "Image Cropping"
 msgstr "Recorte de imagens"
+
+#~ msgid "Image Cropping Prompt"
+#~ msgstr "Prompt de recorte de imagem"
 
 msgid "Image description"
 msgstr "Descrição da imagem"
@@ -12013,6 +12476,9 @@ msgstr "Tamanho do filtro de imagem"
 msgid "Image Filtering"
 msgstr "Filtragem de imagens"
 
+#~ msgid "Image Filters"
+#~ msgstr "Filtros de imagem"
+
 msgid "Image fit"
 msgstr "Ajuste da imagem"
 
@@ -12031,6 +12497,12 @@ msgstr "Prompt de geração de imagem"
 msgid "Image Meaningfulness"
 msgstr "Relevância de imagens"
 
+#~ msgid "Image Meaningfulness Prompt"
+#~ msgstr "Prompt de relevância de imagem"
+
+#~ msgid "Image model"
+#~ msgstr "Modelo de imagem"
+
 msgid "Image not translated for this language"
 msgstr "Imagem não traduzida para este idioma"
 
@@ -12042,6 +12514,9 @@ msgstr "Processamento de imagem"
 
 msgid "Image Segmentation"
 msgstr "Segmentação de imagens"
+
+#~ msgid "Image Segmentation Prompt"
+#~ msgstr "Prompt de segmentação de imagem"
 
 msgid "Image selection"
 msgstr "Seleção de imagem"
@@ -12064,6 +12539,9 @@ msgstr "Tradução de imagem"
 msgid "Image Translation"
 msgstr "Tradução de imagens"
 
+#~ msgid "Image translation prompt"
+#~ msgstr "Prompt de tradução de imagens"
+
 msgid "Image Translations"
 msgstr "Traduções de imagens"
 
@@ -12078,6 +12556,9 @@ msgstr "Falha ao enviar a imagem"
 
 msgid "Image without a data-id"
 msgstr "Imagem sem data-id"
+
+#~ msgid "Image-edit model used to regenerate each image with translated text."
+#~ msgstr "Modelo de edição de imagens usado para regenerar cada imagem com o texto traduzido."
 
 msgid "images"
 msgstr "imagens"
@@ -12132,6 +12613,9 @@ msgstr "Imagens deste tamanho costumam ser fundos de página ou digitalizações
 
 msgid "Images this small are usually lines, dots or bits of decoration."
 msgstr "Imagens tão pequenas costumam ser linhas, pontos ou detalhes decorativos."
+
+#~ msgid "Images with shortest side below min or longest side above max are pruned."
+#~ msgstr "Imagens com lado menor abaixo do mínimo ou lado maior acima do máximo são removidas."
 
 msgid "Import"
 msgstr "Importar"
@@ -12495,6 +12979,9 @@ msgstr "Recurso isolado"
 msgid "Issue types"
 msgstr "Tipos de problemas"
 
+#~ msgid "Issue types to check"
+#~ msgstr "Tipos de problema a verificar"
+
 msgid "Issues"
 msgstr "Problemas"
 
@@ -12566,6 +13053,9 @@ msgstr "Ela não tem certeza sobre {0}. Confira as escolhas dela; nada muda até
 msgid "It is skipped with its source text; read that one aloud instead."
 msgstr "Ele é ignorado junto com o texto de origem; faça aquele ser lido em vez disso."
 
+msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
+msgstr "Não é certo que as configurações foram salvas. Suas alterações foram mantidas; confira os valores atuais antes de salvar novamente."
+
 msgid "It leaves the book when you save. Until then you can undo it, and after saving you can bring it back from version history."
 msgstr "Sai do livro quando você salvar. Até lá você pode desfazer, e depois de salvar pode trazê-la de volta pelo histórico de versões."
 
@@ -12608,6 +13098,9 @@ msgstr "Está dentro de uma imagem que foi mantida"
 msgid "It stays out of the book."
 msgstr "Continua fora do livro."
 
+msgid "It stays this way until you create it again."
+msgstr "Ele fica assim até você criá-lo de novo."
+
 #. placeholder {0}: formatPublishDate(expiresAt, i18n.locale)
 msgid "It stopped opening on {0}. Sharing again makes a new one."
 msgstr "Ele parou de abrir em {0}. Compartilhar novamente cria um novo."
@@ -12635,6 +13128,9 @@ msgstr "Foi criada a partir de um PDF ou de configurações diferentes, por isso
 
 msgid "It was replaced by the parts cut out of it. The parts are kept."
 msgstr "Foi substituída pelas partes recortadas dela. As partes são mantidas."
+
+msgid "It was saved with no entries. Readers see it empty."
+msgstr "Ele foi salvo sem entradas. Os leitores o veem vazio."
 
 msgid "It will be rebuilt as text or a table. Keep it if the picture matters"
 msgstr "Será reconstruída como texto ou tabela. Mantenha se a imagem for importante"
@@ -12671,6 +13167,10 @@ msgstr "Itálico"
 
 msgid "Item"
 msgstr "Item"
+
+#. placeholder {0}: criterionIndex + 1
+#~ msgid "Item {0}"
+#~ msgstr "Item {0}"
 
 msgid "Item ID..."
 msgstr "ID do item..."
@@ -12824,6 +13324,12 @@ msgstr "Entra no seu livro quando um vídeo for enviado."
 
 msgid "Joins your book once it runs."
 msgstr "Entra no seu livro quando for executado."
+
+#~ msgid "Judge instructions"
+#~ msgstr "Instruções do juiz"
+
+#~ msgid "Judge model"
+#~ msgstr "Modelo do juiz"
 
 msgid "Judged {judged} of {total} · Should be kept {wrong} · Right to leave out {right}"
 msgstr "Avaliadas {judged} de {total} · Deveriam ser mantidas {wrong} · Certo deixar de fora {right}"
@@ -12988,6 +13494,9 @@ msgstr "Mantém as mesmas cores e padrões em todas as páginas."
 
 msgid "Keeps every page exactly as it is in the PDF, with pictures and text in place."
 msgstr "Mantém cada página exatamente como está no PDF, com imagens e texto no lugar."
+
+#~ msgid "Keeps pages whole unless mixed activity types require splitting."
+#~ msgstr "Mantém páginas inteiras, a menos que tipos mistos de atividade exijam divisão."
 
 msgid "Keeps running so you can watch it move"
 msgstr "Continua em execução para você ver em movimento"
@@ -13165,6 +13674,9 @@ msgstr "idioma localidade tradução língua"
 msgid "language locale translation region"
 msgstr "idioma local tradução região"
 
+#~ msgid "Language profiles"
+#~ msgstr "Perfis de idioma"
+
 msgid "Language to check"
 msgstr "Idioma a revisar"
 
@@ -13173,6 +13685,9 @@ msgstr "Idioma para ouvir"
 
 msgid "language translate translation output"
 msgstr "idioma traduzir tradução saída"
+
+#~ msgid "Language-Specific Prompts"
+#~ msgstr "Prompts por idioma"
 
 msgid "Languages"
 msgstr "Idiomas"
@@ -13365,6 +13880,9 @@ msgstr "Deixar a parte {0} fora do livro?"
 msgid "Leave setup"
 msgstr "Sair da configuração"
 
+#~ msgid "Leave unset to keep ElevenLabs' own pacing. Extreme values reduce quality."
+#~ msgstr "Deixe sem definir para manter o ritmo do próprio ElevenLabs. Valores extremos reduzem a qualidade."
+
 msgid "Leave without finishing?"
 msgstr "Sair sem concluir?"
 
@@ -13532,6 +14050,10 @@ msgstr "A vida no recife de coral"
 msgid "Light"
 msgstr "Claro"
 
+#~ msgctxt "translation review depth"
+#~ msgid "Light"
+#~ msgstr "Leve"
+
 msgid "Like \"Add when needed\", plus a card after setup asking who will read the book; picking readers adds the matching outputs. Output names are reader-facing everywhere (Image descriptions, Read aloud, Languages, Accessibility check)."
 msgstr "Como \"Adicionar quando precisar\", mais um cartão depois da configuração perguntando quem vai ler o livro; ao escolher os leitores, os resultados correspondentes são adicionados. Os nomes dos resultados são voltados ao leitor em todo lugar (Descrições de imagens, Ler em voz alta, Idiomas, Verificação de acessibilidade)."
 
@@ -13654,8 +14176,32 @@ msgstr "Recorte por LLM"
 msgid "LLM cropping"
 msgstr "Recorte por LLM"
 
+#~ msgid "LLM generates HTML from section content"
+#~ msgstr "LLM gera HTML a partir do conteúdo da seção"
+
+#~ msgid "LLM image cropping"
+#~ msgstr "Recorte de imagem por LLM"
+
+#~ msgid "LLM image segmentation"
+#~ msgstr "Segmentação de imagem por LLM"
+
+#~ msgid "LLM meaningfulness filter"
+#~ msgstr "Filtro de relevância por LLM"
+
+#~ msgid "LLM positions text over background images"
+#~ msgstr "LLM posiciona texto sobre imagens de fundo"
+
 msgid "LLM segmentation"
 msgstr "Segmentação por LLM"
+
+#~ msgid "LLM-based cropping to remove stray text, artifacts, and excessive whitespace from extracted images."
+#~ msgstr "Recorte baseado em LLM para remover texto solto, artefatos e espaço em branco excessivo das imagens extraídas."
+
+#~ msgid "LLM-based filter to determine if extracted images are meaningful."
+#~ msgstr "Filtro baseado em LLM para determinar se as imagens extraídas são relevantes."
+
+#~ msgid "LLM-based segmentation to detect and split composited images into individual segments. Requires GPT-5.2+ for accurate bounding box coordinates."
+#~ msgstr "Segmentação baseada em LLM para detectar e dividir imagens compostas em segmentos individuais. Requer GPT-5.2+ para coordenadas precisas de caixas delimitadoras."
 
 msgid "LMS-ready with completion tracking"
 msgstr "Pronto para LMS com rastreamento de conclusão"
@@ -13774,6 +14320,9 @@ msgstr "Carregando questionários..."
 msgid "Loading readers"
 msgstr "Carregando leitores"
 
+#~ msgid "Loading reviewer checklist…"
+#~ msgstr "Carregando lista de verificação do revisor…"
+
 msgid "Loading reviewer validation summary..."
 msgstr "Carregando resumo da validação do revisor..."
 
@@ -13791,6 +14340,12 @@ msgstr "O esqueleto de carregamento combina com a tela real (sem barra lateral)"
 
 msgid "Loading speaking styles…"
 msgstr "Carregando estilos de fala…"
+
+#~ msgid "Loading speech instructions..."
+#~ msgstr "Carregando instruções de áudio..."
+
+#~ msgid "Loading speech preparation..."
+#~ msgstr "Carregando a preparação de áudio..."
 
 msgid "Loading stats..."
 msgstr "Carregando estatísticas..."
@@ -13830,6 +14385,9 @@ msgstr "Carregando validação..."
 
 msgid "Loading versions…"
 msgstr "Carregando versões…"
+
+#~ msgid "Loading voice mappings..."
+#~ msgstr "Carregando mapeamentos de voz..."
 
 msgid "Loading voices…"
 msgstr "Carregando vozes…"
@@ -13929,6 +14487,9 @@ msgstr "Baixo"
 
 msgid "Lower steadiness or more style can add sounds like \"ehm\"."
 msgstr "Menos estabilidade ou mais estilo pode adicionar sons como \"hum\"."
+
+#~ msgid "Lower values produce more consistent styling across pages."
+#~ msgstr "Valores mais baixos produzem estilização mais consistente entre as páginas."
 
 msgid "M"
 msgstr "M"
@@ -14052,14 +14613,17 @@ msgstr "Edição manual"
 msgid "Manual edits reverted for page {pageNumber}"
 msgstr "Edições manuais revertidas na página {pageNumber}"
 
-msgid "Manual only"
-msgstr "Somente manual"
+#~ msgid "Manual only"
+#~ msgstr "Somente manual"
 
 msgid "Manual review"
 msgstr "Revisão manual"
 
 msgid "Map"
 msgstr "Mapa"
+
+#~ msgid "Map language codes to voice names for each TTS provider."
+#~ msgstr "Mapeie códigos de idioma para nomes de voz de cada provedor de TTS."
 
 msgid "Maps and diagrams"
 msgstr "Mapas e diagramas"
@@ -14100,6 +14664,12 @@ msgstr "Marcar páginas duplas"
 msgid "Marked as decorative"
 msgstr "Marcada como decorativa"
 
+#~ msgid "Match book style"
+#~ msgstr "Combinar com o estilo do livro"
+
+#~ msgid "Match Design"
+#~ msgstr "Fidelidade ao design"
+
 msgid "Match each stage of the water cycle to its definition:"
 msgstr "Associe cada estágio do ciclo da água à sua definição:"
 
@@ -14139,6 +14709,18 @@ msgstr "Máximo"
 msgid "Max height"
 msgstr "Altura máx."
 
+#~ msgid "Max Iterations"
+#~ msgstr "Máx. de iterações"
+
+#~ msgid "Max Refinements"
+#~ msgstr "Refinamentos máximos"
+
+#~ msgid "Max review/revise rounds per section before accepting the current rendering"
+#~ msgstr "Máx. de rodadas de avaliação e correção por seção antes de aceitar a renderização atual"
+
+#~ msgid "Max side (px)"
+#~ msgstr "Lado máximo (px)"
+
 msgid "Max Size (px)"
 msgstr "Tamanho máx. (px)"
 
@@ -14161,8 +14743,14 @@ msgstr "Pode precisar de atenção"
 msgid "Meaning"
 msgstr "Significado"
 
+#~ msgid "Meaning changed"
+#~ msgstr "Significado alterado"
+
 msgid "Meaning is kept"
 msgstr "O sentido é mantido"
+
+#~ msgid "Meaning is preserved"
+#~ msgstr "O significado é preservado"
 
 #. placeholder {0}: row.word
 msgid "Meaning of {0}"
@@ -14317,6 +14905,9 @@ msgstr "Mensagens"
 msgid "Metadata"
 msgstr "Metadados"
 
+#~ msgid "Metadata Extraction Prompt"
+#~ msgstr "Prompt de extração de metadados"
+
 msgid "Metadata Prompt"
 msgstr "Prompt de metadados"
 
@@ -14329,8 +14920,17 @@ msgstr "Método"
 msgid "Middle"
 msgstr "Intermediário"
 
+#~ msgid "Min complexity"
+#~ msgstr "Complexidade mínima"
+
 msgid "Min height"
 msgstr "Altura mín."
+
+#~ msgid "Min image dimension (px)"
+#~ msgstr "Dimensão mínima da imagem (px)"
+
+#~ msgid "Min side (px)"
+#~ msgstr "Lado mínimo (px)"
 
 msgid "Min Size (px)"
 msgstr "Tamanho mín. (px)"
@@ -14410,6 +15010,9 @@ msgstr "Arquivo ausente"
 
 msgid "Missing main section"
 msgstr "Falta a seção principal"
+
+#~ msgid "Missing or added content"
+#~ msgstr "Conteúdo ausente ou adicionado"
 
 msgid "Missing output is omitted."
 msgstr "O resultado ausente é omitido."
@@ -14723,6 +15326,9 @@ msgstr "Nome e configuração"
 msgid "Names and terms"
 msgstr "Nomes e termos"
 
+#~ msgid "Names and terms are consistent"
+#~ msgstr "Nomes e termos são consistentes"
+
 msgid "Names and terms stay the same"
 msgstr "Nomes e termos continuam iguais"
 
@@ -14866,6 +15472,9 @@ msgstr "Nova"
 msgid "New audio replaces your recording."
 msgstr "Um novo áudio substitui sua gravação."
 
+#~ msgid "New book"
+#~ msgstr "Novo livro"
+
 msgid "New builds land here first — from our <0>develop</0> staging branch, and from individual pull requests we stage so you can try a change and share your take before it's merged. It's a preview, so your books stay on this device and every result stays versioned."
 msgstr "As novas versões chegam aqui primeiro — da nossa branch de teste <0>develop</0> e de pull requests individuais que preparamos para você experimentar uma mudança e compartilhar sua opinião antes de ela ser mesclada. É uma prévia, então seus livros ficam neste dispositivo e cada resultado permanece versionado."
 
@@ -14920,6 +15529,9 @@ msgstr "Uma nova sincronização das palavras substitui a sua."
 
 msgid "New words show up here as they are found. Editing is paused until it finishes."
 msgstr "As palavras novas aparecem aqui conforme são encontradas. A edição fica pausada até terminar."
+
+#~ msgid "new_type_key"
+#~ msgstr "novo_tipo"
 
 msgid "new_type_name"
 msgstr "new_type_name"
@@ -15002,6 +15614,10 @@ msgstr "Próxima: {nextName}"
 
 msgid "No"
 msgstr "Não"
+
+#. placeholder {0}: PROVIDER_LABELS[provider] ?? provider
+#~ msgid "No {0} voice is mapped for this language, so it uses the default English voice and will narrate with an English accent. Pick a voice above, or map one for {lang} in the Voices tab to share it across books."
+#~ msgstr "Nenhuma voz de {0} está mapeada para este idioma; por isso, será usada a voz padrão em inglês e a narração terá sotaque inglês. Escolha uma voz acima ou mapeie uma para {lang} na aba Vozes para compartilhá-la entre os livros."
 
 #. placeholder {0}: PROVIDER_LABELS[provider] ?? provider
 msgid "No {0} voice is set for this language, so it uses the English default and reads with an English accent. Pick a voice above."
@@ -15206,6 +15822,9 @@ msgstr "Sem diferenças em relação à versão atual."
 msgid "No differences from the fallback prompt."
 msgstr "Sem diferenças em relação ao prompt padrão."
 
+#~ msgid "No disabled rules"
+#~ msgstr "Nenhuma regra desativada"
+
 msgid "No earlier AI-generated version is available for this page."
 msgstr "Não há uma versão anterior gerada por IA disponível para esta página."
 
@@ -15378,6 +15997,12 @@ msgstr "Nenhum idioma corresponde."
 msgid "No language uses this service now."
 msgstr "Nenhum idioma usa este serviço agora."
 
+#~ msgid "No language-specific prompts configured."
+#~ msgstr "Nenhum prompt por idioma configurado."
+
+#~ msgid "No languages configured. Add languages in the Language settings."
+#~ msgstr "Nenhum idioma configurado. Adicione idiomas nas configurações de Idioma."
+
 msgid "No languages yet. Add languages in the Languages settings."
 msgstr "Ainda não há idiomas. Adicione idiomas nas configurações de Idiomas."
 
@@ -15396,8 +16021,8 @@ msgstr "Nenhum login encontrado nesta máquina. Faça login pela CLI do provedor
 msgid "no longer left out"
 msgstr "não está mais de fora"
 
-msgid "No manual terms yet"
-msgstr "Nenhum termo manual ainda"
+#~ msgid "No manual terms yet"
+#~ msgstr "Nenhum termo manual ainda"
 
 msgid "No mapped variables for this prompt yet."
 msgstr "Ainda não há variáveis mapeadas para este prompt."
@@ -15849,6 +16474,9 @@ msgstr "Não há mais vídeos na página {filter}."
 msgid "No visible translations to review."
 msgstr "Não há traduções visíveis para revisar."
 
+#~ msgid "No voice mappings configured."
+#~ msgstr "Nenhum mapeamento de voz configurado."
+
 msgid "No voices found"
 msgstr "Nenhuma voz encontrada"
 
@@ -16249,6 +16877,9 @@ msgstr "Nada aqui está vinculado a uma página ainda."
 msgid "Nothing here yet. Results show up in this list once this step has run."
 msgstr "Ainda não há nada aqui. Os resultados aparecem nesta lista depois que esta etapa for executada."
 
+#~ msgid "Nothing important is missing or added"
+#~ msgstr "Nada importante está faltando ou foi adicionado"
+
 msgid "Nothing in the book changed."
 msgstr "Nada mudou no livro."
 
@@ -16437,6 +17068,12 @@ msgstr "Servindo a versão {0} de {1}"
 msgid "Now: {0}"
 msgstr "Agora: {0}"
 
+#~ msgid "Number of pages of content to include per quiz question."
+#~ msgstr "Número de páginas de conteúdo a incluir por pergunta do questionário."
+
+#~ msgid "Number of refinement iterations performed after the initial sectioning pass."
+#~ msgstr "Número de iterações de refinamento realizadas após a rodada inicial de seccionamento."
+
 msgid "Number, words or page…"
 msgstr "Número, palavras ou página…"
 
@@ -16573,6 +17210,9 @@ msgstr "uma cor"
 msgid "One column"
 msgstr "Uma coluna"
 
+#~ msgid "One Column"
+#~ msgstr "Uma coluna"
+
 msgid "One column for every section. Clean and predictable."
 msgstr "Uma coluna para cada seção. Limpo e previsível."
 
@@ -16646,6 +17286,9 @@ msgstr "Uma seção por página do PDF"
 msgid "One step before you can run this"
 msgstr "Um passo antes de poder executar isto"
 
+#~ msgid "One tag per line or comma-separated. Leave as-is to keep the current package defaults."
+#~ msgstr "Uma tag por linha ou separadas por vírgula. Deixe como está para manter os padrões atuais do pacote."
+
 msgid "One text scale for the whole book. It starts from the book's own detected sizes (never below 16px), so pages stay close to the original. Use “Accessible sizes” to scale the book up, or set each role yourself — pick a Tailwind token or type an exact px. These override any size the AI picks, so text stays consistent across every page."
 msgstr "Uma única escala de texto para todo o livro. Ela parte dos tamanhos detectados do próprio livro (nunca abaixo de 16px), para que as páginas fiquem próximas do original. Use “Tamanhos acessíveis” para ampliar o livro, ou defina cada função você mesmo — escolha um token do Tailwind ou digite um valor exato em px. Eles substituem qualquer tamanho escolhido pela IA, assim o texto permanece consistente em todas as páginas."
 
@@ -16674,6 +17317,9 @@ msgstr "Só ilustrações ou fotos."
 msgid "Only illustrations or photos. A caption under a photo doesn't count."
 msgstr "Só ilustrações ou fotos. Uma legenda embaixo de uma foto não conta."
 
+#~ msgid "Only images that appear in the storyboard (have captions) can be selected."
+#~ msgstr "Só é possível selecionar imagens que aparecem no Storyboard (com texto alternativo)."
+
 msgid "Only images that appear in the storyboard are listed. The selected images will be regenerated for each output language with their text translated."
 msgstr "Apenas as imagens que aparecem no storyboard são listadas. As imagens selecionadas serão regeneradas para cada idioma de saída com seu texto traduzido."
 
@@ -16692,6 +17338,9 @@ msgstr "Só uma das minhas duas leituras voltou, então dê uma conferida."
 msgid "Only pages {range} of the book"
 msgstr "Somente as páginas {range} do livro"
 
+#~ msgid "Only pages containing these section types are counted when grouping pages for quiz generation."
+#~ msgstr "Apenas páginas que contêm esses tipos de seção são contadas ao agrupar páginas para gerar questionários."
+
 msgid "Only parts exported from this book can be merged back."
 msgstr "Apenas as partes exportadas deste livro podem ser mescladas de volta."
 
@@ -16707,6 +17356,9 @@ msgstr "Só aparecem as pessoas que digitaram um nome. Quem abriu o link e nunca
 msgid "Only reading, colouring or drawing."
 msgstr "Só ler, colorir ou desenhar."
 
+#~ msgid "Only suggest replacements when the correction is high confidence"
+#~ msgstr "Sugerir substituições apenas quando a correção tiver alta confiança"
+
 msgid "Only suggest sure fixes"
 msgstr "Sugerir só correções seguras"
 
@@ -16718,6 +17370,9 @@ msgstr "Só o caminho do livro fica no dock; os extras abrem a partir de um bot�
 
 msgid "Only the book's language"
 msgstr "Só o idioma do livro"
+
+#~ msgid "Only the most central vocabulary."
+#~ msgstr "Apenas o vocabulário mais central."
 
 msgid "Only the most important words, often about one a page."
 msgstr "Só as palavras mais importantes, em geral cerca de uma por página."
@@ -16857,6 +17512,9 @@ msgstr "Abrir na prévia"
 
 msgid "Open it"
 msgstr "Abra-o"
+
+msgid "Open it in Sectioning"
+msgstr "Abrir em Seccionamento"
 
 msgid "Open its page"
 msgstr "Abrir a página dele"
@@ -17012,6 +17670,9 @@ msgstr "Abrir a imagem traduzida de {place}"
 msgid "Open this help"
 msgstr "Abrir esta ajuda"
 
+#~ msgid "Open this section to tune the model, judge prompt, retry behavior, and exact review thresholds."
+#~ msgstr "Abra esta seção para ajustar o modelo, o prompt do avaliador, o comportamento de novas tentativas e os limites exatos de revisão."
+
 msgid "Open to readers"
 msgstr "Aberto para leitores"
 
@@ -17042,6 +17703,9 @@ msgstr "OpenAI"
 
 msgid "OpenAI reads these as voice notes and Gemini as accent notes. Azure and ElevenLabs do not use them. Shared by every book."
 msgstr "A OpenAI as lê como notas de voz e o Gemini como notas de sotaque. Azure e ElevenLabs não as usam. Compartilhado por todos os livros."
+
+#~ msgid "OpenAI Voice"
+#~ msgstr "Voz OpenAI"
 
 msgid "OpenAI, Azure, and Gemini text-to-speech."
 msgstr "Conversão de texto em fala com OpenAI, Azure e Gemini."
@@ -17101,6 +17765,9 @@ msgstr "Abre a pergunta de novo"
 
 msgid "Operation failed"
 msgstr "A operação falhou"
+
+msgid "Operation ID"
+msgstr "ID da operação"
 
 #. placeholder {0}: mutation.data.count
 msgid "Operation recorded for {0} version(s). Review the current inspection before continuing. Generation has not been started."
@@ -17293,6 +17960,9 @@ msgstr "Outras páginas"
 
 msgid "Other reasons"
 msgstr "Outros motivos"
+
+msgid "Other sections keep their edits. Previous versions stay in history."
+msgstr "As outras seções mantêm suas edições. As versões anteriores permanecem no histórico."
 
 msgid "Other stages may need attention"
 msgstr "Outras etapas podem precisar de atenção"
@@ -17552,6 +18222,10 @@ msgstr "Descrições da página {0}"
 msgid "Page {0} has changes that couldn't be saved"
 msgstr "A página {0} tem alterações que não puderam ser salvas"
 
+#. placeholder {0}: target.page.pageNumber
+msgid "Page {0} is drawn from the PDF, so its sections can't be joined here."
+msgstr "A página {0} é extraída do PDF, então as seções dela não podem ser unidas aqui."
+
 #. placeholder {0}: page.pageNumber
 msgid "Page {0} is in the queue. Its sections show up here as soon as the step reaches it."
 msgstr "A página {0} está na fila. As seções dela aparecem aqui assim que a etapa chegar nela."
@@ -17599,6 +18273,10 @@ msgstr "Página {0}, parte {1}"
 #. placeholder {1}: sectionIndex + 1
 msgid "Page {0}, section {1}"
 msgstr "Página {0}, seção {1}"
+
+#. placeholder {0}: String(location.pageNumber)
+msgid "Page {0}, section {ordinal}"
+msgstr "Página {0}, seção {ordinal}"
 
 #. placeholder {0}: item.pageNumber
 msgid "Page {0}: checking now"
@@ -17697,11 +18375,23 @@ msgstr "Página {pageNumber} · Seção {sectionNumber}"
 msgid "Page {pageNumber} couldn't be processed"
 msgstr "Não foi possível processar a página {pageNumber}"
 
+msgid "Page {pageNumber} has manual edits. Edits in the sections being merged will be lost."
+msgstr "A página {pageNumber} tem edições manuais. As edições nas seções que serão mescladas serão perdidas."
+
+msgid "Page {pageNumber} has manual edits. They will be lost."
+msgstr "A página {pageNumber} tem edições manuais. Elas serão perdidas."
+
 msgid "Page {pageNumber} has nothing else in the book, so it makes no page after this."
 msgstr "A página {pageNumber} não tem mais nada no livro, então depois disso ela não gera nenhuma página."
 
 msgid "Page {pageNumber} is out of date"
 msgstr "A página {pageNumber} está desatualizada"
+
+msgid "Page {pageNumber} may have manual edits. Edits in the sections being merged will be lost."
+msgstr "A página {pageNumber} pode ter edições manuais. As edições nas seções que serão mescladas serão perdidas."
+
+msgid "Page {pageNumber} may have manual edits. They will be lost."
+msgstr "A página {pageNumber} pode ter edições manuais. Elas serão perdidas."
 
 #. placeholder {0}: sectionIndex + 1
 msgid "Page {pageNumber}, section {0}"
@@ -17775,6 +18465,12 @@ msgstr "Verificação de páginas"
 
 msgid "Page colours"
 msgstr "Cores da página"
+
+#~ msgid "Page context"
+#~ msgstr "Contexto da página"
+
+#~ msgid "Page context is respected"
+#~ msgstr "O contexto da página é respeitado"
 
 msgid "Page coverage"
 msgstr "Cobertura de páginas"
@@ -17879,6 +18575,12 @@ msgstr "Seccionamento de páginas"
 msgid "Page Sectioning"
 msgstr "Seccionamento de páginas"
 
+#~ msgid "Page Sectioning Prompt"
+#~ msgstr "Prompt de seccionamento de página"
+
+#~ msgid "Page Sectioning Refinement Prompt"
+#~ msgstr "Prompt de refinamento do seccionamento de páginas"
+
 msgid "Page sections split apart"
 msgstr "Seções de uma página separadas"
 
@@ -17890,6 +18592,9 @@ msgstr "Estrutura das páginas e ids dos elementos"
 
 msgid "Page text"
 msgstr "Texto das páginas"
+
+#~ msgid "Page text, headings, and quiz content."
+#~ msgstr "Texto da página, títulos e conteúdo de questionários."
 
 msgid "Page through the book the way readers will."
 msgstr "Folheie o livro como os leitores farão."
@@ -17992,6 +18697,9 @@ msgstr "Páginas e suas seções"
 msgid "Pages edited manually"
 msgstr "Páginas editadas manualmente"
 
+msgid "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+msgstr "As páginas editadas manualmente e as criadas antes do rastreamento de edições são mantidas, a menos que você escolha regenerá-las."
+
 msgid "Pages edited manually: {pageNumbers}"
 msgstr "Páginas editadas manualmente: {pageNumbers}"
 
@@ -18031,6 +18739,9 @@ msgstr "páginas por questionário"
 
 msgid "Pages per quiz"
 msgstr "Páginas por questionário"
+
+#~ msgid "Pages per Quiz"
+#~ msgstr "Páginas por questionário"
 
 msgid "Pages read from the PDF — {pageCount, plural, one {# page} other {# pages}}"
 msgstr "Páginas lidas do PDF — {pageCount, plural, one {# página} other {# páginas}}"
@@ -18355,6 +19066,9 @@ msgstr "Fotografia"
 
 msgid "Photosynthesis"
 msgstr "Fotossíntese"
+
+#~ msgid "photosynthetic, photosynthesizing"
+#~ msgstr "fotossintético, realizando fotossíntese"
 
 msgid "Pick a comment to answer it"
 msgstr "Escolha um comentário para respondê-lo"
@@ -18903,6 +19617,9 @@ msgstr "Preparando. O download começa quando estiver pronto. Você pode continu
 msgid "Preparing…"
 msgstr "Preparando…"
 
+#~ msgid "Preserves the source PDF's exact page layout"
+#~ msgstr "Preserva o layout de página exato do PDF de origem"
+
 msgid "Preserves the source PDF's exact page layout — images and positioned text rendered in place."
 msgstr "Preserva o layout de página exato do PDF de origem — imagens e texto posicionado renderizados no lugar."
 
@@ -19013,6 +19730,9 @@ msgstr "Slide anterior"
 msgid "Previous state"
 msgstr "Estado anterior"
 
+msgid "Previous versions stay in history."
+msgstr "As versões anteriores permanecem no histórico."
+
 msgid "Previously uploaded videos"
 msgstr "Vídeos enviados anteriormente"
 
@@ -19092,6 +19812,9 @@ msgstr "Arquivo de prompt excluído."
 msgid "Prompt folder deleted."
 msgstr "Pasta de prompts excluída."
 
+#~ msgid "Prompt template"
+#~ msgstr "Template de prompt"
+
 msgid "Prompt template not found."
 msgstr "Template de prompt não encontrado."
 
@@ -19103,6 +19826,9 @@ msgstr "Prompts"
 
 msgid "prompts templates instructions"
 msgstr "prompts templates instruções"
+
+msgid "Protected only"
+msgstr "Somente protegidos"
 
 msgid "Protected quizzes to replace:"
 msgstr "Questionários protegidos a substituir:"
@@ -19130,6 +19856,9 @@ msgstr "Documentação do provedor"
 
 msgid "providers api key credentials endpoint"
 msgstr "provedores chave api credenciais endpoint"
+
+#~ msgid "Provides consistent HTML/CSS patterns for LLM-generated pages."
+#~ msgstr "Fornece padrões HTML/CSS consistentes para páginas geradas por LLM."
 
 msgid "Prune"
 msgstr "Remover"
@@ -19449,6 +20178,9 @@ msgstr "Frequência dos questionários"
 msgid "Quiz Generation"
 msgstr "Geração de questionários"
 
+#~ msgid "Quiz Generation Prompt"
+#~ msgstr "Prompt de geração de questionários"
+
 msgid "Quiz not found. It may have been removed since you opened the storyboard."
 msgstr "Questionário não encontrado. Ele pode ter sido removido desde que você abriu o storyboard."
 
@@ -19460,6 +20192,9 @@ msgstr "Prévia do questionário"
 
 msgid "Quiz Prompt"
 msgstr "Prompt de questionário"
+
+#~ msgid "Quiz Section Types"
+#~ msgstr "Tipos de seção do questionário"
 
 msgid "Quiz writing"
 msgstr "Escrita de questionários"
@@ -19557,14 +20292,17 @@ msgstr "proporção {value}"
 msgid "Re-check"
 msgstr "Verificar de novo"
 
+#~ msgid "Re-enable type"
+#~ msgstr "Reativar tipo"
+
 msgid "Re-package ADT"
 msgstr "Reempacotar ADT"
 
 msgid "Re-render"
 msgstr "Rerrenderizar"
 
-msgid "Re-render (your edits will be preserved)"
-msgstr "Rerrenderizar (suas edições serão preservadas)"
+#~ msgid "Re-render (your edits will be preserved)"
+#~ msgstr "Rerrenderizar (suas edições serão preservadas)"
 
 msgid "Re-render failed"
 msgstr "Falha ao rerrenderizar"
@@ -19572,11 +20310,26 @@ msgstr "Falha ao rerrenderizar"
 msgid "Re-render is disabled for custom activities — it would discard the interactive script. Use \"View HTML source\" or AI edit instead."
 msgstr "A rerrenderização está desativada para atividades personalizadas: ela descartaria o script interativo. Use “Ver código HTML” ou a edição por IA."
 
+msgid "Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history."
+msgstr "Rerrenderizar não está disponível para esta atividade personalizada. Use “Ver código HTML” para editar o conteúdo combinado. As versões anteriores permanecem no histórico."
+
 msgid "Re-render section"
 msgstr "Rerrenderizar seção"
 
 msgid "Re-render this section"
 msgstr "Rerrenderizar esta seção"
+
+msgid "Re-rendering both pages may change the activities' layouts and answer keys."
+msgstr "Renderizar novamente as duas páginas pode alterar os layouts e os gabaritos das atividades."
+
+msgid "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+msgstr "Renderizar novamente as duas páginas descartará os scripts de avaliação interativa das atividades personalizadas. Para mantê-los, edite em \"Ver código HTML\" em vez de mesclar."
+
+msgid "Re-rendering the combined section may change the activity's layout and answer key."
+msgstr "Renderizar novamente a seção mesclada pode alterar o layout e o gabarito da atividade."
+
+msgid "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+msgstr "Renderizar novamente a seção mesclada descartará o script de avaliação interativa da atividade personalizada. Para mantê-lo, edite em \"Ver código HTML\" em vez de mesclar."
 
 msgid "Re-rendering..."
 msgstr "Rerrenderizando..."
@@ -19737,6 +20490,9 @@ msgstr "Ler até o fim"
 
 msgid "Read-aloud"
 msgstr "Leitura em voz alta"
+
+#~ msgid "Read-Aloud Content"
+#~ msgstr "Conteúdo de leitura em voz alta"
 
 msgid "Read-aloud languages"
 msgstr "Idiomas da leitura em voz alta"
@@ -20137,6 +20893,12 @@ msgstr "Refazer página"
 msgid "Rebuild page {pageNumber}?"
 msgstr "Refazer a página {pageNumber}?"
 
+msgid "Rebuild pages"
+msgstr "Refazer páginas"
+
+msgid "Rebuild pages?"
+msgstr "Refazer páginas?"
+
 msgid "Rebuild section {sectionNumber}"
 msgstr "Refazer a seção {sectionNumber}"
 
@@ -20320,8 +21082,14 @@ msgstr "Gerar novamente e substituir minha edição"
 msgid "Regenerate book summary"
 msgstr "Regenerar resumo do livro"
 
+#~ msgid "Regenerate definition, variations, and emoji"
+#~ msgstr "Regenerar definição, variações e emoji"
+
 msgid "Regenerate Easy Read"
 msgstr "Regenerar Leitura Fácil"
+
+#~ msgid "Regenerate selected images for each output language so that any text burned into them is shown in the target language."
+#~ msgstr "Regenera as imagens selecionadas para cada idioma de saída para que qualquer texto fixo nelas seja exibido no idioma de destino."
 
 msgid "Regenerate these imported features before exporting: {features}. Their exported runtime data cannot be edited safely as pipeline entities."
 msgstr "Gere novamente estes recursos importados antes de exportar: {features}. Os dados exportados deles não podem ser editados com segurança como conteúdo do livro."
@@ -20334,6 +21102,9 @@ msgstr "Região"
 
 msgid "Region {n}"
 msgstr "Região {n}"
+
+#~ msgid "Reject renderings that diverge stylistically from the original. More rejections and rerenders, closer match to the source."
+#~ msgstr "Rejeite renderizações que divergem estilisticamente do original. Mais rejeições e rerrenderizações, maior fidelidade ao original."
 
 msgid "Relaxed"
 msgstr "Baixo"
@@ -20389,6 +21160,9 @@ msgstr "Remover todos os vídeos…"
 msgid "Remove author"
 msgstr "Remover autor"
 
+#~ msgid "Remove checklist item"
+#~ msgstr "Remover item da lista de verificação"
+
 msgid "Remove code"
 msgstr "Remover código"
 
@@ -20435,6 +21209,9 @@ msgstr "Remover a pergunta {position}?"
 
 msgid "Remove region"
 msgstr "Remover região"
+
+#~ msgid "Remove second voice"
+#~ msgstr "Remover segunda voz"
 
 msgid "Remove section"
 msgstr "Remover seção"
@@ -20518,6 +21295,9 @@ msgstr "Prompt de renderização"
 
 msgid "Rendering this section..."
 msgstr "Renderizando esta seção..."
+
+msgid "Rendering versions"
+msgstr "Versões de renderização"
 
 msgid "Renders activities from a fixed template for consistent styling."
 msgstr "Renderiza atividades a partir de um template fixo para manter um estilo consistente."
@@ -20669,6 +21449,12 @@ msgstr "A solicitação falhou: {0}"
 msgid "Request settings"
 msgstr "Configurações da solicitação"
 
+#~ msgid "Require comment on failure"
+#~ msgstr "Exigir comentário em caso de falha"
+
+#~ msgid "Require suggested modification"
+#~ msgstr "Exigir sugestão de modificação"
+
 msgid "Required"
 msgstr "Obrigatório"
 
@@ -20680,6 +21466,9 @@ msgstr "Redefinir"
 
 msgid "Reset {label} to the default"
 msgstr "Redefinir {label} para o padrão"
+
+#~ msgid "Reset default"
+#~ msgstr "Restaurar padrão"
 
 msgid "Reset fonts"
 msgstr "Redefinir fontes"
@@ -20698,6 +21487,9 @@ msgstr "Redefinir para o detectado"
 
 msgid "Reset to inherited"
 msgstr "Redefinir para herdado"
+
+#~ msgid "Reset to inherited defaults"
+#~ msgstr "Restaurar padrões herdados"
 
 msgid "Reset to the book's accent"
 msgstr "Restaurar a cor de destaque do livro"
@@ -20723,6 +21515,9 @@ msgstr "Resolver"
 #. placeholder {0}: thread.authorName
 msgid "Resolve {0}'s comment"
 msgstr "Resolver o comentário de {0}"
+
+msgid "Resolve conflicting edits before deleting"
+msgstr "Resolva as alterações em conflito antes de excluir"
 
 msgid "Resolve conflicting edits before saving"
 msgstr "Resolva as alterações em conflito antes de salvar"
@@ -20912,6 +21707,9 @@ msgstr "Reverter as edições manuais da página {pageNumber}?"
 msgid "Revert to {originalLanguageName}"
 msgstr "Reverter para {originalLanguageName}"
 
+msgid "Revert to last generated version"
+msgstr "Voltar para a última versão gerada"
+
 msgid "Review"
 msgstr "Revisar"
 
@@ -21018,6 +21816,12 @@ msgstr "Revisar a fonte"
 msgid "Review spreads"
 msgstr "Revisar páginas duplas"
 
+#~ msgid "Review strictness"
+#~ msgstr "Rigor da revisão"
+
+#~ msgid "Review style"
+#~ msgstr "Estilo de revisão"
+
 msgid "Review the affected pages and their current versions, then explicitly confirm replacement and the Storyboard reset."
 msgstr "Revise as páginas afetadas e suas versões atuais e confirme explicitamente a substituição e a redefinição do Storyboard."
 
@@ -21065,6 +21869,15 @@ msgstr "Lista de verificação do revisor"
 msgid "Reviewer Checklist"
 msgstr "Lista de verificação do revisor"
 
+#~ msgid "Reviewer checklist reviews are currently disabled."
+#~ msgstr "As revisões com lista de verificação do revisor estão desativadas no momento."
+
+#~ msgid "Reviewer checklist settings saved."
+#~ msgstr "Configurações da lista de verificação do revisor salvas."
+
+#~ msgid "Reviewer guidance"
+#~ msgstr "Orientações para o revisor"
+
 msgid "Reviewer name"
 msgstr "Nome do revisor"
 
@@ -21073,6 +21886,9 @@ msgstr "O nome do revisor é obrigatório."
 
 msgid "Reviewer Validation"
 msgstr "Validação do revisor"
+
+#~ msgid "Reviewer validation checklist"
+#~ msgstr "Lista de verificação de validação do revisor"
 
 msgid "Reviewer validation summary"
 msgstr "Resumo da validação do revisor"
@@ -21326,6 +22142,9 @@ msgstr "Executar Tradução"
 msgid "Run whole-book validation checks and configure accessibility assessment settings."
 msgstr "Execute verificações de validação do livro inteiro e configure a avaliação de acessibilidade."
 
+#~ msgid "Run-only tags"
+#~ msgstr "Tags de execução exclusiva"
+
 msgid "running"
 msgstr "em execução"
 
@@ -21352,6 +22171,9 @@ msgstr "Ao executar o Seccionamento, a Extração será executada primeiro e, em
 
 msgid "Running Storyboard will run the earlier core stages it depends on first, then render the typed sections."
 msgstr "Ao executar o Storyboard, as etapas principais anteriores das quais ele depende serão executadas primeiro e, em seguida, as seções classificadas serão renderizadas."
+
+#~ msgid "Running Validation..."
+#~ msgstr "Executando validação..."
 
 msgid "Runs accessibility checks against the packaged book."
 msgstr "Executa verificações de acessibilidade no livro empacotado."
@@ -21409,6 +22231,9 @@ msgstr "PDF de exemplo"
 
 msgid "Sample rate"
 msgstr "Taxa de amostragem"
+
+#~ msgid "Sample Rate"
+#~ msgstr "Taxa de amostragem"
 
 msgid "Sample Reference Manual"
 msgstr "Manual de referência de exemplo"
@@ -21475,6 +22300,9 @@ msgstr "Salve as alterações primeiro para ver a prévia da versão mais recent
 
 msgid "Save changes, then run Review again."
 msgstr "Salve as alterações e execute a revisão novamente."
+
+#~ msgid "Save checklist"
+#~ msgstr "Salvar lista de verificação"
 
 msgid "Save failed"
 msgstr "Falha ao salvar"
@@ -21558,6 +22386,9 @@ msgstr "Salvar: até {0}"
 msgid "Saved"
 msgstr "Salvo"
 
+msgid "Saved · 0 entries"
+msgstr "Salvo · 0 entradas"
+
 msgid "Saved {saved}"
 msgstr "Salvo: {saved}"
 
@@ -21585,6 +22416,9 @@ msgstr "O conteúdo salvo é mantido. Revise os resultados que dependem do idiom
 
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "O conteúdo salvo está indisponível; seu rascunho foi mantido"
+
+msgid "Saved model settings can't be read, so nothing was changed."
+msgstr "Não é possível ler as configurações de modelos salvas, então nada foi alterado."
 
 msgid "Saved pages:"
 msgstr "Páginas salvas:"
@@ -21916,6 +22750,12 @@ msgstr "Segunda opinião"
 msgid "Second voice"
 msgstr "Segunda voz"
 
+#~ msgid "Second voice model"
+#~ msgstr "Modelo da segunda voz"
+
+#~ msgid "Second voice provider"
+#~ msgstr "Provedor da segunda voz"
+
 #. placeholder {0}: displayLang(lang)
 msgid "Second voice service for {0}"
 msgstr "Serviço da segunda voz para {0}"
@@ -21967,8 +22807,8 @@ msgstr "Seção {0} · {1}"
 msgid "Section {0} (pruned)"
 msgstr "Seção {0} (removida)"
 
-msgid "Section {activity} is an activity. Its layout and answers may change."
-msgstr "A seção {activity} é uma atividade. O layout e as respostas podem mudar."
+#~ msgid "Section {activity} is an activity. Its layout and answers may change."
+#~ msgstr "A seção {activity} é uma atividade. O layout e as respostas podem mudar."
 
 msgid "Section {keptNumber} is left out of the book, so the content of section {movedNumber} leaves the book too."
 msgstr "A seção {keptNumber} está fora do livro, então o conteúdo da seção {movedNumber} também sai do livro."
@@ -21987,6 +22827,9 @@ msgstr "Seção {number} · {type}"
 
 msgid "Section {number}, activity"
 msgstr "Seção {number}, atividade"
+
+msgid "Section {ordinal}"
+msgstr "Seção {ordinal}"
 
 msgid "Section {position}"
 msgstr "Seção {position}"
@@ -22021,6 +22864,9 @@ msgstr "Seção de {name}"
 msgid "Section heading"
 msgstr "Título de seção"
 
+#~ msgid "Section label"
+#~ msgstr "Rótulo da seção"
+
 msgid "Section Mode"
 msgstr "Modo de seccionamento"
 
@@ -22035,6 +22881,9 @@ msgstr "Prévia da seção"
 
 msgid "Section pruned from flow"
 msgstr "Seção removida do fluxo"
+
+msgid "Section Re-render is unavailable for this content. Review saved versions in version history."
+msgstr "A opção Rerrenderizar seção não está disponível para este conteúdo. Consulte as versões salvas no histórico de versões."
 
 msgid "Section types"
 msgstr "Tipos de seção"
@@ -22084,8 +22933,14 @@ msgstr "O Seccionamento agrupa o texto e as imagens que a Extração mantém em 
 msgid "Sectioning is running. You can change parts once it finishes."
 msgstr "O Seccionamento está em execução. Você poderá alterar as partes quando ele terminar."
 
+#~ msgid "Sectioning mode"
+#~ msgstr "Modo de seccionamento"
+
 msgid "Sectioning Mode"
 msgstr "Modo de seccionamento"
+
+msgid "Sectioning must run before Retry can continue. It will fill in Sectioning for every page in this book that still lacks it. This step will not replace saved Storyboard content or clear saved skipped-page status. After Sectioning finishes, choose Retry again to review the updated pages and confirm any replacement."
+msgstr "O Seccionamento precisa ser executado antes que Tentar novamente possa continuar. Ele preencherá o Seccionamento de todas as páginas deste livro que ainda não o têm. Esta etapa não substituirá o conteúdo salvo do Storyboard nem removerá o status salvo de páginas puladas. Quando o Seccionamento terminar, escolha Tentar novamente outra vez para revisar as páginas atualizadas e confirmar qualquer substituição."
 
 msgid "Sectioning on \"[Lab] Hyena and Raven\""
 msgstr "Seccionamento em \"[Lab] Hyena and Raven\""
@@ -22153,6 +23008,9 @@ msgstr "As seções aparecem na coluna da esquerda conforme cada página é estr
 
 msgid "Sections with a video"
 msgstr "Seções com vídeo"
+
+msgid "Sections with changed source"
+msgstr "Seções com conteúdo de origem alterado"
 
 msgid "Securing the service"
 msgstr "Protegendo o serviço"
@@ -22293,6 +23151,9 @@ msgstr "Selecione uma palavra para ver o significado"
 msgid "Select activity mode..."
 msgstr "Selecionar modo de atividade..."
 
+#~ msgid "Select activity type..."
+#~ msgstr "Selecionar tipo de atividade..."
+
 msgid "Select all"
 msgstr "Selecionar tudo"
 
@@ -22320,6 +23181,12 @@ msgstr "Selecionar modo de seccionamento"
 msgid "Select strategy..."
 msgstr "Selecionar estratégia..."
 
+#~ msgid "Select styleguide..."
+#~ msgstr "Selecionar guia de estilo..."
+
+#~ msgid "Select template..."
+#~ msgstr "Selecionar template..."
+
 msgid "Select the pages the quiz is written from, then choose where it appears using the buttons between pages."
 msgstr "Selecione as páginas em que o questionário se baseia e escolha onde ele aparece usando os botões entre as páginas."
 
@@ -22341,6 +23208,9 @@ msgstr "Arquivo selecionado"
 
 msgid "Selected image"
 msgstr "Imagem selecionada"
+
+#~ msgid "Selected images"
+#~ msgstr "Imagens selecionadas"
 
 msgid "Selected item"
 msgstr "Item escolhido"
@@ -22392,6 +23262,9 @@ msgstr "Envie o link aos seus leitores."
 
 msgid "Send the message above. Readers appear here once they open the link and give a name."
 msgstr "Envie a mensagem acima. Os leitores aparecem aqui quando abrem o link e dão um nome."
+
+#~ msgid "Send the neighboring sentence's text alongside each request so ElevenLabs can carry intonation across sentence boundaries. Changing this regenerates ElevenLabs audio on the next run."
+#~ msgstr "Envia o texto da frase vizinha junto com cada solicitação para que o ElevenLabs possa manter a entonação entre os limites das frases. Alterar esta opção regenera o áudio do ElevenLabs na próxima execução."
 
 msgid "Send this project archive back to the coordinator to merge into the source book."
 msgstr "Envie este arquivo de projeto de volta ao coordenador para mesclá-lo no livro de origem."
@@ -22545,6 +23418,9 @@ msgstr "Definido quando o livro foi adicionado."
 msgid "Set your API key first"
 msgstr "Configure primeiro sua chave de API"
 
+#~ msgid "Set your API key to auto-generate"
+#~ msgstr "Defina sua chave de API para gerar automaticamente"
+
 msgid "Sets the default layout used when a section has no specific strategy assigned."
 msgstr "Define o layout padrão usado quando uma seção não tem estratégia específica atribuída."
 
@@ -22575,6 +23451,9 @@ msgstr "Configurações — há uma atualização do compartilhamento"
 #. missingName is the provider's name (OpenAI, Anthropic, Claude Agent…).
 msgid "Settings — the default AI provider isn't set up ({missingName})"
 msgstr "Configurações — o provedor de IA padrão não está configurado ({missingName})"
+
+msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
+msgstr "As configurações estão sendo salvas em outra janela ou aplicativo. Suas alterações foram mantidas; tente novamente em instantes."
 
 msgid "Settings for this step are not yet available."
 msgstr "As configurações para esta etapa ainda não estão disponíveis."
@@ -22783,6 +23662,12 @@ msgstr "Compartilhando..."
 msgid "Ship"
 msgstr "Entregar"
 
+msgid "Shipped default restored."
+msgstr "Padrão de fábrica restaurado."
+
+msgid "Shipped default."
+msgstr "Padrão de fábrica."
+
 msgid "Short answer"
 msgstr "Resposta curta"
 
@@ -22815,6 +23700,10 @@ msgstr "Deveria ser mantida"
 
 msgid "Show"
 msgstr "Mostrar"
+
+#. placeholder {0}: String(count)
+msgid "Show {0} affected sections"
+msgstr "Mostrar {0} seções afetadas"
 
 #. placeholder {0}: Math.min(rest, MORE)
 #~ msgid "Show {0} more"
@@ -22921,8 +23810,8 @@ msgstr "Mostrar apenas as entradas sem áudio"
 msgid "Show only the pages to check"
 msgstr "Mostrar só as páginas a conferir"
 
-msgid "Show only the terms you added manually"
-msgstr "Mostrar apenas os termos que você adicionou manualmente"
+#~ msgid "Show only the terms you added manually"
+#~ msgstr "Mostrar apenas os termos que você adicionou manualmente"
 
 #. placeholder {0}: source.pageNumber
 msgid "Show page {0}"
@@ -22995,6 +23884,9 @@ msgstr "Mostrar os controles"
 msgid "Show the dock"
 msgstr "Mostrar a barra"
 
+msgid "Show the fixed page"
+msgstr "Mostrar a página fixa"
+
 msgid "Show the left panel"
 msgstr "Mostrar o painel esquerdo"
 
@@ -23037,8 +23929,8 @@ msgstr "Vitrine"
 msgid "Showing {start}–{end} of {totalItems} books"
 msgstr "Mostrando {start}–{end} de {totalItems} livros"
 
-msgid "Showing only terms you added — click to show all"
-msgstr "Mostrando apenas os termos que você adicionou — clique para mostrar todos"
+#~ msgid "Showing only terms you added — click to show all"
+#~ msgstr "Mostrando apenas os termos que você adicionou — clique para mostrar todos"
 
 msgid "Showing the latest finished page as it arrives."
 msgstr "Mostrando a última página concluída à medida que chega."
@@ -23169,6 +24061,9 @@ msgstr "Versão mais simples ainda não escrita"
 msgid "Simplified blocks show up here as each section is rewritten."
 msgstr "Os blocos simplificados aparecem aqui conforme cada seção é reescrita."
 
+#~ msgid "Simplified Easy Read text variants."
+#~ msgstr "Variantes de texto simplificadas de Leitura Fácil."
+
 msgid "Simplified text for lower reading levels."
 msgstr "Texto simplificado para níveis de leitura mais baixos."
 
@@ -23258,6 +24153,9 @@ msgstr "Pular por enquanto"
 
 msgid "Skip page and continue"
 msgstr "Pular página e continuar"
+
+#~ msgid "Skip segmentation for images whose shortest side is below this threshold."
+#~ msgstr "Pula a segmentação de imagens cujo lado menor esteja abaixo deste limite."
 
 msgid "Skip simple pictures"
 msgstr "Ignorar imagens simples"
@@ -23504,6 +24402,9 @@ msgstr "O conteúdo de origem mudou após parte do storyboard ter sido salva. O 
 msgid "Source file"
 msgstr "Arquivo de origem"
 
+#~ msgid "Source language"
+#~ msgstr "Idioma de origem"
+
 msgid "Source needs review: {sources}"
 msgstr "A fonte precisa de revisão: {sources}"
 
@@ -23739,6 +24640,9 @@ msgstr "dividir esta seção"
 msgid "Split, and {fixWords} is in the book"
 msgstr "Dividida, e {fixWords} está no livro"
 
+#~ msgid "Splits"
+#~ msgstr "Divisões"
+
 msgid "Splits a page only when it mixes different kinds of exercise."
 msgstr "Só divide a página quando ela mistura tipos diferentes de exercício."
 
@@ -23865,6 +24769,9 @@ msgstr "Comece a digitar para ver palavras do livro. A IA sugere uma definição
 
 msgid "Start typing to see words from the book. Set up AI access to get a suggested definition."
 msgstr "Comece a digitar para ver palavras do livro. Configure o acesso à IA para receber uma definição sugerida."
+
+#~ msgid "Start typing to see words from the book…"
+#~ msgstr "Comece a digitar para ver palavras do livro…"
 
 msgid "Start with"
 msgstr "Comece por"
@@ -24175,6 +25082,9 @@ msgstr "Rigoroso devolve mais páginas para que fiquem mais parecidas com o PDF.
 msgid "Strictness"
 msgstr "Rigor"
 
+#~ msgid "Strictness controls how aggressively the judge flags tone, fluency, terminology, and style concerns."
+#~ msgstr "O rigor controla o quanto o juiz sinaliza problemas de tom, fluência, terminologia e estilo."
+
 msgid "Strikethrough"
 msgstr "Tachado"
 
@@ -24211,11 +25121,20 @@ msgstr "As alterações de estilo foram salvas como uma nova versão."
 msgid "Style editing coming soon"
 msgstr "Edição de estilo em breve"
 
+#~ msgid "Style exaggeration"
+#~ msgstr "Exagero de estilo"
+
+#~ msgid "Style guidance"
+#~ msgstr "Orientação de estilo"
+
 msgid "Style guide"
 msgstr "Guia de estilo"
 
 msgid "Style Guide"
 msgstr "Guia de estilo"
+
+#~ msgid "Style quizzes to match the book's fonts, text sizes, and colors. Turn off for the generic quiz style."
+#~ msgstr "Aplica aos questionários as fontes, os tamanhos de texto e as cores do livro. Desative para usar o estilo genérico de questionário."
 
 msgid "Style reference"
 msgstr "Referência de estilo"
@@ -24226,6 +25145,9 @@ msgstr "Imagem de referência de estilo"
 msgid "Style:"
 msgstr "Estilo:"
 
+#~ msgid "Styleguide"
+#~ msgstr "Guia de estilo"
+
 msgid "Styleguide Generation"
 msgstr "Geração do guia de estilo"
 
@@ -24235,6 +25157,9 @@ msgstr "Prévia do guia de estilo"
 #. placeholder {0}: name ?? ""
 msgid "Styleguide Preview — {0}"
 msgstr "Pré-visualização do guia de estilo — {0}"
+
+#~ msgid "Styleguide Preview — {styleguide}"
+#~ msgstr "Prévia do guia de estilo — {styleguide}"
 
 msgid "styles"
 msgstr "estilos"
@@ -24272,6 +25197,9 @@ msgstr "Sugerir de novo"
 msgid "Suggest better translations"
 msgstr "Sugerir traduções melhores"
 
+#~ msgid "Suggest improved translations when an entry needs attention"
+#~ msgstr "Sugerir traduções melhoradas quando uma entrada precisar de atenção"
+
 msgid "Suggest terms from the book"
 msgstr "Sugerir termos do livro"
 
@@ -24303,6 +25231,9 @@ msgstr "Sugestão aplicada e salva na página {appliedPage}. Revise de novo para
 
 msgid "Suggestion applied and saved. Review again to check it."
 msgstr "Sugestão aplicada e salva. Revise de novo para conferi-la."
+
+#~ msgid "Suggestion behavior"
+#~ msgstr "Comportamento das sugestões"
 
 msgid "Suggestion withheld"
 msgstr "Sugestão retida"
@@ -24366,6 +25297,9 @@ msgstr "Falha ao mudar a apresentação"
 
 msgid "Symbiosis"
 msgstr "Simbiose"
+
+#~ msgid "Synthesize each page's text in a single Gemini request so tone flows naturally across sentences, then split the audio back into per-sentence clips. Needs an OpenAI key (used to align the split). Chinese and Thai remain per-entry."
+#~ msgstr "Sintetiza o texto de cada página em uma única solicitação ao Gemini para que o tom flua naturalmente entre as frases e depois divide o áudio em clipes por frase. Requer uma chave da OpenAI (usada para alinhar a divisão). Chinês e tailandês continuam sendo processados por entrada."
 
 msgid "Synthesizes narration audio for each page."
 msgstr "Sintetiza áudio de narração para cada página."
@@ -24457,6 +25391,9 @@ msgstr "Destino"
 msgid "Target file"
 msgstr "Arquivo de destino"
 
+#~ msgid "Target language"
+#~ msgstr "Idioma de destino"
+
 msgid "Target model"
 msgstr "Modelo de destino"
 
@@ -24511,6 +25448,9 @@ msgstr "Nome técnico: {kind}"
 msgid "Tell me what kind of book it is."
 msgstr "Me diga que tipo de livro é."
 
+#~ msgid "Temperature"
+#~ msgstr "Temperatura"
+
 msgid "Template"
 msgstr "Modelo"
 
@@ -24541,6 +25481,9 @@ msgstr "termo"
 msgid "Terminology"
 msgstr "Terminologia"
 
+#~ msgid "Terminology guidance"
+#~ msgstr "Orientação de terminologia"
+
 msgid "terms"
 msgstr "termos"
 
@@ -24568,6 +25511,9 @@ msgstr "Os termos foram escolhidos pela IA a partir do livro. Edite uma definiç
 
 msgid "Terms, character names or phrases to keep or prefer."
 msgstr "Termos, nomes de personagens ou frases a manter ou preferir."
+
+#~ msgid "Terms, character names, or phrases the judge should preserve or prefer."
+#~ msgstr "Termos, nomes de personagens ou frases que o juiz deve preservar ou preferir."
 
 msgid "Test notification"
 msgstr "Notificação de teste"
@@ -24658,6 +25604,9 @@ msgstr "Camada de texto em todas as páginas"
 msgid "Text normalization"
 msgstr "Normalização de texto"
 
+#~ msgid "Text Normalization"
+#~ msgstr "Normalização de texto"
+
 msgid "Text of {place}"
 msgstr "Texto de {place}"
 
@@ -24684,6 +25633,9 @@ msgstr "Texto recuperado a partir da imagem da página — esta página não tem
 
 msgid "Text role"
 msgstr "Função do texto"
+
+#~ msgid "Text roles the LLM may assign to text in the content tree. Pruned roles are classified but excluded from rendering."
+#~ msgstr "Papéis de texto que o LLM pode atribuir ao texto na árvore de conteúdo. Papéis removidos são classificados, mas excluídos da renderização."
 
 msgid "Text size"
 msgstr "Tamanho do texto"
@@ -25280,6 +26232,9 @@ msgstr "A página de atividade declarada está ausente."
 msgid "the default layout"
 msgstr "o layout padrão"
 
+#~ msgid "The default TTS instruction applied to every language unless overridden below. OpenAI uses it as a voice instruction and Gemini as in-prompt accent steering; Azure and ElevenLabs ignore it."
+#~ msgstr "A instrução de TTS padrão aplicada a todos os idiomas, a menos que seja substituída abaixo. A OpenAI a usa como instrução de voz e o Gemini como direcionamento de sotaque no prompt; Azure e ElevenLabs a ignoram."
+
 msgid "The description of each meaningful picture."
 msgstr "A descrição de cada imagem relevante."
 
@@ -25373,6 +26328,9 @@ msgstr "A moldura fica parada; o painel aparece com um esmaecimento de 150 ms e 
 msgid "The front cover of the book."
 msgstr "A capa do livro."
 
+msgid "The GLOBAL prompt {promptName} could not be verified for this run. Run again to use its current version."
+msgstr "Não foi possível verificar o prompt GLOBAL {promptName} para esta execução. Execute novamente para usar a versão atual."
+
 msgid "The glossary is built from the pages Storyboard lays out. Finish Storyboard first."
 msgstr "O glossário é criado a partir das páginas que o Storyboard organiza. Termine o Storyboard primeiro."
 
@@ -25408,6 +26366,12 @@ msgstr "A última data que este computador conhece. Ela pode ser alterada quando
 
 msgid "The last export didn't finish"
 msgstr "A última exportação não terminou"
+
+#~ msgid "The last generated table of contents has no entries. Preview and export show it empty until it is regenerated."
+#~ msgstr "O último sumário gerado não tem entradas. A prévia e a exportação o mostram vazio até que ele seja gerado novamente."
+
+msgid "The last generated table of contents has no entries. Preview and export show it empty. An ordinary run reuses this empty table when saved generation evidence confirms unchanged inputs. Changes to content, language, model, prompts or settings may require generation."
+msgstr "O último sumário gerado não tem entradas. A prévia e a exportação o mostram vazio. Uma execução comum reutiliza este sumário vazio quando as evidências de geração salvas confirmam que os dados de entrada não mudaram. Mudanças no conteúdo, no idioma, no modelo, nos prompts ou nas configurações podem exigir uma nova geração."
 
 msgid "The last page of the book."
 msgstr "A última página do livro."
@@ -25513,6 +26477,9 @@ msgstr "As ideias principais e as palavras técnicas."
 
 msgid "The main section has no data-section-type."
 msgstr "A seção principal não tem data-section-type."
+
+msgid "The merge was saved, but rendering could not start. Previous versions stay in history."
+msgstr "A mesclagem foi salva, mas a renderização não pôde ser iniciada. As versões anteriores permanecem no histórico."
 
 msgid "The message carries the title and the link — not the code."
 msgstr "A mensagem leva o título e o link — não o código."
@@ -25806,11 +26773,41 @@ msgstr "O processo que as plantas usam para transformar luz solar, água e dióx
 msgid "The project database"
 msgstr "O banco de dados do projeto"
 
+#~ msgid "The prompt sent to the image model alongside each selected image."
+#~ msgstr "O prompt enviado ao modelo de imagem junto com cada imagem selecionada."
+
+#~ msgid "The prompt template used to extract book metadata (title, author, etc.) from the first few pages. This is a Liquid template processed with page context."
+#~ msgstr "O template de prompt usado para extrair metadados do livro (título, autor, etc.) das primeiras páginas. Este é um template Liquid processado com contexto de página."
+
+#~ msgid "The prompt template used to generate captions for images in the book."
+#~ msgstr "O template de prompt usado para gerar o texto alternativo das imagens do livro."
+
+#~ msgid "The prompt template used to generate editable Easy Read text blocks."
+#~ msgstr "O template de prompt usado para gerar blocos de texto editáveis de Leitura Fácil."
+
+#~ msgid "The prompt template used to generate glossary terms from book content."
+#~ msgstr "O template de prompt usado para gerar termos de glossário a partir do conteúdo do livro."
+
 msgid "The prompt template used to generate HTML for each section. This is a Liquid template processed with section context."
 msgstr "O template de prompt usado para gerar HTML para cada seção. Este é um template Liquid processado com contexto de seção."
 
+#~ msgid "The prompt template used to generate quiz questions from page content."
+#~ msgstr "O template de prompt usado para gerar perguntas de questionário a partir do conteúdo da página."
+
+#~ msgid "The prompt template used to generate the table of contents from book headings."
+#~ msgstr "O template de prompt usado para gerar o sumário a partir dos títulos do livro."
+
+#~ msgid "The prompt template used to split each page into logical sections. This is a Liquid template processed with page context."
+#~ msgstr "O template de prompt usado para dividir cada página em seções lógicas. Este é um template Liquid processado com contexto de página."
+
+#~ msgid "The prompt template used to translate text catalog entries."
+#~ msgstr "O template de prompt usado para traduzir entradas do catálogo de textos."
+
 msgid "The prompt that prepares text for speech. It turns math into spoken words on every run, and applies the text normalization guidance when text normalization is on, so an edit affects both."
 msgstr "O prompt que prepara o texto para o áudio. Ele converte matemática em palavras faladas em toda execução e aplica a orientação de normalização de texto quando a normalização de texto está ligada, então uma edição afeta as duas coisas."
+
+#~ msgid "The prompt used by the reviewer pass to inspect and correct a candidate sectioning tree. Shares the model and retry settings of the sectioning prompt."
+#~ msgstr "O prompt usado pela rodada de revisão para inspecionar e corrigir uma árvore de seccionamento candidata. Compartilha o modelo e as configurações de novas tentativas do prompt de seccionamento."
 
 msgid "The provider answered with an unexpected response."
 msgstr "O provedor respondeu com uma resposta inesperada."
@@ -25874,6 +26871,9 @@ msgstr "O motivo não está claro. Dê uma olhada"
 
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "A solicitação de recuperação é inválida. Inspecione o livro novamente e confirme explicitamente as versões afetadas."
+
+#~ msgid "The rendering strategy used for sections without an explicit mapping."
+#~ msgstr "A estratégia de renderização usada para seções sem um mapeamento explícito."
 
 msgid "The report couldn't be read."
 msgstr "Não foi possível ler o relatório."
@@ -25977,14 +26977,26 @@ msgstr "As opções de tela que a equipe ainda não decidiu. Passe o cursor sobr
 msgid "the second half"
 msgstr "a segunda metade"
 
-msgid "The section on page {otherPage} is an activity. Its layout and answers may change."
-msgstr "A seção da página {otherPage} é uma atividade. O layout e as respostas podem mudar."
+#~ msgid "The section on page {otherPage} is an activity. Its layout and answers may change."
+#~ msgstr "A seção da página {otherPage} é uma atividade. O layout e as respostas podem mudar."
+
+msgid "The section update did not finish. Reload the page to review its saved content and version history."
+msgstr "A atualização da seção não foi concluída. Recarregue a página para revisar o conteúdo salvo e o histórico de versões."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "A seção foi editada após a conversão — use “Reconstruir a partir da página” para atualizar os passos."
 
-msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
-msgstr "As seções serão combinadas localmente. Sem uma chave de API, será necessário executar novamente o Storyboard para regenerar a seção combinada."
+msgid "The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history."
+msgstr "As seções foram combinadas, mas a nova renderização falhou. Use Rerrenderizar na seção combinada para tentar novamente. As versões anteriores permanecem no histórico."
+
+msgid "The sections will be combined but not re-rendered. Once an AI provider is set up, use Re-render on the combined section."
+msgstr "As seções serão combinadas, mas não serão renderizadas novamente. Depois de configurar um provedor de IA, use Rerrenderizar na seção combinada."
+
+#~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
+#~ msgstr "As seções serão combinadas localmente. Sem uma chave de API, será necessário executar novamente o Storyboard para regenerar a seção combinada."
+
+msgid "The settings couldn't be saved. Your changes are kept."
+msgstr "Não foi possível salvar as configurações. Suas alterações foram mantidas."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "A configuração parou antes de terminar. Nada foi perdido — tentar novamente continua de onde parou."
@@ -26062,6 +27074,9 @@ msgstr "O sol aquece a água nos oceanos, lagos e rios, transformando-a em vapor
 msgid "The table of contents is built from the headings Storyboard placed. Finish Storyboard before running this stage."
 msgstr "O sumário é montado a partir dos títulos que o Storyboard posicionou. Conclua o Storyboard antes de rodar esta etapa."
 
+msgid "The table of contents is empty"
+msgstr "O sumário está vazio"
+
 msgid "The table of contents is made again with your choices."
 msgstr "O sumário é refeito com as suas escolhas."
 
@@ -26070,6 +27085,9 @@ msgstr "O sumário lista as páginas que o Storyboard organiza. Termine o Storyb
 
 msgid "The table of contents was reorganized or replaced. Your draft is intact. Choose which complete document to keep before editing again."
 msgstr "O sumário foi reorganizado ou substituído. Seu rascunho está intacto. Escolha qual documento completo manter antes de editar novamente."
+
+msgid "The table of contents was saved empty."
+msgstr "O sumário foi salvo vazio."
 
 msgid "The table of contents."
 msgstr "O sumário."
@@ -26326,8 +27344,8 @@ msgstr "Estas chaves são compartilhadas com Configurações → Provedores de I
 msgid "These look like page numbers: {0}. Most readers skip them, so you can mute them all at once."
 msgstr "Estes parecem números de página: {0}. A maioria dos leitores os pula, então você pode silenciá-los todos de uma vez."
 
-msgid "These pages come from an imported ADT export. Edit them here; regenerating {storyboard} is off so it can’t overwrite them."
-msgstr "Estas páginas vêm de uma exportação ADT importada. Edite-as aqui; a regeneração do {storyboard} está desativada para que ela não possa sobrescrevê-las."
+#~ msgid "These pages come from an imported ADT export. Edit them here; regenerating {storyboard} is off so it can’t overwrite them."
+#~ msgstr "Estas páginas vêm de uma exportação ADT importada. Edite-as aqui; a regeneração do {storyboard} está desativada para que ela não possa sobrescrevê-las."
 
 msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 msgstr "Estas páginas vêm de uma exportação ADT importada. Edite-as aqui; a regeneração do Storyboard está desativada para que ela não possa sobrescrevê-las."
@@ -26356,6 +27374,9 @@ msgstr "Estes quizzes ficam aqui até os novos serem salvos. A edição fica pau
 msgid "These quizzes stay here until the new ones are saved. Yours are left alone. Editing is paused until it finishes."
 msgstr "Estes quizzes ficam aqui até os novos serem salvos. Os seus não mudam. A edição fica pausada até terminar."
 
+msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
+msgstr "Estas configurações foram alteradas em outra janela ou aplicativo. Suas alterações foram mantidas; revise os valores atuais e salve novamente."
+
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Essas etapas são opcionais. Elas não dependem umas das outras — execute qualquer uma em qualquer ordem após a conclusão do pipeline principal."
 
@@ -26370,6 +27391,9 @@ msgstr "Estes títulos viram o menu do livro. Clique em um para renomear, mudar 
 
 msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Saving creates a new version, so you can always go back."
 msgstr "Estes títulos viram o menu de navegação do livro. Renomeie-os, mude o nível, vincule cada um a uma seção ou adicione os seus. Ao salvar, é criada uma nova versão, então você sempre pode voltar atrás."
+
+#~ msgid "These values reflect either the saved book override or the latest packaged defaults."
+#~ msgstr "Estes valores refletem a substituição salva do livro ou os padrões do último empacotamento."
 
 msgid "These videos aren't on a section yet, so readers don't see them."
 msgstr "Estes vídeos ainda não estão em uma seção, então os leitores não os veem."
@@ -26386,17 +27410,35 @@ msgstr "Eles estão em outro idioma ou outra voz. Escolha-o e responda na lista 
 msgid "They are on many pages."
 msgstr "Aparecem em muitas páginas."
 
-msgid "They become one section, and both pages are rebuilt. This action cannot be undone."
-msgstr "Elas viram uma só seção, e as duas páginas são refeitas. Esta ação não pode ser desfeita."
+msgid "They become one section, and both pages are rebuilt."
+msgstr "Elas viram uma só seção, e as duas páginas são refeitas."
 
-msgid "They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them. This action cannot be undone."
-msgstr "Elas viram uma só seção, e as duas páginas perdem o layout. Sem um provedor de IA, rode o Storyboard de novo para refazê-las. Esta ação não pode ser desfeita."
+#~ msgid "They become one section, and both pages are rebuilt. This action cannot be undone."
+#~ msgstr "Elas viram uma só seção, e as duas páginas são refeitas. Esta ação não pode ser desfeita."
 
-msgid "They become one section, and the page is rebuilt with it. This action cannot be undone."
-msgstr "Elas viram uma só seção, e a página é refeita com ela. Esta ação não pode ser desfeita."
+msgid "They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them."
+msgstr "Elas viram uma só seção, e as duas páginas perdem o layout. Sem um provedor de IA, execute o Storyboard de novo para criá-las."
 
-msgid "They become one section. Without an AI provider, run Storyboard again to lay it out as one. This action cannot be undone."
-msgstr "Elas viram uma só seção. Sem um provedor de IA, rode o Storyboard de novo para montá-la como uma só. Esta ação não pode ser desfeita."
+#~ msgid "They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them. This action cannot be undone."
+#~ msgstr "Elas viram uma só seção, e as duas páginas perdem o layout. Sem um provedor de IA, rode o Storyboard de novo para refazê-las. Esta ação não pode ser desfeita."
+
+msgid "They become one section, and the page is rebuilt with it."
+msgstr "Elas viram uma só seção, e a página é refeita com ela."
+
+#~ msgid "They become one section, and the page is rebuilt with it. This action cannot be undone."
+#~ msgstr "Elas viram uma só seção, e a página é refeita com ela. Esta ação não pode ser desfeita."
+
+msgid "They become one section, with both contents as they are. Use HTML source to arrange them."
+msgstr "Elas viram uma só seção, com os dois conteúdos como estão. Use HTML de origem para organizá-los."
+
+msgid "They become one section. This page is empty: run Storyboard to build it."
+msgstr "Elas viram uma só seção. Esta página está vazia: execute o Storyboard para criá-la."
+
+msgid "They become one section. Without an AI provider, run Storyboard again to lay it out as one."
+msgstr "Elas viram uma só seção. Sem um provedor de IA, execute o Storyboard de novo para montá-la como uma só."
+
+#~ msgid "They become one section. Without an AI provider, run Storyboard again to lay it out as one. This action cannot be undone."
+#~ msgstr "Elas viram uma só seção. Sem um provedor de IA, rode o Storyboard de novo para montá-la como uma só. Esta ação não pode ser desfeita."
 
 msgid "They become the editable source"
 msgstr "Elas passam a ser a fonte editável"
@@ -26637,6 +27679,12 @@ msgstr "Este recurso não é compatível com layout fixo. Se você continuar, po
 msgid "This file couldn't be read as a ZIP archive"
 msgstr "Este arquivo não pôde ser lido como um arquivo ZIP"
 
+msgid "This fixed layout page is excluded from the reading order. Including it again isn’t available in Storyboard."
+msgstr "Esta página de layout fixo está excluída da ordem de leitura. Incluí-la novamente não está disponível no Storyboard."
+
+msgid "This fixed-layout page can only save text and line-break edits. Remove the added formatting (such as bold or a new style), or discard the edit."
+msgstr "Esta página de layout fixo só pode salvar edições de texto e quebras de linha. Remova a formatação adicionada (como negrito ou um novo estilo) ou descarte a edição."
+
 msgid "This font's license is not open-source and restricts embedding — distributing it inside the book bundle may be illegal."
 msgstr "A licença desta fonte não é de código aberto e restringe a incorporação — distribuí-la dentro do pacote do livro pode ser ilegal."
 
@@ -26721,11 +27769,11 @@ msgstr "Esta exportação ADT antiga está incompleta"
 msgid "This login has no account the Studio can use. Create an account in Cloudflare, then connect again."
 msgstr "Este login não tem uma conta que o Studio possa usar. Crie uma conta no Cloudflare, depois conecte novamente."
 
-msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
-msgstr "Isto combina uma atividade personalizada. A seção combinada é rerrenderizada, o que descartará o script de correção interativa da atividade personalizada. Para mantê-lo, edite com “Ver código HTML” em vez de combinar."
+#~ msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+#~ msgstr "Isto combina uma atividade personalizada. A seção combinada é rerrenderizada, o que descartará o script de correção interativa da atividade personalizada. Para mantê-lo, edite com “Ver código HTML” em vez de combinar."
 
-msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
-msgstr "Isto combina uma atividade. A seção combinada é rerrenderizada, portanto o layout e o gabarito da atividade podem mudar."
+#~ msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
+#~ msgstr "Isto combina uma atividade. A seção combinada é rerrenderizada, portanto o layout e o gabarito da atividade podem mudar."
 
 msgid "This model already has prompt files for every base prompt."
 msgstr "Este modelo já tem arquivos de prompt para todos os prompts base."
@@ -26739,11 +27787,17 @@ msgstr "Este arquivo de prompt específico do modelo ainda não existe. Salvar e
 msgid "This only changes ADT Studio's interface. It does not affect the languages your books are generated in."
 msgstr "Isso só altera a interface do ADT Studio. Não afeta os idiomas em que seus livros são gerados."
 
+msgid "This operation saved Storyboard output at the versions listed below. This does not identify which response was accepted or whether a cache entry is currently reusable."
+msgstr "Esta operação salvou o resultado do Storyboard nas versões listadas abaixo. Isso não identifica qual resposta foi aceita nem se uma entrada de cache pode ser reutilizada atualmente."
+
 msgid "This option has no answer key entry"
 msgstr "Esta opção não tem entrada no gabarito"
 
 msgid "This page"
 msgstr "Esta página"
+
+msgid "This page can't be shown"
+msgstr "Não é possível mostrar esta página"
 
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "Esta página mudou ou uma execução foi iniciada. Suas edições foram mantidas. Tente novamente."
@@ -26768,6 +27822,9 @@ msgstr "Esta página tem atividades que você editou, então Desfazer não é of
 
 msgid "This page has an interactive activity"
 msgstr "Esta página tem uma atividade interativa"
+
+msgid "This page has manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "Esta página tem edições manuais. Somente esta seção será substituída. A versão atual permanece no histórico."
 
 msgid "This page has no captioned images"
 msgstr "Esta página não tem imagens com texto alternativo"
@@ -26808,20 +27865,50 @@ msgstr "Esta página não tem entradas de texto traduzíveis"
 msgid "This page has not been reviewed yet"
 msgstr "Esta página ainda não foi revisada"
 
+msgid "This page is drawn from the PDF as one piece. Rebuild the whole page instead."
+msgstr "Esta página é extraída do PDF como uma peça só. Refaça a página inteira."
+
+msgid "This page is drawn from the PDF, so new images can't be added to it."
+msgstr "Esta página é extraída do PDF, então não dá para adicionar imagens novas a ela."
+
+msgid "This page is empty and will be re-rendered automatically."
+msgstr "Esta página está vazia e será renderizada novamente automaticamente."
+
+msgid "This page is empty. Run Storyboard to render it again. Previous versions stay in history."
+msgstr "Esta página está vazia. Execute o Storyboard para renderizá-la novamente. As versões anteriores ficam no histórico."
+
 msgid "This page is not in the book"
 msgstr "Esta página não está no livro"
 
 msgid "This page is not in the book. Choose how it ends up"
 msgstr "Esta página não está no livro. Escolha como ela fica"
 
+msgid "This page is one of them. The pages you have are kept and still work."
+msgstr "Esta página é uma delas. As páginas que você tem são mantidas e continuam funcionando."
+
 msgid "This page is pruned and isn't rendered."
 msgstr "Esta página foi excluída e não é renderizada."
+
+msgid "This page is published with a fixed layout drawn from the PDF. Changes saved here are kept with these sections, but they don’t change the fixed page in Storyboard, Preview or export, and re-running Storyboard won’t apply them."
+msgstr "Esta página é publicada com um layout fixo extraído do PDF. As alterações salvas aqui ficam guardadas nestas seções, mas não mudam a página fixa no Storyboard, na Prévia nem na exportação, e reexecutar o Storyboard não as aplicará."
 
 msgid "This page is unavailable in the imported archive."
 msgstr "Esta página não está disponível no arquivo importado."
 
 msgid "This page isn't built yet, so this is the page from your PDF."
 msgstr "Esta página ainda não foi criada, então esta é a página do seu PDF."
+
+msgid "This page may have manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "Esta página pode ter edições manuais. Somente esta seção será substituída. A versão atual permanece no histórico."
+
+msgid "This page uses a fixed layout drawn from the PDF. Merging, splitting, duplicating, deleting or excluding it isn’t available in Storyboard. Edit its sections in Sectioning."
+msgstr "Esta página usa um layout fixo extraído do PDF. Mesclar, dividir, duplicar, excluir ou remover do fluxo não está disponível no Storyboard. Edite as seções dela em Seccionamento."
+
+msgid "This page uses a fixed layout drawn from the PDF. Storyboard shows the whole page as it is published, so its sections, text roles and exclusions aren’t edited here."
+msgstr "Esta página usa um layout fixo extraído do PDF. O Storyboard mostra a página inteira como é publicada, então suas seções, funções de texto e exclusões não são editadas aqui."
+
+#~ msgid "This page uses fixed layout. To replace it, re-run Storyboard and choose to regenerate this page. Previous versions stay in history."
+#~ msgstr "Esta página usa layout fixo. Para substituí-la, execute o Storyboard novamente e escolha regenerar esta página. As versões anteriores ficam no histórico."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página foi alterada depois que você começou a editar, então alguns valores não estão mais sincronizados. Suas alterações não foram salvas."
@@ -26840,6 +27927,9 @@ msgstr "Esta página não será renderizada nesta execução"
 
 msgid "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "A camada de texto incorporada desta página está vazia, mas a etapa de Seccionamento recuperou texto a partir da imagem da página — portanto ela parece uma página digitalizada ou apenas de imagem. O pipeline ainda pode funcionar com o texto recuperado, mas para melhores resumos, metadados e traduções, tente obter uma versão deste PDF baseada em texto (com uma camada de texto real) em vez de uma cópia digitalizada."
+
+msgid "This page’s fixed layout could not be read, so Storyboard has nothing to show for it. Its saved content and history are preserved."
+msgstr "Não foi possível ler o layout fixo desta página, então o Storyboard não tem nada a mostrar. O conteúdo salvo e o histórico dela são preservados."
 
 msgid "This page's saved Sectioning is unreadable. Restore a valid historical version before replacing it. History and media are retained."
 msgstr "A divisão em seções salva desta página está ilegível. Restaure uma versão válida do histórico antes de substituí-la. O histórico e as mídias são mantidos."
@@ -26938,8 +28028,8 @@ msgstr "Isso remove a versão global deste arquivo de prompt. Os arquivos padrã
 msgid "This removes the site and every shared version from your Cloudflare account. The book on this computer is untouched, and the link stops working for everyone."
 msgstr "Isso remove o site e todas as versões compartilhadas da sua conta Cloudflare. O livro neste computador não é alterado, e o link deixa de funcionar para todos."
 
-msgid "This replaces changes made on the pages by hand. The versions you have now stay in each page's version list."
-msgstr "Isso substitui as alterações feitas à mão nas páginas. As versões atuais ficam na lista de versões de cada página."
+#~ msgid "This replaces changes made on the pages by hand. The versions you have now stay in each page's version list."
+#~ msgstr "Isso substitui as alterações feitas à mão nas páginas. As versões atuais ficam na lista de versões de cada página."
 
 msgid "This replaces the edit below and updates what was made from it, such as its audio."
 msgstr "Isto substitui a edição abaixo e atualiza o que foi feito a partir dela, como o áudio."
@@ -26965,6 +28055,15 @@ msgstr "Isso restaura a fonte padrão em todas as páginas e limpa os ajustes de
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "Isso restaura a última divisão em seções gerada para esta página. Sua versão editada permanece no histórico. As outras páginas mantêm suas edições. A substituição desta página depois exige uma confirmação separada."
 
+msgid "This restores the last generated version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "Isso restaura a última versão gerada desta página. Sua versão editada permanece no histórico. As outras páginas mantêm suas edições. Esta página pode ser gerada novamente."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "Esta versão salva do Storyboard não pode ser restaurada com segurança com as seções e o layout atuais desta página."
+
+msgid "This saved table of contents has no entries and is kept as saved. Preview and export show it empty. Re-running replaces it only after you confirm; the saved version stays in history."
+msgstr "Este sumário salvo não tem entradas e é mantido como foi salvo. A prévia e a exportação o mostram vazio. Reexecutar o substitui somente depois que você confirmar; a versão salva permanece no histórico."
+
 msgid "This screen"
 msgstr "Esta tela"
 
@@ -26976,6 +28075,10 @@ msgstr "Esta tela ainda não tem estados simulados. Abra uma etapa (Extração, 
 
 msgid "This section"
 msgstr "Esta seção"
+
+#. placeholder {0}: String(sectioningOnly.pageNumber)
+msgid "This section belongs to Sectioning. Page {0} uses a fixed layout drawn from the PDF, so Storyboard shows the whole page instead of this section."
+msgstr "Esta seção pertence ao Seccionamento. A página {0} usa um layout fixo extraído do PDF, então o Storyboard mostra a página inteira em vez desta seção."
 
 msgid "This section doesn't exist in this version."
 msgstr "Esta seção não existe nesta versão."
@@ -26997,6 +28100,9 @@ msgstr "Esta seção está fora do livro. Na página {otherPage}, o conteúdo de
 
 msgid "This section is pruned and isn't rendered."
 msgstr "Esta seção foi removida e não é renderizada."
+
+msgid "This section is unavailable in the current book."
+msgstr "Esta seção não está disponível no livro atual."
 
 msgid "This session is using an older reviewer checklist snapshot. Newer checklist settings will apply only to newly created reviewer sessions."
 msgstr "Esta sessão usa um snapshot antigo da lista de verificação do revisor. Configurações mais recentes valerão apenas para novas sessões de revisor."
@@ -27022,6 +28128,9 @@ msgstr "Este sistema não pode exibir notificações do desktop."
 
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "Este sumário contém identidades de capítulos conflitantes. Restaure uma versão anterior antes de editar."
+
+msgid "This text change could not be mirrored safely. Nothing was saved; your draft is kept. Save again to save it as a manual Storyboard edit."
+msgstr "Não foi possível espelhar esta alteração de texto com segurança. Nada foi salvo; seu rascunho foi mantido. Salve novamente para salvá-lo como uma edição manual do Storyboard."
 
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Este texto é perceptível apenas para tecnologias assistivas."
@@ -27151,6 +28260,9 @@ msgstr "a"
 msgid "To"
 msgstr "Até"
 
+msgid "To change this book’s layout, use Save & Re-run."
+msgstr "Para alterar o layout deste livro, use Salvar e reexecutar."
+
 msgid "To check"
 msgstr "A verificar"
 
@@ -27187,6 +28299,9 @@ msgstr "Posição da notificação"
 
 msgid "Toasts appear when a stage finishes, an export is ready, or something needs attention."
 msgstr "Notificações aparecem quando uma etapa termina, uma exportação está pronta ou algo precisa de atenção."
+
+#~ msgid "TOC Generation Prompt"
+#~ msgstr "Prompt de geração de sumário"
 
 msgid "TOC Mode"
 msgstr "Modo do sumário"
@@ -27305,6 +28420,9 @@ msgstr "Traduzir o que falta"
 msgid "Translate missing fills them in. Translations you already have, and your edits, are kept."
 msgstr "“Traduzir o que falta” completa esses textos. As traduções que você já tem e suas edições são mantidas."
 
+#~ msgid "Translate text in images"
+#~ msgstr "Traduzir texto em imagens"
+
 msgid "Translate text in pictures"
 msgstr "Traduzir o texto das imagens"
 
@@ -27359,6 +28477,9 @@ msgstr "Traduzindo"
 msgid "Translating images"
 msgstr "Traduzindo imagens"
 
+#~ msgid "Translating languages..."
+#~ msgstr "Traduzindo idiomas..."
+
 msgid "Translating page text"
 msgstr "Traduzindo o texto das páginas"
 
@@ -27410,6 +28531,9 @@ msgstr "A revisão de tradução está em andamento."
 msgid "Translation runs on the typed sections placed by Storyboard. Finish Storyboard before running this stage."
 msgstr "A tradução é executada nas seções classificadas colocadas pelo Storyboard. Termine o Storyboard antes de executar esta etapa."
 
+#~ msgid "Translation sounds natural"
+#~ msgstr "A tradução soa natural"
+
 msgid "Translation uses the AI"
 msgstr "A tradução usa a IA"
 
@@ -27426,7 +28550,7 @@ msgid "Translations you wrote or edited stay as you left them."
 msgstr "As traduções que você escreveu ou editou ficam como você deixou."
 
 msgid "Translations, Easy Read and speech for page text will need to be generated again. Image captions are kept."
-msgstr "As traduções, a Leitura Fácil e o áudio do texto das páginas precisarão ser gerados novamente. As legendas das imagens serão mantidas."
+msgstr "As traduções, a Leitura Fácil e o áudio do texto das páginas precisarão ser gerados novamente. O texto alternativo das imagens será mantido."
 
 msgid "Transparent"
 msgstr "Transparente"
@@ -27439,6 +28563,9 @@ msgstr "Bandeja"
 
 msgid "Treat each page as a single section. Best for storybooks and self-contained pages."
 msgstr "Trate cada página como uma única seção. Ideal para livros ilustrados e páginas autônomas."
+
+#~ msgid "Treats each page as a single section."
+#~ msgstr "Trata cada página como uma única seção."
 
 msgid "Tries hard to match the original book design."
 msgstr "Esforça-se para corresponder ao design original do livro."
@@ -27560,6 +28687,12 @@ msgstr "Ative se a imagem só decora a página. Os leitores de tela a ignoram e 
 msgid "Turn on Suggest better translations to use this."
 msgstr "Ative Sugerir traduções melhores para usar isto."
 
+#~ msgid "Turn this on to show the Validation review card in Preview and the Reviewer Validation tab in the Validation step."
+#~ msgstr "Ative para mostrar o cartão de revisão de Validação na Prévia e a aba “Validação do revisor” na etapa Validação."
+
+#~ msgid "Turning normalization on with {elevenLabsModel} requires an ElevenLabs Enterprise plan. Use \"Off\", or switch to eleven_multilingual_v2 — it normalizes numbers better anyway."
+#~ msgstr "Ativar a normalização com {elevenLabsModel} exige um plano Enterprise do ElevenLabs. Use “Desligado” ou mude para eleven_multilingual_v2, que aliás normaliza números melhor."
+
 msgid "Turning on the link and getting it ready to open."
 msgstr "Ativando o link e preparando-o para abrir."
 
@@ -27572,6 +28705,9 @@ msgstr "Dois métodos de autenticação são suportados: tokens Bearer passados 
 
 msgid "Two column"
 msgstr "Duas colunas"
+
+#~ msgid "Two Column"
+#~ msgstr "Duas colunas"
 
 msgid "Two column story"
 msgstr "História em duas colunas"
@@ -27612,6 +28748,9 @@ msgstr "Dois blocos como os recursos, à esquerda do botão Storyboard."
 msgid "Two ways to start — from a source PDF, or from a project that already exists."
 msgstr "Duas maneiras de começar — a partir de um PDF de origem ou de um projeto que já existe."
 
+#~ msgid "Two-column template for story content"
+#~ msgstr "Template de duas colunas para conteúdo narrativo"
+
 msgid "Two-page spreads"
 msgstr "Páginas duplas"
 
@@ -27638,6 +28777,9 @@ msgstr "Seções classificadas"
 
 msgid "Types the AI can use"
 msgstr "Tipos que a IA pode usar"
+
+#~ msgid "Types used during page sectioning. Pruned types are classified but excluded from rendering. Disabled types are hidden from the LLM entirely."
+#~ msgstr "Tipos usados durante o seccionamento de páginas. Tipos removidos são classificados, mas excluídos da renderização. Tipos desativados ficam totalmente ocultos do LLM."
 
 msgid "Typography"
 msgstr "Tipografia"
@@ -27692,6 +28834,9 @@ msgstr "Não foi possível renderizar a prévia do PDF."
 
 msgid "Unable to reset global prompt."
 msgstr "Não foi possível redefinir o prompt global."
+
+msgid "Unable to restore the shipped default."
+msgstr "Não foi possível restaurar o padrão de fábrica."
 
 msgid "Unable to save global prompt."
 msgstr "Não foi possível salvar o prompt global."
@@ -28084,8 +29229,20 @@ msgstr "Usar em {name} um vídeo sem página"
 msgid "Use a whole number of 1 or more."
 msgstr "Use um número inteiro de 1 ou mais."
 
+#~ msgid "Use adjacent text as context"
+#~ msgstr "Usar texto adjacente como contexto"
+
 msgid "Use all pages"
 msgstr "Usar todas as páginas"
+
+#~ msgid "Use an LLM to crop away stray text, artifacts, and excessive whitespace from image edges."
+#~ msgstr "Usa um LLM para recortar texto perdido, artefatos e espaço em branco excessivo nas bordas das imagens."
+
+#~ msgid "Use an LLM to detect and split composited images (e.g., multiple photos in a single image layer) into individual segments. Requires GPT-5.2+."
+#~ msgstr "Usa um LLM para detectar e dividir imagens compostas (ex.: múltiplas fotos em uma única camada) em segmentos individuais. Requer GPT-5.2+."
+
+#~ msgid "Use an LLM to filter out decorative or non-educational images."
+#~ msgstr "Usa um LLM para filtrar imagens decorativas ou não educativas."
 
 msgid "Use as current"
 msgstr "Usar como atual"
@@ -28115,6 +29272,9 @@ msgstr "Usar as cores de fundo das páginas"
 
 msgid "Use section headings verbatim. Fast, deterministic, and preserves the original wording from the book."
 msgstr "Use os títulos das seções literalmente. Rápido, determinístico e preserva a redação original do livro."
+
+msgid "Use shipped default"
+msgstr "Usar o padrão de fábrica"
 
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Use “Página dupla” para livros impressos diagramados em páginas duplas (as capas ficam sozinhas, depois 2+3, 4+5, …). Use “Individual” quando cada página do PDF deve ser processada separadamente."
@@ -28155,6 +29315,15 @@ msgstr "Usar as páginas exportadas"
 msgid "Use the headings as they are in the book. Quick, no AI."
 msgstr "Usa os títulos como estão no livro. Rápido, sem IA."
 
+msgid "Use the shipped default for {label}"
+msgstr "Usar o padrão de fábrica para {label}"
+
+msgid "Use the shipped model for {label}"
+msgstr "Usar o modelo padrão de fábrica para {label}"
+
+msgid "Use the shipped reasoning effort for {label}"
+msgstr "Usar o esforço de raciocínio padrão de fábrica para {label}"
+
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Use a barra lateral à esquerda para abrir qualquer etapa do pipeline. Cada etapa tem sua própria página, onde você pode revisar o conteúdo, ajustar as configurações e iniciar uma execução. Os cartões abaixo espelham essa navegação — clique em um cartão para ir direto para a página dessa etapa."
 
@@ -28164,8 +29333,14 @@ msgstr "Usar o texto em volta de cada frase"
 msgid "Use these names inside double braces or Liquid tags. Nested fields use dot notation."
 msgstr "Use estes nomes dentro de chaves duplas ou tags Liquid. Campos aninhados usam notação de ponto."
 
+#~ msgid "Use these settings for the common review workflow."
+#~ msgstr "Use estas configurações para o fluxo de revisão comum."
+
 msgid "Use this account"
 msgstr "Use esta conta"
+
+#~ msgid "Use this for checks you intentionally want to suppress, such as known false positives."
+#~ msgstr "Use para verificações que você quer suprimir intencionalmente, como falsos positivos conhecidos."
 
 msgid "Use this format to back up the project or move it to another machine."
 msgstr "Use este formato para fazer backup do projeto ou movê-lo para outra máquina."
@@ -28291,6 +29466,9 @@ msgstr "variantes para escolher"
 
 msgid "Variants: Cards, Button cards, Grouped, Detailed."
 msgstr "Variantes: Cartões, Cartões com botão, Agrupado, Detalhado."
+
+#~ msgid "Variations"
+#~ msgstr "Variações"
 
 msgid "Verification mode: step through this stage's states and mark each one"
 msgstr "Modo de verificação: percorra os estados desta etapa e marque cada um"
@@ -28426,6 +29604,9 @@ msgstr "Ver evidências de recuperação"
 msgid "Visible everywhere, but nothing in it does anything."
 msgstr "Visível em todo lugar, mas nada nele funciona."
 
+#~ msgid "Visible page entries"
+#~ msgstr "Entradas visíveis da página"
+
 msgid "vision"
 msgstr "visão"
 
@@ -28438,8 +29619,11 @@ msgstr "Layout visual"
 msgid "Visual Review"
 msgstr "Revisão visual"
 
-msgid "Visual Review Prompt (read-only)"
-msgstr "Prompt de revisão visual (somente leitura)"
+msgid "Visual Review Prompt"
+msgstr "Prompt de revisão visual"
+
+#~ msgid "Visual Review Prompt (read-only)"
+#~ msgstr "Prompt de revisão visual (somente leitura)"
 
 msgid "Visual style editing isn't available for fixed-layout pages yet. You can still edit text inline, swap or crop images, and prune elements."
 msgstr "A edição visual de estilos ainda não está disponível para páginas de layout fixo. Você ainda pode editar texto inline, substituir ou recortar imagens e remover elementos."
@@ -28452,6 +29636,9 @@ msgstr "Voz"
 
 msgid "voice · reading speed 1.0×"
 msgstr "voz · velocidade de leitura 1,0×"
+
+#~ msgid "Voice Mappings"
+#~ msgstr "Mapeamentos de voz"
 
 msgid "Voice name"
 msgstr "Nome da voz"
@@ -28469,6 +29656,9 @@ msgstr "Provedor de voz pronto — {0}"
 
 msgid "Voice service"
 msgstr "Serviço de voz"
+
+#~ msgid "Voice tuning (advanced)"
+#~ msgstr "Ajuste de voz (avançado)"
 
 msgid "Voices"
 msgstr "Vozes"
@@ -28629,6 +29819,13 @@ msgstr "Marcas d'água"
 
 msgid "WCAG validated"
 msgstr "Validado conforme as WCAG"
+
+#~ msgid "wcag2a\n"
+#~ "wcag2aa\n"
+#~ "best-practice"
+#~ msgstr "wcag2a\n"
+#~ "wcag2aa\n"
+#~ "best-practice"
 
 msgid "wcag2a, wcag2aa, best-practice"
 msgstr "wcag2a, wcag2aa, best-practice"
@@ -28801,6 +29998,9 @@ msgstr "O que o seccionamento produz"
 msgid "What should the AI change?"
 msgstr "O que a IA deve alterar?"
 
+#~ msgid "What should the review focus on?"
+#~ msgstr "Em que a revisão deve se concentrar?"
+
 msgid "What the AI is told at each part"
 msgstr "O que é dito à IA em cada parte"
 
@@ -28882,6 +30082,18 @@ msgstr "Ao descrever imagens, mencione pelo nome objetos, lugares ou personagens
 
 msgid "When done"
 msgstr "Ao terminar"
+
+#~ msgid "When enabled, background colors from the styleguide are applied to the full page body."
+#~ msgstr "Quando ativado, as cores de fundo do guia de estilo são aplicadas ao corpo completo da página."
+
+#~ msgid "When enabled, Studio can evaluate saved translations with the configured judge."
+#~ msgstr "Quando ativado, o Studio pode avaliar traduções salvas com o juiz configurado."
+
+#~ msgid "When enabled, the selected images below are regenerated for every output language during the translate stage."
+#~ msgstr "Quando ativado, as imagens selecionadas abaixo são regeneradas para cada idioma de saída durante a etapa de tradução."
+
+#~ msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
+#~ msgstr "Quando ativado, as marcações de tempo por palavra são calculadas automaticamente durante a geração de áudio, para que o leitor destaque as palavras conforme são faladas. Quando desativado, ainda é possível calcular as marcações manualmente na visualização de Áudio."
 
 msgid "When extraction finishes, a toast moves you to Sectioning, which is already running (run-through)."
 msgstr "Quando a extração termina, um aviso leva você ao Seccionamento, que já está em execução (passagem completa)."
@@ -29146,6 +30358,9 @@ msgstr "Xilogravura em laranja e preto: um bonde lotado atravessa a rua enquanto
 msgid "Word"
 msgstr "Palavra"
 
+#~ msgid "Word and definition are required."
+#~ msgstr "Palavra e definição são obrigatórias."
+
 msgid "Word bank"
 msgstr "Banco de palavras"
 
@@ -29304,6 +30519,9 @@ msgstr "Escrever os quizzes de novo?"
 
 msgid "Write the words the voice should say"
 msgstr "Escreva as palavras que a voz deve dizer"
+
+#~ msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
+#~ msgstr "Escreva o que esta imagem deve dizer quando o leitor tocar nela. Deixe vazio para remover o áudio."
 
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."
@@ -29695,6 +30913,9 @@ msgstr "Suas alterações continuam aqui. Revise-as antes de salvar novamente."
 
 msgid "Your changes waiting on this page are saved with it."
 msgstr "As alterações pendentes desta página são salvas junto com ela."
+
+msgid "Your choice. It stays when ADT Studio updates."
+msgstr "Sua escolha. Ela é mantida quando o ADT Studio é atualizado."
 
 msgid "Your choices are kept while you wait."
 msgstr "Suas escolhas ficam guardadas enquanto você espera."

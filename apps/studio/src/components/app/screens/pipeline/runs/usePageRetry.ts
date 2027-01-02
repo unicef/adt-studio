@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { useBookRun } from "@/hooks/use-book-run"
 import { wouldLoseActivity } from "@/components/app/screens/pipeline/canvas/editing/sectioningDraft"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { useStoryboardPageConsent } from "./ProtectedRunConsent"
 import type { PageRebuild } from "./usePageRebuild"
 
 /** The pages with sections and nothing built, that no run was told to skip. */
@@ -20,12 +21,14 @@ export interface PageRetry {
 }
 
 /**
- * Develop's "Resume this page" / "Retry this page". A skipped page goes through the saved skips, which the run
- * reads; a page that was never built and isn't skipped is rebuilt on its own.
+ * Develop's "Resume this page" / "Retry this page". A skipped page goes back into the run that is on; with none on,
+ * develop's retry runs what the page still needs and asks first about a page edited by hand. A page that was never
+ * built and isn't skipped is rebuilt on its own.
  */
 export function usePageRetry(page: PipelinePage | null, rebuild: PageRebuild, storyboardRunning: boolean): PageRetry {
   const { t } = useLingui()
   const { skippedPageIds, resumePages } = useBookRun()
+  const { retryPages } = useStoryboardPageConsent()
   const pageId = page?.pageId ?? null
   const skipped = !!pageId && skippedPageIds.has(pageId)
   const resuming = skipped && storyboardRunning
@@ -35,7 +38,8 @@ export function usePageRetry(page: PipelinePage | null, rebuild: PageRebuild, st
     label: resuming ? t`Resume this page` : skipped ? t`Retry this page` : t`Build this page`,
     run: () => {
       if (!pageId) return
-      if (skipped) resumePages([pageId])
+      if (resuming) resumePages([pageId])
+      else if (skipped) retryPages([pageId])
       else rebuild.rebuild([pageId])
     },
     disabledReason: page && wouldLoseActivity(page)

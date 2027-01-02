@@ -59,6 +59,7 @@ export {
   capturedSourceEntries,
   isCapturedLiquidSources,
   capturePromptContexts, createContextBoundPromptEngine, assertPromptContextCaptureCurrent, promptContextEvaluationError,
+  renderedPromptContentBasis,
   isCapturedPromptContexts,
   resolvePromptDependencies,
   type CapturePromptContextsOptions,
@@ -80,6 +81,21 @@ export {
   type PromptRenderOptions,
   type PromptResolution,
 } from "./prompt.js"
+
+export {
+  captureTaskPromptInput,
+  PromptInputRequestError,
+  PromptInputUnavailableError,
+  deriveAdmittedPromptInput,
+  derivePromptPhaseInput,
+  type CaptureTaskPromptInputOptions,
+  type DeriveAdmittedPromptInputOptions,
+  deriveEvaluatedPromptInput,
+  type DeriveEvaluatedPromptInputOptions,
+  type DerivePromptPhaseInputOptions,
+  type FrozenPromptInput,
+  type PromptInputUnavailableReason,
+} from "./prompt-inputs.js"
 
 export {
   createRateLimiter,

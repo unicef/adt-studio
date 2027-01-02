@@ -29,7 +29,7 @@ describe("persisted global Sectioning compatibility", () => {
     fs.writeFileSync(path.join(prompts, "anthropic_claude_opus_4_6", "example.liquid"), "variant prompt")
     app = new Hono()
       .route("/", createPresetRoutes(configPath, path.join(dir, "books")))
-      .route("/", createProviderRoutes(configPath))
+      .route("/", createProviderRoutes(configPath, path.join(dir, "books")))
       .route("/", createPromptRoutes(prompts, path.join(dir, "books"), configPath))
   })
 
@@ -40,10 +40,10 @@ describe("persisted global Sectioning compatibility", () => {
     expect((await raw.json()).config.page_sectioning.mode).toBe("dynamic")
     const model = await app.request("/config/default-model")
     expect(model.status).toBe(200)
-    expect(await model.json()).toEqual({ model: "anthropic:claude-opus-4-6" })
+    expect(await model.json()).toMatchObject({ model: "anthropic:claude-opus-4-6" })
     const defaults = await app.request("/config/specialized-model-defaults")
     expect(defaults.status).toBe(200)
-    expect(await defaults.json()).toEqual({ imageGeneration: "google:gemini-3.1-flash-image", speechGeneration: "tts-1-hd" })
+    expect(await defaults.json()).toMatchObject({ imageGeneration: "google:gemini-3.1-flash-image", speechGeneration: "tts-1-hd" })
     expect(fs.readFileSync(configPath, "utf8")).toBe(original)
   })
 
@@ -59,14 +59,11 @@ describe("persisted global Sectioning compatibility", () => {
   it.each([
     ["/config/default-model", { model: "openai:gpt-5.4" }],
     ["/config/specialized-model-defaults", { imageGeneration: "openai:gpt-image-2", speechGeneration: "gpt-4o-mini-tts" }],
-  ] as const)("updates only the requested model fields at %s", async (url, body) => {
-    const response = await app.request(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+  ] as const)("records the requested model fields at %s without writing the shipped file", async (url, body) => {
+    const response = await app.request(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, expectedRevision: 0 }) })
     expect(response.status).toBe(200)
-    expect(await (await app.request(url)).json()).toEqual(body)
-    const saved = fs.readFileSync(configPath, "utf8")
-    const unrelated = (value: string) => value.split("\n").filter(line => !/^default_(model|image_generation_model|speech_generation_model):/.test(line)).join("\n")
-    expect(unrelated(saved)).toBe(unrelated(original))
-    expect(saved).toContain("mode: section # legacy alias")
+    expect(await (await app.request(url)).json()).toMatchObject(body)
+    expect(fs.readFileSync(configPath, "utf8")).toBe(original)
   })
 
   it("lists and edits the task models despite the legacy alias", async () => {
@@ -77,12 +74,18 @@ describe("persisted global Sectioning compatibility", () => {
     expect(listed.status).toBe(200)
     expect((await listed.json()).defaultModel).toBe("anthropic:claude-opus-4-6")
 
-    expect((await put("/config/task-models", { id: "metadata", model: "anthropic:claude-sonnet-4-5" })).status).toBe(200)
-    expect((await put("/config/default-reasoning-effort", { reasoningEffort: "low" })).status).toBe(200)
-    const saved = fs.readFileSync(configPath, "utf8")
-    expect(saved).toContain("mode: section # legacy alias")
-    expect(saved).toContain('model: "anthropic:claude-sonnet-4-5"')
-    expect(saved).toContain('default_reasoning_effort: "low"')
+    // A task model is a Settings choice (SPEC-0011 S, G2), sent with the loaded revision.
+    const task = await put("/config/task-models", { id: "metadata", model: "anthropic:claude-sonnet-4-5", expectedRevision: 0 })
+    expect(task.status).toBe(200)
+    expect(await task.json()).toMatchObject({ choices: { revision: 1, tasks: { metadata: { model: { state: "user", value: "anthropic:claude-sonnet-4-5" } } } } })
+    const effort = await put("/config/default-reasoning-effort", { reasoningEffort: "low", expectedRevision: 1 })
+    expect(effort.status).toBe(200)
+    expect((await effort.json()).defaultReasoningEffort).toBe("low")
+    // Both choices read back despite the legacy alias; the shipped file, alias included, is never written.
+    const reread = await (await app.request("/config/task-models")).json() as { defaultReasoningEffort: string | null; tasks: Array<{ id: string; model: string | null }> }
+    expect(reread.tasks.find((entry) => entry.id === "metadata")?.model).toBe("anthropic:claude-sonnet-4-5")
+    expect(reread.defaultReasoningEffort).toBe("low")
+    expect(fs.readFileSync(configPath, "utf8")).toBe(original)
   })
 
   it("does not normalize unknown persisted values or write through invalid config", async () => {
@@ -90,7 +93,7 @@ describe("persisted global Sectioning compatibility", () => {
     fs.writeFileSync(configPath, invalid)
     expect((await app.request("/config/default-model")).status).toBe(500)
     expect((await app.request("/config/task-models")).status).toBe(500)
-    expect((await app.request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "openai:gpt-5.4" }) })).status).toBe(500)
+    expect((await app.request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "openai:gpt-5.4", expectedRevision: 0 }) })).status).toBe(500)
     expect(fs.readFileSync(configPath, "utf8")).toBe(invalid)
   })
 })

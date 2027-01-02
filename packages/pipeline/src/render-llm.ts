@@ -10,6 +10,7 @@ import type { ScreenshotRenderer } from "./screenshot.js"
 import { buildLlmRenderPromptContext } from "./llm-render-context.js"
 import type { RenderConfig, RenderExecutionOptions, RenderNode, RenderSectionInput } from "./web-rendering.js"
 import { runVisualReviewLoop } from "./visual-review.js"
+import type { ScreenshotReviewResources } from "./screenshot-resources.js"
 import { buildTypographyCss, typographyPreservationErrors } from "./typography.js"
 import {
   repairTableOfContentsLayout,
@@ -19,14 +20,27 @@ import { DEFAULT_TYPOGRAPHY } from "@adt/types"
 import { validateTypographyHierarchy } from "./validate-typography-hierarchy.js"
 import { inspectOrderingActivityHtml } from "./ordering-contract.js"
 import { encodeLegacyEntities } from "./html-serialize.js"
+import { hiddenTextLeakErrors } from "./hidden-text.js"
 
 const BUILT_IN_STRICT_REVIEW_PROMPT = "visual_review"
 const USER_DIRECTED_REVIEW_PROMPT = "visual_review_flexible"
 
+export function resolveVisualReviewPrompt(configured: string, hasInstructions: boolean): string {
+  return hasInstructions && configured === BUILT_IN_STRICT_REVIEW_PROMPT ? USER_DIRECTED_REVIEW_PROMPT : configured
+}
+
 /** Dependencies for the optional visual refinement loop. */
 export interface VisualRefinementDeps {
   screenshotRenderer: ScreenshotRenderer
+  /** Web assets directory, read on every review iteration when no
+   *  `screenshotResources` handle is given. */
   webAssetsDir: string
+  /**
+   * Screenshot resources captured once for this run. Review screenshots are
+   * then built only from the handle. A handle that is not frozen fails the
+   * section with `ScreenshotResourcesNotFrozenError` before any LLM request.
+   */
+  screenshotResources?: ScreenshotReviewResources
   /** Resolve an LLM model for visual review (may differ from the generation model). */
   llmModel: LLMModel
   /** Persist a screenshot (base64 PNG) so it can be resolved in the LLM log UI. */
@@ -51,12 +65,19 @@ export async function renderSectionLlm(
   visualRefinement?: VisualRefinementDeps,
   options: RenderExecutionOptions = {},
 ): Promise<SectionRendering> {
+  // A run admitted on captured screenshot resources must not start, let alone
+  // pay for a rendering, when that capture is incomplete.
+  if (visualRefinement && config.visualRefinement?.enabled) visualRefinement.screenshotResources?.assertFrozen()
+
   const isActivity = config.renderType === "activity"
   const taskType = isActivity ? "activity-rendering" : "web-rendering"
   const { section, context: renderContext } = input
   const { promptContext, userInstructions, sourcePages } = buildLlmRenderPromptContext(input, config)
 
-  const result = await llmModel.generateObject<{
+  const phaseModel = (role: "initial" | "answer" | "review", fallback: LLMModel) =>
+    options.phaseModel ? options.phaseModel({ pageId: input.pageId, sectionId: section.sectionId, role }, fallback) : fallback
+
+  const result = await phaseModel("initial", llmModel).generateObject<{
     reasoning: string
     content: string
   }>({
@@ -82,10 +103,7 @@ export async function renderSectionLlm(
   // Optional: visual refinement loop — screenshot the HTML and ask an LLM to review
   if (visualRefinement && config.visualRefinement?.enabled) {
     const vr = config.visualRefinement
-    const reviewPromptName =
-      userInstructions && vr.promptName === BUILT_IN_STRICT_REVIEW_PROMPT
-        ? USER_DIRECTED_REVIEW_PROMPT
-        : vr.promptName
+    const reviewPromptName = resolveVisualReviewPrompt(vr.promptName, !!userInstructions)
     const imagesForScreenshot = new Map<string, { base64: string }>()
     for (const img of renderContext.image_refs) {
       if (img.image_base64) {
@@ -99,9 +117,10 @@ export async function renderSectionLlm(
       pageId: input.pageId,
       images: imagesForScreenshot,
       deps: {
-        llmModel: visualRefinement.llmModel,
+        llmModel: phaseModel("review", visualRefinement.llmModel),
         screenshotRenderer: visualRefinement.screenshotRenderer,
         webAssetsDir: visualRefinement.webAssetsDir,
+        screenshotResources: visualRefinement.screenshotResources,
         storeScreenshot: visualRefinement.storeScreenshot,
         typographyCss: buildTypographyCss(input.typography ?? DEFAULT_TYPOGRAPHY),
         language: visualRefinement.language,
@@ -120,6 +139,7 @@ export async function renderSectionLlm(
         current_html: encodeLegacyEntities(generatedHtml),
         nodes: renderContext.nodes,
         leaf_texts: renderContext.leaf_texts,
+        hidden_texts: renderContext.hidden_texts ?? [],
         has_merged_content: sourcePages.length > 0,
         user_instructions: userInstructions,
         page_direction: input.pageDirection ?? "",
@@ -181,7 +201,7 @@ export async function renderSectionLlm(
     activityReasoning = "Derived deterministically from the validated correct item order."
     activityAnswers = inspection.contract.answers
   } else if (isActivity && config.answerPromptName) {
-    const answersResult = await llmModel.generateObject<{
+    const answersResult = await phaseModel("answer", llmModel).generateObject<{
       reasoning: string
       answers: Array<{ id: string; value: string | boolean | number }>
     }>({
@@ -304,7 +324,14 @@ function validateWebRendering(
     leaf_texts,
     { allowNonHeadingFontSizes },
   )
-  if (check.valid && typographyErrors.length === 0 && check.sectionHtml) {
+  // Hidden text copied from the page image comes back in elements with no
+  // data-id, which every check above allows as decoration (#1080).
+  const hiddenTextErrors = hiddenTextLeakErrors(
+    check.sectionHtml ?? candidateHtml,
+    context.hidden_texts as string[] | undefined,
+    group_ids,
+  )
+  if (check.valid && typographyErrors.length === 0 && hiddenTextErrors.length === 0 && check.sectionHtml) {
     // A right-to-left page is read mirrored in a translation, so it is stored
     // direction-neutral. Repaired here rather than rejected: the rewrite is
     // deterministic, so it cannot cost a retry or fail a page (SPEC-0024).
@@ -316,7 +343,7 @@ function validateWebRendering(
     }
   }
 
-  return { valid: false, errors: [...check.errors, ...typographyErrors] }
+  return { valid: false, errors: [...check.errors, ...typographyErrors, ...hiddenTextErrors] }
 }
 
 /** Require one response per explicit question/blank. If the tree only contains

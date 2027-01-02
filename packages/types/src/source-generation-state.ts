@@ -37,3 +37,13 @@ export const StoryboardSourceState = z.object({
   })),
 })
 export type StoryboardSourceState = z.infer<typeof StoryboardSourceState>
+
+/** One stable owner whose selected saved rendering was produced from different
+ * saved source than today's. This observes divergence only; it is not a
+ * currentness claim and never names a missing/unowned rendering. */
+export const StoryboardSourceDifference = z.object({
+  pageId: z.string(),
+  sectionId: z.string(),
+  layout: z.enum(["fixed", "reflowable"]),
+})
+export type StoryboardSourceDifference = z.infer<typeof StoryboardSourceDifference>

@@ -43,13 +43,13 @@ import { LayersTree } from "./canvas/editing/layers/LayersTree"
 import { useCanvasLock } from "./canvas/editing/useCanvasLock"
 import { StoryboardLeaveGuard } from "./canvas/editing/StoryboardLeaveGuard"
 import { CanvasSaveBar } from "./canvas/editing/CanvasSaveBar"
-import { ImportedPagesNote } from "./canvas/ImportedPagesNote"
 import { PageCommentsProvider } from "./canvas/comments/PageComments"
 import { ActivitySessionProvider } from "./canvas/activity/ActivitySession"
 import { StoryboardToolsProvider } from "./canvas/tools/StoryboardToolsContext"
 import { HtmlSourcePanel } from "./canvas/tools/HtmlSourcePanel"
 import { GenerateActivityStatus } from "./canvas/tools/GenerateActivityStatus"
 import type { RailTab } from "./rail/PagesRail"
+import { storyboardPages } from "@/components/app/screens/pipeline/shared/storyboardPages"
 import { rememberStageOutput } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { usePageWords } from "@/components/app/screens/pipeline/steps/shared/list/pageWords"
 
@@ -77,7 +77,7 @@ const CANVAS_VERSION_TRIGGER = cn(
 
 export function PipelineWorkspace({
   label,
-  state,
+  state: bookState,
   run,
   extractActivity,
   sectioningActivity,
@@ -91,6 +91,7 @@ export function PipelineWorkspace({
   onOpenSettings,
 }: PipelineWorkspaceProps) {
   const { t } = useLingui()
+  const state = useMemo(() => ({ ...bookState, pages: storyboardPages(bookState.pages) }), [bookState])
   const pageWords = usePageWords()
   const [viewport, setViewport] = useCanvasViewport()
   const [zoom, setZoom] = useCanvasZoom()
@@ -285,10 +286,8 @@ export function PipelineWorkspace({
           className={cn(
             "relative flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-hidden transition-[background-color] duration-300",
             "bg-accent",
-            storyboardRun.imported && "[--canvas-float-top:104px] [--canvas-top:11px]",
           )}
         >
-          {storyboardRun.imported && <ImportedPagesNote />}
           {/* FE01: the outcome floats over the canvas from the moment it is known, whatever the page is doing. */}
           {!showEmptyPanel && (
             <StoryboardOutcomeFloat label={label} pages={state.pages} page={activeQuiz ? null : activePage} rerun={storyboardRerun} stale={staleNotice} retry={pageRetry} />

@@ -80,6 +80,16 @@ function searchValue(location: NavigationLocation, key: string): string | undefi
   return typeof value === "string" && value ? value : undefined
 }
 
+/**
+ * #1206: a Storyboard owner link on the same page changes only its stable sectionId. The editor stays mounted, so
+ * the navigation has to stop, and leaving has to clear the edits in place.
+ */
+export function isStoryboardOwnerChange(current: NavigationLocation, next: NavigationLocation): boolean {
+  if (current.pathname !== next.pathname || next.params.step !== "storyboard" || !next.search.sectionId) return false
+  const link = ({ search }: NavigationLocation) => JSON.stringify([search.sectionId, search.comment, search.section])
+  return link(next) !== link(current)
+}
+
 /** Whether a navigation has to stop and ask about unsaved edits first. */
 export function shouldBlockNavigation({
   current,

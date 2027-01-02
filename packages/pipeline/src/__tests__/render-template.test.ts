@@ -3,8 +3,11 @@ import path from "node:path"
 import os from "node:os"
 import { describe, expect, it, beforeEach, afterEach } from "vitest"
 import { captureLiquidSources } from "@adt/llm"
-import type { ContentNodeData, PageSectioningSection } from "@adt/types"
+import { setLeafRole, type ContentNodeData, type PageSectioningSection } from "@adt/types"
+import { loadBookConfig } from "../config.js"
 import { createTemplateEngine, renderSectionTemplate } from "../render-template.js"
+import { captureStoryboardInputs } from "../storyboard-captured-inputs.js"
+import { createStoryboardRenderDependencies } from "../storyboard-render-dependencies.js"
 import {
   buildRenderContext,
   type RenderConfig,
@@ -237,6 +240,103 @@ describe("renderSectionTemplate", () => {
 
     expect(result.html).toContain('data-id="pg001_gp001_tx001"')
     expect(result.html).toContain('data-id="pg001_im001"')
+  })
+})
+
+// #1230: a template saved for one book must be the one that book renders with.
+describe("createTemplateEngine with a book root before the global root", () => {
+  const globalTemplatesDir = path.resolve(__dirname, "../../../../templates")
+  let bookTemplatesDir: string
+
+  beforeEach(() => {
+    bookTemplatesDir = fs.mkdtempSync(path.join(os.tmpdir(), "book-templates-"))
+  })
+
+  afterEach(() => {
+    fs.rmSync(bookTemplatesDir, { recursive: true, force: true })
+  })
+
+  it("renders the book's template instead of the global one of the same name", async () => {
+    const globalSource = fs.readFileSync(path.join(globalTemplatesDir, "two_column_story.liquid"), "utf-8")
+    fs.writeFileSync(
+      path.join(bookTemplatesDir, "two_column_story.liquid"),
+      globalSource.replace('class="w-full"', 'class="w-full book-override-marker"'),
+    )
+    const config = { ...templateConfig, templateName: "two_column_story" }
+
+    const overridden = await renderSectionTemplate(
+      makeInput(),
+      config,
+      createTemplateEngine([bookTemplatesDir, globalTemplatesDir]),
+    )
+    const global = await renderSectionTemplate(makeInput(), config, createTemplateEngine(globalTemplatesDir))
+
+    expect(overridden.html).toContain("book-override-marker")
+    // The override includes `_render_node`, which only the global root holds.
+    expect(overridden.html).toContain('data-id="pg001_gp001_tx001"')
+    expect(global.html).not.toContain("book-override-marker")
+  })
+
+  it("uses the global template for a name the book does not override", async () => {
+    fs.writeFileSync(path.join(bookTemplatesDir, "two_column_story.liquid"), "<section>book</section>")
+    const config = { ...templateConfig, templateName: "one_column_render" }
+
+    const result = await renderSectionTemplate(
+      makeInput(),
+      config,
+      createTemplateEngine([bookTemplatesDir, globalTemplatesDir]),
+    )
+
+    expect(result.html).toContain('data-id="pg001_gp001_tx001"')
+  })
+
+  it("uses the global template when the book has no templates folder", async () => {
+    const missingDir = path.join(bookTemplatesDir, "does-not-exist")
+    const config = { ...templateConfig, templateName: "one_column_render" }
+
+    const result = await renderSectionTemplate(
+      makeInput(),
+      config,
+      createTemplateEngine([missingDir, globalTemplatesDir]),
+    )
+
+    expect(result.html).toContain('data-id="pg001_gp001_tx001"')
+  })
+
+  // Stage runs, targeted and page re-renders and the CLI all render with the
+  // engine built from Storyboard's admitted capture, not from a live root.
+  it("renders the book's template through the admitted Storyboard capture", async () => {
+    const bookRoot = fs.mkdtempSync(path.join(os.tmpdir(), "book-"))
+    try {
+      fs.mkdirSync(path.join(bookRoot, "templates"))
+      const globalSource = fs.readFileSync(path.join(globalTemplatesDir, "two_column_story.liquid"), "utf-8")
+      fs.writeFileSync(
+        path.join(bookRoot, "templates", "two_column_story.liquid"),
+        globalSource.replace('class="w-full"', 'class="w-full book-override-marker"'),
+      )
+      fs.writeFileSync(path.join(bookRoot, "config.yaml"), "default_render_strategy: two_column_story\n")
+      const appConfig = loadBookConfig(
+        path.basename(bookRoot),
+        path.dirname(bookRoot),
+        path.resolve(__dirname, "../../../../config.yaml"),
+      )
+      const sources = { templatesDir: globalTemplatesDir, resolveStyleguide: () => undefined }
+      const config = { ...templateConfig, templateName: "two_column_story" }
+
+      const captured = captureStoryboardInputs(bookRoot, appConfig, sources)
+      const { templateEngine } = createStoryboardRenderDependencies(captured)
+      const result = await renderSectionTemplate(makeInput(), config, templateEngine)
+
+      expect(captured.templates.complete).toBe(true)
+      expect(result.html).toContain("book-override-marker")
+      expect(result.html).toContain('data-id="pg001_gp001_tx001"')
+
+      fs.rmSync(path.join(bookRoot, "templates"), { recursive: true, force: true })
+      const shared = createStoryboardRenderDependencies(captureStoryboardInputs(bookRoot, appConfig, sources))
+      expect((await renderSectionTemplate(makeInput(), config, shared.templateEngine)).html).not.toContain("book-override-marker")
+    } finally {
+      fs.rmSync(bookRoot, { recursive: true, force: true })
+    }
   })
 })
 
@@ -656,6 +756,34 @@ describe("heading leaves nested in inline containers", () => {
     )
   })
 
+  // A Storyboard role edit on a level-4 heading used to keep `headingLevel: 4`,
+  // which no template tag could satisfy (#1090).
+  function editedLevel4Heading(role: string): ContentNodeData[] {
+    const nodes: ContentNodeData[] = [
+      groupNode("pg001_gp001", "group", [
+        { ...leafNode("pg001_tx001", "heading", "Did you know?"), headingLevel: 4 },
+        leafNode("pg001_tx002", "text", "Lava is molten rock."),
+      ]),
+    ]
+    return setLeafRole(nodes, "pg001_tx001", role)
+  }
+
+  it.each(templates)("%s renders a level-4 heading as-is (#1090 baseline)", async (templateName) => {
+    const result = await render(templateName, editedLevel4Heading("heading"))
+    expect(result.html).toContain('<h4 class="adt-h4" data-id="pg001_tx001">Did you know?</h4>')
+  })
+
+  it.each(templates)("%s renders a level-4 heading changed to text (#1090)", async (templateName) => {
+    const result = await render(templateName, editedLevel4Heading("text"))
+    expect(result.html).toContain('data-id="pg001_tx001"')
+    expect(result.html).not.toMatch(/<h[1-6][^>]*>(?:(?!<\/h[1-6]>).)*Did you know\?/s)
+  })
+
+  it.each(templates)("%s renders a level-4 heading changed to subheading (#1090)", async (templateName) => {
+    const result = await render(templateName, editedLevel4Heading("subheading"))
+    expect(result.html).toContain('<h3 class="adt-h3" data-id="pg001_tx001">Did you know?</h3>')
+  })
+
   it.each(templates)("%s hoists a nested heading before splitting its heading container (#847)", async (templateName) => {
     const result = await render(templateName, [
       groupNode("pg001_hd001", "heading", [
@@ -709,6 +837,25 @@ describe("two_column_story.liquid", () => {
 
     expect(result.html).toContain('data-id="pg001_gp001_tx001"')
     expect(result.html).toContain('data-id="pg001_im001"')
+  })
+
+  it("aligns the story text to the start edge, not a physical side (#1131)", async () => {
+    // A template-rendered section is stored as the template writes it, so a
+    // physical `text-left` pins a right-to-left book's story text to the wrong
+    // side. `text-start` is the left in LTR and the right in RTL.
+    const engine = createTemplateEngine(templatesDir)
+    const input = makeInput({
+      nodes: [
+        groupNode("pg001_gp001", "paragraph", [
+          leafNode("pg001_gp001_tx001", "text", "ایک دفعہ کا ذکر ہے"),
+        ]),
+      ],
+    })
+    const config = { ...templateConfig, templateName: "two_column_story" }
+    const result = await renderSectionTemplate(input, config, engine)
+
+    expect(result.html).toContain("lg:text-start")
+    expect(result.html).not.toMatch(/\btext-(left|right)\b/)
   })
 })
 

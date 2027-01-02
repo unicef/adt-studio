@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import React from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render as renderBase, screen, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+const clients: QueryClient[] = []
+const render = (ui: React.ReactNode) => { const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client); return renderBase(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> }) }
 const mocks = vi.hoisted(() => ({
   pages: [{ pageId: "p1", sectioningVersion: 1, sectionCount: 1, hasRendering: true, sections: [] }],
   search: {} as {sectionId?:string}, navigate: vi.fn(), loading: false, state: "idle", coverage: undefined as import("@adt/types").StoryboardCoverage | undefined,
@@ -33,23 +36,28 @@ vi.mock("./components/StoryboardPreview", () => ({StoryboardPreview:()=>null}))
 vi.mock("@/components/pipeline/components/CascadeWarning", () => ({CascadeWarning:()=>null}))
 vi.mock("@/components/pipeline/components/LandingPageShell", () => ({LandingPageShell:({onRun,extraDisabled}: {onRun:()=>void;extraDisabled:boolean})=><button disabled={extraDisabled} onClick={() => onRun()}>Start storyboard</button>}))
 vi.mock("../../components/StageRunCard", () => ({StageRunCard:()=> <p>Storyboard run card</p>}))
+vi.mock("@/api/client", async importOriginal => {
+ const actual = await importOriginal<typeof import("@/api/client")>()
+ return { ...actual, api: { ...actual.api, getStepStatus: vi.fn().mockResolvedValue({ protectedWork: [], storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "a".repeat(64), configurationReceipt: "b".repeat(64), pages: [{ pageId: "p1", pageNumber: 1, exists: true, classification: "ai", sourceVersion: 1, renderingVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["p1_s1", "p1_s2"], receipt: "c".repeat(64), contentReceipt: "d".repeat(64) }], workCount: 1 } }) } }
+})
 const {StoryboardView}=await import("./StoryboardView")
 const {StoryboardIndex}=await import("./StoryboardIndex")
 const {StoryboardLandingPage}=await import("./StoryboardLandingPage")
 beforeEach(()=>{mocks.search={};mocks.navigate.mockReset();mocks.pages=[{pageId:"p1",sectioningVersion:1,sectionCount:1,hasRendering:true,sections:[]}];mocks.loading=false;mocks.unsaved=false;mocks.state="idle";mocks.coverage=undefined;mocks.sectionIndex=0;mocks.page={sectioningTree:{sections:[{sectionId:"p1_s1"}]},versions:{sectioning:1,rendering:1}};mocks.select.mockReset();mocks.queue.mockReset()})
-afterEach(cleanup)
+afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()) })
 it.each([true,undefined])("retained cancelled/legacy output does not invent Sectioning changes (coverage %s)",(complete)=>{
  mocks.coverage=complete===undefined?undefined:{complete,included:1,rendered:1,missingPages:[],missingSections:[]}
  render(<StoryboardView bookLabel="book" selectedPageId="p1" />)
  expect(screen.getByText("Retained page HTML")).toBeTruthy()
  expect(screen.queryByText(/Sectioning has changed|Some pages or sections are missing/)).toBeNull()
 })
-it("reports actual missing output and can rerun saved trees without prior Sectioning attempt rows",()=>{
+it("reports actual missing output and can rerun saved trees without prior Sectioning attempt rows",async()=>{
  mocks.coverage={complete:false,included:2,rendered:1,missingPages:[],missingSections:[{pageId:"p1",sectionId:"p1_s2"}]}
  render(<StoryboardView bookLabel="book" selectedPageId="p1" />)
  expect(screen.getByText(/Some pages or sections are missing Storyboard output/)).toBeTruthy()
+ await waitFor(() => expect((screen.getByRole("button",{name:"Re-run Storyboard"}) as HTMLButtonElement).disabled).toBe(false))
  fireEvent.click(screen.getByRole("button",{name:"Re-run Storyboard"}))
- expect(mocks.queue).toHaveBeenCalledWith({fromStage:"storyboard",toStage:"storyboard",apiKey:"stub"})
+ await waitFor(() => expect(mocks.queue).toHaveBeenCalledWith({fromStage:"storyboard",toStage:"storyboard",apiKey:"stub"}))
 })
 it("does not show missing-work notice during a run",()=>{
  mocks.state="running";mocks.coverage={complete:false,included:2,rendered:1,missingPages:["p2"],missingSections:[]}

@@ -21,6 +21,7 @@ import { useSettingsAnchor } from "@/components/app/screens/settings/useSettings
 import type { StepSettingsSlug } from "../slugs"
 import { choiceKeys, CHOICES_TAB, hasMainChoices, showsResults } from "../choices/choiceKeys"
 import { MainChoices } from "../choices/MainChoices"
+import { StoryboardDraftsContext, useStoryboardDrafts } from "../choices/storyboardDrafts"
 import { useExtractSettingsRerun, useStageSettingsRerun, useStoryboardSettingsRerun, type SettingsRerun } from "../choices/useSettingsRerun"
 import { StepSettingsBody } from "../StepSettingsBody"
 import {
@@ -66,7 +67,12 @@ function ExtractDialog(props: StepSettingsDialogProps) {
 
 function StoryboardDialog(props: StepSettingsDialogProps) {
   const { data: pages } = usePages(props.label)
-  return <Dialog {...props} output={pages?.some((page) => page.hasRendering)} rerun={useStoryboardSettingsRerun(props.label)} />
+  const { drafts, value, layout } = useStoryboardDrafts()
+  return (
+    <StoryboardDraftsContext.Provider value={value}>
+      <Dialog {...props} output={pages?.some((page) => page.hasRendering)} rerun={useStoryboardSettingsRerun(props.label, drafts, layout)} />
+    </StoryboardDraftsContext.Provider>
+  )
 }
 
 function StageDialog(props: StepSettingsDialogProps) {

@@ -145,6 +145,7 @@ export function StoryboardRail({
         text: page.textPreview.replace(/\n/g, " ") || undefined,
         state,
         leftOut: page.isDiscarded,
+        edited: page.storyboardClassification === "manual",
         comments: waitingOn.get(page.pageId),
         flags: activity ? [{ icon: Puzzle, label: t`Interactive activity` }] : undefined,
       })
@@ -228,7 +229,7 @@ export function StoryboardRail({
       onSelect={select}
       onEnter={enter}
       commitDelayMs={dirty ? null : 250}
-      filters={["failed", "stale", "running"]}
+      filters={["failed", "stale", "running", "edited"]}
       ratio={aspect.ratio}
       storyboard
       tabs={tabs}

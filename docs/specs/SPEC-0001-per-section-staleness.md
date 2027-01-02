@@ -8,7 +8,7 @@ issues: ["#735", "#131", "#733", "#736", "#619", "#626", "#1205", "#1085", "#837
 prs: ["#879"]
 adr: "docs/DECISIONS.md#adr-024"
 created: 2026-09-10
-updated: 2026-12-22
+updated: 2026-12-31
 amendments:
   - issue: "#1205"
     status: approved
@@ -18,6 +18,15 @@ amendments:
     product_reviewer: "@elasticsounds"
     implementation: in-review
     implementation_prs: ["#1313"]
+  - issue: "#1205"
+    scope: "B6 generator reuse"
+    status: approved
+    prs: ["#1524"]
+    approvers: ["@rechkunov"]
+    technical_reviewer: "@rechkunov"
+    product_direction: "recorded 2026-12-30 by the spec owner; see #1205-b6-amendment"
+    implementation: in-progress # TOC (#1529), Glossary (#1538) and Quiz (#1534) consumers landed, with tests #1539 and #1540; AC-29–AC-42 not yet formally checked
+    implementation_prs: ["#1529", "#1538", "#1534", "#1539", "#1540"]
 ---
 
 ## Decision under review
@@ -27,6 +36,11 @@ has technical and product approval recorded at `8373dd89a` for [PR #1309](https:
 its final recording/conflict-resolution head still requires non-author reapproval and green CI before merge.
 Its lifecycle and named reviewers are recorded in [INDEX](INDEX.md).
 The historical #879 metadata and acceptance limits below remain separate.
+
+The separate [#1205 B6 generator reuse amendment](#1205-b6-amendment) (Quizzes, Glossary,
+TOC) is approved: @rechkunov approved head `b2552a599` of #1524, which merged with green CI as
+`c8185e3ab`. Its TOC (#1529), Glossary (#1538) and Quiz (#1534) consumers have landed; its
+acceptance criteria are not yet formally checked (B6.8).
 
 Implementation of the September 27 contract is prepared on this PR's branch.
 The owner authorized implementation before approval; this specification and
@@ -475,7 +489,7 @@ the repository root. Results and pending acceptance live in the [verification le
 |---|---|---|
 | Generator stale-input notices, Keep/Re-run, first-attempt reset and captured-input guards | AC-5, AC-9, AC-15 | `apps/api/src/routes/pages.test.ts`, `apps/api/src/routes/stages.test.ts`, `apps/api/src/services/output-review-run.integration.test.ts`; change source, retain generated content, Keep only the shown input basis and reject changed-during-review requests. Generator algorithms remain outside scope. |
 | Reject new/changed duplicate IDs with 409; reserve historical and derived IDs; reject new blank IDs; preserve unchanged legacy collisions | AC-4, AC-7, AC-9 | `apps/api/src/routes/pages.test.ts`, `apps/api/src/routes/rendered-ownership.integration.test.ts`, `packages/pipeline/src/__tests__/rendered-identity.test.ts`; assert atomic rejection and preserved corrections/history, including assistant and clone paths. Positional-ID carry-over and historical blank repair remain deferred. |
-| Edits during a pending save remain recoverable; only the save's acknowledgement advances their guard; restore blocks editing and retains failed drafts | AC-7, AC-9 | Studio `LanguageView.save.test.tsx`, `components/WordTimestampViewer.test.tsx`, `EasyReadEditor.test.tsx`, `EasyReadEditor.restore.test.tsx`, `VersionPicker.restore.test.tsx`; delayed success, later-writer refetch, conflict, navigation and restore failure. |
+| Edits during a pending save remain recoverable; only the save's acknowledgement advances their guard; restore blocks editing and retains failed drafts | AC-7, AC-9 | Studio `LanguageView.save.test.tsx`, `components/WordTimestampViewer.test.tsx`, `EasyReadEditor.test.tsx`, `EasyReadEditor.restore.test.tsx`, `EasyReadEditor.restore-draft.acceptance.test.tsx`, `VersionPicker.restore.test.tsx`; delayed success, later-writer refetch, conflict, navigation and restore failure. |
 | Speech entry merges across collection versions and actual locale namespaces | AC-7, AC-9 | `apps/api/src/routes/speech-freshness.integration.test.ts`, `apps/api/src/routes/timing-entry-merge.integration.test.ts`, `apps/api/src/services/scoped-speech.integration.test.ts`; accept only unchanged target/source receipts, preserve other entries, and reject ambiguous or stale target evidence. |
 | Legacy timing edits without an audio hash | AC-7, AC-9, AC-11 | `apps/api/src/routes/tts.test.ts`; GET issues a metadata-only identity without media reads/writes, PUT validates that identity and timing version, uses existing physical preservation, and returns its own persisted receipt. Changed/missing audio rejects the write; retained audio and prior timings remain restorable. First modifying saves may snapshot; merely opening does not. |
 | First-open accepted baseline, writer admission and one-time receipt | AC-7, AC-9, AC-11 | `apps/api/src/services/legacy-output-baseline.integration.test.ts`, `packages/storage/src/__tests__/speech-history.test.ts`; idempotent metadata-only migration, busy-writer retry, no provider/media reads, and no silent acceptance after restore. |
@@ -629,7 +643,7 @@ merge either implementation. Remaining #1204 work
 | B3 | Existing supported section Re-render is fresh even with empty or repeated instructions. Retain accepted results on ordinary runs; failure/cancel keeps prior output. No new button or book-wide fresh run. |
 | B4 / A2 | Typed rerender instructions set page-level manual protection, displayed by the thumbnail marker. Protection survives generation settings changes until revert or explicit replacement. This replaces the earlier persistent-input-only retention proposal. |
 | B5 | Kept pages keep their existing visual-review result/status and incur no repeat review cost. Unapproved review remains shown as today; no new label. |
-| B6 | Generator reuse approved **in direction**, with its own later amendment. This draft does not approve quiz/glossary/TOC policy implementation. |
+| B6 | Generator reuse approved **in direction**, with its own later amendment. This draft does not approve quiz/glossary/TOC policy implementation. That amendment is now the separate, approved [B6 section](#1205-b6-amendment). |
 | B7 | Save starts no generation. Existing needs-update markers and each stage's own update action are the offer; no downstream prompt after Save. Speech never implicitly starts Translate. Broad integration is later. |
 | B8 | Section parallelism, reviewer sampling and stopping-policy changes await measurement. A retry response is never stored under the original request's key. |
 | C1 | Plain Settings Save (subject to #1204's layout-safety boundary) and a later trial are separate; cancelling the trial retains the saved prompt. Consume #1204's revised Settings contract: same-layout Save & Re-run confirms before Save when protected pages would be kept, as does an actual layout switch. Cancel saves/runs nothing and keeps the draft. No protected pages/no switch retains save-then-queue without a dialog; current AI reuse alone does not trigger confirmation. General post-save rollback remains #1254. |
@@ -1212,7 +1226,7 @@ presentation work, not this amendment or the later update offer.
 | [#837](https://github.com/unicef/adt-studio/issues/837): refinement reuse, billing/drift, temperature and first-structural-failure stop proposal | AC-17/23/25/28. Existing last-valid policy retained; reviewer sampling and stopping experiments deferred until measurement and separate decision. |
 | [#731](https://github.com/unicef/adt-studio/issues/731): empty/repeated instructions, no-op cache hits, write-through across rendering/answers/review | AC-20/23/24/25. Existing supported section action only; no new fresh control. |
 | [#131](https://github.com/unicef/adt-studio/issues/131): edits and explicit translations, speech, captions and associated quizzes | Original free-Save/catalog contract and AC-27 boundary. Existing needs-update markers/stage actions are the offer. Broader affected downstream/group integration is later B7; Save never generates and Speech never starts Translate. Shared-source deduplication, language/voice namespaces and immutable media/history remain required. |
-| B6: unchanged quiz/glossary/TOC generator reuse | Approved in direction only. **Separate later amendment** must reconcile current generator replacement/group/identity policy and protected manual/unknown items. No generator implementation slices or acceptance closure in this amendment. |
+| B6: unchanged quiz/glossary/TOC generator reuse | Approved in direction only. **Separate later amendment** must reconcile current generator replacement/group/identity policy and protected manual/unknown items. No generator implementation slices or acceptance closure in this amendment. Superseded by the approved [B6 generator reuse amendment](#1205-b6-amendment) (#1524). |
 
 ### A7. Implementation handoff and limits
 
@@ -1273,3 +1287,379 @@ ignore new evidence. [The design-review record](../verification/spec-0001-1205-d
 lists exact source/baseline evidence and verification limits. Documentation checks,
 local runtime checks, hosted CI, human technical review, product sign-off and
 release acceptance are distinct; this draft claims only documentation checks.
+
+<a id="1205-b6-amendment"></a>
+## #1205 B6 generator reuse amendment — 30 December 2026 (approved; consumers landed, criteria unchecked)
+
+### B6.1 Source, lifecycle and boundary
+
+The [6 December product decision B6](SPEC-0001-storyboard-product-decisions-2026-12-06.md)
+approved in direction: "Ordinary quiz, glossary and TOC updates reuse unchanged output.
+Manual and unknown items stay protected as SPEC-0002 already says." A1 and A6 required a
+separate amendment. This section is that amendment.
+
+**Product direction.** On 30 December 2026 the spec owner recorded product approval of the
+four behaviour groups specified here: (1) unchanged quiz groups and glossary/TOC documents
+are reused with their identities, with no provider call and no content version; (2) glossary
+entries without authorship are protected; (3) evidenced empty output is reusable and no new
+fresh-generation action is added; (4) unrelated author edits and glossary pruning preserve
+reuse, and deletion adds no tombstone. Later the same day the spec owner recorded product
+approval of two further details raised in technical review: (Q1) AI quizzes that are no group's
+evidenced output, such as Add Quiz results and legacy duplicates, are kept unchanged in every
+ordinary run, and Add Quiz writes no generation evidence; (Q2) glossary entries without
+authorship are shown as "Legacy · protected", and the "Manual only" filter becomes "Protected
+only" covering manual and unknown entries. (Q3) After technical review of the Quiz consumer
+(#1534) showed that, under item 12 as first approved, membership changes (inserting, removing or
+pruning an eligible page, `pages_per_quiz`, `quiz_section_types`) kept every earlier ordinary
+quiz active, the spec owner recorded product approval of a narrow retirement rule: an AI quiz
+that still has its own single, content-matching generation receipt is provably unedited output
+of an earlier ordinary run, and when that receipt's captured group is no longer any current
+batch, the quiz retires (B6.5 item 12). Add Quiz results, legacy quizzes and edited, manual,
+unknown or ambiguously evidenced quizzes are unaffected. No GitHub review records these
+approvals, and they are not technical/spec approval.
+
+**Lifecycle.** Approved: @rechkunov (non-author technical/spec reviewer) approved head
+`b2552a599` of #1524, merged with green CI as `c8185e3ab` (SDD §4, §9). The evidence format,
+storage, prompt capture and runner structure in B6.4 and B6.9 were technical choices for that
+review, not product decisions. Implementation remains `in-progress` until a PR formally checks
+the criteria (SDD §5a): the TOC consumer landed in #1529 (`b7850fa7e`; cancellation test #1539,
+`30a33a259`), the Glossary consumer in #1538 (`75e5c7b65`) and the Quiz consumer in #1534
+(`cc8debaee`), with the reused-quiz catalog, translation and recording test in #1540
+(`4720a3092`) ([quiz verification note](../verification/spec-0001-b6-quiz-reuse-2026-12-30.md)).
+No criterion is closed by approval or landing alone. It does not close #1205, which
+remains tracked through the A6 ledger, and does not change A6's remaining B2/B7 rows or the
+shipped-update, receiving-baseline or fresh-attempt boundaries.
+
+**Consumed, unchanged.** C1 generator input review, including each generator's current
+baseline rule (B6.6); SPEC-0002 authorship and explicit replacement, except the clauses
+amended in its [#1205 B6 reconciliation](SPEC-0002-manual-edit-preservation.md#1205-b6-reconciliation);
+B2 (no new whole-stage notice); B7; B8 (no retry alias); SPEC-0011 prompt ownership.
+
+### B6.2 Current behaviour this changes
+
+Anchors are `develop` at `3437e9578`.
+
+- Every successful run writes a new content version: Quizzes through `saveQuizOutput(…, "replace")`
+  (`apps/api/src/services/stage-runner.ts:2406`), Glossary (`:2703`) and TOC (`:2796`), even
+  when inputs are identical.
+- `replace` strips the identity of every unprotected generated quiz (`packages/pipeline/src/quiz-ids.ts:111-112`),
+  so unchanged groups get fresh IDs and new catalog keys (`text-catalog.ts:371-377`);
+  existing translations and recordings then belong to retired quizzes.
+- Quiz options are reshuffled after every model call, including request-cache hits
+  (`quiz-generation.ts:40-63`, `:223`).
+- Glossary regeneration keeps only `source: "manual"` and pruned terms
+  (`glossary.ts:173`, `:185-236`); terms with no `source` are replaced.
+- The C1 `source-generation-state` signature (`source-generation-state.ts:67-92`) covers
+  source content, membership, the quiz batching policy and TOC mode. It omits prompt bytes,
+  model, reasoning effort, language and other settings, and Keep rewrites it without
+  generating (`:142-152`). The request cache key (`packages/llm/src/cache.ts:56-75`) covers
+  one request; a hit still runs post-processing, identity allocation and publication.
+
+### B6.3 Units and consumed inputs
+
+A **unit** is what one reuse decision covers: a Quiz **page group** (one batch as formed by
+`batchPages` before protected-group filtering), the whole **Glossary** document, the whole
+**TOC** document. Per-batch glossary reuse is excluded: completion-order deduplication and
+global sorting make per-term attribution to a batch unprovable.
+
+A unit's **recipe** is the ordered inputs its generator actually consumes plus a versioned
+recipe definition. It includes exactly what the generator reads when implemented; when a
+later change (for example open #777 ordering or #806 filtering) alters what is read, the
+recipe follows the code. This amendment owns neither ordering nor eligibility.
+
+| Input class | Quiz (per group) | Glossary (document) | TOC (document) |
+|---|---|---|---|
+| Source content | Ordered `{pageId, text}` from `collectQuizPageTexts` over the group's selected renderings | Ordered `{pageNumber, text}` from `collectPageTexts` | Ordered first headings `{sectionId, title, textType, headingLevel}` from `collectHeadingsAndToc`; original TOC text in extract mode only |
+| Membership | Eligible pages, `isContentPage` with `quiz_section_types`, `pages_per_quiz`, page order | Fixed batch size over pages with text | Section/page membership used for headings |
+| Language | The language passed to `buildLanguageContext` | same | same |
+| Prompt | Resolved prompt bytes for the configured prompt | same | same |
+| Model and options | Resolved model and provider, reasoning effort, provider options | same | same |
+| Settings | Retry limit | Retry limit, amount, user instructions, seed terms | Retry limit, TOC mode, derived token limit |
+| Self-derived context | — | Pruned words sent as excluded words: sent, not compared (B6.5 item 6) | — |
+| Not compared | Timeout, `quizIndex`, `generatedAt` | `generatedAt`, `pageCount` | `generatedAt`, `pageCount` |
+| Recipe definition version | Schema, validation, option shuffling, output shaping | Schema, deduplication, sort and merge rules | Schema, entry filtering, positional ID format |
+
+Version numbers remain concurrency guards, never freshness evidence. A config save or
+version bump with equal values changes nothing.
+
+The table lists what each generator can consume; its recipe holds what it actually consumes on
+that run. A TOC with no first heading makes no request, so its generator reads no prompt, model
+or setting and its output is deterministically empty; its recipe is the empty heading list, and
+a later heading is the input change that regenerates it.
+
+### B6.4 Accepted generation evidence
+
+Evidence is written only by a successful generation publication, in the same transaction,
+using ordinary versioned book storage separate from content nodes and from
+`source-generation-state`. It records digests; full inputs stay in their book records and in
+the inspectable call log. Evidence versions are appended, never rewritten, and history is
+retained. Recording or reading evidence never writes a content version, and reading has no
+write side effect.
+
+**Binding** (so author saves to the same book-level document do not discard reuse):
+
+- **Quiz:** a receipt per regenerated group recording the published `quizId`, an
+  accepted-content digest of all authored fields except `quizIndex`, the captured group (its
+  ordered source `pageIds` as batched) and the recipe digest. A receipt is **valid** for a
+  current group when its `quizId` is an `ai` quiz in the current content, that quiz matches the
+  content digest, and the captured group equals the group as currently batched. The group's
+  **evidenced quiz** is the quiz of its single valid receipt. Matching `pageIds` alone never
+  selects a quiz: with zero, one or several current AI quizzes whose `pageIds` equal the group,
+  none is chosen by position, first, last or newest. Zero valid receipts, or more than one valid
+  receipt naming different quizzes, means the group is ordinary work (fail closed). Reuse
+  requires an evidenced quiz and an equal recipe. Protected-group skipping (B6.5 item 1) is
+  decided before any receipt is read.
+- **Glossary:** the recipe digest and the published set of `ai` items (ID and content). Reuse
+  requires an equal recipe and the current `ai` items to be a subset of that set. Author
+  deletions, prunes, additions and manual edits do not invalidate it; an `ai`-labelled item
+  whose content differs from the evidence makes the document ineligible.
+- **TOC:** the recipe digest keyed to the selected document version. Any author save makes
+  the document manual and therefore protected.
+
+**Restore and history.** After a version restore, the restored content is evaluated against
+the same binding as any current content: a restored AI quiz or glossary whose content still
+matches recorded evidence can be reused; a restored TOC version uses its own version-keyed
+evidence; anything else is ordinary work. Restore never writes or refreshes evidence, and an
+invalidated selection cannot be made current through older evidence.
+
+**No evidence.** Missing, corrupt or unprovable evidence means unknown freshness, never known
+or unknown authorship. A known-AI unit without usable evidence is ordinary work on the next
+explicitly requested run, which is today's behaviour; successful publication then records
+evidence. No migration, book open, Save, restore, upgrade or Add Quiz (either placement, even
+when its pages equal a batch) writes evidence or authorship. A generator
+input that cannot be enumerated produces no certifying evidence. C1 Keep baselines and
+request-cache hits cannot certify generated output.
+
+**Technical choices for maintainer review.** Exact storage keys and schema, and the shared
+planner used by both runners (B6.9). Prompt bytes come from SPEC-0011 captured input taken at
+operation admission (B6.5 item 10).
+
+### B6.5 Ordinary run behaviour
+
+Eligibility comes first from SPEC-0002 authorship; reuse applies only to units an ordinary
+run could otherwise replace.
+
+1. **Protected units** — manual and unknown-authorship quizzes and TOC documents, manual and
+   pruned glossary terms — are kept exactly as SPEC-0002 specifies. Protected quiz groups are
+   still skipped after batching without regrouping.
+2. **Glossary unknown authorship.** Glossary items without `source` are protected like manual
+   items: kept with their word, definition, ID, image and sign-language video assignment, not
+   relabelled, and not replaced by a generated item with the same word. Generation adds terms
+   around them. This amends SPEC-0002's glossary non-goal.
+3. **Reuse.** An AI unit whose recipe equals its accepted evidence under the B6.4 binding is
+   reused: no adapter request, no provider call, no new identity, no content change. Evidenced
+   empty AI output (no eligible quiz pages, no glossary text, no headings, or a model returning
+   no entries) is reused on the same terms.
+4. **Work.** An AI unit whose recipe changed, or that has no usable evidence, is regenerated.
+5. **Quiz identity.** A reused AI quiz keeps `quizId`, option IDs and order, `afterPageId`,
+   `pageIds` and content, so its catalog keys, translations and recordings stay attached.
+   Regenerated groups receive fresh IDs from the existing factory, never one present in any
+   retained version. When a group with an evidenced quiz regenerates, that quiz leaves the
+   active set and remains in history. The only other AI quiz an ordinary run retires is an
+   obsolete evidenced quiz (item 12).
+   Ordering by `afterPageId` is unchanged.
+6. **Glossary pruning exception.** Pruned words are sent to every glossary request as excluded
+   words, but a prune alone does not invalidate a reused glossary: the current document already
+   reflects it and the server-side merge enforces it. When another input causes regeneration,
+   its requests still carry the excluded words and the result keeps those terms pruned. This is
+   the only place the comparison deliberately omits a consumed value.
+7. **Deletion.** No tombstone is added. A deleted AI quiz leaves its group without current
+   output, so the group is ordinary work on the next run, and a deleted extra (item 12) is simply
+   gone; a deleted AI glossary term can return
+   when the glossary is next regenerated. Pruning remains the way to keep a term out.
+8. **Glossary and TOC aggregates** regenerate as wholes when their recipe changed: the
+   glossary through the existing merge that keeps manual, unknown and pruned terms and carries
+   media and video assignments; an `ai` TOC directly; a manual or unknown TOC only through the
+   existing confirmed replacement.
+9. **Named replacement.** A unit named in explicit replacement consent (Add Quiz → Replace, a
+   confirmed TOC replacement) is never treated as reusable or as a no-op. Replacement keeps its
+   current semantics, including ordinary request caching; it is not a fresh attempt. Add Quiz →
+   Replace removes the quizzes at its placement as today and writes no generation evidence.
+10. **Publication.** If every unit is reused or protected, the content is unchanged (extras of
+    item 12 included), so the run writes no content version and completes the step. A run that
+    regenerates any unit publishes one content version holding reused, regenerated and protected
+    units and every retained extra unchanged, and records evidence for the regenerated units in
+    the same transaction. A run whose only change is retiring obsolete evidenced quizzes (item
+    12) publishes one content version without them, with no provider call and no group
+    evidence; when no current group remains, that publication appends the existing empty
+    receipt (AC-36), even if an earlier valid empty receipt exists.
+    **Operation admission.** A generation operation is one generator's step in an explicitly
+    requested run. When it is admitted, it captures the resolved prompt bytes, model and
+    provider options and the settings it consumes (B6.3), and uses those same captured values
+    for its generation and for the evidence it records. A global prompt, model or settings save
+    made while it runs does not change its requests or evidence and does not fail it; the save
+    applies to operations admitted afterwards, whose differing recipe makes the unit work. The
+    snapshot is per operation, not per run: no promise spans the stages of a multi-stage run,
+    and in either runner a later operation of the same run captures the values current at its
+    own admission. Book-level changes stay refused by the book writer the run holds.
+    Reused units' evidence, obsolete retirements and the book's source inputs are rechecked at
+    publication under the existing guards (manual protection, and the API runner's
+    selected-version check); source inputs changed during the run fail with the existing
+    source-input error and publish nothing.
+    Failure or cancellation keeps prior output and evidence.
+11. **No new action.** Ordinary Run is reuse-aware. No button, route, option or string is added
+    to regenerate unchanged AI output; changing an input or setting, or Quiz Replace for one
+    quiz, remain the ways to obtain different output.
+12. **Obsolete evidenced quizzes and extras.** An AI quiz with exactly one valid receipt (its
+    own, with matching content) whose captured group is no current batch is an *obsolete
+    evidenced quiz*: provably unedited output of an earlier ordinary run whose group membership
+    changed. It retires like a regenerating group's evidenced quiz: it leaves the active set,
+    stays in history and its retirement publishes (item 10); it has no successor. Batches are
+    formed before protected-group filtering, so a protected group is still a current batch.
+    Several valid receipts for one captured group fail closed: those quizzes are retained. A
+    later run whose batches again include that captured group does not bring the retired quiz
+    back: its receipt certifies only a current quiz, and the group is generated with a fresh ID.
+    Every other AI quiz that is no group's evidenced quiz ("extras": Add Quiz results, legacy
+    duplicates, and AI quizzes without a valid receipt, including edited ones) is kept with its
+    `quizId`, option IDs and order, `afterPageId`, `pageIds`, content and media, identically
+    whether every unit is reused or another group regenerates. Keeping an extra does not relabel
+    it, make it manual or protected, or certify it current; it never suppresses work for a group.
+    A group without an evidenced quiz is generated as usual, so its new AI quiz can appear
+    beside an extra with the same pages. Explicit Delete and Add Quiz → Replace remain the ways
+    to remove extras. No other deduplication, first-match, recency or latest-receipt rule applies.
+13. **Add Quiz.** Add after and Add Quiz → Replace stay explicit, cache-enabled actions and
+    write no generation evidence, including when their pages equal a batch. After Add after, the
+    batch's evidenced quiz, if any, is reused and the added quiz is an extra. After Replace
+    removes a group's evidenced quiz, that group has no valid receipt and the next ordinary run
+    generates it beside the added quiz. A retired `quizId` is never made current again.
+
+### B6.6 C1 interaction (existing rule kept)
+
+A run that reuses instead of publishing applies each generator's current C1 baseline rule to
+its outcome as if it had published. Quizzes record the baseline only when there are no
+protected page groups (`stage-runner.ts:2406`, `:2422`; `pipeline-dag.ts:854`, `:859`);
+otherwise the warning stays for an explicit Keep. Glossary records it on every successful run
+(`stage-runner.ts:2703`; `pipeline-dag.ts:931`). TOC records it when the `ai` document is
+retained or published (`stage-runner.ts:2796`; `pipeline-dag.ts:951`); a protected TOC without
+consent still skips and records nothing (`stage-runner.ts:2736`). Keep is unchanged and writes
+no generation evidence. After a source change and Keep, the next requested run still
+regenerates affected AI units, because Keep records an accepted baseline, not a recipe.
+
+### B6.7 User-visible consequences
+
+- Rerunning Quizzes, Glossary or TOC when nothing relevant changed finishes with no cost and
+  no new version; quiz translations and recordings stay attached.
+- Editing one page's text regenerates only its quiz group; the glossary, and the TOC if a
+  first heading changed, regenerate as wholes. Inserting or removing an eligible page
+  regenerates that quiz group and every later one (existing batching). The former unedited
+  quizzes of those groups are obsolete evidenced quizzes and retire to history (B6.5 item 12),
+  as they did before this amendment. Pruning a page whose group then disappears, while the
+  remaining batches are unchanged (for example one-page groups), retires its quiz in a
+  publication with no provider call; otherwise the shifted groups regenerate as above. A
+  `pages_per_quiz` or section-type change retires the old unedited ordinary quizzes the same
+  way while the changed or new groups regenerate. Edited, Add Quiz and legacy quizzes stay.
+- Changing a generator's prompt, model or settings regenerates its AI output on the next run
+  when that output consumed them (B6.3: a TOC with no heading consumes none); manual and unknown
+  work stays protected.
+- **First run after upgrade.** It regenerates AI output as today, because no evidence exists; later
+  unchanged runs reuse. For quizzes, AI quizzes present before that run have no receipt, so they
+  are kept as extras (B6.5 item 12) beside the newly generated quizzes until the author deletes
+  them.
+- An Add Quiz result, with either placement, stays after every ordinary run. If the group it
+  stands beside has no evidenced quiz (for example after Replace), the next ordinary run adds a
+  generated quiz for that group next to it.
+- Older glossaries whose terms have no `source` keep those terms on regeneration. In the
+  Glossary view such a term shows the badge "Legacy · protected" instead of "Generated by AI";
+  manual terms keep "Added manually" and `ai` terms keep "Generated by AI". The "Manual only"
+  filter is renamed "Protected only": it lists and counts manual and unknown-authorship terms,
+  excludes `ai` terms, combines with search and the active/pruned filter as today, and resets when
+  no protected term remains. The badge reuses the existing shared authorship string "Legacy ·
+  protected", already translated in all supported locales; only "Protected only" is a new
+  string, which the implementing change translates. Both are product-approved. Display never
+  writes a `source`.
+- **Empty AI TOC.** Today an ordinary Run on an empty AI TOC publishes a new `ai` version
+  ([saved-empty TOC evidence](../verification/spec-0002-d3-empty-toc-run-2026-12-28.md), "Empty AI"
+  row). After this amendment an unchanged Run does no work. The TOC card's earlier copy, "The
+  last generated table of contents has no entries. Preview and export show it empty until it is
+  regenerated.", no longer describes what Run does. The implementing change replaces it, in all
+  supported locales, with: "The last generated table of contents has no entries. Preview and
+  export show it empty. An ordinary run reuses this empty table when saved generation evidence
+  confirms unchanged inputs. Changes to content, language, model, prompts or settings may require
+  generation." Product confirmed that exact wording on 2026-12-30, after this amendment was
+  approved; the TOC consumer change implements it in all supported locales. The protected
+  (manual or unknown) empty-TOC copy is unchanged, and stored-empty Preview/export projection is
+  unchanged.
+
+### B6.8 Acceptance criteria
+
+All unchecked. Every consumer has landed, with scoped evidence for the criteria its
+verification note lists: TOC in #1529 and #1539 (AC-29, 30, 36–40;
+[verification note](../verification/spec-0001-b6-toc-reuse-2026-12-30.md)), Glossary in #1538
+(AC-29, 30, 33–38, 40, 42; [verification note](../verification/spec-0001-b6-glossary-reuse-2026-12-30.md))
+and Quiz in #1534 and #1540 (AC-29–31, 33, 36–41;
+[verification note](../verification/spec-0001-b6-quiz-reuse-2026-12-30.md)); AC-38's
+operation-admission clause (B6.5 item 10) is evidenced for the API runner by one route case per
+consumer and for the CLI runner by one Quiz case, added with that clause and listed in the notes. AC-32 has no
+criterion-named row or tagged test; its behaviour is exercised only indirectly (AC-30, 34, 35 and
+existing confirmation tests). Each note states its limits; landed evidence is not a formal check.
+A criterion is ticked only by the PR whose evidence closes it for every generator it names.
+
+- [ ] <a id="ac-29"></a>**AC-29** Unchanged rerun: for each generator, after an evidenced run, a second unchanged ordinary run makes zero adapter requests and provider calls, writes no content version, and leaves quiz IDs, option IDs and order, and catalog keys byte-identical.
+- [ ] <a id="ac-30"></a>**AC-30** Input sensitivity: one fixture per B6.3 input class changes only that input and makes the affected unit work; a config save or version bump with equal values, or a timeout-only change, does not.
+- [ ] <a id="ac-31"></a>**AC-31** Quiz groups: a text change on one page of group k regenerates only group k; inserting an eligible page before group k regenerates groups k and later only; protected groups are unchanged; regenerated IDs were never used in any retained version; reused quizzes keep translations and recordings.
+- [ ] <a id="ac-32"></a>**AC-32** Glossary and TOC aggregates: a recipe change regenerates the whole document through the existing merge or confirmation path, retaining manual, unknown and pruned terms and media/video assignments.
+- [ ] <a id="ac-33"></a>**AC-33** Author saves: a quiz PUT that edits one quiz and reorders others, and a glossary PUT that edits, adds, prunes and deletes terms, leave a following unchanged run at zero calls and zero content versions; an `ai`-labelled glossary item whose content differs from the evidence prevents reuse.
+- [ ] <a id="ac-34"></a>**AC-34** Pruning: after a prune alone, an unchanged run makes zero calls; after a later source change, regeneration requests carry the pruned words and the result keeps them pruned.
+- [ ] <a id="ac-35"></a>**AC-35** Unknown authorship: quizzes and TOC without `source` are never replaced by ordinary runs; a fixture with `ai`, `manual`, absent-`source` and pruned glossary items keeps every manual and absent-`source` item's word, definition, ID, image and video, unrelabelled, across a regenerating run, and changes only `ai` items.
+- [ ] <a id="ac-36"></a>**AC-36** Empty output: evidenced empty AI quiz, glossary and TOC output with an unchanged recipe makes no call and writes no version; one changed input regenerates; stored-empty TOC Preview/export stays empty; the TOC card shows the B6.7 copy in all supported locales.
+- [ ] <a id="ac-37"></a>**AC-37** No evidence: legacy known-AI output without evidence is regenerated on the next requested ordinary run and then evidenced; the following run reuses; earlier AI quizzes without receipts remain as extras; nothing writes evidence or authorship on open, Save, restore, upgrade or Add Quiz; protected units keep bytes and IDs.
+- [ ] <a id="ac-38"></a>**AC-38** Admission, publication and history: source inputs changed between operation admission and publication fail without publishing for reused and generated units; a global prompt, model or settings save during an admitted operation leaves its requests and evidence on the admitted values and does not fail it, and the next requested operation uses the saved values (B6.5 item 10); failure or cancellation keeps output and evidence; Keep writes no evidence; after a restore, reuse follows only the B6.4 binding and the restore writes no evidence; C1 state after a run equals what the B6.6 per-generator rule records.
+- [ ] <a id="ac-39"></a>**AC-39** Replacement and controls: existing SPEC-0002 AC-6 and AC-16 tests pass unchanged; a unit under named replacement consent is never reused or skipped as a no-op; no new control or route is added, and no string except the B6.7 TOC copy and the "Protected only" filter label.
+- [ ] <a id="ac-40"></a>**AC-40** Runners and inspection: evidence written by either runner is accepted by the other on unchanged inputs, per generator, with no added CLI preservation or resume guarantee; the LLM log shows exactly the provider calls made and never reports a reused unit as a cache hit.
+- [ ] <a id="ac-41"></a>**AC-41** Quiz receipts and extras: for a group with zero, one and several current AI quizzes whose `pageIds` equal it, exactly one valid receipt selects only its `quizId`; no valid receipt, or valid receipts naming different quizzes, regenerates instead of selecting by position or recency; an AI quiz whose single valid receipt's captured group is no current batch retires to history (a membership change such as `pages_per_quiz` 2→3→2→4 keeps only the current batches' ordinary quizzes active, with fresh IDs; pruning a page while the remaining batches are unchanged, for example one-page groups, retires its quiz with zero provider calls and one publication, then an unchanged run makes no call or version; otherwise the shifted or new groups regenerate as in item 5), while edited, manual, unknown, receipt-less, Add Quiz and ambiguously evidenced quizzes are retained and a retired ID is not made current again when its group returns; Add after with pages that form no batch, and Add after and Add Quiz → Replace with pages equal to a batch, write no evidence; extras keep ID, options, content, media and stored `source` both when every unit is reused (zero content versions) and when an unrelated group regenerates; a group whose evidenced quiz was removed by Replace or Delete is generated beside the remaining quiz; protected groups are still skipped; Replace still allocates a fresh ID; no retired ID becomes current.
+- [ ] <a id="ac-42"></a>**AC-42** Glossary provenance and filter: `ai`, `manual` and absent-`source` terms show "Generated by AI", "Added manually" and "Legacy · protected"; "Protected only" lists and counts manual and absent-`source` terms and excludes `ai` terms, with search and the active/pruned filter unchanged; removing or pruning the last protected term resets the filter; regeneration keeps unknown terms' ID, text and media; no view, save or run writes a `source` for them; the badge uses the existing shared "Legacy · protected" string and "Protected only" exists in all supported locales.
+
+### B6.9 Test plan
+
+| Criteria | Where |
+|---|---|
+| AC-29, AC-31, AC-33, AC-38 | Route-level runs through `POST /books/:label/stages/run` in the style of `apps/api/src/routes/manual-edit-survival.test.ts`; quiz identity cases in `quiz-identity-regressions.test.ts` |
+| AC-30 | Pipeline unit tests beside `quiz-generation.test.ts`, `glossary.test.ts`, `toc-generation.test.ts` for the recipe builders |
+| AC-32, AC-34, AC-35 | `packages/pipeline/src/__tests__/glossary.test.ts`; `manual-edit-survival.test.ts` for TOC |
+| AC-36 | The saved-empty TOC cases and Studio TOC view tests; quiz no-eligible-pages case |
+| AC-37 | Legacy fixtures without evidence through the run route |
+| AC-39 | Existing AC-6/AC-16 tests, unchanged |
+| AC-40 | DAG parity under `packages/pipeline/src/__tests__/`; LLM-log assertions in the route tests |
+| AC-41 | Route-level runs and `POST /books/:label/quizzes/generate-one` in `quiz-identity-regressions.test.ts` |
+| AC-42 | Studio Glossary view tests; `glossary.test.ts` for retention |
+
+Existing assertions encoding today's churn — `quiz-identity-regressions.test.ts:345` (fresh IDs
+on each unchanged full rerun) and the AI-neighbour case in `manual-edit-survival.test.ts:474` —
+are re-scoped to fixtures without usable evidence, not deleted. The saved-empty TOC evidence's
+"Empty AI" expectation is re-scoped the same way.
+
+Both runners (`apps/api/src/services/stage-runner.ts` and `packages/pipeline/src/pipeline-dag.ts`)
+are expected to use one shared reuse planner and record the same evidence; this structure is
+subject to technical review.
+
+### B6.10 Exclusions
+
+- No change to C1 warnings, labels, Keep, any generator's C1 baseline rule, catalog freshness,
+  identity factories or `PIPELINE`; quiz retirement changes only as B6.5 items 5 and 12 state.
+- No fresh-attempt semantics for generators and no change to explicit replacement or its request
+  caching; fresh attempts remain the Storyboard-only #731/B3 scope recorded in A6.
+- No per-batch glossary reuse, partial TOC reuse, concurrency, sampling or cache-key change, and
+  no new notice, label or button beyond the B6.7 glossary badge and renamed filter.
+- No `source` stamping or migration for glossary terms, no Add Quiz evidence producer, and no
+  automatic deduplication of extras.
+- No B7 downstream offers, shipped-update adoption, receiving-baseline policy (#1369) or evidence
+  authority for imported output.
+- No quiz ordering or anchor policy and no glossary eligibility filtering.
+
+### B6.11 Dependencies, rollout and stop point
+
+- Lands after the remaining #1204 work (#736/#747/#649), per A1/A6, consuming its authorship
+  interface without a second classifier.
+- SPEC-0011 owns captured prompt bytes. Each generator captures its resolved prompt bytes once
+  at operation admission and uses those bytes for generation and evidence (B6.5 item 10); no
+  snapshot spans a multi-stage run.
+- Before implementation, refresh interactions with open #777 (quiz page order), #806 (glossary and
+  quiz input filtering, glossary validation), #1260 (generator model options) and #886 (draft
+  generation-evidence model, not adopted). If they land first, their consumed inputs enter the
+  recipe; if they land later, affected books regenerate once on their first run.
+- Rollout after approval: evidence types and recipe builders with no behaviour change; Quiz reuse
+  with identity retention; TOC reuse; Glossary reuse and unknown-authorship protection, each within
+  the review budget and independently revertable (without evidence, behaviour is today's).
+  Implementation authorized after approval takes TOC first, bundling the TOC evidence type and
+  recipe builder with its consumer; this ordering adds no product policy.
+- This amendment authorizes only the reuse described here and claims documentation checks only.

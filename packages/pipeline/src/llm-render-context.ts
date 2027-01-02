@@ -30,6 +30,10 @@ export function buildLlmRenderPromptContext(input: RenderSectionInput, config: R
     leaf_texts: renderContext.leaf_texts,
     images: renderContext.image_refs,
     group_ids: renderContext.group_ids,
+    // Only for a section with hidden text (#1080). Otherwise the prompt block
+    // renders nothing, the validator has nothing to look for, and the call
+    // context stays the one dependency preparation already evaluates.
+    ...(renderContext.hidden_texts?.length ? { hidden_texts: renderContext.hidden_texts } : {}),
     styleguide: input.styleguide ?? "",
     book_fonts: input.bookFonts ?? [],
     typography: (input.typography ?? DEFAULT_TYPOGRAPHY).styles,

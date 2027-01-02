@@ -6,7 +6,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { EditorBusyBoundary, useVersionRestoreBusy } from "../../components/version-restore"
 import { ChevronDown, ChevronRight, ChevronLeft, ExternalLink, List, Plus, Search, Trash2, X } from "lucide-react"
 import { useQueryClient, useQuery } from "@tanstack/react-query"
-import { useLingui } from "@lingui/react/macro"
+import { Trans, useLingui } from "@lingui/react/macro"
 import { api } from "@/api/client"
 import type { TocGenerationOutput, TocEntry, TocSection } from "@/api/client"
 import { useToc } from "@/hooks/use-toc"
@@ -14,6 +14,7 @@ import { useStepHeader } from "../../components/StepViewRouter"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { StageRunCard } from "../../components/StageRunCard"
+import { useStageRunConfirmation } from "../../components/use-stage-run-confirmation"
 import { StageContentGuard } from "../../components/StageContentGuard"
 import { StageEmptyState } from "../../components/StageEmptyState"
 import { TocHintBanner } from "./components/TocHintBanner"
@@ -148,10 +149,14 @@ export function TocView({ bookLabel }: { bookLabel: string }) {
     enabled: !!bookLabel && (tocDone || hasRetainedToc),
   })
 
-  const handleRunToc = useCallback(() => {
+  // A stored manual or legacy TOC is protected: Run must name its saved
+  // version through the shared confirmation, or the worker keeps it (#1041).
+  const confirmation = useStageRunConfirmation({ bookLabel, stage: "toc", available: hasStructuredTextProvider && !tocRunning, colorClass: "bg-amber-600 hover:bg-amber-700" })
+  const handleRunToc = () => {
     if (!hasStructuredTextProvider || tocRunning) return
-    queueRun({ fromStage: "toc", toStage: "toc", apiKey })
-  }, [hasStructuredTextProvider, tocRunning, apiKey, queueRun])
+    void confirmation.requestRun(options => queueRun({ fromStage: "toc", toStage: "toc", apiKey, ...options }))
+  }
+  const storedEmpty = !!data && data.entries.length === 0
 
   const { restoring, restoringRef, onRestoringChange, isCurrent } = useVersionRestoreBusy(bookLabel)
   const draft = useGuardedDraft<TocData>(data, data?.version, async () => {
@@ -359,15 +364,23 @@ export function TocView({ bookLabel }: { bookLabel: string }) {
       isLoading={!showRunCard && isLoading}
       loadingLabel={t`Loading table of contents...`}
       showRunCard={showRunCard || entries.length === 0}
-      runCard={
+      runCard={<>
         <StageRunCard
           stageSlug="toc"
           isRunning={tocRunning}
           completed={tocDone}
           onRun={handleRunToc}
-          disabled={!hasStructuredTextProvider || tocRunning}
-        />
-      }
+          disabled={!hasStructuredTextProvider || tocRunning || !!confirmation.disabledReason}
+        >
+          {storedEmpty && !tocRunning && (data.source === "ai"
+            ? <p className="text-xs text-muted-foreground"><Trans>The last generated table of contents has no entries. Preview and export show it empty. An ordinary run reuses this empty table when saved generation evidence confirms unchanged inputs. Changes to content, language, model, prompts or settings may require generation.</Trans></p>
+            : <div className="space-y-1.5 text-xs text-muted-foreground">
+              <AuthorshipBadge source={data.source} />
+              <p><Trans>This saved table of contents has no entries and is kept as saved. Preview and export show it empty. Re-running replaces it only after you confirm; the saved version stays in history.</Trans></p>
+            </div>)}
+        </StageRunCard>
+        {confirmation.notice}
+      </>}
     >
       {ambiguousDocument && <p role="alert" className="m-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{t`This table of contents has conflicting chapter identities. Restore an earlier version before editing.`}</p>}
       <DraftConflict error={draft.error} paths={draft.conflict?.paths} onResolve={draft.resolve} wholeDocument={wholeDocumentConflict} />
@@ -499,6 +512,7 @@ export function TocView({ bookLabel }: { bookLabel: string }) {
         </div>
       </fieldset>
     </StageContentGuard>
+    {confirmation.dialog}
     </EditorBusyBoundary>
   )
 }

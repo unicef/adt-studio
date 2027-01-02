@@ -1,6 +1,7 @@
 export { StoryboardContextPreparationRequest, StoryboardContextClosureReceipt, StoryboardContextPreparationIntent, StoryboardVersionEntry, StoryboardClassification, StoryboardLegacyBlankState, StoryboardWorkProjection, StoryboardMergeState, StoryboardRenderOrigin, StoryboardPageProtection, StoryboardProtectionSnapshot, StoryboardConsent, StoryboardWorkItem, StoryboardWorkPlan, StoryboardPublicationAcceptance, StoryboardRenderRequest, StoryboardRevertStatus } from "./storyboard-preservation.js"
 export { StoryboardSettingsDraft, StoryboardSettingsPreview, StoryboardSettingsConfirmation } from "./storyboard-preservation.js"
 export { SectionSyncStatus, SectionSyncResult, SectioningSynchronization } from "./sectioning-sync.js"
+export { PageSummarySection, PageRenderOwners, PageRenderTree } from "./page-render-owners.js"
 export { InferenceOptions, ProviderContinuation, ReasoningEffort, SolReasoningEffort, LunaReasoningEffort, OpenAiResponse } from "./llm-inference.js"
 export { AuthoredContent, AuthoredSaveGuard, AuthoredReplacement, AuthoredRunOptions } from "./content-authorship.js"
 
@@ -152,6 +153,9 @@ export {
 } from "./project-identity.js"
 
 export * from "./prompt-storage.js"
+export * from "./prompt-inputs.js"
+export * from "./settings-overlay.js"
+export * from "./generated-image-provenance.js"
 
 export { ProgressEvent } from "./progress.js"
 
@@ -163,6 +167,13 @@ export {
   SkipPagesBody,
   PageSkips,
 } from "./page-error.js"
+export {
+  ResumePagesBody,
+  ResumePagesStoryboardProtection,
+  ResumePagesActiveResponse,
+  ResumePagesIdleResponse,
+  ResumePagesResponse,
+} from "./resume-pages.js"
 
 export {
   TaskKind,
@@ -352,6 +363,7 @@ export {
   RenderingSave,
   AiSectionEdit,
   StoryboardSave,
+  type StoryboardSaveInput,
   StoryboardSaveResult,
   webRenderingLLMSchema,
   htmlEditLLMSchema,
@@ -412,6 +424,8 @@ export {
   GlossaryOutput,
   GlossaryEditRequest,
   glossaryLLMSchema,
+  GLOSSARY_GENERATION_EVIDENCE_NODE,
+  GlossaryGenerationEvidence,
 } from "./glossary.js"
 
 export {
@@ -430,7 +444,12 @@ export {
   QuizIdentityError,
   MAX_QUIZ_SEQ,
   assertQuizIdCapacity,
+  QUIZ_GENERATION_EVIDENCE_NODE,
+  QuizGroupEvidence,
+  QuizEmptyEvidence,
 } from "./quiz.js"
+
+export { isImageId } from "./image-id.js"
 
 export {
   TextCatalogEntry,
@@ -515,6 +534,8 @@ export {
   TocEntry,
   TocGenerationOutput,
   tocLLMSchema,
+  TOC_GENERATION_EVIDENCE_NODE,
+  TocGenerationEvidence,
 } from "./toc.js"
 
 export {
@@ -862,6 +883,8 @@ export {
   UpdateTaskModelRequest,
   UpdateDefaultReasoningEffortRequest,
   resolveInheritedTaskModel,
+  resolveTaskModel,
+  TaskModelSource,
   taskConfigPath,
   taskModelApplies,
   withApplicableTaskModels,
@@ -886,7 +909,7 @@ export { ExtractContentToken } from "./extraction-rerun.js"
 
 export { OutputReplacement, OutputRunScope } from "./output-freshness.js"
 
-export { TranslatedImageAsset } from "./output-freshness.js"
+export { TranslatedImageAsset } from "./translated-image-asset.js"
 
 export { OUTPUT_KIND_TO_STAGE, OUTPUT_KIND_TO_STEP } from "./pipeline.js"
 
@@ -897,7 +920,7 @@ export { OutputSkipRequest } from "./output-freshness.js"
 export { OutputDisclosureOptions } from "./output-freshness.js"
 
 export { SOURCE_GENERATION_RESET_STEPS } from "./pipeline.js"
-export { SourceGeneratorStep, SourceGenerationPolicy, StoryboardSourceState, SourceGenerationState, SourceGenerationReceipt } from "./source-generation-state.js"
+export { SourceGeneratorStep, SourceGenerationPolicy, StoryboardSourceState, StoryboardSourceDifference, SourceGenerationState, SourceGenerationReceipt } from "./source-generation-state.js"
 export { BookConfigSaveReceipt, BookConfigSavedStateUnavailable, StoryboardSettingsContextTransition } from "./book-config-save.js"
 export * from "./sectioning-lifecycle.js"
 
@@ -955,3 +978,7 @@ export * from "./review-reuse-capability.js"
 export { StoryboardImageWitness } from "./storyboard-image-witness.js"
 export * from "./accepted-llm-cache.js"
 export * from "./storyboard-generation.js"
+
+export { StoryboardGlobalPromptAmbiguityDetail, STORYBOARD_INPUT_DETAIL_MARKER } from "./storyboard-input-change-detail.js"
+
+export { BookConfigWriteOverrides, NormalizedStoryboardSettingsDraft, StoryboardSettingsPreviewRequest, StoryboardProtectionRequest, StoryboardSettingsSaveRequest, BookConfigUpdateRequest } from "./storyboard-settings-request.js"

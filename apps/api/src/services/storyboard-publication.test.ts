@@ -4,19 +4,24 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
+import { PositionedTextOutput } from "@adt/types"
 import { createBookStorage, openBookDb, writeSectioningLifecycle } from "@adt/storage"
-import { createStoryboardPublication, getRenderSectioning } from "@adt/pipeline"
+import { createStoryboardPublication, getRenderSectioning, readStoryboardProtection, storyboardSourceDifferences, captureStoryboardSource } from "@adt/pipeline"
+import { storyboardInputSources } from "./storyboard-input-sources.js"
 import { createStageRunner } from "./stage-runner.js"
 import { reRenderPages } from "./page-edit-service.js"
 import { createBookEventBus } from "./book-event-bus.js"
 import { createPageErrorDecisions } from "./page-error-decisions.js"
 import { createStageService } from "./stage-service.js"
 import { createStageRoutes } from "../routes/stages.js"
+import { createPageRoutes } from "../routes/pages.js"
 import { errorHandler } from "../middleware/error-handler.js"
 
-const render = vi.hoisted(() => vi.fn(async () => ({ sections: [] })))
+const render = vi.hoisted(() => vi.fn<typeof import("@adt/pipeline").renderPage>(async () => ({ sections: [] })))
 vi.mock("@adt/pipeline", async (original) => ({
   ...await original<typeof import("@adt/pipeline")>(), renderPage: render,
+  renderOrdinaryStoryboardPage: async (_accepted: unknown, ...args: Parameters<typeof render>) =>
+    ({ rendering: await render(...args), reused: false, retainedSectionIds: [] }),
 }))
 
 let root: string
@@ -26,18 +31,33 @@ const config = "structure_types: {}\nrole_types: {}\ndefault_model: ollama:llama
 const fixedConfig = "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n"
 const store = () => createBookStorage(label, root)
 const options = () => ({ booksDir: root, promptsDir: root, configPath, fromStage: "storyboard", toStage: "storyboard", credentials: {} })
-const run = () => createStageRunner().run(label, options(), { emit() {} })
+const run = (extra: Partial<Parameters<ReturnType<typeof createStageRunner>["run"]>[1]> = {},
+  progress: Parameters<ReturnType<typeof createStageRunner>["run"]>[2] = { emit() {} }) => createStageRunner().run(label, { ...options(), ...extra }, progress)
+function layoutSwitchConsent() {
+  const s = store()
+  try {
+    const snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(root, configPath, root, label))
+    expect(snapshot.layoutSwitch).toBe(true)
+    return { action: "layout-switch" as const, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: [] }
+  } finally { s.close() }
+}
 const semantic = (pageNumber: number) => ({
   reasoning: "semantic", sections: [{
     sectionId: `p${pageNumber}_sec009`, sectionType: "text", pageNumber,
-    isPruned: false, nodes: [], backgroundColor: "white", textColor: "black",
+    isPruned: false, nodes: [{ nodeId: `p${pageNumber}_t001`, role: "text", text: "Source", isPruned: false }], backgroundColor: "white", textColor: "black",
   }],
 })
+
+function rendered(input: Pick<Parameters<typeof import("@adt/pipeline").renderPage>[0], "sectioning">, text = "Generated output") {
+  return { sections: input.sectioning.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex,
+    sectionType: section.sectionType, reasoning: "generated", html: `<section data-section-id="${section.sectionId}">${text}</section>` })) }
+}
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "storyboard-publication-"))
   configPath = path.join(root, "global.yaml")
   fs.writeFileSync(configPath, config + fixedConfig)
+  fs.writeFileSync(path.join(root, "web_generation_html.liquid"), '{% chat role: "user" %}fixture render{% endchat %}')
   const s = store()
   try {
     for (const n of [2, 7]) {
@@ -51,7 +71,7 @@ beforeEach(() => {
     }
   } finally { s.close() }
   writeSectioningLifecycle(path.join(root, label), "page", true)
-  render.mockReset().mockResolvedValue({ sections: [] })
+  render.mockReset().mockImplementation(async input => rendered(input))
 })
 afterEach(() => { vi.unstubAllGlobals(); fs.rmSync(root, { recursive: true, force: true }) })
 
@@ -78,6 +98,88 @@ it("checks only the publishing page's inputs in a 150-page incremental run", () 
     expect(s.getLatestNodeData("web-rendering", "p2")).toBeTruthy()
     expect(s.getLatestNodeData("web-rendering", "p7")).toBeNull()
   } finally { s.close() }
+})
+
+it("SB-AC-10.1: a same-layout rerun page is committed and publicly readable when progress announces it", async () => {
+  fs.writeFileSync(configPath, config)
+  await run()
+  const read = () => { const s = store(); try { return ["p2", "p7"].map(id => s.getLatestNodeData("web-rendering", id)!) } finally { s.close() } }
+  const generated = read()
+  expect(generated.map(row => JSON.stringify(row.data).includes("Generated output"))).toEqual([true, true])
+  // A genuine same-layout input change, so the ordinary rerun has real work on both pages.
+  const edit = store()
+  try { for (const n of [2, 7]) { const source = semantic(n); source.sections[0].nodes[0].text = "Edited source"; edit.putNodeData("page-sectioning", `p${n}`, source) } }
+  finally { edit.close() }
+  // Published pair evidence for a reflowable page: the HTML row (with its classification) and the
+  // source state publishStoryboardSource records for that rendering version in the same transaction.
+  // Reflowable output writes no tree; its owners come from the existing semantic Sectioning input.
+  // `recorded` reads the state stored for the selected version: absent (never recorded), stale or current.
+  const recorded = (s: ReturnType<typeof store>, pageId: string) => {
+    const captured = captureStoryboardSource(s, pageId)!
+    const state = !captured.baseline ? "absent" : JSON.stringify([...captured.baseline.values()]) === JSON.stringify([...captured.sections.values()]) ? "current" : "stale"
+    return { pageId, version: captured.version, state }
+  }
+  const evidence = (s: ReturnType<typeof store>) => ({
+    recorded: ["p2", "p7"].map(pageId => recorded(s, pageId)),
+    differences: storyboardSourceDifferences(s, ["p2", "p7"]),
+    protection: readStoryboardProtection(s, label, root, configPath, storyboardInputSources(root, configPath, root, label)).pages
+      .map(page => ({ pageId: page.pageId, exists: page.exists, classification: page.classification, renderingVersion: page.renderingVersion, sectionIds: page.sectionIds })),
+  })
+  const stale = (pageIds: string[]) => pageIds.map(pageId => ({ pageId, sectionId: `${pageId}_sec009`, layout: "reflowable" }))
+  const baseline = store()
+  try {
+    // Before the rerun both pages' recorded source differs from the edited Sectioning.
+    expect(evidence(baseline)).toEqual({ recorded: generated.map((row, index) => ({ pageId: ["p2", "p7"][index], version: row.version, state: "stale" })), differences: stale(["p2", "p7"]), protection: generated.map((row, index) => ({
+      pageId: ["p2", "p7"][index], exists: true, classification: "ai", renderingVersion: row.version, sectionIds: [`${["p2", "p7"][index]}_sec009`] })) })
+  } finally { baseline.close() }
+  render.mockImplementation(async input => rendered(input, "Rerun output"))
+  // Both public read handlers are synchronous (pages.ts:1226, stages.ts:544): Hono runs their reads
+  // during the request call inside the announcement. That timing is source-verified, not asserted.
+  const bus = createBookEventBus(), decisions = createPageErrorDecisions(bus)
+  const reads = new Hono().onError(errorHandler).route("/", createPageRoutes(root, root, "", configPath))
+    .route("/", createStageRoutes(createStageService(createStageRunner(), bus, decisions), bus, decisions, root, root, "", configPath))
+  type Announced = { pageId: string; version: number; html: string; other: string; evidence: ReturnType<typeof evidence>; page: Response | Promise<Response>; status: Response | Promise<Response> }
+  const announced: Announced[] = []
+  await run({}, { emit(event) {
+    if (event.type !== "step-progress" || !event.publishedPageId) return
+    const pageId = event.publishedPageId, other = pageId === "p2" ? "p7" : "p2"
+    // A separate connection, read synchronously inside the announcement: only committed data is visible.
+    const s = store()
+    try {
+      const row = s.getLatestNodeData("web-rendering", pageId)!
+      announced.push({ pageId, version: row.version, html: JSON.stringify(row.data), other: JSON.stringify(s.getLatestNodeData("web-rendering", other)!.data), evidence: evidence(s),
+        page: reads.request(`/books/${label}/pages/${pageId}`), status: reads.request(`/books/${label}/step-status?storyboardProtection=true`) })
+    } finally { s.close() }
+  } })
+  expect(announced.map(entry => entry.pageId)).toEqual(["p2", "p7"])
+  expect(render).toHaveBeenCalledTimes(4)
+  for (const [index, entry] of announced.entries()) {
+    const version = generated[index].version + 1
+    expect(entry.version).toBe(version)
+    expect(entry.html).toContain("Rerun output")
+    expect(entry.html).toContain(`data-section-id=\\"${entry.pageId}_sec009\\"`)
+    expect(entry.html).toContain('"source":"ai"')
+    // The announced page's source state is current for its new version; an unpublished page still differs.
+    const unpublished = index === 0 ? ["p7"] : []
+    const protection = ["p2", "p7"].map((pageId, i) => ({ pageId, exists: true, classification: "ai", sectionIds: [`${pageId}_sec009`],
+      renderingVersion: i <= index ? generated[i].version + 1 : generated[i].version }))
+    const recordedNow = ["p2", "p7"].map((pageId, i) => i <= index ? { pageId, version: generated[i].version + 1, state: "current" } : { pageId, version: generated[i].version, state: "stale" })
+    expect(entry.evidence).toEqual({ recorded: recordedNow, differences: stale(unpublished), protection })
+    const page = await entry.page
+    expect(page.status).toBe(200)
+    const body = await page.json() as { versions: { rendering: number }; rendering: { sections: Array<{ sectionId: string; html: string }> } }
+    expect(body.versions.rendering).toBe(version)
+    expect(body.rendering.sections).toMatchObject([{ sectionId: `${entry.pageId}_sec009`, html: expect.stringContaining("Rerun output") }])
+    const status = await entry.status
+    expect(status.status).toBe(200)
+    const projected = await status.json() as { storyboardSourceDifferences: unknown; storyboardProtection: { pages: Array<{ pageId: string; classification: string; renderingVersion: number; sectionIds: string[] }> } }
+    expect(projected.storyboardSourceDifferences).toEqual(stale(unpublished))
+    expect(projected.storyboardProtection.pages.map(p => ({ pageId: p.pageId, classification: p.classification, renderingVersion: p.renderingVersion, sectionIds: p.sectionIds })))
+      .toEqual(protection.map(({ exists: _exists, ...p }) => p))
+  }
+  // Incremental: when p2 was announced, p7 still held its earlier generated output.
+  expect(announced[0].other).toContain("Generated output")
+  expect(announced[1].other).toContain("Rerun output")
 })
 
 it("allows a completed independent page but refuses the page changed during rendering", () => {
@@ -212,7 +314,7 @@ describe("Storyboard layout publication", () => {
   it.each(["stage", "targeted"])("does not append fixed-tree deactivations during repeated reflowable %s rendering", async mode => {
     await run()
     fs.writeFileSync(configPath, config)
-    await run()
+    await run({ storyboardConsent: layoutSwitchConsent() })
     const snapshot = () => {
       const s = store()
       try { return ["p2", "p7"].map(id => ({ selected: s.getSelectedNodeVersion("fixed-layout-sectioning", id), versions: s.getAllNodeVersions("fixed-layout-sectioning", id) })) }
@@ -226,9 +328,9 @@ describe("Storyboard layout publication", () => {
       expect(snapshot()).toEqual(deactivated)
     }
     fs.writeFileSync(configPath, config + fixedConfig)
-    await run()
+    await run({ storyboardConsent: layoutSwitchConsent() })
     fs.writeFileSync(configPath, config)
-    await run()
+    await run({ storyboardConsent: layoutSwitchConsent() })
     expect(snapshot().map(row => row.versions.map(version => version.data === null))).toEqual([[false, true, false, true], [false, true, false, true]])
   })
 
@@ -244,14 +346,32 @@ describe("Storyboard layout publication", () => {
     s.close()
     // Targeting another page must see the legacy published layout on p2.
     fs.writeFileSync(configPath, config)
-    await expect(reRenderPages([{ ...options(), label, pageId: "p7" }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
+    await expect(reRenderPages([{ ...options(), label, pageId: "p7", consent: layoutSwitchConsent() }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
     const retained = store()
     expect(retained.getLatestNodeData("web-rendering", "p2")).toEqual(before)
     expect(retained.getLatestNodeData("web-rendering", "p7")?.data).toBeNull()
     retained.close()
     fs.writeFileSync(configPath, config + fixedConfig)
+    // The legacy pair keeps its recorded classification; no consent is supplied below.
+    const traced = store()
+    try {
+      expect(readStoryboardProtection(traced, label, root, configPath, storyboardInputSources(root, configPath, root, label)).pages.find(page => page.pageId === "p2")?.classification).toBe("ai")
+    } finally { traced.close() }
+    // The fixed recipe re-sections positioned text, so the legacy tree representation alone leaves p2 current.
+    const [current] = await reRenderPages([{ ...options(), label, pageId: "p2" }])
+    expect(current.version).toBe(before.version)
+    const unchanged = store()
+    try { expect(unchanged.getLatestNodeData("web-rendering", "p2")).toEqual(before) } finally { unchanged.close() }
+    // Changed page geometry is a consumed fixed input: the same-layout target renders a new version.
+    const edited = store()
+    try { edited.putNodeData("positioned-text", "p2", { drawItems: [], pageWidth: 5, pageHeight: 6, renderWidth: 8, renderHeight: 12 }) } finally { edited.close() }
     const [next] = await reRenderPages([{ ...options(), label, pageId: "p2" }])
     expect(next.version).toBe(before.version + 1)
+    const after = store()
+    try {
+      expect(after.getLatestNodeData("web-rendering", "p2")?.data).not.toEqual(before.data)
+      expect(getRenderSectioning(after, "p2")?.sections[0].sectionType).toBe("fixed-layout-page")
+    } finally { after.close() }
   })
 
   it("does not treat a saved empty rendering as prior reflowable output", async () => {
@@ -294,16 +414,27 @@ describe("Storyboard layout publication", () => {
     const other = [before.getAllNodeVersions("fixed-layout-sectioning", "p7"), before.getAllNodeVersions("web-rendering", "p7")]
     before.close()
 
+    const geometry = store()
+    const positioned = geometry.getLatestNodeData("positioned-text", "p2")!.data as { pageWidth: number }
+    geometry.putNodeData("positioned-text", "p2", { ...positioned, pageWidth: positioned.pageWidth + 1 })
+    geometry.close()
     const [result] = await reRenderPages([{ ...options(), label, pageId: "p2" }])
 
     expect(render).not.toHaveBeenCalled()
     const after = store()
     try {
       expect(getRenderSectioning(after, "p2")?.sections[0].sectionType).toBe("fixed-layout-page")
-      expect(after.getAllNodeVersions("fixed-layout-sectioning", "p2")).toEqual([targetTree, { ...targetTree, version: 2 }])
-      expect(after.getLatestNodeData("web-rendering", "p2")).toEqual({ ...targetRendering, version: 2 })
+      expect(after.getAllNodeVersions("fixed-layout-sectioning", "p2")[0]).toEqual(targetTree)
+      expect(after.getLatestNodeData("fixed-layout-sectioning", "p2")?.version).toBe(2)
+      expect(after.getLatestNodeData("fixed-layout-sectioning", "p2")?.data).not.toEqual(targetTree?.data)
+      expect(after.getAllNodeVersions("web-rendering", "p2")[0]).toEqual(targetRendering)
+      expect(targetRendering?.data).toMatchObject({ source: "ai", renderTreeVersion: 1 })
       expect(result.version).toBe(2)
-      expect(result.rendering).toEqual(targetRendering?.data)
+      expect(result.rendering).toMatchObject({ source: "ai", renderTreeVersion: 2 })
+      expect(result.rendering).not.toEqual(targetRendering!.data)
+      expect(after.getLatestNodeData("web-rendering", "p2")).toEqual({ version: 2, data: result.rendering })
+      expect(after.getSelectedNodeVersion("fixed-layout-sectioning", "p2")).toBe(2)
+      expect(readStoryboardProtection(after, label, root, configPath, storyboardInputSources(root, configPath, root, label)).pages.find(page => page.pageId === "p2")?.classification).toBe("ai")
       expect([after.getAllNodeVersions("fixed-layout-sectioning", "p7"), after.getAllNodeVersions("web-rendering", "p7")]).toEqual(other)
     } finally { after.close() }
   })
@@ -316,8 +447,11 @@ describe("Storyboard layout publication", () => {
     expect(getRenderSectioning(before, "p2")?.sections[0].sectionType).toBe("fixed-layout-page")
     before.close()
     fs.writeFileSync(configPath, config)
-    if (entry === "stage") await run()
-    else await reRenderPages(["p2", "p7"].map((pageId) => ({ ...options(), label, pageId })))
+    if (entry === "stage") await run({ storyboardConsent: layoutSwitchConsent() })
+    else {
+      const consent = layoutSwitchConsent()
+      await reRenderPages(["p2", "p7"].map((pageId) => ({ ...options(), label, pageId, consent })))
+    }
     const after = store()
     try {
       expect(getRenderSectioning(after, "p2")?.reasoning).toBe("semantic")
@@ -335,13 +469,15 @@ describe("Storyboard layout publication", () => {
     const oldRendering = before.getAllNodeVersions("web-rendering", "p2")
     before.close()
     fs.writeFileSync(configPath, config)
+    const storyboardConsent = layoutSwitchConsent()
     render.mockImplementationOnce(async () => {
       const concurrent = store()
       try { concurrent.putNodeData("fixed-layout-sectioning", "p2", { ...semantic(2), reasoning: "concurrent edit" }) }
       finally { concurrent.close() }
       return { sections: [] }
     })
-    await expect(run()).rejects.toThrow("STORYBOARD_INPUT_CHANGED: p2; total=1")
+    await expect(run({ storyboardConsent })).rejects.toThrow("STORYBOARD_INPUT_CHANGED: p2; total=1")
+    expect(render).toHaveBeenCalled()
     const after = store()
     try {
       expect(after.getAllNodeVersions("web-rendering", "p2")).toEqual(oldRendering)
@@ -356,7 +492,11 @@ describe("Storyboard layout publication", () => {
     const oldRendering = before.getAllNodeVersions("web-rendering", "p2")
     before.close()
     fs.writeFileSync(configPath, config)
-    await expect(reRenderPages([{ ...options(), label, pageId: "p2", sectionIndex: 0 }])).rejects.toThrow(/every active page/)
+    const s = store(), snapshot = readStoryboardProtection(s, label, root, configPath, storyboardInputSources(root, configPath, root, label))
+    const owner = semantic(2).sections[0].sectionId
+    s.close()
+    const consent = { action: "section" as const, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => page.pageId === "p2"), sectionIds: [owner] }
+    await expect(reRenderPages([{ ...options(), label, pageId: "p2", sectionIndex: 0, targetSectionId: owner, origin: { kind: "section-rerender", scope: "section" }, consent }])).rejects.toThrow("STORYBOARD_INPUT_CHANGED")
     expect(render).not.toHaveBeenCalled()
     const after = store()
     try {
@@ -374,7 +514,8 @@ describe("Storyboard layout publication", () => {
     fs.writeFileSync(configPath, config)
     const controller = new AbortController()
     render.mockImplementation(async () => { controller.abort(); return { sections: [] } })
-    await expect(createStageRunner().run(label, { ...options(), signal: controller.signal }, { emit() {} })).rejects.toThrow()
+    await expect(createStageRunner().run(label, { ...options(), storyboardConsent: layoutSwitchConsent(), signal: controller.signal }, { emit() {} })).rejects.toThrow()
+    expect(render).toHaveBeenCalled()
     const after = store()
     try {
       expect(after.getAllNodeVersions("fixed-layout-sectioning", "p2")).toEqual(oldTree)
@@ -391,10 +532,12 @@ describe("Storyboard layout publication", () => {
     ])
     before.close()
     fs.writeFileSync(configPath, config)
+    const storyboardConsent = layoutSwitchConsent()
     const db = openBookDb(path.join(root, label, `${label}.db`))
     db.exec("CREATE TRIGGER reject_render BEFORE INSERT ON node_data WHEN NEW.node = 'web-rendering' AND NEW.item_id = 'p7' BEGIN SELECT RAISE(ABORT, 'publication failure'); END")
     db.close()
-    await expect(run()).rejects.toThrow("publication failure")
+    await expect(run({ storyboardConsent })).rejects.toThrow("publication failure")
+    expect(render).toHaveBeenCalledTimes(2)
     const after = store()
     try {
       expect(["p2", "p7"].map((id) => [
@@ -412,13 +555,19 @@ describe("Storyboard layout publication", () => {
     const outside = [before.getAllNodeVersions("web-rendering", "p2"), before.getAllNodeVersions("fixed-layout-sectioning", "p2")]
     // A malformed page outside the part is not an active preflight/render input.
     before.putNodeData("page-sectioning", "p2", null)
+    if (layout === "fixed") {
+      const positioned = PositionedTextOutput.parse(before.getLatestNodeData("positioned-text", "p7")!.data)
+      before.putNodeData("positioned-text", "p7", { ...positioned, pageWidth: 12 })
+    }
     before.close()
     fs.writeFileSync(path.join(root, label, "part.json"), JSON.stringify({
       adtPart: 1, sourceLabel: label, title: null, range: { startPage: 5, endPage: 10 },
       pageCount: 100, fingerprint: {}, identityHash: "id", semanticsHash: "sem",
       createdAt: "2026-01-01T00:00:00.000Z", partLabelSuggestion: "book-p005-010",
     }))
-    await run()
+    const published: string[] = []
+    await run(layout === "reflowable" ? { storyboardConsent: layoutSwitchConsent() } : {}, { emit(event) { if (event.type === "step-progress" && event.publishedPageId) published.push(event.publishedPageId) } })
+    expect(published).toEqual(layout === "fixed" ? ["p7"] : [])
     const after = store()
     try {
       expect([after.getAllNodeVersions("web-rendering", "p2"), after.getAllNodeVersions("fixed-layout-sectioning", "p2")]).toEqual(outside)
@@ -431,7 +580,7 @@ describe("Storyboard layout publication", () => {
   it("does not publish a partial fixed layout when a requested page has no viewport", async () => {
     fs.writeFileSync(configPath, config)
     render.mockImplementation(async (input) => {
-      const source = (input as { sectioning: ReturnType<typeof semantic> }).sectioning
+      const source = input.sectioning
       return { sections: source.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "published", html: `<main data-section-id="${section.sectionId}">Retained output</main>` })) }
     })
     await run()
@@ -442,7 +591,7 @@ describe("Storyboard layout publication", () => {
     db.run("UPDATE node_data SET data = NULL WHERE node = 'positioned-text' AND item_id = ?", ["p7"])
     db.close()
     fs.writeFileSync(configPath, config + fixedConfig)
-    await expect(run()).rejects.toThrow(/every active page/)
+    await expect(run({ storyboardConsent: layoutSwitchConsent() })).rejects.toThrow(/every active page/)
     const after = store()
     try {
       expect(["p2", "p7"].map((id) => after.getAllNodeVersions("web-rendering", id))).toEqual(old)
@@ -460,7 +609,8 @@ describe("Storyboard layout publication", () => {
     const service = createStageService(createStageRunner(), bus, decisions)
     const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, root, root, configPath))
     let finish!: () => void
-    render.mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ sections: [] }) }))
+    render.mockImplementation(async input => rendered(input, `Run ${render.mock.calls.length}`))
+    render.mockImplementationOnce(input => new Promise((resolve) => { finish = () => resolve(rendered(input, "First run")) }))
     const request = () => app.request(`/books/${label}/stages/run`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fromStage: "storyboard", toStage: "storyboard" }),
@@ -480,10 +630,11 @@ describe("Storyboard layout publication", () => {
     }, { timeout: 10000 })
     const after = store()
     try {
-      for (const id of ["p2", "p7"]) expect(after.getAllNodeVersions("web-rendering", id)).toHaveLength(2)
+      for (const id of ["p2", "p7"]) expect(after.getAllNodeVersions("web-rendering", id)).toHaveLength(1)
       expect(after.getStepRuns()).toContainEqual(expect.objectContaining({ step: "web-rendering", status: "done" }))
     } finally { after.close() }
-    expect(render).toHaveBeenCalledTimes(4)
+    // The queued run observes the first run's accepted state and performs no duplicate rendering.
+    expect(render).toHaveBeenCalledTimes(2)
   })
 
   it("keeps the real CLI's existing-book fallback non-destructive", () => {
@@ -534,6 +685,9 @@ it.each(["positioned-text", "image-filtering"])("missing %s keeps old fixed outp
   const tree = s.getLatestNodeData("fixed-layout-sectioning", "p2")
   const neighborVersion = s.getSelectedNodeVersion("web-rendering", "p7")!
   s.putNodeData(node, "p2", null)
+  // Give the available neighbor a genuine changed viewport; an identical
+  // protected fixed render correctly does not create another output version.
+  s.putNodeData("positioned-text", "p7", { drawItems: [], pageWidth: 9, pageHeight: 6, renderWidth: 8, renderHeight: 12 })
   s.close()
   const image = fs.readFileSync(path.join(root, label, "images", "p2_page.png"))
   await expect(run()).rejects.toThrow("STORYBOARD_PAGE_INPUT_MISSING")
@@ -553,7 +707,7 @@ it("a reflowable-to-fixed switch cannot replace readable output with absent extr
   s.putNodeData("positioned-text", "p2", null)
   s.close()
   const events: Array<{ type: string; error?: string }> = []
-  await expect(createStageRunner().run(label, options(), { emit(event) { events.push(event) } })).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE: p2; total=1")
+  await expect(createStageRunner().run(label, { ...options(), storyboardConsent: layoutSwitchConsent() }, { emit(event) { events.push(event) } })).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE: p2; total=1")
   expect(events.some(event => event.type === "step-error" && event.error?.includes("STORYBOARD_PUBLICATION_INCOMPLETE: p2; total=1"))).toBe(true)
   const after = store()
   try {
@@ -570,9 +724,10 @@ it("names the failed page in a fixed-to-reflowable switch and keeps the diagnost
   fs.writeFileSync(configPath, config)
   render.mockImplementation(async (...args: unknown[]) => {
     if ((args[0] as { pageId: string }).pageId === "p7") throw new Error("controlled page failure")
-    return { sections: [] }
+    return rendered(args[0] as Parameters<typeof render>[0])
   })
-  await expect(run()).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE: p7; total=1")
+  await expect(run({ storyboardConsent: layoutSwitchConsent() })).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE: p7; total=1")
+  expect(render).toHaveBeenCalledTimes(2)
   const reopened = store()
   try {
     expect(reopened.getStepRuns().find(step => step.step === "web-rendering")?.error).toContain("STORYBOARD_PUBLICATION_INCOMPLETE: p7; total=1")
@@ -615,9 +770,9 @@ it("bounds missing layout-switch identities to the active window", async () => {
 
 it("RAC-6: completes Storyboard when unrelated global settings change between pages", async () => {
   fs.writeFileSync(configPath, config + "concurrency: 1\n")
-  render.mockImplementationOnce(async () => {
+  render.mockImplementationOnce(async input => {
     fs.appendFileSync(configPath, "speech:\n  batch_by_page: true\nepub_glossary:\n  mode: both\n")
-    return { sections: [] }
+    return rendered(input)
   })
   await expect(run()).resolves.toBeUndefined()
   const s = store()

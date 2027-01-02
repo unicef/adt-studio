@@ -1,9 +1,12 @@
+import { z } from "zod"
 import {
   MIN_TEXT_LAYER_CHARS,
+  RenderMethodEnum,
   SOURCE_FINDING_KINDS,
   SOURCE_SEVERITY_ORDER,
   type RenderMethodValue,
   type SourceAssessment,
+  type SourceAssessmentStepWarning,
   type SourceEvidenceRef,
   type SourceFinding,
   type SourceFindingKind,
@@ -15,7 +18,8 @@ import {
   type SourceSeverity,
   type TextProfile,
 } from "@adt/types"
-import type { Storage } from "@adt/storage"
+import type { ExtractedPage } from "@adt/pdf"
+import type { ImageData, Storage } from "@adt/storage"
 import { MIN_PAGES_TO_SHARE } from "./image-meaningfulness.js"
 import { inputSignature } from "./output-freshness.js"
 import type { SpreadSuggestion } from "./spread-detection.js"
@@ -24,7 +28,8 @@ import type { SpreadSuggestion } from "./spread-detection.js"
  * Source PDF assessment (SPEC-0021): the rules that grade what extraction took
  * from a PDF. Everything here is pure: no provider, no clock, no storage write.
  * The caller builds a `SourceAssessmentInput` (from memory during extraction, or
- * from storage afterwards) and `assessSource` returns the node to store.
+ * from storage afterwards, with the builders at the end of this file) and
+ * `assessSource` returns the node to store.
  */
 
 /** Bumped by any rule, threshold or recommendation change. */
@@ -80,6 +85,14 @@ export const SOURCE_THRESHOLDS = {
   lowResolutionDpi: 100,
   /** A raster smaller than this many square inches is not measured for resolution. */
   lowResolutionMinSquareInches: 1,
+  /** A page with at least this much ink and no text has content the text layer misses. */
+  inkWithoutTextFraction: 0.005,
+  /** Share of a page's glyphs without a usable character: warning above this. */
+  unmappedGlyphsWarningRatio: 0.02,
+  /** Share of a raster that later opaque content covers: reported from here. */
+  occludedCoveredRatio: 0.1,
+  /** A page whose width or height differs from the usual page by more than this share deviates. */
+  pageGeometryDeviation: 0.02,
 } as const
 
 /** A box on the page in PDF points, top-left origin. */
@@ -155,6 +168,12 @@ export interface PageAssessmentInput {
   counters: { vectorShapes: number; imageShapes: number }
   /** What only the extractor can see; null when it recorded nothing for the page. */
   signals: SourcePageSignals | null
+  /**
+   * The watermark record of the page's extraction: the text-layer stamps found on
+   * the page, and the images a stamp was removed from. Null when detection did
+   * not run for the page.
+   */
+  watermark: { textSignatures: number; cleanedImages: number } | null
 }
 
 export interface SourceAssessmentInput {
@@ -606,8 +625,7 @@ const shapeFlood: SourceRule = {
 
 /**
  * The rule registry. A kind is evaluated only once its rule is listed here, or in
- * `FIGURE_GEOMETRY_RULES` below; the signal-fed and document rules register their
- * own list beside these.
+ * `FIGURE_GEOMETRY_RULES` or `SIGNAL_AND_DOCUMENT_RULES` below.
  */
 const SOURCE_RULES: readonly SourceRule[] = [
   textLayerEmpty,
@@ -750,7 +768,7 @@ function pairwiseRule(kind: SourceFindingKind, evaluatePage: (page: PageAssessme
       const findings: SourceFinding[] = []
       const overBudget: string[] = []
       for (const { page } of pages) {
-        if (page.images.filter(isRaster).length > SOURCE_THRESHOLDS.pairwiseMaxRasters) {
+        if (overPairwiseBudget(page)) {
           overBudget.push(page.pageId)
           continue
         }
@@ -786,8 +804,20 @@ function isHiddenUnder(overlay: PlacedRaster, body: PlacedRaster, signals: Sourc
   return masks !== undefined && !masks.softMask && !masks.imageMask
 }
 
-const rasterOverlaySplit = pairwiseRule("raster-overlay-split", (page) => {
+/** A raster that covers the page: a plate, which whole-page-figure reports. */
+function isPlate(raster: PlacedRaster, page: PageAssessmentInput): boolean {
   const pageArea = page.pageWidth * page.pageHeight
+  return pageArea > 0 && clippedArea(raster.bounds, page) / pageArea >= SOURCE_THRESHOLDS.wholePageRasterShare
+}
+
+interface OverlayPair {
+  body: PlacedRaster
+  overlay: PlacedRaster
+  hidden: boolean
+}
+
+/** Every raster that lies inside a larger one, with the raster it lies on. */
+function overlayPairs(page: PageAssessmentInput): OverlayPair[] {
   const grouped = groupedRasterIds(page)
   // Every test below reads the box in which a raster can show, not its placement:
   // a photo placed larger than its frame is as big as the frame lets it show.
@@ -798,9 +828,11 @@ const rasterOverlaySplit = pairwiseRule("raster-overlay-split", (page) => {
       const visible = visibleBounds(raster, page)
       return visible ? [{ raster, visible }] : []
     })
-  const pairs: Array<{ body: PlacedRaster; overlay: PlacedRaster; hidden: boolean }> = []
+  const pageArea = page.pageWidth * page.pageHeight
+  const pairs: OverlayPair[] = []
   for (const { raster: body, visible: bodyBox } of rasters) {
     // A raster that covers the page is a plate: whole-page-figure reports it.
+    // Measured on the visible box here; `isPlate` keeps the placement for the other rules.
     if (pageArea > 0 && area(bodyBox) / pageArea >= SOURCE_THRESHOLDS.wholePageRasterShare) continue
     // A strip (a print colour bar or gradient band) is decoration: what lies inside it is more decoration.
     if (isStrip(bodyBox)) continue
@@ -811,6 +843,16 @@ const rasterOverlaySplit = pairwiseRule("raster-overlay-split", (page) => {
       pairs.push({ body, overlay, hidden: isHiddenUnder(overlay, body, page.signals) })
     }
   }
+  return pairs
+}
+
+/** Whether the page has more rasters than the pairwise rules compare. */
+function overPairwiseBudget(page: PageAssessmentInput): boolean {
+  return page.images.filter(isRaster).length > SOURCE_THRESHOLDS.pairwiseMaxRasters
+}
+
+const rasterOverlaySplit = pairwiseRule("raster-overlay-split", (page) => {
+  const pairs = overlayPairs(page)
   if (pairs.length === 0) return null
   // The hidden pairs first, so the evidence limit never drops the worst of them.
   pairs.sort((a, b) => Number(b.hidden) - Number(a.hidden))
@@ -1016,6 +1058,351 @@ const FIGURE_GEOMETRY_RULES: readonly SourceRule[] = [
   layeredArtwork,
 ]
 
+// ── Signal-fed and document rules ────────────────────────────────────────────
+
+/** The entry for the pages whose signals the extractor did not record. */
+function noSignals(kind: SourceFindingKind, pages: SourcePageFacts[]): IncompleteEntry[] {
+  const pageIds = pages.filter((facts) => facts.page.signals === null).map((facts) => facts.page.pageId)
+  return pageIds.length ? [{ kind, reason: "no-signals", pageIds }] : []
+}
+
+/** The entry for a document kind whose input nobody read: it names no page and stands for the book. */
+function notRead(kind: SourceFindingKind): SourceRuleResult {
+  return { incomplete: [{ kind, reason: "no-signals", pageIds: [] }] }
+}
+
+type PageFinding = Pick<SourceFinding, "severity" | "params" | "recommendation"> & { evidence?: SourceEvidenceRef[] }
+
+/**
+ * A rule that reads one page's signals: at most one finding per page. A page
+ * without signals is not evaluated and is reported as such.
+ */
+function signalRule(kind: SourceFindingKind, evaluatePage: (facts: SourcePageFacts, signals: SourcePageSignals) => PageFinding | null): SourceRule {
+  return {
+    kind,
+    evaluate({ pages }) {
+      const findings: SourceFinding[] = []
+      for (const facts of pages) {
+        const found = facts.page.signals ? evaluatePage(facts, facts.page.signals) : null
+        if (!found) continue
+        const pageId = facts.page.pageId
+        findings.push({ id: `${kind}:${pageId}`, kind, pageIds: [pageId], evidence: [{ pageId }], ...found })
+      }
+      return { findings, incomplete: noSignals(kind, pages) }
+    },
+  }
+}
+
+const inkWithoutText = signalRule("ink-without-text", ({ page }, signals) => (
+  page.textChars === 0 && signals.inkFraction >= SOURCE_THRESHOLDS.inkWithoutTextFraction
+    ? { severity: "info", params: { ink: round(signals.inkFraction, 4) }, recommendation: NO_ACTION }
+    : null
+))
+
+const blankPage: SourceRule = {
+  kind: "blank-page",
+  evaluate({ input, pages }) {
+    const blank = pages.map((facts) => facts.pageType === "blank")
+    // Blank pages before the first page with content, or after the last, can be
+    // left out of the page range. A cover is a picture and never blank.
+    const first = blank.indexOf(false)
+    const last = blank.lastIndexOf(false)
+    // A spread stores its left page number. Stop just before the first
+    // trailing blank, or keep the physical end of the extraction window.
+    const firstKept = pages[first]?.page
+    const lastKept = pages[last]?.page
+    const trailing = pages[last + 1]?.page
+    const keep = firstKept && lastKept ? {
+      start: firstKept.pageNumber,
+      end: trailing ? trailing.pageNumber - 1
+        : Math.max(lastKept.pageNumber, input.settings.endPage ?? input.pdf.totalPagesInPdf),
+    } : null
+    const findings = pages.flatMap((facts, index): SourceFinding[] => {
+      if (!blank[index]) return []
+      const pageId = facts.page.pageId
+      return [{
+        id: `blank-page:${pageId}`, kind: "blank-page", severity: "info",
+        pageIds: [pageId],
+        params: { ink: round(facts.page.signals?.inkFraction ?? 0, 4) },
+        evidence: [{ pageId }],
+        recommendation: keep && (index < first || index > last) ? { type: "action", action: "trim-page-range", params: keep } : NO_ACTION,
+      }]
+    })
+    return { findings, incomplete: noSignals("blank-page", pages) }
+  },
+}
+
+const textUnmappedGlyphs = signalRule("text-unmapped-glyphs", (_facts, signals) => {
+  // Glyphs the PDF maps to no character, and characters it maps to U+FFFD.
+  const unusable = signals.unmappedGlyphs + signals.replacementChars
+  if (unusable === 0) return null
+  const ratio = unusable / Math.max(signals.totalGlyphs, unusable)
+  return {
+    severity: ratio > SOURCE_THRESHOLDS.unmappedGlyphsWarningRatio ? "warning" : "info",
+    params: { unmapped: signals.unmappedGlyphs, replacement: signals.replacementChars, total: signals.totalGlyphs, ratio: round(ratio, 4) },
+    recommendation: GET_TEXT_PDF,
+  }
+})
+
+const hiddenTextLayer = signalRule("hidden-text-layer", (facts, signals) => {
+  if (!hasHiddenTextLayer(signals)) return null
+  const pageId = facts.page.pageId
+  return {
+    // Under a scan the hidden text is OCR output, and it is what gets read aloud.
+    severity: facts.wholePageRaster ? "warning" : "info",
+    params: { invisible: signals.invisibleGlyphs, total: signals.totalGlyphs, ratio: round(signals.invisibleGlyphs / signals.totalGlyphs, 4) },
+    evidence: [facts.wholePageRaster ? { pageId, imageId: facts.wholePageRaster.imageId } : { pageId }],
+    recommendation: GET_TEXT_PDF,
+  }
+})
+
+const rasterOccluded: SourceRule = {
+  kind: "raster-occluded",
+  evaluate({ pages }) {
+    const findings: SourceFinding[] = []
+    const overBudget: string[] = []
+    for (const { page } of pages) {
+      const signals = page.signals
+      if (!signals) continue
+      // The extractor's pass stopped early on this page: what it found stands, the rest is unknown.
+      if (signals.truncated.includes("raster-occluded")) overBudget.push(page.pageId)
+      if (signals.occludedRasters.length === 0) continue
+
+      const rasters = new Map(placedRasters(page).map((raster) => [raster.imageId, raster]))
+      let paired: Set<string> | undefined
+      const inOverlayPair = (imageId: string): boolean => {
+        paired ??= new Set(overPairwiseBudget(page) ? [] : overlayPairs(page).flatMap((pair) => [pair.body.imageId, pair.overlay.imageId]))
+        return paired.has(imageId)
+      }
+      const occluded = signals.occludedRasters
+        .filter((entry) => {
+          const raster = rasters.get(entry.imageId)
+          if (!raster || entry.coveredRatio < SOURCE_THRESHOLDS.occludedCoveredRatio) return false
+          // A plate under a panel is a page background. A raster over its own body
+          // or overlay is the pair raster-overlay-split reports.
+          return !isPlate(raster, page) && !(entry.byKind === "image" && inOverlayPair(entry.imageId))
+        })
+        .sort((a, b) => b.coveredRatio - a.coveredRatio || (a.imageId < b.imageId ? -1 : a.imageId > b.imageId ? 1 : 0))
+      const most = occluded[0]
+      if (!most) continue
+      findings.push({
+        id: `raster-occluded:${page.pageId}`, kind: "raster-occluded", severity: "info",
+        pageIds: [page.pageId],
+        params: { rasters: occluded.length, coveredRatio: round(most.coveredRatio, 4), byKind: most.byKind },
+        evidence: occluded.slice(0, MAX_EVIDENCE).map((entry) => ({ pageId: page.pageId, imageId: entry.imageId })),
+        recommendation: { type: "action", action: "figure-cleanup" },
+      })
+    }
+    const budget: IncompleteEntry[] = overBudget.length ? [{ kind: "raster-occluded", reason: "budget", pageIds: overBudget }] : []
+    return { findings, incomplete: [...noSignals("raster-occluded", pages), ...budget] }
+  },
+}
+
+const imageDecodeFailed = signalRule("image-decode-failed", (_facts, signals) => (
+  // The sites that drop content. An orientation that was not applied keeps the pixels and is no failure.
+  signals.imageDecodeFailed + signals.figureRenderFailed > 0
+    ? { severity: "warning", params: { images: signals.imageDecodeFailed, figures: signals.figureRenderFailed }, recommendation: NO_ACTION }
+    : null
+))
+
+/** The colour spaces extraction converts to RGB. */
+const CONVERTED_COLOR_CLASSES = ["cmyk", "indexed", "separation", "lab"] as const
+
+const needsConvertColorspace: SourceRule = {
+  kind: "needs-convert-colorspace",
+  evaluate({ pages }) {
+    const counts = { cmyk: 0, indexed: 0, separation: 0, lab: 0 }
+    const converted: Array<{ pageId: string; imageId: string }> = []
+    for (const { page } of pages) {
+      const classes = new Map((page.signals?.rasters ?? []).map((raster) => [raster.imageId, raster.colorClass]))
+      const rasters = page.images.filter(isRaster).sort((a, b) => (a.imageId < b.imageId ? -1 : a.imageId > b.imageId ? 1 : 0))
+      for (const raster of rasters) {
+        const colorClass = CONVERTED_COLOR_CLASSES.find((name) => name === classes.get(raster.imageId))
+        if (!colorClass) continue
+        counts[colorClass]++
+        converted.push({ pageId: page.pageId, imageId: raster.imageId })
+      }
+    }
+    const incomplete = noSignals("needs-convert-colorspace", pages)
+    if (converted.length === 0) return { incomplete }
+    return {
+      incomplete,
+      findings: [{
+        id: "needs-convert-colorspace", kind: "needs-convert-colorspace", severity: "info",
+        pageIds: [...new Set(converted.map((raster) => raster.pageId))],
+        params: { count: converted.length, ...counts },
+        evidence: converted.slice(0, MAX_EVIDENCE),
+        recommendation: NO_ACTION,
+      }],
+    }
+  },
+}
+
+const pageGeometry: SourceRule = {
+  kind: "page-geometry",
+  evaluate({ input, pages }) {
+    // The size is compared on every page that has one. Rotation and the page boxes need the
+    // signals. A page stored without its placement record has no size: it is not measured,
+    // and is listed with the pages whose signals are missing.
+    const sizeless = (page: PageAssessmentInput) => !(page.pageWidth > 0 && page.pageHeight > 0)
+    const unmeasured = pages.filter((facts) => facts.page.signals === null || sizeless(facts.page)).map((facts) => facts.page.pageId)
+    const incomplete: IncompleteEntry[] = unmeasured.length ? [{ kind: "page-geometry", reason: "no-signals", pageIds: unmeasured }] : []
+    // The usual page: the most frequent size to the point, the earliest on a tie. Null when no
+    // page has a size: then only the size comparison is skipped, not the rotation or the boxes.
+    const sizes = new Map<string, { width: number; height: number; count: number }>()
+    for (const { page } of pages) {
+      if (sizeless(page)) continue
+      const key = `${Math.round(page.pageWidth)}x${Math.round(page.pageHeight)}`
+      const size = sizes.get(key) ?? { width: page.pageWidth, height: page.pageHeight, count: 0 }
+      size.count++
+      sizes.set(key, size)
+    }
+    const usual = [...sizes.values()].reduce<{ width: number; height: number; count: number } | null>(
+      (most, size) => (most === null || size.count > most.count ? size : most), null)
+
+    const near = (value: number, target: number) => Math.abs(value - target) <= SOURCE_THRESHOLDS.pageGeometryDeviation * target
+    // Once spreads are in use, a merged pair is twice a single page wide, and that is no deviation.
+    const spreads = input.settings.spreadMode || input.settings.spreadPairs.length > 0
+    const fits = (page: PageAssessmentInput, usual: { width: number; height: number }) => near(page.pageHeight, usual.height) && (
+      near(page.pageWidth, usual.width)
+      || (spreads && (near(page.pageWidth, usual.width * 2) || near(page.pageWidth * 2, usual.width))))
+    const sized = usual === null ? [] : pages.filter((facts) => !sizeless(facts.page) && !fits(facts.page, usual))
+    const rotated = pages.filter((facts) => facts.page.signals !== null && facts.page.signals.rotate !== 0)
+    const boxed = pages.filter((facts) => facts.page.signals?.cropBoxDiffers || facts.page.signals?.trimBoxDiffers)
+    const deviating = pages.filter((facts) => sized.includes(facts) || rotated.includes(facts))
+    // Bleed and slug alone are the normal state of a print export: named only when nothing else deviates.
+    const listed = deviating.length > 0 ? deviating : boxed
+    if (listed.length === 0) return { incomplete }
+    return {
+      incomplete,
+      findings: [{
+        id: "page-geometry", kind: "page-geometry",
+        severity: deviating.length > 0 ? "warning" : "info",
+        pageIds: listed.map((facts) => facts.page.pageId),
+        params: {
+          size: sized.length, rotated: rotated.length, boxes: boxed.length,
+          ...(usual === null ? {} : { width: round(usual.width, 1), height: round(usual.height, 1) }),
+        },
+        evidence: pageEvidence(listed),
+        recommendation: { type: "action", action: "normalise-pages" },
+      }],
+    }
+  },
+}
+
+const watermarkDetected: SourceRule = {
+  kind: "watermark-detected",
+  evaluate({ input, pages }) {
+    const unread = pages.filter((facts) => facts.page.watermark === null).map((facts) => facts.page.pageId)
+    const incomplete: IncompleteEntry[] = unread.length ? [{ kind: "watermark-detected", reason: "no-signals", pageIds: unread }] : []
+    const withText = pages.filter((facts) => (facts.page.watermark?.textSignatures ?? 0) > 0)
+    const withImage = pages.filter((facts) => (facts.page.watermark?.cleanedImages ?? 0) > 0)
+
+    if (!input.settings.removeWatermarks) {
+      // Removal is off: only stamps in the text layer are looked for. A stamp baked
+      // into the page images is not learned for an assessment.
+      if (withText.length === 0) return { incomplete }
+      return {
+        incomplete,
+        findings: [{
+          id: "watermark-detected", kind: "watermark-detected", severity: "warning",
+          pageIds: withText.map((facts) => facts.page.pageId),
+          params: { pages: withText.length },
+          evidence: pageEvidence(withText),
+          recommendation: { type: "setting", key: "remove_watermarks", value: true },
+        }],
+      }
+    }
+    // Removal is on: say what was taken out, because it can also take out faint decorations.
+    const cleaned = pages.filter((facts) => withText.includes(facts) || withImage.includes(facts))
+    if (cleaned.length === 0) return { incomplete }
+    return {
+      incomplete,
+      findings: [{
+        id: "watermark-detected", kind: "watermark-detected", severity: "info",
+        pageIds: cleaned.map((facts) => facts.page.pageId),
+        params: { removedText: withText.length, removedImage: withImage.length },
+        evidence: pageEvidence(cleaned),
+        recommendation: NO_ACTION,
+      }],
+    }
+  },
+}
+
+const pdfEncrypted: SourceRule = {
+  kind: "pdf-encrypted",
+  evaluate({ input }) {
+    const permissions = input.pdf.permissions
+    if (!permissions) return notRead("pdf-encrypted")
+    if (permissions.copy && permissions.accessibility && permissions.print) return {}
+    return {
+      findings: [{
+        id: "pdf-encrypted", kind: "pdf-encrypted", severity: "info",
+        pageIds: [],
+        params: { copy: permissions.copy, accessibility: permissions.accessibility, print: permissions.print },
+        evidence: [],
+        recommendation: NO_ACTION,
+      }],
+    }
+  },
+}
+
+const optionalContent: SourceRule = {
+  kind: "optional-content",
+  evaluate({ input }) {
+    const structure = input.pdf.structure
+    if (!structure) return notRead("optional-content")
+    if (structure.layers === 0) return {}
+    return {
+      findings: [{
+        // Only the layers shown by default are rendered and extracted.
+        id: "optional-content", kind: "optional-content", severity: "warning",
+        pageIds: [],
+        params: { layers: structure.layers, off: structure.layersOffByDefault, names: structure.layerNames },
+        evidence: [],
+        recommendation: NO_ACTION,
+      }],
+    }
+  },
+}
+
+const pdfContainer: SourceRule = {
+  kind: "pdf-container",
+  evaluate({ input }) {
+    const structure = input.pdf.structure
+    if (!structure) return notRead("pdf-container")
+    // A dynamic form renders a "please wait" page in place of the book.
+    const form = !structure.xfa ? "none" : structure.needsRendering ? "dynamic" : "static"
+    if (form === "none" && !structure.portfolio && structure.embeddedFiles === 0) return {}
+    return {
+      findings: [{
+        id: "pdf-container", kind: "pdf-container",
+        severity: structure.portfolio || form === "dynamic" ? "critical" : form === "static" ? "warning" : "info",
+        pageIds: [],
+        params: { form, portfolio: structure.portfolio, attachments: structure.embeddedFiles },
+        evidence: [],
+        recommendation: GET_TEXT_PDF,
+      }],
+    }
+  },
+}
+
+/** The rules that read the extractor's signals, the watermark record or the document itself. */
+const SIGNAL_AND_DOCUMENT_RULES: readonly SourceRule[] = [
+  inkWithoutText,
+  blankPage,
+  textUnmappedGlyphs,
+  hiddenTextLayer,
+  rasterOccluded,
+  imageDecodeFailed,
+  needsConvertColorspace,
+  pageGeometry,
+  watermarkDetected,
+  pdfEncrypted,
+  optionalContent,
+  pdfContainer,
+]
+
 // ── Aggregation ──────────────────────────────────────────────────────────────
 
 const KIND_ORDER = new Map(SOURCE_FINDING_KINDS.map((kind, index) => [kind, index]))
@@ -1060,7 +1447,7 @@ export function assessSource(input: SourceAssessmentInput): SourceAssessment {
 
   const findings: SourceFinding[] = []
   const incompleteEntries: IncompleteEntry[] = []
-  for (const rule of [...SOURCE_RULES, ...FIGURE_GEOMETRY_RULES]) {
+  for (const rule of [...SOURCE_RULES, ...FIGURE_GEOMETRY_RULES, ...SIGNAL_AND_DOCUMENT_RULES]) {
     const result = rule.evaluate(context)
     findings.push(...(result.findings ?? []))
     incompleteEntries.push(...(result.incomplete ?? []))
@@ -1123,6 +1510,16 @@ export function assessSource(input: SourceAssessmentInput): SourceAssessment {
   }
 }
 
+/**
+ * The Extract step's warning for an assessment: present when it found warnings or
+ * criticals, or could not evaluate every check. Derived on read, never stored.
+ */
+export function sourceAssessmentWarning(assessment: SourceAssessment): SourceAssessmentStepWarning | undefined {
+  const { counts, coverage, incompletePages } = assessment.summary
+  if (counts.warning + counts.critical === 0 && coverage !== "partial") return undefined
+  return { kind: "source-assessment", warning: counts.warning, critical: counts.critical, incompletePages }
+}
+
 // ── Freshness ────────────────────────────────────────────────────────────────
 
 /** A page id with the fingerprint of what extraction stored for it. */
@@ -1181,4 +1578,185 @@ export function sourceAssessmentFreshness(
   const recorded = new Map(assessed.map((page) => [page.pageId, page.evidenceHash]))
   if (recorded.size !== assessed.length) return "pages-changed"
   return stored.every((page) => recorded.get(page.pageId) === page.evidenceHash) ? "current" : "pages-changed"
+}
+
+// ── Building the input ───────────────────────────────────────────────────────
+
+/** A page's input before its fingerprint is added. Neither builder computes the
+ *  fingerprint: `withEvidenceHashes` reads it from storage, for every writer. */
+export type PageInputWithoutFingerprint = Omit<PageAssessmentInput, "evidenceHash">
+
+/** What the page's extraction ran with and no page row or node records. */
+export interface PageExtractionSettings {
+  /** Watermark detection runs only with removal. Without it the page has no watermark record. */
+  removeWatermarks: boolean
+}
+
+/** Non-whitespace characters of a text. */
+export function nonWhitespaceChars(text: string): number {
+  return text.replace(/\s+/g, "").length
+}
+
+/** The part of a page's `positioned-text` data the rules read. A page stored without the node has none of it. */
+const PlacementRecord = z.object({
+  pageWidth: z.number().default(0),
+  pageHeight: z.number().default(0),
+  drawItems: z.array(z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("image"), imageId: z.string(), clipPath: z.string().optional(), blendMode: z.string().optional(), opacity: z.number().optional() }),
+    z.object({ kind: z.literal("paragraph"), left: z.number(), top: z.number(), text: z.string() }),
+  ])).default([]),
+})
+
+/** The part of a page's `extraction-debug` data the rules read. */
+const DebugRecord = z.object({
+  totalVectorShapes: z.number().default(0),
+  totalImageShapes: z.number().default(0),
+  groups: z.array(z.object({
+    imageId: z.string(),
+    groupIndex: z.number().int(),
+    renderMethod: RenderMethodEnum.nullish(),
+    coveredRasterImageIds: z.array(z.string()).optional(),
+  })).default([]),
+  watermarks: z.array(z.unknown()).optional(),
+  rasterWatermark: z.object({ cleanedImageStrengths: z.array(z.unknown()) }).optional(),
+})
+
+/** A page as extraction stores it. Both builders reduce their source to this shape
+ *  and share everything after it, so an Extract write and a Reassess cannot disagree. */
+interface StoredPage {
+  pageId: string
+  pageNumber: number
+  text: string
+  /** The images extraction wrote for the page, without the page render. */
+  images: ReadonlyArray<Pick<ImageData, "imageId" | "hash" | "width" | "height" | "renderMethod" | "bounds">>
+  /** The data of the page's `positioned-text` and `extraction-debug` nodes; null for a page without the node. */
+  positionedText: unknown
+  extractionDebug: unknown
+}
+
+function buildPageInput(stored: StoredPage, signals: SourcePageSignals | null, extraction: PageExtractionSettings): PageInputWithoutFingerprint {
+  const placement = PlacementRecord.parse(stored.positionedText ?? {})
+  const debug = DebugRecord.parse(stored.extractionDebug ?? {})
+
+  // The draw items are in paint order: an item's index is its place in it.
+  type PaintedImage = Extract<(typeof placement.drawItems)[number], { kind: "image" }>
+  const painted = new Map<string, { order: number; item: PaintedImage }>()
+  placement.drawItems.forEach((item, order) => {
+    if (item.kind === "image") painted.set(item.imageId, { order, item })
+  })
+
+  const images = [...stored.images]
+    .sort((a, b) => (a.imageId < b.imageId ? -1 : a.imageId > b.imageId ? 1 : 0))
+    .map((image): AssessmentImage => {
+      const paint = painted.get(image.imageId)
+      return {
+        imageId: image.imageId,
+        hash: image.hash || null,
+        nativeWidth: image.width,
+        nativeHeight: image.height,
+        bounds: image.bounds ?? null,
+        renderMethod: image.renderMethod ?? null,
+        paintOrder: paint?.order ?? null,
+        blendMode: paint?.item.blendMode ?? null,
+        opacity: paint?.item.opacity ?? null,
+        clipped: Boolean(paint?.item.clipPath),
+        // Extraction stores the path in the placement's coordinates, spread offset included.
+        clipBounds: paint?.item.clipPath ? clipPathBounds(paint.item.clipPath) : null,
+      }
+    })
+  // A figure's placement is its image's: unlike the group's own box it has the spread offset.
+  const bounds = new Map(images.map((image) => [image.imageId, image.bounds]))
+
+  return {
+    pageId: stored.pageId,
+    pageNumber: stored.pageNumber,
+    textChars: nonWhitespaceChars(stored.text),
+    scripts: scriptHistogram(stored.text),
+    textBlocks: placement.drawItems.flatMap((item) => (
+      item.kind === "paragraph" ? [{ x: item.left, y: item.top, chars: nonWhitespaceChars(item.text) }] : []
+    )),
+    pageWidth: placement.pageWidth,
+    pageHeight: placement.pageHeight,
+    images,
+    figures: debug.groups.map((group) => ({
+      imageId: group.imageId,
+      groupIndex: group.groupIndex,
+      bounds: bounds.get(group.imageId) ?? null,
+      renderMethod: group.renderMethod ?? null,
+      coveredRasterImageIds: group.coveredRasterImageIds ?? [],
+    })),
+    counters: { vectorShapes: debug.totalVectorShapes, imageShapes: debug.totalImageShapes },
+    signals,
+    watermark: extraction.removeWatermarks
+      ? { textSignatures: debug.watermarks?.length ?? 0, cleanedImages: debug.rasterWatermark?.cleanedImageStrengths.length ?? 0 }
+      : null,
+  }
+}
+
+/**
+ * A page's input from memory, while extraction holds the page. It reads what
+ * `pageInputFromStorage` reads once the page is stored, and nothing else. The
+ * extractor records no signals yet, so `signals` is null.
+ */
+export function pageInputFromExtractedPage(page: ExtractedPage, extraction: PageExtractionSettings): PageInputWithoutFingerprint {
+  return buildPageInput({
+    pageId: page.pageId,
+    pageNumber: page.pageNumber,
+    text: page.text,
+    images: page.images,
+    positionedText: page.positionedText,
+    extractionDebug: page.extractionDebug ?? null,
+  }, null, extraction)
+}
+
+/**
+ * A page's input from storage: the page row, the image rows extraction wrote (the
+ * table also holds crops, segments, uploads and translated images added later),
+ * and the page's `positioned-text` and `extraction-debug` data. These are the
+ * inputs `pageEvidenceHashes` fingerprints. `previousSignals` are the page's
+ * signals from an earlier version, when `reusableSignals` allows them.
+ */
+export function pageInputFromStorage(
+  storage: Storage, pageId: string, previousSignals: SourcePageSignals | null, extraction: PageExtractionSettings,
+): PageInputWithoutFingerprint {
+  return storage.readSnapshot(() => {
+    const page = storage.getPages().find((item) => item.pageId === pageId)
+    if (!page) throw new Error(`Source assessment: the book has no page ${pageId}`)
+    const render = `${pageId}_page`
+    return buildPageInput({
+      ...page,
+      images: storage.getPageImages(pageId, true)
+        .filter((image) => EXTRACTION_IMAGE_SOURCES.has(image.storedAsset?.source ?? "") && image.imageId !== render),
+      positionedText: storage.getLatestNodeData("positioned-text", pageId)?.data ?? null,
+      extractionDebug: storage.getLatestNodeData("extraction-debug", pageId)?.data ?? null,
+    }, previousSignals, extraction)
+  })
+}
+
+/** The page inputs with the fingerprint storage gives each page now. A page that
+ *  is not stored cannot be assessed, so it is refused. */
+export function withEvidenceHashes(storage: Storage, pages: ReadonlyArray<PageInputWithoutFingerprint>): PageAssessmentInput[] {
+  const stored = new Map(pageEvidenceHashes(storage).map((page) => [page.pageId, page.evidenceHash]))
+  return pages.map((page) => {
+    const evidenceHash = stored.get(page.pageId)
+    if (evidenceHash === undefined) throw new Error(`Source assessment: the book has no page ${page.pageId}`)
+    return { ...page, evidenceHash }
+  })
+}
+
+/**
+ * The signals a writer that builds from storage may carry over from the latest
+ * version, by page id: only those of a page whose fingerprint in storage is the
+ * one that version recorded. A page that changed, a page that version did not
+ * assess and a page it assessed without signals have none, and their signal-fed
+ * kinds are then reported as not evaluated.
+ */
+export function reusableSignals(latest: Pick<SourceAssessment, "pages"> | null, storage: Storage): Map<string, SourcePageSignals> {
+  const reusable = new Map<string, SourcePageSignals>()
+  if (!latest) return reusable
+  const stored = new Map(pageEvidenceHashes(storage).map((page) => [page.pageId, page.evidenceHash]))
+  for (const page of latest.pages) {
+    if (page.signals !== null && stored.get(page.pageId) === page.evidenceHash) reusable.set(page.pageId, page.signals)
+  }
+  return reusable
 }

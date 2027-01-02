@@ -210,7 +210,7 @@ cd adt-studio
 pnpm install
 
 # Install Playwright Chromium (required for visual refinement)
-pnpm exec playwright install chromium
+pnpm --filter @adt/pipeline exec playwright install chromium
 
 # Start dev servers — builds automatically, opens browser
 pnpm dev
@@ -219,7 +219,7 @@ pnpm dev
 On Linux, if Chromium system libraries are missing, run:
 
 ```bash
-pnpm exec playwright install --with-deps chromium
+pnpm --filter @adt/pipeline exec playwright install --with-deps chromium
 ```
 
 The browser opens automatically at `http://localhost:5173`. The API runs at `http://localhost:3001`.
@@ -249,15 +249,19 @@ pnpm --filter @adt/desktop build:linux   # Linux AppImage
 adt-studio/
 ├── packages/                # Shared libraries (@adt/* workspace packages)
 │   ├── types/               # Zod schemas — ALL types defined here
-│   ├── pipeline/            # Extraction & generation — pure functions
-│   ├── llm/                 # LLM client, prompts, caching, cost tracking
 │   ├── pdf/                 # PDF extraction
-│   └── output/              # Bundle packaging
+│   ├── llm/                 # LLM client, prompts, caching, cost tracking
+│   ├── storage/             # SQLite WASM book storage, entity versioning
+│   ├── pipeline/            # Extraction & generation — pure functions;
+│   │                        #   bundle packaging & export in src/packaging/
+│   └── agents/              # Agent runner and book tools (layout mirror, activity generation)
 │
 ├── apps/                    # Application tier
 │   ├── api/                 # Hono HTTP server
 │   ├── studio/              # React SPA (Vite + TanStack)
-│   └── desktop/             # Electron desktop wrapper
+│   ├── desktop/             # Electron desktop wrapper
+│   ├── adt-runtime/         # Reader runtime (@adt/runtime)
+│   └── publish-service/     # Publishing service (@adt/publish-service, Hono)
 │
 ├── templates/               # Layout templates
 ├── config/                  # Global configuration

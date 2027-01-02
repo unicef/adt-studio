@@ -13,6 +13,7 @@ import {
   StatusPill,
   SwitchRow,
 } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import type { PromptViewerProps } from "@/components/pipeline/components/PromptViewer/types"
 import { InstructionPill } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
@@ -33,11 +34,13 @@ export interface StoryboardOptionsProps {
   onTemperatureChange: (value: string) => void
   applyBodyBackground: boolean
   onApplyBodyBackgroundChange: (value: boolean) => void
-  visualReviewPrompt: VisualReviewPrompt
+  /** The book's check, by its prompt; null until the settings are read. */
+  visualReviewPrompt: string | null
   onVisualReviewPromptChange: (value: VisualReviewPrompt) => void
   maxIterations: string
   onMaxIterationsChange: (value: string) => void
-  rendering: { promptName: string; model: string; draft: unknown }
+  rendering: { promptName: string; model: string; task?: PromptViewerProps["task"]; draft: unknown }
+  pageCheck: { promptName: string; drafts: unknown[] } & Pick<PromptViewerProps, "task" | "reviewContext" | "draftDefaultStrategy" | "enabled">
   activityCount: number
   activityDrafts: unknown[]
   imageDrafts: unknown[]
@@ -127,7 +130,8 @@ export function StoryboardOptions(props: StoryboardOptionsProps) {
             // The kit's SegmentedRow gives the control no width, so its options touch.
             <SegmentedControl<VisualReviewPrompt>
               className="w-[184px]"
-              value={props.visualReviewPrompt}
+              // A prompt of the book's own counts as Strict, as in develop's settings.
+              value={props.visualReviewPrompt === "visual_review_flexible" ? "visual_review_flexible" : "visual_review"}
               options={[
                 { value: "visual_review_flexible", label: t`Flexible` },
                 { value: "visual_review", label: t`Strict` },
@@ -167,6 +171,7 @@ export function StoryboardOptions(props: StoryboardOptionsProps) {
                 promptName={props.rendering.promptName}
                 bookLabel={bookLabel}
                 model={props.rendering.model}
+                task={props.rendering.task}
                 draft={props.rendering.draft ?? undefined}
               />
             ) : undefined
@@ -198,9 +203,19 @@ export function StoryboardOptions(props: StoryboardOptionsProps) {
         />
         <OpenRow
           label={t`Page check`}
-          help={t`Compares each page with the original. Read only.`}
+          help={t`Compares each page with the original.`}
           tab="visual-review-prompt"
-          pill={<StatusPill kind="read-only" />}
+          pill={
+            <InstructionPill
+              promptName={props.pageCheck.promptName}
+              bookLabel={bookLabel}
+              draft={props.pageCheck.drafts[0]}
+              task={props.pageCheck.task}
+              reviewContext={props.pageCheck.reviewContext}
+              draftDefaultStrategy={props.pageCheck.draftDefaultStrategy}
+              enabled={props.pageCheck.enabled}
+            />
+          }
         />
       </SettingsGroup>
     </SettingsGroups>

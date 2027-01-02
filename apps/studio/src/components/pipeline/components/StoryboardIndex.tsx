@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react"
 import { msg, plural } from "@lingui/core/macro"
-import { CheckCircle2, HelpCircle, Loader2, MessageSquare, Puzzle, SkipForward } from "lucide-react"
+import { CheckCircle2, HelpCircle, Loader2, MessageSquare, Pencil, Puzzle, SkipForward } from "lucide-react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useStoryboardThumbnail } from "./storyboard-thumbnails"
 import { cn } from "@/lib/utils"
@@ -20,6 +20,7 @@ import { ComparisonPreview } from "./hover-preview/ComparisonPreview"
 import { useHoverPreview } from "./hover-preview/useHoverPreview"
 import { useBookComments } from "../stages/storyboard/components/feedback/use-book-comments"
 import { useCommentsMode } from "../stages/storyboard/components/feedback/use-comments-mode"
+import { hasPositionedOwners, storyboardSections } from "../stages/storyboard/lib/render-owners"
 
 /**
  * Sidebar list shown only on the storyboard stage. Lists every section
@@ -65,7 +66,8 @@ export function StoryboardIndex({
 
     const out: StoryboardListItem[] = []
     for (const page of pages) {
-      for (const section of page.sections) {
+      // Fixed-layout pages list their positioned render owners (#1206).
+      for (const section of storyboardSections(page)) {
         if (filtering && !bookComments.bySection.has(section.sectionId)) continue
         out.push({
           kind: "section",
@@ -145,7 +147,8 @@ export function StoryboardIndex({
   /** From the filtered list a click goes to the section the ordinary way — unsaved-changes check
    *  and all — and asks that section to open its newest waiting comment. */
   const openComments = (pageId: string, sectionIndex: number) => {
-    const entry = bookComments.bySection.get(pages?.find((page) => page.pageId === pageId)?.sections.find((section) => section.sectionIndex === sectionIndex)?.sectionId ?? "")
+    const page = pages?.find((entry) => entry.pageId === pageId)
+    const entry = bookComments.bySection.get((page ? storyboardSections(page) : []).find((section) => section.sectionIndex === sectionIndex)?.sectionId ?? "")
     if (entry) commentsMode.open(entry.latestThreadId, entry.sectionId)
     onSelectSection?.(pageId, sectionIndex)
   }
@@ -347,6 +350,9 @@ function SectionRow({
   const sectionSkipped = skipped && !section.isPruned
 
   const previewLabel = section.textPreview?.trim() || i18n._(msg`Section ${section.sectionIndex + 1}`)
+  const sectionCount = storyboardSections(page).length
+  // Sectioning's version says nothing about a positioned page's rendering.
+  const positioned = hasPositionedOwners(page)
 
   return (
     <button
@@ -408,6 +414,16 @@ function SectionRow({
             <SkipForward className="w-4 h-4 text-white" />
           </div>
         )}
+        {page.storyboardClassification === "manual" && (
+          <div
+            role="img"
+            aria-label={i18n._(msg`Edited manually`)}
+            title={i18n._(msg`Edited manually`)}
+            className="absolute -top-1 -left-1 flex items-center justify-center w-4 h-4 rounded-full bg-sky-600 text-white ring-1 ring-background shadow-sm"
+          >
+            <Pencil className="w-2.5 h-2.5" aria-hidden="true" />
+          </div>
+        )}
         {section.isActivity && (
           <div className="absolute -top-1 -right-1 flex items-center justify-center w-4 h-4 rounded-full bg-violet-600 text-white ring-1 ring-background shadow-sm">
             <Puzzle className="w-2.5 h-2.5" />
@@ -434,9 +450,9 @@ function SectionRow({
         </span>
         <span className="mt-1 inline-flex items-center text-[10px] opacity-60 leading-none">
           <Trans>pg {String(page.pageNumber)}</Trans>
-          {page.sectionCount > 1 && (
+          {sectionCount > 1 && (
             <span className="ml-1 inline-flex items-center justify-center min-w-[15px] h-[13px] px-0.5 rounded bg-black/10 text-[9px] font-semibold leading-none">
-              {`${section.sectionIndex + 1}/${page.sectionCount}`}
+              {`${section.sectionIndex + 1}/${sectionCount}`}
             </span>
           )}
         </span>
@@ -455,6 +471,7 @@ function SectionRow({
             isActivity={section.isActivity}
             isPruned={section.isPruned}
             isStale={
+              !positioned &&
               !section.isPruned &&
               page.renderingVersion != null &&
               page.sectioningVersion != null &&

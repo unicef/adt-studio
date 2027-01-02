@@ -1,15 +1,21 @@
 import { useCallback, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
+import type { StoryboardRenderRequest } from "@adt/types"
 import { api, type PageSummarySection } from "@/api/client"
+import { useStoryboardMergeConsent } from "@/hooks/use-storyboard-merge-consent"
+import { knownErrorMessage } from "@/lib/sectioning-error"
 import { useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { usePage } from "@/hooks/use-pages"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import type { PageRebuild } from "@/components/app/screens/pipeline/runs/usePageRebuild"
+import { hasPositionedOwners } from "@/components/pipeline/stages/storyboard/lib/render-owners"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { useCanvasEditing } from "../editing/CanvasEditing"
-import { hasCustomActivity, isCustomActivity } from "../editing/sectioningDraft"
+import { isCustomActivity } from "../editing/sectioningDraft"
 import { useAiFailure } from "./useAiFailure"
+
+type PreparedMerge = Awaited<ReturnType<ReturnType<typeof useStoryboardMergeConsent>>>
 
 export type SectionWork = "merge" | "duplicate" | "delete"
 
@@ -80,7 +86,11 @@ export function useSectionActions({
   const describeFailure = useAiFailure()
   const canRender = useBookStructuredTextAvailability(label)
   const pageId = page?.pageId ?? ""
-  const baseVersion = usePage(label, pageId).data?.versions.sectioning ?? 0
+  const detail = usePage(label, pageId).data
+  const baseVersion = detail?.versions.sectioning ?? 0
+  const prepareMerge = useStoryboardMergeConsent(label, `${pageId}:${current?.sectionIndex ?? ""}`)
+  const prepareRef = useRef(prepareMerge)
+  prepareRef.current = prepareMerge
   const [work, setWork] = useState<SectionWork | null>(null)
   const [asking, setAsking] = useState<(SectionQuestion & { pageId: string }) | null>(null)
   const shown = useRef(pageId)
@@ -90,6 +100,8 @@ export function useSectionActions({
       mergeTargetsOf(pages, page, current).map((target) => {
         // The merge writes a new version of the other page too: what it keeps could then never be saved.
         const kept = keptPages.find((each) => each.pageId === target.page?.pageId)?.pageNumber
+        // The page beside it is drawn from the PDF: it has no section of its own to join.
+        if (target.page && hasPositionedOwners(target.page)) return { ...target, blocked: t`Page ${target.page.pageNumber} is drawn from the PDF, so its sections can't be joined here.` }
         return kept === undefined ? target : { ...target, blocked: t`Page ${kept} has changes that couldn't be saved. Open it to save or discard them first.` }
       }),
     [pages, page, current, keptPages, t],
@@ -120,36 +132,67 @@ export function useSectionActions({
     [work, blocked, holdForRestore, queryClient, label, pageId, focusSection, onStart, onError, describeFailure],
   )
 
+  /** The merge is saved by then: a build that can't start says that, never that the merge failed. */
+  const build = useCallback(
+    (requests: StoryboardRenderRequest[], sectionIndex?: number) => {
+      if (requests.length === 0) return
+      void rebuild.send(requests, sectionIndex).catch((error: unknown) => {
+        invalidateStoryboardDependents(queryClient, label)
+        onError([t`The merge was saved, but rendering could not start. Previous versions stay in history.`, knownErrorMessage(error)].filter(Boolean).join(" "))
+      })
+    },
+    [rebuild, queryClient, label, onError, t],
+  )
+
   const merge = useCallback(
-    (sectionIndex: number, target: MergeTarget) => {
-      const other = target.page
-      if (!other)
+    (sectionIndex: number, target: MergeTarget, prepared: PreparedMerge, builds: boolean) => {
+      let continuations: StoryboardRenderRequest[] = []
+      const sourceVersion = prepared.consent.pages.find((each) => each.pageId === pageId)?.sourceVersion ?? baseVersion
+      if (!target.page)
         return run(
           "merge",
           t`Merge failed`,
-          async () => (await api.mergeSection(label, pageId, sectionIndex, target.direction, canRender, baseVersion)).mergedSectionIndex,
-          (merged) => canRender && page?.hasRendering && rebuild.rebuild([pageId], undefined, merged),
+          async () => {
+            const result = await api.mergeSection(label, pageId, sectionIndex, target.direction, builds, sourceVersion, prepared.consent)
+            continuations = result.continuations
+            return result.mergedSectionIndex
+          },
+          (merged) => builds && build(continuations, merged),
         )
       return run(
         "merge",
         t`Merge failed`,
         async () => {
-          await api.mergeSectionCrossPage(label, pageId, sectionIndex, target.direction, baseVersion)
+          const result = await api.mergeSectionCrossPage(label, pageId, sectionIndex, target.direction, sourceVersion, prepared.targetBaseVersion, prepared.consent)
+          continuations = result.continuations
           return Math.max(0, sectionIndex - 1)
         },
-        () => canRender && rebuild.rebuild([page, other].flatMap((each) => (each?.hasRendering ? [each.pageId] : []))),
+        () => builds && build(continuations),
       )
     },
-    [run, label, pageId, canRender, baseVersion, page, rebuild, t],
+    [run, label, pageId, baseVersion, build, t],
   )
 
   const askMerge = useCallback(
-    (target: MergeTarget) => {
-      if (!page || !current) return
+    async (target: MergeTarget) => {
+      if (!page || !current || !detail) return
+      let prepared: PreparedMerge
+      try {
+        prepared = await prepareRef.current(page.pageId, current.sectionIndex, target.direction, !!target.page, detail)
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return
+        void queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
+        onError(describeFailure(error, t`Saved content could not be verified. Try again.`))
+        return
+      }
       const number = current.sectionIndex + 1
       const otherNumber = target.section.sectionIndex + 1
       const otherPage = target.page?.pageNumber
-      const custom = target.page ? hasCustomActivity(page) || hasCustomActivity(target.page) : isCustomActivity(current.sectionType) || isCustomActivity(target.section.sectionType)
+      const empty = prepared.consent.pages[0].classification === "merge-invalidated"
+      const fixed = prepared.targetLayout === "fixed" || current.sectionType === "fixed-layout-page"
+      const custom = isCustomActivity(current.sectionType) || isCustomActivity(target.section.sectionType)
+      // Across pages both are built whole again; on one page only the section the two became (develop's rule).
+      const builds = canRender && (!!target.page || (!fixed && !custom))
       // Joined, the content follows the section it joins (the upper one on a page, the other page's across pages).
       const upper = target.direction === "next" ? current : target.section
       const kept = target.page ? target.section : upper
@@ -167,7 +210,17 @@ export function useSectionActions({
           ? t`This section is left out of the book. On page ${otherPage}, its content goes back in.`
           : t`Section ${movedNumber} is left out of the book. In section ${keptNumber}, its content goes back in.`
       const emptied = !!target.page && !current.isPruned && page.sections.every((section) => section === current || section.sectionIndex === current.sectionIndex || section.isPruned)
-      const activity = current.isActivity ? number : !target.page && target.section.isActivity ? otherNumber : null
+      let body: string
+      if (target.page)
+        body = canRender
+          ? t`They become one section, and both pages are rebuilt.`
+          : t`They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them.`
+      else if (empty && !builds) body = t`They become one section. This page is empty: run Storyboard to build it.`
+      else if (fixed || custom) body = t`They become one section, with both contents as they are. Use HTML source to arrange them.`
+      else
+        body = canRender
+          ? t`They become one section, and the page is rebuilt with it.`
+          : t`They become one section. Without an AI provider, run Storyboard again to lay it out as one.`
       setAsking({
         pageId: page.pageId,
         title: !target.page
@@ -175,29 +228,13 @@ export function useSectionActions({
           : target.direction === "prev"
             ? t`Merge section ${number} with the last section of page ${otherPage}?`
             : t`Merge section ${number} with the first section of page ${otherPage}?`,
-        body: target.page
-          ? canRender
-            ? t`They become one section, and both pages are rebuilt. This action cannot be undone.`
-            : t`They become one section, and both pages lose their layout. Without an AI provider, run Storyboard again to build them. This action cannot be undone.`
-          : canRender
-            ? t`They become one section, and the page is rebuilt with it. This action cannot be undone.`
-            : t`They become one section. Without an AI provider, run Storyboard again to lay it out as one. This action cannot be undone.`,
-        warnings: [
-          place,
-          emptied ? t`Page ${pageNumber} has nothing else in the book, so it makes no page after this.` : undefined,
-          custom
-            ? t`A custom activity would lose its script, and stop checking answers. To keep it, change it in HTML source instead.`
-            : activity !== null
-              ? t`Section ${activity} is an activity. Its layout and answers may change.`
-              : target.page && target.section.isActivity
-                ? t`The section on page ${otherPage} is an activity. Its layout and answers may change.`
-                : undefined,
-        ].filter((line) => line !== undefined),
+        body: [body, t`Previous versions stay in history.`].join(" "),
+        warnings: [place, emptied ? t`Page ${pageNumber} has nothing else in the book, so it makes no page after this.` : undefined, ...prepared.warnings].filter((line) => line !== undefined),
         confirm: t`Merge sections`,
-        onConfirm: () => void merge(current.sectionIndex, target),
+        onConfirm: () => void merge(current.sectionIndex, target, prepared, builds),
       })
     },
-    [page, current, canRender, merge, t],
+    [page, current, detail, canRender, merge, queryClient, label, onError, describeFailure, t],
   )
 
   const askDelete = useCallback(() => {

@@ -1,9 +1,12 @@
+import { withPromptMutationWriters } from "../utils/prompt-mutation-writer.js"
 import path from "node:path"
 import fs from "node:fs"
-import { Hono } from "hono"
-import { loadConfig } from "@adt/pipeline"
-import { DEFAULT_BASE_PROMPT_MODEL_ID, parseBookLabel, safeParseModelId } from "@adt/types"
-import { resolvePromptModelId } from "@adt/llm"
+import { Hono, type Context } from "hono"
+import { HTTPException } from "hono/http-exception"
+import { buildCroppingConfig, buildMeaningfulnessConfig, buildMetadataConfig, buildRenderStrategyResolver, buildSegmentationConfig, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity, resolveVisualReviewModelId } from "@adt/pipeline"
+import { isFixedLayoutBook } from "@adt/pipeline"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, RenderStrategyPromptInputTask, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig } from "@adt/types"
+import { captureTaskPromptInput, PromptInputUnavailableError, resolvePromptModelId, type FrozenPromptInput } from "@adt/llm"
 
 const VALID_NAME = /^[a-zA-Z0-9_]+$/
 const PROMPT_VERSIONS_DIR = ".versions"
@@ -40,7 +43,7 @@ export function createPromptRoutes(
   const basePromptModelId = (): string => {
     if (!configPath || !fs.existsSync(configPath)) return DEFAULT_BASE_PROMPT_MODEL_ID
     try {
-      const parsed = loadConfig(configPath)
+      const parsed = loadConfig(configPath, booksDir)
       return parsed.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID
     } catch {
       return DEFAULT_BASE_PROMPT_MODEL_ID
@@ -79,8 +82,10 @@ export function createPromptRoutes(
       if (!models.includes(modelId)) models.push(modelId)
     }
 
-    writePromptModels(promptsDir, models)
-    return c.json({ models })
+    return withPromptMutationWriters(booksDir, [{ path: path.join(promptsDir, PROMPT_MODELS_FILE) }], () => {
+        writePromptModels(promptsDir, models)
+        return c.json({ models })
+    })
   })
 
   // GET /prompts - list global prompt template names and model variants
@@ -132,13 +137,16 @@ export function createPromptRoutes(
       return c.json({ error: "Prompt version not found" }, 404)
     }
 
-    writeCurrentPromptVersion(versionDir, version)
-    const prompt = readPrompt({ promptsDir, name, modelId })
-    if (!prompt) {
-      return c.json({ error: "Prompt not found" }, 404)
-    }
+    return withPromptMutationWriters(booksDir, [{ path: versionPath }, { path: path.join(versionDir, PROMPT_CURRENT_VERSION_FILE) }], () => {
+      if (!fs.existsSync(versionPath)) return c.json({ error: "Prompt version not found" }, 404)
+      writeCurrentPromptVersion(versionDir, version)
+      const prompt = readPrompt({ promptsDir, name, modelId })
+      if (!prompt) {
+        return c.json({ error: "Prompt not found" }, 404)
+      }
 
-    return c.json(prompt)
+      return c.json(prompt)
+    })
   })
 
   // GET /prompts/:name - read global prompt template content
@@ -182,11 +190,13 @@ export function createPromptRoutes(
 
     const resolvedName = promptNameForResolvedModel(name, modelId)
     const versionDir = path.join(promptsDir, PROMPT_VERSIONS_DIR, resolvedName)
-    fs.mkdirSync(versionDir, { recursive: true })
     const version = createPromptVersionName(versionDir)
-    fs.writeFileSync(path.join(versionDir, version), body.content, "utf-8")
-    writeCurrentPromptVersion(versionDir, version)
-    return c.json({ name, resolvedName, content: body.content, source: "global", modelId, version })
+    return withPromptMutationWriters(booksDir, [{ path: versionDir }, { path: path.join(versionDir, version) }, { path: path.join(versionDir, PROMPT_CURRENT_VERSION_FILE) }], () => {
+      fs.mkdirSync(versionDir, { recursive: true })
+      fs.writeFileSync(path.join(versionDir, version), body.content, "utf-8")
+      writeCurrentPromptVersion(versionDir, version)
+      return c.json({ name, resolvedName, content: body.content, source: "global", modelId, version })
+    })
   })
 
   // DELETE /prompts/:name - reset global prompt to its shipped flat-file default
@@ -206,16 +216,18 @@ export function createPromptRoutes(
 
     const resolvedName = promptNameForResolvedModel(name, modelId)
     const versionDir = path.join(promptsDir, PROMPT_VERSIONS_DIR, resolvedName)
-    if (fs.existsSync(versionDir)) {
-      fs.rmSync(versionDir, { recursive: true, force: true })
-    }
+    return withPromptMutationWriters(booksDir, [{ path: versionDir, entry: true, removeTree: true }], () => {
+      if (fs.existsSync(versionDir)) {
+        fs.rmSync(versionDir, { recursive: true, force: true })
+      }
 
-    const prompt = readPrompt({ promptsDir, name, modelId })
-    if (!prompt) {
-      return c.json({ error: "Prompt not found" }, 404)
-    }
+      const prompt = readPrompt({ promptsDir, name, modelId })
+      if (!prompt) {
+        return c.json({ error: "Prompt not found" }, 404)
+      }
 
-    return c.json(prompt)
+      return c.json(prompt)
+    })
   })
 
   // GET /books/:label/prompts/:name/versions - list versioned book prompt overrides
@@ -303,6 +315,11 @@ export function createPromptRoutes(
     if (!VALID_NAME.test(name)) {
       return c.json({ error: "Invalid prompt name" }, 400)
     }
+    const task = c.req.query("task")
+    if (task !== undefined) {
+      if (c.req.query("model") !== undefined) return c.json({ error: "Use either task or model, not both" }, 400)
+      return readTaskPrompt(c, label, name, task)
+    }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
     if (!isValidPromptModelId(promptsDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
@@ -315,6 +332,162 @@ export function createPromptRoutes(
 
     return c.json(prompt)
   })
+
+  /**
+   * SPEC-0011 C (#1367): `?task=` reads the prompt the task executes, through
+   * the same producer, book config and model inheritance as the task's runs.
+   * Opt-in and additive: the historical `?model=` read above is unchanged.
+   * Accepted tasks: Easy Read, whose runs use that producer, and Sectioning
+   * (`page_sectioning`), whose stage still renders through its live prompt
+   * engine; the legacy capture is that engine's model-first lookup over the
+   * same book and prompts roots for the stage's model (its own, else the
+   * default). Sectioning serves the prompts it owns in `STEP_TASK_MODEL_TARGETS`
+   * (its configured prompt and the extra prompts without a picker, such as the
+   * shared reviewer), all with the Sectioning model.
+   *
+   * C2: an editor previews its unsaved fields with `draftModel` (the task's own
+   * model field; empty means unset, so the task inherits) and `draftPrompt`
+   * (the prompt name field, which must be `:name`). They are applied to the
+   * book's persisted overrides exactly as the task's settings Save writes them
+   * (Sectioning has no prompt name field, so only its model applies), then resolved through the same merge, inheritance and capture as a
+   * run. Nothing is written; without them the read is the persisted config's.
+   *
+   * A render strategy (`render_strategies.<name>`, its `TaskModelEntry.id`) is
+   * read as the Storyboard editor edits it: the book's default strategy. Its
+   * model is `buildRenderStrategyResolver`'s (the strategy's own, else the
+   * default), with `draftModel` applied to the strategy's `config.model` as
+   * Settings Save writes it, and its prompts are captured under that identity
+   * exactly as an agent render captures them (render-section.ts).
+   *
+   * Storyboard's visual reviewer (`visual_review`) is read with the model the
+   * review runs with (`resolveVisualReviewModelId`: its own, else the default)
+   * over the same legacy model-first lookup Storyboard admission captures it
+   * with. Its prompt field is the top-level `visual_review_prompt` (the task's
+   * `promptKey`), which `draftPrompt` sets as Settings Save writes it.
+   *
+   * Extract's image cropping (`image_cropping`) is read with the model and
+   * prompt the cropping step runs with (`buildCroppingConfig`: its own model,
+   * else Image Meaningfulness's, else the default) over the same legacy
+   * model-first lookup as the Extract stage's prompt engine. Like Sectioning it
+   * has no prompt name field, so only `draftModel` applies. When the config does
+   * not run cropping (`buildCroppingConfig` returns null: not enabled, or no
+   * model), there is no execution to match and the read is the historical
+   * model-less one (the `?model=` read without a model).
+   *
+   * Extract's Image Meaningfulness (`image_meaningfulness`) is read the same
+   * way with `buildMeaningfulnessConfig` (its own model, else the default; it
+   * runs unless `image_filters.meaningfulness` is false), and Image
+   * Segmentation (`image_segmentation`) with `buildSegmentationConfig` (its own
+   * model, else the default, else the built-in default; it runs only when
+   * `image_filters.segmentation` is true, otherwise the read is model-less).
+   *
+   * Extract's Metadata step (`metadata`) is read with `buildMetadataConfig`'s
+   * model and prompt (its own model, else the default, else the built-in
+   * default). It always runs, so there is no model-less branch; an effective
+   * model the capture rejects (a configured empty `metadata.model`) fails
+   * through the capture's request validation, as for every task.
+   *
+   * With `reviewContext` (a `section_render_strategies` section type, or empty
+   * for the default strategy) it reads the review that context runs, as
+   * Storyboard admission resolves it (`buildRenderStrategyResolver`: the
+   * top-level `visual_review_prompt`, else the strategy's
+   * `visual_refinement.prompt`, else the built-in); `draftPrompt` is ignored
+   * there, so a prompt name cannot stand in for the context. With it,
+   * `draftDefaultStrategy` is the Settings' unsaved default render strategy,
+   * applied as Storyboard Settings Save writes it (empty: the book's own
+   * default is removed, so the global default applies).
+   */
+  function readTaskPrompt(c: Context, label: string, name: string, task: string) {
+    const strategy = RenderStrategyPromptInputTask.safeParse(task).success ? task.slice(RENDER_STRATEGY_TASK_PREFIX.length) : null
+    if (task !== "easy_read" && task !== "page_sectioning" && task !== "visual_review" && task !== "image_cropping" && task !== "image_meaningfulness" && task !== "image_segmentation" && task !== "metadata" && strategy === null) return c.json({ error: "Task prompt reads support only easy_read, page_sectioning, visual_review, image_cropping, image_meaningfulness, image_segmentation, metadata and render strategies" }, 400)
+    const draftModel = c.req.query("draftModel")
+    // A strategy context reads what that context runs: no prompt-name preview.
+    const reviewContext = c.req.query("reviewContext")
+    if (reviewContext !== undefined && task !== "visual_review") return c.json({ error: "reviewContext applies only to visual_review" }, 400)
+    const draftPrompt = reviewContext === undefined ? c.req.query("draftPrompt") : undefined
+    const draftDefaultStrategy = c.req.query("draftDefaultStrategy")
+    if (draftDefaultStrategy !== undefined && reviewContext === undefined) return c.json({ error: "draftDefaultStrategy applies only with reviewContext" }, 400)
+    if (draftPrompt !== undefined && draftPrompt !== name) return c.json({ error: "draftPrompt must be the prompt being read" }, 400)
+    if (draftModel !== undefined && draftModel.length > 256) return c.json({ error: "Invalid draftModel" }, 400)
+    const bookDir = path.join(path.resolve(booksDir), label)
+    if (!fs.existsSync(path.join(bookDir, `${label}.db`))) return c.json({ error: "Book not found" }, 404)
+    if (strategy !== null) return readRenderStrategyPrompt(c, bookDir, label, name, strategy, draftModel)
+    const stepTask = task as StepPromptTask
+    const imageStep = stepTask === "image_cropping" || stepTask === "image_meaningfulness" || stepTask === "image_segmentation" ? stepTask : null
+    const config = draftModel === undefined && draftPrompt === undefined && draftDefaultStrategy === undefined
+      ? loadBookConfig(label, booksDir, configPath)
+      : mergeBookConfig(label, withDefaultRenderStrategyDraft(withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "page_sectioning" || task === "metadata" || imageStep ? undefined : draftPrompt), draftDefaultStrategy), configPath, booksDir)
+    if (draftDefaultStrategy && !Object.hasOwn(config.render_strategies ?? {}, draftDefaultStrategy)) return c.json({ error: `Unknown render strategy ${JSON.stringify(draftDefaultStrategy)}` }, 400)
+    const imageStepConfig = imageStep === "image_cropping" ? buildCroppingConfig(config)
+      : imageStep === "image_meaningfulness" ? buildMeaningfulnessConfig(config)
+        : imageStep === "image_segmentation" ? buildSegmentationConfig(config) : null
+    if (imageStep && imageStepConfig === null) {
+      const prompt = readPrompt({ promptsDir, booksDir, label, name, modelId: null })
+      return prompt ? c.json(prompt) : c.json({ error: "Prompt not found" }, 404)
+    }
+    const metadataConfig = stepTask === "metadata" ? buildMetadataConfig(config) : null
+    const promptNames = imageStepConfig ? [imageStepConfig.promptName]
+      : metadataConfig ? [metadataConfig.promptName]
+      : reviewContext === undefined ? taskPromptNames(config, stepTask) : reviewContextPromptNames(config, reviewContext)
+    if (typeof promptNames === "string") return c.json({ error: promptNames }, 400)
+    if (!promptNames.includes(name)) return c.json({ error: `Task ${task} renders ${promptNames.join(", ")}` }, 400)
+    const roots = { book: path.join(bookDir, "prompts"), prompts: promptsDir }
+    let frozen: FrozenPromptInput
+    try {
+      frozen = task === "easy_read" ? captureEasyReadPromptInput(config, roots)
+        : task === "visual_review" ? captureVisualReviewPromptInput(config, name, roots)
+          : imageStep && imageStepConfig ? captureExtractStepPromptInput(config, imageStep, imageStepConfig.modelId, name, roots)
+            : metadataConfig ? captureExtractStepPromptInput(config, "metadata", metadataConfig.modelId, name, roots)
+            : captureSectioningPromptInput(config, name, roots)
+    } catch (error) {
+      if (error instanceof PromptInputUnavailableError && error.reason === "missing") return c.json({ error: "Prompt not found" }, 404)
+      throw error
+    }
+    return taskPromptResponse(c, name, frozen)
+  }
+
+  function readRenderStrategyPrompt(c: Context, bookDir: string, label: string, name: string, strategy: string, draftModel: string | undefined) {
+    const config = draftModel === undefined
+      ? loadBookConfig(label, booksDir, configPath)
+      : mergeBookConfig(label, withRenderStrategyModelDraft(loadBookConfigOverrides(label, booksDir), strategy, draftModel), configPath, booksDir)
+    // The strategy as the book's default, the one the Storyboard editor edits.
+    const asDefault: AppConfig = { ...config, default_render_strategy: strategy, section_render_strategies: {} }
+    // A strategy that is not configured is refused, never read as the hard-default render.
+    const identity = config.render_strategies?.[strategy] ? resolveRenderStrategyIdentity(asDefault, "content") : null
+    if (identity === null) return c.json({ error: `Render strategy ${strategy} has no LLM prompt` }, 400)
+    const render = buildRenderStrategyResolver(asDefault)("content")
+    const promptNames = [render.promptName, ...(render.renderType === "activity" && render.answerPromptName ? [render.answerPromptName] : [])]
+    if (!promptNames.includes(name)) return c.json({ error: `Task ${identity.task} renders ${promptNames.join(", ")}` }, 400)
+    let frozen: FrozenPromptInput
+    try {
+      frozen = captureTaskPromptInput({
+        name,
+        task: identity.task,
+        model: { effective: render.modelId, source: identity.modelSource },
+        basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+        roots: { book: path.join(bookDir, "prompts"), prompts: promptsDir },
+        precedence: LEGACY_PROMPT_PRECEDENCE,
+      })
+    } catch (error) {
+      if (error instanceof PromptInputUnavailableError && error.reason === "missing") return c.json({ error: "Prompt not found" }, 404)
+      throw error
+    }
+    return taskPromptResponse(c, name, frozen)
+  }
+
+  function taskPromptResponse(c: Context, name: string, frozen: FrozenPromptInput) {
+    const { input } = frozen
+    const resolvedName = input.selection.resolvedName
+    return c.json({
+      name,
+      resolvedName,
+      content: frozen.content,
+      source: input.selection.tier === "book" ? "book" : "global",
+      modelId: resolvedName === name ? null : input.model.promptModelId,
+      ...(input.selection.kind === "legacy-file" && input.selection.version ? { version: input.selection.version } : {}),
+      input,
+    })
+  }
 
   // DELETE /books/:label/prompts/:name - reset book prompt override to global fallback
   app.delete("/books/:label/prompts/:name", (c) => {
@@ -392,16 +565,7 @@ export function createPromptRoutes(
       return c.json({ error: "Prompt not found" }, 404)
     }
 
-    // Write an immutable book-level prompt version. Existing flat overrides are
-    // still read for compatibility, but new saves are versioned.
-    const bookPromptsDir = path.join(booksDir, label, "prompts")
-    const resolvedName = promptNameForResolvedModel(name, modelId)
-    const versionDir = path.join(bookPromptsDir, PROMPT_VERSIONS_DIR, resolvedName)
-    fs.mkdirSync(versionDir, { recursive: true })
-    const version = createPromptVersionName(versionDir)
-    fs.writeFileSync(path.join(versionDir, version), body.content, "utf-8")
-    writeCurrentPromptVersion(versionDir, version)
-    return c.json({ name, resolvedName, content: body.content, source: "book", modelId, version })
+    return c.json(writeBookPromptOverride(booksDir, label, name, modelId, body.content))
   })
 
   // --- Render templates (Liquid layout templates used by template-based strategies) ---
@@ -451,8 +615,10 @@ export function createPromptRoutes(
       return c.json({ error: "Template not found" }, 404)
     }
 
-    fs.writeFileSync(filePath, body.content, "utf-8")
-    return c.json({ name, content: body.content })
+    return withPromptMutationWriters(booksDir, [{ path: filePath }], () => {
+        fs.writeFileSync(filePath, body.content, "utf-8")
+        return c.json({ name, content: body.content })
+    })
   })
 
   // GET /books/:label/templates/:name - read book override, fall back to global
@@ -506,11 +672,7 @@ export function createPromptRoutes(
       return c.json({ error: "Template not found" }, 404)
     }
 
-    const bookTemplatesDir = path.join(booksDir, label, "templates")
-    fs.mkdirSync(bookTemplatesDir, { recursive: true })
-    const bookPath = path.join(bookTemplatesDir, `${name}.liquid`)
-    fs.writeFileSync(bookPath, body.content, "utf-8")
-    return c.json({ name, content: body.content, source: "book" })
+    return c.json(writeBookTemplateOverride(booksDir, label, name, body.content))
   })
 
   return app
@@ -600,6 +762,149 @@ function normalizePromptModelId(value: string): string {
 function isWellFormedPromptModelId(modelId: string): boolean {
   const parsed = safeParseModelId(modelId)
   return parsed.ok && !parsed.value.usedLegacyDefault
+}
+
+type StepPromptTask = "easy_read" | "page_sectioning" | "visual_review" | "image_cropping" | "image_meaningfulness" | "image_segmentation" | "metadata"
+
+/**
+ * The book overrides the task's settings Save would write for these unsaved
+ * fields: `<task>.model` is the trimmed field or absent (inherit), and
+ * `<task>.prompt` the prompt name when the task has that field (a task with a
+ * top-level prompt setting, its `promptKey`, has it there instead). Every other
+ * override is kept as is.
+ */
+function withTaskDraft(
+  overrides: Record<string, unknown> | null,
+  task: StepPromptTask,
+  draftModel: string | undefined,
+  draftPrompt: string | undefined,
+): Record<string, unknown> {
+  const existing = overrides?.[task]
+  const step: Record<string, unknown> = existing && typeof existing === "object" && !Array.isArray(existing) ? { ...existing } : {}
+  if (draftModel !== undefined) {
+    const model = draftModel.trim()
+    if (model) step.model = model
+    else delete step.model
+  }
+  // A task whose prompt field is a top-level setting (`promptKey`) keeps it there.
+  const promptKey = STEP_TASK_MODEL_TARGETS.find((entry) => entry.configKey === task)?.promptKey
+  if (draftPrompt !== undefined && !promptKey) step.prompt = draftPrompt
+  return { ...overrides, [task]: step, ...(draftPrompt !== undefined && promptKey ? { [promptKey]: draftPrompt } : {}) }
+}
+
+/** The unsaved default render strategy, applied as Storyboard Settings Save writes it (empty: removed). */
+function withDefaultRenderStrategyDraft(overrides: Record<string, unknown>, draftDefaultStrategy: string | undefined): Record<string, unknown> {
+  if (draftDefaultStrategy === undefined) return overrides
+  const { default_render_strategy: _replaced, ...rest } = overrides
+  return draftDefaultStrategy ? { ...rest, default_render_strategy: draftDefaultStrategy } : rest
+}
+
+const RENDER_STRATEGY_TASK_PREFIX = "render_strategies."
+
+/** A render strategy's unsaved model field, applied as Storyboard Settings Save writes it. */
+function withRenderStrategyModelDraft(overrides: Record<string, unknown> | null, strategy: string, draftModel: string): Record<string, unknown> {
+  const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? { ...value as Record<string, unknown> } : {}
+  const strategies = record(overrides?.render_strategies)
+  const entry = record(strategies[strategy])
+  const config = record(entry.config)
+  const model = draftModel.trim()
+  if (model) config.model = model
+  else delete config.model
+  return { ...overrides, render_strategies: { ...strategies, [strategy]: { ...entry, config } } }
+}
+
+/** The prompts a task renders: its configured prompt, plus (Sectioning) the owned prompts without a picker. */
+function taskPromptNames(config: AppConfig, task: StepPromptTask): string[] {
+  if (task === "easy_read") return [config.easy_read?.prompt ?? "easy_read"]
+  if (task === "visual_review") {
+    // Storyboard admission's review prompts (storyboard-captured-inputs.ts): the
+    // selected one, plus the user-directed prompt a strict review swaps to.
+    const selected = config.visual_review_prompt ?? VISUAL_REVIEW_STRICT_PROMPT
+    return selected === VISUAL_REVIEW_STRICT_PROMPT ? [selected, VISUAL_REVIEW_USER_DIRECTED_PROMPT] : [selected]
+  }
+  const owner = STEP_TASK_MODEL_TARGETS.find((entry) => entry.configKey === task)!
+  return [config.page_sectioning?.prompt ?? owner.defaultPrompt, ...owner.extraPrompts]
+}
+
+const VISUAL_REVIEW_STRICT_PROMPT = "visual_review"
+const VISUAL_REVIEW_USER_DIRECTED_PROMPT = "visual_review_flexible"
+
+/**
+ * The review prompts Storyboard admission requests for one strategy context
+ * (storyboard-captured-inputs.ts): a `section_render_strategies` section type,
+ * or `""` for the default strategy, resolved by the render strategy resolver.
+ * A string is the reason the context runs no review.
+ */
+function reviewContextPromptNames(config: AppConfig, reviewContext: string): string[] | string {
+  const mapping = config.section_render_strategies ?? {}
+  if (reviewContext === "" ? "" in mapping : !Object.hasOwn(mapping, reviewContext)) return `Unknown review context ${JSON.stringify(reviewContext)}`
+  const render = buildRenderStrategyResolver(config)(reviewContext)
+  const review = render.visualRefinement
+  if (isFixedLayoutBook(config) || (render.renderType !== "llm" && render.renderType !== "activity") || !review?.enabled) {
+    return `Review context ${JSON.stringify(reviewContext)} runs no visual review`
+  }
+  return review.promptName === VISUAL_REVIEW_STRICT_PROMPT ? [review.promptName, VISUAL_REVIEW_USER_DIRECTED_PROMPT] : [review.promptName]
+}
+
+/**
+ * A Storyboard review prompt as Storyboard admission requests it: at the
+ * reviewer model (`resolveVisualReviewModelId`: `visual_review.model`, else the
+ * default) through the legacy model-first lookup over the book and prompts roots.
+ */
+function captureVisualReviewPromptInput(config: AppConfig, name: string, roots: { book: string; prompts: string }): FrozenPromptInput {
+  const { source } = resolveTaskModel(config, "visual_review", config.default_model ?? DEFAULT_LLM_MODEL_ID)
+  return captureTaskPromptInput({
+    name,
+    task: "visual_review",
+    model: { effective: resolveVisualReviewModelId(config), source },
+    basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots,
+    precedence: LEGACY_PROMPT_PRECEDENCE,
+  })
+}
+
+/**
+ * An Extract step's prompt (cropping, meaningfulness, segmentation or metadata)
+ * as the Extract stage requests it: at its config builder's model
+ * (`buildCroppingConfig` / `buildMeaningfulnessConfig` /
+ * `buildSegmentationConfig` / `buildMetadataConfig`, passed in, the only
+ * resolver) through the legacy model-first lookup its prompt engine uses over
+ * the book and prompts roots. Only the source is looked up from the shared
+ * metadata: for a non-empty model the builder returns, every earlier link of
+ * its chain is unset (`??`) or empty (segmentation's `||`, the same truthiness
+ * `resolveTaskModel` checks), so `resolveTaskModel`'s first set link is the
+ * same one. An empty
+ * model (only `buildMetadataConfig` can return one, from a configured empty
+ * `metadata.model`) is rejected by the capture's model validation before any
+ * read, so no source is reported for it.
+ */
+function captureExtractStepPromptInput(config: AppConfig, task: "image_cropping" | "image_meaningfulness" | "image_segmentation" | "metadata", modelId: string, name: string, roots: { book: string; prompts: string }): FrozenPromptInput {
+  return captureTaskPromptInput({
+    name,
+    task,
+    model: { effective: modelId, source: resolveTaskModel(config, task, modelId).source },
+    basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots,
+    precedence: LEGACY_PROMPT_PRECEDENCE,
+  })
+}
+
+/**
+ * A Sectioning-owned prompt as the Sectioning stage resolves it: the stage's
+ * model (`page_sectioning.model`, else `default_model`, else the built-in
+ * default; see buildPageSectioningConfig) through the legacy model-first
+ * lookup its prompt engine uses over the book and prompts roots.
+ */
+function captureSectioningPromptInput(config: AppConfig, name: string, roots: { book: string; prompts: string }): FrozenPromptInput {
+  const model = resolveTaskModel(config, "page_sectioning", config.default_model ?? DEFAULT_LLM_MODEL_ID)
+  return captureTaskPromptInput({
+    name,
+    task: "page_sectioning",
+    model: { effective: model.model, source: model.source },
+    basePromptModelId: config.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots,
+    precedence: LEGACY_PROMPT_PRECEDENCE,
+  })
 }
 
 function isValidPromptModelId(promptsDir: string, modelId: string | null): boolean {
@@ -998,4 +1303,33 @@ function promptModelFolderName(modelId: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
+}
+
+/** Shared by existing book routes and the aggregate Storyboard Settings save.
+ * Validation has no writes; callers retain their existing writer admission. */
+export function validateBookPromptOverride(promptsDir: string, name: string, model: string | null, baseModel: string): { modelId: string | null; resolvedName: string } {
+  if (!VALID_NAME.test(name)) throw new HTTPException(400, { message: "Invalid prompt name" })
+  const modelId = resolvePromptModelId(model ?? undefined, baseModel)
+  if (!isValidPromptModelId(promptsDir, modelId)) throw new HTTPException(400, { message: "Invalid model id" })
+  if (!fs.existsSync(path.join(promptsDir, `${name}.liquid`))) throw new HTTPException(404, { message: "Prompt not found" })
+  return { modelId, resolvedName: promptNameForResolvedModel(name, modelId) }
+}
+export function validateBookTemplateOverride(templatesDir: string, name: string): void {
+  if (!VALID_NAME.test(name)) throw new HTTPException(400, { message: "Invalid template name" })
+  if (!fs.existsSync(path.join(templatesDir, `${name}.liquid`))) throw new HTTPException(404, { message: "Template not found" })
+}
+export function writeBookPromptOverride(booksDir: string, label: string, name: string, modelId: string | null, content: string) {
+  const resolvedName = promptNameForResolvedModel(name, modelId)
+  const versionDir = path.join(booksDir, parseBookLabel(label), "prompts", PROMPT_VERSIONS_DIR, resolvedName)
+  fs.mkdirSync(versionDir, { recursive: true })
+  const version = createPromptVersionName(versionDir)
+  fs.writeFileSync(path.join(versionDir, version), content, "utf-8")
+  writeCurrentPromptVersion(versionDir, version)
+  return { name, resolvedName, content, source: "book", modelId, version }
+}
+export function writeBookTemplateOverride(booksDir: string, label: string, name: string, content: string) {
+  const bookTemplatesDir = path.join(booksDir, parseBookLabel(label), "templates")
+  fs.mkdirSync(bookTemplatesDir, { recursive: true })
+  fs.writeFileSync(path.join(bookTemplatesDir, `${name}.liquid`), content, "utf-8")
+  return { name, content, source: "book" }
 }

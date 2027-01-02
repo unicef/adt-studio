@@ -7,7 +7,7 @@ import { useActiveConfig } from "@/hooks/use-debug"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useEditableActivities } from "@/hooks/use-editable-activities"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
-import { useSectioningEdits, type SectioningEdits } from "../useSectioningEdits"
+import { useSectioningEdits, type JoinAt, type SectioningEdits } from "../useSectioningEdits"
 import type { CheckNav } from "../../shared/page-view/checkNav"
 import { blocksOf, countsOf, likelySeam, makesPage, suggestedFix, type PartBlock, type SuggestedFix } from "./partModel"
 import { moveBetweenSections } from "@/components/pipeline/stages/sectioning/move-between-sections"
@@ -248,8 +248,8 @@ export function usePartsPage({
   }, [sections, change, lock, pageInText, t])
   // Words of the questions the page view asks before an operation (stage words, never "section" or "merge").
   const ask = useCallback(
-    (title: string, description: string | undefined, confirmLabel: string, icon: typeof Merge, run: () => void, danger = false) =>
-      edits.requestOp({ title, description, confirmLabel, icon, colorClass: danger ? "bg-destructive hover:bg-destructive/90" : "bg-sky-600 hover:bg-sky-700", run, costly: !!consequences, noUndo: true }),
+    (title: string, description: string | undefined, confirmLabel: string, icon: typeof Merge, run: () => void, danger = false, join?: JoinAt) =>
+      edits.requestOp({ title, description, confirmLabel, icon, colorClass: danger ? "bg-destructive hover:bg-destructive/90" : "bg-sky-600 hover:bg-sky-700", run, costly: !!consequences, noUndo: true, join }),
     [edits, consequences],
   )
   const noUndoHere = t`This page has activities you edited, so Undo is not offered for this change.`
@@ -278,7 +278,7 @@ export function usePartsPage({
       if (other >= 0 && other < sections.length) {
         structuralWords.current = null
         if (undoable) edits.joinNow(index, direction, { title: t`Join part ${Math.min(index, other) + 1} and part ${Math.max(index, other) + 1}?`, confirmLabel: t`Join` })
-        else ask(t`Join these two parts?`, noUndoHere, t`Join`, Merge, () => edits.mergeSection(index, direction))
+        else ask(t`Join these two parts?`, noUndoHere, t`Join`, Merge, () => edits.mergeSection(index, direction), false, { sectionIndex: index, direction })
         return
       }
       // Across pages: two pages change, and a restore covers one, so it asks (design gap 5).
@@ -295,6 +295,8 @@ export function usePartsPage({
         t`Join`,
         Merge,
         () => edits.mergeSectionCrossPage(index, direction),
+        false,
+        { sectionIndex: index, direction, crossPage: true },
       )
     },
     [edits, sections.length, undoable, lock, ask, noUndoHere, neighbourText, t],

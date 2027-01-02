@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { shouldBlockNavigation, type NavigationLocation } from "./unsavedNavigation"
+import { isStoryboardOwnerChange, shouldBlockNavigation, type NavigationLocation } from "./unsavedNavigation"
 import type { FloatingSaveScope } from "./floating-save"
 
 const pipeline = (
@@ -221,5 +221,21 @@ describe("shouldBlockNavigation", () => {
     expect(block(classic("general"), classic("overview"))).toBe(true)
     expect(block(classic("general"), classic("general", "/books/book/captions"))).toBe(true)
     expect(block(classic("general"), classic("prompt"), ["general"])).toBe(true)
+  })
+})
+
+describe("isStoryboardOwnerChange", () => {
+  const at = (slug: string, search: Record<string, string> = {}): NavigationLocation => ({ routeId: "/_app/books/$label/$step/$pageId", pathname: `/books/book/${slug}/pg001`, params: { label: "book", step: slug }, search })
+
+  it("asks when a link names another section or comment of the same page", () => {
+    expect(isStoryboardOwnerChange(at("storyboard", { sectionId: "a" }), at("storyboard", { sectionId: "b" }))).toBe(true)
+    expect(isStoryboardOwnerChange(at("storyboard"), at("storyboard", { sectionId: "a" }))).toBe(true)
+    expect(isStoryboardOwnerChange(at("storyboard", { sectionId: "a" }), at("storyboard", { sectionId: "a", comment: "c1" }))).toBe(true)
+  })
+
+  it("says nothing of the same link, a link without a section, or another step", () => {
+    expect(isStoryboardOwnerChange(at("storyboard", { sectionId: "a" }), at("storyboard", { sectionId: "a" }))).toBe(false)
+    expect(isStoryboardOwnerChange(at("storyboard", { sectionId: "a" }), at("storyboard"))).toBe(false)
+    expect(isStoryboardOwnerChange(at("sectioning", { sectionId: "a" }), at("sectioning", { sectionId: "b" }))).toBe(false)
   })
 })

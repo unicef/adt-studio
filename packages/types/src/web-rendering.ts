@@ -2,6 +2,7 @@ import { z } from "zod"
 import { PageSectioningOutput } from "./page-sectioning.js"
 import { AuthoredContent, AuthoredSaveGuard } from "./content-authorship.js"
 import { StoryboardMergeState } from "./storyboard-preservation.js"
+import { CapturedEvaluatedPromptInput, CapturedPromptInput, CapturedPromptPhaseInput } from "./prompt-inputs.js"
 
 /**
  * Max upscale for a fixed-layout page filling its viewport. Shared by the
@@ -10,6 +11,34 @@ import { StoryboardMergeState } from "./storyboard-preservation.js"
  * 2× keeps rasterised art from getting too soft.
  */
 export const FIXED_LAYOUT_MAX_SCALE = 2
+
+/**
+ * SPEC-0011 AC-12 (C): a late Storyboard prompt phase (activity answer or
+ * visual review) the publishing attempt was granted that has no record. The
+ * attempt did not render and consume it (`not-consumed`; it may not have run),
+ * rendered its prompt more than once (`multiple-renders`), or the record
+ * producer refused it (`unsupported`). Explicit, so a missing record is never
+ * read as an unread phase, and it claims nothing about what was sent.
+ */
+const UnrecordedPromptPhase = z.object({
+  status: z.literal("unrecorded"),
+  reason: z.enum(["not-consumed", "multiple-renders", "unsupported"]),
+}).strict()
+const StoryboardPromptPhase = z.union([CapturedPromptPhaseInput, UnrecordedPromptPhase])
+/**
+ * The late phases of one published entry, keyed by role; a role is present
+ * only when the publishing attempt was granted it. Each value is the input
+ * identity of what that phase consumed (`CapturedPromptPhaseInput`) or an
+ * explicit unrecorded state. Never freshness, consent, staleness or
+ * provider-execution evidence, and never a whole-section claim.
+ */
+const StoryboardPromptPhases = z.object({
+  answer: StoryboardPromptPhase.optional(),
+  review: StoryboardPromptPhase.optional(),
+}).strict().refine(phases => (["answer", "review"] as const).every(role => {
+  const value = phases[role]
+  return !value || !("kind" in value) || value.phase === role
+}), { message: "a phase record must be stored under its own role" })
 
 export const SectionRendering = z.object({
   /** Stable owner captured when this rendering is published; never an index. */
@@ -22,6 +51,24 @@ export const SectionRendering = z.object({
     sectioningNode: z.enum(["page-sectioning", "fixed-layout-sectioning"]),
     sectioningVersion: z.number().int().positive(),
   }).optional(),
+  /** Server-owned (SPEC-0011 AC-12): the prompt inputs the guarded generated
+   * publication that wrote this entry captured at admission, and `output`, the
+   * Storyboard section output signature (`storyboardSectionOutputSignature`)
+   * of the entry it produced. Clients cannot supply it, and writes that change
+   * an entry's content drop it. It is inspectable evidence only: it never
+   * affects classification or freshness. `answer` is a static answer capture
+   * (agent activity tool); `phases` are the late Storyboard phases the
+   * publishing attempt consumed, beside the initial `render` record. `render`
+   * is the static admission record (no `kind`) or, for an initial prompt
+   * reaching a render-time include, the evaluated record (`kind:
+   * "prompt-evaluated"`); readers discriminate on `kind`. Every record is input
+   * identity only: not freshness, consent, staleness or execution evidence. */
+  promptInputs: z.object({
+    render: z.union([CapturedPromptInput, CapturedEvaluatedPromptInput]),
+    answer: CapturedPromptInput.optional(),
+    phases: StoryboardPromptPhases.optional(),
+    output: z.string().regex(/^[a-f0-9]{64}$/),
+  }).strict().optional(),
   sectionIndex: z.number().int(),
   sectionType: z.string(),
   reasoning: z.string(),
@@ -70,7 +117,15 @@ export const StoryboardSave = z.object({
   rendering: WebRenderingOutput.pick({ sections: true }).optional(),
   renderingBaseVersion: AuthoredSaveGuard.shape.baseVersion.optional(),
   renderingInSync: z.boolean().default(false),
+  /** Server-owned command: mirror the submitted source text into the selected
+   * rendering. The server constructs that rendering; client HTML is refused. */
+  sourceTextMirror: z.literal(true).optional(),
 }).superRefine((value, ctx) => {
+  if (value.sourceTextMirror) {
+    if (value.rendering) ctx.addIssue({ code: "custom", path: ["rendering"], message: "sourceTextMirror does not accept a submitted rendering" })
+    if (!value.sectioning) ctx.addIssue({ code: "custom", path: ["sectioning"], message: "sourceTextMirror requires sectioning" })
+    if (value.renderingBaseVersion === undefined) ctx.addIssue({ code: "custom", path: ["renderingBaseVersion"], message: "sourceTextMirror requires renderingBaseVersion" })
+  }
   if (value.rendering && value.renderingBaseVersion === undefined) {
     ctx.addIssue({ code: "custom", path: ["renderingBaseVersion"], message: "renderingBaseVersion is required for rendering saves" })
   }
@@ -79,6 +134,8 @@ export const StoryboardSave = z.object({
   }
 })
 export type StoryboardSave = z.infer<typeof StoryboardSave>
+/** Client request shape: defaulted fields such as renderingInSync may be omitted. */
+export type StoryboardSaveInput = z.input<typeof StoryboardSave>
 
 export const webRenderingLLMSchema = z.object({
   reasoning: z.string(),

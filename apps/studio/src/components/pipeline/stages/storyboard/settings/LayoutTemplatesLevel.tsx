@@ -23,7 +23,8 @@ export interface LayoutTemplatesLevelProps {
   /** The template open in the editor. */
   open: string
   onOpen: (name: string) => void
-  hasDraft: boolean
+  /** The unsaved text of the open template. */
+  draft: string | null
   onDraftChange: (content: string | null) => void
 }
 
@@ -33,14 +34,14 @@ export interface LayoutTemplatesLevelProps {
  * another level so the edit is kept until Save or Cancel.
  */
 export function LayoutTemplatesLevel(props: LayoutTemplatesLevelProps) {
-  const { active, open, hasDraft } = props
+  const { active, open, draft } = props
   const [editing, setEditing] = useState(false)
   useEffect(() => {
     if (!active) setEditing(false)
   }, [active])
 
   const showEditor = active && editing && Boolean(open)
-  const keepEditor = Boolean(open) && (showEditor || hasDraft)
+  const keepEditor = Boolean(open) && (showEditor || draft != null)
   if (!active && !keepEditor) return null
 
   return (
@@ -69,6 +70,7 @@ export function LayoutTemplatesLevel(props: LayoutTemplatesLevelProps) {
             bookLabel={props.bookLabel}
             title={titleCase(open)}
             description=""
+            contentDraft={draft}
             onContentChange={props.onDraftChange}
           />
         </div>
@@ -77,7 +79,7 @@ export function LayoutTemplatesLevel(props: LayoutTemplatesLevelProps) {
   )
 }
 
-function TemplateList({ bookLabel, templates, usedBy, inUse, open, hasDraft, onOpen }: LayoutTemplatesLevelProps) {
+function TemplateList({ bookLabel, templates, usedBy, inUse, open, draft, onOpen }: LayoutTemplatesLevelProps) {
   const { t } = useLingui()
   const dialog = useSettingsDialog()
   const count = t`${plural(templates.length, { one: "# template", other: "# templates" })}`
@@ -109,7 +111,7 @@ function TemplateList({ bookLabel, templates, usedBy, inUse, open, hasDraft, onO
                   pill={
                     <span className="flex items-center gap-1.5">
                       {name === inUse && <StatusPill kind="default">{t`Default layout`}</StatusPill>}
-                      <TemplatePill bookLabel={bookLabel} name={name} unsaved={hasDraft && name === open} />
+                      <TemplatePill bookLabel={bookLabel} name={name} unsaved={draft != null && name === open} />
                     </span>
                   }
                 />

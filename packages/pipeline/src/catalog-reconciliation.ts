@@ -39,8 +39,11 @@ export function reconcileActivityIds(storage: Storage, pageId: string): void {
     const owner = renderedSectionId(section)
     if (!owner) return section
     const next = scopeLegacyActivityIds(section, owner)
-    if (next !== section) changed = true
-    return next
+    if (next === section) return section
+    changed = true
+    // Rewritten IDs are not the output its captured prompt inputs produced (SPEC-0011 AC-12).
+    const { promptInputs: _record, ...entry } = next
+    return entry
   })
   if (changed) storage.putNodeData("web-rendering", pageId, { ...parsed.data, sections })
 }

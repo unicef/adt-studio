@@ -57,7 +57,7 @@ function useRunFacts(label: string, slug: StepSettingsSlug, open: boolean): RunF
       return {
         does: t`Every page is built again from its sections with your choices.`,
         replaces: built ? { name: t`Built pages`, count: built } : undefined,
-        keeps: t`This replaces changes made on the pages by hand. The versions you have now stay in each page's version list.`,
+        keeps: t`The versions you have now stay in each page's version list.`,
         breaks: custom
           ? { name: t`Custom activities`, count: custom, how: t`A new build removes their script. To keep one, go back to its page's earlier version after the run.` }
           : undefined,

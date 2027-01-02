@@ -3,12 +3,12 @@ import { retainedCoreTts, retainedEasyRead } from "./retained-catalog.js"
 import { buildImageTranslationConfig } from "./image-translation.js"
 import path from "node:path"
 import { bookAssetExists, type Storage } from "@adt/storage"
-import { createPromptEngine } from "@adt/llm"
+import { createPromptEngine, renderedPromptContentBasis, type PromptEngine } from "@adt/llm"
 import { isTtsExcluded, voiceSlotEntryId, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, type AppConfig, type AuthoredElementAudioIds, type TextCatalogEntry, type TextCatalogOutput, type ImageCaptioningOutput, type TTSOutput, type WordTimestampOutput, type OutputStatus, type OutputMetadata, type TranslatedImageAsset } from "@adt/types"
 import { buildCaptionConfig } from "./image-captioning.js"
-import { buildCatalogTranslationConfig, getTargetLanguages, translationInputSignature } from "./catalog-translation.js"
+import { buildCatalogTranslationConfig, getTargetLanguages, translationInputSignature, type CatalogTranslationConfig } from "./catalog-translation.js"
 import { conflictingEasyReadHashes, buildEasyReadConfig, easyReadInputSignature, flattenEasyReadEntries, indexEasyReadEntries } from "./easy-read.js"
-import { buildCoreTtsPreparationConfig, buildCoreTtsSourceContext, resolveCoreTtsSpeechCatalog, coreTtsInputBasis, preparationNeighbors, loadCoreTtsProfiles, resolveCoreTtsProfile } from "./core-tts.js"
+import { buildCoreTtsPreparationConfig, buildCoreTtsSourceContext, resolveCoreTtsSpeechCatalog, coreTtsInputBasis, preparationNeighbors, loadCoreTtsProfiles, resolveCoreTtsProfile, type CoreTtsPreparationConfig, type CoreTtsProfiles } from "./core-tts.js"
 import { normalizeLocale, getBaseLanguage } from "./language-context.js"
 import { deriveOutputStatus, inputSignature, outputIdentityKey, withOutputLocations } from "./output-freshness.js"
 import { speechPageId, isBatchableSpeechEntry, isSpeakableText, computePageSpeechInputSignature, computeSpeechCacheKey, loadVoicesConfig, loadSpeechInstructions, resolveSpeechVoice, resolveSpeechFormat, resolveInstructions, stripEmojis, elevenLabsVoiceSettingsFromConfig, findAdjacentSpeechText } from "./speech.js"
@@ -36,12 +36,43 @@ export function captionInputSignature(options: { language: string; summary?: str
     userPrompt: options.config.userPrompt, gradeLevel: options.config.gradeLevel })
 }
 
+/** Image-translation inputs one operation admitted: the effective prompt name,
+ * model and source language, and an engine over the captured prompt bytes. For
+ * a render-time (dynamic) target, `promptBasis` is the content basis of what
+ * the admitted render read, signed in place of the engine's fingerprint. Pins
+ * only the image-translation input signature; content, exclusion, manual
+ * protection and every other kind stay live. */
+export interface AdmittedImageTranslationInputs {
+  name: string; modelId: string; sourceLanguage: string; prompts: PromptEngine; promptBasis?: string
+}
+
+/** Core TTS preparation inputs one operation admitted: its preparation config
+ * (prompt name, model and flags), its speech profiles, and an engine over the
+ * statically captured prompt bytes, which yields the prompt signature. Pins only
+ * the preparation inputs; sources, context, outputs, manual protection and
+ * exclusion stay live. */
+export interface AdmittedCoreTtsPreparationInputs {
+  config: CoreTtsPreparationConfig; profiles: CoreTtsProfiles; prompts: PromptEngine
+}
+
+/** Catalog-translation inputs one operation admitted: its translation config
+ * (prompt name, model and source language) and an engine over the statically
+ * captured prompt bytes, which yields the prompt signature. Pins only the
+ * translation input signature; sources, upstream, outputs, conflicts, manual
+ * protection and every other kind stay live. */
+export interface AdmittedCatalogTranslationInputs {
+  config: CatalogTranslationConfig; prompts: PromptEngine
+}
+
 /** Read-only projection. Expected work comes from sources, including inputs for
  * which no successful output exists. The caller owns storage and admission. */
 export function readOutputCatalog(options: {
   storage: Storage; config: AppConfig; bookDir: string; promptsDir: string; configDir: string
   onConflicts?: (conflicts: import("@adt/types").CatalogConflict[]) => void
   kinds?: import("@adt/types").OutputKind[]
+  admittedImageTranslation?: AdmittedImageTranslationInputs
+  admittedPreparation?: AdmittedCoreTtsPreparationInputs
+  admittedCatalogTranslation?: AdmittedCatalogTranslationInputs
 }): OutputStatus[] {
   // One synchronous SQLite read transaction avoids thousands of WASM file-lock
   // round trips and keeps versions consistent within the projection. No result
@@ -76,12 +107,13 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
   const languages = [...new Set([sourceLanguage, ...(config.output_languages ?? []).map(normalizeLocale)])]
   const engine = createPromptEngine([path.join(bookDir, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
   const fingerprints = new Map<string, string>()
+  const fingerprint = (source: PromptEngine, name: string, model: string) => {
+    try { return source.fingerprint(name, { modelId: model }) }
+    catch { return inputSignature({ missingPrompt: name, model }) }
+  }
   const prompt = (name: string, model: string) => {
     const key = JSON.stringify([name, model])
-    if (!fingerprints.has(key)) {
-      try { fingerprints.set(key, engine.fingerprint(name, { modelId: model })) }
-      catch { fingerprints.set(key, inputSignature({ missingPrompt: name, model })) }
-    }
+    if (!fingerprints.has(key)) fingerprints.set(key, fingerprint(engine, name, model))
     return fingerprints.get(key)!
   }
   const { inventory, catalog, entries: sources, easyBlocks, easy } = buildOutputSources(storage, config)
@@ -121,6 +153,29 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
   }
   if (options.kinds?.every((kind) => kind === "caption")) return selected(statuses)
   const imageConfig = buildImageTranslationConfig(config)
+  // Image translation only: a prompt `fingerprint` refuses for a render-time
+  // (dynamic) include is signed by the content basis of its one render with the
+  // step's only context ({}) over the current roots. Every other fingerprint
+  // failure, and a basis failure, keep the existing missing-prompt signature.
+  const imagePrompt = (name: string, model: string) => {
+    const key = JSON.stringify(["image-translation", name, model])
+    if (!fingerprints.has(key)) fingerprints.set(key, (() => {
+      try { return engine.fingerprint(name, { modelId: model }) }
+      catch (error) {
+        if (error instanceof Error && error.message.startsWith("Dynamic prompt includes")) {
+          try { return renderedPromptContentBasis([path.join(bookDir, "prompts"), promptsDir], name, {}, { modelId: model, basePromptModelId: config.base_prompt_model }) }
+          catch { /* the existing fallback below */ }
+        }
+        return inputSignature({ missingPrompt: name, model })
+      }
+    })())
+    return fingerprints.get(key)!
+  }
+  // An operation's admitted inputs, else the live ones (every other reader).
+  const admittedImage = options.admittedImageTranslation
+  const imageInputs = admittedImage
+    ? { sourceLanguage: admittedImage.sourceLanguage, model: admittedImage.modelId, prompt: admittedImage.promptBasis ?? fingerprint(admittedImage.prompts, admittedImage.name, admittedImage.modelId) }
+    : { sourceLanguage, model: imageConfig.modelId, prompt: imagePrompt(config.image_translation?.prompt ?? "image_translation", imageConfig.modelId) }
   for (const image of inventory) for (const language of getTargetLanguages(languages, sourceLanguage)) {
     const itemId = `${image.id}_tr_${language}`
     const previous = storage.getLatestNodeData("image-translation", itemId)?.data as TranslatedImageAsset | undefined
@@ -129,7 +184,7 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
     const usable = !!relativePath && available(relativePath)
     const hash = previous?.hash ?? relativePath
     add({ ...deriveOutputStatus({ identity: { kind: "image-translation", id: image.id, language },
-      signature: inputSignature({ sourceLanguage, language, model: imageConfig.modelId, prompt: prompt(config.image_translation?.prompt ?? "image_translation", imageConfig.modelId) }),
+      signature: inputSignature({ sourceLanguage: imageInputs.sourceLanguage, language, model: imageInputs.model, prompt: imageInputs.prompt }),
       content: hash, metadata: previous, usable,
       excluded: !imageConfig.enabled || !imageConfig.selectedImageIds.includes(image.id),
     }), locations: image.locations, pageIds: image.pageIds, sectionIds: image.sectionIds, group: image.glossary ? "glossary" : undefined })
@@ -153,8 +208,12 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
       status.warnings.push({ reason: "output-conflict", conflictId: entry.id })
     }
   }
-  const translationConfig = buildCatalogTranslationConfig(config, sourceLanguage)
-  translationConfig.promptSignature = prompt(translationConfig.promptName, translationConfig.modelId)
+  // An operation's admitted translation inputs, else the live ones (every other reader).
+  const admittedTranslation = options.admittedCatalogTranslation
+  const translationConfig = admittedTranslation ? { ...admittedTranslation.config } : buildCatalogTranslationConfig(config, sourceLanguage)
+  translationConfig.promptSignature = admittedTranslation
+    ? fingerprint(admittedTranslation.prompts, translationConfig.promptName, translationConfig.modelId)
+    : prompt(translationConfig.promptName, translationConfig.modelId)
   const displays = new Map<string, TextCatalogEntry[]>([[sourceLanguage, sources]])
   const sourceStatus = (entry: TextCatalogEntry) => find("caption", entry.id) ?? find("easy-read", entry.id, sourceLanguage)
   for (const language of getTargetLanguages(languages, sourceLanguage)) {
@@ -179,9 +238,13 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
     displays.set(language, display)
   }
   if (options.kinds?.every((kind) => !["preparation", "audio", "timestamps"].includes(kind))) return selected(statuses)
-  const preparation = buildCoreTtsPreparationConfig(config)
-  preparation.promptSignature = prompt(preparation.promptName, preparation.modelId)
-  const profiles = loadCoreTtsProfiles(configDir)
+  // An operation's admitted preparation inputs, else the live ones (every other reader).
+  const admittedPreparation = options.admittedPreparation
+  const preparation = admittedPreparation ? { ...admittedPreparation.config } : buildCoreTtsPreparationConfig(config)
+  preparation.promptSignature = admittedPreparation
+    ? fingerprint(admittedPreparation.prompts, preparation.promptName, preparation.modelId)
+    : prompt(preparation.promptName, preparation.modelId)
+  const profiles = admittedPreparation?.profiles ?? loadCoreTtsProfiles(configDir)
   const sourceCore = retainedCoreTts(storage, sourceLanguage, sources.map((entry) => entry.id))
   const effectiveSourceCore = resolveCoreTtsSpeechCatalog({ entries: sources, language: sourceLanguage, config: preparation, profile: resolveCoreTtsProfile(sourceLanguage, profiles), previous: sourceCore, authoredElementAudioIds })
   const sourceContext = buildCoreTtsSourceContext(sources, effectiveSourceCore)

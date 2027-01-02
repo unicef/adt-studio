@@ -453,7 +453,7 @@
       <div class="arch-boxes">
         <div class="arch-box">
           apps/api
-          <div class="tooltip">Hono HTTP server<br>Zod input validation<br>Routes to pipeline/llm/output</div>
+          <div class="tooltip">Hono HTTP server<br>Zod input validation<br>Routes to the packages/* workspace packages</div>
         </div>
       </div>
     </div>
@@ -468,15 +468,11 @@
       <div class="arch-boxes">
         <div class="arch-box">
           packages/pipeline
-          <div class="tooltip">Pure extraction & generation functions<br>No side effects<br>All deps passed as params</div>
+          <div class="tooltip">Pure extraction & generation functions<br>No side effects<br>All deps passed as params<br>Bundle packaging &amp; export in src/packaging/</div>
         </div>
         <div class="arch-box">
           packages/llm
           <div class="tooltip">LLM client & caching<br>Cost tracking<br>Prompt management</div>
-        </div>
-        <div class="arch-box">
-          packages/output
-          <div class="tooltip">Bundle packaging<br>Archive creation<br>Template rendering</div>
         </div>
       </div>
     </div>
@@ -498,6 +494,22 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <p style="color: var(--text-muted); font-size: 0.85rem; text-align: center; margin-bottom: 1rem;">
+    Simplified view. For the direct internal dependencies each package declares, see
+    <a href="ARCHITECTURE.md#package-dependency-graph" style="color: var(--accent);">ARCHITECTURE.md — Package Dependency Graph</a>.
+  </p>
+
+  <div class="card">
+    <h3>Additional Workspaces</h3>
+    <p>These workspaces are listed separately from the simplified layer diagram:</p>
+    <ul style="color: var(--text-muted); font-size: 0.9rem; padding-left: 1.2rem; margin-top: 0.5rem;">
+      <li><code>packages/storage</code> — SQLite WASM book storage, entity versioning</li>
+      <li><code>packages/agents</code> — agent runner and book tools</li>
+      <li><code>apps/adt-runtime</code> (<code>@adt/runtime</code>) — reader runtime</li>
+      <li><code>apps/publish-service</code> (<code>@adt/publish-service</code>) — publishing service (Hono)</li>
+    </ul>
   </div>
 
   <div class="card" style="border-color: var(--danger); margin-top: 1rem;">
@@ -538,7 +550,7 @@
     <div class="flow-step" style="border-color: var(--accent5);">
       <div class="icon">📦</div>
       <div class="name">Output Bundle</div>
-      <div class="pkg">packages/output</div>
+      <div class="pkg">packages/pipeline/src/packaging</div>
     </div>
   </div>
 

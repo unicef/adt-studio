@@ -49,7 +49,7 @@ function useTools() {
         ? t`Put section ${sectionNumber} back in the reading flow`
         : t`Hide section ${sectionNumber} from the reading flow`
       : null,
-    blocked: !current ? t`This page has no sections yet` : busy ?? (editing.saving ? t`Saving…` : null),
+    blocked: !current ? t`This page has no sections yet` : tools.fixedPage ?? busy ?? (editing.saving ? t`Saving…` : null),
     pressed: !!current?.isPruned,
     run: () => current && editing.togglePruned(current.sectionIndex),
   }

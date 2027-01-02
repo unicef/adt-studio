@@ -89,6 +89,50 @@ describe("buildTextCatalog", () => {
     ])
   })
 
+  it("keeps a fixed-layout paragraph's line breaks as \"\\n\" so the reader shows them on boot (#1206)", async () => {
+    // The reader swaps each [data-id] paragraph's content for its catalog text
+    // on boot and renders "\n" as <br>; a catalog that dropped <br> joined the
+    // words on either side of an author's Shift+Enter ("NOWnext").
+    const attr = (v: unknown) => JSON.stringify(v).replace(/"/g, "&quot;")
+    const broken = [{ text: "the sea NOW\nnext line.", style: { "font-size": "18px" } }]
+    const formula = "<math><mi>x</mi><mo>&lt;</mo><mn>1</mn></math>"
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "text",
+            reasoning: "",
+            html: '<div id="content">'
+              // A saved Shift+Enter: <br> inside the original styled run.
+              + `<p data-id="pg001_p002" data-segments="${attr(broken)}" style="position:absolute;top:140px"><span style="font-size:18px">the sea NOW<br>next line.</span></p>`
+              // Spaces around a break, nested runs, a non-breaking space, a script and a trailing break.
+              + `<p data-id="pg001_p003" data-segments="${attr([{ text: "a" }])}"><span style="color:red">Please\u00a0 stay </span><br> <span><b>away</b></span><script>x()</script><br></p>`
+              // Math on a line keeps the exporter's escaped MathML form.
+              + `<p data-id="pg001_p004" data-segments="${attr([{ text: "a" }])}"><span>If ${formula}</span><br><span>then  y</span></p>`
+              // Without a break a fixed paragraph's text is exactly as before.
+              + `<p data-id="pg001_p005" data-segments="${attr([{ text: "a" }])}"><span>one\n  two</span></p>`
+              // Compatibility: a reflowable paragraph (no data-segments) is unchanged by this scope.
+              + '<p data-id="pg001_n006">first<br>second</p>'
+              + "</div>",
+          }],
+        },
+      },
+    })
+
+    const result = await buildTextCatalog(storage, [{ pageId: "pg001", pageNumber: 1, text: "" }])
+
+    expect(result.entries.map(({ id, text }) => ({ id, text }))).toEqual([
+      { id: "pg001_p002", text: "the sea NOW\nnext line." },
+      { id: "pg001_p003", text: "Please stay\naway\n" },
+      { id: "pg001_p004", text: `If ${formula}\nthen y` },
+      { id: "pg001_p005", text: "one two" },
+      { id: "pg001_n006", text: "firstsecond" },
+    ])
+    // The catalog text of the saved paragraph is its segment text exactly.
+    expect(result.entries[0].text).toBe(broken.map((segment) => segment.text).join(""))
+  })
+
   it("keeps imported MathML so the packaged reader still renders formulas", async () => {
     const formula = "<math><mrow><msup><mi>a</mi><mn>2</mn></msup><mo>&lt;</mo><mn>1</mn></mrow></math>"
     const storage = createMockStorage({
@@ -735,6 +779,13 @@ describe("extractTextCatalogEntriesFromHtml", () => {
       { id: "pg001_n002", text: `(UFV-MG) A expressão ${formula}, é & mais` },
       { id: "pg001_n003", text: "Plain text" },
     ])
+  })
+
+  it("recovers a fixed-layout paragraph's line break as the same \"\\n\" the export catalog carries (#1206)", () => {
+    const segments = JSON.stringify([{ text: "NOW\nnext", style: { "font-size": "18px" } }]).replace(/"/g, "&quot;")
+    expect(extractTextCatalogEntriesFromHtml(
+      `<div id="content"><p data-id="pg001_p002" data-segments="${segments}"><span style="font-size:18px">NOW<br>next</span></p></div>`,
+    )).toEqual([{ id: "pg001_p002", text: "NOW\nnext" }])
   })
 
   it("recovers one entry for the desktop and mobile copies of a responsive element", () => {

@@ -1,33 +1,30 @@
-import { useState, useEffect, useMemo, useRef, type ReactNode } from "react"
+import { useState, useEffect, useMemo, useRef, useLayoutEffect, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
+import { usePages } from "@/hooks/use-pages"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useTemplates } from "@/hooks/use-presets"
 import { api } from "@/api/client"
-import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import type { StoryboardSettingsDraft, StoryboardSettingsConfirmation, BookConfigSaveReceipt } from "@adt/types"
+import { toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
+import { SelectRow, SettingsGroup } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
 import { InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 import { useLevelHeading, useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 import {
   listDefaultRenderStrategies,
   normalizeDefaultRenderStrategy,
+  isFixedLayoutConfig,
 } from "@/lib/render-strategy"
 import { FontSettings } from "./FontSettings"
 import { TypographySettings } from "./TypographySettings"
 import { strategyDisplayName, type ActivityStrategy } from "./settings/labels"
-import { StoryboardOptions, type VisualReviewPrompt } from "./settings/StoryboardOptions"
+import { StoryboardOptions } from "./settings/StoryboardOptions"
 import { LayoutTemplatesLevel } from "./settings/LayoutTemplatesLevel"
 import { ActivityPromptsLevel } from "./settings/ActivityPromptsLevel"
 import { PictureGenerationLevel, type PicturePart } from "./settings/PictureGenerationLevel"
-
-const PROMPT_TABS = [
-  "rendering-prompt",
-  "activity-prompts",
-  "image-generation",
-  "visual-review-prompt",
-]
 
 type StrategyConfig = {
   prompt?: string
@@ -49,11 +46,15 @@ function mergedStrategies(merged: Record<string, unknown> | undefined): Strategy
  * "general" (the options) or one level down (layout-templates, fonts, text-sizes, and
  * the AI instructions). The component stays mounted across levels, so drafts survive.
  */
-export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
+export function StoryboardSettings(props: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
+  return <StoryboardSettingsSession key={props.bookLabel} {...props} />
+}
+
+function StoryboardSettingsSession({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t, i18n } = useLingui()
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
-  const updateConfig = useUpdateBookConfig()
+  const updateConfig = useUpdateBookConfig({ withReceipt: true })
   const queryClient = useQueryClient()
 
   // Form state
@@ -79,8 +80,16 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
   const [imageGenPromptDraft, setImageGenPromptDraft] = useState<PromptDraft | null>(null)
   const [imageEditPromptDraft, setImageEditPromptDraft] = useState<PromptDraft | null>(null)
   const [imagePromptSubTab, setImagePromptSubTab] = useState<PicturePart>("generate")
-  const [visualReviewPrompt, setVisualReviewPrompt] = useState<VisualReviewPrompt>("visual_review")
+  // The configured review prompt family as the review runs it (null until the
+  // config loads). A custom name is kept as configured, not coerced to a built-in.
+  const [visualReviewPrompt, setVisualReviewPrompt] = useState<string | null>(null)
   const [visualReviewMaxIterations, setVisualReviewMaxIterations] = useState("")
+  // Unsaved review prompt edits, each bound to the prompt family it was made in
+  // (and, inside the draft, the reviewer-model variant), so a family change
+  // neither drops an edit nor moves it to another family.
+  const [visualReviewPromptDrafts, setVisualReviewPromptDrafts] = useState<Record<string, PromptDraft>>({})
+  // The review prompt family picked in the viewer (UI only: never saved).
+  const [visualReviewStrategyFamily, setVisualReviewStrategyFamily] = useState<string | null>(null)
 
   // Derive activity strategies directly from merged config (synchronous)
   const activityStrategies = useMemo(() => {
@@ -123,12 +132,12 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
   // AI layout's instruction (the one sections mapped to an AI layout use), with its model.
   const aiLayout = useMemo(() => {
     const strategies = mergedStrategies(activeConfigData?.merged as Record<string, unknown> | undefined)
-    const entry = Object.values(strategies).find((strat) => strat.render_type === "llm" && strat.config?.prompt)
-    return { prompt: entry?.config?.prompt ?? "", model: entry?.config?.model ?? "" }
+    const [name, entry] = Object.entries(strategies).find(([, strat]) => strat.render_type === "llm" && strat.config?.prompt) ?? []
+    return { name, prompt: entry?.config?.prompt ?? "", model: entry?.config?.model ?? "" }
   }, [activeConfigData])
   const pageDesign = renderingPromptName
-    ? { promptName: renderingPromptName, model: renderingModel, own: true }
-    : { promptName: aiLayout.prompt, model: aiLayout.model, own: false }
+    ? { promptName: renderingPromptName, model: renderingModel, own: true, task: defaultRenderStrategy && (renderingRenderType === "llm" || renderingRenderType === "activity") ? `render_strategies.${defaultRenderStrategy}` as const : undefined }
+    : { promptName: aiLayout.prompt, model: aiLayout.model, own: false, task: aiLayout.name ? `render_strategies.${aiLayout.name}` as const : undefined }
 
   const { data: templatesData } = useTemplates()
   const availableTemplates = templatesData?.templates ?? []
@@ -140,8 +149,68 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     markTab(tab)
   }
 
+  const merged = activeConfigData?.merged as Record<string, unknown> | undefined
+
+  // One layout picked on "Main choices" is saved together with this tab: its own settings here are for that one.
+  const unsavedLayout = useSettingsDialog()?.unsavedLayout ?? null
+  const layoutInUse = unsavedLayout ?? defaultRenderStrategy
+
+  // With no top-level review prompt, each render strategy reviews with its own
+  // `visual_refinement.prompt` (else the built-in). One entry per prompt family
+  // a section type runs, as admission resolves it (its mapped strategy, else
+  // the default; the API validates each read): the default context is `""`.
+  // An unsaved default render strategy counts as Save writes it (normalized;
+  // empty removes the book's own default) and is sent with each context read.
+  const visualReviewDraftDefault = merged && (dirty.default_render_strategy || unsavedLayout !== null)
+    ? normalizeDefaultRenderStrategy(layoutInUse, (merged.render_strategies ?? {}) as Parameters<typeof normalizeDefaultRenderStrategy>[1])
+    : undefined
+  const visualReviewStrategies = useMemo(() => {
+    const prospective = visualReviewDraftDefault ? { default_render_strategy: visualReviewDraftDefault } : undefined
+    // Relaxed effort runs no visual review (the resolver's `applyEffort`).
+    if (!merged || isFixedLayoutConfig(merged, prospective) || merged.storyboard_effort === "relaxed") return []
+    const strategies = (merged.render_strategies && typeof merged.render_strategies === "object" ? merged.render_strategies : {}) as
+      Record<string, { render_type?: string; config?: { visual_refinement?: { enabled?: boolean; prompt?: string } } } | undefined>
+    const rawMapping = (merged.section_render_strategies && typeof merged.section_render_strategies === "object" ? merged.section_render_strategies : {}) as Record<string, string>
+    const mapping = Object.fromEntries(Object.entries(rawMapping).filter(([type]) => merged.generate_activities !== false || !type.startsWith("activity_")))
+    const defaultName = visualReviewDraftDefault ?? (typeof merged.default_render_strategy === "string" ? merged.default_render_strategy : "")
+    const families: Array<{ family: string; context: string; strategies: string[] }> = []
+    for (const context of ["", ...Object.keys(rawMapping)]) {
+      const mapped = context !== "" ? mapping[context] : undefined
+      const name = mapped && strategies[mapped] ? mapped : defaultName
+      const strategy = strategies[name]
+      const review = strategy?.config?.visual_refinement
+      if (!strategy || !["llm", "activity"].includes(strategy.render_type ?? "llm") || !review?.enabled) continue
+      const family = review.prompt ?? "visual_review"
+      const entry = families.find((candidate) => candidate.family === family)
+      if (!entry) families.push({ family, context, strategies: [name] })
+      else if (!entry.strategies.includes(name)) entry.strategies.push(name)
+    }
+    return families
+  }, [merged, visualReviewDraftDefault])
+  // A stored or chosen top-level prompt overrides every strategy, as at runtime
+  // (nothing is read before the config loads).
+  // Strategy contexts are read only when some strategy reviews with another
+  // family than the top-level read; otherwise that read is what every strategy runs.
+  const visualReviewContexts = visualReviewPrompt === null || typeof merged?.visual_review_prompt === "string" || dirty.visual_review_prompt
+    || visualReviewStrategies.every((entry) => entry.family === visualReviewPrompt)
+    ? []
+    : visualReviewStrategies
+  const visualReviewContext = visualReviewContexts.length === 0 ? null
+    : visualReviewContexts.find((entry) => entry.family === visualReviewStrategyFamily)
+      ?? (visualReviewContexts.length === 1 ? visualReviewContexts[0] : visualReviewContexts.find((entry) => entry.context === ""))
+  // The review family the viewer shows (undefined: a strategy must be picked).
+  const visualReviewFamily = visualReviewContext === null ? visualReviewPrompt : visualReviewContext?.family
+  const visualReviewRead = {
+    task: "visual_review" as const,
+    reviewContext: visualReviewContext?.context,
+    draftDefaultStrategy: visualReviewContext ? visualReviewDraftDefault : undefined,
+    // Only a loaded, readable prompt name is requested.
+    enabled: visualReviewFamily != null && /^[a-zA-Z0-9_]+$/.test(visualReviewFamily),
+  }
+
+  // Load render strategy, styleguide, and rendering config from active (merged) config
   useEffect(() => {
-    if (!activeConfigData) return
+    if (!activeConfigData || Object.keys(dirty).length || renderingPromptDraft || renderingTemplateDraft !== null || templateTabDraft !== null || activityPromptDraft || activityAnswerDraft || imageGenPromptDraft || imageEditPromptDraft || Object.keys(visualReviewPromptDrafts).length) return
     const merged = activeConfigData.merged as Record<string, unknown>
     const strategies = mergedStrategies(merged)
     const normalizedDefaultRenderStrategy = normalizeDefaultRenderStrategy(
@@ -176,17 +245,15 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     setRenderingTemperature(defaultStrategy?.config?.temperature != null ? String(defaultStrategy.config.temperature) : "")
     setRenderingRetries(defaultStrategy?.config?.max_retries != null ? String(defaultStrategy.config.max_retries) : "")
 
-    // Visual review prompt — top-level override; defaults to strict when unset
-    const vrPrompt = typeof merged.visual_review_prompt === "string" ? merged.visual_review_prompt : ""
-    setVisualReviewPrompt(vrPrompt === "visual_review_flexible" ? "visual_review_flexible" : "visual_review")
+    // Visual review prompt — top-level override; defaults to strict when unset.
+    // Any other configured name is kept, so the viewer reads and Save keeps it.
+    setVisualReviewPrompt(typeof merged.visual_review_prompt === "string" ? merged.visual_review_prompt : "visual_review")
     setVisualReviewMaxIterations(
       typeof merged.visual_review_max_iterations === "number" ? String(merged.visual_review_max_iterations) : ""
     )
   }, [activeConfigData])
 
-  // Creativity belongs to one layout. One picked on "Main choices" is saved together with it, so it is for that one.
-  const unsavedLayout = useSettingsDialog()?.unsavedLayout ?? null
-  const layoutInUse = unsavedLayout ?? defaultRenderStrategy
+  // Creativity belongs to one layout.
   const typedTemperature = useRef(false)
   typedTemperature.current = !!dirty.rendering_temperature
   useEffect(() => {
@@ -195,17 +262,32 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     setRenderingTemperature(saved != null ? String(saved) : "")
   }, [activeConfigData, layoutInUse])
 
+  // A Save may publish a normalized spelling of the saved overrides to the
+  // cache before it is acknowledged. Until then the captured draft keeps the
+  // exact baseline it was built from, so the normalization alone is not a user
+  // edit; the authoritative cache is adopted once that Save settles.
+  const savePin = useRef<{ captured: StoryboardSettingsDraft; config: Record<string, unknown> | undefined } | null>(null)
+  const [, setSavePinReleases] = useState(0)
+  const savedOverrides = savePin.current ? savePin.current.config : bookConfigData?.config
+  const renderedOverrides = useRef(savedOverrides)
+  renderedOverrides.current = savedOverrides
+  const releaseSavePin = (captured: StoryboardSettingsDraft) => {
+    if (savePin.current?.captured !== captured) return
+    savePin.current = null
+    setSavePinReleases(count => count + 1)
+  }
+
   // Helper: only write a field if the user changed it or the book config already had it
   const shouldWrite = (field: string) =>
-    dirty[field] || (bookConfigData?.config && field in bookConfigData.config)
+    dirty[field] || (savedOverrides && field in savedOverrides)
 
   const buildOverrides = () => {
     const overrides: Record<string, unknown> = {}
     const merged = (activeConfigData?.merged as Record<string, unknown> | undefined)
 
     // Preserve all existing book config keys we don't manage
-    if (bookConfigData?.config) {
-      Object.assign(overrides, bookConfigData.config)
+    if (savedOverrides) {
+      Object.assign(overrides, savedOverrides)
     }
 
     const normalizedDefaultRenderStrategy = normalizeDefaultRenderStrategy(
@@ -221,7 +303,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     if (shouldWrite("apply_body_background")) {
       overrides.apply_body_background = applyBodyBackground
     }
-    if (shouldWrite("visual_review_prompt")) {
+    if (shouldWrite("visual_review_prompt") && visualReviewPrompt !== null) {
       overrides.visual_review_prompt = visualReviewPrompt
     }
     if (shouldWrite("visual_review_max_iterations")) {
@@ -229,8 +311,8 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
         ? Number(visualReviewMaxIterations)
         : undefined
     }
-    // Write rendering temperature / retries into the config of the default layout
-    if ((shouldWrite("rendering_temperature") || shouldWrite("rendering_retries")) && layoutInUse) {
+    // Write rendering model / temperature / retries into the config of their layout
+    if ((shouldWrite("rendering_model") || shouldWrite("rendering_temperature") || shouldWrite("rendering_retries")) && layoutInUse) {
       const existingStrategies = (overrides.render_strategies ?? merged?.render_strategies ?? {}) as Record<string, Record<string, unknown>>
       const stratCopy = JSON.parse(JSON.stringify(existingStrategies)) as Record<string, Record<string, unknown>>
       // A book may keep only some layouts of its own; the others come from the defaults.
@@ -238,6 +320,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
       if (!stratCopy[layoutInUse] && fromDefaults) stratCopy[layoutInUse] = structuredClone(fromDefaults)
       if (stratCopy[layoutInUse]) {
         const cfg = (stratCopy[layoutInUse].config ?? {}) as Record<string, unknown>
+        if (shouldWrite("rendering_model")) cfg.model = renderingModel.trim() || undefined
         if (shouldWrite("rendering_temperature")) cfg.temperature = renderingTemperature.trim() ? Number(renderingTemperature) : undefined
         if (shouldWrite("rendering_retries")) cfg.max_retries = renderingRetries.trim() ? Number(renderingRetries) : undefined
         stratCopy[layoutInUse].config = cfg
@@ -261,32 +344,36 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     return overrides
   }
 
-  const save = async () => {
-    // Save any edited prompts/templates first
-    const contentSaves: Promise<unknown>[] = []
-    if (renderingPromptDraft != null) {
-      contentSaves.push(savePromptDraft(queryClient, pageDesign.promptName, bookLabel, renderingPromptDraft))
-    }
-    if (renderingTemplateDraft != null) contentSaves.push(api.updateTemplate(renderingTemplateName, renderingTemplateDraft, bookLabel))
-    if (templateTabDraft != null && templateTabName) contentSaves.push(api.updateTemplate(templateTabName, templateTabDraft, bookLabel))
-    if (activityPromptDraft != null && selectedActivity?.prompt) {
-      contentSaves.push(savePromptDraft(queryClient, selectedActivity.prompt, bookLabel, activityPromptDraft))
-    }
-    if (activityAnswerDraft != null && selectedActivity?.answer_prompt) {
-      contentSaves.push(savePromptDraft(queryClient, selectedActivity.answer_prompt, bookLabel, activityAnswerDraft))
-    }
-    if (imageGenPromptDraft != null) {
-      contentSaves.push(savePromptDraft(queryClient, "ai_image_generation", bookLabel, imageGenPromptDraft))
-    }
-    if (imageEditPromptDraft != null) {
-      contentSaves.push(savePromptDraft(queryClient, "ai_image_edit", bookLabel, imageEditPromptDraft))
-    }
-    if (contentSaves.length > 0) await Promise.all(contentSaves)
-    if (templateTabDraft != null && templateTabName) {
-      await queryClient.invalidateQueries({ queryKey: ["templates", templateTabName, bookLabel] })
-    }
-
-    await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
+  const draft: StoryboardSettingsDraft = {
+    config: buildOverrides(),
+    prompts: [
+      ...(renderingPromptDraft ? [{ name: pageDesign.promptName, ...renderingPromptDraft }] : []),
+      ...(activityPromptDraft && selectedActivity?.prompt ? [{ name: selectedActivity.prompt, ...activityPromptDraft }] : []),
+      ...(activityAnswerDraft && selectedActivity?.answer_prompt ? [{ name: selectedActivity.answer_prompt, ...activityAnswerDraft }] : []),
+      ...(imageGenPromptDraft ? [{ name: "ai_image_generation", ...imageGenPromptDraft }] : []),
+      ...(imageEditPromptDraft ? [{ name: "ai_image_edit", ...imageEditPromptDraft }] : []),
+      ...Object.entries(visualReviewPromptDrafts).map(([name, promptDraft]) => ({ name, ...promptDraft })),
+    ],
+    templates: [
+      ...(renderingTemplateDraft !== null ? [{ name: renderingTemplateName, content: renderingTemplateDraft }] : []),
+      ...(templateTabDraft !== null && templateTabName ? [{ name: templateTabName, content: templateTabDraft }] : []),
+    ],
+  }
+  const liveDraft = useRef(draft)
+  // Some existing selectors choose an editor namespace without adding a
+  // persisted config field. They still supersede an earlier Save/Run intent.
+  const signature = JSON.stringify({ draft, dirty, renderingModel, activityStrategyName, templateTabName, renderingPromptName, renderingTemplateName })
+  const ownership = useRef({ signature, revision: 0 })
+  if (ownership.current.signature !== signature) ownership.current = { signature, revision: ownership.current.revision + 1 }
+  const revision = ownership.current.revision
+  liveDraft.current = draft
+  const alive = useRef(true)
+  useLayoutEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  const isCapturedCurrent = (captured: StoryboardSettingsDraft) => alive.current && revision === ownership.current.revision && JSON.stringify(liveDraft.current) === JSON.stringify(captured)
+  const acknowledge = (captured: StoryboardSettingsDraft) => {
+    const current = isCapturedCurrent(captured)
+    releaseSavePin(captured)
+    if (!current) return
     setDirty({})
     setRenderingPromptDraft(null)
     setRenderingTemplateDraft(null)
@@ -295,7 +382,39 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     setActivityAnswerDraft(null)
     setImageGenPromptDraft(null)
     setImageEditPromptDraft(null)
+    setVisualReviewPromptDrafts({})
     resetMarkedTabs()
+  }
+  /** `sent`: the draft with the window's other tab on top, saved together with this one. */
+  const saveCaptured = async (captured: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation, sent: StoryboardSettingsDraft = captured): Promise<BookConfigSaveReceipt> => {
+    if (!isCapturedCurrent(captured)) throw new Error(t`Saved content could not be verified. Try again.`)
+    // An unacknowledged Save keeps the draft together with the exact baseline it
+    // was edited from, so a verified cache seeded before the error cannot look
+    // like a successor edit. Only a matching acknowledge, or a discard or
+    // remount, releases it.
+    savePin.current = { captured, config: renderedOverrides.current }
+    try {
+      const receipt = await updateConfig.mutateAsync({ label: bookLabel, config: sent.config, storyboardSettingsDraft: sent, storyboardSettingsConfirmation: confirmation })
+      // withReceipt is selected above; ordinary config responses never authorize
+      // a prospective Settings follow-up.
+      if (!("activeConfig" in receipt) && !("savedState" in receipt)) throw new Error(t`Saved content could not be verified. Try again.`)
+      return receipt
+    } finally {
+      // Content writes may partially complete before config fails. Invalidate
+      // only submitted destinations; never seed invented writer responses.
+      await Promise.all([
+        ...captured.prompts.flatMap(prompt => [
+          queryClient.invalidateQueries({ queryKey: ["prompts", prompt.name, bookLabel, prompt.modelId] }),
+          queryClient.invalidateQueries({ queryKey: ["prompt-versions", prompt.name, prompt.modelId, bookLabel] }),
+        ]),
+        ...captured.templates.map(template => queryClient.invalidateQueries({ queryKey: ["templates", template.name, bookLabel] })),
+      ])
+    }
+  }
+  const save = async () => {
+    const captured = structuredClone(liveDraft.current)
+    await saveCaptured(captured)
+    acknowledge(captured)
   }
 
   const dirtyTabs = [
@@ -304,16 +423,26 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     ...(renderingTemplateDraft != null || templateTabDraft != null ? ["layout-templates"] : []),
     ...(activityPromptDraft != null || activityAnswerDraft != null ? ["activity-prompts"] : []),
     ...(imageGenPromptDraft != null || imageEditPromptDraft != null ? ["image-generation"] : []),
+    ...(Object.keys(visualReviewPromptDrafts).length > 0 ? ["visual-review-prompt"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
 
-  useStageSettingsBar({
+  const { data: pages } = usePages(bookLabel)
+  const settingsBar = useStageSettingsBar({
     stage: "storyboard",
     bookLabel,
     dirty: dirtyTabs.length > 0,
     dirtyTabs,
     saving: updateConfig.isPending,
     save,
-    showSaveOnly: PROMPT_TABS.includes(tab),
+    showSaveOnly: true,
+    storyboardSettings: {
+      draftKey: `${revision}:${signature}`,
+      changesLayout: isFixedLayoutConfig(merged, draft.config) !== isFixedLayoutConfig(merged),
+      built: !!pages?.some((page) => page.hasRendering),
+      requiresProvider: !isFixedLayoutConfig(merged, draft.config),
+      draft, isCurrent: isCapturedCurrent, save: saveCaptured, acknowledge,
+      preview: (captured, confirmation, signal) => api.previewStoryboardSettingsDraft(bookLabel, captured, confirmation, signal),
+    },
   })
 
   const changeDefaultLayout = (v: string) => {
@@ -359,6 +488,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
 
   return (
     <div className="h-full">
+      {settingsBar.content}
       {tab === "general" && (
         <StoryboardOptions
           bookLabel={bookLabel}
@@ -391,7 +521,8 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
             setVisualReviewMaxIterations(v)
             markDirty("visual_review_max_iterations")
           }}
-          rendering={{ promptName: pageDesign.promptName, model: pageDesign.model, draft: renderingPromptDraft }}
+          rendering={{ promptName: pageDesign.promptName, model: pageDesign.model, task: pageDesign.task, draft: renderingPromptDraft }}
+          pageCheck={{ promptName: visualReviewFamily ?? "", drafts: Object.values(visualReviewPromptDrafts), ...visualReviewRead }}
           activityCount={Object.keys(activityStrategies).length}
           activityDrafts={[activityPromptDraft, activityAnswerDraft]}
           imageDrafts={[imageGenPromptDraft, imageEditPromptDraft]}
@@ -406,7 +537,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
         inUse={renderingRenderType === "template" ? renderingTemplateName : ""}
         open={templateTabName}
         onOpen={openTemplate}
-        hasDraft={templateTabDraft != null}
+        draft={templateTabDraft}
         onDraftChange={setTemplateTabDraft}
       />
 
@@ -425,6 +556,9 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
             title={t`Rendering Prompt`}
             description={t`The prompt template used to generate HTML for each section. This is a Liquid template processed with section context.`}
             draft={renderingPromptDraft}
+            // The API resolves the model this layout runs with (its own, else the
+            // default), so the preview and the Save target are what the stage executes.
+            task={pageDesign.task}
             model={pageDesign.model}
             onModelChange={(v) => { setRenderingModel(v); markDirty("rendering_model") }}
             modelReadOnly={!pageDesign.own}
@@ -466,16 +600,49 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
       )}
 
       {tab === "visual-review-prompt" && (
-        <InstructionView
-          key={visualReviewPrompt}
-          name={t`Page check`}
-          promptName={visualReviewPrompt}
-          bookLabel={bookLabel}
-          title={t`Visual Review Prompt (read-only)`}
-          description={t`This prompt instructs the LLM how to evaluate the rendered HTML against the original page. Selection above controls which template is used.`}
-          hideModel
-          readOnly
-        />
+        <div className="flex h-full min-h-0 flex-col gap-6">
+          {visualReviewContexts.length > 1 && (
+            <div className="shrink-0">
+              <SettingsGroup title={t`Layout`}>
+                <SelectRow
+                  label={t`Checked with`}
+                  help={t`Each layout has its own instruction for this check.`}
+                  value={visualReviewContext?.family ?? ""}
+                  options={visualReviewContexts.map((entry) => ({ value: entry.family, label: entry.strategies.map(strategyDisplayName).join(", ") }))}
+                  onValueChange={setVisualReviewStrategyFamily}
+                  placeholder={t`Pick a layout`}
+                />
+              </SettingsGroup>
+            </div>
+          )}
+          {visualReviewFamily !== undefined && (
+            <div className="min-h-0 flex-1">
+              <InstructionView
+                key={`${visualReviewFamily ?? ""}:${visualReviewContext?.context ?? ""}`}
+                name={t`Page check`}
+                promptName={visualReviewFamily ?? ""}
+                bookLabel={bookLabel}
+                title={t`Visual Review Prompt`}
+                description={t`This prompt instructs the LLM how to evaluate the rendered HTML against the original page. Selection above controls which template is used.`}
+                // The reviewer's own model, else the default: the variant the review
+                // is sent. No model field here, so the persisted reviewer model is read.
+                {...visualReviewRead}
+                hideModel
+                draft={visualReviewFamily === null ? null : visualReviewPromptDrafts[visualReviewFamily] ?? null}
+                onContentChange={(content, modelId) => {
+                  const family = visualReviewFamily
+                  if (family === null) return
+                  setVisualReviewPromptDrafts((current) => {
+                    const next = toPromptDraft(content, modelId)
+                    if (next) return { ...current, [family]: next }
+                    const { [family]: _cleared, ...rest } = current
+                    return rest
+                  })
+                }}
+              />
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

@@ -47,12 +47,13 @@ export function stripTransientIds(html: string): string {
  * from the sections, would bring the old text back. Pieces hidden in the sections leave the page (develop's prune).
  */
 export function buildStoryboardSave(
-  page: Pick<PageDetail, "sectioningTree" | "rendering">,
+  page: Pick<PageDetail, "sectioningTree" | "rendering" | "renderTree">,
   pending: PendingChanges,
   versions: SaveVersions,
   canRender: boolean,
 ): StoryboardSave {
-  const saved = page.sectioningTree
+  // A page drawn from the PDF has nothing to do with its sections: its text never goes into them (develop's #1206).
+  const saved = page.renderTree ? null : page.sectioningTree
   const rendering = page.rendering
   const edited = rendering
     ? rendering.sections.flatMap((section) => {
@@ -98,7 +99,7 @@ export function buildStoryboardSave(
  * Whether the book has a newer version of what this save would write. The server's own check: each half is refused only
  * when the save writes it, so a section hidden while its page was drawn again still saves.
  */
-export function saveIsOutrun(page: Pick<PageDetail, "sectioningTree" | "rendering" | "versions">, pending: PendingChanges, base: SaveVersions, canRender: boolean): boolean {
+export function saveIsOutrun(page: Pick<PageDetail, "sectioningTree" | "rendering" | "renderTree" | "versions">, pending: PendingChanges, base: SaveVersions, canRender: boolean): boolean {
   const newSectioning = base.sectioning !== (page.versions.sectioning ?? 0)
   const newRendering = base.rendering !== (page.versions.rendering ?? 0)
   if (!newSectioning && !newRendering) return false

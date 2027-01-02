@@ -1,6 +1,8 @@
 import { AuthorshipBadge } from "../../components/AuthorshipBadge"
 import { useGuardedDraft } from "@/hooks/use-guarded-draft"
 import { DraftConflict } from "../../components/DraftConflict"
+import { HistoryRecoveryLink } from "../../components/HistoryRecoveryLink"
+import { needsHistoryRecovery } from "@/lib/sectioning-error"
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { EditorBusyBoundary, useVersionRestoreBusy } from "../../components/version-restore"
 import {
@@ -311,9 +313,16 @@ export function QuizzesView({
   // positional. Rebuilding these objects field-by-field would drop the ids and
   // let the server re-derive them from the post-delete positions, handing each
   // survivor the previous quiz's translations and generated audio.
+  //
+  // An unresolved conflict blocks Delete exactly as it blocks Save: the draft
+  // already carries "my side" over a newer base version, so a PUT now would
+  // overwrite the other writer without a choice (#1040). The editor fieldset
+  // only disables controls while a mutation is in flight, never for a
+  // conflict, and the confirm dialog is portalled outside it anyway, so this
+  // explicit conflict guard is required independently of the fieldset.
   const deleteQuiz = useCallback(
     async (idx: number) => {
-      if (mutationRef.current || restoringRef.current) return;
+      if (mutationRef.current || restoringRef.current || draft.conflict) return;
       const base = pending ?? data?.quizzes;
       if (!base) return;
       mutationRef.current = true;
@@ -331,8 +340,20 @@ export function QuizzesView({
         void queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "outputs"] });
         await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "quizzes"] });
       } catch (error) {
-        if (isCurrent()) setSaveError(error instanceof Error ? error.message : t`Save failed`);
-        if (isCurrent()) await draft.handleError(error, next);
+        const message = error instanceof Error ? error.message : t`Save failed`;
+        if (isCurrent()) setSaveError(message);
+        // Rebase the pre-delete draft, never `next`: a failed Delete must not
+        // become part of the draft that a later Save would commit. Once rebased,
+        // the positional target may name a different quiz, so close the dialog
+        // and require an explicit retry. The rebase answers this attempt's error
+        // (the draft notice keeps reporting it), so drop it from the dialog: a
+        // reopened dialog must not show it before anything new is submitted.
+        // Only this attempt's message is cleared; a failed reload or a non-409
+        // failure never rebases, so its error stays beside the retry.
+        if (isCurrent()) await draft.handleError(error, draft.getPending(), () => {
+          setConfirmDeleteIdx(null);
+          setSaveError((current) => (current === message ? null : current));
+        });
       } finally {
         if (isCurrent()) { mutationRef.current = false; setDeleting(false); }
       }
@@ -549,7 +570,7 @@ export function QuizzesView({
 
   return (
     <EditorBusyBoundary busy={restoring || saving || deleting}>
-    {saveError && !draft.error && <p role="alert" className="p-3 text-xs text-destructive">{saveError}</p>}
+    {saveError && !draft.error && <p role="alert" className="p-3 text-xs text-destructive">{saveError} <HistoryRecoveryLink bookLabel={bookLabel} error={saveError} /></p>}
     <StageContentGuard
       stageSlug="quizzes"
       isLoading={isLoading && !effective}
@@ -558,6 +579,11 @@ export function QuizzesView({
       runCard={null}
     >
       <DraftConflict error={draft.error} paths={draft.conflict?.paths} onResolve={draft.resolve} />
+      {/* A refused Save or Delete keeps its error in the draft notice (HISTORY_REPAIR_REQUIRED is a 409, so
+          the draft rebases); link it to History recovery unless conflict choices replace the message. */}
+      {!draft.conflict && needsHistoryRecovery(draft.error) && (
+        <p className="-mt-2 mb-4 px-4 text-xs sm:pl-20"><HistoryRecoveryLink bookLabel={bookLabel} error={draft.error} /></p>
+      )}
 
       {showPerPageEmpty ? (
         <StageEmptyState
@@ -773,7 +799,9 @@ export function QuizzesView({
                   {t`This quiz will be removed from the book. You can still restore it from the version history.`}
                 </DialogDescription>
               </DialogHeader>
-              {saveError && <p role="alert" className="text-xs text-destructive">{saveError}</p>}
+              {draft.conflict ? (
+                <p role="alert" className="text-xs text-destructive">{t`Resolve conflicting edits before deleting`}</p>
+              ) : saveError && <p role="alert" className="text-xs text-destructive">{saveError} <HistoryRecoveryLink bookLabel={bookLabel} error={saveError} /></p>}
               <DialogFooter>
                 <Button
                   variant="outline"
@@ -787,7 +815,7 @@ export function QuizzesView({
                   onClick={() =>
                     confirmDeleteIdx != null && deleteQuiz(confirmDeleteIdx)
                   }
-                  disabled={deleting}
+                  disabled={deleting || !!draft.conflict}
                 >
                   {deleting ? (
                     <>

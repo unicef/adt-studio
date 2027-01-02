@@ -17,10 +17,10 @@ vi.mock("@/api/client", () => ({
     getBookConfig: async () => ({ config: state.config }),
     getActiveConfig: async () => ({ merged: { default_render_strategy: "story", render_strategies: layouts, ...state.config } }),
     getTemplates: async () => ({ templates: [] }),
-    updateBookConfig: state.put,
+    updateBookConfigWithReceipt: async (...args: unknown[]) => ({ ...(await state.put(...args)), activeConfig: { merged: { default_render_strategy: "story", render_strategies: layouts, ...state.config } } }),
   },
 }))
-vi.mock("@/hooks/use-stage-settings-bar", () => ({ useStageSettingsBar: (bar: { save: () => Promise<void> }) => { state.save = bar.save } }))
+vi.mock("@/hooks/use-stage-settings-bar", () => ({ useStageSettingsBar: (bar: { save: () => Promise<void> }) => { state.save = bar.save; return { content: null, busy: false } } }))
 vi.mock("./settings/StoryboardOptions", () => ({
   StoryboardOptions: (props: { temperature: string; onTemperatureChange: (value: string) => void }) => (
     <input aria-label="Creativity" value={props.temperature} onChange={(event) => props.onTemperatureChange(event.target.value)} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { CORE_STAGE_ORDER, PIPELINE, STAGE_DEPENDENTS } from "../pipeline.js"
+import { CORE_STAGE_ORDER, IMPORTED_ADT_LOCKED_STAGES, IMPORTED_ADT_UNAVAILABLE_STAGES, PIPELINE, STAGE_DEPENDENTS } from "../pipeline.js"
 
 describe("CORE_STAGE_ORDER", () => {
   it("contains the single pipeline path before the DAG branches", () => {
@@ -19,5 +19,15 @@ describe("STAGE_DEPENDENTS", () => {
     expect(STAGE_DEPENDENTS.captions).toEqual(["translate"])
     expect(STAGE_DEPENDENTS.speech).toEqual(["package"])
     expect(STAGE_DEPENDENTS.package).toEqual([])
+  })
+})
+
+describe("IMPORTED_ADT_LOCKED_STAGES", () => {
+  // SPEC-0002: importing a bundle never creates a permanent Storyboard lock;
+  // imported pages are protected per page, not by refusing the whole stage.
+  it("locks only the stages that need the source PDF", () => {
+    expect([...IMPORTED_ADT_LOCKED_STAGES]).toEqual(["extract", "sectioning"])
+    expect([...IMPORTED_ADT_LOCKED_STAGES]).toEqual([...IMPORTED_ADT_UNAVAILABLE_STAGES])
+    expect(IMPORTED_ADT_LOCKED_STAGES.has("storyboard")).toBe(false)
   })
 })

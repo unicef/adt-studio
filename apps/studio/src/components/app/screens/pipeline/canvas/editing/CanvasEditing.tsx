@@ -5,6 +5,7 @@ import { api, ApiError } from "@/api/client"
 import { editLeafText } from "@adt/types"
 import { withActivityAnswers, withActivityText, type ActivityAnswers } from "@/components/pipeline/stages/storyboard/lib/activity-edits"
 import { withSectionNodes, type SectioningData } from "@/components/pipeline/stages/storyboard/lib/section-element-edits"
+import { unsupportedFixedRenderingEdits } from "@/components/pipeline/stages/storyboard/components/fixed-layout-segments"
 import type { BookPreviewFrameHandle } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
 import { toast } from "@/components/ui/sonner"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
@@ -56,6 +57,8 @@ interface CanvasEditingValue {
   editActivityText: (sectionIndex: number, dataId: string, text: string) => void
   /** The section keeps the printed page's layout: the style controls don't apply to it. */
   fixedLayout: (sectionIndex: number) => boolean
+  /** The whole page is drawn from the PDF: it isn't made from its sections, which are edited in Sectioning only. */
+  drawnFromPdf: boolean
   dirty: boolean
   /** The page was saved by someone else after these changes began: they can't be saved over it, only discarded. */
   outrun: boolean
@@ -104,6 +107,7 @@ const DISABLED: CanvasEditingValue = {
   editActivityAnswers: () => {},
   editActivityText: () => {},
   fixedLayout: () => false,
+  drawnFromPdf: false,
   dirty: false,
   outrun: false,
   saving: false,
@@ -206,6 +210,8 @@ export function CanvasEditingProvider({
           ? base
           : { sectioning: detail.versions.sectioning ?? 0, rendering: detail.versions.rendering ?? 0 }
       const { body, rerender } = buildStoryboardSave(detail, pending, guard, renderRef.current.canRender)
+      if (unsupportedFixedRenderingEdits(body.rendering ?? null, detail.rendering).length > 0)
+        return { reason: t`This fixed-layout page can only save text and line-break edits. Remove the added formatting (such as bold or a new style), or discard the edit.` }
       try {
         const saved = await api.saveStoryboard(label, targetPageId, body)
         onWritten()
@@ -217,8 +223,10 @@ export function CanvasEditingProvider({
           const { apiKey: key } = renderRef.current
           void (async () => {
             for (const sectionIndex of rerender) {
+              // Only sections put back in the book that have no HTML: nothing made by hand is replaced (develop's "unprune").
+              const targetSectionId = body.sectioning?.sections[sectionIndex]?.sectionId
               const failed = await api
-                .reRenderPage(label, targetPageId, key, sectionIndex)
+                .reRenderPage(label, targetPageId, key, sectionIndex, undefined, { origin: { kind: "unprune", scope: "section" }, targetSectionId })
                 .then(() => false)
                 .catch((err: unknown) => {
                   toast.error(knownErrorMessage(err) ?? t`Re-render failed`)
@@ -345,7 +353,9 @@ export function CanvasEditingProvider({
     if (!enabled || locked) setSelection(null)
   }, [enabled, locked])
 
-  const savedSectioning = page.data?.sectioningTree ?? null
+  // A page drawn from the PDF has no sections to edit here: they belong to Sectioning (develop's #1206).
+  const drawnFromPdf = !!page.data?.renderTree
+  const savedSectioning = drawnFromPdf ? null : (page.data?.sectioningTree ?? null)
   const savedRendering = page.data?.rendering?.sections
 
   const discard = useCallback(() => {
@@ -404,12 +414,13 @@ export function CanvasEditingProvider({
       sectionHtml: (sectionIndex) =>
         drafts[sectionIndex] ?? savedRendering?.find((section) => section.sectionIndex === sectionIndex)?.html,
       sourceOverride: (sectionIndex) => overrides[sectionIndex],
+      drawnFromPdf,
       fixedLayout: (sectionIndex) =>
         savedRendering?.find((section) => section.sectionIndex === sectionIndex)?.sectionType === "fixed-layout-page",
       pendingSectioning,
       sectionTree: pendingSectioning ?? savedSectioning,
       hideLeaves: (sectionIndex, ids, hidden) => {
-        if (locked || saving) return
+        if (locked || saving || drawnFromPdf) return
         startEdit()
         setPendingSectioning((pending) => {
           const base = pending ?? savedSectioning
@@ -419,12 +430,12 @@ export function CanvasEditingProvider({
         })
       },
       togglePruned: (sectionIndex) => {
-        if (locked || saving) return
+        if (locked || saving || drawnFromPdf) return
         startEdit()
         setPendingSectioning((pending) => nextPendingSectioning(savedSectioning, pending, sectionIndex))
       },
       updateSectioning: (updater) => {
-        if (locked || saving) return
+        if (locked || saving || drawnFromPdf) return
         startEdit()
         setPendingSectioning((pending) => {
           const base = pending ?? savedSectioning
@@ -434,7 +445,7 @@ export function CanvasEditingProvider({
         })
       },
       setSectionType: (sectionIndex, sectionType) => {
-        if (locked || saving) return
+        if (locked || saving || drawnFromPdf) return
         startEdit()
         setPendingSectioning((pending) => {
           const base = pending ?? savedSectioning
@@ -508,7 +519,7 @@ export function CanvasEditingProvider({
         redraw()
       },
     }),
-    [enabled, pageId, locked, lockReason, selection, focusedSection, drafts, overrides, answers, pendingSectioning, savedSectioning, savedRendering, dirty, outrun, saving, savePage, discard, keptKey, openPage, redraw, startEdit, t],
+    [enabled, pageId, locked, lockReason, selection, focusedSection, drafts, overrides, answers, pendingSectioning, savedSectioning, drawnFromPdf, savedRendering, dirty, outrun, saving, savePage, discard, keptKey, openPage, redraw, startEdit, t],
   )
 
   return <CanvasEditingContext value={enabled ? value : DISABLED}>{children}</CanvasEditingContext>

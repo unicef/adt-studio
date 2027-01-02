@@ -16,7 +16,8 @@ vi.mock("@/hooks/use-api-key", () => ({useApiKey: () => ({}), useBookStructuredT
 vi.mock("@/hooks/use-book-run", () => ({useBookRun: () => ({stageState: () => "idle", stepState: () => "idle"})}))
 vi.mock("@/components/pipeline/stages/storyboard/components/ImageCropDialog", () => ({ ImageCropDialog: () => null, pageBoundsToCropRect: vi.fn() }))
 vi.mock("@/components/pipeline/stages/storyboard/components/SegmentPreviewDialog", () => ({ SegmentPreviewDialog: () => null }))
-vi.mock("@/api/client", () => ({BASE_URL: "", api: {updateImageClassification: vi.fn(), getVersionHistory: vi.fn(), restoreVersion: vi.fn()}}))
+// The real VersionPicker catch checks `instanceof ApiError`: expose the actual class.
+vi.mock("@/api/client", async (importOriginal) => ({ApiError: (await importOriginal<typeof import("@/api/client")>()).ApiError, BASE_URL: "", api: {updateImageClassification: vi.fn(), getVersionHistory: vi.fn(), restoreVersion: vi.fn()}}))
 const {api} = await import("@/api/client")
 const {ExtractPageDetail} = await import("./ExtractPageDetail")
 let client: QueryClient

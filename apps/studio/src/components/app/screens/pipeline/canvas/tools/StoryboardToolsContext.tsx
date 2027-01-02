@@ -70,6 +70,8 @@ interface StoryboardToolsValue {
   rebuildSection: (instruction?: string) => void
   /** Merge, duplicate and delete. They write at once, so the page must have no unsaved change. */
   sectionActionsBlocked: string | null
+  /** The page is drawn from the PDF: why its sections can't be changed here. */
+  fixedPage: string | null
   sectionWork: SectionWork | null
   mergeTargets: MergeTarget[]
   askMerge: (target: MergeTarget) => void
@@ -163,14 +165,20 @@ export function StoryboardToolsProvider({
   else if (generating) rebuildBlocked = t`Wait for the activity to finish generating`
   else if (editing.lockReason) rebuildBlocked = editing.lockReason
   else if (unsaved) rebuildBlocked = t`Save or discard your changes first`
+  // Develop's #1206: the page is one piece drawn from the PDF, so nothing is done to its sections here.
+  const fixedPage = editing.drawnFromPdf
+    ? t`This page uses a fixed layout drawn from the PDF. Merging, splitting, duplicating, deleting or excluding it isn’t available in Storyboard. Edit its sections in Sectioning.`
+    : null
   let sectionRebuildBlocked = current ? rebuildBlocked : t`This page has no sections yet`
   if (!sectionRebuildBlocked && current?.isPruned) sectionRebuildBlocked = t`It is left out of the book.`
   else if (!sectionRebuildBlocked && isCustomActivity(current?.sectionType)) sectionRebuildBlocked = t`This is a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
+  if (fixedPage) sectionRebuildBlocked = t`This page is drawn from the PDF as one piece. Rebuild the whole page instead.`
   // The renderer builds from the sections, which don't hold a custom activity's script (develop's guard).
   if (!rebuildBlocked && page && hasCustomActivity(page)) rebuildBlocked = t`This page has a custom activity, and rebuilding would remove its script. Use HTML source or Ask AI instead.`
 
   let sectionActionsBlocked: string | null = null
   if (!current) sectionActionsBlocked = t`This page has no sections yet`
+  else if (fixedPage) sectionActionsBlocked = fixedPage
   else if (storyboardRunning) sectionActionsBlocked = t`Wait for the storyboard to finish building`
   else if (generating) sectionActionsBlocked = t`Wait for the activity to finish generating`
   else if (editing.lockReason) sectionActionsBlocked = editing.lockReason
@@ -256,6 +264,7 @@ export function StoryboardToolsProvider({
 
   let addImageBlocked: string | null = null
   if (!current) addImageBlocked = t`This page has no sections yet`
+  else if (fixedPage) addImageBlocked = t`This page is drawn from the PDF, so new images can't be added to it.`
   else if (!currentHasHtml) addImageBlocked = t`This section has no rendered HTML yet`
   else if (storyboardRunning) addImageBlocked = t`Wait for the storyboard to finish building`
   else if (generating) addImageBlocked = t`Wait for the activity to finish generating`
@@ -390,6 +399,7 @@ export function StoryboardToolsProvider({
       closeSectionRebuild: () => setSectionRebuildOpen(false),
       rebuildSection,
       sectionActionsBlocked,
+      fixedPage,
       sectionWork: actions.work,
       mergeTargets: actions.mergeTargets,
       askMerge: actions.askMerge,
@@ -403,7 +413,7 @@ export function StoryboardToolsProvider({
       view,
       highlighted,
     }),
-    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, aiEditing, imageGenerating, reportImageFailure, addImageBlocked, currentIndex, rebuilding, rebuildBlocked, pageId, pageNumber, rebuildingSection, sectionRebuildBlocked, sectionRebuildOpen, sectionTakesInstruction, openSectionRebuild, rebuildSection, sectionActionsBlocked, actions, banner, error, view, highlighted],
+    [label, page, sections, current, currentHasHtml, storyboardRunning, htmlOpen, htmlHeight, agentAvailable, generating, aiEditing, imageGenerating, reportImageFailure, addImageBlocked, currentIndex, rebuilding, rebuildBlocked, pageId, pageNumber, rebuildingSection, sectionRebuildBlocked, sectionRebuildOpen, sectionTakesInstruction, openSectionRebuild, rebuildSection, sectionActionsBlocked, fixedPage, actions, banner, error, view, highlighted],
   )
 
   return (

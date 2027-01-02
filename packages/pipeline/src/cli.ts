@@ -163,9 +163,10 @@ async function main(): Promise<void> {
   process.on("SIGINT", cancel)
   process.on("SIGTERM", cancel)
 
-  const promptsDir = path.resolve(process.cwd(), "prompts")
-  const templatesDir = path.resolve(process.cwd(), "templates")
+  const promptsDir = path.resolve(process.env.PROMPTS_DIR ?? path.join(process.cwd(), "prompts"))
+  const templatesDir = path.join(path.dirname(promptsDir), "templates")
   const webAssetsDir = path.resolve(process.cwd(), "assets", "adt")
+  const configPath = process.env.CONFIG_PATH === undefined ? undefined : path.resolve(process.env.CONFIG_PATH)
   const progress = createCliProgress()
 
   try {
@@ -181,6 +182,9 @@ async function main(): Promise<void> {
         promptsDir,
         templatesDir,
         webAssetsDir,
+        configPath,
+        // Speech settings live in the config/ folder beside CONFIG_PATH, as the API reads them.
+        configDir: configPath === undefined ? undefined : path.join(path.dirname(configPath), "config"),
         logLevel: "silent",
       },
       progress,

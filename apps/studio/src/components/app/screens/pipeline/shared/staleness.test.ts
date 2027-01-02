@@ -25,6 +25,10 @@ describe("isPageOutdated", () => {
     expect(isPageOutdated(page({ sectioningVersion: 4, renderingVersion: 3 }))).toBe(true)
   })
 
+  it("never flags a page drawn from the PDF for what Sectioning did", () => {
+    expect(isPageOutdated(page({ sectioningVersion: 4, renderOwners: { status: "positioned", version: 1, sections: [] } }))).toBe(false)
+  })
+
   it("keeps a page in sync when both versions match", () => {
     expect(isPageOutdated(page({}))).toBe(false)
   })

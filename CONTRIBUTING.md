@@ -29,7 +29,7 @@ Prerequisites: [Node.js](https://nodejs.org/) 22.19 or later on the 22 line, or 
 git clone git@github.com:unicef/adt-studio.git
 cd adt-studio
 pnpm install
-pnpm exec playwright install chromium   # required by storyboard visual refinement
+pnpm --filter @adt/pipeline exec playwright install chromium   # required by storyboard visual refinement
 pnpm dev                                # Studio at :5173, API at :3001
 ```
 

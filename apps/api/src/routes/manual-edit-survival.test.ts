@@ -1,11 +1,13 @@
+import { storyboardInputSources } from "../services/storyboard-input-sources.js"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, openBookDb, withBookWriter } from "@adt/storage"
-import { reconcileTextCatalog, packageAdtWeb, loadBookConfig } from "@adt/pipeline"
-import { PIPELINE } from "@adt/types"
+import { reconcileTextCatalog, packageAdtWeb, loadBookConfig, readStoryboardProtection } from "@adt/pipeline"
+import { PIPELINE, QuizGenerationOutput } from "@adt/types"
+import { z } from "zod"
 import { createPageRoutes } from "./pages.js"
 import { createTextCatalogRoutes } from "./text-catalog.js"
 import { createTocRoutes } from "./toc.js"
@@ -14,7 +16,7 @@ import { createGlossaryRoutes } from "./glossary.js"
 import { createStageRoutes } from "./stages.js"
 import { createDebugRoutes } from "./debug.js"
 import { createOutputRoutes } from "./outputs.js"
-import type { OutputStatus, TextCatalogOutput } from "@adt/types"
+import type { AuthoredReplacement, OutputStatus, TextCatalogOutput } from "@adt/types"
 import { createAdtPreviewRoutes } from "./adt-preview.js"
 import { createTaskService } from "../services/task-service.js"
 import { createStageRunner } from "../services/stage-runner.js"
@@ -43,9 +45,24 @@ async function send(url: string, body: unknown, method = "PUT") {
     try { body = { baseVersion: db.getSelectedNodeVersion("web-rendering", page[1]) ?? 0, ...(body as object) } }
     finally { db.close() }
   }
+  const restore = /^versions\/web-rendering\/([^/]+)\/restore$/.exec(url)
+  if (restore && method === "POST") {
+    const storage = book()
+    try {
+      const state = readStoryboardProtection(storage, label, root, configPath, storyboardInputSources(prompts, configPath, root, label), undefined, [restore[1]])
+      body = { storyboardConsent: { action: "restore", inputReceipt: state.inputReceipt, pages: state.pages, sectionIds: [] }, ...(body as object) }
+    } finally { storage.close() }
+  }
   return app.request(`/books/${label}/${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
 }
 async function json(url: string) { const response = await app.request(`/books/${label}/${url}`); expect(response.status, await response.clone().text()).toBe(200); return response.json() }
+function mergeConsent(pageIds: string[], sectionIds: string[]) {
+  const storage = book()
+  try {
+    const snapshot = readStoryboardProtection(storage, label, root, configPath, storyboardInputSources(prompts, configPath, root, label))
+    return { action: "merge", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(page => pageIds.includes(page.pageId)), sectionIds }
+  } finally { storage.close() }
+}
 async function sectioningConsent() {
   return (await json("step-status")).protectedWork.filter((record: { node: string }) => record.node === "page-sectioning")
     .map(({ pageNumber: _, ...record }: Record<string, unknown>) => record)
@@ -86,7 +103,7 @@ beforeEach(() => {
   generateToc.mockReset().mockResolvedValue({ entries: [], pageCount: 3, generatedAt: "new" })
   generateAllQuizzes.mockReset().mockResolvedValue({ generatedAt: "new", language: "en", pagesPerQuiz: 1, quizzes: [quiz("New AI question")] })
   generateObject.mockReset().mockImplementation(async ({ context, prompt }: { context: { texts?: Array<{ text: string }> }; prompt: string }) => ({ object: prompt.includes("glossary") ? { items: [], reasoning: "fixture" } : { translations: (context.texts ?? []).map((t) => `French ${t.text}`) } }))
-  renderPage.mockReset().mockImplementation(async ({ sectioning, pageId }: { sectioning: import("@adt/types").PageSectioningOutput; pageId: string }) => ({ sections: sectioning.sections.map((section, sectionIndex) => ({ sectionIndex, sectionType: section.sectionType, reasoning: "fixture", html: `<section data-section-id="${section.sectionId}">${section.nodes.map((node) => `<p data-id="${node.nodeId}">${node.text ?? ""}</p>`).join("")}${pageId === "pg001" ? '<img data-id="pg001_im001" />' : ""}</section>` })) }))
+  renderPage.mockReset().mockImplementation(async ({ sectioning, pageId }: { sectioning: import("@adt/types").PageSectioningOutput; pageId: string }) => ({ sections: sectioning.sections.map((section, sectionIndex) => ({ sectionIndex, sectionId: section.sectionId, sectionType: section.sectionType, reasoning: "fixture", html: `<section data-section-id="${section.sectionId}">${section.nodes.map((node) => `<p data-id="${node.nodeId}">${node.text ?? ""}</p>`).join("")}${pageId === "pg001" ? '<img data-id="pg001_im001" />' : ""}</section>` })) }))
   bus = createBookEventBus()
   const decisions = createPageErrorDecisions(bus)
   service = createStageService(createStageRunner(), bus, decisions)
@@ -302,7 +319,7 @@ it("requires versions, returns the current version on conflict, rejects a concur
 })
 
 it("protects the empty page after deletion and both pages after a cross-page merge", async () => {
-  expect((await send("pages/pg001/sections/0/merge-cross-page?direction=next", { baseVersion: 1, targetBaseVersion: 1 }, "POST")).status).toBe(200)
+  expect((await send("pages/pg001/sections/0/merge-cross-page?direction=next", { baseVersion: 1, targetBaseVersion: 1, storyboardConsent: mergeConsent(["pg001", "pg002"], ["pg001_sec001", "pg002_sec001"]) }, "POST")).status).toBe(200)
   expect(read("page-sectioning", "pg001")!.data).toMatchObject({ source: "manual", sections: [] })
   expect(read("page-sectioning", "pg002")!.data).toMatchObject({ source: "manual" })
   const moved = JSON.stringify([read("page-sectioning", "pg001")!.data, read("page-sectioning", "pg002")!.data])
@@ -414,8 +431,8 @@ it.each(["manual", "unknown"] as const)("AC-4: repeated HTTP reruns skip the %s 
   db.putNodeData("quiz-generation", "book", { generatedAt: "fixture", language: "en", pagesPerQuiz: 3, quizzes: [
     { ...covered, quizId: "qz001", ...(authorship === "manual" ? { source: "ai" } : {}) },
     { ...quiz("Unprotected neighbor"), quizId: "qz002", source: "ai", afterPageId: "pg011", pageIds: ["pg009", "pg010", "pg011"] },
-    // An alternative created by the old behavior should leave the active set
-    // on an ordinary rerun while remaining recoverable in history.
+    // An alternative created by the old behavior has no generation receipt. As
+    // amended by SPEC-0001 B6 (AC-4/AC-41) it stays active and unchanged.
     { ...covered, quizId: "qz003", source: "ai" },
   ] })
   db.close()
@@ -426,27 +443,36 @@ it.each(["manual", "unknown"] as const)("AC-4: repeated HTTP reruns skip the %s 
     loaded.quizzes.quizzes[0].answerIndex = 1
     expect((await send("quizzes", { ...loaded.quizzes, baseVersion: loaded.version })).status).toBe(200)
   }
-  const protectedQuiz = (await json("quizzes")).quizzes.quizzes[0]
+  const QuizzesResponse = z.object({ quizzes: QuizGenerationOutput }).passthrough()
+  const before = QuizzesResponse.parse(await json("quizzes")).quizzes.quizzes
+  const protectedQuiz = before[0]
   const actual = await vi.importActual<typeof import("@adt/pipeline")>("@adt/pipeline")
   generateAllQuizzes.mockImplementation(actual.generateAllQuizzes)
   generateObject.mockImplementation(async () => ({ object: { question: "Generated neighbor", options: quiz().options, answer_index: 0, reasoning: "fixture" } }))
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    generateObject.mockClear()
-    expect((await run("quizzes")).status).toBe("completed")
-    const current = (await json("quizzes")).quizzes.quizzes
-    expect(current).toHaveLength(2)
-    expect(current[0]).toEqual(protectedQuiz)
-    expect(current[1]).toMatchObject({ source: "ai", pageIds: ["pg009", "pg010", "pg011"] })
-    expect(generateObject).toHaveBeenCalledTimes(1)
-    expect(generateObject.mock.calls[0][0].context.page_texts.map((page: { pageId: string }) => page.pageId)).toEqual(["pg009", "pg010", "pg011"])
-  }
-  const history = await json("debug/versions/quiz-generation/book?includeData=true")
-  expect(JSON.stringify(history)).toContain('"qz003"')
+  // The neighbor qz002 has no receipt, so its group is generated beside it once;
+  // the protected group is skipped and gains no alternative.
+  generateObject.mockClear()
+  expect((await run("quizzes")).status).toBe("completed")
+  const first: unknown = await json("quizzes")
+  const current = QuizzesResponse.parse(first).quizzes.quizzes
+  expect(current.map((q) => q.quizId)).toEqual(["qz001", "qz003", "qz002", "qz004"])
+  expect(current[0]).toEqual(protectedQuiz)
+  expect(current[1]).toEqual({ ...before[2], quizIndex: 1 })
+  expect(current[2]).toEqual({ ...before[1], quizIndex: 2 })
+  expect(current[3]).toMatchObject({ source: "ai", pageIds: ["pg009", "pg010", "pg011"] })
+  expect(generateObject).toHaveBeenCalledTimes(1)
+  expect(generateObject.mock.calls[0][0].context.page_texts.map((page: { pageId: string }) => page.pageId)).toEqual(["pg009", "pg010", "pg011"])
+  // Repeated rerun: the protected group is still skipped without an alternative,
+  // and the evidenced 9–11 quiz is reused (B6 AC-29): no request, no version.
+  generateObject.mockClear()
+  expect((await run("quizzes")).status).toBe("completed")
+  expect(await json("quizzes")).toEqual(first)
+  expect(generateObject).not.toHaveBeenCalled()
 
-  // Protect the last AI group: rerunning now needs zero model requests.
+  // Protect the last AI group: rerunning still needs zero model requests.
   const loaded = await json("quizzes")
-  loaded.quizzes.quizzes[1].question = "My neighboring correction"
+  loaded.quizzes.quizzes[3].question = "My neighboring correction"
   expect((await send("quizzes", { ...loaded.quizzes, baseVersion: loaded.version })).status).toBe(200)
   const allProtected = (await json("quizzes")).quizzes.quizzes
   generateObject.mockClear()
@@ -455,7 +481,7 @@ it.each(["manual", "unknown"] as const)("AC-4: repeated HTTP reruns skip the %s 
   expect(generateObject).not.toHaveBeenCalled()
 })
 
-it("keeps protected quiz and option identities, translations and recordings while replacing AI neighbors, including no eligible pages", async () => {
+it("keeps protected quiz and option identities, translations and recordings beside AI neighbors, including no eligible pages", async () => {
   fs.appendFileSync(configPath, "quiz_generation:\n  pages_per_quiz: 1\n")
   generateAllQuizzes.mockResolvedValue({ generatedAt: "new", language: "en", pagesPerQuiz: 1, quizzes: [{ ...quiz("New AI question"), afterPageId: "pg003", pageIds: ["pg003"] }] })
   const db = book()
@@ -483,14 +509,20 @@ it("keeps protected quiz and option identities, translations and recordings whil
   const current = (await json("quizzes")).quizzes.quizzes
   expect(current.find((q: { quizId: string }) => q.quizId === "qz001")).toEqual(prior[0])
   expect(current.find((q: { quizId: string }) => q.quizId === "qz002")).toMatchObject({ question: "Legacy question" })
-  expect(current.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002", "qz004"])
+  // SPEC-0001 B6 item 12: the old AI qz003 has no receipt, so it stays unchanged
+  // and its group is generated beside it.
+  expect(current.find((q: { quizId: string }) => q.quizId === "qz003")).toEqual({ ...prior[2], quizIndex: 2 })
+  expect(current.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002", "qz003", "qz004"])
   expect(fs.readFileSync(path.join(root, label, "audio/en/qz001_que.mp3"), "utf8")).toBe("UNCHANGED RECORDING")
   expect(read("tts", "en")!.data).toMatchObject({ entries: [expect.objectContaining({ textId: "qz001_que", provider: "manual" })] })
   const noPages = book(); noPages.clearNodesByType(["web-rendering"]); noPages.close()
   generateAllQuizzes.mockClear()
   expect((await run("quizzes")).status).toBe("completed")
   expect(generateAllQuizzes).not.toHaveBeenCalled()
-  expect((await json("quizzes")).quizzes.quizzes.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002"])
+  // No group remains. The evidenced, unedited qz004 has a captured group that is
+  // no current batch, so it retires to history (SPEC-0001 B6.5 item 12); the
+  // protected qz001, unknown qz002 and receipt-less qz003 are kept unchanged.
+  expect((await json("quizzes")).quizzes.quizzes.map((q: { quizId: string }) => q.quizId)).toEqual(["qz001", "qz002", "qz003"])
   expect(read("reading-order")).toEqual(priorOrder)
 })
 
@@ -593,7 +625,8 @@ it.each(["clone", "split", "merge"])("guards and stamps %s as a whole manual pag
   db.close()
   for (const id of ["pg002", "pg003"]) expect((await send(`pages/${id}/sectioning`, { ...read("page-sectioning", id)!.data as object, sections: [{ ...section(id, "Saved page text"), textColor: "#111111" }], baseVersion: 1 })).status).toBe(200)
   const url = `pages/pg001/sections/0/${operation}${operation === "merge" ? "?direction=next" : ""}`
-  const details = operation === "split" ? { beforeNodeIndex: 1 } : {}
+  const details = operation === "split" ? { beforeNodeIndex: 1 } : operation === "merge"
+    ? { storyboardConsent: mergeConsent(["pg001"], ["pg001_sec001", "pg001_sec002"]) } : {}
   expect((await send(url, details, "POST")).status).toBe(400)
   expect((await send(url, { ...details, baseVersion: 1 }, "POST")).status).toBe(409)
   expect(read("page-sectioning", "pg001")!.version).toBe(2)
@@ -608,7 +641,7 @@ it.each(["clone", "split", "merge"])("guards and stamps %s as a whole manual pag
 
 it("rejects a stale target page before a cross-page merge mutates either page", async () => {
   const before = [read("page-sectioning", "pg001"), read("page-sectioning", "pg002")]
-  const response = await send("pages/pg001/sections/0/merge-cross-page?direction=next", { baseVersion: 1, targetBaseVersion: 0 }, "POST")
+  const response = await send("pages/pg001/sections/0/merge-cross-page?direction=next", { baseVersion: 1, targetBaseVersion: 0, storyboardConsent: mergeConsent(["pg001", "pg002"], ["pg001_sec001", "pg002_sec001"]) }, "POST")
   expect(response.status).toBe(409)
   expect(await response.json()).toMatchObject({ currentVersion: 1 })
   expect([read("page-sectioning", "pg001"), read("page-sectioning", "pg002")]).toEqual(before)
@@ -1203,3 +1236,43 @@ it.each(["manual", "unknown"] as const)("protects a readable legacy %s translati
   expect([read("page-sectioning", "pg002"), read("web-rendering", "pg002")]).toEqual(neighbors)
   expect(JSON.stringify(await json("adt-preview/content/i18n/fr/texts.json"))).toContain("Legacy correction pg001_t001")
 }, 30_000)
+
+it.each(["missing", "ai", "manual", "unknown"] as const)("#1041: a %s TOC keeps its stored emptiness until a named replacement publishes", async (kind) => {
+  const generated = { entries: [{ id: "toc1", title: "Generated chapter", sectionId: "pg001_sec001", href: "pg001_sec001.html", chapterId: "ch1", level: 1 }], pageCount: 3, generatedAt: "new" }
+  generateToc.mockResolvedValue(generated)
+  const db = book()
+  if (kind === "missing") db.clearNodesByType(["toc-generation"])
+  else for (const generatedAt of ["older", "saved"]) db.putNodeData("toc-generation", "book", { entries: [], pageCount: 3, generatedAt, ...(kind === "unknown" ? {} : { source: kind }) })
+  db.close()
+  const before = read("toc-generation")
+  const listed = async () => ((await json("step-status")) as { protectedWork: AuthoredReplacement[] }).protectedWork.filter((record) => record.node === "toc-generation")
+  if (kind === "missing") expect(before).toBeNull()
+  // Every stored empty TOC projects as empty: no inferred headings (owner decision 2026-11-01).
+  else expect(await json("adt-preview/content/toc.json")).toEqual([])
+  if (kind === "manual" || kind === "unknown") {
+    expect(await listed()).toEqual([{ node: "toc-generation", itemId: "book", version: before!.version }])
+    // An ordinary run is not consent: no model call, no write, still empty in Preview.
+    expect((await run("toc")).status).toBe("completed")
+    expect(generateToc).not.toHaveBeenCalled()
+    expect(read("toc-generation")!.version).toBe(before!.version)
+    expect(await json("adt-preview/content/toc.json")).toEqual([])
+    // A consent naming an older saved version is rejected before any work.
+    const stale = { fromStage: "toc", toStage: "toc", replaceManual: true, protectedReplacements: [{ node: "toc-generation", itemId: "book", version: before!.version - 1 }] }
+    expect((await send("stages/run", stale, "POST")).status).toBe(409)
+    expect(generateToc).not.toHaveBeenCalled()
+    const named = { replaceManual: true, protectedReplacements: await listed() }
+    expect((await run("toc", named)).status).toBe("completed")
+  } else {
+    expect(await listed()).toEqual([])
+    expect((await run("toc")).status).toBe("completed")
+  }
+  expect(generateToc).toHaveBeenCalledOnce()
+  const after = read("toc-generation")!
+  // A missing current TOC still has invalidated history, so only compare stored ones.
+  if (before) expect(after.version).toBe(before.version + 1)
+  expect(after.data).toMatchObject({ source: "ai", entries: generated.entries })
+  if (before) {
+    const history = await json("debug/versions/toc-generation/book?includeData=true")
+    expect(JSON.stringify(history)).toContain('"generatedAt":"saved"')
+  }
+})

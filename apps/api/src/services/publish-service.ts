@@ -2,11 +2,14 @@ import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { HTTPException } from "hono/http-exception"
-import { createBookStorage } from "@adt/storage"
+import { createBookStorage, openBookDbReadOnly } from "@adt/storage"
+import { isStoryboardSourceReceipt } from "@adt/pipeline"
 import {
   BookPublicationRecord as BookPublicationRecordSchema,
   PendingPublicationCommit as PendingPublicationCommitSchema,
   PUBLICATION_TOKEN_LENGTH,
+  ACCEPTED_LLM_CACHE_NODE,
+  STORYBOARD_GENERATION_EVIDENCE_NODE,
   PUBLISH_STEPS,
   PublicationPageEntry,
   parseBookLabel,
@@ -312,23 +315,39 @@ export function readAllPublicationTokens(booksDir: string): string[] {
   return tokens
 }
 
+const SOURCE_GENERATION_STATE_NODE = "source-generation-state"
+
 /**
  * The newest `node_data` write across every node except the publication's own records.
  *
  * The exclusion is the point: the record and its pending commit live in the same table, so
  * counting either would make every publish look like a fresh edit and "you have unpublished
- * changes" would never clear.
+ * changes" would never clear. Storyboard reuse bookkeeping (accepted cache rows, recipe
+ * evidence and the exact `["web-rendering", page, version]` source receipt) is not an edit
+ * either (SPEC-0001 B3); every other source-generator state item still counts.
  */
 export function readContentRevision(label: string, booksDir: string): number | null {
   const { safeLabel } = requireBook(label, booksDir)
   const storage = createBookStorage(safeLabel, path.resolve(booksDir))
   try {
-    return storage.latestNodeWriteExcluding(
+    const content = storage.latestNodeWriteExcluding(
       BOOK_PUBLICATION_NODE,
       PENDING_COMMIT_NODE,
       REVIEWER_VALIDATION_SESSION_NODE,
       REVIEWER_PAGE_VALIDATION_NODE,
+      ACCEPTED_LLM_CACHE_NODE,
+      STORYBOARD_GENERATION_EVIDENCE_NODE,
+      SOURCE_GENERATION_STATE_NODE,
     )
+    // The storage revision is node-scoped; read the per-item latest write for the one
+    // node whose bookkeeping and content items share a name, after normal admission.
+    const db = openBookDbReadOnly(path.join(path.resolve(booksDir), safeLabel, `${safeLabel}.db`))
+    try {
+      const items = db.all("SELECT item_id, MAX(rowid) AS latest FROM node_data WHERE node = ? GROUP BY item_id",
+        [SOURCE_GENERATION_STATE_NODE]) as Array<{ item_id: string; latest: number }>
+      return items.filter(item => !isStoryboardSourceReceipt(SOURCE_GENERATION_STATE_NODE, item.item_id))
+        .reduce<number | null>((latest, item) => latest === null || item.latest > latest ? item.latest : latest, content)
+    } finally { db.close() }
   } catch {
     return null
   } finally {

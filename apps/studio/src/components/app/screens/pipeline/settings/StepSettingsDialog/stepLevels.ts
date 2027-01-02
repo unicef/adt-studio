@@ -66,7 +66,7 @@ export const STEP_DIALOG_LEVELS: Record<StepSettingsSlug, StepDialogLevels> = {
       "visual_review_prompt",
     ],
     // Page design (the AI layouts' prompts), Activities (each type and its answers),
-    // Picture generation. Page check (visual_review*) is read only, so not listed.
+    // Picture generation, Page check.
     prompts: [
       "web_generation_html",
       "web_generation_html_overlay",
@@ -90,6 +90,8 @@ export const STEP_DIALOG_LEVELS: Record<StepSettingsSlug, StepDialogLevels> = {
       "activity_open_ended_answer",
       "ai_image_generation",
       "ai_image_edit",
+      "visual_review",
+      "visual_review_flexible",
     ],
   },
   captions: {

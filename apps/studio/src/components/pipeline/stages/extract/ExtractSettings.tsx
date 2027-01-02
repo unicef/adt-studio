@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import type { PromptViewerProps } from "@/components/pipeline/components/PromptViewer/types"
 import { InstructionPill, InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
@@ -18,6 +19,18 @@ const PROMPT_TABS = [
   "cropping-prompt",
   "segmentation-prompt",
 ]
+
+interface ExtractInstruction {
+  tab: string
+  promptName: string
+  label: string
+  help: string
+  draft: PromptDraft | null
+  setDraft: (draft: PromptDraft | null) => void
+  step: ReturnType<typeof useStepConfig>
+  /** Set while this part of Extract runs: the instruction is read as it requests it. */
+  task: PromptViewerProps["task"]
+}
 
 export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t } = useLingui()
@@ -50,9 +63,30 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
 
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
   const metadata = useStepConfig(merged, "metadata", markDirty)
+  // Metadata always runs (buildMetadataConfig), so its prompt is read as the
+  // step requests it once the model field holds the book's saved model. The
+  // fields adopt the loaded config in useStepConfig's effects, one render after
+  // the config arrives; this effect runs in the same commit, so both land in
+  // the same render. Until then the viewer keeps its model-field read.
+  // Segmentation's read waits for the same render.
+  const [stepFieldsLoaded, setStepFieldsLoaded] = useState(false)
+  useEffect(() => { if (merged !== undefined) setStepFieldsLoaded(true) }, [merged])
   const imageMeaningfulness = useStepConfig(merged, "image_meaningfulness", markDirty)
+  // Meaningfulness runs unless the saved config turns it off
+  // (buildMeaningfulnessConfig). Until that config has loaded, and when it is
+  // off, the viewer keeps its model-field read and Save.
+  const meaningfulnessRuns = merged !== undefined && (merged.image_filters as { meaningfulness?: unknown } | undefined)?.meaningfulness !== false
   const imageCropping = useStepConfig(merged, "image_cropping", markDirty)
+  // Cropping runs only when the saved config enables it (buildCroppingConfig).
+  // Then its prompt is read as the step requests it, at its effective model;
+  // otherwise nothing runs and the viewer keeps its model-field read and Save.
+  const croppingRuns = (merged?.image_filters as { cropping?: unknown } | undefined)?.cropping === true
   const imageSegmentation = useStepConfig(merged, "image_segmentation", markDirty)
+  // Segmentation runs only when the saved config enables it
+  // (buildSegmentationConfig). Then, once its model field holds the saved
+  // model, its prompt is read as the step requests it; otherwise nothing runs
+  // and the viewer keeps its model-field read and Save.
+  const segmentationRuns = stepFieldsLoaded && (merged?.image_filters as { segmentation?: unknown } | undefined)?.segmentation === true
 
   // Load config into form state
   useEffect(() => {
@@ -212,7 +246,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
     if (filters) markDirty("image_filters")
   }
 
-  const instructions = [
+  const instructions: ExtractInstruction[] = [
     {
       tab: "metadata-prompt",
       promptName: "metadata_extraction",
@@ -221,6 +255,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
       draft: metadataPromptDraft,
       setDraft: setMetadataPromptDraft,
       step: metadata,
+      task: stepFieldsLoaded ? "metadata" : undefined,
     },
     {
       tab: "meaningfulness-prompt",
@@ -230,6 +265,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
       draft: meaningfulnessPromptDraft,
       setDraft: setMeaningfulnessPromptDraft,
       step: imageMeaningfulness,
+      task: meaningfulnessRuns ? "image_meaningfulness" : undefined,
     },
     {
       tab: "cropping-prompt",
@@ -239,6 +275,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
       draft: croppingPromptDraft,
       setDraft: setCroppingPromptDraft,
       step: imageCropping,
+      task: croppingRuns ? "image_cropping" : undefined,
     },
     {
       tab: "segmentation-prompt",
@@ -248,6 +285,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
       draft: segmentationPromptDraft,
       setDraft: setSegmentationPromptDraft,
       step: imageSegmentation,
+      task: segmentationRuns ? "image_segmentation" : undefined,
     },
   ]
 
@@ -264,6 +302,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
         title={instruction.label}
         description={instruction.help}
         draft={instruction.draft}
+        task={instruction.task}
         model={instruction.step.model}
         onModelChange={instruction.step.onModelChange}
         maxRetries={instruction.step.maxRetries}
@@ -290,6 +329,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
             bookLabel={bookLabel}
             model={entry.step.model}
             draft={entry.draft}
+            task={entry.task}
           />
         ),
       }))}

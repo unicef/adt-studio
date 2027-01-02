@@ -13,6 +13,9 @@ const { told, untold } = vi.hoisted(() => ({ told: vi.fn(), untold: vi.fn() }))
 vi.mock("@/components/ui/sonner", () => ({ toast: { error: told, dismiss: untold } }))
 vi.mock("@/hooks/use-downstream-with-output", () => ({ useDownstreamWithOutput: () => [] }))
 
+const prepareMerge = vi.hoisted(() => vi.fn())
+vi.mock("@/hooks/use-storyboard-merge-consent", () => ({ useStoryboardMergeConsent: () => prepareMerge }))
+
 const { api, ApiError } = await import("@/api/client")
 const { pageQueryOptions } = await import("@/hooks/use-pages")
 const { useSectioningEdits } = await import("./useSectioningEdits")
@@ -24,7 +27,11 @@ const pageAt = (version: number, sections: ReturnType<typeof section>[]) =>
 let book: PageDetail
 const inBook = () => book.sectioningTree!.sections.map((entry) => `${entry.sectionType}${entry.isPruned ? " out" : ""}`)
 
+/** What the server says about the page being joined: who made its Storyboard, and at which version. */
+const builtBy = (classification: string, renderingVersion = 3, warnings: string[] = []) => ({ consent: { action: "merge", pages: [{ pageId: "pg001", exists: true, classification, renderingVersion }] }, targetBaseVersion: 1, warnings })
+
 beforeEach(() => {
+  prepareMerge.mockReset().mockResolvedValue(builtBy("ai"))
   vi.spyOn(api, "getPage").mockImplementation(async () => book)
   vi.spyOn(api, "updateSectioning").mockImplementation((async (_label: string, _page: string, body: { baseVersion: number; sections: ReturnType<typeof section>[] }) => {
     if (body.baseVersion !== book.versions.sectioning) throw new ApiError("The page changed", 409)
@@ -269,4 +276,79 @@ it("asks before leaving with a change that costs later stages' output, and doesn
   await waitFor(() => expect(result.current.pendingOp).not.toBeNull())
   unmount()
   expect(vi.mocked(api.updateSectioning)).not.toHaveBeenCalled()
+})
+
+const MANUAL = ["Page 1 has manual edits. Edits in the sections being merged will be lost."]
+
+it("says what a join would lose on a page edited by hand, and joins only when agreed to", async () => {
+  book = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  const agreement = builtBy("manual", 3, MANUAL)
+  prepareMerge.mockResolvedValue(agreement)
+  const merge = vi.spyOn(api, "mergeSection").mockResolvedValue({ sectioningVersion: 2, renderingVersion: 4 } as never)
+  const { result } = setup()
+  act(() => result.current.joinNow(0, "next"))
+  await waitFor(() => expect(result.current.pendingOp?.description).toBe(MANUAL[0]))
+  expect(merge).not.toHaveBeenCalled()
+  act(() => result.current.confirmPendingOp())
+  await waitFor(() => expect(merge).toHaveBeenCalledWith("raven", "pg001", 0, "next", false, 1, agreement.consent))
+  await waitFor(() => expect(result.current.lastStructural?.kind).toBe("join"))
+})
+
+it("doesn't join when the page was edited by hand after the question", async () => {
+  book = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  prepareMerge.mockResolvedValueOnce(builtBy("ai")).mockResolvedValueOnce(builtBy("manual", 4, MANUAL))
+  const merge = vi.spyOn(api, "mergeSection")
+  const { result } = setup()
+  act(() => result.current.joinNow(0, "next"))
+  await waitFor(() => expect(result.current.structuralFailure?.changed).toBe(true))
+  expect(merge).not.toHaveBeenCalled()
+})
+
+it("joins the next page with the agreement for both pages, asked once", async () => {
+  book = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  const agreement = { ...builtBy("manual", 3, MANUAL), targetBaseVersion: 9 }
+  prepareMerge.mockResolvedValue(agreement)
+  const merge = vi.spyOn(api, "mergeSectionCrossPage").mockResolvedValue({ targetPageId: "pg002" } as never)
+  const { result } = setup()
+  const at = { sectionIndex: 1, direction: "next", crossPage: true } as const
+  act(() => result.current.requestSectionMerge("merge", at))
+  await waitFor(() => expect(result.current.pendingOp?.description).toContain(MANUAL[0]))
+  act(() => result.current.confirmPendingOp())
+  await waitFor(() => expect(merge).toHaveBeenCalledWith("raven", "pg001", 1, "next", 1, 9, agreement.consent))
+  expect(result.current.pendingOp).toBeNull()
+})
+
+it("Undo takes the Storyboard back with the page as it is, and only if the change's own version is still there", async () => {
+  book = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  ;(book.versions as { rendering: number }).rendering = 3
+  book.rendering = { sections: [{ sectionIndex: 0 }] } as never
+  vi.spyOn(api, "mergeSection").mockResolvedValue({ sectioningVersion: 2, renderingVersion: 4 } as never)
+  const own = { pageId: "pg001", renderingVersion: 4 }
+  const status = vi.spyOn(api, "getStoryboardRevertStatus").mockResolvedValue({ protection: { inputReceipt: "r", pages: [own] } } as never)
+  const restore = vi.spyOn(api, "restoreVersion").mockResolvedValue({} as never)
+  const { result } = setup()
+  act(() => result.current.joinNow(0, "next"))
+  await waitFor(() => expect(result.current.lastStructural).not.toBeNull())
+  act(() => result.current.lastStructural?.undo())
+  await waitFor(() => expect(restore).toHaveBeenCalledTimes(2))
+  expect(restore.mock.calls).toEqual([
+    ["raven", "page-sectioning", "pg001", 1, 2],
+    ["raven", "web-rendering", "pg001", 3, 4, { action: "restore", inputReceipt: "r", pages: [own], sectionIds: [] }],
+  ])
+  expect(status).toHaveBeenCalledWith("raven", "pg001", true)
+})
+
+it("Undo takes back only the parts when the page had nothing built: the server refuses such a version", async () => {
+  book = pageAt(1, [section("s1", "text"), section("s2", "text")])
+  ;(book.versions as { rendering: number }).rendering = 3
+  book.rendering = { sections: [] } as never
+  vi.spyOn(api, "mergeSection").mockResolvedValue({ sectioningVersion: 2, renderingVersion: 4 } as never)
+  const restore = vi.spyOn(api, "restoreVersion").mockResolvedValue({} as never)
+  const { result } = setup()
+  act(() => result.current.joinNow(0, "next"))
+  await waitFor(() => expect(result.current.lastStructural).not.toBeNull())
+  act(() => result.current.lastStructural?.undo())
+  await waitFor(() => expect(result.current.structuralBusy).toBe(false))
+  expect(restore.mock.calls).toEqual([["raven", "page-sectioning", "pg001", 1, 2]])
+  expect(result.current.structuralFailure).toBeNull()
 })

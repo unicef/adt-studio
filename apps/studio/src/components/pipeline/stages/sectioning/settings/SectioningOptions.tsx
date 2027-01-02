@@ -32,7 +32,9 @@ export interface SectioningOptionsProps {
   textTypesLeftOut: number
   /** The sectioning model; the review instruction shares it. */
   model: string
-  sectioningDraft: PromptDraft | null
+  /** The instruction Sectioning runs: the book may point at one of its own. */
+  mainPrompt: { name: string; enabled: boolean }
+  sectioningDraft?: PromptDraft | null
   refinementDraft: PromptDraft | null
 }
 
@@ -51,6 +53,7 @@ export function SectioningOptions({
   textTypeCount,
   textTypesLeftOut,
   model,
+  mainPrompt,
   sectioningDraft,
   refinementDraft,
 }: SectioningOptionsProps) {
@@ -135,13 +138,13 @@ export function SectioningOptions({
         <OpenRow
           label={t`Page sectioning`}
           help={t`Splits each page into sections and labels each piece of text.`}
-          pill={<InstructionPill promptName="page_sectioning" bookLabel={bookLabel} model={model} draft={sectioningDraft} />}
+          pill={<InstructionPill promptName={mainPrompt.name} enabled={mainPrompt.enabled} task="page_sectioning" bookLabel={bookLabel} model={model} draft={sectioningDraft} />}
           tab="sectioning-prompt"
         />
         <OpenRow
           label={t`Sectioning review`}
           help={t`Checks the sectioning again when review rounds are above 0.`}
-          pill={<InstructionPill promptName="page_sectioning_refinement" bookLabel={bookLabel} model={model} draft={refinementDraft} />}
+          pill={<InstructionPill promptName="page_sectioning_refinement" task="page_sectioning" bookLabel={bookLabel} model={model} draft={refinementDraft} />}
           tab="refinement-prompt"
         />
       </SettingsGroup>

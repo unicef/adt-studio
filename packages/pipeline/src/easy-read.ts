@@ -3,8 +3,10 @@ import { outputSkipped } from "./output-freshness.js"
 import { z } from "zod"
 import { parseDocument, DomUtils } from "htmlparser2"
 import type { AppConfig, EasyReadOutput, OutputRunScope, TextCatalogEntry, WebRenderingOutput, PageSectioningOutput } from "@adt/types"
-import { DEFAULT_LLM_MAX_RETRIES, EasyReadOutput as EasyReadOutputSchema, WebRenderingOutput as WebRenderingOutputSchema } from "@adt/types"
-import type { LLMModel, ValidationResult } from "@adt/llm"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MAX_RETRIES, isImageId, resolveTaskModel, EasyReadOutput as EasyReadOutputSchema, WebRenderingOutput as WebRenderingOutputSchema } from "@adt/types"
+import type { PromptPrecedence } from "@adt/types"
+import { captureTaskPromptInput } from "@adt/llm"
+import type { FrozenPromptInput, LLMModel, ValidationResult } from "@adt/llm"
 import type { Storage, PageData } from "@adt/storage"
 import { buildLanguageContext, normalizeLocale } from "./language-context.js"
 import { withLegacyRenderingOwnership, getRenderSectioning, resolveRenderedSection } from "./render-sectioning.js"
@@ -53,31 +55,54 @@ export interface EasyReadElementEligibility {
   text?: string
 }
 
+/** Easy Read's effective model: its own, else the `STEP_TASK_MODEL_TARGETS` inheritance (Translation), else the default. */
+export function easyReadTaskModel(appConfig: AppConfig) {
+  return resolveTaskModel(appConfig, "easy_read", appConfig.default_model ?? DEFAULT_EASY_READ_MODEL_ID)
+}
+
 export function buildEasyReadConfig(appConfig: AppConfig, language: string): EasyReadConfig {
   return {
     enabled: appConfig.easy_read?.enabled ?? false,
     language: normalizeLocale(language),
     promptName: appConfig.easy_read?.prompt ?? "easy_read",
-    modelId:
-      appConfig.easy_read?.model ??
-      appConfig.translation?.model ??
-      appConfig.default_model ??
-      DEFAULT_EASY_READ_MODEL_ID,
+    modelId: easyReadTaskModel(appConfig).model,
     maxRetries: appConfig.easy_read?.max_retries ?? DEFAULT_LLM_MAX_RETRIES,
     batchSize: appConfig.easy_read?.batch_size ?? 50,
     tts: appConfig.easy_read?.tts ?? false,
   }
 }
 
+/**
+ * SPEC-0011 C: every production prompt read keeps the historical model-first
+ * legacy precedence until D (#1368) activates the new one. Namespace
+ * precedence is passed only explicitly; nothing here switches it on.
+ */
+export const LEGACY_PROMPT_PRECEDENCE: PromptPrecedence = Object.freeze({ mode: "legacy" as const })
+
+/**
+ * The Easy Read prompt input, captured once: the stage run, the targeted
+ * regenerate route and the API task read all call this, so their model,
+ * selected source and bytes come from one resolution.
+ */
+export function captureEasyReadPromptInput(
+  appConfig: AppConfig,
+  roots: { book: string; prompts: string },
+  precedence: PromptPrecedence = LEGACY_PROMPT_PRECEDENCE,
+): FrozenPromptInput {
+  const model = easyReadTaskModel(appConfig)
+  return captureTaskPromptInput({
+    name: appConfig.easy_read?.prompt ?? "easy_read",
+    task: "easy_read",
+    model: { effective: model.model, source: model.source },
+    basePromptModelId: appConfig.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID,
+    roots,
+    precedence,
+  })
+}
+
 const easyReadSchema = z.object({
   texts: z.array(z.string()),
 })
-
-const IMAGE_ID_RE = /(?:^|_)im\d{3}(?:_|$)/
-
-function hasImageDataId(dataId: string | undefined): boolean {
-  return !!dataId && IMAGE_ID_RE.test(dataId)
-}
 
 function hasActivityGeneratedDataId(dataId: string | undefined): boolean {
   return !!dataId && (dataId.startsWith("activity_gen_") || dataId.includes("__activity_gen_") || dataId.includes("_activity_"))
@@ -115,7 +140,7 @@ export function getEasyReadElementEligibility(
   if (!dataId) return { eligible: false, reason: "missing-data-id" }
   if (hasActivityGeneratedDataId(dataId)) return { eligible: false, reason: "activity-generated" }
   if (el.name === "img") return { eligible: false, reason: "image" }
-  if (hasImageDataId(dataId)) return { eligible: false, reason: "image-caption" }
+  if (isImageId(dataId)) return { eligible: false, reason: "image-caption" }
   if (isHeadingTag(el.name)) return { eligible: false, reason: "heading" }
   if (hasExcludedAncestor(el)) return { eligible: false, reason: "excluded-context" }
   const text = DomUtils.textContent(el as never).replace(/\s+/g, " ").trim()

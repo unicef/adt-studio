@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import type { ReasoningEffort, TaskModelsResponse } from "@adt/types"
+import type { ModelChoicesSnapshot, ReasoningEffort, TaskModelsResponse } from "@adt/types"
 import { api } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
+import { refreshModelChoiceReads, useModelChoiceErrorMessage } from "../modelChoices"
 
 export const TASK_MODELS_QUERY_KEY = ["task-models"] as const
 
@@ -18,8 +19,10 @@ export interface TaskModelsSave {
 }
 
 export interface TaskModelsState {
-  data: TaskModelsResponse | undefined
-  inherited?: TaskModelsResponse
+  /** `choices` is present on the global screen, where task rows are Settings choices. */
+  data: (TaskModelsResponse & { choices?: ModelChoicesSnapshot }) | undefined
+  /** The global pins a book inherits, with the choices that make some of them the user's. */
+  inherited?: TaskModelsResponse & { choices?: ModelChoicesSnapshot }
   isLoading: boolean
   isError: boolean
   isSaving: boolean
@@ -34,28 +37,36 @@ export function useTaskModels(): TaskModelsState {
     queryFn: api.getTaskModels,
   })
 
+  const errorMessage = useModelChoiceErrorMessage()
   const mutation = useMutation({
     mutationFn: async ({ changes, defaultReasoningEffort }: TaskModelsSave) => {
       let latest: TaskModelsResponse | undefined
+      // Settings model choices, each sent with the revision this screen loaded:
+      // every path is checked on its own, so one Save may change several.
+      const loaded = query.data?.choices.revision ?? 0
       if (defaultReasoningEffort !== undefined) {
-        latest = await api.updateDefaultReasoningEffort(defaultReasoningEffort)
+        latest = await api.updateDefaultReasoningEffort(defaultReasoningEffort, loaded)
       }
       for (const { id, ...change } of changes) {
-        latest = await api.updateTaskModel(id, change)
+        latest = await api.updateTaskModel(id, change, loaded)
       }
       return latest
     },
     onSuccess: async (saved) => {
-      if (saved) queryClient.setQueryData(TASK_MODELS_QUERY_KEY, saved)
+      if (saved && "choices" in saved) queryClient.setQueryData(TASK_MODELS_QUERY_KEY, saved)
       await Promise.all([
+        refreshModelChoiceReads(queryClient),
         queryClient.invalidateQueries({ queryKey: ["global-config"] }),
+        // Prompt reads resolve their model from these pins (a book editor's
+        // task read inherits them), as the default-model writer also refreshes.
+        queryClient.invalidateQueries({ queryKey: ["prompts"] }),
         queryClient.invalidateQueries({ queryKey: ["debug", "config"] }),
       ])
       toast.success(t`Task models updated.`)
     },
     onError: async (error) => {
-      await queryClient.invalidateQueries({ queryKey: TASK_MODELS_QUERY_KEY })
-      toast.error(error instanceof Error ? error.message : t`Unable to update the task models.`)
+      await refreshModelChoiceReads(queryClient)
+      toast.error(errorMessage(error, t`Unable to update the task models.`))
     },
   })
 

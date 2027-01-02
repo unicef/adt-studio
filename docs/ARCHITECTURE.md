@@ -43,16 +43,19 @@ its separate identity and credential settings.
 adt-studio/
 ├── packages/                    # Shared libraries (@adt/* workspace packages)
 │   ├── types/                   # Zod schemas — ALL types defined here. No business logic.
-│   ├── pipeline/                # Extraction & generation — pure functions, one file per step
-│   ├── llm/                     # LLM client, Liquid prompt engine, SHA-256 caching
 │   ├── pdf/                     # PDF extraction (mupdf + resvg-wasm + pngjs)
+│   ├── llm/                     # LLM client, Liquid prompt engine, SHA-256 caching
 │   ├── storage/                 # SQLite WASM book storage, entity versioning
-│   └── output/                  # Bundle packaging & export
+│   ├── pipeline/                # Extraction & generation — pure functions, one file per step;
+│   │                            #   bundle packaging & export in src/packaging/
+│   └── agents/                  # Agent runner and book tools (layout mirror, activity generation)
 │
 ├── apps/                        # Application tier
 │   ├── api/                     # Hono HTTP server (Node.js backend)
 │   ├── studio/                  # React SPA (Vite + TanStack)
-│   └── desktop/                 # Electron desktop wrapper (optional)
+│   ├── desktop/                 # Electron desktop wrapper (optional)
+│   ├── adt-runtime/             # Reader runtime (@adt/runtime)
+│   └── publish-service/         # Publishing service (@adt/publish-service, Hono)
 │
 ├── prompts/                     # Liquid (.liquid) templates for all LLM calls
 ├── templates/                   # HTML layout templates for rendering steps
@@ -80,9 +83,9 @@ Data and dependencies flow in one direction only:
 └───────────────────┬─────────────────────────────────┘
                     │  Direct imports
                     ▼
-┌────────────────────────────────────────────────────────────┐
-│  packages/pipeline  │  packages/llm  │  packages/output    │
-└───────────────────┬────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────┐
+│        packages/pipeline  │  packages/llm            │
+└───────────────────┬─────────────────────────────────┘
                     │  Direct imports
                     ▼
 ┌─────────────────────────────────────────────────────┐
@@ -99,19 +102,22 @@ Data and dependencies flow in one direction only:
 
 ## Package Dependency Graph
 
-```
-@adt/types          ← Zod schemas, PIPELINE constant (leaf — no internal deps)
-       ↑
-@adt/pdf            ← PDF extraction using mupdf / resvg-wasm (leaf)
-       ↑
-@adt/storage        ← SQLite WASM book storage (depends on @adt/types)
-       ↑
-@adt/llm            ← LLM client, prompt engine, caching (no internal deps)
-       ↑
-@adt/pipeline       ← Pipeline orchestrator (depends on types, pdf, storage, llm)
-       ↑
-@adt/output         ← Bundle packaging & export
-```
+Direct internal `@adt/*` runtime dependencies (`dependencies`) declared in each
+`packages/*/package.json`. These are manifest facts, not layer policy: they record
+what each manifest declares today and do not grant or change any import or layer
+rule above.
+
+| Package | Direct internal runtime dependencies |
+|---------|--------------------------------------|
+| `@adt/types` | none |
+| `@adt/pdf` | `@adt/types` |
+| `@adt/llm` | `@adt/types` |
+| `@adt/storage` | `@adt/llm`, `@adt/pdf`, `@adt/types` |
+| `@adt/pipeline` | `@adt/llm`, `@adt/pdf`, `@adt/storage`, `@adt/types` |
+| `@adt/agents` | `@adt/llm`, `@adt/pipeline`, `@adt/storage`, `@adt/types` |
+
+Bundle packaging and export code lives in `@adt/pipeline`, under
+`packages/pipeline/src/packaging/`.
 
 ---
 
@@ -198,6 +204,8 @@ PDF file
 [extract step]  ─── mupdf renders pages → PNG files
                 ─── extracts text per page
                 ─── extracts raster + vector images
+                ─── assesses the source PDF from what it stored → `source-assessment` node
+                    (SPEC-0021; derived from the extraction, never listed in `extraction.json`)
                      │
                      ▼  stored in books/{label}/{label}.db + images/
                      │
@@ -264,6 +272,16 @@ Exports are only partly covered. WebPub and PNLD reuse the packaged pages, so th
 
 ---
 
+## Hidden Content and Image IDs
+
+**Hidden text stays out of the rendering.** A hidden node in the section tree (`isPruned`) is left out of the content tree the renderer is given. A node is hidden in one of two ways: a person hides it in the Storyboard, or sectioning hides it because its role is in `pruned_role_types` (`header`, `footer`, `page_number` and `watermark` in the default `config.yaml`). Both are treated the same below, and on a default-config book most hidden text is page furniture, not something a person removed. The renderer is also given the page image, and the image still shows the hidden text, so a model can copy it into the page as decoration: an element with `aria-hidden="true"` and no `data-id`, which sighted readers see and no check based on `data-id` can find (#1080). Two things stop that. `buildRenderContext()` collects the section's hidden text (`collectHiddenTexts()` in `packages/pipeline/src/hidden-text.ts`), and the render and visual-review prompts include `prompts/_hidden_content.liquid`, which names it and says not to reproduce it. The partial renders nothing for a section with nothing hidden, so that section's prompt and cache key do not change. That is the minority on a default-config book: a section whose page has a running header, or a page number of three or more digits, gets the block. In a 172-page book checked in review, 152 of 213 sections (71%) did, so the first Storyboard run after this change renders those sections again instead of reading them from the cache. Then `validateWebRendering()` rejects a rendering whose text outside every content `data-id` element contains hidden text (`hiddenTextLeakErrors()`), comparing without case, accents, punctuation or spacing. A rejection is retried with the error and discards the cached response, like any other validation failure.
+
+The check has limits. Hidden text of fewer than three letters or digits is not checked, because it cannot be told from a decorative glyph or a list marker. Hidden text that is also part of the section's visible text is not checked, because a decoration may echo a visible heading. Only text nodes are searched, not attribute values. A section that is hidden as a whole is not rendered at all, and its text is not looked for in the page's other sections. Renderings saved before this check are not rewritten: they are corrected the next time the section is rendered.
+
+**One rule for image IDs.** No ID records what kind of thing it names, so code that needs to know whether an ID is an image asks `isImageId()` in `@adt/types` (`packages/types/src/image-id.ts`). It recognises the four roots image IDs are minted from (`{pageId}_im{NNN}` from PDF extraction, `{pageId}_upload{N}`, `{pageId}_ai{N}` and `{pageId}_page`) with any derived suffix (pipeline and hand crops, segments, AI generation from a reference image, image translation). The text catalog's category (`getTextCatalogCategory()`), the read-aloud category switches (`isTtsExcluded()`), the Languages table's thumbnail, Easy Read eligibility and the Storyboard inspector all use it. Do not write another pattern for image IDs: a new way of minting one is added to `isImageId()` and to the table in `packages/types/src/__tests__/image-id.test.ts`. Images imported from another ADT keep that ADT's IDs, and the rule recognises only those that follow one of these shapes.
+
+---
+
 ## Watermark Removal
 
 With `remove_watermarks` on, PDF extraction (`packages/pdf`) looks for a watermark repeated across the document and removes it before anything downstream sees the page. It is off unless set, and the book wizard sets it on for new books, so by default every new book whose pages are images goes through the learning described below. Two encodings are covered, and both are detected from pages sampled across the **whole** document, so a partial extraction agrees with a full one.
@@ -307,6 +325,7 @@ books/
     ├── config.yaml         Per-book config overrides (merges onto global config.yaml)
     ├── setup-recommendation.json  Add Book assistant's recommendation and the config it applied (books made with it)
     ├── .debug-images/      Hash-named images the LLM log shows: visual-review screenshots, the assistant's page images
+    ├── templates/          Per-book layout template overrides (`<name>.liquid`); rendering uses one before the global template of the same name
     └── images/
         ├── pg001_page.png  Full-page render (2x scale, ~144 DPI)
         ├── pg001_img001.png Extracted image

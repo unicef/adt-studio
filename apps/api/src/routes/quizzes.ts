@@ -23,9 +23,10 @@ import {
   loadBookConfig,
   normalizeLocale,
   getRenderSectioning,
+  captureQuizPromptInput,
   type QuizPageInput,
 } from "@adt/pipeline"
-import { createLLMModel, createPromptEngine } from "@adt/llm"
+import { createLLMModel, PromptInputUnavailableError } from "@adt/llm"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { getLiveResult } from "../services/live-results.js"
 
@@ -244,18 +245,21 @@ export function createQuizRoutes(
 
       const cacheDir = path.join(path.resolve(booksDir), safeLabel, ".cache")
       const bookPromptsDir = path.join(path.resolve(booksDir), safeLabel, "prompts")
-      const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: appConfig.base_prompt_model })
+      withQuizIdentityErrors(() => assertQuizGenerationCapacity(storage, 1))
+      // Capture the quiz prompt once, when the request is admitted; a known
+      // include no root provides is refused here, before any provider call.
+      const prompt = captureQuizPromptInput(appConfig, quizConfig, { book: bookPromptsDir, prompts: promptsDir })
+      const unresolved = prompt.capture.requests.find((request) => !request.resolved || request.missing.length > 0)
+      if (unresolved) throw new PromptInputUnavailableError(unresolved.missing[0] ?? unresolved.name, "missing")
       const llmModel = createLLMModel({
         signal: c.req.raw.signal,
         modelId: quizConfig.modelId,
         reasoningEffort: appConfig.quiz_generation?.reasoning_effort ?? appConfig.default_reasoning_effort,
         cacheDir,
-        promptEngine,
+        promptEngine: prompt.engine,
         onLog: (entry) => storage.appendLlmLog(entry),
         providerCredentials: credentials,
       })
-
-      withQuizIdentityErrors(() => assertQuizGenerationCapacity(storage, 1))
       const generated = await generateQuiz(batch, 0, quizConfig, llmModel)
       // The user chooses where the quiz lands, independent of its source pages.
       const newQuiz: Quiz = { ...generated, afterPageId, source: "ai" }

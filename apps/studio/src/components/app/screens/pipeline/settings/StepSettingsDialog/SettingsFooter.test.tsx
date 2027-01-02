@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
-const footer = vi.hoisted(() => ({ dirty: false, saving: false, save: vi.fn(), discard: vi.fn(), saveDisabledReason: undefined as string | undefined }))
+const footer = vi.hoisted(() => ({ dirty: false, saving: false, save: vi.fn(), discard: vi.fn(), saveDisabledReason: undefined as string | undefined, saveNeedsRunReason: undefined as string | undefined }))
 vi.mock("@lingui/core/macro", async () => (await import("@/components/app/screens/pipeline/sharing/linguiMock")).coreMacro)
 vi.mock("@lingui/react/macro", async () => (await import("@/components/app/screens/pipeline/sharing/linguiMock")).reactMacro)
 vi.mock("@/components/pipeline/components/floating-save", () => ({ useFloatingSaveFooter: () => ({ ...footer }) }))
@@ -17,7 +17,7 @@ const show = (extra: Partial<typeof rerun> = {}, props = {}) => (
 const button = (name: string) => screen.queryByRole("button", { name }) as HTMLButtonElement | null
 
 beforeEach(() => {
-  Object.assign(footer, { dirty: false, saving: false })
+  Object.assign(footer, { dirty: false, saving: false, saveNeedsRunReason: undefined })
   footer.save.mockReset().mockResolvedValue(undefined)
   request.mockReset()
 })
@@ -34,6 +34,15 @@ it("runs again as things are, or saves first when something changed", () => {
   fireEvent.click(button("Save & Re-run")!)
   expect(request).toHaveBeenLastCalledWith(expect.any(Function))
   expect(footer.save).not.toHaveBeenCalled()
+})
+
+it("says why Save alone isn't enough, and leaves Save & Re-run on", () => {
+  Object.assign(footer, { dirty: true, saveNeedsRunReason: "To change this book’s layout, use Save & Re-run." })
+  render(show())
+  expect(button("Save")?.disabled).toBe(true)
+  expect(screen.getByRole("status").textContent).toBe("To change this book’s layout, use Save & Re-run.")
+  fireEvent.click(button("Save & Re-run")!)
+  expect(request).toHaveBeenLastCalledWith(expect.any(Function))
 })
 
 it("offers only Close while the step runs", () => {

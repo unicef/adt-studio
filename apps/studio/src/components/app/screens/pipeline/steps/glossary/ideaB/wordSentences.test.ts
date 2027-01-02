@@ -43,6 +43,7 @@ describe("wordOrigin", () => {
     expect(wordOrigin({ id: "gl_manual_abc_123", source: "manual" })).toBe("added")
     expect(wordOrigin({ id: "gl004", source: "manual" })).toBe("edited")
     expect(wordOrigin({ id: "gl004", source: "ai" })).toBe("ai")
+    expect(wordOrigin({ id: "gl004" })).toBe("older")
     // An AI word without an id, edited and saved: still "edited", not "added".
     expect(wordOrigin({ source: "manual" })).toBe("edited")
   })
