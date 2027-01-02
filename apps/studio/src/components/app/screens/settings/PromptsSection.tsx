@@ -17,6 +17,7 @@ import {
   PromptStatusSkeleton,
   SelectedPromptHeaderSkeleton,
 } from "@/components/pipeline/stages/book/GlobalPromptsSettings/PromptSettingsSkeletons"
+import { PromptModelsNotice } from "@/components/pipeline/stages/book/GlobalPromptsSettings/PromptModelsNotice"
 import { PromptStatusBadges } from "@/components/pipeline/stages/book/GlobalPromptsSettings/PromptStatusBadges"
 import { PromptVersionHistory } from "@/components/pipeline/stages/book/GlobalPromptsSettings/PromptVersionHistory"
 import { useGlobalPrompts } from "./globalPrompts"
@@ -65,6 +66,10 @@ export function PromptsSection() {
         </SettingsLead>
       </div>
 
+      <div className="mb-4 shrink-0 space-y-3 empty:hidden">
+        <PromptModelsNotice registrations={prompts.registrations} />
+      </div>
+
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border bg-card">
         <ResizablePanelGroup
           orientation="horizontal"
@@ -89,7 +94,7 @@ export function PromptsSection() {
                 />
                 <PromptModelActionsDialog
                   modelGroups={prompts.modelGroups}
-                  promptModels={prompts.promptModels}
+                  registrations={prompts.registrations}
                   promptSummaries={prompts.promptSummaries}
                   selectedModel={prompts.model}
                   onModelSelected={prompts.selectModel}

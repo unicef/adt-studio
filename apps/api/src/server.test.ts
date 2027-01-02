@@ -5,6 +5,7 @@ import { startServer } from "./server.js"
 
 const baseOptions = {
   cleanupFn: () => {},
+  initializePromptModelsFn: () => {},
   booksDirPath: "/tmp/books",
   fetchHandler: (() => new Response()) as typeof globalThis.fetch,
   log: () => {},
@@ -52,6 +53,20 @@ describe("startServer", () => {
     }
   })
 
+  it("sets up the custom prompt models before serving, and serves when that fails", () => {
+    const order: string[] = []
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    const initializePromptModelsFn = vi.fn(() => { order.push("initialize"); throw new Error("busy") })
+    const serveFn = vi.fn(() => { order.push("serve"); return {} })
+
+    startServer({ ...baseOptions, initializePromptModelsFn, serveFn, port: 3001 })
+
+    expect(initializePromptModelsFn).toHaveBeenCalledWith("/tmp/books")
+    expect(order).toEqual(["initialize", "serve"])
+    expect(log).toHaveBeenCalledTimes(1)
+    log.mockRestore()
+  })
+
   it("runs cleanup once before starting the server", () => {
     const order: string[] = []
     const cleanupFn = vi.fn(() => {
@@ -64,6 +79,7 @@ describe("startServer", () => {
 
     startServer({
       cleanupFn,
+      initializePromptModelsFn: () => {},
       serveFn,
       booksDirPath: "/tmp/books",
       fetchHandler: (() => new Response()) as typeof globalThis.fetch,

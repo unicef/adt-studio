@@ -24,6 +24,8 @@ import {
   promptExistsForModel,
   removeDefaultPromptModelGroups,
 } from "./promptSettings"
+import { PromptModelsNotice } from "./PromptModelsNotice"
+import type { PromptModelRegistrations } from "./usePromptModelRegistrations"
 
 type PromptSummary = {
   name: string
@@ -32,7 +34,7 @@ type PromptSummary = {
 
 type PromptModelActionsDialogProps = {
   modelGroups: ModelGroup[]
-  promptModels: string[]
+  registrations: PromptModelRegistrations
   promptSummaries: PromptSummary[]
   selectedModel: string
   onModelSelected: (modelId: string) => void
@@ -40,7 +42,7 @@ type PromptModelActionsDialogProps = {
 
 export function PromptModelActionsDialog({
   modelGroups,
-  promptModels,
+  registrations,
   promptSummaries,
   selectedModel,
   onModelSelected,
@@ -81,15 +83,7 @@ export function PromptModelActionsDialog({
     && !isCreating
     && missingPrompts.length > 0
 
-  const saveModel = async (modelId: string) => {
-    if (staticModelIds.has(modelId)) return
-
-    const existing = new Set(promptModels.map(normalizePromptModelInput))
-    existing.add(modelId)
-    const saved = await api.updatePromptModels([...existing].sort((a, b) => a.localeCompare(b)))
-    queryClient.setQueryData(["prompt-models"], saved)
-    await queryClient.invalidateQueries({ queryKey: ["prompt-models"] })
-  }
+  const isCustomModel = !staticModelIds.has(normalizedTargetModel)
 
   const createPromptFiles = async () => {
     if (!normalizedTargetModel) {
@@ -102,8 +96,13 @@ export function PromptModelActionsDialog({
     }
 
     setIsCreating(true)
+    let isListed = false
     try {
-      await saveModel(normalizedTargetModel)
+      // Registered first: a refused save creates no files.
+      if (isCustomModel) {
+        await registrations.register(normalizedTargetModel)
+        isListed = true
+      }
 
       let created = 0
       for (const prompt of missingPrompts) {
@@ -117,7 +116,11 @@ export function PromptModelActionsDialog({
       toast.success(t`Created ${created} prompt files for ${normalizedTargetModel}.`)
       setOpen(false)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t`Unable to create prompt files.`)
+      const message = error instanceof Error ? error.message : t`Unable to create prompt files.`
+      toast.error(message, isListed ? {
+        description: t`${normalizedTargetModel} stays in the list of custom models, and files already created are kept. Try again to create the missing files.`,
+      } : undefined)
+      if (isListed) await queryClient.invalidateQueries({ queryKey: ["prompts"] })
     } finally {
       setIsCreating(false)
     }
@@ -168,6 +171,7 @@ export function PromptModelActionsDialog({
               </Trans>
             )}
           </div>
+          {isCustomModel && <PromptModelsNotice registrations={registrations} setupOnly />}
         </div>
 
         <DialogFooter>

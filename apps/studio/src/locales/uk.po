@@ -751,6 +751,9 @@ msgstr "{model} не підтримує налаштування рівня мі
 msgid "{model} does not support the {level} effort. Choose another level."
 msgstr "{model} не підтримує рівень міркувань «{level}». Виберіть інший рівень."
 
+msgid "{modelId} is still in the list of custom models. {reason}"
+msgstr "{modelId} досі є у списку власних моделей. {reason}"
+
 msgctxt "pending changes"
 msgid "{n, plural, one {# entry} other {# entries}}"
 msgstr "{n, plural, one {# пункт} few {# пункти} many {# пунктів} other {# пункту}}"
@@ -795,6 +798,12 @@ msgstr "{name}: {setTo}"
 
 msgid "{needsChanges} flagged"
 msgstr "Із зауваженнями: {needsChanges}"
+
+msgid "{normalizedTargetModel} stays in the list of custom models, and files already created are kept. Try again to create the missing files."
+msgstr "{normalizedTargetModel} залишається у списку власних моделей, а вже створені файли збережено. Спробуйте ще раз, щоб створити файли, яких бракує."
+
+msgid "{normalizedTargetModel} stays in the list of custom models. Try again to create the prompt file."
+msgstr "{normalizedTargetModel} залишається у списку власних моделей. Спробуйте ще раз, щоб створити файл промпту."
 
 msgid "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 msgstr "{numPages, plural, one {# сторінка, розділена на частини} few {# сторінки, розділені на частини} many {# сторінок, розділених на частини} other {# сторінки, розділеної на частини}}"
@@ -1063,6 +1072,18 @@ msgstr "Ще {more} тут не показано. Запит на виправл
 
 msgid "×4"
 msgstr "×4"
+
+msgid "<0>.models.json</0> in the prompts folder can't be read. Your current list is still used. Make that file readable or move it aside."
+msgstr "Не вдається прочитати <0>.models.json</0> у папці промптів. Ваш поточний список і далі використовується. Зробіть цей файл доступним для читання або перемістіть його в інше місце."
+
+msgid "<0>.models.json</0> in the prompts folder holds another list of custom models, for example from an older version of ADT Studio. Your current list is still used."
+msgstr "<0>.models.json</0> у папці промптів містить інший список власних моделей, наприклад зі старішої версії ADT Studio. Ваш поточний список і далі використовується."
+
+msgid "<0>.models.json</0> in the prompts folder is too large to read. Your current list is still used. Repair that file or move it aside."
+msgstr "<0>.models.json</0> у папці промптів завеликий, щоб його прочитати. Ваш поточний список і далі використовується. Виправте цей файл або перемістіть його в інше місце."
+
+msgid "<0>.models.json</0> in the prompts folder was changed and isn't a valid list. Your current list is still used."
+msgstr "<0>.models.json</0> у папці промптів змінено, і це не дійсний список. Ваш поточний список і далі використовується."
 
 msgid "<0>{name}</0> has {controls}"
 msgstr "<0>{name}</0>: є {controls}"
@@ -4386,6 +4407,9 @@ msgstr "Поточний шрифт книги"
 msgid "Current effective values"
 msgstr "Поточні чинні значення"
 
+msgid "Current list of custom models kept."
+msgstr "Поточний список власних моделей залишено."
+
 msgid "Current Preview Page"
 msgstr "Поточна сторінка перегляду"
 
@@ -4409,6 +4433,15 @@ msgstr "Власні інструкції"
 
 msgid "Custom Layout Demo"
 msgstr "Демонстрація власного макета"
+
+msgid "Custom models aren't set up for this books folder yet, so they can't be saved."
+msgstr "Власні моделі ще не налаштовано для цієї папки книг, тому їх не можна зберегти."
+
+msgid "Custom models aren't set up for this books folder, so nothing was deleted. Retry the setup in Settings → Prompts."
+msgstr "Власні моделі не налаштовано для цієї папки книг, тому нічого не видалено. Повторіть налаштування в розділі Налаштування → Промпти."
+
+msgid "Custom models aren't set up for this books folder, so the list can't be saved. Retry the setup in Settings → Prompts."
+msgstr "Власні моделі не налаштовано для цієї папки книг, тому список не можна зберегти. Повторіть налаштування в розділі Налаштування → Промпти."
 
 msgid "Custom prompt version"
 msgstr "Власна версія промпту"
@@ -7205,6 +7238,9 @@ msgstr "Це переважно текст, як у статті чи звіті
 msgid "It is mostly words. Pictures are few or small."
 msgstr "Тут переважно текст. Зображень мало, або вони невеликі."
 
+msgid "It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "Невідомо напевно, чи вилучено {modelId} зі списку; перевірте поточний список."
+
 msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
 msgstr "Немає певності, що налаштування збережено. Ваші зміни залишаються; перевірте поточні значення, перш ніж зберігати знову."
 
@@ -7356,6 +7392,9 @@ msgstr "«Залишити» приймає наявний вміст без п�
 
 msgid "Keep all existing content"
 msgstr "Залишити весь наявний вміст"
+
+msgid "Keep current list"
+msgstr "Залишити поточний список"
 
 msgid "Keep existing content"
 msgstr "Залишити наявний вміст"
@@ -14295,6 +14334,9 @@ msgstr "Дату завершення можна буде змінити, кол
 msgid "The entire page is treated as a single section - all text and images stay together as one unit. Best for storybooks, reference books, and any content where each page is self-contained."
 msgstr "Уся сторінка вважається однією секцією — весь текст і зображення залишаються разом як одне ціле. Найкраще підходить для ілюстрованих книжок, довідників і будь-якого вмісту, де кожна сторінка самодостатня."
 
+msgid "The existing custom models are used, but they haven't been copied into your books folder yet."
+msgstr "Наявні власні моделі використовуються, але їх ще не скопійовано до вашої папки книг."
+
 msgid "The export couldn't be packed up"
 msgstr "Не вдалося запакувати експортовану книгу"
 
@@ -14414,6 +14456,18 @@ msgstr "Посилання одразу перестане працювати д
 msgid "The list below shows a few examples of each problem. The repair request lists every affected file."
 msgstr "У списку нижче наведено кілька прикладів кожної проблеми. У запиті на виправлення перелічено всі файли, яких це стосується."
 
+msgid "The list of custom models can't be read, so models can't be added or deleted."
+msgstr "Не вдається прочитати список власних моделей, тому моделі не можна додавати чи видаляти."
+
+msgid "The list of custom models couldn't be read, so nothing was deleted."
+msgstr "Не вдалося прочитати список власних моделей, тому нічого не видалено."
+
+msgid "The list of custom models hasn't loaded. Reload it and try again."
+msgstr "Список власних моделей не завантажено. Перезавантажте його та спробуйте ще раз."
+
+msgid "The list of custom models was changed in another window or app, so nothing was deleted. Review the current list and try again."
+msgstr "Список власних моделей змінено в іншому вікні чи застосунку, тому нічого не видалено. Перегляньте поточний список і спробуйте ще раз."
+
 msgid "The login could not be finished. Try again in a moment."
 msgstr "Не вдалося завершити вхід. Спробуйте ще раз трохи згодом."
 
@@ -14450,6 +14504,15 @@ msgstr "Модель, що відповідає на ваші запитання
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Назва цієї книги у вашій бібліотеці. Використовуйте латинські літери, цифри, крапки, дефіси та підкреслення, без пробілів."
 
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, can't be read, so custom models can't be saved. Make that file readable or move it aside, then retry."
+msgstr "Не вдається прочитати старіший список власних моделей, <0>.models.json</0> у папці промптів, тому власні моделі не можна зберегти. Зробіть цей файл доступним для читання або перемістіть його в інше місце, а потім повторіть спробу."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, is too large to read, so custom models can't be saved. Repair that file or move it aside, then retry."
+msgstr "Старіший список власних моделей, <0>.models.json</0> у папці промптів, завеликий, щоб його прочитати, тому власні моделі не можна зберегти. Виправте цей файл або перемістіть його в інше місце, а потім повторіть спробу."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, isn't valid, so its models are missing here. Repair that file or move it aside, then retry. You can still save models; the original file is kept."
+msgstr "Старіший список власних моделей, <0>.models.json</0> у папці промптів, недійсний, тому його моделей тут немає. Виправте цей файл або перемістіть його в інше місце, а потім повторіть спробу. Моделі все одно можна зберігати; оригінальний файл залишається."
+
 msgid "The only activities are colouring or drawing."
 msgstr "Єдині завдання — розфарбовування чи малювання."
 
@@ -14464,6 +14527,15 @@ msgstr "Список для впорядкування або його елем�
 
 msgid "The original history could not be verified. Existing records and assets have been retained. Recovery requires trustworthy evidence for these exact versions."
 msgstr "Не вдалося перевірити початкову історію. Наявні записи й ресурси збережено. Для відновлення потрібні надійні дані саме про ці версії."
+
+msgid "The other list is empty."
+msgstr "Інший список порожній."
+
+msgid "The other list of custom models is now used."
+msgstr "Тепер використовується інший список власних моделей."
+
+msgid "The other list: <0>{otherModels}</0>"
+msgstr "Інший список: <0>{otherModels}</0>"
 
 msgid "The package document {document} requires a missing or invalid file: {member}. Existing output is retained. Correct the saved content or restore the file, then prepare the export again."
 msgstr "Документу пакета {document} потрібен файл, якого немає або який недійсний: {member}. Наявний результат збережено. Виправте збережений вміст або відновіть файл, а потім підготуйте експорт знову."
@@ -14636,6 +14708,10 @@ msgstr "Читач лише читає або розфарбовує і малю
 msgid "The reader only reads."
 msgstr "Читач лише читає."
 
+#. placeholder {0}: initialization.file
+msgid "The record that identifies this books folder can't be read, so custom models can't be saved. Move this one file aside, then retry: <0>{0}</0>"
+msgstr "Не вдається прочитати запис, який ідентифікує цю папку книг, тому власні моделі не можна зберегти. Перемістіть лише цей файл в інше місце, а потім повторіть спробу: <0>{0}</0>"
+
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "Запит на відновлення недійсний. Перевірте книгу ще раз і явно підтвердьте версії, яких це стосується."
 
@@ -14683,6 +14759,12 @@ msgstr "Розділи буде об’єднано, але не зверста�
 
 msgid "The settings couldn't be saved. Your changes are kept."
 msgstr "Не вдалося зберегти налаштування. Ваші зміни залишаються."
+
+msgid "The setup of custom models failed again."
+msgstr "Налаштувати власні моделі знову не вдалося."
+
+msgid "The setup of custom models is still not complete."
+msgstr "Налаштування власних моделей досі не завершено."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "Налаштування зупинилося до завершення. Нічого не втрачено — повторна спроба продовжить із того місця, де воно зупинилося."
@@ -14860,6 +14942,12 @@ msgstr "Ці сторінки видобуто по одній. Якщо ілю�
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "На цих сторінках PDF уже видно дві сторінки розвороту поруч, тож кожна з них залишається одним екраном як є. Нічого не об'єднується."
+
+msgid "These prompts were reset: {names}. {modelId} is still in the list of custom models. {reason}"
+msgstr "Ці промпти скинуто: {names}. {modelId} досі є у списку власних моделей. {reason}"
+
+msgid "These prompts were reset: {names}. It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "Ці промпти скинуто: {names}. Невідомо напевно, чи вилучено {modelId} зі списку; перевірте поточний список."
 
 msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
 msgstr "Ці налаштування змінено в іншому вікні чи застосунку. Ваші зміни залишаються; перегляньте поточні значення та збережіть знову."
@@ -15743,6 +15831,12 @@ msgstr "Не вдалося відновити стандартне значен
 msgid "Unable to save global prompt."
 msgstr "Не вдалося зберегти глобальний промпт."
 
+msgid "Unable to save the custom model."
+msgstr "Не вдалося зберегти власну модель."
+
+msgid "Unable to save the list of custom models."
+msgstr "Не вдалося зберегти список власних моделей."
+
 msgid "Unable to select prompt version."
 msgstr "Не вдалося вибрати версію промпту."
 
@@ -16076,6 +16170,9 @@ msgstr "Використати останнє збережене завданн�
 
 msgid "Use the exported pages"
 msgstr "Використати експортовані сторінки"
+
+msgid "Use the other list"
+msgstr "Використати інший список"
 
 #. placeholder {0}: providerName(key)
 msgid "Use the shipped {0} voice for {lang}"
@@ -16930,6 +17027,9 @@ msgstr "Ваші шрифти"
 
 msgid "Your link appears here once the book is shared"
 msgstr "Тут з'явиться посилання на книгу"
+
+msgid "Your new list of custom models wasn't saved. The existing list is still used and was recorded."
+msgstr "Ваш новий список власних моделей не збережено. Наявний список і далі використовується, і його записано."
 
 msgid "Your other edits will be kept. Review the result, then save again."
 msgstr "Інші ваші правки буде збережено. Перевірте результат, а потім збережіть знову."

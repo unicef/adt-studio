@@ -32,6 +32,10 @@ export { inspectExtractOnly, type ExtractOnlyInspection } from "./extract-only.j
 
 export {
   settingsDirFor, readModelChoices, modelChoiceOverrides, speechChoiceOverrides, commitModelChoices,
-  SettingsBusyError, SettingsReleaseError, SettingsConflictError, SettingsNotSavedError, SettingsOutcomeUnknownError, SettingsUnreadableError,
+  SettingsBusyError, SettingsReleaseError, SettingsConflictError, SettingsNotSavedError, SettingsOutcomeUnknownError, SettingsRootUnavailableError, SettingsUnreadableError,
   type ModelChoiceChange, type SpeechChoiceChange, type SpeechChoiceOverrides, type StrategyChoiceChange,
 } from "./settings-overlay.js"
+export {
+  readPromptModelRegistrations, savePromptModelRegistrations, initializePromptModelRegistrations,
+  PromptModelsConflictError, type PromptModelsSource, type PromptModelsReading,
+} from "./prompt-model-registrations.js"

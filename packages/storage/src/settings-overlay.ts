@@ -20,7 +20,9 @@
  * a v1 pointer is read as having none. Speech map entries (cut G3) are
  * structured paths `{ map, provider?, language }` in the same document and
  * revision: a v1 or v2 pointer is read as having none, and every commit
- * writes v3.
+ * writes v3. The custom prompt models are one optional section of the same
+ * document; prompt-model-registrations.ts owns their reader and writer, and
+ * every other commit here carries that section through unchanged.
  */
 import { randomUUID } from "node:crypto"
 import fs from "node:fs"
@@ -36,6 +38,8 @@ import {
   type ModelChoicePath,
   type ModelChoiceValues,
   type ModelChoicesSnapshot,
+  type PromptModelRegistrations,
+  type PromptModelsResponse,
   type SpeechChoicePath,
   type SpeechChoicesChangedAt,
   type SpeechChoicesValues,
@@ -109,8 +113,10 @@ export class SettingsConflictError extends Error {
 /** Publication failed before the commit. The committed choices are unchanged. */
 export class SettingsNotSavedError extends Error {
   readonly code = "SETTINGS_NOT_SAVED"
-  constructor(cause: unknown) {
-    super("SETTINGS_NOT_SAVED: The settings could not be saved. Your changes are kept; nothing was changed.", { cause })
+  /** `registrations` is set when an earlier commit of the same request did
+   * succeed: "nothing was changed" would then be false. */
+  constructor(cause: unknown, message = "The settings could not be saved. Your changes are kept; nothing was changed.", readonly registrations?: PromptModelsResponse) {
+    super(`SETTINGS_NOT_SAVED: ${message}`, { cause })
     this.name = "SettingsNotSavedError"
   }
 }
@@ -125,6 +131,15 @@ export class SettingsOutcomeUnknownError extends Error {
   }
 }
 
+/** This books folder's root record is missing, damaged or was replaced. */
+export class SettingsRootUnavailableError extends Error {
+  readonly code = "SETTINGS_ROOT_UNAVAILABLE"
+  constructor(message: string, cause?: unknown, readonly registrations?: PromptModelsResponse) {
+    super(`SETTINGS_ROOT_UNAVAILABLE: ${message}`, { cause })
+    this.name = "SettingsRootUnavailableError"
+  }
+}
+
 function retainsHistory(dir: string): boolean {
   try { return fs.readdirSync(path.join(dir, HISTORY)).some(name => /^\d+\.json$/.test(name)) }
   catch (error) {
@@ -133,7 +148,7 @@ function retainsHistory(dir: string): boolean {
   }
 }
 
-type Committed = {
+export type Committed = {
   revision: number
   fields: ModelChoiceValues
   changedAt: ModelChoiceChangedAt
@@ -143,6 +158,7 @@ type Committed = {
   speechChangedAt: SpeechChoicesChangedAt
   strategies: StrategyChoicesValues
   strategyChangedAt: StrategyChoicesChangedAt
+  registrations?: PromptModelRegistrations
   bytes: Buffer | null
 }
 
@@ -151,7 +167,7 @@ const noSpeech = (): { speech: SpeechChoicesValues; speechChangedAt: SpeechChoic
   speechChangedAt: { voices: {}, instructions: {}, core_tts_profiles: {} },
 })
 
-function readCommitted(dir: string): Committed {
+export function readCommitted(dir: string): Committed {
   const file = path.join(dir, POINTER)
   let bytes: Buffer
   try {
@@ -171,7 +187,8 @@ function readCommitted(dir: string): Committed {
     const strategies = "speech" in doc
       ? { strategies: doc.strategies ?? {}, strategyChangedAt: doc.strategyChangedAt ?? {} }
       : { strategies: {}, strategyChangedAt: {} }
-    return { revision: doc.revision, fields: doc.fields, changedAt: doc.changedAt, ...tasks, ...speech, ...strategies, bytes }
+    return { revision: doc.revision, fields: doc.fields, changedAt: doc.changedAt, ...tasks, ...speech, ...strategies,
+      ...("speech" in doc && doc.promptModelRegistrations ? { registrations: doc.promptModelRegistrations } : {}), bytes }
   } catch (error) { throw new SettingsUnreadableError(file, error) }
 }
 
@@ -276,13 +293,13 @@ type AnyChoiceChange = ModelChoiceChange | StrategyChoiceChange | SpeechChoiceCh
 /** Where a change lives in the document: its values and revisions objects and key. */
 type Slot = { values: Record<string, unknown>; revisions: Record<string, number>; key: string }
 
-function syncDirectory(dir: string): void {
+export function syncDirectory(dir: string): void {
   if (process.platform === "win32") return
   const fd = fs.openSync(dir, "r")
   try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) }
 }
 
-function writeExclusive(file: string, bytes: Buffer): void {
+export function writeExclusive(file: string, bytes: Buffer): void {
   const fd = fs.openSync(file, "wx", 0o600)
   try {
     let offset = 0
@@ -307,15 +324,54 @@ function retainCommitted(dir: string, committed: Committed): void {
   syncDirectory(historyDir)
 }
 
+/** Run `operation` as the one Settings writer of this books root. */
+export function withSettingsAdmission<T>(booksRoot: string, operation: (dir: string) => T): T {
+  const dir = settingsDirFor(booksRoot)
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  return withSettingsWriter(dir, () => operation(dir))
+}
+
+/**
+ * Publish `next` over `previous`, inside an admission. `beforeRename` runs last
+ * before the commit; what it throws leaves `previous` committed.
+ */
+export function publishCommitted(dir: string, previous: Committed, next: Omit<Committed, "bytes">, beforeRename?: () => void): Committed {
+  const { revision, fields, changedAt, tasks, taskChangedAt, speech, speechChangedAt, strategies, strategyChangedAt, registrations } = next
+  // Each optional section is written only once it was ever used, so a file
+  // without one keeps the exact shape earlier v3 writers produced.
+  const strategySection = Object.keys(strategies).length || Object.keys(strategyChangedAt).length ? { strategies, strategyChangedAt } : {}
+  const registrationSection = registrations ? { promptModelRegistrations: registrations } : {}
+  // Validation failure here is a caller bug; it happens before any write.
+  const doc = ModelChoicesDocument.parse({ format: "adt-settings-model-choices-v3", revision, fields, changedAt, tasks, taskChangedAt, speech, speechChangedAt, ...strategySection, ...registrationSection })
+  const bytes = Buffer.from(`${JSON.stringify(doc, null, 2)}\n`)
+  const pointer = path.join(dir, POINTER)
+  const prepared = path.join(dir, `${POINTER}.tmp-${randomUUID()}`)
+  try {
+    for (const name of fs.readdirSync(dir)) {
+      // Only an admitted writer creates these, so any present were left by a
+      // writer that died or failed before its rename.
+      if (/^models\.json\.tmp-[0-9a-f-]{36}$/.test(name)) fs.rmSync(path.join(dir, name), { force: true })
+    }
+    retainCommitted(dir, previous)
+    writeExclusive(prepared, bytes)
+    beforeRename?.()
+    fs.renameSync(prepared, pointer)
+  } catch (error) {
+    fs.rmSync(prepared, { force: true })
+    if (error instanceof SettingsUnreadableError || error instanceof SettingsRootUnavailableError) throw error
+    throw new SettingsNotSavedError(error)
+  }
+  try { syncDirectory(dir) } catch (error) { throw new SettingsOutcomeUnknownError(error) }
+  return { ...next, fields: doc.fields, changedAt: doc.changedAt, bytes }
+}
+
 /**
  * Apply `changes` over the committed choices as revision N+1. Returns the new
  * committed snapshot, or the current one when nothing changes. The caller
  * validates each value against its field before calling.
  */
 export function commitModelChoices(booksRoot: string, expectedRevision: number, changes: AnyChoiceChange[]): ModelChoicesSnapshot {
-  const dir = settingsDirFor(booksRoot)
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
-  return withSettingsWriter(dir, () => {
+  return withSettingsAdmission(booksRoot, (dir) => {
     const committed = readCommitted(dir)
     const fields: Record<string, unknown> = { ...committed.fields }
     const changedAt: Record<string, number> = { ...committed.changedAt }
@@ -384,30 +440,12 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
     for (const id of Object.keys(tasks)) if (!Object.keys(tasks[id]).length) delete tasks[id]
     for (const provider of Object.keys(speech.voices)) if (!Object.keys(speech.voices[provider]).length) delete speech.voices[provider]
     for (const name of Object.keys(strategies)) if (!Object.keys(strategies[name]).length) delete strategies[name]
-    // Written only once a strategy was ever changed, so a file without one
-    // keeps the exact shape earlier v3 writers produced.
-    const strategySection = Object.keys(strategies).length || Object.keys(strategyChangedAt).length ? { strategies, strategyChangedAt } : {}
-
-    // Validation failure here is a caller bug; it happens before any write.
-    const doc = ModelChoicesDocument.parse({ format: "adt-settings-model-choices-v3", revision: next, fields, changedAt, tasks, taskChangedAt, speech, speechChangedAt, ...strategySection })
-    const bytes = Buffer.from(`${JSON.stringify(doc, null, 2)}\n`)
-    const pointer = path.join(dir, POINTER)
-    const prepared = path.join(dir, `${POINTER}.tmp-${randomUUID()}`)
-    try {
-      for (const name of fs.readdirSync(dir)) {
-        // Only an admitted writer creates these, so any present were left by a
-        // writer that died or failed before its rename.
-        if (/^models\.json\.tmp-[0-9a-f-]{36}$/.test(name)) fs.rmSync(path.join(dir, name), { force: true })
-      }
-      retainCommitted(dir, committed)
-      writeExclusive(prepared, bytes)
-      fs.renameSync(prepared, pointer)
-    } catch (error) {
-      fs.rmSync(prepared, { force: true })
-      if (error instanceof SettingsUnreadableError) throw error
-      throw new SettingsNotSavedError(error)
-    }
-    try { syncDirectory(dir) } catch (error) { throw new SettingsOutcomeUnknownError(error) }
-    return snapshotOf({ revision: next, fields: doc.fields, changedAt: doc.changedAt, tasks: tasks as TaskChoicesValues, taskChangedAt: taskChangedAt as TaskChoicesChangedAt, speech: speech as SpeechChoicesValues, speechChangedAt: speechChangedAt as SpeechChoicesChangedAt, strategies: strategies as StrategyChoicesValues, strategyChangedAt: strategyChangedAt as StrategyChoicesChangedAt, bytes })
+    return snapshotOf(publishCommitted(dir, committed, {
+      revision: next, fields: fields as ModelChoiceValues, changedAt: changedAt as ModelChoiceChangedAt,
+      tasks: tasks as TaskChoicesValues, taskChangedAt: taskChangedAt as TaskChoicesChangedAt,
+      speech: speech as SpeechChoicesValues, speechChangedAt: speechChangedAt as SpeechChoicesChangedAt,
+      strategies: strategies as StrategyChoicesValues, strategyChangedAt: strategyChangedAt as StrategyChoicesChangedAt,
+      registrations: committed.registrations,
+    }))
   })
 }

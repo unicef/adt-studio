@@ -750,6 +750,9 @@ msgstr "{model} no admite configurar el esfuerzo de razonamiento. Usa el predete
 msgid "{model} does not support the {level} effort. Choose another level."
 msgstr "{model} no admite el esfuerzo {level}. Elige otro nivel."
 
+msgid "{modelId} is still in the list of custom models. {reason}"
+msgstr "{modelId} sigue en la lista de modelos personalizados. {reason}"
+
 msgctxt "pending changes"
 msgid "{n, plural, one {# entry} other {# entries}}"
 msgstr "{n, plural, one {# entrada} other {# entradas}}"
@@ -794,6 +797,12 @@ msgstr "{name}: {setTo}"
 
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} marcados"
+
+msgid "{normalizedTargetModel} stays in the list of custom models, and files already created are kept. Try again to create the missing files."
+msgstr "{normalizedTargetModel} permanece en la lista de modelos personalizados y los archivos ya creados se conservan. Vuelve a intentarlo para crear los archivos que faltan."
+
+msgid "{normalizedTargetModel} stays in the list of custom models. Try again to create the prompt file."
+msgstr "{normalizedTargetModel} permanece en la lista de modelos personalizados. Vuelve a intentarlo para crear el archivo de prompt."
 
 msgid "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 msgstr "{numPages, plural, one {# página, dividida en partes} other {# páginas, divididas en partes}}"
@@ -1062,6 +1071,18 @@ msgstr "+{more} más que no se listan aquí. La solicitud de reparación los inc
 
 msgid "×4"
 msgstr "×4"
+
+msgid "<0>.models.json</0> in the prompts folder can't be read. Your current list is still used. Make that file readable or move it aside."
+msgstr "No se puede leer <0>.models.json</0> en la carpeta de prompts. Se sigue usando tu lista actual. Haz que ese archivo se pueda leer o muévelo a otro lugar."
+
+msgid "<0>.models.json</0> in the prompts folder holds another list of custom models, for example from an older version of ADT Studio. Your current list is still used."
+msgstr "<0>.models.json</0>, en la carpeta de prompts, contiene otra lista de modelos personalizados, por ejemplo de una versión anterior de ADT Studio. Se sigue usando tu lista actual."
+
+msgid "<0>.models.json</0> in the prompts folder is too large to read. Your current list is still used. Repair that file or move it aside."
+msgstr "<0>.models.json</0>, en la carpeta de prompts, es demasiado grande para leerlo. Se sigue usando tu lista actual. Repara ese archivo o muévelo a otro lugar."
+
+msgid "<0>.models.json</0> in the prompts folder was changed and isn't a valid list. Your current list is still used."
+msgstr "<0>.models.json</0>, en la carpeta de prompts, se modificó y no es una lista válida. Se sigue usando tu lista actual."
 
 msgid "<0>{name}</0> has {controls}"
 msgstr "<0>{name}</0> tiene {controls}"
@@ -4385,6 +4406,9 @@ msgstr "Fuente actual del libro"
 msgid "Current effective values"
 msgstr "Valores efectivos actuales"
 
+msgid "Current list of custom models kept."
+msgstr "Se conservó la lista actual de modelos personalizados."
+
 msgid "Current Preview Page"
 msgstr "Página Actual de la Vista Previa"
 
@@ -4408,6 +4432,15 @@ msgstr "Instrucciones Personalizadas"
 
 msgid "Custom Layout Demo"
 msgstr "Demostración de Diseño Personalizado"
+
+msgid "Custom models aren't set up for this books folder yet, so they can't be saved."
+msgstr "Los modelos personalizados aún no están configurados para esta carpeta de libros, así que no se pueden guardar."
+
+msgid "Custom models aren't set up for this books folder, so nothing was deleted. Retry the setup in Settings → Prompts."
+msgstr "Los modelos personalizados no están configurados para esta carpeta de libros, así que no se eliminó nada. Reintenta la configuración inicial en Configuración → Prompts."
+
+msgid "Custom models aren't set up for this books folder, so the list can't be saved. Retry the setup in Settings → Prompts."
+msgstr "Los modelos personalizados no están configurados para esta carpeta de libros, así que la lista no se puede guardar. Reintenta la configuración inicial en Configuración → Prompts."
 
 msgid "Custom prompt version"
 msgstr "Versión personalizada del prompt"
@@ -7204,6 +7237,9 @@ msgstr "Es casi todo texto, como un artículo o un informe."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "Es casi todo texto. Las ilustraciones son pocas o pequeñas."
 
+msgid "It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "No es seguro que {modelId} se haya quitado de la lista; revisa la lista actual."
+
 msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
 msgstr "No es seguro que la configuración se haya guardado. Tus cambios se conservan; revisa los valores actuales antes de volver a guardar."
 
@@ -7355,6 +7391,9 @@ msgstr "Conservar acepta el contenido existente sin regenerarlo."
 
 msgid "Keep all existing content"
 msgstr "Conservar todo el contenido existente"
+
+msgid "Keep current list"
+msgstr "Conservar la lista actual"
 
 msgid "Keep existing content"
 msgstr "Conservar el contenido existente"
@@ -14294,6 +14333,9 @@ msgstr "Podrás cambiar la fecha de finalización cuando el servicio para compar
 msgid "The entire page is treated as a single section - all text and images stay together as one unit. Best for storybooks, reference books, and any content where each page is self-contained."
 msgstr "Toda la página se trata como una sola sección - todo el texto e imágenes permanecen juntos como una unidad. Mejor para libros de cuentos, libros de referencia y cualquier contenido donde cada página sea autónoma."
 
+msgid "The existing custom models are used, but they haven't been copied into your books folder yet."
+msgstr "Se usan los modelos personalizados existentes, pero aún no se han copiado a tu carpeta de libros."
+
 msgid "The export couldn't be packed up"
 msgstr "La exportación no pudo ser empaquetada"
 
@@ -14413,6 +14455,18 @@ msgstr "El enlace deja de funcionar de inmediato, para todos los que lo tienen. 
 msgid "The list below shows a few examples of each problem. The repair request lists every affected file."
 msgstr "La lista de abajo muestra algunos ejemplos de cada problema. La solicitud de reparación incluye todos los archivos afectados."
 
+msgid "The list of custom models can't be read, so models can't be added or deleted."
+msgstr "No se puede leer la lista de modelos personalizados, así que no se pueden añadir ni eliminar modelos."
+
+msgid "The list of custom models couldn't be read, so nothing was deleted."
+msgstr "No se pudo leer la lista de modelos personalizados, así que no se eliminó nada."
+
+msgid "The list of custom models hasn't loaded. Reload it and try again."
+msgstr "La lista de modelos personalizados no se ha cargado. Vuelve a cargarla e inténtalo de nuevo."
+
+msgid "The list of custom models was changed in another window or app, so nothing was deleted. Review the current list and try again."
+msgstr "La lista de modelos personalizados se cambió en otra ventana o aplicación, así que no se eliminó nada. Revisa la lista actual e inténtalo de nuevo."
+
 msgid "The login could not be finished. Try again in a moment."
 msgstr "No se pudo completar el inicio de sesión. Vuelve a intentarlo en un momento."
 
@@ -14449,6 +14503,15 @@ msgstr "El modelo que responde a tus preguntas cuando el asistente no puede eleg
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "El nombre de este libro en tu biblioteca. Usa letras, números, puntos, guiones y guiones bajos, sin espacios."
 
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, can't be read, so custom models can't be saved. Make that file readable or move it aside, then retry."
+msgstr "No se puede leer la lista anterior de modelos personalizados, <0>.models.json</0> en la carpeta de prompts, así que no se pueden guardar modelos personalizados. Haz que ese archivo se pueda leer o muévelo a otro lugar y reintenta."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, is too large to read, so custom models can't be saved. Repair that file or move it aside, then retry."
+msgstr "La lista anterior de modelos personalizados, <0>.models.json</0> en la carpeta de prompts, es demasiado grande para leerla, así que no se pueden guardar modelos personalizados. Repara ese archivo o muévelo a otro lugar y reintenta."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, isn't valid, so its models are missing here. Repair that file or move it aside, then retry. You can still save models; the original file is kept."
+msgstr "La lista anterior de modelos personalizados, <0>.models.json</0> en la carpeta de prompts, no es válida, así que sus modelos no aparecen aquí. Repara ese archivo o muévelo a otro lugar y reintenta. Aún puedes guardar modelos; el archivo original se conserva."
+
 msgid "The only activities are colouring or drawing."
 msgstr "Las únicas actividades son colorear o dibujar."
 
@@ -14463,6 +14526,15 @@ msgstr "La lista para ordenar o sus elementos no tienen el marcado que espera el
 
 msgid "The original history could not be verified. Existing records and assets have been retained. Recovery requires trustworthy evidence for these exact versions."
 msgstr "No se pudo verificar el historial original. Se han conservado los registros y recursos existentes. La recuperación requiere evidencias fiables para estas versiones exactas."
+
+msgid "The other list is empty."
+msgstr "La otra lista está vacía."
+
+msgid "The other list of custom models is now used."
+msgstr "Ahora se usa la otra lista de modelos personalizados."
+
+msgid "The other list: <0>{otherModels}</0>"
+msgstr "La otra lista: <0>{otherModels}</0>"
 
 msgid "The package document {document} requires a missing or invalid file: {member}. Existing output is retained. Correct the saved content or restore the file, then prepare the export again."
 msgstr "El documento {document} del paquete requiere un archivo que falta o no es válido: {member}. Se conserva la salida existente. Corrige el contenido guardado o restaura el archivo y vuelve a preparar la exportación."
@@ -14635,6 +14707,10 @@ msgstr "El lector solo lee, o colorea y dibuja."
 msgid "The reader only reads."
 msgstr "El lector solo lee."
 
+#. placeholder {0}: initialization.file
+msgid "The record that identifies this books folder can't be read, so custom models can't be saved. Move this one file aside, then retry: <0>{0}</0>"
+msgstr "No se puede leer el registro que identifica esta carpeta de libros, así que no se pueden guardar modelos personalizados. Mueve solo este archivo a otro lugar y reintenta: <0>{0}</0>"
+
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "La solicitud de recuperación no es válida. Inspecciona el libro de nuevo y confirma explícitamente las versiones afectadas."
 
@@ -14682,6 +14758,12 @@ msgstr "Las secciones se combinarán, pero no se volverán a renderizar. Cuando 
 
 msgid "The settings couldn't be saved. Your changes are kept."
 msgstr "No se pudo guardar la configuración. Tus cambios se conservan."
+
+msgid "The setup of custom models failed again."
+msgstr "La configuración inicial de los modelos personalizados volvió a fallar."
+
+msgid "The setup of custom models is still not complete."
+msgstr "La configuración inicial de los modelos personalizados aún no está completa."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "La configuración se detuvo antes de terminar. Nada se perdió — intentar de nuevo continúa desde donde se detuvo."
@@ -14859,6 +14941,12 @@ msgstr "Estas páginas fueron extraídas una a la vez. Si una ilustración abarc
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "Estas páginas del PDF ya muestran dos páginas enfrentadas una al lado de la otra, así que cada una queda como una pantalla. No se une nada."
+
+msgid "These prompts were reset: {names}. {modelId} is still in the list of custom models. {reason}"
+msgstr "Se restablecieron estos prompts: {names}. {modelId} sigue en la lista de modelos personalizados. {reason}"
+
+msgid "These prompts were reset: {names}. It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "Se restablecieron estos prompts: {names}. No es seguro que {modelId} se haya quitado de la lista; revisa la lista actual."
 
 msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
 msgstr "Esta configuración se cambió en otra ventana o aplicación. Tus cambios se conservan; revisa los valores actuales y vuelve a guardar."
@@ -15742,6 +15830,12 @@ msgstr "No se pudo restaurar el valor predeterminado."
 msgid "Unable to save global prompt."
 msgstr "No se pudo guardar el prompt global."
 
+msgid "Unable to save the custom model."
+msgstr "No se pudo guardar el modelo personalizado."
+
+msgid "Unable to save the list of custom models."
+msgstr "No se pudo guardar la lista de modelos personalizados."
+
 msgid "Unable to select prompt version."
 msgstr "No se pudo seleccionar la versión del prompt."
 
@@ -16075,6 +16169,9 @@ msgstr "Usa la última actividad guardada completa en lugar de este borrador."
 
 msgid "Use the exported pages"
 msgstr "Usar las páginas exportadas"
+
+msgid "Use the other list"
+msgstr "Usar la otra lista"
 
 #. placeholder {0}: providerName(key)
 msgid "Use the shipped {0} voice for {lang}"
@@ -16929,6 +17026,9 @@ msgstr "Tus fuentes"
 
 msgid "Your link appears here once the book is shared"
 msgstr "Tu enlace aparece aquí cuando el libro esté compartido"
+
+msgid "Your new list of custom models wasn't saved. The existing list is still used and was recorded."
+msgstr "Tu nueva lista de modelos personalizados no se guardó. La lista existente se sigue usando y quedó registrada."
 
 msgid "Your other edits will be kept. Review the result, then save again."
 msgstr "Se conservarán tus demás cambios. Revisa el resultado y vuelve a guardar."

@@ -18,6 +18,10 @@ import {
   promptTreeKey,
   updatePromptCaches,
 } from "@/components/pipeline/stages/book/GlobalPromptsSettings/promptSettings"
+import {
+  usePromptModelRegistrations,
+  type PromptModelRegistrations,
+} from "@/components/pipeline/stages/book/GlobalPromptsSettings/usePromptModelRegistrations"
 import { toast } from "@/components/ui/sonner"
 
 export { DEFAULT_MODEL }
@@ -30,7 +34,7 @@ type PromptSummary = {
 
 export interface GlobalPromptsController {
   promptSummaries: PromptSummary[]
-  promptModels: string[]
+  registrations: PromptModelRegistrations
   modelGroups: ModelGroup[]
   defaultModelId: string
   selectedPrompt: string
@@ -107,14 +111,8 @@ export function useGlobalPrompts(): GlobalPromptsController {
     [promptListQuery.data],
   )
 
-  const promptModelsQuery = useQuery({
-    queryKey: ["prompt-models"],
-    queryFn: api.listPromptModels,
-  })
-  const promptModels = useMemo(
-    () => promptModelsQuery.data?.models ?? [],
-    [promptModelsQuery.data],
-  )
+  const registrations = usePromptModelRegistrations()
+  const promptModels = registrations.models
 
   const defaultModelQuery = useQuery({
     queryKey: ["default-model"],
@@ -267,6 +265,8 @@ export function useGlobalPrompts(): GlobalPromptsController {
         throw new Error(t`Default prompt folders cannot be deleted.`)
       }
 
+      // Checked before any prompt is reset; saved after them.
+      const removeFromList = await registrations.prepareRemoval(modelId)
       const deletedPromptModelId = promptModelForSelectedModel(modelId)
       if (deletedPromptModelId) {
         for (const promptName of promptNames) {
@@ -274,12 +274,7 @@ export function useGlobalPrompts(): GlobalPromptsController {
         }
       }
 
-      if (promptModels.includes(modelId)) {
-        const savedModels = await api.updatePromptModels(
-          promptModels.filter((promptModel) => promptModel !== modelId),
-        )
-        queryClient.setQueryData(["prompt-models"], savedModels)
-      }
+      await removeFromList?.(deletedPromptModelId ? promptNames : [])
     },
     onSuccess: async (_, { modelId }) => {
       if (model === modelId) {
@@ -304,6 +299,7 @@ export function useGlobalPrompts(): GlobalPromptsController {
     targetModelId: string,
   ) => {
     const normalizedTargetModel = normalizePromptModelInput(targetModelId)
+    let isListed = false
     try {
       if (!normalizedTargetModel) {
         throw new Error(t`Enter a model id.`)
@@ -318,23 +314,17 @@ export function useGlobalPrompts(): GlobalPromptsController {
         promptModelForSelectedModel(sourceModelId),
       )
       const targetPromptModelId = promptModelForSelectedModel(normalizedTargetModel)
+      // Registered first: a refused save writes no prompt.
+      if (targetPromptModelId && !staticModelIds.has(normalizedTargetModel)) {
+        await registrations.register(normalizedTargetModel)
+        isListed = true
+      }
       const savedPrompt = await api.updatePrompt(
         promptName,
         sourcePrompt.content,
         undefined,
         targetPromptModelId,
       )
-
-      if (
-        targetPromptModelId &&
-        !staticModelIds.has(normalizedTargetModel) &&
-        !promptModels.includes(normalizedTargetModel)
-      ) {
-        const savedModels = await api.updatePromptModels(
-          [...promptModels, normalizedTargetModel].sort((a, b) => a.localeCompare(b)),
-        )
-        queryClient.setQueryData(["prompt-models"], savedModels)
-      }
 
       updatePromptCaches(queryClient, promptName, targetPromptModelId, savedPrompt)
       setSelectedPrompt(promptName)
@@ -349,6 +339,9 @@ export function useGlobalPrompts(): GlobalPromptsController {
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t`Unable to create prompt file from template.`,
+        isListed ? {
+          description: t`${normalizedTargetModel} stays in the list of custom models. Try again to create the prompt file.`,
+        } : undefined,
       )
       throw error
     }
@@ -365,11 +358,11 @@ export function useGlobalPrompts(): GlobalPromptsController {
     deleteModelMutation.isPending && deleteModelMutation.variables
       ? deleteModelMutation.variables.modelId
       : null
-  const isPromptFilesLoading = promptListQuery.isLoading || promptModelsQuery.isLoading
+  const isPromptFilesLoading = promptListQuery.isLoading || registrations.isLoading
 
   return {
     promptSummaries,
-    promptModels,
+    registrations,
     modelGroups,
     defaultModelId,
     selectedPrompt,

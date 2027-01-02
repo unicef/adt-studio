@@ -81,7 +81,12 @@ async function setup(mode = "direct") {
   vi.doUnmock("@adt/llm"); vi.doUnmock("./services/book-event-bus.js"); vi.resetModules(); observedBus = undefined; installTransport()
   const app = (await import("./app.js")).default
   const send = (url: string, method = "PUT", body: unknown = { content: "saved" }) => app.request(`/api${url}`, { method, headers: { "Content-Type": "application/json" }, ...(method === "DELETE" ? {} : { body: JSON.stringify(body) }) })
-  return { root, books, label, book: physicalBook, prompts, bookPrompts, app, send }
+  /** Registrations are Settings data: no prompts folder write and no book lease. */
+  const register = async () => {
+    const { registrationRevision } = z.object({ registrationRevision: z.string() }).parse(await (await send("/prompt-models/initialize", "POST", {})).json())
+    return send("/prompt-models", "PUT", { models: ["ollama:fixture"], expectedRegistrationRevision: registrationRevision })
+  }
+  return { root, books, label, book: physicalBook, prompts, bookPrompts, app, send, register }
 }
 async function lease(book: string, run: (bytes: Buffer) => Promise<void>) {
   const moduleUrl = pathToFileURL(path.resolve("packages/storage/dist/book-writer.js")).href
@@ -97,7 +102,7 @@ async function lease(book: string, run: (bytes: Buffer) => Promise<void>) {
 }
 const versionOf = async (response: Response) => z.object({ version: z.string() }).parse(await response.json()).version
 
-it.each(["direct", "prompt-alias", "books-alias", "logical-alias", "nested-targets"])("all five global mutations honor the foreign original book lease and work after release (%s)", async mode => {
+it.each(["direct", "prompt-alias", "books-alias", "logical-alias", "nested-targets"])("all four global prompt mutations honor the foreign original book lease and work after release (%s)", async mode => {
   const f = await setup(mode)
   const base = "/prompts/web_generation_html", bookUrl = `/books/${f.label}/prompts/web_generation_html`
   const first = await versionOf(await f.send(base, "PUT", { content: "first" }))
@@ -107,7 +112,6 @@ it.each(["direct", "prompt-alias", "books-alias", "logical-alias", "nested-targe
   const mutations = () => [
     f.send(base, "PUT", { content: "blocked" }),
     f.send(`${base}/versions/${second}/current`),
-    f.send("/prompt-models", "PUT", { models: ["ollama:fixture"] }),
     f.send("/templates/plain", "PUT", { content: "new template" }),
     f.send(base, "DELETE"),
   ]
@@ -117,13 +121,14 @@ it.each(["direct", "prompt-alias", "books-alias", "logical-alias", "nested-targe
       expect(response.status).toBe(409)
       expect(await response.json()).toMatchObject({ code: "BOOK_BUSY" })
     }
+    expect((await f.register()).status).toBe(200)
     expect(snapshot(f.book)).toEqual(before)
     expect(fs.readFileSync(path.join(f.book, ".book-writer.json"))).toEqual(bytes)
   })
   // Select the existing alternate before Reset removes the version family.
   expect((await f.send(`${base}/versions/${second}/current`)).status).toBe(200)
   expect((await f.send(base, "PUT", { content: "after release" })).status).toBe(200)
-  expect((await f.send("/prompt-models", "PUT", { models: ["ollama:fixture"] })).status).toBe(200)
+  expect((await f.register()).status).toBe(200)
   expect((await f.send("/templates/plain", "PUT", { content: "new template" })).status).toBe(200)
   expect((await f.send(base, "DELETE")).status).toBe(200)
   expect((await f.send(bookUrl, "PUT", { content: "book after release" })).status).toBe(200)
@@ -137,7 +142,7 @@ it.each(["outside-prefix", "nonbook"])("verified ordinary global roots remain wr
   await lease(f.book, async bytes => {
     expect((await f.send(base, "PUT", { content: "outside write" })).status).toBe(200)
     expect((await f.send(`${base}/versions/${version}/current`)).status).toBe(200)
-    expect((await f.send("/prompt-models", "PUT", { models: ["ollama:fixture"] })).status).toBe(200)
+    expect((await f.register()).status).toBe(200)
     expect((await f.send("/templates/plain", "PUT", { content: "outside template" })).status).toBe(200)
     expect((await f.send(base, "DELETE")).status).toBe(200)
     expect(snapshot(f.book)).toEqual(before)
@@ -171,7 +176,8 @@ it.each(["pointer", "family"])("actual nested %s target is guarded, but Reset un
 it("dangling targets and unsafe book evidence refuse without manufacturing an unlocked owner", async () => {
   const f = await setup("outside-prefix")
   fs.symlinkSync(".models.json", path.join(f.prompts, ".models.json"))
-  expect((await f.send("/prompt-models", "PUT", { models: ["ollama:fixture"] })).status).toBe(409)
+  // A looping link is an unreadable list: nothing supersedes it, or replaces the link.
+  expect(await (await f.register()).json()).toMatchObject({ code: "SETTINGS_NOT_SAVED" })
   expect(fs.readlinkSync(path.join(f.prompts, ".models.json"))).toBe(".models.json")
   fs.unlinkSync(path.join(f.prompts, ".models.json"))
   const family = path.join(f.prompts, ".versions", "web_generation_html"); fs.mkdirSync(family, { recursive: true })
@@ -187,7 +193,7 @@ it("dangling targets and unsafe book evidence refuse without manufacturing an un
   const { createPromptRoutes } = await import("./routes/prompts.js")
   const { errorHandler } = await import("./middleware/error-handler.js")
   const unsafe = createPromptRoutes(f.bookPrompts, f.books).onError(errorHandler)
-  const response = await unsafe.request("/prompt-models", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ models: ["ollama:fixture"] }) })
+  const response = await unsafe.request("/prompts/web_generation_html", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: "unsafe" }) })
   expect(response.status).toBe(404)
   expect(fs.existsSync(path.join(f.book, ".book-writer.json"))).toBe(false)
   expect(fs.readFileSync(path.join(f.bookPrompts, ".models.json"), "utf8")).toBe("[]")
@@ -249,10 +255,11 @@ it("a real PDF-only book is mapped without opening storage to classify the globa
   expect(fs.existsSync(path.join(f.book, `${f.label}.db`))).toBe(false)
   await lease(f.book, async () => {
     expect(fs.existsSync(path.join(f.book, `${f.label}.db`))).toBe(false)
-    expect((await f.send("/prompt-models", "PUT", { models: ["ollama:fixture"] })).status).toBe(409)
+    expect((await f.send("/prompts/web_generation_html")).status).toBe(409)
+    expect((await f.register()).status).toBe(200)
     expect(fs.readFileSync(path.join(f.bookPrompts, ".models.json"), "utf8")).toBe("[]")
   })
-  expect((await f.send("/prompt-models", "PUT", { models: ["ollama:fixture"] })).status).toBe(200)
+  expect((await f.send("/prompts/web_generation_html")).status).toBe(200)
 })
 
 it("Reset cannot recursively remove the configured books root, while adjacent global Save remains usable", async () => {

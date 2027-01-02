@@ -111,7 +111,7 @@ export function useDefaultLlmSetting(): DefaultLlmSetting {
   const promptModels = promptModelsQuery.data?.models ?? []
   const savedModelRequiresPrompts = promptModelForSelectedModel(savedModel) != null
   // Tuned prompts exist when they were generated for the model (listed in
-  // .models.json) or ship as a model folder, like the built-in Sol variants.
+  // the custom prompt models) or ship as a model folder, like the built-in Sol variants.
   const hasPromptsForSavedModel = promptModels.some(
     (model) => normalizePromptModelInput(model) === normalizePromptModelInput(savedModel),
   ) || (promptListQuery.data?.prompts ?? []).some(

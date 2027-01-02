@@ -11,15 +11,15 @@ import { validateBookPromptOverride, validateBookTemplateOverride, writeBookProm
 
 type ProjectWork = NonNullable<Parameters<typeof prepareStoryboardSettingsContextPreview>[9]>
 const conflict = () => new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Settings or pages changed. Review the current settings before saving.")
-function validateWrites(draft: StoryboardSettingsDraft, promptsDir: string, configPath?: string) {
+function validateWrites(draft: StoryboardSettingsDraft, booksDir: string, promptsDir: string, configPath?: string) {
   // `base_prompt_model` is never a Settings model choice, so no books root is needed.
   const baseModel = loadConfig(configPath, null).base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID
-  for (const entry of draft.prompts) validateBookPromptOverride(promptsDir, entry.name, entry.modelId, baseModel)
+  for (const entry of draft.prompts) validateBookPromptOverride(promptsDir, booksDir, entry.name, entry.modelId, baseModel)
   for (const entry of draft.templates) validateBookTemplateOverride(path.join(path.dirname(promptsDir), "templates"), entry.name)
 }
 export async function previewStoryboardSettings(label: string, booksDir: string, promptsDir: string, configPath: string | undefined,
   target: AppConfig, draft: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation, signal?: AbortSignal, projectWork?: (storage: ReturnType<typeof createBookStorage>) => ProjectWork) {
-  validateWrites(draft, promptsDir, configPath)
+  validateWrites(draft, booksDir, promptsDir, configPath)
   const storage = createBookStorage(label, booksDir)
   try { return await prepareStoryboardSettingsContextPreview(storage, label, booksDir, configPath,
     storyboardInputSources(promptsDir, configPath, booksDir, label), target, draft, signal, confirmation, projectWork?.(storage)) }
@@ -34,7 +34,7 @@ export function saveStoryboardSettings(label: string, booksDir: string, promptsD
   target: AppConfig, draft: StoryboardSettingsDraft, confirmation?: StoryboardSettingsConfirmation, signal?: AbortSignal, projectWork?: (storage: ReturnType<typeof createBookStorage>) => ProjectWork) {
   return withBookWriter(resolveBookPaths(label, booksDir).bookDir, async () => {
     signal?.throwIfAborted()
-    validateWrites(draft, promptsDir, configPath)
+    validateWrites(draft, booksDir, promptsDir, configPath)
     const storage = createBookStorage(label, booksDir)
     const source = storyboardInputSources(promptsDir, configPath, booksDir, label)
     try {
@@ -54,7 +54,7 @@ export function saveStoryboardSettings(label: string, booksDir: string, promptsD
       signal?.throwIfAborted()
       const current = readStoryboardSettingsPreview(storage, label, booksDir, configPath, source, target, capturedDraft)
       if (canonicalJson(current) !== canonicalJson(before)) throw conflict()
-      validateWrites(capturedDraft, promptsDir, configPath)
+      validateWrites(capturedDraft, booksDir, promptsDir, configPath)
       if (transition) validateStoryboardSettingsContextTransition(transition)
       signal?.throwIfAborted()
       for (const entry of capturedDraft.prompts) { signal?.throwIfAborted(); writeBookPromptOverride(booksDir, label, entry.name, entry.modelId, entry.content) }

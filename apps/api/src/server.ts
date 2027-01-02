@@ -1,8 +1,9 @@
 import { serve } from "@hono/node-server"
 import { configureOutboundConnections } from "@adt/llm"
-import { cleanupInterruptedSteps } from "@adt/storage"
+import { cleanupInterruptedSteps, initializePromptModelRegistrations } from "@adt/storage"
 import { upgradeImportedAdtProjects } from "./services/adt-import/projection.js"
-import app, { booksDir } from "./app.js"
+import { promptModelsSource } from "./routes/prompts.js"
+import app, { booksDir, promptsDir } from "./app.js"
 
 declare global {
   namespace NodeJS {
@@ -26,6 +27,9 @@ interface StartServerOptions {
   serveFn?: ServeFn
   cleanupFn?: (dir: string) => void
   upgradeFn?: (dir: string) => void
+  /** Settings set-up for the custom prompt models. Its failure is logged, and
+   * Settings → Prompts offers a retry; it never keeps the server from starting. */
+  initializePromptModelsFn?: (dir: string) => void
   booksDirPath?: string
   fetchHandler?: typeof app.fetch
   port?: number
@@ -39,6 +43,8 @@ export function startServer(options: StartServerOptions = {}): unknown {
   const serveFn = options.serveFn ?? (serve as ServeFn)
   const cleanupFn = options.cleanupFn ?? cleanupInterruptedSteps
   const upgradeFn = options.upgradeFn ?? upgradeImportedAdtProjects
+  const initializePromptModelsFn = options.initializePromptModelsFn
+    ?? ((dir: string) => { initializePromptModelRegistrations(promptModelsSource(promptsDir, dir)) })
   const booksDirPath = options.booksDirPath ?? booksDir
   const fetchHandler = options.fetchHandler ?? app.fetch
   const log = options.log ?? console.log
@@ -51,6 +57,8 @@ export function startServer(options: StartServerOptions = {}): unknown {
   // Re-project imported-ADT books whose projection predates this build. Reads
   // each book's immutable source archive, so it is safe to repeat.
   upgradeFn(booksDirPath)
+  try { initializePromptModelsFn(booksDirPath) }
+  catch (error) { console.error("[settings] custom prompt models were not set up; retry in Settings → Prompts", error) }
 
   console.log({
     ADT_ENVIRONMENT: process.env.ADT_ENVIRONMENT

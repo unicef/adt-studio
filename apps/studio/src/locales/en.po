@@ -750,6 +750,9 @@ msgstr "{model} does not support a reasoning effort setting. Use the default."
 msgid "{model} does not support the {level} effort. Choose another level."
 msgstr "{model} does not support the {level} effort. Choose another level."
 
+msgid "{modelId} is still in the list of custom models. {reason}"
+msgstr "{modelId} is still in the list of custom models. {reason}"
+
 msgctxt "pending changes"
 msgid "{n, plural, one {# entry} other {# entries}}"
 msgstr "{n, plural, one {# entry} other {# entries}}"
@@ -794,6 +797,12 @@ msgstr "{name}: {setTo}"
 
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} flagged"
+
+msgid "{normalizedTargetModel} stays in the list of custom models, and files already created are kept. Try again to create the missing files."
+msgstr "{normalizedTargetModel} stays in the list of custom models, and files already created are kept. Try again to create the missing files."
+
+msgid "{normalizedTargetModel} stays in the list of custom models. Try again to create the prompt file."
+msgstr "{normalizedTargetModel} stays in the list of custom models. Try again to create the prompt file."
 
 msgid "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 msgstr "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
@@ -1062,6 +1071,18 @@ msgstr "+{more} more not listed here. The repair request includes them all."
 
 msgid "×4"
 msgstr "×4"
+
+msgid "<0>.models.json</0> in the prompts folder can't be read. Your current list is still used. Make that file readable or move it aside."
+msgstr "<0>.models.json</0> in the prompts folder can't be read. Your current list is still used. Make that file readable or move it aside."
+
+msgid "<0>.models.json</0> in the prompts folder holds another list of custom models, for example from an older version of ADT Studio. Your current list is still used."
+msgstr "<0>.models.json</0> in the prompts folder holds another list of custom models, for example from an older version of ADT Studio. Your current list is still used."
+
+msgid "<0>.models.json</0> in the prompts folder is too large to read. Your current list is still used. Repair that file or move it aside."
+msgstr "<0>.models.json</0> in the prompts folder is too large to read. Your current list is still used. Repair that file or move it aside."
+
+msgid "<0>.models.json</0> in the prompts folder was changed and isn't a valid list. Your current list is still used."
+msgstr "<0>.models.json</0> in the prompts folder was changed and isn't a valid list. Your current list is still used."
 
 msgid "<0>{name}</0> has {controls}"
 msgstr "<0>{name}</0> has {controls}"
@@ -4385,6 +4406,9 @@ msgstr "Current book font"
 msgid "Current effective values"
 msgstr "Current effective values"
 
+msgid "Current list of custom models kept."
+msgstr "Current list of custom models kept."
+
 msgid "Current Preview Page"
 msgstr "Current Preview Page"
 
@@ -4408,6 +4432,15 @@ msgstr "Custom Instructions"
 
 msgid "Custom Layout Demo"
 msgstr "Custom Layout Demo"
+
+msgid "Custom models aren't set up for this books folder yet, so they can't be saved."
+msgstr "Custom models aren't set up for this books folder yet, so they can't be saved."
+
+msgid "Custom models aren't set up for this books folder, so nothing was deleted. Retry the setup in Settings → Prompts."
+msgstr "Custom models aren't set up for this books folder, so nothing was deleted. Retry the setup in Settings → Prompts."
+
+msgid "Custom models aren't set up for this books folder, so the list can't be saved. Retry the setup in Settings → Prompts."
+msgstr "Custom models aren't set up for this books folder, so the list can't be saved. Retry the setup in Settings → Prompts."
 
 msgid "Custom prompt version"
 msgstr "Custom prompt version"
@@ -7204,6 +7237,9 @@ msgstr "It is mostly text, like an article or a report."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "It is mostly words. Pictures are few or small."
 
+msgid "It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "It isn't certain that {modelId} was removed from the list; check the current list."
+
 msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
 msgstr "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
 
@@ -7355,6 +7391,9 @@ msgstr "Keep accepts existing content without regenerating it."
 
 msgid "Keep all existing content"
 msgstr "Keep all existing content"
+
+msgid "Keep current list"
+msgstr "Keep current list"
 
 msgid "Keep existing content"
 msgstr "Keep existing content"
@@ -14294,6 +14333,9 @@ msgstr "The end date can be changed once the sharing service answers"
 msgid "The entire page is treated as a single section - all text and images stay together as one unit. Best for storybooks, reference books, and any content where each page is self-contained."
 msgstr "The entire page is treated as a single section - all text and images stay together as one unit. Best for storybooks, reference books, and any content where each page is self-contained."
 
+msgid "The existing custom models are used, but they haven't been copied into your books folder yet."
+msgstr "The existing custom models are used, but they haven't been copied into your books folder yet."
+
 msgid "The export couldn't be packed up"
 msgstr "The export couldn't be packed up"
 
@@ -14413,6 +14455,18 @@ msgstr "The link stops working straight away, for everyone who has it. Anyone wh
 msgid "The list below shows a few examples of each problem. The repair request lists every affected file."
 msgstr "The list below shows a few examples of each problem. The repair request lists every affected file."
 
+msgid "The list of custom models can't be read, so models can't be added or deleted."
+msgstr "The list of custom models can't be read, so models can't be added or deleted."
+
+msgid "The list of custom models couldn't be read, so nothing was deleted."
+msgstr "The list of custom models couldn't be read, so nothing was deleted."
+
+msgid "The list of custom models hasn't loaded. Reload it and try again."
+msgstr "The list of custom models hasn't loaded. Reload it and try again."
+
+msgid "The list of custom models was changed in another window or app, so nothing was deleted. Review the current list and try again."
+msgstr "The list of custom models was changed in another window or app, so nothing was deleted. Review the current list and try again."
+
 msgid "The login could not be finished. Try again in a moment."
 msgstr "The login could not be finished. Try again in a moment."
 
@@ -14449,6 +14503,15 @@ msgstr "The model that answers your questions when the assistant can't pick a pa
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, can't be read, so custom models can't be saved. Make that file readable or move it aside, then retry."
+msgstr "The older list of custom models, <0>.models.json</0> in the prompts folder, can't be read, so custom models can't be saved. Make that file readable or move it aside, then retry."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, is too large to read, so custom models can't be saved. Repair that file or move it aside, then retry."
+msgstr "The older list of custom models, <0>.models.json</0> in the prompts folder, is too large to read, so custom models can't be saved. Repair that file or move it aside, then retry."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, isn't valid, so its models are missing here. Repair that file or move it aside, then retry. You can still save models; the original file is kept."
+msgstr "The older list of custom models, <0>.models.json</0> in the prompts folder, isn't valid, so its models are missing here. Repair that file or move it aside, then retry. You can still save models; the original file is kept."
+
 msgid "The only activities are colouring or drawing."
 msgstr "The only activities are colouring or drawing."
 
@@ -14463,6 +14526,15 @@ msgstr "The ordering list or its items aren’t marked up as the reader expects"
 
 msgid "The original history could not be verified. Existing records and assets have been retained. Recovery requires trustworthy evidence for these exact versions."
 msgstr "The original history could not be verified. Existing records and assets have been retained. Recovery requires trustworthy evidence for these exact versions."
+
+msgid "The other list is empty."
+msgstr "The other list is empty."
+
+msgid "The other list of custom models is now used."
+msgstr "The other list of custom models is now used."
+
+msgid "The other list: <0>{otherModels}</0>"
+msgstr "The other list: <0>{otherModels}</0>"
 
 msgid "The package document {document} requires a missing or invalid file: {member}. Existing output is retained. Correct the saved content or restore the file, then prepare the export again."
 msgstr "The package document {document} requires a missing or invalid file: {member}. Existing output is retained. Correct the saved content or restore the file, then prepare the export again."
@@ -14635,6 +14707,10 @@ msgstr "The reader only reads, or colours and draws."
 msgid "The reader only reads."
 msgstr "The reader only reads."
 
+#. placeholder {0}: initialization.file
+msgid "The record that identifies this books folder can't be read, so custom models can't be saved. Move this one file aside, then retry: <0>{0}</0>"
+msgstr "The record that identifies this books folder can't be read, so custom models can't be saved. Move this one file aside, then retry: <0>{0}</0>"
+
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 
@@ -14682,6 +14758,12 @@ msgstr "The sections will be combined but not re-rendered. Once an AI provider i
 
 msgid "The settings couldn't be saved. Your changes are kept."
 msgstr "The settings couldn't be saved. Your changes are kept."
+
+msgid "The setup of custom models failed again."
+msgstr "The setup of custom models failed again."
+
+msgid "The setup of custom models is still not complete."
+msgstr "The setup of custom models is still not complete."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
@@ -14859,6 +14941,12 @@ msgstr "These pages were extracted one at a time. If an illustration runs across
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
+
+msgid "These prompts were reset: {names}. {modelId} is still in the list of custom models. {reason}"
+msgstr "These prompts were reset: {names}. {modelId} is still in the list of custom models. {reason}"
+
+msgid "These prompts were reset: {names}. It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "These prompts were reset: {names}. It isn't certain that {modelId} was removed from the list; check the current list."
 
 msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
 msgstr "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
@@ -15742,6 +15830,12 @@ msgstr "Unable to restore the shipped value."
 msgid "Unable to save global prompt."
 msgstr "Unable to save global prompt."
 
+msgid "Unable to save the custom model."
+msgstr "Unable to save the custom model."
+
+msgid "Unable to save the list of custom models."
+msgstr "Unable to save the list of custom models."
+
 msgid "Unable to select prompt version."
 msgstr "Unable to select prompt version."
 
@@ -16075,6 +16169,9 @@ msgstr "Use the entire latest saved activity instead of this draft."
 
 msgid "Use the exported pages"
 msgstr "Use the exported pages"
+
+msgid "Use the other list"
+msgstr "Use the other list"
 
 #. placeholder {0}: providerName(key)
 msgid "Use the shipped {0} voice for {lang}"
@@ -16929,6 +17026,9 @@ msgstr "Your fonts"
 
 msgid "Your link appears here once the book is shared"
 msgstr "Your link appears here once the book is shared"
+
+msgid "Your new list of custom models wasn't saved. The existing list is still used and was recorded."
+msgstr "Your new list of custom models wasn't saved. The existing list is still used and was recorded."
 
 msgid "Your other edits will be kept. Review the result, then save again."
 msgstr "Your other edits will be kept. Review the result, then save again."
