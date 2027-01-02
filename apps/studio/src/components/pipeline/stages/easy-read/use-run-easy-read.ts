@@ -16,12 +16,15 @@ export function useRunEasyRead(bookLabel: string) {
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const { isRunning, queueRun } = useBookRun()
-  const { data: bookConfigData } = useBookConfig(bookLabel)
+  const { data: bookConfigData, refetch } = useBookConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
 
   const runEasyRead = useCallback(async () => {
     if (!hasStructuredTextProvider || isRunning) return
-    const currentConfig = { ...(bookConfigData?.config ?? {}) } as Record<string, unknown>
+    // The save replaces the whole config: never build it on one that hasn't been read.
+    const saved = bookConfigData ?? (await refetch()).data
+    if (!saved) return
+    const currentConfig = { ...saved.config } as Record<string, unknown>
     const existingEasyRead =
       currentConfig.easy_read && typeof currentConfig.easy_read === "object"
         ? { ...(currentConfig.easy_read as Record<string, unknown>) }
@@ -31,7 +34,7 @@ export function useRunEasyRead(bookLabel: string) {
       await updateConfig.mutateAsync({ label: bookLabel, config: currentConfig })
     }
     queueRun({ fromStage: "easy-read", toStage: "easy-read", apiKey })
-  }, [apiKey, hasStructuredTextProvider, isRunning, bookConfigData?.config, bookLabel, updateConfig, queueRun])
+  }, [apiKey, hasStructuredTextProvider, isRunning, bookConfigData, refetch, bookLabel, updateConfig, queueRun])
 
   return { runEasyRead, hasStructuredTextProvider, isRunning }
 }

@@ -54,7 +54,9 @@ export function useTtsExclusions(label: string, authoredElementAudioIds: Authore
 
   const update = useCallback(
     (mutate: (ids: Set<string>) => void) => {
-      const currentConfig = { ...(bookConfigData?.config ?? {}) } as Record<string, unknown>
+      // The save replaces the whole config: never build it on one that hasn't been read.
+      if (!bookConfigData) return
+      const currentConfig = { ...bookConfigData.config } as Record<string, unknown>
       const existingSpeech =
         currentConfig.speech && typeof currentConfig.speech === "object"
           ? { ...(currentConfig.speech as Record<string, unknown>) }
@@ -84,7 +86,7 @@ export function useTtsExclusions(label: string, authoredElementAudioIds: Authore
         })
       void queueRef.current.catch(() => undefined)
     },
-    [bookConfigData?.config, effectiveIds, label, queryClient, updateConfig],
+    [bookConfigData, effectiveIds, label, queryClient, updateConfig],
   )
 
   const toggle = useCallback(

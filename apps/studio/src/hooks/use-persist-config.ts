@@ -17,10 +17,11 @@ function sameValue(a: unknown, b: unknown): boolean {
  *
  * A patch that changes nothing is not sent (picking the option that is already
  * selected doesn't save again). A successful save fires CONFIG_SAVED_EVENT.
+ * The save replaces the whole config, so it waits for the saved one, and saves nothing when that can't be read.
  * Inside a settings draft (`useConfigDraft`) nothing is sent: the change waits there for Save.
  */
 export function usePersistConfig(bookLabel: string) {
-  const { data: bookConfigData } = useBookConfig(bookLabel)
+  const { data: bookConfigData, refetch } = useBookConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
   const stage = useConfigDraft(bookLabel)?.stage
   return useCallback(
@@ -29,14 +30,17 @@ export function usePersistConfig(bookLabel: string) {
         stage(patch)
         return
       }
-      const base = (bookConfigData?.config ?? {}) as Record<string, unknown>
-      if (Object.entries(patch).every(([key, value]) => sameValue(base[key], value))) return
-      updateConfig.mutate(
-        { label: bookLabel, config: { ...base, ...patch } },
-        { onSuccess: () => window.dispatchEvent(new CustomEvent(CONFIG_SAVED_EVENT, { detail: bookLabel })) },
-      )
+      const save = (base: Record<string, unknown>) => {
+        if (Object.entries(patch).every(([key, value]) => sameValue(base[key], value))) return
+        updateConfig.mutate(
+          { label: bookLabel, config: { ...base, ...patch } },
+          { onSuccess: () => window.dispatchEvent(new CustomEvent(CONFIG_SAVED_EVENT, { detail: bookLabel })) },
+        )
+      }
+      if (bookConfigData) save(bookConfigData.config)
+      else void refetch().then(({ data }) => data && save(data.config))
     },
-    [bookConfigData, bookLabel, updateConfig, stage],
+    [bookConfigData, refetch, bookLabel, updateConfig, stage],
   )
 }
 
