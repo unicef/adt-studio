@@ -150,7 +150,7 @@ export const insetClassMap: ClassMap<BoxValue> = {
 }
 
 // ---------------------------------------------------------------------------
-// rotate — degrees, normalized to 0..359. Multiples of 90 use the readable
+// rotate — degrees, normalized to [0, 360). Multiples of 90 use the readable
 // Tailwind classes (`rotate-90`, `rotate-180`, `-rotate-90`); anything else
 // falls back to an arbitrary `rotate-[Ndeg]`.
 // ---------------------------------------------------------------------------
@@ -158,7 +158,10 @@ export const insetClassMap: ClassMap<BoxValue> = {
 const ROTATE_RE = /^(-?)rotate-(\[[^\]]+\]|\d+(?:\.\d+)?)$/
 
 function normalizeDeg(deg: number): number {
-  return ((Math.round(deg) % 360) + 360) % 360
+  const remainder = deg % 360
+  // Avoid displaying binary floating-point tails after wrapping or a quarter turn.
+  const positive = remainder < 0 ? remainder + 360 : remainder
+  return Number(positive.toFixed(12)) % 360
 }
 
 export const rotateClassMap: ClassMap<number> = {
@@ -170,7 +173,7 @@ export const rotateClassMap: ClassMap<number> = {
       if (!m) continue
       const [, sign, token] = m
       let n: number | null = null
-      const arbitrary = token.match(/^\[(-?[\d.]+)deg\]$/)
+      const arbitrary = token.match(/^\[(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)deg\]$/i)
       if (arbitrary) n = Number(arbitrary[1])
       else if (/^\d+(?:\.\d+)?$/.test(token)) n = Number(token)
       if (n === null || !Number.isFinite(n)) continue
@@ -180,7 +183,9 @@ export const rotateClassMap: ClassMap<number> = {
   },
   toClasses(value) {
     const d = normalizeDeg(value)
-    if (d === 0) return []
+    // The style hook omits redundant defaults. A narrower viewport can
+    // still need an explicit zero to override an inherited angle.
+    if (d === 0) return ["rotate-0"]
     if (d === 90) return ["rotate-90"]
     if (d === 180) return ["rotate-180"]
     if (d === 270) return ["-rotate-90"]

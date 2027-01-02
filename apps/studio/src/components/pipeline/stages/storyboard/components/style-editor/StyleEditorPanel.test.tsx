@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, render } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { StyleEditorPanel } from "./StyleEditorPanel"
 
 vi.mock("@lingui/react/macro", () => ({
@@ -120,5 +120,58 @@ describe("StyleEditorPanel inherited prune (#596)", () => {
     )
 
     expect(container.textContent).toContain("Element audio")
+  })
+})
+
+describe("StyleEditorPanel exact rotation (#891)", () => {
+  it("edits the selected breakpoint and reads its saved angle before a quarter turn", () => {
+    const onClassesChange = vi.fn()
+    const panel = (classes: string[]) => (
+      <StyleEditorPanel
+        open
+        onClose={vi.fn()}
+        selectedDataId="heading"
+        selectedTagName="p"
+        elementClasses={classes}
+        elementProps={{ isImage: false, isContainer: false, isPruned: false }}
+        onClassesChange={onClassesChange}
+        deviceView="mobile"
+      />
+    )
+    const original = ["rotate-45", "font-bold"]
+    const view = render(panel(original))
+    const angle = () => screen.getByRole("textbox", { name: "Rotate" }) as HTMLInputElement
+    expect(angle().value).toBe("45")
+    vi.useFakeTimers()
+    try {
+      fireEvent.focus(angle())
+      fireEvent.change(angle(), { target: { value: "-" } })
+      act(() => { vi.advanceTimersByTime(500) })
+      expect(angle().value).toBe("-")
+      expect(onClassesChange).not.toHaveBeenCalled()
+      fireEvent.blur(angle())
+      expect(angle().value).toBe("45")
+
+      fireEvent.focus(angle())
+      for (const value of ["-", "-2", "-2.", "-2.5"]) {
+        fireEvent.change(angle(), { target: { value } })
+        act(() => { vi.advanceTimersByTime(500) })
+        expect(angle().value).toBe(value)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+    fireEvent.blur(angle())
+    const saved = [...original, "max-sm:rotate-[357.5deg]"]
+    expect(onClassesChange).toHaveBeenLastCalledWith("heading", saved)
+
+    view.rerender(panel(saved))
+    expect(angle().value).toBe("357.5")
+    fireEvent.click(screen.getByRole("button", { name: "Rotate 90° clockwise" }))
+    expect(onClassesChange).toHaveBeenLastCalledWith("heading", [...original, "max-sm:rotate-[87.5deg]"])
+
+    fireEvent.change(angle(), { target: { value: "0" } })
+    fireEvent.blur(angle())
+    expect(onClassesChange).toHaveBeenLastCalledWith("heading", [...original, "max-sm:rotate-0"])
   })
 })
