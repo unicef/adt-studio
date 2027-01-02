@@ -6,6 +6,8 @@ import url from "node:url"
 import { DEFAULT_ELEVENLABS_TTS_MODEL_ID, ELEVENLABS_SHIPPED_VOICE_NAMES, type SpeechFileEntry } from "@adt/types"
 import {
   stripEmojis,
+  computePageSpeechInputSignature,
+  generatePageSpeechFiles,
   isSpeakableText,
   resolveVoice,
   resolveVoiceForSlot,
@@ -58,6 +60,61 @@ describe("stripEmojis", () => {
 
   it("handles unicode text with emojis", () => {
     expect(stripEmojis("Hola 🌍 mundo")).toBe("Hola  mundo")
+  })
+
+  it.each([
+    ["負125港元", "負125港元"],
+    ["僅限續期申請", "僅限續期申請"],
+    ["気温はマイナス5度", "気温はマイナス5度"],
+    ["기온은 영하 5도", "기온은 영하 5도"],
+    ["中文😀本期", "中文本期"],
+    ["「文字、句読点。」", "「文字、句読点。」"],
+    ["⠃⠗⠁⠊⠇⠇⠑", "⠃⠗⠁⠊⠇⠇⠑"],
+    ["2 + 3 = 5 # *", "2 + 3 = 5 # *"],
+    ["☕🈲🇯🇵😀", ""],
+    ["水❤️火", "水火"],
+    ["漢\uFE00", "漢\uFE00"],
+  ])("preserves non-emoji content in %s", (input, expected) => {
+    expect(stripEmojis(input)).toBe(expected)
+  })
+})
+
+describe("computePageSpeechInputSignature", () => {
+  const signature = (text: string) => computePageSpeechInputSignature({
+    entries: [{ id: "p001_t001", text }], voice: "alloy", model: "test-model", instructions: "",
+  })
+
+  it("distinguishes non-Latin entries with the same digits and keeps text-only entries", () => {
+    expect(signature("負125港元")).not.toBe(signature("125"))
+    expect(signature("僅限續期申請")).not.toBe(signature(""))
+    expect(signature("中文😀本期")).toBe(signature("中文本期"))
+  })
+})
+
+describe("generatePageSpeechFiles", () => {
+  it("keeps CJK entries in the page transcript sent to the synthesizer", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "speech-batch-"))
+    const synthesisError = new Error("stop before alignment")
+    const synthesize = vi.fn().mockRejectedValue(synthesisError)
+
+    try {
+      await expect(generatePageSpeechFiles({
+        entries: [
+          { id: "p001_t001", text: "負125港元" },
+          { id: "p001_t002", text: "気温はマイナス5度😀" },
+          { id: "p001_t003", text: "僅限續期申請" },
+          { id: "p001_t004", text: "😀" },
+        ],
+        language: "ja", model: "test-model", voice: "test-voice", instructions: "", format: "wav",
+        bookDir: path.join(tmpDir, "book"), cacheDir: path.join(tmpDir, "cache"),
+        ttsSynthesizer: { synthesize }, whisperApiKey: "unused",
+      })).rejects.toBe(synthesisError)
+      expect(synthesize).toHaveBeenCalledWith(expect.objectContaining({
+        input: "負125港元\n\n気温はマイナス5度\n\n僅限續期申請",
+      }))
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -756,6 +813,17 @@ describe("generateSpeechFile", () => {
       responseFormat: "mp3",
       instructions: "Speak cheerfully.",
     })
+  })
+
+  it.each(["負125港元", "僅限續期申請"])("sends the complete text %s to the synthesizer", async (text) => {
+    const result = await generateSpeechFile({
+      textId: "p001_t001", text: `${text}😀`, language: "zh",
+      model: "gpt-4o-mini-tts", voice: "alloy", instructions: "", format: "mp3",
+      bookDir, cacheDir, ttsSynthesizer: mockSynthesizer,
+    })
+
+    expect(result).not.toBeNull()
+    expect(mockSynthesize).toHaveBeenCalledWith(expect.objectContaining({ input: text }))
   })
 
   it("suffixes the filename and stamps voiceSlot/voiceLabel for the secondary slot", async () => {
