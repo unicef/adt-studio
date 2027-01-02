@@ -296,4 +296,53 @@ describe("imported image translations", () => {
     const db = openBookDb(path.join(bookDir, `${book}.db`))
     try { expect(inspectExtractOnly(bookDir, db)).toEqual({ extractOnly: true }) } finally { db.close() }
   })
+
+  /** A host whose build predates the carrier: it extracts every archive entry as
+   * an ordinary book file, and its export ships them all again. */
+  const throughOlderHost = (zip: Buffer, edit: (h: Host) => void): Buffer => {
+    const older = host("older", "OLDER_GLOBAL", "google:older-image")
+    const bookDir = path.join(older.books, label)
+    for (const [name, data] of Object.entries(unzipSync(zip))) {
+      fs.mkdirSync(path.dirname(path.join(bookDir, name)), { recursive: true })
+      fs.writeFileSync(path.join(bookDir, name), data)
+    }
+    edit(older)
+    return Buffer.from(zipSync(Object.fromEntries(fs.readdirSync(bookDir, { recursive: true, withFileTypes: true }).filter((file) => file.isFile()).map((file) => {
+      const full = path.join(file.parentPath, file.name)
+      return [path.relative(bookDir, full).split(path.sep).join("/"), new Uint8Array(fs.readFileSync(full))]
+    }))))
+  }
+  const writeBookPrompt = (h: Host, text: string) => {
+    const prompts = path.join(h.books, label, "prompts")
+    fs.mkdirSync(prompts, { recursive: true })
+    fs.writeFileSync(path.join(prompts, "image_translation.liquid"), `{% chat role: "user" %}${text}{% endchat %}`)
+  }
+
+  it.each<[string, (h: Host) => void]>([
+    ["image prompt", (h) => writeBookPrompt(h, "BOOK_EDIT")],
+    ["image model", (h) => fs.appendFileSync(path.join(h.books, label, "config.yaml"), "  image_model: google:book-image\n")],
+    ["language", (h) => { open(h, label, (storage) => storage.putNodeData("metadata", "book", { language_code: "es" })) }],
+  ])("evidence written before the book's own %s changed does not vouch for the changed book", async (_input, edit) => {
+    const zip = throughOlderHost(await exported(sender), edit)
+    expect(Object.keys(unzipSync(zip))).toContain(CARRIER)
+    edit(sender)
+    expect(statuses(sender).current).toMatchObject({ current: false, updateNeeded: true })
+    const book = await imported(zip, receiver)
+    expect(statuses(receiver, book).current).toMatchObject({ current: false, updateNeeded: true })
+    expect(statuses(receiver, book).kept.current).toBe(false)
+  })
+
+  it("evidence survives an older host that left the book's own inputs alone", async () => {
+    writeBookPrompt(sender, "BOOK_PROMPT")
+    generate(sender, "current", "current-book-prompt", statuses(sender).current.signature)
+    keep(sender, "kept")
+    expect(verdicts(statuses(sender))).toEqual(SENDER_VERDICTS)
+    // An interrupted prompt store publication stays out of the archive and the evidence.
+    const staging = path.join(sender.books, label, "prompts", ".prompt-store", ".staging-1")
+    fs.mkdirSync(staging, { recursive: true })
+    fs.writeFileSync(path.join(staging, "current.json"), "{}")
+    const zip = throughOlderHost(await exported(sender), () => {})
+    expect(strFromU8(unzipSync(zip)[CARRIER])).not.toContain("BOOK_PROMPT")
+    expect(verdicts(statuses(receiver, await imported(zip, receiver)))).toEqual(SENDER_VERDICTS)
+  })
 })

@@ -242,11 +242,12 @@ function warmDownloadProofs(storage: Storage, bookDir: string, format: "scorm" |
 function createProjectZipStream(bookDir: string, host?: HostInputs) {
   const artifacts = fs.readdirSync(bookDir).filter(name => isBookWriterArtifact(bookDir, name))
   return createAdmittedZipStream(bookDir, bookDir, () => {
-    const evidence = host ? readSenderOutputEvidence(path.basename(bookDir), path.dirname(bookDir), host) : null
+    const transients = promptStoreTransientFiles(bookDir)
+    const evidence = host ? readSenderOutputEvidence(path.basename(bookDir), path.dirname(bookDir), host, transients) : null
     return {
       extraEntries: evidence ? [{ path: SENDER_OUTPUT_EVIDENCE_FILE, data: new TextEncoder().encode(JSON.stringify(evidence)) }] : [],
       excludeDirs: new Set([...PROJECT_BACKUP_EXCLUDED_DIRS, ".adt-package-work", ".book-writer.json.recovery", ...artifacts]),
-      excludeFiles: new Set([".book-writer.json", ".book-writer.json.recovery", SENDER_OUTPUT_EVIDENCE_FILE, ...artifacts, ...promptStoreTransientFiles(bookDir)]),
+      excludeFiles: new Set([".book-writer.json", ".book-writer.json.recovery", SENDER_OUTPUT_EVIDENCE_FILE, ...artifacts, ...transients]),
     }
   })
 }

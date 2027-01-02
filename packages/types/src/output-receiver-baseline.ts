@@ -11,9 +11,12 @@ const ImageTranslationIdentity = OutputIdentity.extend({ kind: z.literal("image-
 const outputVersion = { identity: ImageTranslationIdentity, version: z.number().int().positive(), contentHash: z.string().min(1) }
 
 /** SPEC-0011 AC-17: how the sending host judged each usable image translation
- * when the project was exported, and the input signature it compared against. */
+ * when the project was exported, and the input signature it compared against.
+ * `bookInputs` is a digest of the book's own inputs at that moment; they travel
+ * in the same archive, so evidence about other inputs is recognized. */
 export const SenderOutputEvidence = z.object({
   format: z.literal(1),
+  bookInputs: z.string().regex(/^[a-f0-9]{64}$/),
   outputs: z.array(z.object({ ...outputVersion, signature: z.string().min(1), current: z.boolean() }).strict()),
 }).strict()
 export type SenderOutputEvidence = z.infer<typeof SenderOutputEvidence>

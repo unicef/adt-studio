@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { createBookStorage, withBookWriter, type Storage } from "@adt/storage"
-import { deriveOutputStatus, outputIdentityKey, receiverBaselineSignature } from "@adt/pipeline"
+import { deriveOutputStatus, inputSignature, outputIdentityKey, receiverBaselineSignature } from "@adt/pipeline"
 import { RECEIVER_OUTPUT_BASELINE_NODE, SenderOutputEvidence, TranslatedImageAsset, type OutputStatus, type ReceiverOutputBaseline } from "@adt/types"
 import { catalogOutputs } from "./catalog-output-service.js"
 import { outputLocation } from "./output-review.js"
@@ -18,10 +18,33 @@ const stored = (storage: Storage, output: OutputStatus) => {
   return storage.getLatestNodeData(node, itemId)
 }
 
+/** Digest of everything in the book that an image translation's input signature
+ * can depend on: `config.yaml`, the files under `prompts/` and the book's
+ * language. Names are relative to the book, and no content is kept. A host
+ * that does not know the evidence entry can change these and still ship it.
+ * `leftOut` names files the archive does not carry. */
+function bookInputsDigest(storage: Storage, bookDir: string, leftOut: readonly string[] = []): string {
+  const skipped = new Set(leftOut)
+  const files: Array<[string, string]> = []
+  const add = (relative: string) => {
+    const file = path.join(bookDir, relative)
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false })
+    if (!stat || skipped.has(relative)) return
+    if (stat.isDirectory()) { for (const name of fs.readdirSync(file).sort()) add(`${relative}/${name}`); return }
+    if (!stat.isFile()) throw new Error(`Not a regular file, so an archive cannot carry it: ${relative}`)
+    files.push([relative, createHash("sha256").update(fs.readFileSync(file)).digest("hex")])
+  }
+  add("config.yaml")
+  add("prompts")
+  const language = (storage.getLatestNodeData("metadata", "book")?.data as { language_code?: string } | undefined)?.language_code
+  return inputSignature({ files, language })
+}
+
 /** What this host can say about the book's image translations, for a project
  * archive. Call under the export admission. Evidence is optional: a book whose
- * outputs cannot be read still exports, and its receiver treats them as unproved. */
-export function readSenderOutputEvidence(label: string, booksDir: string, host: HostInputs): SenderOutputEvidence | null {
+ * outputs cannot be read still exports, and its receiver treats them as unproved.
+ * `leftOut` names the book files this archive leaves out. */
+export function readSenderOutputEvidence(label: string, booksDir: string, host: HostInputs, leftOut: readonly string[]): SenderOutputEvidence | null {
   try {
     const storage = createBookStorage(label, booksDir)
     try {
@@ -32,7 +55,9 @@ export function readSenderOutputEvidence(label: string, booksDir: string, host: 
         return version === undefined ? [] : [{ identity: output.identity, version, contentHash: output.contentHash,
           signature: judgedAgainst({ ...output, version }), current: output.current }]
       })
-      return outputs.length ? SenderOutputEvidence.parse({ format: 1, outputs }) : null
+      if (!outputs.length) return null
+      const bookInputs = bookInputsDigest(storage, path.join(path.resolve(booksDir), label), leftOut)
+      return SenderOutputEvidence.parse({ format: 1, bookInputs, outputs })
     } finally { storage.close() }
   } catch (error) {
     console.warn(`[export] ${label}: image translation evidence left out:`, error)
@@ -51,8 +76,9 @@ function hasImageTranslations(storage: Storage): boolean {
 }
 
 /** Record which imported image translations the sender's evidence covers
- * (SPEC-0011 AC-17). An entry counts only when the imported version, its bytes
- * and its own stored evidence all agree with the sender's verdict. Runs at
+ * (SPEC-0011 AC-17). Evidence counts only for the book inputs it was written
+ * with, and an entry only when the imported version, its bytes and its own
+ * stored evidence all agree with the sender's verdict. Runs at
  * import, so every later change on this host is compared as usual.
  *
  * An empty baseline comes first: it replaces one recorded on an earlier host
@@ -70,7 +96,9 @@ export function installReceiverOutputBaseline(label: string, booksDir: string, h
       record([])
       if (!host) return
       try {
-        const outputs = provenOutputs(storage, label, booksDir, host, senderEntries(archived))
+        const evidence = senderEvidence(archived)
+        if (!evidence || evidence.bookInputs !== bookInputsDigest(storage, bookDir)) return
+        const outputs = provenOutputs(storage, label, booksDir, host, evidence.outputs)
         if (outputs.length) record(outputs)
       } catch (error) {
         console.warn(`[import] ${label}: image translation evidence not applied:`, error)
@@ -96,7 +124,7 @@ function provenOutputs(storage: Storage, label: string, booksDir: string, host: 
   return outputs
 }
 
-function senderEntries(archived: string | null): SenderOutputEvidence["outputs"] {
-  if (archived === null) return []
-  try { return SenderOutputEvidence.parse(JSON.parse(archived)).outputs } catch { return [] }
+function senderEvidence(archived: string | null): SenderOutputEvidence | null {
+  if (archived === null) return null
+  try { return SenderOutputEvidence.parse(JSON.parse(archived)) } catch { return null }
 }
