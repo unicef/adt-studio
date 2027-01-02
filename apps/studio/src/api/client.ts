@@ -6,6 +6,8 @@ import { msg } from "@lingui/core/macro"
 import type { OutputSkipRequest } from "@adt/types"
 import type { OutputStatus, OutputSummary, OutputStageSummaryResponse, OutputRunScope, OutputReviewRequest, OutputDisclosureOptions, OutputReplacement, StageName } from "@adt/types"
 import type { PackagingStatus, SectioningModeState } from "@adt/types"
+import type { PromptModelsResponse, PromptModelsWriteOptions } from "@adt/types"
+export type { PromptModelsResponse } from "@adt/types"
 import type { SpeechChoicesResponse, TextMapChoicesWrite, VoicesChoicesWrite } from "@adt/types"
 import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import { isElectron } from "@/lib/utils"
@@ -1110,10 +1112,6 @@ export interface PromptListResponse {
   prompts: PromptSummary[]
 }
 
-export interface PromptModelsResponse {
-  models: string[]
-}
-
 export interface PromptVersionSummary {
   version: string
   createdAt: string | null
@@ -2172,11 +2170,19 @@ export const api = {
 
   listPromptModels: () => request<PromptModelsResponse>("/prompt-models"),
 
-  updatePromptModels: (models: string[]) =>
+  /** Save the whole list over the one `expectedRegistrationRevision` came with. */
+  updatePromptModels: (
+    models: string[],
+    expectedRegistrationRevision: string,
+    settle?: Pick<PromptModelsWriteOptions, "settleLegacy" | "legacyAction">,
+  ) =>
     request<PromptModelsResponse>("/prompt-models", {
       method: "PUT",
-      body: JSON.stringify({ models }),
+      body: JSON.stringify({ models, expectedRegistrationRevision, ...settle }),
     }),
+
+  initializePromptModels: () =>
+    request<PromptModelsResponse>("/prompt-models/initialize", { method: "POST" }),
 
   getPrompt: (name: string, bookLabel?: string, modelId?: string | null) => {
     const query = promptModelQuery(modelId)

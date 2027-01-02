@@ -40,6 +40,8 @@ import {
   promptTreeKey,
   updatePromptCaches,
 } from "./promptSettings";
+import { PromptModelsNotice } from "./PromptModelsNotice";
+import { usePromptModelRegistrations } from "./usePromptModelRegistrations";
 
 type DeletePromptVariables = {
   promptName: string;
@@ -76,14 +78,8 @@ export function GlobalPromptsSettings({
     () => promptListQuery.data?.prompts ?? [],
     [promptListQuery.data],
   );
-  const promptModelsQuery = useQuery({
-    queryKey: ["prompt-models"],
-    queryFn: api.listPromptModels,
-  });
-  const promptModels = useMemo(
-    () => promptModelsQuery.data?.models ?? [],
-    [promptModelsQuery.data],
-  );
+  const registrations = usePromptModelRegistrations();
+  const promptModels = registrations.models;
   const defaultModelQuery = useQuery({
     queryKey: ["default-model"],
     queryFn: api.getDefaultModel,
@@ -270,6 +266,8 @@ export function GlobalPromptsSettings({
         throw new Error(t`Default prompt folders cannot be deleted.`);
       }
 
+      // Checked before any prompt is reset; saved after them.
+      const removeFromList = await registrations.prepareRemoval(modelId);
       const deletedPromptModelId = promptModelForSelectedModel(modelId);
       if (deletedPromptModelId) {
         for (const promptName of promptNames) {
@@ -277,12 +275,7 @@ export function GlobalPromptsSettings({
         }
       }
 
-      if (promptModels.includes(modelId)) {
-        const savedModels = await api.updatePromptModels(
-          promptModels.filter((promptModel) => promptModel !== modelId),
-        );
-        queryClient.setQueryData(["prompt-models"], savedModels);
-      }
+      await removeFromList?.(deletedPromptModelId ? promptNames : []);
     },
     onSuccess: async (_, { modelId }) => {
       if (model === modelId) {
@@ -311,6 +304,7 @@ export function GlobalPromptsSettings({
     targetModelId: string,
   ) => {
     const normalizedTargetModel = normalizePromptModelInput(targetModelId);
+    let isListed = false;
     try {
       if (!normalizedTargetModel) {
         throw new Error(t`Enter a model id.`);
@@ -325,25 +319,17 @@ export function GlobalPromptsSettings({
         promptModelForSelectedModel(sourceModelId),
       );
       const targetPromptModelId = promptModelForSelectedModel(normalizedTargetModel);
+      // Registered first: a refused save writes no prompt.
+      if (targetPromptModelId && !staticModelIds.has(normalizedTargetModel)) {
+        await registrations.register(normalizedTargetModel);
+        isListed = true;
+      }
       const savedPrompt = await api.updatePrompt(
         promptName,
         sourcePrompt.content,
         undefined,
         targetPromptModelId,
       );
-
-      if (
-        targetPromptModelId &&
-        !staticModelIds.has(normalizedTargetModel) &&
-        !promptModels.includes(normalizedTargetModel)
-      ) {
-        const savedModels = await api.updatePromptModels(
-          [...promptModels, normalizedTargetModel].sort((a, b) =>
-            a.localeCompare(b),
-          ),
-        );
-        queryClient.setQueryData(["prompt-models"], savedModels);
-      }
 
       updatePromptCaches(
         queryClient,
@@ -365,6 +351,9 @@ export function GlobalPromptsSettings({
         error instanceof Error
           ? error.message
           : t`Unable to create prompt file from template.`,
+        isListed ? {
+          description: t`${normalizedTargetModel} stays in the list of custom models. Try again to create the prompt file.`,
+        } : undefined,
       );
       throw error;
     }
@@ -387,7 +376,7 @@ export function GlobalPromptsSettings({
       ? deleteModelMutation.variables.modelId
       : null;
   const isPromptFilesLoading =
-    promptListQuery.isLoading || promptModelsQuery.isLoading;
+    promptListQuery.isLoading || registrations.isLoading;
   const isPromptEditorLoading = isPromptFilesLoading || promptQuery.isLoading;
   const isSavingPrompt = saveMutation.isPending || resetMutation.isPending;
   useFloatingSave({
@@ -426,7 +415,7 @@ export function GlobalPromptsSettings({
             </Trans>
           </p>
         </div>
-
+        <PromptModelsNotice registrations={registrations} />
       </div>
 
       <div
@@ -460,7 +449,7 @@ export function GlobalPromptsSettings({
 
                 <PromptModelActionsDialog
                   modelGroups={modelGroups}
-                  promptModels={promptModels}
+                  registrations={registrations}
                   promptSummaries={promptSummaries}
                   selectedModel={model}
                   onModelSelected={selectModel}

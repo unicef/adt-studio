@@ -752,6 +752,9 @@ msgstr "{model} ne prend pas en charge le réglage de l'effort de raisonnement. 
 msgid "{model} does not support the {level} effort. Choose another level."
 msgstr "{model} ne prend pas en charge l'effort {level}. Choisissez un autre niveau."
 
+msgid "{modelId} is still in the list of custom models. {reason}"
+msgstr "{modelId} figure toujours dans la liste des modèles personnalisés. {reason}"
+
 msgctxt "pending changes"
 msgid "{n, plural, one {# entry} other {# entries}}"
 msgstr "{n, plural, one {# entrée} other {# entrées}}"
@@ -796,6 +799,12 @@ msgstr "{name} : {setTo}"
 
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} signalés"
+
+msgid "{normalizedTargetModel} stays in the list of custom models, and files already created are kept. Try again to create the missing files."
+msgstr "{normalizedTargetModel} reste dans la liste des modèles personnalisés et les fichiers déjà créés sont conservés. Réessayez pour créer les fichiers manquants."
+
+msgid "{normalizedTargetModel} stays in the list of custom models. Try again to create the prompt file."
+msgstr "{normalizedTargetModel} reste dans la liste des modèles personnalisés. Réessayez pour créer le fichier de prompt."
 
 msgid "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 msgstr "{numPages, plural, one {# page, divisée en parties} other {# pages, divisées en parties}}"
@@ -1064,6 +1073,18 @@ msgstr "+{more} autres non listés ici. La demande de réparation les inclut tou
 
 msgid "×4"
 msgstr "×4"
+
+msgid "<0>.models.json</0> in the prompts folder can't be read. Your current list is still used. Make that file readable or move it aside."
+msgstr "Impossible de lire <0>.models.json</0> dans le dossier des prompts. Votre liste actuelle est toujours utilisée. Rendez ce fichier lisible ou déplacez-le ailleurs."
+
+msgid "<0>.models.json</0> in the prompts folder holds another list of custom models, for example from an older version of ADT Studio. Your current list is still used."
+msgstr "<0>.models.json</0>, dans le dossier des prompts, contient une autre liste de modèles personnalisés, par exemple d’une ancienne version d’ADT Studio. Votre liste actuelle est toujours utilisée."
+
+msgid "<0>.models.json</0> in the prompts folder is too large to read. Your current list is still used. Repair that file or move it aside."
+msgstr "<0>.models.json</0>, dans le dossier des prompts, est trop volumineux pour être lu. Votre liste actuelle est toujours utilisée. Réparez ce fichier ou déplacez-le ailleurs."
+
+msgid "<0>.models.json</0> in the prompts folder was changed and isn't a valid list. Your current list is still used."
+msgstr "<0>.models.json</0>, dans le dossier des prompts, a été modifié et n’est pas une liste valide. Votre liste actuelle est toujours utilisée."
 
 msgid "<0>{name}</0> has {controls}"
 msgstr "<0>{name}</0> contient {controls}"
@@ -4387,6 +4408,9 @@ msgstr "Police actuelle du livre"
 msgid "Current effective values"
 msgstr "Valeurs effectives actuelles"
 
+msgid "Current list of custom models kept."
+msgstr "Liste actuelle des modèles personnalisés conservée."
+
 msgid "Current Preview Page"
 msgstr "Page d'aperçu actuelle"
 
@@ -4410,6 +4434,15 @@ msgstr "Instructions personnalisées"
 
 msgid "Custom Layout Demo"
 msgstr "Démo de mise en page personnalisée"
+
+msgid "Custom models aren't set up for this books folder yet, so they can't be saved."
+msgstr "Les modèles personnalisés ne sont pas encore configurés pour ce dossier de livres ; ils ne peuvent donc pas être enregistrés."
+
+msgid "Custom models aren't set up for this books folder, so nothing was deleted. Retry the setup in Settings → Prompts."
+msgstr "Les modèles personnalisés ne sont pas configurés pour ce dossier de livres ; rien n’a donc été supprimé. Relancez la mise en place dans Paramètres → Prompts."
+
+msgid "Custom models aren't set up for this books folder, so the list can't be saved. Retry the setup in Settings → Prompts."
+msgstr "Les modèles personnalisés ne sont pas configurés pour ce dossier de livres ; la liste ne peut donc pas être enregistrée. Relancez la mise en place dans Paramètres → Prompts."
 
 msgid "Custom prompt version"
 msgstr "Version personnalisée du prompt"
@@ -7206,6 +7239,9 @@ msgstr "C'est surtout du texte, comme un article ou un rapport."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "C'est surtout du texte. Les images sont rares ou petites."
 
+msgid "It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "Il n’est pas certain que {modelId} ait été retiré de la liste ; vérifiez la liste actuelle."
+
 msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
 msgstr "Il n’est pas certain que les paramètres aient été enregistrés. Vos modifications sont conservées ; vérifiez les valeurs actuelles avant d’enregistrer à nouveau."
 
@@ -7357,6 +7393,9 @@ msgstr "Conserver valide le contenu existant sans le régénérer."
 
 msgid "Keep all existing content"
 msgstr "Conserver tout le contenu existant"
+
+msgid "Keep current list"
+msgstr "Conserver la liste actuelle"
 
 msgid "Keep existing content"
 msgstr "Conserver le contenu existant"
@@ -12867,6 +12906,12 @@ msgstr "Paramètres — le fournisseur IA par défaut n'est pas configuré ({mis
 msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
 msgstr "Les paramètres sont en cours d’enregistrement dans une autre fenêtre ou application. Vos modifications sont conservées ; réessayez dans un instant."
 
+#. placeholder {0}: historyCopy.file
+#. placeholder {1}: historyCopy.folder
+#. placeholder {2}: historyCopy.revision
+msgid "Settings can't be saved because the history copy <0>{0}</0> holds a different revision than the one in use. To save again, stop every ADT Studio app or server that uses this books folder and back up the whole folder <1>{1}</1>. Then move every history file numbered {2} or higher out of its history folder, keep those files with the backup, and reload Settings."
+msgstr "Les paramètres ne peuvent pas être enregistrés, car la copie d’historique <0>{0}</0> contient une révision différente de celle utilisée. Pour pouvoir enregistrer à nouveau, arrêtez toutes les applications et tous les serveurs ADT Studio qui utilisent ce dossier de livres et sauvegardez tout le dossier <1>{1}</1>. Sortez ensuite de son dossier history tous les fichiers portant le numéro {2} ou un numéro supérieur, conservez-les avec la sauvegarde, puis rechargez Paramètres."
+
 msgid "Settings for this step are not yet available."
 msgstr "Les paramètres pour cette étape ne sont pas encore disponibles."
 
@@ -14296,6 +14341,9 @@ msgstr "La date de fin pourra être modifiée dès que le service de partage ré
 msgid "The entire page is treated as a single section - all text and images stay together as one unit. Best for storybooks, reference books, and any content where each page is self-contained."
 msgstr "La page entière est traitée comme une seule section — tout le texte et les images restent ensemble en une seule unité. Idéal pour les livres d'histoires, les ouvrages de référence et tout contenu où chaque page est autonome."
 
+msgid "The existing custom models are used, but they haven't been copied into your books folder yet."
+msgstr "Les modèles personnalisés existants sont utilisés, mais ils n’ont pas encore été copiés dans votre dossier de livres."
+
 msgid "The export couldn't be packed up"
 msgstr "L'exportation n'a pas pu être emballée"
 
@@ -14415,6 +14463,18 @@ msgstr "Le lien cesse de fonctionner immédiatement, pour tous ceux qui l'ont. Q
 msgid "The list below shows a few examples of each problem. The repair request lists every affected file."
 msgstr "La liste ci-dessous montre quelques exemples de chaque problème. La demande de réparation indique tous les fichiers concernés."
 
+msgid "The list of custom models can't be read, so models can't be added or deleted."
+msgstr "Impossible de lire la liste des modèles personnalisés ; aucun modèle ne peut donc être ajouté ni supprimé."
+
+msgid "The list of custom models couldn't be read, so nothing was deleted."
+msgstr "La liste des modèles personnalisés n’a pas pu être lue ; rien n’a donc été supprimé."
+
+msgid "The list of custom models hasn't loaded. Reload it and try again."
+msgstr "La liste des modèles personnalisés n’est pas chargée. Rechargez-la et réessayez."
+
+msgid "The list of custom models was changed in another window or app, so nothing was deleted. Review the current list and try again."
+msgstr "La liste des modèles personnalisés a été modifiée dans une autre fenêtre ou application ; rien n’a donc été supprimé. Vérifiez la liste actuelle et réessayez."
+
 msgid "The login could not be finished. Try again in a moment."
 msgstr "La connexion n'a pas pu aboutir. Réessayez dans un instant."
 
@@ -14451,6 +14511,15 @@ msgstr "Le modèle qui répond à vos questions quand l'assistant ne peut pas ch
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Le nom de ce livre dans votre bibliothèque. Utilisez des lettres, des chiffres, des points, des tirets et des tirets bas, sans espaces."
 
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, can't be read, so custom models can't be saved. Make that file readable or move it aside, then retry."
+msgstr "Impossible de lire l’ancienne liste de modèles personnalisés, <0>.models.json</0> dans le dossier des prompts ; les modèles personnalisés ne peuvent donc pas être enregistrés. Rendez ce fichier lisible ou déplacez-le ailleurs, puis réessayez."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, is too large to read, so custom models can't be saved. Repair that file or move it aside, then retry."
+msgstr "L’ancienne liste de modèles personnalisés, <0>.models.json</0> dans le dossier des prompts, est trop volumineuse pour être lue ; les modèles personnalisés ne peuvent donc pas être enregistrés. Réparez ce fichier ou déplacez-le ailleurs, puis réessayez."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, isn't valid, so its models are missing here. Repair that file or move it aside, then retry. You can still save models; the original file is kept."
+msgstr "L’ancienne liste de modèles personnalisés, <0>.models.json</0> dans le dossier des prompts, n’est pas valide ; ses modèles manquent donc ici. Réparez ce fichier ou déplacez-le ailleurs, puis réessayez. Vous pouvez toujours enregistrer des modèles ; le fichier d’origine est conservé."
+
 msgid "The only activities are colouring or drawing."
 msgstr "Les seules activités sont du coloriage ou du dessin."
 
@@ -14465,6 +14534,15 @@ msgstr "La liste à ordonner ou ses éléments n’ont pas le balisage attendu p
 
 msgid "The original history could not be verified. Existing records and assets have been retained. Recovery requires trustworthy evidence for these exact versions."
 msgstr "L’historique d’origine n’a pas pu être vérifié. Les enregistrements et ressources existants ont été conservés. La récupération exige des preuves fiables pour ces versions exactes."
+
+msgid "The other list is empty."
+msgstr "L’autre liste est vide."
+
+msgid "The other list of custom models is now used."
+msgstr "L’autre liste de modèles personnalisés est maintenant utilisée."
+
+msgid "The other list: <0>{otherModels}</0>"
+msgstr "L’autre liste : <0>{otherModels}</0>"
 
 msgid "The package document {document} requires a missing or invalid file: {member}. Existing output is retained. Correct the saved content or restore the file, then prepare the export again."
 msgstr "Le document {document} du paquet nécessite un fichier manquant ou invalide : {member}. La sortie existante est conservée. Corrigez le contenu enregistré ou restaurez le fichier, puis préparez à nouveau l’export."
@@ -14637,6 +14715,10 @@ msgstr "Le lecteur se contente de lire, ou colorie et dessine."
 msgid "The reader only reads."
 msgstr "Le lecteur se contente de lire."
 
+#. placeholder {0}: initialization.file
+msgid "The record that identifies this books folder can't be read, so custom models can't be saved. Move this one file aside, then retry: <0>{0}</0>"
+msgstr "Impossible de lire l’enregistrement qui identifie ce dossier de livres ; les modèles personnalisés ne peuvent donc pas être enregistrés. Déplacez uniquement ce fichier ailleurs, puis réessayez : <0>{0}</0>"
+
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "La demande de récupération n’est pas valide. Inspectez à nouveau le livre et confirmez explicitement les versions concernées."
 
@@ -14684,6 +14766,12 @@ msgstr "Les sections seront combinées, mais leur rendu ne sera pas régénéré
 
 msgid "The settings couldn't be saved. Your changes are kept."
 msgstr "Les paramètres n’ont pas pu être enregistrés. Vos modifications sont conservées."
+
+msgid "The setup of custom models failed again."
+msgstr "La mise en place des modèles personnalisés a de nouveau échoué."
+
+msgid "The setup of custom models is still not complete."
+msgstr "La mise en place des modèles personnalisés n’est toujours pas terminée."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "La configuration s'est arrêtée avant d'être terminée. Rien n'a été perdu — réessayer continue là où cela s'est arrêté."
@@ -14861,6 +14949,12 @@ msgstr "Ces pages ont été extraites une à une. Si une illustration s'étend s
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "Ces pages du PDF montrent déjà deux pages en vis-à-vis côte à côte, donc chacune reste un écran telle quelle. Rien n'est réuni."
+
+msgid "These prompts were reset: {names}. {modelId} is still in the list of custom models. {reason}"
+msgstr "Ces prompts ont été réinitialisés : {names}. {modelId} figure toujours dans la liste des modèles personnalisés. {reason}"
+
+msgid "These prompts were reset: {names}. It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "Ces prompts ont été réinitialisés : {names}. Il n’est pas certain que {modelId} ait été retiré de la liste ; vérifiez la liste actuelle."
 
 msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
 msgstr "Ces paramètres ont été modifiés dans une autre fenêtre ou application. Vos modifications sont conservées ; vérifiez les valeurs actuelles et enregistrez à nouveau."
@@ -15744,6 +15838,12 @@ msgstr "Impossible de restaurer la valeur par défaut."
 msgid "Unable to save global prompt."
 msgstr "Impossible d'enregistrer le prompt global."
 
+msgid "Unable to save the custom model."
+msgstr "Impossible d’enregistrer le modèle personnalisé."
+
+msgid "Unable to save the list of custom models."
+msgstr "Impossible d’enregistrer la liste des modèles personnalisés."
+
 msgid "Unable to select prompt version."
 msgstr "Impossible de sélectionner la version du prompt."
 
@@ -16077,6 +16177,9 @@ msgstr "Utilisez la dernière activité enregistrée complète à la place de ce
 
 msgid "Use the exported pages"
 msgstr "Utiliser les pages exportées"
+
+msgid "Use the other list"
+msgstr "Utiliser l’autre liste"
 
 #. placeholder {0}: providerName(key)
 msgid "Use the shipped {0} voice for {lang}"
@@ -16931,6 +17034,9 @@ msgstr "Vos polices"
 
 msgid "Your link appears here once the book is shared"
 msgstr "Votre lien apparaît ici une fois le livre partagé"
+
+msgid "Your new list of custom models wasn't saved. The existing list is still used and was recorded."
+msgstr "Votre nouvelle liste de modèles personnalisés n’a pas été enregistrée. La liste existante est toujours utilisée et a été conservée."
 
 msgid "Your other edits will be kept. Review the result, then save again."
 msgstr "Vos autres modifications seront conservées. Vérifiez le résultat, puis enregistrez à nouveau."
