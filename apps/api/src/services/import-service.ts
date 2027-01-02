@@ -239,6 +239,7 @@ export function previewImport(zipBuffer: Buffer, configPath?: string): ImportPre
   }
 }
 
+/** Without `host`, imported image translations stay unproved on this host. */
 export async function importProject(
   zipBuffer: Buffer,
   booksDir: string,
@@ -290,11 +291,9 @@ export async function importProject(
     asInvalidArchive(() => extractArchiveToDisk(zipBuffer, (entryPath) =>
       entryPath === dbEntry || entryPath === SENDER_OUTPUT_EVIDENCE_FILE ? null : destinationFor(entryPath)))
 
-    if (host) {
-      const evidence = filePaths.includes(SENDER_OUTPUT_EVIDENCE_FILE)
-        ? asInvalidArchive(() => readArchiveEntries(zipBuffer, [SENDER_OUTPUT_EVIDENCE_FILE]))[SENDER_OUTPUT_EVIDENCE_FILE] : undefined
-      installReceiverOutputBaseline(targetLabel, booksDir, host, evidence ? new TextDecoder().decode(evidence) : null)
-    }
+    const evidence = filePaths.includes(SENDER_OUTPUT_EVIDENCE_FILE)
+      ? asInvalidArchive(() => readArchiveEntries(zipBuffer, [SENDER_OUTPUT_EVIDENCE_FILE]))[SENDER_OUTPUT_EVIDENCE_FILE] : undefined
+    installReceiverOutputBaseline(targetLabel, booksDir, host, evidence ? new TextDecoder().decode(evidence) : null)
 
     return getBook(targetLabel, booksDir)
   } catch (err) {

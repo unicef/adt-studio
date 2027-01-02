@@ -8,7 +8,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate"
-import { createBookStorage } from "@adt/storage"
+import { createBookStorage, inspectExtractOnly, openBookDb } from "@adt/storage"
 import { needsOutputGeneration, outputEvidence } from "@adt/pipeline"
 import type { OutputStatus, TranslatedImageAsset } from "@adt/types"
 import { createBookRoutes } from "../routes/books.js"
@@ -230,5 +230,70 @@ describe("imported image translations", () => {
     expect(Object.keys(unzipSync(zip))).not.toContain(CARRIER)
     const book = await imported(zip, receiver)
     expect(open(receiver, book, (storage) => storage.getNodeItemIds("receiver-output-baseline"))).toEqual([])
+  })
+
+  const firstOpen = (h: Host, book: string) => open(h, book, (storage) => acceptLegacyOutputBaseline(storage, () =>
+    catalogOutputs(storage, book, h.books, h.promptsDir, h.configPath)))
+  const setEnabled = (h: Host, book: string, enabled: boolean) => {
+    const file = path.join(h.books, book, "config.yaml")
+    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/enabled: \w+/, `enabled: ${enabled}`))
+  }
+  const sql = (h: Host, book: string, statement: string) => {
+    const db = openBookDb(path.join(h.books, book, `${book}.db`))
+    try { db.exec(statement) } finally { db.close() }
+  }
+  const baselines = (h: Host, book: string) => open(h, book, (storage) => storage.getAllNodeVersions("receiver-output-baseline", "book").map((row) => row.data))
+
+  it("an earlier host's baseline does not survive an archive that carries no evidence", async () => {
+    const book = await imported(await exported(sender), receiver)
+    const third = host("third", "RECEIVER_GLOBAL", "google:receiver-image")
+    setEnabled(receiver, book, false)
+    writeGlobals(receiver, "RECEIVER_GLOBAL_EDITED", "google:receiver-image")
+    const zip = await exported(receiver, book)
+    expect(Object.keys(unzipSync(zip))).not.toContain(CARRIER)
+    const last = await imported(zip, third)
+    setEnabled(receiver, book, true)
+    setEnabled(third, last, true)
+    const none = { current: false, stale: false, unknown: false, kept: false }
+    const current = (all: Record<Name, OutputStatus>) => Object.fromEntries(names.map((name) => [name, all[name].current]))
+    expect(current(statuses(receiver, book))).toEqual(none)
+    expect(current(statuses(third, last))).toEqual(none)
+  })
+
+  it.each(["with a manifest", "only in the image inventory", "in the inventory as an ordinary image"])("an import that could not read the host's settings proves nothing after repair: %s", async (kind) => {
+    const legacy = kind !== "with a manifest"
+    if (legacy) sql(sender, label, "DELETE FROM node_current WHERE node = 'image-translation'; DELETE FROM node_data WHERE node = 'image-translation'")
+    if (kind.endsWith("ordinary image")) sql(sender, label, "UPDATE images SET source = 'extract' WHERE source = 'translate'")
+    const zip = await exported(sender)
+    const settings = fs.readFileSync(receiver.configPath)
+    fs.writeFileSync(receiver.configPath, "default_image_generation_model: [")
+    const book = await imported(zip, receiver)
+    fs.writeFileSync(receiver.configPath, settings)
+    expect(statuses(receiver, book).unknown).toMatchObject({ usable: true, current: false })
+    firstOpen(receiver, book)
+    expect(statuses(receiver, book).unknown.current).toBe(false)
+    expect(versions(receiver, "unknown", book)).toHaveLength(legacy ? 0 : 1)
+  })
+
+  it("an import that cannot record the baseline fails and leaves no book", async () => {
+    sql(sender, label, "CREATE TRIGGER refuse BEFORE INSERT ON node_data WHEN NEW.node = 'receiver-output-baseline' BEGIN SELECT RAISE(ABORT, 'refused'); END")
+    const zip = await exported(sender)
+    await expect(imported(zip, receiver)).rejects.toThrow("refused")
+    expect(fs.readdirSync(receiver.books)).toEqual([])
+  })
+
+  it("an imported book with Extract output only stays Extract-only", async () => {
+    const png = { format: "png" as const, width: 4, height: 6, pageId: "pg001" }
+    open(sender, "plain", (storage) => storage.putExtractedPage({
+      pageId: "pg001", pageNumber: 1, text: "Page text",
+      positionedText: { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 },
+      pageImage: { ...png, imageId: "pg001_page", buffer: Buffer.from("page"), hash: "page" }, images: [],
+    }))
+    fs.writeFileSync(path.join(sender.books, "plain", "plain.pdf"), "%PDF-1.0 synthetic")
+    const book = await imported(await exported(sender, "plain"), receiver)
+    expect(baselines(receiver, book)).toEqual([])
+    const bookDir = path.join(receiver.books, book)
+    const db = openBookDb(path.join(bookDir, `${book}.db`))
+    try { expect(inspectExtractOnly(bookDir, db)).toEqual({ extractOnly: true }) } finally { db.close() }
   })
 })
