@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Editor from "@monaco-editor/react"
 import { GitCompare, RotateCcw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -13,12 +13,16 @@ import {
 } from "@/components/ui/resizable"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { DEFAULT_LLM_MAX_RETRIES } from "@adt/types"
+import type { PromptFamilyRestoreTarget, PromptRevision } from "@adt/types"
 import type { PromptResponse } from "@/api/client"
-import { api } from "@/api/client"
+import { api, apiErrorStatus } from "@/api/client"
+import { toast } from "@/components/ui/sonner"
 import { PromptVersionHistory } from "@/components/pipeline/stages/book/GlobalPromptsSettings/PromptVersionHistory"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { LLM_MODEL_GROUPS, ModelSelect } from "../ModelSelect"
 import { PromptLiquidGuideDialog } from "./PromptLiquidGuideDialog"
+import { PromptConflictReview, PromptFamilyFacts, type PromptConflictReviewState } from "./PromptConflictReview"
+import { PromptWriteNotSettledError, settledPromptWrite } from "./promptDraftSave"
 import {
   configurePromptEditor,
   PROMPT_EDITOR_LANGUAGE,
@@ -29,7 +33,7 @@ import {
   promptModelForSelectedModel,
   promptNameForSelectedModel,
 } from "./promptModel"
-import type { PromptViewerProps } from "./types"
+import type { PromptDraft, PromptViewerProps } from "./types"
 import { useEffectiveDefaultModel } from "@/hooks/use-effective-default-model"
 import { useIsDarkMode } from "@/hooks/use-dark-mode"
 import { useEffectiveBasePromptModel } from "@/hooks/use-effective-base-prompt-model"
@@ -54,6 +58,9 @@ export function PromptViewer({
   task,
   reviewContext,
   draftDefaultStrategy,
+  conflict,
+  onConflictReviewed,
+  onRevisionConflict,
 }: PromptViewerProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
@@ -88,10 +95,13 @@ export function PromptViewer({
     ?? effectiveDefaultModel
 
   const [draft, setDraft] = useState<string | null>(null)
+  // SPEC-0011 D: the revision the local draft was typed on (parent-owned drafts carry their own).
+  const [localDraftRevision, setLocalDraftRevision] = useState<PromptRevision | undefined>(undefined)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
 
   useEffect(() => {
     setDraft(null)
+    setLocalDraftRevision(undefined)
   }, [promptData?.content, promptModelId])
 
   const currentContent = promptData?.content ?? ""
@@ -100,6 +110,18 @@ export function PromptViewer({
   const displayContent = displayDraft ?? currentContent
   const hasUnsavedPromptDraft = displayDraft != null && displayDraft !== currentContent
   const hasBookPromptOverride = bookLabel != null && promptData?.source === "book"
+  // SPEC-0011 D: the revision this editor loaded, and the one an unsaved draft
+  // was typed on. A draft keeps its revision through later reads (another
+  // client's text arriving does not make the draft writable over it).
+  const loadedRevision = promptData?.revision
+  const heldDraftRevision = externalDraftContent != null
+    ? externalDraft?.revision
+    : draft != null ? localDraftRevision : undefined
+  const expectedRevision = hasUnsavedPromptDraft ? heldDraftRevision : loadedRevision
+  // What a late Reset, Restore or conflict review answer is checked against.
+  const shownParentDraft = externalDraftContent != null && hasUnsavedPromptDraft ? externalDraft ?? null : null
+  const latest = useRef({ bookLabel, promptName, promptModelId, draft: null as string | null, parentDraft: null as PromptDraft | null })
+  latest.current = { bookLabel, promptName, promptModelId, draft: hasUnsavedPromptDraft ? displayDraft : null, parentDraft: shownParentDraft }
   const expectedModelPromptName = promptModelId
     ? promptNameForSelectedModel(promptName, promptModelId, effectiveBasePromptModel)
     : null
@@ -111,7 +133,7 @@ export function PromptViewer({
   const settledHiddenTarget = taskRead && hideModel && promptData?.input && !isFetching ? promptModelId : undefined
   useEffect(() => {
     if (settledHiddenTarget === undefined || externalDraft == null || externalDraft.modelId === settledHiddenTarget) return
-    onContentChange?.(externalDraft.content === currentContent ? null : externalDraft.content, settledHiddenTarget)
+    onContentChange?.(externalDraft.content === currentContent ? null : externalDraft.content, settledHiddenTarget, externalDraft.revision)
   }, [settledHiddenTarget, externalDraft, currentContent, onContentChange])
 
   const isUsingModelFallback = Boolean(
@@ -122,7 +144,8 @@ export function PromptViewer({
 
   const onChange = (value: string) => {
     setDraft(value)
-    onContentChange?.(value === currentContent ? null : value, promptModelId)
+    setLocalDraftRevision(expectedRevision)
+    onContentChange?.(value === currentContent ? null : value, promptModelId, expectedRevision)
   }
 
   const handleModelChange = (nextModel: string) => {
@@ -142,20 +165,153 @@ export function PromptViewer({
   const handleCurrentVersionChanged = async (
     changedPromptName: string,
     changedModelId: string | null,
-    prompt: PromptResponse,
+    prompt: PromptResponse | null,
+    changedBookLabel?: string,
   ) => {
-    if (changedPromptName === promptName && changedModelId === promptModelId) {
+    // Restore starts only without an unsaved draft: a draft typed while it was
+    // answered, or an editor now showing another book, prompt or model, is kept.
+    const now = latest.current
+    if (changedBookLabel === now.bookLabel && changedPromptName === now.promptName && changedModelId === now.promptModelId && now.draft == null) {
       setDraft(null)
       onContentChange?.(null, promptModelId)
     }
 
-    queryClient.setQueryData(["prompts", changedPromptName, bookLabel, changedModelId], prompt)
+    setOperationConflict(null)
+    if (prompt) queryClient.setQueryData(["prompts", changedPromptName, bookLabel, changedModelId], prompt)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["prompts", changedPromptName, bookLabel, changedModelId] }),
       queryClient.invalidateQueries({ queryKey: ["prompt-versions", changedPromptName, changedModelId, bookLabel] }),
       ...(taskRead ? [invalidateTaskPromptReads(queryClient, bookLabel)] : []),
     ])
   }
+
+  // A refused Reset or Restore without a draft: show what is saved now, so a
+  // new attempt is made against the text on screen (it has no draft to keep).
+  const reloadShownPrompt = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["prompts", promptName, bookLabel, promptModelId] }),
+    queryClient.invalidateQueries({ queryKey: ["prompt-versions", promptName, promptModelId, bookLabel] }),
+    ...(taskRead ? [invalidateTaskPromptReads(queryClient, bookLabel)] : []),
+  ])
+  const isRevisionRefusal = (error: unknown) => error instanceof PromptWriteNotSettledError || apiErrorStatus(error) === 409 || apiErrorStatus(error) === 428
+
+  // SPEC-0011 D: a Reset or Restore without a draft that was not settled (or an
+  // outside file chosen for Restore, which always needs acceptance). It is
+  // reviewed like a refused Save; the explicit action in that review repeats
+  // exactly this operation and target on the revision reviewed, accepting the
+  // outside changes that review showed (an outside file: always). It belongs to
+  // the editor context it was made in and is not shown once a draft is typed.
+  // A target previewed at `previewRevision` is reviewed only at that revision.
+  type OperationConflict =
+    | { operation: "reset" }
+    | { operation: "restore"; target: PromptFamilyRestoreTarget; previewRevision?: PromptRevision; content?: string }
+  const [operationConflict, setOperationConflict] = useState<{ conflict: OperationConflict; message: string; bookLabel?: string; promptName: string; promptModelId: string | null } | null>(null)
+  const shownOperationConflict = operationConflict
+    && operationConflict.bookLabel === bookLabel && operationConflict.promptName === promptName && operationConflict.promptModelId === promptModelId
+    && !hasUnsavedPromptDraft ? operationConflict : null
+  const noteOperationConflict = (conflict: OperationConflict, sent: typeof latest.current, error: unknown) => {
+    if (!isRevisionRefusal(error) || sent.draft != null) return
+    const message = error instanceof Error ? error.message : String(error)
+    setOperationConflict({ conflict, message, bookLabel: sent.bookLabel, promptName: sent.promptName, promptModelId: sent.promptModelId })
+  }
+
+  // SPEC-0011 D conflict recovery: "Review latest" reads the prompt this editor
+  // shows (same book, prompt, model and task context) and presents it beside
+  // the exact draft shown. Keeping that draft is bound to both: any newer
+  // typing or context change in between requires a new review.
+  const [review, setReview] = useState<PromptConflictReviewState | null>(null)
+  const reviewRun = useRef<{
+    id: number
+    draft: PromptDraft | null
+    operation: OperationConflict | null
+    bookLabel?: string
+    promptName: string
+    promptModelId: string | null
+    revision?: PromptRevision
+    acceptLegacyChanges?: boolean
+  } | null>(null)
+  const reviewBound = (run: NonNullable<typeof reviewRun.current>) => {
+    const now = latest.current
+    const sameDraft = run.draft ? now.parentDraft === run.draft : now.draft == null && now.parentDraft == null
+    return sameDraft && now.bookLabel === run.bookLabel && now.promptName === run.promptName && now.promptModelId === run.promptModelId
+  }
+  const reviewLatest = async (requested?: OperationConflict) => {
+    const shown = requested ? null : latest.current.parentDraft
+    const operation = requested ?? (shown ? null : shownOperationConflict?.conflict ?? null)
+    if (!shown && !operation) return
+    const run = { id: (reviewRun.current?.id ?? 0) + 1, draft: shown, operation, bookLabel, promptName, promptModelId }
+    reviewRun.current = run
+    setReview({ status: "loading" })
+    let current: PromptResponse
+    try {
+      current = taskRead
+        ? await api.getTaskPrompt(promptName, taskRead.bookLabel, taskRead.task, taskRead.draftModel, reviewContext, draftDefaultStrategy)
+        : await api.getPrompt(promptName, bookLabel, hideModel ? null : promptModelForSelectedModel(model, effectiveBasePromptModel))
+    } catch (error) {
+      if (reviewRun.current === run) setReview({ status: "error", message: error instanceof Error ? error.message : String(error) })
+      return
+    }
+    if (reviewRun.current !== run) return
+    const currentModelId = taskRead ? current.input?.model.promptModelId ?? null : run.promptModelId
+    if (!reviewBound(run) || currentModelId !== (run.draft ? run.draft.modelId : run.promptModelId)) {
+      setReview({ status: "stale" })
+      return
+    }
+    if (current.revision === undefined) {
+      setReview({ status: "error", message: t`The latest prompt could not be verified. Try again.` })
+      return
+    }
+    if (run.operation?.operation === "restore" && run.operation.previewRevision !== undefined && run.operation.previewRevision !== current.revision) {
+      setReview({ status: "error", message: t`This version changed after it was shown. Choose it again in Versions.` })
+      return
+    }
+    // Only outside changes this review shows can be accepted, and only for the reviewed
+    // revision; restoring an outside file is itself accepting one.
+    const restoresOutsideFile = run.operation?.operation === "restore" && run.operation.target.kind === "legacy"
+    reviewRun.current = { ...run, revision: current.revision, acceptLegacyChanges: current.family?.diverged === true || restoresOutsideFile }
+    setReview({
+      status: "ready",
+      action: run.draft ? "keep" : run.operation?.operation ?? "reset",
+      latestContent: current.content,
+      draftContent: run.draft?.content ?? (run.operation?.operation === "restore" ? run.operation.content ?? null : null),
+      ...(current.family ? { family: current.family } : {}),
+    })
+  }
+  const keepReviewedDraft = async () => {
+    const run = reviewRun.current
+    if (!run?.revision) return
+    if (!reviewBound(run)) {
+      setReview({ status: "stale" })
+      return
+    }
+    reviewRun.current = null
+    setReview(null)
+    if (run.draft) {
+      onConflictReviewed?.(run.draft, run.revision, run.acceptLegacyChanges === true)
+      return
+    }
+    if (!run.operation || !run.bookLabel) return
+    // The explicit action of this review: the same operation and target, on the reviewed revision.
+    const acceptance = run.acceptLegacyChanges ? { acceptLegacyChanges: true as const } : {}
+    const sent = latest.current
+    try {
+      const written = settledPromptWrite(run.operation.operation === "reset"
+        ? await api.resetFamilyPrompt(run.promptName, run.bookLabel, run.promptModelId, { expectedRevision: run.revision, ...acceptance })
+        : await api.restoreFamilyPromptTarget(run.promptName, run.bookLabel, run.promptModelId, run.revision, run.operation.target, acceptance.acceptLegacyChanges))
+      setOperationConflict(null)
+      await handleCurrentVersionChanged(run.promptName, run.promptModelId, written.prompt, run.bookLabel)
+      if (run.operation.operation === "restore") toast.success(t`Prompt version selected.`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error))
+      noteOperationConflict(run.operation, sent, error)
+      if (isRevisionRefusal(error) && sent.draft == null) await reloadShownPrompt()
+    }
+  }
+  const cancelReview = () => {
+    reviewRun.current = null
+    setReview(null)
+  }
+  const showConflict = conflict != null && shownParentDraft != null
+  const conflictMessage = showConflict ? conflict.message : shownOperationConflict?.message ?? null
 
   const resetBookPrompt = async () => {
     if (!bookLabel) return
@@ -166,10 +322,35 @@ export function PromptViewer({
       return
     }
 
-    const resetPrompt = await api.resetPrompt(promptName, promptModelId, bookLabel)
-    setDraft(null)
-    onContentChange?.(null, promptModelId)
-    queryClient.setQueryData(["prompts", promptName, bookLabel, promptModelId], resetPrompt)
+    const sent = latest.current
+    let resetPrompt: PromptResponse | null
+    try {
+      // A managed family's Use default is classified before anything is cleared or cached.
+      resetPrompt = expectedRevision === undefined
+        ? await api.resetPrompt(promptName, promptModelId, bookLabel)
+        : settledPromptWrite(await api.resetFamilyPrompt(promptName, bookLabel, promptModelId, { expectedRevision })).prompt
+    } catch (error) {
+      // Not settled (refused, unknown, or reset while the files changed): the text and any draft stay.
+      const message = error instanceof Error ? error.message : String(error)
+      toast.error(message)
+      if (isRevisionRefusal(error)) {
+        // A draft keeps its revision and is reviewed like a refused Save; without one, reload and offer review.
+        if (sent.parentDraft) onRevisionConflict?.(sent.parentDraft, message)
+        else if (sent.draft == null) {
+          noteOperationConflict({ operation: "reset" }, sent, error)
+          await reloadShownPrompt()
+        }
+      }
+      return
+    }
+    setOperationConflict(null)
+    // Only the draft this Reset discarded is cleared, in the editor it was sent from.
+    const now = latest.current
+    if (now.bookLabel === sent.bookLabel && now.promptName === sent.promptName && now.promptModelId === sent.promptModelId && now.draft === sent.draft) {
+      setDraft(null)
+      onContentChange?.(null, promptModelId)
+    }
+    if (resetPrompt) queryClient.setQueryData(["prompts", promptName, bookLabel, promptModelId], resetPrompt)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["prompts", promptName, bookLabel, promptModelId] }),
       queryClient.invalidateQueries({ queryKey: ["prompt-versions", promptName, promptModelId, bookLabel] }),
@@ -307,6 +488,26 @@ export function PromptViewer({
           </div>
         </div>
 
+        {promptData?.family?.state === "unresolved" && (
+          <div className="shrink-0 border-b px-3 py-2">
+            <PromptFamilyFacts family={promptData.family} />
+          </div>
+        )}
+        {conflictMessage != null && (
+          <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <span className="min-w-0 flex-1">{conflictMessage}</span>
+            <Button type="button" variant="outline" size="sm" className="h-7" onClick={() => void reviewLatest()}>
+              <Trans>Review latest</Trans>
+            </Button>
+          </div>
+        )}
+        <PromptConflictReview
+          state={review}
+          onCancel={cancelReview}
+          onKeep={() => void keepReviewedDraft()}
+          onReviewAgain={() => void reviewLatest(reviewRun.current?.operation ?? undefined)}
+        />
+
         <div className="min-h-[520px] flex-1 overflow-hidden">
           {bookLabel && isHistoryOpen ? (
             <ResizablePanelGroup
@@ -338,7 +539,20 @@ export function PromptViewer({
                   editedContent={displayContent}
                   disabled={isLoading || promptData?.content == null}
                   hasUnsavedChanges={hasUnsavedPromptDraft}
+                  expectedRevision={loadedRevision}
                   onCurrentVersionChanged={handleCurrentVersionChanged}
+                  onCurrentVersionChangedUnread={(changedPromptName, changedModelId, changedBookLabel) => handleCurrentVersionChanged(changedPromptName, changedModelId, null, changedBookLabel)}
+                  family={promptData?.family}
+                  onReloadLatest={() => { if (latest.current.draft == null) void reloadShownPrompt() }}
+                  onReviewRestore={(target, previewRevision, content) => {
+                    if (latest.current.draft == null) void reviewLatest({ operation: "restore", target, previewRevision, content })
+                  }}
+                  onActivateRefused={(error, target) => {
+                    // Restore starts only without a draft: show what is saved now, and offer review.
+                    const sent = latest.current
+                    if (target) noteOperationConflict({ operation: "restore", target }, sent, error)
+                    if (isRevisionRefusal(error) && sent.draft == null) void reloadShownPrompt()
+                  }}
                 />
               </ResizablePanel>
             </ResizablePanelGroup>

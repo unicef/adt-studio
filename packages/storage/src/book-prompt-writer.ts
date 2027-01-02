@@ -1,10 +1,10 @@
 /**
  * SPEC-0011 slice B2 (#1366): book-only prompt writer adapter.
  *
- * INACTIVE. Nothing in production imports this module; it is reachable only
- * through the `@adt/storage/internal/book-prompt-writer` subpath and is kept
- * out of the package index. C (#1367) adds readers, D (#1368) activates
- * mutations. It supplies the external per-root serialization the B1 primitives
+ * It is reachable only through the `@adt/storage/internal/book-prompt-writer`
+ * subpath and is kept out of the package index. Its one production consumer is
+ * this package's book prompt family service, which slice D (#1368) uses for
+ * the activated `page_sectioning` family. It supplies the external per-root serialization the B1 primitives
  * (`@adt/llm` `prompt-store.ts`) require, for a book's `<book>/prompts` root
  * only, by reusing the existing book writer admission unchanged. It adds no
  * lock, wait protocol, recovery rule or cleanup of its own.
@@ -70,8 +70,11 @@ import {
 import {
   PromptStoreError,
   listPromptVersions,
+  materializePromptNamespace,
+  mutateMaterializedBookFamily,
   publishUnresolvedSnapshot,
   readPromptNamespace,
+  readPromptVersion,
   resetPromptSelection,
   restorePromptVersion,
   savePromptVersion,
@@ -85,6 +88,16 @@ const PROMPTS_DIR = "prompts"
 /** What `prepare` may read while the book writer gate is held. */
 export type BookPromptGate = Readonly<{ canonicalBookDir: string; promptsDir: string }>
 export type BookPromptPrepare = (gate: BookPromptGate) => BookPromptMutation
+/**
+ * Synchronous re-check run inside the gate immediately before the commit
+ * rename: the namespace rename of a `materialize`, or the pointer rename of a
+ * `save`, `restore` or `reset` of a book family materialized from legacy
+ * evidence (the primitive refuses the guard on any other namespace before
+ * writing). Throwing refuses the publication with nothing committed. It cannot
+ * exclude a writer that ignores the book writer gate (a released pre-D build)
+ * between its last read and the rename.
+ */
+export type BookPromptCommitGuard = (gate: BookPromptGate) => void
 
 type Settled = { result: PromptMutationResult } | { error: unknown }
 
@@ -159,16 +172,66 @@ function containedPromptsDir(canonicalBookDir: string, admitted?: PromptsDir): P
   return { dir, dev: stat.dev, ino: stat.ino }
 }
 
+/**
+ * Under the caller's lease only: creates `<book>/prompts` when nothing at all
+ * exists at that name (`lstat` ENOENT). Returns whether it created it. Any
+ * other condition (a link, a file, an unreadable or read-only volume) is left
+ * to `containedPromptsDir` or propagates; it is never treated as absence.
+ */
+function createAbsentPromptsDir(canonicalBookDir: string): boolean {
+  const dir = path.join(canonicalBookDir, PROMPTS_DIR)
+  try {
+    fs.lstatSync(dir)
+    return false
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+  }
+  try {
+    fs.mkdirSync(dir)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false
+    throw error
+  }
+  return true
+}
+
+/** Removes a directory this mutation created when nothing was kept in it. */
+function removeIfEmpty(dir: string): void {
+  try {
+    fs.rmdirSync(dir)
+  } catch {
+    // Not empty (something was published or staged there) or already gone: leave it.
+  }
+}
+
+/** `<canonical book>/prompts` for a gate-free read, or the absent path when nothing exists there (no namespace). */
+function readablePromptsDir(canonicalBookDir: string): string {
+  const dir = path.join(canonicalBookDir, PROMPTS_DIR)
+  try {
+    fs.lstatSync(dir)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return dir
+    throw error
+  }
+  return containedPromptsDir(canonicalBookDir).dir
+}
+
 /** Gate-free read of one book family. Takes no admission and writes nothing. */
 export function readBookPromptNamespace(root: BookPromptRoot, family: string, boundInputsDigest: string): PromptNamespaceState {
   const { bookDir, rootId, target } = parseRoot(root, family)
-  return readPromptNamespace({ rootDir: containedPromptsDir(bookDir).dir, rootId }, target, boundInputsDigest)
+  return readPromptNamespace({ rootDir: readablePromptsDir(bookDir), rootId }, target, boundInputsDigest)
 }
 
 /** Gate-free committed version history of one book family. Takes no admission and writes nothing. */
 export function listBookPromptVersions(root: BookPromptRoot, family: string): PromptVersionMetadata[] {
   const { bookDir, rootId, target } = parseRoot(root, family)
-  return listPromptVersions({ rootDir: containedPromptsDir(bookDir).dir, rootId }, target)
+  return listPromptVersions({ rootDir: readablePromptsDir(bookDir), rootId }, target)
+}
+
+/** Gate-free read of one committed version of one book family (verified bytes), or null. Writes nothing. */
+export function readBookPromptVersion(root: BookPromptRoot, family: string, versionId: string): { metadata: PromptVersionMetadata; content: string } | null {
+  const { bookDir, rootId, target } = parseRoot(root, family)
+  return readPromptVersion({ rootDir: readablePromptsDir(bookDir), rootId }, target, versionId)
 }
 
 /**
@@ -208,41 +271,74 @@ function prepareMutation(prepare: BookPromptPrepare, gate: BookPromptGate): { ki
   return { kind: envelope.data.kind, input: envelope.data.input }
 }
 
-function publish(ctx: PromptStoreWriteContext, target: PromptNamespaceTarget, kind: BookPromptMutationKind, input: unknown): PromptMutationResult {
+function publish(
+  ctx: PromptStoreWriteContext,
+  target: PromptNamespaceTarget,
+  kind: BookPromptMutationKind,
+  input: unknown,
+  beforeCommit: (() => void) | undefined,
+): PromptMutationResult {
+  if (beforeCommit && (kind === "save" || kind === "restore" || kind === "reset")) {
+    return mutateMaterializedBookFamily(ctx, target, kind, input, beforeCommit)
+  }
   switch (kind) {
     case "save": return savePromptVersion(ctx, target, input as never)
     case "restore": return restorePromptVersion(ctx, target, input as never)
     case "reset": return resetPromptSelection(ctx, target, input as never)
     case "unresolved-snapshot": return publishUnresolvedSnapshot(ctx, target, input as never)
+    case "materialize": return materializePromptNamespace(ctx, target, input as never, beforeCommit)
   }
 }
 
 /**
  * Publishes at most one selection for one book family under the book writer
  * gate. `legacyRetentionVerified` is the caller's acknowledgement required by
- * B1; this adapter verifies no legacy history and migrates nothing.
+ * B1; this adapter verifies no legacy history itself. Only a `materialize`
+ * mutation retains legacy copies. `beforeCommit` is accepted for `materialize`
+ * and for a managed change of a D-materialized family, never for an
+ * `unresolved-snapshot`.
  */
 export function mutateBookPrompt(
   root: BookPromptRoot,
   family: string,
   legacyRetentionVerified: true,
   prepare: BookPromptPrepare,
+  beforeCommit?: BookPromptCommitGuard,
 ): PromptMutationResult {
   const { bookDir, rootId, target } = parseRoot(root, family)
   if (legacyRetentionVerified !== true) fail("PROMPT_INVALID_INPUT", "Legacy history retention must be verified by the caller")
   if (typeof prepare !== "function") fail("PROMPT_INVALID_INPUT", "A prepare callback is required")
+  if (beforeCommit !== undefined && typeof beforeCommit !== "function") fail("PROMPT_INVALID_INPUT", "A commit guard must be a function")
 
   const progress = { invoked: false, settled: undefined as Settled | undefined }
   const run = (): PromptMutationResult => {
     const witness = captureCurrentBookWriter(bookDir)
-    const admitted = containedPromptsDir(witness.canonicalBookDir)
-    const { kind, input } = prepareMutation(prepare, Object.freeze({ canonicalBookDir: witness.canonicalBookDir, promptsDir: admitted.dir }))
-    // `prepare` is caller code: re-establish the directory's identity, its containment and ownership after it.
-    containedPromptsDir(witness.canonicalBookDir, admitted)
+    // The only place `<book>/prompts` is created: under this lease, when nothing
+    // at all exists there, for a first materialization. Reads never create it.
+    const created = createAbsentPromptsDir(witness.canonicalBookDir)
+    let kept = false
+    try {
+      const admitted = containedPromptsDir(witness.canonicalBookDir)
+      const { kind, input } = prepareMutation(prepare, Object.freeze({ canonicalBookDir: witness.canonicalBookDir, promptsDir: admitted.dir }))
+      if (created && kind !== "materialize") fail("PROMPT_INVALID_INPUT", "This book has no prompts directory")
+      // `prepare` is caller code: re-establish the directory's identity, its containment and ownership after it.
+      containedPromptsDir(witness.canonicalBookDir, admitted)
+      const result = publishAdmitted(witness, admitted, kind, input)
+      kept = true
+      return result
+    } finally {
+      if (created && !kept) removeIfEmpty(path.join(witness.canonicalBookDir, PROMPTS_DIR))
+    }
+  }
+  const publishAdmitted = (witness: ReturnType<typeof captureCurrentBookWriter>, admitted: PromptsDir, kind: BookPromptMutationKind, input: unknown): PromptMutationResult => {
     const ctx: PromptStoreWriteContext = { rootDir: admitted.dir, rootId, externallySerialized: true, legacyRetentionVerified: true }
+    if (beforeCommit && kind === "unresolved-snapshot") {
+      fail("PROMPT_INVALID_INPUT", "A commit guard applies only to a materialization or a managed change of a materialized family")
+    }
+    const gate = Object.freeze({ canonicalBookDir: witness.canonicalBookDir, promptsDir: admitted.dir })
     witness.assertActive()
     progress.invoked = true
-    return publish(ctx, target, kind, input)
+    return publish(ctx, target, kind, input, beforeCommit && (() => beforeCommit(gate)))
   }
 
   try {

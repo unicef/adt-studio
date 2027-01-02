@@ -2793,6 +2793,9 @@ msgstr "Основні етапи"
 msgid "Base Language"
 msgstr "Базова мова"
 
+msgid "base prompt"
+msgstr "базовий промпт"
+
 msgid "Base ready"
 msgstr "Основні етапи готові"
 
@@ -3209,6 +3212,9 @@ msgstr "Скасування..."
 
 msgid "Cancelling…"
 msgstr "Скасування…"
+
+msgid "Candidate"
+msgstr "Кандидат"
 
 #. placeholder {0}: String(MAX_ENTRIES)
 msgid "capped at {0}"
@@ -3758,6 +3764,9 @@ msgstr "Порівняти"
 msgid "Compare the current version with a chosen version at the same screen size."
 msgstr "Порівняйте поточну версію з вибраною за однакового розміру екрана."
 
+msgid "Compare the latest saved prompt with your draft. Keep my draft to save it over the latest version with your next Save. Nothing is saved until then."
+msgstr "Порівняйте останній збережений промпт зі своєю чернеткою. Виберіть «Залишити мою чернетку», щоб зберегти її замість останньої версії під час наступного збереження. До того нічого не зберігається."
+
 msgid "Compare versions"
 msgstr "Порівняти версії"
 
@@ -3847,6 +3856,9 @@ msgstr "Підтвердження об'єднання"
 
 msgid "Confirm pages"
 msgstr "Підтвердити сторінки"
+
+msgid "Conflict: no saved version of this prompt is selected. Saved candidates:"
+msgstr "Конфлікт: не вибрано жодної збереженої версії цього промпту. Збережені кандидати:"
 
 msgid "Conflicting changes detected"
 msgstr "Виявлено суперечливі зміни"
@@ -4076,6 +4088,9 @@ msgstr "Перетворення…"
 
 msgid "Copied"
 msgstr "Скопійовано"
+
+msgid "Copied from"
+msgstr "Скопійовано з"
 
 msgid "Copy"
 msgstr "Копіювати"
@@ -4803,6 +4818,9 @@ msgstr "Відмінності"
 msgid "Diff against fallback"
 msgstr "Відмінності від типового промпту"
 
+msgid "Diff against the shown prompt"
+msgstr "Відмінності від показаного промпту"
+
 msgid "Different texts share this ID. The first text in reading order is used. Give different content distinct IDs in the source."
 msgstr "Різні тексти мають цей самий ID. Використовується перший текст за порядком читання. Призначте різному вмісту окремі ID у джерелі."
 
@@ -5280,6 +5298,9 @@ msgstr "емодзі"
 
 msgid "Emoji"
 msgstr "Емодзі"
+
+msgid "empty"
+msgstr "порожній"
 
 msgid "Empty"
 msgstr "Порожньо"
@@ -6330,6 +6351,9 @@ msgstr "Промпт генерування"
 msgid "Generation uses required section or page context and publishes only selected outputs. Current and protected outputs are kept."
 msgstr "Генерування використовує потрібний контекст секції або сторінки й публікує лише вибрані результати. Актуальні та захищені результати залишаються без змін."
 
+msgid "Generic prompt"
+msgstr "Загальний промпт"
+
 msgid "Get a key"
 msgstr "Отримати ключ"
 
@@ -7238,6 +7262,9 @@ msgstr "Це переважно текст, як у статті чи звіті
 msgid "It is mostly words. Pictures are few or small."
 msgstr "Тут переважно текст. Зображень мало, або вони невеликі."
 
+msgid "It is not known whether this change was saved. Review the latest before trying again."
+msgstr "Невідомо, чи цю зміну збережено. Перегляньте останню версію, перш ніж спробувати знову."
+
 msgid "It isn't certain that {modelId} was removed from the list; check the current list."
 msgstr "Невідомо напевно, чи вилучено {modelId} зі списку; перевірте поточний список."
 
@@ -7420,6 +7447,9 @@ msgstr "Залишити мої зміни"
 msgid "Keep my connection"
 msgstr "Залишити підключення"
 
+msgid "Keep my draft"
+msgstr "Залишити мою чернетку"
+
 msgid "Keep my edit"
 msgstr "Залишити мою правку"
 
@@ -7572,6 +7602,12 @@ msgstr "Остання сторінка"
 
 msgid "last shared <0/>"
 msgstr "востаннє — <0/>"
+
+msgid "Latest saved"
+msgstr "Останнє збережене"
+
+msgid "Latest saved prompt"
+msgstr "Останній збережений промпт"
 
 msgid "LaTeX converted"
 msgstr "LaTeX перетворено"
@@ -8395,8 +8431,15 @@ msgstr "Телефон"
 msgid "Model"
 msgstr "Модель"
 
+#. placeholder {0}: entry.candidate.modelId
+msgid "Model {0}"
+msgstr "Модель {0}"
+
 msgid "Model default"
 msgstr "Типовий для моделі"
+
+msgid "Model folder {variant}"
+msgstr "Тека моделі {variant}"
 
 msgid "Model overrides"
 msgstr "Власні моделі книги"
@@ -8831,6 +8874,9 @@ msgstr "Немає відмінностей від поточної версії
 
 msgid "No differences from the fallback prompt."
 msgstr "Відмінностей від типового промпту немає."
+
+msgid "No differences from the shown prompt."
+msgstr "Немає відмінностей від показаного промпту."
 
 msgid "No disabled rules"
 msgstr "Немає вимкнених правил"
@@ -9364,6 +9410,12 @@ msgstr "За запитом «{0}» нічого не знайдено"
 
 msgid "Nothing needed from you"
 msgstr "Від вас нічого не потрібно"
+
+msgid "Nothing needed saving, but the book's prompt files could not be checked. Review the latest before changing this prompt again."
+msgstr "Нічого не потрібно було зберігати, але файли промптів книги не вдалося перевірити. Перегляньте останню версію, перш ніж знову змінювати цей промпт."
+
+msgid "Nothing needed saving, but the book's prompt files were changed outside the editor. Review the latest before changing this prompt again."
+msgstr "Нічого не потрібно було зберігати, але файли промптів книги змінено поза редактором. Перегляньте останню версію, перш ніж знову змінювати цей промпт."
 
 msgid "Nothing open"
 msgstr "Відкритих немає"
@@ -9944,6 +9996,9 @@ msgstr "Токени на виході"
 
 msgid "Outputs will appear here as you generate them."
 msgstr "Результати з'являтимуться тут, щойно ви їх згенеруєте."
+
+msgid "Outside the editor"
+msgstr "Поза редактором"
 
 msgid "Overall page note"
 msgstr "Загальна примітка до сторінки"
@@ -10833,6 +10888,9 @@ msgstr "Промпт"
 
 msgid "Prompt (optional)"
 msgstr "Умова (необов'язково)"
+
+msgid "Prompt file ({variant})"
+msgstr "Файл промпту ({variant})"
 
 msgid "Prompt file created from template."
 msgstr "Файл промпту створено з шаблону."
@@ -11942,6 +12000,9 @@ msgstr "Переглянути кожну сторінку"
 msgid "Review items"
 msgstr "Переглянути елементи"
 
+msgid "Review latest"
+msgstr "Переглянути останнє"
+
 msgid "Review one session at a time to inspect page coverage and flagged findings."
 msgstr "Переглядайте по одному сеансу, щоб оцінити охоплення сторінок і зауваження."
 
@@ -12279,6 +12340,9 @@ msgstr "Збережіть новий тип, а потім виберіть «�
 
 msgid "Save your work first if you want to keep these changes."
 msgstr "Якщо хочете залишити ці зміни, спершу збережіть роботу."
+
+msgid "Save, Reset or restore a version to resolve it."
+msgstr "Збережіть, скиньте або відновіть версію, щоб розв’язати його."
 
 msgid "Saved"
 msgstr "Збережено"
@@ -14274,6 +14338,9 @@ msgstr "Мова оригіналу"
 msgid "The book's own language"
 msgstr "Мова оригіналу"
 
+msgid "The book's prompt files were changed outside the editor."
+msgstr "Файли промптів книги змінено поза редактором."
+
 msgid "The book's title and metadata arrive with the part that contains page 1 — merge that part to fill them in."
 msgstr "Назва та метадані книги надходять із частиною, що містить сторінку 1, — об'єднайте цю частину, щоб їх заповнити."
 
@@ -14411,6 +14478,9 @@ msgstr "Останній згенерований зміст не має зап�
 
 msgid "The last translation review failed before producing reliable item-level results. Run Review again for the visible translations."
 msgstr "Остання перевірка перекладу завершилася помилкою й не дала надійних результатів для окремих записів. Знову запустіть перевірку видимих перекладів."
+
+msgid "The latest prompt could not be verified. Try again."
+msgstr "Не вдалося перевірити останній промпт. Спробуйте ще раз."
 
 msgid "The layout switch has {total} unfinished page(s) (showing up to 20): {pages}. Inspect their inputs and page errors, then retry the whole Storyboard stage. Previous output is retained."
 msgstr "Зміну макета не завершено. Незавершених сторінок: {total} (показано до 20): {pages}. Перевірте їхні вхідні дані та помилки, а потім повторіть увесь етап «Розкадрування». Попередній результат збережено."
@@ -14747,6 +14817,12 @@ msgstr "Збережений вміст змінився. Вашу чернет�
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "Збережена перевірка перекладу застаріла. Знову запустіть перевірку видимих перекладів."
+
+msgid "The saved versions changed since this prompt was loaded. Reload the prompt to restore a version."
+msgstr "Збережені версії змінилися після завантаження цього промпту. Перезавантажте промпт, щоб відновити версію."
+
+msgid "The saved versions could not be verified. Try again."
+msgstr "Не вдалося перевірити збережені версії. Спробуйте ще раз."
 
 msgid "The section update did not finish. Reload the page to review its saved content and version history."
 msgstr "Оновлення розділу не завершено. Перезавантажте сторінку, щоб переглянути збережений вміст та історію версій."
@@ -15098,6 +15174,12 @@ msgstr "Цю дію не можна скасувати: видалені сто�
 msgid "This cannot be undone. Every link you have shared will stop working."
 msgstr "Цю дію не можна скасувати. Усі посилання, якими ви поділилися, перестануть працювати."
 
+msgid "This change was saved, but the book's prompt files could not be checked afterwards. Review the latest before changing this prompt again."
+msgstr "Цю зміну збережено, але потім файли промптів книги не вдалося перевірити. Перегляньте останню версію, перш ніж знову змінювати цей промпт."
+
+msgid "This change was saved, but the book's prompt files were changed outside the editor at the same time. Review the latest before changing this prompt again."
+msgstr "Цю зміну збережено, але водночас файли промптів книги змінено поза редактором. Перегляньте останню версію, перш ніж знову змінювати цей промпт."
+
 msgid "This changes how new Sectioning is generated. Saved content and Storyboard stay available. Replacing existing pages requires a separate confirmation."
 msgstr "Це змінює спосіб генерування нового поділу на секції. Збережений вміст і розкадрування залишаються доступними. Для заміни наявних сторінок потрібне окреме підтвердження."
 
@@ -15193,6 +15275,12 @@ msgstr "Це триває довше, ніж зазвичай. Я продовж
 
 msgid "This is the active version — pick another above to compare and restore it. Everything it contains:"
 msgstr "Це активна версія — виберіть іншу вгорі, щоб порівняти й відновити її. Усе, що вона містить:"
+
+msgid "This is the latest saved prompt. Reset replaces it with the default prompt. Nothing changes until you choose Reset."
+msgstr "Це останній збережений промпт. Скидання замінює його типовим промптом. Нічого не зміниться, доки ви не виберете Скинути."
+
+msgid "This is the latest saved prompt. Use as current restores the version you chose. Nothing changes until you choose Use as current."
+msgstr "Це останній збережений промпт. «Зробити поточною» відновлює вибрану вами версію. Нічого не зміниться, доки ви не виберете «Зробити поточною»."
 
 msgid "This is the longest step on a big book — it's safe to wait here."
 msgstr "Для великої книги це найдовший крок — можна спокійно зачекати тут."
@@ -15460,6 +15548,12 @@ msgstr "Цей текст сприймають лише допоміжні те�
 #. placeholder {0}: outputLocationCount(output)
 msgid "This text is shared by {0} sections. Updating it changes the shared text in every referring section."
 msgstr "Цей текст спільний для кількох секцій ({0}). Його оновлення змінить спільний текст у кожній секції, що на нього посилається."
+
+msgid "This version cannot be read right now, so it cannot be restored."
+msgstr "Цю версію зараз не вдається прочитати, тому її не можна відновити."
+
+msgid "This version changed after it was shown. Choose it again in Versions."
+msgstr "Ця версія змінилася після показу. Виберіть її знову у Версіях."
 
 msgid "This version is empty."
 msgstr "Ця версія порожня."
@@ -16324,6 +16418,13 @@ msgstr "Версія {selected}"
 msgid "Version history"
 msgstr "Історія версій"
 
+#. placeholder {0}: source.name
+msgid "Version history file {0} ({variant})"
+msgstr "Файл історії версій {0} ({variant})"
+
+msgid "Version to restore"
+msgstr "Версія для відновлення"
+
 msgid "Version unknown"
 msgstr "Версія невідома"
 
@@ -17015,6 +17116,12 @@ msgstr "Ваше підключення на місці, тож ніщо не з
 
 msgid "Your content is retained. Re-run this stage to update it from the edited book."
 msgstr "Ваш вміст збережено. Запустіть цей етап знову, щоб оновити його за відредагованою книгою."
+
+msgid "Your draft"
+msgstr "Ваша чернетка"
+
+msgid "Your draft or this prompt changed while you were reviewing. Review the latest again."
+msgstr "Ваша чернетка або цей промпт змінилися під час перегляду. Перегляньте останнє ще раз."
 
 msgid "Your font has been applied to captions."
 msgstr "Ваш шрифт застосовано до підписів."

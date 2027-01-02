@@ -6,6 +6,9 @@ import { msg } from "@lingui/core/macro"
 import type { OutputSkipRequest } from "@adt/types"
 import type { OutputStatus, OutputSummary, OutputStageSummaryResponse, OutputRunScope, OutputReviewRequest, OutputDisclosureOptions, OutputReplacement, StageName } from "@adt/types"
 import type { PackagingStatus, SectioningModeState } from "@adt/types"
+import type { PromptRevision } from "@adt/types"
+import { PromptFamilyReadMetadata, PromptFamilyRestoreInventory, PromptFamilyRestorePreview, PromptFamilyRestoreRequest, PromptFamilyWriteErrorBody, PromptFamilyWriteSuccessMetadata } from "@adt/types"
+import type { PromptFamilyFailedOutcome, PromptFamilyOperation, PromptFamilyReadState, PromptFamilyRestoreTarget, PromptFamilySettledOutcome } from "@adt/types"
 import type { PromptModelsResponse, PromptModelsWriteOptions } from "@adt/types"
 export type { PromptModelsResponse } from "@adt/types"
 import type { SpeechChoicesResponse, TextMapChoicesWrite, VoicesChoicesWrite } from "@adt/types"
@@ -1091,6 +1094,83 @@ export interface PromptResponse {
    * Save must target — even when `modelId` shows the text came from the base.
    */
   input?: import("@adt/types").CapturedPromptInput
+  /**
+   * SPEC-0011 D: the opaque revision of the state read, where the API offers
+   * one. A Save, Reset or Restore of a draft sends the revision that draft was
+   * loaded with as `expectedRevision`; the client never derives one.
+   */
+  revision?: PromptRevision
+  /**
+   * SPEC-0011 D: the managed family state of the same read (outside changes,
+   * unresolved candidates). Present only together with `revision`, and only
+   * when both parse as the qualified read metadata.
+   */
+  family?: PromptFamilyReadState
+}
+
+/** SPEC-0011 D: only a revision the editor loaded is sent; none is sent without one. */
+function expectedRevisionBody(expectedRevision: PromptRevision | undefined) {
+  return expectedRevision === undefined ? {} : { expectedRevision }
+}
+
+/**
+ * SPEC-0011 D: a read's `revision` and `family` count only when they parse as
+ * the qualified read metadata of that body; otherwise the read carries no
+ * revision (a later write presents none) and no family state.
+ */
+function qualifiedPromptRead<T extends PromptResponse>(body: T): T {
+  const { revision: _revision, family: _family, ...content } = body
+  if (body.revision === undefined && body.family === undefined) return body
+  const metadata = PromptFamilyReadMetadata.safeParse(body)
+  return (metadata.success ? { ...content, revision: metadata.data.revision, family: metadata.data.family } : content) as T
+}
+
+/** SPEC-0011 D: what a managed family write presented; its publication must be bound to exactly this. */
+export interface PromptFamilyWriteRequest {
+  book: string
+  family: string
+  requestedModelId: string | null
+  operation: PromptFamilyOperation
+  expectedRevision: PromptRevision
+}
+
+/**
+ * SPEC-0011 D: a managed write's answer, parsed only with the qualified wire
+ * schemas. A missing or malformed publication is `malformed` (its outcome is
+ * unknown); no loose top-level field is read.
+ */
+export type PromptFamilyWriteAnswer =
+  | { kind: "settled"; request: PromptFamilyWriteRequest; status: number; publication: PromptFamilySettledOutcome; prompt: PromptResponse | null }
+  | { kind: "failed"; request: PromptFamilyWriteRequest; status: number; message: string; publication: PromptFamilyFailedOutcome }
+  | { kind: "malformed"; request: PromptFamilyWriteRequest; status: number | null; message: string }
+
+async function familyWrite(path: string, init: RequestInit, request: PromptFamilyWriteRequest): Promise<PromptFamilyWriteAnswer> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { ...init, headers: { "Content-Type": "application/json" } })
+  } catch (error) {
+    return { kind: "malformed", request, status: null, message: error instanceof Error ? error.message : String(error) }
+  }
+  const text = await res.text().catch(() => "")
+  let body: unknown
+  try { body = JSON.parse(text) } catch { body = undefined }
+  if (res.ok) {
+    const metadata = PromptFamilyWriteSuccessMetadata.safeParse(body)
+    if (!metadata.success) return { kind: "malformed", request, status: res.status, message: i18n._(msg`Request failed: ${res.status}`) }
+    const { publication: _publication, revision: _revision, family: _family, ...content } = body as Record<string, unknown>
+    const prompt = metadata.data.revision !== undefined && typeof content.content === "string"
+      ? { ...(content as unknown as PromptResponse), revision: metadata.data.revision, family: metadata.data.family }
+      : null
+    return { kind: "settled", request, status: res.status, publication: metadata.data.publication, prompt }
+  }
+  const failure = PromptFamilyWriteErrorBody.safeParse(body)
+  if (!failure.success) return { kind: "malformed", request, status: res.status, message: i18n._(msg`Request failed: ${res.status}`) }
+  const { publication } = failure.data.details
+  return { kind: "failed", request, status: res.status, publication, message: sectioningErrorMessage(publication.error, publication.code) ?? publication.error }
+}
+
+function familyRequest(operation: PromptFamilyOperation, name: string, bookLabel: string, modelId: string | null | undefined, expectedRevision: PromptRevision): PromptFamilyWriteRequest {
+  return { book: bookLabel, family: name, requestedModelId: modelId ?? null, operation, expectedRevision }
 }
 
 /**
@@ -2188,7 +2268,7 @@ export const api = {
     const query = promptModelQuery(modelId)
     return request<PromptResponse>(
       bookLabel ? `/books/${bookLabel}/prompts/${name}${query}` : `/prompts/${name}${query}`
-    )
+    ).then(qualifiedPromptRead)
   },
 
   /**
@@ -2206,14 +2286,80 @@ export const api = {
       ...(draftModel === undefined ? {} : { draftModel }),
       ...(reviewContext === undefined ? { draftPrompt: name } : { reviewContext, ...(draftDefaultStrategy === undefined ? {} : { draftDefaultStrategy }) }),
     })
-    return request<PromptResponse>(`/books/${bookLabel}/prompts/${name}?${query.toString()}`)
+    return request<PromptResponse>(`/books/${bookLabel}/prompts/${name}?${query.toString()}`).then(qualifiedPromptRead)
   },
 
-  updatePrompt: (name: string, content: string, bookLabel?: string, modelId?: string | null) => {
+  updatePrompt: (name: string, content: string, bookLabel?: string, modelId?: string | null, expectedRevision?: PromptRevision) => {
     const query = promptModelQuery(modelId)
     return request<PromptResponse>(
       bookLabel ? `/books/${bookLabel}/prompts/${name}${query}` : `/prompts/${name}${query}`,
-      { method: "PUT", body: JSON.stringify({ content }) },
+      { method: "PUT", body: JSON.stringify({ content, ...expectedRevisionBody(expectedRevision) }) },
+    )
+  },
+
+  /**
+   * SPEC-0011 D: Save of a managed book family draft on the revision it was
+   * loaded with (`PromptFamilySaveRequest`). `acceptLegacyChanges` only from an
+   * explicit acceptance bound to this exact draft and revision.
+   */
+  saveFamilyPrompt: (name: string, bookLabel: string, modelId: string | null, draft: { content: string; expectedRevision: PromptRevision; acceptLegacyChanges?: true }) =>
+    familyWrite(
+      `/books/${bookLabel}/prompts/${name}${promptModelQuery(modelId)}`,
+      { method: "PUT", body: JSON.stringify(draft) },
+      familyRequest("save", name, bookLabel, modelId, draft.expectedRevision),
+    ),
+
+  /** SPEC-0011 D: Use default of a managed book family (`PromptFamilyResetRequest`). */
+  resetFamilyPrompt: (name: string, bookLabel: string, modelId: string | null, reset: { expectedRevision: PromptRevision; acceptLegacyChanges?: true }) =>
+    familyWrite(
+      `/books/${bookLabel}/prompts/${name}${promptModelQuery(modelId)}`,
+      { method: "DELETE", body: JSON.stringify(reset) },
+      familyRequest("reset", name, bookLabel, modelId, reset.expectedRevision),
+    ),
+
+  /**
+   * SPEC-0011 D: the Restore candidates of a managed book family (every
+   * retained version and every outside file location), bound to one read's
+   * context and revision. Only a body that parses as the qualified inventory is returned.
+   */
+  getFamilyRestoreInventory: async (name: string, bookLabel: string, modelId: string | null) => {
+    const parsed = PromptFamilyRestoreInventory.safeParse(
+      await request<unknown>(`/books/${bookLabel}/prompts/${name}/restore-inventory${promptModelQuery(modelId)}`),
+    )
+    if (!parsed.success) throw new ApiError(i18n._(msg`The saved versions could not be verified. Try again.`), 200)
+    return parsed.data
+  },
+
+  /**
+   * SPEC-0011 D: one Restore candidate's text (the target itself is the body).
+   * An unavailable preview (answered with an error status) carries no revision
+   * and is returned as such; a readable one counts only from a 2xx answer.
+   */
+  getFamilyRestorePreview: async (name: string, bookLabel: string, modelId: string | null, target: PromptFamilyRestoreTarget) => {
+    const res = await fetch(`${BASE_URL}/books/${bookLabel}/prompts/${name}/restore-preview${promptModelQuery(modelId)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(target),
+    })
+    const body: unknown = await res.json().catch(() => undefined)
+    const parsed = PromptFamilyRestorePreview.safeParse(body)
+    if (parsed.success && (res.ok || parsed.data.availability === "unavailable")) return parsed.data
+    throw new ApiError(i18n._(msg`The saved versions could not be verified. Try again.`), res.status)
+  },
+
+  /**
+   * SPEC-0011 D: Restore of one inventory target on the revision the inventory
+   * (or the review) was read with (`PromptFamilyRestoreRequest`). A version
+   * names its id in the URL as well; an outside file uses `legacy` there and
+   * always carries the explicit acceptance. Its answer is classified like Save.
+   */
+  restoreFamilyPromptTarget: (name: string, bookLabel: string, modelId: string | null, expectedRevision: PromptRevision, target: PromptFamilyRestoreTarget, acceptLegacyChanges?: true) => {
+    const body = PromptFamilyRestoreRequest.parse({ expectedRevision, target, ...(acceptLegacyChanges ? { acceptLegacyChanges } : {}) })
+    const segment = target.kind === "version" ? target.versionId : "legacy"
+    return familyWrite(
+      `/books/${bookLabel}/prompts/${name}/versions/${encodeURIComponent(segment)}/current${promptModelQuery(modelId)}`,
+      { method: "PUT", body: JSON.stringify(body) },
+      familyRequest("restore", name, bookLabel, modelId, expectedRevision),
     )
   },
 
@@ -2229,21 +2375,22 @@ export const api = {
     version: string,
     modelId?: string | null,
     bookLabel?: string,
+    expectedRevision?: PromptRevision,
   ) => {
     const query = promptModelQuery(modelId)
     return request<PromptResponse>(
       bookLabel
         ? `/books/${bookLabel}/prompts/${name}/versions/${encodeURIComponent(version)}/current${query}`
         : `/prompts/${name}/versions/${encodeURIComponent(version)}/current${query}`,
-      { method: "PUT" },
+      expectedRevision === undefined ? { method: "PUT" } : { method: "PUT", body: JSON.stringify(expectedRevisionBody(expectedRevision)) },
     )
   },
 
-  resetPrompt: (name: string, modelId?: string | null, bookLabel?: string) => {
+  resetPrompt: (name: string, modelId?: string | null, bookLabel?: string, expectedRevision?: PromptRevision) => {
     const query = promptModelQuery(modelId)
     return request<PromptResponse>(
       bookLabel ? `/books/${bookLabel}/prompts/${name}${query}` : `/prompts/${name}${query}`,
-      { method: "DELETE" },
+      expectedRevision === undefined ? { method: "DELETE" } : { method: "DELETE", body: JSON.stringify(expectedRevisionBody(expectedRevision)) },
     )
   },
 

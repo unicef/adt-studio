@@ -663,10 +663,14 @@ describe("GET /books/:label/prompts/:name", () => {
   })
 })
 
+// SPEC-0011 slice D: `page_sectioning` is the activated book family, whose writes need
+// an existing book and an `expectedRevision` (covered against the actual Hono
+// routes in services/sectioning-prompt-family.routes.test.ts). The legacy book write
+// routes below keep their coverage on a family that is not activated.
 describe("PUT /books/:label/prompts/:name", () => {
   it("creates book-level override", async () => {
-    writePrompt("page_sectioning", "global")
-    const res = await app().request("/books/my-book/prompts/page_sectioning", {
+    writePrompt("web_generation_html", "global")
+    const res = await app().request("/books/my-book/prompts/web_generation_html", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: "override" }),
@@ -675,7 +679,7 @@ describe("PUT /books/:label/prompts/:name", () => {
     const body = await res.json()
     expect(body.source).toBe("book")
     expect(body.content).toBe("override")
-    const versionDir = path.join(booksDir, "my-book", "prompts", ".versions", "page_sectioning")
+    const versionDir = path.join(booksDir, "my-book", "prompts", ".versions", "web_generation_html")
     const versions = readLiquidVersions(versionDir)
     expect(versions).toHaveLength(1)
     const onDisk = fs.readFileSync(path.join(versionDir, versions[0]), "utf-8")
@@ -683,8 +687,8 @@ describe("PUT /books/:label/prompts/:name", () => {
   })
 
   it("creates a versioned book-level exact model override", async () => {
-    writePrompt("page_sectioning", "global")
-    const res = await app().request("/books/my-book/prompts/page_sectioning?model=openai%3Agpt-5.5", {
+    writePrompt("web_generation_html", "global")
+    const res = await app().request("/books/my-book/prompts/web_generation_html?model=openai%3Agpt-5.5", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: "gpt 5.5 override" }),
@@ -692,28 +696,28 @@ describe("PUT /books/:label/prompts/:name", () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.source).toBe("book")
-    expect(body.resolvedName).toBe("page_sectioning__openai_gpt_5_5")
+    expect(body.resolvedName).toBe("web_generation_html__openai_gpt_5_5")
     expect(body.modelId).toBe("openai:gpt-5.5")
 
-    const readRes = await app().request("/books/my-book/prompts/page_sectioning?model=openai%3Agpt-5.5")
+    const readRes = await app().request("/books/my-book/prompts/web_generation_html?model=openai%3Agpt-5.5")
     expect(readRes.status).toBe(200)
     const readBody = await readRes.json()
     expect(readBody.source).toBe("book")
-    expect(readBody.resolvedName).toBe("page_sectioning__openai_gpt_5_5")
+    expect(readBody.resolvedName).toBe("web_generation_html__openai_gpt_5_5")
     expect(readBody.content).toBe("gpt 5.5 override")
   })
 
   it("creates separate versions when saves share the same timestamp", async () => {
-    writePrompt("page_sectioning", "global")
+    writePrompt("web_generation_html", "global")
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-01-02T03:04:05.006Z"))
 
-    const first = await app().request("/books/my-book/prompts/page_sectioning", {
+    const first = await app().request("/books/my-book/prompts/web_generation_html", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: "first" }),
     })
-    const second = await app().request("/books/my-book/prompts/page_sectioning", {
+    const second = await app().request("/books/my-book/prompts/web_generation_html", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: "second" }),
@@ -721,7 +725,7 @@ describe("PUT /books/:label/prompts/:name", () => {
 
     expect(first.status).toBe(200)
     expect(second.status).toBe(200)
-    const versionDir = path.join(booksDir, "my-book", "prompts", ".versions", "page_sectioning")
+    const versionDir = path.join(booksDir, "my-book", "prompts", ".versions", "web_generation_html")
     const versions = readLiquidVersions(versionDir)
     expect(versions).toEqual([
       "20260102T030405006Z-000.liquid",
@@ -730,18 +734,18 @@ describe("PUT /books/:label/prompts/:name", () => {
     expect(fs.readFileSync(path.join(versionDir, versions[0]), "utf-8")).toBe("first")
     expect(fs.readFileSync(path.join(versionDir, versions[1]), "utf-8")).toBe("second")
 
-    const readRes = await app().request("/books/my-book/prompts/page_sectioning")
+    const readRes = await app().request("/books/my-book/prompts/web_generation_html")
     const readBody = await readRes.json()
     expect(readBody.content).toBe("second")
   })
 
   it("preserves all book prompt versions", async () => {
-    writePrompt("page_sectioning", "global")
+    writePrompt("web_generation_html", "global")
     vi.useFakeTimers()
 
     for (let index = 1; index <= 8; index += 1) {
       vi.setSystemTime(new Date(`2026-01-02T03:04:0${index}.000Z`))
-      const res = await app().request("/books/my-book/prompts/page_sectioning", {
+      const res = await app().request("/books/my-book/prompts/web_generation_html", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: `book version ${index}` }),
@@ -749,7 +753,7 @@ describe("PUT /books/:label/prompts/:name", () => {
       expect(res.status).toBe(200)
     }
 
-    const versionDir = path.join(booksDir, "my-book", "prompts", ".versions", "page_sectioning")
+    const versionDir = path.join(booksDir, "my-book", "prompts", ".versions", "web_generation_html")
     const versions = readLiquidVersions(versionDir)
     expect(versions).toEqual([
       "20260102T030401000Z-000.liquid",
@@ -777,30 +781,30 @@ describe("PUT /books/:label/prompts/:name", () => {
 
 describe("GET /books/:label/prompts/:name/versions", () => {
   it("lists book prompt versions with global fallback content", async () => {
-    writePrompt("page_sectioning", "global fallback")
+    writePrompt("web_generation_html", "global fallback")
     vi.useFakeTimers()
 
     vi.setSystemTime(new Date("2026-01-02T03:04:05.006Z"))
-    await app().request("/books/my-book/prompts/page_sectioning", {
+    await app().request("/books/my-book/prompts/web_generation_html", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: "first book version" }),
     })
     vi.setSystemTime(new Date("2026-01-02T03:04:06.007Z"))
-    await app().request("/books/my-book/prompts/page_sectioning", {
+    await app().request("/books/my-book/prompts/web_generation_html", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: "second book version" }),
     })
 
-    const res = await app().request("/books/my-book/prompts/page_sectioning/versions")
+    const res = await app().request("/books/my-book/prompts/web_generation_html/versions")
 
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body.name).toBe("page_sectioning")
-    expect(body.resolvedName).toBe("page_sectioning")
+    expect(body.name).toBe("web_generation_html")
+    expect(body.resolvedName).toBe("web_generation_html")
     expect(body.fallbackContent).toBe("global fallback")
-    expect(body.fallbackResolvedName).toBe("page_sectioning")
+    expect(body.fallbackResolvedName).toBe("web_generation_html")
     expect(body.currentVersion).toBe("20260102T030406007Z-000.liquid")
     expect(body.versions.map((version: { content: string; isCurrent: boolean }) => ({
       content: version.content,
@@ -814,35 +818,35 @@ describe("GET /books/:label/prompts/:name/versions", () => {
 
 describe("PUT /books/:label/prompts/:name/versions/:version/current", () => {
   it("selects an older book prompt version as current", async () => {
-    writePrompt("page_sectioning", "global fallback")
+    writePrompt("web_generation_html", "global fallback")
     vi.useFakeTimers()
 
     vi.setSystemTime(new Date("2026-01-02T03:04:05.006Z"))
-    await app().request("/books/my-book/prompts/page_sectioning?model=openai%3Agpt-5.5", {
+    await app().request("/books/my-book/prompts/web_generation_html?model=openai%3Agpt-5.5", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: "first model book version" }),
     })
     vi.setSystemTime(new Date("2026-01-02T03:04:06.007Z"))
-    await app().request("/books/my-book/prompts/page_sectioning?model=openai%3Agpt-5.5", {
+    await app().request("/books/my-book/prompts/web_generation_html?model=openai%3Agpt-5.5", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: "second model book version" }),
     })
 
     const res = await app().request(
-      "/books/my-book/prompts/page_sectioning/versions/20260102T030405006Z-000.liquid/current?model=openai%3Agpt-5.5",
+      "/books/my-book/prompts/web_generation_html/versions/20260102T030405006Z-000.liquid/current?model=openai%3Agpt-5.5",
       { method: "PUT" },
     )
 
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.source).toBe("book")
-    expect(body.resolvedName).toBe("page_sectioning__openai_gpt_5_5")
+    expect(body.resolvedName).toBe("web_generation_html__openai_gpt_5_5")
     expect(body.content).toBe("first model book version")
     expect(body.version).toBe("20260102T030405006Z-000.liquid")
 
-    const readRes = await app().request("/books/my-book/prompts/page_sectioning?model=openai%3Agpt-5.5")
+    const readRes = await app().request("/books/my-book/prompts/web_generation_html?model=openai%3Agpt-5.5")
     const readBody = await readRes.json()
     expect(readBody.content).toBe("first model book version")
   })
@@ -850,24 +854,24 @@ describe("PUT /books/:label/prompts/:name/versions/:version/current", () => {
 
 describe("DELETE /books/:label/prompts/:name", () => {
   it("resets a book prompt override back to the global fallback", async () => {
-    writePrompt("page_sectioning", "global fallback")
-    await app().request("/books/my-book/prompts/page_sectioning?model=openai%3Agpt-5.5", {
+    writePrompt("web_generation_html", "global fallback")
+    await app().request("/books/my-book/prompts/web_generation_html?model=openai%3Agpt-5.5", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: "book model override" }),
     })
 
-    const resetRes = await app().request("/books/my-book/prompts/page_sectioning?model=openai%3Agpt-5.5", {
+    const resetRes = await app().request("/books/my-book/prompts/web_generation_html?model=openai%3Agpt-5.5", {
       method: "DELETE",
     })
 
     expect(resetRes.status).toBe(200)
     const body = await resetRes.json()
     expect(body.source).toBe("global")
-    expect(body.resolvedName).toBe("page_sectioning")
+    expect(body.resolvedName).toBe("web_generation_html")
     expect(body.content).toBe("global fallback")
     expect(fs.existsSync(
-      path.join(booksDir, "my-book", "prompts", ".versions", "page_sectioning__openai_gpt_5_5"),
+      path.join(booksDir, "my-book", "prompts", ".versions", "web_generation_html__openai_gpt_5_5"),
     )).toBe(false)
   })
 })

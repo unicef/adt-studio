@@ -64,6 +64,17 @@ export interface LiquidSourceRequest {
   modelId?: string
 }
 
+/**
+ * A request of `captureLiquidSources`/`capturePromptSources`. `familyRoots`
+ * narrows, for this template name only, the roots the template itself may come
+ * from (a subset of the capture roots, in order); it replaces the capture-wide
+ * `familyRoots` for that name. Includes, renders and layouts still search every
+ * root. Every request of one name must agree.
+ */
+export interface CaptureSourceRequest extends LiquidSourceRequest {
+  familyRoots?: readonly string[]
+}
+
 /** How one requested template resolved inside a capture. */
 export interface CapturedLiquidRequest {
   readonly name: string
@@ -93,6 +104,8 @@ export interface CapturedLiquidSources {
   readonly roots: readonly string[]
   /** Roots a requested template itself may come from; see `CaptureOptions.familyRoots`. */
   readonly familyRoots: readonly string[]
+  /** Per-name narrowing from `CaptureSourceRequest.familyRoots`; absent when no request narrowed. */
+  readonly requestFamilyRoots?: Readonly<Record<string, readonly string[]>>
   /**
    * `closure`: exactly the files the requested templates resolve to, with
    * their literal include/render/layout targets. `namespace`: every selected
@@ -148,6 +161,8 @@ interface PromptFs {
   isOverride(file: string): boolean
   dirExists(dir: string): boolean
   listVersions(dir: string): string[]
+  /** Roots the named template itself may come from, when a capture request narrowed them. */
+  familyRootsFor?(templateName: string): readonly string[] | undefined
 }
 
 const LIQUID_EXTNAME = ".liquid"
@@ -365,7 +380,7 @@ function recordingPromptFs(overrides: Readonly<Record<string, string>>, roots: r
   return { pfs, files, dirs, listings, absent, installed, versionAncestorIdentities, rootBindings: guard.rootBindings }
 }
 
-function capturedPromptFs(captured: Pick<CapturedLiquidSources, "files" | "selectedVersions" | "versionListings" | "overrides" | "installedOverrides" | "absentFiles" | "absentDirectories" | "scope" | "versioned" | "uninstalledFiles">): PromptFs {
+function capturedPromptFs(captured: Pick<CapturedLiquidSources, "files" | "selectedVersions" | "versionListings" | "overrides" | "installedOverrides" | "absentFiles" | "absentDirectories" | "scope" | "versioned" | "uninstalledFiles" | "requestFamilyRoots">): PromptFs {
   const overrides = new Set(captured.overrides)
   const installed = new Set(captured.installedOverrides)
   const absent = new Set(captured.absentFiles)
@@ -399,7 +414,13 @@ function capturedPromptFs(captured: Pick<CapturedLiquidSources, "files" | "selec
       if (!listing) throw Object.assign(new Error(`Version listing was not captured: ${dir}`), { code: "CAPTURE_MISS" })
       return [...listing]
     },
+    ...familyRootsLookup(captured.requestFamilyRoots),
   }
+}
+
+/** A `familyRootsFor` member for a narrowed capture, and nothing for any other. */
+function familyRootsLookup(byName: Readonly<Record<string, readonly string[]>> | undefined): Pick<PromptFs, "familyRootsFor"> {
+  return byName ? { familyRootsFor: (name) => (Object.hasOwn(byName, name) ? byName[name] : undefined) } : {}
 }
 
 const captures = new WeakSet<object>()
@@ -465,7 +486,7 @@ interface CaptureOptions {
   /** False for plain template roots: no `.versions` selection, no model variants. */
   versioned?: boolean
   /** The templates the operation renders. Without it the whole namespace is captured. */
-  requests?: readonly LiquidSourceRequest[]
+  requests?: readonly CaptureSourceRequest[]
   basePromptModelId?: string
   /**
    * Roots that may supply a requested template itself (a subset of the roots,
@@ -670,11 +691,13 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   const basePromptModelId = options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
   const familyRoots = (options.familyRoots ?? roots).map((root) => path.resolve(root))
   if (familyRoots.some((root) => !roots.includes(root))) throw new TypeError("Family roots must be capture roots")
+  const requestFamilyRoots = narrowedRequestFamilyRoots(roots, options.requests, versioned)
 
   let raw: RawCapture | undefined
   let resolved: RequestDependencies[] = []
   if (options.requests) {
     const recording = recordingPromptFs(overrides, roots, installedOverrides)
+    Object.assign(recording.pfs, familyRootsLookup(requestFamilyRoots))
     resolved = requestDependencies(roots, recording.pfs, options.requests, versioned, basePromptModelId, familyRoots)
     if (!resolved.some(({ dependencies }) => dependencies.dynamic)) {
       raw = recordedClosure(recording, overrides)
@@ -686,7 +709,7 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   const files = sealedMap(raw.files)
   const selectedVersions = sealedMap(raw.selectedVersions)
   const versionListings = sealedMap([...raw.versionListings].map(([dir, listing]): [string, readonly string[]] => [dir, Object.freeze([...listing])]))
-  const base = { scope, versioned, basePromptModelId, uninstalledFiles: Object.freeze(raw.uninstalledFiles), absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories), installedOverrides, kind: "captured-liquid-sources" as const, roots: Object.freeze(roots), familyRoots: Object.freeze(familyRoots), files, selectedVersions, versionListings, overrides: Object.freeze([...raw.overrides]) }
+  const base = { scope, versioned, basePromptModelId, uninstalledFiles: Object.freeze(raw.uninstalledFiles), absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories), installedOverrides, kind: "captured-liquid-sources" as const, roots: Object.freeze(roots), familyRoots: Object.freeze(familyRoots), ...(requestFamilyRoots ? { requestFamilyRoots } : {}), files, selectedVersions, versionListings, overrides: Object.freeze([...raw.overrides]) }
   // A namespace capture re-read the roots: describe the requests as it sees them.
   if (scope === "namespace" && options.requests) {
     resolved = requestDependencies(roots, capturedPromptFs(base), options.requests, versioned, basePromptModelId, familyRoots)
@@ -702,6 +725,7 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
     scope, versioned, basePromptModelId,
     // Absent unless narrowed, so existing digests are unchanged.
     ...(familyRoots.length !== roots.length ? { familyRoots: familyRoots.map((root) => roots.indexOf(root)) } : {}),
+    ...(requestFamilyRoots ? { requestFamilyRoots: Object.entries(requestFamilyRoots).map(([name, narrowed]) => [name, narrowed.map((root) => roots.indexOf(root))]).sort() } : {}),
     overrides: raw.overrides.filter((file) => !selectedFiles.has(file)).map((file) => [logicalName(roots, selectedFiles, file), installedOverrides.includes(file)]).sort(),
     sources: logicalSourceEntries(roots, raw.files, raw.selectedVersions),
     requests: requests.map((request) => [request.name, request.modelId, request.resolved, request.missing]),
@@ -711,6 +735,32 @@ export function captureLiquidSources(rootsInput: string | readonly string[], opt
   if (versioned && raw.versionAncestorIdentities) captureVersionAncestorIdentities.set(captured, new Map(raw.versionAncestorIdentities))
   if (versioned && raw.rootBindings) captureRootBindings.set(captured, new Map(raw.rootBindings))
   return captured
+}
+
+/**
+ * Per-name family roots from the requests, or undefined when none narrows (so
+ * an unnarrowed capture is exactly what it was). Each is a subset of the roots;
+ * requests of one name must agree, including on not narrowing.
+ */
+function narrowedRequestFamilyRoots(
+  roots: readonly string[], requests: readonly CaptureSourceRequest[] | undefined, versioned: boolean,
+): Readonly<Record<string, readonly string[]>> | undefined {
+  if (!requests?.some((request) => request.familyRoots !== undefined)) return undefined
+  if (!versioned) throw new TypeError("Request family roots apply to prompt roots only")
+  const byName = new Map<string, string[] | null>()
+  for (const request of requests) {
+    const narrowed = request.familyRoots === undefined ? null : request.familyRoots.map((root) => path.resolve(root))
+    if (narrowed && (narrowed.length === 0 || narrowed.some((root) => !roots.includes(root)))) {
+      throw new TypeError("Request family roots must be capture roots")
+    }
+    const seen = byName.get(request.name)
+    if (seen !== undefined && JSON.stringify(seen) !== JSON.stringify(narrowed)) {
+      throw new TypeError(`Requests of ${request.name} disagree on their family roots`)
+    }
+    byName.set(request.name, narrowed)
+  }
+  const entries = [...byName].flatMap(([name, narrowed]) => (narrowed ? [[name, Object.freeze(narrowed)] as const] : []))
+  return Object.freeze(Object.fromEntries(entries))
 }
 
 /** Prompt roots, with `.versions` selection and model variants. */
@@ -1772,6 +1822,8 @@ function resolvePromptTemplate(
   pfs: PromptFs = diskPromptFs({}),
 ): PromptResolution {
   const modelId = resolvePromptModelId(options?.modelId, basePromptModelId)
+  // A capture request may narrow, for this name only, the roots its family comes from.
+  roots = [...(pfs.familyRootsFor?.(templateName) ?? roots)]
 
   if (modelId) {
     const variantName = promptNameForModel(templateName, modelId, basePromptModelId)

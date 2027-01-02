@@ -24,6 +24,7 @@ import { SectioningSafetyError } from "./sectioning-errors.js"
 import { countPdfPages } from "@adt/pdf"
 import fs from "node:fs"
 import path from "node:path"
+import { captureSectioningPrompts } from "./page-sectioning-prompts.js"
 import yaml from "js-yaml"
 import { createBookStorage } from "@adt/storage"
 import { persistStepCompletion } from "./step-warnings.js"
@@ -681,8 +682,11 @@ async function runAdmittedFullPipeline(
       ]
       let captured: ReturnType<typeof capturePromptSources>
       try {
-        captured = capturePromptSources([path.join(bookDir, "prompts"), promptsDir], { requests, basePromptModelId: config.base_prompt_model })
+        // D: the same capture as the stage admission; read-only (no migration from the CLI), and a
+        // diverged family refuses here, before any provider call.
+        captured = captureSectioningPrompts(bookDir, label, promptsDir, requests, config.base_prompt_model).capture
       } catch (cause) {
+        if (cause instanceof PromptInputUnavailableError && cause.reason === "legacy-diverged") throw cause
         throw new PromptInputUnavailableError(requests.map((request) => request.name).join(", "), "unreadable", { cause })
       }
       const unresolved = captured.requests.find((request) => !request.resolved || request.missing.length > 0)

@@ -49,6 +49,12 @@ import {
   PromptPhaseRole,
   HardDefaultRenderPromptInputTask,
   RenderStrategyPromptInputTask,
+  PROMPT_LEGACY_EVIDENCE_FORMAT,
+  PromptLegacyEvidence,
+  promptLegacyEvidenceCanonical,
+  type LegacyFamilyProjection,
+  type PromptLegacyCopySource,
+  type PromptLegacyEvidenceEntry,
   type PromptInputLegacyObservation,
   type PromptInputNamespace,
   type PromptInputSelection,
@@ -74,7 +80,11 @@ import {
 import { readPromptNamespace } from "./prompt-store-read.js"
 import { projectLegacyFamilySelection } from "./legacy-family-projection.js"
 
-export type PromptInputUnavailableReason = "missing" | "unreadable" | "namespace-unavailable"
+/**
+ * `legacy-diverged`: an initialized book family's legacy files no longer match
+ * the evidence recorded when it was first published (a write by a pre-D build).
+ */
+export type PromptInputUnavailableReason = "missing" | "unreadable" | "namespace-unavailable" | "legacy-diverged"
 
 /** A required prompt input could not be read coherently. Raised before any provider call. */
 export class PromptInputUnavailableError extends Error {
@@ -82,7 +92,9 @@ export class PromptInputUnavailableError extends Error {
   constructor(readonly prompt: string, readonly reason: PromptInputUnavailableReason, options?: { cause?: unknown }) {
     super(reason === "missing"
       ? `Prompt not found: ${prompt}`
-      : `Prompt ${prompt} could not be read. Fix or restore the saved prompt, then retry.`, options)
+      : reason === "legacy-diverged"
+        ? `Prompt ${prompt} was changed outside its saved history. Reload it, then retry.`
+        : `Prompt ${prompt} could not be read. Fix or restore the saved prompt, then retry.`, options)
     this.name = "PromptInputUnavailableError"
   }
 }
@@ -649,4 +661,274 @@ export function deriveEvaluatedPromptInput(admission: CapturedPromptContexts, op
     provenance: { shippedBase: { status: "unknown" } },
     projection: null,
   }))
+}
+
+/**
+ * SPEC-0011 slice D (#1368): one multi-request capture in which the activated
+ * book families are served from their committed namespace, and every other
+ * request resolves exactly as `capturePromptSources` resolves it.
+ *
+ * Only the families in `SUPPORTED_BOOK_FAMILY_ACTIVATIONS` can be activated.
+ * Unactivated requests get no namespace read, no observer call and no extra
+ * file read; a call without activated families is a plain capture.
+ */
+export const SUPPORTED_BOOK_FAMILY_ACTIVATIONS: readonly string[] = Object.freeze(["page_sectioning"])
+
+/** What the adapter's observer saw of one family's legacy locations, now (`PromptLegacyEvidence` without format and family). */
+export interface ObservedLegacyEvidence {
+  digest: string
+  entries: PromptLegacyEvidenceEntry[]
+}
+
+export interface BookFamilyCaptureRequest {
+  name: string
+  /** The effective model the operation renders this prompt with. */
+  modelId: string
+  /** The consuming task (`configKey`); required for an activated family, used by its legacy projection. */
+  task?: string
+}
+
+export interface CaptureBookFamilyRequestsOptions {
+  /** `book` is the book's `prompts` directory. */
+  roots: { book: string; prompts: string }
+  basePromptModelId: string
+  requests: readonly BookFamilyCaptureRequest[]
+  /** Families served from their namespace; each at most once in `requests`. */
+  activated: readonly string[]
+  /** Adapter-supplied identity of the book root (mixed into revisions). */
+  bookRootId: string
+  /**
+   * Server-side, synchronous re-observation of one family's legacy locations.
+   * Called twice per activated family (before and after the capture), never
+   * for another family. Its digest is never a client value.
+   */
+  observeLegacyEvidence: (family: string) => ObservedLegacyEvidence
+}
+
+/** How one activated family's request was served. */
+export type BookFamilyServed =
+  | { kind: "legacy"; sourceId: string; contentSha256: string }
+  | { kind: "version"; versionId: string; legacySource: PromptLegacyCopySource | null; contentSha256: string }
+  | { kind: "inherit"; sourceId: string; contentSha256: string }
+
+export interface BookFamilySelectionFact {
+  readonly family: string
+  readonly modelId: string
+  readonly task: string
+  readonly state: PromptNamespaceState["state"]
+  /** The namespace revision read after the capture, bound to the fresh evidence and inherited content. */
+  readonly revision: string
+  readonly generation: number | null
+  readonly selectionId: string | null
+  readonly cause: string | null
+  readonly served: BookFamilyServed
+  /** `matched`: equal to the marker's recorded evidence; `unrecorded`: the marker has none; `legacy`: no namespace. */
+  readonly evidence: { readonly digest: string; readonly marker: "matched" | "unrecorded" | "legacy" }
+  /** The legacy projection for this consumer, while the family is legacy; null otherwise. */
+  readonly projection: LegacyFamilyProjection | null
+  /**
+   * Consent binding element. A first publication by migration (generation 1,
+   * cause `migration` or `migration-unresolved`) of the same legacy choice and
+   * bytes gives the element the legacy state gave; any managed selection gives
+   * `book-namespace:<family>@<selectionId>`, so a managed A→B→A changes it.
+   */
+  readonly consent: readonly [origin: "legacy" | "book-namespace", identity: string, contentSha256: string]
+}
+
+export interface BookFamilyCapture {
+  readonly capture: CapturedPromptSources
+  /** Renders and fingerprints only the captured bytes. */
+  readonly engine: PromptEngine
+  /** One per activated request, in request order. */
+  readonly facts: readonly BookFamilySelectionFact[]
+}
+
+/** The `boundInputsDigest` a book family's namespace reads bind: the fresh legacy evidence and the inherited effective content. */
+export function bookFamilyBoundInputsDigest(evidenceDigest: string, inheritedContentSha256: string | null): string {
+  return sha256(JSON.stringify(["book-family-bound-v1", evidenceDigest, inheritedContentSha256]))
+}
+
+/** The legacy source id (`0:<path>`, a selected version by its directory) the legacy reader gives the file a copy was taken from. */
+function legacySourceIdOf(family: string, source: PromptLegacyCopySource): string {
+  if (source.location === "model-folder") return `${BOOK_ROOT}${source.folder}/${family}.liquid`
+  const name = source.variant === null ? family : `${family}__${source.variant}`
+  return source.location === "flat" ? `${BOOK_ROOT}${name}.liquid` : `${BOOK_ROOT}.versions/${name}`
+}
+
+function observed(family: string, observe: CaptureBookFamilyRequestsOptions["observeLegacyEvidence"]): PromptLegacyEvidence {
+  let result: unknown
+  try { result = observe(family) }
+  catch (cause) { throw new PromptInputUnavailableError(family, "namespace-unavailable", { cause }) }
+  const value = result as Partial<ObservedLegacyEvidence> | null
+  const parsed = PromptLegacyEvidence.safeParse({ format: PROMPT_LEGACY_EVIDENCE_FORMAT, family, entries: value?.entries, digest: value?.digest })
+  // The observer's digest must be the digest of what it reports; nothing else is trusted.
+  if (!parsed.success || sha256(promptLegacyEvidenceCanonical(family, parsed.data.entries)) !== parsed.data.digest) {
+    throw new PromptInputUnavailableError(family, "namespace-unavailable")
+  }
+  return parsed.data
+}
+
+/** SHA-256 of what Use default would serve for this request: the family from the prompts root alone. */
+function inheritedContent(book: string, prompts: string, name: string, modelId: string, basePromptModelId: string): string | null {
+  const probe = capture(name, [book, prompts], { requests: [{ name, modelId, familyRoots: [prompts] }], basePromptModelId })
+  const entry = resolved(probe, name, modelId)
+  return entry ? sha256(entry.content) : null
+}
+
+export interface BookFamilyRevisionInputsOptions {
+  /** `book` is the book's `prompts` directory. */
+  roots: { book: string; prompts: string }
+  family: string
+  /**
+   * The effective model the family is read, edited or rendered with. The
+   * revision is per (family, effective model): the inherited content is that
+   * model's Use default, so models with different shipped variants get
+   * different revisions of the same namespace. A read and the write that
+   * presents its revision must pass the same model.
+   */
+  modelId: string
+  basePromptModelId: string
+  observeLegacyEvidence: (family: string) => ObservedLegacyEvidence
+}
+
+export interface BookFamilyRevisionInputs {
+  /** The observer's result, validated and with its digest recomputed. */
+  readonly evidence: PromptLegacyEvidence
+  /** SHA-256 of the family's Use default for this model, or null if the prompts root has none. */
+  readonly inheritedContentSha256: string | null
+  /** The `boundInputsDigest` a namespace read or write of this family and model binds. */
+  readonly boundInputsDigest: string
+}
+
+/**
+ * The inputs a book family's namespace revision is bound to: one fresh
+ * observation of its legacy locations and one probe of its inherited content.
+ * `captureBookFamilyRequests` computes its revisions with this function, so a
+ * writer or read endpoint that calls it with the same family and effective
+ * model gets the same `boundInputsDigest`. Observer failures and forged
+ * digests refuse (`namespace-unavailable`).
+ */
+export function bookFamilyRevisionInputs(options: BookFamilyRevisionInputsOptions): BookFamilyRevisionInputs {
+  const { family, modelId, basePromptModelId } = options
+  if (!SUPPORTED_BOOK_FAMILY_ACTIVATIONS.includes(family)) throw new PromptInputRequestError([`family: ${family} cannot be activated`])
+  const book = path.resolve(options.roots.book)
+  const prompts = path.resolve(options.roots.prompts)
+  const evidence = observed(family, options.observeLegacyEvidence)
+  const inheritedContentSha256 = inheritedContent(book, prompts, family, modelId, basePromptModelId)
+  return Object.freeze({ evidence, inheritedContentSha256, boundInputsDigest: bookFamilyBoundInputsDigest(evidence.digest, inheritedContentSha256) })
+}
+
+export function captureBookFamilyRequests(options: CaptureBookFamilyRequestsOptions): BookFamilyCapture {
+  const book = path.resolve(options.roots.book)
+  const prompts = path.resolve(options.roots.prompts)
+  const { basePromptModelId, requests } = options
+  const activated = [...new Set(options.activated)]
+  const issues: string[] = []
+  for (const family of activated) {
+    if (!SUPPORTED_BOOK_FAMILY_ACTIVATIONS.includes(family)) issues.push(`activated: ${family} cannot be activated`)
+    const own = requests.filter((request) => request.name === family)
+    if (own.length > 1) issues.push(`requests: ${family} is activated and requested more than once`)
+    if (own.some((request) => !request.task)) issues.push(`requests: ${family} is activated and needs its consuming task`)
+  }
+  if (issues.length > 0) throw new PromptInputRequestError(issues)
+
+  const revisionInputs = (family: string, modelId: string) => bookFamilyRevisionInputs({
+    roots: { book, prompts }, family, modelId, basePromptModelId, observeLegacyEvidence: options.observeLegacyEvidence,
+  })
+
+  // 1. Before the capture: fresh evidence, inherited content and committed state of each activated family.
+  const before = new Map(activated.flatMap((family) => {
+    const request = requests.find((entry) => entry.name === family)
+    if (!request) return []
+    const inputs = revisionInputs(family, request.modelId)
+    const { evidence, inheritedContentSha256: inherited } = inputs
+    const state = readNamespace(family, book, options.bookRootId, inputs.boundInputsDigest)
+    if (state.state !== "legacy" && state.legacyEvidence && state.legacyEvidence.digest !== evidence.digest) {
+      throw new PromptInputUnavailableError(family, "legacy-diverged")
+    }
+    return [[family, { request, evidence, inherited, state }] as const]
+  }))
+
+  // 2. One capture: each activated family per its state, every other request as it is.
+  const overrides: Record<string, string> = {}
+  const planned = new Map<string, { kind: "legacy" } | { kind: "inherit" } | { kind: "version"; draft: string; versionId: string; content: string; legacySource: PromptLegacyCopySource | null }>()
+  for (const [family, { request, state }] of before) {
+    const version = (metadata: { versionId: string; legacySource?: PromptLegacyCopySource }, content: string) => {
+      // Served at the book root's own lookup path for this model, as `captureTaskPromptInput` does.
+      const draft = path.join(book, ".versions", promptNameForModel(family, request.modelId, basePromptModelId), "__draft__.liquid")
+      overrides[draft] = content
+      planned.set(family, { kind: "version", draft, versionId: metadata.versionId, content, legacySource: metadata.legacySource ?? null })
+    }
+    if (state.state === "legacy") planned.set(family, { kind: "legacy" })
+    else if (state.state === "materialized") {
+      if (state.selection.kind === "version" && state.selected) version(state.selected.metadata, state.selected.content)
+      else if (state.selection.kind === "inherit") planned.set(family, { kind: "inherit" })
+      else throw new PromptInputUnavailableError(family, "namespace-unavailable")
+    } else {
+      const entry = state.snapshot.find((item) => item.candidate.kind === "model" && item.candidate.modelId === request.modelId)
+        ?? state.snapshot.find((item) => item.candidate.kind === "generic")
+      if (entry) version(entry.metadata, entry.content)
+      else planned.set(family, { kind: "inherit" })
+    }
+  }
+  const captureRequests = requests.map(({ name, modelId }) =>
+    planned.get(name)?.kind === "inherit" ? { name, modelId, familyRoots: [prompts] } : { name, modelId })
+  const chosen = capture(requests[0]?.name ?? "", [book, prompts], {
+    requests: captureRequests, basePromptModelId, ...(Object.keys(overrides).length > 0 ? { sourceOverrides: overrides } : {}),
+  })
+
+  // 3. After the capture: the same evidence, inherited content and selection, or nothing is served.
+  const facts = [...before].map(([family, { request, evidence, inherited, state }]): BookFamilySelectionFact => {
+    const plan = planned.get(family)!
+    if (plan.kind !== "legacy" && chosen.scope !== "closure") throw new PromptInputUnavailableError(family, "namespace-unavailable")
+    const entry = resolved(chosen, family, request.modelId)
+    if (!entry) throw new PromptInputUnavailableError(family, "missing")
+    const contentSha256 = sha256(entry.content)
+    let served: BookFamilyServed
+    if (plan.kind === "version") {
+      if (entry.resolution.filePath !== plan.draft || entry.content !== plan.content) throw new PromptInputUnavailableError(family, "namespace-unavailable")
+      served = { kind: "version", versionId: plan.versionId, legacySource: plan.legacySource, contentSha256 }
+    } else if (plan.kind === "inherit") {
+      if (entry.sourceId.startsWith(BOOK_ROOT) || contentSha256 !== inherited) throw new PromptInputUnavailableError(family, "namespace-unavailable")
+      served = { kind: "inherit", sourceId: entry.sourceId, contentSha256 }
+    } else {
+      served = { kind: "legacy", sourceId: entry.sourceId, contentSha256 }
+    }
+    const after = revisionInputs(family, request.modelId)
+    const evidenceAfter = after.evidence
+    if (evidenceAfter.digest !== evidence.digest || after.inheritedContentSha256 !== inherited) throw new PromptInputUnavailableError(family, "namespace-unavailable")
+    const bound = readNamespace(family, book, options.bookRootId, after.boundInputsDigest)
+    if (bound.state !== state.state || generationOf(bound) !== generationOf(state) || selectionIdOf(bound) !== selectionIdOf(state)) {
+      throw new PromptInputUnavailableError(family, "namespace-unavailable")
+    }
+    if (bound.state !== "legacy" && bound.legacyEvidence && bound.legacyEvidence.digest !== evidenceAfter.digest) {
+      throw new PromptInputUnavailableError(family, "legacy-diverged")
+    }
+    const selection = bound.state === "legacy" ? null : bound.selection
+    let projection: LegacyFamilyProjection | null = null
+    if (bound.state === "legacy") {
+      const modelEdit: PromptLegacyObservation = resolvePromptModelId(request.modelId, basePromptModelId) === null
+        ? { status: "absent" }
+        : observeBook(book, prompts, family, request.modelId, basePromptModelId)
+      const baseEdit = observeBook(book, prompts, family, undefined, basePromptModelId)
+      projection = projectLegacyFamilySelection({
+        family, namespace: bound, consumers: [{ task: request.task!, modelId: request.modelId }],
+        modelEdits: [{ modelId: request.modelId, observation: modelEdit }], baseEdit,
+      })
+    }
+    const migrated = selection !== null && selection.generation === 1 && (selection.cause === "migration" || selection.cause === "migration-unresolved")
+    const consent: BookFamilySelectionFact["consent"] =
+      served.kind === "legacy" ? ["legacy", served.sourceId, contentSha256]
+        : migrated && served.kind === "inherit" ? ["legacy", served.sourceId, contentSha256]
+          : migrated && served.kind === "version" && served.legacySource ? ["legacy", legacySourceIdOf(family, served.legacySource), contentSha256]
+            : ["book-namespace", `${family}@${selection!.selectionId}`, contentSha256]
+    return deepFreeze({
+      family, modelId: request.modelId, task: request.task!,
+      state: bound.state, revision: bound.revision, generation: generationOf(bound), selectionId: selectionIdOf(bound),
+      cause: selection?.cause ?? null, served,
+      evidence: { digest: evidenceAfter.digest, marker: bound.state === "legacy" ? "legacy" as const : bound.legacyEvidence ? "matched" as const : "unrecorded" as const },
+      projection, consent,
+    })
+  })
+  return Object.freeze({ capture: chosen, engine: createPromptEngine(chosen), facts: Object.freeze(facts) })
 }
