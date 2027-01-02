@@ -83,8 +83,10 @@ export interface ModelChoicesState {
   reset: (fields: SettingsChoicePath[]) => void
 }
 
-/** The committed choices and the Reset action: the shipped defaults apply again. */
-export function useModelChoices(): ModelChoicesState {
+/** The committed choices and the Reset action: the shipped defaults apply again.
+ * With `removesOnly`, the fields have no shipped default to return to (an
+ * unavailable render strategy), so the messages report a removal instead. */
+export function useModelChoices({ removesOnly = false }: { removesOnly?: boolean } = {}): ModelChoicesState {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const errorMessage = useModelChoiceErrorMessage()
@@ -94,10 +96,16 @@ export function useModelChoices(): ModelChoicesState {
     onSuccess: async (choices) => {
       queryClient.setQueryData(["model-choices"], choices)
       await refreshModelChoiceReads(queryClient)
-      toast.success(t`Shipped default restored.`)
+      toast.success(removesOnly ? t`Saved choice removed.` : t`Shipped default restored.`)
     },
     onError: async (error) => {
       await refreshModelChoiceReads(queryClient)
+      if (removesOnly) {
+        const title = t`Unable to remove the saved choice.`
+        const reason = errorMessage(error, title)
+        toast.error(title, { description: reason === title ? undefined : reason })
+        return
+      }
       toast.error(errorMessage(error, t`Unable to restore the shipped default.`))
     },
   })

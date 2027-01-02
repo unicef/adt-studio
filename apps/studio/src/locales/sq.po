@@ -8932,6 +8932,9 @@ msgstr "Nuk ka kuize përputhëse"
 msgid "No matching sections"
 msgstr "Nuk ka seksione përputhëse"
 
+msgid "No model-using render strategy has this name in this version. These saved choices are not used, and apply again if one returns."
+msgstr "Në këtë version, asnjë strategji interpretimi që përdor model nuk e ka këtë emër. Këto zgjedhje të ruajtura nuk përdoren dhe do të zbatohen përsëri nëse kthehet një e tillë."
+
 msgid "No open comments. New ones land here first."
 msgstr "Nuk ka komente të hapura. Të rejat vijnë së pari këtu."
 
@@ -9229,9 +9232,6 @@ msgstr "Nuk u gjetën: part.json, config.yaml dhe PDF-ja"
 
 msgid "Not generated"
 msgstr "Nuk u gjenerua"
-
-msgid "Not in this version's render strategies. These saved choices are not used, and apply again if a strategy with this name returns."
-msgstr "Nuk janë në strategjitë e interpretimit të këtij versioni. Këto zgjedhje të ruajtura nuk përdoren dhe zbatohen përsëri nëse kthehet një strategji me këtë emër."
 
 msgid "Not included"
 msgstr "Nuk përfshihet"
@@ -12250,6 +12250,9 @@ msgstr "U ruajt: {saved}"
 
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "Historiku i ruajtur i librit është i palexueshëm. Përmbajtja ekzistuese është ruajtur. Historiku duhet të rikuperohet nga të dhëna të verifikuara para se të gjenerohet përmbajtje e re."
+
+msgid "Saved choice removed."
+msgstr "Zgjedhja e ruajtur u hoq."
 
 msgid "Saved content and page sections are kept. Review the affected stages after changing the language. No generation starts automatically."
 msgstr "Përmbajtja e ruajtur dhe seksionet e faqeve ruhen. Rishikoni fazat e prekura pas ndryshimit të gjuhës. Asnjë gjenerim nuk fillon automatikisht."
@@ -15719,6 +15722,9 @@ msgstr "Modelet për detyrë nuk mund të ngarkoheshin."
 
 msgid "Unable to load the task-specific model defaults."
 msgstr "Parazgjedhjet e modeleve sipas detyrës nuk mund të ngarkoheshin."
+
+msgid "Unable to remove the saved choice."
+msgstr "Zgjedhja e ruajtur nuk mund të hiqej."
 
 msgid "Unable to render PDF preview."
 msgstr "Pamja paraprake e PDF nuk mund të shfaqet."

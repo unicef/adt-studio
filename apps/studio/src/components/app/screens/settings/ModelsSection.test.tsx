@@ -356,6 +356,8 @@ describe("ModelsSection — task choices (SPEC-0011 S, G2)", () => {
   })
 
   it("resets a render strategy's model on its own, and lists unavailable strategy choices with a Reset per field", async () => {
+    const { toast } = await import("@/components/ui/sonner")
+    vi.mocked(toast.success).mockClear()
     apiState.strategyChosen = { llm: { model: "openai:gpt-5.4" }, activity_gone: { model: "openai:gpt-6-luna", reasoning_effort: null } }
     apiState.unavailable = ["activity_gone"]
     await renderLoaded()
@@ -372,6 +374,33 @@ describe("ModelsSection — task choices (SPEC-0011 S, G2)", () => {
     expect(screen.getByRole("button", { name: "Remove the saved model for activity_gone" })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Remove the saved reasoning effort for activity_gone" }))
     await waitFor(() => expect(resetModelChoices).toHaveBeenLastCalledWith([{ strategy: "activity_gone", field: "reasoning_effort" }], 3))
+
+    // Nothing shipped comes back for an absent strategy: success and failure report a removal.
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Saved choice removed."))
+    expect(vi.mocked(toast.success).mock.calls.filter(([message]) => message === "Shipped default restored.")).toHaveLength(1)
+    resetModelChoices.mockRejectedValueOnce(new Error("offline"))
+    fireEvent.click(screen.getByRole("button", { name: "Remove the saved model for activity_gone" }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Unable to remove the saved choice.", { description: "offline" }))
+  })
+
+  it("finds an unavailable strategy by name or saved model, counted like any other row", async () => {
+    apiState.strategyChosen = { activity_gone: { model: "openai:gone-model" } }
+    apiState.unavailable = ["activity_gone"]
+    await renderLoaded()
+    await screen.findByText("activity_gone")
+    const search = screen.getByRole("searchbox", { name: "Search tasks, prompts or models" })
+    const count = () => search.parentElement?.querySelector("[aria-live]")?.textContent?.replace(/\s+/g, " ")
+    for (const query of ["activity_gone", "gone-model"]) {
+      fireEvent.change(search, { target: { value: query } })
+      // The default LLM, five tasks, this strategy and two specialized defaults.
+      expect(count()).toBe("1 of 9")
+      expect(screen.getByRole("button", { name: "Remove the saved model for activity_gone" })).toBeTruthy()
+      expect(screen.queryByText(/No tasks, prompts or models match/)).toBeNull()
+    }
+    fireEvent.change(search, { target: { value: "no-such-row" } })
+    expect(count()).toBe("0 of 9")
+    expect(screen.getByText(/No tasks, prompts or models match/)).toBeTruthy()
+    expect(screen.queryByText("Unavailable render strategies")).toBeNull()
   })
 })
 

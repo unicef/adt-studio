@@ -8931,6 +8931,9 @@ msgstr "Тестів не знайдено"
 msgid "No matching sections"
 msgstr "Відповідних секцій не знайдено"
 
+msgid "No model-using render strategy has this name in this version. These saved choices are not used, and apply again if one returns."
+msgstr "У цій версії немає стратегії рендерингу з такою назвою, яка використовує модель. Ці збережені варіанти не використовуються і застосуються знову, якщо така стратегія повернеться."
+
 msgid "No open comments. New ones land here first."
 msgstr "Відкритих коментарів немає. Нові спершу з'являються тут."
 
@@ -9228,9 +9231,6 @@ msgstr "Не знайдено: part.json, config.yaml і PDF"
 
 msgid "Not generated"
 msgstr "Не згенеровано"
-
-msgid "Not in this version's render strategies. These saved choices are not used, and apply again if a strategy with this name returns."
-msgstr "Їх немає серед стратегій рендерингу цієї версії. Ці збережені варіанти не використовуються і застосуються знову, якщо стратегія з такою назвою повернеться."
 
 msgid "Not included"
 msgstr "Не включено"
@@ -12249,6 +12249,9 @@ msgstr "Збережено файл {saved}"
 
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "Збережену історію книги не вдається прочитати. Наявний вміст збережено. Перш ніж генерувати новий вміст, потрібно відновити історію на основі перевірених даних."
+
+msgid "Saved choice removed."
+msgstr "Збережений варіант вилучено."
 
 msgid "Saved content and page sections are kept. Review the affected stages after changing the language. No generation starts automatically."
 msgstr "Збережений вміст і секції сторінок залишаться. Після зміни мови перегляньте етапи, яких це стосується. Генерування автоматично не запускається."
@@ -15718,6 +15721,9 @@ msgstr "Не вдалося завантажити моделі для завд�
 
 msgid "Unable to load the task-specific model defaults."
 msgstr "Не вдалося завантажити типові моделі для окремих задач."
+
+msgid "Unable to remove the saved choice."
+msgstr "Не вдалося вилучити збережений варіант."
 
 msgid "Unable to render PDF preview."
 msgstr "Не вдалося показати перегляд PDF."
