@@ -895,6 +895,66 @@ describe("quiz history retention on invalidation", () => {
   })
 })
 
+describe("resetExtractData", () => {
+  const setupLogEntry = (taskType: string, hash: string) => ({
+    requestId: `req-${taskType}`,
+    timestamp: "2026-01-01T00:00:00.000Z",
+    taskType,
+    promptName: "p",
+    modelId: "m",
+    cacheHit: false,
+    success: true,
+    errorCount: 0,
+    attempt: 0,
+    durationMs: 1,
+    messages: [{ role: "user" as const, content: [{ type: "image" as const, hash, byteLength: 16, width: 64, height: 64 }] }],
+    validationErrors: [],
+  })
+
+  it("keeps the Add Book assistant's debug images and allows them in findExtractResetLeftover", () => {
+    const { storage, paths } = createTempStorage()
+    try {
+      storage.putExtractedPage(makePage(1))
+      storage.appendLlmLog(setupLogEntry("setup-recommender", "1111111111111111"))
+      storage.appendLlmLog(setupLogEntry("setup-chat", "2222222222222222"))
+      storage.appendLlmLog(setupLogEntry("metadata", "3333333333333333"))
+      storage.putDebugImage("1111111111111111", Buffer.from("recommender-page"))
+      storage.putDebugImage("2222222222222222", Buffer.from("chat-page"))
+      storage.putDebugImage("3333333333333333", Buffer.from("metadata-page"))
+      storage.putDebugImage("4444444444444444", Buffer.from("unreferenced"))
+      fs.writeFileSync(path.join(paths.debugImagesDir, "1111111111111111"), "stray-without-ext")
+
+      storage.resetExtractData!()
+
+      expect(fs.readdirSync(paths.debugImagesDir).sort()).toEqual([
+        "1111111111111111.png",
+        "2222222222222222.png",
+      ])
+      expect(fs.readFileSync(path.join(paths.debugImagesDir, "1111111111111111.png"), "utf8")).toBe("recommender-page")
+      expect(fs.readFileSync(path.join(paths.debugImagesDir, "2222222222222222.png"), "utf8")).toBe("chat-page")
+      expect(storage.inspectExtractOnly!()).toEqual({ extractOnly: true })
+      expect(storage.findExtractResetLeftover!()).toBeNull()
+
+      // Any debug image not named by setup notes is still reported as a reset leftover.
+      storage.putDebugImage("5555555555555555", Buffer.from("leftover"))
+      expect(storage.findExtractResetLeftover!()).toBe("directory:.debug-images")
+    } finally { storage.close() }
+  })
+
+  it("reports non-setup files and subdirectories in .debug-images as leftovers", () => {
+    const { storage, paths } = createTempStorage()
+    try {
+      storage.appendLlmLog(setupLogEntry("setup-recommender", "1111111111111111"))
+      fs.writeFileSync(path.join(paths.debugImagesDir, "1111111111111111"), "missing-ext")
+      expect(storage.findExtractResetLeftover!()).toBe("directory:.debug-images")
+      fs.rmSync(path.join(paths.debugImagesDir, "1111111111111111"))
+
+      fs.mkdirSync(path.join(paths.debugImagesDir, "1111111111111111.png"))
+      expect(storage.findExtractResetLeftover!()).toBe("directory:.debug-images")
+    } finally { storage.close() }
+  })
+})
+
 it("read snapshots keep a consistent view and release the WASM lock for the next writer", () => {
   const { storage, paths } = createTempStorage()
   storage.putNodeData("metadata", "book", { value: "before" })

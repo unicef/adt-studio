@@ -128,7 +128,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       clearImageFiles(paths.imagesDir)
       // The assistant's page images stay with its LLM log rows, which Extract keeps too.
       const setupImages = setupNoteImageHashes(db)
-      clearImageFiles(paths.debugImagesDir, (file) => setupImages.has(path.basename(file, ".png")))
+      clearImageFiles(paths.debugImagesDir, (file) => isSetupDebugImage(file, setupImages))
       clearExtractedRows(db)
     },
 
@@ -140,7 +140,9 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
         db.run(`DELETE FROM step_runs WHERE step IN (${EXTRACT_STEPS.map(() => "?").join(", ")})`, EXTRACT_STEPS)
       })
       clearImageFiles(paths.imagesDir)
-      clearImageFiles(paths.debugImagesDir)
+      // The assistant's page images stay with its LLM log rows, which Extract keeps too.
+      const setupImages = setupNoteImageHashes(db)
+      clearImageFiles(paths.debugImagesDir, (file) => isSetupDebugImage(file, setupImages))
     },
 
     findExtractResetLeftover: () => transaction(() => {
@@ -149,8 +151,10 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
         const row = db.get(`SELECT node FROM ${table} WHERE node IN (${EXTRACT_NODE_LIST}) LIMIT 1`, [...EXTRACT_OWNED_NODES]) as { node: string } | null
         if (row) return `node:${row.node}`
       }
-      for (const directory of [paths.imagesDir, paths.debugImagesDir]) {
-        if (fs.readdirSync(directory).length) return `directory:${path.basename(directory)}`
+      if (fs.readdirSync(paths.imagesDir).length) return `directory:${path.basename(paths.imagesDir)}`
+      const setupImages = setupNoteImageHashes(db)
+      if (fs.readdirSync(paths.debugImagesDir, { withFileTypes: true }).some((entry) => !entry.isFile() || !isSetupDebugImage(entry.name, setupImages))) {
+        return `directory:${path.basename(paths.debugImagesDir)}`
       }
       return null
     }, "DEFERRED"),
@@ -775,11 +779,15 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
   return storage
 }
 
+function isSetupDebugImage(file: string, setupImages: Set<string>): boolean {
+  return file.endsWith(".png") && setupImages.has(file.slice(0, -4))
+}
+
 function clearImageFiles(imagesDir: string, keep?: (file: string) => boolean): void {
-  const imageFiles = fs.readdirSync(imagesDir)
-  for (const file of imageFiles) {
-    if (keep?.(file)) continue
-    fs.rmSync(path.join(imagesDir, file), {
+  const imageFiles = fs.readdirSync(imagesDir, { withFileTypes: true })
+  for (const entry of imageFiles) {
+    if (entry.isFile() && keep?.(entry.name)) continue
+    fs.rmSync(path.join(imagesDir, entry.name), {
       recursive: true,
       force: true,
     })
