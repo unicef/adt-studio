@@ -1,15 +1,26 @@
-import fs from "node:fs"
 import path from "node:path"
 import crypto from "node:crypto"
 import { Hono } from "hono"
-import yaml from "js-yaml"
 import { z } from "zod"
 import {
-  VoicesConfig,
+  TextMapChoicesWrite,
+  VoicesChoicesWrite,
   normalizeVoiceMapEntry,
-  parseVoicesConfigEntries,
-  type VoiceMapEntry,
+  type ModelChoicesSnapshot,
+  type SpeechChoicesResponse,
 } from "@adt/types"
+import {
+  layTextChoices,
+  layVoiceChoices,
+  loadCoreTtsProfiles,
+  loadShippedCoreTtsProfiles,
+  loadShippedSpeechInstructions,
+  loadShippedVoicesConfig,
+  loadSpeechInstructions,
+  loadVoicesConfig,
+  speechOverridesFromSnapshot,
+} from "@adt/pipeline"
+import { commitModelChoices, readModelChoices, type SpeechChoiceChange } from "@adt/storage"
 
 /** Subset of ElevenLabs' `GET /v2/voices` response we surface to the UI. The
  *  upstream payload also carries sample URLs, sharing metadata and settings we
@@ -147,90 +158,78 @@ async function fetchElevenLabsVoices(apiKey: string): Promise<ElevenLabsVoice[]>
   return voices
 }
 
-export function createSpeechConfigRoutes(configPath: string): Hono {
+export function createSpeechConfigRoutes(configPath: string, booksDir: string): Hono {
   const app = new Hono()
   const configDir = path.join(path.dirname(configPath), "config")
-  const StringMap = z.record(z.string(), z.string())
 
-  app.get("/speech-config/core-tts-profiles", (c) => {
-    const filePath = path.join(configDir, "core_tts_profiles.yaml")
-    if (!fs.existsSync(filePath)) return c.json({})
-    return c.json(
-      StringMap.parse(yaml.load(fs.readFileSync(filePath, "utf-8")) ?? {}),
-    )
+  // SPEC-0011 S (G3): the three global Speech maps are the shipped files with
+  // the user's committed choices laid over them. Saves record one choice per
+  // entry in the Settings overlay; the shipped files are never written.
+  const shipped = () => ({
+    voices: loadShippedVoicesConfig(configDir),
+    instructions: loadShippedSpeechInstructions(configDir),
+    core_tts_profiles: loadShippedCoreTtsProfiles(configDir),
   })
-
-  app.put("/speech-config/core-tts-profiles", async (c) => {
-    const parsed = StringMap.safeParse(await c.req.json())
-    if (!parsed.success) return c.json({ error: parsed.error.message }, 400)
-    const filePath = path.join(configDir, "core_tts_profiles.yaml")
-    fs.mkdirSync(configDir, { recursive: true })
-    fs.writeFileSync(filePath, yaml.dump(parsed.data, { lineWidth: -1 }), "utf-8")
-    return c.json(parsed.data)
-  })
-
-  // GET /speech-config/instructions — read speech_instructions.yaml
-  app.get("/speech-config/instructions", (c) => {
-    const filePath = path.join(configDir, "speech_instructions.yaml")
-    if (!fs.existsSync(filePath)) {
-      return c.json({})
+  /** Values and revision from ONE snapshot, as the Models responses do. */
+  const respond = (choices: ModelChoicesSnapshot): SpeechChoicesResponse => {
+    const base = shipped()
+    const overrides = speechOverridesFromSnapshot(choices)
+    return {
+      effective: {
+        voices: layVoiceChoices(base.voices, overrides.voices),
+        instructions: layTextChoices(base.instructions, overrides.instructions),
+        core_tts_profiles: layTextChoices(base.core_tts_profiles, overrides.core_tts_profiles),
+      },
+      shipped: base,
+      choices,
     }
-    const content = fs.readFileSync(filePath, "utf-8")
-    const parsed = yaml.load(content) as Record<string, string> | null
-    return c.json(parsed ?? {})
-  })
+  }
+  const has = (map: object | undefined, key: string): boolean => !!map && Object.prototype.hasOwnProperty.call(map, key)
 
-  // PUT /speech-config/instructions — write speech_instructions.yaml
-  app.put("/speech-config/instructions", async (c) => {
-    const body = await c.req.json<Record<string, string>>()
-    const filePath = path.join(configDir, "speech_instructions.yaml")
-    fs.mkdirSync(configDir, { recursive: true })
-    fs.writeFileSync(filePath, yaml.dump(body, { lineWidth: -1 }), "utf-8")
-    return c.json(body)
-  })
+  app.get("/speech-config/choices", (c) => c.json(respond(readModelChoices(booksDir))))
 
-  // GET /speech-config/voices — read voices.yaml
-  app.get("/speech-config/voices", (c) => {
-    const filePath = path.join(configDir, "voices.yaml")
-    if (!fs.existsSync(filePath)) {
-      return c.json({})
-    }
-    const content = fs.readFileSync(filePath, "utf-8")
-    const raw = yaml.load(content)
-    const parsed = parseVoicesConfigEntries(raw ?? {})
-    for (const error of parsed.errors) {
-      const location = error.language
-        ? `${error.provider}.${error.language}`
-        : error.provider
-      console.warn(`[speech-config] invalid voices.yaml entry ${location} at ${filePath}: ${error.message}`)
-    }
-    return c.json(parsed.data)
-  })
+  app.get("/speech-config/core-tts-profiles", (c) => c.json(loadCoreTtsProfiles(configDir, booksDir)))
 
-  // PUT /speech-config/voices — write voices.yaml. Accepts both the legacy
-  // scalar-string mapping and the canonical { primary, secondary } shape per
-  // provider/language (see VoicesConfig / VoiceMapEntry in @adt/types).
+  app.get("/speech-config/instructions", (c) => c.json(loadSpeechInstructions(configDir, booksDir)))
+
+  app.get("/speech-config/voices", (c) => c.json(loadVoicesConfig(configDir, booksDir)))
+
+  /** `remove` hides a shipped entry with a `null` choice; an entry the file
+   * does not ship has nothing to hide, so removing it drops the user's own. */
+  const textChanges = (map: "instructions" | "core_tts_profiles", body: TextMapChoicesWrite): SpeechChoiceChange[] => {
+    const base = shipped()[map]
+    return body.changes.map((change): SpeechChoiceChange => {
+      const speech = { map, language: change.language }
+      if (change.action === "set") return { speech, action: "set", value: change.value }
+      if (change.action === "remove" && has(base, change.language)) return { speech, action: "set", value: null }
+      return { speech, action: "reset" }
+    })
+  }
+
+  for (const [route, map] of [["core-tts-profiles", "core_tts_profiles"], ["instructions", "instructions"]] as const) {
+    app.put(`/speech-config/${route}`, async (c) => {
+      const parsed = TextMapChoicesWrite.safeParse(await c.req.json())
+      if (!parsed.success) return c.json({ error: parsed.error.message }, 400)
+      return c.json(respond(commitModelChoices(booksDir, parsed.data.expectedRevision, textChanges(map, parsed.data))))
+    })
+  }
+
+  // A voice is kept as the global primary voice only, exactly as before: a
+  // legacy { primary, secondary } entry is saved as its primary mapping.
   app.put("/speech-config/voices", async (c) => {
-    const parsed = VoicesConfig.safeParse(await c.req.json())
+    const parsed = VoicesChoicesWrite.safeParse(await c.req.json())
     if (!parsed.success) return c.json({ error: parsed.error.message }, 400)
-    const primaryOnly = Object.fromEntries(
-      Object.entries(parsed.data).map(([provider, mappings]) => [
-        provider,
-        Object.fromEntries(
-          Object.entries(mappings).map(([language, entry]: [string, VoiceMapEntry]) => {
-            const primary = normalizeVoiceMapEntry(entry).primary
-            return [
-              language,
-              primary.label ? { primary } : primary.voice,
-            ]
-          }),
-        ),
-      ]),
-    )
-    const filePath = path.join(configDir, "voices.yaml")
-    fs.mkdirSync(configDir, { recursive: true })
-    fs.writeFileSync(filePath, yaml.dump(primaryOnly, { lineWidth: -1 }), "utf-8")
-    return c.json(primaryOnly)
+    const base = shipped().voices
+    const changes = parsed.data.changes.map((change): SpeechChoiceChange => {
+      const speech = { map: "voices" as const, provider: change.provider, language: change.language }
+      if (change.action === "set") {
+        const primary = normalizeVoiceMapEntry(change.value).primary
+        return { speech, action: "set", value: primary.label ? { primary } : primary.voice }
+      }
+      if (change.action === "remove" && has(base[change.provider], change.language)) return { speech, action: "set", value: null }
+      return { speech, action: "reset" }
+    })
+    return c.json(respond(commitModelChoices(booksDir, parsed.data.expectedRevision, changes)))
   })
 
   // GET /speech-config/elevenlabs-voices — human-readable names for the

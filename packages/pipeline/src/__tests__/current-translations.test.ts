@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => { storage.close(); fs.rmSync(root, { recursive: true, force: true }) })
 function statuses() {
   const config = { ...loadBookConfig("current", root, path.resolve("config.yaml")), output_languages: ["en", "pt-BR"] }
-  return readOutputCatalog({ storage, config, bookDir: storage.bookDir!, promptsDir: path.resolve("prompts"), configDir: path.resolve("config"), kinds: ["translation"] })
+  return readOutputCatalog({ storage, config, bookDir: storage.bookDir!, booksRoot: path.dirname(storage.bookDir!), promptsDir: path.resolve("prompts"), configDir: path.resolve("config"), kinds: ["translation"] })
 }
 const status = (id: string) => statuses().find(output => output.identity.id === id)!
 

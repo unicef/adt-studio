@@ -52,7 +52,7 @@ describe("GET /speech-config/elevenlabs-voices", () => {
       ])
     )
 
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/elevenlabs-voices", {
       headers: { "X-ElevenLabs-API-Key": apiKey },
     })
@@ -75,11 +75,14 @@ describe("GET /speech-config/elevenlabs-voices", () => {
   })
 
   it("round-trips editable Core TTS language profiles", async () => {
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const update = await app.request("/speech-config/core-tts-profiles", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ default: "General guidance", "pt-BR": "Brazilian guidance" }),
+      body: JSON.stringify({ expectedRevision: 0, changes: [
+        { language: "default", action: "set", value: "General guidance" },
+        { language: "pt-BR", action: "set", value: "Brazilian guidance" },
+      ] }),
     })
     expect(update.status).toBe(200)
 
@@ -100,7 +103,7 @@ describe("GET /speech-config/elevenlabs-voices", () => {
       )
       .mockResolvedValueOnce(voicePage([{ voice_id: "v2", name: "Two" }], { has_more: false }))
 
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/elevenlabs-voices", {
       headers: { "X-ElevenLabs-API-Key": apiKey },
     })
@@ -116,7 +119,7 @@ describe("GET /speech-config/elevenlabs-voices", () => {
       voicePage([{ voice_id: "v1" }], { has_more: true, next_page_token: null })
     )
 
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/elevenlabs-voices", {
       headers: { "X-ElevenLabs-API-Key": apiKey },
     })
@@ -128,7 +131,7 @@ describe("GET /speech-config/elevenlabs-voices", () => {
   // The voice picker is optional polish, so a missing key must not read as a
   // failure — the UI falls back to a free-text voice ID input.
   it("returns an empty list without calling ElevenLabs when no key is set", async () => {
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/elevenlabs-voices")
 
     expect(res.status).toBe(200)
@@ -140,7 +143,7 @@ describe("GET /speech-config/elevenlabs-voices", () => {
     process.env.ELEVENLABS_API_KEY = "env-key"
     fetchMock.mockResolvedValueOnce(voicePage([{ voice_id: "v1" }]))
 
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/elevenlabs-voices")
 
     expect(res.status).toBe(200)
@@ -160,7 +163,7 @@ describe("GET /speech-config/elevenlabs-voices", () => {
       ])
     )
 
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/elevenlabs-voices", {
       headers: { "X-ElevenLabs-API-Key": apiKey },
     })
@@ -173,7 +176,7 @@ describe("GET /speech-config/elevenlabs-voices", () => {
       new Response("invalid_api_key", { status: 401, statusText: "Unauthorized" })
     )
 
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/elevenlabs-voices", {
       headers: { "X-ElevenLabs-API-Key": "super-secret-key" },
     })
@@ -187,7 +190,7 @@ describe("GET /speech-config/elevenlabs-voices", () => {
   it("caches per key so repeated requests do not refetch", async () => {
     fetchMock.mockResolvedValue(voicePage([{ voice_id: "v1", name: "One" }]))
 
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const headers = { "X-ElevenLabs-API-Key": apiKey }
     await app.request("/speech-config/elevenlabs-voices", { headers })
     await app.request("/speech-config/elevenlabs-voices", { headers })
@@ -208,29 +211,32 @@ describe("GET/PUT /speech-config/voices", () => {
   })
 
   it("returns {} when voices.yaml does not exist", async () => {
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/voices")
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({})
   })
 
   it("round-trips a legacy scalar voice mapping", async () => {
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const body = { openai: { en: "alloy", fr: "onyx" } }
     const update = await app.request("/speech-config/voices", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ expectedRevision: 0, changes: [
+        { provider: "openai", language: "en", action: "set", value: "alloy" },
+        { provider: "openai", language: "fr", action: "set", value: "onyx" },
+      ] }),
     })
     expect(update.status).toBe(200)
-    expect(await update.json()).toEqual(body)
+    expect((await update.json()).effective.voices).toEqual(body)
 
     const read = await app.request("/speech-config/voices")
     expect(await read.json()).toEqual(body)
   })
 
   it("normalizes legacy slot mappings to the supported global primary voice", async () => {
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const body = {
       openai: {
         en: {
@@ -242,7 +248,7 @@ describe("GET/PUT /speech-config/voices", () => {
     const update = await app.request("/speech-config/voices", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ expectedRevision: 0, changes: [{ provider: "openai", language: "en", action: "set", value: body.openai.en }] }),
     })
     expect(update.status).toBe(200)
     const primaryOnly = {
@@ -252,26 +258,27 @@ describe("GET/PUT /speech-config/voices", () => {
         },
       },
     }
-    expect(await update.json()).toEqual(primaryOnly)
+    expect((await update.json()).effective.voices).toEqual(primaryOnly)
 
     const read = await app.request("/speech-config/voices")
     expect(await read.json()).toEqual(primaryOnly)
   })
 
   it("rejects an invalid voice mapping body with 400", async () => {
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/voices", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       // secondary must be an object with a `voice` string, not a bare number
-      body: JSON.stringify({ openai: { en: { primary: { voice: "alloy" }, secondary: 42 } } }),
+      body: JSON.stringify({ expectedRevision: 0, changes: [{ provider: "openai", language: "en", action: "set", value: { primary: { voice: "alloy" }, secondary: 42 } }] }),
     })
     expect(res.status).toBe(400)
     const json = await res.json()
     expect(json.error).toBeDefined()
 
-    // The invalid body must never be written to disk.
+    // The invalid body must never be written: neither the shipped file nor the overlay.
     expect(fs.existsSync(path.join(tmpDir, "config", "voices.yaml"))).toBe(false)
+    expect(fs.existsSync(path.join(tmpDir, "books", ".adt-studio"))).toBe(false)
   })
 
   it("preserves valid mappings and warns for invalid entries on disk", async () => {
@@ -283,7 +290,7 @@ describe("GET/PUT /speech-config/voices", () => {
     )
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
 
-    const app = createSpeechConfigRoutes(configPath)
+    const app = createSpeechConfigRoutes(configPath, path.join(tmpDir, "books"))
     const res = await app.request("/speech-config/voices")
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ openai: { es: "coral" } })
@@ -329,7 +336,7 @@ describe("GET /speech-config/azure-voices", () => {
   })
 
   const request = (query = "", headers?: Record<string, string>) =>
-    createSpeechConfigRoutes(configPath).request(
+    createSpeechConfigRoutes(configPath, path.join(tmpDir, "books")).request(
       `/speech-config/azure-voices${query}`,
       {
         headers: headers ?? {

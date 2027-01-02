@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { api } from "@/api/client"
+import { useTextMapDraft } from "./speech-choices"
+import { RemovedShippedEntries, SpeechChoiceError, SpeechChoiceReset } from "./SpeechChoiceControls"
 import { useFloatingSave } from "@/components/pipeline/components/floating-save"
 import { useSettingsRemount } from "@/hooks/use-settings-remount"
 import { useRegisterDirtyTabs } from "@/hooks/use-settings-dirty-tabs"
@@ -20,60 +20,45 @@ interface SpeechPromptsEditorProps {
 
 export function SpeechPromptsEditor({ bookLabel }: SpeechPromptsEditorProps) {
   const { t } = useLingui()
-  const queryClient = useQueryClient()
   const remount = useSettingsRemount()
   const { queueRun } = useBookRun()
   const { apiKey } = useApiKey()
   const hasSpeechProvider = useBookSpeechAvailability(bookLabel)
   const navigate = useNavigate()
-  const { data, isLoading } = useQuery({
-    queryKey: ["speech-instructions"],
-    queryFn: () => api.getSpeechInstructions(),
-  })
-
-  const [entries, setEntries] = useState<Record<string, string>>({})
-  const [dirty, setDirty] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const draft = useTextMapDraft("instructions")
+  const entries = draft.entries
+  const dirty = draft.dirty
   const [newLangKey, setNewLangKey] = useState("")
   const [showAddLang, setShowAddLang] = useState(false)
 
-  useEffect(() => {
-    if (data) setEntries(data)
-  }, [data])
-
-  const updateEntry = (key: string, value: string) => {
-    setEntries((prev) => ({ ...prev, [key]: value }))
-    setDirty(true)
-  }
-
-  const removeEntry = (key: string) => {
-    setEntries((prev) => {
-      const next = { ...prev }
-      delete next[key]
-      return next
-    })
-    setDirty(true)
-  }
+  const updateEntry = draft.update
+  const removeEntry = draft.remove
 
   const addLanguage = () => {
     const key = newLangKey.trim().toLowerCase()
-    if (!key || key in entries) return
-    setEntries((prev) => ({ ...prev, [key]: "" }))
+    if (!key || Object.prototype.hasOwnProperty.call(entries, key)) return
+    draft.add(key)
     setNewLangKey("")
     setShowAddLang(false)
-    setDirty(true)
   }
 
+  const [saving, setSaving] = useState(false)
   const handleSave = async () => {
     setSaving(true)
     try {
-      await api.updateSpeechInstructions(entries)
-      queryClient.invalidateQueries({ queryKey: ["speech-instructions"] })
-      setDirty(false)
+      await draft.save()
     } finally {
       setSaving(false)
     }
   }
+
+  const resetFor = (key: string) => draft.canReset(key) ? (
+    <SpeechChoiceReset
+      description={t`Use the shipped prompt for ${key}`}
+      disabled={draft.resetting}
+      onReset={() => void draft.reset(key)}
+    />
+  ) : null
 
   useRegisterDirtyTabs("settings:speech-prompts", "speech", dirty ? ["speech-prompts"] : [], true)
   useFloatingSave({
@@ -98,7 +83,7 @@ export function SpeechPromptsEditor({ bookLabel }: SpeechPromptsEditorProps) {
     rerunDisabledReason: hasSpeechProvider ? undefined : t`Add an API key to re-run`,
   })
 
-  if (isLoading) {
+  if (draft.isLoading) {
     return <div className="p-4 text-sm text-muted-foreground">{t`Loading speech instructions...`}</div>
   }
 
@@ -107,12 +92,16 @@ export function SpeechPromptsEditor({ bookLabel }: SpeechPromptsEditorProps) {
 
   return (
     <div className="p-4 max-w-2xl space-y-6">
+      <SpeechChoiceError message={draft.error} />
 
       {/* Default prompt */}
       <div className="space-y-2">
-        <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {t`Default Prompt`}
-        </Label>
+        <div className="flex items-center justify-between">
+          <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t`Default Prompt`}
+          </Label>
+          {resetFor("default")}
+        </div>
         <p className="text-xs text-muted-foreground">
           {t`The default TTS instruction applied to every language unless overridden below. OpenAI uses it as a voice instruction and Gemini as in-prompt accent steering; Azure and ElevenLabs ignore it.`}
         </p>
@@ -168,6 +157,11 @@ export function SpeechPromptsEditor({ bookLabel }: SpeechPromptsEditorProps) {
           </div>
         )}
 
+        <RemovedShippedEntries
+          disabled={draft.resetting}
+          items={draft.removedShipped.filter((key) => key !== "default").map((key) => ({ key, name: key, restore: () => void draft.reset(key) }))}
+        />
+
         {languageKeys.length === 0 && !showAddLang && (
           <p className="text-xs text-muted-foreground italic">
             {t`No language-specific prompts configured.`}
@@ -178,14 +172,18 @@ export function SpeechPromptsEditor({ bookLabel }: SpeechPromptsEditorProps) {
           <div key={key} className="space-y-1 rounded-md border p-3">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-medium">{key.toUpperCase()}</Label>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                onClick={() => removeEntry(key)}
-              >
-                <X className="h-3.5 w-3.5" />
-              </Button>
+              <div className="flex items-center">
+                {resetFor(key)}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                  aria-label={t`Remove ${key}`}
+                  onClick={() => removeEntry(key)}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
             <textarea
               value={entries[key] ?? ""}

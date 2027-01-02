@@ -149,7 +149,7 @@ function getPackagingCacheState(
     storage, bookDir, label: safeLabel, language, outputLanguages, title,
     webAssetsDir, applyBodyBackground: config.apply_body_background,
     config: config as unknown as Record<string, unknown>,
-    promptsDir, configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"),
+    promptsDir, configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), booksRoot: booksDir,
   })
   const cached = isBuildCacheValid(storage, bookDir, hash, outputLanguages)
   return {
@@ -376,7 +376,7 @@ async function runPackaging(
       webAssetsDir,
       applyBodyBackground: config.apply_body_background,
       config: config as unknown as Record<string, unknown>,
-    promptsDir, configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"),
+    promptsDir, configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), booksRoot: booksDir,
     }
     const preHash = computePackagingInputHash(hashOptions)
     const bundleVersion = packageVersionFromHash(preHash)
@@ -408,7 +408,7 @@ async function runPackaging(
           throw new SectioningSafetyError("PACKAGE_INPUTS_CHANGED", "Package inputs changed before publication. The previous package is retained.")
         }
       },
-      promptsDir, configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"),
+      promptsDir, configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), booksRoot: booksDir,
       bookDir,
       label: safeLabel,
       language,

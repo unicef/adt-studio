@@ -15,7 +15,7 @@ const storage = () => createBookStorage(label, root)
 const audio = () => { const db = storage(); try { return db.getLatestNodeData("tts", "en")! as { version: number; data: TTSOutput } } finally { db.close() } }
 function statuses() {
   const db = storage()
-  try { return readOutputCatalog({ storage: db, config: loadBookConfig(label, root), bookDir: db.bookDir!, promptsDir, configDir: path.resolve("config") }) }
+  try { return readOutputCatalog({ storage: db, config: loadBookConfig(label, root), bookDir: db.bookDir!, promptsDir, configDir: path.resolve("config"), booksRoot: root }) }
   finally { db.close() }
 }
 function run(outputScope: OutputRunScope, signal?: AbortSignal) {

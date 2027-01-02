@@ -719,6 +719,10 @@ msgstr "{label}. {line}."
 msgid "{label}. {line}. {looks}"
 msgstr "{label}. {line}. {looks}"
 
+#. placeholder {0}: providerName(provider)
+msgid "{language} ({0})"
+msgstr "{language} ({0})"
+
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {0 de {total} páginas combinadas} one {# de {total} páginas combinadas} other {# de {total} páginas combinadas}}"
 
@@ -11439,6 +11443,12 @@ msgstr "Quitar"
 msgid "Remove {0}"
 msgstr "Eliminar {0}"
 
+msgid "Remove {key}"
+msgstr "Quitar {key}"
+
+msgid "Remove {lang}"
+msgstr "Quitar {lang}"
+
 msgid "Remove all"
 msgstr "Eliminar todo"
 
@@ -11515,6 +11525,9 @@ msgstr "eliminado"
 
 msgid "Removed"
 msgstr "Eliminado"
+
+msgid "Removed shipped entries"
+msgstr "Entradas predeterminadas quitadas"
 
 msgid "Render each typed section into an interactive HTML page. Pick a layout strategy that matches the book and let storyboard handle the rest."
 msgstr "Renderiza cada sección escrita en una página HTML interactiva. Elige una estrategia de diseño que coincida con el libro y deja que el storyboard maneje el resto."
@@ -11723,6 +11736,10 @@ msgstr "Reiniciar tour"
 
 msgid "Restore"
 msgstr "Restaurar"
+
+#. placeholder {0}: item.name
+msgid "Restore {0}"
+msgstr "Restaurar {0}"
 
 msgid "Restore element"
 msgstr "Restaurar elemento"
@@ -12227,9 +12244,6 @@ msgstr "Se conserva el contenido guardado. Revise los resultados que dependen de
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "El contenido guardado no está disponible; tu borrador se conserva"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "No se puede leer la configuración de modelos guardada, así que no se cambió nada."
-
 msgid "Saved pages:"
 msgstr "Páginas guardadas:"
 
@@ -12238,6 +12252,9 @@ msgstr "El Seccionamiento guardado es ilegible en {total} página(s) (se muestra
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Las secciones guardadas cambiaron. El editor con sus cambios sin guardar conserva la versión original como referencia. Descarte sus cambios para cargar la sección actual."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "No se puede leer la configuración guardada, así que no se cambió nada."
 
 msgid "Saved. Almost done."
 msgstr "Guardado. Casi listo."
@@ -12967,6 +12984,9 @@ msgstr "Se restauró el valor predeterminado incluido."
 
 msgid "Shipped default."
 msgstr "Valor predeterminado incluido."
+
+msgid "Shipped value restored."
+msgstr "Se restauró el valor predeterminado."
 
 msgid "Short answer"
 msgstr "Respuesta corta"
@@ -14664,6 +14684,9 @@ msgstr "El pequeño programa que muestra tus libros."
 msgid "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 msgstr "El PDF de origen ha cambiado. Se conserva el contenido existente. Importa el PDF modificado como un libro nuevo."
 
+msgid "The speech settings couldn't be saved."
+msgstr "No se pudieron guardar los ajustes de voz."
+
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "El storyboard debe completarse antes de generar {stageName}. Ejecuta la etapa de Storyboard primero."
 
@@ -15690,6 +15713,9 @@ msgstr "No se pudo restablecer el prompt global."
 msgid "Unable to restore the shipped default."
 msgstr "No se pudo restaurar el valor predeterminado incluido."
 
+msgid "Unable to restore the shipped value."
+msgstr "No se pudo restaurar el valor predeterminado."
+
 msgid "Unable to save global prompt."
 msgstr "No se pudo guardar el prompt global."
 
@@ -16024,11 +16050,21 @@ msgstr "Usa la última actividad guardada completa en lugar de este borrador."
 msgid "Use the exported pages"
 msgstr "Usar las páginas exportadas"
 
+#. placeholder {0}: providerName(key)
+msgid "Use the shipped {0} voice for {lang}"
+msgstr "Usar la voz predeterminada de {0} para {lang}"
+
 msgid "Use the shipped default for {label}"
 msgstr "Usar el valor predeterminado incluido para {label}"
 
+msgid "Use the shipped guidance for {key}"
+msgstr "Usar la guía predeterminada para {key}"
+
 msgid "Use the shipped model for {label}"
 msgstr "Usar el modelo predeterminado incluido para {label}"
+
+msgid "Use the shipped prompt for {key}"
+msgstr "Usar el prompt predeterminado para {key}"
 
 msgid "Use the shipped reasoning effort for {label}"
 msgstr "Usar el esfuerzo de razonamiento predeterminado incluido para {label}"

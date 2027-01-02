@@ -720,6 +720,10 @@ msgstr "{label}. {line}."
 msgid "{label}. {line}. {looks}"
 msgstr "{label}. {line}. {looks}"
 
+#. placeholder {0}: providerName(provider)
+msgid "{language} ({0})"
+msgstr "{language} ({0})"
+
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {Об'єднано сторінок: 0 із {total}} one {Об'єднано сторінок: # із {total}} few {Об'єднано сторінок: # із {total}} many {Об'єднано сторінок: # із {total}} other {Об'єднано сторінок: # із {total}}}"
 
@@ -11440,6 +11444,12 @@ msgstr "Прибрати"
 msgid "Remove {0}"
 msgstr "Прибрати «{0}»"
 
+msgid "Remove {key}"
+msgstr "Вилучити {key}"
+
+msgid "Remove {lang}"
+msgstr "Вилучити {lang}"
+
 msgid "Remove all"
 msgstr "Видалити всі"
 
@@ -11516,6 +11526,9 @@ msgstr "видалено"
 
 msgid "Removed"
 msgstr "Видалено"
+
+msgid "Removed shipped entries"
+msgstr "Вилучені стандартні записи"
 
 msgid "Render each typed section into an interactive HTML page. Pick a layout strategy that matches the book and let storyboard handle the rest."
 msgstr "Зверстайте кожну типізовану секцію як інтерактивну HTML-сторінку. Виберіть стратегію верстки, що пасує книзі, а решту зробить розкадрування."
@@ -11724,6 +11737,10 @@ msgstr "Почати тур знову"
 
 msgid "Restore"
 msgstr "Відновити"
+
+#. placeholder {0}: item.name
+msgid "Restore {0}"
+msgstr "Відновити {0}"
 
 msgid "Restore element"
 msgstr "Відновити елемент"
@@ -12228,9 +12245,6 @@ msgstr "Збережений вміст залишиться. Після збе�
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Збережений вміст недоступний; вашу чернетку залишено"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "Не вдається прочитати збережені налаштування моделей, тому нічого не змінено."
-
 msgid "Saved pages:"
 msgstr "Збережені сторінки:"
 
@@ -12239,6 +12253,9 @@ msgstr "Сторінок, на яких не вдається прочитати
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Збережені секції змінилися. Редактор із вашими незбереженими змінами й далі спирається на свою початкову версію. Відхиліть зміни, щоб завантажити поточну секцію."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "Не вдається прочитати збережені налаштування, тому нічого не змінено."
 
 msgid "Saved. Almost done."
 msgstr "Збережено. Майже готово."
@@ -12968,6 +12985,9 @@ msgstr "Вбудоване типове значення відновлено."
 
 msgid "Shipped default."
 msgstr "Вбудоване типове значення."
+
+msgid "Shipped value restored."
+msgstr "Стандартне значення відновлено."
 
 msgid "Short answer"
 msgstr "Коротка відповідь"
@@ -14665,6 +14685,9 @@ msgstr "Невелика програма, яка показує ваші кни
 msgid "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 msgstr "Оригінальний PDF змінився. Наявний вміст збережено. Імпортуйте змінений PDF як нову книгу."
 
+msgid "The speech settings couldn't be saved."
+msgstr "Не вдалося зберегти налаштування мовлення."
+
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "Перш ніж запускати етап «{stageName}», потрібно завершити розкадрування. Спершу запустіть етап «Розкадрування»."
 
@@ -15691,6 +15714,9 @@ msgstr "Не вдалося скинути глобальний промпт."
 msgid "Unable to restore the shipped default."
 msgstr "Не вдалося відновити вбудоване типове значення."
 
+msgid "Unable to restore the shipped value."
+msgstr "Не вдалося відновити стандартне значення."
+
 msgid "Unable to save global prompt."
 msgstr "Не вдалося зберегти глобальний промпт."
 
@@ -16025,11 +16051,21 @@ msgstr "Використати останнє збережене завданн�
 msgid "Use the exported pages"
 msgstr "Використати експортовані сторінки"
 
+#. placeholder {0}: providerName(key)
+msgid "Use the shipped {0} voice for {lang}"
+msgstr "Використовувати стандартний голос {0} для {lang}"
+
 msgid "Use the shipped default for {label}"
 msgstr "Використати вбудоване типове значення для {label}"
 
+msgid "Use the shipped guidance for {key}"
+msgstr "Використовувати стандартні вказівки для {key}"
+
 msgid "Use the shipped model for {label}"
 msgstr "Використати вбудовану типову модель для {label}"
+
+msgid "Use the shipped prompt for {key}"
+msgstr "Використовувати стандартний запит для {key}"
 
 msgid "Use the shipped reasoning effort for {label}"
 msgstr "Використати вбудований типовий рівень міркувань для {label}"

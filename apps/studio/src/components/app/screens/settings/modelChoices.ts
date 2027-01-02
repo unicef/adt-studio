@@ -50,7 +50,7 @@ export function useModelChoiceErrorMessage() {
       case "SETTINGS_NOT_SAVED":
         return t`The settings couldn't be saved. Your changes are kept.`
       case "SETTINGS_UNREADABLE":
-        return t`Saved model settings can't be read, so nothing was changed.`
+        return t`Saved settings can't be read, so nothing was changed.`
       default:
         return error instanceof Error ? error.message : fallback
     }

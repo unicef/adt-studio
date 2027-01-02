@@ -928,7 +928,7 @@ async function runAdmittedFullPipeline(
       const summaryRow = storage.getLatestNodeData("book-summary", "book")
       const bookSummary = (summaryRow?.data as BookSummaryOutput | undefined)?.summary
       const inventory = buildImageInventory(storage)
-      const statuses = readOutputCatalog({ storage, config, bookDir: path.join(path.resolve(booksRoot), label), promptsDir, configDir: options.configDir ?? path.resolve("config") })
+      const statuses = readOutputCatalog({ storage, config, bookDir: path.join(path.resolve(booksRoot), label), promptsDir, configDir: options.configDir ?? path.resolve("config"), booksRoot })
       const pages = storage.getPages()
       const totalPages = pages.length
       let completed = 0
@@ -1145,7 +1145,7 @@ async function runAdmittedFullPipeline(
       preparationConfig.promptSignature = promptEngine.fingerprint(preparationConfig.promptName, { modelId: preparationConfig.modelId })
       const model = getModel(preparationConfig.modelId, config.core_tts?.reasoning_effort ?? config.default_reasoning_effort)
       const profiles = loadCoreTtsProfiles(
-        options.configDir ?? path.resolve(process.cwd(), "config"),
+        options.configDir ?? path.resolve(process.cwd(), "config"), booksRoot,
       )
       const sourceCatalog = await prepareCoreTtsCatalog({
         entries: sourceDisplayEntries,
@@ -1201,7 +1201,7 @@ async function runAdmittedFullPipeline(
       const language = getLanguage(storage, config)
       const outputLanguages = getOutputLanguages(config, language)
       reconcileSpeechInputs({ storage, config, sourceLanguage: language, languages: outputLanguages,
-        profiles: loadCoreTtsProfiles(options.configDir ?? path.resolve("config")), promptsDir, bookDir: path.join(path.resolve(booksRoot), label) })
+        profiles: loadCoreTtsProfiles(options.configDir ?? path.resolve("config"), booksRoot), promptsDir, bookDir: path.join(path.resolve(booksRoot), label) })
       if (!outputLanguages.some((lang) => getReadyCoreTtsEntries(storage, lang).length > 0)) return
 
       const configDir = options.configDir ?? path.resolve(process.cwd(), "config")
@@ -1214,8 +1214,8 @@ async function runAdmittedFullPipeline(
       const elevenLabsConfig = options.elevenLabsApiKey
         ? { apiKey: options.elevenLabsApiKey }
         : undefined
-      const voiceMaps = loadVoicesConfig(configDir)
-      const instructionsMap = loadSpeechInstructions(configDir)
+      const voiceMaps = loadVoicesConfig(configDir, booksRoot)
+      const instructionsMap = loadSpeechInstructions(configDir, booksRoot)
       const speechModel =
         config.speech?.model ?? config.default_speech_generation_model
 
@@ -1531,7 +1531,7 @@ async function runAdmittedFullPipeline(
       const bookTitle = bookMetadata?.title ?? label
       await packageAdtWeb(storage, {
         signal: options.signal,
-        promptsDir, configDir: options.configDir ?? path.resolve("config"),
+        promptsDir, configDir: options.configDir ?? path.resolve("config"), booksRoot,
         bookDir: path.join(path.resolve(booksRoot), label),
         label,
         language,

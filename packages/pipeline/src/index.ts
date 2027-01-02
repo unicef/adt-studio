@@ -296,6 +296,7 @@ export {
 export {
   buildCoreTtsPreparationConfig,
   loadCoreTtsProfiles,
+  loadShippedCoreTtsProfiles,
   resolveCoreTtsProfile,
   getCoreTtsPreparationLocales,
   prepareCoreTtsCatalog,
@@ -345,6 +346,8 @@ export {
   stripEmojis,
   loadVoicesConfig,
   loadSpeechInstructions,
+  loadShippedVoicesConfig,
+  loadShippedSpeechInstructions,
   computeSpeechCacheKey,
   findAdjacentSpeechText,
   buildTtsLogEntry,
@@ -612,6 +615,7 @@ export { readOutputCatalog, captionInputSignature } from "./output-catalog.js"
 export { assertOutputPublication } from "./output-freshness.js"
 
 export { computePageSpeechInputSignature, speechPageId, isBatchableSpeechEntry, isPageBatchableSpeech } from "./speech.js"
+export { layTextChoices, layVoiceChoices, speechOverridesFromSnapshot } from "./speech-choices.js"
 
 export { timestampInputSignature } from "./output-catalog.js"
 

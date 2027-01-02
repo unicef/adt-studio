@@ -40,7 +40,7 @@ function statuses() {
   const storage = book()
   try {
     const config = loadBookConfig(label, path.join(root, "books"), path.join(root, "config.yaml"))
-    return readOutputCatalog({ storage, config, bookDir: path.join(root, "books", label), promptsDir: path.join(root, "prompts"),
+    return readOutputCatalog({ storage, config, bookDir: path.join(root, "books", label), promptsDir: path.join(root, "prompts"), booksRoot: path.join(root, "books"),
       configDir: path.join(root, "config"), kinds: ["translation"] }).filter(status => status.identity.kind === "translation")
   } finally { storage.close() }
 }

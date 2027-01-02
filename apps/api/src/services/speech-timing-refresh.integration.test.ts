@@ -59,7 +59,7 @@ it("AC-6/8/10 ordinary reuse trusts recorded audio identity after an external sa
   expect(after.entries[0].fileName).toBe(before.entries[0].fileName)
   expect(fs.readFileSync(file, "utf8")).toBe("CORRUPTED")
   expect(fs.readFileSync(path.join(reopened.bookDir!, "audio/en", after.entries[0].fileName), "utf8")).toBe("CORRUPTED")
-  const outputs = readOutputCatalog({ storage: reopened, config: loadBookConfig(label, root), bookDir: reopened.bookDir!, promptsDir: path.resolve("prompts"), configDir: path.resolve("config") })
+  const outputs = readOutputCatalog({ storage: reopened, config: loadBookConfig(label, root), bookDir: reopened.bookDir!, booksRoot: root, promptsDir: path.resolve("prompts"), configDir: path.resolve("config") })
   expect(outputs.filter((output) => output.identity.kind === "audio")).toEqual([expect.objectContaining({ usable: true, current: true, missing: false })])
   reopened.close()
   await run()

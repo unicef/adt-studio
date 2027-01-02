@@ -31,7 +31,7 @@ export { readBookContentIdentity } from "./book-content-identity.js"
 export { inspectExtractOnly, type ExtractOnlyInspection } from "./extract-only.js"
 
 export {
-  settingsDirFor, readModelChoices, modelChoiceOverrides, commitModelChoices,
+  settingsDirFor, readModelChoices, modelChoiceOverrides, speechChoiceOverrides, commitModelChoices,
   SettingsBusyError, SettingsReleaseError, SettingsConflictError, SettingsNotSavedError, SettingsOutcomeUnknownError, SettingsUnreadableError,
-  type ModelChoiceChange,
+  type ModelChoiceChange, type SpeechChoiceChange, type SpeechChoiceOverrides,
 } from "./settings-overlay.js"

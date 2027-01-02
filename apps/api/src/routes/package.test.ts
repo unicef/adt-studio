@@ -1277,7 +1277,7 @@ describe("Package routes", () => {
     const before = bytes(); let changed = false
     const storage = createBookStorage(label, tmpDir)
     try {
-      await expect(packageAdtWeb(storage, { label, bookDir: dir, language: "en", outputLanguages: ["en"], title: label, webAssetsDir, config: loadBookConfig(label, tmpDir) }, {
+      await expect(packageAdtWeb(storage, { label, bookDir: dir, booksRoot: path.dirname(dir), language: "en", outputLanguages: ["en"], title: label, webAssetsDir, config: loadBookConfig(label, tmpDir) }, {
         emit(event) {
           if (!changed && event.type === "step-progress" && event.message === "Writing manifests...") {
             expect(bytes()).toEqual(before)
