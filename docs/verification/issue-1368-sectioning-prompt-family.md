@@ -1,10 +1,10 @@
-# #1368: managed book Sectioning prompt family (review-only verification, 2027-01-01)
+# #1368: managed book Sectioning prompt family (review-only verification, 2027-01-01; updated 2027-01-02)
 
 Bounded evidence for [#1368](https://github.com/unicef/adt-studio/issues/1368).
 
 This change is live code, not a dormant one. Once merged and run, the book `page_sectioning` family moves from legacy precedence to a managed family: its reads carry a revision, its writes require one, and the first managed write or Sectioning admission on a book publishes an immutable family state under `<book>/prompts/.prompt-store/`. Publishing the change as a draft for review does not authorize that activation, does not certify a release, and does not close #1368. The gates that must pass before activation or merge are listed at the end.
 
-- **Base:** `develop` at `a2fd1c1f7`.
+- **Base:** `develop` at `2a2f55f81`, merged into this branch. The change was first prepared on `develop` `a2fd1c1f7`; evidence recorded there keeps that label below.
 - **Scope:** the book `page_sectioning` prompt family only. Every other prompt name, a custom Sectioning prompt name included, keeps its existing legacy handler.
 
 ## Why one change
@@ -21,15 +21,15 @@ If any one of them moved on its own, a real reader or writer would still use the
 
 ## Size and review plan
 
-Final size against `develop` `a2fd1c1f7`:
+Size against `develop` `2a2f55f81`:
 
 | Category | Files | Added | Removed |
 |---|---:|---:|---:|
 | Runtime, schema and package manifest | 24 | 4,501 | 113 |
-| Tests | 14 | 4,051 | 41 |
+| Tests | 17 | 4,069 | 46 |
 | Translation catalogs (6 locales) | 6 | 642 | 0 |
-| Documentation (this note) | 1 | 191 | 0 |
-| Total | 45 | 9,385 | 154 |
+| Documentation (this note) | 1 | 217 | 0 |
+| Total | 48 | 9,429 | 159 |
 
 This exceeds the approximate PR-size guideline. The change can be reviewed in three coherent cuts, each with its owning tests:
 
@@ -144,7 +144,33 @@ The request and response schemas are in `packages/types/src/prompt-family-wire.t
 - An older build does not take the writer lease. A write it makes between the final check and publication is not excluded. The publication stays committed, and the same call reports it (`postCommit` `diverged` or `failed`), so it is never shown as settled.
 - Detection covers the recorded legacy locations only. A file added to a pointerless versions directory that leaves the recorded last name in place, and outside A→B→A edits, are not claimed as detected.
 
+## Continuous integration corrections
+
+The first draft's CI run failed for three causes, all in tests or comments. No production behavior changed to fix them.
+
+- **Stage-runner fixture gap.** Sectioning admission refuses a run whose activated `page_sectioning` prompt is not installed (`PROMPT_INPUT_UNAVAILABLE`, reason `missing`). Two fixture setups in `apps/api/src/services/stage-runner.test.ts` did not install that prompt, so 5 cases failed. The fixtures now install it. A new case removes it and expects the refusal before any page is sectioned.
+- **Writer-boundary scan.** The boundary test in `packages/storage/src/__tests__/book-prompt-writer.test.ts` matches module names in the raw source text, comments included. Two header comments named restricted modules by file name. They now describe the modules without naming the files; the edits are comment-only. Two control assertions pin the scan: an allowed import is not flagged, and an import of the book prompt family service is.
+- **Studio client mocks.** `SectioningSettings` now loads the prompt-write classifier, whose error class extends `ApiError`. Two hook fixtures mocked `@/api/client` with only `api`, so both suites failed to load. Each mock now takes the real `ApiError` from the original module; the mocked `api` object is unchanged.
+
 ## Verification
+
+On the current sources (`develop` `2a2f55f81` merged; the CI corrections included):
+
+| Check | Scope | Result |
+|---|---|---|
+| Packages build | `tsc --build` of `types`, `llm`, `storage`, `pipeline`, `pdf` | exit 0 |
+| Strict typecheck | `pnpm typecheck` | exit 0 |
+| Stage runner | `apps/api/src/services/stage-runner.test.ts` | 60/60 (5 failed and 54 passed before the fixture correction) |
+| Writer boundary | `packages/storage/src/__tests__/book-prompt-writer.test.ts` | 35/35 (1 failed and 34 passed before the comment correction) |
+| Family API and Sectioning | the family API file (28), the prompt route suite (56), the stage runner (60), `sectioning-existing-book.test.ts` (83) | 227/227 |
+| Book configuration and settings | `durable-model-choices`, `global-config-compatibility`, `storyboard-settings-basis`, `storyboard-settings-client.bridge` and `prompt-writer-mount` API suites | 62/62 |
+| Package contracts | the writer boundary (35) and `packages/pipeline` configuration (13) | 48/48 |
+| Studio Sectioning client | the prompt-revision suite (22), the write-outcome classifier (5), and the two hook fixtures `use-book-config.receipt` (13) and `use-stage-settings-bar.confirmation` (29) | 69/69, the two hook fixtures 42/42 |
+| Studio settings | `ModelsSection.test.tsx` | 24/24 |
+
+The `develop` merge overlapped this change in the prompt routes, the Studio API client and the `@adt/types` index, which merged without conflict. The prompt routes take the merged base's required books-root argument to the configuration loaders; the family's book-level base resolution is unchanged. The six catalogs each kept both sides' new messages.
+
+The evidence below was recorded on the first draft's sources and keeps its original labels.
 
 On the final production sources (the base prompt model correction included):
 
