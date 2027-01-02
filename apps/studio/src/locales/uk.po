@@ -8931,6 +8931,9 @@ msgstr "Тестів не знайдено"
 msgid "No matching sections"
 msgstr "Відповідних секцій не знайдено"
 
+msgid "No model-using render strategy has this name in this version. These saved choices are not used, and apply again if one returns."
+msgstr "У цій версії немає стратегії рендерингу з такою назвою, яка використовує модель. Ці збережені варіанти не використовуються і застосуються знову, якщо така стратегія повернеться."
+
 msgid "No open comments. New ones land here first."
 msgstr "Відкритих коментарів немає. Нові спершу з'являються тут."
 
@@ -8945,6 +8948,12 @@ msgstr "У цій книзі немає інших зображень"
 
 msgid "No outline entries match the current filter."
 msgstr "Жоден запис структури не відповідає поточному фільтру."
+
+msgid "No own effort"
+msgstr "Без власного рівня міркувань"
+
+msgid "No own model"
+msgstr "Без власної моделі"
 
 msgid "No page linked"
 msgstr "Сторінку не пов'язано"
@@ -11512,6 +11521,14 @@ msgstr "Прибрати термін"
 msgid "Remove the code"
 msgstr "Прибрати код"
 
+#. placeholder {0}: strategy.name
+msgid "Remove the saved model for {0}"
+msgstr "Вилучити збережену модель для {0}"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved reasoning effort for {0}"
+msgstr "Вилучити збережений рівень міркувань для {0}"
+
 msgid "Remove this block"
 msgstr "Видалити цей блок"
 
@@ -12232,6 +12249,9 @@ msgstr "Збережено файл {saved}"
 
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "Збережену історію книги не вдається прочитати. Наявний вміст збережено. Перш ніж генерувати новий вміст, потрібно відновити історію на основі перевірених даних."
+
+msgid "Saved choice removed."
+msgstr "Збережений варіант вилучено."
 
 msgid "Saved content and page sections are kept. Review the affected stages after changing the language. No generation starts automatically."
 msgstr "Збережений вміст і секції сторінок залишаться. Після зміни мови перегляньте етапи, яких це стосується. Генерування автоматично не запускається."
@@ -15702,6 +15722,9 @@ msgstr "Не вдалося завантажити моделі для завд�
 msgid "Unable to load the task-specific model defaults."
 msgstr "Не вдалося завантажити типові моделі для окремих задач."
 
+msgid "Unable to remove the saved choice."
+msgstr "Не вдалося вилучити збережений варіант."
+
 msgid "Unable to render PDF preview."
 msgstr "Не вдалося показати перегляд PDF."
 
@@ -15749,6 +15772,9 @@ msgstr "Не призначено"
 
 msgid "Unavailable"
 msgstr "Недоступно"
+
+msgid "Unavailable render strategies"
+msgstr "Недоступні стратегії рендерингу"
 
 msgid "Uncategorized"
 msgstr "Без категорії"

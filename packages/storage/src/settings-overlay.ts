@@ -39,6 +39,9 @@ import {
   type SpeechChoicePath,
   type SpeechChoicesChangedAt,
   type SpeechChoicesValues,
+  type StrategyChoicePath,
+  type StrategyChoicesChangedAt,
+  type StrategyChoicesValues,
   type TaskChoiceFieldStates,
   type TaskChoiceKey,
   type TaskChoicesChangedAt,
@@ -97,7 +100,7 @@ export class SettingsUnreadableError extends Error {
 
 export class SettingsConflictError extends Error {
   readonly code = "SETTINGS_CONFLICT"
-  constructor(readonly fields: Array<ModelChoicePath | SpeechChoicePath>, readonly expectedRevision: number, readonly choices: ModelChoicesSnapshot) {
+  constructor(readonly fields: Array<ModelChoicePath | StrategyChoicePath | SpeechChoicePath>, readonly expectedRevision: number, readonly choices: ModelChoicesSnapshot) {
     super("SETTINGS_CONFLICT: These settings were changed elsewhere since you loaded them. Your changes are kept; review the current values and save again.")
     this.name = "SettingsConflictError"
   }
@@ -138,6 +141,8 @@ type Committed = {
   taskChangedAt: TaskChoicesChangedAt
   speech: SpeechChoicesValues
   speechChangedAt: SpeechChoicesChangedAt
+  strategies: StrategyChoicesValues
+  strategyChangedAt: StrategyChoicesChangedAt
   bytes: Buffer | null
 }
 
@@ -157,13 +162,16 @@ function readCommitted(dir: string): Committed {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new SettingsUnreadableError(file, error)
     // Retained history proves a pointer was committed: its loss is not "nothing chosen".
     if (retainsHistory(dir)) throw new SettingsUnreadableError(file, new Error("the committed pointer is missing"))
-    return { revision: 0, fields: {}, changedAt: {}, tasks: {}, taskChangedAt: {}, ...noSpeech(), bytes: null }
+    return { revision: 0, fields: {}, changedAt: {}, tasks: {}, taskChangedAt: {}, ...noSpeech(), strategies: {}, strategyChangedAt: {}, bytes: null }
   }
   try {
     const doc = ModelChoicesDocument.parse(JSON.parse(bytes.toString("utf8")))
     const tasks = "tasks" in doc ? { tasks: doc.tasks, taskChangedAt: doc.taskChangedAt } : { tasks: {}, taskChangedAt: {} }
     const speech = "speech" in doc ? { speech: doc.speech, speechChangedAt: doc.speechChangedAt } : noSpeech()
-    return { revision: doc.revision, fields: doc.fields, changedAt: doc.changedAt, ...tasks, ...speech, bytes }
+    const strategies = "speech" in doc
+      ? { strategies: doc.strategies ?? {}, strategyChangedAt: doc.strategyChangedAt ?? {} }
+      : { strategies: {}, strategyChangedAt: {} }
+    return { revision: doc.revision, fields: doc.fields, changedAt: doc.changedAt, ...tasks, ...speech, ...strategies, bytes }
   } catch (error) { throw new SettingsUnreadableError(file, error) }
 }
 
@@ -198,8 +206,13 @@ function snapshotOf(committed: Committed): ModelChoicesSnapshot {
     Object.fromEntries([...new Set([...Object.keys(entries), ...Object.keys(changed)])].map(key => [key, stateOf(own(entries, key), own(changed, key))]))
   const voices = Object.fromEntries([...new Set([...Object.keys(speech.voices), ...Object.keys(speechChangedAt.voices)])]
     .map(provider => [provider, listed(own(speech.voices, provider) ?? {}, own(speechChangedAt.voices, provider) ?? {})]))
+  const strategyNames = [...new Set([...Object.keys(committed.strategies), ...Object.keys(committed.strategyChangedAt)])]
+  const strategies: Record<string, TaskChoiceFieldStates> = Object.fromEntries(strategyNames.map((name) => {
+    const values = own(committed.strategies, name), changed = own(committed.strategyChangedAt, name)
+    return [name, { model: stateOf(values?.model, changed?.model), reasoning_effort: stateOf(values?.reasoning_effort, changed?.reasoning_effort) }]
+  }))
   return {
-    revision: committed.revision, fields, tasks,
+    revision: committed.revision, fields, tasks, strategies,
     speech: { voices, instructions: listed(speech.instructions, speechChangedAt.instructions), core_tts_profiles: listed(speech.core_tts_profiles, speechChangedAt.core_tts_profiles) },
   }
 }
@@ -253,6 +266,12 @@ export type ModelChoiceChange =
 export type SpeechChoiceChange =
   | { speech: SpeechChoicePath; action: "set"; value: unknown }
   | { speech: SpeechChoicePath; action: "reset" }
+/** One render-strategy field, by strategy name. The caller validates the value;
+ * `null` is an explicit "no own model" or "no own effort". */
+export type StrategyChoiceChange =
+  | { strategy: StrategyChoicePath; action: "set"; value: unknown }
+  | { strategy: StrategyChoicePath; action: "reset" }
+type AnyChoiceChange = ModelChoiceChange | StrategyChoiceChange | SpeechChoiceChange
 
 /** Where a change lives in the document: its values and revisions objects and key. */
 type Slot = { values: Record<string, unknown>; revisions: Record<string, number>; key: string }
@@ -293,7 +312,7 @@ function retainCommitted(dir: string, committed: Committed): void {
  * committed snapshot, or the current one when nothing changes. The caller
  * validates each value against its field before calling.
  */
-export function commitModelChoices(booksRoot: string, expectedRevision: number, changes: Array<ModelChoiceChange | SpeechChoiceChange>): ModelChoicesSnapshot {
+export function commitModelChoices(booksRoot: string, expectedRevision: number, changes: AnyChoiceChange[]): ModelChoicesSnapshot {
   const dir = settingsDirFor(booksRoot)
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   return withSettingsWriter(dir, () => {
@@ -312,8 +331,16 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
       instructions: { ...committed.speechChangedAt.instructions } as Record<string, number>,
       core_tts_profiles: { ...committed.speechChangedAt.core_tts_profiles } as Record<string, number>,
     }
+    const strategies: Record<string, Record<string, unknown>> = Object.fromEntries(Object.entries(committed.strategies).map(([name, entry]) => [name, { ...entry }]))
+    const strategyChangedAt: Record<string, Record<string, number>> = Object.fromEntries(Object.entries(committed.strategyChangedAt).map(([name, entry]) => [name, { ...entry }]))
     // A slot's objects are the working copies; created only when a change is applied.
-    const slotOf = (change: ModelChoiceChange | SpeechChoiceChange, create: boolean): Slot | undefined => {
+    const slotOf = (change: AnyChoiceChange, create: boolean): Slot | undefined => {
+      if ("strategy" in change) {
+        const at = change.strategy
+        const values = create ? ownOrCreate(strategies, at.strategy, () => ({})) : own(strategies, at.strategy)
+        const revisions = create ? ownOrCreate(strategyChangedAt, at.strategy, () => ({})) : own(strategyChangedAt, at.strategy)
+        return values || revisions ? { values: values ?? {}, revisions: revisions ?? {}, key: at.field } : undefined
+      }
       if ("speech" in change) {
         const at = change.speech
         if (at.map === "voices") {
@@ -335,7 +362,7 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
       return expectedRevision > committed.revision || at > expectedRevision
     })
     if (stale.length) {
-      throw new SettingsConflictError(stale.map(change => "speech" in change ? change.speech : change.field), expectedRevision, snapshotOf(committed))
+      throw new SettingsConflictError(stale.map(change => "speech" in change ? change.speech : "strategy" in change ? change.strategy : change.field), expectedRevision, snapshotOf(committed))
     }
 
     const next = committed.revision + 1
@@ -356,9 +383,13 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
     if (!changed) return snapshotOf(committed)
     for (const id of Object.keys(tasks)) if (!Object.keys(tasks[id]).length) delete tasks[id]
     for (const provider of Object.keys(speech.voices)) if (!Object.keys(speech.voices[provider]).length) delete speech.voices[provider]
+    for (const name of Object.keys(strategies)) if (!Object.keys(strategies[name]).length) delete strategies[name]
+    // Written only once a strategy was ever changed, so a file without one
+    // keeps the exact shape earlier v3 writers produced.
+    const strategySection = Object.keys(strategies).length || Object.keys(strategyChangedAt).length ? { strategies, strategyChangedAt } : {}
 
     // Validation failure here is a caller bug; it happens before any write.
-    const doc = ModelChoicesDocument.parse({ format: "adt-settings-model-choices-v3", revision: next, fields, changedAt, tasks, taskChangedAt, speech, speechChangedAt })
+    const doc = ModelChoicesDocument.parse({ format: "adt-settings-model-choices-v3", revision: next, fields, changedAt, tasks, taskChangedAt, speech, speechChangedAt, ...strategySection })
     const bytes = Buffer.from(`${JSON.stringify(doc, null, 2)}\n`)
     const pointer = path.join(dir, POINTER)
     const prepared = path.join(dir, `${POINTER}.tmp-${randomUUID()}`)
@@ -377,6 +408,6 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
       throw new SettingsNotSavedError(error)
     }
     try { syncDirectory(dir) } catch (error) { throw new SettingsOutcomeUnknownError(error) }
-    return snapshotOf({ revision: next, fields: doc.fields, changedAt: doc.changedAt, tasks: tasks as TaskChoicesValues, taskChangedAt: taskChangedAt as TaskChoicesChangedAt, speech: speech as SpeechChoicesValues, speechChangedAt: speechChangedAt as SpeechChoicesChangedAt, bytes })
+    return snapshotOf({ revision: next, fields: doc.fields, changedAt: doc.changedAt, tasks: tasks as TaskChoicesValues, taskChangedAt: taskChangedAt as TaskChoicesChangedAt, speech: speech as SpeechChoicesValues, speechChangedAt: speechChangedAt as SpeechChoicesChangedAt, strategies: strategies as StrategyChoicesValues, strategyChangedAt: strategyChangedAt as StrategyChoicesChangedAt, bytes })
   })
 }

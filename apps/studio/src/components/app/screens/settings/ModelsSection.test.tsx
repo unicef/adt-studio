@@ -67,6 +67,11 @@ const choices = () => ({
       ? { state: "user", value: null, changedAt: apiState.revision }
       : { state: "absent", changedAt: 0 }]),
   )])),
+  strategies: Object.fromEntries(Object.entries(apiState.strategyChosen).map(([name, paths]) => [name, Object.fromEntries(
+    (["model", "reasoning_effort"] as const).map((key) => [key, key in paths
+      ? { state: "user", value: paths[key], changedAt: apiState.revision }
+      : { state: "absent", changedAt: 0 }]),
+  )])),
 })
 class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code: string | null) { super(message) }
@@ -83,6 +88,7 @@ const updateDefaultModel = vi.fn(async (model: string, _expectedRevision: number
 const resetModelChoices = vi.fn(async (_fields: string[], _expectedRevision: number) => choices())
 const taskModelsResponse = () => ({
   choices: choices(),
+  unavailableStrategies: apiState.unavailable.map((name) => ({ name, ...choices().strategies[name] })),
   defaultModel: apiState.defaultModel,
   defaultReasoningEffort: null,
   tasks: [
@@ -114,7 +120,9 @@ const apiState: {
   conflict: boolean
   taskConflict: boolean
   outlineModel: string | null
-} = { outlineModel: null, defaultModel: SAVED_LLM, promptModels: [SAVED_LLM], prompts: [], renderingEffort: null, metadataEffort: null, revision: 3, chosen: [], taskChosen: [], conflict: false, taskConflict: false }
+  strategyChosen: Record<string, { model?: string | null; reasoning_effort?: string | null }>
+  unavailable: string[]
+} = { strategyChosen: {}, unavailable: [], outlineModel: null, defaultModel: SAVED_LLM, promptModels: [SAVED_LLM], prompts: [], renderingEffort: null, metadataEffort: null, revision: 3, chosen: [], taskChosen: [], conflict: false, taskConflict: false }
 
 vi.mock("@lingui/core/macro", () => ({
   msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({
@@ -204,6 +212,8 @@ beforeEach(() => {
   apiState.conflict = false
   apiState.taskConflict = false
   apiState.outlineModel = null
+  apiState.strategyChosen = {}
+  apiState.unavailable = []
   apiState.defaultModel = SAVED_LLM
   apiState.promptModels = [SAVED_LLM]
   apiState.prompts = []
@@ -343,6 +353,54 @@ describe("ModelsSection — task choices (SPEC-0011 S, G2)", () => {
     await waitFor(() => expect(resetModelChoices).toHaveBeenCalledWith(["tasks.page_sectioning.model"], 3))
     fireEvent.click(effortResets[0])
     await waitFor(() => expect(resetModelChoices).toHaveBeenLastCalledWith(["tasks.book_outline.reasoning_effort"], 3))
+  })
+
+  it("resets a render strategy's model on its own, and lists unavailable strategy choices with a Reset per field", async () => {
+    const { toast } = await import("@/components/ui/sonner")
+    vi.mocked(toast.success).mockClear()
+    apiState.strategyChosen = { llm: { model: "openai:gpt-5.4" }, activity_gone: { model: "openai:gpt-6-luna", reasoning_effort: null } }
+    apiState.unavailable = ["activity_gone"]
+    await renderLoaded()
+    const modelResets = await screen.findAllByRole("button", { name: /^Use the shipped model for/ })
+    expect(modelResets).toHaveLength(1)
+    expect(screen.queryByRole("button", { name: /^Use the shipped reasoning effort for/ })).toBeNull()
+    fireEvent.click(modelResets[0])
+    await waitFor(() => expect(resetModelChoices).toHaveBeenCalledWith([{ strategy: "llm", field: "model" }], 3))
+
+    expect(screen.getByText("Unavailable render strategies")).toBeTruthy()
+    const unavailable = screen.getByText("activity_gone").closest("tr") as HTMLElement
+    expect(unavailable.textContent).toContain("openai:gpt-6-luna")
+    expect(unavailable.textContent).toContain("No own effort")
+    expect(screen.getByRole("button", { name: "Remove the saved model for activity_gone" })).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Remove the saved reasoning effort for activity_gone" }))
+    await waitFor(() => expect(resetModelChoices).toHaveBeenLastCalledWith([{ strategy: "activity_gone", field: "reasoning_effort" }], 3))
+
+    // Nothing shipped comes back for an absent strategy: success and failure report a removal.
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Saved choice removed."))
+    expect(vi.mocked(toast.success).mock.calls.filter(([message]) => message === "Shipped default restored.")).toHaveLength(1)
+    resetModelChoices.mockRejectedValueOnce(new Error("offline"))
+    fireEvent.click(screen.getByRole("button", { name: "Remove the saved model for activity_gone" }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Unable to remove the saved choice.", { description: "offline" }))
+  })
+
+  it("finds an unavailable strategy by name or saved model, counted like any other row", async () => {
+    apiState.strategyChosen = { activity_gone: { model: "openai:gone-model" } }
+    apiState.unavailable = ["activity_gone"]
+    await renderLoaded()
+    await screen.findByText("activity_gone")
+    const search = screen.getByRole("searchbox", { name: "Search tasks, prompts or models" })
+    const count = () => search.parentElement?.querySelector("[aria-live]")?.textContent?.replace(/\s+/g, " ")
+    for (const query of ["activity_gone", "gone-model"]) {
+      fireEvent.change(search, { target: { value: query } })
+      // The default LLM, five tasks, this strategy and two specialized defaults.
+      expect(count()).toBe("1 of 9")
+      expect(screen.getByRole("button", { name: "Remove the saved model for activity_gone" })).toBeTruthy()
+      expect(screen.queryByText(/No tasks, prompts or models match/)).toBeNull()
+    }
+    fireEvent.change(search, { target: { value: "no-such-row" } })
+    expect(count()).toBe("0 of 9")
+    expect(screen.getByText(/No tasks, prompts or models match/)).toBeTruthy()
+    expect(screen.queryByText("Unavailable render strategies")).toBeNull()
   })
 })
 
@@ -591,6 +649,27 @@ describe("ModelsSection — OpenAI task models under another provider's default"
 
     const onOpenAi = renderHook(() => useTaskModelDrafts("", state), { wrapper }).result.current
     expect(onOpenAi.inheritedOf("page_sectioning").model).toBe("openai:gpt-6.1-sol")
+  })
+
+  it("keeps a global strategy model the user chose in Settings for a book on another provider's default", () => {
+    const strategy = (configKey: string) => ({ id: `render_strategies.${configKey}`, kind: "render-strategy" as const, configKey, prompts: [], reasoningEffort: null, inheritsFrom: [] as string[], model: "openai:gpt-6.1-sol" })
+    const platform = {
+      defaultModel: "openai:gpt-6-luna",
+      defaultReasoningEffort: null,
+      tasks: [strategy("activity_chosen"), strategy("activity_shipped")],
+    }
+    const userSol = { model: { state: "user", value: "openai:gpt-6.1-sol", changedAt: 2 }, reasoning_effort: { state: "absent", changedAt: 0 } }
+    const inherited = { ...platform, choices: { revision: 2, fields: choices().fields, strategies: { activity_chosen: userSol } } }
+    const book = { ...platform, tasks: platform.tasks.map((entry) => ({ ...entry, model: null })) }
+    const state = { data: book, inherited, isLoading: false, isError: false, isSaving: false, save: () => {} } as unknown as Parameters<typeof useTaskModelDrafts>[1]
+    const client = new QueryClient()
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+
+    const onClaude = renderHook(() => useTaskModelDrafts("anthropic:claude-sonnet-4-5", state), { wrapper }).result.current
+    expect(onClaude.inheritedOf("render_strategies.activity_chosen").model).toBe("openai:gpt-6.1-sol")
+    expect(onClaude.inheritedOf("render_strategies.activity_shipped").model).toBe("anthropic:claude-sonnet-4-5")
+    expect(onClaude.unavailable).toEqual([])
+    expect(onClaude.choicePathsOf(book.tasks[0])).toBeNull()
   })
 
   it("drops a global OpenAI pin's effort with the pin under another provider's default", () => {

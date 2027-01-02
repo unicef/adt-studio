@@ -8932,6 +8932,9 @@ msgstr "Aucun quiz correspondant"
 msgid "No matching sections"
 msgstr "Aucune section correspondante"
 
+msgid "No model-using render strategy has this name in this version. These saved choices are not used, and apply again if one returns."
+msgstr "Dans cette version, aucune stratégie de rendu utilisant un modèle ne porte ce nom. Ces choix enregistrés ne sont pas utilisés et s'appliqueront à nouveau si une telle stratégie revient."
+
 msgid "No open comments. New ones land here first."
 msgstr "Aucun commentaire ouvert. Les nouveaux arrivent d’abord ici."
 
@@ -8946,6 +8949,12 @@ msgstr "Aucune autre image dans ce livre"
 
 msgid "No outline entries match the current filter."
 msgstr "Aucune entrée du plan ne correspond au filtre actuel."
+
+msgid "No own effort"
+msgstr "Aucun effort propre"
+
+msgid "No own model"
+msgstr "Aucun modèle propre"
 
 msgid "No page linked"
 msgstr "Aucune page liée"
@@ -11513,6 +11522,14 @@ msgstr "Supprimer le terme"
 msgid "Remove the code"
 msgstr "Retirer le code"
 
+#. placeholder {0}: strategy.name
+msgid "Remove the saved model for {0}"
+msgstr "Supprimer le modèle enregistré pour {0}"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved reasoning effort for {0}"
+msgstr "Supprimer l'effort de raisonnement enregistré pour {0}"
+
 msgid "Remove this block"
 msgstr "Retirer ce bloc"
 
@@ -12233,6 +12250,9 @@ msgstr "Enregistré : {saved}"
 
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "L’historique enregistré du livre est illisible. Le contenu existant a été conservé. Une récupération de l’historique à partir de données vérifiées est nécessaire avant de générer du nouveau contenu."
+
+msgid "Saved choice removed."
+msgstr "Choix enregistré supprimé."
 
 msgid "Saved content and page sections are kept. Review the affected stages after changing the language. No generation starts automatically."
 msgstr "Le contenu enregistré et les sections des pages sont conservés. Vérifiez les étapes concernées après le changement de langue. Aucune génération ne démarre automatiquement."
@@ -15703,6 +15723,9 @@ msgstr "Impossible de charger les modèles par tâche."
 msgid "Unable to load the task-specific model defaults."
 msgstr "Impossible de charger les modèles par défaut propres à chaque tâche."
 
+msgid "Unable to remove the saved choice."
+msgstr "Impossible de supprimer le choix enregistré."
+
 msgid "Unable to render PDF preview."
 msgstr "Impossible d'afficher l'aperçu du PDF."
 
@@ -15750,6 +15773,9 @@ msgstr "Non assigné"
 
 msgid "Unavailable"
 msgstr "Indisponible"
+
+msgid "Unavailable render strategies"
+msgstr "Stratégies de rendu indisponibles"
 
 msgid "Uncategorized"
 msgstr "Non catégorisé"

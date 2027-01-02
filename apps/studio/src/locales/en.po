@@ -8930,6 +8930,9 @@ msgstr "No matching quizzes"
 msgid "No matching sections"
 msgstr "No matching sections"
 
+msgid "No model-using render strategy has this name in this version. These saved choices are not used, and apply again if one returns."
+msgstr "No model-using render strategy has this name in this version. These saved choices are not used, and apply again if one returns."
+
 msgid "No open comments. New ones land here first."
 msgstr "No open comments. New ones land here first."
 
@@ -8944,6 +8947,12 @@ msgstr "No other images in this book"
 
 msgid "No outline entries match the current filter."
 msgstr "No outline entries match the current filter."
+
+msgid "No own effort"
+msgstr "No own effort"
+
+msgid "No own model"
+msgstr "No own model"
 
 msgid "No page linked"
 msgstr "No page linked"
@@ -11511,6 +11520,14 @@ msgstr "Remove term"
 msgid "Remove the code"
 msgstr "Remove the code"
 
+#. placeholder {0}: strategy.name
+msgid "Remove the saved model for {0}"
+msgstr "Remove the saved model for {0}"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved reasoning effort for {0}"
+msgstr "Remove the saved reasoning effort for {0}"
+
 msgid "Remove this block"
 msgstr "Remove this block"
 
@@ -12231,6 +12248,9 @@ msgstr "Saved {saved}"
 
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
+
+msgid "Saved choice removed."
+msgstr "Saved choice removed."
 
 msgid "Saved content and page sections are kept. Review the affected stages after changing the language. No generation starts automatically."
 msgstr "Saved content and page sections are kept. Review the affected stages after changing the language. No generation starts automatically."
@@ -15701,6 +15721,9 @@ msgstr "Unable to load the task models."
 msgid "Unable to load the task-specific model defaults."
 msgstr "Unable to load the task-specific model defaults."
 
+msgid "Unable to remove the saved choice."
+msgstr "Unable to remove the saved choice."
+
 msgid "Unable to render PDF preview."
 msgstr "Unable to render PDF preview."
 
@@ -15748,6 +15771,9 @@ msgstr "Unassigned"
 
 msgid "Unavailable"
 msgstr "Unavailable"
+
+msgid "Unavailable render strategies"
+msgstr "Unavailable render strategies"
 
 msgid "Uncategorized"
 msgstr "Uncategorized"

@@ -55,7 +55,7 @@ import type {
   SpecializedModelDefaultsResponse,
   TaskModelsWithChoicesResponse,
   ModelChoicesSnapshot,
-  ModelChoicePath,
+  SettingsChoicePath,
   CloudflareAuthMethod,
   CloudflareConnectionDeleteResponse,
   CloudflareConnectionResources,
@@ -2641,7 +2641,7 @@ export const api = {
   getModelChoices: () => request<ModelChoicesSnapshot>(`/config/model-choices`),
 
   /** Remove the choices of `fields`: their shipped defaults apply again. */
-  resetModelChoices: (fields: ModelChoicePath[], expectedRevision: number) =>
+  resetModelChoices: (fields: SettingsChoicePath[], expectedRevision: number) =>
     request<ModelChoicesSnapshot>(`/config/model-choices/reset`, {
       method: "POST",
       body: JSON.stringify({ fields, expectedRevision }),

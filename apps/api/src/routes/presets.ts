@@ -3,7 +3,7 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import yaml from "js-yaml"
 import { normalizePersistedSectioningMode, withApplicableChoices, withChoicesSnapshot } from "@adt/pipeline"
-import { commitModelChoices, readModelChoices, type ModelChoiceChange } from "@adt/storage"
+import { commitModelChoices, readModelChoices, type ModelChoiceChange, type StrategyChoiceChange } from "@adt/storage"
 import {
   AppConfig,
   BookLabel,
@@ -20,12 +20,13 @@ import {
   findReasoningEffortSupport,
   resolveInheritedTaskModel,
   taskChoicePath,
-  taskConfigPath,
   type AiModality,
   type ReasoningEffort,
   type ReasoningEffortSupport,
   type ModelChoicesSnapshot,
+  type TaskChoiceKey,
   type TaskModelsWithChoicesResponse,
+  type UnavailableStrategyChoices,
 } from "@adt/types"
 import {
   AiProviderError,
@@ -40,7 +41,6 @@ import {
   StyleguideWriteError,
   writeStyleguideFiles,
 } from "../services/styleguide.js"
-import { ConfigYamlEditError, setYamlPathValue } from "../services/config-yaml.js"
 import { listTaskModels } from "../services/task-models.js"
 
 function assertModelSupported(
@@ -205,15 +205,26 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
 
   /** Validate the whole resolved config with the changes applied, then commit
    * them as one revision. Nothing is written when validation fails. */
-  function commitChoices(expectedRevision: number, changes: ModelChoiceChange[]): ModelChoicesSnapshot {
+  function commitChoices(expectedRevision: number, changes: Array<ModelChoiceChange | StrategyChoiceChange>): ModelChoicesSnapshot {
     const raw = shippedRaw()
     const current = readModelChoices(booksDir)
     const proposed: ModelChoicesSnapshot = {
       ...current,
       fields: { ...current.fields },
       tasks: Object.fromEntries(Object.entries(current.tasks ?? {}).map(([id, paths]) => [id, { ...paths }])),
+      strategies: Object.fromEntries(Object.entries(current.strategies ?? {}).map(([name, paths]) => [name, { ...paths }])),
     }
     for (const change of changes) {
+      if ("strategy" in change) {
+        const { strategy, field } = change.strategy
+        const paths = Object.prototype.hasOwnProperty.call(proposed.strategies, strategy)
+          ? proposed.strategies![strategy]
+          : (proposed.strategies![strategy] = { model: { state: "absent", changedAt: 0 }, reasoning_effort: { state: "absent", changedAt: 0 } })
+        paths[field] = change.action === "reset"
+          ? { state: "absent", changedAt: paths[field].changedAt }
+          : { state: "user", value: change.value, changedAt: current.revision + 1 }
+        continue
+      }
       const task = /^tasks\.([^.]+)\.(model|reasoning_effort)$/.exec(change.field)
       const paths = task ? proposed.tasks?.[task[1]] : undefined
       const previous = task ? paths?.[task[2] as "model" | "reasoning_effort"] : current.fields[change.field as keyof ModelChoicesSnapshot["fields"]]
@@ -245,7 +256,9 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     shippedRaw()
     const choices = commitChoices(
       result.data.expectedRevision,
-      result.data.fields.map((field) => ({ field, action: "reset" as const })),
+      result.data.fields.map((field) => typeof field === "string"
+        ? { field, action: "reset" as const }
+        : { strategy: field, action: "reset" as const }),
     )
     return c.json(choices)
   })
@@ -325,13 +338,21 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     // Show what runs: OpenAI task pins don't apply under another provider's default.
     const configured = AppConfig.parse(withChoices(normalizePersistedSectioningMode(yaml.load(content)), choices))
     const parsed = withApplicableChoices(configured, choices, null)
+    const configuredTasks = listTaskModels(configured)
+    // Strategy choices kept while their name is not an llm/activity strategy
+    // of the shipped config: listed, unapplied, each path resettable.
+    const listed = new Set(configuredTasks.filter((task) => task.kind === "render-strategy").map((task) => task.configKey))
+    const unavailableStrategies: UnavailableStrategyChoices[] = Object.entries(choices.strategies ?? {})
+      .filter(([name, paths]) => !listed.has(name) && (paths.model.state !== "absent" || paths.reasoning_effort.state !== "absent"))
+      .map(([name, paths]) => ({ name, model: paths.model, reasoning_effort: paths.reasoning_effort }))
     return {
       defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID,
       defaultReasoningEffort: parsed.default_reasoning_effort ?? null,
       tasks: listTaskModels(parsed),
       // A book may set its own default LLM, so its screen needs the pins as written.
-      configuredTasks: listTaskModels(configured),
+      configuredTasks,
       choices,
+      unavailableStrategies,
     }
   }
 
@@ -380,36 +401,17 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       if (!keepsSavedEffort) assertReasoningEffortSupported(effectiveModel, support, effectiveEffort)
     }
 
-    if (task.kind === "step") {
-      // A built-in step task's choices are kept in the Settings overlay with
-      // the revision the client loaded; the shipped file is never written.
-      const changes: ModelChoiceChange[] = []
-      if (model !== undefined) changes.push({ field: taskChoicePath(task.configKey, "model"), action: "set", value: model })
-      if (reasoningEffort !== undefined) changes.push({ field: taskChoicePath(task.configKey, "reasoning_effort"), action: "set", value: reasoningEffort })
-      const committed = commitChoices(expectedRevision, changes)
-      return c.json(readTaskModels(fs.readFileSync(configPath, "utf-8"), committed))
-    }
-
-    // Render strategies are not yet Settings choices (a later S cut): their
-    // pins are still edited in the shipped file, as before.
-    let updated = content
-    try {
-      if (model !== undefined) {
-        updated = setYamlPathValue(updated, taskConfigPath(task, "model"), model)
-      }
-      if (reasoningEffort !== undefined) {
-        updated = setYamlPathValue(updated, taskConfigPath(task, "reasoning_effort"), reasoningEffort)
-      }
-    } catch (error) {
-      if (error instanceof ConfigYamlEditError) {
-        throw new HTTPException(409, { message: error.message })
-      }
-      throw error
-    }
-    const response = readTaskModels(updated, choices)
-    fs.writeFileSync(configPath, updated, "utf-8")
-
-    return c.json(response)
+    // A task's own model and effort, a built-in step's or a render
+    // strategy's, are kept in the Settings overlay with the revision the
+    // client loaded; the shipped file is never written.
+    const sent: Array<[TaskChoiceKey, string | null]> = []
+    if (model !== undefined) sent.push(["model", model])
+    if (reasoningEffort !== undefined) sent.push(["reasoning_effort", reasoningEffort])
+    const changes = sent.map(([key, value]): ModelChoiceChange | StrategyChoiceChange => task.kind === "step"
+      ? { field: taskChoicePath(task.configKey, key), action: "set", value }
+      : { strategy: { strategy: task.configKey, field: key }, action: "set", value })
+    const committed = commitChoices(expectedRevision, changes)
+    return c.json(readTaskModels(fs.readFileSync(configPath, "utf-8"), committed))
   })
 
   // `null` is an explicit "no default effort"; `"none"` is its own value.

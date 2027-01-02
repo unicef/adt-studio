@@ -379,6 +379,31 @@ describe("speech choices (cut G3)", () => {
   })
 })
 
+describe("render-strategy choices", () => {
+  const strategy = (name: string, field: "model" | "reasoning_effort") => ({ strategy: { strategy: name, field } })
+  it("keeps names as written, null as a choice, and writes the section only once a strategy changes", () => {
+    commitModelChoices(books, 0, [{ field: "default_model", action: "set", value: "openai:gpt-6-luna" }])
+    expect(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "models.json"), "utf8")))).not.toContain("strategies")
+    expect(readModelChoices(books).strategies).toEqual({})
+
+    const saved = commitModelChoices(books, 1, [
+      { ...strategy("v2.layout", "model"), action: "set", value: "openai:gpt-6-luna" },
+      { ...strategy("v2.layout", "reasoning_effort"), action: "set", value: null },
+    ])
+    expect(saved.strategies).toEqual({ "v2.layout": {
+      model: { state: "user", value: "openai:gpt-6-luna", changedAt: 2 },
+      reasoning_effort: { state: "user", value: null, changedAt: 2 },
+    } })
+    expect(() => commitModelChoices(books, 1, [{ ...strategy("v2.layout", "model"), action: "reset" }])).toThrow(SettingsConflictError)
+
+    const reset = commitModelChoices(books, 2, [{ ...strategy("v2.layout", "model"), action: "reset" }, { ...strategy("v2.layout", "reasoning_effort"), action: "reset" }])
+    expect(reset.strategies).toEqual({ "v2.layout": { model: { state: "absent", changedAt: 3 }, reasoning_effort: { state: "absent", changedAt: 3 } } })
+    const doc = ModelChoicesDocumentV3.parse(JSON.parse(fs.readFileSync(path.join(dir, "models.json"), "utf8")))
+    expect(doc.strategies).toEqual({})
+    expect(doc.strategyChangedAt).toEqual({ "v2.layout": { model: 3, reasoning_effort: 3 } })
+  })
+})
+
 describe("failed publication", () => {
   it("before the rename: not saved, the committed pointer and a retry are intact", () => {
     commitModelChoices(books, 0, [set("default_model", "openai:gpt-5.4")])

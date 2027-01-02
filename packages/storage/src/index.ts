@@ -33,5 +33,5 @@ export { inspectExtractOnly, type ExtractOnlyInspection } from "./extract-only.j
 export {
   settingsDirFor, readModelChoices, modelChoiceOverrides, speechChoiceOverrides, commitModelChoices,
   SettingsBusyError, SettingsReleaseError, SettingsConflictError, SettingsNotSavedError, SettingsOutcomeUnknownError, SettingsUnreadableError,
-  type ModelChoiceChange, type SpeechChoiceChange, type SpeechChoiceOverrides,
+  type ModelChoiceChange, type SpeechChoiceChange, type SpeechChoiceOverrides, type StrategyChoiceChange,
 } from "./settings-overlay.js"
