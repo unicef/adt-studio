@@ -5,13 +5,13 @@ import { Hono, type Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { buildCroppingConfig, buildMeaningfulnessConfig, buildMetadataConfig, buildRenderStrategyResolver, buildSegmentationConfig, captureEasyReadPromptInput, LEGACY_PROMPT_PRECEDENCE, loadBookConfig, loadBookConfigOverrides, loadConfig, mergeBookConfig, resolveRenderStrategyIdentity, resolveVisualReviewModelId } from "@adt/pipeline"
 import { isFixedLayoutBook } from "@adt/pipeline"
-import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, parseBookLabel, PromptFamilyResetRequest, PromptFamilyRestoreRequest, PromptFamilyRestoreTarget, PromptFamilySaveRequest, PromptRevision, RenderStrategyPromptInputTask, resolveTaskModel, safeParseModelId, STEP_TASK_MODEL_TARGETS, type AppConfig, type PromptFamilyOperation, type PromptFamilyRequestContext } from "@adt/types"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, DEFAULT_LLM_MODEL_ID, isPromptModelRegistrationId, normalizePromptModelRegistrationId, parseBookLabel, PromptFamilyResetRequest, PromptFamilyRestoreRequest, PromptFamilyRestoreTarget, PromptFamilySaveRequest, PromptModelsWriteOptions, PromptRevision, RenderStrategyPromptInputTask, resolveTaskModel, STEP_TASK_MODEL_TARGETS, type AppConfig, type PromptFamilyOperation, type PromptFamilyRequestContext } from "@adt/types"
+import { initializePromptModelRegistrations, readPromptModelRegistrations, savePromptModelRegistrations, type PromptModelsSource } from "@adt/storage"
 import { captureTaskPromptInput, PromptInputUnavailableError, resolvePromptModelId, type FrozenPromptInput } from "@adt/llm"
 import { familyContext, familyErrorBody, familyReadMetadata, familyRefusal, familyRestoreInventory, familyRestorePreview, familyRoot, familySuccessBody, familyVersionContent, familyVersions, isActivatedPromptFamily, readFamily, readFamilyCoherently, writeFamily, type FamilyWrite, type FamilyWriteFailure } from "../services/page-sectioning-prompt-family.js"
 
 const VALID_NAME = /^[a-zA-Z0-9_]+$/
 const PROMPT_VERSIONS_DIR = ".versions"
-const PROMPT_MODELS_FILE = ".models.json"
 const PROMPT_CURRENT_VERSION_FILE = ".current"
 const VALID_VERSION_FILE = /^\d{8}T\d{9}Z-\d{3}\.liquid$/
 const BUILT_IN_PROMPT_MODEL_OWNERS = new Map<string, string>([
@@ -20,6 +20,11 @@ const BUILT_IN_PROMPT_MODEL_OWNERS = new Map<string, string>([
   ["openai_gpt_5_6_sol", "openai:gpt-5.6-sol"],
   ["openai_gpt_5_5", "openai:gpt-5.5"],
 ])
+
+/** The custom prompt models of this books folder, and the shipped prompts
+ * folder whose older `.models.json` they may still have to be imported from. */
+export const promptModelsSource = (promptsDir: string, booksDir: string): PromptModelsSource =>
+  ({ booksRoot: booksDir, promptsDir, builtInOwners: BUILT_IN_PROMPT_MODEL_OWNERS })
 
 interface PromptSummary {
   name: string
@@ -187,7 +192,12 @@ export function createPromptRoutes(
 
   // GET /prompt-models - list additional globally configured prompt model IDs
   app.get("/prompt-models", (c) => {
-    return c.json({ models: readPromptModels(promptsDir) })
+    return c.json(readPromptModelRegistrations(promptModelsSource(promptsDir, booksDir)).response)
+  })
+
+  // POST /prompt-models/initialize - explicit retry of the set-up the host runs at start
+  app.post("/prompt-models/initialize", (c) => {
+    return c.json(initializePromptModelRegistrations(promptModelsSource(promptsDir, booksDir)))
   })
 
   // PUT /prompt-models - replace additional globally configured prompt model IDs
@@ -203,9 +213,9 @@ export function createPromptRoutes(
       if (typeof value !== "string") {
         return c.json({ error: "Invalid model id" }, 400)
       }
-      const modelId = normalizePromptModelId(value)
+      const modelId = normalizePromptModelRegistrationId(value)
       if (!modelId) continue
-      if (!isWellFormedPromptModelId(modelId)) {
+      if (!isPromptModelRegistrationId(modelId)) {
         return c.json({ error: "Invalid model id" }, 400)
       }
       const folderName = promptModelFolderName(modelId)
@@ -217,10 +227,19 @@ export function createPromptRoutes(
       if (!models.includes(modelId)) models.push(modelId)
     }
 
-    return withPromptMutationWriters(booksDir, [{ path: path.join(promptsDir, PROMPT_MODELS_FILE) }], () => {
-        writePromptModels(promptsDir, models)
-        return c.json({ models })
-    })
+    const options = PromptModelsWriteOptions.safeParse(body)
+    if (!options.success) {
+      return c.json({ error: options.error.issues[0]?.message ?? "Invalid request" }, 400)
+    }
+    const { expectedRegistrationRevision: expectedRevision, settleLegacy, legacyAction } = options.data
+    if (expectedRevision == null) {
+      return c.json({ error: "Reload the custom models before saving them.", code: "SETTINGS_REVISION_REQUIRED" }, 428)
+    }
+    return c.json(savePromptModelRegistrations(promptModelsSource(promptsDir, booksDir), {
+      models,
+      expectedRevision,
+      ...(settleLegacy && legacyAction ? { settle: { sha256: settleLegacy, action: legacyAction } } : {}),
+    }))
   })
 
   // GET /prompts - list global prompt template names and model variants
@@ -235,7 +254,7 @@ export function createPromptRoutes(
       return c.json({ error: "Invalid prompt name" }, 400)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
@@ -257,7 +276,7 @@ export function createPromptRoutes(
       return c.json({ error: "Invalid prompt version" }, 400)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
@@ -291,7 +310,7 @@ export function createPromptRoutes(
       return c.json({ error: "Invalid prompt name" }, 400)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
@@ -310,7 +329,7 @@ export function createPromptRoutes(
       return c.json({ error: "Invalid prompt name" }, 400)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
@@ -341,7 +360,7 @@ export function createPromptRoutes(
       return c.json({ error: "Invalid prompt name" }, 400)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
@@ -378,7 +397,7 @@ export function createPromptRoutes(
       return c.json({ error: "Invalid prompt name" }, 400)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
@@ -389,7 +408,7 @@ export function createPromptRoutes(
     if (isActivatedPromptFamily(name) && dBookPrompts(label)) {
       const base = dBase(label)
       const familyModelId = resolvePromptModelId(c.req.query("model"), base)
-      if (!isValidPromptModelId(promptsDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
+      if (!isValidPromptModelId(promptsDir, booksDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
       try {
         // The legacy Versions list shape, with `revision` / `family` of the same coherent read. Restore
         // targets and previews are the typed `restore-inventory` / `restore-preview` routes.
@@ -442,7 +461,7 @@ export function createPromptRoutes(
     if (isActivatedPromptFamily(name)) {
       const base = dBase(label)
       const modelId = resolvePromptModelId(c.req.query("model"), base)
-      if (!isValidPromptModelId(promptsDir, modelId)) return c.json({ error: "Invalid model id" }, 400)
+      if (!isValidPromptModelId(promptsDir, booksDir, modelId)) return c.json({ error: "Invalid model id" }, 400)
       if (!basePromptExists(promptsDir, name)) return c.json({ error: "Prompt not found" }, 404)
       // `PromptFamilyRestoreRequest`: `:version` is the target version's id (`target.kind: "version"` with
       // that id) or `legacy` (`target.kind: "legacy"`, any location, with the literal acceptance). The target
@@ -460,7 +479,7 @@ export function createPromptRoutes(
       return c.json({ error: "Invalid prompt version" }, 400)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
@@ -496,7 +515,7 @@ export function createPromptRoutes(
     if (!VALID_NAME.test(name) || !isActivatedPromptFamily(name)) return c.json({ error: "Restore inventory is only available for the managed Sectioning prompt" }, 404)
     const base = dBase(label)
     const modelId = resolvePromptModelId(c.req.query("model"), base)
-    if (!isValidPromptModelId(promptsDir, modelId)) return c.json({ error: "Invalid model id" }, 400)
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) return c.json({ error: "Invalid model id" }, 400)
     if (!basePromptExists(promptsDir, name)) return c.json({ error: "Prompt not found" }, 404)
     if (!dBookPrompts(label)) return c.json({ error: "Book not found" }, 404)
     return { label, name, modelId, base }
@@ -545,14 +564,14 @@ export function createPromptRoutes(
       return readTaskPrompt(c, label, name, task)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
     if (isActivatedPromptFamily(name) && dBookPrompts(label)) {
       const base = dBase(label)
       const familyModelId = resolvePromptModelId(c.req.query("model"), base)
-      if (!isValidPromptModelId(promptsDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
+      if (!isValidPromptModelId(promptsDir, booksDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
       try {
         const view = dView(label, name, familyModelId, base)
         return view ? c.json(view) : c.json({ error: "Prompt not found" }, 404)
@@ -772,7 +791,7 @@ export function createPromptRoutes(
       return c.json({ error: "Invalid prompt name" }, 400)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
@@ -784,7 +803,7 @@ export function createPromptRoutes(
     if (isActivatedPromptFamily(name)) {
       const base = dBase(label)
       const familyModelId = resolvePromptModelId(c.req.query("model"), base)
-      if (!isValidPromptModelId(promptsDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
+      if (!isValidPromptModelId(promptsDir, booksDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
       return dWrite(c, label, name, familyModelId, base, "reset", await dBody(c), (body) => {
         const parsed = PromptFamilyResetRequest.safeParse(body)
         return parsed.success ? { write: { kind: "reset" }, acceptLegacyChanges: parsed.data.acceptLegacyChanges === true } : invalidBody(parsed.error)
@@ -831,7 +850,7 @@ export function createPromptRoutes(
       return c.json({ error: "Invalid prompt name" }, 400)
     }
     const modelId = resolvePromptModelId(c.req.query("model"), basePromptModelId())
-    if (!isValidPromptModelId(promptsDir, modelId)) {
+    if (!isValidPromptModelId(promptsDir, booksDir, modelId)) {
       return c.json({ error: "Invalid model id" }, 400)
     }
 
@@ -839,7 +858,7 @@ export function createPromptRoutes(
       if (!fs.existsSync(path.join(promptsDir, `${name}.liquid`))) return c.json({ error: "Prompt not found" }, 404)
       const base = dBase(label)
       const familyModelId = resolvePromptModelId(c.req.query("model"), base)
-      if (!isValidPromptModelId(promptsDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
+      if (!isValidPromptModelId(promptsDir, booksDir, familyModelId)) return c.json({ error: "Invalid model id" }, 400)
       // `PromptFamilySaveRequest`; `savedModel` stays server-derived from the model query.
       return dWrite(c, label, name, familyModelId, base, "save", await dBody(c), (body) => {
         const parsed = PromptFamilySaveRequest.safeParse(body)
@@ -1045,20 +1064,6 @@ function listPrompts(promptsDir: string): PromptSummary[] {
     }))
 }
 
-function normalizePromptModelId(value: string): string {
-  return value.trim().toLowerCase()
-}
-
-/**
- * An explicit `provider:model` pair in the canonical grammar from @adt/types —
- * which admits hyphenated provider ids like `claude-agent`, unlike the private
- * regex this route used to carry.
- */
-function isWellFormedPromptModelId(modelId: string): boolean {
-  const parsed = safeParseModelId(modelId)
-  return parsed.ok && !parsed.value.usedLegacyDefault
-}
-
 type StepPromptTask = "easy_read" | "page_sectioning" | "visual_review" | "image_cropping" | "image_meaningfulness" | "image_segmentation" | "metadata"
 
 /**
@@ -1202,15 +1207,20 @@ function captureSectioningPromptInput(config: AppConfig, name: string, roots: { 
   })
 }
 
-function isValidPromptModelId(promptsDir: string, modelId: string | null): boolean {
+function isValidPromptModelId(promptsDir: string, booksDir: string, modelId: string | null): boolean {
   if (modelId == null) return true
-  if (!isWellFormedPromptModelId(modelId)) return false
+  if (!isPromptModelRegistrationId(modelId)) return false
 
   const folderName = promptModelFolderName(modelId)
   const builtInOwner = BUILT_IN_PROMPT_MODEL_OWNERS.get(folderName)
-  if (builtInOwner && builtInOwner !== modelId) return false
+  if (builtInOwner) return builtInOwner === modelId
 
-  for (const existingModelId of readPromptModels(promptsDir)) {
+  const { response } = readPromptModelRegistrations(promptModelsSource(promptsDir, booksDir))
+  // With nothing saved, an unreadable list may name this folder's owner.
+  if (!response.complete && (response.legacyChange?.status === "unreadable" || response.legacyChange?.status === "too-large")) {
+    throw new HTTPException(409, { message: "The list of custom models in the prompts folder (.models.json) cannot be read. Repair that file or move it aside, then retry." })
+  }
+  for (const existingModelId of response.models) {
     if (
       existingModelId !== modelId
       && promptModelFolderName(existingModelId) === folderName
@@ -1220,40 +1230,6 @@ function isValidPromptModelId(promptsDir: string, modelId: string | null): boole
   }
 
   return true
-}
-
-function readPromptModels(promptsDir: string): string[] {
-  const filePath = path.join(promptsDir, PROMPT_MODELS_FILE)
-  if (!fs.existsSync(filePath)) return []
-
-  try {
-    const data = JSON.parse(fs.readFileSync(filePath, "utf-8")) as { models?: unknown }
-    if (!Array.isArray(data.models)) return []
-    const models: string[] = []
-    const modelFolders = new Map(BUILT_IN_PROMPT_MODEL_OWNERS)
-    for (const value of data.models) {
-      if (typeof value !== "string") continue
-      const modelId = normalizePromptModelId(value)
-      if (!modelId || !isWellFormedPromptModelId(modelId) || models.includes(modelId)) continue
-      const folderName = promptModelFolderName(modelId)
-      const existingModel = modelFolders.get(folderName)
-      if (existingModel && existingModel !== modelId) continue
-      modelFolders.set(folderName, modelId)
-      models.push(modelId)
-    }
-    return models
-  } catch {
-    return []
-  }
-}
-
-function writePromptModels(promptsDir: string, models: string[]) {
-  fs.mkdirSync(promptsDir, { recursive: true })
-  fs.writeFileSync(
-    path.join(promptsDir, PROMPT_MODELS_FILE),
-    `${JSON.stringify({ models }, null, 2)}\n`,
-    "utf-8",
-  )
 }
 
 function listPromptVersions(options: {
@@ -1603,10 +1579,10 @@ function promptModelFolderName(modelId: string): string {
 
 /** Shared by existing book routes and the aggregate Storyboard Settings save.
  * Validation has no writes; callers retain their existing writer admission. */
-export function validateBookPromptOverride(promptsDir: string, name: string, model: string | null, baseModel: string): { modelId: string | null; resolvedName: string } {
+export function validateBookPromptOverride(promptsDir: string, booksDir: string, name: string, model: string | null, baseModel: string): { modelId: string | null; resolvedName: string } {
   if (!VALID_NAME.test(name)) throw new HTTPException(400, { message: "Invalid prompt name" })
   const modelId = resolvePromptModelId(model ?? undefined, baseModel)
-  if (!isValidPromptModelId(promptsDir, modelId)) throw new HTTPException(400, { message: "Invalid model id" })
+  if (!isValidPromptModelId(promptsDir, booksDir, modelId)) throw new HTTPException(400, { message: "Invalid model id" })
   if (!fs.existsSync(path.join(promptsDir, `${name}.liquid`))) throw new HTTPException(404, { message: "Prompt not found" })
   return { modelId, resolvedName: promptNameForResolvedModel(name, modelId) }
 }

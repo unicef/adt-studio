@@ -4,6 +4,7 @@ import { ReasoningEffort } from "./llm-inference.js"
 import { BookWriterOwner } from "./output-freshness.js"
 import { STEP_TASK_MODEL_TARGETS, TaskModelsResponse, UpdateDefaultReasoningEffortRequest, UpdateTaskModelRequest } from "./task-models.js"
 import { VoiceMapEntry, VoicesConfig } from "./speech.js"
+import { safeParseModelId } from "./model-id.js"
 
 /**
  * SPEC-0011 slice S (#1367), cut G1: the five global model defaults, kept as a
@@ -172,7 +173,52 @@ export type StrategyChoicesChangedAt = z.infer<typeof StrategyChoicesChangedAt>
 export const SettingsChoicePath = z.union([ModelChoicePath, StrategyChoicePath])
 export type SettingsChoicePath = z.infer<typeof SettingsChoicePath>
 
-type Revisions = { revision: number; fields: ModelChoiceValues; changedAt: ModelChoiceChangedAt; tasks?: TaskChoicesValues; taskChangedAt?: TaskChoicesChangedAt; speech?: SpeechChoicesValues; speechChangedAt?: SpeechChoicesChangedAt; strategies?: StrategyChoicesValues; strategyChangedAt?: StrategyChoicesChangedAt }
+/** A registered custom prompt model ID, exactly as `PUT /prompt-models` has
+ * always normalized and accepted it: trimmed, lowercased, with an explicit
+ * provider. `LLMModelId` is not used: it accepts IDs without a provider and
+ * rewrites the provider part. */
+export const normalizePromptModelRegistrationId = (value: string): string => value.trim().toLowerCase()
+export function isPromptModelRegistrationId(value: string): boolean {
+  if (value !== normalizePromptModelRegistrationId(value)) return false
+  const parsed = safeParseModelId(value)
+  return parsed.ok && !parsed.value.usedLegacyDefault
+}
+export const PromptModelRegistrationId = z.string().refine(isPromptModelRegistrationId, { message: "Invalid model id" })
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/)
+
+/** One `.models.json` that was imported or settled by the user. */
+export const SettledLegacyPromptModels = z.object({
+  sha256: Sha256,
+  byteLength: z.number().int().min(0),
+  parsed: z.enum(["list", "malformed"]),
+}).strict()
+export type SettledLegacyPromptModels = z.infer<typeof SettledLegacyPromptModels>
+
+/** The custom prompt models, one ordered list chosen as a whole. An empty list
+ * is a choice; a missing section means nothing was ever chosen or imported. */
+export const PromptModelRegistrations = z.object({
+  state: ModelChoiceState,
+  value: z.array(PromptModelRegistrationId)
+    .refine(ids => new Set(ids).size === ids.length, { message: "Each model once" }),
+  changedAt: Revision,
+  /** New for every commit of this section, so a restored older file is never
+   * mistaken for the state that replaced it. */
+  publicationId: z.string().uuid(),
+  /** Keyed by the SHA-256 of the prompts folder's canonical path: installs
+   * that share one books folder each have their own `.models.json`. */
+  settledLegacy: z.record(Sha256, SettledLegacyPromptModels).optional(),
+}).strict()
+export type PromptModelRegistrations = z.infer<typeof PromptModelRegistrations>
+
+/** The identity of one configured books folder's Settings. The file's name is
+ * only how the record is found; `rootId` is the identity. */
+export const SettingsRootRecord = z.object({
+  format: z.literal("adt-settings-root-v1"),
+  rootId: z.string().uuid(),
+}).strict()
+export type SettingsRootRecord = z.infer<typeof SettingsRootRecord>
+
+type Revisions = { revision: number; fields: ModelChoiceValues; changedAt: ModelChoiceChangedAt; tasks?: TaskChoicesValues; taskChangedAt?: TaskChoicesChangedAt; speech?: SpeechChoicesValues; speechChangedAt?: SpeechChoicesChangedAt; strategies?: StrategyChoicesValues; strategyChangedAt?: StrategyChoicesChangedAt; promptModelRegistrations?: PromptModelRegistrations }
 function checkRevisions(doc: Revisions, ctx: z.RefinementCtx): void {
   const check = (choice: unknown, changed: number | undefined, path: (string | number)[]) => {
     if (changed !== undefined && changed > doc.revision) {
@@ -182,6 +228,7 @@ function checkRevisions(doc: Revisions, ctx: z.RefinementCtx): void {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: "a choice needs its revision" })
     }
   }
+  check(doc.promptModelRegistrations, doc.promptModelRegistrations?.changedAt, ["promptModelRegistrations", "changedAt"])
   for (const field of G1_FIELDS) check(doc.fields[field], doc.changedAt[field], ["changedAt", field])
   for (const id of TASK_CHOICE_IDS) {
     for (const key of TASK_CHOICE_KEYS) check(doc.tasks?.[id]?.[key], doc.taskChangedAt?.[id]?.[key], ["taskChangedAt", id, key])
@@ -246,6 +293,8 @@ export const ModelChoicesDocumentV3 = z.object({
   /** Render-strategy choices. Absent in a v3 file written before they existed. */
   strategies: StrategyChoicesValues.optional(),
   strategyChangedAt: StrategyChoicesChangedAt.optional(),
+  /** Custom prompt models. Absent in a v3 file written before they moved here. */
+  promptModelRegistrations: PromptModelRegistrations.optional(),
 }).strict().superRefine(checkRevisions)
 
 /** The committed pointer, `models.json`. The only authority for choices. */
@@ -382,3 +431,49 @@ export const ModelChoicesConflictDetails = z.object({
   choices: ModelChoicesSnapshot,
 }).strict()
 export type ModelChoicesConflictDetails = z.infer<typeof ModelChoicesConflictDetails>
+
+/** A `.models.json` in the prompts folder that this list was not taken from. */
+export const PromptModelsLegacyChange = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("changed"), sha256: Sha256, models: z.array(z.string()) }).strict(),
+  z.object({ status: z.literal("malformed"), sha256: Sha256 }).strict(),
+  z.object({ status: z.literal("unreadable") }).strict(),
+  z.object({ status: z.literal("too-large") }).strict(),
+])
+export type PromptModelsLegacyChange = z.infer<typeof PromptModelsLegacyChange>
+export const PromptModelsInitializationReason = z.enum([
+  "root-missing", "root-damaged", "not-imported", "legacy-malformed", "legacy-unreadable", "legacy-too-large",
+])
+export type PromptModelsInitializationReason = z.infer<typeof PromptModelsInitializationReason>
+
+/** `GET /prompt-models`, also the answer to every registration write. */
+export const PromptModelsResponse = z.object({
+  models: z.array(z.string()),
+  /** Opaque. Sent back with a save; null while there is no usable root record. */
+  registrationRevision: z.string().nullable(),
+  registrationState: z.enum(["absent", "user", "legacy-unknown"]),
+  /** False: the list is unknown, not empty. */
+  complete: z.boolean(),
+  legacyChange: PromptModelsLegacyChange.nullable(),
+  /** Why the set-up is incomplete. `file` names a damaged root record. */
+  initialization: z.object({ reason: PromptModelsInitializationReason, file: z.string().optional() }).strict().nullable(),
+}).strict()
+export type PromptModelsResponse = z.infer<typeof PromptModelsResponse>
+
+/** Sent with a save that stopped at a history copy differing from the committed
+ * revision: what the user has to move before anything can be saved again. */
+export const SettingsHistoryCopy = z.object({ file: z.string(), folder: z.string(), revision: z.number().int() })
+export type SettingsHistoryCopy = z.infer<typeof SettingsHistoryCopy>
+
+/** The part of `PUT /prompt-models` beside `models`. `settleLegacy` names the
+ * exact changed file the user was shown, and `legacyAction` what they chose. */
+export const PromptModelsWriteOptions = z.object({
+  expectedRegistrationRevision: z.string().nullish(),
+  settleLegacy: Sha256.optional(),
+  legacyAction: z.enum(["keep-current", "use-other"]).optional(),
+}).refine(value => (value.settleLegacy === undefined) === (value.legacyAction === undefined), {
+  message: "Send settleLegacy and legacyAction together",
+})
+export type PromptModelsWriteOptions = z.infer<typeof PromptModelsWriteOptions>
+export const SettingsRevisionRequiredCode = z.literal("SETTINGS_REVISION_REQUIRED")
+/** This books folder has no usable Settings root record. */
+export const SettingsRootUnavailableCode = z.literal("SETTINGS_ROOT_UNAVAILABLE")

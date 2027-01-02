@@ -178,4 +178,4 @@ app.route(
 )
 
 export default app
-export { booksDir }
+export { booksDir, promptsDir }

@@ -4,11 +4,11 @@ import { BookConfigError, OutputPublicationConflict } from "@adt/pipeline"
 import { EditConflictError } from "../services/edit-conflict.js"
 import type { ErrorHandler } from "hono"
 import { BookBusyError, BookRecoveryCopyError, ExtractionAdmissionError, HistoryRecoveryError, HistoryIntegrityError } from "@adt/storage"
-import { SettingsBusyError, SettingsConflictError, SettingsNotSavedError, SettingsOutcomeUnknownError, SettingsReleaseError, SettingsUnreadableError } from "@adt/storage"
+import { PromptModelsConflictError, SettingsBusyError, SettingsConflictError, SettingsNotSavedError, SettingsOutcomeUnknownError, SettingsReleaseError, SettingsRootUnavailableError, SettingsUnreadableError } from "@adt/storage"
 import { SectioningSafetyError, AuthoredReplacementError } from "@adt/pipeline"
 import { HTTPException } from "hono/http-exception"
 import { AiProviderError, PromptInputRequestError, PromptInputUnavailableError } from "@adt/llm"
-import type { AiProviderErrorCode } from "@adt/types"
+import type { AiProviderErrorCode, SettingsHistoryCopy } from "@adt/types"
 
 /** A missing or unusable provider selection is a request problem, not a bug. */
 const PROVIDER_ERROR_STATUS: Record<AiProviderErrorCode, 400 | 422> = {
@@ -25,14 +25,21 @@ export const errorHandler: ErrorHandler = (err, c) => {
   // saved, was not saved, or may have been saved (re-read before retrying).
   if (err instanceof SettingsConflictError) return c.json({ error: err.message, code: err.code,
     details: { fields: err.fields, expectedRevision: err.expectedRevision, choices: err.choices } }, 409)
+  if (err instanceof PromptModelsConflictError) return c.json({ error: err.message, code: err.code,
+    details: { fields: ["prompt_model_registrations"], registrations: err.registrations } }, 409)
   if (err instanceof SettingsReleaseError || err instanceof SettingsOutcomeUnknownError) {
     console.error("[settings] outcome unknown", err)
     return c.json({ error: err instanceof SettingsReleaseError ? err.message.replace(/^SETTINGS_BUSY: /, "") : err.message, code: "SETTINGS_OUTCOME_UNKNOWN" }, 500)
   }
   if (err instanceof SettingsBusyError) return c.json({ error: err.message, code: err.code }, 409)
-  if (err instanceof SettingsNotSavedError || err instanceof SettingsUnreadableError) {
+  if (err instanceof SettingsNotSavedError || err instanceof SettingsRootUnavailableError || err instanceof SettingsUnreadableError) {
     console.error("[settings]", err)
-    return c.json({ error: err.message, code: err.code }, 500)
+    // Set when an earlier commit of the same request did succeed.
+    const registrations = err instanceof SettingsUnreadableError ? undefined : err.registrations
+    const cause = err.cause
+    const historyCopy: SettingsHistoryCopy | undefined = cause instanceof SettingsUnreadableError && cause.conflictingRevision !== undefined
+      ? { file: cause.file, folder: cause.folder, revision: cause.conflictingRevision } : undefined
+    return c.json({ error: err.message, code: err.code, ...(registrations ? { details: { registrations, ...(historyCopy ? { historyCopy } : {}) } } : {}) }, 500)
   }
   if (err instanceof OutputPublicationConflict) return c.json({ error: err.message, code: err.code }, 409)
   if (err instanceof AuthoredReplacementError) return c.json({ error: err.message,

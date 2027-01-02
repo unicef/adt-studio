@@ -752,6 +752,9 @@ msgstr "{model} nuk mbështet cilësimin e përpjekjes së arsyetimit. Përdorni
 msgid "{model} does not support the {level} effort. Choose another level."
 msgstr "{model} nuk mbështet përpjekjen {level}. Zgjidhni një nivel tjetër."
 
+msgid "{modelId} is still in the list of custom models. {reason}"
+msgstr "{modelId} është ende në listën e modeleve të personalizuara. {reason}"
+
 msgctxt "pending changes"
 msgid "{n, plural, one {# entry} other {# entries}}"
 msgstr "{n, plural, one {# hyrje} other {# hyrje}}"
@@ -796,6 +799,12 @@ msgstr "{name}: {setTo}"
 
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} të shënuara"
+
+msgid "{normalizedTargetModel} stays in the list of custom models, and files already created are kept. Try again to create the missing files."
+msgstr "{normalizedTargetModel} mbetet në listën e modeleve të personalizuara dhe skedarët e krijuar tashmë ruhen. Provoni përsëri për të krijuar skedarët që mungojnë."
+
+msgid "{normalizedTargetModel} stays in the list of custom models. Try again to create the prompt file."
+msgstr "{normalizedTargetModel} mbetet në listën e modeleve të personalizuara. Provoni përsëri për të krijuar skedarin e promptit."
 
 msgid "{numPages, plural, one {# page, split into parts} other {# pages, split into parts}}"
 msgstr "{numPages, plural, one {# faqe, e ndarë në pjesë} other {# faqe, të ndara në pjesë}}"
@@ -1064,6 +1073,18 @@ msgstr "+{more} të tjera që nuk renditen këtu. Kërkesa për riparim i përfs
 
 msgid "×4"
 msgstr "×4"
+
+msgid "<0>.models.json</0> in the prompts folder can't be read. Your current list is still used. Make that file readable or move it aside."
+msgstr "<0>.models.json</0> në dosjen e prompteve nuk mund të lexohet. Lista juaj aktuale përdoret ende. Bëjeni atë skedar të lexueshëm ose zhvendoseni diku tjetër."
+
+msgid "<0>.models.json</0> in the prompts folder holds another list of custom models, for example from an older version of ADT Studio. Your current list is still used."
+msgstr "<0>.models.json</0> në dosjen e prompteve përmban një listë tjetër modelesh të personalizuara, për shembull nga një version më i vjetër i ADT Studio. Lista juaj aktuale përdoret ende."
+
+msgid "<0>.models.json</0> in the prompts folder is too large to read. Your current list is still used. Repair that file or move it aside."
+msgstr "<0>.models.json</0> në dosjen e prompteve është tepër i madh për t’u lexuar. Lista juaj aktuale përdoret ende. Ndreqeni atë skedar ose zhvendoseni diku tjetër."
+
+msgid "<0>.models.json</0> in the prompts folder was changed and isn't a valid list. Your current list is still used."
+msgstr "<0>.models.json</0> në dosjen e prompteve u ndryshua dhe nuk është listë e vlefshme. Lista juaj aktuale përdoret ende."
 
 msgid "<0>{name}</0> has {controls}"
 msgstr "<0>{name}</0> ka {controls}"
@@ -4402,6 +4423,9 @@ msgstr "Fonti aktual i librit"
 msgid "Current effective values"
 msgstr "Vlerat aktuale efektive"
 
+msgid "Current list of custom models kept."
+msgstr "Lista aktuale e modeleve të personalizuara u mbajt."
+
 msgid "Current Preview Page"
 msgstr "Faqja aktuale e pamjes paraprake"
 
@@ -4425,6 +4449,15 @@ msgstr "Udhëzime të personalizuara"
 
 msgid "Custom Layout Demo"
 msgstr "Demo e paraqitjes së personalizuar"
+
+msgid "Custom models aren't set up for this books folder yet, so they can't be saved."
+msgstr "Modelet e personalizuara nuk janë konfiguruar ende për këtë dosje librash, prandaj nuk mund të ruhen."
+
+msgid "Custom models aren't set up for this books folder, so nothing was deleted. Retry the setup in Settings → Prompts."
+msgstr "Modelet e personalizuara nuk janë konfiguruar për këtë dosje librash, prandaj nuk u fshi asgjë. Riprovoni konfigurimin te Cilësime → Promptet."
+
+msgid "Custom models aren't set up for this books folder, so the list can't be saved. Retry the setup in Settings → Prompts."
+msgstr "Modelet e personalizuara nuk janë konfiguruar për këtë dosje librash, prandaj lista nuk mund të ruhet. Riprovoni konfigurimin te Cilësime → Promptet."
 
 msgid "Custom prompt version"
 msgstr "Version i personalizuar i promptit"
@@ -7233,6 +7266,9 @@ msgstr "Është kryesisht tekst. Figurat janë të pakta ose të vogla."
 msgid "It is not known whether this change was saved. Review the latest before trying again."
 msgstr "Nuk dihet nëse ky ndryshim u ruajt. Shqyrtoni versionin më të fundit para se të provoni përsëri."
 
+msgid "It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "Nuk është e sigurt që {modelId} u hoq nga lista; kontrolloni listën aktuale."
+
 msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
 msgstr "Nuk është e sigurt që cilësimet u ruajtën. Ndryshimet tuaja mbahen; kontrolloni vlerat aktuale para se t’i ruani përsëri."
 
@@ -7384,6 +7420,9 @@ msgstr "Mbajtja pranon përmbajtjen ekzistuese pa e rigjeneruar."
 
 msgid "Keep all existing content"
 msgstr "Mbaj të gjithë përmbajtjen ekzistuese"
+
+msgid "Keep current list"
+msgstr "Mbaj listën aktuale"
 
 msgid "Keep existing content"
 msgstr "Mbaj përmbajtjen ekzistuese"
@@ -12931,6 +12970,12 @@ msgstr "Cilësime — ofruesi i paracaktuar i AI nuk është konfiguruar ({missi
 msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
 msgstr "Cilësimet po ruhen në një dritare ose aplikacion tjetër. Ndryshimet tuaja mbahen; provoni përsëri pas pak."
 
+#. placeholder {0}: historyCopy.file
+#. placeholder {1}: historyCopy.folder
+#. placeholder {2}: historyCopy.revision
+msgid "Settings can't be saved because the history copy <0>{0}</0> holds a different revision than the one in use. To save again, stop every ADT Studio app or server that uses this books folder and back up the whole folder <1>{1}</1>. Then move every history file numbered {2} or higher out of its history folder, keep those files with the backup, and reload Settings."
+msgstr "Cilësimet nuk mund të ruhen, sepse kopja e historikut <0>{0}</0> përmban një rishikim të ndryshëm nga ai në përdorim. Për të ruajtur përsëri, mbyllni çdo aplikacion ose server ADT Studio që përdor këtë dosje librash dhe bëni kopje rezervë të gjithë dosjes <1>{1}</1>. Pastaj nxirrni nga dosja e saj history çdo skedar me numrin {2} ose më të lartë, mbajini ata skedarë bashkë me kopjen rezervë dhe ringarkoni Cilësimet."
+
 msgid "Settings for this step are not yet available."
 msgstr "Cilësimet për këtë hap nuk janë ende të disponueshme."
 
@@ -14363,6 +14408,9 @@ msgstr "Data e përfundimit mund të ndryshohet sapo shërbimi i ndarjes të pë
 msgid "The entire page is treated as a single section - all text and images stay together as one unit. Best for storybooks, reference books, and any content where each page is self-contained."
 msgstr "I gjithë faqja trajtohet si një seksion i vetëm — i gjithë teksti dhe imazhet qëndrojnë bashkë si një njësi. Më e mirë për libra me tregime, libra referencë dhe çdo përmbajtje ku çdo faqe është e vetëmjaftueshme."
 
+msgid "The existing custom models are used, but they haven't been copied into your books folder yet."
+msgstr "Modelet ekzistuese të personalizuara përdoren, por ende nuk janë kopjuar në dosjen tuaj të librave."
+
 msgid "The export couldn't be packed up"
 msgstr "Eksporti nuk mund të paketohej"
 
@@ -14485,6 +14533,18 @@ msgstr "Lidhja ndalon së funksionuari menjëherë, për të gjithë ata që e k
 msgid "The list below shows a few examples of each problem. The repair request lists every affected file."
 msgstr "Lista më poshtë tregon disa shembuj të secilit problem. Kërkesa për riparim rendit të gjithë skedarët e prekur."
 
+msgid "The list of custom models can't be read, so models can't be added or deleted."
+msgstr "Lista e modeleve të personalizuara nuk mund të lexohet, prandaj modelet nuk mund të shtohen ose të fshihen."
+
+msgid "The list of custom models couldn't be read, so nothing was deleted."
+msgstr "Lista e modeleve të personalizuara nuk mundi të lexohej, prandaj nuk u fshi asgjë."
+
+msgid "The list of custom models hasn't loaded. Reload it and try again."
+msgstr "Lista e modeleve të personalizuara nuk është ngarkuar. Ringarkojeni dhe provoni përsëri."
+
+msgid "The list of custom models was changed in another window or app, so nothing was deleted. Review the current list and try again."
+msgstr "Lista e modeleve të personalizuara u ndryshua në një dritare ose aplikacion tjetër, prandaj nuk u fshi asgjë. Rishikoni listën aktuale dhe provoni përsëri."
+
 msgid "The login could not be finished. Try again in a moment."
 msgstr "Hyrja nuk u përfundua dot. Provoni sërish pas pak."
 
@@ -14521,6 +14581,15 @@ msgstr "Modeli që u përgjigjet pyetjeve tuaja kur asistenti nuk mund të zgjed
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Emri i këtij libri në bibliotekën tuaj. Përdorni shkronja, numra, pika, viza dhe nënvizime, pa hapësira."
 
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, can't be read, so custom models can't be saved. Make that file readable or move it aside, then retry."
+msgstr "Lista e vjetër e modeleve të personalizuara, <0>.models.json</0> në dosjen e prompteve, nuk mund të lexohet, prandaj modelet e personalizuara nuk mund të ruhen. Bëjeni atë skedar të lexueshëm ose zhvendoseni diku tjetër, pastaj riprovoni."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, is too large to read, so custom models can't be saved. Repair that file or move it aside, then retry."
+msgstr "Lista e vjetër e modeleve të personalizuara, <0>.models.json</0> në dosjen e prompteve, është tepër e madhe për t’u lexuar, prandaj modelet e personalizuara nuk mund të ruhen. Ndreqeni atë skedar ose zhvendoseni diku tjetër, pastaj riprovoni."
+
+msgid "The older list of custom models, <0>.models.json</0> in the prompts folder, isn't valid, so its models are missing here. Repair that file or move it aside, then retry. You can still save models; the original file is kept."
+msgstr "Lista e vjetër e modeleve të personalizuara, <0>.models.json</0> në dosjen e prompteve, nuk është e vlefshme, prandaj modelet e saj mungojnë këtu. Ndreqeni atë skedar ose zhvendoseni diku tjetër, pastaj riprovoni. Mund të ruani ende modele; skedari origjinal mbahet."
+
 msgid "The only activities are colouring or drawing."
 msgstr "Aktivitetet e vetme janë ngjyrosja ose vizatimi."
 
@@ -14535,6 +14604,15 @@ msgstr "Lista e renditjes ose elementet e saj nuk kanë shënimin që pret lexue
 
 msgid "The original history could not be verified. Existing records and assets have been retained. Recovery requires trustworthy evidence for these exact versions."
 msgstr "Historiku origjinal nuk mund të verifikohej. Regjistrimet dhe burimet ekzistuese janë ruajtur. Rikuperimi kërkon prova të besueshme për këto versione të sakta."
+
+msgid "The other list is empty."
+msgstr "Lista tjetër është bosh."
+
+msgid "The other list of custom models is now used."
+msgstr "Tani përdoret lista tjetër e modeleve të personalizuara."
+
+msgid "The other list: <0>{otherModels}</0>"
+msgstr "Lista tjetër: <0>{otherModels}</0>"
 
 msgid "The package document {document} requires a missing or invalid file: {member}. Existing output is retained. Correct the saved content or restore the file, then prepare the export again."
 msgstr "Dokumenti {document} i paketës kërkon një skedar që mungon ose është i pavlefshëm: {member}. Dalja ekzistuese ruhet. Korrigjoni përmbajtjen e ruajtur ose riktheni skedarin, pastaj përgatiteni sërish eksportin."
@@ -14707,6 +14785,10 @@ msgstr "Lexuesi vetëm lexon, ose ngjyros dhe vizaton."
 msgid "The reader only reads."
 msgstr "Lexuesi vetëm lexon."
 
+#. placeholder {0}: initialization.file
+msgid "The record that identifies this books folder can't be read, so custom models can't be saved. Move this one file aside, then retry: <0>{0}</0>"
+msgstr "Regjistrimi që identifikon këtë dosje librash nuk mund të lexohet, prandaj modelet e personalizuara nuk mund të ruhen. Zhvendosni vetëm këtë skedar diku tjetër, pastaj riprovoni: <0>{0}</0>"
+
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "Kërkesa për rikuperim është e pavlefshme. Inspektoni përsëri librin dhe konfirmoni shprehimisht versionet e prekura."
 
@@ -14760,6 +14842,12 @@ msgstr "Seksionet do të bashkohen, por nuk do të renderizohen përsëri. Pasi 
 
 msgid "The settings couldn't be saved. Your changes are kept."
 msgstr "Cilësimet nuk mund të ruheshin. Ndryshimet tuaja mbahen."
+
+msgid "The setup of custom models failed again."
+msgstr "Konfigurimi i modeleve të personalizuara dështoi përsëri."
+
+msgid "The setup of custom models is still not complete."
+msgstr "Konfigurimi i modeleve të personalizuara ende nuk është i plotë."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "Vendosja ndaloi para se të përfundonte. Asgjë nuk u humb — provimi përsëri vazhdon nga ku u ndal."
@@ -14937,6 +15025,12 @@ msgstr "Këto faqe u ekstraktuan një nga një. Nëse një ilustrim shtrihet në
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "Këto faqe të PDF-së tregojnë tashmë dy faqe përballë krah për krah, prandaj secila mbetet një ekran siç është. Nuk bashkohet asgjë."
+
+msgid "These prompts were reset: {names}. {modelId} is still in the list of custom models. {reason}"
+msgstr "Këto prompte u rivendosën: {names}. {modelId} është ende në listën e modeleve të personalizuara. {reason}"
+
+msgid "These prompts were reset: {names}. It isn't certain that {modelId} was removed from the list; check the current list."
+msgstr "Këto prompte u rivendosën: {names}. Nuk është e sigurt që {modelId} u hoq nga lista; kontrolloni listën aktuale."
 
 msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
 msgstr "Këto cilësime u ndryshuan në një dritare ose aplikacion tjetër. Ndryshimet tuaja mbahen; rishikoni vlerat aktuale dhe ruajini përsëri."
@@ -15838,6 +15932,12 @@ msgstr "Vlera e parazgjedhur nuk u rikthye dot."
 msgid "Unable to save global prompt."
 msgstr "Nuk mund të ruhet prompti global."
 
+msgid "Unable to save the custom model."
+msgstr "Modeli i personalizuar nuk mund të ruhej."
+
+msgid "Unable to save the list of custom models."
+msgstr "Lista e modeleve të personalizuara nuk mund të ruhej."
+
 msgid "Unable to select prompt version."
 msgstr "Nuk mund të zgjidhet versioni i promptit."
 
@@ -16171,6 +16271,9 @@ msgstr "Përdorni të gjithë aktivitetin e fundit të ruajtur në vend të kët
 
 msgid "Use the exported pages"
 msgstr "Përdorni faqet e eksportuara"
+
+msgid "Use the other list"
+msgstr "Përdor listën tjetër"
 
 #. placeholder {0}: providerName(key)
 msgid "Use the shipped {0} voice for {lang}"
@@ -17038,6 +17141,9 @@ msgstr "Fontet e tua"
 
 msgid "Your link appears here once the book is shared"
 msgstr "Lidhja juaj shfaqet këtu sapo libri të ndahet"
+
+msgid "Your new list of custom models wasn't saved. The existing list is still used and was recorded."
+msgstr "Lista juaj e re e modeleve të personalizuara nuk u ruajt. Lista ekzistuese përdoret ende dhe u regjistrua."
 
 msgid "Your other edits will be kept. Review the result, then save again."
 msgstr "Ndryshimet tuaja të tjera do të ruhen. Rishikoni rezultatin, pastaj ruani përsëri."

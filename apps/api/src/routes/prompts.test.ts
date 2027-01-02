@@ -27,6 +27,11 @@ function app() {
   return createPromptRoutes(promptsDir, booksDir)
 }
 
+/** The revision a save has to send, from a books folder set up as at start. */
+async function registrationRevision(): Promise<string> {
+  return (await (await app().request("/prompt-models/initialize", { method: "POST" })).json()).registrationRevision
+}
+
 function writePrompt(name: string, content: string) {
   fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), content, "utf-8")
 }
@@ -84,7 +89,7 @@ describe("PUT /prompt-models", () => {
     const res = await app().request("/prompt-models", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ models: [" OpenAI:GPT-6 ", "openai:gpt-6", "custom:local-model"] }),
+      body: JSON.stringify({ models: [" OpenAI:GPT-6 ", "openai:gpt-6", "custom:local-model"], expectedRegistrationRevision: await registrationRevision() }),
     })
 
     expect(res.status).toBe(200)
@@ -100,12 +105,23 @@ describe("PUT /prompt-models", () => {
     const res = await app().request("/prompt-models", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ models: ["claude-agent:sonnet"] }),
+      body: JSON.stringify({ models: ["claude-agent:sonnet"], expectedRegistrationRevision: await registrationRevision() }),
     })
 
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.models).toEqual(["claude-agent:sonnet"])
+  })
+
+  it("keeps an accepted ID exactly as it was sent", async () => {
+    const res = await app().request("/prompt-models", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ models: ["openai :gpt-6"], expectedRegistrationRevision: await registrationRevision() }),
+    })
+
+    expect(res.status).toBe(200)
+    expect((await res.json()).models).toEqual(["openai :gpt-6"])
   })
 
   it("rejects invalid prompt model ids", async () => {
