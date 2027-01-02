@@ -14,6 +14,7 @@ import {
 } from "../taskModels/TaskModelIndicators"
 import { EffortProblemNotice, EffortSelect, useEffortLabel } from "../taskModels/EffortSelect"
 import { Highlight, matchesQuery, normalizeQuery } from "./search"
+import { ModelChoiceReset } from "../ModelChoiceReset"
 import {
   InfoTooltip,
   PromptWarning,
@@ -247,7 +248,15 @@ export function ModelsTable(props: ModelsTableProps) {
                     anyModel
                   />
                 </td>
-                <td className={CELL} />
+                <td className={cn(CELL, "text-right max-md:text-left")}>
+                  {llm.chosen !== undefined && (
+                    <ModelChoiceReset
+                      fields={["default_model", "default_reasoning_effort"]}
+                      label={defaultLabel}
+                      disabled={llm.isSaving || tasks.busy}
+                    />
+                  )}
+                </td>
               </tr>
             </tbody>
           )}
@@ -396,7 +405,15 @@ export function ModelsTable(props: ModelsTableProps) {
                   <td className={cn(CELL, "text-[12.5px] text-muted-foreground")}>
                     <span aria-hidden="true">—</span>
                   </td>
-                  <td className={CELL} />
+                  <td className={cn(CELL, "text-right max-md:text-left")}>
+                    {specialized.imageChosen !== undefined && (
+                      <ModelChoiceReset
+                        fields={[item.key === "image" ? "default_image_generation_model" : "default_speech_generation_model"]}
+                        label={item.title}
+                        disabled={specialized.isSaving}
+                      />
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

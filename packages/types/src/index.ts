@@ -154,6 +154,7 @@ export {
 export * from "./prompt-storage.js"
 export * from "./prompt-family-wire.js"
 export * from "./prompt-inputs.js"
+export * from "./settings-overlay.js"
 export * from "./generated-image-provenance.js"
 
 export { ProgressEvent } from "./progress.js"

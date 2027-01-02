@@ -52,6 +52,12 @@ import type {
   AiModality,
   TaskModelsResponse,
   ReasoningEffort,
+  DefaultModelResponse,
+  SetupAssistantModelResponse,
+  SpecializedModelDefaultsResponse,
+  TaskModelsWithChoicesResponse,
+  ModelChoicesSnapshot,
+  ModelChoiceField,
   CloudflareAuthMethod,
   CloudflareConnectionDeleteResponse,
   CloudflareConnectionResources,
@@ -1064,11 +1070,6 @@ export interface PipelineStatsResponse {
 
 export interface BookConfigResponse {
   config: Record<string, unknown>
-}
-
-export interface SpecializedModelDefaultsResponse {
-  imageGeneration: string
-  speechGeneration: string
 }
 
 export interface ActiveConfigResponse {
@@ -2745,21 +2746,24 @@ export const api = {
   getGlobalConfig: () =>
     request<{ config: Record<string, unknown> }>(`/config`),
 
+  // Settings model choices (SPEC-0011 S): every write sends the revision the
+  // client loaded; a stale field answers 409 SETTINGS_CONFLICT with evidence.
   getDefaultModel: () =>
-    request<{ model: string }>(`/config/default-model`),
+    request<DefaultModelResponse>(`/config/default-model`),
 
-  updateDefaultModel: (model: string) =>
-    request<{ model: string }>(`/config/default-model`, {
+  updateDefaultModel: (model: string, expectedRevision: number) =>
+    request<DefaultModelResponse>(`/config/default-model`, {
       method: "PUT",
-      body: JSON.stringify({ model }),
+      body: JSON.stringify({ model, expectedRevision }),
     }),
 
-  getSetupAssistantModel: () => request<{ model: string | null; defaultModel: string }>(`/config/setup-assistant-model`),
+  getSetupAssistantModel: () => request<SetupAssistantModelResponse>(`/config/setup-assistant-model`),
 
-  updateSetupAssistantModel: (model: string | null) =>
-    request<{ model: string | null }>(`/config/setup-assistant-model`, {
+  /** `model: null` is an explicit choice to use the default LLM; Reset removes the choice. */
+  updateSetupAssistantModel: (model: string | null, expectedRevision: number) =>
+    request<SetupAssistantModelResponse>(`/config/setup-assistant-model`, {
       method: "PUT",
-      body: JSON.stringify({ model }),
+      body: JSON.stringify({ model, expectedRevision }),
     }),
 
   getSpecializedModelDefaults: () =>
@@ -2767,19 +2771,30 @@ export const api = {
       `/config/specialized-model-defaults`,
     ),
 
+  /** Only the models sent become choices. */
   updateSpecializedModelDefaults: (
-    defaults: SpecializedModelDefaultsResponse,
+    defaults: { imageGeneration?: string; speechGeneration?: string },
+    expectedRevision: number,
   ) =>
     request<SpecializedModelDefaultsResponse>(
       `/config/specialized-model-defaults`,
       {
         method: "PUT",
-        body: JSON.stringify(defaults),
+        body: JSON.stringify({ ...defaults, expectedRevision }),
       },
     ),
 
+  getModelChoices: () => request<ModelChoicesSnapshot>(`/config/model-choices`),
+
+  /** Remove the choices of `fields`: their shipped defaults apply again. */
+  resetModelChoices: (fields: ModelChoiceField[], expectedRevision: number) =>
+    request<ModelChoicesSnapshot>(`/config/model-choices/reset`, {
+      method: "POST",
+      body: JSON.stringify({ fields, expectedRevision }),
+    }),
+
   getTaskModels: () =>
-    request<TaskModelsResponse>(`/config/task-models`),
+    request<TaskModelsWithChoicesResponse>(`/config/task-models`),
 
   updateTaskModel: (id: string, change: { model?: string | null; reasoningEffort?: ReasoningEffort | null }) =>
     request<TaskModelsResponse>(`/config/task-models`, {
@@ -2787,10 +2802,10 @@ export const api = {
       body: JSON.stringify({ id, ...change }),
     }),
 
-  updateDefaultReasoningEffort: (reasoningEffort: ReasoningEffort | null) =>
-    request<TaskModelsResponse>(`/config/default-reasoning-effort`, {
+  updateDefaultReasoningEffort: (reasoningEffort: ReasoningEffort | null, expectedRevision: number) =>
+    request<TaskModelsWithChoicesResponse>(`/config/default-reasoning-effort`, {
       method: "PUT",
-      body: JSON.stringify({ reasoningEffort }),
+      body: JSON.stringify({ reasoningEffort, expectedRevision }),
     }),
 
   getSpeechInstructions: () =>

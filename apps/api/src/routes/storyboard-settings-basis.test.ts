@@ -75,3 +75,22 @@ it("the saved-before receipt excludes prospective overlays and a fixed target ca
   expect(changed.protection.inputReceipt).toBe(initial.protection.inputReceipt)
   expect(changed.beforeInputReceipt).not.toBe(initial.beforeInputReceipt)
 })
+it.each([
+  { base: "openai:gpt-4o", line: "base_prompt_model: openai:gpt-4o\n" },
+  { base: "the built-in default", line: "" },
+])("an unreadable Settings model-choice pointer does not change the non-choice base prompt model ($base)", ({ line }) => {
+  fs.appendFileSync(configPath, line)
+  const input: StoryboardSettingsDraft = { ...draft(), prompts: [{ ...draft().prompts[0], modelId: "openai:gpt-4o" }] }
+  const config = target()
+  const destinations = () => Object.keys(readStoryboardSettingsInputs(storage, path.join(root, label), sources(), config, input, configPath).declaredPromptSourceOverrides)
+  const readable = destinations()
+  const settings = path.join(root, ".adt-studio", "settings")
+  fs.mkdirSync(settings, { recursive: true })
+  fs.writeFileSync(path.join(settings, "models.json"), "{")
+  expect(destinations()).toEqual(readable)
+  // Equal to the base prompt model, the prompt keeps its plain folder; otherwise the folder names the model.
+  const folders = readable.map(name => path.basename(path.dirname(name)))
+  expect(folders).toHaveLength(1)
+  if (line) expect(folders[0]).toBe("web_generation_html")
+  else expect(folders[0]).toMatch(/^web_generation_html__./)
+})

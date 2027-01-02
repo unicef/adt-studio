@@ -1,6 +1,7 @@
 import fs from "node:fs"
 import { Hono } from "hono"
 import { loadConfig } from "@adt/pipeline"
+import { SettingsUnreadableError } from "@adt/storage"
 import { z } from "zod"
 import {
   AI_MODALITIES,
@@ -81,13 +82,17 @@ function resolveTtsDefault(
 
 function resolveDefaults(
   configPath: string,
+  booksRoot: string | null,
   registry: ProviderRegistry,
 ): Partial<Record<AiModality, string>> {
   let config: AppConfig | undefined
   if (fs.existsSync(configPath)) {
     try {
-      config = loadConfig(configPath)
-    } catch {
+      config = loadConfig(configPath, booksRoot)
+    } catch (error) {
+      // Unreadable saved model choices fail like every other reader of them;
+      // only a broken shipped config.yaml falls back to built-in defaults.
+      if (error instanceof SettingsUnreadableError) throw error
       config = undefined
     }
   }
@@ -115,6 +120,7 @@ function resolveDefaults(
 /** Public catalogue: manifests and configuration state only, never a credential value. */
 export function createProviderRoutes(
   configPath: string,
+  booksRoot: string | null,
   registry: ProviderRegistry = getDefaultProviderRegistry(),
   cliLogins: CliLoginService = createCliLoginService(registry),
   options: ProviderRouteOptions = {},
@@ -130,7 +136,7 @@ export function createProviderRoutes(
         ...provider,
         supportsCliLogin: cliLoginEnabled && provider.supportsCliLogin === true,
       })),
-      defaults: resolveDefaults(configPath, registry),
+      defaults: resolveDefaults(configPath, booksRoot, registry),
     })
     return c.json(payload)
   })

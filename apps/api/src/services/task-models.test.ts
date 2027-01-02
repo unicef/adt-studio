@@ -24,7 +24,7 @@ import {
 } from "@adt/pipeline"
 import { listTaskModels } from "./task-models.js"
 
-const shipped = loadConfig(path.resolve(__dirname, "../../../../config.yaml"))
+const shipped = loadConfig(path.resolve(__dirname, "../../../../config.yaml"), null)
 
 function runtimeModel(config: AppConfig, task: TaskModelEntry): string | undefined {
   if (task.kind === "render-strategy") {

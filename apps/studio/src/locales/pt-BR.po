@@ -7227,6 +7227,9 @@ msgstr "É quase só texto. As ilustrações são poucas ou pequenas."
 msgid "It is not known whether this change was saved. Review the latest before trying again."
 msgstr "Não se sabe se esta alteração foi salva. Revise a versão mais recente antes de tentar novamente."
 
+msgid "It isn't certain the settings were saved. Your changes are kept; check the current values before saving again."
+msgstr "Não é certo que as configurações foram salvas. Suas alterações foram mantidas; confira os valores atuais antes de salvar novamente."
+
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Ele pode estar danificado, não ter páginas ou ser grande demais. Tente outro arquivo ou configure este livro você mesmo."
 
@@ -12288,6 +12291,9 @@ msgstr "O conteúdo salvo é mantido. Revise os resultados que dependem do idiom
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "O conteúdo salvo está indisponível; seu rascunho foi mantido"
 
+msgid "Saved model settings can't be read, so nothing was changed."
+msgstr "Não é possível ler as configurações de modelos salvas, então nada foi alterado."
+
 msgid "Saved pages:"
 msgstr "Páginas salvas:"
 
@@ -12883,6 +12889,9 @@ msgstr "Configurações — há uma atualização do compartilhamento"
 msgid "Settings — the default AI provider isn't set up ({missingName})"
 msgstr "Configurações — o provedor de IA padrão não está configurado ({missingName})"
 
+msgid "Settings are being saved in another window or app. Your changes are kept; try again in a moment."
+msgstr "As configurações estão sendo salvas em outra janela ou aplicativo. Suas alterações foram mantidas; tente novamente em instantes."
+
 msgid "Settings for this step are not yet available."
 msgstr "As configurações para esta etapa ainda não estão disponíveis."
 
@@ -13016,6 +13025,12 @@ msgstr "Compartilhando..."
 
 msgid "Ship"
 msgstr "Entregar"
+
+msgid "Shipped default restored."
+msgstr "Padrão de fábrica restaurado."
+
+msgid "Shipped default."
+msgstr "Padrão de fábrica."
 
 msgid "Short answer"
 msgstr "Resposta curta"
@@ -14701,6 +14716,9 @@ msgstr "As seções serão combinadas, mas não serão renderizadas novamente. D
 #~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
 #~ msgstr "As seções serão combinadas localmente. Sem uma chave de API, será necessário executar novamente o Storyboard para regenerar a seção combinada."
 
+msgid "The settings couldn't be saved. Your changes are kept."
+msgstr "Não foi possível salvar as configurações. Suas alterações foram mantidas."
+
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "A configuração parou antes de terminar. Nada foi perdido — tentar novamente continua de onde parou."
 
@@ -14874,6 +14892,9 @@ msgstr "Essas páginas foram extraídas uma a uma. Se uma ilustração ocupar um
 
 msgid "These PDF pages already show two facing pages side by side, so each one stays one screen as it is. Nothing is joined."
 msgstr "Estas páginas do PDF já mostram uma página dupla inteira, então cada uma continua sendo uma tela, como está. Nada é unido."
+
+msgid "These settings were changed in another window or app. Your changes are kept; review the current values and save again."
+msgstr "Estas configurações foram alteradas em outra janela ou aplicativo. Suas alterações foram mantidas; revise os valores atuais e salve novamente."
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Essas etapas são opcionais. Elas não dependem umas das outras — execute qualquer uma em qualquer ordem após a conclusão do pipeline principal."
@@ -15760,6 +15781,9 @@ msgstr "Não foi possível renderizar a prévia do PDF."
 msgid "Unable to reset global prompt."
 msgstr "Não foi possível redefinir o prompt global."
 
+msgid "Unable to restore the shipped default."
+msgstr "Não foi possível restaurar o padrão de fábrica."
+
 msgid "Unable to save global prompt."
 msgstr "Não foi possível salvar o prompt global."
 
@@ -16073,6 +16097,9 @@ msgstr "Usar a página {0} para o questionário"
 msgid "Use section headings verbatim. Fast, deterministic, and preserves the original wording from the book."
 msgstr "Use os títulos das seções literalmente. Rápido, determinístico e preserva a redação original do livro."
 
+msgid "Use shipped default"
+msgstr "Usar o padrão de fábrica"
+
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Use “Página dupla” para livros impressos diagramados em páginas duplas (as capas ficam sozinhas, depois 2+3, 4+5, …). Use “Individual” quando cada página do PDF deve ser processada separadamente."
 
@@ -16090,6 +16117,9 @@ msgstr "Use toda a última atividade salva em vez deste rascunho."
 
 msgid "Use the exported pages"
 msgstr "Usar as páginas exportadas"
+
+msgid "Use the shipped default for {label}"
+msgstr "Usar o padrão de fábrica para {label}"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Use a barra lateral à esquerda para abrir qualquer etapa do pipeline. Cada etapa tem sua própria página, onde você pode revisar o conteúdo, ajustar as configurações e iniciar uma execução. Os cartões abaixo espelham essa navegação — clique em um cartão para ir direto para a página dessa etapa."
@@ -16890,6 +16920,9 @@ msgstr "Seu navegador abre a própria página de login do Cloudflare."
 
 msgid "Your changes are still here. Review them before saving again."
 msgstr "Suas alterações continuam aqui. Revise-as antes de salvar novamente."
+
+msgid "Your choice. It stays when ADT Studio updates."
+msgstr "Sua escolha. Ela é mantida quando o ADT Studio é atualizado."
 
 msgid "Your choices are kept while you wait."
 msgstr "Suas escolhas ficam guardadas enquanto você espera."

@@ -44,7 +44,7 @@ export function createPromptRoutes(
   const basePromptModelId = (): string => {
     if (!configPath || !fs.existsSync(configPath)) return DEFAULT_BASE_PROMPT_MODEL_ID
     try {
-      const parsed = loadConfig(configPath)
+      const parsed = loadConfig(configPath, booksDir)
       return parsed.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID
     } catch {
       return DEFAULT_BASE_PROMPT_MODEL_ID
@@ -652,7 +652,7 @@ export function createPromptRoutes(
     const imageStep = stepTask === "image_cropping" || stepTask === "image_meaningfulness" || stepTask === "image_segmentation" ? stepTask : null
     const config = draftModel === undefined && draftPrompt === undefined && draftDefaultStrategy === undefined
       ? loadBookConfig(label, booksDir, configPath)
-      : mergeBookConfig(label, withDefaultRenderStrategyDraft(withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "page_sectioning" || task === "metadata" || imageStep ? undefined : draftPrompt), draftDefaultStrategy), configPath)
+      : mergeBookConfig(label, withDefaultRenderStrategyDraft(withTaskDraft(loadBookConfigOverrides(label, booksDir), stepTask, draftModel, task === "page_sectioning" || task === "metadata" || imageStep ? undefined : draftPrompt), draftDefaultStrategy), configPath, booksDir)
     if (draftDefaultStrategy && !Object.hasOwn(config.render_strategies ?? {}, draftDefaultStrategy)) return c.json({ error: `Unknown render strategy ${JSON.stringify(draftDefaultStrategy)}` }, 400)
     const imageStepConfig = imageStep === "image_cropping" ? buildCroppingConfig(config)
       : imageStep === "image_meaningfulness" ? buildMeaningfulnessConfig(config)
@@ -719,7 +719,7 @@ export function createPromptRoutes(
   function readRenderStrategyPrompt(c: Context, bookDir: string, label: string, name: string, strategy: string, draftModel: string | undefined) {
     const config = draftModel === undefined
       ? loadBookConfig(label, booksDir, configPath)
-      : mergeBookConfig(label, withRenderStrategyModelDraft(loadBookConfigOverrides(label, booksDir), strategy, draftModel), configPath)
+      : mergeBookConfig(label, withRenderStrategyModelDraft(loadBookConfigOverrides(label, booksDir), strategy, draftModel), configPath, booksDir)
     // The strategy as the book's default, the one the Storyboard editor edits.
     const asDefault: AppConfig = { ...config, default_render_strategy: strategy, section_render_strategies: {} }
     // A strategy that is not configured is refused, never read as the hard-default render.

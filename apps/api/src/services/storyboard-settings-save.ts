@@ -12,7 +12,8 @@ import { validateBookPromptOverride, validateBookTemplateOverride, writeBookProm
 type ProjectWork = NonNullable<Parameters<typeof prepareStoryboardSettingsContextPreview>[9]>
 const conflict = () => new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Settings or pages changed. Review the current settings before saving.")
 function validateWrites(draft: StoryboardSettingsDraft, promptsDir: string, configPath?: string) {
-  const baseModel = loadConfig(configPath).base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID
+  // `base_prompt_model` is never a Settings model choice, so no books root is needed.
+  const baseModel = loadConfig(configPath, null).base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID
   for (const entry of draft.prompts) validateBookPromptOverride(promptsDir, entry.name, entry.modelId, baseModel)
   for (const entry of draft.templates) validateBookTemplateOverride(path.join(path.dirname(promptsDir), "templates"), entry.name)
 }
