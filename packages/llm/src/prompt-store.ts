@@ -2,7 +2,7 @@
  * SPEC-0011 slice B1 (#1366): durable prompt-override storage primitives.
  *
  * It is deliberately not exported from the package index: production reaches it
- * only through `prompt-store-read.ts` (readers, C #1367) and the
+ * only through its read-only facade (readers, C #1367) and the
  * `@adt/llm/internal/prompt-store` subpath, whose book writer adapter slice D
  * (#1368) uses for the activated `page_sectioning` family. It lives in `@adt/llm` so pipeline, API and CLI can all reach it
  * without importing an API service; roots arrive as parameters. Every exported

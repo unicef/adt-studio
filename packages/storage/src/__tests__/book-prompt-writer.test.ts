@@ -770,6 +770,9 @@ it("the boundary rule refuses mutations, wider or dynamic store access and barre
     ["apps/api/src/services/page-sectioning-prompt-family.ts", 'const family = await import("@adt/storage/internal/book-prompt-family")'],
   ]
   expect(storeBoundaryViolation(FAMILY_SERVICE, 'import { mutateBookPrompt } from "./book-prompt-writer.js"')).toBeNull()
+  // The writer holds the store subpath, and only that: it may not reach back into the family service that consumes it.
+  expect(storeBoundaryViolation(STORE_ADAPTERS[0], 'import { mutatePromptStore } from "@adt/llm/internal/prompt-store"')).toBeNull()
+  expect(storeBoundaryViolation(STORE_ADAPTERS[0], 'import { captureBookPrompts } from "./book-prompt-family.js"')).toBe("book prompt family service")
   expect(storeBoundaryViolation("packages/pipeline/src/page-sectioning-prompts.ts", 'import { captureBookPrompts, type BookPromptCapture } from "@adt/storage/internal/book-prompt-family"')).toBeNull()
   for (const [file, source] of refused) expect(storeBoundaryViolation(file, source), `${file}: ${source}`).not.toBeNull()
 })

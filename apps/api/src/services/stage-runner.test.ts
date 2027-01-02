@@ -419,7 +419,7 @@ describe("createStageRunner assembled-book hierarchy rebuild", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "page_sectioning"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -606,15 +606,16 @@ describe("createStageRunner page direction", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "page_sectioning"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     fs.appendFileSync(configPath, `section_types:\n  content: Content\n${languages}`)
     return { booksDir, promptsDir, configPath }
   }
 
   /** Runs the sectioning stage on a one-page book and returns the direction `sectionPage()` was given. */
-  async function sectionedPageDirection(languages: string): Promise<unknown> {
+  async function sectionedPageDirection(languages: string, preparePrompts?: (promptsDir: string) => void): Promise<unknown> {
     const { booksDir, promptsDir, configPath } = setUp(languages)
+    preparePrompts?.(promptsDir)
     const storage = createBookStorage("directed", booksDir)
     try {
       storage.putExtractedPage({
@@ -778,6 +779,13 @@ describe("createStageRunner page direction", () => {
 
   it("AC-17: sectioning is given no direction for a book with no right-to-left language", async () => {
     expect(await sectionedPageDirection(LEFT_TO_RIGHT_ONLY)).toBeUndefined()
+  })
+
+  it("refuses a Sectioning run whose page_sectioning prompt is not installed, before any page is sectioned", async () => {
+    // The stage admission captures the activated family itself: a missing prompt is refused, never left for the executor.
+    await expect(sectionedPageDirection(LEFT_TO_RIGHT_ONLY, (promptsDir) => fs.rmSync(path.join(promptsDir, "page_sectioning.liquid"))))
+      .rejects.toMatchObject({ code: "PROMPT_INPUT_UNAVAILABLE", prompt: "page_sectioning", reason: "missing", message: expect.stringContaining("page_sectioning") })
+    expect(sectionPageMock).not.toHaveBeenCalled()
   })
 
   it("AC-11: rendering is given rtl for a book whose source language is right-to-left", async () => {

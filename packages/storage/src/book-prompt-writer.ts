@@ -3,8 +3,8 @@
  *
  * It is reachable only through the `@adt/storage/internal/book-prompt-writer`
  * subpath and is kept out of the package index. Its one production consumer is
- * the book prompt family service (`book-prompt-family.ts`), which slice D
- * (#1368) uses for the activated `page_sectioning` family. It supplies the external per-root serialization the B1 primitives
+ * this package's book prompt family service, which slice D (#1368) uses for
+ * the activated `page_sectioning` family. It supplies the external per-root serialization the B1 primitives
  * (`@adt/llm` `prompt-store.ts`) require, for a book's `<book>/prompts` root
  * only, by reusing the existing book writer admission unchanged. It adds no
  * lock, wait protocol, recovery rule or cleanup of its own.
