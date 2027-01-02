@@ -8,7 +8,7 @@ import { createBookStorage, withBookWriter, recoverSectioningTransition, resolve
 import type { Storage } from "@adt/storage"
 import { readRetainedPackageOwnership } from "./retained-package-reader.js"
 import { publishedAdtDirectory, requiredPartRange, resolveReadingOrder, assertDerivedPackageFilesAvailable, SectioningSafetyError, assertPackageFilesAvailable, packageFilesAvailable, packageAdtWeb, packageWebpub, packageEpub, packagePnld, loadBookConfig, normalizeLocale, isFixedLayoutBook, PACKAGE_OWNERS_FILE, readerSettingsFromConfig } from "@adt/pipeline"
-import { createZipStream, type ZipStreamOptions } from "./zip-util.js"
+import { collectFilePaths, createZipStream, type ZipStreamOptions } from "./zip-util.js"
 import { readPartInfo } from "./book-service.js"
 import { ensureProjectIdentity } from "./project-identity.js"
 import {
@@ -240,19 +240,47 @@ function warmDownloadProofs(storage: Storage, bookDir: string, format: "scorm" |
  * must last until it has finished reading, not merely until it returns a stream. */
 function createProjectZipStream(bookDir: string) {
   const artifacts = fs.readdirSync(bookDir).filter(name => isBookWriterArtifact(bookDir, name))
-  return createAdmittedZipStream(bookDir, bookDir, {
+  return createAdmittedZipStream(bookDir, bookDir, () => ({
     excludeDirs: new Set([...PROJECT_BACKUP_EXCLUDED_DIRS, ".adt-package-work", ".book-writer.json.recovery", ...artifacts]),
-    excludeFiles: new Set([".book-writer.json", ".book-writer.json.recovery", ...artifacts]),
+    excludeFiles: new Set([".book-writer.json", ".book-writer.json.recovery", ...artifacts, ...promptStoreTransientFiles(bookDir)]),
+  }))
+}
+
+/**
+ * Files a book prompt store publication leaves only when it is interrupted
+ * (`@adt/llm` prompt-store.ts): the `.staging-*` directory of an uncommitted
+ * first publication and the pending `current.json.<id>.tmp` pointer of a
+ * committed namespace. Neither is referenced by a committed pointer, so a
+ * project archive leaves them out; the book itself is not changed. Listed under
+ * the book writer, which also serializes prompt publication, so none is in flight.
+ */
+function promptStoreTransientFiles(bookDir: string): string[] {
+  const storeZipPath = "prompts/.prompt-store"
+  const storeDir = path.join(bookDir, "prompts", ".prompt-store")
+  let entries: fs.Dirent[]
+  try {
+    if (!fs.lstatSync(storeDir).isDirectory()) return []
+    entries = fs.readdirSync(storeDir, { withFileTypes: true })
+  } catch {
+    return []
+  }
+  return entries.filter((entry) => entry.isDirectory()).flatMap((entry) => {
+    const zipPath = `${storeZipPath}/${entry.name}`
+    if (entry.name.startsWith(".staging-")) return collectFilePaths(path.join(storeDir, entry.name), zipPath)
+    return fs.readdirSync(path.join(storeDir, entry.name), { withFileTypes: true })
+      .filter((file) => file.isFile() && /^current\.json\..+\.tmp$/.test(file.name))
+      .map((file) => `${zipPath}/${file.name}`)
   })
 }
 
-function createAdmittedZipStream(bookDir: string, directory: string, options?: ZipStreamOptions): ReadableStream<Uint8Array> {
+/** `options` may be a function: it is then evaluated under the admission, just before the walk. */
+function createAdmittedZipStream(bookDir: string, directory: string, options?: ZipStreamOptions | (() => ZipStreamOptions)): ReadableStream<Uint8Array> {
   let cancelled = false
   return new ReadableStream({
     start(controller) {
       return withBookWriter(bookDir, async () => {
         recoverSectioningTransition(bookDir)
-        const reader = createZipStream(directory, options).getReader()
+        const reader = createZipStream(directory, typeof options === "function" ? options() : options).getReader()
         try {
           for (;;) {
             const { done, value } = await reader.read()
